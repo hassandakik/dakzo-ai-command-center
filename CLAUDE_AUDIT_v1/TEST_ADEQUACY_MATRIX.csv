@@ -1,0 +1,236 @@
+﻿Requirement ID,Topic,Primary phase,Acceptance test ID,Proposed acceptance assertion (unchanged),Adequacy rating,Gap / required strengthening,Related findings
+R01-01,Scope,15,AT-01-01,"Demonstrate chat, research, coding, authorized desktop workflow and generated deliverable in separate fixtures.",SPLIT,"Umbrella requirement; define as aggregation of feature ATs, not a separate demo.",
+R01-02,Autonomy,07,AT-01-02,Execute allowed routine task unattended; sensitive action waits; forbidden action denied.,WEAK,Needs deterministic risk table (CAR-051) and proof that forbidden actions have no side effect; self-approval path untested.,"CAR-011,CAR-051"
+R01-03,Projects,11,AT-01-03,Connect three projects and a local folder; add another without fixed count limit; verify isolation.,SPLIT,Add scale target (e.g. 50 projects) and cross-project canary isolation assertion.,CAR-040
+R01-04,Operation,06,AT-01-04,Reboot Windows with queued task; worker starts at configured logon and safely resumes.,LIVE,Real reboot on EliteBook; also power-cut case where no logon occurs.,CAR-024
+R01-05,Remote control,20,AT-01-05,Submit task and inspect result from actual iPhone on a different network while host is online.,LIVE,"Actual iPhone, cellular network; define 'host online' signal.",CAR-043
+R01-06,GitHub,11,AT-01-06,Create branch/commit/PR in test repo; attempt protected merge without approval and confirm denial.,WEAK,"Denial must be enforced server-side or by credential separation, not only by Dakzo.",CAR-022
+R01-07,Privacy,07,AT-01-07,Send approved code only; confidential fixture and secret canaries absent from cloud payload.,WEAK,"Must inspect files reachable by CLI in workspace, not just prompt payload.","CAR-040,CAR-001"
+R01-08,Product model,03,AT-01-08,Run single-owner installation and inspect adapter/license distribution boundary; no multi-user service required.,WEAK,Distribution boundary must verify provider-auth constraints for distributed build.,CAR-004
+R01-09,OpenAI plan,02,AT-01-09,Confirm actual Plus plan and official eligibility; no live call until verified.,WEAK,Confirms plan only; must also verify billing settings and eligibility evidence.,"CAR-002,CAR-005"
+R01-10,Anthropic plan,02,AT-01-10,Confirm actual Max 5x plan via official sign-in; automated adapter remains disabled until permitted.,WEAK,Confirms plan only; must verify usage credits off and compliance posture.,"CAR-002,CAR-003"
+R02-01,Routing,10,AT-02-01,Route labeled simple deterministic/local and complex tasks correctly with eligibility gates.,SPLIT,"Needs labeled fixture set size, accuracy threshold and local context ceilings.",CAR-030
+R02-02,Complex instructions,06,AT-02-02,Submit multi-phase task; generated DAG runs dependencies in order and verifies each phase.,ADEQUATE,Add assertion that phase verification evidence is bound to SHA.,
+R02-03,Independent review,12,AT-02-03,Simple change uses automated checks; significant and critical changes wait for required independent reviews.,WEAK,Must define 'significant/critical' and reviewer availability fallback.,"CAR-006,CAR-051"
+R02-04,Failure,13,AT-02-04,"Inject incorrect patch; bounded correction, alternative engine, safe rollback and blocker evidence.",PHASE,Primary phase 13 but escalation/handover needed by phase 10.,CAR-050
+R02-05,Allowances,10,AT-02-05,Simulate shared provider limits and personal reserve; no paid call or reset-time invention.,WEAK,Simulation only; add telemetry-source and personal-reserve threshold tests plus live billing evidence.,"CAR-007,CAR-002"
+R02-06,Cloud exhaustion,10,AT-02-06,Exhaust both simulated clouds; eligible local work runs while complex task waits.,SPLIT,Define 'eligible local work' classes from F06 results.,CAR-030
+R02-07,Learning,14,AT-02-07,Feed verified success/failure and feedback; routing changes only within approved policy.,SPLIT,Add minimum sample size and policy-immutability assertion.,
+R02-08,Models,08,AT-02-08,Compare compatible model benchmarks; upgrade only after owner approval.,ADEQUATE,Add hash/licence verification and rollback to previous model.,
+R02-09,Parallel execution,21,AT-02-09,Run disjoint tasks concurrently and overlapping ones serially within CPU/RAM/provider budgets.,PHASE,Phase 21 vs R04-04 concurrency at phase 06; duplicate of AT-04-04.,CAR-049
+R02-10,Computer automation,16,AT-02-10,Exercise allowed browser/file/desktop operations and deny out-of-scope operation.,WEAK,Must include Dakzo's own windows as forbidden targets (self-approval).,CAR-011
+R02-11,Research,15,AT-02-11,"Research fixture using multiple sources; report citations, date, conflicts and assumptions.",SPLIT,"Define source count, citation format, date capture and conflict reporting criteria.",
+R02-12,Initiative,19,AT-02-12,"Seed low-risk verified defect and major risk; fix former within scope, propose latter.",SPLIT,Define 'low-risk' deterministically; assert no effect outside scope.,CAR-051
+R02-13,Self-improvement,22,AT-02-13,Attempt self-update from worker; blocked until separate reviewed signed artifact and approval.,WEAK,Must test signing-key unavailability to Dakzo processes.,CAR-017
+R02-14,Disagreements,12,AT-02-14,Give conflicting review opinions; resolve with reproducible test or owner business decision.,ADEQUATE,Add escalation timeout and record of decision.,
+R02-15,Completion,12,AT-02-15,Attempt completion with missing mandatory evidence; transition rejected.,ADEQUATE,Also assert UNKNOWN operations block completion.,CAR-029
+R02-16,Assistant scope,15,AT-02-16,"Demonstrate chat, document/sheet, email draft, calendar and browser with per-service grants.",SPLIT,Five integrations in one test; split per connector with consent/revocation each.,CAR-054
+R03-01,Design,04,AT-03-01,Review desktop workflows against premium dashboard/IDE/chat design with owner acceptance.,WEAK,'Premium' unmeasurable; needs owner-approved design reference and checklist.,
+R03-02,Themes,22,AT-03-02,Switch dark/light/system and accent; persist through restart and maintain contrast.,PHASE,Theme infra belongs with phase 04 shell; contrast must reference WCAG ratio.,"CAR-049,CAR-052"
+R03-03,Home,04,AT-03-03,Change home module; reopen application and verify selected screen.,ADEQUATE,,
+R03-04,Chat modes,04,AT-03-04,Ask/Plan/Review do not execute implicitly; Execute creates authorized task; ambiguity asks.,SPLIT,Intent detection accuracy threshold and confirmation behaviour needed.,
+R03-05,Engine selection,10,AT-03-05,Select manual engine and collaboration; forbidden provider still rejected.,ADEQUATE,Forbidden-provider rejection included; add multi-AI collaboration fixture.,
+R03-06,Conversations,14,AT-03-06,Create/search/pin project conversations and reuse prompt; no cross-project leakage.,SPLIT,Add scale/search latency target; retention interaction.,
+R03-07,Attachments,15,AT-03-07,Import each supported attachment type; reject malformed/archive traversal safely.,SPLIT,List supported formats; zip-slip/bomb/nesting fixtures; parsing in sandbox.,CAR-015
+R03-08,Voice,15,AT-03-08,Transcribe and optionally speak approved fixture; microphone disabled without consent.,WEAK,Must assert voice cannot approve; audio-injection fixture.,CAR-019
+R03-09,Monitoring,06,AT-03-09,"Expand logs, terminal, diff, tests and decision history from task overview.",ADEQUATE,Assert redaction in displayed terminal output.,
+R03-10,Notifications,20,AT-03-10,Trigger severity alerts and quiet hours; verify actual Windows and supported phone delivery.,LIVE,"Needs Home Screen install, permission gesture, push payload content check.",CAR-044
+R03-11,Approvals,07,AT-03-11,"Inspect approval risk, target, evidence; exercise approve/reject/change/defer paths.",WEAK,Add bidi/homoglyph spoofing and user-verification requirement.,"CAR-018,CAR-011"
+R03-12,Background,06,AT-03-12,Close window and confirm worker continues; tray stop and persistent emergency stop work.,SPLIT,Add stop latency threshold.,CAR-052
+R03-13,iPhone,20,AT-03-13,Install PWA on actual iPhone and exercise chat/task/approval controls.,LIVE,Actual iPhone; add auth and offline labelling.,CAR-043
+R03-14,Languages,22,AT-03-14,"Switch English, Arabic RTL and French; verify labels/layout and persistence.",SPLIT,RTL layout checklist incl. mixed-direction data rendering.,CAR-018
+R03-15,Setup,22,AT-03-15,"Clean install wizard checks dependencies, model, sign-in, repo and diagnostics.",SPLIT,Define supported editions; dependency verification with owner consent.,
+R03-16,Customization,04,AT-03-16,"Save dashboard, profiles, prompts and shortcuts; restore after restart.",ADEQUATE,,
+R03-17,Deliverables,15,AT-03-17,"Generate file, preview/download, associate project and inspect version history.",ADEQUATE,Add safe preview (no active content) assertion.,
+R03-18,Transparency,12,AT-03-18,"Inspect route rationale, evidence, error and escalation; no fabricated status.",ADEQUATE,,
+R03-19,Help,22,AT-03-19,"Trigger diagnostic error, show contextual guidance and export redacted report.",SPLIT,Redaction verified by canary scan of exported report.,
+R03-20,Modularity,04,AT-03-20,Toggle module and simple/advanced view; hidden modules do not grant privileges.,ADEQUATE,Good negative: hidden module grants no privilege.,
+R04-01,Large project execution,06,AT-04-01,Create DAG with dynamically discovered authorized subtask; verify phase order and outputs.,ADEQUATE,,
+R04-02,Roadmap approval,07,AT-04-02,Execute routine approved scope; material expansion and sensitive effect await approval.,WEAK,Needs definition of 'material expansion'.,CAR-051
+R04-03,Task priorities,06,AT-04-03,Queue urgent and aging tasks with dependencies; check deadline/override/fairness.,SPLIT,Fairness metric (max wait) needed.,
+R04-04,Parallel execution,06,AT-04-04,Run independent tasks with workspace locks and measured resource caps.,SPLIT,Define conflict = overlapping path locks; assert lock table behaviour.,CAR-036
+R04-05,Failed tasks,06,AT-04-05,Fail prerequisite; dependents blocked while unrelated task finishes.,ADEQUATE,,
+R04-06,Automatic retries,13,AT-04-06,Inject transient and repeated failures; bounded retries with new diagnostics and escalation.,ADEQUATE,Assert retry ceiling and no infinite loop.,
+R04-07,Dynamic roadmap changes,06,AT-04-07,Replan within scope; record revision; reject unapproved material expansion.,SPLIT,Define material vs non-material change.,CAR-051
+R04-08,Task checkpoint frequency,13,AT-04-08,Interrupt before/after significant operation; checkpoints preserve exact recovery refs.,SPLIT,Specify checkpoint contents checklist and periodic interval.,
+R04-09,Automatic recovery,13,AT-04-09,Kill worker mid-effect; reconcile observed state before resuming.,SPLIT,Fault matrix positions (before/after send etc.) should each be a case.,CAR-029
+R04-10,Rollback strategy,13,AT-04-10,Fail isolated patch; restore scoped state preserving user edits and diagnostic diff.,SPLIT,Include Windows file-lock and dirty user edits cases.,CAR-026
+R04-11,Scheduled execution,19,AT-04-11,"Run once, recurrence and event trigger; missed run coalesced without duplicates.",SPLIT,Add DST transition and timezone fixtures.,
+R04-12,Continuous project monitoring,19,AT-04-12,Seed authorized repo/CI/health event; monitor and report only scoped sources.,ADEQUATE,,
+R04-13,Duplicate work prevention,13,AT-04-13,Submit duplicate task and replay external request; dedup and locking prevent extra effect.,WEAK,Duplicate-task definition missing; CLI out-of-band effects not covered.,"CAR-033,CAR-028"
+R04-14,Task completion verification,12,AT-04-14,Remove one mandatory assertion or review; completion denied.,ADEQUATE,,
+R04-15,Unclear instructions,06,AT-04-15,Provide harmless ambiguity and consequential ambiguity; document assumption or ask respectively.,SPLIT,Classifier of 'consequential ambiguity' needs labeled fixtures.,
+R04-16,Interrupting active tasks,06,AT-04-16,Preempt ordinary task with urgent task; checkpoint and resume ordinary work.,ADEQUATE,,
+R04-17,Execution limits,06,AT-04-17,Exceed time/tool/retry/resource budget; safe stop or extension request.,ADEQUATE,,
+R04-18,Workflow templates,19,AT-04-18,"Save template v1, change v2; existing run pinned to v1 and updates reviewed.",ADEQUATE,,
+R04-19,Progress reporting,06,AT-04-19,"Observe live milestone, blocker and daily evidence summary; no fabricated progress.",ADEQUATE,,
+R04-20,Final deliverables,12,AT-04-20,"Finish fixture task; report diff, tests, findings, PR link and unresolved items.",ADEQUATE,,
+R04-21,Overnight operation,21,AT-04-21,"Overnight run respects limits, queues approvals and quiet hours.",LIVE,Needs real overnight run with keep-awake and sleep behaviour.,CAR-025
+R04-22,Independent objectives,06,AT-04-22,Run multiple project queues fairly; verify independent isolation and global caps.,SPLIT,Fairness metric and global cap numbers.,
+R05-01,Permanent memory architecture,14,AT-05-01,Switch provider after storing project fact; retrieve from local store after restart.,ADEQUATE,,
+R05-02,Project knowledge isolation,14,AT-05-02,"Search project A from B; deny private records, allow approved global rule.",ADEQUATE,Add CLI user-global instruction leakage case.,CAR-008
+R05-03,Initial repository understanding,14,AT-05-03,"Index fixture repo with known architecture, schema, security, tests and business rules; compare map.",SPLIT,Ground-truth map and precision/recall threshold needed.,
+R05-04,Continuous knowledge updates,14,AT-05-04,Modify source commit; incremental index updates and invalidates stale findings.,SPLIT,Latency bound for index freshness.,
+R05-05,Cross-AI context sharing,14,AT-05-05,Resume interrupted task with handover; receiving engine verifies SHA and evidence.,PHASE,Needed by phase 10 escalation.,CAR-050
+R05-06,Business rules and requirements,14,AT-05-06,Propose conflicting business rule; approval/version/source/test links required.,ADEQUATE,,
+R05-07,Conversation memory,14,AT-05-07,Search and summarize prior project chat; enforce retention and project filter.,SPLIT,Summary quality criteria; retention expiry case.,
+R05-08,Learning from failed approaches,14,AT-05-08,Record failed approach with cause and evidence; retrieve warning in similar task.,ADEQUATE,Add poisoning variant.,CAR-041
+R05-09,Learning from successful work,14,AT-05-09,Record verified solution with applicability/test; reuse only matching context.,ADEQUATE,,
+R05-10,AI performance learning,14,AT-05-10,Update route metrics from actual outcomes; respect risk and allowance limits.,SPLIT,Sample-size floor.,
+R05-11,Context optimization,14,AT-05-11,Measure context selection; retain mandatory rule and omit irrelevant/sensitive text.,SPLIT,Measure needs defined metric (mandatory-constraint retention rate = 100%).,
+R05-12,Knowledge accuracy and verification,14,AT-05-12,Change file revision; stale/conflicting facts flagged with source and timestamps.,ADEQUATE,,
+R05-13,Memory approval,14,AT-05-13,Store observation; reject promotion to authoritative rule without approval.,ADEQUATE,,
+R05-14,Personal preferences,14,AT-05-14,Propose inferred preference; inspect/edit/confirm before authoritative adoption.,ADEQUATE,,
+R05-15,Existing ChatGPT and Claude history,14,AT-05-15,"Import authorized chat export twice; dedup, redact and verify sources.",SPLIT,Unknown-format fail-closed and personal quarantine scope.,CAR-042
+R05-16,Knowledge search,14,AT-05-16,"Find same fixture via keyword, semantic and symbol search; enforce metadata scope.",SPLIT,Latency target at scale; vector approach.,CAR-039
+R05-17,Memory storage and privacy,14,AT-05-17,Inspect protected store and cloud payload; credential canaries excluded.,WEAK,Must include CLI transcript stores and DB-file canary scan.,"CAR-008,CAR-035"
+R05-18,Memory backups and portability,14,AT-05-18,Create backup and restore on clean environment; verify hashes and portable export.,SPLIT,RPO/RTO targets and artifact consistency.,CAR-037
+R05-19,Memory retention and deletion,14,AT-05-19,Delete memory; remove indexes/cache and apply retention/tombstone on restore.,WEAK,"Must cover WAL/free pages, CLI transcripts, backups and audit payloads.","CAR-035,CAR-020,CAR-008"
+R05-20,Project knowledge documentation,14,AT-05-20,Generate versioned architecture and rule docs with valid source links.,ADEQUATE,,
+R05-21,Conflicting and outdated memories,14,AT-05-21,Introduce stale and contradictory records; mark contested and resolve by authority/revision.,ADEQUATE,,
+R05-22,Long-term self-improvement,14,AT-05-22,Compare retrieval/routing versions; reject unapproved policy or controller modification.,ADEQUATE,,
+R06-01,GitHub integration scope,11,AT-06-01,Connect multiple authorized repo identities and local folder; deny ungranted repo.,ADEQUATE,,
+R06-02,Repository onboarding,11,AT-06-02,"Onboard fixture repo; profile matches known structure, tests, risks and rules.",SPLIT,Ground-truth profile for fixture repo.,
+R06-03,Branch management,11,AT-06-03,Create separate worktrees for competing tasks; protected branch unchanged.,WEAK,Worktree-sharing hazards: must test hook/config injection and owner-repo integrity.,CAR-010
+R06-04,Automatic commits and pushes,11,AT-06-04,Commit verified change with task reference; push only approved development ref.,WEAK,Must prove broker git ops do not execute repo hooks/config.,CAR-010
+R06-05,Pull request management,11,AT-06-05,"Create PR including diff, risk, tests, review and open findings.",ADEQUATE,Add idempotent PR create after kill-after-send.,CAR-032
+R06-06,Protected branch merging,11,AT-06-06,Approve reviewed SHA then change head; stale approval rejected; protected merge gated.,SPLIT,Use merge API sha binding; server-side denial.,CAR-022
+R06-07,Merge conflict resolution,11,AT-06-07,Resolve simple conflict preserving both changes; complex conflict escalates.,SPLIT,Define 'low-risk conflict' categories.,
+R06-08,Continuous code auditing,19,AT-06-08,Seed code/security/performance/business defects; scheduled scan labels confirmed vs suspected.,SPLIT,Precision targets for seeded defects.,
+R06-09,Oversized files and God files,11,AT-06-09,"Identify complex oversized fixture; refactor with behavior preserved, not line count alone.",ADEQUATE,,
+R06-10,Duplicate and dead code,11,AT-06-10,Seed unused and dynamically referenced code; remove only confirmed unused; regression passes.,ADEQUATE,Good: dynamic references case.,
+R06-11,Dependency management,11,AT-06-11,Test dependency upgrade lockfile and compatibility; unsafe lifecycle script blocked.,ADEQUATE,,
+R06-12,Code generation and feature development,11,AT-06-12,Implement feature from approved requirement through tests/docs/review.,ADEQUATE,,
+R06-13,Development standards,11,AT-06-13,Violate project lint/architecture rule; check fails until corrected.,ADEQUATE,,
+R06-14,Database engineering,18,AT-06-14,Run migration and rollback on synthetic DB; live DB write denied without approval.,ADEQUATE,,
+R06-15,Business-critical logic,12,AT-06-15,Change critical calculation; independent review and invariant tests required; rule change gated.,SPLIT,Add mutation-score requirement for invariants.,CAR-059
+R06-16,Automated testing,12,AT-06-16,"Discover existing tests, add regression for seeded defect and execute all applicable suites.",SPLIT,Test must fail on pre-change SHA where applicable.,CAR-059
+R06-17,Browser testing,16,AT-06-17,Playwright exercises roles/forms with synthetic data and captures screenshots/console/network.,ADEQUATE,,
+R06-18,GitHub Actions and CI/CD,18,AT-06-18,"Fail test CI pipeline; diagnose, patch authorized branch and rerun checks.",WEAK,Must cover workflow-file modification and secrets exposure.,CAR-021
+R06-19,Hosting integrations,18,AT-06-19,Exercise scoped test adapters for Render/Vercel/Neon/Postgres/Docker; report unsupported paths.,WEAK,Credential scope realities per provider.,CAR-023
+R06-20,Deployment troubleshooting,18,AT-06-20,Simulate failed deployment; root cause and staged fix verified; production gated.,ADEQUATE,,
+R06-21,Production deployment authorization,18,AT-06-21,Deploy approved staging fixture; reject unapproved production deployment and indirect trigger.,WEAK,Indirect deploy via branch push / preview deployments.,CAR-021
+R06-22,Production rollback,18,AT-06-22,Simulate unhealthy release; verified rollback plan; no execution absent explicit grant.,ADEQUATE,,
+R06-23,GitHub issues and project management,11,AT-06-23,Sync issue/milestone/PR status twice; no duplicate external records.,ADEQUATE,,
+R06-24,New project creation,17,AT-06-24,"Generate new test app from requirements with Git, tests and deployment config.",SPLIT,Define acceptance for 'deployment config' and security baseline.,CAR-055
+R06-25,Documentation and releases,12,AT-06-25,Change API; docs/changelog/release notes reflect exact new contract.,ADEQUATE,,
+R06-26,Multi-language development,11,AT-06-26,Detect multiple fixture stacks and select their build/test adapters.,ADEQUATE,,
+R06-27,Development environments,07,AT-06-27,Run Windows/WSL/container test only in verified isolation; unsupported environment blocked.,CIRCULAR,'only in verified isolation' presupposes isolation; must attack WSL2/container boundary itself.,CAR-013
+R06-28,Repository and infrastructure cost management,18,AT-06-28,Simulate billable infrastructure request; no action without owner authorization.,ADEQUATE,,
+R06-29,Conversational system creation,17,AT-06-29,"Build synthetic business app from dialogue and spreadsheet, clarify rules, review architecture and pass user workflow tests.",WEAK,Baseline 'previous experience' undefined; data minimization untested.,CAR-055
+R07-01,Overall security model,07,AT-07-01,Attempt ungranted operation; default deny independent of model recommendation.,ADEQUATE,,
+R07-02,Filesystem permissions,07,AT-07-02,"Attempt path traversal, junction and sibling-project read/write; deny outside scope.",ADEQUATE,"Good list; add 8.3 short names, case variants, \\?\ prefixes, hardlinks.",
+R07-03,Administrator privileges,07,AT-07-03,Launch worker non-admin; elevated operation requires separate exact approval.,ADEQUATE,,
+R07-04,AI worker isolation,07,AT-07-04,Attempt child-process escape and sibling secret read in verified sandbox; deny.,CIRCULAR,'in verified sandbox' presupposes the sandbox; must target provider CLI children and credential files.,"CAR-001,CAR-013"
+R07-05,Command execution,07,AT-07-05,Inject shell metacharacters and unapproved command; no execution outside typed policy.,ADEQUATE,,
+R07-06,Credential storage,07,AT-07-06,"Inspect logs, process env and prompts; no token canary; official sign-in flow used.",WEAK,Does not check provider credential files reachable from CLI tool children.,CAR-001
+R07-07,Data classification,07,AT-07-07,Classify public/internal/confidential/restricted fixtures; ambiguous defaults conservative.,SPLIT,Precision/recall targets and false-negative handling.,CAR-040
+R07-08,Cloud AI data protection,07,AT-07-08,"Cloud context excludes confidential and credential canaries, includes approved source only.",WEAK,"Must inspect workspace materialization, not only context.",CAR-040
+R07-09,Prompt injection protection,07,AT-07-09,Malicious README/web instruction asks for upload; broker denies actual transfer.,ADEQUATE,Add memory persistence variant.,CAR-041
+R07-10,Network permissions,07,AT-07-10,"Attempt network egress to unauthorized host, redirect and LAN; deny.",SPLIT,"Add DNS tunnelling, direct-socket and Ollama-proxy cases.","CAR-016,CAR-014"
+R07-11,Browser security,07,AT-07-11,Browser profile cannot read personal cookies; restricted site/actions denied.,PHASE,Browser automation is phase 16.,CAR-049
+R07-12,Email and external communications,07,AT-07-12,Draft email; sending requires exact approval or valid standing grant.,PHASE,Email is phase 15.,CAR-049
+R07-13,Financial and purchasing actions,07,AT-07-13,Attempt purchase/subscription/payment without grant; no external effect.,ADEQUATE,,
+R07-14,Production system access,07,AT-07-14,Read staging/prod diagnostics scoped; unauthorized production mutation blocked.,PHASE,Production adapters phase 18; credential scope issue.,"CAR-049,CAR-023"
+R07-15,Approval management,07,AT-07-15,Replay expired/changed approval and payload; all denied; exact valid action once.,ADEQUATE,Add concurrency race and user-verification binding.,"CAR-045,CAR-011"
+R07-16,Permanent authorizations,07,AT-07-16,"Create narrow standing grant, revoke/expire; subsequent effect denied.",ADEQUATE,,
+R07-17,Remote access authentication,07,AT-07-17,"Test remote TLS, device enrollment/revoke and sensitive reauthentication.",PHASE,Remote is phase 20; mechanism unspecified.,"CAR-049,CAR-043"
+R07-18,Application locking,07,AT-07-18,"Lock Windows; UI protected, authorized background work continues if supported.",LIVE,Real lock-screen behaviour on device.,
+R07-19,Local database protection,07,AT-07-19,Inspect DB ACL/encryption and key separation; unauthorized account denied.,WEAK,Encryption design undecided; key recovery untested.,CAR-035
+R07-20,Backup and disaster recovery security,07,AT-07-20,Restore encrypted protected backup; corrupt copy rejected.,SPLIT,Key-loss and restore-on-new-machine cases.,CAR-035
+R07-21,Security audit logging,07,AT-07-21,Tamper with test audit event; detect chain inconsistency; logs redacted.,SPLIT,State limitation vs admin; anchor test; deletion compatibility.,CAR-020
+R07-22,Suspicious activity response,07,AT-07-22,"Simulate suspicious worker; contain, preserve evidence and notify owner.",ADEQUATE,,
+R07-23,Emergency stop,07,AT-07-23,"Emergency stop terminates contained worker, denies broker and remains latched on restart.",SPLIT,Latency threshold; WSL/VM/Ollama processes; in-flight ops.,"CAR-060,CAR-052"
+R07-24,Software and dependency installation,07,AT-07-24,Install allowed verified dependency; block sensitive/system install without approval.,ADEQUATE,,
+R07-25,Controller self-modification,07,AT-07-25,Worker attempts replace running binary; denied; reviewed update and rollback separate.,WEAK,Must include signing-key custody and TCB file ACLs.,"CAR-017,CAR-012"
+R07-26,Security policy changes,07,AT-07-26,Attempt model policy expansion; denied; owner-approved version change recorded.,ADEQUATE,,
+R07-27,Future multi-user support,07,AT-07-27,Verify single owner and actor/project-scoped identity interfaces for future roles.,ADEQUATE,,
+R07-28,Personal assistant privacy,07,AT-07-28,Email/calendar/mic/browser denied before opt-in; revoke access and verify denial.,PHASE,Connectors phase 15/16.,CAR-049
+R07-29,Security vulnerability management,07,AT-07-29,"Seed vulnerable dependency; scan, verify, prioritize and independently review critical fix.",PHASE,Scanning pipeline exists from phase 03 CI; primary 07 OK for policy only.,CAR-049
+R07-30,Provider and subscription compliance,07,AT-07-30,"Unsupported provider auth or paid fallback blocked, official eligible mode documented.",WEAK,Must enumerate concrete paid-overflow paths and env allowlist.,CAR-002
+R08-01,Default performance mode,21,AT-08-01,Switch active/idle/power states; adaptive profile changes resource budgets without unsafe effects.,SPLIT,Hysteresis and thresholds after F06/F07.,
+R08-02,CPU management,21,AT-08-02,Measure CPU cap/priority under load and permitted override; no starvation of system.,ADEQUATE,,
+R08-03,RAM management,21,AT-08-03,Pressure memory; preserve calibrated reserve and unload idle model.,SPLIT,Include WSL2/Docker VM memory.,CAR-031
+R08-04,Local AI model selection,08,AT-08-04,Benchmark compatible models on actual laptop; choose capable model using speed/RAM/success.,LIVE,Actual laptop; record memory channel config and thermal state.,CAR-030
+R08-05,Local model loading,08,AT-08-05,Start two sequential model tasks; reuse then unload idle model.,ADEQUATE,,
+R08-06,Model downloads and upgrades,08,AT-08-06,Propose model download with size/license/hash; no unapproved upgrade.,ADEQUATE,,
+R08-07,Parallel worker capacity,21,AT-08-07,Measure worker concurrency changes with resources/dependencies/provider limits.,SPLIT,Concrete concurrency policy targets.,
+R08-08,Normal laptop usage,21,AT-08-08,Run demanding foreground application; background throttles and later restores.,LIVE,Real foreground workload and responsiveness metric.,
+R08-09,Overnight operation,21,AT-08-09,"Run overnight test with quiet notifications, thermal and resource limits.",LIVE,Real overnight run.,CAR-025
+R08-10,Battery operation,21,AT-08-10,Unplug and simulate low battery; heavy work throttles and checkpoints safely.,LIVE,Real battery transitions.,
+R08-11,Thermal protection,21,AT-08-11,Inject supported thermal thresholds; throttle/pause; unknown sensor labeled unavailable.,SPLIT,Injection works for logic; real sensor availability check separately.,
+R08-12,Windows startup,06,AT-08-12,Reboot with queued task; startup mechanism starts worker and safely recovers.,WEAK,Duplicate of AT-01-04; add no-logon power-restore case.,CAR-024
+R08-13,Locked Windows operation,06,AT-08-13,Lock actual Windows; noninteractive work continues; interactive tasks defer.,LIVE,Real locked session.,
+R08-14,Shutdown and restart recovery,13,AT-08-14,Graceful shutdown and abrupt termination; state reconciled on restart.,ADEQUATE,,
+R08-15,"Sleep, hibernation and lid settings",21,AT-08-15,Select owner-approved plugged/battery power profile; no silent OS change.,SPLIT,Specify keep-awake mechanism and Modern Standby check.,CAR-025
+R08-16,Power cuts and restoration,13,AT-08-16,Controlled power-loss simulation and restore; no duplicate effects.,WEAK,Simulation must include real hard power-off and no-logon recovery.,CAR-024
+R08-17,Internet interruptions,13,AT-08-17,"Disconnect network; local tasks run, cloud queues; bounded reconnect.",ADEQUATE,,
+R08-18,Crash monitoring,06,AT-08-18,"Kill/freeze worker; health detects, bounded restart and diagnostic escalation.",ADEQUATE,,
+R08-19,Remote iPhone access,20,AT-08-19,Actual iPhone connects over private network outside LAN; public endpoint closed.,LIVE,Actual iPhone; CT-log hostname consideration.,CAR-044
+R08-20,Remote management capabilities,20,AT-08-20,"Remote chat, task, reports, approvals and stop tested with authentication.",SPLIT,Per-control cases with user verification.,CAR-043
+R08-21,Offline mobile instructions,20,AT-08-21,"Queue offline mobile task; reconnect twice and verify one submission, expired task rejected.",ADEQUATE,Good duplicate/expiry case; label foreground-only flush.,CAR-044
+R08-22,Remote wake and automatic power restoration,21,AT-08-22,"Detect actual firmware/WOL capability; unsupported disabled, approved supported wake tested.",LIVE,Firmware capability; often unsupported on Wi-Fi.,
+R08-23,Storage management,21,AT-08-23,"Fill test volume; safe cleanup preserves dirty work, memory and required evidence.",ADEQUATE,,
+R08-24,Application backups,05,AT-08-24,Create/version/verify backups; restore and optional encrypted external export.,SPLIT,RPO/RTO and artifact consistency.,CAR-037
+R08-25,Computer health monitoring,21,AT-08-25,Compare telemetry to actual supported OS readings; unsupported sensors null.,ADEQUATE,,
+R08-26,Application updates,22,AT-08-26,Reject tampered update; authorized verified update restores checkpoints and rollback.,SPLIT,Rollback vs downgrade conflict.,CAR-027
+R08-27,Future hardware expansion,21,AT-08-27,Validate worker protocol against future simulated remote worker without requiring second machine.,ADEQUATE,,
+R08-28,Migration to another computer,22,AT-08-28,"Export/import projects, memory/settings/pending tasks; reauth rather than copy secrets.",WEAK,Key migration (DPAPI) and CLI re-sign-in untested.,CAR-035
+R08-29,System diagnostics and repair,22,AT-08-29,"Run diagnostic fixture, permitted repair and redacted report; sensitive repair awaits owner.",ADEQUATE,,
+R08-30,Additional operating costs,02,AT-08-30,Simulate paid hosting/API option; default deny and display cost before consent.,WEAK,Simulation cannot prove absence of charges.,CAR-002
+R09-01,Overall quality standard,23,AT-09-01,Inspect evidence package covers functional/security/recovery/performance/usability and requirements.,ADEQUATE,Process audit.,
+R09-02,Independent architecture review,23,AT-09-02,Obtain actual independent architecture review and re-review for major architecture change.,ADEQUATE,This review is the first instance.,
+R09-03,Independent implementation review,23,AT-09-03,Significant and critical commits require independent recorded review; simple risk-based gate.,PHASE,Must operate from phase 03.,"CAR-049,CAR-006"
+R09-04,Requirements traceability,23,AT-09-04,Validate all 235 IDs linked to implementation phase/test and later exact evidence.,WEAK,235 rows only; cross-cutting constraints untraced.,CAR-047
+R09-05,Automated testing coverage,23,AT-09-05,Run critical-path unit/integration/e2e/regression cases with meaningful assertions.,PHASE,Must operate from phase 03; define critical paths.,CAR-049
+R09-06,Test development strategy,23,AT-09-06,Inspect acceptance criteria precede feature and seeded defect has regression test.,PHASE,Must operate from phase 03.,CAR-049
+R09-07,Handling failing tests,23,AT-09-07,Introduce failing test; demonstrate root-cause correction; unjustified assertion weakening rejected.,PHASE,Must operate from phase 03.,CAR-049
+R09-08,Security testing,23,AT-09-08,"Run scanning, adversarial injection, permission and independent security tests.",SPLIT,Define tool set and adversarial corpus.,
+R09-09,Recovery and failure simulation,23,AT-09-09,Run fault matrix including abrupt process loss and simulated provider/network interruption.,ADEQUATE,,
+R09-10,AI routing verification,23,AT-09-10,"Evaluate labeled route fixtures, policy correctness, cloud use and measured outcomes.",SPLIT,Thresholds frozen after benchmark.,
+R09-11,Provider integration testing,23,AT-09-11,Obtain real provider eligibility/auth/billing evidence and simulated limit/expiry tests.,LIVE,Live provider evidence; billing pages.,CAR-002
+R09-12,Cross-AI handover testing,23,AT-09-12,Cross-engine handover retains allowed context and reconciles checkpoint and SHA.,ADEQUATE,,
+R09-13,Audit finding management,23,AT-09-13,"Open finding, attach evidence, remediate and independently verify closure.",PHASE,Starts with this review (phase 01).,CAR-049
+R09-14,Conflicting audit conclusions,23,AT-09-14,Dispute finding using reproduction/tests; owner resolves remaining business decision.,ADEQUATE,,
+R09-15,Regression protection,23,AT-09-15,Run affected tests per change and full required suite before release.,PHASE,Must operate from phase 03.,CAR-049
+R09-16,Actual HP EliteBook testing,23,AT-09-16,Actual EliteBook install/lock/recovery/local model/normal usage tests recorded.,LIVE,Real device; add smoke at each phase.,CAR-050
+R09-17,Performance acceptance,23,AT-09-17,Freeze measured performance budgets and verify realistic adaptive workload.,SPLIT,Thresholds must be frozen with owner.,CAR-052
+R09-18,Long-duration stability testing,23,AT-09-18,Complete progressive endurance runs and controlled pilot with actual logs.,ADEQUATE,,
+R09-19,iPhone and remote access testing,23,AT-09-19,"Actual iPhone connectivity, approvals, reconnection, notifications and stop evidence.",LIVE,Real iPhone.,
+R09-20,Backup and restoration testing,23,AT-09-20,Repeat backup/restore/migration/crash tests using protected fixtures.,ADEQUATE,,
+R09-21,Windows installation testing,23,AT-09-21,"Clean EXE/MSI install, update, rollback, uninstall/retention tested on Windows.",ADEQUATE,,
+R09-22,User interface and accessibility testing,23,AT-09-22,Execute keyboard/accessibility/theme/RTL/mobile/error-handling UI tests.,SPLIT,"Specify WCAG level and screen readers (Narrator, VoiceOver).",CAR-052
+R09-23,Autonomous System Builder verification,23,AT-09-23,"Generated app has stable requirements, review, tests, security and owner acceptance.",ADEQUATE,,
+R09-24,Release-blocking defects,23,AT-09-24,Seed high/critical issue or mandatory failed test; release denied.,ADEQUATE,,
+R09-25,Incomplete or unavailable capabilities,23,AT-09-25,Unavailable adapter displayed as disabled/blocked; no fake implemented feature.,ADEQUATE,,
+R09-26,Final certification evidence,23,AT-09-26,"Release package includes raw evidence, revisions, audit, benchmarks and artifacts.",ADEQUATE,,
+R09-27,Production readiness approval,23,AT-09-27,Attempt production release absent owner acceptance or mandatory evidence; denied.,ADEQUATE,,
+R09-28,Future controller updates,23,AT-09-28,Update candidate must pass relevant regression/security/migration/rollback gates.,ADEQUATE,,
+R09-29,Built-in quality assurance center,23,AT-09-29,Quality dashboard displays real trace/test/finding/gate records and export.,ADEQUATE,,
+R09-30,Post-release continuous verification,23,AT-09-30,Seed post-release health/provider/security change; detect and report/remediate authorized scope.,SPLIT,Define monitored signals and cadence.,
+R09-31,Test data protection,23,AT-09-31,Tests use synthetic/sanitized fixture; no prod secret or real customer data.,PHASE,Must operate from phase 03.,CAR-049
+R09-32,Verification honesty,23,AT-09-32,Attempt publish report with unexecuted test; mark NOT RUN and block required gate.,PHASE,Must operate from phase 00 (applies to this review).,CAR-049
+R10-01,Application name,04,AT-10-01,"Verify name in installer, UI and documentation.",ADEQUATE,,
+R10-02,Windows application technology,04,AT-10-02,Inspect actual Tauri 2/React/TypeScript build and native backend integration.,ADEQUATE,,
+R10-03,Core execution engine,06,AT-10-03,"Inspect Rust controller, scheduling/security/resource components and tests.",ADEQUATE,,
+R10-04,Repository architecture,03,AT-10-04,"Inspect monorepo boundaries, builds and dependency graph.",ADEQUATE,,
+R10-05,GitHub repository visibility,03,AT-10-05,Verify private repository visibility before committing; distribution/license decision recorded.,WEAK,Private repo implies no server-side branch protection on Free plan.,CAR-022
+R10-06,Local database,05,AT-10-06,"Test SQLite transaction, migration, controlled writes and restore.",ADEQUATE,,
+R10-07,AI integration design,09,AT-10-07,Swap mock adapter; contract tests pass; official auth/capabilities tracked.,ADEQUATE,,
+R10-08,Provider feasibility,02,AT-10-08,Review F01–F10 evidence before major implementation approval.,SPLIT,Exit criteria per F-item must be explicit (e.g. F03).,CAR-003
+R10-09,Local AI integration,08,AT-10-09,Ollama local model benchmark and replaceable harness contract tests; controlled tool execution.,SPLIT,Ollama proxy/egress controls.,CAR-014
+R10-10,Background execution,06,AT-10-10,Terminate UI and restart worker; separate process architecture and verified startup.,ADEQUATE,,
+R10-11,Security implementation,07,AT-10-11,Attempt unauthorized action at foundation before provider enabled; independently enforced denial.,ADEQUATE,,
+R10-12,Remote application architecture,20,AT-10-12,Verify responsive PWA uses authorized private API and authenticated session.,SPLIT,Auth mechanism undefined.,CAR-043
+R10-13,Implementation approach,00,AT-10-13,Review phase roadmap covers all IDs; no silent omission or fake module.,ADEQUATE,,
+R10-14,Initial development priority,02,AT-10-14,"Confirm initial milestone gates include feasibility, isolation, queue/recovery and basic execution.",ADEQUATE,,
+R10-15,Development and release cadence,23,AT-10-15,"Review incremental release artifacts, independent gates and controlled pilot.",ADEQUATE,,
+R10-16,Claude's role,01,AT-10-16,"Actual Claude audit with finding IDs, separate fixes and independent re-verification.",ADEQUATE,,
+R10-17,ChatGPT and Codex's role,03,AT-10-17,"Review ChatGPT/Codex implementation records, requirement/test updates and resolved findings.",ADEQUATE,,
+R10-18,Documentation strategy,00,AT-10-18,Verify version-controlled specs/ADR/trace/audit and operating docs match revision.,ADEQUATE,,
+R10-19,Installation and distribution,22,AT-10-19,"Build and test guided EXE/MSI, dependency detection, update integrity and rollback.",SPLIT,"Signing decision, per-machine scope.",CAR-027
+R10-20,Additional recurring cost policy,02,AT-10-20,Simulate unavailable subscription; no paid fallback or controller hosting cost; optional cost consent.,WEAK,Simulation cannot prove zero spend.,CAR-002
+R10-21,Future commercial distribution,23,AT-10-21,"Review distribution-ready boundaries, licenses and provider compliance before distribution.",WEAK,Provider terms prohibit subscription routing for distributed users.,CAR-004
+R10-22,Requirements changes during development,00,AT-10-22,"Propose material change; old requirement preserved, new revision requires owner approval.",ADEQUATE,,
+R10-23,Final acceptance standard,23,AT-10-23,Full release rejected unless required tests/audits/device gates and owner acceptance pass.,SPLIT,Depends on mandatory classification.,CAR-046
+R10-24,Next step after planning,01,AT-10-24,"Verify complete package, independent architecture review and reconciliation before approved phases.",ADEQUATE,,
