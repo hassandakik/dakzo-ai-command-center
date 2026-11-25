@@ -370,6 +370,107 @@ static bool lifecycle(const S&exe,const S&root,PSID sid,const S&sidstr){
         cpu_case(exe,root,sid,sidstr)&&wall_case(exe,root,sid,sidstr)&&crash_case(exe,root,sid,sidstr);
 }
 
+
+// Phase 6C: separate host-side watchdog and one-way inherited stop pipe.
+// Fixed lab budgets, not a hard real-time guarantee or a production broker.
+static constexpr DWORD WatchCpuKilled=0xDA030001u, WatchWallKilled=0xDA030002u;
+static constexpr DWORD StopKilled=0xDA030003u, DisconnectKilled=0xDA030004u;
+static constexpr LONGLONG BackupCpuTicks=50000000LL;
+static constexpr ULONGLONG WatchCpuMaxTicks=15000000ULL;
+static bool user_ticks(HANDLE process,ULONGLONG& value){
+ FILETIME created={},ended={},kernel={},user={};
+ if(!GetProcessTimes(process,&created,&ended,&kernel,&user))return false;
+ ULARGE_INTEGER ticks={};ticks.LowPart=user.dwLowDateTime;ticks.HighPart=user.dwHighDateTime;
+ value=ticks.QuadPart;return true;
+}
+static bool empty_job(HANDLE job){
+ const ULONGLONG start=GetTickCount64();
+ do{
+  JOBOBJECT_BASIC_ACCOUNTING_INFORMATION a={};
+  if(!QueryInformationJobObject(job,JobObjectBasicAccountingInformation,&a,sizeof(a),nullptr))return false;
+  if(a.ActiveProcesses==0)return a.TotalProcesses==1;
+  Sleep(10);
+ }while(GetTickCount64()-start<1000);
+ return false;
+}
+static bool kill_verified(H&job,H&process,DWORD reason){
+ return TerminateJobObject(job.v,reason)&&exit_code(process.v,reason,1000)&&empty_job(job.v);
+}
+static bool watchdog_case(const S&exe,const S&root,PSID sid,const S&sidstr,bool cpu){
+ H job,process,thread;
+ bool ready=lab_job(job,64*MiB,BackupCpuTicks,true)&&lab_start(exe,root,cpu?L"cpu":L"hold",sidstr,sid,job,process,thread);
+ bool ok=false;ULONGLONG ticks=0,elapsed=0;
+ if(ready&&ResumeThread(thread.v)==1){
+  const ULONGLONG start=GetTickCount64();
+  for(;;){
+   DWORD wait=WaitForSingleObject(process.v,20);
+   if(wait!=WAIT_TIMEOUT||!user_ticks(process.v,ticks))break;
+   elapsed=GetTickCount64()-start;
+   if(cpu&&ticks>=static_cast<ULONGLONG>(CpuTicks)){
+    ok=kill_verified(job,process,WatchCpuKilled)&&user_ticks(process.v,ticks)&&
+       ticks>=static_cast<ULONGLONG>(CpuTicks)&&ticks<=WatchCpuMaxTicks;
+    break;
+   }
+   if(!cpu&&elapsed>=1000){
+    ok=kill_verified(job,process,WatchWallKilled);
+    elapsed=GetTickCount64()-start;
+    ok=ok&&elapsed<=2000;
+    break;
+   }
+   if(elapsed>=10000||(!cpu&&ticks>=static_cast<ULONGLONG>(CpuTicks)))break;
+  }
+ }
+ bool exited=cleanup_lab(job,process)&&process.v;
+ if(cpu)printf("watchdog_cpu_user_100ns=%llu\n",static_cast<unsigned long long>(ticks));
+ else printf("watchdog_wall_elapsed_ms=%llu\n",static_cast<unsigned long long>(elapsed));
+ printf("%s=%d\n",cpu?"watchdog_cpu_pass":"watchdog_wall_pass",ok&&exited);
+ return ok&&exited;
+}
+enum class Control { Idle, Stop, Disconnect, Invalid };
+static Control read_control(HANDLE pipe){
+ DWORD available=0;
+ if(!PeekNamedPipe(pipe,nullptr,0,nullptr,&available,nullptr)){
+  DWORD err=GetLastError();
+  return (err==ERROR_BROKEN_PIPE||err==ERROR_PIPE_NOT_CONNECTED||err==ERROR_NO_DATA)?Control::Disconnect:Control::Invalid;
+ }
+ if(available==0)return Control::Idle;
+ if(available!=1)return Control::Invalid;
+ char value=0;DWORD read=0;
+ if(!ReadFile(pipe,&value,1,&read,nullptr)||read!=1||value!='S')return Control::Invalid;
+ return Control::Stop;
+}
+static bool control_case(const S&exe,const S&root,PSID sid,const S&sidstr,bool disconnect){
+ // Never launch when the supervisor's dedicated pipe is absent or pre-stopped.
+ HANDLE pipe=GetStdHandle(STD_INPUT_HANDLE);
+ if(!pipe||pipe==INVALID_HANDLE_VALUE||GetFileType(pipe)!=FILE_TYPE_PIPE||read_control(pipe)!=Control::Idle)return false;
+ H job,process,thread;
+ bool ready=lab_job(job,64*MiB,BackupCpuTicks,true)&&lab_start(exe,root,L"hold",sidstr,sid,job,process,thread);
+ bool alive=ready&&ResumeThread(thread.v)==1&&WaitForSingleObject(process.v,100)==WAIT_TIMEOUT;
+ printf("control_worker_alive=%d\n",alive);fflush(stdout);
+ bool signaled=false,confirmed=false;Control reason=Control::Invalid;
+ if(alive){
+  const ULONGLONG start=GetTickCount64();
+  for(;;){
+   // Independent of the Rust controller's normal request channel.
+   reason=read_control(pipe);
+   if(reason!=Control::Idle){
+    signaled=reason==(disconnect?Control::Disconnect:Control::Stop);
+    DWORD code=reason==Control::Stop?StopKilled:reason==Control::Disconnect?DisconnectKilled:CleanupKilled;
+    confirmed=kill_verified(job,process,code);
+    break;
+   }
+   ULONGLONG ticks=0;
+   if(GetTickCount64()-start>=10000||!user_ticks(process.v,ticks)||ticks>=static_cast<ULONGLONG>(CpuTicks)||
+      WaitForSingleObject(process.v,20)!=WAIT_TIMEOUT)break;
+  }
+ }
+ bool exited=cleanup_lab(job,process)&&process.v;
+ printf("%s=%d\n",disconnect?"control_disconnect_received":"control_stop_received",signaled);
+ printf("control_worker_exited=%d\n",confirmed&&exited);
+ printf("control_job_empty=%d\n",confirmed&&exited);fflush(stdout);
+ return alive&&signaled&&confirmed&&exited;
+}
+
 int wmain(int argc,wchar_t**argv){
  if(argc==4&&(S(argv[1])==L"count"||S(argv[1])==L"hold"))
    return static_cast<int>(worker(argv[2],argv[3],S(argv[1])==L"hold"));
@@ -377,13 +478,16 @@ int wmain(int argc,wchar_t**argv){
    return static_cast<int>(resource_worker(argv[3],argv[1]));
  if(argc==4&&S(argv[1])==L"crash-host")return static_cast<int>(crash_host(argv[2],argv[3]));
  bool extended=argc==4&&S(argv[3])==L"--lifecycle";
- if(argc!=3&&!extended)return 2;
+ bool watchdog=argc==4&&S(argv[3])==L"--watchdog-lab";
+ bool stop=argc==4&&S(argv[3])==L"--stop-lab";
+ bool disconnect=argc==4&&S(argv[3])==L"--disconnect-lab";
+ if(argc!=3&&!extended&&!watchdog&&!stop&&!disconnect)return 2;
  S root=argv[1],name=argv[2],exe=root+L"\\worker-probe.exe";
  if(name.rfind(L"DakzoWorkerLab.",0)!=0||count(root)!=3)return 3;
  PSID sid=nullptr;
  HRESULT hr=CreateAppContainerProfile(name.c_str(),name.c_str(),L"Dakzo synthetic worker lab",nullptr,0,&sid);
  if(FAILED(hr)){printf("profile_error=0x%08lX\n",static_cast<unsigned long>(hr));return 4;}
- LPWSTR st=nullptr;bool counted=false,killed=false,lifecycleOk=false;
+ LPWSTR st=nullptr;bool counted=false,killed=false,lifecycleOk=false,stopLabOk=false;
  DWORD rights=FILE_GENERIC_READ|FILE_GENERIC_EXECUTE;
  bool allowed=ConvertSidToStringSidW(sid,&st)&&grant(root,sid,rights)&&grant(exe,sid,rights)&&grant(root+L"\\workspace",sid,rights);
  for(const wchar_t* f:{L"alpha.txt",L"beta.txt",L"gamma.txt"}){
@@ -391,11 +495,14 @@ int wmain(int argc,wchar_t**argv){
  }
  if(allowed){
   if(extended)lifecycleOk=lifecycle(exe,root,sid,st);
+  else if(watchdog)stopLabOk=watchdog_case(exe,root,sid,st,true)&&watchdog_case(exe,root,sid,st,false);
+  else if(stop||disconnect)stopLabOk=control_case(exe,root,sid,st,disconnect);
   else{counted=run(exe,root,sid,st,false);if(counted)killed=run(exe,root,sid,st,true);}
  }
  if(st)LocalFree(st);FreeSid(sid);
  hr=DeleteAppContainerProfile(name.c_str());
  printf("profile_cleanup=0x%08lX\n",static_cast<unsigned long>(hr));
- bool ok=(extended?lifecycleOk:(counted&&killed))&&SUCCEEDED(hr);
- printf(extended?"lifecycle_pass=%d\n":"native_pass=%d\n",ok);return ok?0:5;
+ bool stopMode=watchdog||stop||disconnect;
+ bool ok=(stopMode?stopLabOk:extended?lifecycleOk:(counted&&killed))&&SUCCEEDED(hr);
+ printf(stopMode?"stop_lab_pass=%d\n":extended?"lifecycle_pass=%d\n":"native_pass=%d\n",ok);return ok?0:5;
 }

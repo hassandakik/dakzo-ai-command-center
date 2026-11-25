@@ -284,6 +284,269 @@ mod runner {
   println!("integration_task_id={id}\nintegration_state=COMPLETED\nintegration_count=3\nintegration_evidence_verified=1");
   Ok(())
  }
+
+ // Phase 6C: validate fixed stop-lab reports independently of Windows spawning.
+ fn number_line(line:&str,prefix:&str)->Option<u64>{
+  let s=line.strip_prefix(prefix)?;
+  if s.is_empty()||!s.bytes().all(|b|b.is_ascii_digit())||(s.len()>1&&s.starts_with('0')){return None}
+  s.parse().ok()
+ }
+ fn watchdog_valid(lines:&[String])->bool{
+  lines.len()==6&&number_line(&lines[0],"watchdog_cpu_user_100ns=").is_some_and(|n|(10_000_000..=15_000_000).contains(&n))&&
+  lines[1]=="watchdog_cpu_pass=1"&&number_line(&lines[2],"watchdog_wall_elapsed_ms=").is_some_and(|n|(1000..=2000).contains(&n))&&
+  lines[3]=="watchdog_wall_pass=1"&&lines[4]=="profile_cleanup=0x00000000"&&lines[5]=="stop_lab_pass=1"
+ }
+ fn control_valid(lines:&[String],disconnect:bool)->bool{
+  let reason=if disconnect{"control_disconnect_received=1"}else{"control_stop_received=1"};
+  lines.iter().map(String::as_str).eq(["control_worker_alive=1",reason,"control_worker_exited=1","control_job_empty=1","profile_cleanup=0x00000000","stop_lab_pass=1"])
+ }
+ fn stop_state(db:&Connection,id:&str,generation:i64)->rusqlite::Result<()>{
+  let s=supervisor::status(db)?;
+  let row:(String,String,i64,String,i64)=db.query_row("SELECT t.state,o.state,l.active,a.outcome,t.state_version
+     FROM tasks t JOIN operations o ON o.project_id=t.project_id AND o.task_id=t.id
+     JOIN leases l ON l.project_id=t.project_id AND l.task_id=t.id
+     JOIN task_attempts a ON a.project_id=t.project_id AND a.task_id=t.id
+     WHERE t.project_id=?1 AND t.id=?2",params![PROJECT,id],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?,r.get(4)?)))?;
+  let task_count:i64=db.query_row("SELECT count(*) FROM tasks",[],|r|r.get(0))?;
+  let stop_events:i64=db.query_row("SELECT count(*) FROM events WHERE event_type='EMERGENCY_STOP'",[],|r|r.get(0))?;
+  if !s.stop_latched||s.dispatch_allowed||s.stop_generation!=generation||s.active_leases!=0||
+      s.unresolved_operations!=1||row.0!="RECOVERING"||row.1!="UNKNOWN"||row.2!=0||row.3!="UNKNOWN"||row.4!=4||
+      task_count!=1||stop_events!=1{return Err(rusqlite::Error::InvalidQuery)}
+  Ok(())
+ }
+ #[test]fn stop_lab_rejects_forged_or_out_of_range_watchdog_output(){
+  let mut lines=["watchdog_cpu_user_100ns=11000000","watchdog_cpu_pass=1","watchdog_wall_elapsed_ms=1015","watchdog_wall_pass=1","profile_cleanup=0x00000000","stop_lab_pass=1"].map(str::to_owned).to_vec();
+  assert!(watchdog_valid(&lines));lines[0]="watchdog_cpu_user_100ns=30000000".into();assert!(!watchdog_valid(&lines));
+  lines[0]="watchdog_cpu_user_100ns=11000000".into();lines[2]="watchdog_wall_elapsed_ms=2001".into();assert!(!watchdog_valid(&lines));
+  lines[2]="watchdog_wall_elapsed_ms=1015".into();lines.push("stop_lab_pass=1".into());assert!(!watchdog_valid(&lines));
+ }
+ #[test]fn stop_lab_requires_exact_reason_and_process_confirmation(){
+  let mut lines=["control_worker_alive=1","control_stop_received=1","control_worker_exited=1","control_job_empty=1","profile_cleanup=0x00000000","stop_lab_pass=1"].map(str::to_owned).to_vec();
+  assert!(control_valid(&lines,false));assert!(!control_valid(&lines,true));
+  lines[1]="control_disconnect_received=1".into();assert!(control_valid(&lines,true));
+  lines[3]="control_job_empty=0".into();assert!(!control_valid(&lines,true));
+ }
+ #[test]fn stop_lab_rejects_new_and_stale_work_after_stop(){
+  let mut db=Connection::open_in_memory().unwrap();init(&mut db).unwrap();
+  let id=Uuid::new_v4().to_string();let f=prepare(&mut db,&id).unwrap();sent(&mut db,&f).unwrap();
+  let generation=supervisor::emergency_stop(&mut db).unwrap().stop_generation;
+  stop_state(&db,&id,generation).unwrap();
+  assert!(sent(&mut db,&f).is_err());assert!(prepare(&mut db,&Uuid::new_v4().to_string()).is_err());
+  init(&mut db).unwrap();supervisor::recover_startup(&mut db).unwrap();
+  stop_state(&db,&id,generation).unwrap();
+ }
+
+ #[cfg(windows)]
+ mod stop_lab{
+  use super::*;
+  use std::process::{Child,Command,Stdio,ExitStatus};
+  use std::os::windows::process::CommandExt;
+  const READY:&str="control_worker_alive=1";
+  const EMPTY:&str="control_job_empty=1";
+  const MAX_STOP_MS:u64=2000;
+  struct Host{child:Child,log:PathBuf}
+  impl Host{
+   fn start(root:&Path,profile:&str,mode:&str,log:PathBuf)->R<Self>{
+    let out=fs::OpenOptions::new().write(true).create_new(true).open(&log)?;
+    let systemroot=std::env::var_os("SystemRoot").ok_or_else(invalid)?;
+    let localappdata=std::env::var_os("LOCALAPPDATA").ok_or_else(invalid)?;
+    let child=Command::new(root.join("worker-probe.exe")).arg(root).arg(profile).arg(mode).current_dir(root)
+      .env_clear().env("SystemRoot",systemroot).env("LOCALAPPDATA",localappdata)
+      .stdin(Stdio::piped()).stdout(Stdio::from(out)).stderr(Stdio::null()).creation_flags(0x08000000).spawn()?;
+    Ok(Self{child,log})
+   }
+   fn lines(&self)->R<Vec<String>>{
+    let raw=bounded(&self.log,MAX_EVIDENCE)?;
+    Ok(std::str::from_utf8(&raw)?.lines().map(str::to_owned).collect())
+   }
+   fn await_line(&mut self,wanted:&str,deadline:Instant)->R<()>{
+    loop{
+     if Instant::now()>deadline{return Err("Native stop-lab signal deadline exceeded".into())}
+     if self.lines()?.iter().any(|s|s==wanted){return Ok(())}
+     if self.child.try_wait()?.is_some(){
+      // Host may have flushed the final marker between the first read and exit.
+      if Instant::now()<=deadline&&self.lines()?.iter().any(|s|s==wanted){return Ok(())}
+      return Err("Native host exited before required signal".into())
+     }
+     std::thread::sleep(Duration::from_millis(10));
+    }
+   }
+   fn send_stop(&mut self)->R<()>{
+    let input=self.child.stdin.as_mut().ok_or_else(invalid)?;
+    input.write_all(b"S")?;input.flush()?;Ok(())
+   }
+   fn disconnect(&mut self){self.child.stdin.take();}
+   fn wait(&mut self,deadline:Instant)->R<ExitStatus>{
+    loop{
+     if Instant::now()>deadline{return Err("Native host exit deadline exceeded".into())}
+     if let Some(status)=self.child.try_wait()?{return Ok(status)}
+     std::thread::sleep(Duration::from_millis(20));
+    }
+   }
+   fn checked_output(&mut self,deadline:Instant)->R<Vec<String>>{
+    let status=self.wait(deadline)?;
+    let lines=self.lines()?;
+    for line in &lines{println!("{line}")}
+    if !status.success(){return Err("Native host returned failure".into())}
+    Ok(lines)
+   }
+  }
+  impl Drop for Host{
+   fn drop(&mut self){
+    // Failure closes the independent stop pipe even if DB reconciliation fails.
+    self.disconnect();
+    let end=Instant::now()+Duration::from_secs(2);
+    if self.wait(end).is_err(){
+     let _=self.child.kill();
+     let _=self.wait(Instant::now()+Duration::from_secs(2));
+     // No termination claim on this path; the fixture/logs stay for review.
+    }
+   }
+  }
+
+  fn owner_inputs()->R<(PathBuf,String,String,String)>{
+   let root=PathBuf::from(std::env::var_os("DAKZO_LAB_ROOT").ok_or_else(invalid)?);
+   let profile=std::env::var("DAKZO_LAB_PROFILE")?;
+   plain(&root,true)?;
+   let name=root.file_name().and_then(|v|v.to_str()).ok_or_else(invalid)?;
+   let nonce=name.strip_prefix("DakzoWorkerLab-").ok_or_else(invalid)?;
+   if nonce.len()!=32||Uuid::parse_str(nonce).is_err()||profile!=format!("DakzoWorkerLab.{nonce}")||
+      fs::canonicalize(root.parent().ok_or_else(invalid)?)?!=fs::canonicalize(std::env::temp_dir())?{return Err(invalid().into())}
+   let commit=std::env::var("DAKZO_STOP_COMMIT")?;
+   let source=std::env::var("DAKZO_STOP_SOURCE_SHA256")?;
+   if commit.len()!=40||!commit.bytes().all(|b|b.is_ascii_digit()||(b'a'..=b'f').contains(&b))||!hash_ok(&source){return Err(invalid().into())}
+   Ok((root,profile,commit,source))
+  }
+
+  fn execute()->R<()>{
+   let (root,profile,commit,source)=owner_inputs()?;
+   let before=snapshot(&root)?;
+   let helper=sha(&bounded(&root.join("worker-probe.exe"),20*1024*1024)?);
+   let app=PathBuf::from(std::env::var_os("LOCALAPPDATA").ok_or_else(invalid)?).join("com.dakzo.foundationpreview");
+   plain(&app,true)?;
+   let lab=app.join("stop-lab");
+   if !lab.exists(){fs::create_dir(&lab)?}plain(&lab,true)?;
+   // Each explicit test is a new synthetic experiment, not a retry or a reset
+   // of a prior task. All prior DBs and unresolved records are retained.
+   let id=Uuid::new_v4().to_string();
+   let dir=lab.join(&id);fs::create_dir(&dir)?;plain(&dir,true)?;
+   println!("stop_lab_directory={}",dir.display());
+   let lock=lab.join("owner-test-lock.sqlite");
+   if lock.exists(){plain(&lock,false)?;}
+   let _guard=supervisor::acquire(&lock)?;
+
+   // First prove watchdog and loss-of-control-channel handling separately.
+   let watchdog_output={
+    let mut host=Host::start(&root,&profile,"--watchdog-lab",dir.join("watchdog.log"))?;
+    let lines=host.checked_output(Instant::now()+Duration::from_secs(20))?;
+    if !watchdog_valid(&lines){return Err("Watchdog evidence rejected".into())}lines
+   };
+   let disconnect_output={
+    let mut host=Host::start(&root,&profile,"--disconnect-lab",dir.join("disconnect.log"))?;
+    host.await_line(READY,Instant::now()+Duration::from_secs(5))?;
+    let start=Instant::now();
+    host.disconnect();host.await_line(EMPTY,start+Duration::from_millis(MAX_STOP_MS))?;
+    let lines=host.checked_output(Instant::now()+Duration::from_secs(5))?;
+    if !control_valid(&lines,true){return Err("Disconnect evidence rejected".into())}lines
+   };
+
+   let dbpath=dir.join("stop-test.sqlite");
+   let mut db=Connection::open(&dbpath)?;init(&mut db)?;
+   let mut stop_db=Connection::open(&dbpath)?;
+   stop_db.execute_batch("PRAGMA foreign_keys=ON; PRAGMA busy_timeout=250; PRAGMA synchronous=FULL;")?;
+   let f=prepare(&mut db,&id)?;
+   let result=(||->R<(Vec<String>,u64,i64)>{
+    sent(&mut db,&f)?;
+    let mut host=Host::start(&root,&profile,"--stop-lab",dir.join("stop.log"))?;
+    host.await_line(READY,Instant::now()+Duration::from_secs(5))?;
+    // The native host is waiting on a dedicated inherited control pipe, not
+    // the serial application request transport. Use the real stop transaction.
+    let start=Instant::now();
+    let persisted=supervisor::emergency_stop(&mut stop_db);
+    // Always signal even if SQLite reports an error. Never acknowledge a failed
+    // durable stop; dropping the host also closes the stop pipe on error.
+    let signaled=host.send_stop();
+    let status=persisted?;signaled?;
+    host.await_line(EMPTY,start+Duration::from_millis(MAX_STOP_MS))?;
+    let latency:u64=start.elapsed().as_millis().try_into()?;
+    if latency>MAX_STOP_MS{return Err("Stop latency exceeded lab target".into())}
+    let lines=host.checked_output(Instant::now()+Duration::from_secs(5))?;
+    if !control_valid(&lines,false){return Err("Stop evidence rejected".into())}
+    stop_state(&db,&id,status.stop_generation)?;
+    if sent(&mut db,&f).is_ok()||prepare(&mut db,&Uuid::new_v4().to_string()).is_ok(){return Err("Dispatch fence failed after stop".into())}
+    stop_state(&db,&id,status.stop_generation)?;
+    Ok((lines,latency,status.stop_generation))
+   })();
+   let (stop_output,latency,generation)=match result{
+    Ok(v)=>v,Err(e)=>{
+     if let Err(recovery)=supervisor::emergency_stop(&mut db){eprintln!("Stop-lab recovery failed: {recovery}")}
+     return Err(e)
+    }
+   };
+   drop(stop_db);drop(db);
+
+   // Reopen the SAME database. Never resolve the interrupted operation or replay.
+   let mut db=Connection::open(&dbpath)?;init(&mut db)?;supervisor::recover_startup(&mut db)?;
+   stop_state(&db,&id,generation)?;
+   if prepare(&mut db,&Uuid::new_v4().to_string()).is_ok(){return Err("Reopen allowed new work".into())}
+   let after=snapshot(&root)?;
+   if before!=after{return Err("Fixture integrity failed".into())}
+   // All native hosts have exited and each profile deletion was verified.
+   fs::remove_dir_all(&root)?;
+   if root.exists(){return Err("Fixture cleanup not confirmed".into())}
+
+   let report=serde_json::json!({
+    "schema":1,"scope":"owner-run synthetic supervisor/worker stop lab only",
+    "task_id":id,"commit":commit,"source_sha256":source,"helper_sha256":helper,
+    "fixture_before":before,"fixture_after":after,"fixture_cleanup":true,"profile_cleanup":true,
+    "watchdog_output":watchdog_output,"disconnect_output":disconnect_output,"stop_output":stop_output,
+    "stop_latency_ms":latency,"stop_latency_target_ms":MAX_STOP_MS,
+    "stop_generation":generation,"stop_latched":true,"active_leases":0,"unresolved_operations":1,
+    "task_state":"RECOVERING","operation_state":"UNKNOWN","new_and_stale_launch_denied":true,
+    "same_database_reopen_verified":true,"worker_termination_confirmed":true,
+    "application_dispatch_verified":false,"application_ui_stop_verified":false,"network_verified":false
+   });
+   let bytes=serde_json::to_vec_pretty(&report)?;
+   if bytes.len() as u64>MAX_EVIDENCE{return Err(invalid().into())}
+   let artifact=dir.join("stop-evidence.json");
+   let mut file=fs::OpenOptions::new().write(true).create_new(true).open(&artifact)?;
+   file.write_all(&bytes)?;file.sync_all()?;drop(file);
+   let digest=sha(&bytes);
+   {
+    let t=db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    stop_state(&t,&id,generation)?;
+    t.execute("INSERT INTO artifacts(project_id,id,sha256,relative_path,size_bytes,media_type,classification,created_utc)
+        VALUES(?1,?2,?3,'stop-evidence.json',?4,'application/json','SYNTHETIC',?5)",
+        params![PROJECT,id,digest,bytes.len() as i64,now(&t)?])?;
+    // The operation remains UNKNOWN. This event records termination evidence,
+    // not confirmation of the operation's external effects.
+    event(&t,&id,"STOP_LAB_TERMINATION_VERIFIED",serde_json::json!({
+      "evidence_sha256":digest,"stop_latency_ms":latency,"process_termination_confirmed":true,"test_only":true}))?;
+    t.commit()?;
+   }
+   drop(db);
+   let readback=Connection::open_with_flags(&dbpath,OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+   stop_state(&readback,&id,generation)?;
+   let (stored_hash,stored_size):(String,i64)=readback.query_row(
+    "SELECT sha256,size_bytes FROM artifacts WHERE project_id=?1 AND id=?2 AND relative_path='stop-evidence.json'",
+    params![PROJECT,id],|r|Ok((r.get(0)?,r.get(1)?)))?;
+   let raw=bounded(&artifact,MAX_EVIDENCE)?;
+   let (payload,payload_hash):(String,String)=readback.query_row(
+    "SELECT p.redacted_payload,e.payload_hash FROM events e JOIN event_payloads p ON p.sequence=e.sequence
+      WHERE e.project_id=?1 AND e.task_id=?2 AND e.event_type='STOP_LAB_TERMINATION_VERIFIED'",
+    params![PROJECT,id],|r|Ok((r.get(0)?,r.get(1)?)))?;
+   let decoded:serde_json::Value=serde_json::from_str(&payload)?;
+   if stored_hash!=digest||stored_size!=raw.len() as i64||sha(&raw)!=digest||raw!=bytes||
+     hash(&payload)!=payload_hash||decoded["evidence_sha256"].as_str()!=Some(digest.as_str())||
+     decoded["process_termination_confirmed"].as_bool()!=Some(true){return Err("Stop evidence readback failed".into())}
+   println!("stop_evidence={}\nstop_evidence_sha256={digest}\nstop_latency_ms={latency}\nstop_latched=1\nstop_task_state=RECOVERING\nstop_operation_state=UNKNOWN\nstop_evidence_verified=1",artifact.display());
+   Ok(())
+  }
+  #[test]
+  #[ignore="requires owner-run stop fixture preparation script"]
+  fn live_stop_pipeline(){execute().expect("Stop lab failed; preserve logs and fixture for review");}
+ }
+
  #[test]
  fn incomplete_intent_recovers_without_replay(){
   let mut db=Connection::open_in_memory().unwrap();init(&mut db).unwrap();

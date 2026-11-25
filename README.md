@@ -70,3 +70,18 @@ npm run build
 ```
 
 The integration script runs 21 ordinary Rust tests plus the separately invoked ignored native integration test. The final lab must report NATIVE_LIFECYCLE_PASSED_PENDING_REVIEW; share its JSON and all console output for review. See tests/native-worker/README.md for the exact budgets, success criteria and limitations. The synthetic caps do not constitute accepted production policy. Application worker ownership, independent emergency stop, real network enforcement, strong identity authorization, application crash recovery and independent review remain open. Do not enable normal dispatch.
+
+
+## Phase 6C — stop and watchdog integration candidate
+
+The Phase 6B native lifecycle evidence was accepted in the synthetic lab scope at commit 3f25e41a60be123f89ad25d66bb70ae869a422d5. Phase 6C adds a strict CPU watchdog and wall deadline, inherited out-of-band stop/EOF detection, and a live synthetic Rust supervisor/worker stop integration test. It persists verified stop evidence, rejects stale/new test work, and retains interrupted operations as UNKNOWN across reopen. Normal application dispatch remains locked; the UI stop does not yet control live application-dispatched workers.
+
+Owner acceptance with DAKZO closed:
+
+```powershell
+& .\tests\native-worker\Run-Integration.ps1
+npm run build
+& .\tests\native-worker\Run-Integration.ps1 -StopLab
+```
+
+Expected 24 ordinary Rust tests passed and 2 ignored, followed by each explicitly selected native test. The final status must be STOP_LAB_PASSED_PENDING_REVIEW. Send the console outputs and the JSON at the printed stop_evidence path. The detailed acceptance scope and provisional thresholds are in tests/native-worker/README.md. Application-owned worker control, strong authentication, runtime network isolation, full failure-injection and release review remain open.

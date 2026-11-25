@@ -37,3 +37,28 @@ Expected status: NATIVE_LIFECYCLE_PASSED_PENDING_REVIEW. A shareable F06B-LIFECY
 ### Phase 6B Windows compile correction
 
 The first owner integration run of `e3e08a9` failed at C++ lines 249–254 before any native worker launched. The Windows RPC headers define `small` as a macro; the memory-test allocation locals are renamed to avoid this collision. The two owner scripts now retry cleanup of only their own freshly created fixtures up to five times, and retain/report a locked fixture rather than masking the original compilation error. No ACLs, resource budgets, test acceptance criteria, integration output or application dispatch settings are relaxed. The exact reason for the observed directory lock is not established. Earlier failed fixture paths are not automatically removed. Windows compile and runtime verification remain pending.
+
+
+## Phase 6C — live supervisor/worker stop lab
+
+The verified 6B result observed three seconds of CPU time before a one-second kernel Job Object CPU limit terminated the process. This increment tests a host-side polling watchdog with a five-second kernel CPU budget as backup, not a real-time guarantee. Normal app dispatch and resume remain disabled. No migration, lockfile, capability, dependency or old integration evidence changes.
+
+Run with DAKZO and the dev server closed, in non-admin PowerShell from the repository root:
+
+```powershell
+& .\tests\native-worker\Run-Integration.ps1
+npm run build
+& .\tests\native-worker\Run-Integration.ps1 -StopLab
+```
+
+Both integration commands run the regular Rust tests (expected 24 passed, 2 ignored); each then selects its own ignored native integration test. The first must retain INTEGRATION_TEST_PASSED_PENDING_REVIEW. The stop-lab test launches three separate native host invocations in a fresh owner-prepared fixture, validating exit code and exact output after each:
+
+- CPU watchdog: poll process user time every 20 ms; kill the Job Object with a designated exit code at one second. Require observed final user CPU time in [1.0, 1.5] seconds, confirmed process exit and exactly one total / zero active job processes. The busy-loop case has a 10-second wall backup. The backup kernel limit remains separately configured and read back.
+- Wall watchdog: kill a live hold worker after a one-second monotonic elapsed deadline, require designated termination code, empty job and observed completion within two seconds.
+- Loss of supervisor pipe: observe a live AppContainer worker; close the dedicated inherited anonymous stdin control pipe; require EOF detection, designated termination code, confirmed process exit and empty job. No named listener, network or arbitrary command input.
+- Durable stop: create one test task, boot-bound lease and PREPARED/SENT journal in an isolated new SQLite database. Observe the live hold worker, use the real supervisor emergency_stop transaction on a separate SQLite connection, then send the fixed stop byte on the dedicated control pipe (even on DB failure, with no success acknowledgment on failure). Require native termination proof and empty job within 2 seconds measured from the durable-stop attempt, successful host exit and profile deletion.
+- Reject a stale send and a new test launch; leave the original operation UNKNOWN, task RECOVERING and no active leases. Reopen the same database, verify stop generation/latch, state and continued launch denial. Record a distinct termination-confirmation event bound to the report hash and verify persisted artifact bytes and event payload hash.
+
+The test prints stop_lab_directory, stop_evidence and stop_evidence_sha256. The report and raw native logs are retained in an individual run directory under the app-local stop-lab directory. The old integration-lab and main application databases are not used or reset. An intentionally unresolved test record is retained; future explicit independent experiments use fresh per-test databases, not replay of that record. A failed run is not permission to rerun until reviewed. On failure, retain fixture, logs, database and console; do not disable security controls, manually resolve unknown work, or delete other profiles. On success, fixture and profile cleanup are verified.
+
+Expected status STOP_LAB_PASSED_PENDING_REVIEW, with stop_evidence_verified=1. The 2-second latency and 1.5-second CPU ceiling are provisional lab acceptance targets, not production SLOs. This proves the supervisor/native stop path only under tested lab conditions; it does not prove out-of-band UI stop of a real application-dispatched worker, concurrency under load, database-failure runtime behavior, general orphan recovery, real network isolation, or approval authentication. Wiring an application-owned live worker to this control path and verifying UI stop during dispatch remains part of 6E. No normal execution is unlocked, and no release gate is closed. Windows build and runtime are pending owner verification.

@@ -1,4 +1,5 @@
 # Owner-invoked integration test. Do not run with the application open.
+param([switch]$StopLab)
 $ErrorActionPreference = 'Stop'
 # A compiler or scanner can briefly retain a handle. Retry only this run's
 # freshly created fixture, never sweep other temp directories or change ACLs.
@@ -58,24 +59,41 @@ try {
         ('cl /nologo /std:c++17 /EHsc /MT /W4 "' + $src + '" /Fe:worker-probe.exe'),
         'exit /b %errorlevel%')
     Set-Content -LiteralPath "$root\build.cmd" -Value $batch -Encoding ascii
+    if ($StopLab) {
+        $env:DAKZO_STOP_COMMIT = (& git -C $repo rev-parse HEAD).Trim()
+        if ($LASTEXITCODE -ne 0 -or $env:DAKZO_STOP_COMMIT -notmatch '^[a-f0-9]{40}$') { throw 'Cannot identify source commit.' }
+        $env:DAKZO_STOP_SOURCE_SHA256 = (Get-FileHash -LiteralPath $src -Algorithm SHA256).Hash.ToLowerInvariant()
+    }
     Push-Location $root
     try {
         & cmd.exe /d /c build.cmd
         if ($LASTEXITCODE -ne 0) { throw 'Compiler failed' }
     } finally { Pop-Location }
+    if ($StopLab -and (Get-FileHash -LiteralPath $src -Algorithm SHA256).Hash.ToLowerInvariant() -ne $env:DAKZO_STOP_SOURCE_SHA256) { throw 'Native source changed during compilation.' }
     # Validate and run the regular tests before the explicit native test.
     & cargo test --locked --manifest-path (Join-Path $repo 'src-tauri\Cargo.toml')
     if ($LASTEXITCODE -ne 0) { throw 'Regular Rust tests failed; native integration was not started.' }
     $env:DAKZO_LAB_ROOT = $root
     $env:DAKZO_LAB_PROFILE = $profile
     $testStarted = $true
-    & cargo test --locked --manifest-path (Join-Path $repo 'src-tauri\Cargo.toml') integration::runner::native_pipeline -- --ignored --exact --nocapture --test-threads=1
-    if ($LASTEXITCODE -ne 0) { throw 'Native integration failed. Preserve this console output and do not rerun until reviewed.' }
-    if (Test-Path -LiteralPath $root) { throw 'Fixture cleanup not confirmed.' }
-    Write-Host 'Status: INTEGRATION_TEST_PASSED_PENDING_REVIEW' -ForegroundColor Green
+    if ($StopLab) {
+        & cargo test --locked --manifest-path (Join-Path $repo 'src-tauri\Cargo.toml') integration::runner::stop_lab::live_stop_pipeline -- --ignored --exact --nocapture --test-threads=1
+        if ($LASTEXITCODE -ne 0) { throw 'Stop lab failed. Preserve this console output, stop-lab directory and fixture; do not rerun until reviewed.' }
+        if (Test-Path -LiteralPath $root) { throw 'Fixture cleanup not confirmed.' }
+        Write-Host 'Status: STOP_LAB_PASSED_PENDING_REVIEW' -ForegroundColor Green
+    } else {
+        & cargo test --locked --manifest-path (Join-Path $repo 'src-tauri\Cargo.toml') integration::runner::native_pipeline -- --ignored --exact --nocapture --test-threads=1
+        if ($LASTEXITCODE -ne 0) { throw 'Native integration failed. Preserve this console output and do not rerun until reviewed.' }
+        if (Test-Path -LiteralPath $root) { throw 'Fixture cleanup not confirmed.' }
+        Write-Host 'Status: INTEGRATION_TEST_PASSED_PENDING_REVIEW' -ForegroundColor Green
+    }
 } finally {
     Remove-Item Env:DAKZO_LAB_ROOT -ErrorAction SilentlyContinue
     Remove-Item Env:DAKZO_LAB_PROFILE -ErrorAction SilentlyContinue
+    if ($StopLab) {
+        Remove-Item Env:DAKZO_STOP_COMMIT -ErrorAction SilentlyContinue
+        Remove-Item Env:DAKZO_STOP_SOURCE_SHA256 -ErrorAction SilentlyContinue
+    }
     if ($created -and (Test-Path -LiteralPath $root)) {
         if (!$testStarted) {
             # Do not replace the original compiler/test exception with a cleanup exception.
