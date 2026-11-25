@@ -101,3 +101,7 @@ npm run build
 ```
 
 Expected 25 ordinary Rust tests passed and three ignored, with each explicit test passed separately. Send the printed network-evidence JSON and console output. See tests/native-worker/README.md for exact positive/negative controls, result codes and scope. Network failures without working controls are inconclusive; no permission relaxation is allowed. This lab does not establish remote LAN or all-path network containment, packet-level DNS absence, or application-owned worker isolation. The normal application, schema, dependency locks, previous evidence formats and dispatch lock remain unchanged.
+
+### 6D correction after the first owner run
+
+Local TCP results distinguish bounded non-establishment with working receiver controls from explicit denial. Public UDP send-without-reply remains inconclusive. A verified partial report is saved, but no full pass is emitted. The optional filtered NIC observation and offline reviewer are documented in tests/native-worker/README.md. They require separate owner authorization for elevated Packet Monitor diagnostics; the native lab and application remain non-elevated. No dispatch, firewall or application policy changes.

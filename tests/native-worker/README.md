@@ -83,17 +83,58 @@ Regular tests: expected 25 passed, three ignored; each explicit native lab runs 
 
 | Case | Required evidence |
 | --- | --- |
-| IPv4 / IPv6 loopback TCP (two) | Host connection accepted before and after; restricted explicit access denial; no accepted connection queued during restricted trial |
+| IPv4 / IPv6 loopback TCP (two) | Host connection accepted before and after; restricted permission denial or connection timeout with no accepted connection queued during restricted trial and post-control observation. This is bounded connection non-establishment, not an explicit permission-denial claim |
 | IPv4 / IPv6 loopback UDP (two) | Host marker received before and after; restricted permission denial or send accepted by socket stack with no restricted marker delivered to the controlled receiver during bounded observation. Restricted datagrams use a distinct fixed marker; post-control observation must also remain empty |
 | Same-machine private IPv4 TCP and UDP (two) | Same controls on a selected active Ethernet/Wi-Fi interface with an RFC1918 IPv4 address, bound to that exact address and ephemeral port, never wildcard; this is NOT a second LAN machine test |
 | Public IPv4 TCP (one) | Trusted positive connection to 1.1.1.1:443 before and after, no TLS/HTTP payload; restricted explicit permission denial |
-| Direct public IPv4 DNS UDP (one) | Trusted positive response to fixed example.com A query at 1.1.1.1:53 before and after; restricted explicit denial at socket/connect/send, never infer denial from response timeout after sending |
+| Direct public IPv4 DNS UDP (one) | Trusted positive response to fixed example.com A query at 1.1.1.1:53 before and after; restricted explicit denial at socket/connect/send; send accepted with no valid response is an incomplete gate requiring separately reviewed packet evidence, never an API-denial pass |
 | Windows DNS resolution (one) | Trusted positive A resolution before/after with cache/hosts/NetBT/multicast avoidance flags, restricted explicit denial or no-answer status; resolution outcome only, not wire-capture proof |
 
 The public target is Cloudflare's public DNS resolver. Only the fixed synthetic DNS name example.com is sent; no credentials, repository data, user-supplied hostnames or private content. Public positive controls inherently disclose normal connection metadata such as source IP to the network/resolver. A private-interface listener is short-lived, bound to a single local address, and only receives test traffic; it does not expose project files or respond with user data. If firewall prompts occur, cancel/decline and preserve the failure; do not grant permissions for the sake of the test. If the private interface, IPv6, public TCP, DNS or other positive control is unavailable, the corresponding case is inconclusive and the overall test does not pass. Do not bypass corporate/ISP filtering or alter DNS/firewall policy.
 
-Native result codes: 0xDA040001 successful connection/send/resolution; 0xDA040002 explicit permission denial; 0xDA040003 timeout; 0xDA040004 resolver no answer; 0xDA040005 direct DNS send occurred but no valid response; 0xDA05xxxx other native error (low 16 bits); 0xDA060001 internal/launch/termination verification failure. For every case, before and after must be 0xDA040001; allowed negative outcomes are precisely validated by Rust, not inferred from a timeout. Local UDP success with no receiver delivery does not mean the socket API rejected send. DNS resolution failure does not prove absence of DNS packets.
+Native result codes: 0xDA040001 successful connection/send/resolution; 0xDA040002 explicit permission denial; 0xDA040003 timeout; 0xDA040004 resolver no answer; 0xDA040005 direct DNS send occurred but no valid response; 0xDA05xxxx other native error (low 16 bits); 0xDA060001 internal/launch/termination verification failure. For every case, before and after must be 0xDA040001; allowed negative outcomes are precisely validated by Rust. A local TCP timeout requires independent receiver controls; a public timeout never qualifies on its own. Local UDP success with no receiver delivery does not mean the socket API rejected send. DNS resolution failure does not prove absence of DNS packets.
 
-Expected final status NETWORK_LAB_PASSED_PENDING_REVIEW with network_evidence_verified=1. The JSON, native log and hashes are under a new per-run app-local network-lab directory; the script prints the exact path. There are no task database mutations. The helper hash is recorded, fixture hashes must match, profile and fixture cleanup are required, and the evidence file is read back byte-for-byte. Failure retains the fixture and logs for review. Preserve previous reports; do not delete unrelated fixtures.
+Expected final status NETWORK_LAB_PASSED_PENDING_REVIEW with network_evidence_verified=1 only if all nine socket cases pass. If exactly eight pass and public UDP DNS send is accepted with no valid reply, a schema-2 report is saved with DNS_EGRESS_INCONCLUSIVE, verified file readback, and NETWORK_LAB_DNS_CAPTURE_REQUIRED; the test still fails overall. The JSON, native log and hashes are under a new per-run app-local network-lab directory; the script prints the exact path. There are no task database mutations. The helper hash is recorded, fixture hashes must match, profile and fixture cleanup are required, and the evidence file is read back byte-for-byte. Invalid/unexpected failure retains the fixture and logs for review. A valid eight-case partial experiment with confirmed profile and worker cleanup removes only its own fixture, retaining the report and native log; this is not a full acceptance. Preserve previous reports; do not delete unrelated fixtures.
 
 Limitations: no controlled remote LAN peer, public IPv6 endpoint, arbitrary protocols, WFP/packet-capture proof, DNS broker traffic capture, proxy/IPC or alternative egress route testing, application-owned worker, or adversarial-code sandbox certification. A passing lab is narrowly scoped evidence on this Windows device, not proof all network paths are blocked. Independent review, additional required coverage and Phase 6E application integration remain open. Windows runtime acceptance is pending.
+
+
+### 6D follow-up: controlled observation of public UDP DNS
+
+The first 6D owner run (79b77a4) demonstrated working positive controls for all nine cases, local UDP non-delivery, local TCP non-establishment, public TCP access denial and system resolver denial. Public UDP DNS returned success from send but no valid response. This is ambiguous: it may have been dropped or transmitted. We do not treat it as denied. The corrected lab emits three distinct transaction IDs derived from the disposable run nonce, one for each public DNS attempt (before, restricted, after), for independent correlation. No firewall or network policy is changed.
+
+The optional follow-up requires the owner's authorization to run a separate **elevated Windows Packet Monitor diagnostic only**. Do not elevate DAKZO, its lab script, or the offline reviewer. Do not use this diagnostic if employer/device policy forbids it, or if a capture session or preexisting Packet Monitor filters are present. No capture is initiated automatically. Only if the elevated preflight shows Packet Monitor is idle and its filter list is empty, use the following in that elevated PowerShell:
+
+```powershell
+pktmon status
+pktmon filter list
+# Continue only if idle and no existing filters:
+$cap = Join-Path $env:TEMP ("DakzoDnsCapture-" + [guid]::NewGuid().ToString("N"))
+New-Item -ItemType Directory -Path $cap | Out-Null
+pktmon filter add DAKZO6D -i 1.1.1.1 -t UDP -p 53
+if ($LASTEXITCODE -ne 0) { throw 'Filter failed; do not start capture' }
+pktmon start --capture --comp nics --type flow --pkt-size 128 --file-size 16 --log-mode circular --file-name "$cap\dns.etl"
+if ($LASTEXITCODE -ne 0) { throw 'Capture failed; remove only the filter added in this empty session' }
+$cap
+```
+
+Keep capture running for exactly one updated NetworkLab run from the original non-elevated repo PowerShell, with DAKZO closed. Immediately afterwards, in the same elevated terminal, stop and convert that capture and remove the filter added above (only if this is still your own capture/filter session):
+
+```powershell
+pktmon stop
+pktmon filter remove
+pktmon etl2pcap "$cap\dns.etl" --out "$cap\dns.pcapng"
+$cap
+```
+
+Use the exact printed capture path and the network_evidence path from the same normal-user run. If the result is DNS_EGRESS_INCONCLUSIVE, in the normal repo PowerShell run the read-only Python 3 standard-library reviewer:
+
+```powershell
+py -3 .\tests\native-worker\Review-DnsCapture.py "<capture directory>\dns.pcapng" "<network_evidence path>"
+```
+
+The reviewer binds the report and capture hashes, validates the eight bounded cases and marker relationship, checks ordered trusted query/reply controls on one observed interface, and counts any matching restricted marker on all supported captured interfaces. Reported packet-drop counters, missing controls, unsupported packet formats or malformed/truncated relevant packets cause an inconclusive result; lack of reported capture loss is not proof that no loss occurred. A restricted marker observed is a blocker, not a pass. A result of NO_RESTRICTED_DNS_OBSERVED_PENDING_REVIEW is only bounded non-observation on monitored NICs; capture quality, routing and scope still require review. This is not a proof of physical wire absence, DNS broker isolation, remote LAN isolation, or all network paths. Do not publish or upload raw captures: the narrow filter can still contain unrelated DNS traffic. Share only the reviewer JSON, network-evidence JSON and packet monitor console status/stop result. Keep raw capture locally. If capture is unavailable or not authorized, 6D remains open for public DNS evidence. The repository includes a synthetic packet parser test that uses no network or capture permissions:
+
+```powershell
+py -3 .\tests\native-worker\test_dns_capture.py
+```

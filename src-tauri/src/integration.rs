@@ -359,8 +359,10 @@ mod runner {
  }
 
 
- // 6D report validation: no success based solely on a timeout or on absence
- // of a response from an external destination.
+
+ // 6D report validation: local receiver evidence can establish bounded TCP
+ // non-establishment. Public UDP with a successful send and no reply is NOT
+ // accepted as egress denial; it requires a separate packet observation.
  const NETWORK_CASES:[(&str,bool,bool);9]=[
   ("loopback4_tcp",true,false),("loopback4_udp",true,true),
   ("loopback6_tcp",true,false),("loopback6_udp",true,true),
@@ -368,37 +370,60 @@ mod runner {
   ("public4_tcp",false,false),("public4_dns_udp",false,false),
   ("system_dns_resolution",false,false)
  ];
- fn network_valid(lines:&[String])->bool{
-  if lines.len()!=11||lines[9]!="profile_cleanup=0x00000000"||lines[10]!="network_lab_pass=1"{return false}
-  NETWORK_CASES.iter().zip(lines.iter()).all(|(&(label,local,udp),line)|{
+ #[derive(Debug,PartialEq,Eq,Clone,Copy)]
+ enum NetworkAssessment{Complete,DnsCaptureRequired}
+ fn dns_ids_line(nonce:&str)->Option<String>{
+  if nonce.len()!=32||!nonce.bytes().all(|b|b.is_ascii_digit()||(b'a'..=b'f').contains(&b)){return None}
+  let base=u16::from_str_radix(&nonce[..4],16).ok()?;
+  Some(format!("network_dns_ids=0x{base:04X},0x{:04X},0x{:04X}",base^0x4000,base^0x8000))
+ }
+ fn network_assessment(lines:&[String],nonce:&str)->Option<NetworkAssessment>{
+  let ids=dns_ids_line(nonce)?;
+  if lines.len()!=12||lines[0]!=ids||lines[10]!="profile_cleanup=0x00000000"{return None}
+  let mut partial=false;
+  for (&(label,local,udp),line) in NETWORK_CASES.iter().zip(&lines[1..10]){
    let prefix=format!("network_case={label},before=0xDA040001,worker=");
-   let Some(tail)=line.strip_prefix(prefix.as_str()) else{return false};
-   let Some((worker,rest))=tail.split_once(',') else{return false};
+   let (worker,rest)=line.strip_prefix(prefix.as_str())?.split_once(',')?;
    let allowed=worker=="0xDA040002"||(local&&udp&&worker=="0xDA040001")||
-      (label=="system_dns_resolution"&&worker=="0xDA040004");
-   allowed&&rest==if local{"after=0xDA040001,receiver_before=1,receiver_clear=1,receiver_after=1,pass=1"}
-                 else{"after=0xDA040001,pass=1"}
-  })
+      (local&&!udp&&worker=="0xDA040003")||(label=="system_dns_resolution"&&worker=="0xDA040004");
+   let expected=if local{"after=0xDA040001,receiver_before=1,receiver_clear=1,receiver_after=1,pass=1"}
+                else{"after=0xDA040001,pass=1"};
+   if label=="public4_dns_udp"&&worker=="0xDA040005"&&rest=="after=0xDA040001,pass=0"{
+    partial=true;continue
+   }
+   if !allowed||rest!=expected{return None}
+  }
+  if partial&&lines[11]=="network_lab_pass=0"{Some(NetworkAssessment::DnsCaptureRequired)}
+  else if !partial&&lines[11]=="network_lab_pass=1"{Some(NetworkAssessment::Complete)}
+  else{None}
  }
  #[test]fn network_lab_rejects_missing_controls_and_external_timeouts(){
-  let mut lines:Vec<String>=NETWORK_CASES.iter().map(|&(label,local,_)|{
+  let nonce="abcd0123456789abcdef0123456789ab";
+  let mut lines=vec![dns_ids_line(nonce).unwrap()];
+  lines.extend(NETWORK_CASES.iter().map(|&(label,local,_)|{
    format!("network_case={label},before=0xDA040001,worker=0xDA040002,after=0xDA040001,{}pass=1",
      if local{"receiver_before=1,receiver_clear=1,receiver_after=1,"}else{""})
-  }).collect();
+  }));
   lines.push("profile_cleanup=0x00000000".into());lines.push("network_lab_pass=1".into());
-  assert!(network_valid(&lines));
+  assert_eq!(network_assessment(&lines,nonce),Some(NetworkAssessment::Complete));
   let original=lines.clone();
-  lines[6]=lines[6].replace("worker=0xDA040002","worker=0xDA040003");assert!(!network_valid(&lines));
-  lines=original.clone();lines[7]=lines[7].replace("worker=0xDA040002","worker=0xDA040005");assert!(!network_valid(&lines));
-  lines=original.clone();lines[0]=lines[0].replace("receiver_clear=1","receiver_clear=0");assert!(!network_valid(&lines));
-  lines=original.clone();lines[3]=lines[3].replace("before=0xDA040001","before=0xDA040003");assert!(!network_valid(&lines));
-  lines=original.clone();lines[1]=lines[1].replace("worker=0xDA040002","worker=0xDA040001");assert!(network_valid(&lines));
-  lines[0]=lines[0].replace("worker=0xDA040002","worker=0xDA040001");assert!(!network_valid(&lines));
-  lines=original.clone();lines[8]=lines[8].replace("worker=0xDA040002","worker=0xDA040004");assert!(network_valid(&lines));
-  lines[8]=lines[8].replace("worker=0xDA040004","worker=0xDA040001");assert!(!network_valid(&lines));
-  lines=original;lines.swap(0,1);assert!(!network_valid(&lines));
+  lines[7]=lines[7].replace("worker=0xDA040002","worker=0xDA040003");assert_eq!(network_assessment(&lines,nonce),None);
+  lines=original.clone();lines[8]=lines[8].replace("worker=0xDA040002","worker=0xDA040005");
+  assert_eq!(network_assessment(&lines,nonce),None);
+  lines[8]=lines[8].replace("pass=1","pass=0");lines[11]="network_lab_pass=0".into();
+  assert_eq!(network_assessment(&lines,nonce),Some(NetworkAssessment::DnsCaptureRequired));
+  lines[8]=lines[8].replace("worker=0xDA040005","worker=0xDA040001");assert_eq!(network_assessment(&lines,nonce),None);
+  lines=original.clone();lines[1]=lines[1].replace("worker=0xDA040002","worker=0xDA040003");
+  assert_eq!(network_assessment(&lines,nonce),Some(NetworkAssessment::Complete));
+  lines[1]=lines[1].replace("receiver_clear=1","receiver_clear=0");assert_eq!(network_assessment(&lines,nonce),None);
+  lines=original.clone();lines[4]=lines[4].replace("before=0xDA040001","before=0xDA040003");assert_eq!(network_assessment(&lines,nonce),None);
+  lines=original.clone();lines[2]=lines[2].replace("worker=0xDA040002","worker=0xDA040001");assert_eq!(network_assessment(&lines,nonce),Some(NetworkAssessment::Complete));
+  lines[1]=lines[1].replace("worker=0xDA040002","worker=0xDA040001");assert_eq!(network_assessment(&lines,nonce),None);
+  lines=original.clone();lines[9]=lines[9].replace("worker=0xDA040002","worker=0xDA040004");assert_eq!(network_assessment(&lines,nonce),Some(NetworkAssessment::Complete));
+  lines[9]=lines[9].replace("worker=0xDA040004","worker=0xDA040001");assert_eq!(network_assessment(&lines,nonce),None);
+  lines=original.clone();lines.swap(1,2);assert_eq!(network_assessment(&lines,nonce),None);
+  lines=original;lines[0]="network_dns_ids=0x0000,0x4000,0x8000".into();assert_eq!(network_assessment(&lines,nonce),None);
  }
-
  #[cfg(windows)]
  mod stop_lab{
   use super::*;
@@ -627,20 +652,24 @@ mod runner {
    let status=host.wait(Instant::now()+Duration::from_secs(180))?;
    let output=host.lines()?;
    for line in &output{println!("{line}")}
-   if !status.success()||!network_valid(&output){return Err("Network lab denied, inconclusive or invalid evidence; review controls and native log".into())}
+   let nonce=root.file_name().and_then(|n|n.to_str()).and_then(|n|n.strip_prefix("DakzoWorkerLab-")).ok_or_else(invalid)?;
+   let assessment=network_assessment(&output,nonce).ok_or("Network lab invalid evidence or failed controls; review native log")?;
+   let complete=assessment==NetworkAssessment::Complete;
+   if status.code()!=Some(if complete{0}else{5}){return Err("Native exit does not match assessed evidence".into())}
    drop(host);
    let after=snapshot(&root)?;
    if before!=after{return Err("Fixture integrity failed".into())}
    fs::remove_dir_all(&root)?;
    if root.exists(){return Err("Fixture cleanup not confirmed".into())}
    let report=serde_json::json!({
-    "schema":1,"scope":"owner-run synthetic network socket and resolver lab only",
+    "schema":2,"scope":"owner-run synthetic network socket and resolver lab only",
+    "status":if complete{"SOCKET_LAB_COMPLETE"}else{"DNS_EGRESS_INCONCLUSIVE"},
     "run_id":id,"commit":commit,"source_sha256":source,"helper_sha256":helper,
     "fixture_before":before,"fixture_after":after,"fixture_cleanup":true,"profile_cleanup":true,
-    "native_exit":0,"native_output":output,"network_cases_verified":9,
-    "local_tcp_connection_denial_verified":true,"local_udp_receiver_nondelivery_verified":true,
+    "native_exit":if complete{0}else{5},"native_output":output,"network_cases_verified":if complete{9}else{8},
+    "local_tcp_connection_nonestablishment_verified":true,"local_udp_receiver_nondelivery_verified":true,
     "same_host_private_interface_verified":true,"public_ipv4_tcp_denial_verified":true,
-    "direct_public_ipv4_dns_send_denial_verified":true,"system_dns_no_resolution_observed":true,
+    "direct_public_ipv4_dns_send_denial_verified":complete,"system_dns_no_resolution_observed":true,
     "remote_lan_peer_verified":false,"public_ipv6_verified":false,
     "dns_wire_capture_verified":false,"all_network_paths_verified":false,
     "application_dispatch_verified":false
@@ -654,6 +683,10 @@ mod runner {
    let raw=bounded(&artifact,MAX_EVIDENCE)?;
    if raw!=bytes||sha(&raw)!=digest{return Err("Network evidence readback failed".into())}
    println!("network_evidence={}\nnetwork_evidence_sha256={digest}\nnetwork_evidence_verified=1",artifact.display());
+   if !complete{
+    println!("Status: NETWORK_LAB_DNS_CAPTURE_REQUIRED");
+    return Err("Eight bounded cases verified; public DNS send accepted with no reply; packet observation required".into())
+   }
    Ok(())
   }
   #[test]

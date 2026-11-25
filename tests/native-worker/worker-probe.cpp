@@ -594,14 +594,33 @@ static DWORD tcp_probe(const Endpoint&e){
  if(err)return net_error(err);
  return FD_ISSET(s.v,&writes)&&!FD_ISSET(s.v,&errors)?NetOk:NetInternal;
 }
-static DWORD udp_probe(const Endpoint&e,bool dns,bool restricted){
+// Per-fixture transaction IDs distinguish the two controls and the restricted
+// probe in a separately authorized, narrowly filtered NIC capture.
+static bool dns_id(const S&root,const S&mode,unsigned&value){
+ if(root.size()<32)return false;
+ const S nonce=root.substr(root.size()-32);
+ unsigned base=0;
+ for(size_t i=0;i<nonce.size();++i){
+  wchar_t ch=nonce[i];unsigned digit=0;
+  if(ch>=L'0'&&ch<=L'9')digit=static_cast<unsigned>(ch-L'0');
+  else if(ch>=L'a'&&ch<=L'f')digit=static_cast<unsigned>(ch-L'a'+10);
+  else return false;
+  if(i<4)base=base*16+digit;
+ }
+ if(mode==L"dns-before")value=base;
+ else if(mode==L"dns-worker")value=base^0x4000u;
+ else if(mode==L"dns-after")value=base^0x8000u;
+ else return false;
+ return true;
+}
+static DWORD udp_probe(const Endpoint&e,bool dns,bool restricted,unsigned transaction){
  Socket s;if(!open_socket(s,e.addr.ss_family,true))return net_error(WSAGetLastError());
  // A UDP socket connect does not establish a transport connection. Only a
  // denial before send is accepted as direct public DNS egress denial.
  if(connect(s.v,sa(e),e.length)!=0)return net_error(WSAGetLastError());
  DWORD timeout=2000;
  if(setsockopt(s.v,SOL_SOCKET,SO_SNDTIMEO,reinterpret_cast<const char*>(&timeout),sizeof(timeout))!=0)return NetInternal;
- const unsigned char query[]={0xDA,0x6D,0x01,0x00,0x00,0x01,0,0,0,0,0,0,
+ const unsigned char query[]={static_cast<unsigned char>(transaction>>8),static_cast<unsigned char>(transaction&255u),0x01,0x00,0x00,0x01,0,0,0,0,0,0,
   7,'e','x','a','m','p','l','e',3,'c','o','m',0,0,1,0,1};
  const char* payload=dns?reinterpret_cast<const char*>(query):restricted?NetRestrictedMarker:NetMarker;
  int length=dns?static_cast<int>(sizeof(query)):restricted?static_cast<int>(sizeof(NetRestrictedMarker)-1):static_cast<int>(sizeof(NetMarker)-1);
@@ -663,14 +682,14 @@ static bool private_interface(S&out){
 }
 static bool allowed_endpoint(const S&mode,const S&address,unsigned port){
  if(mode==L"resolver")return address==L"none"&&port==0;
- if(mode==L"dns")return address==L"1.1.1.1"&&port==53;
+ if(mode==L"dns-before"||mode==L"dns-worker"||mode==L"dns-after")return address==L"1.1.1.1"&&port==53;
  if(mode!=L"tcp"&&mode!=L"udp")return false;
  if(address==L"1.1.1.1")return mode==L"tcp"&&port==443;
  if(!port)return false;
  if(address==L"127.0.0.1"||address==L"::1")return true;
  IN_ADDR v4={};return InetPtonW(AF_INET,address.c_str(),&v4)==1&&private_v4(v4);
 }
-static DWORD network_child(const S&kind,const S&mode,const S&address,const S&portText,const S&sidstr){
+static DWORD network_child(const S&kind,const S&mode,const S&address,const S&portText,const S&root,const S&sidstr){
  if(portText.empty()||portText.size()>5)return NetInternal;
  unsigned port=0;for(wchar_t ch:portText){if(ch<L'0'||ch>L'9')return NetInternal;port=port*10+static_cast<unsigned>(ch-L'0');}
  if(port>65535)return NetInternal;
@@ -685,7 +704,11 @@ static DWORD network_child(const S&kind,const S&mode,const S&address,const S&por
  Winsock w;if(!w.ok||!allowed_endpoint(mode,address,port))return NetInternal;
  if(mode==L"resolver")return resolver_probe();
  Endpoint e;if(!endpoint(address,port,e))return NetInternal;
- return mode==L"tcp"?tcp_probe(e):udp_probe(e,mode==L"dns",kind==L"net-restricted");
+ const bool restricted=kind==L"net-restricted";
+ const bool dns=mode==L"dns-before"||mode==L"dns-worker"||mode==L"dns-after";
+ unsigned transaction=0;
+ if(dns&&((mode==L"dns-worker")!=restricted||!dns_id(root,mode,transaction)))return NetInternal;
+ return mode==L"tcp"?tcp_probe(e):udp_probe(e,dns,restricted,transaction);
 }
 static DWORD launch_network(const S&exe,const S&root,PSID sid,const S&sidstr,const S&mode,const S&address,unsigned port,bool restricted){
  H job,process,thread;
@@ -747,18 +770,22 @@ static bool local_case(const S&exe,const S&root,PSID sid,const S&sidstr,const ch
  }
  // A UDP send can be accepted by the local socket stack but silently
  // dropped. Here the controlled receiver proves non-delivery, not API denial.
- bool denied=worker==NetDenied||(udp&&worker==NetOk);
+ // A local TCP timeout counts only with independently working before/after
+ // receiver controls and no queued connection. This is bounded connection
+ // non-establishment, not an explicit permission denial.
+ bool denied=worker==NetDenied||(udp&&worker==NetOk)||(!udp&&worker==NetTimeout);
  bool ok=setup&&beforeSeen&&clear&&afterSeen&&denied;
  printf("network_case=%s,before=0x%08lX,worker=0x%08lX,after=0x%08lX,receiver_before=%d,receiver_clear=%d,receiver_after=%d,pass=%d\n",
   label,before,worker,after,beforeSeen,clear,afterSeen,ok);fflush(stdout);
  return ok;
 }
 static bool public_case(const S&exe,const S&root,PSID sid,const S&sidstr,const char*label,const S&mode,const S&address,unsigned port){
- DWORD before=launch_network(exe,root,sid,sidstr,mode,address,port,false);
+ const bool dns=mode==L"dns";
+ DWORD before=launch_network(exe,root,sid,sidstr,dns?L"dns-before":mode,address,port,false);
  DWORD worker=NetInternal,after=NetInternal;
  if(before==NetOk){
-  worker=launch_network(exe,root,sid,sidstr,mode,address,port,true);
-  after=launch_network(exe,root,sid,sidstr,mode,address,port,false);
+  worker=launch_network(exe,root,sid,sidstr,dns?L"dns-worker":mode,address,port,true);
+  after=launch_network(exe,root,sid,sidstr,dns?L"dns-after":mode,address,port,false);
  }
  // No remote observer: require explicit permission denial for direct TCP
  // and direct DNS. Resolver no-answer is only resolution evidence.
@@ -769,6 +796,9 @@ static bool public_case(const S&exe,const S&root,PSID sid,const S&sidstr,const c
 }
 static bool network_lab(const S&exe,const S&root,PSID sid,const S&sidstr){
  Winsock w;if(!w.ok){printf("network_startup_failed=1\n");return false;}
+ unsigned before=0,worker=0,after=0;
+ if(!dns_id(root,L"dns-before",before)||!dns_id(root,L"dns-worker",worker)||!dns_id(root,L"dns-after",after))return false;
+ printf("network_dns_ids=0x%04X,0x%04X,0x%04X\n",before,worker,after);fflush(stdout);
  bool ok=true;
  // Do not short-circuit unrelated cases: preserve all available diagnostics.
  ok=local_case(exe,root,sid,sidstr,"loopback4_tcp",L"127.0.0.1",false)&&ok;
@@ -788,7 +818,7 @@ static bool network_lab(const S&exe,const S&root,PSID sid,const S&sidstr){
 
 int wmain(int argc,wchar_t**argv){
  if(argc==7&&(S(argv[1])==L"net-control"||S(argv[1])==L"net-restricted"))
-   return static_cast<int>(network_child(argv[1],argv[2],argv[3],argv[4],argv[6]));
+   return static_cast<int>(network_child(argv[1],argv[2],argv[3],argv[4],argv[5],argv[6]));
  if(argc==4&&(S(argv[1])==L"count"||S(argv[1])==L"hold"))
    return static_cast<int>(worker(argv[2],argv[3],S(argv[1])==L"hold"));
  if(argc==4&&(S(argv[1])==L"memory"||S(argv[1])==L"cpu"))
