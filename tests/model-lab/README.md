@@ -52,7 +52,7 @@ git status --short
 npm run build
 ```
 
-Expected 37 regular Rust tests passed, 0 failed, 3 ignored; separately invoked baseline and stop tests pass. New tests include bounded HTTP framing, redirect and malformed response rejection, a mock loopback disconnect after request transmission, cancellation/deadline checks, allowlist/digest/cloud metadata rejection, exact answer schema, wrong answer scoring, report tamper rejection and unarmed IPC denial. Mock network tests use only an ephemeral loopback listener, no real server. Never enable a firewall exception to pass the test.
+Expected 41 regular Rust tests passed, 0 failed, 3 ignored; separately invoked baseline and stop tests pass. New tests include bounded HTTP framing, redirect and malformed response rejection, a mock loopback disconnect after request transmission, cancellation/deadline checks, allowlist/digest/cloud metadata rejection, exact answer schema, wrong answer scoring, report tamper rejection and unarmed IPC denial. Mock network tests use only an ephemeral loopback listener, no real server. Never enable a firewall exception to pass the test.
 
 ## Real local inference evaluation
 
@@ -96,3 +96,7 @@ Close the app and dev server; reopen the evaluation and cancellation evidence se
 Expected review-only view, original status, digest and scores, no Start button; no Ollama network requests even if the owner server is stopped. A claimed run lacking valid result/digest evidence displays UNCERTAIN; no replay. Same-user evidence and digest files are not signed or tamper-proof. The separately retained started marker prevents reuse via the owner workflow. The old dashboard and integration histories are unchanged.
 
 Ordinary npm run tauri dev must show both execution and model labs Locked, previous requests BLOCKED and no model Start button; it must work with Ollama stopped. No new security policy, migration, dependency lock or production release gate is changed. Phase 7 acceptance requires real local evaluation, in-flight client cancellation, review-only readback, normal-mode denial and source/evidence review. Broader model quality, actual provider compute cancellation, enforceable resource quotas, authenticated provider identity, real repository analysis and code execution remain open.
+
+### Phase 7 acceptance hardening
+
+A further source-only increment adds four deterministic mock-provider tests of the full evaluator: exact ordered API requests, correct four-case scoring and optional resource samples, no generation on initial digest mismatch, wrong-answer and changed-digest rejection, and in-flight cancellation without a server-compute termination claim. The production HTTP route remains fixed to 127.0.0.1:11434. Completed responses now appear incrementally as provisional dashboard data; only the verified terminal evidence report establishes a durable outcome. This increment does not change prompts, answers, model allowlist, request budgets, security policies or the Phase 6E worker. Expected 41 ordinary Rust tests passed, three deliberately ignored. The authoring environment lacks Rust and Ollama; execution of these tests and actual model inference require the owner Windows run. No mock result is real model evidence.
