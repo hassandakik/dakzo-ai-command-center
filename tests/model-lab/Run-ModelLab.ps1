@@ -1,7 +1,7 @@
 # Explicit owner-run local inference experiment; not production authorization.
 [CmdletBinding()]
 param(
-    [ValidateSet('qwen2.5-coder:1.5b','qwen2.5-coder:3b','qwen2.5-coder:7b')]
+    [ValidateSet('qwen2.5-coder:1.5b','qwen2.5-coder:3b','qwen2.5-coder:7b','qwen3:4b-instruct-2507-q4_K_M')]
     [string]$Model = 'qwen2.5-coder:1.5b',
     [ValidateSet('Evaluate','Cancel')][string]$Mode = 'Evaluate',
     [switch]$LocalOnlyConfirmed,
@@ -55,8 +55,10 @@ try {
         $entry = @($tags.models | Where-Object { $_.name -ceq $Model })
         if ($entry.Count -ne 1) { throw "Expected exactly one installed local tag: $Model. Pull it separately if authorized." }
         $item = $entry[0]
+        $expectedFamily = if ($Model -ceq 'qwen3:4b-instruct-2507-q4_K_M') { 'qwen3' } else { 'qwen2' }
+        if ($expectedFamily -ceq 'qwen3' -and $item.details.quantization_level -cne 'Q4_K_M') { throw 'Expected the exact Qwen3 Q4_K_M quantization.' }
         if ($item.digest -cnotmatch '^[a-f0-9]{64}$' -or $item.size -le 0 -or $item.size -gt 8000000000 -or
-            $item.remote_host -or $item.remote_model -or $item.details.format -cne 'gguf' -or $item.details.family -cne 'qwen2') {
+            $item.remote_host -or $item.remote_model -or $item.details.format -cne 'gguf' -or $item.details.family -cne $expectedFamily) {
             throw 'Model metadata rejected; do not substitute a remote model.'
         }
         # No installation, model download, or service launch in this script.
