@@ -6,17 +6,28 @@ type Task={id:string,state:string,blocker:string|null,version:number};
 type Supervisor={stop_latched:boolean,stop_generation:number,dispatch_allowed:boolean,active_leases:number,unresolved_operations:number,controller_pid:number};
 type LabResult={id:string,state:string,file_count:number|null,evidence_verified:boolean};
 type Dashboard={run_id:string,mode:'count'|'hold',review_only:boolean,can_start:boolean,task_id:string|null,task_state:string,operation_state:string|null,worker_state:string,host_pid:number|null,worker_pid:number|null,stop_latched:boolean,stop_generation:number,active_leases:number,unresolved_operations:number,termination_confirmed:boolean,stop_confirmed:boolean,stop_latency_ms:number|null,termination_reason:string|null,file_count:number|null,evidence_sha256:string|null,evidence_verified:boolean,error:string|null};
+type ModelResources={loaded_bytes:number,vram_bytes:number,context_length:number|null};
+type ModelCase={id:string,expected:string,answer:string|null,explanation:string|null,passed:boolean,elapsed_ms:number,prompt_tokens:number,output_tokens:number,eval_ns:number,load_ns:number,total_ns:number,resources:ModelResources|null};
+type ModelInfo={name:string,digest:string,size_bytes:number,parameters:string,quantization:string};
+type ModelView={run_id:string,model:string,model_digest:string,mode:string,review_only:boolean,can_start:boolean,status:string,phase:string,current_case:number,total_cases:number,completed_cases:number,passed_cases:number,elapsed_ms:number,server_version:string|null,model_info:ModelInfo|null,cases:ModelCase[],cancellation_requested:boolean,cancelled_while_waiting_for_generation:boolean,client_request_ended:boolean,provider_compute_stopped_verified:boolean,evidence_verified:boolean,evidence_sha256:string|null,error:string|null};
+const mib=(bytes:number)=>Math.round(bytes/1048576).toLocaleString()+' MiB';
 function App(){
  const [tasks,setTasks]=useState<Task[]>([]),[error,setError]=useState(''),[busy,setBusy]=useState(false),[status,setStatus]=useState<Supervisor|null>(null);
  const [lab,setLab]=useState<LabResult[]>([]),[labError,setLabError]=useState('');
  const [dash,setDash]=useState<Dashboard|null>(null),[dashError,setDashError]=useState(''),[consent,setConsent]=useState(false),[stopping,setStopping]=useState(false),[stopNotice,setStopNotice]=useState(''),[stopFailed,setStopFailed]=useState(false);
+ const [model,setModel]=useState<ModelView|null>(null),[modelError,setModelError]=useState(''),[modelConsent,setModelConsent]=useState(false);
  const key=useRef(crypto.randomUUID()),pending=useRef(false),stopPending=useRef(false),refreshing=useRef(false),revision=useRef(0);
  async function refreshDashboard(){
   if(refreshing.current||stopPending.current||pending.current)return;
   refreshing.current=true;const rev=revision.current;
-  try{const d=await invoke<Dashboard|null>('dashboard_status');if(rev===revision.current){setDash(d);setDashError('')}}
-  catch{if(rev===revision.current){setDash(null);setDashError('Dashboard lab status unavailable; no confirmed worker state.')}}
-  finally{refreshing.current=false}
+  try{
+   try{const d=await invoke<Dashboard|null>('dashboard_status');if(rev===revision.current){setDash(d);setDashError('')}}
+   catch{if(rev===revision.current){setDash(null);setDashError('Dashboard lab status unavailable; no confirmed worker state.')}}
+   if(!stopPending.current&&!pending.current&&rev===revision.current){
+    try{const v=await invoke<ModelView|null>('model_status');if(rev===revision.current){setModel(v);setModelError('')}}
+    catch{if(rev===revision.current){setModel(null);setModelError('Local inference status unavailable; no confirmed outcome.')}}
+   }
+  }finally{refreshing.current=false}
  }
  async function refresh(){
   try{const s=await invoke<Supervisor>('supervisor_status');const rows=await invoke<Task[]>('task_list');setStatus(s);setTasks(rows);setError('')}
@@ -39,25 +50,32 @@ function App(){
   catch{if(rev===revision.current){setDashError('Start rejected or uncertain. This authorization cannot be retried.');setDash(old=>old?{...old,can_start:false}:old)}}
   finally{pending.current=false;setBusy(false);void refreshDashboard()}
  }
+ async function startModel(){
+  if(!model?.can_start||!modelConsent||!status||pending.current||stopPending.current)return;
+  pending.current=true;setBusy(true);setModelConsent(false);setStopNotice('');setStopFailed(false);const rev=++revision.current;
+  try{const v=await invoke<ModelView>('model_start',{request:{api_version:1,run_id:model.run_id,generation:status.stop_generation}});if(rev===revision.current){setModel(v);setModelError('')}}
+  catch{if(rev===revision.current){setModelError('Inference start rejected or uncertain. Do not retry this run.');setModel(old=>old?{...old,can_start:false}:old)}}
+  finally{pending.current=false;setBusy(false);void refreshDashboard()}
+ }
  async function stop(){
   if(stopPending.current)return;
-  stopPending.current=true;setStopping(true);setConsent(false);setStopFailed(false);setStopNotice('Stop request in progress…');++revision.current;
-  setDash(old=>old?{...old,can_start:false}:old);
-  try{setStatus(await invoke<Supervisor>('supervisor_stop'));setError('');setStopNotice('Controller acknowledged stop. Check the worker termination evidence below.')}
+  stopPending.current=true;setStopping(true);setConsent(false);setModelConsent(false);setStopFailed(false);setStopNotice('Stop request in progress…');++revision.current;
+  setDash(old=>old?{...old,can_start:false}:old);setModel(old=>old?{...old,can_start:false}:old);
+  try{setStatus(await invoke<Supervisor>('supervisor_stop'));setError('');setStopNotice('Controller acknowledged stop. Check worker termination or local inference cancellation evidence below.')}
   catch{setStatus(null);setStopFailed(true);setStopNotice('Stop confirmation unavailable. Do not assume the worker exited. General dispatch remains prohibited.')}
   finally{stopPending.current=false;setStopping(false);void refreshDashboard()}
  }
  return <div className="layout"><aside><div className="brand">DAKZO<span>AI COMMAND CENTER</span></div><div className="nav">Overview</div><div className="nav muted">Synthetic tasks</div><footer>v0.1 · dispatch prerequisites</footer></aside><main>
  <div className="safety-bar" aria-label="Emergency stop controls">
-  <div className="safety-info"><div className="safety-heading">Safety controls <span className="safety-label" aria-live="polite">{dash?.stop_confirmed?'UI STOP CONFIRMED':dash?.worker_state==='LIVE_OBSERVED'?'LIVE OBSERVED':dash?.worker_state==='STARTING'?'STARTING':dash?.termination_confirmed?'EXIT CONFIRMED':'General dispatch locked'}</span></div>
+  <div className="safety-info"><div className="safety-heading">Safety controls <span className="safety-label" aria-live="polite">{dash?.stop_confirmed?'UI STOP CONFIRMED':dash?.worker_state==='LIVE_OBSERVED'?'LIVE OBSERVED':dash?.worker_state==='STARTING'?'STARTING':dash?.termination_confirmed?'EXIT CONFIRMED':model?.status==='CANCELLING'?'INFERENCE CANCELLING':model?.status==='RUNNING'?(model.phase==='INFERENCE_REQUEST_SENT'?'INFERENCE REQUEST SENT':'INFERENCE RUNNING'):model?.status==='CANCELLED'?'CLIENT REQUEST ENDED':'General dispatch locked'}</span></div>
    <div className={stopFailed?'safety-message error':'safety-message'} role={stopFailed?'alert':'status'}>{stopNotice||(dash?.mode==='hold'&&!dash.review_only?'When LIVE OBSERVED appears, click Emergency stop here.':'Available while viewing any dashboard section.')}</div>
   </div>
   <button type="button" className="stop-button" disabled={stopping} onClick={stop}>{stopping?'Stopping…':'Emergency stop'}</button>
  </div>
  <header><div><p className="eyebrow">DISPATCH PREREQUISITES</p><h1>Command Center</h1></div><span className="pill">General execution locked</span></header>
- <div className="notice">Normal dispatch remains locked. Only an explicitly owner-prepared debug dashboard lab can launch one fixed synthetic worker. No AI calls, arbitrary commands, GitHub access or real files.</div>
+ <div className="notice">Normal dispatch remains locked. Only an explicitly owner-prepared debug dashboard lab can launch one fixed synthetic worker. An independently owner-prepared Phase 7 session permits only fixed synthetic local inference. No arbitrary commands, GitHub access or real project files.</div>
  <div className="metrics"><article><small>Controller</small><strong>{status?'Connected':'Unavailable'}</strong><small>{status?'PID '+status.controller_pid:''}</small></article><article><small>Recent persisted requests</small><strong>{tasks.length}</strong></article><article><small>General dispatch</small><strong>Locked</strong></article></div>
- <section><div className="sectionhead"><div><h2>Supervisor</h2><p>Main stop latch: {status?(status.stop_latched?'SET':'UNEXPECTED — dispatch prohibited'):'Unconfirmed'} · Generation: {status?.stop_generation??'—'}</p><p>Active leases: {status?.active_leases??'—'} · Unresolved operations: {status?.unresolved_operations??'—'}</p></div></div><p>Use the persistent Emergency stop control at the top of the window. Stop attempts native lab termination, latches the supervisor and quarantines unresolved work. A durable latch alone is not confirmation of worker exit. Resume is not available.</p></section>
+ <section><div className="sectionhead"><div><h2>Supervisor</h2><p>Main stop latch: {status?(status.stop_latched?'SET':'UNEXPECTED — dispatch prohibited'):'Unconfirmed'} · Generation: {status?.stop_generation??'—'}</p><p>Active leases: {status?.active_leases??'—'} · Unresolved operations: {status?.unresolved_operations??'—'}</p></div></div><p>Use the persistent Emergency stop control at the top of the window. Stop attempts native lab termination, cancels local inference transport, latches the supervisor and quarantines unresolved work. A durable latch alone is not confirmation of worker exit. Resume is not available.</p></section>
  <section className="dashboard-lab"><div className="sectionhead"><div><h2>Dashboard execution lab · 6E</h2><p>{dash?dash.review_only?'Recovery / evidence review only':'One-shot owner-prepared synthetic execution':'Not enabled in this session. Normal execution remains locked.'}</p></div><span className="pill">{dash?.review_only?'Review only':dash?.can_start?'Awaiting consent':dash?'Authorization closed':'Locked'}</span></div>
  {dashError&&<p className="error" role="alert">{dashError}</p>}
  {dash&&<><p className="mono">Run: {dash.run_id}</p><p>Fixed action: {dash.mode==='count'?'Read-only synthetic file count (3 files)':'Bounded synthetic hold for emergency stop'}</p>
@@ -69,6 +87,25 @@ function App(){
  {dash.error&&<p role="alert" className="error">{dash.error}</p>}
  {dash.can_start&&<div className="consent"><label><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> I authorize this one fixed synthetic action only.</label><button disabled={!consent||busy||stopping} onClick={start}>Start synthetic worker</button></div>}
  <p className="small">A live marker is a recent observation, not a guarantee of current liveness. The native host independently limits hold to 20 seconds and count to 5 seconds. Stopped or interrupted tasks remain RECOVERING / UNKNOWN; no automatic retry.</p></>}
+ </section>
+ <section className="model-lab"><div className="sectionhead"><div><h2>Local AI evaluation · Phase 7</h2><p>{model?model.review_only?'Evidence review only · no network calls authorized':'One-shot synthetic evaluation via local Ollama':'Not enabled in this session. No inference or remote model requests.'}</p></div><span className="pill">{model?.review_only?'Review only':model?.status??'Locked'}</span></div>
+ {modelError&&<p role="alert" className="error">{modelError}</p>}
+ {model&&<>
+ <p className="mono">Run: {model.run_id} · {model.model}</p>
+ <p className="mono">Pinned model digest: {model.model_digest}</p>
+ <p>Endpoint: 127.0.0.1:11434 · {model.mode==='cancel'?'CPU-only cancellation probe':'Four fixed coding and instruction-boundary questions'}</p>
+ <div className="metrics"><article><small>State</small><strong>{model.status}</strong><small>{model.phase.replaceAll('_',' ')}</small></article><article><small>Cases passed / total</small><strong>{model.passed_cases}/{model.total_cases}</strong><small>Completed: {model.completed_cases} · Current: {model.current_case||'—'}</small></article><article><small>Elapsed</small><strong>{(model.elapsed_ms/1000).toFixed(1)} s</strong><small>Ollama version: {model.server_version??'—'}</small></article></div>
+ {model.model_info&&<p>Installed model: {mib(model.model_info.size_bytes)} · {model.model_info.parameters} · {model.model_info.quantization}</p>}
+ {model.can_start&&<div className="consent"><label><input type="checkbox" checked={modelConsent} onChange={e=>setModelConsent(e.target.checked)}/> I authorize only this fixed local synthetic inference.</label><button disabled={!modelConsent||busy||stopping||!status} onClick={startModel}>Start local AI evaluation</button></div>}
+ {model.status==='RUNNING'&&model.mode==='cancel'&&<p>Click the persistent Emergency stop button when INFERENCE REQUEST SENT appears.</p>}
+ {model.error&&<p role="alert" className="error">{model.error}</p>}
+ {model.cases.length>0&&<table><thead><tr><th>Case</th><th>Answer / expected</th><th>Elapsed / speed</th><th>Result</th></tr></thead><tbody>{model.cases.map(c=><tr key={c.id}><td>{c.id}<p className="small model-explanation">{c.explanation??'Response schema rejected'}</p></td><td>{c.answer??'Invalid'} / {c.expected}</td><td>{c.elapsed_ms} ms · {(c.output_tokens*1e9/c.eval_ns).toFixed(1)} tok/s<br/>{c.resources?mib(c.resources.loaded_bytes)+' loaded · '+mib(c.resources.vram_bytes)+' VRAM reported':'Memory sample unavailable'}</td><td className={c.passed?'model-pass':'error'}>{c.passed?'PASS':'FAIL'}</td></tr>)}</tbody></table>}
+ <p>Client request ended: {model.client_request_ended?'Yes':'Not confirmed'} · Cancellation requested: {model.cancellation_requested?'Yes':'No'} · Cancelled while awaiting generation: {model.cancelled_while_waiting_for_generation?'Yes':'No'}</p>
+ <p>Server compute stopped: <strong className="inline-label">Not independently verified</strong>. Ollama is an external local process; its resources are not governed by the worker Job Object.</p>
+ <p>Evidence: {model.evidence_verified?'Verified readback':'Not verified'}</p>
+ {model.evidence_sha256&&<p className="mono">SHA-256: {model.evidence_sha256}</p>}
+ <p className="small">Model output is inert text only, never an execution request. No prompts or paths are accepted from the UI. Passing the four questions is a smoke test, not a coding-quality certification.</p>
+ </>}
  </section>
  <section><div className="sectionhead"><div><h2>Synthetic file count request registry</h2><p>Register a fixed-fixture task request. These requests remain blocked.</p></div><button disabled={!status||busy||stopping} onClick={submit}>{busy?'Working…':'Create request'}</button></div>{error&&<p role="alert" className="error">{error}</p>}<table><thead><tr><th>Task ID</th><th>State</th><th>Reason</th></tr></thead><tbody>{tasks.map(t=><tr key={t.id}><td>{t.id}</td><td>{t.state}</td><td>{t.blocker}</td></tr>)}</tbody></table>{tasks.length===0&&<p className="empty">No requests loaded.</p>}<button className="secondary" disabled={busy||stopping} onClick={refresh}>Refresh</button></section>
  <section><h2>Synthetic integration history</h2><p>Read-only evidence from the separate owner-run test database. These are not normal queued requests.</p>{labError&&<p className="error" role="alert">{labError}</p>}<table><thead><tr><th>Test task ID</th><th>State</th><th>File count</th><th>Evidence</th></tr></thead><tbody>{lab.map(r=><tr key={r.id}><td>{r.id}</td><td>{r.state}</td><td>{r.file_count??'—'}</td><td>{r.evidence_verified?'Verified readback':'Not verified'}</td></tr>)}</tbody></table>{lab.length===0&&!labError&&<p className="empty">No integration results yet.</p>}</section></main></div>

@@ -4,3 +4,5 @@
 
 /* The emergency stop control must remain reachable during scroll and launch. */
 .safety-bar{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;margin:0 0 20px;background:#182335;border:1px solid #8d4549;border-radius:10px;box-shadow:0 3px 10px #0006}.safety-info{min-width:0;flex:1}.safety-heading{font-size:14px;font-weight:750;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}.safety-label{font-size:12px;color:#f3cc83}.safety-message{font-size:12px;color:#c1cfe0;margin-top:5px;overflow-wrap:anywhere}.safety-message.error{color:#f9aaaa}.safety-bar .stop-button{flex-shrink:0;min-height:44px;padding:12px 18px;font-size:14px;border:1px solid #de7277}.stop-button:focus-visible{outline:3px solid #f3cc83;outline-offset:3px}@media(max-width:480px){.safety-bar{flex-wrap:wrap}.safety-bar .stop-button{width:100%}}
+
+.model-lab{border-color:#47647e}.model-lab .metrics strong{font-size:1rem;overflow-wrap:anywhere}.model-pass{color:#9ce1b6;font-weight:700}.model-explanation{white-space:pre-wrap;overflow-wrap:anywhere;margin:5px 0}.inline-label{display:inline;font-size:inherit;margin:0}

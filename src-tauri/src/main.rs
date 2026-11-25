@@ -61,6 +61,8 @@ mod controller;
 mod supervisor;
 mod integration;
 mod dashboard;
+mod model_http;
+mod model_lab;
 use controller::{Client, Request, Reply};
 use std::sync::Mutex;
 
@@ -125,6 +127,23 @@ fn dashboard_start(state:tauri::State<'_,Controller>,request:DashboardRequest)->
         Reply::Dashboard{view:Some(view)}=>Ok(view),_=>Err(error())
     }
 }
+#[derive(Deserialize)] #[serde(deny_unknown_fields)]
+struct ModelRequest{api_version:u32,run_id:String,generation:i64}
+#[tauri::command]
+fn model_status(state:tauri::State<'_,Controller>)->Result<Option<model_lab::View>,Error>{
+    let mut client=state.0.lock().map_err(|_|error())?;
+    match client.call(Request::ModelStatus).map_err(|_|error())?{
+        Reply::Model{view}=>Ok(view),_=>Err(error())
+    }
+}
+#[tauri::command]
+fn model_start(state:tauri::State<'_,Controller>,request:ModelRequest)->Result<model_lab::View,Error>{
+    if request.api_version!=1{return Err(error())}
+    let mut client=state.0.lock().map_err(|_|error())?;
+    match client.call(Request::ModelStart{run_id:request.run_id,generation:request.generation}).map_err(|_|error())?{
+        Reply::Model{view:Some(view)}=>Ok(view),_=>Err(error())
+    }
+}
 fn main() {
     let args:Vec<_>=std::env::args_os().collect();
     if args.get(1).map(|a|a=="--synthetic-controller")==Some(true) {
@@ -137,7 +156,7 @@ fn main() {
         std::fs::create_dir_all(&dir)?;
         let client=Client::start(&dir.join("synthetic-preview.sqlite"))?;
         app.manage(Controller(Mutex::new(client))); Ok(())
-    }).invoke_handler(tauri::generate_handler![task_list,task_submit,supervisor_status,supervisor_stop,integration_history,dashboard_status,dashboard_start])
+    }).invoke_handler(tauri::generate_handler![task_list,task_submit,supervisor_status,supervisor_stop,integration_history,dashboard_status,dashboard_start,model_status,model_start])
       .run(tauri::generate_context!()).expect("Preview startup failed");
 }
 #[cfg(test)] mod tests {
