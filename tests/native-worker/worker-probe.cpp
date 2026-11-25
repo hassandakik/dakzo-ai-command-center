@@ -116,11 +116,26 @@ static bool run(const S&exe,const S&root,PSID sid,const S&sidstr,bool hold){
  STARTUPINFOEXW si={};si.StartupInfo.cb=sizeof(si);si.lpAttributeList=a.p;
  S cmd=L"\""+exe+L"\" "+(hold?L"hold":L"count")+L" \""+root+L"\" "+sidstr;
  std::vector<wchar_t>cl(cmd.begin(),cmd.end());cl.push_back(0);
- // Only SystemRoot, not the host environment; no inheritable handles.
+ // Allowlist only the two paths needed for Windows/AppContainer initialization.
+ // Never inherit the full host environment. Windows resolves the package
+ // profile from LOCALAPPDATA and may redirect it for the AppContainer.
  wchar_t systemRoot[MAX_PATH]={};
- UINT got=GetWindowsDirectoryW(systemRoot,MAX_PATH);if(!got||got>=MAX_PATH)return false;
- S e=L"SystemRoot=";e+=systemRoot;
- std::vector<wchar_t>env(e.begin(),e.end());env.push_back(0);env.push_back(0);
+ UINT got=GetWindowsDirectoryW(systemRoot,MAX_PATH);
+ if(!got||got>=MAX_PATH){printf("environment_systemroot_unavailable\n");return false;}
+ DWORD required=GetEnvironmentVariableW(L"LOCALAPPDATA",nullptr,0);
+ if(required<2||required>32767){printf("environment_localappdata_unavailable\n");return false;}
+ std::vector<wchar_t>local(required);
+ DWORD actual=GetEnvironmentVariableW(L"LOCALAPPDATA",local.data(),required);
+ if(!actual||actual>=required){printf("environment_localappdata_unavailable\n");return false;}
+ std::vector<wchar_t>env;
+ auto append=[&env](const S&entry){
+   env.insert(env.end(),entry.begin(),entry.end());env.push_back(0);
+ };
+ // Alphabetically sorted, individually NUL terminated, then final NUL.
+ append(S(L"LOCALAPPDATA=")+local.data());
+ append(S(L"SystemRoot=")+systemRoot);
+ env.push_back(0);
+ printf("launch_environment_allowlist=LOCALAPPDATA,SystemRoot\n");
  PROCESS_INFORMATION pi={};
  if(!CreateProcessW(exe.c_str(),cl.data(),nullptr,nullptr,FALSE,
     EXTENDED_STARTUPINFO_PRESENT|CREATE_SUSPENDED|CREATE_NO_WINDOW|CREATE_UNICODE_ENVIRONMENT,
