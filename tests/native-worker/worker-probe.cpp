@@ -246,14 +246,14 @@ static DWORD resource_worker(const S&sid,const S&mode){
  bool good=token(GetCurrentProcess(),expected);LocalFree(expected);
  if(!good)return 22;
  if(mode==L"memory"){
-  void* small=VirtualAlloc(nullptr,8*MiB,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE);
-  if(!small)return 23;
-  void* large=VirtualAlloc(nullptr,80*MiB,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE);
-  DWORD error=large?ERROR_SUCCESS:GetLastError();
-  bool largeReleased=!large||VirtualFree(large,0,MEM_RELEASE);
-  bool smallReleased=VirtualFree(small,0,MEM_RELEASE)!=FALSE;
+  void* smallAllocation=VirtualAlloc(nullptr,8*MiB,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE);
+  if(!smallAllocation)return 23;
+  void* largeAllocation=VirtualAlloc(nullptr,80*MiB,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE);
+  DWORD error=largeAllocation?ERROR_SUCCESS:GetLastError();
+  bool largeReleased=!largeAllocation||VirtualFree(largeAllocation,0,MEM_RELEASE);
+  bool smallReleased=VirtualFree(smallAllocation,0,MEM_RELEASE)!=FALSE;
   if(!largeReleased||!smallReleased)return 24;
-  return large?MemAllowed:(error?MemDenied:25);
+  return largeAllocation?MemAllowed:(error?MemDenied:25);
  }
  if(mode==L"cpu"){
   ULONGLONG start=GetTickCount64();volatile unsigned value=1;

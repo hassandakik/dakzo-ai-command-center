@@ -1,6 +1,22 @@
 # Run from the checked-out repository with normal, non-elevated Windows PowerShell.
 param([switch]$Lifecycle)
 $ErrorActionPreference = 'Stop'
+# A compiler or scanner can briefly retain a handle. Retry only this run's
+# freshly created fixture, never sweep other temp directories or change ACLs.
+function Remove-LabFixture([string]$Path) {
+    for ($attempt = 1; $attempt -le 5; $attempt++) {
+        try {
+            if (!(Test-Path -LiteralPath $Path -ErrorAction Stop)) { return $true }
+            Remove-Item -LiteralPath $Path -Recurse -Force -ErrorAction Stop
+            if (!(Test-Path -LiteralPath $Path -ErrorAction Stop)) { return $true }
+        } catch {
+            if ($attempt -eq 5) { Write-Warning ("Fixture cleanup failed: " + $_.Exception.Message) }
+        }
+        if ($attempt -lt 5) { Start-Sleep -Milliseconds 250 }
+    }
+    return $false
+}
+
 $src = Join-Path $PSScriptRoot 'worker-probe.cpp'
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $principal = New-Object Security.Principal.WindowsPrincipal($identity)
@@ -97,8 +113,8 @@ try {
     if ($created -and $Lifecycle -and $nativeStarted -and $report.status -ne 'NATIVE_LIFECYCLE_PASSED_PENDING_REVIEW') {
         Write-Warning "Unresolved lifecycle fixture retained for review: $root (profile: $profile)"
     } elseif ($created) {
-        try { Remove-Item -LiteralPath $root -Recurse -Force; $report.fixtureCleanup = !(Test-Path -LiteralPath $root) }
-        catch { Write-Warning 'Fixture cleanup failed' }
+        $report.fixtureCleanup = Remove-LabFixture $root
+        if (!$report.fixtureCleanup) { Write-Warning "Fixture retained for review: $root" }
     }
     if (!$report.fixtureCleanup) { $report.status = 'CLEANUP_INCOMPLETE' }
     if (!$report.profileCleanup -and $report.output.Count -gt 0) {

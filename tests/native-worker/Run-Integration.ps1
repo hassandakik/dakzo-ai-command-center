@@ -1,5 +1,21 @@
 # Owner-invoked integration test. Do not run with the application open.
 $ErrorActionPreference = 'Stop'
+# A compiler or scanner can briefly retain a handle. Retry only this run's
+# freshly created fixture, never sweep other temp directories or change ACLs.
+function Remove-LabFixture([string]$Path) {
+    for ($attempt = 1; $attempt -le 5; $attempt++) {
+        try {
+            if (!(Test-Path -LiteralPath $Path -ErrorAction Stop)) { return $true }
+            Remove-Item -LiteralPath $Path -Recurse -Force -ErrorAction Stop
+            if (!(Test-Path -LiteralPath $Path -ErrorAction Stop)) { return $true }
+        } catch {
+            if ($attempt -eq 5) { Write-Warning ("Fixture cleanup failed: " + $_.Exception.Message) }
+        }
+        if ($attempt -lt 5) { Start-Sleep -Milliseconds 250 }
+    }
+    return $false
+}
+
 $src = Join-Path $PSScriptRoot 'worker-probe.cpp'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
@@ -61,7 +77,10 @@ try {
     Remove-Item Env:DAKZO_LAB_ROOT -ErrorAction SilentlyContinue
     Remove-Item Env:DAKZO_LAB_PROFILE -ErrorAction SilentlyContinue
     if ($created -and (Test-Path -LiteralPath $root)) {
-        if (!$testStarted) { Remove-Item -LiteralPath $root -Recurse -Force }
+        if (!$testStarted) {
+            # Do not replace the original compiler/test exception with a cleanup exception.
+            if (!(Remove-LabFixture $root)) { Write-Warning "Pre-launch fixture retained for review: $root" }
+        }
         else { Write-Warning "Unresolved fixture retained for review: $root (profile: $profile)" }
     }
 }
