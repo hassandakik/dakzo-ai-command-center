@@ -2,7 +2,6 @@
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::sync::Mutex;
 use tauri::Manager;
 use uuid::Uuid;
 
@@ -38,7 +37,7 @@ fn init(c: &mut Connection) -> rusqlite::Result<()> {
     t.execute("INSERT OR IGNORE INTO plans VALUES(?1,'preview','preview',1,?2)", params![PROJECT,hash(MANIFEST)])?;
     t.commit()
 }
-#[derive(Serialize, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, PartialEq)]
 struct Task { id: String, state: String, blocker: Option<String>, version: i64 }
 fn list(c: &Connection) -> rusqlite::Result<Vec<Task>> {
     let mut s = c.prepare("SELECT id,state,blocker_code,state_version FROM tasks WHERE project_id=?1 ORDER BY created_utc DESC,id DESC LIMIT 100")?;
@@ -58,21 +57,46 @@ fn submit(c: &mut Connection, key: &str) -> rusqlite::Result<String> {
     t.execute("INSERT INTO task_submissions VALUES(?1,'preview-ui',?2,?3,?4)",params![PROJECT,key,digest,id])?;
     t.commit()?; Ok(id)
 }
-struct Db(Mutex<Connection>);
+mod controller;
+use controller::{Client, Request, Reply};
+use std::sync::Mutex;
+
+struct Controller(Mutex<Client>);
 #[derive(Deserialize)] #[serde(deny_unknown_fields)]
 struct SubmitRequest { api_version: u32, idempotency_key: String }
 #[derive(Serialize)] struct Error { code: &'static str }
 fn error() -> Error { Error{code:"PREVIEW_REQUEST_REJECTED"} }
-#[tauri::command] fn task_list(db: tauri::State<'_,Db>) -> Result<Vec<Task>,Error> { let guard = db.0.lock().map_err(|_|error())?; list(&guard).map_err(|_|error()) }
-#[tauri::command] fn task_submit(db: tauri::State<'_,Db>, request: SubmitRequest) -> Result<String,Error> {
-    if request.api_version!=1 {return Err(error())} let mut guard = db.0.lock().map_err(|_|error())?; submit(&mut guard,&request.idempotency_key).map_err(|_|error())
+
+#[tauri::command]
+fn task_list(state: tauri::State<'_,Controller>) -> Result<Vec<Task>,Error> {
+    let mut client=state.0.lock().map_err(|_|error())?;
+    match client.call(Request::List).map_err(|_|error())? {
+        Reply::Tasks{tasks}=>Ok(tasks), _=>Err(error())
+    }
 }
+#[tauri::command]
+fn task_submit(state: tauri::State<'_,Controller>, request: SubmitRequest) -> Result<String,Error> {
+    if request.api_version!=1 {return Err(error())}
+    let mut client=state.0.lock().map_err(|_|error())?;
+    match client.call(Request::Submit{key:request.idempotency_key}).map_err(|_|error())? {
+        Reply::Submitted{id}=>Ok(id), _=>Err(error())
+    }
+}
+
 fn main() {
+    let args:Vec<_>=std::env::args_os().collect();
+    if args.get(1).map(|a|a=="--synthetic-controller")==Some(true) {
+        if args.len()!=3 {std::process::exit(2)}
+        let result=controller::serve(std::path::Path::new(&args[2]));
+        std::process::exit(if result.is_ok(){0}else{1});
+    }
     tauri::Builder::default().setup(|app| {
-        let dir = app.path().app_local_data_dir()?; std::fs::create_dir_all(&dir)?;
-        let mut c = Connection::open(dir.join("synthetic-preview.sqlite"))?; init(&mut c)?;
-        app.manage(Db(Mutex::new(c))); Ok(())
-    }).invoke_handler(tauri::generate_handler![task_list,task_submit]).run(tauri::generate_context!()).expect("Preview startup failed");
+        let dir=app.path().app_local_data_dir()?;
+        std::fs::create_dir_all(&dir)?;
+        let client=Client::start(&dir.join("synthetic-preview.sqlite"))?;
+        app.manage(Controller(Mutex::new(client))); Ok(())
+    }).invoke_handler(tauri::generate_handler![task_list,task_submit])
+      .run(tauri::generate_context!()).expect("Preview startup failed");
 }
 #[cfg(test)] mod tests {
     use super::*;
