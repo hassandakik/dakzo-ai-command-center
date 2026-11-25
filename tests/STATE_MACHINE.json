@@ -1,0 +1,522 @@
+{
+  "states": [
+    "CREATED",
+    "PLANNING",
+    "QUEUED",
+    "WAIT_DEPENDENCY",
+    "WAIT_PROVIDER",
+    "WAIT_APPROVAL",
+    "WAIT_REVIEW",
+    "RETRY_WAIT",
+    "RUNNING",
+    "VERIFYING",
+    "REVIEWING",
+    "PAUSED",
+    "RECOVERING",
+    "BLOCKED",
+    "CANCEL_PENDING_RECONCILIATION",
+    "COMPLETED",
+    "CANCELLED",
+    "FAILED"
+  ],
+  "terminal": [
+    "COMPLETED",
+    "CANCELLED",
+    "FAILED"
+  ],
+  "transitions": [
+    {
+      "source": "CREATED",
+      "target": "PLANNING",
+      "event": "plan",
+      "guard": "scope_valid"
+    },
+    {
+      "source": "PLANNING",
+      "target": "QUEUED",
+      "event": "plan_queued",
+      "guard": "plan_valid"
+    },
+    {
+      "source": "PLANNING",
+      "target": "WAIT_APPROVAL",
+      "event": "plan_wait_approval",
+      "guard": "plan_valid"
+    },
+    {
+      "source": "PLANNING",
+      "target": "BLOCKED",
+      "event": "plan_blocked",
+      "guard": "plan_valid"
+    },
+    {
+      "source": "QUEUED",
+      "target": "RUNNING",
+      "event": "dispatch_running",
+      "guard": "dispatch_valid"
+    },
+    {
+      "source": "QUEUED",
+      "target": "WAIT_DEPENDENCY",
+      "event": "dispatch_wait_dependency",
+      "guard": "blocker_recorded"
+    },
+    {
+      "source": "QUEUED",
+      "target": "WAIT_PROVIDER",
+      "event": "dispatch_wait_provider",
+      "guard": "blocker_recorded"
+    },
+    {
+      "source": "QUEUED",
+      "target": "WAIT_APPROVAL",
+      "event": "dispatch_wait_approval",
+      "guard": "blocker_recorded"
+    },
+    {
+      "source": "WAIT_DEPENDENCY",
+      "target": "QUEUED",
+      "event": "unblock",
+      "guard": "blocker_resolved"
+    },
+    {
+      "source": "WAIT_PROVIDER",
+      "target": "QUEUED",
+      "event": "unblock",
+      "guard": "blocker_resolved"
+    },
+    {
+      "source": "WAIT_APPROVAL",
+      "target": "QUEUED",
+      "event": "unblock",
+      "guard": "blocker_resolved"
+    },
+    {
+      "source": "WAIT_REVIEW",
+      "target": "QUEUED",
+      "event": "unblock",
+      "guard": "blocker_resolved"
+    },
+    {
+      "source": "RETRY_WAIT",
+      "target": "QUEUED",
+      "event": "unblock",
+      "guard": "blocker_resolved"
+    },
+    {
+      "source": "RUNNING",
+      "target": "VERIFYING",
+      "event": "worker_verifying",
+      "guard": "lease_revoked"
+    },
+    {
+      "source": "RUNNING",
+      "target": "RETRY_WAIT",
+      "event": "worker_retry_wait",
+      "guard": "lease_revoked"
+    },
+    {
+      "source": "RUNNING",
+      "target": "WAIT_APPROVAL",
+      "event": "worker_wait_approval",
+      "guard": "lease_revoked"
+    },
+    {
+      "source": "RUNNING",
+      "target": "PAUSED",
+      "event": "worker_paused",
+      "guard": "lease_revoked"
+    },
+    {
+      "source": "RUNNING",
+      "target": "RECOVERING",
+      "event": "worker_recovering",
+      "guard": "lease_revoked"
+    },
+    {
+      "source": "RUNNING",
+      "target": "BLOCKED",
+      "event": "worker_blocked",
+      "guard": "lease_revoked"
+    },
+    {
+      "source": "VERIFYING",
+      "target": "REVIEWING",
+      "event": "verify_reviewing",
+      "guard": "verification_recorded"
+    },
+    {
+      "source": "VERIFYING",
+      "target": "WAIT_REVIEW",
+      "event": "verify_wait_review",
+      "guard": "verification_recorded"
+    },
+    {
+      "source": "VERIFYING",
+      "target": "RETRY_WAIT",
+      "event": "verify_retry_wait",
+      "guard": "verification_recorded"
+    },
+    {
+      "source": "VERIFYING",
+      "target": "BLOCKED",
+      "event": "verify_blocked",
+      "guard": "verification_recorded"
+    },
+    {
+      "source": "VERIFYING",
+      "target": "COMPLETED",
+      "event": "verify_completed",
+      "guard": "completion_proven"
+    },
+    {
+      "source": "REVIEWING",
+      "target": "COMPLETED",
+      "event": "review_completed",
+      "guard": "review_and_completion_proven"
+    },
+    {
+      "source": "REVIEWING",
+      "target": "WAIT_REVIEW",
+      "event": "review_wait_review",
+      "guard": "review_recorded"
+    },
+    {
+      "source": "REVIEWING",
+      "target": "RETRY_WAIT",
+      "event": "review_retry_wait",
+      "guard": "review_recorded"
+    },
+    {
+      "source": "REVIEWING",
+      "target": "BLOCKED",
+      "event": "review_blocked",
+      "guard": "review_recorded"
+    },
+    {
+      "source": "CREATED",
+      "target": "CANCEL_PENDING_RECONCILIATION",
+      "event": "cancel",
+      "guard": "lease_revoked_and_sent_unknown"
+    },
+    {
+      "source": "PLANNING",
+      "target": "CANCEL_PENDING_RECONCILIATION",
+      "event": "cancel",
+      "guard": "lease_revoked_and_sent_unknown"
+    },
+    {
+      "source": "QUEUED",
+      "target": "CANCEL_PENDING_RECONCILIATION",
+      "event": "cancel",
+      "guard": "lease_revoked_and_sent_unknown"
+    },
+    {
+      "source": "WAIT_DEPENDENCY",
+      "target": "CANCEL_PENDING_RECONCILIATION",
+      "event": "cancel",
+      "guard": "lease_revoked_and_sent_unknown"
+    },
+    {
+      "source": "WAIT_PROVIDER",
+      "target": "CANCEL_PENDING_RECONCILIATION",
+      "event": "cancel",
+      "guard": "lease_revoked_and_sent_unknown"
+    },
+    {
+      "source": "WAIT_APPROVAL",
+      "target": "CANCEL_PENDING_RECONCILIATION",
+      "event": "cancel",
+      "guard": "lease_revoked_and_sent_unknown"
+    },
+    {
+      "source": "WAIT_REVIEW",
+      "target": "CANCEL_PENDING_RECONCILIATION",
+      "event": "cancel",
+      "guard": "lease_revoked_and_sent_unknown"
+    },
+    {
+      "source": "RETRY_WAIT",
+      "target": "CANCEL_PENDING_RECONCILIATION",
+      "event": "cancel",
+      "guard": "lease_revoked_and_sent_unknown"
+    },
+    {
+      "source": "RUNNING",
+      "target": "CANCEL_PENDING_RECONCILIATION",
+      "event": "cancel",
+      "guard": "lease_revoked_and_sent_unknown"
+    },
+    {
+      "source": "VERIFYING",
+      "target": "CANCEL_PENDING_RECONCILIATION",
+      "event": "cancel",
+      "guard": "lease_revoked_and_sent_unknown"
+    },
+    {
+      "source": "REVIEWING",
+      "target": "CANCEL_PENDING_RECONCILIATION",
+      "event": "cancel",
+      "guard": "lease_revoked_and_sent_unknown"
+    },
+    {
+      "source": "PAUSED",
+      "target": "CANCEL_PENDING_RECONCILIATION",
+      "event": "cancel",
+      "guard": "lease_revoked_and_sent_unknown"
+    },
+    {
+      "source": "RECOVERING",
+      "target": "CANCEL_PENDING_RECONCILIATION",
+      "event": "cancel",
+      "guard": "lease_revoked_and_sent_unknown"
+    },
+    {
+      "source": "BLOCKED",
+      "target": "CANCEL_PENDING_RECONCILIATION",
+      "event": "cancel",
+      "guard": "lease_revoked_and_sent_unknown"
+    },
+    {
+      "source": "CANCEL_PENDING_RECONCILIATION",
+      "target": "CANCELLED",
+      "event": "cancel_finish",
+      "guard": "outcomes_resolved"
+    },
+    {
+      "source": "CANCEL_PENDING_RECONCILIATION",
+      "target": "BLOCKED",
+      "event": "cancel_block",
+      "guard": "unresolved_documented"
+    },
+    {
+      "source": "CREATED",
+      "target": "RECOVERING",
+      "event": "crash",
+      "guard": "epoch_invalidated"
+    },
+    {
+      "source": "CREATED",
+      "target": "PAUSED",
+      "event": "stop",
+      "guard": "latch_set_and_epoch_invalidated"
+    },
+    {
+      "source": "PLANNING",
+      "target": "RECOVERING",
+      "event": "crash",
+      "guard": "epoch_invalidated"
+    },
+    {
+      "source": "PLANNING",
+      "target": "PAUSED",
+      "event": "stop",
+      "guard": "latch_set_and_epoch_invalidated"
+    },
+    {
+      "source": "QUEUED",
+      "target": "RECOVERING",
+      "event": "crash",
+      "guard": "epoch_invalidated"
+    },
+    {
+      "source": "QUEUED",
+      "target": "PAUSED",
+      "event": "stop",
+      "guard": "latch_set_and_epoch_invalidated"
+    },
+    {
+      "source": "WAIT_DEPENDENCY",
+      "target": "RECOVERING",
+      "event": "crash",
+      "guard": "epoch_invalidated"
+    },
+    {
+      "source": "WAIT_DEPENDENCY",
+      "target": "PAUSED",
+      "event": "stop",
+      "guard": "latch_set_and_epoch_invalidated"
+    },
+    {
+      "source": "WAIT_PROVIDER",
+      "target": "RECOVERING",
+      "event": "crash",
+      "guard": "epoch_invalidated"
+    },
+    {
+      "source": "WAIT_PROVIDER",
+      "target": "PAUSED",
+      "event": "stop",
+      "guard": "latch_set_and_epoch_invalidated"
+    },
+    {
+      "source": "WAIT_APPROVAL",
+      "target": "RECOVERING",
+      "event": "crash",
+      "guard": "epoch_invalidated"
+    },
+    {
+      "source": "WAIT_APPROVAL",
+      "target": "PAUSED",
+      "event": "stop",
+      "guard": "latch_set_and_epoch_invalidated"
+    },
+    {
+      "source": "WAIT_REVIEW",
+      "target": "RECOVERING",
+      "event": "crash",
+      "guard": "epoch_invalidated"
+    },
+    {
+      "source": "WAIT_REVIEW",
+      "target": "PAUSED",
+      "event": "stop",
+      "guard": "latch_set_and_epoch_invalidated"
+    },
+    {
+      "source": "RETRY_WAIT",
+      "target": "RECOVERING",
+      "event": "crash",
+      "guard": "epoch_invalidated"
+    },
+    {
+      "source": "RETRY_WAIT",
+      "target": "PAUSED",
+      "event": "stop",
+      "guard": "latch_set_and_epoch_invalidated"
+    },
+    {
+      "source": "RUNNING",
+      "target": "RECOVERING",
+      "event": "crash",
+      "guard": "epoch_invalidated"
+    },
+    {
+      "source": "RUNNING",
+      "target": "PAUSED",
+      "event": "stop",
+      "guard": "latch_set_and_epoch_invalidated"
+    },
+    {
+      "source": "VERIFYING",
+      "target": "RECOVERING",
+      "event": "crash",
+      "guard": "epoch_invalidated"
+    },
+    {
+      "source": "VERIFYING",
+      "target": "PAUSED",
+      "event": "stop",
+      "guard": "latch_set_and_epoch_invalidated"
+    },
+    {
+      "source": "REVIEWING",
+      "target": "RECOVERING",
+      "event": "crash",
+      "guard": "epoch_invalidated"
+    },
+    {
+      "source": "REVIEWING",
+      "target": "PAUSED",
+      "event": "stop",
+      "guard": "latch_set_and_epoch_invalidated"
+    },
+    {
+      "source": "BLOCKED",
+      "target": "RECOVERING",
+      "event": "crash",
+      "guard": "epoch_invalidated"
+    },
+    {
+      "source": "BLOCKED",
+      "target": "PAUSED",
+      "event": "stop",
+      "guard": "latch_set_and_epoch_invalidated"
+    },
+    {
+      "source": "RECOVERING",
+      "target": "PAUSED",
+      "event": "stop",
+      "guard": "latch_set_and_epoch_invalidated"
+    },
+    {
+      "source": "PAUSED",
+      "target": "RECOVERING",
+      "event": "resume",
+      "guard": "explicit_owner_resume"
+    },
+    {
+      "source": "BLOCKED",
+      "target": "RECOVERING",
+      "event": "resolve",
+      "guard": "owner_resolution"
+    },
+    {
+      "source": "RECOVERING",
+      "target": "QUEUED",
+      "event": "reconcile_queued",
+      "guard": "reconciled_no_unknown_latch_clear"
+    },
+    {
+      "source": "RECOVERING",
+      "target": "BLOCKED",
+      "event": "reconcile_blocked",
+      "guard": "reconciliation_recorded"
+    },
+    {
+      "source": "RECOVERING",
+      "target": "PAUSED",
+      "event": "reconcile_paused",
+      "guard": "reconciliation_recorded"
+    },
+    {
+      "source": "BLOCKED",
+      "target": "FAILED",
+      "event": "exhausted",
+      "guard": "definitively_no_unresolved_effect"
+    },
+    {
+      "source": "RETRY_WAIT",
+      "target": "FAILED",
+      "event": "exhausted",
+      "guard": "definitively_no_unresolved_effect"
+    },
+    {
+      "source": "BLOCKED",
+      "target": "CANCEL_PENDING_RECONCILIATION",
+      "event": "resolve_cancel",
+      "guard": "owner_resolution_and_cancel_requested"
+    },
+    {
+      "source": "CANCEL_PENDING_RECONCILIATION",
+      "target": "CANCEL_PENDING_RECONCILIATION",
+      "event": "crash",
+      "guard": "epoch_invalidated_cancel_intent_retained"
+    },
+    {
+      "source": "CANCEL_PENDING_RECONCILIATION",
+      "target": "CANCEL_PENDING_RECONCILIATION",
+      "event": "stop",
+      "guard": "latch_set_cancel_intent_retained"
+    },
+    {
+      "source": "PAUSED",
+      "target": "PAUSED",
+      "event": "crash",
+      "guard": "epoch_invalidated_latch_retained"
+    },
+    {
+      "source": "RECOVERING",
+      "target": "RECOVERING",
+      "event": "crash",
+      "guard": "epoch_invalidated"
+    }
+  ],
+  "global_guards": [
+    "controller sole writer; CAS state_version and epoch",
+    "persistent cancel_requested: only cancel reconciliation permitted until resolved; blocked cancellation re-enters CANCEL_PENDING_RECONCILIATION after owner resolution",
+    "stop latch blocks dispatch and all new effects",
+    "completion/cancel finality/failed require no unresolved PREPARED/SENT/UNKNOWN effects and required evidence; completion also dependencies",
+    "all state and lease changes with event append in same transaction"
+  ]
+}

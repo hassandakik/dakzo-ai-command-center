@@ -1,0 +1,10 @@
+test_blocked (__main__.Tests.test_blocked) ... ok
+test_completion_denied (__main__.Tests.test_completion_denied) ... ok
+test_idempotency (__main__.Tests.test_idempotency) ... ok
+test_real_project_denied (__main__.Tests.test_real_project_denied) ... ok
+test_restart (__main__.Tests.test_restart) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.055s
+
+OK
