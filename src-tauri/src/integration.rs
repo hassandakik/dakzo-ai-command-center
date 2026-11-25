@@ -1,6 +1,8 @@
 //! Owner-invoked synthetic integration test, isolated from the normal preview DB.
 //! Only read-only history is compiled into the regular application.
-use rusqlite::{Connection,OpenFlags,params};
+use rusqlite::{Connection,OpenFlags};
+#[cfg(test)]
+use rusqlite::params;
 use serde::{Deserialize,Serialize};
 use sha2::{Digest,Sha256};
 use std::{fs,io::{self,Read},path::{Path,PathBuf}};
