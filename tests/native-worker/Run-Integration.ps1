@@ -1,6 +1,12 @@
 # Owner-invoked integration test. Do not run with the application open.
-param([switch]$StopLab, [switch]$NetworkLab)
-if ($StopLab -and $NetworkLab) { throw 'Select only one explicit lab per run.' }
+param(
+    [switch]$StopLab,
+    [switch]$NetworkLab,
+    [ValidateSet('Count','Hold')][string]$DashboardLab,
+    [string]$ReviewDashboardRun
+)
+$selected = @($StopLab.IsPresent, $NetworkLab.IsPresent, [bool]$DashboardLab, [bool]$ReviewDashboardRun) | Where-Object { $_ }
+if (@($selected).Count -gt 1) { throw 'Select only one explicit lab per run.' }
 $ErrorActionPreference = 'Stop'
 # A compiler or scanner can briefly retain a handle. Retry only this run's
 # freshly created fixture, never sweep other temp directories or change ACLs.
@@ -24,6 +30,33 @@ $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $principal = New-Object Security.Principal.WindowsPrincipal($identity)
 if ($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Use normal PowerShell.' }
 if (Get-Process -Name 'dakzo-foundation' -ErrorAction SilentlyContinue) { throw 'Close DAKZO and stop its dev server first.' }
+# Dashboard opt-in variables are scoped to this script and its children.
+# Refuse inherited activation values rather than accidentally activating an old lab.
+$dashVars = @('DAKZO_DASHBOARD_RUN','DAKZO_DASHBOARD_MODE','DAKZO_DASHBOARD_COMMIT','DAKZO_DASHBOARD_SOURCE_SHA256','DAKZO_DASHBOARD_HELPER_SHA256')
+foreach ($name in $dashVars) {
+    if ([Environment]::GetEnvironmentVariable($name,'Process')) { throw "Unexpected inherited dashboard activation: $name" }
+}
+function Start-DashboardDev {
+    Push-Location $repo
+    try {
+        & npm.cmd run tauri dev
+        if ($LASTEXITCODE -ne 0) { throw 'Dashboard application exited unsuccessfully; preserve evidence.' }
+    } finally { Pop-Location }
+}
+if ($ReviewDashboardRun) {
+    if ($ReviewDashboardRun -cnotmatch '^[a-f0-9]{32}$') { throw 'Use the exact 32-character dashboard run ID printed by the original launch.' }
+    $reviewDir = Join-Path $env:LOCALAPPDATA "com.dakzo.foundationpreview\dashboard-lab\$ReviewDashboardRun"
+    if (!(Test-Path -LiteralPath (Join-Path $reviewDir 'dashboard.sqlite') -PathType Leaf)) { throw 'No dashboard journal for this run.' }
+    try {
+        $env:DAKZO_DASHBOARD_RUN = $ReviewDashboardRun
+        $env:DAKZO_DASHBOARD_MODE = 'review'
+        Write-Host "Review only; no worker launch authorized: $ReviewDashboardRun"
+        Start-DashboardDev
+    } finally {
+        foreach ($name in $dashVars) { Remove-Item "Env:$name" -ErrorAction SilentlyContinue }
+    }
+    return
+}
 $nonce = [guid]::NewGuid().ToString('N')
 $root = Join-Path $env:TEMP ('DakzoWorkerLab-' + $nonce)
 $profile = 'DakzoWorkerLab.' + $nonce
@@ -60,6 +93,13 @@ try {
         ('cl /nologo /std:c++17 /EHsc /MT /W4 "' + $src + '" /Fe:worker-probe.exe'),
         'exit /b %errorlevel%')
     Set-Content -LiteralPath "$root\build.cmd" -Value $batch -Encoding ascii
+    if ($DashboardLab) {
+        $dirty = & git -C $repo status --porcelain --untracked-files=no
+        if ($LASTEXITCODE -ne 0 -or $dirty) { throw 'Dashboard lab requires a clean tracked checkout.' }
+        $env:DAKZO_DASHBOARD_COMMIT = (& git -C $repo rev-parse HEAD).Trim()
+        if ($LASTEXITCODE -ne 0 -or $env:DAKZO_DASHBOARD_COMMIT -cnotmatch '^[a-f0-9]{40}$') { throw 'Cannot identify source commit.' }
+        $env:DAKZO_DASHBOARD_SOURCE_SHA256 = (Get-FileHash -LiteralPath $src -Algorithm SHA256).Hash.ToLowerInvariant()
+    }
     if ($StopLab -or $NetworkLab) {
         $env:DAKZO_STOP_COMMIT = (& git -C $repo rev-parse HEAD).Trim()
         if ($LASTEXITCODE -ne 0 -or $env:DAKZO_STOP_COMMIT -notmatch '^[a-f0-9]{40}$') { throw 'Cannot identify source commit.' }
@@ -74,6 +114,24 @@ try {
     # Validate and run the regular tests before the explicit native test.
     & cargo test --locked --manifest-path (Join-Path $repo 'src-tauri\Cargo.toml')
     if ($LASTEXITCODE -ne 0) { throw 'Regular Rust tests failed; native integration was not started.' }
+    if ($DashboardLab) {
+        # The controller derives the only permitted root and profile from this
+        # random run ID; no path or executable is supplied by the UI.
+        $env:DAKZO_DASHBOARD_RUN = $nonce
+        $env:DAKZO_DASHBOARD_MODE = $DashboardLab.ToLowerInvariant()
+        $currentCommit = (& git -C $repo rev-parse HEAD).Trim()
+        if ($LASTEXITCODE -ne 0 -or $currentCommit -cne $env:DAKZO_DASHBOARD_COMMIT -or (Get-FileHash -LiteralPath $src -Algorithm SHA256).Hash.ToLowerInvariant() -cne $env:DAKZO_DASHBOARD_SOURCE_SHA256) { throw 'Dashboard source changed during preparation.' }
+        $env:DAKZO_DASHBOARD_HELPER_SHA256 = (Get-FileHash -LiteralPath "$root\worker-probe.exe" -Algorithm SHA256).Hash.ToLowerInvariant()
+        $testStarted = $true
+        Write-Host "dashboard_run_id=$nonce"
+        Write-Host "dashboard_mode=$DashboardLab"
+        Write-Host "dashboard_directory=$env:LOCALAPPDATA\com.dakzo.foundationpreview\dashboard-lab\$nonce"
+        Write-Host 'Open the dashboard lab panel, check the fixed-action consent box, and click Start synthetic worker.'
+        Write-Host 'For Hold mode, click Emergency stop immediately after LIVE OBSERVED appears. The hold has a 20-second native deadline.'
+        Start-DashboardDev
+        Write-Host 'Dashboard session ended. Review its evidence before another fresh run.'
+        return
+    }
     $env:DAKZO_LAB_ROOT = $root
     $env:DAKZO_LAB_PROFILE = $profile
     $testStarted = $true
@@ -95,6 +153,7 @@ try {
         Write-Host 'Status: INTEGRATION_TEST_PASSED_PENDING_REVIEW' -ForegroundColor Green
     }
 } finally {
+    foreach ($name in $dashVars) { Remove-Item "Env:$name" -ErrorAction SilentlyContinue }
     Remove-Item Env:DAKZO_LAB_ROOT -ErrorAction SilentlyContinue
     Remove-Item Env:DAKZO_LAB_PROFILE -ErrorAction SilentlyContinue
     if ($StopLab -or $NetworkLab) {

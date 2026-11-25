@@ -153,3 +153,56 @@ py -3 .\tests\native-worker\test_dns_capture.py
 - Independent audit events show blocking of the specified worker executable/destination during the experiment. Restricted-child attribution is strongly correlated by fixture nonce, destination, time, and successful trusted controls, but the native report lacks PIDs and the raw Security events are not independently acquired or hashed. The exact filtering rule origin is unknown. The two earlier packet captures lacked positive controls and do not establish wire-level absence.
 
 Disposition: manual bounded synthetic lab acceptance with the above evidence limitations. The automatic DNS gate remains inconclusive and should stay fail-closed. No production network policy or release gate is closed. Remote LAN peer, public IPv6, broker/IPC/alternative paths, packet-level proof, application-owned worker isolation, and independently PID-bound audit evidence are not verified. Future automated acceptance must bind child identity and independent egress evidence; do not repeat this owner diagnostic merely to change the socket return code. No security settings are changed by this documentation record. Phase 6E may proceed in a separate synthetic, explicitly owner-enabled test scope only; general application dispatch remains locked.
+
+
+## Phase 6E — dashboard execution and live emergency stop
+
+Run only on the owner's authorized Windows test device, in normal non-admin PowerShell. Close the app and its dev server before each command. The existing main SQLite database, integration history, and all prior evidence remain in place. Do not delete them or change firewall/VPN/audit settings. The dashboard lab runs only in a debug application, explicitly activated by the owner script, using a new protected synthetic fixture and a fresh per-run journal. No new IPC endpoint accepts a command, path, model, repository, arbitrary file or worker mode. The one-shot UI consent is not strong Windows identity or authenticated human presence. The main latch never authorizes general dispatch.
+
+### Regression and negative control
+
+```powershell
+& .\tests\native-worker\Run-Integration.ps1
+& .\tests\native-worker\Run-Integration.ps1 -StopLab
+npm run build
+npm run tauri dev
+```
+
+Expected 29 regular tests passed, 3 ignored; baseline and stop explicit tests pass. In the ordinary UI, the lab must show Locked and offer no start button. Existing requests and integration history remain. Create request registers a BLOCKED request only. Close the app and terminate the dev command before the next step.
+
+### Count acceptance
+
+```powershell
+& .\tests\native-worker\Run-Integration.ps1 -DashboardLab Count
+```
+
+Record the printed dashboard_run_id and dashboard_directory. In the app check the one-shot synthetic consent checkbox and click Start synthetic worker. Wait for COMPLETED / CONFIRMED, EXIT CONFIRMED, 3 verified files, evidence verified readback, zero active leases and zero unresolved operations; the lab latch is SET, and general dispatch stays Locked. Start must disappear and remain unavailable. Capture the dashboard or record exact fields. Close the app and stop the dev server. In normal PowerShell, get the exact report (substitute the printed run ID):
+
+```powershell
+$run = '<dashboard_run_id>'
+$dir = Join-Path $env:LOCALAPPDATA "com.dakzo.foundationpreview\dashboard-lab\$run"
+Get-Content -Raw (Join-Path $dir 'dashboard-evidence.json')
+Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $dir 'dashboard-evidence.json')
+```
+
+### Live stop acceptance
+
+```powershell
+& .\tests\native-worker\Run-Integration.ps1 -DashboardLab Hold
+```
+
+Record the new run ID and directory. Consent, start, and when LIVE OBSERVED is displayed, click the existing Emergency stop button promptly (native hold deadline 20 seconds). A live marker is a recent observation, not a guaranteed current liveness indication. Expected: EXIT CONFIRMED, RECOVERING / UNKNOWN, no active leases, one unresolved operation, lab stop latch SET and generation 1, stop confirmed within 2000 ms, verified evidence and no start option. The UI stop latency is measured in the controller from native stop signaling through observed host exit; it does not measure browser-to-controller queue delay. The main supervisor remains latched and records its own emergency stop event. Do not manually resolve UNKNOWN. Close the app, stop the dev server and share the report/hash using the preceding commands with the new run ID.
+
+### Reopen and review
+
+```powershell
+& .\tests\native-worker\Run-Integration.ps1 -ReviewDashboardRun '<hold dashboard_run_id>'
+```
+
+Reopening validates the saved configuration and journal, takes the cooperative lock, performs startup reconciliation if needed, and never re-arms a worker. Confirm the previous RECOVERING / UNKNOWN state, zero active leases, stop latch and verified termination report persist. Start remains unavailable. Close and stop the dev server. Reopen the Count run in the same way and verify COMPLETED / CONFIRMED and count 3. If an experiment was interrupted without a valid termination artifact, review must show RECOVERING / UNKNOWN and termination unconfirmed, not success. Run one additional fresh Hold case, close the application during LIVE OBSERVED without clicking Emergency stop, and reopen in review mode. A graceful controller shutdown closes the native control pipe: expected reason disconnect, RECOVERING / UNKNOWN, no active leases, no UI stop confirmation, and verified exit if reconciliation succeeds. Abrupt termination can instead leave exit unconfirmed; preserve records and never replay the same run.
+
+### Failure handling and scope
+
+The controller retains the host pipe and polls every 50 ms even without UI polling. Native code independently verifies AppContainer token/no capabilities, job membership and resource limits, limits count to 5 seconds and hold to 20 seconds, checks CPU user time and handles stop/EOF. Success requires the designated exit code, zero active and assigned processes and an empty PID list, native profile cleanup, identical fixture and helper hashes, fixture cleanup and evidence byte/hash readback. Stop signals the native host before a potentially blocked SQLite write. Failed durable stop or missing evidence is not a success acknowledgment. If stop wins before count completion, the task remains UNKNOWN. Host EOF/kill fallback is not a guarantee that an arbitrary orphan has been reconciled. If anything fails or is uncertain, retain fixture, run directory, native.log, journal and console; do not retry the same run. No code launches on reopen.
+
+The report distinguishes UI stop signaling from shutdown/EOF and natural deadlines. The completion test exercises durable evidence and rejects a modified artifact. No elevated lab privileges, new firewall rules, app-level network access, or production permissions. This is application-triggered fixed synthetic worker execution in the owner-prepared debug lab, not general dispatch. Release build opt-in is rejected. Native source and binary hashes are recorded from the owner checkout/compiler; same-user modifications and install ACL/TCB protection remain outside this test. No production gates closed. Verify actual Windows runtime and UI before marking 6E accepted.

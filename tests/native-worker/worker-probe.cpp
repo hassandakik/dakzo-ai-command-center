@@ -528,6 +528,62 @@ static bool control_case(const S&exe,const S&root,PSID sid,const S&sidstr,bool d
 }
 
 
+
+// Phase 6E: application-owned, fixed synthetic worker only. Control is an
+// inherited stop/EOF pipe; no arbitrary command, filesystem or network input.
+// A separate native deadline applies even if the dashboard stops polling.
+static bool dashboard_case(const S&exe,const S&root,PSID sid,const S&sidstr,bool hold){
+ HANDLE pipe=GetStdHandle(STD_INPUT_HANDLE);
+ if(!pipe||pipe==INVALID_HANDLE_VALUE||GetFileType(pipe)!=FILE_TYPE_PIPE||read_control(pipe)!=Control::Idle)return false;
+ H job,process,thread;
+ bool ready=lab_job(job,64*MiB,BackupCpuTicks,true)&&lab_start(exe,root,hold?L"hold":L"count",sidstr,sid,job,process,thread);
+ if(!ready||read_control(pipe)!=Control::Idle||ResumeThread(thread.v)!=1){
+  cleanup_lab(job,process);return false;
+ }
+ const ULONGLONG start=GetTickCount64();
+ DWORD pid=GetProcessId(process.v);
+ if(!pid){cleanup_lab(job,process);return false;}
+ printf("dashboard_worker_pid=%lu\n",pid);
+ printf("dashboard_token_job_verified=1\n");fflush(stdout);
+ if(hold){
+  if(WaitForSingleObject(process.v,100)!=WAIT_TIMEOUT){cleanup_lab(job,process);return false;}
+  printf("dashboard_worker_alive=1\n");fflush(stdout);
+ }
+ const char*reason="invalid";bool ok=false;
+ for(;;){
+  Control control=read_control(pipe);
+  if(control!=Control::Idle){
+   reason=control==Control::Stop?"stop":control==Control::Disconnect?"disconnect":"invalid";
+   DWORD code=control==Control::Stop?StopKilled:control==Control::Disconnect?DisconnectKilled:CleanupKilled;
+   ok=kill_verified(job,process,thread,code)&&control!=Control::Invalid;
+   break;
+  }
+  DWORD wait=WaitForSingleObject(process.v,20);
+  if(wait==WAIT_OBJECT_0){
+   DWORD code=0;
+   if(!hold&&GetExitCodeProcess(process.v,&code)&&code==0xDA010003u){
+    printf("termination_exit_code=0x%08lX\n",code);
+    thread.close();process.close();ok=empty_job(job.v);reason="count";
+   }
+   break;
+  }
+  if(wait!=WAIT_TIMEOUT)break;
+  ULONGLONG ticks=0;
+  if(!user_ticks(process.v,ticks))break;
+  if(ticks>=static_cast<ULONGLONG>(CpuTicks)){
+   reason="cpu";ok=kill_verified(job,process,thread,WatchCpuKilled,&ticks)&&ticks>=static_cast<ULONGLONG>(CpuTicks)&&ticks<=WatchCpuMaxTicks;break;
+  }
+  if(GetTickCount64()-start>=(hold?20000u:5000u)){
+   reason="wall";ok=kill_verified(job,process,thread,WatchWallKilled);break;
+  }
+ }
+ bool exited=cleanup_lab(job,process);
+ printf("dashboard_reason=%s\n",reason);
+ printf("dashboard_worker_exited=%d\n",ok&&exited);
+ fflush(stdout);
+ return ok&&exited;
+}
+
 // Phase 6D: owner-run network lab. Only fixed synthetic payloads, numeric
 // endpoints selected by this trusted host, and one fixed public DNS name.
 // Neither network modes nor arbitrary addresses are exposed to app IPC.
@@ -829,7 +885,10 @@ int wmain(int argc,wchar_t**argv){
  bool stop=argc==4&&S(argv[3])==L"--stop-lab";
  bool disconnect=argc==4&&S(argv[3])==L"--disconnect-lab";
  bool network=argc==4&&S(argv[3])==L"--network-lab";
- if(argc!=3&&!extended&&!watchdog&&!stop&&!disconnect&&!network)return 2;
+ bool dashboardCount=argc==4&&S(argv[3])==L"--dashboard-count";
+ bool dashboardHold=argc==4&&S(argv[3])==L"--dashboard-hold";
+ bool dashboard=dashboardCount||dashboardHold;
+ if(argc!=3&&!extended&&!watchdog&&!stop&&!disconnect&&!network&&!dashboard)return 2;
  S root=argv[1],name=argv[2],exe=root+L"\\worker-probe.exe";
  if(name.rfind(L"DakzoWorkerLab.",0)!=0||count(root)!=3)return 3;
  PSID sid=nullptr;
@@ -842,7 +901,8 @@ int wmain(int argc,wchar_t**argv){
    if(allowed)allowed=grant(root+L"\\workspace\\"+f,sid,FILE_GENERIC_READ);
  }
  if(allowed){
-  if(network)stopLabOk=network_lab(exe,root,sid,st);
+  if(dashboard)stopLabOk=dashboard_case(exe,root,sid,st,dashboardHold);
+  else if(network)stopLabOk=network_lab(exe,root,sid,st);
   else if(extended)lifecycleOk=lifecycle(exe,root,sid,st);
   else if(watchdog)stopLabOk=watchdog_case(exe,root,sid,st,true)&&watchdog_case(exe,root,sid,st,false);
   else if(stop||disconnect)stopLabOk=control_case(exe,root,sid,st,disconnect);
@@ -852,6 +912,6 @@ int wmain(int argc,wchar_t**argv){
  hr=DeleteAppContainerProfile(name.c_str());
  printf("profile_cleanup=0x%08lX\n",static_cast<unsigned long>(hr));
  bool stopMode=watchdog||stop||disconnect;
- bool ok=((stopMode||network)?stopLabOk:extended?lifecycleOk:(counted&&killed))&&SUCCEEDED(hr);
- printf(network?"network_lab_pass=%d\n":stopMode?"stop_lab_pass=%d\n":extended?"lifecycle_pass=%d\n":"native_pass=%d\n",ok);return ok?0:5;
+ bool ok=((stopMode||network||dashboard)?stopLabOk:extended?lifecycleOk:(counted&&killed))&&SUCCEEDED(hr);
+ printf(dashboard?"dashboard_native_pass=%d\n":network?"network_lab_pass=%d\n":stopMode?"stop_lab_pass=%d\n":extended?"lifecycle_pass=%d\n":"native_pass=%d\n",ok);return ok?0:5;
 }

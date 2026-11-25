@@ -109,3 +109,19 @@ Local TCP results distinguish bounded non-establishment with working receiver co
 ### Phase 6D — owner evidence review (2026-11-25)
 
 Accepted for the bounded synthetic development milestone by manual review of owner-supplied console and JSON evidence at 6d1b5377d8cb4850d3b4759d43a7882c245d29a3. Eight automated socket/resolver cases passed, while public UDP DNS remained inconclusive at the API level. Independently collected Windows Security audit records report connection and packet blocking for the disposable fixture against 1.1.1.1:53/UDP and 1.1.1.1:443/TCP. The native log did not record restricted child PIDs, so attribution is correlated by fixture nonce, destination, time and successful trusted controls, not independently PID-bound. The raw automated report remains unchanged and retains DNS_EGRESS_INCONCLUSIVE and native exit 5. See tests/native-worker/README.md for evidence hashes and limitations. This is manual bounded lab acceptance, not automatic all-path network acceptance. Normal application dispatch remains locked; Phase 6E synthetic application integration may proceed without unlocking general execution. Production release and stronger isolation verification remain open.
+
+
+## Phase 6E — application-owned synthetic execution candidate
+
+The normal request registry remains blocked and the main supervisor stays latched. A debug-only owner-prepared one-shot dashboard lab can execute a fixed read-only count or bounded hold action. It uses a separate run-specific SQLite journal, fixed fixture and native AppContainer/Job Object host, with explicit UI consent, a consumed synthetic approval, epoch/boot/generation fence, durable PREPARED/SENT records and no arbitrary execution inputs. The existing dashboard emergency stop signals the owned native host before database reconciliation, verifies termination evidence, and retains interrupted work as UNKNOWN/RECOVERING. Controller EOF and independent native deadlines provide fallback; no general dispatch or resume is unlocked.
+
+Run in normal non-admin PowerShell with DAKZO closed:
+
+```powershell
+& .\tests\native-worker\Run-Integration.ps1
+& .\tests\native-worker\Run-Integration.ps1 -StopLab
+npm run build
+& .\tests\native-worker\Run-Integration.ps1 -DashboardLab Count
+```
+
+Then perform the separate Hold and review-only sessions documented in tests/native-worker/README.md. Expected 29 ordinary tests passed, three ignored, plus explicit baseline and stop-lab tests. Windows builds, real UI count/stop, recovery, and evidence review are pending owner verification. 6D automatic UDP gate remains inconclusive; bounded manual audit evidence does not close production isolation gates. Strong identity/human presence, tamper-resistant installation, cross-user/OS privilege security, general orphan reconciliation, application network revalidation and production release remain open.

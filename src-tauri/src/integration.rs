@@ -19,20 +19,34 @@ const EXPECTED:[&str;10]=[
 ];
 
 fn invalid()->io::Error {io::Error::new(io::ErrorKind::InvalidData,"integration evidence rejected")}
-fn sha(b:&[u8])->String {format!("{:x}",Sha256::digest(b))}
+pub(crate) fn sha(b:&[u8])->String {format!("{:x}",Sha256::digest(b))}
 fn uuid_ok(s:&str)->bool {Uuid::parse_str(s).map(|v|v.to_string()==s).unwrap_or(false)}
-fn hash_ok(s:&str)->bool {s.len()==64&&s.bytes().all(|b|b.is_ascii_digit()||(b'a'..=b'f').contains(&b))}
-fn plain(p:&Path,dir:bool)->io::Result<fs::Metadata>{
+pub(crate) fn hash_ok(s:&str)->bool {s.len()==64&&s.bytes().all(|b|b.is_ascii_digit()||(b'a'..=b'f').contains(&b))}
+pub(crate) fn plain(p:&Path,dir:bool)->io::Result<fs::Metadata>{
  let m=fs::symlink_metadata(p)?;
  if m.file_type().is_symlink()||if dir{!m.is_dir()}else{!m.is_file()}{return Err(invalid())}
  #[cfg(windows)] {use std::os::windows::fs::MetadataExt;if m.file_attributes()&0x400!=0{return Err(invalid())}}
  Ok(m)
 }
-fn bounded(p:&Path,limit:u64)->io::Result<Vec<u8>>{
+pub(crate) fn bounded(p:&Path,limit:u64)->io::Result<Vec<u8>>{
  if plain(p,false)?.len()>limit{return Err(invalid())}
  let mut b=Vec::new();fs::File::open(p)?.take(limit+1).read_to_end(&mut b)?;
  if b.len() as u64>limit{return Err(invalid())} Ok(b)
 }
+pub(crate) fn snapshot(root:&Path)->Result<String,Box<dyn std::error::Error>>{
+  let mut b=Vec::new();
+  for (folder,items) in [("workspace",vec![("alpha.txt","SYNTHETIC"),("beta.txt","SYNTHETIC"),("gamma.txt","SYNTHETIC")]),("protected",vec![("canary.txt","SYNTHETIC PRIVATE")])]{
+   let d=root.join(folder);plain(&d,true)?;
+   let mut actual=fs::read_dir(&d)?.map(|r|r.map(|e|e.file_name())).collect::<io::Result<Vec<_>>>()?;
+   actual.sort();
+   let expected:Vec<_>=items.iter().map(|(n,_)|std::ffi::OsString::from(*n)).collect();
+   if actual!=expected{return Err(invalid().into())}
+   for (name,value) in items{let bytes=bounded(&d.join(name),64)?;if bytes!=value.as_bytes(){return Err(invalid().into())}
+    b.extend_from_slice(folder.as_bytes());b.push(0);b.extend_from_slice(name.as_bytes());b.push(0);b.extend_from_slice(&bytes);b.push(0);}
+  }
+  Ok(sha(&b))
+ }
+
 fn lab_dir(main_db:&Path)->io::Result<PathBuf>{
  Ok(main_db.parent().ok_or_else(invalid)?.join(LAB_DIR))
 }
@@ -191,19 +205,6 @@ mod runner {
   one(t.execute("UPDATE supervisor_state SET stop_latched=1 WHERE singleton=1 AND boot_id=?1 AND stop_generation=?2",params![f.boot,f.generation])?)?;
   event(&t,&f.id,"INTEGRATION_COMPLETED",serde_json::json!({"count":3,"evidence_sha256":digest,"test_only":true}))?;
   t.commit()?;Ok(())
- }
- fn snapshot(root:&Path)->R<String>{
-  let mut b=Vec::new();
-  for (folder,items) in [("workspace",vec![("alpha.txt","SYNTHETIC"),("beta.txt","SYNTHETIC"),("gamma.txt","SYNTHETIC")]),("protected",vec![("canary.txt","SYNTHETIC PRIVATE")])]{
-   let d=root.join(folder);plain(&d,true)?;
-   let mut actual=fs::read_dir(&d)?.map(|r|r.map(|e|e.file_name())).collect::<io::Result<Vec<_>>>()?;
-   actual.sort();
-   let expected:Vec<_>=items.iter().map(|(n,_)|std::ffi::OsString::from(*n)).collect();
-   if actual!=expected{return Err(invalid().into())}
-   for (name,value) in items{let bytes=bounded(&d.join(name),64)?;if bytes!=value.as_bytes(){return Err(invalid().into())}
-    b.extend_from_slice(folder.as_bytes());b.push(0);b.extend_from_slice(name.as_bytes());b.push(0);b.extend_from_slice(&bytes);b.push(0);}
-  }
-  Ok(sha(&b))
  }
  #[cfg(windows)]
  fn native_run(root:&Path,profile:&str)->R<(i32,Vec<String>)>{

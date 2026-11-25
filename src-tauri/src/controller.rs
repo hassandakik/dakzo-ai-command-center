@@ -1,20 +1,20 @@
 //! Private inherited pipes for the synthetic-only preview.
 //! Versioned, session-bound and sequenced transport over inherited pipes.
 //! Same-user process separation is NOT authentication or an OS sandbox.
-use super::{init,list,submit,Task,supervisor,integration};
+use super::{init,list,submit,Task,supervisor,integration,dashboard};
 use rusqlite::Connection;
 use serde::{Deserialize,Serialize};
-use std::{io::{self,Read,Write},path::Path,process::{Child,ChildStdin,ChildStdout,Command,Stdio},sync::mpsc,thread,time::Duration};
+use std::{io::{self,Read,Write},path::Path,process::{Child,ChildStdin,ChildStdout,Command,Stdio},sync::mpsc,thread,time::{Duration,Instant}};
 
 const MAX_FRAME:usize=128*1024;
 const DEADLINE:Duration=Duration::from_secs(15);
-const PROTOCOL:u32=2;
+const PROTOCOL:u32=3;
 #[derive(Debug,Serialize,Deserialize)]
 #[serde(tag="op",rename_all="snake_case",deny_unknown_fields)]
-pub(crate) enum Request { List, Submit{key:String}, Status, Stop, IntegrationHistory }
+pub(crate) enum Request { List, Submit{key:String}, Status, Stop, IntegrationHistory, DashboardStatus, DashboardStart{run_id:String,generation:i64} }
 #[derive(Debug,Serialize,Deserialize)]
 #[serde(tag="result",rename_all="snake_case",deny_unknown_fields)]
-pub(crate) enum Reply { Ready, Tasks{tasks:Vec<Task>}, Submitted{id:String}, Supervisor{status:supervisor::Status}, IntegrationHistory{runs:Vec<integration::LabResult>}, Rejected }
+pub(crate) enum Reply { Ready, Tasks{tasks:Vec<Task>}, Submitted{id:String}, Supervisor{status:supervisor::Status}, IntegrationHistory{runs:Vec<integration::LabResult>}, Dashboard{view:Option<dashboard::View>}, Rejected }
 
 // No secrets or user-provided commands cross the UI boundary.
 #[derive(Debug,Serialize,Deserialize)]
@@ -77,7 +77,22 @@ pub(crate) fn serve(path:&Path)->io::Result<()>{
     let mut db=Connection::open(path).map_err(|_|failed())?;
     init(&mut db).map_err(|_|failed())?;
     supervisor::recover_startup(&mut db).map_err(|_|failed())?;
-    serve_session(path,&mut db,session,&mut input,&mut output)
+    let mut lab=dashboard::Dashboard::open(path).map_err(|_|failed())?;
+    // A dedicated frame reader lets the controller poll the native host even
+    // while the UI is idle. The controller remains the sole journal writer.
+    drop(input);
+    let (tx,rx)=mpsc::sync_channel(1);
+    thread::spawn(move||{
+        let mut input=io::stdin().lock();
+        loop{
+            let frame=read_frame::<Frame<Request>>(&mut input);
+            let good=frame.is_ok();
+            if tx.send(frame).is_err()||!good{break}
+        }
+    });
+    let result=serve_live(path,&mut db,session,&mut output,&rx,&mut lab);
+    if let Some(lab)=lab.as_mut(){lab.shutdown()}
+    result
 }
 
 // The preview supports only its fixed app-local database on Windows.
@@ -104,22 +119,62 @@ fn validate_path(path:&Path)->io::Result<()>{
     Ok(())
 }
 
+fn dispatch(path:&Path,db:&mut Connection,request:Request,lab:&mut Option<dashboard::Dashboard>)->Reply{
+    match request{
+        Request::IntegrationHistory=>integration::history(path).map(|runs|Reply::IntegrationHistory{runs}).unwrap_or(Reply::Rejected),
+        Request::Status=>supervisor::status(db).map(|status|Reply::Supervisor{status}).unwrap_or(Reply::Rejected),
+        Request::Stop=>{
+            // Stop the lab worker regardless of the main journal's availability.
+            let lab_ok=lab.as_mut().map(|l|l.stop().is_ok()).unwrap_or(true);
+            let main=supervisor::emergency_stop(db);
+            match main{Ok(status) if lab_ok=>Reply::Supervisor{status},_=>Reply::Rejected}
+        },
+        Request::List=>list(db).map(|tasks|Reply::Tasks{tasks}).unwrap_or(Reply::Rejected),
+        Request::Submit{key}=>submit(db,&key).map(|id|Reply::Submitted{id}).unwrap_or(Reply::Rejected),
+        Request::DashboardStatus=>match lab.as_ref(){
+            Some(l)=>l.view().map(|view|Reply::Dashboard{view:Some(view)}).unwrap_or(Reply::Rejected),
+            None=>Reply::Dashboard{view:None}
+        },
+        Request::DashboardStart{run_id,generation}=>{
+            // Main dispatch stays locked. Only a separately armed debug lab
+            // can consume this request; no user path, executable, args or mode.
+            if !supervisor::status(db).map(|s|s.stop_latched&&!s.dispatch_allowed).unwrap_or(false){return Reply::Rejected}
+            match lab.as_mut(){
+                Some(l)=>match l.start(&run_id,generation){
+                    Ok(())=>l.view().map(|view|Reply::Dashboard{view:Some(view)}).unwrap_or(Reply::Rejected),
+                    Err(_)=>Reply::Rejected
+                },
+                None=>Reply::Rejected
+            }
+        }
+    }
+}
+fn serve_live(path:&Path,db:&mut Connection,mut session:Session,output:&mut impl Write,rx:&mpsc::Receiver<io::Result<Frame<Request>>>,lab:&mut Option<dashboard::Dashboard>)->io::Result<()>{
+    write_frame(output,&session.frame(0,Reply::Ready))?;
+    loop{
+        // Give an incoming stop request priority over periodic reconciliation.
+        let frame=match rx.recv_timeout(Duration::from_millis(50)){
+            Ok(Ok(frame))=>frame,
+            Ok(Err(e)) if e.kind()==io::ErrorKind::UnexpectedEof=>return Ok(()),
+            Ok(Err(e))=>return Err(e),
+            Err(mpsc::RecvTimeoutError::Disconnected)=>return Ok(()),
+            Err(mpsc::RecvTimeoutError::Timeout)=>{if let Some(l)=lab.as_mut(){l.poll()}continue}
+        };
+        let (sequence,request)=session.accept(frame)?;
+        if !matches!(&request,Request::Stop){if let Some(l)=lab.as_mut(){l.poll()}}
+        let reply=dispatch(path,db,request,lab);
+        write_frame(output,&session.frame(sequence,reply))?;
+    }
+}
+#[cfg(test)]
 fn serve_session(path:&Path,db:&mut Connection,mut session:Session,input:&mut impl Read,output:&mut impl Write)->io::Result<()>{
     write_frame(output,&session.frame(0,Reply::Ready))?;
-    loop {
+    loop{
         let frame:Frame<Request>=match read_frame(input){
             Ok(v)=>v,Err(e) if e.kind()==io::ErrorKind::UnexpectedEof=>return Ok(()),Err(e)=>return Err(e)
         };
-        // A wrong version, session, replay or skipped sequence closes the
-        // connection before any application command can be executed.
         let (sequence,request)=session.accept(frame)?;
-        let reply=match request {
-            Request::IntegrationHistory=>integration::history(path).map(|runs|Reply::IntegrationHistory{runs}).unwrap_or(Reply::Rejected),
-            Request::Status=>supervisor::status(db).map(|status|Reply::Supervisor{status}).unwrap_or(Reply::Rejected),
-            Request::Stop=>supervisor::emergency_stop(db).map(|status|Reply::Supervisor{status}).unwrap_or(Reply::Rejected),
-            Request::List=>list(db).map(|tasks|Reply::Tasks{tasks}).unwrap_or(Reply::Rejected),
-            Request::Submit{key}=>submit(db,&key).map(|id|Reply::Submitted{id}).unwrap_or(Reply::Rejected)
-        };
+        let reply=dispatch(path,db,request,&mut None);
         write_frame(output,&session.frame(sequence,reply))?;
     }
 }
@@ -180,13 +235,31 @@ impl Client {
         self.broken=true;self.tx.take();let _=self.child.kill();let _=self.child.wait();
     }
 }
-impl Drop for Client {fn drop(&mut self){self.stop();}}
+impl Drop for Client {
+    fn drop(&mut self){
+        // Clean UI close requests EOF so the controller can stop and journal
+        // the lab. A crashed UI or hard-killed controller still closes pipes.
+        self.tx.take();
+        let until=Instant::now()+Duration::from_secs(4);
+        while Instant::now()<until{
+            match self.child.try_wait(){Ok(Some(_))=>return,Ok(None)=>thread::sleep(Duration::from_millis(25)),Err(_)=>break}
+        }
+        self.stop();
+    }
+}
 
 #[cfg(test)]
 mod tests{
     use super::*;
     #[test]fn round_trip(){let mut bytes=Vec::new();write_frame(&mut bytes,&Request::List).unwrap();assert!(matches!(read_frame::<Request>(&mut bytes.as_slice()).unwrap(),Request::List));}
     #[test]fn oversized(){assert!(read_frame::<Request>(&mut ((MAX_FRAME+1) as u32).to_le_bytes().as_slice()).is_err());}
+    #[test]fn dashboard_not_armed_by_ipc(){
+        let mut db=Connection::open_in_memory().unwrap();init(&mut db).unwrap();
+        assert!(matches!(dispatch(Path::new("unused"),&mut db,Request::DashboardStart{run_id:uuid::Uuid::new_v4().simple().to_string(),generation:0},&mut None),Reply::Rejected));
+        assert!(matches!(dispatch(Path::new("unused"),&mut db,Request::DashboardStatus,&mut None),Reply::Dashboard{view:None}));
+        assert!(supervisor::status(&db).unwrap().stop_latched);assert!(list(&db).unwrap().is_empty());
+        assert!(serde_json::from_str::<Request>(r#"{"op":"dashboard_start","run_id":"x","generation":0,"command":"cmd.exe"}"#).is_err());
+    }
     #[test]fn unknown_command(){assert!(serde_json::from_str::<Request>(r#"{"op":"execute"}"#).is_err());}
     #[test]fn extra_field(){assert!(serde_json::from_str::<Request>(r#"{"op":"submit","key":"x","path":"C:/"}"#).is_err());}
     #[test]fn truncated(){

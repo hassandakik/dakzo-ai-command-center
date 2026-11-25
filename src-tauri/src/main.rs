@@ -60,6 +60,7 @@ fn submit(c: &mut Connection, key: &str) -> rusqlite::Result<String> {
 mod controller;
 mod supervisor;
 mod integration;
+mod dashboard;
 use controller::{Client, Request, Reply};
 use std::sync::Mutex;
 
@@ -107,6 +108,23 @@ fn integration_history(state: tauri::State<'_,Controller>) -> Result<Vec<integra
         Reply::IntegrationHistory{runs}=>Ok(runs), _=>Err(error())
     }
 }
+#[derive(Deserialize)] #[serde(deny_unknown_fields)]
+struct DashboardRequest{api_version:u32,run_id:String,generation:i64}
+#[tauri::command]
+fn dashboard_status(state:tauri::State<'_,Controller>)->Result<Option<dashboard::View>,Error>{
+    let mut client=state.0.lock().map_err(|_|error())?;
+    match client.call(Request::DashboardStatus).map_err(|_|error())?{
+        Reply::Dashboard{view}=>Ok(view),_=>Err(error())
+    }
+}
+#[tauri::command]
+fn dashboard_start(state:tauri::State<'_,Controller>,request:DashboardRequest)->Result<dashboard::View,Error>{
+    if request.api_version!=1{return Err(error())}
+    let mut client=state.0.lock().map_err(|_|error())?;
+    match client.call(Request::DashboardStart{run_id:request.run_id,generation:request.generation}).map_err(|_|error())?{
+        Reply::Dashboard{view:Some(view)}=>Ok(view),_=>Err(error())
+    }
+}
 fn main() {
     let args:Vec<_>=std::env::args_os().collect();
     if args.get(1).map(|a|a=="--synthetic-controller")==Some(true) {
@@ -119,7 +137,7 @@ fn main() {
         std::fs::create_dir_all(&dir)?;
         let client=Client::start(&dir.join("synthetic-preview.sqlite"))?;
         app.manage(Controller(Mutex::new(client))); Ok(())
-    }).invoke_handler(tauri::generate_handler![task_list,task_submit,supervisor_status,supervisor_stop,integration_history])
+    }).invoke_handler(tauri::generate_handler![task_list,task_submit,supervisor_status,supervisor_stop,integration_history,dashboard_status,dashboard_start])
       .run(tauri::generate_context!()).expect("Preview startup failed");
 }
 #[cfg(test)] mod tests {
