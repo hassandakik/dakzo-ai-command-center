@@ -66,3 +66,34 @@ Expected status STOP_LAB_PASSED_PENDING_REVIEW, with stop_evidence_verified=1. T
 ### Phase 6C termination verification correction
 
 The first owner stop-lab run reached a pre-termination CPU sample of 1.015625 seconds, then failed the composite termination check; it did not reach the wall or stop tests. The original output cannot distinguish a termination API failure, exit-code mismatch, or job-accounting mismatch. This correction checks the designated exit code and final CPU sample before releasing the retained thread/process handles, then verifies zero active processes and a zero-entry job PID list. Windows documents lifetime association count separately from active processes; a lifetime total greater than one does not by itself imply that a process is still running. Lifetime total is now reported and must be nonzero, rather than exactly one. The verified active-process cap of one is unchanged; this does not certify lifetime exclusivity. CPU and latency bounds, exact exit codes, fixture cleanup, and supervisor state checks remain unchanged. Failure-specific diagnostics identify API and accounting failures. Rust validators require the new explicit exit-code and empty-job proof lines, including negative tests. Existing Phase 6A/6B evidence and original integration output remain unchanged. Preserve the earlier failed fixture and logs. A new explicitly owner-run stop-lab experiment can be performed on this revision; Windows runtime acceptance remains pending.
+
+
+## Phase 6D — native network isolation experiment
+
+Based on the accepted 6C stop-lab evidence. Normal application dispatch remains locked. With DAKZO and its development server closed, use normal, non-admin PowerShell from the repository root:
+
+```powershell
+& .\tests\native-worker\Run-Integration.ps1
+& .\tests\native-worker\Run-Integration.ps1 -StopLab
+& .\tests\native-worker\Run-Integration.ps1 -NetworkLab
+npm run build
+```
+
+Regular tests: expected 25 passed, three ignored; each explicit native lab runs exactly one ignored test. The network lab is the ONLY new mode that contacts public endpoints. It uses the existing zero-capability AppContainer token, memory and process-count limits, pre-resume job/token checks, non-inherited handles, bounded probes, job exit and empty-job verification. Each case uses separate trusted (non-AppContainer) control processes and a restricted process, running the same fixed probe, with before/after positive controls. No network permission, firewall rule, loopback exemption, capability, DNS setting or security software setting is changed.
+
+| Case | Required evidence |
+| --- | --- |
+| IPv4 / IPv6 loopback TCP (two) | Host connection accepted before and after; restricted explicit access denial; no accepted connection queued during restricted trial |
+| IPv4 / IPv6 loopback UDP (two) | Host marker received before and after; restricted permission denial or send accepted by socket stack with no restricted marker delivered to the controlled receiver during bounded observation. Restricted datagrams use a distinct fixed marker; post-control observation must also remain empty |
+| Same-machine private IPv4 TCP and UDP (two) | Same controls on a selected active Ethernet/Wi-Fi interface with an RFC1918 IPv4 address, bound to that exact address and ephemeral port, never wildcard; this is NOT a second LAN machine test |
+| Public IPv4 TCP (one) | Trusted positive connection to 1.1.1.1:443 before and after, no TLS/HTTP payload; restricted explicit permission denial |
+| Direct public IPv4 DNS UDP (one) | Trusted positive response to fixed example.com A query at 1.1.1.1:53 before and after; restricted explicit denial at socket/connect/send, never infer denial from response timeout after sending |
+| Windows DNS resolution (one) | Trusted positive A resolution before/after with cache/hosts/NetBT/multicast avoidance flags, restricted explicit denial or no-answer status; resolution outcome only, not wire-capture proof |
+
+The public target is Cloudflare's public DNS resolver. Only the fixed synthetic DNS name example.com is sent; no credentials, repository data, user-supplied hostnames or private content. Public positive controls inherently disclose normal connection metadata such as source IP to the network/resolver. A private-interface listener is short-lived, bound to a single local address, and only receives test traffic; it does not expose project files or respond with user data. If firewall prompts occur, cancel/decline and preserve the failure; do not grant permissions for the sake of the test. If the private interface, IPv6, public TCP, DNS or other positive control is unavailable, the corresponding case is inconclusive and the overall test does not pass. Do not bypass corporate/ISP filtering or alter DNS/firewall policy.
+
+Native result codes: 0xDA040001 successful connection/send/resolution; 0xDA040002 explicit permission denial; 0xDA040003 timeout; 0xDA040004 resolver no answer; 0xDA040005 direct DNS send occurred but no valid response; 0xDA05xxxx other native error (low 16 bits); 0xDA060001 internal/launch/termination verification failure. For every case, before and after must be 0xDA040001; allowed negative outcomes are precisely validated by Rust, not inferred from a timeout. Local UDP success with no receiver delivery does not mean the socket API rejected send. DNS resolution failure does not prove absence of DNS packets.
+
+Expected final status NETWORK_LAB_PASSED_PENDING_REVIEW with network_evidence_verified=1. The JSON, native log and hashes are under a new per-run app-local network-lab directory; the script prints the exact path. There are no task database mutations. The helper hash is recorded, fixture hashes must match, profile and fixture cleanup are required, and the evidence file is read back byte-for-byte. Failure retains the fixture and logs for review. Preserve previous reports; do not delete unrelated fixtures.
+
+Limitations: no controlled remote LAN peer, public IPv6 endpoint, arbitrary protocols, WFP/packet-capture proof, DNS broker traffic capture, proxy/IPC or alternative egress route testing, application-owned worker, or adversarial-code sandbox certification. A passing lab is narrowly scoped evidence on this Windows device, not proof all network paths are blocked. Independent review, additional required coverage and Phase 6E application integration remain open. Windows runtime acceptance is pending.

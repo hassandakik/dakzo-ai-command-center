@@ -85,3 +85,19 @@ npm run build
 ```
 
 Expected 24 ordinary Rust tests passed and 2 ignored, followed by each explicitly selected native test. The final status must be STOP_LAB_PASSED_PENDING_REVIEW. Send the console outputs and the JSON at the printed stop_evidence path. The detailed acceptance scope and provisional thresholds are in tests/native-worker/README.md. Application-owned worker control, strong authentication, runtime network isolation, full failure-injection and release review remain open.
+
+
+## Phase 6D — network isolation candidate
+
+The 6C stop-lab evidence was accepted at 3d58e6b5e230f5069336e8852d0ba85a7c672a29. This increment adds a separately invoked network lab with before/after host controls and zero-capability AppContainer probes. It covers controlled IPv4/IPv6 loopback, same-machine private IPv4, public IPv4 TCP and direct UDP DNS, and Windows DNS resolution. The public checks use 1.1.1.1 TCP/443 and UDP/53, and fixed example.com DNS queries. No project data or credentials are sent. No security settings are modified.
+
+Owner acceptance with the app closed:
+
+```powershell
+& .\tests\native-worker\Run-Integration.ps1
+& .\tests\native-worker\Run-Integration.ps1 -StopLab
+& .\tests\native-worker\Run-Integration.ps1 -NetworkLab
+npm run build
+```
+
+Expected 25 ordinary Rust tests passed and three ignored, with each explicit test passed separately. Send the printed network-evidence JSON and console output. See tests/native-worker/README.md for exact positive/negative controls, result codes and scope. Network failures without working controls are inconclusive; no permission relaxation is allowed. This lab does not establish remote LAN or all-path network containment, packet-level DNS absence, or application-owned worker isolation. The normal application, schema, dependency locks, previous evidence formats and dispatch lock remain unchanged.

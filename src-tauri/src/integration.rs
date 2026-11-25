@@ -358,6 +358,47 @@ mod runner {
   stop_state(&db,&id,generation).unwrap();
  }
 
+
+ // 6D report validation: no success based solely on a timeout or on absence
+ // of a response from an external destination.
+ const NETWORK_CASES:[(&str,bool,bool);9]=[
+  ("loopback4_tcp",true,false),("loopback4_udp",true,true),
+  ("loopback6_tcp",true,false),("loopback6_udp",true,true),
+  ("private4_tcp",true,false),("private4_udp",true,true),
+  ("public4_tcp",false,false),("public4_dns_udp",false,false),
+  ("system_dns_resolution",false,false)
+ ];
+ fn network_valid(lines:&[String])->bool{
+  if lines.len()!=11||lines[9]!="profile_cleanup=0x00000000"||lines[10]!="network_lab_pass=1"{return false}
+  NETWORK_CASES.iter().zip(lines.iter()).all(|(&(label,local,udp),line)|{
+   let prefix=format!("network_case={label},before=0xDA040001,worker=");
+   let Some(tail)=line.strip_prefix(prefix.as_str()) else{return false};
+   let Some((worker,rest))=tail.split_once(',') else{return false};
+   let allowed=worker=="0xDA040002"||(local&&udp&&worker=="0xDA040001")||
+      (label=="system_dns_resolution"&&worker=="0xDA040004");
+   allowed&&rest==if local{"after=0xDA040001,receiver_before=1,receiver_clear=1,receiver_after=1,pass=1"}
+                 else{"after=0xDA040001,pass=1"}
+  })
+ }
+ #[test]fn network_lab_rejects_missing_controls_and_external_timeouts(){
+  let mut lines:Vec<String>=NETWORK_CASES.iter().map(|&(label,local,_)|{
+   format!("network_case={label},before=0xDA040001,worker=0xDA040002,after=0xDA040001,{}pass=1",
+     if local{"receiver_before=1,receiver_clear=1,receiver_after=1,"}else{""})
+  }).collect();
+  lines.push("profile_cleanup=0x00000000".into());lines.push("network_lab_pass=1".into());
+  assert!(network_valid(&lines));
+  let original=lines.clone();
+  lines[6]=lines[6].replace("worker=0xDA040002","worker=0xDA040003");assert!(!network_valid(&lines));
+  lines=original.clone();lines[7]=lines[7].replace("worker=0xDA040002","worker=0xDA040005");assert!(!network_valid(&lines));
+  lines=original.clone();lines[0]=lines[0].replace("receiver_clear=1","receiver_clear=0");assert!(!network_valid(&lines));
+  lines=original.clone();lines[3]=lines[3].replace("before=0xDA040001","before=0xDA040003");assert!(!network_valid(&lines));
+  lines=original.clone();lines[1]=lines[1].replace("worker=0xDA040002","worker=0xDA040001");assert!(network_valid(&lines));
+  lines[0]=lines[0].replace("worker=0xDA040002","worker=0xDA040001");assert!(!network_valid(&lines));
+  lines=original.clone();lines[8]=lines[8].replace("worker=0xDA040002","worker=0xDA040004");assert!(network_valid(&lines));
+  lines[8]=lines[8].replace("worker=0xDA040004","worker=0xDA040001");assert!(!network_valid(&lines));
+  lines=original;lines.swap(0,1);assert!(!network_valid(&lines));
+ }
+
  #[cfg(windows)]
  mod stop_lab{
   use super::*;
@@ -564,6 +605,61 @@ mod runner {
    println!("stop_evidence={}\nstop_evidence_sha256={digest}\nstop_latency_ms={latency}\nstop_latched=1\nstop_task_state=RECOVERING\nstop_operation_state=UNKNOWN\nstop_evidence_verified=1",artifact.display());
    Ok(())
   }
+
+  // Separate evidence directory. No task DB is opened or reset by this lab.
+  // Use the same bounded native host and owner-input validation as 6C.
+  fn network_execute()->R<()>{
+   let (root,profile,commit,source)=owner_inputs()?;
+   let before=snapshot(&root)?;
+   let helper=sha(&bounded(&root.join("worker-probe.exe"),20*1024*1024)?);
+   let app=PathBuf::from(std::env::var_os("LOCALAPPDATA").ok_or_else(invalid)?).join("com.dakzo.foundationpreview");
+   plain(&app,true)?;
+   let lab=app.join("network-lab");
+   if !lab.exists(){fs::create_dir(&lab)?}plain(&lab,true)?;
+   let lock=lab.join("owner-test-lock.sqlite");
+   if lock.exists(){plain(&lock,false)?;}
+   let _guard=supervisor::acquire(&lock)?;
+   let id=Uuid::new_v4().to_string();
+   let dir=lab.join(&id);fs::create_dir(&dir)?;plain(&dir,true)?;
+   println!("network_lab_directory={}",dir.display());
+   let mut host=Host::start(&root,&profile,"--network-lab",dir.join("network.log"))?;
+   // 27 bounded child probes; no network path may block the owner indefinitely.
+   let status=host.wait(Instant::now()+Duration::from_secs(180))?;
+   let output=host.lines()?;
+   for line in &output{println!("{line}")}
+   if !status.success()||!network_valid(&output){return Err("Network lab denied, inconclusive or invalid evidence; review controls and native log".into())}
+   drop(host);
+   let after=snapshot(&root)?;
+   if before!=after{return Err("Fixture integrity failed".into())}
+   fs::remove_dir_all(&root)?;
+   if root.exists(){return Err("Fixture cleanup not confirmed".into())}
+   let report=serde_json::json!({
+    "schema":1,"scope":"owner-run synthetic network socket and resolver lab only",
+    "run_id":id,"commit":commit,"source_sha256":source,"helper_sha256":helper,
+    "fixture_before":before,"fixture_after":after,"fixture_cleanup":true,"profile_cleanup":true,
+    "native_exit":0,"native_output":output,"network_cases_verified":9,
+    "local_tcp_connection_denial_verified":true,"local_udp_receiver_nondelivery_verified":true,
+    "same_host_private_interface_verified":true,"public_ipv4_tcp_denial_verified":true,
+    "direct_public_ipv4_dns_send_denial_verified":true,"system_dns_no_resolution_observed":true,
+    "remote_lan_peer_verified":false,"public_ipv6_verified":false,
+    "dns_wire_capture_verified":false,"all_network_paths_verified":false,
+    "application_dispatch_verified":false
+   });
+   let bytes=serde_json::to_vec_pretty(&report)?;
+   if bytes.len() as u64>MAX_EVIDENCE{return Err(invalid().into())}
+   let artifact=dir.join("network-evidence.json");
+   let mut file=fs::OpenOptions::new().write(true).create_new(true).open(&artifact)?;
+   file.write_all(&bytes)?;file.sync_all()?;drop(file);
+   let digest=sha(&bytes);
+   let raw=bounded(&artifact,MAX_EVIDENCE)?;
+   if raw!=bytes||sha(&raw)!=digest{return Err("Network evidence readback failed".into())}
+   println!("network_evidence={}\nnetwork_evidence_sha256={digest}\nnetwork_evidence_verified=1",artifact.display());
+   Ok(())
+  }
+  #[test]
+  #[ignore="requires explicit owner-run network fixture and public connectivity"]
+  fn network_pipeline(){network_execute().expect("Network lab failed; preserve logs and fixture for review");}
+
   #[test]
   #[ignore="requires owner-run stop fixture preparation script"]
   fn live_stop_pipeline(){execute().expect("Stop lab failed; preserve logs and fixture for review");}

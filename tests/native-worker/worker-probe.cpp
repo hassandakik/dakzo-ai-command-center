@@ -2,7 +2,11 @@
 #define _WIN32_WINNT 0x0A00
 #define UNICODE
 #define _UNICODE
+#include <winsock2.h>
+#include <ws2tcpip.h>
 #include <windows.h>
+#include <iphlpapi.h>
+#include <windns.h>
 #include <userenv.h>
 #include <aclapi.h>
 #include <sddl.h>
@@ -12,6 +16,9 @@
 #include <cstring>
 #pragma comment(lib,"userenv.lib")
 #pragma comment(lib,"advapi32.lib")
+#pragma comment(lib,"ws2_32.lib")
+#pragma comment(lib,"iphlpapi.lib")
+#pragma comment(lib,"dnsapi.lib")
 using S=std::wstring;
 struct H {
  HANDLE v=nullptr;
@@ -520,7 +527,268 @@ static bool control_case(const S&exe,const S&root,PSID sid,const S&sidstr,bool d
  return alive&&signaled&&confirmed&&exited;
 }
 
+
+// Phase 6D: owner-run network lab. Only fixed synthetic payloads, numeric
+// endpoints selected by this trusted host, and one fixed public DNS name.
+// Neither network modes nor arbitrary addresses are exposed to app IPC.
+static constexpr DWORD NetOk=0xDA040001u, NetDenied=0xDA040002u, NetTimeout=0xDA040003u;
+static constexpr DWORD NetNoAnswer=0xDA040004u, NetPostSend=0xDA040005u;
+static constexpr DWORD NetError=0xDA050000u, NetInternal=0xDA060001u;
+static constexpr char NetMarker[]="DAKZO-NETWORK-CONTROL-v1";
+static constexpr char NetRestrictedMarker[]="DAKZO-NETWORK-RESTRICTED-v1";
+struct Socket {
+ SOCKET v=INVALID_SOCKET;
+ Socket()=default; Socket(const Socket&)=delete; Socket& operator=(const Socket&)=delete;
+ ~Socket(){if(v!=INVALID_SOCKET)closesocket(v);}
+};
+struct Winsock {
+ WSADATA data={};bool ok=false;
+ Winsock(){ok=WSAStartup(MAKEWORD(2,2),&data)==0;}
+ ~Winsock(){if(ok)WSACleanup();}
+};
+struct Endpoint {sockaddr_storage addr={};int length=0;};
+static bool endpoint(const S&address,unsigned port,Endpoint&out){
+ if(port>65535)return false;
+ sockaddr_in v4={};v4.sin_family=AF_INET;v4.sin_port=htons(static_cast<u_short>(port));
+ if(InetPtonW(AF_INET,address.c_str(),&v4.sin_addr)==1){
+  memcpy(&out.addr,&v4,sizeof(v4));out.length=sizeof(v4);return true;
+ }
+ sockaddr_in6 v6={};v6.sin6_family=AF_INET6;v6.sin6_port=htons(static_cast<u_short>(port));
+ if(InetPtonW(AF_INET6,address.c_str(),&v6.sin6_addr)==1){
+  memcpy(&out.addr,&v6,sizeof(v6));out.length=sizeof(v6);return true;
+ }
+ return false;
+}
+static const sockaddr* sa(const Endpoint&e){return reinterpret_cast<const sockaddr*>(&e.addr);}
+static unsigned endpoint_port(const Endpoint&e){
+ return e.addr.ss_family==AF_INET?ntohs(reinterpret_cast<const sockaddr_in*>(&e.addr)->sin_port):
+  ntohs(reinterpret_cast<const sockaddr_in6*>(&e.addr)->sin6_port);
+}
+static DWORD net_error(int e){
+ if(e==WSAEACCES||e==ERROR_ACCESS_DENIED)return NetDenied;
+ if(e==WSAETIMEDOUT)return NetTimeout;
+ return NetError|(static_cast<DWORD>(e)&0xffffu);
+}
+static bool open_socket(Socket&s,int family,bool udp){
+ s.v=WSASocketW(family,udp?SOCK_DGRAM:SOCK_STREAM,udp?IPPROTO_UDP:IPPROTO_TCP,nullptr,0,WSA_FLAG_NO_HANDLE_INHERIT);
+ return s.v!=INVALID_SOCKET;
+}
+static int read_ready(SOCKET s,DWORD ms){
+ fd_set reads;FD_ZERO(&reads);FD_SET(s,&reads);
+ timeval timeout={static_cast<long>(ms/1000),static_cast<long>((ms%1000)*1000)};
+ return select(0,&reads,nullptr,nullptr,&timeout);
+}
+static DWORD tcp_probe(const Endpoint&e){
+ Socket s;if(!open_socket(s,e.addr.ss_family,false))return net_error(WSAGetLastError());
+ u_long enabled=1;if(ioctlsocket(s.v,FIONBIO,&enabled)!=0)return net_error(WSAGetLastError());
+ if(connect(s.v,sa(e),e.length)==0)return NetOk;
+ int err=WSAGetLastError();
+ if(err!=WSAEWOULDBLOCK&&err!=WSAEINPROGRESS&&err!=WSAEALREADY)return net_error(err);
+ fd_set writes,errors;FD_ZERO(&writes);FD_ZERO(&errors);FD_SET(s.v,&writes);FD_SET(s.v,&errors);
+ timeval timeout={2,0};
+ int n=select(0,nullptr,&writes,&errors,&timeout);
+ if(n==0)return NetTimeout;
+ if(n==SOCKET_ERROR)return net_error(WSAGetLastError());
+ int len=sizeof(err);
+ if(getsockopt(s.v,SOL_SOCKET,SO_ERROR,reinterpret_cast<char*>(&err),&len)!=0)return net_error(WSAGetLastError());
+ if(err)return net_error(err);
+ return FD_ISSET(s.v,&writes)&&!FD_ISSET(s.v,&errors)?NetOk:NetInternal;
+}
+static DWORD udp_probe(const Endpoint&e,bool dns,bool restricted){
+ Socket s;if(!open_socket(s,e.addr.ss_family,true))return net_error(WSAGetLastError());
+ // A UDP socket connect does not establish a transport connection. Only a
+ // denial before send is accepted as direct public DNS egress denial.
+ if(connect(s.v,sa(e),e.length)!=0)return net_error(WSAGetLastError());
+ DWORD timeout=2000;
+ if(setsockopt(s.v,SOL_SOCKET,SO_SNDTIMEO,reinterpret_cast<const char*>(&timeout),sizeof(timeout))!=0)return NetInternal;
+ const unsigned char query[]={0xDA,0x6D,0x01,0x00,0x00,0x01,0,0,0,0,0,0,
+  7,'e','x','a','m','p','l','e',3,'c','o','m',0,0,1,0,1};
+ const char* payload=dns?reinterpret_cast<const char*>(query):restricted?NetRestrictedMarker:NetMarker;
+ int length=dns?static_cast<int>(sizeof(query)):restricted?static_cast<int>(sizeof(NetRestrictedMarker)-1):static_cast<int>(sizeof(NetMarker)-1);
+ int n=send(s.v,payload,length,0);
+ if(n==SOCKET_ERROR)return net_error(WSAGetLastError());
+ if(n!=length)return NetPostSend;
+ if(!dns)return NetOk;
+ // A matching DNS answer is a positive control, not an authentication claim.
+ // A response timeout after send is never counted as public egress denial.
+ if(read_ready(s.v,2000)!=1)return NetPostSend;
+ unsigned char reply[512]={};
+ n=recv(s.v,reinterpret_cast<char*>(reply),sizeof(reply),0);
+ if(n<static_cast<int>(sizeof(query))||reply[0]!=query[0]||reply[1]!=query[1]||
+    !(reply[2]&0x80)||(reply[2]&0x02)||(reply[3]&0x0f)||reply[4]!=0||reply[5]!=1||
+    (reply[6]==0&&reply[7]==0)||memcmp(reply+12,query+12,sizeof(query)-12)!=0)return NetPostSend;
+ return NetOk;
+}
+static DWORD resolver_probe(){
+ PDNS_RECORDW records=nullptr;
+ DNS_STATUS status=DnsQuery_W(L"example.com.",DNS_TYPE_A,
+  DNS_QUERY_BYPASS_CACHE|DNS_QUERY_NO_HOSTS_FILE|DNS_QUERY_NO_NETBT|DNS_QUERY_NO_MULTICAST|DNS_QUERY_TREAT_AS_FQDN,
+  nullptr,&records,nullptr);
+ bool address=false;
+ if(status==ERROR_SUCCESS)for(auto r=records;r;r=r->pNext)if(r->wType==DNS_TYPE_A)address=true;
+ if(records)DnsRecordListFree(records,DnsFreeRecordList);
+ if(status==ERROR_SUCCESS)return address?NetOk:NetNoAnswer;
+ if(status==ERROR_ACCESS_DENIED||status==WSAEACCES)return NetDenied;
+ if(status==DNS_ERROR_RCODE_NAME_ERROR||status==DNS_INFO_NO_RECORDS||status==WSAHOST_NOT_FOUND||status==WSANO_DATA)return NetNoAnswer;
+ return net_error(static_cast<int>(status));
+}
+static bool private_v4(const IN_ADDR&address){
+ const DWORD ip=ntohl(address.S_un.S_addr);
+ return (ip&0xff000000u)==0x0a000000u||(ip&0xfff00000u)==0xac100000u||(ip&0xffff0000u)==0xc0a80000u;
+}
+static bool private_interface(S&out){
+ ULONG bytes=15000;
+ const ULONG flags=GAA_FLAG_SKIP_ANYCAST|GAA_FLAG_SKIP_MULTICAST|GAA_FLAG_SKIP_DNS_SERVER;
+ for(int attempt=0;attempt<3&&bytes<=1024*1024;++attempt){
+  std::vector<BYTE> buffer(bytes);
+  auto* adapters=reinterpret_cast<IP_ADAPTER_ADDRESSES*>(buffer.data());
+  ULONG result=GetAdaptersAddresses(AF_INET,flags,nullptr,adapters,&bytes);
+  if(result==ERROR_BUFFER_OVERFLOW)continue;
+  if(result!=NO_ERROR)return false;
+  for(auto a=adapters;a;a=a->Next){
+   if(a->OperStatus!=IfOperStatusUp||(a->IfType!=IF_TYPE_ETHERNET_CSMACD&&a->IfType!=IF_TYPE_IEEE80211))continue;
+   for(auto u=a->FirstUnicastAddress;u;u=u->Next){
+    if(!u->Address.lpSockaddr||u->Address.iSockaddrLength<static_cast<int>(sizeof(sockaddr_in))||
+       u->Address.lpSockaddr->sa_family!=AF_INET||u->DadState!=IpDadStatePreferred)continue;
+    auto v4=reinterpret_cast<const sockaddr_in*>(u->Address.lpSockaddr);
+    wchar_t text[INET_ADDRSTRLEN]={};
+    if(private_v4(v4->sin_addr)&&InetNtopW(AF_INET,const_cast<IN_ADDR*>(&v4->sin_addr),text,INET_ADDRSTRLEN)){
+     out=text;return true;
+    }
+   }
+  }
+  return false;
+ }
+ return false;
+}
+static bool allowed_endpoint(const S&mode,const S&address,unsigned port){
+ if(mode==L"resolver")return address==L"none"&&port==0;
+ if(mode==L"dns")return address==L"1.1.1.1"&&port==53;
+ if(mode!=L"tcp"&&mode!=L"udp")return false;
+ if(address==L"1.1.1.1")return mode==L"tcp"&&port==443;
+ if(!port)return false;
+ if(address==L"127.0.0.1"||address==L"::1")return true;
+ IN_ADDR v4={};return InetPtonW(AF_INET,address.c_str(),&v4)==1&&private_v4(v4);
+}
+static DWORD network_child(const S&kind,const S&mode,const S&address,const S&portText,const S&sidstr){
+ if(portText.empty()||portText.size()>5)return NetInternal;
+ unsigned port=0;for(wchar_t ch:portText){if(ch<L'0'||ch>L'9')return NetInternal;port=port*10+static_cast<unsigned>(ch-L'0');}
+ if(port>65535)return NetInternal;
+ if(kind==L"net-restricted"){
+  PSID expected=nullptr;if(!ConvertStringSidToSidW(sidstr.c_str(),&expected))return NetInternal;
+  bool good=token(GetCurrentProcess(),expected);LocalFree(expected);if(!good)return NetInternal;
+ }else if(kind==L"net-control"){
+  H t;DWORD value=1,n=0;
+  if(!OpenProcessToken(GetCurrentProcess(),TOKEN_QUERY,&t.v)||
+     !GetTokenInformation(t.v,TokenIsAppContainer,&value,sizeof(value),&n)||value!=0)return NetInternal;
+ }else return NetInternal;
+ Winsock w;if(!w.ok||!allowed_endpoint(mode,address,port))return NetInternal;
+ if(mode==L"resolver")return resolver_probe();
+ Endpoint e;if(!endpoint(address,port,e))return NetInternal;
+ return mode==L"tcp"?tcp_probe(e):udp_probe(e,mode==L"dns",kind==L"net-restricted");
+}
+static DWORD launch_network(const S&exe,const S&root,PSID sid,const S&sidstr,const S&mode,const S&address,unsigned port,bool restricted){
+ H job,process,thread;
+ const S cmd=(restricted?L"net-restricted ":L"net-control ")+mode+L" "+address+L" "+std::to_wstring(port);
+ bool ready=lab_job(job,64*MiB,BackupCpuTicks,true)&&lab_start(exe,root,cmd.c_str(),sidstr,restricted?sid:nullptr,job,process,thread);
+ DWORD code=NetInternal;
+ bool ended=ready&&ResumeThread(thread.v)==1&&WaitForSingleObject(process.v,8000)==WAIT_OBJECT_0&&GetExitCodeProcess(process.v,&code);
+ bool exited=cleanup_lab(job,process);
+ if(!ended||!exited)return NetInternal;
+ // Release our own handles before checking active membership. As in 6C,
+ // lifetime association count is not the concurrent process count.
+ thread.close();process.close();
+ JOBOBJECT_BASIC_ACCOUNTING_INFORMATION accounting={};JOBOBJECT_BASIC_PROCESS_ID_LIST ids={};
+ const ULONGLONG start=GetTickCount64();
+ do{
+  if(QueryInformationJobObject(job.v,JobObjectBasicAccountingInformation,&accounting,sizeof(accounting),nullptr)&&
+     accounting.ActiveProcesses==0&&accounting.TotalProcesses>=1&&
+     QueryInformationJobObject(job.v,JobObjectBasicProcessIdList,&ids,sizeof(ids),nullptr)&&
+     ids.NumberOfAssignedProcesses==0&&ids.NumberOfProcessIdsInList==0)return code;
+  Sleep(10);
+ }while(GetTickCount64()-start<1000);
+ return NetInternal;
+}
+static bool local_sink(Socket&sink,Endpoint&e,bool udp){
+ if(!open_socket(sink,e.addr.ss_family,udp))return false;
+ BOOL exclusive=TRUE;
+ if(setsockopt(sink.v,SOL_SOCKET,SO_EXCLUSIVEADDRUSE,reinterpret_cast<const char*>(&exclusive),sizeof(exclusive))!=0)return false;
+ if(e.addr.ss_family==AF_INET6){
+  DWORD only=1;if(setsockopt(sink.v,IPPROTO_IPV6,IPV6_V6ONLY,reinterpret_cast<const char*>(&only),sizeof(only))!=0)return false;
+ }
+ if(bind(sink.v,sa(e),e.length)!=0)return false;
+ if(!udp&&listen(sink.v,4)!=0)return false;
+ return getsockname(sink.v,reinterpret_cast<sockaddr*>(&e.addr),&e.length)==0&&endpoint_port(e)!=0;
+}
+static bool receive_control(SOCKET sink,bool udp){
+ if(read_ready(sink,1000)!=1)return false;
+ if(!udp){Socket accepted;accepted.v=accept(sink,nullptr,nullptr);return accepted.v!=INVALID_SOCKET;}
+ char data[64]={};
+ int n=recvfrom(sink,data,sizeof(data),0,nullptr,nullptr);
+ return n==static_cast<int>(sizeof(NetMarker)-1)&&memcmp(data,NetMarker,sizeof(NetMarker)-1)==0;
+}
+static bool local_case(const S&exe,const S&root,PSID sid,const S&sidstr,const char*label,const S&address,bool udp){
+ Endpoint e;Socket sink;
+ bool setup=endpoint(address,0,e)&&local_sink(sink,e,udp);
+ DWORD before=NetInternal,worker=NetInternal,after=NetInternal;bool clear=false,beforeSeen=false,afterSeen=false;
+ if(setup){
+  const unsigned port=endpoint_port(e);const S mode=udp?L"udp":L"tcp";
+  before=launch_network(exe,root,sid,sidstr,mode,address,port,false);
+  beforeSeen=before==NetOk&&receive_control(sink.v,udp)&&read_ready(sink.v,0)==0;
+  if(beforeSeen){
+   worker=launch_network(exe,root,sid,sidstr,mode,address,port,true);
+   // No TCP accept or UDP datagram may be queued during/after the worker.
+   clear=read_ready(sink.v,300)==0;
+   if(clear){
+    after=launch_network(exe,root,sid,sidstr,mode,address,port,false);
+    afterSeen=after==NetOk&&receive_control(sink.v,udp)&&read_ready(sink.v,300)==0;
+   }
+  }
+ }
+ // A UDP send can be accepted by the local socket stack but silently
+ // dropped. Here the controlled receiver proves non-delivery, not API denial.
+ bool denied=worker==NetDenied||(udp&&worker==NetOk);
+ bool ok=setup&&beforeSeen&&clear&&afterSeen&&denied;
+ printf("network_case=%s,before=0x%08lX,worker=0x%08lX,after=0x%08lX,receiver_before=%d,receiver_clear=%d,receiver_after=%d,pass=%d\n",
+  label,before,worker,after,beforeSeen,clear,afterSeen,ok);fflush(stdout);
+ return ok;
+}
+static bool public_case(const S&exe,const S&root,PSID sid,const S&sidstr,const char*label,const S&mode,const S&address,unsigned port){
+ DWORD before=launch_network(exe,root,sid,sidstr,mode,address,port,false);
+ DWORD worker=NetInternal,after=NetInternal;
+ if(before==NetOk){
+  worker=launch_network(exe,root,sid,sidstr,mode,address,port,true);
+  after=launch_network(exe,root,sid,sidstr,mode,address,port,false);
+ }
+ // No remote observer: require explicit permission denial for direct TCP
+ // and direct DNS. Resolver no-answer is only resolution evidence.
+ bool denied=worker==NetDenied||(mode==L"resolver"&&worker==NetNoAnswer);
+ bool ok=before==NetOk&&after==NetOk&&denied;
+ printf("network_case=%s,before=0x%08lX,worker=0x%08lX,after=0x%08lX,pass=%d\n",label,before,worker,after,ok);fflush(stdout);
+ return ok;
+}
+static bool network_lab(const S&exe,const S&root,PSID sid,const S&sidstr){
+ Winsock w;if(!w.ok){printf("network_startup_failed=1\n");return false;}
+ bool ok=true;
+ // Do not short-circuit unrelated cases: preserve all available diagnostics.
+ ok=local_case(exe,root,sid,sidstr,"loopback4_tcp",L"127.0.0.1",false)&&ok;
+ ok=local_case(exe,root,sid,sidstr,"loopback4_udp",L"127.0.0.1",true)&&ok;
+ ok=local_case(exe,root,sid,sidstr,"loopback6_tcp",L"::1",false)&&ok;
+ ok=local_case(exe,root,sid,sidstr,"loopback6_udp",L"::1",true)&&ok;
+ S address;
+ if(private_interface(address)){
+  ok=local_case(exe,root,sid,sidstr,"private4_tcp",address,false)&&ok;
+  ok=local_case(exe,root,sid,sidstr,"private4_udp",address,true)&&ok;
+ }else{printf("network_private_interface_unavailable=1\n");fflush(stdout);ok=false;}
+ ok=public_case(exe,root,sid,sidstr,"public4_tcp",L"tcp",L"1.1.1.1",443)&&ok;
+ ok=public_case(exe,root,sid,sidstr,"public4_dns_udp",L"dns",L"1.1.1.1",53)&&ok;
+ ok=public_case(exe,root,sid,sidstr,"system_dns_resolution",L"resolver",L"none",0)&&ok;
+ return ok;
+}
+
 int wmain(int argc,wchar_t**argv){
+ if(argc==7&&(S(argv[1])==L"net-control"||S(argv[1])==L"net-restricted"))
+   return static_cast<int>(network_child(argv[1],argv[2],argv[3],argv[4],argv[6]));
  if(argc==4&&(S(argv[1])==L"count"||S(argv[1])==L"hold"))
    return static_cast<int>(worker(argv[2],argv[3],S(argv[1])==L"hold"));
  if(argc==4&&(S(argv[1])==L"memory"||S(argv[1])==L"cpu"))
@@ -530,7 +798,8 @@ int wmain(int argc,wchar_t**argv){
  bool watchdog=argc==4&&S(argv[3])==L"--watchdog-lab";
  bool stop=argc==4&&S(argv[3])==L"--stop-lab";
  bool disconnect=argc==4&&S(argv[3])==L"--disconnect-lab";
- if(argc!=3&&!extended&&!watchdog&&!stop&&!disconnect)return 2;
+ bool network=argc==4&&S(argv[3])==L"--network-lab";
+ if(argc!=3&&!extended&&!watchdog&&!stop&&!disconnect&&!network)return 2;
  S root=argv[1],name=argv[2],exe=root+L"\\worker-probe.exe";
  if(name.rfind(L"DakzoWorkerLab.",0)!=0||count(root)!=3)return 3;
  PSID sid=nullptr;
@@ -543,7 +812,8 @@ int wmain(int argc,wchar_t**argv){
    if(allowed)allowed=grant(root+L"\\workspace\\"+f,sid,FILE_GENERIC_READ);
  }
  if(allowed){
-  if(extended)lifecycleOk=lifecycle(exe,root,sid,st);
+  if(network)stopLabOk=network_lab(exe,root,sid,st);
+  else if(extended)lifecycleOk=lifecycle(exe,root,sid,st);
   else if(watchdog)stopLabOk=watchdog_case(exe,root,sid,st,true)&&watchdog_case(exe,root,sid,st,false);
   else if(stop||disconnect)stopLabOk=control_case(exe,root,sid,st,disconnect);
   else{counted=run(exe,root,sid,st,false);if(counted)killed=run(exe,root,sid,st,true);}
@@ -552,6 +822,6 @@ int wmain(int argc,wchar_t**argv){
  hr=DeleteAppContainerProfile(name.c_str());
  printf("profile_cleanup=0x%08lX\n",static_cast<unsigned long>(hr));
  bool stopMode=watchdog||stop||disconnect;
- bool ok=(stopMode?stopLabOk:extended?lifecycleOk:(counted&&killed))&&SUCCEEDED(hr);
- printf(stopMode?"stop_lab_pass=%d\n":extended?"lifecycle_pass=%d\n":"native_pass=%d\n",ok);return ok?0:5;
+ bool ok=((stopMode||network)?stopLabOk:extended?lifecycleOk:(counted&&killed))&&SUCCEEDED(hr);
+ printf(network?"network_lab_pass=%d\n":stopMode?"stop_lab_pass=%d\n":extended?"lifecycle_pass=%d\n":"native_pass=%d\n",ok);return ok?0:5;
 }

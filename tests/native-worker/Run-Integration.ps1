@@ -1,5 +1,6 @@
 # Owner-invoked integration test. Do not run with the application open.
-param([switch]$StopLab)
+param([switch]$StopLab, [switch]$NetworkLab)
+if ($StopLab -and $NetworkLab) { throw 'Select only one explicit lab per run.' }
 $ErrorActionPreference = 'Stop'
 # A compiler or scanner can briefly retain a handle. Retry only this run's
 # freshly created fixture, never sweep other temp directories or change ACLs.
@@ -59,7 +60,7 @@ try {
         ('cl /nologo /std:c++17 /EHsc /MT /W4 "' + $src + '" /Fe:worker-probe.exe'),
         'exit /b %errorlevel%')
     Set-Content -LiteralPath "$root\build.cmd" -Value $batch -Encoding ascii
-    if ($StopLab) {
+    if ($StopLab -or $NetworkLab) {
         $env:DAKZO_STOP_COMMIT = (& git -C $repo rev-parse HEAD).Trim()
         if ($LASTEXITCODE -ne 0 -or $env:DAKZO_STOP_COMMIT -notmatch '^[a-f0-9]{40}$') { throw 'Cannot identify source commit.' }
         $env:DAKZO_STOP_SOURCE_SHA256 = (Get-FileHash -LiteralPath $src -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -69,14 +70,20 @@ try {
         & cmd.exe /d /c build.cmd
         if ($LASTEXITCODE -ne 0) { throw 'Compiler failed' }
     } finally { Pop-Location }
-    if ($StopLab -and (Get-FileHash -LiteralPath $src -Algorithm SHA256).Hash.ToLowerInvariant() -ne $env:DAKZO_STOP_SOURCE_SHA256) { throw 'Native source changed during compilation.' }
+    if (($StopLab -or $NetworkLab) -and (Get-FileHash -LiteralPath $src -Algorithm SHA256).Hash.ToLowerInvariant() -ne $env:DAKZO_STOP_SOURCE_SHA256) { throw 'Native source changed during compilation.' }
     # Validate and run the regular tests before the explicit native test.
     & cargo test --locked --manifest-path (Join-Path $repo 'src-tauri\Cargo.toml')
     if ($LASTEXITCODE -ne 0) { throw 'Regular Rust tests failed; native integration was not started.' }
     $env:DAKZO_LAB_ROOT = $root
     $env:DAKZO_LAB_PROFILE = $profile
     $testStarted = $true
-    if ($StopLab) {
+    if ($NetworkLab) {
+        Write-Host 'Network lab: fixed synthetic traffic to local sinks, 1.1.1.1 TCP/443 and DNS UDP/53, and system DNS example.com. No security settings will be changed.'
+        & cargo test --locked --manifest-path (Join-Path $repo 'src-tauri\Cargo.toml') integration::runner::stop_lab::network_pipeline -- --ignored --exact --nocapture --test-threads=1
+        if ($LASTEXITCODE -ne 0) { throw 'Network lab failed or was inconclusive. Preserve output, network-lab logs and fixture; do not change security settings or rerun until reviewed.' }
+        if (Test-Path -LiteralPath $root) { throw 'Fixture cleanup not confirmed.' }
+        Write-Host 'Status: NETWORK_LAB_PASSED_PENDING_REVIEW' -ForegroundColor Green
+    } elseif ($StopLab) {
         & cargo test --locked --manifest-path (Join-Path $repo 'src-tauri\Cargo.toml') integration::runner::stop_lab::live_stop_pipeline -- --ignored --exact --nocapture --test-threads=1
         if ($LASTEXITCODE -ne 0) { throw 'Stop lab failed. Preserve this console output, stop-lab directory and fixture; do not rerun until reviewed.' }
         if (Test-Path -LiteralPath $root) { throw 'Fixture cleanup not confirmed.' }
@@ -90,7 +97,7 @@ try {
 } finally {
     Remove-Item Env:DAKZO_LAB_ROOT -ErrorAction SilentlyContinue
     Remove-Item Env:DAKZO_LAB_PROFILE -ErrorAction SilentlyContinue
-    if ($StopLab) {
+    if ($StopLab -or $NetworkLab) {
         Remove-Item Env:DAKZO_STOP_COMMIT -ErrorAction SilentlyContinue
         Remove-Item Env:DAKZO_STOP_SOURCE_SHA256 -ErrorAction SilentlyContinue
     }
