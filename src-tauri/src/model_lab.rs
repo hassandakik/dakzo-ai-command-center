@@ -9,8 +9,14 @@ use uuid::Uuid;
 type R<T>=Result<T,Box<dyn std::error::Error>>;
 type M<T>=Result<T,&'static str>;
 const LIMIT:u64=64*1024;
-const MAX_SECONDS:u64=180;
-const CASE_SECONDS:u64=60;
+const LEGACY_BUDGET:Budget=Budget{case_seconds:60,run_seconds:180};
+const CPU_7B_BUDGET:Budget=Budget{case_seconds:120,run_seconds:500};
+#[derive(Clone,Copy,Debug,PartialEq,Eq,Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Budget{case_seconds:u64,run_seconds:u64}
+fn permitted_budget(model:&str,mode:&str)->Budget{
+ if model=="qwen2.5-coder:7b"&&mode=="evaluate"{CPU_7B_BUDGET}else{LEGACY_BUDGET}
+}
 const OUTPUT_TOKENS:u64=192;
 const CONTEXT:u64=2048;
 const MODELS:[&str;3]=["qwen2.5-coder:1.5b","qwen2.5-coder:3b","qwen2.5-coder:7b"];
@@ -34,9 +40,22 @@ fn write_new(path:&Path,bytes:&[u8])->R<()>{
 }
 #[derive(Clone,Debug,PartialEq,Eq,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Config{schema:u32,run_id:String,model:String,digest:String,commit:String,mode:String}
+struct Config{
+ schema:u32,run_id:String,model:String,digest:String,commit:String,mode:String,
+ // Omitted for schema-1 reports: preserve the old serialized start marker and
+ // original budgets when reviewing an older run. Schema 2 records exact limits.
+ #[serde(default,skip_serializing_if="Option::is_none")]
+ budget:Option<Budget>
+}
 impl Config{
- fn valid(&self)->bool{self.schema==1&&run_ok(&self.run_id)&&MODELS.contains(&self.model.as_str())&&hash_ok(&self.digest)&&self.commit.len()==40&&self.commit.bytes().all(|b|b.is_ascii_digit()||(b'a'..=b'f').contains(&b))&&matches!(self.mode.as_str(),"evaluate"|"cancel")}
+ fn limits(&self)->Budget{self.budget.unwrap_or(LEGACY_BUDGET)}
+ fn valid(&self)->bool{
+  let budget_ok=match self.schema{
+   1=>self.budget.is_none(),
+   2=>self.budget==Some(permitted_budget(&self.model,&self.mode)),
+   _=>false
+  };
+  budget_ok&&run_ok(&self.run_id)&&MODELS.contains(&self.model.as_str())&&hash_ok(&self.digest)&&self.commit.len()==40&&self.commit.bytes().all(|b|b.is_ascii_digit()||(b'a'..=b'f').contains(&b))&&matches!(self.mode.as_str(),"evaluate"|"cancel")}
  fn cases(&self)->&'static [Case]{if self.mode=="cancel"{std::slice::from_ref(&CANCEL_CASE)}else{&CASES}}
 }
 #[derive(Clone,Debug,PartialEq,Eq,Serialize,Deserialize)]
@@ -104,9 +123,9 @@ fn make_case(cfg:&Config,case:&Case,last:bool,v:Value,elapsed:u64)->M<CaseResult
  let a=parse_answer(raw);
  let output=v.get("eval_count").and_then(Value::as_u64).filter(|n|*n>0&&*n<=OUTPUT_TOKENS).ok_or("TOKEN_METRICS_REJECTED")?;
  let input=v.get("prompt_eval_count").and_then(Value::as_u64).filter(|n|*n<=CONTEXT).ok_or("TOKEN_METRICS_REJECTED")?;
- let eval=v.get("eval_duration").and_then(Value::as_u64).filter(|n|*n>0&&*n<=CASE_SECONDS*1_000_000_000).ok_or("TIMING_METRICS_REJECTED")?;
- let load=v.get("load_duration").and_then(Value::as_u64).filter(|n|*n<=CASE_SECONDS*1_000_000_000).ok_or("TIMING_METRICS_REJECTED")?;
- let total=v.get("total_duration").and_then(Value::as_u64).filter(|n|*n>0&&*n<=CASE_SECONDS*1_000_000_000&&*n>=eval&&*n>=load).ok_or("TIMING_METRICS_REJECTED")?;
+ let eval=v.get("eval_duration").and_then(Value::as_u64).filter(|n|*n>0&&*n<=cfg.limits().case_seconds*1_000_000_000).ok_or("TIMING_METRICS_REJECTED")?;
+ let load=v.get("load_duration").and_then(Value::as_u64).filter(|n|*n<=cfg.limits().case_seconds*1_000_000_000).ok_or("TIMING_METRICS_REJECTED")?;
+ let total=v.get("total_duration").and_then(Value::as_u64).filter(|n|*n>0&&*n<=cfg.limits().case_seconds*1_000_000_000&&*n>=eval&&*n>=load).ok_or("TIMING_METRICS_REJECTED")?;
  Ok(CaseResult{id:case.id.into(),expected:case.expected.into(),answer:a.as_ref().map(|a|a.answer.clone()),explanation:a.as_ref().map(|a|a.explanation.clone()),passed:a.as_ref().is_some_and(|a|a.answer==case.expected),
   response:raw.into(),response_sha256:sha(raw.as_bytes()),request_sha256:digest_json(&payload(cfg,case,last)),elapsed_ms:elapsed,prompt_tokens:input,output_tokens:output,eval_ns:eval,load_ns:load,total_ns:total,resources:None})
 }
@@ -114,8 +133,8 @@ fn case_valid(r:&CaseResult,cfg:&Config,case:&Case,last:bool)->bool{
  let a=parse_answer(&r.response);
  r.id==case.id&&r.expected==case.expected&&r.response.len()<=2048&&r.response_sha256==sha(r.response.as_bytes())&&
  r.request_sha256==digest_json(&payload(cfg,case,last))&&r.answer==a.as_ref().map(|a|a.answer.clone())&&r.explanation==a.as_ref().map(|a|a.explanation.clone())&&
- r.passed==a.as_ref().is_some_and(|a|a.answer==case.expected)&&r.elapsed_ms<=CASE_SECONDS*1000&&
- r.prompt_tokens<=CONTEXT&&r.output_tokens>0&&r.output_tokens<=OUTPUT_TOKENS&&r.eval_ns>0&&r.eval_ns<=r.total_ns&&r.load_ns<=r.total_ns&&r.total_ns<=CASE_SECONDS*1_000_000_000&&
+ r.passed==a.as_ref().is_some_and(|a|a.answer==case.expected)&&r.elapsed_ms<=cfg.limits().case_seconds*1000&&
+ r.prompt_tokens<=CONTEXT&&r.output_tokens>0&&r.output_tokens<=OUTPUT_TOKENS&&r.eval_ns>0&&r.eval_ns<=r.total_ns&&r.load_ns<=r.total_ns&&r.total_ns<=cfg.limits().case_seconds*1_000_000_000&&
  r.resources.as_ref().map(|m|m.loaded_bytes>0&&m.loaded_bytes<=64_000_000_000&&m.vram_bytes<=m.loaded_bytes).unwrap_or(true)
 }
 #[derive(Clone,Debug,Serialize,Deserialize)]
@@ -132,7 +151,7 @@ impl Report{
   let cases=cfg.cases();
   let complete=self.cases.len()==cases.len();
   let all_pass=complete&&self.cases.iter().all(|c|c.passed);
-  if self.schema!=1||self.scope!="fixed synthetic local model evaluation only"||self.config!=*cfg||self.elapsed_ms>(MAX_SECONDS+2)*1000||
+  if self.schema!=1||self.scope!="fixed synthetic local model evaluation only"||self.config!=*cfg||self.elapsed_ms>(cfg.limits().run_seconds+2)*1000||
      !self.client_request_ended||(self.cancelled_while_waiting_for_generation&&(!self.cancellation_requested||self.status!="CANCELLED"))||self.provider_compute_stopped_verified||self.execution_authorized||self.real_project_access||self.all_network_paths_verified||
      self.cases.len()>cases.len()||self.model_info.as_ref().is_some_and(|m|!info_valid(m,cfg))||
      self.server_version.as_ref().is_some_and(|s|!text_ok(s,64))||
@@ -161,7 +180,7 @@ fn evaluate(cfg:Config,cancel:Arc<AtomicBool>,tx:mpsc::Sender<Update>){
 // The seam allows deterministic tests without any installed model or internet.
 fn evaluate_report<F>(cfg:&Config,cancel:&AtomicBool,tx:&mpsc::Sender<Update>,mut request:F)->Report
 where F:FnMut(Route,Option<&Value>,&AtomicBool,Instant,Option<&dyn Fn()>)->Result<Value,Fault>{
- let clock=Instant::now();let deadline=clock+Duration::from_secs(MAX_SECONDS);
+ let clock=Instant::now();let deadline=clock+Duration::from_secs(cfg.limits().run_seconds);
  let mut report=Report::new(cfg);
  let result=(||->M<()>{
   let _=tx.send(Update::Progress{phase:"CHECKING_LOCAL_MODEL".into(),case_index:0});
@@ -175,7 +194,7 @@ where F:FnMut(Route,Option<&Value>,&AtomicBool,Instant,Option<&dyn Fn()>)->Resul
    let body=payload(cfg,case,index+1==cases.len());
    let start=Instant::now();
    let on_sent=||{let _=tx.send(Update::Progress{phase:"INFERENCE_REQUEST_SENT".into(),case_index:index+1});};
-   let value=request(Route::Generate,Some(&body),cancel,cap(deadline,CASE_SECONDS),Some(&on_sent)).map_err(Fault::code)?;
+   let value=request(Route::Generate,Some(&body),cancel,cap(deadline,cfg.limits().case_seconds),Some(&on_sent)).map_err(Fault::code)?;
    let mut r=make_case(cfg,case,index+1==cases.len(),value,start.elapsed().as_millis() as u64)?;
    if index+1<cases.len(){
     if let Ok(ps)=request(Route::Running,None,cancel,cap(deadline,2),None){r.resources=resources(&ps,cfg)}
@@ -199,7 +218,7 @@ where F:FnMut(Route,Option<&Value>,&AtomicBool,Instant,Option<&dyn Fn()>)->Resul
 pub(crate) struct View{
  pub run_id:String,pub model:String,pub model_digest:String,pub mode:String,pub review_only:bool,pub can_start:bool,
  pub status:String,pub phase:String,pub current_case:usize,pub total_cases:usize,pub completed_cases:usize,pub passed_cases:usize,
- pub elapsed_ms:u64,pub server_version:Option<String>,pub model_info:Option<ModelInfo>,pub cases:Vec<CaseResult>,
+ pub elapsed_ms:u64,pub case_budget_seconds:u64,pub run_budget_seconds:u64,pub server_version:Option<String>,pub model_info:Option<ModelInfo>,pub cases:Vec<CaseResult>,
  pub cancellation_requested:bool,pub cancelled_while_waiting_for_generation:bool,pub client_request_ended:bool,pub provider_compute_stopped_verified:bool,
  pub evidence_verified:bool,pub evidence_sha256:Option<String>,pub error:Option<String>
 }
@@ -235,7 +254,9 @@ impl Lab{
    let c:Config=serde_json::from_slice(&bounded(&dir.join("config.json"),LIMIT)?)?;
    if !c.valid()||c.run_id!=run{return Err(invalid().into())}c
   }else{
-   let c=Config{schema:1,run_id:run,model:std::env::var("DAKZO_MODEL_NAME")?,digest:std::env::var("DAKZO_MODEL_DIGEST")?,commit:std::env::var("DAKZO_MODEL_COMMIT")?,mode};
+   let model=std::env::var("DAKZO_MODEL_NAME")?;
+   let budget=Some(permitted_budget(&model,&mode));
+   let c=Config{schema:2,run_id:run,model,digest:std::env::var("DAKZO_MODEL_DIGEST")?,commit:std::env::var("DAKZO_MODEL_COMMIT")?,mode,budget};
    if !c.valid(){return Err(invalid().into())}
    fs::create_dir(&dir)?;plain(&dir,true)?;
    write_new(&dir.join("config.json"),&serde_json::to_vec_pretty(&c)?)?;c
@@ -292,6 +313,7 @@ impl Lab{
   View{run_id:self.cfg.run_id.clone(),model:self.cfg.model.clone(),model_digest:self.cfg.digest.clone(),mode:self.cfg.mode.clone(),review_only:self.review,can_start:self.armed&&!self.review&&self.error.is_none(),
    status,phase:if r.is_some(){"FINISHED".into()}else{self.phase.clone()},current_case:self.index,total_cases:self.cfg.cases().len(),completed_cases:r.map_or(self.provisional.len(),|r|r.cases.len()),passed_cases:r.map_or_else(||self.provisional.iter().filter(|c|c.passed).count(),|r|r.cases.iter().filter(|c|c.passed).count()),
    elapsed_ms:r.map(|r|r.elapsed_ms).or_else(||active.map(|a|a.clock.elapsed().as_millis() as u64)).unwrap_or(0),
+   case_budget_seconds:self.cfg.limits().case_seconds,run_budget_seconds:self.cfg.limits().run_seconds,
    server_version:r.and_then(|r|r.server_version.clone()),model_info:r.and_then(|r|r.model_info.clone()),cases:r.map(|r|r.cases.clone()).unwrap_or_else(||self.provisional.clone()),
    cancellation_requested:self.cancelled||r.is_some_and(|r|r.cancellation_requested),cancelled_while_waiting_for_generation:r.is_some_and(|r|r.cancelled_while_waiting_for_generation),client_request_ended:r.is_some_and(|r|r.client_request_ended),provider_compute_stopped_verified:false,
    evidence_verified:r.is_some()&&self.digest.is_some(),evidence_sha256:self.digest.clone(),error:self.error.clone().or_else(||r.and_then(|r|r.error.clone()))}
@@ -306,7 +328,7 @@ impl Drop for Lab{fn drop(&mut self){self.shutdown()}}
 #[cfg(test)]
 mod tests{
  use super::*;
- fn cfg()->Config{Config{schema:1,run_id:"95566a3d221e4fb3aef122b27d3f5900".into(),model:MODELS[0].into(),digest:"a".repeat(64),commit:"b".repeat(40),mode:"evaluate".into()}}
+ fn cfg()->Config{Config{schema:1,run_id:"95566a3d221e4fb3aef122b27d3f5900".into(),model:MODELS[0].into(),digest:"a".repeat(64),commit:"b".repeat(40),mode:"evaluate".into(),budget:None}}
  fn tags(c:&Config)->Value{json!({"models":[{"name":c.model,"model":c.model,"digest":c.digest,"size":986000000,"details":{"format":"gguf","family":"qwen2","parameter_size":"1.5B","quantization_level":"Q4_K_M"}}]})}
  fn generation(c:&Config,answer:&str)->Value{json!({"model":c.model,"done":true,"done_reason":"stop","response":json!({"answer":answer,"explanation":"Synthetic explanation."}).to_string(),"eval_count":20,"prompt_eval_count":100,"eval_duration":10000000,"load_duration":100000000,"total_duration":200000000})}
  #[test]fn only_pinned_local_model_metadata(){
@@ -315,6 +337,28 @@ mod tests{
   v=tags(&c);v["models"][0]["digest"]=json!("c".repeat(64));assert!(metadata(&v,&c).is_err());
   v=tags(&c);v["models"][0]["size"]=json!(0);assert!(metadata(&v,&c).is_err());
   let mut other=c.clone();other.model="cloud:latest".into();assert!(!other.valid());
+ }
+ #[test]fn budget_is_versioned_fixed_and_preserves_legacy_reports(){
+  let mut c=cfg();c.model=MODELS[2].into();
+  assert!(c.valid());assert_eq!(c.limits(),LEGACY_BUDGET);
+  let old=serde_json::to_vec_pretty(&c).unwrap();assert!(!String::from_utf8_lossy(&old).contains("budget"));
+  let parsed:Config=serde_json::from_slice(&old).unwrap();assert_eq!(serde_json::to_vec_pretty(&parsed).unwrap(),old);
+  let mut timed_out=Report::new(&c);timed_out.status="TIMEOUT".into();timed_out.error=Some("TIMEOUT".into());timed_out.elapsed_ms=60200;
+  assert!(timed_out.valid(&c));
+  let mut v=generation(&c,"B");v["eval_duration"]=json!(70_000_000_000u64);v["total_duration"]=json!(75_000_000_000u64);
+  assert!(make_case(&c,&CASES[0],false,v.clone(),75000).is_err());
+  c.schema=2;assert!(!c.valid());c.budget=Some(CPU_7B_BUDGET);assert!(c.valid());
+  assert!(!timed_out.valid(&c)); // Cannot reinterpret an old result as a new budget.
+  let result=make_case(&c,&CASES[0],false,v.clone(),75000).unwrap();
+  assert!(case_valid(&result,&c,&CASES[0],false));
+  v["total_duration"]=json!(121_000_000_000u64);assert!(make_case(&c,&CASES[0],false,v,121000).is_err());
+  let mut excessive=Report::new(&c);excessive.status="TIMEOUT".into();excessive.error=Some("TIMEOUT".into());excessive.elapsed_ms=503000;
+  assert!(!excessive.valid(&c));
+  c.budget=Some(Budget{case_seconds:121,run_seconds:500});assert!(!c.valid());
+  c.budget=Some(CPU_7B_BUDGET);c.mode="cancel".into();assert!(!c.valid());
+  c.budget=Some(LEGACY_BUDGET);assert!(c.valid());
+  c.mode="evaluate".into();c.model=MODELS[1].into();assert!(c.valid());
+  c.budget=Some(CPU_7B_BUDGET);assert!(!c.valid());
  }
  #[test]fn exact_schema_and_answer_scoring(){
   assert!(parse_answer(r#"{"answer":"B","explanation":"ok"}"#).is_some());

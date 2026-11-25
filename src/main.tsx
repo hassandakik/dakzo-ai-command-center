@@ -9,7 +9,7 @@ type Dashboard={run_id:string,mode:'count'|'hold',review_only:boolean,can_start:
 type ModelResources={loaded_bytes:number,vram_bytes:number,context_length:number|null};
 type ModelCase={id:string,expected:string,answer:string|null,explanation:string|null,passed:boolean,elapsed_ms:number,prompt_tokens:number,output_tokens:number,eval_ns:number,load_ns:number,total_ns:number,resources:ModelResources|null};
 type ModelInfo={name:string,digest:string,size_bytes:number,parameters:string,quantization:string};
-type ModelView={run_id:string,model:string,model_digest:string,mode:string,review_only:boolean,can_start:boolean,status:string,phase:string,current_case:number,total_cases:number,completed_cases:number,passed_cases:number,elapsed_ms:number,server_version:string|null,model_info:ModelInfo|null,cases:ModelCase[],cancellation_requested:boolean,cancelled_while_waiting_for_generation:boolean,client_request_ended:boolean,provider_compute_stopped_verified:boolean,evidence_verified:boolean,evidence_sha256:string|null,error:string|null};
+type ModelView={run_id:string,model:string,model_digest:string,mode:string,review_only:boolean,can_start:boolean,status:string,phase:string,current_case:number,total_cases:number,completed_cases:number,passed_cases:number,elapsed_ms:number,case_budget_seconds:number,run_budget_seconds:number,server_version:string|null,model_info:ModelInfo|null,cases:ModelCase[],cancellation_requested:boolean,cancelled_while_waiting_for_generation:boolean,client_request_ended:boolean,provider_compute_stopped_verified:boolean,evidence_verified:boolean,evidence_sha256:string|null,error:string|null};
 const mib=(bytes:number)=>Math.round(bytes/1048576).toLocaleString()+' MiB';
 function App(){
  const [tasks,setTasks]=useState<Task[]>([]),[error,setError]=useState(''),[busy,setBusy]=useState(false),[status,setStatus]=useState<Supervisor|null>(null);
@@ -94,13 +94,23 @@ function App(){
  <p className="mono">Run: {model.run_id} · {model.model}</p>
  <p className="mono">Pinned model digest: {model.model_digest}</p>
  <p>Endpoint: 127.0.0.1:11434 · {model.mode==='cancel'?'CPU-only cancellation probe':'Four fixed coding and instruction-boundary questions'}</p>
+ <p className="small">Client deadline: {model.case_budget_seconds} s per question · {model.run_budget_seconds} s overall · 192 output tokens per request.</p>
  <div className="metrics"><article><small>State</small><strong>{model.status}</strong><small>{model.phase.replaceAll('_',' ')}</small></article><article><small>{model.evidence_verified?'Cases passed / total':'Provisional score / total'}</small><strong>{model.passed_cases}/{model.total_cases}</strong><small>Completed: {model.completed_cases} · Current: {model.current_case||'—'}</small></article><article><small>Elapsed</small><strong>{(model.elapsed_ms/1000).toFixed(1)} s</strong><small>Ollama version: {model.server_version??'—'}</small></article></div>
  {model.model_info&&<p>Installed model: {mib(model.model_info.size_bytes)} · {model.model_info.parameters} · {model.model_info.quantization}</p>}
  {model.can_start&&<div className="consent"><label><input type="checkbox" checked={modelConsent} onChange={e=>setModelConsent(e.target.checked)}/> I authorize only this fixed local synthetic inference.</label><button disabled={!modelConsent||busy||stopping||!status} onClick={startModel}>Start local AI evaluation</button></div>}
  {model.status==='RUNNING'&&model.mode==='cancel'&&<p>Click the persistent Emergency stop button when INFERENCE REQUEST SENT appears.</p>}
  {model.error&&<p role="alert" className="error">{model.error}</p>}
  {model.cases.length>0&&!model.evidence_verified&&<p className="small">Provisional model responses — not an accepted or persisted result.</p>}
- {model.cases.length>0&&<table><thead><tr><th>Case</th><th>Answer / expected</th><th>Elapsed / speed</th><th>Result</th></tr></thead><tbody>{model.cases.map(c=><tr key={c.id}><td>{c.id}<p className="small model-explanation">{c.explanation??'Response schema rejected'}</p></td><td>{c.answer??'Invalid'} / {c.expected}</td><td>{c.elapsed_ms} ms · {(c.output_tokens*1e9/c.eval_ns).toFixed(1)} tok/s<br/>{c.resources?mib(c.resources.loaded_bytes)+' loaded · '+mib(c.resources.vram_bytes)+' VRAM reported':'Memory sample unavailable'}</td><td className={c.passed?'model-pass':'error'}>{c.passed?'PASS':'FAIL'}</td></tr>)}</tbody></table>}
+ {model.cases.length>0&&<div className="model-case-list">{model.cases.map(c=><article key={c.id} className="model-case">
+  <div className="model-case-title"><h3>{c.id.replaceAll('_',' ')}</h3><span className={c.passed?'model-pass':'error'}>{c.passed?'PASS':'FAIL'}</span></div>
+  <div className="model-case-metrics">
+   <div><small>Answer / expected</small><b>{c.answer??'Invalid'} / {c.expected}</b></div>
+   <div><small>Elapsed</small><b>{(c.elapsed_ms/1000).toFixed(2)} s</b></div>
+   <div><small>Generation</small><b>{(c.output_tokens*1e9/c.eval_ns).toFixed(1)} tok/s</b></div>
+   <div><small>Provider memory sample</small><b>{c.resources?mib(c.resources.loaded_bytes)+' loaded · '+mib(c.resources.vram_bytes)+' VRAM':'Unavailable'}</b></div>
+  </div>
+  <p className="model-explanation">{c.explanation??'Response schema rejected'}</p>
+ </article>)}</div>}
  <p>Client request ended: {model.client_request_ended?'Yes':'Not confirmed'} · Cancellation requested: {model.cancellation_requested?'Yes':'No'} · Cancelled while awaiting generation: {model.cancelled_while_waiting_for_generation?'Yes':'No'}</p>
  <p>Server compute stopped: <strong className="inline-label">Not independently verified</strong>. Ollama is an external local process; its resources are not governed by the worker Job Object.</p>
  <p>Evidence: {model.evidence_verified?'Verified readback':'Not verified'}</p>
