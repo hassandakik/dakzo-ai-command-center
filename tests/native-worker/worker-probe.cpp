@@ -385,16 +385,62 @@ static bool user_ticks(HANDLE process,ULONGLONG& value){
 }
 static bool empty_job(HANDLE job){
  const ULONGLONG start=GetTickCount64();
+ JOBOBJECT_BASIC_ACCOUNTING_INFORMATION a={};
+ JOBOBJECT_BASIC_PROCESS_ID_LIST ids={};
  do{
-  JOBOBJECT_BASIC_ACCOUNTING_INFORMATION a={};
-  if(!QueryInformationJobObject(job,JobObjectBasicAccountingInformation,&a,sizeof(a),nullptr))return false;
-  if(a.ActiveProcesses==0)return a.TotalProcesses==1;
+  if(!QueryInformationJobObject(job,JobObjectBasicAccountingInformation,&a,sizeof(a),nullptr)){
+   printf("termination_accounting_error=%lu\n",GetLastError());return false;
+  }
+  if(a.ActiveProcesses==0){
+   if(!QueryInformationJobObject(job,JobObjectBasicProcessIdList,&ids,sizeof(ids),nullptr)){
+    DWORD err=GetLastError();
+    if(err!=ERROR_MORE_DATA){printf("termination_pid_list_error=%lu\n",err);return false;}
+   }else if(a.TotalProcesses>=1&&ids.NumberOfAssignedProcesses==0&&ids.NumberOfProcessIdsInList==0){
+    printf("termination_job_total=%lu\n",a.TotalProcesses);
+    printf("termination_job_active=%lu\n",a.ActiveProcesses);
+    printf("termination_job_assigned=%lu\n",ids.NumberOfAssignedProcesses);
+    printf("termination_job_listed=%lu\n",ids.NumberOfProcessIdsInList);
+    return true;
+   }
+  }
   Sleep(10);
  }while(GetTickCount64()-start<1000);
+ printf("termination_accounting_timeout_total=%lu\n",a.TotalProcesses);
+ printf("termination_accounting_timeout_active=%lu\n",a.ActiveProcesses);
+ printf("termination_accounting_timeout_assigned=%lu\n",ids.NumberOfAssignedProcesses);
+ printf("termination_accounting_timeout_listed=%lu\n",ids.NumberOfProcessIdsInList);
  return false;
 }
-static bool kill_verified(H&job,H&process,DWORD reason){
- return TerminateJobObject(job.v,reason)&&exit_code(process.v,reason,1000)&&empty_job(job.v);
+// Verify actual exit and final CPU sample before releasing our own process
+// references; only then query the retained job's accounting and PID list.
+// TotalProcesses is lifetime association count, not the active-process cap.
+static bool kill_verified(H&job,H&process,H&thread,DWORD reason,ULONGLONG*finalTicks=nullptr){
+ if(!TerminateJobObject(job.v,reason)){
+  printf("termination_call_error=%lu\n",GetLastError());return false;
+ }
+ DWORD wait=WaitForSingleObject(process.v,1000);
+ if(wait!=WAIT_OBJECT_0){
+  DWORD err=wait==WAIT_FAILED?GetLastError():0;
+  printf("termination_wait_result=%lu\ntermination_wait_error=%lu\n",wait,err);return false;
+ }
+ DWORD actual=0;
+ if(!GetExitCodeProcess(process.v,&actual)){
+  printf("termination_exit_query_error=%lu\n",GetLastError());return false;
+ }
+ printf("termination_exit_code=0x%08lX\n",actual);
+ if(actual!=reason){printf("termination_expected_exit_code=0x%08lX\n",reason);return false;}
+ if(finalTicks&&!user_ticks(process.v,*finalTicks)){
+  printf("termination_cpu_query_error=%lu\n",GetLastError());return false;
+ }
+ if(!CloseHandle(thread.v)){
+  printf("termination_thread_close_error=%lu\n",GetLastError());return false;
+ }
+ thread.v=nullptr;
+ if(!CloseHandle(process.v)){
+  printf("termination_process_close_error=%lu\n",GetLastError());return false;
+ }
+ process.v=nullptr;
+ return empty_job(job.v);
 }
 static bool watchdog_case(const S&exe,const S&root,PSID sid,const S&sidstr,bool cpu){
  H job,process,thread;
@@ -407,12 +453,15 @@ static bool watchdog_case(const S&exe,const S&root,PSID sid,const S&sidstr,bool 
    if(wait!=WAIT_TIMEOUT||!user_ticks(process.v,ticks))break;
    elapsed=GetTickCount64()-start;
    if(cpu&&ticks>=static_cast<ULONGLONG>(CpuTicks)){
-    ok=kill_verified(job,process,WatchCpuKilled)&&user_ticks(process.v,ticks)&&
+    const ULONGLONG trigger=ticks;
+    ticks=0; // never present the pre-termination sample as final CPU time
+    ok=kill_verified(job,process,thread,WatchCpuKilled,&ticks)&&
        ticks>=static_cast<ULONGLONG>(CpuTicks)&&ticks<=WatchCpuMaxTicks;
+    if(!ok)printf("watchdog_cpu_trigger_100ns=%llu\n",static_cast<unsigned long long>(trigger));
     break;
    }
    if(!cpu&&elapsed>=1000){
-    ok=kill_verified(job,process,WatchWallKilled);
+    ok=kill_verified(job,process,thread,WatchWallKilled);
     elapsed=GetTickCount64()-start;
     ok=ok&&elapsed<=2000;
     break;
@@ -420,7 +469,7 @@ static bool watchdog_case(const S&exe,const S&root,PSID sid,const S&sidstr,bool 
    if(elapsed>=10000||(!cpu&&ticks>=static_cast<ULONGLONG>(CpuTicks)))break;
   }
  }
- bool exited=cleanup_lab(job,process)&&process.v;
+ bool exited=cleanup_lab(job,process);
  if(cpu)printf("watchdog_cpu_user_100ns=%llu\n",static_cast<unsigned long long>(ticks));
  else printf("watchdog_wall_elapsed_ms=%llu\n",static_cast<unsigned long long>(elapsed));
  printf("%s=%d\n",cpu?"watchdog_cpu_pass":"watchdog_wall_pass",ok&&exited);
@@ -456,7 +505,7 @@ static bool control_case(const S&exe,const S&root,PSID sid,const S&sidstr,bool d
    if(reason!=Control::Idle){
     signaled=reason==(disconnect?Control::Disconnect:Control::Stop);
     DWORD code=reason==Control::Stop?StopKilled:reason==Control::Disconnect?DisconnectKilled:CleanupKilled;
-    confirmed=kill_verified(job,process,code);
+    confirmed=kill_verified(job,process,thread,code);
     break;
    }
    ULONGLONG ticks=0;
@@ -464,7 +513,7 @@ static bool control_case(const S&exe,const S&root,PSID sid,const S&sidstr,bool d
       WaitForSingleObject(process.v,20)!=WAIT_TIMEOUT)break;
   }
  }
- bool exited=cleanup_lab(job,process)&&process.v;
+ bool exited=cleanup_lab(job,process);
  printf("%s=%d\n",disconnect?"control_disconnect_received":"control_stop_received",signaled);
  printf("control_worker_exited=%d\n",confirmed&&exited);
  printf("control_job_empty=%d\n",confirmed&&exited);fflush(stdout);

@@ -291,14 +291,25 @@ mod runner {
   if s.is_empty()||!s.bytes().all(|b|b.is_ascii_digit())||(s.len()>1&&s.starts_with('0')){return None}
   s.parse().ok()
  }
+ // Require the designated exit code and independently checked zero active
+ // processes and empty PID list. Record lifetime process count without
+ // mistaking it for a concurrent process cap.
+ fn termination_valid(lines:&[String],exit:&str)->bool{
+  lines.len()==5&&lines[0]==exit&&number_line(&lines[1],"termination_job_total=").is_some_and(|n|n>=1&&n<=u32::MAX as u64)&&
+  lines[2]=="termination_job_active=0"&&lines[3]=="termination_job_assigned=0"&&lines[4]=="termination_job_listed=0"
+ }
  fn watchdog_valid(lines:&[String])->bool{
-  lines.len()==6&&number_line(&lines[0],"watchdog_cpu_user_100ns=").is_some_and(|n|(10_000_000..=15_000_000).contains(&n))&&
-  lines[1]=="watchdog_cpu_pass=1"&&number_line(&lines[2],"watchdog_wall_elapsed_ms=").is_some_and(|n|(1000..=2000).contains(&n))&&
-  lines[3]=="watchdog_wall_pass=1"&&lines[4]=="profile_cleanup=0x00000000"&&lines[5]=="stop_lab_pass=1"
+  lines.len()==16&&termination_valid(&lines[0..5],"termination_exit_code=0xDA030001")&&
+  number_line(&lines[5],"watchdog_cpu_user_100ns=").is_some_and(|n|(10_000_000..=15_000_000).contains(&n))&&
+  lines[6]=="watchdog_cpu_pass=1"&&termination_valid(&lines[7..12],"termination_exit_code=0xDA030002")&&
+  number_line(&lines[12],"watchdog_wall_elapsed_ms=").is_some_and(|n|(1000..=2000).contains(&n))&&
+  lines[13]=="watchdog_wall_pass=1"&&lines[14]=="profile_cleanup=0x00000000"&&lines[15]=="stop_lab_pass=1"
  }
  fn control_valid(lines:&[String],disconnect:bool)->bool{
   let reason=if disconnect{"control_disconnect_received=1"}else{"control_stop_received=1"};
-  lines.iter().map(String::as_str).eq(["control_worker_alive=1",reason,"control_worker_exited=1","control_job_empty=1","profile_cleanup=0x00000000","stop_lab_pass=1"])
+  let exit=if disconnect{"termination_exit_code=0xDA030004"}else{"termination_exit_code=0xDA030003"};
+  lines.len()==11&&lines[0]=="control_worker_alive=1"&&termination_valid(&lines[1..6],exit)&&
+  lines[6..].iter().map(String::as_str).eq([reason,"control_worker_exited=1","control_job_empty=1","profile_cleanup=0x00000000","stop_lab_pass=1"])
  }
  fn stop_state(db:&Connection,id:&str,generation:i64)->rusqlite::Result<()>{
   let s=supervisor::status(db)?;
@@ -315,16 +326,27 @@ mod runner {
   Ok(())
  }
  #[test]fn stop_lab_rejects_forged_or_out_of_range_watchdog_output(){
-  let mut lines=["watchdog_cpu_user_100ns=11000000","watchdog_cpu_pass=1","watchdog_wall_elapsed_ms=1015","watchdog_wall_pass=1","profile_cleanup=0x00000000","stop_lab_pass=1"].map(str::to_owned).to_vec();
-  assert!(watchdog_valid(&lines));lines[0]="watchdog_cpu_user_100ns=30000000".into();assert!(!watchdog_valid(&lines));
-  lines[0]="watchdog_cpu_user_100ns=11000000".into();lines[2]="watchdog_wall_elapsed_ms=2001".into();assert!(!watchdog_valid(&lines));
-  lines[2]="watchdog_wall_elapsed_ms=1015".into();lines.push("stop_lab_pass=1".into());assert!(!watchdog_valid(&lines));
+  let mut lines=["termination_exit_code=0xDA030001","termination_job_total=1","termination_job_active=0","termination_job_assigned=0","termination_job_listed=0",
+   "watchdog_cpu_user_100ns=11000000","watchdog_cpu_pass=1",
+   "termination_exit_code=0xDA030002","termination_job_total=1","termination_job_active=0","termination_job_assigned=0","termination_job_listed=0",
+   "watchdog_wall_elapsed_ms=1015","watchdog_wall_pass=1","profile_cleanup=0x00000000","stop_lab_pass=1"].map(str::to_owned).to_vec();
+  assert!(watchdog_valid(&lines));
+  lines[1]="termination_job_total=2".into();assert!(watchdog_valid(&lines)); // lifetime is not concurrency
+  lines[1]="termination_job_total=0".into();assert!(!watchdog_valid(&lines));
+  lines[1]="termination_job_total=1".into();lines[2]="termination_job_active=1".into();assert!(!watchdog_valid(&lines));
+  lines[2]="termination_job_active=0".into();lines[4]="termination_job_listed=1".into();assert!(!watchdog_valid(&lines));
+  lines[4]="termination_job_listed=0".into();lines[5]="watchdog_cpu_user_100ns=30000000".into();assert!(!watchdog_valid(&lines));
+  lines[5]="watchdog_cpu_user_100ns=11000000".into();lines[12]="watchdog_wall_elapsed_ms=2001".into();assert!(!watchdog_valid(&lines));
+  lines[12]="watchdog_wall_elapsed_ms=1015".into();lines.push("stop_lab_pass=1".into());assert!(!watchdog_valid(&lines));
  }
  #[test]fn stop_lab_requires_exact_reason_and_process_confirmation(){
-  let mut lines=["control_worker_alive=1","control_stop_received=1","control_worker_exited=1","control_job_empty=1","profile_cleanup=0x00000000","stop_lab_pass=1"].map(str::to_owned).to_vec();
+  let mut lines=["control_worker_alive=1","termination_exit_code=0xDA030003","termination_job_total=1","termination_job_active=0","termination_job_assigned=0","termination_job_listed=0",
+   "control_stop_received=1","control_worker_exited=1","control_job_empty=1","profile_cleanup=0x00000000","stop_lab_pass=1"].map(str::to_owned).to_vec();
   assert!(control_valid(&lines,false));assert!(!control_valid(&lines,true));
-  lines[1]="control_disconnect_received=1".into();assert!(control_valid(&lines,true));
-  lines[3]="control_job_empty=0".into();assert!(!control_valid(&lines,true));
+  lines[6]="control_disconnect_received=1".into();assert!(!control_valid(&lines,true));
+  lines[1]="termination_exit_code=0xDA030004".into();assert!(control_valid(&lines,true));
+  lines[4]="termination_job_assigned=1".into();assert!(!control_valid(&lines,true));
+  lines[4]="termination_job_assigned=0".into();lines[8]="control_job_empty=0".into();assert!(!control_valid(&lines,true));
  }
  #[test]fn stop_lab_rejects_new_and_stale_work_after_stop(){
   let mut db=Connection::open_in_memory().unwrap();init(&mut db).unwrap();
