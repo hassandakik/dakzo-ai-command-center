@@ -1,6 +1,6 @@
 //! Private inherited pipes for the synthetic-only preview.
 //! Same-user process separation is NOT authentication or an OS sandbox.
-use super::{init,list,submit,Task,supervisor};
+use super::{init,list,submit,Task,supervisor,integration};
 use rusqlite::Connection;
 use serde::{Deserialize,Serialize};
 use std::{io::{self,Read,Write},path::Path,process::{Child,ChildStdin,ChildStdout,Command,Stdio},sync::mpsc,thread,time::Duration};
@@ -9,10 +9,10 @@ const MAX_FRAME:usize=128*1024;
 const DEADLINE:Duration=Duration::from_secs(15);
 #[derive(Debug,Serialize,Deserialize)]
 #[serde(tag="op",rename_all="snake_case",deny_unknown_fields)]
-pub(crate) enum Request { List, Submit{key:String}, Status, Stop }
+pub(crate) enum Request { List, Submit{key:String}, Status, Stop, IntegrationHistory }
 #[derive(Debug,Serialize,Deserialize)]
 #[serde(tag="result",rename_all="snake_case",deny_unknown_fields)]
-pub(crate) enum Reply { Ready, Tasks{tasks:Vec<Task>}, Submitted{id:String}, Supervisor{status:supervisor::Status}, Rejected }
+pub(crate) enum Reply { Ready, Tasks{tasks:Vec<Task>}, Submitted{id:String}, Supervisor{status:supervisor::Status}, IntegrationHistory{runs:Vec<integration::LabResult>}, Rejected }
 
 fn invalid()->io::Error {io::Error::new(io::ErrorKind::InvalidData,"invalid controller frame")}
 fn failed()->io::Error {io::Error::new(io::ErrorKind::Other,"controller unavailable")}
@@ -40,6 +40,7 @@ pub(crate) fn serve(path:&Path)->io::Result<()>{
             Ok(v)=>v,Err(e) if e.kind()==io::ErrorKind::UnexpectedEof=>return Ok(()),Err(e)=>return Err(e)
         };
         let reply=match request {
+            Request::IntegrationHistory=>integration::history(path).map(|runs|Reply::IntegrationHistory{runs}).unwrap_or(Reply::Rejected),
             Request::Status=>supervisor::status(&db).map(|status|Reply::Supervisor{status}).unwrap_or(Reply::Rejected),
             Request::Stop=>supervisor::emergency_stop(&mut db).map(|status|Reply::Supervisor{status}).unwrap_or(Reply::Rejected),
             Request::List=>list(&db).map(|tasks|Reply::Tasks{tasks}).unwrap_or(Reply::Rejected),

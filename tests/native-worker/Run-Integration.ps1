@@ -1,0 +1,67 @@
+# Owner-invoked integration test. Do not run with the application open.
+$ErrorActionPreference = 'Stop'
+$src = Join-Path $PSScriptRoot 'worker-probe.cpp'
+$repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+$identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+$principal = New-Object Security.Principal.WindowsPrincipal($identity)
+if ($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Use normal PowerShell.' }
+if (Get-Process -Name 'dakzo-foundation' -ErrorAction SilentlyContinue) { throw 'Close DAKZO and stop its dev server first.' }
+$nonce = [guid]::NewGuid().ToString('N')
+$root = Join-Path $env:TEMP ('DakzoWorkerLab-' + $nonce)
+$profile = 'DakzoWorkerLab.' + $nonce
+$created = $false
+$testStarted = $false
+try {
+    if (!(Test-Path -LiteralPath $src -PathType Leaf)) { throw 'Missing worker-probe.cpp' }
+    if (Test-Path -LiteralPath $root) { throw 'Unexpected fixture collision' }
+    New-Item -ItemType Directory -Path $root | Out-Null
+    $created = $true
+    # Protect only this fresh disposable directory; do not touch host ACLs.
+    $acl = Get-Acl -LiteralPath $root
+    $acl.SetAccessRuleProtection($true,$false)
+    foreach ($rule in @($acl.Access)) { [void]$acl.RemoveAccessRuleSpecific($rule) }
+    foreach ($sid in @($identity.User, (New-Object Security.Principal.SecurityIdentifier('S-1-5-18')))) {
+        $rule = New-Object Security.AccessControl.FileSystemAccessRule($sid,'FullControl','ContainerInherit,ObjectInherit','None','Allow')
+        $acl.AddAccessRule($rule)
+    }
+    Set-Acl -LiteralPath $root -AclObject $acl
+    New-Item -ItemType Directory -Path "$root\workspace","$root\protected" | Out-Null
+    $names = @('alpha.txt','beta.txt','gamma.txt')
+    foreach ($name in $names) { [IO.File]::WriteAllText("$root\workspace\$name",'SYNTHETIC',[Text.Encoding]::ASCII) }
+    [IO.File]::WriteAllText("$root\protected\canary.txt",'SYNTHETIC PRIVATE',[Text.Encoding]::ASCII)
+    $paths = @($names | ForEach-Object { "$root\workspace\$_" }) + @("$root\protected\canary.txt")
+    $before = @($paths | ForEach-Object { (Get-FileHash -LiteralPath $_ -Algorithm SHA256).Hash })
+    $programFiles86 = [Environment]::GetEnvironmentVariable('ProgramFiles(x86)')
+    $vswhere = Join-Path $programFiles86 'Microsoft Visual Studio\Installer\vswhere.exe'
+    $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+    if ($LASTEXITCODE -ne 0 -or !$vs) { throw 'MSVC tools not found' }
+    $vc = Join-Path ($vs | Select-Object -First 1) 'VC\Auxiliary\Build\vcvars64.bat'
+    if (!(Test-Path -LiteralPath $vc)) { throw 'vcvars64.bat not found' }
+    # Compile in the disposable fixture, not in the repository.
+    $batch = @('@echo off', ('call "' + $vc + '"'), 'if errorlevel 1 exit /b 1',
+        ('cl /nologo /std:c++17 /EHsc /MT /W4 "' + $src + '" /Fe:worker-probe.exe'),
+        'exit /b %errorlevel%')
+    Set-Content -LiteralPath "$root\build.cmd" -Value $batch -Encoding ascii
+    Push-Location $root
+    try {
+        & cmd.exe /d /c build.cmd
+        if ($LASTEXITCODE -ne 0) { throw 'Compiler failed' }
+    } finally { Pop-Location }
+    # Validate and run the regular tests before the explicit native test.
+    & cargo test --locked --manifest-path (Join-Path $repo 'src-tauri\Cargo.toml')
+    if ($LASTEXITCODE -ne 0) { throw 'Regular Rust tests failed; native integration was not started.' }
+    $env:DAKZO_LAB_ROOT = $root
+    $env:DAKZO_LAB_PROFILE = $profile
+    $testStarted = $true
+    & cargo test --locked --manifest-path (Join-Path $repo 'src-tauri\Cargo.toml') integration::runner::native_pipeline -- --ignored --exact --nocapture --test-threads=1
+    if ($LASTEXITCODE -ne 0) { throw 'Native integration failed. Preserve this console output and do not rerun until reviewed.' }
+    if (Test-Path -LiteralPath $root) { throw 'Fixture cleanup not confirmed.' }
+    Write-Host 'Status: INTEGRATION_TEST_PASSED_PENDING_REVIEW' -ForegroundColor Green
+} finally {
+    Remove-Item Env:DAKZO_LAB_ROOT -ErrorAction SilentlyContinue
+    Remove-Item Env:DAKZO_LAB_PROFILE -ErrorAction SilentlyContinue
+    if ($created -and (Test-Path -LiteralPath $root)) {
+        if (!$testStarted) { Remove-Item -LiteralPath $root -Recurse -Force }
+        else { Write-Warning "Unresolved fixture retained for review: $root (profile: $profile)" }
+    }
+}

@@ -59,6 +59,7 @@ fn submit(c: &mut Connection, key: &str) -> rusqlite::Result<String> {
 }
 mod controller;
 mod supervisor;
+mod integration;
 use controller::{Client, Request, Reply};
 use std::sync::Mutex;
 
@@ -99,6 +100,13 @@ fn supervisor_stop(state: tauri::State<'_,Controller>) -> Result<supervisor::Sta
     }
 }
 
+#[tauri::command]
+fn integration_history(state: tauri::State<'_,Controller>) -> Result<Vec<integration::LabResult>,Error> {
+    let mut client=state.0.lock().map_err(|_|error())?;
+    match client.call(Request::IntegrationHistory).map_err(|_|error())? {
+        Reply::IntegrationHistory{runs}=>Ok(runs), _=>Err(error())
+    }
+}
 fn main() {
     let args:Vec<_>=std::env::args_os().collect();
     if args.get(1).map(|a|a=="--synthetic-controller")==Some(true) {
@@ -111,7 +119,7 @@ fn main() {
         std::fs::create_dir_all(&dir)?;
         let client=Client::start(&dir.join("synthetic-preview.sqlite"))?;
         app.manage(Controller(Mutex::new(client))); Ok(())
-    }).invoke_handler(tauri::generate_handler![task_list,task_submit,supervisor_status,supervisor_stop])
+    }).invoke_handler(tauri::generate_handler![task_list,task_submit,supervisor_status,supervisor_stop,integration_history])
       .run(tauri::generate_context!()).expect("Preview startup failed");
 }
 #[cfg(test)] mod tests {
