@@ -33,3 +33,25 @@ Run with DAKZO closed, in normal PowerShell, from the repository root:
 The script compiles the previously verified native probe using existing MSVC, runs regular Rust tests, and invokes the single ignored Windows integration test. Expected 13 ordinary tests passed (one ignored), then one explicit native test passed and INTEGRATION_TEST_PASSED_PENDING_REVIEW. The report path is printed as integration_evidence. Launch npm run tauri -- dev afterward and check Synthetic integration history for COMPLETED, count 3 and verified readback; original requests must remain blocked. If any test fails, preserve output and do not change Windows security settings.
 
 This is an explicit test-only runner, not dispatch from the dashboard. It is excluded from normal builds with cfg(test); no IPC request can launch it. It uses the same owner-trusted source and compiled fixture as the successful native lab; it is not authenticated IPC, signed code, or a sandbox for arbitrary code. Native output/fixture validation is not cryptographic attestation. The separate test lock is cooperative. The UI stop button does not control this explicit test, which must run with DAKZO closed. The native launcher has a bounded wait and kill attempt; abrupt parent loss and full orphan reconciliation, actual network restrictions, out-of-band integrated emergency stop, resource controls and Windows runtime verification remain outstanding. No release gate is closed by this commit. No full application dispatch, real data, external effects or providers are enabled.
+
+
+## Controlled dispatch prerequisites — candidate 6A
+
+Based on the owner-verified synthetic integration commit `f64c79cc83ed80bbc1cfdbd111a17977477e1404`. The main database remains dispatch-locked; no execution or resume command has been added. Historical integration evidence and its format are unchanged. No dependency or SQL migration changes.
+
+- Inherited controller pipes now negotiate protocol v2 with a fresh UUIDv4 session and ordered request/reply sequence. Wrong versions, sessions, replay, missing/out-of-order sequence numbers and truncated frames are rejected before command handling. This is session binding, **not** authentication against a same-user attacker or human-presence proof (CAR-011, CAR-012 remain open). The controller checks the fixed Windows app-local database location and rejects final directory/database/lock reparse points; this is not comprehensive filesystem or TOCTOU protection.
+- Before reporting Ready, normal controller startup reconciles interrupted database work under the exclusive lock: unfinished attempts and PREPARED/SENT operations become UNKNOWN, leases are invalidated, interrupted tasks become RECOVERING, and a durable recovery event records counts. Reopen does not replay or silently complete tasks. Existing blocked requests remain blocked.
+- Emergency stop uses the same database quarantine transaction and explicitly records that process termination is not confirmed. No active application worker exists yet. Out-of-band stop, orphan/process-tree verification, actual network restrictions, resource enforcement, TCB isolation and human-presence authorization remain open. CAR-052 and CAR-060 remain open; no release gate is closed.
+
+### Owner acceptance for this candidate
+
+From the repository root with the app and dev server closed, run in non-admin PowerShell:
+
+```powershell
+cargo test --locked --manifest-path src-tauri/Cargo.toml
+npm run build
+& .\tests\native-worker\Run-Integration.ps1
+npm run tauri -- dev
+```
+
+Expected: 21 ordinary Rust tests pass, one ignored; explicit native test passes separately. In the UI verify original blocked requests and previous integration evidence remain present; Create request only registers BLOCKED; click Emergency stop twice, verify generation increments and latch stays SET, close and reopen, verify persisted tasks and generation. No old evidence should disappear. If any command or UI check fails, preserve output; do not reset the DB, delete evidence, disable security controls or attempt to enable dispatch. The authoring environment did not execute Rust/Windows builds. The new candidate requires owner runtime testing and independent review before another safety increment.

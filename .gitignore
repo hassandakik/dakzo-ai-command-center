@@ -10,3 +10,6 @@ target/
 .env.*
 *.log
 evidence/
+
+# Tauri-generated schemas (recreated by the build)
+src-tauri/gen/schemas/
