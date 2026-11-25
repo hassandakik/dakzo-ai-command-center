@@ -16,7 +16,8 @@ using S=std::wstring;
 struct H {
  HANDLE v=nullptr;
  H()=default; H(const H&)=delete; H& operator=(const H&)=delete;
- ~H(){if(v&&v!=INVALID_HANDLE_VALUE)CloseHandle(v);}
+ ~H(){close();}
+ void close(){if(v&&v!=INVALID_HANDLE_VALUE)CloseHandle(v);v=nullptr;}
 };
 static bool token(HANDLE process,PSID expected){
  H t; DWORD n=0,v=0;
@@ -94,12 +95,30 @@ static DWORD worker(const S&root,const S&sid,bool hold){
 struct Attributes {
  LPPROC_THREAD_ATTRIBUTE_LIST p=nullptr;bool initialized=false;
  ~Attributes(){if(initialized)DeleteProcThreadAttributeList(p);if(p)HeapFree(GetProcessHeap(),0,p);}
- bool init(){
-  SIZE_T n=0;InitializeProcThreadAttributeList(nullptr,2,0,&n);if(!n)return false;
+ bool init(DWORD attributes=2){
+  SIZE_T n=0;InitializeProcThreadAttributeList(nullptr,attributes,0,&n);if(!n)return false;
   p=(LPPROC_THREAD_ATTRIBUTE_LIST)HeapAlloc(GetProcessHeap(),0,n);
-  initialized=p&&InitializeProcThreadAttributeList(p,2,0,&n);return initialized;
+  initialized=p&&InitializeProcThreadAttributeList(p,attributes,0,&n);return initialized;
  }
 };
+static bool build_environment(std::vector<wchar_t>&env){
+ wchar_t systemRoot[MAX_PATH]={};
+ UINT got=GetWindowsDirectoryW(systemRoot,MAX_PATH);
+ if(!got||got>=MAX_PATH){printf("environment_systemroot_unavailable\n");return false;}
+ DWORD required=GetEnvironmentVariableW(L"LOCALAPPDATA",nullptr,0);
+ if(required<2||required>32767){printf("environment_localappdata_unavailable\n");return false;}
+ std::vector<wchar_t>local(required);
+ DWORD actual=GetEnvironmentVariableW(L"LOCALAPPDATA",local.data(),required);
+ if(!actual||actual>=required){printf("environment_localappdata_unavailable\n");return false;}
+ auto append=[&env](const S&entry){
+   env.insert(env.end(),entry.begin(),entry.end());env.push_back(0);
+ };
+ // Alphabetically sorted, individually NUL terminated, then final NUL.
+ append(S(L"LOCALAPPDATA=")+local.data());
+ append(S(L"SystemRoot=")+systemRoot);
+ env.push_back(0);
+ return true;
+}
 static bool run(const S&exe,const S&root,PSID sid,const S&sidstr,bool hold){
  H job;job.v=CreateJobObjectW(nullptr,nullptr);if(!job.v)return false;
  JOBOBJECT_EXTENDED_LIMIT_INFORMATION lim={};
@@ -119,22 +138,7 @@ static bool run(const S&exe,const S&root,PSID sid,const S&sidstr,bool hold){
  // Allowlist only the two paths needed for Windows/AppContainer initialization.
  // Never inherit the full host environment. Windows resolves the package
  // profile from LOCALAPPDATA and may redirect it for the AppContainer.
- wchar_t systemRoot[MAX_PATH]={};
- UINT got=GetWindowsDirectoryW(systemRoot,MAX_PATH);
- if(!got||got>=MAX_PATH){printf("environment_systemroot_unavailable\n");return false;}
- DWORD required=GetEnvironmentVariableW(L"LOCALAPPDATA",nullptr,0);
- if(required<2||required>32767){printf("environment_localappdata_unavailable\n");return false;}
- std::vector<wchar_t>local(required);
- DWORD actual=GetEnvironmentVariableW(L"LOCALAPPDATA",local.data(),required);
- if(!actual||actual>=required){printf("environment_localappdata_unavailable\n");return false;}
- std::vector<wchar_t>env;
- auto append=[&env](const S&entry){
-   env.insert(env.end(),entry.begin(),entry.end());env.push_back(0);
- };
- // Alphabetically sorted, individually NUL terminated, then final NUL.
- append(S(L"LOCALAPPDATA=")+local.data());
- append(S(L"SystemRoot=")+systemRoot);
- env.push_back(0);
+ std::vector<wchar_t>env;if(!build_environment(env))return false;
  printf("launch_environment_allowlist=LOCALAPPDATA,SystemRoot\n");
  PROCESS_INFORMATION pi={};
  if(!CreateProcessW(exe.c_str(),cl.data(),nullptr,nullptr,FALSE,
@@ -169,25 +173,229 @@ static bool run(const S&exe,const S&root,PSID sid,const S&sidstr,bool hold){
  printf("%s_process_exited=%d\n",hold?"hold":"count",exited);
  return ok&&exited;
 }
+
+// Explicit owner-run synthetic lifecycle lab. The normal integration path above
+// retains its original output contract. No arbitrary commands or paths in IPC.
+static constexpr SIZE_T MiB=1024ull*1024ull;
+static constexpr LONGLONG CpuTicks=10000000LL;
+static constexpr DWORD MemAllowed=0xDA020001u, MemDenied=0xDA020002u;
+static constexpr DWORD WallKilled=0xDA020004u, HostKilled=0xDA020005u, CleanupKilled=0xDA020006u;
+static bool member_of(HANDLE process,HANDLE job){
+ BOOL member=FALSE;return IsProcessInJob(process,job,&member)&&member;
+}
+static bool lab_job(H&job,SIZE_T memory,LONGLONG cpu,bool single){
+ job.v=CreateJobObjectW(nullptr,nullptr);if(!job.v)return false;
+ JOBOBJECT_EXTENDED_LIMIT_INFORMATION lim={};
+ auto &b=lim.BasicLimitInformation;
+ b.LimitFlags=JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+ if(single){b.LimitFlags|=JOB_OBJECT_LIMIT_ACTIVE_PROCESS;b.ActiveProcessLimit=1;}
+ if(memory){b.LimitFlags|=JOB_OBJECT_LIMIT_PROCESS_MEMORY;lim.ProcessMemoryLimit=memory;}
+ if(cpu){b.LimitFlags|=JOB_OBJECT_LIMIT_PROCESS_TIME;b.PerProcessUserTimeLimit.QuadPart=cpu;}
+ if(!SetInformationJobObject(job.v,JobObjectExtendedLimitInformation,&lim,sizeof(lim))){
+  printf("job_set_error=%lu\n",GetLastError());return false;
+ }
+ JOBOBJECT_EXTENDED_LIMIT_INFORMATION actual={};
+ if(!QueryInformationJobObject(job.v,JobObjectExtendedLimitInformation,&actual,sizeof(actual),nullptr)){
+  printf("job_query_error=%lu\n",GetLastError());return false;
+ }
+ const auto &a=actual.BasicLimitInformation;
+ return (a.LimitFlags&b.LimitFlags)==b.LimitFlags&&
+   !(a.LimitFlags&(JOB_OBJECT_LIMIT_BREAKAWAY_OK|JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK))&&
+   (!single||a.ActiveProcessLimit==1)&&(!memory||actual.ProcessMemoryLimit==memory)&&
+   (!cpu||a.PerProcessUserTimeLimit.QuadPart==cpu);
+}
+// Assign the job at process creation, before executing any child instructions.
+// The host owns non-inheritable job and process handles. A null sid is used only
+// for the trusted crash-host test process (it is not an AppContainer worker).
+static bool lab_start(const S&exe,const S&root,const wchar_t*mode,const S&sidstr,PSID sid,
+                      H&job,H&process,H&thread){
+ Attributes a;if(!a.init(sid?2:1))return false;
+ HANDLE jobs[]={job.v};
+ SECURITY_CAPABILITIES caps={};caps.AppContainerSid=sid;
+ if(!UpdateProcThreadAttribute(a.p,0,PROC_THREAD_ATTRIBUTE_JOB_LIST,jobs,sizeof(jobs),nullptr,nullptr)||
+    (sid&&!UpdateProcThreadAttribute(a.p,0,PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES,&caps,sizeof(caps),nullptr,nullptr))){
+  printf("lab_attribute_error=%lu\n",GetLastError());return false;
+ }
+ STARTUPINFOEXW si={};si.StartupInfo.cb=sizeof(si);si.lpAttributeList=a.p;
+ S cmd=L"\""+exe+L"\" "+mode+L" \""+root+L"\" "+sidstr;
+ std::vector<wchar_t>cl(cmd.begin(),cmd.end());cl.push_back(0);
+ std::vector<wchar_t>env;if(!build_environment(env))return false;
+ PROCESS_INFORMATION pi={};
+ S cwd=sid?root+L"\\workspace":root;
+ if(!CreateProcessW(exe.c_str(),cl.data(),nullptr,nullptr,FALSE,
+    EXTENDED_STARTUPINFO_PRESENT|CREATE_SUSPENDED|CREATE_NO_WINDOW|CREATE_UNICODE_ENVIRONMENT,
+    env.data(),cwd.c_str(),&si.StartupInfo,&pi)){
+  printf("lab_create_error=%lu\n",GetLastError());return false;
+ }
+ process.v=pi.hProcess;thread.v=pi.hThread;
+ return member_of(process.v,job.v)&&(!sid||token(process.v,sid));
+}
+static bool cleanup_lab(H&job,H&process){
+ if(!process.v)return true;
+ if(WaitForSingleObject(process.v,0)==WAIT_OBJECT_0)return true;
+ if(job.v)TerminateJobObject(job.v,CleanupKilled);
+ if(WaitForSingleObject(process.v,1000)!=WAIT_OBJECT_0)TerminateProcess(process.v,CleanupKilled);
+ return WaitForSingleObject(process.v,5000)==WAIT_OBJECT_0;
+}
+static bool exit_code(HANDLE process,DWORD code,DWORD wait){
+ DWORD actual=0;
+ return WaitForSingleObject(process,wait)==WAIT_OBJECT_0&&GetExitCodeProcess(process,&actual)&&actual==code;
+}
+static DWORD resource_worker(const S&sid,const S&mode){
+ PSID expected=nullptr;if(!ConvertStringSidToSidW(sid.c_str(),&expected))return 21;
+ bool good=token(GetCurrentProcess(),expected);LocalFree(expected);
+ if(!good)return 22;
+ if(mode==L"memory"){
+  void* small=VirtualAlloc(nullptr,8*MiB,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE);
+  if(!small)return 23;
+  void* large=VirtualAlloc(nullptr,80*MiB,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE);
+  DWORD error=large?ERROR_SUCCESS:GetLastError();
+  bool largeReleased=!large||VirtualFree(large,0,MEM_RELEASE);
+  bool smallReleased=VirtualFree(small,0,MEM_RELEASE)!=FALSE;
+  if(!largeReleased||!smallReleased)return 24;
+  return large?MemAllowed:(error?MemDenied:25);
+ }
+ if(mode==L"cpu"){
+  ULONGLONG start=GetTickCount64();volatile unsigned value=1;
+  while(GetTickCount64()-start<20000)
+   for(unsigned i=0;i<100000;++i)value=value*1664525u+1013904223u;
+  return 26; // normal exit is failure of the CPU-time test
+ }
+ return 27;
+}
+static bool memory_case(const S&exe,const S&root,PSID sid,const S&sidstr,SIZE_T cap,DWORD expected,const char*label){
+ H job,process,thread;
+ bool ready=lab_job(job,cap,0,true)&&lab_start(exe,root,L"memory",sidstr,sid,job,process,thread);
+ bool ok=ready&&ResumeThread(thread.v)==1&&exit_code(process.v,expected,10000);
+ bool exited=cleanup_lab(job,process)&&process.v;
+ printf("%s=%d\n",label,ok&&exited);return ok&&exited;
+}
+static bool cpu_case(const S&exe,const S&root,PSID sid,const S&sidstr){
+ H job,process,thread;
+ bool ready=lab_job(job,64*MiB,CpuTicks,true)&&lab_start(exe,root,L"cpu",sidstr,sid,job,process,thread);
+ bool ok=false;
+ if(ready&&ResumeThread(thread.v)==1&&WaitForSingleObject(process.v,12000)==WAIT_OBJECT_0){
+  FILETIME created={},ended={},kernel={},user={};ULARGE_INTEGER ticks={};
+  JOBOBJECT_BASIC_ACCOUNTING_INFORMATION accounting={};DWORD code=0;
+  if(GetProcessTimes(process.v,&created,&ended,&kernel,&user)&&GetExitCodeProcess(process.v,&code)&&
+     QueryInformationJobObject(job.v,JobObjectBasicAccountingInformation,&accounting,sizeof(accounting),nullptr)){
+   ticks.LowPart=user.dwLowDateTime;ticks.HighPart=user.dwHighDateTime;
+   ok=ticks.QuadPart>=static_cast<ULONGLONG>(CpuTicks)&&accounting.TotalTerminatedProcesses>=1&&code!=26;
+   printf("cpu_user_100ns=%llu\n",static_cast<unsigned long long>(ticks.QuadPart));
+   printf("cpu_limit_terminations=%lu\n",accounting.TotalTerminatedProcesses);
+  }
+ }
+ bool exited=cleanup_lab(job,process)&&process.v;
+ printf("cpu_budget_terminated=%d\n",ok&&exited);return ok&&exited;
+}
+static bool wall_case(const S&exe,const S&root,PSID sid,const S&sidstr){
+ H job,process,thread;
+ bool ready=lab_job(job,64*MiB,0,true)&&lab_start(exe,root,L"hold",sidstr,sid,job,process,thread);
+ bool ok=false;
+ if(ready&&ResumeThread(thread.v)==1){
+  ULONGLONG start=GetTickCount64();
+  if(WaitForSingleObject(process.v,1000)==WAIT_TIMEOUT&&TerminateJobObject(job.v,WallKilled)){
+   ok=exit_code(process.v,WallKilled,5000);
+   printf("wall_elapsed_ms=%llu\n",static_cast<unsigned long long>(GetTickCount64()-start));
+  }
+ }
+ bool exited=cleanup_lab(job,process)&&process.v;
+ printf("wall_deadline_terminated=%d\n",ok&&exited);return ok&&exited;
+}
+// Trusted launcher owns the sole inner job handle. Publish the verified worker
+// PID in the fresh fixture, then remain alive for the observer to terminate.
+static DWORD crash_host(const S&root,const S&sidstr){
+ PSID sid=nullptr;if(!ConvertStringSidToSidW(sidstr.c_str(),&sid))return 31;
+ H job,process,thread;
+ bool ready=lab_job(job,64*MiB,0,true)&&lab_start(root+L"\\worker-probe.exe",root,L"hold",sidstr,sid,job,process,thread);
+ LocalFree(sid);
+ if(!ready||ResumeThread(thread.v)!=1){cleanup_lab(job,process);return 32;}
+ DWORD pid=GetProcessId(process.v),written=0;
+ {
+  H marker;marker.v=CreateFileW((root+L"\\crash-ready.bin").c_str(),GENERIC_WRITE,0,nullptr,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,nullptr);
+  if(!pid||marker.v==INVALID_HANDLE_VALUE||!WriteFile(marker.v,&pid,sizeof(pid),&written,nullptr)||written!=sizeof(pid)){
+   cleanup_lab(job,process);return 33;
+  }
+ }
+ Sleep(20000);cleanup_lab(job,process);return 34;
+}
+static bool crash_case(const S&exe,const S&root,PSID sid,const S&sidstr){
+ H guard,host,hostThread,child;
+ // Outer job is an emergency fallback and remains open during the assertion.
+ if(!lab_job(guard,0,0,false))return false;
+ bool ready=lab_start(exe,root,L"crash-host",sidstr,nullptr,guard,host,hostThread);
+ bool ok=false,observed=false;
+ if(ready&&ResumeThread(hostThread.v)==1){
+  ULONGLONG start=GetTickCount64();
+  while(GetTickCount64()-start<5000&&WaitForSingleObject(host.v,0)==WAIT_TIMEOUT){
+   H marker;marker.v=CreateFileW((root+L"\\crash-ready.bin").c_str(),GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,FILE_FLAG_OPEN_REPARSE_POINT,nullptr);
+   if(marker.v!=INVALID_HANDLE_VALUE){
+    DWORD pid=0,n=0;BY_HANDLE_FILE_INFORMATION info={};
+    if(GetFileInformationByHandle(marker.v,&info)&&!(info.dwFileAttributes&(FILE_ATTRIBUTE_DIRECTORY|FILE_ATTRIBUTE_REPARSE_POINT))&&
+       info.nFileSizeHigh==0&&info.nFileSizeLow==sizeof(pid)&&ReadFile(marker.v,&pid,sizeof(pid),&n,nullptr)&&n==sizeof(pid)&&
+       pid&&pid!=GetProcessId(host.v)){
+     child.v=OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION|SYNCHRONIZE,FALSE,pid);
+     observed=child.v&&token(child.v,sid)&&member_of(child.v,guard.v)&&
+       WaitForSingleObject(child.v,200)==WAIT_TIMEOUT&&WaitForSingleObject(host.v,0)==WAIT_TIMEOUT;
+    }
+    break;
+   }
+   Sleep(25);
+  }
+  if(observed&&TerminateProcess(host.v,HostKilled)&&exit_code(host.v,HostKilled,5000)){
+   DWORD code=STILL_ACTIVE;
+   // The observer has not closed or terminated the outer guard job here.
+   ok=WaitForSingleObject(child.v,5000)==WAIT_OBJECT_0&&GetExitCodeProcess(child.v,&code)&&code!=STILL_ACTIVE&&code!=13;
+  }
+ }
+ printf("crash_worker_observed_alive=%d\n",observed);
+ printf("crash_launcher_and_worker_exited=%d\n",ok);
+ if(!ok)TerminateJobObject(guard.v,CleanupKilled);
+ bool hostExited=cleanup_lab(guard,host);
+ bool childExited=!child.v||WaitForSingleObject(child.v,5000)==WAIT_OBJECT_0;
+ hostThread.close();host.close();child.close();
+ JOBOBJECT_BASIC_ACCOUNTING_INFORMATION accounting={};
+ bool empty=false;ULONGLONG end=GetTickCount64()+5000;
+ do{
+  empty=QueryInformationJobObject(guard.v,JobObjectBasicAccountingInformation,&accounting,sizeof(accounting),nullptr)&&accounting.ActiveProcesses==0;
+  if(empty)break;
+  Sleep(25);
+ }while(GetTickCount64()<end);
+ printf("crash_guard_empty=%d\n",empty);
+ return ok&&hostExited&&childExited&&empty&&accounting.TotalProcesses>=2;
+}
+static bool lifecycle(const S&exe,const S&root,PSID sid,const S&sidstr){
+ return memory_case(exe,root,sid,sidstr,128*MiB,MemAllowed,"memory_control_pass")&&
+        memory_case(exe,root,sid,sidstr,64*MiB,MemDenied,"memory_cap_denied")&&
+        cpu_case(exe,root,sid,sidstr)&&wall_case(exe,root,sid,sidstr)&&crash_case(exe,root,sid,sidstr);
+}
+
 int wmain(int argc,wchar_t**argv){
  if(argc==4&&(S(argv[1])==L"count"||S(argv[1])==L"hold"))
    return static_cast<int>(worker(argv[2],argv[3],S(argv[1])==L"hold"));
- if(argc!=3)return 2;
+ if(argc==4&&(S(argv[1])==L"memory"||S(argv[1])==L"cpu"))
+   return static_cast<int>(resource_worker(argv[3],argv[1]));
+ if(argc==4&&S(argv[1])==L"crash-host")return static_cast<int>(crash_host(argv[2],argv[3]));
+ bool extended=argc==4&&S(argv[3])==L"--lifecycle";
+ if(argc!=3&&!extended)return 2;
  S root=argv[1],name=argv[2],exe=root+L"\\worker-probe.exe";
  if(name.rfind(L"DakzoWorkerLab.",0)!=0||count(root)!=3)return 3;
  PSID sid=nullptr;
  HRESULT hr=CreateAppContainerProfile(name.c_str(),name.c_str(),L"Dakzo synthetic worker lab",nullptr,0,&sid);
  if(FAILED(hr)){printf("profile_error=0x%08lX\n",static_cast<unsigned long>(hr));return 4;}
- LPWSTR st=nullptr;bool counted=false,killed=false;
+ LPWSTR st=nullptr;bool counted=false,killed=false,lifecycleOk=false;
  DWORD rights=FILE_GENERIC_READ|FILE_GENERIC_EXECUTE;
  bool allowed=ConvertSidToStringSidW(sid,&st)&&grant(root,sid,rights)&&grant(exe,sid,rights)&&grant(root+L"\\workspace",sid,rights);
  for(const wchar_t* f:{L"alpha.txt",L"beta.txt",L"gamma.txt"}){
    if(allowed)allowed=grant(root+L"\\workspace\\"+f,sid,FILE_GENERIC_READ);
  }
- if(allowed){counted=run(exe,root,sid,st,false);if(counted)killed=run(exe,root,sid,st,true);}
+ if(allowed){
+  if(extended)lifecycleOk=lifecycle(exe,root,sid,st);
+  else{counted=run(exe,root,sid,st,false);if(counted)killed=run(exe,root,sid,st,true);}
+ }
  if(st)LocalFree(st);FreeSid(sid);
  hr=DeleteAppContainerProfile(name.c_str());
  printf("profile_cleanup=0x%08lX\n",static_cast<unsigned long>(hr));
- bool ok=counted&&killed&&SUCCEEDED(hr);
- printf("native_pass=%d\n",ok);return ok?0:5;
+ bool ok=(extended?lifecycleOk:(counted&&killed))&&SUCCEEDED(hr);
+ printf(extended?"lifecycle_pass=%d\n":"native_pass=%d\n",ok);return ok?0:5;
 }

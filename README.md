@@ -55,3 +55,18 @@ npm run tauri -- dev
 ```
 
 Expected: 21 ordinary Rust tests pass, one ignored; explicit native test passes separately. In the UI verify original blocked requests and previous integration evidence remain present; Create request only registers BLOCKED; click Emergency stop twice, verify generation increments and latch stays SET, close and reopen, verify persisted tasks and generation. No old evidence should disappear. If any command or UI check fails, preserve output; do not reset the DB, delete evidence, disable security controls or attempt to enable dispatch. The authoring environment did not execute Rust/Windows builds. The new candidate requires owner runtime testing and independent review before another safety increment.
+
+
+## Phase 6B — native lifecycle candidate (normal dispatch still locked)
+
+The Phase 6A UI checklist passed by owner report; automated 6A test/build logs remain pending review. This increment adds an explicitly owner-run resource and forced-launcher-death lab to the existing native probe. It does not change the main application, SQL schema, dependency locks or historic integration evidence format.
+
+With DAKZO closed and the dev server stopped, from non-admin PowerShell:
+
+```powershell
+& .\tests\native-worker\Run-Integration.ps1
+npm run build
+& .\tests\native-worker\Run-WorkerLab.ps1 -Lifecycle
+```
+
+The integration script runs 21 ordinary Rust tests plus the separately invoked ignored native integration test. The final lab must report NATIVE_LIFECYCLE_PASSED_PENDING_REVIEW; share its JSON and all console output for review. See tests/native-worker/README.md for the exact budgets, success criteria and limitations. The synthetic caps do not constitute accepted production policy. Application worker ownership, independent emergency stop, real network enforcement, strong identity authorization, application crash recovery and independent review remain open. Do not enable normal dispatch.

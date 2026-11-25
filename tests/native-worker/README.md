@@ -11,3 +11,25 @@ Expected native smoke status: NATIVE_SMOKE_PASSED_PENDING_REVIEW. Share the gene
 
 ## Error 203 correction
 The first Windows run compiled but returned `ERROR_ENVVAR_NOT_FOUND` during CreateProcessW. The original custom environment contained only SystemRoot. This revision explicitly adds LOCALAPPDATA, required for AppContainer profile initialization in observed Windows implementations. The environment remains allowlisted; no full environment inheritance, new capabilities, ACL expansion or security-policy changes. The diagnostic prints variable names only, not values. The cause is strongly suspected but not confirmed on the target machine until the rerun succeeds. Native execution remains unverified for this revision.
+
+
+## Phase 6B — explicit native lifecycle/resource lab
+
+Run with DAKZO and its development server closed, in normal non-admin PowerShell:
+
+```powershell
+& .\tests\native-worker\Run-WorkerLab.ps1 -Lifecycle
+```
+
+The original lab (without the switch) and the Rust integration test retain their original success-output contract. This new switch invokes only fixed synthetic test modes; there is no new application IPC or task launch endpoint.
+
+The lab uses Windows Job Objects, read-back of configured limits and AppContainer token/job checks before worker resume. It runs these sequential tests, stopping at the first failure:
+
+1. Memory positive control: commit 8 MiB then 80 MiB under a 128 MiB process-commit cap. The same allocation must fail under a 64 MiB process-commit cap; the 8 MiB allocation must still succeed. Allocations are released. This measures commit, not working-set RAM or GPU memory.
+2. User-mode CPU-time budget: one second of cumulative process user time (not CPU percentage); a fixed busy loop must be terminated by the job, with measured process user time and job limit-termination accounting, within a bounded 12-second observation window.
+3. Wall deadline: a live hold worker must be terminated with the designated job termination code after a 1-second wait, with elapsed time printed. This is a test watchdog, not an independently running production watchdog.
+4. Forced launcher death: a separate trusted launcher owns an inner kill-on-close job and reports its verified, resumed AppContainer worker PID through a fresh owner-only fixture file. The observer obtains a process handle, checks token, outer-job membership and liveness, force-terminates only the launcher, then observes worker exit while keeping the outer guard job open. Finally it verifies the guard's active-process count reaches zero. The outer job is a cleanup fallback, not the mechanism credited for the passing inner-job test.
+
+Every resource worker uses a one-process job with no breakaway flags. The crash observer uses a nested guard job (requires compatible Windows job nesting). The limits are explicit provisional synthetic lab choices, not production policy. This does not test every descendant creation mechanism, arbitrary code, creation-time crash windows, application-controller death, UI or system crash, profile cleanup after the observer itself dies, or TCB/IPC authentication. No networking is attempted. No production or real data is accessed. No release gate is closed.
+
+Expected status: NATIVE_LIFECYCLE_PASSED_PENDING_REVIEW. A shareable F06B-LIFECYCLE-SHARE JSON is written to the home directory with source commit/hash, helper hash, before/after fixture hashes, native outputs and cleanup flags. If checks fail, a started fixture is retained for review; preserve the console and report and do not rerun, delete unrelated profiles, or relax security settings. Native compilation and Windows behavior are not verified by the authoring environment.
