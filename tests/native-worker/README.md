@@ -138,3 +138,18 @@ The reviewer binds the report and capture hashes, validates the eight bounded ca
 ```powershell
 py -3 .\tests\native-worker\test_dns_capture.py
 ```
+
+### 6D owner-run acceptance record — 2026-11-25
+
+- Tested commit: 6d1b5377d8cb4850d3b4759d43a7882c245d29a3.
+- Run ID: 490320e0-e1f6-4340-8741-8b1b43433dc9.
+- Network report SHA-256: f3f297aeb7f241f2156e692c47c413c615eebecec2a8552540a7432ce59a0c9b (reconstructed from owner-pasted JSON, exact match to printed digest).
+- Native source SHA-256: 88269b398d9376592724b6bba8bab985d4230cad96e0cbd68a3caf0f3b6fd1ba (matches committed source with Windows CRLF line endings).
+- Fixture before/after SHA-256: 1d3a2b60a58a405696fddace5f6a2939c5e5f0ffea2806ec615b632534eeace1 (matches independently reconstructed synthetic fixture).
+- Compiled helper SHA-256: 002c0ca7c725ad73f307b31bd0295a3db8ca96b6edd449bd1fc9dc5edcb26089 (owner-reported, not independently reproduced).
+- Regression: 25 ordinary tests passed, three ignored by design; original native integration and live stop regression passed on the preceding 6D revision; final frontend build passed on the tested commit. Profile/fixture cleanup confirmed in report.
+- The eight bounded local TCP/UDP, public TCP and system DNS cases passed. Both trusted DNS controls succeeded; restricted send returned 0xDA040005 (send accepted, no valid reply). Preserve native exit 5, DNS_EGRESS_INCONCLUSIVE, network_cases_verified=8 and false DNS-wire/API-denial flags. Do not synthesize a successful automatic report.
+- Owner temporarily enabled failure-only auditing in Filtering Platform Connection and Filtering Platform Packet Drop, then restored both to No Auditing. Owner-supplied Windows Security events at 2026-11-25 15:36:02 local time: 5157 and 5152 for UDP/17 to 1.1.1.1:53 (PID 3604); 5157 and 5152 for TCP/6 to 1.1.1.1:443 (PID 18484); same reported filter runtime ID 198016 and outbound direction %%14593. All four reference the same disposable worker-probe.exe fixture, nonce 2b18d24dbebd4c858e38af4c2f57a8a8. The nonce prefix matches the emitted DNS IDs 0x2B18,0x6B18,0xAB18. No trusted host path or personal address is recorded here.
+- Independent audit events show blocking of the specified worker executable/destination during the experiment. Restricted-child attribution is strongly correlated by fixture nonce, destination, time, and successful trusted controls, but the native report lacks PIDs and the raw Security events are not independently acquired or hashed. The exact filtering rule origin is unknown. The two earlier packet captures lacked positive controls and do not establish wire-level absence.
+
+Disposition: manual bounded synthetic lab acceptance with the above evidence limitations. The automatic DNS gate remains inconclusive and should stay fail-closed. No production network policy or release gate is closed. Remote LAN peer, public IPv6, broker/IPC/alternative paths, packet-level proof, application-owned worker isolation, and independently PID-bound audit evidence are not verified. Future automated acceptance must bind child identity and independent egress evidence; do not repeat this owner diagnostic merely to change the socket return code. No security settings are changed by this documentation record. Phase 6E may proceed in a separate synthetic, explicitly owner-enabled test scope only; general application dispatch remains locked.
