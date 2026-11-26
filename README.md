@@ -323,3 +323,21 @@ Retains raw completed response and full evidence; offline review
 reconstructs the same plan without Ollama. Expected 151 ordinary tests
 passed, 36 ignored. Windows live qualification pending. No general
 natural-language competence or production isolation claim.
+
+### Phase 10A — bounded planning acceptance (2026-11-26)
+
+Accepted on a5d81e9692e8dbf41649e5fedf34088c4354696d. Windows regression 151 passed, zero failed, 36 ignored. Plan run 6b7b02763f674211b414c3452a4e045d, PLAN_VERIFIED 4/4, eight inert steps, one request 36729 ms, exact two target scope and approval order, no executed steps or authority. Report f62ca3d6fdc3eb3fdab179695e7fc35714e3e03b053bacbc7d9cac1de6ec8de9 and raw response 582b571f1e1276c6fa5b145f35f8d0bdd9df2d3cc4d6980a202f4e4aae79f7ee, task and two excerpts independently recomputed from uploaded log and matched. Offline review passed in 0.82 s. General planning and production security unverified. Outstanding 9D first-three-panel normal-startup visual check carried forward.
+
+## Phase 10B — bounded multi-file implementation candidate
+
+Two focused local inference requests bound to accepted 10A plan and
+restored 9E inventory. Each emits literal Rust assertion lines; fixed
+controller-owned test scaffolding and target paths. Exact token checks
+against independent expected assertions, both required for a candidate.
+Fresh detached worktree, all 78 baseline tracked bytes checked; one
+approval digest for two test-only changes, separate apply/validate/
+rollback approvals. Two individual atomic renames, not a multi-file
+transaction; interrupted partial changes fail closed. Two exact offline
+Cargo tests, retained evidence and exact restoration. No primary source
+edits, general command dispatch or auto commit/push. Expected 160 regular
+tests passed, 41 ignored. Windows qualification pending.

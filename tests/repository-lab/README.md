@@ -1007,3 +1007,71 @@ The owner must review the actual plan before any future 10B implementation.
 This is a bounded planning capability, not unrestricted coding autonomy.
 The local model endpoint is not authenticated, client termination does
 not prove provider compute stopped, and no production gates close.
+
+### Phase 10A — bounded planning acceptance (2026-11-26)
+
+Accepted on a5d81e9692e8dbf41649e5fedf34088c4354696d. Windows regression 151 passed, zero failed, 36 ignored. Plan run 6b7b02763f674211b414c3452a4e045d, PLAN_VERIFIED 4/4, eight inert steps, one request 36729 ms, exact two target scope and approval order, no executed steps or authority. Report f62ca3d6fdc3eb3fdab179695e7fc35714e3e03b053bacbc7d9cac1de6ec8de9 and raw response 582b571f1e1276c6fa5b145f35f8d0bdd9df2d3cc4d6980a202f4e4aae79f7ee, task and two excerpts independently recomputed from uploaded log and matched. Offline review passed in 0.82 s. General planning and production security unverified. Outstanding 9D first-three-panel normal-startup visual check carried forward.
+
+## Phase 10B — multi-file implementation candidate
+
+Bound to exact accepted 10A report and 9E restored source inventory.
+New detached worktree at cbf1b59eda4f5ba768f893c68921ae89c829cbf2 in
+multi-edit-lab/<run>/w. Owner-side Git wrapper verifies all 78 raw blob
+IDs, detached identity and clean index; Rust verifies all tracked SHA-256
+records against the accepted parent before inference and each operation.
+Two fixed focused requests with the same model and 10A per-request
+budgets; controller supplies exact two target paths, test scaffolding,
+source excerpts, HTTP call shapes and UUID test inputs. The model
+generates two HTTP assertion statements and three run-ID assertions,
+including expected results. No expected assertion results supplied in
+the prompt. Only a strict JSON code string per request. The tiny lexer
+allows whitespace between tokens, one optional final LF and exact
+expected assertion tokens in order. No sorting, repair, substitution,
+or arbitrary code. Controller adds only fixed test function framing.
+Six checks total (schema, bounded lexical lines, exact assertions per
+file). Both must pass and pinned identity recheck succeed; one rejected
+fragment blocks both. Transport/identity error stops remaining requests.
+Raw completed responses and rejected scores remain retained; no retry.
+
+Separate approval of the complete proposal SHA-256 required for every
+apply, validate and rollback operation. Source target bytes reconstructed
+from actual model assertions, fixed framing and original source. Both
+backups and operation intent created before individual same-volume
+renames; all tracked bytes verified after each replacement and each
+test. Two per-file replacements are not atomic as a pair: interruption
+can leave partial changes; incomplete intent blocks further actions
+and automatic replay/repair. Preserve the worktree and evidence in
+that case. Two fixed --locked --offline Cargo test invocations, exact
+named tests and exit/status verification, same reusable build cache as
+9E. Each direct Cargo timeout 900 s; no process-tree or network isolation
+proof. Validation failure retained, rollback still available for a
+complete failure report. Historical review no new inference or
+validation execution. Cooperating exclusive controller and real-edit
+locks held. No Git commit/push, arbitrary path, primary checkout source
+edit or general dispatch. Trusted owner/toolchain assumptions remain;
+no production gate closed.
+
+Keep dedicated local Ollama running, close DAKZO and execute:
+
+~~~powershell
+git pull --ff-only
+git rev-parse HEAD
+& .\tests\repository-lab\Run-MultiFileEdit.ps1 -DetachedWorktreeConfirmed -LocalOnlyConfirmed
+~~~
+
+Expected 160 regular tests passed, zero failed, 41 ignored (201 total).
+Explicit preview: PROPOSALS_VERIFIED, 6/6, two requests, two candidate
+files, original 78 tracked bytes unchanged. Send full output even if
+rejected; do not apply until reviewing the exact diff. Separate operations:
+
+~~~powershell
+& .\tests\repository-lab\Run-MultiFileEdit.ps1 -ApplyRun '<run>' -ApprovedPlanSha256 '<proposal SHA-256>'
+& .\tests\repository-lab\Run-MultiFileEdit.ps1 -ValidateRun '<run>' -ApprovedPlanSha256 '<proposal SHA-256>'
+& .\tests\repository-lab\Run-MultiFileEdit.ps1 -RollbackRun '<run>' -ApprovedPlanSha256 '<proposal SHA-256>'
+& .\tests\repository-lab\Run-MultiFileEdit.ps1 -ReviewRun '<run>'
+~~~
+
+Do not execute placeholders or the full sequence blindly. Nine regular
+tests and five ignored owner tests. Actual Windows inference, compilation
+and multi-file lifecycle pending. This is bounded multi-file test
+implementation, not arbitrary general AI code generation.
