@@ -11,10 +11,11 @@ const DEADLINE:Duration=Duration::from_secs(15);
 const PROTOCOL:u32=5;
 #[derive(Debug,Serialize,Deserialize)]
 #[serde(tag="op",rename_all="snake_case",deny_unknown_fields)]
-pub(crate) enum Request { List, Submit{key:String}, Status, Stop, IntegrationHistory, DashboardStatus, DashboardStart{run_id:String,generation:i64}, ModelStatus, ModelStart{run_id:String,generation:i64}, RepositoryStatus }
+// Zero-argument operations use empty struct variants for strict field validation.
+pub(crate) enum Request { List{}, Submit{key:String}, Status{}, Stop{}, IntegrationHistory{}, DashboardStatus{}, DashboardStart{run_id:String,generation:i64}, ModelStatus{}, ModelStart{run_id:String,generation:i64}, RepositoryStatus{} }
 #[derive(Debug,Serialize,Deserialize)]
 #[serde(tag="result",rename_all="snake_case",deny_unknown_fields)]
-pub(crate) enum Reply { Ready, Tasks{tasks:Vec<Task>}, Submitted{id:String}, Supervisor{status:supervisor::Status}, IntegrationHistory{runs:Vec<integration::LabResult>}, Dashboard{view:Option<dashboard::View>}, Model{view:Option<model_lab::View>}, Repository{view:Option<repository_review::View>}, Rejected }
+pub(crate) enum Reply { Ready{}, Tasks{tasks:Vec<Task>}, Submitted{id:String}, Supervisor{status:supervisor::Status}, IntegrationHistory{runs:Vec<integration::LabResult>}, Dashboard{view:Option<dashboard::View>}, Model{view:Option<model_lab::View>}, Repository{view:Option<repository_review::View>}, Rejected{} }
 
 // No secrets or user-provided commands cross the UI boundary.
 #[derive(Debug,Serialize,Deserialize)]
@@ -127,49 +128,49 @@ fn validate_path(path:&Path)->io::Result<()>{
 
 fn dispatch(path:&Path,db:&mut Connection,request:Request,lab:&mut Option<dashboard::Dashboard>,model:&mut Option<model_lab::Lab>,repository:&Option<repository_review::View>)->Reply{
     match request{
-        Request::IntegrationHistory=>integration::history(path).map(|runs|Reply::IntegrationHistory{runs}).unwrap_or(Reply::Rejected),
-        Request::Status=>supervisor::status(db).map(|status|Reply::Supervisor{status}).unwrap_or(Reply::Rejected),
-        Request::Stop=>{
+        Request::IntegrationHistory{}=>integration::history(path).map(|runs|Reply::IntegrationHistory{runs}).unwrap_or(Reply::Rejected{}),
+        Request::Status{}=>supervisor::status(db).map(|status|Reply::Supervisor{status}).unwrap_or(Reply::Rejected{}),
+        Request::Stop{}=>{
             // Cancel the local request immediately, without claiming server-side compute stopped.
             if let Some(model)=model.as_mut(){model.cancel()}
             // Stop the lab worker regardless of the main journal's availability.
             let lab_ok=lab.as_mut().map(|l|l.stop().is_ok()).unwrap_or(true);
             let main=supervisor::emergency_stop(db);
-            match main{Ok(status) if lab_ok=>Reply::Supervisor{status},_=>Reply::Rejected}
+            match main{Ok(status) if lab_ok=>Reply::Supervisor{status},_=>Reply::Rejected{}}
         },
-        Request::List=>list(db).map(|tasks|Reply::Tasks{tasks}).unwrap_or(Reply::Rejected),
-        Request::Submit{key}=>submit(db,&key).map(|id|Reply::Submitted{id}).unwrap_or(Reply::Rejected),
-        Request::DashboardStatus=>match lab.as_ref(){
-            Some(l)=>l.view().map(|view|Reply::Dashboard{view:Some(view)}).unwrap_or(Reply::Rejected),
+        Request::List{}=>list(db).map(|tasks|Reply::Tasks{tasks}).unwrap_or(Reply::Rejected{}),
+        Request::Submit{key}=>submit(db,&key).map(|id|Reply::Submitted{id}).unwrap_or(Reply::Rejected{}),
+        Request::DashboardStatus{}=>match lab.as_ref(){
+            Some(l)=>l.view().map(|view|Reply::Dashboard{view:Some(view)}).unwrap_or(Reply::Rejected{}),
             None=>Reply::Dashboard{view:None}
         },
-        Request::RepositoryStatus=>Reply::Repository{view:repository.clone()},
-        Request::ModelStatus=>Reply::Model{view:model.as_ref().map(|m|m.view())},
+        Request::RepositoryStatus{}=>Reply::Repository{view:repository.clone()},
+        Request::ModelStatus{}=>Reply::Model{view:model.as_ref().map(|m|m.view())},
         Request::ModelStart{run_id,generation}=>{
             // Stop latch remains SET: inference is a separate, inert synthetic
             // evaluation. No model result can authorize any worker execution.
-            if repository.is_some()||lab.is_some()||!supervisor::status(db).map(|s|s.stop_latched&&!s.dispatch_allowed&&s.stop_generation==generation).unwrap_or(false){return Reply::Rejected}
+            if repository.is_some()||lab.is_some()||!supervisor::status(db).map(|s|s.stop_latched&&!s.dispatch_allowed&&s.stop_generation==generation).unwrap_or(false){return Reply::Rejected{}}
             match model.as_mut(){
-                Some(m)=>match m.start(&run_id){Ok(())=>Reply::Model{view:Some(m.view())},Err(_)=>Reply::Rejected},
-                None=>Reply::Rejected
+                Some(m)=>match m.start(&run_id){Ok(())=>Reply::Model{view:Some(m.view())},Err(_)=>Reply::Rejected{}},
+                None=>Reply::Rejected{}
             }
         },
         Request::DashboardStart{run_id,generation}=>{
             // Main dispatch stays locked. Only a separately armed debug lab
             // can consume this request; no user path, executable, args or mode.
-            if repository.is_some()||model.is_some()||!supervisor::status(db).map(|s|s.stop_latched&&!s.dispatch_allowed).unwrap_or(false){return Reply::Rejected}
+            if repository.is_some()||model.is_some()||!supervisor::status(db).map(|s|s.stop_latched&&!s.dispatch_allowed).unwrap_or(false){return Reply::Rejected{}}
             match lab.as_mut(){
                 Some(l)=>match l.start(&run_id,generation){
-                    Ok(())=>l.view().map(|view|Reply::Dashboard{view:Some(view)}).unwrap_or(Reply::Rejected),
-                    Err(_)=>Reply::Rejected
+                    Ok(())=>l.view().map(|view|Reply::Dashboard{view:Some(view)}).unwrap_or(Reply::Rejected{}),
+                    Err(_)=>Reply::Rejected{}
                 },
-                None=>Reply::Rejected
+                None=>Reply::Rejected{}
             }
         }
     }
 }
 fn serve_live(path:&Path,db:&mut Connection,mut session:Session,output:&mut impl Write,rx:&mpsc::Receiver<io::Result<Frame<Request>>>,lab:&mut Option<dashboard::Dashboard>,model:&mut Option<model_lab::Lab>,repository:&Option<repository_review::View>)->io::Result<()>{
-    write_frame(output,&session.frame(0,Reply::Ready))?;
+    write_frame(output,&session.frame(0,Reply::Ready{}))?;
     loop{
         // Give an incoming stop request priority over periodic reconciliation.
         let frame=match rx.recv_timeout(Duration::from_millis(50)){
@@ -180,14 +181,14 @@ fn serve_live(path:&Path,db:&mut Connection,mut session:Session,output:&mut impl
             Err(mpsc::RecvTimeoutError::Timeout)=>{if let Some(l)=lab.as_mut(){l.poll()}if let Some(m)=model.as_mut(){m.poll()}continue}
         };
         let (sequence,request)=session.accept(frame)?;
-        if !matches!(&request,Request::Stop){if let Some(l)=lab.as_mut(){l.poll()}if let Some(m)=model.as_mut(){m.poll()}}
+        if !matches!(&request,Request::Stop{}){if let Some(l)=lab.as_mut(){l.poll()}if let Some(m)=model.as_mut(){m.poll()}}
         let reply=dispatch(path,db,request,lab,model,repository);
         write_frame(output,&session.frame(sequence,reply))?;
     }
 }
 #[cfg(test)]
 fn serve_session(path:&Path,db:&mut Connection,mut session:Session,input:&mut impl Read,output:&mut impl Write)->io::Result<()>{
-    write_frame(output,&session.frame(0,Reply::Ready))?;
+    write_frame(output,&session.frame(0,Reply::Ready{}))?;
     loop{
         let frame:Frame<Request>=match read_frame(input){
             Ok(v)=>v,Err(e) if e.kind()==io::ErrorKind::UnexpectedEof=>return Ok(()),Err(e)=>return Err(e)
@@ -208,7 +209,7 @@ fn pump(mut input:ChildStdin,mut output:ChildStdout,requests:mpsc::Receiver<Requ
     let hello=write_frame(&mut input,&session.hello()).and_then(|_|{
         let frame:Frame<Reply>=read_frame(&mut output)?;
         session.check(&frame,0)?;
-        if !matches!(&frame.payload,Reply::Ready){return Err(invalid())}
+        if !matches!(&frame.payload,Reply::Ready{}){return Err(invalid())}
         Ok(frame.payload)
     });
     let good=hello.is_ok();
@@ -219,7 +220,7 @@ fn pump(mut input:ChildStdin,mut output:ChildStdout,requests:mpsc::Receiver<Requ
             write_frame(&mut input,&session.frame(sequence,request))?;
             let frame:Frame<Reply>=read_frame(&mut output)?;
             session.check(&frame,sequence)?;
-            if matches!(&frame.payload,Reply::Ready){return Err(invalid())}
+            if matches!(&frame.payload,Reply::Ready{}){return Err(invalid())}
             Ok(frame.payload)
         })();
         let good=reply.is_ok();
@@ -240,7 +241,7 @@ impl Client {
         let (replies,rx)=mpsc::channel();
         thread::spawn(move||pump(input,output,requests,replies));
         let mut client=Self{child,tx:Some(tx),rx,broken:false};
-        match client.receive(){Ok(Reply::Ready)=>Ok(client),_=>{client.stop();Err(failed())}}
+        match client.receive(){Ok(Reply::Ready{})=>Ok(client),_=>{client.stop();Err(failed())}}
     }
     fn receive(&mut self)->io::Result<Reply>{
         match self.rx.recv_timeout(DEADLINE){Ok(Ok(v))=>Ok(v),_=>{self.stop();Err(failed())}}
@@ -270,19 +271,19 @@ impl Drop for Client {
 #[cfg(test)]
 mod tests{
     use super::*;
-    #[test]fn round_trip(){let mut bytes=Vec::new();write_frame(&mut bytes,&Request::List).unwrap();assert!(matches!(read_frame::<Request>(&mut bytes.as_slice()).unwrap(),Request::List));}
+    #[test]fn round_trip(){let mut bytes=Vec::new();write_frame(&mut bytes,&Request::List{}).unwrap();assert!(matches!(read_frame::<Request>(&mut bytes.as_slice()).unwrap(),Request::List{}));}
     #[test]fn oversized(){assert!(read_frame::<Request>(&mut ((MAX_FRAME+1) as u32).to_le_bytes().as_slice()).is_err());}
     #[test]fn dashboard_not_armed_by_ipc(){
         let mut db=Connection::open_in_memory().unwrap();init(&mut db).unwrap();
-        assert!(matches!(dispatch(Path::new("unused"),&mut db,Request::DashboardStart{run_id:uuid::Uuid::new_v4().simple().to_string(),generation:0},&mut None,&mut None,&None),Reply::Rejected));
-        assert!(matches!(dispatch(Path::new("unused"),&mut db,Request::DashboardStatus,&mut None,&mut None,&None),Reply::Dashboard{view:None}));
+        assert!(matches!(dispatch(Path::new("unused"),&mut db,Request::DashboardStart{run_id:uuid::Uuid::new_v4().simple().to_string(),generation:0},&mut None,&mut None,&None),Reply::Rejected{}));
+        assert!(matches!(dispatch(Path::new("unused"),&mut db,Request::DashboardStatus{},&mut None,&mut None,&None),Reply::Dashboard{view:None}));
         assert!(supervisor::status(&db).unwrap().stop_latched);assert!(list(&db).unwrap().is_empty());
         assert!(serde_json::from_str::<Request>(r#"{"op":"dashboard_start","run_id":"x","generation":0,"command":"cmd.exe"}"#).is_err());
     }
     #[test]fn model_not_armed_by_ipc_and_no_arbitrary_prompt(){
         let mut db=Connection::open_in_memory().unwrap();init(&mut db).unwrap();
-        assert!(matches!(dispatch(Path::new("unused"),&mut db,Request::ModelStart{run_id:uuid::Uuid::new_v4().simple().to_string(),generation:0},&mut None,&mut None,&None),Reply::Rejected));
-        assert!(matches!(dispatch(Path::new("unused"),&mut db,Request::ModelStatus,&mut None,&mut None,&None),Reply::Model{view:None}));
+        assert!(matches!(dispatch(Path::new("unused"),&mut db,Request::ModelStart{run_id:uuid::Uuid::new_v4().simple().to_string(),generation:0},&mut None,&mut None,&None),Reply::Rejected{}));
+        assert!(matches!(dispatch(Path::new("unused"),&mut db,Request::ModelStatus{},&mut None,&mut None,&None),Reply::Model{view:None}));
         assert!(supervisor::status(&db).unwrap().stop_latched&&list(&db).unwrap().is_empty());
         for field in ["prompt","url","model","command","path"]{
             let mut obj=serde_json::json!({"op":"model_start","run_id":"x","generation":0});
@@ -292,7 +293,7 @@ mod tests{
     }
     #[test]fn repository_status_has_no_activation_or_arbitrary_input(){
         let mut db=Connection::open_in_memory().unwrap();init(&mut db).unwrap();
-        assert!(matches!(dispatch(Path::new("unused"),&mut db,Request::RepositoryStatus,&mut None,&mut None,&None),Reply::Repository{view:None}));
+        assert!(matches!(dispatch(Path::new("unused"),&mut db,Request::RepositoryStatus{},&mut None,&mut None,&None),Reply::Repository{view:None}));
         for extra in ["path","run_id","prompt","command","model"]{
             let mut v=serde_json::json!({"op":"repository_status"});v[extra]=serde_json::json!("untrusted");
             assert!(serde_json::from_value::<Request>(v).is_err());
@@ -300,6 +301,30 @@ mod tests{
         assert!(serde_json::from_str::<Request>(r#"{"op":"repository_start","run_id":"x"}"#).is_err());
         assert!(supervisor::status(&db).unwrap().stop_latched);
         assert!(list(&db).unwrap().is_empty());
+    }
+    #[test]fn empty_variants_reject_extra_fields_and_keep_wire_shape(){
+        // Internally tagged unit variants can ignore additional map fields
+        // even with deny_unknown_fields. Empty struct variants are strict.
+        for op in ["list","status","stop","integration_history","dashboard_status","model_status","repository_status"]{
+            let valid=serde_json::json!({"op":op});
+            let request:Request=serde_json::from_value(valid.clone()).unwrap();
+            assert_eq!(serde_json::to_value(&request).unwrap(),valid);
+            assert!(serde_json::from_str::<Request>(&valid.to_string()).is_ok());
+            for extra in ["path","run_id","prompt","command","model","generation"]{
+                let mut bad=valid.clone();
+                bad[extra]=serde_json::json!("untrusted");
+                assert!(serde_json::from_value::<Request>(bad.clone()).is_err(),"{op} accepted {extra}");
+                assert!(serde_json::from_str::<Request>(&bad.to_string()).is_err(),"{op} accepted {extra} on wire");
+            }
+        }
+        for result in ["ready","rejected"]{
+            let valid=serde_json::json!({"result":result});
+            let reply:Reply=serde_json::from_value(valid.clone()).unwrap();
+            assert_eq!(serde_json::to_value(&reply).unwrap(),valid);
+            let mut bad=valid;bad["unexpected"]=serde_json::json!(true);
+            assert!(serde_json::from_value::<Reply>(bad.clone()).is_err());
+            assert!(serde_json::from_str::<Reply>(&bad.to_string()).is_err());
+        }
     }
     #[test]fn unknown_command(){assert!(serde_json::from_str::<Request>(r#"{"op":"execute"}"#).is_err());}
     #[test]fn extra_field(){assert!(serde_json::from_str::<Request>(r#"{"op":"submit","key":"x","path":"C:/"}"#).is_err());}
@@ -316,30 +341,30 @@ mod tests{
     }
     #[test]fn session_rejects_replay_skip_and_foreign_session(){
         let mut s=Session::new();let foreign=Session::new();
-        assert!(s.accept(foreign.frame(1,Request::Stop)).is_err());
-        let skip=s.frame(2,Request::Stop);assert!(s.accept(skip).is_err());
-        let first=s.frame(1,Request::List);assert!(s.accept(first).is_ok());
-        let replay=s.frame(1,Request::Stop);assert!(s.accept(replay).is_err());
-        let mut wrong=s.frame(2,Request::Stop);wrong.protocol+=1;assert!(s.accept(wrong).is_err());
-        let next=s.frame(2,Request::Status);assert!(s.accept(next).is_ok());
+        assert!(s.accept(foreign.frame(1,Request::Stop{})).is_err());
+        let skip=s.frame(2,Request::Stop{});assert!(s.accept(skip).is_err());
+        let first=s.frame(1,Request::List{});assert!(s.accept(first).is_ok());
+        let replay=s.frame(1,Request::Stop{});assert!(s.accept(replay).is_err());
+        let mut wrong=s.frame(2,Request::Stop{});wrong.protocol+=1;assert!(s.accept(wrong).is_err());
+        let next=s.frame(2,Request::Status{});assert!(s.accept(next).is_ok());
     }
     #[test]fn reply_must_match_request(){
         let s=Session::new();let foreign=Session::new();
-        assert!(s.check(&s.frame(1,Reply::Rejected),1).is_ok());
-        assert!(s.check(&s.frame(1,Reply::Rejected),2).is_err());
-        assert!(s.check(&foreign.frame(1,Reply::Rejected),1).is_err());
+        assert!(s.check(&s.frame(1,Reply::Rejected{}),1).is_ok());
+        assert!(s.check(&s.frame(1,Reply::Rejected{}),2).is_err());
+        assert!(s.check(&foreign.frame(1,Reply::Rejected{}),1).is_err());
     }
     #[test]fn replay_cannot_repeat_stop_in_server(){
         let mut db=Connection::open_in_memory().unwrap();init(&mut db).unwrap();
         let client=Session::new();let server=Session::from_hello(client.hello()).unwrap();
         let mut wire=Vec::new();
-        write_frame(&mut wire,&client.frame(1,Request::Stop)).unwrap();
-        write_frame(&mut wire,&client.frame(1,Request::Stop)).unwrap();
+        write_frame(&mut wire,&client.frame(1,Request::Stop{})).unwrap();
+        write_frame(&mut wire,&client.frame(1,Request::Stop{})).unwrap();
         let mut out=Vec::new();
         assert!(serve_session(Path::new("unused"),&mut db,server,&mut wire.as_slice(),&mut out).is_err());
         let mut reader=out.as_slice();
         let ready:Frame<Reply>=read_frame(&mut reader).unwrap();
-        client.check(&ready,0).unwrap();assert!(matches!(ready.payload,Reply::Ready));
+        client.check(&ready,0).unwrap();assert!(matches!(ready.payload,Reply::Ready{}));
         let stopped:Frame<Reply>=read_frame(&mut reader).unwrap();
         client.check(&stopped,1).unwrap();assert!(matches!(stopped.payload,Reply::Supervisor{..}));
         assert!(reader.is_empty());

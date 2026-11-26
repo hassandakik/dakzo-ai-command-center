@@ -79,7 +79,7 @@ fn error() -> Error { Error{code:"PREVIEW_REQUEST_REJECTED"} }
 #[tauri::command]
 fn task_list(state: tauri::State<'_,Controller>) -> Result<Vec<Task>,Error> {
     let mut client=state.0.lock().map_err(|_|error())?;
-    match client.call(Request::List).map_err(|_|error())? {
+    match client.call(Request::List{}).map_err(|_|error())? {
         Reply::Tasks{tasks}=>Ok(tasks), _=>Err(error())
     }
 }
@@ -95,14 +95,14 @@ fn task_submit(state: tauri::State<'_,Controller>, request: SubmitRequest) -> Re
 #[tauri::command]
 fn supervisor_status(state: tauri::State<'_,Controller>) -> Result<supervisor::Status,Error> {
     let mut client=state.0.lock().map_err(|_|error())?;
-    match client.call(Request::Status).map_err(|_|error())? {
+    match client.call(Request::Status{}).map_err(|_|error())? {
         Reply::Supervisor{status}=>Ok(status), _=>Err(error())
     }
 }
 #[tauri::command]
 fn supervisor_stop(state: tauri::State<'_,Controller>) -> Result<supervisor::Status,Error> {
     let mut client=state.0.lock().map_err(|_|error())?;
-    match client.call(Request::Stop).map_err(|_|error())? {
+    match client.call(Request::Stop{}).map_err(|_|error())? {
         Reply::Supervisor{status}=>Ok(status), _=>Err(error())
     }
 }
@@ -110,7 +110,7 @@ fn supervisor_stop(state: tauri::State<'_,Controller>) -> Result<supervisor::Sta
 #[tauri::command]
 fn integration_history(state: tauri::State<'_,Controller>) -> Result<Vec<integration::LabResult>,Error> {
     let mut client=state.0.lock().map_err(|_|error())?;
-    match client.call(Request::IntegrationHistory).map_err(|_|error())? {
+    match client.call(Request::IntegrationHistory{}).map_err(|_|error())? {
         Reply::IntegrationHistory{runs}=>Ok(runs), _=>Err(error())
     }
 }
@@ -119,7 +119,7 @@ struct DashboardRequest{api_version:u32,run_id:String,generation:i64}
 #[tauri::command]
 fn dashboard_status(state:tauri::State<'_,Controller>)->Result<Option<dashboard::View>,Error>{
     let mut client=state.0.lock().map_err(|_|error())?;
-    match client.call(Request::DashboardStatus).map_err(|_|error())?{
+    match client.call(Request::DashboardStatus{}).map_err(|_|error())?{
         Reply::Dashboard{view}=>Ok(view),_=>Err(error())
     }
 }
@@ -136,7 +136,7 @@ struct ModelRequest{api_version:u32,run_id:String,generation:i64}
 #[tauri::command]
 fn model_status(state:tauri::State<'_,Controller>)->Result<Option<model_lab::View>,Error>{
     let mut client=state.0.lock().map_err(|_|error())?;
-    match client.call(Request::ModelStatus).map_err(|_|error())?{
+    match client.call(Request::ModelStatus{}).map_err(|_|error())?{
         Reply::Model{view}=>Ok(view),_=>Err(error())
     }
 }
@@ -151,7 +151,7 @@ fn model_start(state:tauri::State<'_,Controller>,request:ModelRequest)->Result<m
 #[tauri::command]
 fn repository_status(state:tauri::State<'_,Controller>)->Result<Option<repository_review::View>,Error>{
     let mut client=state.0.lock().map_err(|_|error())?;
-    match client.call(Request::RepositoryStatus).map_err(|_|error())?{
+    match client.call(Request::RepositoryStatus{}).map_err(|_|error())?{
         Reply::Repository{view}=>Ok(view),_=>Err(error())
     }
 }

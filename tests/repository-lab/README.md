@@ -181,7 +181,7 @@ npm run build
 & .\tests\repository-lab\Run-RepositoryDashboard.ps1 -ReviewRun 'f2ce513989e74377b37ecdf1f19098a0'
 ~~~
 
-Expected 73 ordinary tests passed, zero failed, 13 ignored, and frontend build
+Expected 74 ordinary tests passed, zero failed, 13 ignored, and frontend build
 success. Scroll to Repository analysis · Phase 8D1. Expect Review only,
 DETERMINISTIC_VERIFIED, 2/4 and 3/4 FAILED AI scores, separate deterministic
 4/4, 4 files, 437 bytes, 591 context bytes, mathematical -20 and two
@@ -202,3 +202,7 @@ workspace access is required. Windows runtime acceptance is pending. No
 migration/dependency changes, real-project access or general dispatch.
 Phase 8D2 will address separately owner-authorized live repository inference
 and stop/recovery; Phase 8E real-project analysis remains gated.
+
+### Phase 8D1 — controller schema correction (2026-11-26)
+
+Owner Windows regression on e8434ccfc94c0f3ad316a2d113a7c79a8b367a5f compiled and returned 72 passed, one failed and 13 ignored. The frontend production build passed. The repository status test detected that internally tagged Serde unit variants can ignore unexpected fields despite the enum's deny_unknown_fields. The correction changes every argument-free controller request and the Ready/Rejected replies to empty struct variants. Valid wire JSON and protocol 5 remain unchanged; unexpected fields must now fail deserialization. The existing repository status test is retained, with an additional round-trip/negative regression covering all such requests and replies. Expected 74 ordinary tests passed, zero failed, 13 ignored. Windows revalidation pending. No new operation, authorization, filesystem access, source modification or inference behavior is introduced.
