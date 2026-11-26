@@ -9,6 +9,8 @@ use serde::{Deserialize,Serialize};
 use serde_json::{json,Value};
 use std::{fs,path::Path,sync::atomic::AtomicBool,time::Instant};
 
+mod focused;
+
 const SCOPE:&str="fixed verified disposable repository intelligence only";
 
 struct Input{prior:PriorReport,prior_hash:String,source:SourceReport,source_hash:String}
@@ -251,11 +253,11 @@ mod tests{
         Route::Version=>Ok(json!({"version":"0.40.18"})),Route::Tags=>Ok(tags()),Route::Generate=>Ok(generation(f)),
         _=>panic!("unexpected route")
     }}
-    struct Temp(std::path::PathBuf);
-    impl Temp{fn new()->Self{let p=std::env::temp_dir().join(format!("dakzo-intelligence-test-{}",Uuid::new_v4()));
+    pub(super) struct Temp(pub(super) std::path::PathBuf);
+    impl Temp{pub(super) fn new()->Self{let p=std::env::temp_dir().join(format!("dakzo-intelligence-test-{}",Uuid::new_v4()));
         fs::create_dir(&p).unwrap();Self(p)}}
     impl Drop for Temp{fn drop(&mut self){let _=fs::remove_dir_all(&self.0);}}
-    fn fixture(t:&Temp)->Input{
+    pub(super) fn fixture(t:&Temp)->Input{
         let run=Uuid::new_v4().simple().to_string();
         let (source,sh)=super::super::super::capture(&t.0.join(&run),&run,&"a".repeat(40)).unwrap();
         let pr=Uuid::new_v4().simple().to_string();let dir=t.0.join(&pr);fs::create_dir(&dir).unwrap();

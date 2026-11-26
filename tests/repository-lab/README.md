@@ -122,3 +122,17 @@ Stop the dedicated server and verify the port is no longer listening, then run:
 ~~~
 
 Expected same report/digest and repository_intelligence_review_only=1. Offline review checks retained evidence, not live workspace state. Evidence integrity is not signed provenance. Five new ordinary tests and two explicitly selected tests; Windows compilation and actual model performance remain pending. Next is 8D: application-owned repository analysis UI with separate consent, cancellation and offline review. Real-project access and production hardening remain outside this increment.
+
+### Phase 8C — first live result and focused strategy (2026-11-26)
+
+The first live run 66a6be8d3a7d4a679d8e8f79191f511e on fd0570f9d2b25cba40b62dbd023da62d6ece5466 compiled and passed 59 ordinary tests (nine ignored), but actual intelligence scored 2/4 in 48186 ms. Dependencies and missing-test checks passed; the model gave assertion_line=3 instead of 4 and risk_result=100 instead of -20 (mathematical value). It correctly identified absence of percent validation but that group still failed. The original report 6448c887b774a9360933a09be1153df7da9c0beaff1fdb30156ea50f1c59d5cb, response 1fb629e1574bb9c89faa04afc5545d217a4b2ed098f659e2360bdd7fe73b2462 and exact request e84da84cf1f2d4de063924565c26a49ecb7b7123e588bbaf2d0299b65bc13a9d were independently reconstructed and matched. Preserve the FAILED outcome. Original launcher and evidence schema remain intact.
+
+A separately versioned two-request strategy is added, not a regrade or a replacement of the original test. First inspect imports and the actual assert statement and existing coverage; then independently compute numerical behavior using the return expression and inspect range validation. Each request receives the same exact authorized source context and a narrower JSON schema. The answers are combined only when both schema-valid responses exist and passed through the unchanged four-group scoring function. Each raw response and request has a separate hash and metrics; missing/malformed parts cannot pass. Exact model identity is rechecked between requests and afterward. Per-request 90-second deadline, 192 output token limit, 2048 context unchanged; total budget increased explicitly to 200 seconds for two requests. Both results must meet the same expected answers; no automatic retries. Five new ordinary tests cover exact ordered requests, observed failed answers, intermediate identity rejection, evidence tampering and timeout. Expected 64 passed, 11 ignored. New Windows/runtime testing pending.
+
+With the dedicated local-only Ollama server still running, use:
+
+~~~powershell
+& .\tests\repository-lab\Run-RepositoryIntelligenceFocused.ps1 -AnalysisRun 'cfb530fda7094f19b2cf9a158b6d08d9' -LocalOnlyConfirmed
+~~~
+
+Expected PASSED 4/4 and completed_requests=2/2. Save the new run ID and focused-evidence.json even on failure. Review the new run offline with the same focused launcher and -ReviewRun. The original failed run remains reviewable with Run-RepositoryIntelligence.ps1. This narrower prompt strategy is a new experimental condition and not general model competence. No execution, modifications, real-project access or dashboard cancellation enabled. If this strategy also fails, assess a deterministic-analysis fallback for exact references/arithmetic rather than repeatedly tuning the same fixture until it passes; retain all model failures.
