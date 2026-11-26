@@ -1,20 +1,20 @@
 //! Private inherited pipes for the synthetic-only preview.
 //! Versioned, session-bound and sequenced transport over inherited pipes.
 //! Same-user process separation is NOT authentication or an OS sandbox.
-use super::{init,list,submit,Task,supervisor,integration,dashboard,model_lab};
+use super::{init,list,submit,Task,supervisor,integration,dashboard,model_lab,repository_review};
 use rusqlite::Connection;
 use serde::{Deserialize,Serialize};
 use std::{io::{self,Read,Write},path::Path,process::{Child,ChildStdin,ChildStdout,Command,Stdio},sync::mpsc,thread,time::{Duration,Instant}};
 
 const MAX_FRAME:usize=128*1024;
 const DEADLINE:Duration=Duration::from_secs(15);
-const PROTOCOL:u32=4;
+const PROTOCOL:u32=5;
 #[derive(Debug,Serialize,Deserialize)]
 #[serde(tag="op",rename_all="snake_case",deny_unknown_fields)]
-pub(crate) enum Request { List, Submit{key:String}, Status, Stop, IntegrationHistory, DashboardStatus, DashboardStart{run_id:String,generation:i64}, ModelStatus, ModelStart{run_id:String,generation:i64} }
+pub(crate) enum Request { List, Submit{key:String}, Status, Stop, IntegrationHistory, DashboardStatus, DashboardStart{run_id:String,generation:i64}, ModelStatus, ModelStart{run_id:String,generation:i64}, RepositoryStatus }
 #[derive(Debug,Serialize,Deserialize)]
 #[serde(tag="result",rename_all="snake_case",deny_unknown_fields)]
-pub(crate) enum Reply { Ready, Tasks{tasks:Vec<Task>}, Submitted{id:String}, Supervisor{status:supervisor::Status}, IntegrationHistory{runs:Vec<integration::LabResult>}, Dashboard{view:Option<dashboard::View>}, Model{view:Option<model_lab::View>}, Rejected }
+pub(crate) enum Reply { Ready, Tasks{tasks:Vec<Task>}, Submitted{id:String}, Supervisor{status:supervisor::Status}, IntegrationHistory{runs:Vec<integration::LabResult>}, Dashboard{view:Option<dashboard::View>}, Model{view:Option<model_lab::View>}, Repository{view:Option<repository_review::View>}, Rejected }
 
 // No secrets or user-provided commands cross the UI boundary.
 #[derive(Debug,Serialize,Deserialize)]
@@ -78,7 +78,9 @@ pub(crate) fn serve(path:&Path)->io::Result<()>{
     init(&mut db).map_err(|_|failed())?;
     supervisor::recover_startup(&mut db).map_err(|_|failed())?;
     // Never activate two independently authorized labs in one session.
-    if std::env::var_os("DAKZO_DASHBOARD_RUN").is_some()&&std::env::var_os("DAKZO_MODEL_RUN").is_some(){return Err(invalid())}
+    let activations=["DAKZO_DASHBOARD_RUN","DAKZO_MODEL_RUN","DAKZO_REPO_LAB_RUN"];
+    if activations.iter().filter(|k|std::env::var_os(**k).is_some()).count()>1{return Err(invalid())}
+    let repository=repository_review::open(path)?;
     let mut lab=dashboard::Dashboard::open(path).map_err(|_|failed())?;
     let mut model=model_lab::Lab::open(path).map_err(|_|failed())?;
     // A dedicated frame reader lets the controller poll the native host even
@@ -93,7 +95,7 @@ pub(crate) fn serve(path:&Path)->io::Result<()>{
             if tx.send(frame).is_err()||!good{break}
         }
     });
-    let result=serve_live(path,&mut db,session,&mut output,&rx,&mut lab,&mut model);
+    let result=serve_live(path,&mut db,session,&mut output,&rx,&mut lab,&mut model,&repository);
     if let Some(model)=model.as_mut(){model.shutdown()}
     if let Some(lab)=lab.as_mut(){lab.shutdown()}
     result
@@ -123,7 +125,7 @@ fn validate_path(path:&Path)->io::Result<()>{
     Ok(())
 }
 
-fn dispatch(path:&Path,db:&mut Connection,request:Request,lab:&mut Option<dashboard::Dashboard>,model:&mut Option<model_lab::Lab>)->Reply{
+fn dispatch(path:&Path,db:&mut Connection,request:Request,lab:&mut Option<dashboard::Dashboard>,model:&mut Option<model_lab::Lab>,repository:&Option<repository_review::View>)->Reply{
     match request{
         Request::IntegrationHistory=>integration::history(path).map(|runs|Reply::IntegrationHistory{runs}).unwrap_or(Reply::Rejected),
         Request::Status=>supervisor::status(db).map(|status|Reply::Supervisor{status}).unwrap_or(Reply::Rejected),
@@ -141,11 +143,12 @@ fn dispatch(path:&Path,db:&mut Connection,request:Request,lab:&mut Option<dashbo
             Some(l)=>l.view().map(|view|Reply::Dashboard{view:Some(view)}).unwrap_or(Reply::Rejected),
             None=>Reply::Dashboard{view:None}
         },
+        Request::RepositoryStatus=>Reply::Repository{view:repository.clone()},
         Request::ModelStatus=>Reply::Model{view:model.as_ref().map(|m|m.view())},
         Request::ModelStart{run_id,generation}=>{
             // Stop latch remains SET: inference is a separate, inert synthetic
             // evaluation. No model result can authorize any worker execution.
-            if lab.is_some()||!supervisor::status(db).map(|s|s.stop_latched&&!s.dispatch_allowed&&s.stop_generation==generation).unwrap_or(false){return Reply::Rejected}
+            if repository.is_some()||lab.is_some()||!supervisor::status(db).map(|s|s.stop_latched&&!s.dispatch_allowed&&s.stop_generation==generation).unwrap_or(false){return Reply::Rejected}
             match model.as_mut(){
                 Some(m)=>match m.start(&run_id){Ok(())=>Reply::Model{view:Some(m.view())},Err(_)=>Reply::Rejected},
                 None=>Reply::Rejected
@@ -154,7 +157,7 @@ fn dispatch(path:&Path,db:&mut Connection,request:Request,lab:&mut Option<dashbo
         Request::DashboardStart{run_id,generation}=>{
             // Main dispatch stays locked. Only a separately armed debug lab
             // can consume this request; no user path, executable, args or mode.
-            if model.is_some()||!supervisor::status(db).map(|s|s.stop_latched&&!s.dispatch_allowed).unwrap_or(false){return Reply::Rejected}
+            if repository.is_some()||model.is_some()||!supervisor::status(db).map(|s|s.stop_latched&&!s.dispatch_allowed).unwrap_or(false){return Reply::Rejected}
             match lab.as_mut(){
                 Some(l)=>match l.start(&run_id,generation){
                     Ok(())=>l.view().map(|view|Reply::Dashboard{view:Some(view)}).unwrap_or(Reply::Rejected),
@@ -165,7 +168,7 @@ fn dispatch(path:&Path,db:&mut Connection,request:Request,lab:&mut Option<dashbo
         }
     }
 }
-fn serve_live(path:&Path,db:&mut Connection,mut session:Session,output:&mut impl Write,rx:&mpsc::Receiver<io::Result<Frame<Request>>>,lab:&mut Option<dashboard::Dashboard>,model:&mut Option<model_lab::Lab>)->io::Result<()>{
+fn serve_live(path:&Path,db:&mut Connection,mut session:Session,output:&mut impl Write,rx:&mpsc::Receiver<io::Result<Frame<Request>>>,lab:&mut Option<dashboard::Dashboard>,model:&mut Option<model_lab::Lab>,repository:&Option<repository_review::View>)->io::Result<()>{
     write_frame(output,&session.frame(0,Reply::Ready))?;
     loop{
         // Give an incoming stop request priority over periodic reconciliation.
@@ -178,7 +181,7 @@ fn serve_live(path:&Path,db:&mut Connection,mut session:Session,output:&mut impl
         };
         let (sequence,request)=session.accept(frame)?;
         if !matches!(&request,Request::Stop){if let Some(l)=lab.as_mut(){l.poll()}if let Some(m)=model.as_mut(){m.poll()}}
-        let reply=dispatch(path,db,request,lab,model);
+        let reply=dispatch(path,db,request,lab,model,repository);
         write_frame(output,&session.frame(sequence,reply))?;
     }
 }
@@ -190,7 +193,7 @@ fn serve_session(path:&Path,db:&mut Connection,mut session:Session,input:&mut im
             Ok(v)=>v,Err(e) if e.kind()==io::ErrorKind::UnexpectedEof=>return Ok(()),Err(e)=>return Err(e)
         };
         let (sequence,request)=session.accept(frame)?;
-        let reply=dispatch(path,db,request,&mut None,&mut None);
+        let reply=dispatch(path,db,request,&mut None,&mut None,&None);
         write_frame(output,&session.frame(sequence,reply))?;
     }
 }
@@ -271,21 +274,32 @@ mod tests{
     #[test]fn oversized(){assert!(read_frame::<Request>(&mut ((MAX_FRAME+1) as u32).to_le_bytes().as_slice()).is_err());}
     #[test]fn dashboard_not_armed_by_ipc(){
         let mut db=Connection::open_in_memory().unwrap();init(&mut db).unwrap();
-        assert!(matches!(dispatch(Path::new("unused"),&mut db,Request::DashboardStart{run_id:uuid::Uuid::new_v4().simple().to_string(),generation:0},&mut None,&mut None),Reply::Rejected));
-        assert!(matches!(dispatch(Path::new("unused"),&mut db,Request::DashboardStatus,&mut None,&mut None),Reply::Dashboard{view:None}));
+        assert!(matches!(dispatch(Path::new("unused"),&mut db,Request::DashboardStart{run_id:uuid::Uuid::new_v4().simple().to_string(),generation:0},&mut None,&mut None,&None),Reply::Rejected));
+        assert!(matches!(dispatch(Path::new("unused"),&mut db,Request::DashboardStatus,&mut None,&mut None,&None),Reply::Dashboard{view:None}));
         assert!(supervisor::status(&db).unwrap().stop_latched);assert!(list(&db).unwrap().is_empty());
         assert!(serde_json::from_str::<Request>(r#"{"op":"dashboard_start","run_id":"x","generation":0,"command":"cmd.exe"}"#).is_err());
     }
     #[test]fn model_not_armed_by_ipc_and_no_arbitrary_prompt(){
         let mut db=Connection::open_in_memory().unwrap();init(&mut db).unwrap();
-        assert!(matches!(dispatch(Path::new("unused"),&mut db,Request::ModelStart{run_id:uuid::Uuid::new_v4().simple().to_string(),generation:0},&mut None,&mut None),Reply::Rejected));
-        assert!(matches!(dispatch(Path::new("unused"),&mut db,Request::ModelStatus,&mut None,&mut None),Reply::Model{view:None}));
+        assert!(matches!(dispatch(Path::new("unused"),&mut db,Request::ModelStart{run_id:uuid::Uuid::new_v4().simple().to_string(),generation:0},&mut None,&mut None,&None),Reply::Rejected));
+        assert!(matches!(dispatch(Path::new("unused"),&mut db,Request::ModelStatus,&mut None,&mut None,&None),Reply::Model{view:None}));
         assert!(supervisor::status(&db).unwrap().stop_latched&&list(&db).unwrap().is_empty());
         for field in ["prompt","url","model","command","path"]{
             let mut obj=serde_json::json!({"op":"model_start","run_id":"x","generation":0});
             obj[field]=serde_json::json!("untrusted");
             assert!(serde_json::from_value::<Request>(obj).is_err());
         }
+    }
+    #[test]fn repository_status_has_no_activation_or_arbitrary_input(){
+        let mut db=Connection::open_in_memory().unwrap();init(&mut db).unwrap();
+        assert!(matches!(dispatch(Path::new("unused"),&mut db,Request::RepositoryStatus,&mut None,&mut None,&None),Reply::Repository{view:None}));
+        for extra in ["path","run_id","prompt","command","model"]{
+            let mut v=serde_json::json!({"op":"repository_status"});v[extra]=serde_json::json!("untrusted");
+            assert!(serde_json::from_value::<Request>(v).is_err());
+        }
+        assert!(serde_json::from_str::<Request>(r#"{"op":"repository_start","run_id":"x"}"#).is_err());
+        assert!(supervisor::status(&db).unwrap().stop_latched);
+        assert!(list(&db).unwrap().is_empty());
     }
     #[test]fn unknown_command(){assert!(serde_json::from_str::<Request>(r#"{"op":"execute"}"#).is_err());}
     #[test]fn extra_field(){assert!(serde_json::from_str::<Request>(r#"{"op":"submit","key":"x","path":"C:/"}"#).is_err());}

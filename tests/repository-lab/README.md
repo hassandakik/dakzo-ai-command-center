@@ -150,3 +150,55 @@ Ollama is not needed. Stop your dedicated server if desired; do not terminate un
 ~~~
 
 Expected 69 regular tests passed, zero failed, 13 ignored, then explicit owner fallback test passes. Required markers: repository_fallback_status=DETERMINISTIC_VERIFIED, repository_single_model_status=FAILED, repository_single_model_checks=2/4, repository_focused_model_status=FAILED, repository_focused_model_checks=3/4, repository_deterministic_checks=4/4, repository_deterministic_risk_result=-20, repository_fallback_snapshot_unchanged=1, repository_fallback_input_evidence_unchanged=1, repository_fallback_model_invoked=0, repository_fallback_source_executed=0, repository_fallback_execution_authorized=0, repository_fallback_evidence_verified=1. Keep the new fallback-evidence.json and run ID. A changed or incomplete input is rejected; no automatic retry or overwrite. Reopen with the same launcher and -ReviewRun '<repository_fallback_run_id>'; no workspace access or inference in review mode. Review validates prior failed reports too. This adds five ordinary tests and two ignored owner tests; Windows compilation and runtime acceptance are pending. Phase 8C can be accepted only as a bounded hybrid workflow after verification, not as general AI-only qualification. Dashboard integration and real-project access remain separate gates.
+
+### Phase 8C — owner acceptance (2026-11-26)
+
+Accepted as a bounded hybrid fixture workflow, not AI-only qualification, on fe6531dcdc40cd3023050bb8f4b185d12073ce54. Owner Windows logs show 69 ordinary tests passed, zero failed, 13 ignored; explicit fallback and offline review passed in 0.21 s and 0.10 s respectively. Run f2ce513989e74377b37ecdf1f19098a0 has independently reconstructed report SHA-256 b1193ebc07093e3f1da9c459630056649801b2c81c14e69dfcb84ffe7160f499. The reopened evidence preserves original single-model FAILED 2/4 and focused-model FAILED 3/4, separately verified deterministic 4/4, mathematical risk result -20, unchanged source/evidence and no new model invocation, source execution or real-project access. Earlier evidence remains unchanged. The exact supported syntax/arithmetic is fixture-specific; no general Python interpreter, business-rule proof or production isolation claim.
+
+## Phase 8D1 — offline repository evidence dashboard candidate
+
+The normal app has a new repository analysis section, Locked unless explicitly
+owner-selected using the review launcher. The private controller protocol is
+bumped to 5 and exposes a status-only request with no arguments. In a Windows
+debug review session, the controller reads the exact retained fallback run and
+validates the linked 8A/8B/8C evidence with existing strict validators. It
+projects only the verified historical summary, not raw model text or a
+workspace path. This does not rescan source, start inference, or write evidence.
+The view is pinned at session open, not continuously revalidated; evidence is
+historical and not signed provenance. Invalid or missing evidence displays
+UNCERTAIN with no findings. Malformed activation fails closed. Release-mode
+activation is rejected. This first GUI increment does not implement live
+analysis or repository cancellation. The existing Phase 7/6E labs cannot be
+activated in the same session and remain otherwise unchanged.
+
+With DAKZO closed, in ordinary repository PowerShell (Ollama not required):
+
+~~~powershell
+git pull --ff-only
+git rev-parse HEAD
+cargo test --locked --manifest-path .\src-tauri\Cargo.toml
+npm run build
+& .\tests\repository-lab\Run-RepositoryDashboard.ps1 -ReviewRun 'f2ce513989e74377b37ecdf1f19098a0'
+~~~
+
+Expected 73 ordinary tests passed, zero failed, 13 ignored, and frontend build
+success. Scroll to Repository analysis · Phase 8D1. Expect Review only,
+DETERMINISTIC_VERIFIED, 2/4 and 3/4 FAILED AI scores, separate deterministic
+4/4, 4 files, 437 bytes, 591 context bytes, mathematical -20 and two
+informational recommendations. Expand the evidence chain and compare the
+fallback digest b1193ebc07093e3f1da9c459630056649801b2c81c14e69dfcb84ffe7160f499.
+No Start/Apply/retry or path-selection controls. Other labs remain Locked.
+
+Close the app and dev server between launches. Negative control: use a valid
+UUID-shaped nonexistent run (for example 00000000000040008000000000000000);
+the dashboard must show UNCERTAIN and no findings. Never modify the accepted
+evidence to test rejection. Finally launch normally with npm run tauri dev;
+all three labs must be Locked and existing requests still BLOCKED. Send
+regression/build console results and screenshots of the three states. Four
+ordinary tests cover valid run shape, unarmed status-only IPC, offline projection
+with preserved failed scores and tampered/missing evidence rejection. The
+projection test removes only its own disposable mock workspace to prove no
+workspace access is required. Windows runtime acceptance is pending. No
+migration/dependency changes, real-project access or general dispatch.
+Phase 8D2 will address separately owner-authorized live repository inference
+and stop/recovery; Phase 8E real-project analysis remains gated.

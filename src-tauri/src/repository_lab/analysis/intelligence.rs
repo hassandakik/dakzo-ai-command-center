@@ -9,7 +9,7 @@ use serde::{Deserialize,Serialize};
 use serde_json::{json,Value};
 use std::{fs,path::Path,sync::atomic::AtomicBool,time::Instant};
 
-mod focused;
+pub(in crate::repository_lab) mod focused;
 
 const SCOPE:&str="fixed verified disposable repository intelligence only";
 

@@ -1,5 +1,6 @@
 //! Phase 8A: owner-invoked source inventory and context construction.
-//! Test-only. No application IPC, network/model calls, child processes or
+//! Fixture preparation/scanning is owner-test-only; the debug UI exposes
+//! only a verified historical evidence view. No arbitrary project paths,
 //! real repository paths. Source bytes are checked against the fixed fixture.
 use crate::integration::{hash_ok,plain,sha};
 use serde::{Deserialize,Serialize};
@@ -9,6 +10,10 @@ use std::{
 };
 use uuid::Uuid;
 mod analysis;
+
+pub(crate) fn review_view(base:&Path,run:&str)->R<crate::repository_review::View>{
+    analysis::intelligence::focused::fallback::dashboard_view(base,run)
+}
 
 type R<T> = Result<T,Box<dyn std::error::Error>>;
 const MAX_FILE:u64=1024;

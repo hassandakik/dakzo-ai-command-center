@@ -10,12 +10,67 @@ type ModelResources={loaded_bytes:number,vram_bytes:number,context_length:number
 type ModelCase={id:string,expected:string,answer:string|null,explanation:string|null,passed:boolean,elapsed_ms:number,prompt_tokens:number,output_tokens:number,eval_ns:number,load_ns:number,total_ns:number,resources:ModelResources|null};
 type ModelInfo={name:string,digest:string,size_bytes:number,parameters:string,quantization:string};
 type ModelView={run_id:string,model:string,model_digest:string,mode:string,review_only:boolean,can_start:boolean,status:string,phase:string,current_case:number,total_cases:number,completed_cases:number,passed_cases:number,elapsed_ms:number,case_budget_seconds:number,run_budget_seconds:number,server_version:string|null,model_info:ModelInfo|null,cases:ModelCase[],cancellation_requested:boolean,cancelled_while_waiting_for_generation:boolean,client_request_ended:boolean,provider_compute_stopped_verified:boolean,evidence_verified:boolean,evidence_sha256:string|null,error:string|null};
+type RepositoryFile={relative_path:string,bytes:number,lines:number,sha256:string};
+type RepositoryCheck={label:string,single_ai:boolean,focused_ai:boolean,deterministic:boolean};
+type RepositorySummary={source_run_id:string,analysis_run_id:string,single_run_id:string,focused_run_id:string,
+ source_evidence_sha256:string,source_manifest_sha256:string,source_context_sha256:string,analysis_evidence_sha256:string,
+ single_evidence_sha256:string,focused_evidence_sha256:string,model:string,model_digest:string,source_bytes:number,context_bytes:number,
+ files:RepositoryFile[],analysis_checks_passed:number,single_model_status:string,single_model_checks:number,
+ focused_model_status:string,focused_model_checks:number,deterministic_checks:number,comparisons:RepositoryCheck[],
+ module:string,symbol:string,main_import_line:number,test_import_line:number,existing_percent:number,assertion_line:number,
+ has_twenty_test:boolean,twenty_expected:number,risk_result:number,return_line:number,percent_validated:boolean,recommendations:string[]};
+type RepositoryView={run_id:string,status:string,review_only:boolean,evidence_sha256:string|null,summary:RepositorySummary|null,error:string|null};
+function RepositoryPanel({view,error}:{view:RepositoryView|null,error:string}){
+ const s=view?.summary;
+ const result=(passed:boolean)=><span className={passed?'model-pass':'error'}>{passed?'PASS':'FAIL'}</span>;
+ return <section className="repository-lab">
+  <div className="sectionhead"><div><h2>Repository analysis · Phase 8D1</h2><p>{view?'Historical evidence review · verified at session open':'No owner-selected repository review in this session.'}</p></div><span className="pill">{view?'Review only':'Locked'}</span></div>
+  {error&&<p className="error" role="alert">{error}</p>}
+  {view&&<><p className="mono">Run: {view.run_id}</p>
+   <p>Status: <b className={s?'model-pass':'error'}>{view.status}</b></p>
+   {view.error&&<p role="alert" className="error">{view.error} — no findings available. Preserve the original evidence.</p>}
+   {s&&view.evidence_sha256&&<>
+    <p>Evidence chain verified at session open. No current workspace inspection, inference, edits or execution authorized.</p>
+    <div className="metrics">
+     <article><small>Original AI · {s.single_model_status}</small><strong className="error">{s.single_model_checks}/4</strong></article>
+     <article><small>Focused AI · {s.focused_model_status}</small><strong className="error">{s.focused_model_checks}/4</strong></article>
+     <article><small>Deterministic · verified</small><strong className="model-pass">{s.deterministic_checks}/4</strong></article>
+    </div>
+    <p>Prior source analysis: {s.analysis_checks_passed}/4 · {s.model} · Original AI failures preserved.</p>
+    <h3>Finding validation</h3>
+    <div className="repository-table"><table><thead><tr><th>Check</th><th>Original AI</th><th>Focused AI</th><th>Deterministic</th></tr></thead><tbody>{s.comparisons.map(c=><tr key={c.label}><td>{c.label}</td><td>{result(c.single_ai)}</td><td>{result(c.focused_ai)}</td><td>{result(c.deterministic)}</td></tr>)}</tbody></table></div>
+    <h3>Verified findings</h3>
+    <div className="model-case-list">
+     <article className="model-case"><b>Dependency: {s.module}.{s.symbol}</b><p>Imports: src/main.py:{s.main_import_line} and tests/test_pricing.py:{s.test_import_line}</p></article>
+     <article className="model-case"><b>Existing test and coverage gap</b><p>tests/test_pricing.py:{s.assertion_line} tests {s.existing_percent}% discount. Test for price 100 and discount 20% present: {s.has_twenty_test?'Yes':'No'}. Mathematical expected result: {s.twenty_expected}.</p></article>
+     <article className="model-case"><b>Potential input-validation gap</b><p>src/pricing.py:{s.return_line} · price 100, discount 120% returns mathematical {s.risk_result}. Explicit range check: {s.percent_validated?'Present':'Absent'}. Business requirements are unspecified; this is not a confirmed bug.</p></article>
+    </div>
+    <h3>Recommendations — informational only</h3>
+    <ul>{s.recommendations.map(r=><li key={r}>{r}</li>)}</ul>
+    <h3>Authorized historical snapshot</h3><p>{s.files.length} files · {s.source_bytes} source bytes · {s.context_bytes} context bytes</p>
+    <div className="model-case-list">{s.files.map(f=><article className="model-case" key={f.relative_path}><b>{f.relative_path}</b><p>{f.lines} lines · {f.bytes} bytes</p><p className="mono small">SHA-256: {f.sha256}</p></article>)}</div>
+    <details><summary>Evidence chain and model identity</summary>
+     <p className="mono">Fallback report: {view.evidence_sha256}</p>
+     <p className="mono">Snapshot: {s.source_run_id} · {s.source_evidence_sha256}</p>
+     <p className="mono">Manifest: {s.source_manifest_sha256}</p><p className="mono">Context: {s.source_context_sha256}</p>
+     <p className="mono">Analysis: {s.analysis_run_id} · {s.analysis_evidence_sha256}</p>
+     <p className="mono">Original AI: {s.single_run_id} · {s.single_evidence_sha256}</p>
+     <p className="mono">Focused AI: {s.focused_run_id} · {s.focused_evidence_sha256}</p>
+     <p className="mono">Model digest: {s.model_digest}</p>
+    </details>
+   </>}
+  </>}
+  <p className="small">This view has no Start, Apply, file-open or retry control. A verified report is historical evidence, not a general model or repository-security certification.</p>
+ </section>
+}
+
 const mib=(bytes:number)=>Math.round(bytes/1048576).toLocaleString()+' MiB';
 function App(){
  const [tasks,setTasks]=useState<Task[]>([]),[error,setError]=useState(''),[busy,setBusy]=useState(false),[status,setStatus]=useState<Supervisor|null>(null);
  const [lab,setLab]=useState<LabResult[]>([]),[labError,setLabError]=useState('');
  const [dash,setDash]=useState<Dashboard|null>(null),[dashError,setDashError]=useState(''),[consent,setConsent]=useState(false),[stopping,setStopping]=useState(false),[stopNotice,setStopNotice]=useState(''),[stopFailed,setStopFailed]=useState(false);
  const [model,setModel]=useState<ModelView|null>(null),[modelError,setModelError]=useState(''),[modelConsent,setModelConsent]=useState(false);
+ const [repository,setRepository]=useState<RepositoryView|null>(null),[repositoryError,setRepositoryError]=useState('');
  const key=useRef(crypto.randomUUID()),pending=useRef(false),stopPending=useRef(false),refreshing=useRef(false),revision=useRef(0);
  async function refreshDashboard(){
   if(refreshing.current||stopPending.current||pending.current)return;
@@ -26,6 +81,10 @@ function App(){
    if(!stopPending.current&&!pending.current&&rev===revision.current){
     try{const v=await invoke<ModelView|null>('model_status');if(rev===revision.current){setModel(v);setModelError('')}}
     catch{if(rev===revision.current){setModel(null);setModelError('Local inference status unavailable; no confirmed outcome.')}}
+   }
+   if(!stopPending.current&&!pending.current&&rev===revision.current){
+    try{const v=await invoke<RepositoryView|null>('repository_status');if(rev===revision.current){setRepository(v);setRepositoryError('')}}
+    catch{if(rev===revision.current){setRepository(null);setRepositoryError('Repository evidence view unavailable; no confirmed findings.')}}
    }
   }finally{refreshing.current=false}
  }
@@ -118,6 +177,7 @@ function App(){
  <p className="small">Model output is inert text only, never an execution request. No prompts or paths are accepted from the UI. Passing the four questions is a smoke test, not a coding-quality certification.</p>
  </>}
  </section>
+ <RepositoryPanel view={repository} error={repositoryError}/>
  <section><div className="sectionhead"><div><h2>Synthetic file count request registry</h2><p>Register a fixed-fixture task request. These requests remain blocked.</p></div><button disabled={!status||busy||stopping} onClick={submit}>{busy?'Working…':'Create request'}</button></div>{error&&<p role="alert" className="error">{error}</p>}<table><thead><tr><th>Task ID</th><th>State</th><th>Reason</th></tr></thead><tbody>{tasks.map(t=><tr key={t.id}><td>{t.id}</td><td>{t.state}</td><td>{t.blocker}</td></tr>)}</tbody></table>{tasks.length===0&&<p className="empty">No requests loaded.</p>}<button className="secondary" disabled={busy||stopping} onClick={refresh}>Refresh</button></section>
  <section><h2>Synthetic integration history</h2><p>Read-only evidence from the separate owner-run test database. These are not normal queued requests.</p>{labError&&<p className="error" role="alert">{labError}</p>}<table><thead><tr><th>Test task ID</th><th>State</th><th>File count</th><th>Evidence</th></tr></thead><tbody>{lab.map(r=><tr key={r.id}><td>{r.id}</td><td>{r.state}</td><td>{r.file_count??'—'}</td><td>{r.evidence_verified?'Verified readback':'Not verified'}</td></tr>)}</tbody></table>{lab.length===0&&!labError&&<p className="empty">No integration results yet.</p>}</section></main></div>
 }

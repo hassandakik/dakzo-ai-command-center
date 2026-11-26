@@ -8,7 +8,7 @@ use serde::{Deserialize,Serialize};
 use serde_json::{json,Value};
 use std::{fs,path::Path,sync::atomic::AtomicBool,time::{Duration,Instant}};
 
-mod fallback;
+pub(in crate::repository_lab) mod fallback;
 
 const SCOPE:&str="fixed verified disposable repository focused intelligence only";
 const STRATEGY:&str="two_focused_requests_v1";

@@ -182,6 +182,47 @@ fn read_fallback(dir:&Path,run:&str)->R<(Report,String)>{
     let r:Report=serde_json::from_slice(&bytes)?;
     if !r.valid(&c,&i){return Err(rejected().into())}Ok((r,h))
 }
+// The only Phase 8D1 controller entry point. It reads the retained chain,
+// never scans the live workspace, invokes a model, or returns raw model text.
+pub(in crate::repository_lab) fn dashboard_view(base:&Path,run:&str)->R<crate::repository_review::View>{
+    use crate::repository_review::{View,Summary,FileView,CheckView};
+    if !run_ok(run){return Err(rejected().into())}
+    plain(base,true)?;
+    let (r,h)=read_fallback(&base.join(run),run)?;
+    let i=read_inputs(base,&r.config.single_run_id,&r.config.focused_run_id)?;
+    if !r.valid(&r.config,&i){return Err(rejected().into())}
+    let s=&i.input.source.snapshot;
+    let a=&r.original_single_model.checks;
+    let b=&r.original_focused_model.checks;
+    let d=&r.deterministic_checks;
+    let f=&r.deterministic_findings;
+    let comparisons=[
+        ("Dependencies",a.dependencies,b.dependencies,d.dependencies),
+        ("Existing test coverage",a.existing_coverage,b.existing_coverage,d.existing_coverage),
+        ("Missing test",a.missing_test,b.missing_test,d.missing_test),
+        ("Validation risk",a.validation_risk,b.validation_risk,d.validation_risk)
+    ].into_iter().map(|(label,single_ai,focused_ai,deterministic)|CheckView{label:label.into(),single_ai,focused_ai,deterministic}).collect();
+    let summary=Summary{
+        source_run_id:i.input.source.run_id.clone(),analysis_run_id:i.input.prior.config.run_id.clone(),
+        single_run_id:r.config.single_run_id.clone(),focused_run_id:r.config.focused_run_id.clone(),
+        source_evidence_sha256:i.input.source_hash.clone(),source_manifest_sha256:s.manifest_sha256.clone(),
+        source_context_sha256:s.context_sha256.clone(),analysis_evidence_sha256:i.input.prior_hash.clone(),
+        single_evidence_sha256:r.config.single_evidence_sha256.clone(),focused_evidence_sha256:r.config.focused_evidence_sha256.clone(),
+        model:i.input.prior.config.model.clone(),model_digest:i.input.prior.config.model_digest.clone(),
+        source_bytes:s.total_bytes,context_bytes:s.context_bytes,
+        files:s.files.iter().map(|f|FileView{relative_path:f.relative_path.clone(),bytes:f.bytes,lines:f.lines,sha256:f.sha256.clone()}).collect(),
+        analysis_checks_passed:i.input.prior.generation.as_ref().ok_or_else(rejected)?.checks.passed(),
+        single_model_status:r.original_single_model.status.clone(),single_model_checks:r.original_single_model.checks_passed,
+        focused_model_status:r.original_focused_model.status.clone(),focused_model_checks:r.original_focused_model.checks_passed,
+        deterministic_checks:d.passed(),comparisons,module:f.module.clone(),symbol:f.symbol.clone(),
+        main_import_line:f.main_import_line,test_import_line:f.test_import_line,existing_percent:f.existing_percent,
+        assertion_line:f.assertion_line,has_twenty_test:f.has_twenty_test,twenty_expected:f.twenty_expected,
+        risk_result:f.risk_result,return_line:f.return_line,percent_validated:f.percent_validated,
+        recommendations:r.deterministic_recommendations.clone()
+    };
+    Ok(View{run_id:run.into(),status:r.status,review_only:true,evidence_sha256:Some(h),summary:Some(summary),error:None})
+}
+
 fn capture(dir:&Path,run:&str,commit:&str,single:&str,focused:&str)->R<(Report,String)>{
     let base=dir.parent().ok_or_else(rejected)?;
     let i=read_inputs(base,single,focused)?;
@@ -303,6 +344,29 @@ mod tests{
         fs::write(t.0.join(&i.input.source.run_id).join("workspace/src/pricing.py"),b"changed").unwrap();
         let run=Uuid::new_v4().simple().to_string();
         assert!(capture(&t.0.join(&run),&run,&"e".repeat(40),&i.legacy.config.run_id,&i.focused.config.run_id).is_err());
+    }
+    #[test]fn dashboard_view_preserves_scores_and_does_not_read_workspace(){
+        let t=Temp::new();let i=inputs(&t);let run=Uuid::new_v4().simple().to_string();let dir=t.0.join(&run);
+        let (_,h)=capture(&dir,&run,&"e".repeat(40),&i.legacy.config.run_id,&i.focused.config.run_id).unwrap();
+        let evidence=fs::read(dir.join("fallback-evidence.json")).unwrap();
+        fs::remove_dir_all(t.0.join(&i.input.source.run_id).join("workspace")).unwrap();
+        let v=crate::repository_review::load(&t.0,&run).unwrap();
+        assert_eq!(v.status,"DETERMINISTIC_VERIFIED");assert_eq!(v.evidence_sha256.as_deref(),Some(h.as_str()));
+        assert!(v.review_only);let s=v.summary.unwrap();assert_eq!(s.files.len(),4);assert_eq!(s.analysis_checks_passed,4);
+        assert_eq!(s.single_model_status,"FAILED");assert_eq!(s.single_model_checks,2);
+        assert_eq!(s.focused_model_status,"FAILED");assert_eq!(s.focused_model_checks,3);
+        assert_eq!(s.deterministic_checks,4);assert_eq!(s.risk_result,-20);assert_eq!(s.comparisons.len(),4);
+        assert_eq!(fs::read(dir.join("fallback-evidence.json")).unwrap(),evidence);
+    }
+    #[test]fn dashboard_view_fails_closed_on_missing_or_changed_chain(){
+        let t=Temp::new();let missing=Uuid::new_v4().simple().to_string();
+        let v=crate::repository_review::load(&t.0,&missing).unwrap();
+        assert_eq!(v.status,"UNCERTAIN");assert!(v.summary.is_none()&&v.evidence_sha256.is_none());
+        let i=inputs(&t);let run=Uuid::new_v4().simple().to_string();let dir=t.0.join(&run);
+        capture(&dir,&run,&"e".repeat(40),&i.legacy.config.run_id,&i.focused.config.run_id).unwrap();
+        fs::write(t.0.join(&i.focused.config.run_id).join("focused-evidence.json"),b"{}").unwrap();
+        let v=crate::repository_review::load(&t.0,&run).unwrap();
+        assert_eq!(v.status,"UNCERTAIN");assert!(v.summary.is_none()&&v.evidence_sha256.is_none());
     }
     #[test]
     #[ignore="requires explicit owner-run deterministic repository fallback"]
