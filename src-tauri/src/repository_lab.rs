@@ -8,6 +8,7 @@ use std::{
     fmt::Write as FmtWrite,path::{Path,PathBuf},
 };
 use uuid::Uuid;
+mod analysis;
 
 type R<T> = Result<T,Box<dyn std::error::Error>>;
 const MAX_FILE:u64=1024;

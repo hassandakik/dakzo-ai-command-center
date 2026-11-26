@@ -152,3 +152,11 @@ Phase 8 may proceed as a separately owner-armed read-only repository-analysis ca
 ## Phase 8A — deterministic repository snapshot candidate
 
 Phase 7 is accepted. The first Phase 8 increment adds an explicitly owner-run, test-only fixed four-file source inventory and bounded numbered context builder, with exact directory/file checks, two matching snapshots, a separately retained manifest and evidence digest, and offline evidence review. It does not launch the app, contact Ollama, execute source, accept user-supplied project paths or change the normal dispatch lock. Expected 48 ordinary tests passed and five deliberately ignored, then the explicitly selected owner test. See [tests/repository-lab/README.md](tests/repository-lab/README.md) and run `& .\tests\repository-lab\Run-RepositoryLab.ps1 -FixtureOnly` in ordinary PowerShell. Windows acceptance pending. This is a disposable-fixture scanner, not a hardened generic repository scanner; model-backed analysis is the next increment.
+
+### Phase 8A — owner acceptance (2026-11-26)
+
+The fixed disposable repository snapshot and offline review passed on 6aac7676925a52febf6f98156e132757a27eb969 with 48 ordinary tests passed, zero failed, five ignored, and both explicit tests passed. Independently reconstructed all seven recorded hashes, including report 6438fbdec953ec2230506d11e7a146666dd809331d0fff338eb8c1791db99d39. See tests/repository-lab/README.md. No production containment gate is closed.
+
+## Phase 8B — bounded local source analysis candidate
+
+A separate test-only owner workflow passes the verified synthetic source context to the exact Phase 7 qualified Qwen3 digest via the existing fixed loopback client, with strict structured function, call-site, numeric result and instruction-boundary checks. It preserves original source evidence, rejects identity or source changes and persists separate analysis evidence with offline review. No arbitrary project paths, code execution, source modification, production app changes or provider compute stop guarantee. Expected 54 ordinary tests passed and seven ignored; explicit Windows analysis and review pending. See tests/repository-lab/README.md.
