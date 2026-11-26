@@ -273,3 +273,65 @@ and path races are still outside production claims.
    Send regression/build results, live and cancel screenshots, original two
    live-evidence.json files, review screenshots. No source execution, editing,
    external network claim or real-project access. Windows acceptance pending.
+
+### Phase 8D2 — functional owner verification (2026-11-26)
+
+On f8a2e678f406a72c31783c7aeb2979120311cfc5, four Windows regression runs each passed 80 ordinary tests, zero failed and 13 ignored. Frontend build passed in 2.37 s. Completed live run 3fd7a459e9294feb8650fd4038776ef6 recorded two requests, 69199 ms, original AI FAILED 3/4, separate deterministic 4/4, mathematical -20 and unchanged source/input evidence; report SHA-256 dba9b26311f24d35e977c1b05859663589ef4990a4d75a1d74f3dd3a6223f578. Cancelled run 56c04c904a3f4e7583642798a202738e recorded CANCELLED_IN_FLIGHT, one request sent, zero completed responses, elapsed 3216 ms, no deterministic publication, client request ended, unchanged source/input evidence; report SHA-256 f62a1d65a46f17aae5ccdb97348720b5a7b28ac2fc236cbee3ffbebb07760658. Both original JSON reports supplied, both reopened in Review only mode. Normal supervisor screenshot shows locked dispatch, stop generation 11, zero active leases and unresolved operations. Final screenshot showing all four panels Locked outstanding. No independent server compute-stop or stop latency measurement. No production gates closed.
+
+## Phase 8E1 — controlled committed real-source snapshot candidate
+
+Owner explicitly confirms three actual committed DAKZO files:
+src-tauri/src/model_http.rs, src-tauri/src/repository_review.rs and
+src-tauri/src/repository_live.rs. The launcher requires a clean tracked
+checkout and pins HEAD. Owner-side trusted local Git resolves each exact
+regular-file blob, exports raw bytes without filters and verifies its Git
+object ID and SHA-256. No arbitrary roots, recursive discovery or model-driven
+Git invocation. The launcher requests no lazy fetch, disables interactive Git
+prompts, and uses existing local objects; this is not independent network
+enforcement or a sandbox for Git. The owner trusts this checkout and local
+Git executable. Source export is bounded in bytes; no hard wall-clock bound
+on local Git reads is asserted. Cargo build preparation can use its usual
+toolchain and dependency mechanisms.
+
+The test-only scanner accepts only the three fixed staged filenames under
+the new run in LOCALAPPDATA/com.dakzo.foundationpreview/real-source-lab.
+Each file is limited to 32 KiB, 2048 lines and 128 lexical candidates,
+all files to 64 KiB total. It checks exact inventory, UTF-8, file hashes
+and selection, constructs a deterministic manifest with line-prefix
+candidates for imports, types, functions and tests, scans twice, writes
+create-new evidence and verifies readback. Candidates are not a Rust AST:
+inline declarations can be missed and text inside multiline strings or
+comments can be falsely matched. No bug diagnosis or dependency graph is
+claimed. No source content is sent to Ollama; no app/controller changes.
+Retained copies and metadata stay local and are not signed provenance.
+Offline review recomputes SHA-256 and index from retained copies, without
+Git provenance re-verification or live project access. Reparse checks are
+bounded, not comprehensive same-user containment, hardlink or path-race
+protection. No arbitrary project authorization or edits.
+
+Close DAKZO and the dev server. Ollama is not required.
+In ordinary repository PowerShell:
+
+~~~powershell
+git pull --ff-only
+git rev-parse HEAD
+& .\tests\repository-lab\Run-RealSourceSnapshot.ps1 -DakzoSourcesConfirmed
+~~~
+
+Expected 85 regular tests passed, zero failed, 15 ignored, then one explicit
+capture test passes. Look for COMMITTED_SOURCE_SNAPSHOT_VERIFIED, file count 3,
+unchanged staging, no model invocation, no execution or edit authorization,
+verified evidence. Preserve the report, selection and source copies locally.
+Send the console summary/report (not source files). Reopen with:
+
+~~~powershell
+& .\tests\repository-lab\Run-RealSourceSnapshot.ps1 -ReviewRun '<real_source_run_id>'
+~~~
+
+Expected same digest and real_source_review_only=1. Five new ordinary tests
+cover fixed allowlist/bounds, line candidates, capture/reopen and no overwrite,
+changed staging and recomputed forged-metadata rejection. Two ignored tests
+require explicit owner activation. Windows runtime acceptance pending.
+Phase 8E2 will use the approved snapshot for bounded local model analysis,
+with independent source-reference verification, separate from arbitrary
+project selection or future controlled editing.
