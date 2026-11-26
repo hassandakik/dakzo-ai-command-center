@@ -6,6 +6,8 @@ use crate::repository_lab::{R,FILES,MAX_FILE,MAX_REPORT,FileRecord,assemble,prep
 use serde::{Deserialize,Serialize};
 use std::{fs,io,path::{Path,PathBuf}};
 
+mod validation;
+
 const SCOPE:&str="one owner-approved disposable price-calculator test patch only";
 const TARGET:&str="tests/test_pricing.py";
 const ADDITION:&str="\n\ndef test_twenty_percent_discount():\n    assert discounted_price(100, 20) == 80\n";
@@ -325,9 +327,9 @@ mod tests{
     use super::*;
     use crate::repository_lab::analysis::intelligence::tests::Temp;
     use uuid::Uuid;
-    struct Fixture{_t:Temp,repo:PathBuf,dir:PathBuf,run:String,parent:String,parent_hash:String,commit:String,source_run:String}
+    pub(super) struct Fixture{_t:Temp,pub(super) repo:PathBuf,pub(super) dir:PathBuf,pub(super) run:String,pub(super) parent:String,pub(super) parent_hash:String,commit:String,source_run:String}
     impl Fixture{
-        fn new()->Self{
+        pub(super) fn new()->Self{
             let t=Temp::new();let i=super::super::tests::inputs(&t);
             let parent=Uuid::new_v4().simple().to_string();
             let (_,parent_hash)=super::super::capture(&t.0.join(&parent),&parent,&"e".repeat(40),
@@ -338,8 +340,8 @@ mod tests{
             Self{repo:t.0.clone(),dir:patches.join(&run),run,parent,parent_hash,
                 commit:"f".repeat(40),source_run:b.source_run_id,_t:t}
         }
-        fn preview(&self)->(Plan,String){preview(&self.dir,&self.run,&self.commit,&self.repo,&self.parent,&self.parent_hash).unwrap()}
-        fn change(&self,h:&str,rollback:bool)->R<State>{mutate(&self.dir,&self.run,&self.commit,&self.repo,&self.parent,&self.parent_hash,h,rollback)}
+        pub(super) fn preview(&self)->(Plan,String){preview(&self.dir,&self.run,&self.commit,&self.repo,&self.parent,&self.parent_hash).unwrap()}
+        pub(super) fn change(&self,h:&str,rollback:bool)->R<State>{mutate(&self.dir,&self.run,&self.commit,&self.repo,&self.parent,&self.parent_hash,h,rollback)}
         fn review(&self)->R<(Plan,String,State)>{review(&self.dir,&self.run,&self.repo,&self.parent,&self.parent_hash)}
         fn target(&self)->PathBuf{self.dir.join("workspace").join(TARGET)}
     }

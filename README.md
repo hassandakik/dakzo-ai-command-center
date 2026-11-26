@@ -226,3 +226,31 @@ Accepted on 25815b5339d01bbaa6d03d6d1f009bf5e058bde4. Windows regression 99 pass
 ## Phase 9A — controlled disposable patch candidate
 
 Test-only owner workflow with one fixed recommendation from the accepted synthetic fallback: append a missing 20-percent discount test in a new disposable copy. Preview binds the validated parent evidence, exact before/after manifests, file hashes and unified diff to a plan SHA-256. Separate explicit hash approval applies one file; separate rollback restores exact original bytes. Create-new intent/evidence, no replay, stale input and incomplete-state rejection. No model, Python/test execution, live project writes, controller/UI activation or general dispatch. Expected 106 ordinary tests passed, 23 ignored. Windows runtime acceptance pending. See tests/repository-lab/README.md.
+
+### Phase 9A — owner acceptance (2026-11-26)
+
+Accepted on fa4ff149fdb1e3048a82592a7a3b6022a940ec56. Windows regression 106 passed, zero failed, 23 ignored; explicit preview 0.38 s, apply 0.59 s, rollback 0.64 s, offline review 0.12 s. Run dadccc5472bb47759c5b5893bba73dc8 reached ROLLED_BACK_VERIFIED. Plan 0172d2c29fab06f396d3f7e5182332b9e5ddffdea3c582dfa5f620af0c8200a2, apply 9c4699d5dd2941d8f74cec3c2fdfdef39bfd754270b73b14fa578e1a7e704bef, rollback 06fdbb0718fc9e0f53b032ab2cb7d6a4b2c89c1098e67c68612db6337ff9a1ce. All seven reported hashes (plan, transitions, before/after file and manifest) independently reconstructed and matched. One disposable file, exact original bytes restored, backup/non-target files/canary unchanged, no model or Python source execution, no real-project modification. No filesystem metadata restoration, production containment or release gate claim.
+
+## Phase 9B — fixed controlled validation candidate
+
+Test-only owner workflow bound to the exact accepted 9A rolled-back chain.
+Three fresh staged cases (baseline, approved patch, deliberate assertion
+failure) run with trusted installed CPython via fixed isolated flags and
+a checked-in runner, compile the three Python sources and execute only
+the named tests from exact verified bytes. Strict expected exit/status/test
+names, bounded direct child time and captured output, parent/staged hashes
+and canary checks, create-new intent/report and offline review. Expected
+113 regular tests passed, 25 ignored. No arbitrary execution, model,
+real-project edits or full process-tree/network containment claim.
+Windows acceptance pending. See repository-lab README.
+
+## Remaining roadmap (owner agreed)
+
+Phase 9: A patch and rollback, B controlled validation, C AI-generated
+patches, D graphical approval/validation/rollback, E controlled real-project
+editing. Phase 10: A task planning, B multi-file implementation, C bounded
+debugging, D Git/GitHub integration, E end-to-end controlled autonomy.
+Phase 11: A security/permissions, B process/network containment, C reliability
+and recovery, D performance/usability, E independent acceptance/security
+audit, F packaging and release. No mandatory Phase 12 planned. v1.0 only
+after mandatory release gates pass; this roadmap is not a release guarantee.

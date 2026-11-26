@@ -598,3 +598,74 @@ parent/extra file rejection. Four ignored explicit owner tests. Windows
 compilation and lifecycle verification pending. Later increments may add
 graphical approval and controlled validation execution, then carefully
 bounded real-project edits after independent review.
+
+### Phase 9A — owner acceptance (2026-11-26)
+
+Accepted on fa4ff149fdb1e3048a82592a7a3b6022a940ec56. Windows regression 106 passed, zero failed, 23 ignored; explicit preview 0.38 s, apply 0.59 s, rollback 0.64 s, offline review 0.12 s. Run dadccc5472bb47759c5b5893bba73dc8 reached ROLLED_BACK_VERIFIED. Plan 0172d2c29fab06f396d3f7e5182332b9e5ddffdea3c582dfa5f620af0c8200a2, apply 9c4699d5dd2941d8f74cec3c2fdfdef39bfd754270b73b14fa578e1a7e704bef, rollback 06fdbb0718fc9e0f53b032ab2cb7d6a4b2c89c1098e67c68612db6337ff9a1ce. All seven reported hashes (plan, transitions, before/after file and manifest) independently reconstructed and matched. One disposable file, exact original bytes restored, backup/non-target files/canary unchanged, no model or Python source execution, no real-project modification. No filesystem metadata restoration, production containment or release gate claim.
+
+## Phase 9B — fixed validation candidate
+
+A separately owner-authorized test-only harness pins the accepted 9A plan,
+application, rollback and parent fallback digests. It refuses a parent
+that has not reached verified rollback. The original run is read-only;
+three new disposable copies are staged from the exact accepted source and
+patch. Baseline uses the original test, patched uses the exact approved
+postimage, negative changes only the new assertion from 80 to 81. The
+negative case is an intentionally broken test, not an accepted patch.
+Each case retains its full file manifest and input payload SHA-256.
+All copies and protected canaries are checked before/after execution and
+on offline review.
+
+Owner trusts the installed local CPython executable selected from PATH
+(no Windows Store alias, no automatic installation). The executable's
+SHA-256 and the fixed harness digest are bound to the start record. The
+runner checks executable bytes before and after each invocation, but not
+all DLL/stdlib dependencies or signed provenance. It uses -I -S -B,
+cleared environment (SystemRoot retained on Windows), fixed cwd, no stdin,
+no project import discovery or plugins. A small JSON argument contains
+only the already checked synthetic source bytes, and is not private
+real-project data. The Python harness compiles main, pricing and tests
+(does not run main), executes pricing and the exact test module, then
+calls only the named test functions. Baseline must pass one, patched
+must pass two, negative must pass the original and fail the new test
+with exit 1. A zero exit alone cannot pass. Syntax, exact names, outcomes,
+exit codes, common CPython version and empty stderr must match.
+
+A direct child is polled with a 10 s deadline; the deadline covers the
+wait after process creation, not a guarantee of all OS call latency.
+Output buffers are bounded at 4096 bytes each plus one sentinel; stdout
+and stderr are drained separately. On interruption/timeout or invalid
+bounded capture, the start record remains incomplete and is rejected
+on review, with best-effort direct child termination and no replay.
+This is not independent Job Object tree termination, network enforcement,
+authenticated interpreter provenance, protection against same-user races,
+or permission to execute arbitrary Python. No GUI or general dispatch,
+no model, no writes to real projects. Existing evidence schemas unchanged.
+Read-only review checks retained fixture bytes, parent chain, raw output
+hashes, schema and independent classifications without invoking Python.
+
+Close DAKZO/dev server. Ollama not required. In ordinary PowerShell:
+
+~~~powershell
+git pull --ff-only
+git rev-parse HEAD
+& .\tests\repository-lab\Run-ControlledValidation.ps1 -ValidateFixedFixture
+~~~
+
+Expected 113 ordinary tests passed, zero failed, 25 ignored (138 total).
+Explicit owner validation: VALIDATION_VERIFIED, positive cases 2/2,
+expected_failure_detected=1, all_syntax_checks_passed=1, three direct
+exits 0/0/1, parent and staged copies/canaries unchanged, evidence_verified=1.
+If trusted CPython is not available, stop and report the preflight;
+do not install software or change firewall/VPN for this test.
+Send complete output. Reopen separately with:
+
+~~~powershell
+& .\tests\repository-lab\Run-ControlledValidation.ps1 -ReviewRun '<controlled_validation_run_id>'
+~~~
+
+Seven ordinary tests cover exact staged cases, exit and test-result
+validation, strict schema/output bounds, rollback-only parent, stale or
+interrupted fixture, rehashed forgery/changed parent, and syntax/name
+rejection. Two ignored owner tests. Windows compilation and actual
+Python execution pending. No new roadmap subphase is introduced.
