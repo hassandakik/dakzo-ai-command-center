@@ -10,6 +10,8 @@ use std::{
 use uuid::Uuid;
 mod analysis;
 mod real_snapshot;
+#[cfg(test)]
+mod real_edit;
 pub(crate) use analysis::intelligence::focused::live::Lab as LiveLab;
 pub(crate) use analysis::intelligence::focused::fallback::controlled_edit::validation::proposal::single_code::graphical::Lab as PatchLab;
 

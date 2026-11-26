@@ -124,6 +124,23 @@ fn inspect(dir:&Path,run:&str,repo:&Path,e:&Evidence)->R<Snapshot>{
     };
     Ok(Snapshot{config:c,config_hash:h,plan:p,state,validation:val})
 }
+// Phase 9E binds the accepted complete GUI run without reopening authority.
+#[cfg(test)]
+pub(in crate::repository_lab) fn verify_real_edit_parent(app:&Path)->R<()>{
+    const RUN:&str="b768ee13950c449db13d5a50dbb39d5c";
+    let e=accepted(app)?;
+    let base=app.join("patch-dashboard-lab");plain(&base,true)?;
+    let s=inspect(&base.join(RUN),RUN,&app.join("repository-lab"),&e)?;
+    if s.config_hash!="97937bd89da8580d267db2a1fbefc319ee2c0083dbfd5729ce9e2ee5a4514563"||
+        s.config.patch_plan_sha256!="feeb9757318e370f87df7b9d2e5272baf17f4042b43cf9f7005d0df3f61e427b"||
+        s.state!=edit::State::RolledBack("b584a81b2a3715eec321301f076814cc4e30fd43980ab752bbaf0f8428dd5473".into(),
+            "ef194bfe76c0d0a5c411fe9f4ffa8a8a41be697ad0e6ca1ad33e51250e5de71f".into())||
+        !s.validation.as_ref().is_some_and(|(v,h)|v.status=="VALIDATION_VERIFIED"&&
+            h=="718474303188926af492ccd5c6a896ec669ddee35322a525c7f73a3ed8adb51f"){
+        return Err(rejected().into())
+    }
+    Ok(())
+}
 fn prepare(dir:&Path,run:&str,commit:&str,repo:&Path,e:&Evidence,python_hash:&str)->R<Snapshot>{
     fs::create_dir(dir)?;plain(dir,true)?;
     let(p,ph)=edit::preview(&dir.join("patch"),run,commit,repo,&e.fallback_run_id,&e.fallback_sha256)?;

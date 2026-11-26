@@ -869,3 +869,81 @@ before Apply must close all approvals without a file change. Normal
 startup must have all six lab panels Locked. Seven new workflow regression
 tests plus one strict IPC test; no new ignored tests. Actual Windows
 compilation, GUI operation and stop acceptance pending.
+
+### Phase 9D — functional and safety acceptance evidence (2026-11-26)
+
+On cbf1b59eda4f5ba768f893c68921ae89c829cbf2, Windows regression 135 passed, zero failed, 29 ignored. Three frontend builds passed (2.59 s, 2.09 s, 2.03 s). Owner screenshots show full preview/apply/validate/rollback, both Python tests passed in 193 ms, exit 0, exact original manifest restored, historical review with approvals closed. Run b768ee13950c449db13d5a50dbb39d5c. Independently reconstructed all seven displayed hashes; config 97937bd89da8580d267db2a1fbefc319ee2c0083dbfd5729ce9e2ee5a4514563, plan feeb9757318e370f87df7b9d2e5272baf17f4042b43cf9f7005d0df3f61e427b, apply b584a81b2a3715eec321301f076814cc4e30fd43980ab752bbaf0f8428dd5473, validation 718474303188926af492ccd5c6a896ec669ddee35322a525c7f73a3ed8adb51f, rollback ef194bfe76c0d0a5c411fe9f4ffa8a8a41be697ad0e6ca1ad33e51250e5de71f, original/proposed file hashes match. Missing run UNCERTAIN without findings; separate stop run 17a464887c7647608cdd523e8a7178ba closed approval before application, preview remained unmodified. Normal startup newest three panels Locked; first three panels screenshot for this revision remains outstanding (carry forward). No production containment claim. Phase 9E preparation can proceed; retain the pending visual check.
+
+## Phase 9E — real-project detached worktree candidate
+
+The first real-source write is deliberately a deterministic test-only
+addition, not a new unrestricted AI proposal. The actual DAKZO repository
+at accepted 9D commit cbf1b59eda4f5ba768f893c68921ae89c829cbf2
+(tree a390c5bba7ab440508afef3fef89e0eebcf59149) is checked out in a new
+detached Git worktree under app-local real-edit-lab/<run>/w. The exact
+78-file inventory is committed alongside the harness; the wrapper checks
+detached HEAD, linked Git common directory, clean index, no skip-worktree
+or assume-unchanged flags, no unrelated tracked/unignored changes, and
+raw no-filter Git blob identities before/after. Git hooks path is a
+dedicated empty directory for these commands; LF checkout and long paths
+are requested without permanent config changes. The worktree is retained,
+not automatically deleted. Primary tracked checkout must be clean at
+the same implementation revision before/after each operation.
+
+Rust independently validates the entire accepted 9D chain with pinned
+config, apply, validation and rollback hashes. The exact original
+model_http.rs SHA-256 and size are pinned; append one regression test
+rejecting Generate without a body and Version with a body at loopback
+port zero. No runtime code changes or external connection is intended.
+Plan binds all 78 measured tracked SHA-256 hashes, expected postimage,
+before/after manifests, linked-worktree marker, exact diff, implementation
+commit and prior GUI evidence. Backup/intent/terminal reports are
+create-new; exact approval SHA-256 and revision required for each action.
+Cooperating owner operations hold exclusive SQLite guards for the app controller and the real-edit lab. Replacement uses same-volume rename, no delete fallback. All tracked
+bytes are checked before/after each operation. No model or arbitrary
+target/command, no staged changes, commit, push or primary checkout
+source modification. Separate Validate approval runs only the new named
+Rust test via installed trusted Cargo, --locked --offline, fixed command,
+in the detached worktree with a separate reusable app-local build cache.
+Compilation may create ignored generated files and build artifacts.
+Direct Cargo wait budget 900 seconds; bounded captured stdout/stderr,
+strict single-test result plus exit code, separate evidence. No automatic
+retry. Failed validation can be rolled back; incomplete intent or modified
+evidence is uncertain and blocks further actions. Preserve evidence in
+that case. Review never invokes Cargo validation or writes source.
+
+This remains a test-only owner workflow, not a hardened arbitrary
+repository editor. Git wrapper checks and Rust file checks are cooperating
+process controls; same-user races, hostile Git/Rust configuration and
+dependencies, full process-tree cancellation, OS network isolation,
+hardlink/metadata security and crash recovery remain unresolved.
+Cargo runs trusted build scripts and compiler code; offline flags are not
+OS network enforcement. Only tracked-file integrity is claimed, not
+immutable Git metadata or ignored build output. No production gates closed.
+
+Close DAKZO/dev server; no Ollama or Python needed.
+
+~~~powershell
+git pull --ff-only
+git rev-parse HEAD
+& .\tests\repository-lab\Run-RealProjectEdit.ps1 -DetachedWorktreeConfirmed
+~~~
+
+Expected 143 regular tests passed, zero failed, 34 ignored (177 total).
+One explicit preview test, PREVIEW_READY, tracked_files=78, exact diff,
+plan SHA-256 and Git inventory 78/78 before/after. Send output before
+authorizing any source write. The owner must separately approve:
+
+~~~powershell
+& .\tests\repository-lab\Run-RealProjectEdit.ps1 -ApplyRun '<run>' -ApprovedPlanSha256 '<plan SHA-256>'
+& .\tests\repository-lab\Run-RealProjectEdit.ps1 -ValidateRun '<run>' -ApprovedPlanSha256 '<plan SHA-256>'
+& .\tests\repository-lab\Run-RealProjectEdit.ps1 -RollbackRun '<run>' -ApprovedPlanSha256 '<plan SHA-256>'
+& .\tests\repository-lab\Run-RealProjectEdit.ps1 -ReviewRun '<run>'
+~~~
+
+Do not paste placeholders or execute the whole sequence blindly. Review
+each result. Eight regular tests cover pinned inventory/test-only diff,
+exact application/validation/rollback, approval/order, changed file or
+Git marker, incomplete intent, actual test-result requirement and
+parent/forgery rejection and exclusive operation lock. Five ignored owner tests. Actual Windows build,
+real worktree mutation, validation, rollback and review pending.

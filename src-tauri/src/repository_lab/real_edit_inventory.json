@@ -1,0 +1,397 @@
+{
+  "schema": 1,
+  "commit": "cbf1b59eda4f5ba768f893c68921ae89c829cbf2",
+  "tree": "a390c5bba7ab440508afef3fef89e0eebcf59149",
+  "files": [
+    {
+      "path": ".gitignore",
+      "oid": "3e561b7e004d145145e01968b7329b683044b3f5",
+      "bytes": 173
+    },
+    {
+      "path": "CLAUDE_AUDIT_v1/CLAUDE_ARCHITECTURE_REVIEW.md",
+      "oid": "81673b486b51d0e625ca53c54d1d55e502fe3918",
+      "bytes": 153123
+    },
+    {
+      "path": "CLAUDE_AUDIT_v1/CLAUDE_REVIEW_FINDINGS.json",
+      "oid": "2a2b3326d77190609e336fc38b5549fa74e02b0f",
+      "bytes": 109100
+    },
+    {
+      "path": "CLAUDE_AUDIT_v1/CLAUDE_REVIEW_FINDINGS_DEFECT_REGISTER.csv",
+      "oid": "9683ad82cfd5d496e77a9d4b053c01a1ee2ec1af",
+      "bytes": 60280
+    },
+    {
+      "path": "CLAUDE_AUDIT_v1/DAKZO_CLAUDE_ARCHITECTURE_REVIEW_v1.zip",
+      "oid": "65270e5eaad021758d93de5cb1d16c1bc51191d0",
+      "bytes": 125328
+    },
+    {
+      "path": "CLAUDE_AUDIT_v1/README_AUDIT_PACKAGE.md",
+      "oid": "3d419e263597fb48f89b0e7f05e8be2283baeef7",
+      "bytes": 1621
+    },
+    {
+      "path": "CLAUDE_AUDIT_v1/SHA256SUMS.txt",
+      "oid": "0d9c1787befa4d8171dec58ff7dcee12e8cdbed8",
+      "bytes": 480
+    },
+    {
+      "path": "CLAUDE_AUDIT_v1/TEST_ADEQUACY_MATRIX.csv",
+      "oid": "0f5ad8a69a17f39a81829ba064b52df840d3524b",
+      "bytes": 40972
+    },
+    {
+      "path": "README.md",
+      "oid": "b92e0ffb662341da6908b80792a68388c9c31c95",
+      "bytes": 43603
+    },
+    {
+      "path": "index.html",
+      "oid": "6ce16743f923b86acaf31f285f39776b2feaed34",
+      "bytes": 257
+    },
+    {
+      "path": "package-lock.json",
+      "oid": "8c944ca3f562a2b985b15734b162b1b363b9d665",
+      "bytes": 45069
+    },
+    {
+      "path": "package.json",
+      "oid": "d376151a8e630226e04fd6bda78f4671458d248e",
+      "bytes": 428
+    },
+    {
+      "path": "src-tauri/Cargo.lock",
+      "oid": "fce8c17de5c8c3550ff2b923681cd6dbafe459dd",
+      "bytes": 113571
+    },
+    {
+      "path": "src-tauri/Cargo.toml",
+      "oid": "25a7a94addbaa34cf2ad0595a04e7daa5fee9240",
+      "bytes": 375
+    },
+    {
+      "path": "src-tauri/build.rs",
+      "oid": "2846c573a499b639c9092ac49a7cdf965fe0d25e",
+      "bytes": 35
+    },
+    {
+      "path": "src-tauri/capabilities/default.json",
+      "oid": "dfa75cf7fb4c8e265e61eb08b792b27a1ee84066",
+      "bytes": 121
+    },
+    {
+      "path": "src-tauri/icons/icon.ico",
+      "oid": "16a71844bb51e5eafc51a0e57a2e1b2cab9509ae",
+      "bytes": 8873
+    },
+    {
+      "path": "src-tauri/icons/icon.png",
+      "oid": "3d2338a3c8a1700725cddb8223b1bae55d82d9a7",
+      "bytes": 1598
+    },
+    {
+      "path": "src-tauri/migrations/0001_foundation.sql",
+      "oid": "3bebc57fa76183558ba4c42d5b84fdcfa07991bf",
+      "bytes": 20775
+    },
+    {
+      "path": "src-tauri/src/controller.rs",
+      "oid": "9541d4983fad8172c4fda935e93d91bedba940f6",
+      "bytes": 29214
+    },
+    {
+      "path": "src-tauri/src/dashboard.rs",
+      "oid": "197707e71cf1174c9cfea08bf49308f1fce0a4f9",
+      "bytes": 30347
+    },
+    {
+      "path": "src-tauri/src/integration.rs",
+      "oid": "ac3139c65779f081a3959978672e1262ff6819b4",
+      "bytes": 46081
+    },
+    {
+      "path": "src-tauri/src/main.rs",
+      "oid": "341c2b27a94b45fefa6e57f5649968bdad13d191",
+      "bytes": 12693
+    },
+    {
+      "path": "src-tauri/src/model_http.rs",
+      "oid": "6425ad2b402ca6eda04cfd0bd4051e24d00b7930",
+      "bytes": 9821
+    },
+    {
+      "path": "src-tauri/src/model_lab.rs",
+      "oid": "9bafc028552c5116fc5a069f2de06f5568635823",
+      "bytes": 34981
+    },
+    {
+      "path": "src-tauri/src/patch_dashboard.rs",
+      "oid": "a67b6cea1cbb8f1496123514bd9e84289635dd2e",
+      "bytes": 2526
+    },
+    {
+      "path": "src-tauri/src/real_source_review.rs",
+      "oid": "a598510e6fe8fa67e907f04b4c1471956a28fc51",
+      "bytes": 4546
+    },
+    {
+      "path": "src-tauri/src/repository_lab.rs",
+      "oid": "4523a211142cfaedadae08a2bc26c338ff6b65fb",
+      "bytes": 13910
+    },
+    {
+      "path": "src-tauri/src/repository_lab/analysis.rs",
+      "oid": "b19e5a5cf75869579c34e12b742fc84cd6431cee",
+      "bytes": 24135
+    },
+    {
+      "path": "src-tauri/src/repository_lab/analysis/intelligence.rs",
+      "oid": "4106dd642580a0d25d6317cf31a5fd88a0579abf",
+      "bytes": 23552
+    },
+    {
+      "path": "src-tauri/src/repository_lab/analysis/intelligence/focused.rs",
+      "oid": "d31ea87ee5420bfaec141544475e36fefcf71639",
+      "bytes": 20903
+    },
+    {
+      "path": "src-tauri/src/repository_lab/analysis/intelligence/focused/fallback.rs",
+      "oid": "1b80b3d214fb1b20cb6cfc3b2d61c98d72880c5a",
+      "bytes": 24592
+    },
+    {
+      "path": "src-tauri/src/repository_lab/analysis/intelligence/focused/fallback/controlled_edit.rs",
+      "oid": "9bf53e28d72e7dc875487d8cc2ed7edc64765124",
+      "bytes": 24984
+    },
+    {
+      "path": "src-tauri/src/repository_lab/analysis/intelligence/focused/fallback/controlled_edit/validation.rs",
+      "oid": "895cd9d82e8708f11c6a3dfeb1720ecf35e44dc9",
+      "bytes": 26859
+    },
+    {
+      "path": "src-tauri/src/repository_lab/analysis/intelligence/focused/fallback/controlled_edit/validation/proposal.rs",
+      "oid": "bb8ec26b924bce6f62e1370815415586d8ca6ec4",
+      "bytes": 26829
+    },
+    {
+      "path": "src-tauri/src/repository_lab/analysis/intelligence/focused/fallback/controlled_edit/validation/proposal/single_code.rs",
+      "oid": "4fab922161c796933cc588f3a6acc856cdd28158",
+      "bytes": 25197
+    },
+    {
+      "path": "src-tauri/src/repository_lab/analysis/intelligence/focused/fallback/controlled_edit/validation/proposal/single_code/graphical.rs",
+      "oid": "72dbf2ca443aae0b473c430be02892c6e08b046b",
+      "bytes": 24080
+    },
+    {
+      "path": "src-tauri/src/repository_lab/analysis/intelligence/focused/live.rs",
+      "oid": "b2a664a8b7fe050b2b18d34503b5ccfc2390ad21",
+      "bytes": 21049
+    },
+    {
+      "path": "src-tauri/src/repository_lab/real_snapshot.rs",
+      "oid": "cf5e20dbf6734226526646164d8b8c03889fbbca",
+      "bytes": 12671
+    },
+    {
+      "path": "src-tauri/src/repository_lab/real_snapshot/review_analysis.rs",
+      "oid": "3790499978463553d67bb95adb056bcf2eb229d9",
+      "bytes": 28110
+    },
+    {
+      "path": "src-tauri/src/repository_lab/real_snapshot/review_analysis/reference_audit.rs",
+      "oid": "e67888351a9ae5f8427f8a36bced9cb3208a215f",
+      "bytes": 23245
+    },
+    {
+      "path": "src-tauri/src/repository_live.rs",
+      "oid": "cbf5ec27e1d52022615ec318a4e53f51c31cbbe8",
+      "bytes": 2012
+    },
+    {
+      "path": "src-tauri/src/repository_review.rs",
+      "oid": "f9671ec30daa777ff6e374f88cd5be54676dd611",
+      "bytes": 4302
+    },
+    {
+      "path": "src-tauri/src/supervisor.rs",
+      "oid": "5ef263f5a5af676dc4b938c42f1b034367f147be",
+      "bytes": 10980
+    },
+    {
+      "path": "src-tauri/tauri.conf.json",
+      "oid": "4163c0fd1b757ef30eeb106d34b85408bbc2100c",
+      "bytes": 580
+    },
+    {
+      "path": "src/main.tsx",
+      "oid": "a97edc88d91fcffc857d1b56294c4916fd01c4d3",
+      "bytes": 43485
+    },
+    {
+      "path": "src/style.css",
+      "oid": "4bb2e308d7c4c6e518062e42db7f44526e248a7a",
+      "bytes": 5943
+    },
+    {
+      "path": "tests/BASELINE_MANIFEST.sha256",
+      "oid": "7397bb51f88d642d8fd91731b687b08c33c11fa3",
+      "bytes": 1578
+    },
+    {
+      "path": "tests/BASELINE_RESULTS.txt",
+      "oid": "02c99330122bbb877d0513ef66e77ebaedcd6206",
+      "bytes": 153
+    },
+    {
+      "path": "tests/SQL_RESULTS.txt",
+      "oid": "43c318bf92a5fcfd5f7427656f0b90e9bec15c21",
+      "bytes": 400
+    },
+    {
+      "path": "tests/STATE_MACHINE.json",
+      "oid": "1ead5a781b7eb461efb47842e8085fb418b0b3ec",
+      "bytes": 12674
+    },
+    {
+      "path": "tests/model-lab/README.md",
+      "oid": "eea9f67df2c19943ca2f7cf93bda9ae0348c54ef",
+      "bytes": 18850
+    },
+    {
+      "path": "tests/model-lab/Run-ModelLab.ps1",
+      "oid": "516a00dc3a0a6b2d08e30f2bc89751f4b1dc885e",
+      "bytes": 6223
+    },
+    {
+      "path": "tests/native-worker/README.md",
+      "oid": "9c98aeb870b7d493338d1aaa356be9410e1a4878",
+      "bytes": 35340
+    },
+    {
+      "path": "tests/native-worker/Review-DnsCapture.py",
+      "oid": "f5528ccf31ed6042435a4ceab03a4ac18794ff4f",
+      "bytes": 11742
+    },
+    {
+      "path": "tests/native-worker/Run-Integration.ps1",
+      "oid": "fe41fdc8fec282c1c477f4e1f896aa13ee20fce0",
+      "bytes": 11189
+    },
+    {
+      "path": "tests/native-worker/Run-WorkerLab.ps1",
+      "oid": "f979f010b509c8de18f142ff9d8cae320f982098",
+      "bytes": 8490
+    },
+    {
+      "path": "tests/native-worker/test_dns_capture.py",
+      "oid": "09bad57dcbf873ce35bfb4333ed9d5c55c3ce96b",
+      "bytes": 2464
+    },
+    {
+      "path": "tests/native-worker/worker-probe.cpp",
+      "oid": "b3b77f41a19914b2441f258a7d299505571c2bfb",
+      "bytes": 47964
+    },
+    {
+      "path": "tests/repository-lab/README.md",
+      "oid": "4b8bc255f1dc48de3afea4147e3a77796bd9c0bc",
+      "bytes": 66413
+    },
+    {
+      "path": "tests/repository-lab/Run-AiCodeProposal.ps1",
+      "oid": "0d8c6c8c5377d279b0498161e91cd1a87061bb80",
+      "bytes": 3665
+    },
+    {
+      "path": "tests/repository-lab/Run-AiPatchProposal.ps1",
+      "oid": "0428d515f8daf609bf9758e7beec9c4cb574403d",
+      "bytes": 3573
+    },
+    {
+      "path": "tests/repository-lab/Run-ControlledPatch.ps1",
+      "oid": "d813d3d032b4d2c26b6eed8938265e4b2f34f7d1",
+      "bytes": 3624
+    },
+    {
+      "path": "tests/repository-lab/Run-ControlledValidation.ps1",
+      "oid": "0db683f315ad3e03911261f2e73c2dc3a21d5c06",
+      "bytes": 3757
+    },
+    {
+      "path": "tests/repository-lab/Run-PatchDashboard.ps1",
+      "oid": "d3b1dcecbbfd82ee7c975a891226f68407552978",
+      "bytes": 3587
+    },
+    {
+      "path": "tests/repository-lab/Run-RealSourceAnalysis.ps1",
+      "oid": "2947a56fbd4da1781b3fc688b85b9444c0e3e5aa",
+      "bytes": 4187
+    },
+    {
+      "path": "tests/repository-lab/Run-RealSourceAudit.ps1",
+      "oid": "6206c65a5b9fd90911594d334f445328aad4ec23",
+      "bytes": 3299
+    },
+    {
+      "path": "tests/repository-lab/Run-RealSourceDashboard.ps1",
+      "oid": "eb14c76e441312b5df60829f6c1265d855b206ff",
+      "bytes": 1562
+    },
+    {
+      "path": "tests/repository-lab/Run-RealSourceSnapshot.ps1",
+      "oid": "81f6a8e627067409e759f2f0b752d49eaea49fed",
+      "bytes": 9091
+    },
+    {
+      "path": "tests/repository-lab/Run-RepositoryAnalysis.ps1",
+      "oid": "3a81dbadcc424ef864797077013ef5863bd605e7",
+      "bytes": 4139
+    },
+    {
+      "path": "tests/repository-lab/Run-RepositoryDashboard.ps1",
+      "oid": "a44320a1ee5cd2eaac295b423090f4e559470b1a",
+      "bytes": 1581
+    },
+    {
+      "path": "tests/repository-lab/Run-RepositoryIntelligence.ps1",
+      "oid": "4b4e5a0e41f70ebfb61cb716f8ca545795f7a476",
+      "bytes": 4219
+    },
+    {
+      "path": "tests/repository-lab/Run-RepositoryIntelligenceFallback.ps1",
+      "oid": "dfc359cfd80635f3a1a7983cdb5cd30946db6eb8",
+      "bytes": 3482
+    },
+    {
+      "path": "tests/repository-lab/Run-RepositoryIntelligenceFocused.ps1",
+      "oid": "16a8fe87618788cd74cf7d719d9def4bdd313be8",
+      "bytes": 4235
+    },
+    {
+      "path": "tests/repository-lab/Run-RepositoryLab.ps1",
+      "oid": "5cd8bfd90f656c936dd287b4cc51999cadf6f7e0",
+      "bytes": 2871
+    },
+    {
+      "path": "tests/repository-lab/Run-RepositoryLive.ps1",
+      "oid": "23dce432f0cb78d864185f935ab4d64b3205c4dc",
+      "bytes": 3534
+    },
+    {
+      "path": "tests/test_sql_preview.py",
+      "oid": "f4f2a9417998b2b44ee517e63cb6a041e2828547",
+      "bytes": 3167
+    },
+    {
+      "path": "tsconfig.json",
+      "oid": "c98f9b64b58275ab0426365700e5f9f505224077",
+      "bytes": 194
+    }
+  ]
+}

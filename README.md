@@ -297,3 +297,11 @@ automatic replay, arbitrary IPC paths, model requests or real-project
 edits. Expected 135 ordinary tests passed, 29 ignored. See repository-lab
 README. Windows GUI and lifecycle acceptance pending; no release gates
 closed.
+
+### Phase 9D — functional and safety acceptance evidence (2026-11-26)
+
+On cbf1b59eda4f5ba768f893c68921ae89c829cbf2, Windows regression 135 passed, zero failed, 29 ignored. Three frontend builds passed (2.59 s, 2.09 s, 2.03 s). Owner screenshots show full preview/apply/validate/rollback, both Python tests passed in 193 ms, exit 0, exact original manifest restored, historical review with approvals closed. Run b768ee13950c449db13d5a50dbb39d5c. Independently reconstructed all seven displayed hashes; config 97937bd89da8580d267db2a1fbefc319ee2c0083dbfd5729ce9e2ee5a4514563, plan feeb9757318e370f87df7b9d2e5272baf17f4042b43cf9f7005d0df3f61e427b, apply b584a81b2a3715eec321301f076814cc4e30fd43980ab752bbaf0f8428dd5473, validation 718474303188926af492ccd5c6a896ec669ddee35322a525c7f73a3ed8adb51f, rollback ef194bfe76c0d0a5c411fe9f4ffa8a8a41be697ad0e6ca1ad33e51250e5de71f, original/proposed file hashes match. Missing run UNCERTAIN without findings; separate stop run 17a464887c7647608cdd523e8a7178ba closed approval before application, preview remained unmodified. Normal startup newest three panels Locked; first three panels screenshot for this revision remains outstanding (carry forward). No production containment claim. Phase 9E preparation can proceed; retain the pending visual check.
+
+## Phase 9E — real-project detached worktree candidate
+
+Owner-prepared detached worktree of the exact accepted 9D DAKZO commit, 78 tracked files. One fixed test-only source addition in model_http.rs; preview, explicit hash-bound apply, separately approved fixed offline Cargo validation, rollback and retained review. Checks raw Git blob identities of unchanged tracked files in the owner wrapper and SHA-256 inventory of all tracked files in Rust. Binds the accepted 9D lifecycle, original source hash and distinct plan. Primary tracked checkout remains unchanged, no commit/push, new inference, arbitrary path or general dispatch. Cooperating owner operations hold exclusive SQLite guards. Expected 143 ordinary tests passed, 34 ignored. Windows acceptance pending. See repository-lab README.
