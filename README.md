@@ -271,3 +271,11 @@ application, new Python execution or edit authority. Retains raw bounded
 completed response, checks, identity and evidence; failed responses stay
 failed and are reviewable offline. Expected 120 regular tests passed, 27
 ignored. Windows live qualification pending. See repository-lab README.
+
+### Phase 9C original strategy — rejected, evidence preserved (2026-11-26)
+
+On 6d2d53cac63df8dae16e53d3bd01fcafa1f0b843, 120 regular tests passed, zero failed, 27 ignored. Live run 8ee47a0dbc90458b94a153e87af2f336 completed one request in 28406 ms; pinned model identity verified before and after. Original literal_test_lines_v1 status PROPOSAL_REJECTED, 1/4. It produced the correct numeric result and both code lines, but placed code in the target field and reversed the ordered lines. No candidate or edit authorization. Report 6f5b4c2c4f94895225c877147cce1196ad93d67e6e0c2fc4766b15ca7a483298 and raw response c2e40ffc015b57705614927d21e6b86a7156172db48421885c3680d0487923c7 independently recomputed and matched. Offline review passed in 0.15 s with same failed score and digest. The original schema, rubric and evidence are unchanged.
+
+### Phase 9C — revised single-code-string strategy candidate
+
+One separate fixed_target_code_string_v2 request, bound to the accepted validation chain and original rejected evidence. Controller fixes target, model emits only a literal two-line code string, and independent checks validate schema, function, assertion grammar and exact validated postimage. No original regrade, sorting or code repair. One optional terminal LF is framing only. No application or execution. Expected 127 regular tests passed, 29 ignored. Windows qualification pending; see repository-lab README. This is a correction within 9C, not another roadmap subphase.

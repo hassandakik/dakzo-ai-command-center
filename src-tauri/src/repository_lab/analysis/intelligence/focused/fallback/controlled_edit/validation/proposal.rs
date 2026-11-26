@@ -11,6 +11,8 @@ use serde::{Deserialize,Serialize};
 use serde_json::{json,Value};
 use std::{fs,path::{Path,PathBuf},sync::atomic::AtomicBool,time::{Duration,Instant}};
 
+mod single_code;
+
 const VALIDATION_RUN:&str="27198b3b59f74b088e1ec3e0757f61ee";
 const VALIDATION_HASH:&str="154c8ac8588c646752da60988a1379c506230e33cd338af392a746231e7fd79c";
 const SCOPE:&str="one fixed synthetic test addition proposed by the pinned local model";
@@ -298,7 +300,7 @@ mod tests{
     use super::super::super::tests::Fixture;
     use uuid::Uuid;
     fn id()->String{Uuid::new_v4().simple().to_string()}
-    fn fixture()->(Fixture,PathBuf,Binding){
+    pub(super) fn fixture()->(Fixture,PathBuf,Binding){
         let(f,p)=setup();let run=id();let dir=f.repo.join(&run);
         let(r,h)=validate(&dir,&run,&"e".repeat(40),&"f".repeat(64),||Ok(p.clone()),|_,v|Ok(mock(v))).unwrap();
         let b=bind_report(&dir,&r,&h).unwrap();(f,dir,b)
@@ -309,7 +311,7 @@ mod tests{
         "details":{"format":"gguf","family":"qwen3","quantization_level":"Q4_K_M"}}]})}
     fn response(a:Value)->Value{json!({"model":MODEL,"done":true,"done_reason":"stop","response":a.to_string(),
         "prompt_eval_count":600,"eval_count":80,"eval_duration":10_000_000_000u64,"load_duration":1_000_000u64,"total_duration":11_000_000_000u64})}
-    fn mock_route(route:Route,sent:Option<&dyn Fn()>,a:Value)->Result<Value,Fault>{
+    pub(super) fn mock_route(route:Route,sent:Option<&dyn Fn()>,a:Value)->Result<Value,Fault>{
         match route{Route::Version=>Ok(json!({"version":"0.40.18"})),Route::Tags=>Ok(tags()),
             Route::Generate=>{sent.expect("sent callback")();Ok(response(a))},_=>panic!("unexpected route")}
     }

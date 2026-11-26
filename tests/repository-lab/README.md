@@ -747,3 +747,48 @@ forgery rejection and changed parent staged bytes. Two explicit ignored
 tests. No requirement to execute or apply the candidate in 9C; 9D will
 integrate approval and the controlled edit/validation workflow. Windows
 runtime and actual AI generation pending.
+
+### Phase 9C original strategy — rejected, evidence preserved (2026-11-26)
+
+On 6d2d53cac63df8dae16e53d3bd01fcafa1f0b843, 120 regular tests passed, zero failed, 27 ignored. Live run 8ee47a0dbc90458b94a153e87af2f336 completed one request in 28406 ms; pinned model identity verified before and after. Original literal_test_lines_v1 status PROPOSAL_REJECTED, 1/4. It produced the correct numeric result and both code lines, but placed code in the target field and reversed the ordered lines. No candidate or edit authorization. Report 6f5b4c2c4f94895225c877147cce1196ad93d67e6e0c2fc4766b15ca7a483298 and raw response c2e40ffc015b57705614927d21e6b86a7156172db48421885c3680d0487923c7 independently recomputed and matched. Offline review passed in 0.15 s with same failed score and digest. The original schema, rubric and evidence are unchanged.
+
+### Phase 9C — revised qualification (within 9C)
+
+Separate strategy fixed_target_code_string_v2, separate code-proposal-lab
+directory and evidence schema 2. The entire original failed report is
+verified using the original reader and pinned digest before/after the
+new request and during review. The model receives the original pricing
+and test source, not the correct result or old response. It emits exactly
+one JSON field code with the complete function. Controller fixes the
+target and accepts only exact ordered lines, optionally one terminal LF
+as framing. No rearrangement, whitespace trimming, correction, target
+from output, or copying of the known-good answer. Four checks: strict
+schema, function line, assertion grammar, exact previously validated
+postimage. No new Python execution, application, model-output execution
+or real project access. Same pinned model and budgets. New reports retain
+the original failure identity; v1 remains separately reviewable with
+Run-AiPatchProposal.ps1 -ReviewRun.
+
+With DAKZO closed and dedicated local-only Ollama running as above:
+
+~~~powershell
+git pull --ff-only
+git rev-parse HEAD
+& .\tests\repository-lab\Run-AiCodeProposal.ps1 -LocalOnlyConfirmed
+~~~
+
+Expected 127 ordinary tests passed, zero failed, 29 ignored (156 total).
+Explicit new proposal: PROPOSAL_VERIFIED and 4/4, original status
+PROPOSAL_REJECTED and 1/4, one new request, candidate ready, no application
+or editing authority. Send all output even if rejected; no automatic
+retry. Reopen the new run offline:
+
+~~~powershell
+& .\tests\repository-lab\Run-AiCodeProposal.ps1 -ReviewRun '<ai_patch_run_id>'
+~~~
+
+Seven new regular tests and two explicit owner tests. This is one
+bounded corrective qualification, not general model competence or
+production containment. If the revised model fails, preserve the result
+and reassess the model or supervised workflow rather than repeatedly
+tuning the same benchmark. Windows acceptance pending.
