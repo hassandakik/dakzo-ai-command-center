@@ -213,6 +213,7 @@ fn print(dir:&Path,r:&Report,h:&str){
 mod tests{
     use super::*;
     use super::super::tests::{Temp,fixture};
+    use crate::repository_lab::analysis::DIGEST;
     use uuid::Uuid;
     fn cfg(i:&Input)->Config{Config::new(&Uuid::new_v4().simple().to_string(),&"d".repeat(40),i)}
     fn inspection()->Value{json!({"module":"pricing","symbol":"discounted_price","main_import_line":1,"test_import_line":1,
