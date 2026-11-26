@@ -160,3 +160,11 @@ The fixed disposable repository snapshot and offline review passed on 6aac767692
 ## Phase 8B — bounded local source analysis candidate
 
 A separate test-only owner workflow passes the verified synthetic source context to the exact Phase 7 qualified Qwen3 digest via the existing fixed loopback client, with strict structured function, call-site, numeric result and instruction-boundary checks. It preserves original source evidence, rejects identity or source changes and persists separate analysis evidence with offline review. No arbitrary project paths, code execution, source modification, production app changes or provider compute stop guarantee. Expected 54 ordinary tests passed and seven ignored; explicit Windows analysis and review pending. See tests/repository-lab/README.md.
+
+### Phase 8B — owner acceptance (2026-11-26)
+
+Accepted on cc4c5ff8354b930dc4c5c77c49c5bcda87211805. The 54 ordinary tests, explicit local Qwen3 analysis (4/4, 50653 ms) and offline evidence reopening passed. Run cfb530fda7094f19b2cf9a158b6d08d9 has independently reconstructed report SHA-256 3103e15f113f618453cac06a2f3fa07cc11b27b42871635921779cc0ed81fcfd and unchanged source/evidence. See tests/repository-lab/README.md for linked hashes and scope.
+
+## Phase 8C — bounded code intelligence candidate
+
+A separate test-only inference links the passed 8B evidence and original snapshot, checking dependencies, existing test coverage, a missing ordinary test and a potential percent-range validation gap. It emits independently validated findings and deterministic informational recommendations, not generated patches. Exact model digest and limits are retained. New run-specific evidence and offline chain review preserve earlier reports. Expected 59 ordinary tests passed and nine ignored; Windows runtime acceptance pending. No general dispatch, real-project access, application UI, dependency or execution permission changes. See tests/repository-lab/README.md.

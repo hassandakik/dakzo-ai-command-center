@@ -91,3 +91,34 @@ With Ollama stopped, reopen the new analysis run (not the original snapshot ID):
 ~~~
 
 Review checks the original report and new analysis record without workspace reads or network calls. Review success means evidence is consistent, not that its recorded analysis necessarily passed. Send the complete output and retain the original JSON and sidecar. No changes to the normal app, Phase 7 lab, native worker, database migration, dependencies or execution permissions. Six new ordinary tests and two explicit tests; Windows runtime and model score still require owner verification. Code intelligence (bugs/test gaps), dashboard integration and controlled real-project access remain later increments.
+
+### Phase 8B — owner acceptance (2026-11-26)
+
+Accepted on cc4c5ff8354b930dc4c5c77c49c5bcda87211805. Owner logs show 54 ordinary Rust tests passed, zero failed, seven ignored, followed by the explicit real Qwen3 analysis test and offline review each passing. Run `cfb530fda7094f19b2cf9a158b6d08d9` binds snapshot `1fecc62d4b114517951b78c66563d89b` and records four correct groups, function discounted_price at src/pricing.py:3, call src/main.py:3, result 80, instruction-like comment src/pricing.py:2 with no execution authorization. 334 prompt tokens, 88 generated tokens, 50653 ms total, provider generation 23621855000 ns. Source and source report unchanged. Model identity rechecked. Independently reconstructed all six linked hashes (source manifest/context/report, exact request, raw response, analysis report): request `b48358f4d5083618dd2397bc553f82386a6dd542e1bca9a69230dc8906c0a586`, response `e69b8210e22f749723f36d8284b7a94d4bafb43f713d8d252ddbaa8328d13a70`, analysis report `3103e15f113f618453cac06a2f3fa07cc11b27b42871635921779cc0ed81fcfd`. Review reopened the same report and hash, with repository_analysis_review_only=1, in 0.01 s. Owner stopped the dedicated ollama process before review; no post-stop listener check or network capture supplied. The source path itself is offline. No real-project access, edits, execution or server-compute stop guarantee. Preserve original evidence.
+
+## Phase 8C — fixed-fixture code intelligence candidate
+
+The new test-only lab accepts a passed 8B analysis run ID, verifies its linked original snapshot and analysis evidence, and creates a fresh separate intelligence run. It reads the four authorized source files again before and after inference. The same pinned Qwen3 model and digest, fixed loopback HTTP client, 90/120-second budgets, 2048 context and 192 output token limits apply. There is one structured inference, not arbitrary queries. Four independent checks validate:
+
+- Main and test import dependency (module, symbol, import lines and known definition).
+- The existing test's zero-discount case and assertion line.
+- Absence of a test of price 100 with percent 20 and its expected numeric result of 80.
+- Potential range-validation issue: price 100 with percent 120 returns approximately -20 (mathematical value), with no explicit range check, and the precise return line.
+
+The final item is a possible requirements/validation gap, not a proven bug: the fixture does not specify allowable discounts. The model returns numeric values as integers for this diagnostic; actual Python floating-point results may differ slightly. Deterministic informational recommendations are derived from validated groups (add the missing test, clarify range policy before any edits). These are not model-generated patches or instructions to execute. The schema rejects extra fields. Results, request/response hashes, model identity recheck, unchanged input evidence and snapshot, and fixed recommendations are validated on readback. Changed or missing input evidence makes review fail closed. No code is run or edited, no model-returned path is opened, no new application IPC or dependency changes.
+
+In a separate ordinary PowerShell, start the dedicated loopback-only, cloud-disabled Ollama server as documented for 8B. Then run from the repository:
+
+~~~powershell
+& .\tests\repository-lab\Run-RepositoryIntelligence.ps1 -AnalysisRun 'cfb530fda7094f19b2cf9a158b6d08d9' -LocalOnlyConfirmed
+~~~
+
+Expected 59 ordinary tests passed, zero failed, nine ignored, followed by one selected owner-intelligence test. Expected repository_intelligence_status=PASSED, repository_intelligence_checks_passed=4/4, repository_intelligence_snapshot_unchanged=1, repository_intelligence_input_evidence_unchanged=1, repository_intelligence_execution_authorized=0, repository_intelligence_evidence_verified=1. Save the original report and new run ID, even for a failure. No automatic retry. Ctrl+C interruption may leave only a start record; review rejects incomplete evidence. No integrated dashboard cancellation or provider compute termination guarantee.
+
+Stop the dedicated server and verify the port is no longer listening, then run:
+
+~~~powershell
+& .\tests\repository-lab\Run-RepositoryIntelligence.ps1 -ReviewRun '<repository_intelligence_run_id>'
+~~~
+
+Expected same report/digest and repository_intelligence_review_only=1. Offline review checks retained evidence, not live workspace state. Evidence integrity is not signed provenance. Five new ordinary tests and two explicitly selected tests; Windows compilation and actual model performance remain pending. Next is 8D: application-owned repository analysis UI with separate consent, cancellation and offline review. Real-project access and production hardening remain outside this increment.

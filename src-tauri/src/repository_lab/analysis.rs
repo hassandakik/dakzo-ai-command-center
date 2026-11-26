@@ -6,6 +6,8 @@ use serde::{Deserialize,Serialize};
 use serde_json::{json,Value};
 use std::{fs,path::Path,sync::atomic::AtomicBool,time::{Duration,Instant}};
 
+mod intelligence;
+
 const MODEL:&str="qwen3:4b-instruct-2507-q4_K_M";
 const DIGEST:&str="0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0";
 const SCOPE:&str="fixed verified disposable repository analysis only";
