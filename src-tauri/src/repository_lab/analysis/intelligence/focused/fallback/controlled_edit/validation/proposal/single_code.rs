@@ -9,6 +9,8 @@ use serde::{Deserialize,Serialize};
 use serde_json::{json,Value};
 use std::{fs,path::{Path,PathBuf},sync::atomic::AtomicBool,time::{Duration,Instant}};
 
+pub(in crate::repository_lab) mod graphical;
+
 const SCOPE:&str="fixed controller-owned target and literal model-generated synthetic test";
 const STRATEGY:&str="fixed_target_code_string_v2";
 const START:&str="code-proposal-started.json";
@@ -269,10 +271,10 @@ mod tests{
     use super::super::tests::{fixture,mock_route};
     use uuid::Uuid;
     fn id()->String{Uuid::new_v4().simple().to_string()}
-    fn answer()->Value{json!({"code":"def test_twenty_percent_discount():\n    assert discounted_price(100, 20) == 80"})}
+    pub(super) fn answer()->Value{json!({"code":"def test_twenty_percent_discount():\n    assert discounted_price(100, 20) == 80"})}
     fn rejected_answer()->Value{json!({"added_lines":["    assert discounted_price(100, 20) == 80",FUNCTION],
         "target":"def test_twenty_percent_discount():\n    assert discounted_price(100, 20) == 80"})}
-    fn setup()->(PathBuf,Input,super::super::super::super::tests::Fixture){
+    pub(super) fn setup()->(PathBuf,Input,super::super::super::super::tests::Fixture){
         let(f,_dir,b)=fixture();let run=id();
         let(r,h)=super::super::capture(&f.repo.join(&run),&run,&"a".repeat(40),||Ok(b.clone()),
             |route,_,_,_,sent|mock_route(route,sent,rejected_answer())).unwrap();

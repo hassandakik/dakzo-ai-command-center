@@ -8,7 +8,7 @@ use serde::{Deserialize,Serialize};
 use std::{fs,io::{self,Read},path::{Path,PathBuf},process::{Child,Command,Stdio},
     sync::mpsc,thread,time::{Duration,Instant}};
 
-mod proposal;
+pub(in crate::repository_lab) mod proposal;
 
 const SCOPE:&str="fixed disposable price-calculator Python validation only";
 const PATCH_RUN:&str="dadccc5472bb47759c5b5893bba73dc8";
@@ -296,6 +296,11 @@ impl Drop for DirectChild{
     }
 }
 fn execute_python(path:&Path,expected:&str,workspace:&Path,payload:&Payload)->R<Observation>{
+    execute_python_cancel(path,expected,workspace,payload,&std::sync::atomic::AtomicBool::new(false))
+}
+fn execute_python_cancel(path:&Path,expected:&str,workspace:&Path,payload:&Payload,cancel:&std::sync::atomic::AtomicBool)->R<Observation>{
+    use std::sync::atomic::Ordering;
+    if cancel.load(Ordering::Acquire){return Err(rejected().into())}
     if python_hash(path)?!=expected{return Err(rejected().into())}
     let expected_payload=spec(&payload.case_id,&sources(&payload.case_id)?)?.1;
     if *payload!=expected_payload{return Err(rejected().into())}
@@ -310,17 +315,19 @@ fn execute_python(path:&Path,expected:&str,workspace:&Path,payload:&Payload)->R<
         cmd.env("SystemRoot",std::env::var_os("SystemRoot").ok_or_else(rejected)?);
     }
     let clock=Instant::now();let deadline=clock+Duration::from_millis(DEADLINE_MS);
+    if cancel.load(Ordering::Acquire){return Err(rejected().into())}
     let mut child=DirectChild(cmd.spawn()?);
     let out=read_pipe(child.0.stdout.take().ok_or_else(rejected)?);
     let err=read_pipe(child.0.stderr.take().ok_or_else(rejected)?);
     let status=loop{
+        if cancel.load(Ordering::Acquire){return Err(io::Error::new(io::ErrorKind::Interrupted,"fixed validation cancellation requested").into())}
         if Instant::now()>=deadline{return Err(io::Error::new(io::ErrorKind::TimedOut,"fixed validation direct child timed out").into())}
         if let Some(s)=child.0.try_wait()?{break s}
         thread::sleep(Duration::from_millis(20));
     };
     let stdout=out.recv_timeout(Duration::from_millis(800))??;
     let stderr=err.recv_timeout(Duration::from_millis(800))??;
-    if stdout.len() as u64>LIMIT||stderr.len() as u64>LIMIT||python_hash(path)?!=expected{return Err(rejected().into())}
+    if cancel.load(Ordering::Acquire)||stdout.len() as u64>LIMIT||stderr.len() as u64>LIMIT||python_hash(path)?!=expected{return Err(rejected().into())}
     let o=Observation{exit_code:status.code().ok_or_else(rejected)?,stdout:String::from_utf8(stdout)?,
         stderr:String::from_utf8(stderr)?,elapsed_ms:clock.elapsed().as_millis() as u64};
     if !o.valid(){return Err(rejected().into())}Ok(o)

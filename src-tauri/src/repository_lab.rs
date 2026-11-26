@@ -11,6 +11,7 @@ use uuid::Uuid;
 mod analysis;
 mod real_snapshot;
 pub(crate) use analysis::intelligence::focused::live::Lab as LiveLab;
+pub(crate) use analysis::intelligence::focused::fallback::controlled_edit::validation::proposal::single_code::graphical::Lab as PatchLab;
 
 pub(crate) fn review_view(base:&Path,run:&str)->R<crate::repository_review::View>{
     analysis::intelligence::focused::fallback::dashboard_view(base,run)

@@ -792,3 +792,80 @@ bounded corrective qualification, not general model competence or
 production containment. If the revised model fails, preserve the result
 and reassess the model or supervised workflow rather than repeatedly
 tuning the same benchmark. Windows acceptance pending.
+
+### Phase 9C — bounded AI proposal acceptance (2026-11-26)
+
+Accepted on 93e381c838829af8475b2ab407d9efe3080d0b17. Windows regression 127 passed, zero failed, 29 ignored. Revised run abbb11c73b7e464496fa4fe65b0e7522 completed one request in 23289 ms, PROPOSAL_VERIFIED 4/4, exact generated test and validated postimage; original v1 PROPOSAL_REJECTED 1/4 unchanged. Revised report f3fd333f1c58c334621e86f5f039033834212cb25e9e6f0a52e373d73d2a3012 and raw response c3f07ee4697c04ea94ed87fbe5e24d3f4eb0068e449c77565d8475423737a7d3 independently recomputed from the uploaded capture and matched. Offline review passed in 0.20 s. No model output execution, application or edit authorization. Narrow fixed test qualification, not general coding capability or production security.
+
+## Phase 9D — graphical controlled editing candidate
+
+Protocol 8, Windows debug owner-armed session only. Requires exact accepted
+9C proposal and original failed proposal, 9B validation and 9A rolled-back
+chain. Creates a new patch-dashboard-lab/<run>/patch disposable copy with
+a distinct 9A plan and backup; the GUI config digest binds the proposal,
+plan, current implementation revision, previously validated CPython exe
+hash and fixed harness hash. The controller reconstructs the AI literal
+lines and verifies the same before/after bytes and diff before using the
+existing 9A exact-byte writer. No prompt, path, executable, code, or diff
+accepted from UI. No edit to previous evidence or actual project.
+
+Each Apply/Validate/Rollback requires a new checkbox approval, exact run
+and config SHA-256, matching supervisor stop generation and appropriate
+current journal state. No automatic execution on preview. Apply and
+rollback use existing one-shot intent and evidence files; validation
+writes a separate intent bound to the applied evidence and actual
+patched payload, executes the two known tests via the same fixed CPython
+harness and captures bounded output and strict result. The status reflects
+the actual pass or failure; failure is retained and can be rolled back.
+Validation cannot repeat. Rollback may also be approved before validation.
+Review revalidates all retained bytes/evidence, without Python or Ollama.
+An incomplete operation is UNCERTAIN, with no further approvals or
+automatic recovery. Review never rearms a run.
+
+The controller runs each operation on a separate thread, with serialized
+one-operation state and stop-generation checks. Emergency stop closes
+all approvals, requests direct Python child cancellation and retains the
+main durable stop latch. If an already-started replacement or terminal
+publication completes, report its verified effect; stop is not undo.
+Cancellation of validation before publication leaves an incomplete
+intent; direct child kill is best-effort. Closing the application also
+closes session authorization; new live startup always creates a fresh
+run, never resumes one. The normal task registry remains blocked.
+This is trusted-owner development containment, not authenticated human
+presence, hardened same-user filesystem isolation, independent process-tree
+termination, network enforcement, or full crash recovery. No ACL/metadata
+restoration guarantee. No production gate closed.
+
+Ollama is not needed. Close DAKZO/dev server and use ordinary PowerShell:
+
+~~~powershell
+git pull --ff-only
+git rev-parse HEAD
+cargo test --locked --manifest-path .\src-tauri\Cargo.toml
+npm run build
+$pythonDir = "$env:LOCALAPPDATA\Python\pythoncore-3.14-64"
+$env:Path = "$pythonDir;$env:Path"
+& .\tests\repository-lab\Run-PatchDashboard.ps1 -DisposableOnlyConfirmed
+~~~
+
+Expected 135 passed, zero failed, 29 ignored (164 total). Frontend build
+passes. In Controlled editing · Phase 9D, confirm PREVIEW_READY, original
+1/4 and revised 4/4, exact two-line test diff, config digest and no
+application/validation yet. Check the Apply consent and click Apply
+approved patch; expect APPLIED_VERIFIED. Check validation consent and click
+Run fixed Python validation; expect VALIDATION_VERIFIED and both named
+tests PASS, exit 0. Check rollback consent and click Restore original
+file; expect ROLLED_BACK_VERIFIED, original manifest
+d48c080c852f5262bf49c1f6b20c85d5a56f2a35cf34309f8238feca43837a7d,
+both application and rollback hashes, historical validation still visible
+and no action controls. Capture screenshots at each stage and the printed
+run ID. Close app and dev server. Offline review:
+~~~powershell
+& .\tests\repository-lab\Run-PatchDashboard.ps1 -ReviewRun '<patch_dashboard_run_id>'
+~~~
+Expected Review only, same hashes/results, no action controls. Missing
+run review should be UNCERTAIN, no summary. Separate fresh session stop
+before Apply must close all approvals without a file change. Normal
+startup must have all six lab panels Locked. Seven new workflow regression
+tests plus one strict IPC test; no new ignored tests. Actual Windows
+compilation, GUI operation and stop acceptance pending.

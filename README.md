@@ -279,3 +279,21 @@ On 6d2d53cac63df8dae16e53d3bd01fcafa1f0b843, 120 regular tests passed, zero fail
 ### Phase 9C — revised single-code-string strategy candidate
 
 One separate fixed_target_code_string_v2 request, bound to the accepted validation chain and original rejected evidence. Controller fixes target, model emits only a literal two-line code string, and independent checks validate schema, function, assertion grammar and exact validated postimage. No original regrade, sorting or code repair. One optional terminal LF is framing only. No application or execution. Expected 127 regular tests passed, 29 ignored. Windows qualification pending; see repository-lab README. This is a correction within 9C, not another roadmap subphase.
+
+### Phase 9C — bounded AI proposal acceptance (2026-11-26)
+
+Accepted on 93e381c838829af8475b2ab407d9efe3080d0b17. Windows regression 127 passed, zero failed, 29 ignored. Revised run abbb11c73b7e464496fa4fe65b0e7522 completed one request in 23289 ms, PROPOSAL_VERIFIED 4/4, exact generated test and validated postimage; original v1 PROPOSAL_REJECTED 1/4 unchanged. Revised report f3fd333f1c58c334621e86f5f039033834212cb25e9e6f0a52e373d73d2a3012 and raw response c3f07ee4697c04ea94ed87fbe5e24d3f4eb0068e449c77565d8475423737a7d3 independently recomputed from the uploaded capture and matched. Offline review passed in 0.20 s. No model output execution, application or edit authorization. Narrow fixed test qualification, not general coding capability or production security.
+
+## Phase 9D — graphical disposable editing candidate
+
+Protocol 8 adds owner-armed Windows debug GUI preview, hash-bound separate
+Apply/Validate/Rollback approvals, asynchronous controller operations and
+read-only historical review. Binds the exact accepted 9C proposal, 9B
+validation and 9A journal to a fresh disposable plan. Runs only the
+previously validated Python test bytes using the pinned 9B interpreter.
+Emergency stop closes the session's approvals and requests direct-child
+cancellation; an already-started file replacement is not undone. No
+automatic replay, arbitrary IPC paths, model requests or real-project
+edits. Expected 135 ordinary tests passed, 29 ignored. See repository-lab
+README. Windows GUI and lifecycle acceptance pending; no release gates
+closed.

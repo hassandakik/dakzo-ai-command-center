@@ -6,7 +6,7 @@ use crate::repository_lab::{R,FILES,MAX_FILE,MAX_REPORT,FileRecord,assemble,prep
 use serde::{Deserialize,Serialize};
 use std::{fs,io,path::{Path,PathBuf}};
 
-mod validation;
+pub(in crate::repository_lab) mod validation;
 
 const SCOPE:&str="one owner-approved disposable price-calculator test patch only";
 const TARGET:&str="tests/test_pricing.py";

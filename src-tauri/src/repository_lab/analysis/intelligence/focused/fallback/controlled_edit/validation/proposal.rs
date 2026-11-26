@@ -11,7 +11,7 @@ use serde::{Deserialize,Serialize};
 use serde_json::{json,Value};
 use std::{fs,path::{Path,PathBuf},sync::atomic::AtomicBool,time::{Duration,Instant}};
 
-mod single_code;
+pub(in crate::repository_lab) mod single_code;
 
 const VALIDATION_RUN:&str="27198b3b59f74b088e1ec3e0757f61ee";
 const VALIDATION_HASH:&str="154c8ac8588c646752da60988a1379c506230e33cd338af392a746231e7fd79c";

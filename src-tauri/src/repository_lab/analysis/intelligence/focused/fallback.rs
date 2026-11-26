@@ -8,8 +8,7 @@ use super::super::{read_intelligence,read_input,Input,Report as LegacyReport,Fin
 use serde::{Deserialize,Serialize};
 use std::{collections::BTreeMap,fs,path::Path};
 
-#[cfg(test)]
-mod controlled_edit;
+pub(in crate::repository_lab) mod controlled_edit;
 
 const SCOPE:&str="fixed verified disposable repository deterministic fallback only";
 const STRATEGY:&str="checked_fixture_source_and_arithmetic_v1";

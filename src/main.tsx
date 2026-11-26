@@ -155,6 +155,54 @@ function RealSourcePanel({view,error}:{view:RealSourceView|null,error:string}){
  </section>
 }
 
+type PatchAction='apply'|'validate'|'rollback';
+type PatchValidation={status:string,syntax_ok:boolean,exit_code:number,elapsed_ms:number,tests:{name:string,passed:boolean}[],evidence_sha256:string};
+type PatchSummary={proposal_run_id:string,proposal_sha256:string,original_failed_sha256:string,prior_validation_sha256:string,
+ approval_sha256:string,plan_sha256:string,target:string,unified_diff:string,preimage_sha256:string,postimage_sha256:string,
+ current_manifest_sha256:string,apply_sha256:string|null,rollback_sha256:string|null,validation:PatchValidation|null};
+type PatchView={run_id:string,status:string,review_only:boolean,authorization_closed:boolean,can_apply:boolean,can_validate:boolean,
+ can_rollback:boolean,summary:PatchSummary|null,error:string|null};
+function PatchPanel({view,error,consent,setConsent,act,busy,stopping,connected}:{view:PatchView|null,error:string,
+ consent:PatchAction|null,setConsent:(a:PatchAction|null)=>void,act:(a:PatchAction)=>void,busy:boolean,stopping:boolean,connected:boolean}){
+ const s=view?.summary;
+ const actions:{id:PatchAction,label:string,allowed:boolean,description:string}[]=[
+  {id:'apply',label:'Apply approved patch',allowed:!!view?.can_apply,description:'I approve this exact diff in the new disposable workspace only.'},
+  {id:'validate',label:'Run fixed Python validation',allowed:!!view?.can_validate,description:'I authorize only the two known tests on the applied disposable bytes.'},
+  {id:'rollback',label:'Restore original file',allowed:!!view?.can_rollback,description:'I approve restoring the exact original bytes in this disposable workspace.'}
+ ];
+ return <section className="repository-lab patch-dashboard" aria-label="Controlled editing workflow">
+  <div className="sectionhead"><div><h2>Controlled editing · Phase 9D</h2><p>{view?view.review_only?'Historical review only':view.authorization_closed?'Authorization closed':'One owner-armed disposable AI patch':'Not enabled in this session.'}</p></div><span className="pill">{error?'Unavailable':view?.review_only?'Review only':view?.status.replaceAll('_',' ')??'Locked'}</span></div>
+  {error&&<p role="alert" className="error">{error}</p>}
+  {view&&<><p className="mono">Run: {view.run_id}</p><p role="status">Workflow status: {view.status}</p>{view.error&&<p className="error" role="alert">{view.error}</p>}</>}
+  {s&&view&&<>
+    <p>Original AI proposal rejected 1/4; revised AI proposal verified 4/4. No new inference. Actual project files remain outside this lab.</p>
+    <h3 className="mono">{s.target}</h3>
+    <pre className="patch-diff" aria-label="Verified unified diff">{s.unified_diff.split('\n').map((line,i)=><span key={i} className={line.startsWith('+')&&!line.startsWith('+++')?'patch-add':''}>{line||' '}{'\n'}</span>)}</pre>
+    <p className="mono small">Approval SHA-256: {s.approval_sha256}</p>
+    <p className="mono small">Current workspace manifest: {s.current_manifest_sha256}</p>
+    <div className="metrics">
+     <article><small>Application</small><strong>{s.apply_sha256?'Verified':'Not applied'}</strong></article>
+     <article><small>New validation</small><strong className={s.validation?.status==='VALIDATION_FAILED'?'error':''}>{s.validation?s.validation.status.replaceAll('_',' '):'Not run'}</strong></article>
+     <article><small>Rollback</small><strong>{s.rollback_sha256?'Original bytes restored':'Not rolled back'}</strong></article>
+    </div>
+    {s.validation&&<><p>Python syntax: {s.validation.syntax_ok?'PASS':'Not verified'} · Exit {s.validation.exit_code} · {s.validation.elapsed_ms} ms</p><div className="repository-table"><table><thead><tr><th>Test</th><th>Result</th></tr></thead><tbody>{s.validation.tests.map((t,i)=><tr key={i}><td className="mono">{t.name}</td><td className={t.passed?'model-pass':'error'}>{t.passed?'PASS':'FAIL'}</td></tr>)}</tbody></table></div></>}
+    {actions.filter(a=>a.allowed).map(a=><div className="patch-approval" key={a.id}>
+      <label><input type="checkbox" checked={consent===a.id} disabled={busy||stopping||!connected} onChange={e=>setConsent(e.target.checked?a.id:null)}/>{a.description}</label>
+      <button type="button" disabled={consent!==a.id||busy||stopping||!connected} onClick={()=>act(a.id)}>{a.label}</button>
+    </div>)}
+    <details><summary>Evidence chain and file hashes</summary>
+      <p className="mono small">Proposal run: {s.proposal_run_id}</p><p className="mono small">Proposal evidence: {s.proposal_sha256}</p>
+      <p className="mono small">Original rejected evidence: {s.original_failed_sha256}</p><p className="mono small">Prior validation: {s.prior_validation_sha256}</p>
+      <p className="mono small">Plan: {s.plan_sha256}</p><p className="mono small">Original file: {s.preimage_sha256}</p><p className="mono small">Proposed file: {s.postimage_sha256}</p>
+      {s.apply_sha256&&<p className="mono small">Apply evidence: {s.apply_sha256}</p>}
+      {s.validation&&<p className="mono small">Validation evidence: {s.validation.evidence_sha256}</p>}
+      {s.rollback_sha256&&<p className="mono small">Rollback evidence: {s.rollback_sha256}</p>}
+    </details>
+    <p className="small">Emergency stop closes this session's approval permissions and requests direct-child cancellation. A replacement already in progress may complete; stop does not undo it. Review retained evidence; no automatic replay. No production process-tree or network containment claim.</p>
+  </>}
+ </section>
+}
+
 function App(){
  const [tasks,setTasks]=useState<Task[]>([]),[error,setError]=useState(''),[busy,setBusy]=useState(false),[status,setStatus]=useState<Supervisor|null>(null);
  const [lab,setLab]=useState<LabResult[]>([]),[labError,setLabError]=useState('');
@@ -163,6 +211,7 @@ function App(){
  const [repository,setRepository]=useState<RepositoryView|null>(null),[repositoryError,setRepositoryError]=useState('');
  const [live,setLive]=useState<RepositoryLiveView|null>(null),[liveError,setLiveError]=useState(''),[liveConsent,setLiveConsent]=useState(false);
  const [realSource,setRealSource]=useState<RealSourceView|null>(null),[realSourceError,setRealSourceError]=useState('');
+ const [patch,setPatch]=useState<PatchView|null>(null),[patchError,setPatchError]=useState(''),[patchConsent,setPatchConsent]=useState<PatchAction|null>(null);
  const key=useRef(crypto.randomUUID()),pending=useRef(false),stopPending=useRef(false),refreshing=useRef(false),revision=useRef(0);
  async function refreshDashboard(){
   if(refreshing.current||stopPending.current||pending.current)return;
@@ -185,6 +234,10 @@ function App(){
    if(!stopPending.current&&!pending.current&&rev===revision.current){
     try{const v=await invoke<RealSourceView|null>('real_source_status');if(rev===revision.current){setRealSource(v);setRealSourceError('')}}
     catch{if(rev===revision.current){setRealSource(null);setRealSourceError('Real-source review unavailable; no confirmed findings.')}}
+   }
+   if(!stopPending.current&&!pending.current&&rev===revision.current){
+    try{const v=await invoke<PatchView|null>('patch_status');if(rev===revision.current){setPatch(v);setPatchError('')}}
+    catch{if(rev===revision.current){setPatch(null);setPatchConsent(null);setPatchError('Patch workflow unavailable; no confirmed outcome.')}}
    }
   }finally{refreshing.current=false}
  }
@@ -223,10 +276,19 @@ function App(){
   catch{if(rev===revision.current){setLiveError('Repository start rejected or uncertain. Do not retry this authorization.');setLive(old=>old?{...old,can_start:false}:old)}}
   finally{pending.current=false;setBusy(false);void refreshDashboard()}
  }
+ async function runPatch(action:PatchAction){
+  if(!patch?.summary||!status||patchConsent!==action||pending.current||stopPending.current||
+     !(action==='apply'?patch.can_apply:action==='validate'?patch.can_validate:patch.can_rollback))return;
+  pending.current=true;setBusy(true);setPatchConsent(null);setStopNotice('');setStopFailed(false);const rev=++revision.current;
+  try{const v=await invoke<PatchView>('patch_action',{request:{api_version:1,run_id:patch.run_id,approval_sha256:patch.summary.approval_sha256,generation:status.stop_generation,action}});
+    if(rev===revision.current){setPatch(v);setPatchError('')}}
+  catch{if(rev===revision.current){setPatchError('Patch action rejected or uncertain. Review retained state; do not retry an incomplete operation.');setPatch(old=>old?{...old,can_apply:false,can_validate:false,can_rollback:false}:old)}}
+  finally{pending.current=false;setBusy(false);void refreshDashboard()}
+ }
  async function stop(){
   if(stopPending.current)return;
-  stopPending.current=true;setStopping(true);setConsent(false);setModelConsent(false);setLiveConsent(false);setStopFailed(false);setStopNotice('Stop request in progress…');++revision.current;
-  setDash(old=>old?{...old,can_start:false}:old);setModel(old=>old?{...old,can_start:false}:old);setLive(old=>old?{...old,can_start:false}:old);
+  stopPending.current=true;setStopping(true);setConsent(false);setModelConsent(false);setLiveConsent(false);setPatchConsent(null);setStopFailed(false);setStopNotice('Stop request in progress…');++revision.current;
+  setDash(old=>old?{...old,can_start:false}:old);setModel(old=>old?{...old,can_start:false}:old);setLive(old=>old?{...old,can_start:false}:old);setPatch(old=>old?{...old,can_apply:false,can_validate:false,can_rollback:false}:old);
   try{setStatus(await invoke<Supervisor>('supervisor_stop'));setError('');setStopNotice('Controller acknowledged stop. Check worker termination or local inference cancellation evidence below.')}
   catch{setStatus(null);setStopFailed(true);setStopNotice('Stop confirmation unavailable. Do not assume the worker exited. General dispatch remains prohibited.')}
   finally{stopPending.current=false;setStopping(false);void refreshDashboard()}
@@ -239,7 +301,7 @@ function App(){
   <button type="button" className="stop-button" disabled={stopping} onClick={stop}>{stopping?'Stopping…':'Emergency stop'}</button>
  </div>
  <div className="main-scroll"><header><div><p className="eyebrow">DISPATCH PREREQUISITES</p><h1>Command Center</h1></div><span className="pill">General execution locked</span></header>
- <div className="notice">Normal dispatch remains locked. Only an explicitly owner-prepared debug dashboard lab can launch one fixed synthetic worker. An independently owner-prepared Phase 7 session permits only fixed synthetic local inference. An independent Phase 8D2 session permits fixed verified repository analysis only. An independent Phase 8E3 session permits historical review of approved retained committed-source evidence. No arbitrary commands, GitHub access, live project reads or editing.</div>
+ <div className="notice">Normal dispatch remains locked. Only an explicitly owner-prepared debug dashboard lab can launch one fixed synthetic worker. An independently owner-prepared Phase 7 session permits only fixed synthetic local inference. An independent Phase 8D2 session permits fixed verified repository analysis only. An independent Phase 8E3 session permits historical review of approved retained committed-source evidence. Phase 9D permits a separately owner-armed single approved disposable edit and fixed validation. No arbitrary commands, GitHub access, live project reads or live project editing.</div>
  <div className="metrics"><article><small>Controller</small><strong>{status?'Connected':'Unavailable'}</strong><small>{status?'PID '+status.controller_pid:''}</small></article><article><small>Recent persisted requests</small><strong>{tasks.length}</strong></article><article><small>General dispatch</small><strong>Locked</strong></article></div>
  <section><div className="sectionhead"><div><h2>Supervisor</h2><p>Main stop latch: {status?(status.stop_latched?'SET':'UNEXPECTED — dispatch prohibited'):'Unconfirmed'} · Generation: {status?.stop_generation??'—'}</p><p>Active leases: {status?.active_leases??'—'} · Unresolved operations: {status?.unresolved_operations??'—'}</p></div></div><p>Use the persistent Emergency stop control at the top of the window. Stop attempts native lab termination, cancels local inference transport, latches the supervisor and quarantines unresolved work. A durable latch alone is not confirmation of worker exit. Resume is not available.</p></section>
  <section className="dashboard-lab"><div className="sectionhead"><div><h2>Dashboard execution lab · 6E</h2><p>{dash?dash.review_only?'Recovery / evidence review only':'One-shot owner-prepared synthetic execution':'Not enabled in this session. Normal execution remains locked.'}</p></div><span className="pill">{dash?.review_only?'Review only':dash?.can_start?'Awaiting consent':dash?'Authorization closed':'Locked'}</span></div>
@@ -287,6 +349,7 @@ function App(){
  <RepositoryPanel view={repository} error={repositoryError}/>
  <RepositoryLivePanel view={live} error={liveError} consent={liveConsent} setConsent={setLiveConsent} start={startRepository} busy={busy} stopping={stopping} connected={!!status}/>
  <RealSourcePanel view={realSource} error={realSourceError}/>
+ <PatchPanel view={patch} error={patchError} consent={patchConsent} setConsent={setPatchConsent} act={runPatch} busy={busy} stopping={stopping} connected={!!status}/>
  <section><div className="sectionhead"><div><h2>Synthetic file count request registry</h2><p>Register a fixed-fixture task request. These requests remain blocked.</p></div><button disabled={!status||busy||stopping} onClick={submit}>{busy?'Working…':'Create request'}</button></div>{error&&<p role="alert" className="error">{error}</p>}<table><thead><tr><th>Task ID</th><th>State</th><th>Reason</th></tr></thead><tbody>{tasks.map(t=><tr key={t.id}><td>{t.id}</td><td>{t.state}</td><td>{t.blocker}</td></tr>)}</tbody></table>{tasks.length===0&&<p className="empty">No requests loaded.</p>}<button className="secondary" disabled={busy||stopping} onClick={refresh}>Refresh</button></section>
  <section><h2>Synthetic integration history</h2><p>Read-only evidence from the separate owner-run test database. These are not normal queued requests.</p>{labError&&<p className="error" role="alert">{labError}</p>}<table><thead><tr><th>Test task ID</th><th>State</th><th>File count</th><th>Evidence</th></tr></thead><tbody>{lab.map(r=><tr key={r.id}><td>{r.id}</td><td>{r.state}</td><td>{r.file_count??'—'}</td><td>{r.evidence_verified?'Verified readback':'Not verified'}</td></tr>)}</tbody></table>{lab.length===0&&!labError&&<p className="empty">No integration results yet.</p>}</section></div></main></div>
 }
