@@ -8,6 +8,8 @@ use serde::{Deserialize,Serialize};
 use serde_json::{json,Value};
 use std::{fs,path::Path,sync::atomic::AtomicBool,time::{Duration,Instant}};
 
+mod fallback;
+
 const SCOPE:&str="fixed verified disposable repository focused intelligence only";
 const STRATEGY:&str="two_focused_requests_v1";
 const RUN_SECONDS:u64=200;
