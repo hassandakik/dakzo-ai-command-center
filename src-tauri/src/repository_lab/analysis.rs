@@ -8,8 +8,8 @@ use std::{fs,path::Path,sync::atomic::AtomicBool,time::{Duration,Instant}};
 
 pub(in crate::repository_lab) mod intelligence;
 
-const MODEL:&str="qwen3:4b-instruct-2507-q4_K_M";
-const DIGEST:&str="0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0";
+pub(super) const MODEL:&str="qwen3:4b-instruct-2507-q4_K_M";
+pub(super) const DIGEST:&str="0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0";
 const SCOPE:&str="fixed verified disposable repository analysis only";
 const GENERATION_SECONDS:u64=90;
 const RUN_SECONDS:u64=120;
@@ -96,7 +96,7 @@ fn parse(raw:&str)->Option<Findings>{
     if raw.len()>2048{return None}
     serde_json::from_str(raw).ok()
 }
-fn identity(v:&Value)->bool{
+pub(super) fn identity(v:&Value)->bool{
     let Some(models)=v.get("models").and_then(Value::as_array)else{return false};
     let mut items=models.iter().filter(|m|m.get("name").and_then(Value::as_str)==Some(MODEL)||m.get("model").and_then(Value::as_str)==Some(MODEL));
     let Some(m)=items.next()else{return false};
@@ -106,7 +106,7 @@ fn identity(v:&Value)->bool{
         ["remote_host","remote_model"].iter().all(|k|m.get(*k).map(|v|v.is_null()||v.as_str()==Some("")).unwrap_or(true))&&
         m["details"]["format"]=="gguf"&&m["details"]["family"]=="qwen3"&&m["details"]["quantization_level"]=="Q4_K_M"
 }
-fn version_ok(s:&str)->bool{!s.is_empty()&&s.len()<=64&&s.bytes().all(|b|b.is_ascii_alphanumeric()||matches!(b,b'.'|b'-'|b'+'))}
+pub(super) fn version_ok(s:&str)->bool{!s.is_empty()&&s.len()<=64&&s.bytes().all(|b|b.is_ascii_alphanumeric()||matches!(b,b'.'|b'-'|b'+'))}
 
 #[derive(Clone,Debug,Serialize,Deserialize,PartialEq,Eq)]
 #[serde(deny_unknown_fields)]

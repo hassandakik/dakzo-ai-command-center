@@ -196,3 +196,11 @@ On f8a2e678f406a72c31783c7aeb2979120311cfc5, four Windows regression runs each p
 ## Phase 8E1 — committed real-source snapshot candidate
 
 An owner-confirmed launcher exports three exact committed DAKZO Rust blobs to a new local staging directory and verifies object IDs and SHA-256. The test-only scanner creates a bounded metadata and lexical line-reference index and verified evidence; offline review uses only retained copies. No model call, live-workspace access by scanner, arbitrary path, app change, execution or edit authorization. Not a Rust parser or hardened filesystem boundary. Expected 85 ordinary tests passed, 15 ignored; Windows acceptance pending. See tests/repository-lab/README.md.
+
+### Phase 8E1 — owner acceptance (2026-11-26)
+
+Accepted on ea9729e242e5b6aa4da3c627862c666a0484a395. 85 ordinary Rust tests passed, zero failed, 15 ignored; explicit capture and retained-source review passed in 0.05 s and 0.02 s. Run baf0cb0a301b47b78a52d21b026d60dd retains 3 committed DAKZO files, 16135 bytes, 290 lines and 45 lexical candidates. Independently retrieved all three exact GitHub blobs and reconstructed their SHA-256 digests and lexical indexes; manifest b1cdc8088bb6b2d36c3589142364ff72a3def13a59723fbcc847486764c0d28b and both console report reconstructions 478deb123038d8891316974e4c7a5c554c2919fbd37d901e5334fd708c84320a matched. No model call, execution or edits. This is a bounded committed-source snapshot, not arbitrary workspace access.
+
+## Phase 8E2 — real-source excerpt AI analysis candidate
+
+A separate test-only owner run uses the exact accepted real-source manifest and three bounded numbered excerpts (HTTP guards, historical evidence rejection, release-mode stub) with the pinned local Qwen3 model. Nine independently validated function/value/line checks, three hashed responses and exact request/excerpt digests; no model-based execution or edit authority. Wrong answers remain failed, no fallback regrade. Expected 90 regular tests passed, 17 ignored, then explicit real-model run and offline review. Windows compilation and model quality pending. See repository-lab README.

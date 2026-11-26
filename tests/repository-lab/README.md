@@ -335,3 +335,66 @@ require explicit owner activation. Windows runtime acceptance pending.
 Phase 8E2 will use the approved snapshot for bounded local model analysis,
 with independent source-reference verification, separate from arbitrary
 project selection or future controlled editing.
+
+### Phase 8E1 — owner acceptance (2026-11-26)
+
+Accepted on ea9729e242e5b6aa4da3c627862c666a0484a395. 85 ordinary Rust tests passed, zero failed, 15 ignored; explicit capture and retained-source review passed in 0.05 s and 0.02 s. Run baf0cb0a301b47b78a52d21b026d60dd retains 3 committed DAKZO files, 16135 bytes, 290 lines and 45 lexical candidates. Independently retrieved all three exact GitHub blobs and reconstructed their SHA-256 digests and lexical indexes; manifest b1cdc8088bb6b2d36c3589142364ff72a3def13a59723fbcc847486764c0d28b and both console report reconstructions 478deb123038d8891316974e4c7a5c554c2919fbd37d901e5334fd708c84320a matched. No model call, execution or edits. This is a bounded committed-source snapshot, not arbitrary workspace access.
+
+## Phase 8E2 — fixed real-source excerpt AI analysis candidate
+
+A new test-only workflow reads the original verified 8E1 snapshot, pins its
+exact accepted manifest, and verifies all retained staged bytes and parent
+report before selecting three fixed original-line excerpts. No arbitrary file
+paths, prompts, Git commands or model-selected reads. The selected excerpts
+are model_http.rs lines 90–109 (request endpoint and cancellation guards),
+repository_review.rs lines 37–51 (historical evidence rejection) and
+repository_live.rs lines 14–32 (release-mode start and view stub). Source
+anchors and file hashes are checked independently. The model must name the
+function and supply two exact source-grounded facts with original line
+numbers per request; nine checks total. This is a focused comprehension
+benchmark, not a Rust semantic parser, bug detector, patch generator, or
+full-project review. The expected values are derived from reviewed source
+anchors; no unrestricted improvement recommendations are generated.
+
+The same pinned Qwen3 model and fixed loopback transport are used; three
+sequential calls, each at most 90 s, overall 300 s, 2048 context tokens and
+192 output tokens per request. Each request and exact excerpt has a hash;
+each raw response, score, expected values and timing metrics are retained.
+Identity is checked before generation and after each response. Unknown or
+duplicate JSON fields, incorrect values or references, incomplete responses,
+identity changes or changed source cannot pass. All prior evidence is
+unchanged. No automatic retry. A failed model score stays FAILED; there is
+no deterministic substitution of the AI answer. Retained source and raw
+model answers may contain private code; keep original reports local, and
+share only the requested diagnostic evidence with authorized reviewers.
+The client is not a provider compute sandbox or independent network
+enforcement. This CLI run does not have a live GUI stop; interrupting it may
+leave only a start record, and offline review refuses incomplete evidence.
+
+Start the dedicated loopback-only, cloud-disabled Ollama instance using the
+previously documented environment. No new download is needed. Close DAKZO
+and its dev server. In a separate ordinary repository PowerShell:
+
+~~~powershell
+git pull --ff-only
+git rev-parse HEAD
+& .\tests\repository-lab\Run-RealSourceAnalysis.ps1 -SnapshotRun 'baf0cb0a301b47b78a52d21b026d60dd' -LocalOnlyConfirmed
+~~~
+
+Expected 90 ordinary tests passed, zero failed, 17 ignored; then one explicit
+owner analysis test. Target PASSED, 9/9 checks and 3/3 requests,
+real_source_analysis_source_unchanged=1, execution_authorized=0,
+edit_authorized=0, evidence_verified=1. Actual model performance is unknown;
+preserve failed results rather than tuning repeatedly. With Ollama stopped:
+
+~~~powershell
+& .\tests\repository-lab\Run-RealSourceAnalysis.ps1 -ReviewRun '<real_source_analysis_run_id>'
+~~~
+
+Offline review reconstructs the selected excerpts and scoring from retained
+copies and evidence, not the live workspace, and does not invoke the model.
+Review success validates evidence, not necessarily its recorded AI score.
+Five ordinary regression tests and two explicit owner tests added. Windows
+compilation and real model performance pending. No UI changes, real-project
+editing, general dispatch, arbitrary project access or production gates
+enabled. The 8D2 four-panel normal-start screenshot remains outstanding.

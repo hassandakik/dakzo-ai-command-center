@@ -4,6 +4,8 @@ use super::{R,plain,sha,hash_ok,run_ok,commit_ok,rejected,read_plain,write_new,e
 use serde::{Deserialize,Serialize};
 use std::path::{Path,PathBuf};
 
+mod review_analysis;
+
 const SCOPE:&str="owner-selected committed DAKZO source snapshot only";
 const MAX_FILE:u64=32*1024;
 const MAX_TOTAL:usize=64*1024;
