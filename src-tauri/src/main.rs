@@ -63,6 +63,8 @@ mod integration;
 mod dashboard;
 mod model_http;
 mod model_lab;
+#[cfg(test)]
+mod repository_lab;
 use controller::{Client, Request, Reply};
 use std::sync::Mutex;
 
