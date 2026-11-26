@@ -254,3 +254,20 @@ Phase 11: A security/permissions, B process/network containment, C reliability
 and recovery, D performance/usability, E independent acceptance/security
 audit, F packaging and release. No mandatory Phase 12 planned. v1.0 only
 after mandatory release gates pass; this roadmap is not a release guarantee.
+
+### Phase 9B — owner acceptance (2026-11-26)
+
+Accepted on 53461f230bd5407c00b51b9db23e1a8626f9850a. Windows regression 113 passed, zero failed, 25 ignored. Existing installed CPython 3.14.6 selected after temporarily prioritizing its real directory on PATH, no installation. Validation run 27198b3b59f74b088e1ec3e0757f61ee: baseline 1/1, patched 2/2, negative 1/2 with intended failure; exits 0/0/1, elapsed 365/194/225 ms, all syntax checks passed. Owner validation 1.83 s, offline review 0.18 s. Full evidence SHA-256 154c8ac8588c646752da60988a1379c506230e33cd338af392a746231e7fd79c and all six stdout/stderr hashes independently recomputed and matched. Accepted 9A and all staged bytes/canaries unchanged. No model, live project access, full process-tree or network containment proof. No production gates closed.
+
+## Phase 9C — actual model-generated fixed patch proposal candidate
+
+One owner-armed, test-only inference request to the pinned local Qwen3 model
+using only the original validated synthetic pricing and test source. The
+model must emit two actual test lines and the exact target. Four independent
+checks: strict schema, target, restricted test grammar, exact match to the
+previously validated 9B postimage. A correct result produces a preview of
+the model's literal lines; no correction, substitution, arbitrary code,
+application, new Python execution or edit authority. Retains raw bounded
+completed response, checks, identity and evidence; failed responses stay
+failed and are reviewable offline. Expected 120 regular tests passed, 27
+ignored. Windows live qualification pending. See repository-lab README.

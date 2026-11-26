@@ -8,6 +8,8 @@ use serde::{Deserialize,Serialize};
 use std::{fs,io::{self,Read},path::{Path,PathBuf},process::{Child,Command,Stdio},
     sync::mpsc,thread,time::{Duration,Instant}};
 
+mod proposal;
+
 const SCOPE:&str="fixed disposable price-calculator Python validation only";
 const PATCH_RUN:&str="dadccc5472bb47759c5b5893bba73dc8";
 const PATCH_PLAN:&str="0172d2c29fab06f396d3f7e5182332b9e5ddffdea3c582dfa5f620af0c8200a2";
@@ -371,12 +373,12 @@ mod tests{
     use super::super::tests::Fixture;
     use serde_json::json;
     use uuid::Uuid;
-    fn setup()->(Fixture,Parent){
+    pub(super) fn setup()->(Fixture,Parent){
         let f=Fixture::new();let(_,h)=f.preview();f.change(&h,false).unwrap();f.change(&h,true).unwrap();
         let p=parent(&f.repo,f.dir.parent().unwrap(),&f.run,&f.parent,&f.parent_hash).unwrap();(f,p)
     }
     fn id()->String{Uuid::new_v4().simple().to_string()}
-    fn mock(payload:&Payload)->Observation{
+    pub(super) fn mock(payload:&Payload)->Observation{
         let case=&payload.case_id;let o=Outcome{implementation:"cpython".into(),version:"3.12.10".into(),
             syntax_ok:true,tests:expected_tests(case)};
         Observation{exit_code:if case=="negative"{1}else{0},stdout:serde_json::to_string(&o).unwrap()+"\n",

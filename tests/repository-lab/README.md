@@ -669,3 +669,81 @@ validation, strict schema/output bounds, rollback-only parent, stale or
 interrupted fixture, rehashed forgery/changed parent, and syntax/name
 rejection. Two ignored owner tests. Windows compilation and actual
 Python execution pending. No new roadmap subphase is introduced.
+
+### Phase 9B — owner acceptance (2026-11-26)
+
+Accepted on 53461f230bd5407c00b51b9db23e1a8626f9850a. Windows regression 113 passed, zero failed, 25 ignored. Existing installed CPython 3.14.6 selected after temporarily prioritizing its real directory on PATH, no installation. Validation run 27198b3b59f74b088e1ec3e0757f61ee: baseline 1/1, patched 2/2, negative 1/2 with intended failure; exits 0/0/1, elapsed 365/194/225 ms, all syntax checks passed. Owner validation 1.83 s, offline review 0.18 s. Full evidence SHA-256 154c8ac8588c646752da60988a1379c506230e33cd338af392a746231e7fd79c and all six stdout/stderr hashes independently recomputed and matched. Accepted 9A and all staged bytes/canaries unchanged. No model, live project access, full process-tree or network containment proof. No production gates closed.
+
+## Phase 9C — actual model-generated patch candidate
+
+Owner-only Windows debug test binds the complete accepted 9B report and
+rolled-back 9A chain to one local inference request. It revalidates staged
+baseline and patched bytes; it sends only the original pricing and test
+source and a fixed instruction to add the missing test. The expected result
+80 and validated postimage are not in the model prompt. The model must
+return a strict JSON object with target and added_lines (two literal
+Python lines). No paths are opened based on model output. The independent
+validator checks exact schema, exact target tests/test_pricing.py, restricted
+two-line test grammar (one named function, one exact call with an integer
+literal), and exact resulting file bytes and SHA-256 matching the previously
+executed, successful 9B patch. Spacing between tests and terminal newline
+are deterministic append framing; the model's two lines are never rewritten.
+Wrong number, wrong path, extra code, or malformed response cannot pass.
+A successful candidate is a preview only; it is not a new execution test
+or proof of general coding competence. The narrow grammar is not a Python
+parser and no arbitrary model code is executed. A rejected candidate is
+not repaired by copying the known-good answer.
+
+Uses fixed numeric loopback HTTP, exact Qwen3 tag/digest and metadata before
+and after generation, version check, 2048 context, 256 output tokens,
+90-second generation deadline, 120-second overall request budget, 4 CPU
+threads, one generation and no retry. Strict completion and bounded metrics,
+retained raw response and SHA-256 for completed responses, create-new
+start record and report. Transport errors or malformed provider envelopes
+remain errors; incomplete starts are not replayed. On offline review the
+report, raw answer, checks, candidate/diff and parent evidence are
+revalidated without Ollama or Python. No source writes, patch application,
+new Python execution, model-output execution or general dispatch authority.
+Client request end is not server-side compute termination proof. Local
+server identity check is not authenticated transport, and this is not
+a production sandbox.
+
+Close DAKZO/dev server. Use the already installed pinned Ollama model.
+Quit any existing Ollama tray instance before starting a dedicated server
+in a separate ordinary PowerShell window:
+
+~~~powershell
+$env:OLLAMA_HOST='127.0.0.1:11434'
+$env:OLLAMA_NO_CLOUD='1'
+$env:OLLAMA_NUM_PARALLEL='1'
+$env:OLLAMA_MAX_LOADED_MODELS='1'
+$env:OLLAMA_MAX_QUEUE='1'
+ollama serve
+~~~
+
+In ordinary repository PowerShell:
+
+~~~powershell
+git pull --ff-only
+git rev-parse HEAD
+& .\tests\repository-lab\Run-AiPatchProposal.ps1 -LocalOnlyConfirmed
+~~~
+
+Expected 120 ordinary tests passed, zero failed, 27 ignored (147 total).
+Explicit owner generation: PROPOSAL_VERIFIED, checks=4/4,
+candidate_ready=1, request_sent=1, identity_rechecked=1,
+parent_unchanged=1, applied=0, edit_authorized=0, evidence_verified=1.
+Send the full output, including failures if observed. Do not retry a
+failed proposal automatically. Offline review:
+
+~~~powershell
+& .\tests\repository-lab\Run-AiPatchProposal.ps1 -ReviewRun '<ai_patch_run_id>'
+~~~
+
+Seven new ordinary tests cover exact wire sequence and model-generated
+postimage, wrong number preservation, extra code/path/schema rejection,
+identity before/after, timeout/truncation/metrics, durable review/replay/
+forgery rejection and changed parent staged bytes. Two explicit ignored
+tests. No requirement to execute or apply the candidate in 9C; 9D will
+integrate approval and the controlled edit/validation workflow. Windows
+runtime and actual AI generation pending.
