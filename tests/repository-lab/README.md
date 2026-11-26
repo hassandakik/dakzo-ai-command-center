@@ -1114,3 +1114,63 @@ transactional replacement, containment and trusted toolchain limits
 remain. No production gates closed. If revised AI fails, preserve both
 failures and reassess model or supervised hybrid approach instead of
 repeated benchmark tuning.
+
+### Phase 10B revised qualification — rejected, evidence preserved (2026-11-26)
+
+On 1a200c3fad984731aab9ce49c091816af374fd4d, Windows regression 168 passed, zero failed, 46 ignored. Run 020eca225f264868b98b862a280eaf57, PROPOSALS_REJECTED 5/6, HTTP 3/3, UUID 2/3. Two completed requests 38444/60438 ms. Formatting fixed, but UUID version-1/version-4 Boolean results remain reversed. No candidate or edits. Report f4cc1a05c4a22d21daf354a5b31222eb550cd4f09ce3854987aa1c88b3ee3d37, raw responses bbc30e2438be65027d1cf1abce96f4685fde83c590556b2db46fbd56d06b5eac and be7277eb82ad393ba452be027cb04718dc080fecc36a8cffa22db0044f32df27, baseline manifest and both excerpt hashes independently recomputed from uploaded offline review and matched. Offline review 2.13 s, 78/78 Git inventory before/after, primary tracked checkout unchanged. Both v1 2/6 and v2 5/6 remain rejected. Stop repeated same-model benchmark tuning.
+
+### Phase 10B hybrid workflow (within 10B)
+
+The 4B model failed both literal multi-file AI qualifications. Do not
+retry the benchmark or reinterpret its wrong UUID answers as success.
+The hybrid candidate uses a separate fresh multi-edit-hybrid-lab worktree
+at the same 78-file base commit. It reopens the exact accepted 10A/9E
+chain, original rejected v1 and revised rejected v2 reports via their
+existing readers, verifies their exact hashes, raw responses, unchanged
+inventories and absence of edits. V2 HTTP 3/3 assertion fragment is
+retained byte-for-byte. UUID expected values are derived independently
+from the 32-byte lowercase hexadecimal shape and the version nibble
+(index 12), cross-checked against the UUID library, not valid_run()
+itself. The controller renders exactly three deterministic assertions,
+checks exact assertion tokens and uses fixed test framing. The schema-3
+report labels each fragment's origin and records both failed AI scores.
+No model requests or model output repair. It claims hybrid candidate
+verification only, not a successful pure AI qualification.
+
+A fresh explicit hybrid approval and exact proposal SHA-256 are required.
+The shared lifecycle verifies all 78 tracked bytes, both backups and
+both historical failed reports at each operation checkpoint. Two file
+renames are not a transaction; incomplete operations block replay
+and require human recovery. Validation runs the two exact named tests
+using trusted Cargo --locked --offline, retained outputs, bounded
+direct-child waits. No network or process-tree containment proof, no
+primary checkout source edits, arbitrary commands or Git commit/push.
+The existing v1/v2 report formats, prompts and scores remain compatible.
+
+Close DAKZO and its development server. Ollama is not required.
+
+~~~powershell
+git pull --ff-only
+git rev-parse HEAD
+& .\tests\repository-lab\Run-HybridMultiFileEdit.ps1 -DetachedWorktreeConfirmed -HybridConfirmed
+~~~
+
+Expected 176 ordinary passed, zero failed, 51 ignored (227 total).
+Preview HYBRID_PROPOSALS_VERIFIED, original AI 2/6 rejected, revised AI
+5/6 rejected, two retained HTTP assertions and three deterministic UUID
+cases, two candidate files, zero new model requests and zero edits.
+Git inventory 78/78. Send complete preview before any source write.
+Separate actions after review:
+
+~~~powershell
+& .\tests\repository-lab\Run-HybridMultiFileEdit.ps1 -ApplyRun '<run>' -ApprovedPlanSha256 '<proposal SHA-256>'
+& .\tests\repository-lab\Run-HybridMultiFileEdit.ps1 -ValidateRun '<run>' -ApprovedPlanSha256 '<proposal SHA-256>'
+& .\tests\repository-lab\Run-HybridMultiFileEdit.ps1 -RollbackRun '<run>' -ApprovedPlanSha256 '<proposal SHA-256>'
+& .\tests\repository-lab\Run-HybridMultiFileEdit.ps1 -ReviewRun '<run>'
+~~~
+
+Do not execute placeholders or the entire sequence blindly. Eight new
+ordinary tests, five explicit owner tests. The 9D normal-startup visual
+check remains carried forward. Windows compilation, hybrid preview,
+real two-file application, validation, rollback and review pending.
+No production gate closed.

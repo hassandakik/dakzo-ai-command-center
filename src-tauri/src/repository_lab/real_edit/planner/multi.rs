@@ -12,6 +12,7 @@ use std::{fs,io,path::{Path,PathBuf},process::{Command,Stdio},sync::atomic::Atom
     thread,time::{Duration,Instant}};
 
 mod revised;
+mod hybrid;
 
 const PLAN_RUN:&str="6b7b02763f674211b414c3452a4e045d";
 const PLAN_HASH:&str="f62ca3d6fdc3eb3fdab179695e7fc35714e3e03b053bacbc7d9cac1de6ec8de9";
@@ -358,12 +359,26 @@ struct Intent{
     schema:u32,run_id:String,action:String,approved_proposal_sha256:String,expected_before_manifest_sha256:String,
     expected_after_manifest_sha256:String,apply_sha256:Option<String>,validation_sha256:Option<String>
 }
+// Shared lifecycle view, constructed only from a verified report.
+struct Lifecycle<'a>{
+    run:&'a str,before:&'a str,after:Option<&'a str>,mark:&'a str,patches:&'a [Patch]
+}
+impl<'a> Lifecycle<'a>{
+    fn legacy(r:&'a Report)->Self{
+        Self{run:&r.config.run_id,before:&r.before_manifest_sha256,after:r.after_manifest_sha256.as_deref(),
+            mark:&r.config.git_marker_sha256,patches:r.patches.as_deref().unwrap_or(&[])}
+    }
+}
 impl Intent{
+    #[cfg(test)]
     fn new(r:&Report,h:&str,action:&str,a:Option<String>,v:Option<String>)->R<Self>{
-        let after=r.after_manifest_sha256.as_ref().ok_or_else(rejected)?;
-        let (before,end)=match action{"apply"=>(&r.before_manifest_sha256,after),"validate"=>(after,after),"rollback"=>(after,&r.before_manifest_sha256),_=>return Err(rejected().into())};
-        Ok(Self{schema:1,run_id:r.config.run_id.clone(),action:action.into(),approved_proposal_sha256:h.into(),
-            expected_before_manifest_sha256:before.clone(),expected_after_manifest_sha256:end.clone(),apply_sha256:a,validation_sha256:v})
+        Self::bound(&Lifecycle::legacy(r),h,action,a,v)
+    }
+    fn bound(r:&Lifecycle<'_>,h:&str,action:&str,a:Option<String>,v:Option<String>)->R<Self>{
+        let after=r.after.ok_or_else(rejected)?;
+        let (before,end)=match action{"apply"=>(r.before,after),"validate"=>(after,after),"rollback"=>(after,r.before),_=>return Err(rejected().into())};
+        Ok(Self{schema:1,run_id:r.run.into(),action:action.into(),approved_proposal_sha256:h.into(),
+            expected_before_manifest_sha256:before.into(),expected_after_manifest_sha256:end.into(),apply_sha256:a,validation_sha256:v})
     }
 }
 #[derive(Clone,Debug,Serialize,Deserialize,PartialEq,Eq)]
@@ -430,47 +445,61 @@ impl Validation{
 struct State{apply:Option<String>,validation:Option<(Validation,String)>,rollback:Option<String>}
 impl State{
     fn edited(&self)->bool{self.apply.is_some()&&self.rollback.is_none()}
-    fn status<'a>(&'a self,r:&'a Report)->&'a str{
+    fn status<'a>(&'a self,r:&'a Report)->&'a str{self.status_with(&r.status)}
+    fn status_with<'a>(&'a self,initial:&'a str)->&'a str{
         if self.rollback.is_some(){"ROLLED_BACK_VERIFIED"}else if let Some((v,_))=&self.validation{&v.status}
-        else if self.apply.is_some(){"APPLIED_VERIFIED"}else{&r.status}
+        else if self.apply.is_some(){"APPLIED_VERIFIED"}else{initial}
     }
 }
 fn inspect(dir:&Path,run:&str,i:&Input)->R<(Report,String,State)>{
     let(r,h)=read_report(dir,run,i)?;
-    let p=r.patches.as_deref().unwrap_or(&[]);
-    let a=if transition_absent(dir,"apply")?{None}else{Some(read_transition(dir,Intent::new(&r,&h,"apply",None,None)?,p)?)};
+    let s=inspect_state(dir,i,&Lifecycle::legacy(&r),&h)?;
+    Ok((r,h,s))
+}
+fn inspect_state(dir:&Path,i:&Input,r:&Lifecycle<'_>,h:&str)->R<State>{
+    let p=r.patches;
+    let a=if transition_absent(dir,"apply")?{None}else{Some(read_transition(dir,Intent::bound(r,h,"apply",None,None)?,p)?)};
     let v=if absent(dir,&[VAL_START,VAL_REPORT,VAL_SIDE])?{None}else{
-        let intent=Intent::new(&r,&h,"validate",Some(a.clone().ok_or_else(rejected)?),None)?;
+        let intent=Intent::bound(r,h,"validate",Some(a.clone().ok_or_else(rejected)?),None)?;
         if read_plain(&dir.join(VAL_START),REPORT_LIMIT)?!=serde_json::to_vec_pretty(&intent)?{return Err(rejected().into())}
         let(v,vh):(Validation,String)=load(dir,VAL_REPORT,VAL_SIDE)?;
         if v!=Validation::new(intent,v.results.clone())?{return Err(rejected().into())}Some((v,vh))
     };
     let rb=if transition_absent(dir,"rollback")?{None}else{
-        Some(read_transition(dir,Intent::new(&r,&h,"rollback",Some(a.clone().ok_or_else(rejected)?),v.as_ref().map(|(_,h)|h.clone()))?,p)?)
+        Some(read_transition(dir,Intent::bound(r,h,"rollback",Some(a.clone().ok_or_else(rejected)?),v.as_ref().map(|(_,h)|h.clone()))?,p)?)
     };
     let state=State{apply:a,validation:v,rollback:rb};
     let records=if state.edited(){after(&i.binding.baseline,p)}else{i.binding.baseline.clone()};
-    scan(dir,&records,&r.config.git_marker_sha256)?;
-    Ok((r,h,state))
+    scan(dir,&records,r.mark)?;
+    Ok(state)
 }
 fn operate<G,F>(dir:&Path,run:&str,commit:&str,approval:&str,action:&str,mut gate:G,mut execute:F)->R<(Report,String,State)>
 where G:FnMut()->R<Input>,F:FnMut(Target,&Path)->R<Observation>{
     let i=gate()?;let(r,h,s)=inspect(dir,run,&i)?;
     if r.status!="PROPOSALS_VERIFIED"||h!=approval||r.config.implementation_commit!=commit{return Err(rejected().into())}
-    let p=r.patches.as_ref().ok_or_else(rejected)?;
+    if r.patches.is_none(){return Err(rejected().into())}
+    operate_state(dir,&i,&Lifecycle::legacy(&r),&h,&s,action,&mut gate,&mut execute)?;
+    inspect(dir,run,&i)
+}
+fn operate_state<G,F>(dir:&Path,i:&Input,r:&Lifecycle<'_>,h:&str,s:&State,action:&str,mut gate:G,mut execute:F)->R<()>
+where G:FnMut()->R<Input>,F:FnMut(Target,&Path)->R<Observation>{
+    let p=r.patches;
+    if p.len()!=2||p.iter().zip(Target::all()).any(|(p,t)|p.target!=t||p.path!=t.path()||p.test!=t.test()){
+        return Err(rejected().into())
+    }
     let permitted=match action{"apply"=>s.apply.is_none(),"validate"=>s.edited()&&s.validation.is_none(),"rollback"=>s.edited(),_=>false};
     if !permitted{return Err(rejected().into())}
-    let intent=Intent::new(&r,&h,action,s.apply.clone(),s.validation.as_ref().map(|(_,h)|h.clone()))?;
-    let edited=after(&i.binding.baseline,p);let mark=&r.config.git_marker_sha256;
+    let intent=Intent::bound(r,h,action,s.apply.clone(),s.validation.as_ref().map(|(_,h)|h.clone()))?;
+    let edited=after(&i.binding.baseline,p);let mark=r.mark;
     if action=="validate"{
         write_new(&dir.join(VAL_START),&serde_json::to_vec_pretty(&intent)?)?;
         let mut results=Vec::new();
         for t in Target::all(){
-            if gate()?!=i{return Err(rejected().into())}scan(dir,&edited,mark)?;backups(dir,&i)?;
+            if gate()?!=*i{return Err(rejected().into())}scan(dir,&edited,mark)?;backups(dir,i)?;
             let o=execute(t,&dir.join("w"))?;
-            scan(dir,&edited,mark)?;backups(dir,&i)?;results.push(TestResult::new(t,o)?);
+            scan(dir,&edited,mark)?;backups(dir,i)?;results.push(TestResult::new(t,o)?);
         }
-        if gate()?!=i{return Err(rejected().into())}
+        if gate()?!=*i{return Err(rejected().into())}
         save(dir,VAL_REPORT,VAL_SIDE,&Validation::new(intent,results)?)?;
     }else{
         let rollback=action=="rollback";let(start,report,side)=names(action);
@@ -478,7 +507,7 @@ where G:FnMut()->R<Input>,F:FnMut(Target,&Path)->R<Observation>{
         let mut replacements=Vec::new();
         for t in Target::all(){
             let bytes=if rollback{i.originals[t.idx()].as_bytes().to_vec()}else{
-                let a=Answer{code:p[t.idx()].model_code.clone()};let(rebuilt,b)=render(t,&i,&a)?;
+                let a=Answer{code:p[t.idx()].model_code.clone()};let(rebuilt,b)=render(t,i,&a)?;
                 if rebuilt!=p[t.idx()]{return Err(rejected().into())}b
             };
             write_new(&dir.join(t.temp(rollback)),&bytes)?;replacements.push(bytes);
@@ -489,7 +518,7 @@ where G:FnMut()->R<Input>,F:FnMut(Target,&Path)->R<Observation>{
         // transactional pair. An interrupted prefix leaves the intent
         // incomplete and all further actions fail closed.
         for t in Target::all(){
-            if gate()?!=i{return Err(rejected().into())}scan(dir,&current,mark)?;backups(dir,&i)?;
+            if gate()?!=*i{return Err(rejected().into())}scan(dir,&current,mark)?;backups(dir,i)?;
             let tmp=dir.join(t.temp(rollback));let bytes=&replacements[t.idx()];
             if read_plain(&tmp,LIMIT)?.as_slice()!=bytes.as_slice(){return Err(rejected().into())}
             fs::rename(tmp,dir.join("w").join(t.path()))?;
@@ -497,10 +526,10 @@ where G:FnMut()->R<Input>,F:FnMut(Target,&Path)->R<Observation>{
             *current.iter_mut().find(|x|x.path==t.path()).ok_or_else(rejected)?=next.clone();
             scan(dir,&current,mark)?;
         }
-        if &current!=final_records||gate()?!=i{return Err(rejected().into())}
-        backups(dir,&i)?;save(dir,report,side,&Transition::new(intent,p))?;
+        if &current!=final_records||gate()?!=*i{return Err(rejected().into())}
+        backups(dir,i)?;save(dir,report,side,&Transition::new(intent,p))?;
     }
-    inspect(dir,run,&i)
+    Ok(())
 }
 fn execute_cargo(t:Target,cargo:&Path,root:&Path,cache:&Path)->R<Observation>{
     if !cargo.is_absolute()||!cargo.file_name().and_then(|n|n.to_str()).is_some_and(|n|n.eq_ignore_ascii_case("cargo.exe")){
@@ -527,7 +556,9 @@ fn execute_cargo(t:Target,cargo:&Path,root:&Path,cache:&Path)->R<Observation>{
     if !o.valid(){return Err(rejected().into())}Ok(o)
 }
 fn owner_paths(mode:&str,v2:bool)->R<(PathBuf,PathBuf,String)>{
-    let prefix=if v2{"DAKZO_MULTI_V2_"}else{"DAKZO_MULTI_"};
+    owner_paths_for(mode,if v2{"DAKZO_MULTI_V2_"}else{"DAKZO_MULTI_"},if v2{"multi-edit-v2-lab"}else{"multi-edit-lab"})
+}
+fn owner_paths_for(mode:&str,prefix:&str,lab:&str)->R<(PathBuf,PathBuf,String)>{
     if !cfg!(all(windows,debug_assertions))||std::env::var(format!("{prefix}MODE"))?!=mode{return Err(rejected().into())}
     for(k,_)in std::env::vars_os(){
         let k=k.to_string_lossy().to_ascii_uppercase();
@@ -541,7 +572,7 @@ fn owner_paths(mode:&str,v2:bool)->R<(PathBuf,PathBuf,String)>{
     let run=std::env::var(format!("{prefix}RUN"))?;if !run_ok(&run){return Err(rejected().into())}
     let local=PathBuf::from(std::env::var_os("LOCALAPPDATA").ok_or_else(rejected)?);
     if !local.is_absolute(){return Err(rejected().into())}
-    let app=local.join("com.dakzo.foundationpreview");let base=app.join(if v2{"multi-edit-v2-lab"}else{"multi-edit-lab"});
+    let app=local.join("com.dakzo.foundationpreview");let base=app.join(lab);
     plain(&local,true)?;plain(&app,true)?;plain(&base,true)?;let dir=base.join(&run);plain(&dir,true)?;
     Ok((app,dir,run))
 }

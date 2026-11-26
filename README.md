@@ -358,3 +358,20 @@ existing two-file lifecycle; v1 configuration/report bytes and scoring
 unchanged. Expected 168 ordinary passed, 46 ignored. One bounded
 corrective qualification; if unsuccessful, reassess model suitability.
 Windows qualification pending.
+
+### Phase 10B revised qualification — rejected, evidence preserved (2026-11-26)
+
+On 1a200c3fad984731aab9ce49c091816af374fd4d, Windows regression 168 passed, zero failed, 46 ignored. Run 020eca225f264868b98b862a280eaf57, PROPOSALS_REJECTED 5/6, HTTP 3/3, UUID 2/3. Two completed requests 38444/60438 ms. Formatting fixed, but UUID version-1/version-4 Boolean results remain reversed. No candidate or edits. Report f4cc1a05c4a22d21daf354a5b31222eb550cd4f09ce3854987aa1c88b3ee3d37, raw responses bbc30e2438be65027d1cf1abce96f4685fde83c590556b2db46fbd56d06b5eac and be7277eb82ad393ba452be027cb04718dc080fecc36a8cffa22db0044f32df27, baseline manifest and both excerpt hashes independently recomputed from uploaded offline review and matched. Offline review 2.13 s, 78/78 Git inventory before/after, primary tracked checkout unchanged. Both v1 2/6 and v2 5/6 remain rejected. Stop repeated same-model benchmark tuning.
+
+### Phase 10B hybrid candidate — no new AI qualification
+
+Separate schema-3 evidence, reopens both rejected reports and original
+worktrees. Retains only the independently verified v2 HTTP assertion
+code, computes the three UUID expected outcomes from compact ASCII
+shape and version nibble, cross-checks the UUID parser, and validates
+exact expected assertion tokens. Explicit per-fragment provenance,
+no regrade, no new model requests. Separate fresh detached worktree,
+same hash-approved apply/validate/rollback engine, no primary source
+edits or Git commit/push. Expected 176 ordinary passed, 51 ignored.
+Windows qualification pending; general AI multi-file competency remains
+failed, not passed. See repository-lab README.
