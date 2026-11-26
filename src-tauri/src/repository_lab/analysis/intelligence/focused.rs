@@ -9,6 +9,7 @@ use serde_json::{json,Value};
 use std::{fs,path::Path,sync::atomic::AtomicBool,time::{Duration,Instant}};
 
 pub(in crate::repository_lab) mod fallback;
+pub(in crate::repository_lab) mod live;
 
 const SCOPE:&str="fixed verified disposable repository focused intelligence only";
 const STRATEGY:&str="two_focused_requests_v1";
@@ -103,7 +104,7 @@ fn combine(parts:&[Part])->Option<Findings>{
         existing_percent:a.existing_percent,assertion_line:a.assertion_line,has_twenty_test:a.has_twenty_test,
         twenty_expected:b.twenty_expected,risk_result:b.risk_result,return_line:b.return_line,percent_validated:b.percent_validated})
 }
-#[derive(Debug,Serialize,Deserialize,PartialEq,Eq)]
+#[derive(Clone,Debug,Serialize,Deserialize,PartialEq,Eq)]
 #[serde(deny_unknown_fields)]
 struct Report{
     schema:u32,scope:String,config:Config,status:String,error:Option<String>,
@@ -159,21 +160,25 @@ impl Report{
         }
     }
 }
-fn evaluate<F>(c:&Config,i:&Input,mut request:F)->Report
+fn evaluate<F>(c:&Config,i:&Input,request:F)->Report
 where F:FnMut(Route,Option<&Value>,&AtomicBool,Instant,Option<&dyn Fn()>)->Result<Value,Fault>{
-    let clock=Instant::now();let deadline=clock+Duration::from_secs(RUN_SECONDS);let cancel=AtomicBool::new(false);
+    evaluate_with(c,i,&AtomicBool::new(false),request,|stage|println!("repository_focused_request_sent={stage:?}"))
+}
+fn evaluate_with<F,N>(c:&Config,i:&Input,cancel:&AtomicBool,mut request:F,notify:N)->Report
+where F:FnMut(Route,Option<&Value>,&AtomicBool,Instant,Option<&dyn Fn()>)->Result<Value,Fault>,N:Fn(Stage){
+    let clock=Instant::now();let deadline=clock+Duration::from_secs(RUN_SECONDS);
     let mut r=Report::new(c);
     let result=(||->Result<(),&'static str>{
-        let v=request(Route::Version,None,&cancel,cap(deadline,3),None).map_err(Fault::code)?;
+        let v=request(Route::Version,None,cancel,cap(deadline,3),None).map_err(Fault::code)?;
         r.server_version=Some(v.get("version").and_then(Value::as_str).filter(|s|version_ok(s)).ok_or("VERSION_REJECTED")?.into());
-        let tags=request(Route::Tags,None,&cancel,cap(deadline,3),None).map_err(Fault::code)?;
+        let tags=request(Route::Tags,None,cancel,cap(deadline,3),None).map_err(Fault::code)?;
         if !identity(&tags){return Err("MODEL_IDENTITY_REJECTED")}
         for stage in STAGES{
             let body=payload(&i.source,stage);
-            let sent=||println!("repository_focused_request_sent={stage:?}");
-            let v=request(Route::Generate,Some(&body),&cancel,cap(deadline,GENERATION_SECONDS),Some(&sent)).map_err(Fault::code)?;
+            let sent=||notify(stage);
+            let v=request(Route::Generate,Some(&body),cancel,cap(deadline,GENERATION_SECONDS),Some(&sent)).map_err(Fault::code)?;
             r.parts.push(Part::from_value(v,&i.source,stage)?);
-            let tags=request(Route::Tags,None,&cancel,cap(deadline,3),None).map_err(Fault::code)?;
+            let tags=request(Route::Tags,None,cancel,cap(deadline,3),None).map_err(Fault::code)?;
             if !identity(&tags){return Err("MODEL_IDENTITY_CHANGED")}
         }
         r.model_identity_rechecked=true;Ok(())

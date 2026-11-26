@@ -24,7 +24,7 @@ function RepositoryPanel({view,error}:{view:RepositoryView|null,error:string}){
  const s=view?.summary;
  const result=(passed:boolean)=><span className={passed?'model-pass':'error'}>{passed?'PASS':'FAIL'}</span>;
  return <section className="repository-lab">
-  <div className="sectionhead"><div><h2>Repository analysis · Phase 8D1</h2><p>{view?'Historical evidence review · verified at session open':'No owner-selected repository review in this session.'}</p></div><span className="pill">{view?'Review only':'Locked'}</span></div>
+  <div className="sectionhead"><div><h2>Repository analysis · Phase 8D1</h2><p>{view?view.summary?'Historical evidence review · verified at session open':'Historical evidence review · evidence unavailable or rejected':'No owner-selected repository review in this session.'}</p></div><span className="pill">{view?'Review only':'Locked'}</span></div>
   {error&&<p className="error" role="alert">{error}</p>}
   {view&&<><p className="mono">Run: {view.run_id}</p>
    <p>Status: <b className={s?'model-pass':'error'}>{view.status}</b></p>
@@ -64,6 +64,41 @@ function RepositoryPanel({view,error}:{view:RepositoryView|null,error:string}){
  </section>
 }
 
+type RepositoryLiveView={run_id:string,source_run_id:string,prior_run_id:string,model:string,model_digest:string,
+ review_only:boolean,can_start:boolean,status:string,phase:string,requests_sent:number,total_requests:number,
+ elapsed_ms:number,run_seconds:number,request_seconds:number,context_tokens:number,output_tokens:number,
+ ai_status:string|null,ai_checks:number|null,deterministic_checks:number|null,risk_result:number|null,recommendations:string[],
+ cancellation_requested:boolean,cancelled_in_flight:boolean,client_request_ended:boolean,provider_compute_stopped_verified:boolean,
+ source_snapshot_unchanged:boolean|null,evidence_sha256:string|null,evidence_verified:boolean,error:string|null};
+function RepositoryLivePanel({view,error,consent,setConsent,start,busy,stopping,connected}:{view:RepositoryLiveView|null,error:string,consent:boolean,setConsent:(v:boolean)=>void,start:()=>void,busy:boolean,stopping:boolean,connected:boolean}){
+ return <section className="repository-lab">
+  <div className="sectionhead"><div><h2>Live repository analysis · Phase 8D2</h2><p>{view?view.review_only?'Retained live-run evidence review; no new inference':'One-shot fixed disposable repository; local Ollama only':'Not enabled in this session.'}</p></div><span className="pill">{view?view.review_only?'Review only':view.status:'Locked'}</span></div>
+  {error&&<p role="alert" className="error">{error}</p>}
+  {view&&<>
+   <p className="mono">Run: {view.run_id}</p><p className="mono">Authorized source run: {view.source_run_id}</p>
+   <p>{view.model} · 127.0.0.1:11434</p><p className="mono small">Model digest: {view.model_digest}</p>
+   <p className="small">Fixed client budget: {view.request_seconds} s/request · {view.run_seconds} s overall · {view.context_tokens} context tokens · {view.output_tokens} output tokens/request.</p>
+   <div className="metrics">
+    <article><small>State</small><strong>{view.status}</strong><small>{view.phase.replaceAll('_',' ')}</small></article>
+    <article><small>Requests sent</small><strong>{view.requests_sent}/{view.total_requests}</strong><small>Elapsed: {(view.elapsed_ms/1000).toFixed(1)} s</small></article>
+    <article><small>Evidence</small><strong>{view.evidence_verified?'Verified readback':'Not verified'}</strong><small>General dispatch locked</small></article>
+   </div>
+   {view.can_start&&<div className="consent"><label><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> I authorize one fixed analysis of this verified synthetic snapshot only.</label><button disabled={!consent||busy||stopping||!connected} onClick={start}>Start repository analysis</button></div>}
+   {view.status==='RUNNING'&&<p role="status">Use Emergency stop at any time. For the in-flight cancellation test, click it as soon as INSPECTION REQUEST SENT appears.</p>}
+   {view.ai_checks!==null&&view.deterministic_checks!==null&&<><div className="metrics">
+    <article><small>AI analysis · {view.ai_status}</small><strong className={view.ai_status==='PASSED'?'model-pass':'error'}>{view.ai_checks}/4</strong></article>
+    <article><small>Independent deterministic analysis</small><strong className="model-pass">{view.deterministic_checks}/4</strong></article>
+    <article><small>Mathematical 120% discount result</small><strong>{view.risk_result}</strong></article>
+   </div><h3>Verified recommendations — informational only</h3><ul>{view.recommendations.map(r=><li key={r}>{r}</li>)}</ul></>}
+   {view.error&&<p className={view.status==='CANCELLED'?'small':'error'} role="status">{view.error}</p>}
+   <p>Cancellation requested: {view.cancellation_requested?'Yes':'No'} · Cancelled while awaiting generation: {view.cancelled_in_flight?'Yes':'No'} · Client request ended: {view.client_request_ended?'Yes':'Not confirmed'}</p>
+   <p>Source snapshot unchanged: {view.source_snapshot_unchanged===null?'Not yet verified':view.source_snapshot_unchanged?'Yes':'No'} · Server compute stopped: <b>Not independently verified</b>.</p>
+   {view.evidence_sha256&&<p className="mono">SHA-256: {view.evidence_sha256}</p>}
+   <p className="small">Cancelled or incomplete runs do not publish deterministic findings. No replay, source execution, edits, arbitrary paths, or production authorization.</p>
+  </>}
+ </section>
+}
+
 const mib=(bytes:number)=>Math.round(bytes/1048576).toLocaleString()+' MiB';
 function App(){
  const [tasks,setTasks]=useState<Task[]>([]),[error,setError]=useState(''),[busy,setBusy]=useState(false),[status,setStatus]=useState<Supervisor|null>(null);
@@ -71,6 +106,7 @@ function App(){
  const [dash,setDash]=useState<Dashboard|null>(null),[dashError,setDashError]=useState(''),[consent,setConsent]=useState(false),[stopping,setStopping]=useState(false),[stopNotice,setStopNotice]=useState(''),[stopFailed,setStopFailed]=useState(false);
  const [model,setModel]=useState<ModelView|null>(null),[modelError,setModelError]=useState(''),[modelConsent,setModelConsent]=useState(false);
  const [repository,setRepository]=useState<RepositoryView|null>(null),[repositoryError,setRepositoryError]=useState('');
+ const [live,setLive]=useState<RepositoryLiveView|null>(null),[liveError,setLiveError]=useState(''),[liveConsent,setLiveConsent]=useState(false);
  const key=useRef(crypto.randomUUID()),pending=useRef(false),stopPending=useRef(false),refreshing=useRef(false),revision=useRef(0);
  async function refreshDashboard(){
   if(refreshing.current||stopPending.current||pending.current)return;
@@ -85,6 +121,10 @@ function App(){
    if(!stopPending.current&&!pending.current&&rev===revision.current){
     try{const v=await invoke<RepositoryView|null>('repository_status');if(rev===revision.current){setRepository(v);setRepositoryError('')}}
     catch{if(rev===revision.current){setRepository(null);setRepositoryError('Repository evidence view unavailable; no confirmed findings.')}}
+   }
+   if(!stopPending.current&&!pending.current&&rev===revision.current){
+    try{const v=await invoke<RepositoryLiveView|null>('repository_live_status');if(rev===revision.current){setLive(v);setLiveError('')}}
+    catch{if(rev===revision.current){setLive(null);setLiveError('Live repository status unavailable; outcome uncertain.')}}
    }
   }finally{refreshing.current=false}
  }
@@ -116,23 +156,30 @@ function App(){
   catch{if(rev===revision.current){setModelError('Inference start rejected or uncertain. Do not retry this run.');setModel(old=>old?{...old,can_start:false}:old)}}
   finally{pending.current=false;setBusy(false);void refreshDashboard()}
  }
+ async function startRepository(){
+  if(!live?.can_start||!liveConsent||!status||pending.current||stopPending.current)return;
+  pending.current=true;setBusy(true);setLiveConsent(false);setStopNotice('');setStopFailed(false);const rev=++revision.current;
+  try{const v=await invoke<RepositoryLiveView>('repository_live_start',{request:{api_version:1,run_id:live.run_id,generation:status.stop_generation}});if(rev===revision.current){setLive(v);setLiveError('')}}
+  catch{if(rev===revision.current){setLiveError('Repository start rejected or uncertain. Do not retry this authorization.');setLive(old=>old?{...old,can_start:false}:old)}}
+  finally{pending.current=false;setBusy(false);void refreshDashboard()}
+ }
  async function stop(){
   if(stopPending.current)return;
-  stopPending.current=true;setStopping(true);setConsent(false);setModelConsent(false);setStopFailed(false);setStopNotice('Stop request in progress…');++revision.current;
-  setDash(old=>old?{...old,can_start:false}:old);setModel(old=>old?{...old,can_start:false}:old);
+  stopPending.current=true;setStopping(true);setConsent(false);setModelConsent(false);setLiveConsent(false);setStopFailed(false);setStopNotice('Stop request in progress…');++revision.current;
+  setDash(old=>old?{...old,can_start:false}:old);setModel(old=>old?{...old,can_start:false}:old);setLive(old=>old?{...old,can_start:false}:old);
   try{setStatus(await invoke<Supervisor>('supervisor_stop'));setError('');setStopNotice('Controller acknowledged stop. Check worker termination or local inference cancellation evidence below.')}
   catch{setStatus(null);setStopFailed(true);setStopNotice('Stop confirmation unavailable. Do not assume the worker exited. General dispatch remains prohibited.')}
   finally{stopPending.current=false;setStopping(false);void refreshDashboard()}
  }
  return <div className="layout"><aside><div className="brand">DAKZO<span>AI COMMAND CENTER</span></div><div className="nav">Overview</div><div className="nav muted">Synthetic tasks</div><footer>v0.1 · dispatch prerequisites</footer></aside><main>
  <div className="safety-bar" aria-label="Emergency stop controls">
-  <div className="safety-info"><div className="safety-heading">Safety controls <span className="safety-label" aria-live="polite">{dash?.stop_confirmed?'UI STOP CONFIRMED':dash?.worker_state==='LIVE_OBSERVED'?'LIVE OBSERVED':dash?.worker_state==='STARTING'?'STARTING':dash?.termination_confirmed?'EXIT CONFIRMED':model?.status==='CANCELLING'?'INFERENCE CANCELLING':model?.status==='RUNNING'?(model.phase==='INFERENCE_REQUEST_SENT'?'INFERENCE REQUEST SENT':'INFERENCE RUNNING'):model?.status==='CANCELLED'?'CLIENT REQUEST ENDED':'General dispatch locked'}</span></div>
+  <div className="safety-info"><div className="safety-heading">Safety controls <span className="safety-label" aria-live="polite">{dash?.stop_confirmed?'UI STOP CONFIRMED':dash?.worker_state==='LIVE_OBSERVED'?'LIVE OBSERVED':dash?.worker_state==='STARTING'?'STARTING':dash?.termination_confirmed?'EXIT CONFIRMED':live?.status==='CANCELLING'?'REPOSITORY CANCELLING':live?.status==='RUNNING'?live.phase.replaceAll('_',' '):live?.status==='CANCELLED'?'REPOSITORY CLIENT REQUEST ENDED':model?.status==='CANCELLING'?'INFERENCE CANCELLING':model?.status==='RUNNING'?(model.phase==='INFERENCE_REQUEST_SENT'?'INFERENCE REQUEST SENT':'INFERENCE RUNNING'):model?.status==='CANCELLED'?'CLIENT REQUEST ENDED':'General dispatch locked'}</span></div>
    <div className={stopFailed?'safety-message error':'safety-message'} role={stopFailed?'alert':'status'}>{stopNotice||(dash?.mode==='hold'&&!dash.review_only?'When LIVE OBSERVED appears, click Emergency stop here.':'Available while viewing any dashboard section.')}</div>
   </div>
   <button type="button" className="stop-button" disabled={stopping} onClick={stop}>{stopping?'Stopping…':'Emergency stop'}</button>
  </div>
- <header><div><p className="eyebrow">DISPATCH PREREQUISITES</p><h1>Command Center</h1></div><span className="pill">General execution locked</span></header>
- <div className="notice">Normal dispatch remains locked. Only an explicitly owner-prepared debug dashboard lab can launch one fixed synthetic worker. An independently owner-prepared Phase 7 session permits only fixed synthetic local inference. No arbitrary commands, GitHub access or real project files.</div>
+ <div className="main-scroll"><header><div><p className="eyebrow">DISPATCH PREREQUISITES</p><h1>Command Center</h1></div><span className="pill">General execution locked</span></header>
+ <div className="notice">Normal dispatch remains locked. Only an explicitly owner-prepared debug dashboard lab can launch one fixed synthetic worker. An independently owner-prepared Phase 7 session permits only fixed synthetic local inference. An independent Phase 8D2 session permits fixed verified repository analysis only. No arbitrary commands, GitHub access or real project files.</div>
  <div className="metrics"><article><small>Controller</small><strong>{status?'Connected':'Unavailable'}</strong><small>{status?'PID '+status.controller_pid:''}</small></article><article><small>Recent persisted requests</small><strong>{tasks.length}</strong></article><article><small>General dispatch</small><strong>Locked</strong></article></div>
  <section><div className="sectionhead"><div><h2>Supervisor</h2><p>Main stop latch: {status?(status.stop_latched?'SET':'UNEXPECTED — dispatch prohibited'):'Unconfirmed'} · Generation: {status?.stop_generation??'—'}</p><p>Active leases: {status?.active_leases??'—'} · Unresolved operations: {status?.unresolved_operations??'—'}</p></div></div><p>Use the persistent Emergency stop control at the top of the window. Stop attempts native lab termination, cancels local inference transport, latches the supervisor and quarantines unresolved work. A durable latch alone is not confirmation of worker exit. Resume is not available.</p></section>
  <section className="dashboard-lab"><div className="sectionhead"><div><h2>Dashboard execution lab · 6E</h2><p>{dash?dash.review_only?'Recovery / evidence review only':'One-shot owner-prepared synthetic execution':'Not enabled in this session. Normal execution remains locked.'}</p></div><span className="pill">{dash?.review_only?'Review only':dash?.can_start?'Awaiting consent':dash?'Authorization closed':'Locked'}</span></div>
@@ -178,7 +225,8 @@ function App(){
  </>}
  </section>
  <RepositoryPanel view={repository} error={repositoryError}/>
+ <RepositoryLivePanel view={live} error={liveError} consent={liveConsent} setConsent={setLiveConsent} start={startRepository} busy={busy} stopping={stopping} connected={!!status}/>
  <section><div className="sectionhead"><div><h2>Synthetic file count request registry</h2><p>Register a fixed-fixture task request. These requests remain blocked.</p></div><button disabled={!status||busy||stopping} onClick={submit}>{busy?'Working…':'Create request'}</button></div>{error&&<p role="alert" className="error">{error}</p>}<table><thead><tr><th>Task ID</th><th>State</th><th>Reason</th></tr></thead><tbody>{tasks.map(t=><tr key={t.id}><td>{t.id}</td><td>{t.state}</td><td>{t.blocker}</td></tr>)}</tbody></table>{tasks.length===0&&<p className="empty">No requests loaded.</p>}<button className="secondary" disabled={busy||stopping} onClick={refresh}>Refresh</button></section>
- <section><h2>Synthetic integration history</h2><p>Read-only evidence from the separate owner-run test database. These are not normal queued requests.</p>{labError&&<p className="error" role="alert">{labError}</p>}<table><thead><tr><th>Test task ID</th><th>State</th><th>File count</th><th>Evidence</th></tr></thead><tbody>{lab.map(r=><tr key={r.id}><td>{r.id}</td><td>{r.state}</td><td>{r.file_count??'—'}</td><td>{r.evidence_verified?'Verified readback':'Not verified'}</td></tr>)}</tbody></table>{lab.length===0&&!labError&&<p className="empty">No integration results yet.</p>}</section></main></div>
+ <section><h2>Synthetic integration history</h2><p>Read-only evidence from the separate owner-run test database. These are not normal queued requests.</p>{labError&&<p className="error" role="alert">{labError}</p>}<table><thead><tr><th>Test task ID</th><th>State</th><th>File count</th><th>Evidence</th></tr></thead><tbody>{lab.map(r=><tr key={r.id}><td>{r.id}</td><td>{r.state}</td><td>{r.file_count??'—'}</td><td>{r.evidence_verified?'Verified readback':'Not verified'}</td></tr>)}</tbody></table>{lab.length===0&&!labError&&<p className="empty">No integration results yet.</p>}</section></div></main></div>
 }
 createRoot(document.getElementById('root')!).render(<App/>);

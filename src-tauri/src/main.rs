@@ -64,6 +64,7 @@ mod dashboard;
 mod model_http;
 mod model_lab;
 mod repository_review;
+mod repository_live;
 #[cfg(any(test,all(windows,debug_assertions)))]
 #[cfg_attr(not(test),allow(dead_code,unused_imports))]
 mod repository_lab;
@@ -155,6 +156,21 @@ fn repository_status(state:tauri::State<'_,Controller>)->Result<Option<repositor
         Reply::Repository{view}=>Ok(view),_=>Err(error())
     }
 }
+#[tauri::command]
+fn repository_live_status(state:tauri::State<'_,Controller>)->Result<Option<repository_live::View>,Error>{
+    let mut client=state.0.lock().map_err(|_|error())?;
+    match client.call(Request::RepositoryLiveStatus{}).map_err(|_|error())?{
+        Reply::RepositoryLive{view}=>Ok(view),_=>Err(error())
+    }
+}
+#[tauri::command]
+fn repository_live_start(state:tauri::State<'_,Controller>,request:ModelRequest)->Result<repository_live::View,Error>{
+    if request.api_version!=1{return Err(error())}
+    let mut client=state.0.lock().map_err(|_|error())?;
+    match client.call(Request::RepositoryLiveStart{run_id:request.run_id,generation:request.generation}).map_err(|_|error())?{
+        Reply::RepositoryLive{view:Some(view)}=>Ok(view),_=>Err(error())
+    }
+}
 fn main() {
     let args:Vec<_>=std::env::args_os().collect();
     if args.get(1).map(|a|a=="--synthetic-controller")==Some(true) {
@@ -167,7 +183,7 @@ fn main() {
         std::fs::create_dir_all(&dir)?;
         let client=Client::start(&dir.join("synthetic-preview.sqlite"))?;
         app.manage(Controller(Mutex::new(client))); Ok(())
-    }).invoke_handler(tauri::generate_handler![task_list,task_submit,supervisor_status,supervisor_stop,integration_history,dashboard_status,dashboard_start,model_status,model_start,repository_status])
+    }).invoke_handler(tauri::generate_handler![task_list,task_submit,supervisor_status,supervisor_stop,integration_history,dashboard_status,dashboard_start,model_status,model_start,repository_status,repository_live_status,repository_live_start])
       .run(tauri::generate_context!()).expect("Preview startup failed");
 }
 #[cfg(test)] mod tests {

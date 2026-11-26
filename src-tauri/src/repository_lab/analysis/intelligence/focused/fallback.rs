@@ -88,7 +88,7 @@ fn calculate(expr:&str,price:i64,percent:i64)->Option<i64>{
     let n=price.checked_mul(100_i64.checked_sub(percent)?)?;
     if n%100!=0{return None}n.checked_div(100)
 }
-fn derive(source:&SourceReport)->R<Findings>{
+pub(super) fn derive(source:&SourceReport)->R<Findings>{
     let src=numbered_sources(source)?;
     let main=active_lines(src.get("src/main.py").ok_or_else(rejected)?);
     let pricing=active_lines(src.get("src/pricing.py").ok_or_else(rejected)?);

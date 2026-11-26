@@ -206,3 +206,70 @@ and stop/recovery; Phase 8E real-project analysis remains gated.
 ### Phase 8D1 — controller schema correction (2026-11-26)
 
 Owner Windows regression on e8434ccfc94c0f3ad316a2d113a7c79a8b367a5f compiled and returned 72 passed, one failed and 13 ignored. The frontend production build passed. The repository status test detected that internally tagged Serde unit variants can ignore unexpected fields despite the enum's deny_unknown_fields. The correction changes every argument-free controller request and the Ready/Rejected replies to empty struct variants. Valid wire JSON and protocol 5 remain unchanged; unexpected fields must now fail deserialization. The existing repository status test is retained, with an additional round-trip/negative regression covering all such requests and replies. Expected 74 ordinary tests passed, zero failed, 13 ignored. Windows revalidation pending. No new operation, authorization, filesystem access, source modification or inference behavior is introduced.
+
+### Phase 8D1 — owner acceptance (2026-11-26)
+
+Accepted on 04411d486dc6f25a97e3c23d0bd03d39af7a2bfd. Two Windows runs each passed 74 ordinary tests, zero failed, 13 intentionally ignored. Earlier frontend build succeeded (2.46 s). Owner screenshots verified historical review of f2ce513989e74377b37ecdf1f19098a0 with preserved 2/4 FAILED and 3/4 FAILED AI and separate deterministic 4/4, invalid/missing run 00000000000040008000000000000000 UNCERTAIN without findings, and normal startup with all three previous labs Locked and main dispatch locked. Persistent emergency stop visible; no live cancellation tested in 8D1. Observed subtitle and sticky-header cosmetic issues tracked and corrected in 8D2. No production gates closed.
+
+## Phase 8D2 — live repository analysis and cancellation candidate
+
+New independent debug-only activation, with protocol 6. Live run uses a fresh UUID
+and a verified passed 8B analysis run; historical 8C evidence is not rewritten.
+At session open and before start the controller validates the prior chain and
+exact fixture. No network until explicit one-time UI start at the current
+supervisor stop generation. Other labs are mutually exclusive. Controller
+keeps general dispatch latched. Two fixed focused requests use the existing
+pinned model, 90 seconds each / 200 overall, 2048 context / 192 output tokens
+per request. Both request and response hashes and provider metrics are retained
+in the separate live-evidence.json report. Independent checked arithmetic and
+source-derived findings are shown separately from the actual AI score; if the
+model fails 3/4 again, its score remains FAILED. No automatic model retry.
+
+Emergency stop disarms authorization and signals the client cancellation flag;
+stop wins against a completion not yet published. The controller alone writes
+and reads back the terminal evidence. A transport-level CANCELLED_IN_FLIGHT
+means cancellation while awaiting a generation response, not proof that the
+provider's compute stopped. A cancelled run has no published AI or deterministic
+score; raw intermediate observations may remain in the evidence and are not
+accepted findings. A disconnected/hard-killed controller can leave only an
+incomplete start record; offline review is UNCERTAIN, never replays. A fresh
+run may not reuse an existing directory. Review mode reads retained evidence
+without contacting Ollama or scanning workspace. This is not Windows identity
+authentication, protected TCB or a generic Python analyzer. Same-user mutation
+and path races are still outside production claims.
+
+1. Close DAKZO and dev server. Pull the revision, run cargo test --locked
+   --manifest-path .\src-tauri\Cargo.toml and npm run build. Expected 80 regular
+   tests passed, zero failed, 13 ignored. Six new ordinary tests.
+2. Start the dedicated local-only Ollama server as previously documented.
+   Use the same exact installed Qwen3; no download or server launch by DAKZO.
+3. In a separate repository PowerShell:
+
+~~~powershell
+& .\tests\repository-lab\Run-RepositoryLive.ps1 -AnalysisRun 'cfb530fda7094f19b2cf9a158b6d08d9' -LocalOnlyConfirmed
+~~~
+
+   In Live repository analysis · Phase 8D2 confirm READY and the pinned model
+   and authorized snapshot. Check consent and start once. Expected two
+   request-sent observations, terminal DETERMINISTIC_VERIFIED with separate
+   AI score (not guaranteed 4/4), deterministic 4/4, mathematical -20, two
+   recommendations, source unchanged, evidence verified and no provider
+   compute-stop claim. Save screenshot and original live-evidence.json with
+   run ID and sidecar. All other labs Locked.
+4. Close the app/dev server; run the same launcher again to create a distinct
+   run. Consent/start and click Emergency stop immediately on INSPECTION REQUEST
+   SENT. Expect CANCELLED, cancellation requested Yes, cancelled while awaiting
+   generation Yes, client request ended Yes, verified evidence, no scores or
+   recommendations, no Start control. If clicked too late, retain that outcome;
+   do not describe it as in-flight cancellation.
+5. Close the app/dev server; stop the dedicated Ollama server. Offline review:
+
+~~~powershell
+& .\tests\repository-lab\Run-RepositoryLive.ps1 -ReviewRun '<live run ID>'
+~~~
+
+   Reopen each completed/cancelled run, same status and hash, no Start.
+   Normal npm run tauri dev with no activation must leave all four panels Locked.
+   Send regression/build results, live and cancel screenshots, original two
+   live-evidence.json files, review screenshots. No source execution, editing,
+   external network claim or real-project access. Windows acceptance pending.

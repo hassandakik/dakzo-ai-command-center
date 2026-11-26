@@ -1,7 +1,6 @@
 //! Phase 8A: owner-invoked source inventory and context construction.
-//! Fixture preparation/scanning is owner-test-only; the debug UI exposes
-//! only a verified historical evidence view. No arbitrary project paths,
-//! real repository paths. Source bytes are checked against the fixed fixture.
+//! Debug UI supports historical review and explicitly authorized fixture-only
+//! analysis. No arbitrary project paths. Source bytes match the fixed fixture.
 use crate::integration::{hash_ok,plain,sha};
 use serde::{Deserialize,Serialize};
 use std::{
@@ -10,6 +9,7 @@ use std::{
 };
 use uuid::Uuid;
 mod analysis;
+pub(crate) use analysis::intelligence::focused::live::Lab as LiveLab;
 
 pub(crate) fn review_view(base:&Path,run:&str)->R<crate::repository_review::View>{
     analysis::intelligence::focused::fallback::dashboard_view(base,run)
