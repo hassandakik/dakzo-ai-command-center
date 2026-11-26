@@ -11,6 +11,8 @@ use serde_json::{json,Value};
 use std::{fs,io,path::{Path,PathBuf},process::{Command,Stdio},sync::atomic::AtomicBool,
     thread,time::{Duration,Instant}};
 
+mod revised;
+
 const PLAN_RUN:&str="6b7b02763f674211b414c3452a4e045d";
 const PLAN_HASH:&str="f62ca3d6fdc3eb3fdab179695e7fc35714e3e03b053bacbc7d9cac1de6ec8de9";
 const PLAN_RAW:&str="582b571f1e1276c6fa5b145f35f8d0bdd9df2d3cc4d6980a202f4e4aae79f7ee";
@@ -62,11 +64,11 @@ struct Binding{
     restored_manifest_sha256:String,baseline:Vec<Record>,sources:Vec<SourceContext>
 }
 #[derive(Clone,Debug,PartialEq,Eq)]
-struct Input{binding:Binding,originals:Vec<String>}
+struct Input{binding:Binding,originals:Vec<String>,prior_failure:Option<revised::PriorFailure>}
 impl Input{
     fn valid(&self)->bool{
         let b=&self.binding;
-        b.plan_run_id==PLAN_RUN&&b.plan_evidence_sha256==PLAN_HASH&&b.plan_raw_sha256==PLAN_RAW&&hash_ok(&b.task_sha256)&&
+        self.prior_failure.as_ref().map_or(true,|p|p.valid())&&b.plan_run_id==PLAN_RUN&&b.plan_evidence_sha256==PLAN_HASH&&b.plan_raw_sha256==PLAN_RAW&&hash_ok(&b.task_sha256)&&
             b.base_commit==BASE&&b.base_tree==TREE&&manifest(&b.baseline).ok().as_deref()==Some(b.restored_manifest_sha256.as_str())&&
             b.accepted_steps.len()==8&&b.accepted_steps.iter().all(|s|!s.authorized_now)&&
             b.accepted_steps.iter().map(|s|s.step).eq([Step::InspectHttp,Step::ProposeHttp,Step::InspectIds,Step::ProposeIds,
@@ -96,10 +98,11 @@ fn accepted(app:&Path)->R<Input>{
     }
     let i=Input{binding:Binding{plan_run_id:PLAN_RUN.into(),plan_evidence_sha256:h,plan_raw_sha256:PLAN_RAW.into(),
         task_sha256:r.config.task_sha256,accepted_steps:steps,base_commit:BASE.into(),base_tree:TREE.into(),
-        restored_manifest_sha256:p.before_manifest_sha256,baseline:p.baseline,sources:r.config.parent.sources},originals};
+        restored_manifest_sha256:p.before_manifest_sha256,baseline:p.baseline,sources:r.config.parent.sources},originals,prior_failure:None};
     if !i.valid(){return Err(rejected().into())}Ok(i)
 }
 fn payload(t:Target,i:&Input)->Value{
+    if i.prior_failure.is_some(){return revised::payload(t,i)}
     let goal=match t{
         Target::Http=>"Generate exactly two Rust assert_eq! statements, one per line. Use these existing local variables: endpoint, c (AtomicBool), deadline, body (JSON Value). First assert the result of request_at(endpoint,Route::Generate,None,&c,deadline,None). Second assert the result of request_at(endpoint,Route::Version,Some(&body),&c,deadline,None). Infer the exact Err(Fault variant) from the source. Do not include a function, declarations or Markdown. Only the two assertions ending in semicolons.",
         Target::Ids=>"Generate exactly three Rust assert_eq! statements, one per line. In order, call valid_run with these string inputs: \"abc\", \"12345678123412348234123456789abc\", \"12345678123442348234123456789abc\". Compare each call to the correct boolean literal inferred from the source. Format assert_eq!(valid_run(\"input\"), boolean);. Do not include a function or Markdown. Only the three assertions ending in semicolons."
@@ -113,16 +116,19 @@ fn payload(t:Target,i:&Input)->Value{
 #[serde(deny_unknown_fields)]
 struct Config{
     schema:u32,scope:String,run_id:String,implementation_commit:String,parent:Binding,git_marker_sha256:String,
-    model:String,model_digest:String,request_sha256:Vec<String>,context_tokens:u64,output_tokens:u64,generation_seconds:u64,run_seconds_per_request:u64
+    model:String,model_digest:String,request_sha256:Vec<String>,context_tokens:u64,output_tokens:u64,generation_seconds:u64,run_seconds_per_request:u64,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    prior_failure:Option<revised::PriorFailure>
 }
 impl Config{
     fn new(run:&str,commit:&str,mark:&str,i:&Input)->R<Self>{
-        if !run_ok(run)||run==PLAN_RUN||run==super::PARENT_RUN||!commit_ok(commit)||!hash_ok(mark)||!i.valid(){return Err(rejected().into())}
+        if !run_ok(run)||run==PLAN_RUN||run==super::PARENT_RUN||i.prior_failure.as_ref().is_some_and(|p|p.run_id==run)||!commit_ok(commit)||!hash_ok(mark)||!i.valid(){return Err(rejected().into())}
         let mut hashes=Vec::new();
         for t in Target::all(){let b=serde_json::to_vec(&payload(t,i))?;if b.len()>8192{return Err(rejected().into())}hashes.push(sha(&b));}
-        Ok(Self{schema:1,scope:SCOPE.into(),run_id:run.into(),implementation_commit:commit.into(),parent:i.binding.clone(),
+        let v2=i.prior_failure.is_some();
+        Ok(Self{schema:if v2{2}else{1},scope:if v2{revised::SCOPE.into()}else{SCOPE.into()},run_id:run.into(),implementation_commit:commit.into(),parent:i.binding.clone(),
             git_marker_sha256:mark.into(),model:MODEL.into(),model_digest:DIGEST.into(),request_sha256:hashes,
-            context_tokens:CONTEXT,output_tokens:OUTPUT,generation_seconds:GENERATION_SECONDS,run_seconds_per_request:RUN_SECONDS})
+            context_tokens:CONTEXT,output_tokens:OUTPUT,generation_seconds:GENERATION_SECONDS,run_seconds_per_request:RUN_SECONDS,prior_failure:i.prior_failure.clone()})
     }
 }
 // Small lexer: identifiers, exact plain ASCII string literals and limited
@@ -176,8 +182,11 @@ struct Patch{
     target:Target,path:String,test:String,model_code:String,preimage_sha256:String,postimage_sha256:String,
     postimage_bytes:usize,unified_diff:String
 }
+fn assess_for(a:Option<&Answer>,t:Target,v2:bool)->Checks{
+    if v2{revised::assess(a,t)}else{assess(a,t)}
+}
 fn render(t:Target,i:&Input,a:&Answer)->R<(Patch,Vec<u8>)>{
-    if assess(Some(a),t).passed()!=3{return Err(rejected().into())}
+    if assess_for(Some(a),t,i.prior_failure.is_some()).passed()!=3{return Err(rejected().into())}
     let original=&i.originals[t.idx()];let anchor=t.anchor();
     if original.matches(anchor).count()!=1||original.contains(t.test().rsplit("::").next().unwrap()){return Err(rejected().into())}
     let body=a.code.strip_suffix('\n').unwrap_or(&a.code);
@@ -200,24 +209,24 @@ struct Generation{
     prompt_tokens:u64,output_tokens:u64,eval_ns:u64,load_ns:u64,total_ns:u64
 }
 impl Generation{
-    fn from_value(v:Value,t:Target)->Result<Self,&'static str>{
+    fn from_value(v:Value,t:Target,v2:bool)->Result<Self,&'static str>{
         if v.get("model").and_then(Value::as_str)!=Some(MODEL)||v.get("done").and_then(Value::as_bool)!=Some(true)||
             v.get("done_reason").and_then(Value::as_str)!=Some("stop")||v.get("error").is_some()||v.get("tool_calls").is_some(){
             return Err("GENERATION_NOT_COMPLETE")
         }
         let raw=v.get("response").and_then(Value::as_str).filter(|s|s.len()<=2048).ok_or("RESPONSE_REJECTED")?;
-        let answer=parse(raw);let checks=assess(answer.as_ref(),t);
+        let answer=parse(raw);let checks=assess_for(answer.as_ref(),t,v2);
         let g=Self{raw_response:raw.into(),response_sha256:sha(raw.as_bytes()),answer,checks,
             prompt_tokens:v.get("prompt_eval_count").and_then(Value::as_u64).ok_or("METRICS_REJECTED")?,
             output_tokens:v.get("eval_count").and_then(Value::as_u64).ok_or("METRICS_REJECTED")?,
             eval_ns:v.get("eval_duration").and_then(Value::as_u64).ok_or("METRICS_REJECTED")?,
             load_ns:v.get("load_duration").and_then(Value::as_u64).ok_or("METRICS_REJECTED")?,
             total_ns:v.get("total_duration").and_then(Value::as_u64).ok_or("METRICS_REJECTED")?};
-        if !g.valid(t){return Err("METRICS_REJECTED")}Ok(g)
+        if !g.valid(t,v2){return Err("METRICS_REJECTED")}Ok(g)
     }
-    fn valid(&self,t:Target)->bool{
+    fn valid(&self,t:Target,v2:bool)->bool{
         self.raw_response.len()<=2048&&self.response_sha256==sha(self.raw_response.as_bytes())&&
-            self.answer==parse(&self.raw_response)&&self.checks==assess(self.answer.as_ref(),t)&&
+            self.answer==parse(&self.raw_response)&&self.checks==assess_for(self.answer.as_ref(),t,v2)&&
             self.prompt_tokens>0&&self.prompt_tokens<=CONTEXT&&self.output_tokens>0&&self.output_tokens<=OUTPUT&&
             self.eval_ns>0&&self.eval_ns<=self.total_ns&&self.load_ns<=self.total_ns&&self.total_ns<=GENERATION_SECONDS*1_000_000_000
     }
@@ -229,10 +238,10 @@ struct Trace{
     identity_after:bool,error:Option<String>,elapsed_ms:u64
 }
 impl Trace{
-    fn valid(&self,t:Target)->bool{
+    fn valid(&self,t:Target,v2:bool)->bool{
         if self.elapsed_ms>(RUN_SECONDS+2)*1000||self.server_version.as_ref().is_some_and(|s|!version_ok(s))||
             self.identity_before&&self.server_version.is_none()||self.request_sent&&!self.identity_before||
-            self.generation.as_ref().is_some_and(|g|!self.request_sent||!g.valid(t))||
+            self.generation.as_ref().is_some_and(|g|!self.request_sent||!g.valid(t,v2))||
             self.identity_after&&(self.generation.is_none()||self.error.is_some()){return false}
         match self.error.as_deref(){
             None=>self.identity_before&&self.request_sent&&self.generation.is_some()&&self.identity_after,
@@ -260,7 +269,7 @@ where F:FnMut(Route,Option<&Value>,&AtomicBool,Instant,Option<&dyn Fn()>)->Resul
         let mark=||{sent.set(true);};
         let generated=request(Route::Generate,Some(&body),&cancel,cap(deadline,GENERATION_SECONDS),Some(&mark)).map_err(Fault::code)?;
         // A complete response must follow the fixed client's sent callback.
-        t.generation=Some(Generation::from_value(generated,target)?);
+        t.generation=Some(Generation::from_value(generated,target,input.prior_failure.is_some())?);
         let tags=request(Route::Tags,None,&cancel,cap(deadline,3),None).map_err(Fault::code)?;
         if !identity(&tags){return Err("MODEL_IDENTITY_CHANGED")}t.identity_after=true;Ok(())
     })();
@@ -282,7 +291,7 @@ fn after(before:&[Record],patches:&[Patch])->Vec<Record>{
 impl Report{
     fn build(c:&Config,i:&Input,traces:Vec<Trace>)->R<Self>{
         if *c!=Config::new(&c.run_id,&c.implementation_commit,&c.git_marker_sha256,i)?||
-            traces.is_empty()||traces.len()>2||!traces.iter().zip(Target::all()).all(|(tr,t)|tr.valid(t))||
+            traces.is_empty()||traces.len()>2||!traces.iter().zip(Target::all()).all(|(tr,t)|tr.valid(t,i.prior_failure.is_some()))||
             (traces.len()==1&&traces[0].error.is_none())||(traces.len()==2&&traces[0].error.is_some()){
             return Err(rejected().into())
         }
@@ -296,7 +305,7 @@ impl Report{
         let status=if traces.iter().any(|t|t.error.as_deref()==Some("TIMEOUT")){"TIMEOUT"}else if traces.iter().any(|t|t.error.is_some()){"ERROR"}
             else if patches.is_some(){"PROPOSALS_VERIFIED"}else{"PROPOSALS_REJECTED"};
         let after_hash=patches.as_ref().map(|p|manifest(&after(&i.binding.baseline,p))).transpose()?;
-        Ok(Self{schema:1,scope:SCOPE.into(),config:c.clone(),status:status.into(),traces,checks_passed:checks,total_checks:6,
+        Ok(Self{schema:c.schema,scope:c.scope.clone(),config:c.clone(),status:status.into(),traces,checks_passed:checks,total_checks:6,
             patches,before_manifest_sha256:i.binding.restored_manifest_sha256.clone(),after_manifest_sha256:after_hash,
             parent_unchanged:true,source_edits_applied:0,model_output_executed:false,source_edit_authorized:false,
             git_write_authorized:false,primary_checkout_write_authorized:false,provider_compute_stopped_verified:false})
@@ -517,26 +526,33 @@ fn execute_cargo(t:Target,cargo:&Path,root:&Path,cache:&Path)->R<Observation>{
         elapsed_ms:clock.elapsed().as_millis() as u64};
     if !o.valid(){return Err(rejected().into())}Ok(o)
 }
-fn owner_paths(mode:&str)->R<(PathBuf,PathBuf,String)>{
-    if !cfg!(all(windows,debug_assertions))||std::env::var("DAKZO_MULTI_MODE")?!=mode{return Err(rejected().into())}
+fn owner_paths(mode:&str,v2:bool)->R<(PathBuf,PathBuf,String)>{
+    let prefix=if v2{"DAKZO_MULTI_V2_"}else{"DAKZO_MULTI_"};
+    if !cfg!(all(windows,debug_assertions))||std::env::var(format!("{prefix}MODE"))?!=mode{return Err(rejected().into())}
     for(k,_)in std::env::vars_os(){
         let k=k.to_string_lossy().to_ascii_uppercase();
         if k.starts_with("DAKZO_MODEL_")||k.starts_with("DAKZO_DASHBOARD_")||k.starts_with("DAKZO_REPO_")||
             k.starts_with("DAKZO_PATCH_")||k.starts_with("DAKZO_VALIDATION_")||k.starts_with("DAKZO_PROPOSAL_")||
             k.starts_with("DAKZO_CODE_PROPOSAL_")||k.starts_with("DAKZO_REAL_")||k.starts_with("DAKZO_PLANNER_")||
-            k.starts_with("DAKZO_MULTI_")&&!matches!(k.as_str(),"DAKZO_MULTI_RUN"|"DAKZO_MULTI_MODE"|"DAKZO_MULTI_COMMIT"|"DAKZO_MULTI_APPROVAL"|"DAKZO_MULTI_CARGO"){
+            k.starts_with("DAKZO_MULTI_")&&!k.strip_prefix(prefix).is_some_and(|s|matches!(s,"RUN"|"MODE"|"COMMIT"|"APPROVAL"|"CARGO")){
             return Err(rejected().into())
         }
     }
-    let run=std::env::var("DAKZO_MULTI_RUN")?;if !run_ok(&run){return Err(rejected().into())}
+    let run=std::env::var(format!("{prefix}RUN"))?;if !run_ok(&run){return Err(rejected().into())}
     let local=PathBuf::from(std::env::var_os("LOCALAPPDATA").ok_or_else(rejected)?);
     if !local.is_absolute(){return Err(rejected().into())}
-    let app=local.join("com.dakzo.foundationpreview");let base=app.join("multi-edit-lab");
+    let app=local.join("com.dakzo.foundationpreview");let base=app.join(if v2{"multi-edit-v2-lab"}else{"multi-edit-lab"});
     plain(&local,true)?;plain(&app,true)?;plain(&base,true)?;let dir=base.join(&run);plain(&dir,true)?;
     Ok((app,dir,run))
 }
 fn print(dir:&Path,r:&Report,h:&str,s:&State){
     println!("multi_run_id={}",r.config.run_id);println!("multi_status={}",s.status(r));
+    if let Some(p)=&r.config.prior_failure{
+        println!("multi_strategy=single_line_assertions_v2");
+        println!("multi_original_status={}",p.status);
+        println!("multi_original_checks={}/{}",p.checks_passed,p.total_checks);
+        println!("multi_original_proposal_sha256={}",p.evidence_sha256);
+    }
     println!("multi_proposal_sha256={h}");println!("multi_proposal_checks={}/{}",r.checks_passed,r.total_checks);
     println!("multi_requests_sent={}",r.traces.iter().filter(|t|t.request_sent).count());
     println!("multi_candidate_files={}",r.patches.as_ref().map_or(0,Vec::len));
@@ -555,19 +571,20 @@ fn print(dir:&Path,r:&Report,h:&str,s:&State){
     if let Some(p)=&r.patches{for x in p{println!("--- Verified literal model assertion diff (not a command) ---\n{}",x.unified_diff)}}
     println!("{}",serde_json::to_string_pretty(r).expect("serializable proposal"));
 }
-fn owner(mode:&str){
-    let(app,dir,run)=owner_paths(mode).unwrap();
+fn owner(mode:&str,v2:bool){
+    let prefix=if v2{"DAKZO_MULTI_V2_"}else{"DAKZO_MULTI_"};
+    let(app,dir,run)=owner_paths(mode,v2).unwrap();
     let _controller=acquire_lock(&app.join("synthetic-preview.controller-lock.sqlite")).expect("close DAKZO");
     let _operation=acquire_lock(&app.join("real-edit-lab/operation-lock.sqlite")).expect("another real-edit operation is active");
-    let gate=||accepted(&app);
+    let gate=||if v2{revised::accepted(&app)}else{accepted(&app)};
     let result=(||->R<(Report,String,State)>{
         match mode{
-            "preview"=>{capture(&dir,&run,&std::env::var("DAKZO_MULTI_COMMIT")?,gate,model_http::request)?;inspect(&dir,&run,&gate()?)},
+            "preview"=>{capture(&dir,&run,&std::env::var(format!("{prefix}COMMIT"))?,gate,model_http::request)?;inspect(&dir,&run,&gate()?)},
             "review"=>inspect(&dir,&run,&gate()?),
             "apply"|"validate"|"rollback"=>{
-                let commit=std::env::var("DAKZO_MULTI_COMMIT")?;let approval=std::env::var("DAKZO_MULTI_APPROVAL")?;
+                let commit=std::env::var(format!("{prefix}COMMIT"))?;let approval=std::env::var(format!("{prefix}APPROVAL"))?;
                 operate(&dir,&run,&commit,&approval,mode,gate,|t,root|{
-                    let cargo=PathBuf::from(std::env::var_os("DAKZO_MULTI_CARGO").ok_or_else(rejected)?);
+                    let cargo=PathBuf::from(std::env::var_os(format!("{prefix}CARGO")).ok_or_else(rejected)?);
                     execute_cargo(t,&cargo,root,&app.join("real-edit-build-cache"))
                 })
             },_=>Err(rejected().into())
@@ -585,9 +602,9 @@ fn owner(mode:&str){
 mod tests{
     use super::*;
     fn id()->String{uuid::Uuid::new_v4().simple().to_string()}
-    struct Temp(PathBuf);
+    pub(super) struct Temp(pub(super) PathBuf);
     impl Drop for Temp{fn drop(&mut self){let _=fs::remove_dir_all(&self.0);}}
-    fn setup()->(Temp,String,Input){
+    pub(super) fn setup()->(Temp,String,Input){
         let run=id();let dir=std::env::temp_dir().join(format!("dakzo-multi-test-{run}"));
         fs::create_dir_all(dir.join("w/src-tauri/src")).unwrap();write_new(&dir.join("w/.git"),b"gitdir: mock\n").unwrap();
         let originals=vec![include_str!("../../../model_http.rs").replace("\r\n","\n"),include_str!("../../../repository_review.rs").replace("\r\n","\n")];
@@ -599,7 +616,7 @@ mod tests{
         let steps=super::super::assess(Some(&super::super::Answer{steps:"inspect_http,propose_http,inspect_ids,propose_ids,review_diff,apply_if_approved,validate_if_approved,rollback_if_approved".into()}),Scope::Both).1.unwrap();
         let i=Input{binding:Binding{plan_run_id:PLAN_RUN.into(),plan_evidence_sha256:PLAN_HASH.into(),plan_raw_sha256:PLAN_RAW.into(),
             task_sha256:"a".repeat(64),accepted_steps:steps,base_commit:BASE.into(),base_tree:TREE.into(),
-            restored_manifest_sha256:manifest(&baseline).unwrap(),baseline,sources},originals};
+            restored_manifest_sha256:manifest(&baseline).unwrap(),baseline,sources},originals,prior_failure:None};
         assert!(i.valid());(Temp(dir),run,i)
     }
     fn answer(t:Target)->Answer{
@@ -609,7 +626,7 @@ mod tests{
         "details":{"format":"gguf","family":"qwen3","quantization_level":"Q4_K_M"}}]})}
     fn response(a:&Answer)->Value{json!({"model":MODEL,"done":true,"done_reason":"stop","response":json!({"code":a.code}).to_string(),
         "prompt_eval_count":400,"eval_count":80,"eval_duration":10_000_000_000u64,"load_duration":1_000_000u64,"total_duration":11_000_000_000u64})}
-    fn mock(route:Route,body:Option<&Value>,sent:Option<&dyn Fn()>,bad:bool)->Result<Value,Fault>{
+    pub(super) fn mock(route:Route,body:Option<&Value>,sent:Option<&dyn Fn()>,bad:bool)->Result<Value,Fault>{
         match route{Route::Version=>Ok(json!({"version":"0.40.18"})),Route::Tags=>Ok(tags()),Route::Generate=>{
             let prompt=body.unwrap()["prompt"].as_str().unwrap();let t=if prompt.contains("exactly two Rust"){Target::Http}else{Target::Ids};
             let mut a=answer(t);if bad&&t==Target::Ids{a.code=a.code.replace("true","false")}
@@ -620,7 +637,7 @@ mod tests{
         capture(&d.0,run,&"a".repeat(40),||Ok(i.clone()),|route,body,_,_,sent|mock(route,body,sent,bad)).unwrap()
     }
     fn obs(t:Target)->Observation{Observation{exit_code:0,stdout:format!("running 1 test\ntest {} ... ok\ntest result: ok. 1 passed; 0 failed; 0 ignored; 165 filtered out; finished in 0.00s\n",t.test()),stderr:String::new(),elapsed_ms:1}}
-    fn act(d:&Temp,run:&str,i:&Input,h:&str,a:&str)->R<(Report,String,State)>{
+    pub(super) fn act(d:&Temp,run:&str,i:&Input,h:&str,a:&str)->R<(Report,String,State)>{
         operate(&d.0,run,&"a".repeat(40),h,a,||Ok(i.clone()),|t,_|Ok(obs(t)))
     }
     #[test]fn both_literal_fragments_preserved_and_no_source_edit_on_preview(){
@@ -687,9 +704,9 @@ mod tests{
         let b=serde_json::to_vec_pretty(&r).unwrap();fs::write(d.0.join(REPORT),&b).unwrap();fs::write(d.0.join(SIDE),sha(&b)).unwrap();
         assert!(inspect(&d.0,&run,&i).is_err());
     }
-    #[test]#[ignore="requires owner-prepared worktree and local inference"]fn owner_preview(){owner("preview")}
-    #[test]#[ignore="requires owner-approved exact two-file proposal digest"]fn owner_apply(){owner("apply")}
-    #[test]#[ignore="requires separate owner validation approval"]fn owner_validate(){owner("validate")}
-    #[test]#[ignore="requires owner-approved exact rollback"]fn owner_rollback(){owner("rollback")}
-    #[test]#[ignore="requires owner-run offline multi-file evidence review"]fn owner_review(){owner("review")}
+    #[test]#[ignore="requires owner-prepared worktree and local inference"]fn owner_preview(){owner("preview",false)}
+    #[test]#[ignore="requires owner-approved exact two-file proposal digest"]fn owner_apply(){owner("apply",false)}
+    #[test]#[ignore="requires separate owner validation approval"]fn owner_validate(){owner("validate",false)}
+    #[test]#[ignore="requires owner-approved exact rollback"]fn owner_rollback(){owner("rollback",false)}
+    #[test]#[ignore="requires owner-run offline multi-file evidence review"]fn owner_review(){owner("review",false)}
 }

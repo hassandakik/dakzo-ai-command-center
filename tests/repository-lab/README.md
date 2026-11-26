@@ -1075,3 +1075,42 @@ Do not execute placeholders or the full sequence blindly. Nine regular
 tests and five ignored owner tests. Actual Windows inference, compilation
 and multi-file lifecycle pending. This is bounded multi-file test
 implementation, not arbitrary general AI code generation.
+
+### Phase 10B original qualification — rejected, evidence preserved (2026-11-26)
+
+On e63fadd680501aa8770e958ef9a4745a79599930, Windows regression 160 passed, zero failed, 41 ignored. Run 43cb9f242ff34ab5b6b56c9c08cda655, PROPOSALS_REJECTED 2/6, two completed requests 34189/42586 ms. Both responses emitted literal backslash-n instead of newlines; HTTP assertions otherwise correct, UUID v1/v4 booleans reversed. No candidate, no edits. Report 9c8ba192aff1ed504412fd796e33279ee4f6c5ebcfeb021b29bccb4e434308c6, responses 71ed40cb9bbdc8e96260288a5e9f581118a693eb0cb2e4d6aecc9a022c2ad2a2 and 4ed81b18577a973771519a51b181f30221f2f5dbc7747a5f41666fc892bc5d73, baseline manifest and two excerpt hashes independently recomputed from uploaded offline review and matched. Offline review passed 1.47 s, both Git inventories 78/78 and primary tracked checkout unchanged. Original result remains failed.
+
+### Phase 10B revised qualification (within 10B)
+
+Run-MultiFileEditV2.ps1 uses a separate multi-edit-v2-lab worktree and
+DAKZO_MULTI_V2_ activation. Same 10A and 9E chain; original failed
+report reopened with its original v1 rubric, exact report and response
+hashes, original state unmodified. Recheck before/between/after inference,
+all actions and review. Config schema 2 retains prior failure; optional
+field omitted for v1 preserves existing JSON serialization.
+Both code strings must be one physical line, no CR/LF, literal backslash-n,
+comments or extra statements. UUID prompt explains version position
+and grouped inputs without supplying the correct booleans. Same exact
+assertion tokens; controller adds only fixed test function scaffolding.
+Six checks and both identity rechecks must pass before any candidate.
+Separate exact digest approval still required for every action.
+
+With dedicated local Ollama running and DAKZO closed:
+
+~~~powershell
+git pull --ff-only
+git rev-parse HEAD
+& .\tests\repository-lab\Run-MultiFileEditV2.ps1 -DetachedWorktreeConfirmed -LocalOnlyConfirmed
+~~~
+
+Expected 168 ordinary passed, zero failed, 46 ignored (214 total).
+Original 2/6 rejected retained; revised qualification 6/6, two requests,
+two candidate files, zero edits, 78/78 inventory. Send complete output
+even if rejected; no automatic retry or approval of failed plan.
+Subsequent apply/validate/rollback/review use V2 script with the new
+run/digest. Eight new ordinary and five ignored owner tests. Original
+Run-MultiFileEdit.ps1 -ReviewRun remains available. Existing non-
+transactional replacement, containment and trusted toolchain limits
+remain. No production gates closed. If revised AI fails, preserve both
+failures and reassess model or supervised hybrid approach instead of
+repeated benchmark tuning.

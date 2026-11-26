@@ -341,3 +341,20 @@ transaction; interrupted partial changes fail closed. Two exact offline
 Cargo tests, retained evidence and exact restoration. No primary source
 edits, general command dispatch or auto commit/push. Expected 160 regular
 tests passed, 41 ignored. Windows qualification pending.
+
+### Phase 10B original qualification — rejected, evidence preserved (2026-11-26)
+
+On e63fadd680501aa8770e958ef9a4745a79599930, Windows regression 160 passed, zero failed, 41 ignored. Run 43cb9f242ff34ab5b6b56c9c08cda655, PROPOSALS_REJECTED 2/6, two completed requests 34189/42586 ms. Both responses emitted literal backslash-n instead of newlines; HTTP assertions otherwise correct, UUID v1/v4 booleans reversed. No candidate, no edits. Report 9c8ba192aff1ed504412fd796e33279ee4f6c5ebcfeb021b29bccb4e434308c6, responses 71ed40cb9bbdc8e96260288a5e9f581118a693eb0cb2e4d6aecc9a022c2ad2a2 and 4ed81b18577a973771519a51b181f30221f2f5dbc7747a5f41666fc892bc5d73, baseline manifest and two excerpt hashes independently recomputed from uploaded offline review and matched. Offline review passed 1.47 s, both Git inventories 78/78 and primary tracked checkout unchanged. Original result remains failed.
+
+### Phase 10B revised candidate — single-line assertions
+
+Schema 2 and separate multi-edit-v2-lab worktree. Binds original rejected
+report, both raw hashes and unchanged tracked inventory before/between/
+after inference and all operations. Two focused requests, one single-line
+code string per file; UUID version-position context without supplying
+assertion answers. Same exact expected tokens, all-or-nothing candidate
+gate. No newline decoding, rearrangement or Boolean correction. Shared
+existing two-file lifecycle; v1 configuration/report bytes and scoring
+unchanged. Expected 168 ordinary passed, 46 ignored. One bounded
+corrective qualification; if unsuccessful, reassess model suitability.
+Windows qualification pending.
