@@ -9,12 +9,15 @@ use std::{
 };
 use uuid::Uuid;
 mod analysis;
-#[cfg(test)]
 mod real_snapshot;
 pub(crate) use analysis::intelligence::focused::live::Lab as LiveLab;
 
 pub(crate) fn review_view(base:&Path,run:&str)->R<crate::repository_review::View>{
     analysis::intelligence::focused::fallback::dashboard_view(base,run)
+}
+
+pub(crate) fn real_review_view(base:&Path,run:&str)->R<crate::real_source_review::View>{
+    real_snapshot::review_analysis::reference_audit::dashboard_view(base,run)
 }
 
 type R<T> = Result<T,Box<dyn std::error::Error>>;

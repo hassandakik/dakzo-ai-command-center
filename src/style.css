@@ -13,3 +13,5 @@
 
 /* Keep emergency controls outside the scrolling content, so headings are never covered. */
 .layout{height:100vh;min-height:0;overflow:hidden}main{display:flex;flex-direction:column;min-height:0;overflow:hidden;padding-bottom:0}.safety-bar{position:relative;top:auto;flex-shrink:0}.main-scroll{min-height:0;flex:1;overflow-y:auto;padding:0 4px 32px 0}.main-scroll>section+section{margin-top:10px}@media(max-width:750px){.layout{grid-template-rows:minmax(0,1fr)}main{padding-bottom:0}.main-scroll{padding-bottom:16px}}
+
+.real-source-review .audit-file{margin:14px 0;padding:14px;background:#111b2c;border:1px solid #2b3b50;border-radius:8px}.real-source-review .audit-file h3{margin:0;font-size:.9rem;overflow-wrap:anywhere}.real-source-review .repository-table td{overflow-wrap:anywhere;vertical-align:top}.real-source-review .repository-table table{min-width:490px}.real-source-review .audit-notation{color:#f3cc83;font-weight:700}.real-source-review details{margin:12px 0}.real-source-review .metrics strong{overflow-wrap:anywhere}

@@ -155,7 +155,7 @@ impl Report{
     }
     fn valid(&self,c:&Config,i:&Inputs)->bool{Self::build(c,i).map(|r|r==*self).unwrap_or(false)}
 }
-fn review(dir:&Path,run:&str,manifest:&str)->R<(Report,String)>{
+fn read_verified(dir:&Path,run:&str,manifest:&str)->R<(Report,String,Inputs)>{
     plain(dir,true)?;
     let c:Config=serde_json::from_slice(&read_plain(&dir.join("reference-audit-started.json"),MAX_REPORT)?)?;
     if c.run_id!=run||!run_ok(run)||c.analysis_run_id==run||c.source_run_id==run{return Err(rejected().into())}
@@ -164,8 +164,44 @@ fn review(dir:&Path,run:&str,manifest:&str)->R<(Report,String)>{
     let bytes=read_plain(&dir.join("reference-audit-evidence.json"),MAX_REPORT)?;let h=sha(&bytes);
     if read_plain(&dir.join("reference-audit-evidence.sha256"),64)?!=h.as_bytes(){return Err(rejected().into())}
     let r:Report=serde_json::from_slice(&bytes)?;
-    if !r.valid(&c,&i){return Err(rejected().into())}Ok((r,h))
+    if !r.valid(&c,&i){return Err(rejected().into())}Ok((r,h,i))
 }
+#[cfg(test)]
+fn review(dir:&Path,run:&str,manifest:&str)->R<(Report,String)>{
+    let (r,h,_)=read_verified(dir,run,manifest)?;Ok((r,h))
+}
+pub(in crate::repository_lab) fn dashboard_view(base:&Path,run:&str)->R<crate::real_source_review::View>{
+    dashboard_view_for_manifest(base,run,MANIFEST)
+}
+fn dashboard_view_for_manifest(base:&Path,run:&str,manifest:&str)->R<crate::real_source_review::View>{
+    use crate::real_source_review::{View,Summary,FileView,FactView};
+    if !run_ok(run){return Err(rejected().into())}
+    plain(base,true)?;
+    let (r,h,i)=read_verified(&base.join(run),run,manifest)?;
+    let s=&i.input.source.snapshot;
+    let summary=Summary{
+        source_run_id:r.config.source_run_id.clone(),source_commit:i.input.source.config.commit.clone(),
+        source_evidence_sha256:r.config.source_evidence_sha256.clone(),
+        source_manifest_sha256:r.config.source_manifest_sha256.clone(),
+        analysis_run_id:r.config.analysis_run_id.clone(),analysis_commit:i.analysis.config.commit.clone(),
+        analysis_evidence_sha256:r.config.analysis_evidence_sha256.clone(),audit_commit:r.config.commit.clone(),
+        model:i.analysis.config.model.clone(),model_digest:i.analysis.config.model_digest.clone(),
+        elapsed_ms:i.analysis.elapsed_ms,completed_requests:i.analysis.parts.len(),
+        source_bytes:s.total_bytes,source_lines:s.total_lines,
+        lexical_candidates:s.files.iter().map(|f|f.lexical_candidates.len()).sum(),
+        original_ai_status:r.original_ai_status.clone(),strict_checks:r.original_strict_checks_passed,
+        total_checks:r.total_checks,notation_only:r.notation_only,exact_or_source_spelling:r.exact_or_source_spelling,
+        substantive_errors:r.substantive_errors,verified_source_facts:r.verified_source_facts,
+        files:s.files.iter().map(|f|FileView{source_path:f.source_path.clone(),git_blob_oid:f.git_blob_oid.clone(),
+            bytes:f.bytes,lines:f.lines,sha256:f.sha256.clone(),lexical_candidates:f.lexical_candidates.len()}).collect(),
+        facts:r.facts.into_iter().map(|f|FactView{case_id:f.case_id,source_path:f.source_path,
+            field:f.field,source_line:f.source_line,source_line_sha256:f.source_line_sha256,
+            canonical_value:f.canonical_value,source_spelling:f.source_spelling,observed_value:f.observed_value,
+            observed_line:f.observed_line,classification:f.classification}).collect()
+    };
+    Ok(View{run_id:run.into(),status:r.status,review_only:true,evidence_sha256:Some(h),summary:Some(summary),error:None})
+}
+#[cfg(test)]
 fn capture(dir:&Path,run:&str,commit:&str,analysis_run:&str,manifest:&str)->R<(Report,String)>{
     let base=dir.parent().ok_or_else(rejected)?;
     let i=read_inputs(base,analysis_run,manifest)?;
@@ -182,6 +218,7 @@ fn capture(dir:&Path,run:&str,commit:&str,analysis_run:&str,manifest:&str)->R<(R
     write_new(&dir.join("reference-audit-evidence.sha256"),sha(&bytes).as_bytes())?;
     review(dir,run,manifest)
 }
+#[cfg(test)]
 fn owner_dir(mode:&str)->R<(PathBuf,String)>{
     if !cfg!(all(windows,debug_assertions))||std::env::var("DAKZO_REAL_AUDIT_MODE")?!=mode{return Err(rejected().into())}
     for(k,_)in std::env::vars_os(){
@@ -200,6 +237,7 @@ fn owner_dir(mode:&str)->R<(PathBuf,String)>{
     plain(&local,true)?;plain(&app,true)?;plain(&base,true)?;
     Ok((base.join(&run),run))
 }
+#[cfg(test)]
 fn print(dir:&Path,r:&Report,h:&str){
     println!("real_source_audit_run_id={}",r.config.run_id);
     println!("real_source_audit_status={}",r.status);
@@ -240,6 +278,29 @@ mod tests{
         r.finish(true);assert_eq!(r.status,"FAILED");assert_eq!(r.checks_passed,5);
         write_new(&dir.join("real-analysis-started.json"),&serde_json::to_vec_pretty(&c).unwrap()).unwrap();
         save(&dir,&r).unwrap();(run,i.source.snapshot.manifest_sha256.clone())
+    }
+    #[test]fn dashboard_projection_preserves_original_scores_and_bound_references(){
+        let t=Temp::new();let (p,m)=prior(&t);let run=Uuid::new_v4().simple().to_string();let dir=t.0.join(&run);
+        let (r,h)=capture(&dir,&run,&"d".repeat(40),&p,&m).unwrap();
+        let v=dashboard_view_for_manifest(&t.0,&run,&m).unwrap();
+        assert_eq!(v.status,"REFERENCE_AUDIT_VERIFIED");assert!(v.review_only);assert_eq!(v.evidence_sha256,Some(h));
+        let s=v.summary.unwrap();assert_eq!(s.original_ai_status,"FAILED");assert_eq!(s.strict_checks,5);
+        assert_eq!(s.notation_only,2);assert_eq!(s.exact_or_source_spelling,7);assert_eq!(s.substantive_errors,2);
+        assert_eq!(s.verified_source_facts,9);assert_eq!(s.files.len(),3);assert_eq!(s.facts.len(),9);
+        assert_eq!(s.facts[7].source_line,26);assert_eq!(s.facts[7].observed_line,Some(22));
+        assert_eq!(s.facts[8].classification,"WRONG_VALUE_AND_REFERENCE");
+        assert_eq!(s.analysis_evidence_sha256,r.config.analysis_evidence_sha256);
+        let value=serde_json::to_value(&s).unwrap();
+        assert!(value.get("raw_response").is_none());assert!(value.get("excerpt").is_none());
+        assert!(dashboard_view(&t.0,&run).is_err()); // mock manifest not owner-approved
+    }
+    #[test]fn dashboard_projection_rejects_missing_and_changed_retained_evidence(){
+        let t=Temp::new();let(p,m)=prior(&t);let run=Uuid::new_v4().simple().to_string();let dir=t.0.join(&run);
+        assert!(dashboard_view_for_manifest(&t.0,&run,&m).is_err());
+        let(r,_)=capture(&dir,&run,&"d".repeat(40),&p,&m).unwrap();
+        fs::write(t.0.join(&r.config.source_run_id).join("source/model_http.rs"),b"changed").unwrap();
+        assert!(dashboard_view_for_manifest(&t.0,&run,&m).is_err());
+        assert!(dashboard_view_for_manifest(&t.0,"../outside",&m).is_err());
     }
     #[test]fn exact_source_notation_only_never_excuses_wrong_reference(){
         assert_eq!(classify("Protocol","Fault::Protocol",92,Some("Fault::Protocol"),Some(92),true),"NOTATION_ONLY");

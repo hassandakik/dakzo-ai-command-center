@@ -100,6 +100,61 @@ function RepositoryLivePanel({view,error,consent,setConsent,start,busy,stopping,
 }
 
 const mib=(bytes:number)=>Math.round(bytes/1048576).toLocaleString()+' MiB';
+type RealSourceFact={case_id:string,source_path:string,field:string,source_line:number,source_line_sha256:string,
+ canonical_value:string,source_spelling:string,observed_value:string|null,observed_line:number|null,classification:string};
+type RealSourceFile={source_path:string,git_blob_oid:string,bytes:number,lines:number,sha256:string,lexical_candidates:number};
+type RealSourceSummary={source_run_id:string,source_commit:string,source_evidence_sha256:string,source_manifest_sha256:string,
+ analysis_run_id:string,analysis_commit:string,analysis_evidence_sha256:string,audit_commit:string,model:string,model_digest:string,
+ elapsed_ms:number,completed_requests:number,source_bytes:number,source_lines:number,lexical_candidates:number,
+ original_ai_status:string,strict_checks:number,total_checks:number,notation_only:number,exact_or_source_spelling:number,
+ substantive_errors:number,verified_source_facts:number,files:RealSourceFile[],facts:RealSourceFact[]};
+type RealSourceView={run_id:string,status:string,review_only:boolean,evidence_sha256:string|null,summary:RealSourceSummary|null,error:string|null};
+function RealSourcePanel({view,error}:{view:RealSourceView|null,error:string}){
+ const s=view?.summary;
+ const labels:Record<string,string>={function_name:'Function',first_fact:'First fact',second_fact:'Second fact'};
+ const labelsCase:Record<string,string>={http_request_guard:'HTTP request guards',historical_evidence_rejection:'Historical evidence rejection',release_mode_start_rejection:'Release-mode restrictions'};
+ return <section className="repository-lab real-source-review" aria-label="Real-source reference review">
+  <div className="sectionhead"><div><h2>Real-source review · Phase 8E3</h2><p>{s?'Historical committed-source evidence · validated at session open':view?'Historical evidence unavailable or rejected':'Not enabled in this session.'}</p></div><span className="pill">{error?'Unavailable':view?'Review only':'Locked'}</span></div>
+  {error&&<p className="error" role="alert">{error}</p>}
+  {view&&<><p className="mono">Audit run: {view.run_id}</p><p className={s?'model-pass':'error'}>{view.status}</p>{view.error&&<p className="error" role="alert">{view.error}</p>}</>}
+  {s&&view&&<>
+    <p>Historical source only — not the current working tree. No new inference, execution or editing authorized.</p>
+    <div className="metrics">
+      <article><small>Original strict AI result · {s.original_ai_status}</small><strong className={s.original_ai_status==='PASSED'?'model-pass':'error'}>{s.strict_checks}/{s.total_checks}</strong><small>Unchanged original benchmark</small></article>
+      <article><small>Exact or source spelling</small><strong>{s.exact_or_source_spelling}/{s.total_checks}</strong><small>{s.notation_only} notation-only · {s.substantive_errors} substantive errors</small></article>
+      <article><small>Independently extracted source facts</small><strong className="model-pass">{s.verified_source_facts}/{s.total_checks}</strong><small>Not an AI pass</small></article>
+    </div>
+    <p>{s.files.length} committed files · {s.source_lines} lines · {s.source_bytes.toLocaleString()} bytes · {s.lexical_candidates} lexical candidates</p>
+    <p>Original model: {s.model} · {s.completed_requests} completed requests · {(s.elapsed_ms/1000).toFixed(1)} s</p>
+    <h3>Verified references and observed AI answers</h3>
+    <p className="small">Notation-only means the literal source spelling at the correct line. Incorrect references remain errors; the audit does not establish a code defect.</p>
+    {s.files.map(f=><div className="audit-file" key={f.source_path}>
+      <h3 className="mono">{f.source_path}</h3>
+      <p className="small">{f.lines} lines · {f.lexical_candidates} lexical candidates</p>
+      <div className="repository-table"><table><thead><tr><th scope="col">Verified reference</th><th scope="col">Original model answer</th><th scope="col">Source-derived value</th><th scope="col">Classification</th></tr></thead><tbody>
+      {s.facts.filter(a=>a.source_path===f.source_path).map(a=><tr key={a.case_id+':'+a.field}>
+        <td>{labels[a.field]??a.field}<br/><span className="mono">Line {a.source_line}</span></td>
+        <td><span className="mono">{a.observed_value??'Invalid response'}</span><br/><small>{a.observed_line===null?'Line not requested':'Line '+a.observed_line}</small></td>
+        <td><span className="mono">{a.canonical_value}</span>{a.canonical_value!==a.source_spelling&&<><br/><small className="mono">{a.source_spelling}</small></>}</td>
+        <td className={a.classification==='EXACT'?'model-pass':a.classification==='NOTATION_ONLY'?'audit-notation':'error'}>{a.classification.replaceAll('_',' ')}</td>
+      </tr>)}</tbody></table></div>
+      <details><summary>File and reference hashes</summary><p className="mono small">Git blob: {f.git_blob_oid}</p><p className="mono small">File SHA-256: {f.sha256}</p>
+      {s.facts.filter(a=>a.source_path===f.source_path).map(a=><p className="mono small" key={a.field}>{labelsCase[a.case_id]??a.case_id} · line {a.source_line}: {a.source_line_sha256}</p>)}</details>
+    </div>)}
+    <h3>Verified evidence chain</h3>
+    <p className="mono small">Audit SHA-256: {view.evidence_sha256}</p>
+    <details><summary>Source, analysis and audit identity</summary>
+      <p className="mono small">Source run: {s.source_run_id}</p><p className="mono small">Source commit: {s.source_commit}</p>
+      <p className="mono small">Source evidence SHA-256: {s.source_evidence_sha256}</p><p className="mono small">Manifest SHA-256: {s.source_manifest_sha256}</p>
+      <p className="mono small">Analysis run: {s.analysis_run_id}</p><p className="mono small">Analysis commit: {s.analysis_commit}</p>
+      <p className="mono small">Analysis evidence SHA-256: {s.analysis_evidence_sha256}</p><p className="mono small">Model digest: {s.model_digest}</p>
+      <p className="mono small">Audit commit: {s.audit_commit}</p>
+    </details>
+    <p className="small">Read-only review of retained copies. Source-line and file hashes are not signed provenance. No source text, raw response, live path, or apply operation is exposed.</p>
+  </>}
+ </section>
+}
+
 function App(){
  const [tasks,setTasks]=useState<Task[]>([]),[error,setError]=useState(''),[busy,setBusy]=useState(false),[status,setStatus]=useState<Supervisor|null>(null);
  const [lab,setLab]=useState<LabResult[]>([]),[labError,setLabError]=useState('');
@@ -107,6 +162,7 @@ function App(){
  const [model,setModel]=useState<ModelView|null>(null),[modelError,setModelError]=useState(''),[modelConsent,setModelConsent]=useState(false);
  const [repository,setRepository]=useState<RepositoryView|null>(null),[repositoryError,setRepositoryError]=useState('');
  const [live,setLive]=useState<RepositoryLiveView|null>(null),[liveError,setLiveError]=useState(''),[liveConsent,setLiveConsent]=useState(false);
+ const [realSource,setRealSource]=useState<RealSourceView|null>(null),[realSourceError,setRealSourceError]=useState('');
  const key=useRef(crypto.randomUUID()),pending=useRef(false),stopPending=useRef(false),refreshing=useRef(false),revision=useRef(0);
  async function refreshDashboard(){
   if(refreshing.current||stopPending.current||pending.current)return;
@@ -125,6 +181,10 @@ function App(){
    if(!stopPending.current&&!pending.current&&rev===revision.current){
     try{const v=await invoke<RepositoryLiveView|null>('repository_live_status');if(rev===revision.current){setLive(v);setLiveError('')}}
     catch{if(rev===revision.current){setLive(null);setLiveError('Live repository status unavailable; outcome uncertain.')}}
+   }
+   if(!stopPending.current&&!pending.current&&rev===revision.current){
+    try{const v=await invoke<RealSourceView|null>('real_source_status');if(rev===revision.current){setRealSource(v);setRealSourceError('')}}
+    catch{if(rev===revision.current){setRealSource(null);setRealSourceError('Real-source review unavailable; no confirmed findings.')}}
    }
   }finally{refreshing.current=false}
  }
@@ -179,7 +239,7 @@ function App(){
   <button type="button" className="stop-button" disabled={stopping} onClick={stop}>{stopping?'Stopping…':'Emergency stop'}</button>
  </div>
  <div className="main-scroll"><header><div><p className="eyebrow">DISPATCH PREREQUISITES</p><h1>Command Center</h1></div><span className="pill">General execution locked</span></header>
- <div className="notice">Normal dispatch remains locked. Only an explicitly owner-prepared debug dashboard lab can launch one fixed synthetic worker. An independently owner-prepared Phase 7 session permits only fixed synthetic local inference. An independent Phase 8D2 session permits fixed verified repository analysis only. No arbitrary commands, GitHub access or real project files.</div>
+ <div className="notice">Normal dispatch remains locked. Only an explicitly owner-prepared debug dashboard lab can launch one fixed synthetic worker. An independently owner-prepared Phase 7 session permits only fixed synthetic local inference. An independent Phase 8D2 session permits fixed verified repository analysis only. An independent Phase 8E3 session permits historical review of approved retained committed-source evidence. No arbitrary commands, GitHub access, live project reads or editing.</div>
  <div className="metrics"><article><small>Controller</small><strong>{status?'Connected':'Unavailable'}</strong><small>{status?'PID '+status.controller_pid:''}</small></article><article><small>Recent persisted requests</small><strong>{tasks.length}</strong></article><article><small>General dispatch</small><strong>Locked</strong></article></div>
  <section><div className="sectionhead"><div><h2>Supervisor</h2><p>Main stop latch: {status?(status.stop_latched?'SET':'UNEXPECTED — dispatch prohibited'):'Unconfirmed'} · Generation: {status?.stop_generation??'—'}</p><p>Active leases: {status?.active_leases??'—'} · Unresolved operations: {status?.unresolved_operations??'—'}</p></div></div><p>Use the persistent Emergency stop control at the top of the window. Stop attempts native lab termination, cancels local inference transport, latches the supervisor and quarantines unresolved work. A durable latch alone is not confirmation of worker exit. Resume is not available.</p></section>
  <section className="dashboard-lab"><div className="sectionhead"><div><h2>Dashboard execution lab · 6E</h2><p>{dash?dash.review_only?'Recovery / evidence review only':'One-shot owner-prepared synthetic execution':'Not enabled in this session. Normal execution remains locked.'}</p></div><span className="pill">{dash?.review_only?'Review only':dash?.can_start?'Awaiting consent':dash?'Authorization closed':'Locked'}</span></div>
@@ -226,6 +286,7 @@ function App(){
  </section>
  <RepositoryPanel view={repository} error={repositoryError}/>
  <RepositoryLivePanel view={live} error={liveError} consent={liveConsent} setConsent={setLiveConsent} start={startRepository} busy={busy} stopping={stopping} connected={!!status}/>
+ <RealSourcePanel view={realSource} error={realSourceError}/>
  <section><div className="sectionhead"><div><h2>Synthetic file count request registry</h2><p>Register a fixed-fixture task request. These requests remain blocked.</p></div><button disabled={!status||busy||stopping} onClick={submit}>{busy?'Working…':'Create request'}</button></div>{error&&<p role="alert" className="error">{error}</p>}<table><thead><tr><th>Task ID</th><th>State</th><th>Reason</th></tr></thead><tbody>{tasks.map(t=><tr key={t.id}><td>{t.id}</td><td>{t.state}</td><td>{t.blocker}</td></tr>)}</tbody></table>{tasks.length===0&&<p className="empty">No requests loaded.</p>}<button className="secondary" disabled={busy||stopping} onClick={refresh}>Refresh</button></section>
  <section><h2>Synthetic integration history</h2><p>Read-only evidence from the separate owner-run test database. These are not normal queued requests.</p>{labError&&<p className="error" role="alert">{labError}</p>}<table><thead><tr><th>Test task ID</th><th>State</th><th>File count</th><th>Evidence</th></tr></thead><tbody>{lab.map(r=><tr key={r.id}><td>{r.id}</td><td>{r.state}</td><td>{r.file_count??'—'}</td><td>{r.evidence_verified?'Verified readback':'Not verified'}</td></tr>)}</tbody></table>{lab.length===0&&!labError&&<p className="empty">No integration results yet.</p>}</section></div></main></div>
 }

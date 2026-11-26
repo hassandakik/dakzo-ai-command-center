@@ -1,10 +1,10 @@
 //! Phase 8E1: owner-staged committed DAKZO source, metadata and lexical references.
-//! Test-only. No live project path, Git process, model or source execution.
+//! Owner capture is test-only; debug review uses retained approved copies.
 use super::{R,plain,sha,hash_ok,run_ok,commit_ok,rejected,read_plain,write_new,exact_names};
 use serde::{Deserialize,Serialize};
 use std::path::{Path,PathBuf};
 
-mod review_analysis;
+pub(in crate::repository_lab) mod review_analysis;
 
 const SCOPE:&str="owner-selected committed DAKZO source snapshot only";
 const MAX_FILE:u64=32*1024;
@@ -113,6 +113,7 @@ fn read_report(dir:&Path,run:&str)->R<(Report,String)>{
     let s=snapshot(dir,&c)?;
     if r!=Report::new(c,s){return Err(rejected().into())}Ok((r,h))
 }
+#[cfg(test)]
 fn capture(dir:&Path,run:&str)->R<(Report,String)>{
     let c=config(dir,run)?;
     let before=snapshot(dir,&c)?;
@@ -125,6 +126,7 @@ fn capture(dir:&Path,run:&str)->R<(Report,String)>{
     write_new(&dir.join("real-source-evidence.sha256"),sha(&b).as_bytes())?;
     read_report(dir,run)
 }
+#[cfg(test)]
 fn owner_dir(mode:&str)->R<(PathBuf,String)>{
     if !cfg!(all(windows,debug_assertions))||std::env::var("DAKZO_REAL_SOURCE_MODE")?!=mode{return Err(rejected().into())}
     for(k,_)in std::env::vars_os(){
@@ -143,6 +145,7 @@ fn owner_dir(mode:&str)->R<(PathBuf,String)>{
     plain(&local,true)?;plain(&app,true)?;plain(&base,true)?;
     Ok((base.join(&run),run))
 }
+#[cfg(test)]
 fn print(dir:&Path,r:&Report,h:&str){
     println!("real_source_run_id={}",r.config.run_id);
     println!("real_source_commit={}",r.config.commit);

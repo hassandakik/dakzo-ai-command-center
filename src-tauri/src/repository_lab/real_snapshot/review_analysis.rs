@@ -8,7 +8,7 @@ use serde::{Deserialize,Serialize};
 use serde_json::{json,Value};
 use std::{fs,path::{Path,PathBuf},sync::atomic::AtomicBool,time::{Duration,Instant}};
 
-mod reference_audit;
+pub(in crate::repository_lab) mod reference_audit;
 
 const SCOPE:&str="fixed approved committed DAKZO source excerpt analysis only";
 const MANIFEST:&str="b1cdc8088bb6b2d36c3589142364ff72a3def13a59723fbcc847486764c0d28b";
@@ -133,6 +133,7 @@ struct Part{
     prompt_tokens:u64,output_tokens:u64,eval_ns:u64,load_ns:u64,total_ns:u64
 }
 impl Part{
+    #[cfg(test)]
     fn from_value(v:Value,case:&Case)->Result<Self,&'static str>{
         if v.get("model").and_then(Value::as_str)!=Some(MODEL)||v.get("done").and_then(Value::as_bool)!=Some(true)||
             v.get("done_reason").and_then(Value::as_str)!=Some("stop")||v.get("tool_calls").is_some()||v.get("error").is_some(){
@@ -210,6 +211,7 @@ impl Report{
     }
 }
 fn cap(deadline:Instant,seconds:u64)->Instant{deadline.min(Instant::now()+Duration::from_secs(seconds))}
+#[cfg(test)]
 fn evaluate<F>(c:&Config,i:&Input,mut request:F)->Report
 where F:FnMut(Route,Option<&Value>,&AtomicBool,Instant,Option<&dyn Fn()>)->Result<Value,Fault>{
     let clock=Instant::now();let deadline=clock+Duration::from_secs(RUN_SECONDS);let cancel=AtomicBool::new(false);
@@ -232,6 +234,7 @@ where F:FnMut(Route,Option<&Value>,&AtomicBool,Instant,Option<&dyn Fn()>)->Resul
     })();
     r.error=result.err().map(str::to_owned);r.elapsed_ms=clock.elapsed().as_millis() as u64;r
 }
+#[cfg(test)]
 fn save(dir:&Path,r:&Report)->R<()>{
     let b=serde_json::to_vec_pretty(r)?;
     if b.len() as u64>MAX_REPORT{return Err(rejected().into())}
@@ -250,6 +253,7 @@ fn read_analysis_for_manifest(dir:&Path,run:&str,manifest:&str)->R<(Report,Strin
     if !r.valid(&c,&i){return Err(rejected().into())}Ok((r,h))
 }
 fn read_analysis(dir:&Path,run:&str)->R<(Report,String)>{read_analysis_for_manifest(dir,run,MANIFEST)}
+#[cfg(test)]
 fn owner_dir(mode:&str)->R<(PathBuf,String)>{
     if !cfg!(all(windows,debug_assertions))||std::env::var("DAKZO_REAL_ANALYSIS_MODE")?!=mode{return Err(rejected().into())}
     for(k,_)in std::env::vars_os(){
@@ -268,6 +272,7 @@ fn owner_dir(mode:&str)->R<(PathBuf,String)>{
     plain(&local,true)?;plain(&app,true)?;plain(&base,true)?;
     Ok((base.join(&run),run))
 }
+#[cfg(test)]
 fn print(dir:&Path,r:&Report,h:&str){
     println!("real_source_analysis_run_id={}",r.config.run_id);
     println!("real_source_analysis_source_run_id={}",r.config.source_run_id);

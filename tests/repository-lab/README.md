@@ -452,3 +452,63 @@ reference diagnostics only; general AI-only comprehension remains
 unqualified. No production gate closed. Do not repeatedly tune this
 benchmark until it passes; next integrate the bounded verified real-source
 findings into a review-only interface before controlled edits.
+
+### Phase 8E2 — bounded reference-audit acceptance (2026-11-26)
+
+Accepted as bounded hybrid reference analysis, not AI-only qualification, on 0a4d64c3d74a880d73f92285b41ec80445afbc48. Windows regression 95 passed, zero failed, 19 ignored; explicit reference audit and offline reopen passed in 0.15 s and 0.05 s. Audit run 83aea163763646249cd0687f5d3b47ff retains original FAILED 5/9, two notation-only, diagnostic 7/9 exact-or-source-spelling and two substantive errors, nine independently extracted source facts. Both logs report audit SHA-256 15bbc3ed4ae3adcfd0ebf8b2ebf0bcf0a5b758d67007db03f9b7e927d6fc80e8; independently reconstructed audit capture JSON matched. Prior snapshot and analysis digests retained, no new model invocation, execution or edit authority. The 8D2 four-panel startup visual check remains outstanding; no production gates closed.
+
+## Phase 8E3 — historical real-source review dashboard candidate
+
+A separate owner-selected Windows debug session validates the retained
+reference audit, its parent analysis and pinned committed-source snapshot
+at controller startup. No live checkout read or Git invocation by the
+controller; the existing snapshot verifier reads the retained copies to
+recompute file hashes, lexical candidates and nine source facts. No new
+inference, raw response/source-text IPC, arbitrary path, command, edit,
+execution authorization or Apply/Start control. Protocol 7 adds only
+RealSourceStatus (strict no-argument request), and a typed historical
+projection. All other labs remain locked in this session. CLI real-source
+activation is rejected by the app. Release cannot activate the new review.
+
+The dashboard shows original strict AI result, notation diagnostic, verified
+source facts, actual observed answer and line versus independent expected
+value and line, source spelling, classification, file inventory and chain
+hashes. It does not regrade AI or imply a code defect. Missing, incomplete
+or changed evidence is UNCERTAIN without summary or digest. Data is validated
+at session open, not continuously, not signed and not live workspace state.
+Existing reports and dependency locks are unchanged. Capture and generation
+entry points remain test-only.
+
+Close DAKZO/dev server, stop dedicated Ollama if running; no inference needed.
+From ordinary repository PowerShell:
+
+~~~powershell
+git pull --ff-only
+git rev-parse HEAD
+cargo test --locked --manifest-path .\src-tauri\Cargo.toml
+npm run build
+& .\tests\repository-lab\Run-RealSourceDashboard.ps1 -ReviewRun '83aea163763646249cd0687f5d3b47ff'
+~~~
+
+Expected 99 regular tests passed, zero failed, 19 ignored (118 total);
+frontend build passes. In Real-source review · Phase 8E3, confirm Review only,
+REFERENCE_AUDIT_VERIFIED, original FAILED 5/9, 7/9 diagnostic with two
+notation-only and two substantive errors, verified 9/9 facts, 3 files,
+290 lines, 16135 bytes, 45 lexical candidates, audit digest
+15bbc3ed4ae3adcfd0ebf8b2ebf0bcf0a5b758d67007db03f9b7e927d6fc80e8.
+Confirm all nine references and the two release-mode mismatches (22 vs 26,
+debug_assertions at 26 vs unreachable at 28). No Start or Apply control.
+
+Close app/dev server between launches. Missing evidence negative control:
+
+~~~powershell
+& .\tests\repository-lab\Run-RealSourceDashboard.ps1 -ReviewRun '00000000000040008000000000000000'
+~~~
+
+Expected UNCERTAIN, REAL_SOURCE_EVIDENCE_REJECTED, no digest/facts. Do not
+modify accepted evidence for this test. Finally normal npm run tauri dev;
+all five lab/review panels Locked, no findings, supervisor locked.
+This normal startup check also covers the outstanding four-panel 8D2 check.
+Four new regular tests cover projection scores and bound references,
+missing/changed retained evidence, invalid/missing run rejection, and
+status-only IPC. Windows acceptance pending before any Phase 9 edit work.
