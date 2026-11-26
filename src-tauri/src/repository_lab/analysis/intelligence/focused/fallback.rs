@@ -8,6 +8,9 @@ use super::super::{read_intelligence,read_input,Input,Report as LegacyReport,Fin
 use serde::{Deserialize,Serialize};
 use std::{collections::BTreeMap,fs,path::Path};
 
+#[cfg(test)]
+mod controlled_edit;
+
 const SCOPE:&str="fixed verified disposable repository deterministic fallback only";
 const STRATEGY:&str="checked_fixture_source_and_arithmetic_v1";
 type Sources=BTreeMap<String,Vec<String>>;
@@ -275,7 +278,7 @@ mod tests{
         Route::Version=>Ok(json!({"version":"0.40.18"})),Route::Tags=>Ok(tags()),Route::Generate=>Ok(generation(f)),
         _=>panic!("unexpected route")
     }}
-    fn inputs(t:&Temp)->Inputs{
+    pub(super) fn inputs(t:&Temp)->Inputs{
         let i=fixture(t);
         let single=Uuid::new_v4().simple().to_string();let dir=t.0.join(&single);fs::create_dir(&dir).unwrap();
         let c=legacy::Config::new(&single,&"c".repeat(40),&i);

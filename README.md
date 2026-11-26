@@ -218,3 +218,11 @@ Accepted as bounded hybrid reference analysis, not AI-only qualification, on 0a4
 ## Phase 8E3 — historical real-source review dashboard candidate
 
 Protocol 7 adds status-only owner-selected Windows debug review of the accepted real-source audit chain. Separate original strict AI score, notation diagnostic, verified source facts, exact file/line references and evidence identities; missing or modified evidence returns UNCERTAIN with no findings. Retained staged copies are verified at controller session open, never live workspace reads. No arbitrary IPC input, model invocation, raw response or source text exposure, edit/apply or general dispatch. Expected 99 ordinary tests passed, 19 ignored and frontend build. See repository-lab README. Windows runtime acceptance pending.
+
+### Phase 8E3 and Phase 8 — owner acceptance (2026-11-26)
+
+Accepted on 25815b5339d01bbaa6d03d6d1f009bf5e058bde4. Windows regression 99 passed, zero failed, 19 ignored; frontend build passed in 3.00 s. Owner screenshots verified the real-source review summary, all nine rows with original FAILED 5/9, diagnostic 7/9, independent facts 9/9, both genuine reference errors and audit digest 15bbc3ed4ae3adcfd0ebf8b2ebf0bcf0a5b758d67007db03f9b7e927d6fc80e8. Missing run displayed UNCERTAIN / REAL_SOURCE_EVIDENCE_REJECTED with no findings or digest. Normal startup all five panels Locked and existing requests BLOCKED; closes outstanding 8D2 startup visual check. Phase 8 accepted as bounded hybrid analysis, not general model qualification, production containment, signed provenance or provider compute-stop verification. No production gates closed.
+
+## Phase 9A — controlled disposable patch candidate
+
+Test-only owner workflow with one fixed recommendation from the accepted synthetic fallback: append a missing 20-percent discount test in a new disposable copy. Preview binds the validated parent evidence, exact before/after manifests, file hashes and unified diff to a plan SHA-256. Separate explicit hash approval applies one file; separate rollback restores exact original bytes. Create-new intent/evidence, no replay, stale input and incomplete-state rejection. No model, Python/test execution, live project writes, controller/UI activation or general dispatch. Expected 106 ordinary tests passed, 23 ignored. Windows runtime acceptance pending. See tests/repository-lab/README.md.
