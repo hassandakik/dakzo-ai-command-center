@@ -398,3 +398,57 @@ Five ordinary regression tests and two explicit owner tests added. Windows
 compilation and real model performance pending. No UI changes, real-project
 editing, general dispatch, arbitrary project access or production gates
 enabled. The 8D2 four-panel normal-start screenshot remains outstanding.
+
+### Phase 8E2 — first live result and offline reference audit (2026-11-26)
+
+Owner Windows run d891f5e98fe64b73bdc1cbbbb7e11599 on fc3c5e891c95a2dd1fe07a434807413f161f3e20 compiled, 90 regular tests passed, zero failed and 17 ignored. Three requests completed in 131477 ms; strict AI score FAILED 5/9 (1/3 HTTP, 3/3 evidence review, 1/3 release stub). Complete report SHA-256 d3f785e5717ce8c2b7915675c3022a9c7a76f612e7c943368dc749b1c1ad9885 and all three raw response hashes were independently recomputed and matched. HTTP answers used exact source spellings Fault::Protocol and Fault::CancelledInFlight at correct lines 92 and 109 rather than the requested unqualified variants. Release stub answer cited PermissionDenied at 22 (open rather than start at 26) and debug_assertions at 26 instead of unreachable at 28. Preserve FAILED 5/9; no automatic retry or change to the original rubric, prompt, schema or evidence. Source and evidence unchanged; no source execution or edit authorization.
+
+The separate test-only reference audit reopens the complete prior analysis
+and reconstructs the pinned three numbered excerpts. It derives function
+names and reviewed Rust tokens from actual source lines, cross-checks the
+original rubric and records original line hashes. The diagnostic recognizes
+only exact canonical values or the literal source spelling of that same
+token (for example Fault::Protocol, std::io::ErrorKind::PermissionDenied
+or unreachable!). A correct value at the wrong line remains an error.
+There is no fuzzy matching, alias resolution or semantic parser. It records
+EXACT, NOTATION_ONLY, WRONG_REFERENCE, WRONG_VALUE,
+WRONG_VALUE_AND_REFERENCE or INVALID_RESPONSE for each fact. The original
+strict score/status is unchanged; exact_or_source_spelling is a separate
+diagnostic count, not an AI pass or a retroactive benchmark improvement.
+The nine independently extracted facts are a source-reference audit, not
+nine successful AI answers or proof of whole-project understanding.
+
+No new model call, source execution, real workspace reads, edits or
+controller IPC. The prior failed report and approved source are checked
+before and after, and a separate fresh run records both original evidence
+digests and the audit's exact classifications. Offline review reconstructs
+the result; even internally valid changes to the prior report invalidate
+the bound audit. Existing evidence files are never overwritten.
+
+With DAKZO closed, Ollama not required:
+
+~~~powershell
+git pull --ff-only
+git rev-parse HEAD
+& .\tests\repository-lab\Run-RealSourceAudit.ps1 -AnalysisRun 'd891f5e98fe64b73bdc1cbbbb7e11599'
+~~~
+
+Expected 95 ordinary tests passed, zero failed, 19 ignored, then one explicit
+audit test passes. Expected REFERENCE_AUDIT_VERIFIED, original FAILED 5/9,
+notation_only=2, exact_or_source_spelling=7/9, substantive_errors=2,
+verified_source_facts=9/9, unchanged input evidence, model_invoked=0,
+execution_authorized=0, edit_authorized=0 and evidence_verified=1.
+Save the new audit run ID and report. Reopen with:
+
+~~~powershell
+& .\tests\repository-lab\Run-RealSourceAudit.ps1 -ReviewRun '<real_source_audit_run_id>'
+~~~
+
+Five new ordinary tests cover exact spelling and wrong references,
+preserving the observed result, source token extraction, offline readback
+and tamper/reuse/changed-parent rejection. Two explicit owner tests added.
+Windows verification pending. The audit establishes bounded real-source
+reference diagnostics only; general AI-only comprehension remains
+unqualified. No production gate closed. Do not repeatedly tune this
+benchmark until it passes; next integrate the bounded verified real-source
+findings into a review-only interface before controlled edits.

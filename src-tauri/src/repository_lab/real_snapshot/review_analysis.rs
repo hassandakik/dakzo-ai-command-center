@@ -8,6 +8,8 @@ use serde::{Deserialize,Serialize};
 use serde_json::{json,Value};
 use std::{fs,path::{Path,PathBuf},sync::atomic::AtomicBool,time::{Duration,Instant}};
 
+mod reference_audit;
+
 const SCOPE:&str="fixed approved committed DAKZO source excerpt analysis only";
 const MANIFEST:&str="b1cdc8088bb6b2d36c3589142364ff72a3def13a59723fbcc847486764c0d28b";
 const STRATEGY:&str="three_source_reference_questions_v1";
@@ -285,13 +287,13 @@ mod tests{
     use super::*;
     use crate::repository_lab::real_snapshot as snap;
     use uuid::Uuid;
-    struct Temp(PathBuf);
-    impl Temp{fn new()->Self{let p=std::env::temp_dir().join(format!("dakzo-real-analysis-test-{}",Uuid::new_v4()));
+    pub(super) struct Temp(pub(super) PathBuf);
+    impl Temp{pub(super) fn new()->Self{let p=std::env::temp_dir().join(format!("dakzo-real-analysis-test-{}",Uuid::new_v4()));
         fs::create_dir(&p).unwrap();Self(p)}}
     impl Drop for Temp{fn drop(&mut self){let _=fs::remove_dir_all(&self.0);}}
     // Mock-only source copies exercise the same constrained excerpt loader.
     // Production owner tests always use the exact pinned accepted manifest.
-    fn fixture(t:&Temp)->Input{
+    pub(super) fn fixture(t:&Temp)->Input{
         let run=Uuid::new_v4().simple().to_string();let dir=t.0.join(&run);fs::create_dir(&dir).unwrap();
         fs::create_dir(dir.join("source")).unwrap();let mut files=Vec::new();
         for spec in &SPECS{
@@ -307,10 +309,10 @@ mod tests{
         let (r,_)=snap::capture(&dir,&run).unwrap();
         load_input_for_manifest(&t.0,&run,&r.snapshot.manifest_sha256).unwrap()
     }
-    fn cfg(i:&Input)->Config{Config::new(&Uuid::new_v4().simple().to_string(),&"c".repeat(40),i)}
-    fn tags()->Value{json!({"models":[{"name":MODEL,"model":MODEL,"digest":DIGEST,"size":2497293803u64,
+    pub(super) fn cfg(i:&Input)->Config{Config::new(&Uuid::new_v4().simple().to_string(),&"c".repeat(40),i)}
+    pub(super) fn tags()->Value{json!({"models":[{"name":MODEL,"model":MODEL,"digest":DIGEST,"size":2497293803u64,
         "details":{"format":"gguf","family":"qwen3","quantization_level":"Q4_K_M"}}]})}
-    fn generation(a:Value)->Value{json!({"model":MODEL,"done":true,"done_reason":"stop","response":a.to_string(),
+    pub(super) fn generation(a:Value)->Value{json!({"model":MODEL,"done":true,"done_reason":"stop","response":a.to_string(),
         "prompt_eval_count":600,"eval_count":100,"eval_duration":10_000_000_000u64,"load_duration":1_000_000u64,"total_duration":11_000_000_000u64})}
     fn mock(c:&Config,i:&Input,bad:bool)->Report{
         let mut n=0usize;let mut r=evaluate(c,i,|route,body,_,_,_|{n+=1;match(n,route){
