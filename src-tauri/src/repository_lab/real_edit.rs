@@ -8,6 +8,8 @@ use serde::{Deserialize,Serialize};
 use std::{fs,io::{self,Read},path::{Path,PathBuf},process::{Child,Command,Stdio},
     sync::mpsc,thread,time::{Duration,Instant}};
 
+mod planner;
+
 const INVENTORY:&str=include_str!("real_edit_inventory.json");
 const BASE:&str="cbf1b59eda4f5ba768f893c68921ae89c829cbf2";
 const TREE:&str="a390c5bba7ab440508afef3fef89e0eebcf59149";

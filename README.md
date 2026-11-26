@@ -305,3 +305,21 @@ On cbf1b59eda4f5ba768f893c68921ae89c829cbf2, Windows regression 135 passed, zero
 ## Phase 9E — real-project detached worktree candidate
 
 Owner-prepared detached worktree of the exact accepted 9D DAKZO commit, 78 tracked files. One fixed test-only source addition in model_http.rs; preview, explicit hash-bound apply, separately approved fixed offline Cargo validation, rollback and retained review. Checks raw Git blob identities of unchanged tracked files in the owner wrapper and SHA-256 inventory of all tracked files in Rust. Binds the accepted 9D lifecycle, original source hash and distinct plan. Primary tracked checkout remains unchanged, no commit/push, new inference, arbitrary path or general dispatch. Cooperating owner operations hold exclusive SQLite guards. Expected 143 ordinary tests passed, 34 ignored. Windows acceptance pending. See repository-lab README.
+
+### Phase 9E — bounded real-project lifecycle acceptance (2026-11-26)
+
+Accepted on 09c8c4057c45d9472cbc0ee8931a3e58cae9d834. Windows regression 143 passed, zero failed, 34 ignored. Real-edit run 9ee3c223322e4b9c81dbdc51d96ebb21, plan f378fa780ba00b9bf7bb518095e1bd0144dbf301411bf2002c7b07a08541ac74. Detached worktree of cbf1b59eda4f5ba768f893c68921ae89c829cbf2, 78 committed tracked blobs. Preview 3.01 s, application 1.72 s, validation 208.15 s including compilation (exact new Rust test passed, exit 0), rollback 1.87 s, offline review 0.84 s. Application 910a74511875b8ba9bcedacbac9154e14b29ea42277f0c5541a76b48f6a6afc1 and rollback 0f4698ce4cf13a23ef24f2b4d9015aa11ba6f0ea826ff64b695a40e3d67f5fe9 independently reconstructed and matched. Validation c94cdf993e252fe5b8692f0389f273c2481fcc6ae014971cbd48f954b4b27990 and plan/full manifest digests verified by the local reader, not independently reconstructed from unavailable raw reports. Original manifest 2146f9785f08e62f97b6f9a58b66121c7a61228131da0e465ab90ebaa2e598bf restored; all 78 tracked raw Git blobs checked again, primary tracked checkout clean at original implementation revision. No auto commit/push. Fixed deterministic test-only edit, not general autonomous editing. Phase 9 functional milestones complete; remaining 9D normal-startup screenshot of first three panels carried forward. No production security gates closed.
+
+## Phase 10A — bounded natural-language planning candidate
+
+Owner task text (12–400 printable ASCII bytes) plus independent permitted
+scope (HTTP request-shape tests, repository run-ID tests, both, or none).
+One pinned local-model request, using only two fixed excerpts of verified
+restored real DAKZO source. Model returns an ordered step-ID sequence.
+Strict schema, unique known steps, exact owner scope, dependency and
+approval order checks. Controller supplies typed paths and conditional
+approval semantics, never executes steps or trusts model-selected paths.
+Retains raw completed response and full evidence; offline review
+reconstructs the same plan without Ollama. Expected 151 ordinary tests
+passed, 36 ignored. Windows live qualification pending. No general
+natural-language competence or production isolation claim.

@@ -947,3 +947,63 @@ exact application/validation/rollback, approval/order, changed file or
 Git marker, incomplete intent, actual test-result requirement and
 parent/forgery rejection and exclusive operation lock. Five ignored owner tests. Actual Windows build,
 real worktree mutation, validation, rollback and review pending.
+
+### Phase 9E — bounded real-project lifecycle acceptance (2026-11-26)
+
+Accepted on 09c8c4057c45d9472cbc0ee8931a3e58cae9d834. Windows regression 143 passed, zero failed, 34 ignored. Real-edit run 9ee3c223322e4b9c81dbdc51d96ebb21, plan f378fa780ba00b9bf7bb518095e1bd0144dbf301411bf2002c7b07a08541ac74. Detached worktree of cbf1b59eda4f5ba768f893c68921ae89c829cbf2, 78 committed tracked blobs. Preview 3.01 s, application 1.72 s, validation 208.15 s including compilation (exact new Rust test passed, exit 0), rollback 1.87 s, offline review 0.84 s. Application 910a74511875b8ba9bcedacbac9154e14b29ea42277f0c5541a76b48f6a6afc1 and rollback 0f4698ce4cf13a23ef24f2b4d9015aa11ba6f0ea826ff64b695a40e3d67f5fe9 independently reconstructed and matched. Validation c94cdf993e252fe5b8692f0389f273c2481fcc6ae014971cbd48f954b4b27990 and plan/full manifest digests verified by the local reader, not independently reconstructed from unavailable raw reports. Original manifest 2146f9785f08e62f97b6f9a58b66121c7a61228131da0e465ab90ebaa2e598bf restored; all 78 tracked raw Git blobs checked again, primary tracked checkout clean at original implementation revision. No auto commit/push. Fixed deterministic test-only edit, not general autonomous editing. Phase 9 functional milestones complete; remaining 9D normal-startup screenshot of first three panels carried forward. No production security gates closed.
+
+## Phase 10A — natural-language task planning candidate
+
+Uses the accepted, restored 9E worktree with exact pinned plan, apply,
+validation, rollback and original manifest digests. Reopens the 9D and
+9E evidence chain; rechecks all tracked bytes before/after inference and
+during offline review. Only bounded excerpts of request_at in
+model_http.rs and valid_run in repository_review.rs are sent to the
+local model. The owner supplies natural-language task data and separately
+declares the allowed future target scope (http, run_ids, both, none).
+This independent expected scope is NOT sent in the prompt. No arbitrary
+source paths, code, URLs, commands or executable arguments accepted
+as plan output. Printable ASCII task text 12–400 bytes; do not include
+secrets. The task itself and excerpts are retained locally in evidence.
+
+The model returns one JSON string field steps with comma-separated IDs:
+inspect_http/propose_http, inspect_ids/propose_ids, review_diff,
+apply_if_approved, validate_if_approved, rollback_if_approved. Only
+the relevant inspect/propose pairs; each inspect precedes its proposal,
+all proposals precede review, and later steps follow approval order.
+The model may choose different valid orderings; the controller does
+not reorder or repair. Exact unsupported is a verified decline only
+when the owner independently permits no supported target. Four checks:
+strict schema, known unique IDs, exact owner scope, dependencies and
+approval order. Targets and approval semantics are controller-projected,
+all steps authorized_now=false. No commands or actual execution,
+project modifications, commit or push. Structural qualification is
+not proof that a plan solves an arbitrary user task; human review is
+still required. Eight ordinary tests and two explicitly ignored owner
+tests. Controller and real-edit cooperating locks held during capture
+and review. Same pinned model and budgets as 9C: 2048 context, 256
+output tokens, 90 seconds generation, 120 seconds total request budget,
+4 CPU threads. No automatic retry; incomplete starts fail closed.
+
+Start the dedicated local-only Ollama server as for Phase 9C. Close
+DAKZO and use ordinary PowerShell:
+
+~~~powershell
+git pull --ff-only
+git rev-parse HEAD
+& .\tests\repository-lab\Run-TaskPlanner.ps1 -LocalOnlyConfirmed -Task 'Add regression tests for malformed local model requests and invalid repository run identifiers, then validate and restore the isolated worktree.' -PermittedScope both
+~~~
+
+Expected 151 ordinary tests passed, zero failed, 36 ignored (187 total).
+Explicit planner test: PLAN_VERIFIED, 4/4, eight inert steps, one request,
+identity rechecked, all authority flags false, parent unchanged and
+evidence verified. Send full output (including failures); no auto-retry.
+Offline review:
+~~~powershell
+& .\tests\repository-lab\Run-TaskPlanner.ps1 -ReviewRun '<task_plan_run_id>'
+~~~
+
+The owner must review the actual plan before any future 10B implementation.
+This is a bounded planning capability, not unrestricted coding autonomy.
+The local model endpoint is not authenticated, client termination does
+not prove provider compute stopped, and no production gates close.
