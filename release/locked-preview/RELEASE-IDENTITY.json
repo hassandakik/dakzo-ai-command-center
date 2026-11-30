@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "version": "0.1.0",
+  "channel": "locked-owner-preview",
+  "qualified_run": "bee5645c96c34995b3e9a05b464248d4",
+  "release_zip_name": "DAKZO-LockedPreview-0.1.0-bee5645c96c34995b3e9a05b464248d4.zip",
+  "release_zip_sha256": "cc66cf8d0950caa93ce38854c28bb674ad3ddb45ce4b4cdf97e9951047a58770",
+  "package_manifest_sha256": "5ae80ea745f39ec0cb82d267790ce858648aeaf677fa823d334a71dfe64231bf",
+  "executable_sha256": "42f8f675f5ec7f6659dba02b8f1a033db26ca3d6c9163eb679b45eb50fbae280",
+  "source_manifest_sha256": "bb17fb267733b007a5b2c319a2a9f8f6088bdc84271c5e297006f4223fd204f1",
+  "redistribution_authorized": false,
+  "production_release_authorized": false,
+  "general_execution_authorized": false,
+  "binary_committed": false,
+  "note": "Original unsigned Windows package is retained locally; the Git tag identifies its qualified source, not a newly built or published binary."
+}

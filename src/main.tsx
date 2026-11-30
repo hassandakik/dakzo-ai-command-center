@@ -2,6 +2,7 @@ import React,{useEffect,useState,useRef} from 'react';
 import {createRoot} from 'react-dom/client';
 import {invoke} from '@tauri-apps/api/core';
 import './style.css';
+import {runStatusPoll} from './status-poll';
 type Task={id:string,state:string,blocker:string|null,version:number};
 type Supervisor={stop_latched:boolean,stop_generation:number,dispatch_allowed:boolean,active_leases:number,unresolved_operations:number,controller_pid:number};
 type LabResult={id:string,state:string,file_count:number|null,evidence_verified:boolean};
@@ -203,6 +204,7 @@ function PatchPanel({view,error,consent,setConsent,act,busy,stopping,connected}:
  </section>
 }
 
+type DashboardSnapshot={supervisor:Supervisor,dashboard_available:boolean,dashboard:Dashboard|null,model:ModelView|null,repository:RepositoryView|null,live:RepositoryLiveView|null,real_source:RealSourceView|null,patch:PatchView|null};
 function App(){
  const [tasks,setTasks]=useState<Task[]>([]),[error,setError]=useState(''),[busy,setBusy]=useState(false),[status,setStatus]=useState<Supervisor|null>(null);
  const [lab,setLab]=useState<LabResult[]>([]),[labError,setLabError]=useState('');
@@ -212,51 +214,52 @@ function App(){
  const [live,setLive]=useState<RepositoryLiveView|null>(null),[liveError,setLiveError]=useState(''),[liveConsent,setLiveConsent]=useState(false);
  const [realSource,setRealSource]=useState<RealSourceView|null>(null),[realSourceError,setRealSourceError]=useState('');
  const [patch,setPatch]=useState<PatchView|null>(null),[patchError,setPatchError]=useState(''),[patchConsent,setPatchConsent]=useState<PatchAction|null>(null);
- const key=useRef(crypto.randomUUID()),pending=useRef(false),stopPending=useRef(false),refreshing=useRef(false),revision=useRef(0);
+ const key=useRef(crypto.randomUUID()),pending=useRef(false),stopPending=useRef(false),refreshing=useRef(false),revision=useRef(0),registryRefreshing=useRef(false);
+ const [lastStatusAt,setLastStatusAt]=useState<number|null>(null),[statusError,setStatusError]=useState('');
  async function refreshDashboard(){
-  if(refreshing.current||stopPending.current||pending.current)return;
-  refreshing.current=true;const rev=revision.current;
-  try{
-   try{const d=await invoke<Dashboard|null>('dashboard_status');if(rev===revision.current){setDash(d);setDashError('')}}
-   catch{if(rev===revision.current){setDash(null);setDashError('Dashboard lab status unavailable; no confirmed worker state.')}}
-   if(!stopPending.current&&!pending.current&&rev===revision.current){
-    try{const v=await invoke<ModelView|null>('model_status');if(rev===revision.current){setModel(v);setModelError('')}}
-    catch{if(rev===revision.current){setModel(null);setModelError('Local inference status unavailable; no confirmed outcome.')}}
-   }
-   if(!stopPending.current&&!pending.current&&rev===revision.current){
-    try{const v=await invoke<RepositoryView|null>('repository_status');if(rev===revision.current){setRepository(v);setRepositoryError('')}}
-    catch{if(rev===revision.current){setRepository(null);setRepositoryError('Repository evidence view unavailable; no confirmed findings.')}}
-   }
-   if(!stopPending.current&&!pending.current&&rev===revision.current){
-    try{const v=await invoke<RepositoryLiveView|null>('repository_live_status');if(rev===revision.current){setLive(v);setLiveError('')}}
-    catch{if(rev===revision.current){setLive(null);setLiveError('Live repository status unavailable; outcome uncertain.')}}
-   }
-   if(!stopPending.current&&!pending.current&&rev===revision.current){
-    try{const v=await invoke<RealSourceView|null>('real_source_status');if(rev===revision.current){setRealSource(v);setRealSourceError('')}}
-    catch{if(rev===revision.current){setRealSource(null);setRealSourceError('Real-source review unavailable; no confirmed findings.')}}
-   }
-   if(!stopPending.current&&!pending.current&&rev===revision.current){
-    try{const v=await invoke<PatchView|null>('patch_status');if(rev===revision.current){setPatch(v);setPatchError('')}}
-    catch{if(rev===revision.current){setPatch(null);setPatchConsent(null);setPatchError('Patch workflow unavailable; no confirmed outcome.')}}
-   }
-  }finally{refreshing.current=false}
+  await runStatusPoll({pending,stopPending,refreshing,revision},()=>invoke<DashboardSnapshot>('dashboard_snapshot'),v=>{
+   setStatus(v.supervisor);setLastStatusAt(Date.now());setStatusError('');
+   setDash(v.dashboard_available?v.dashboard:null);setDashError(v.dashboard_available?'':'Dashboard lab status unavailable; no confirmed worker state.');
+   setModel(v.model);setModelError('');
+   setRepository(v.repository);setRepositoryError('');
+   setLive(v.live);setLiveError('');
+   setRealSource(v.real_source);setRealSourceError('');
+   setPatch(v.patch);setPatchError('');
+   if(!v.dashboard_available||!v.dashboard?.can_start)setConsent(false);
+   if(!v.model?.can_start)setModelConsent(false);
+   if(!v.live?.can_start)setLiveConsent(false);
+   if(!v.patch||(!v.patch.can_apply&&!v.patch.can_validate&&!v.patch.can_rollback))setPatchConsent(null);
+  },()=>{
+   setStatus(null);setStatusError('Controller status unavailable. Previous observations are not current; no task execution is permitted.');
+   setDash(null);setModel(null);setRepository(null);setLive(null);setRealSource(null);setPatch(null);
+   setConsent(false);setModelConsent(false);setLiveConsent(false);setPatchConsent(null);
+   setDashError('');setModelError('');setRepositoryError('');setLiveError('');setRealSourceError('');setPatchError('');
+  });
  }
  async function refresh(){
-  try{const s=await invoke<Supervisor>('supervisor_status');const rows=await invoke<Task[]>('task_list');setStatus(s);setTasks(rows);setError('')}
-  catch{setStatus(null);setError('Controller unavailable. No task execution is permitted.')}
-  try{setLab(await invoke<LabResult[]>('integration_history'));setLabError('')}catch{setLab([]);setLabError('Integration history unavailable or rejected.')}
-  await refreshDashboard();
+  if(registryRefreshing.current||stopPending.current)return;
+  registryRefreshing.current=true;const rev=revision.current;
+  const current=()=>rev===revision.current&&!stopPending.current;
+  try{
+   await refreshDashboard();
+   if(!current())return;
+   try{const rows=await invoke<Task[]>('task_list');if(current()){setTasks(rows);setError('')}}
+   catch{if(current()){setTasks([]);setError('Request registry unavailable or rejected.')}}
+   if(!current())return;
+   try{const rows=await invoke<LabResult[]>('integration_history');if(current()){setLab(rows);setLabError('')}}
+   catch{if(current()){setLab([]);setLabError('Integration history unavailable or rejected.')}}
+  }finally{registryRefreshing.current=false}
  }
  useEffect(()=>{void refresh();const timer=window.setInterval(()=>void refreshDashboard(),350);return()=>window.clearInterval(timer)},[]);
  async function submit(){
   if(pending.current||stopPending.current)return;
-  pending.current=true;setBusy(true);
+  pending.current=true;setBusy(true);++revision.current;
   try{await invoke('task_submit',{request:{api_version:1,idempotency_key:key.current}});key.current=crypto.randomUUID();await refresh()}
   catch{setError('Request rejected or outcome uncertain. Retry uses the same request key.')}
   finally{pending.current=false;setBusy(false)}
  }
  async function start(){
-  if(!dash?.can_start||!consent||pending.current||stopPending.current)return;
+  if(!dash?.can_start||!consent||!status||pending.current||stopPending.current)return;
   pending.current=true;setBusy(true);setConsent(false);setStopNotice('');setStopFailed(false);const rev=++revision.current;
   try{const d=await invoke<Dashboard>('dashboard_start',{request:{api_version:1,run_id:dash.run_id,generation:dash.stop_generation}});if(rev===revision.current){setDash(d);setDashError('')}}
   catch{if(rev===revision.current){setDashError('Start rejected or uncertain. This authorization cannot be retried.');setDash(old=>old?{...old,can_start:false}:old)}}
@@ -289,8 +292,8 @@ function App(){
   if(stopPending.current)return;
   stopPending.current=true;setStopping(true);setConsent(false);setModelConsent(false);setLiveConsent(false);setPatchConsent(null);setStopFailed(false);setStopNotice('Stop request in progress…');++revision.current;
   setDash(old=>old?{...old,can_start:false}:old);setModel(old=>old?{...old,can_start:false}:old);setLive(old=>old?{...old,can_start:false}:old);setPatch(old=>old?{...old,can_apply:false,can_validate:false,can_rollback:false}:old);
-  try{setStatus(await invoke<Supervisor>('supervisor_stop'));setError('');setStopNotice('Controller acknowledged stop. Check worker termination or local inference cancellation evidence below.')}
-  catch{setStatus(null);setStopFailed(true);setStopNotice('Stop confirmation unavailable. Do not assume the worker exited. General dispatch remains prohibited.')}
+  try{setStatus(await invoke<Supervisor>('supervisor_stop'));setLastStatusAt(Date.now());setStatusError('');setError('');setStopNotice('Controller acknowledged stop. Check worker termination or local inference cancellation evidence below.')}
+  catch{setStatus(null);setStatusError('Controller stop acknowledgement unavailable.');setStopFailed(true);setStopNotice('Stop confirmation unavailable. Do not assume the worker exited. General dispatch remains prohibited.')}
   finally{stopPending.current=false;setStopping(false);void refreshDashboard()}
  }
  return <div className="layout"><aside><div className="brand">DAKZO<span>AI COMMAND CENTER</span></div><div className="nav">Overview</div><div className="nav muted">Synthetic tasks</div><footer>v0.1 · dispatch prerequisites</footer></aside><main>
@@ -302,8 +305,8 @@ function App(){
  </div>
  <div className="main-scroll"><header><div><p className="eyebrow">DISPATCH PREREQUISITES</p><h1>Command Center</h1></div><span className="pill">General execution locked</span></header>
  <div className="notice">Normal dispatch remains locked. Only an explicitly owner-prepared debug dashboard lab can launch one fixed synthetic worker. An independently owner-prepared Phase 7 session permits only fixed synthetic local inference. An independent Phase 8D2 session permits fixed verified repository analysis only. An independent Phase 8E3 session permits historical review of approved retained committed-source evidence. Phase 9D permits a separately owner-armed single approved disposable edit and fixed validation. No arbitrary commands, GitHub access, live project reads or live project editing.</div>
- <div className="metrics"><article><small>Controller</small><strong>{status?'Connected':'Unavailable'}</strong><small>{status?'PID '+status.controller_pid:''}</small></article><article><small>Recent persisted requests</small><strong>{tasks.length}</strong></article><article><small>General dispatch</small><strong>Locked</strong></article></div>
- <section><div className="sectionhead"><div><h2>Supervisor</h2><p>Main stop latch: {status?(status.stop_latched?'SET':'UNEXPECTED — dispatch prohibited'):'Unconfirmed'} · Generation: {status?.stop_generation??'—'}</p><p>Active leases: {status?.active_leases??'—'} · Unresolved operations: {status?.unresolved_operations??'—'}</p></div></div><p>Use the persistent Emergency stop control at the top of the window. Stop attempts native lab termination, cancels local inference transport, latches the supervisor and quarantines unresolved work. A durable latch alone is not confirmation of worker exit. Resume is not available.</p></section>
+ <div className="metrics"><article><small>Controller</small><strong>{status?'Connected':'Unavailable'}</strong><small>{status?'PID '+status.controller_pid:''}</small></article><article><small>Recent persisted requests (up to 100)</small><strong>{tasks.length}</strong></article><article><small>General dispatch</small><strong>Locked</strong></article></div>
+ <section><div className="sectionhead"><div><h2>Supervisor</h2>{statusError&&<p className="error" role="alert">{statusError}</p>}<p className="small">Last successful status observation: {lastStatusAt===null?'Not yet available':new Date(lastStatusAt).toLocaleTimeString()} · observation only, not a liveness guarantee.</p><p>Main stop latch: {status?(status.stop_latched?'SET':'UNEXPECTED — dispatch prohibited'):'Unconfirmed'} · Generation: {status?.stop_generation??'—'}</p><p>Active leases: {status?.active_leases??'—'} · Unresolved operations: {status?.unresolved_operations??'—'}</p></div></div><p>Use the persistent Emergency stop control at the top of the window. Stop attempts native lab termination, cancels local inference transport, latches the supervisor and quarantines unresolved work. A durable latch alone is not confirmation of worker exit. Resume is not available.</p></section>
  <section className="dashboard-lab"><div className="sectionhead"><div><h2>Dashboard execution lab · 6E</h2><p>{dash?dash.review_only?'Recovery / evidence review only':'One-shot owner-prepared synthetic execution':'Not enabled in this session. Normal execution remains locked.'}</p></div><span className="pill">{dash?.review_only?'Review only':dash?.can_start?'Awaiting consent':dash?'Authorization closed':'Locked'}</span></div>
  {dashError&&<p className="error" role="alert">{dashError}</p>}
  {dash&&<><p className="mono">Run: {dash.run_id}</p><p>Fixed action: {dash.mode==='count'?'Read-only synthetic file count (3 files)':'Bounded synthetic hold for emergency stop'}</p>
@@ -313,7 +316,7 @@ function App(){
  <p>Verified file count: {dash.file_count??'—'} · Evidence: {dash.evidence_verified?'Verified readback':'Not verified'}</p>
  {dash.evidence_sha256&&<p className="mono">SHA-256: {dash.evidence_sha256}</p>}
  {dash.error&&<p role="alert" className="error">{dash.error}</p>}
- {dash.can_start&&<div className="consent"><label><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> I authorize this one fixed synthetic action only.</label><button disabled={!consent||busy||stopping} onClick={start}>Start synthetic worker</button></div>}
+ {dash.can_start&&<div className="consent"><label><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> I authorize this one fixed synthetic action only.</label><button disabled={!consent||busy||stopping||!status} onClick={start}>Start synthetic worker</button></div>}
  <p className="small">A live marker is a recent observation, not a guarantee of current liveness. The native host independently limits hold to 20 seconds and count to 5 seconds. Stopped or interrupted tasks remain RECOVERING / UNKNOWN; no automatic retry.</p></>}
  </section>
  <section className="model-lab"><div className="sectionhead"><div><h2>Local AI evaluation · Phase 7</h2><p>{model?model.review_only?'Evidence review only · no network calls authorized':'One-shot synthetic evaluation via local Ollama':'Not enabled in this session. No inference or remote model requests.'}</p></div><span className="pill">{model?.review_only?'Review only':model?.status??'Locked'}</span></div>
@@ -350,7 +353,7 @@ function App(){
  <RepositoryLivePanel view={live} error={liveError} consent={liveConsent} setConsent={setLiveConsent} start={startRepository} busy={busy} stopping={stopping} connected={!!status}/>
  <RealSourcePanel view={realSource} error={realSourceError}/>
  <PatchPanel view={patch} error={patchError} consent={patchConsent} setConsent={setPatchConsent} act={runPatch} busy={busy} stopping={stopping} connected={!!status}/>
- <section><div className="sectionhead"><div><h2>Synthetic file count request registry</h2><p>Register a fixed-fixture task request. These requests remain blocked.</p></div><button disabled={!status||busy||stopping} onClick={submit}>{busy?'Working…':'Create request'}</button></div>{error&&<p role="alert" className="error">{error}</p>}<table><thead><tr><th>Task ID</th><th>State</th><th>Reason</th></tr></thead><tbody>{tasks.map(t=><tr key={t.id}><td>{t.id}</td><td>{t.state}</td><td>{t.blocker}</td></tr>)}</tbody></table>{tasks.length===0&&<p className="empty">No requests loaded.</p>}<button className="secondary" disabled={busy||stopping} onClick={refresh}>Refresh</button></section>
+ <section><div className="sectionhead"><div><h2>Synthetic file count request registry</h2><p>Register a fixed-fixture task request. These requests remain blocked. Showing up to 100 newest requests, ordered by creation time and ID.</p></div><button disabled={!status||busy||stopping} onClick={submit}>{busy?'Working…':'Create request'}</button></div>{error&&<p role="alert" className="error">{error}</p>}<table><thead><tr><th>Task ID</th><th>State</th><th>Reason</th></tr></thead><tbody>{tasks.map(t=><tr key={t.id}><td>{t.id}</td><td>{t.state}</td><td>{t.blocker}</td></tr>)}</tbody></table>{tasks.length===0&&<p className="empty">No requests loaded.</p>}<button className="secondary" disabled={busy||stopping} onClick={refresh}>Refresh</button></section>
  <section><h2>Synthetic integration history</h2><p>Read-only evidence from the separate owner-run test database. These are not normal queued requests.</p>{labError&&<p className="error" role="alert">{labError}</p>}<table><thead><tr><th>Test task ID</th><th>State</th><th>File count</th><th>Evidence</th></tr></thead><tbody>{lab.map(r=><tr key={r.id}><td>{r.id}</td><td>{r.state}</td><td>{r.file_count??'—'}</td><td>{r.evidence_verified?'Verified readback':'Not verified'}</td></tr>)}</tbody></table>{lab.length===0&&!labError&&<p className="empty">No integration results yet.</p>}</section></div></main></div>
 }
 createRoot(document.getElementById('root')!).render(<App/>);

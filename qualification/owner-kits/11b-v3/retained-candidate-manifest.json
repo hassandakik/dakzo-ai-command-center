@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "candidate": "phase11b-contained-owner-workflow-v1",
+  "accepted_11a_report_sha256": "c946c1f49e5caa8865348bc725ae90ed25a39f542f5f2c84fadd45b5b6885c1b",
+  "overlay": [
+    {
+      "path": "src-tauri/src/controller.rs",
+      "bytes": 39654,
+      "sha256": "5bfe1594e06cdf9509e207cb0cc61562445d91b67fbe42ef8d33e8ac83d2029c",
+      "expected_base_sha256": "82f8463d04fd1a5510ec2ca9b4cead4260953ab0e730e1bceed47a34eb312115"
+    },
+    {
+      "path": "src-tauri/src/main.rs",
+      "bytes": 12963,
+      "sha256": "d284612cb4af5dcaf581e55f2aee3c933e1e186d2307f61b064bb0ca1f4dcfeb",
+      "expected_base_sha256": "1e765fe484200c356d8c26030fd121112b6624bb3be9cfe78899336264dc4c21"
+    },
+    {
+      "path": "src-tauri/src/security11a.rs",
+      "bytes": 22869,
+      "sha256": "14cc60f5f98acbc388cc3e452e288866aa68289076b81f587e3b9514a3e05c12",
+      "expected_base_sha256": "551730bed429c514d43aa6d12ac4581eafe131f76e65f866b6c7502a65f485b8"
+    },
+    {
+      "path": "src-tauri/src/security11b.rs",
+      "bytes": 20836,
+      "sha256": "22c429d7166243acc7e6b2d5ed27f755598323aaaae270726443b3da157c04c9",
+      "expected_base_sha256": null
+    }
+  ]
+}

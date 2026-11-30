@@ -1,0 +1,41 @@
+{
+    "schema":  1,
+    "version":  "0.1.0",
+    "run_id":  "bee5645c96c34995b3e9a05b464248d4",
+    "identifier":  "com.dakzo.releasepreview11f",
+    "channel":  "locked-owner-preview",
+    "preview_only":  true,
+    "production_release_authorized":  false,
+    "general_execution_authorized":  false,
+    "authenticode_signed":  false,
+    "candidate_manifest_sha256":  "bb17fb267733b007a5b2c319a2a9f8f6088bdc84271c5e297006f4223fd204f1",
+    "parent_review_sha256":  "a8f891ff243ac020183b0a6cdb5d6db1d1609a368f384d46cd2638a87721f18b",
+    "executable_sha256":  "42f8f675f5ec7f6659dba02b8f1a033db26ca3d6c9163eb679b45eb50fbae280",
+    "files":  [
+                  {
+                      "path":  "dakzo-foundation.exe",
+                      "bytes":  11623936,
+                      "sha256":  "42f8f675f5ec7f6659dba02b8f1a033db26ca3d6c9163eb679b45eb50fbae280"
+                  },
+                  {
+                      "path":  "DEPENDENCIES.json",
+                      "bytes":  177734,
+                      "sha256":  "94bb951999b83ff4c2aeb25b033ac2218282cd7675099dcb6651efa981ea6391"
+                  },
+                  {
+                      "path":  "Install-DAKZO-LockedPreview.ps1",
+                      "bytes":  5431,
+                      "sha256":  "19b6548d6ce0995c16d1faafcd57d5cda5d4be3849ee51ed34a64483b98e76cb"
+                  },
+                  {
+                      "path":  "README.txt",
+                      "bytes":  3126,
+                      "sha256":  "8d3ca19902ea3b5d8f2c51e7db41a273c30379d80472b92d4d0aa54dd09bf590"
+                  },
+                  {
+                      "path":  "RELEASE-LIMITATIONS.json",
+                      "bytes":  4659,
+                      "sha256":  "0bf53a729bbb3ca72158bd3fc15dc3bf733baa34ae758168eb0f83d74f3ee790"
+                  }
+              ]
+}

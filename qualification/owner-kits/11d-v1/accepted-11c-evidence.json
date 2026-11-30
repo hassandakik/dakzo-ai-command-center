@@ -1,0 +1,526 @@
+{
+  "schema": 1,
+  "run_id": "a3ce350d57be4ddd8bb7a25ce371652f",
+  "files": [
+    {
+      "path": "accepted-11b-review.json",
+      "bytes": 3884,
+      "sha256": "54cc0f95bb0a9e25ecc6b90d9838c9268564cd6ebab88f83de5aeeef636983da"
+    },
+    {
+      "path": "candidate-manifest.json",
+      "bytes": 19318,
+      "sha256": "18959c7b7005c0128e60059d0afcf23500c40254e0255a285dfb302b3f1aaca5"
+    },
+    {
+      "path": "candidate-registration-exit.json",
+      "bytes": 202,
+      "sha256": "811ed423458f0fe1ba8a086901a027bfb928c2dda1c6d625bc684f24a8679796"
+    },
+    {
+      "path": "candidate-registration-exit.sha256",
+      "bytes": 65,
+      "sha256": "959faec7f10e3cd23711dfe34e666a4c86560f97422bdba30bb70d6094b9b92c"
+    },
+    {
+      "path": "candidate-registration.stderr.log",
+      "bytes": 10247,
+      "sha256": "fb06cb2625e2eef54367acb190d2f308917a7047522ce03dbe8d22b8e51761af"
+    },
+    {
+      "path": "candidate-registration.stdout.log",
+      "bytes": 30476,
+      "sha256": "1ee0d4abaca1664a83875ef502904f67675fd563b8ce5054fee4040335dc0c7a"
+    },
+    {
+      "path": "candidate-regression-exit.json",
+      "bytes": 202,
+      "sha256": "bd05edede59d6345d6362aa5ae2eaa5cd3eaa370640864bf25ea9287801c5b63"
+    },
+    {
+      "path": "candidate-regression-exit.sha256",
+      "bytes": 65,
+      "sha256": "b3b4e3f8196f8d3de5871cb85d0e5d34eec59932c01bdb11445c7d9756ede7b2"
+    },
+    {
+      "path": "candidate-regression.stderr.log",
+      "bytes": 2505,
+      "sha256": "e1cd910a498edd97a0c5c1c67f5504b9e3e584cbf2d6f1d455e20bdb60cca186"
+    },
+    {
+      "path": "candidate-regression.stdout.log",
+      "bytes": 36526,
+      "sha256": "93b266d2df2f52db8514ac8c2178866e81bdeb1624dfd6d648c3529cdf12c849"
+    },
+    {
+      "path": "execution-intent.json",
+      "bytes": 279,
+      "sha256": "6c70def32fa2a41d9d829a6f86d5b7a465526c2df5eed9defde3eea7a7572b88"
+    },
+    {
+      "path": "execution-intent.sha256",
+      "bytes": 65,
+      "sha256": "f667673ead0524a64b658886a9b3d34a54081fff02c00ecb5a7070592ebf3403"
+    },
+    {
+      "path": "expected-tests.json",
+      "bytes": 45173,
+      "sha256": "6f20846ff553cc80e87a83972467d005c28fe14dd156ddd193bc2602ed5cbe1a"
+    },
+    {
+      "path": "fixture-inventory.json",
+      "bytes": 19943,
+      "sha256": "432a962c48a0510cdb99331821a09ee24d7e31eff8430d0ca19c77d63ac22eee"
+    },
+    {
+      "path": "fixture-inventory.sha256",
+      "bytes": 65,
+      "sha256": "0dbaf011b991a05f2cf7cc3b1b196044d42059a06b860b4a27335804a1845081"
+    },
+    {
+      "path": "initial.json",
+      "bytes": 1105,
+      "sha256": "c8a1bc0384ba9005e2697fc3cebc43573a3d4b869763d8db93ff3f29985762cb"
+    },
+    {
+      "path": "initial.sha256",
+      "bytes": 65,
+      "sha256": "b5c650cf3ea80fed5250cf30f35b06849467e15abb7de8990585d7e8d624eb30"
+    },
+    {
+      "path": "owner-crash-matrix-exit.json",
+      "bytes": 202,
+      "sha256": "6eb21fdedec4040a2af138183dab88c04d7485b2772eb7d9d083c7066baa7d1c"
+    },
+    {
+      "path": "owner-crash-matrix-exit.sha256",
+      "bytes": 65,
+      "sha256": "c94079b40ec9656b3a779fb7ac2dfa8be113c9c564e315f95999cbfb3814c90c"
+    },
+    {
+      "path": "owner-crash-matrix.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "owner-crash-matrix.stdout.log",
+      "bytes": 492,
+      "sha256": "60f7e0f8103393316f79bc84416b718889b337c698a621b36046c3ecea628db7"
+    },
+    {
+      "path": "owner-plan.json",
+      "bytes": 676,
+      "sha256": "b28f21c36ca78b0fee0f3e1bc25c2504363a16faf507ceaecf9484e1e2bcf646"
+    },
+    {
+      "path": "phase11c-report.json",
+      "bytes": 1246,
+      "sha256": "4c15568e3a1e294356e0d9c5de0f1b578a1ecb399ed98ad96346783b6fc0b530"
+    },
+    {
+      "path": "phase11c-report.sha256",
+      "bytes": 65,
+      "sha256": "a395543deb27592f9f6e3577f7d87df9b39651650d18e90fb6a40fd056d696b3"
+    },
+    {
+      "path": "recovery-fixtures/completed-receipt/audit/security-11a-audit-v1/33333333444445558888999999999999-patch-apply.intent.json",
+      "bytes": 350,
+      "sha256": "02652fa6d635d4a3b797c1af741b4385aee3cdb47e9f5f9b41505b6ac3d6d99e"
+    },
+    {
+      "path": "recovery-fixtures/completed-receipt/audit/security-11a-audit-v1/33333333444445558888999999999999-patch-apply.receipt.json",
+      "bytes": 210,
+      "sha256": "6c86040a817e696ada7f8b24108f75292215138caed2d52f811207e0bd49fbe1"
+    },
+    {
+      "path": "recovery-fixtures/completed-receipt/blocked-id.txt",
+      "bytes": 36,
+      "sha256": "b35b5a680cb1eb61ddb3604eae994be4894f9b27019393fb469778f71ac458d1"
+    },
+    {
+      "path": "recovery-fixtures/completed-receipt/child.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "recovery-fixtures/completed-receipt/child.stdout.log",
+      "bytes": 68,
+      "sha256": "6c72133ab5afd812a4465cfc2edbe1cedbfbab3d0aea701dfc55cdd0fc904a7e"
+    },
+    {
+      "path": "recovery-fixtures/completed-receipt/controller-lock.sqlite",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "recovery-fixtures/completed-receipt/fixture.sqlite",
+      "bytes": 315392,
+      "sha256": "b41d180cb24598cca91c8260ec362acc32ac0a9fb652133b84ae5583f80e0e64"
+    },
+    {
+      "path": "recovery-fixtures/completed-receipt/quarantined-workspace/owner.marker",
+      "bytes": 17,
+      "sha256": "b4429ab841ad5d49d6f9e5e4d94ef17689ea777e3d10facabab0ba7c8a2e2b8c"
+    },
+    {
+      "path": "recovery-fixtures/completed-receipt/quarantined-workspace/partial.tmp",
+      "bytes": 28,
+      "sha256": "d78dd08b0388ef277749e7fa1ed413061802bf906be5ea1f60da9276f49f512e"
+    },
+    {
+      "path": "recovery-fixtures/completed-receipt/ready",
+      "bytes": 4,
+      "sha256": "13e0d2a0568eed190bb92126a7d9c11d9847c7227969288bcd1a96efb2c66188"
+    },
+    {
+      "path": "recovery-fixtures/completed-receipt/result.json",
+      "bytes": 626,
+      "sha256": "c53c09133712ca3c2969009516ef4750c21ab7a5bd9161d13bf379233c83500e"
+    },
+    {
+      "path": "recovery-fixtures/intent-only/audit/security-11a-audit-v1/33333333444445558888999999999999-patch-apply.intent.json",
+      "bytes": 350,
+      "sha256": "0a632c0460bb9fceaacd56fad655051613d6ea462968823ccb3419662dcedb96"
+    },
+    {
+      "path": "recovery-fixtures/intent-only/blocked-id.txt",
+      "bytes": 36,
+      "sha256": "e80b3a7cb1e4c43d7cb8f6393985ccc336a109ee1522982a672151ad88b15095"
+    },
+    {
+      "path": "recovery-fixtures/intent-only/child.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "recovery-fixtures/intent-only/child.stdout.log",
+      "bytes": 68,
+      "sha256": "6c72133ab5afd812a4465cfc2edbe1cedbfbab3d0aea701dfc55cdd0fc904a7e"
+    },
+    {
+      "path": "recovery-fixtures/intent-only/controller-lock.sqlite",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "recovery-fixtures/intent-only/fixture.sqlite",
+      "bytes": 315392,
+      "sha256": "6f359b1db8107dc4e6862a8e09fb658ccd318efbde3ce9aae2d42ca79336799d"
+    },
+    {
+      "path": "recovery-fixtures/intent-only/quarantined-workspace/owner.marker",
+      "bytes": 11,
+      "sha256": "1e52ab5b20cef65eb44af59be827552b2e466f64f886b36b5bb6e521cbcc8476"
+    },
+    {
+      "path": "recovery-fixtures/intent-only/quarantined-workspace/partial.tmp",
+      "bytes": 28,
+      "sha256": "d78dd08b0388ef277749e7fa1ed413061802bf906be5ea1f60da9276f49f512e"
+    },
+    {
+      "path": "recovery-fixtures/intent-only/ready",
+      "bytes": 4,
+      "sha256": "f23d089e7f2e05f6fe745bf632b49aa89d9b9abb01bfe905a9c6f64a554ae57e"
+    },
+    {
+      "path": "recovery-fixtures/intent-only/result.json",
+      "bytes": 615,
+      "sha256": "dd8e914efb3d395ec11bdfcb29a21bbb635f1c96e994a4f90c861843cc967599"
+    },
+    {
+      "path": "recovery-fixtures/partial-intent/audit/security-11a-audit-v1/33333333444445558888999999999999-patch-apply.intent.json",
+      "bytes": 8,
+      "sha256": "f0d7391781781f42b1dad761fdfc6a78ad7f9695694e74657a6b6d691ed74f84"
+    },
+    {
+      "path": "recovery-fixtures/partial-intent/blocked-id.txt",
+      "bytes": 36,
+      "sha256": "c298463a01e4214cb4456781fd1ed71ed63c4efff26b65946aafd13bb012431b"
+    },
+    {
+      "path": "recovery-fixtures/partial-intent/child.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "recovery-fixtures/partial-intent/child.stdout.log",
+      "bytes": 68,
+      "sha256": "6c72133ab5afd812a4465cfc2edbe1cedbfbab3d0aea701dfc55cdd0fc904a7e"
+    },
+    {
+      "path": "recovery-fixtures/partial-intent/controller-lock.sqlite",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "recovery-fixtures/partial-intent/fixture.sqlite",
+      "bytes": 315392,
+      "sha256": "651b87ac10b6c58b08a445e5385cbac2f18f9a0798b34541d4748165a169593b"
+    },
+    {
+      "path": "recovery-fixtures/partial-intent/quarantined-workspace/owner.marker",
+      "bytes": 14,
+      "sha256": "1986c4940fd404334b171c668b1cf2c7d44f1e2d1c03abf2ee5dfa9e3a21f6b6"
+    },
+    {
+      "path": "recovery-fixtures/partial-intent/quarantined-workspace/partial.tmp",
+      "bytes": 28,
+      "sha256": "d78dd08b0388ef277749e7fa1ed413061802bf906be5ea1f60da9276f49f512e"
+    },
+    {
+      "path": "recovery-fixtures/partial-intent/ready",
+      "bytes": 5,
+      "sha256": "6b52e544981213b2dcf309613a2eeab3b8882e816c44aaa4886db357a234c567"
+    },
+    {
+      "path": "recovery-fixtures/partial-intent/result.json",
+      "bytes": 619,
+      "sha256": "2797c82105e67325b8b5db2a38f5595d70fb90690a119dc74365842adaf11500"
+    },
+    {
+      "path": "recovery-fixtures/partial-receipt/audit/security-11a-audit-v1/33333333444445558888999999999999-patch-apply.intent.json",
+      "bytes": 350,
+      "sha256": "17196aac5bf551ff3094d9a57064a8d3500110cb03c34f3b758a824d6e0bc7bc"
+    },
+    {
+      "path": "recovery-fixtures/partial-receipt/audit/security-11a-audit-v1/33333333444445558888999999999999-patch-apply.receipt.json",
+      "bytes": 8,
+      "sha256": "f0d7391781781f42b1dad761fdfc6a78ad7f9695694e74657a6b6d691ed74f84"
+    },
+    {
+      "path": "recovery-fixtures/partial-receipt/blocked-id.txt",
+      "bytes": 36,
+      "sha256": "6f2f58155cade9adbaa327c0f17170c4d70e5c76fd97bbdc901c213656129a0b"
+    },
+    {
+      "path": "recovery-fixtures/partial-receipt/child.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "recovery-fixtures/partial-receipt/child.stdout.log",
+      "bytes": 68,
+      "sha256": "6c72133ab5afd812a4465cfc2edbe1cedbfbab3d0aea701dfc55cdd0fc904a7e"
+    },
+    {
+      "path": "recovery-fixtures/partial-receipt/controller-lock.sqlite",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "recovery-fixtures/partial-receipt/fixture.sqlite",
+      "bytes": 315392,
+      "sha256": "1926fc7bb51227141312d66836fb97b1ed515ac5ea7e72b023bb1bf8a6a03a6f"
+    },
+    {
+      "path": "recovery-fixtures/partial-receipt/quarantined-workspace/owner.marker",
+      "bytes": 15,
+      "sha256": "d8b5552c9b8c5ae53bbc9d94a9ff676c9e91dedac26a82cc6fecd3ba665161f1"
+    },
+    {
+      "path": "recovery-fixtures/partial-receipt/quarantined-workspace/partial.tmp",
+      "bytes": 28,
+      "sha256": "d78dd08b0388ef277749e7fa1ed413061802bf906be5ea1f60da9276f49f512e"
+    },
+    {
+      "path": "recovery-fixtures/partial-receipt/ready",
+      "bytes": 5,
+      "sha256": "8c716f640c3dee26644ce3d20fdd22d8122696d69249d55b01c88b6349b9aa70"
+    },
+    {
+      "path": "recovery-fixtures/partial-receipt/result.json",
+      "bytes": 620,
+      "sha256": "e7cfdd8a90457e609d5eff7036889c00869e076fc07dc9b3fa6f49d05c3b7ed3"
+    },
+    {
+      "path": "recovery-fixtures/prepared/blocked-id.txt",
+      "bytes": 36,
+      "sha256": "43373fc5d52e2005fa44c19c4ace00952d28e64707edb42d98f70ddde57821fd"
+    },
+    {
+      "path": "recovery-fixtures/prepared/child.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "recovery-fixtures/prepared/child.stdout.log",
+      "bytes": 68,
+      "sha256": "6c72133ab5afd812a4465cfc2edbe1cedbfbab3d0aea701dfc55cdd0fc904a7e"
+    },
+    {
+      "path": "recovery-fixtures/prepared/controller-lock.sqlite",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "recovery-fixtures/prepared/fixture.sqlite",
+      "bytes": 315392,
+      "sha256": "38f49d802810800429e49d795d39aa38d8011eda607230820eb492cfc452c18f"
+    },
+    {
+      "path": "recovery-fixtures/prepared/quarantined-workspace/owner.marker",
+      "bytes": 8,
+      "sha256": "b0f4b2e7996a5f4f315bdbc6233973376144870ecd6524e417c05c36dde88745"
+    },
+    {
+      "path": "recovery-fixtures/prepared/quarantined-workspace/partial.tmp",
+      "bytes": 28,
+      "sha256": "d78dd08b0388ef277749e7fa1ed413061802bf906be5ea1f60da9276f49f512e"
+    },
+    {
+      "path": "recovery-fixtures/prepared/ready",
+      "bytes": 5,
+      "sha256": "5083b6c278d4d12e6e22752ebfd54ab55a08232ce7b62de7c81c7707b0fb95b6"
+    },
+    {
+      "path": "recovery-fixtures/prepared/result.json",
+      "bytes": 617,
+      "sha256": "ed83b91bc4c1cbb960edc95361ccfe5d92147b20e81f11a2652f3c560cb1df35"
+    },
+    {
+      "path": "recovery-fixtures/recovery-transaction/blocked-id.txt",
+      "bytes": 36,
+      "sha256": "c8f9ce74618196c80aedbc041e8c432c5fce078495d2f79b0eb885599e1f6005"
+    },
+    {
+      "path": "recovery-fixtures/recovery-transaction/child.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "recovery-fixtures/recovery-transaction/child.stdout.log",
+      "bytes": 68,
+      "sha256": "6c72133ab5afd812a4465cfc2edbe1cedbfbab3d0aea701dfc55cdd0fc904a7e"
+    },
+    {
+      "path": "recovery-fixtures/recovery-transaction/controller-lock.sqlite",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "recovery-fixtures/recovery-transaction/fixture.sqlite",
+      "bytes": 315392,
+      "sha256": "9cd4742bd99a6ca7415db1d09d4f57d10b876e4d0eb2d011fce4155a6a599be8"
+    },
+    {
+      "path": "recovery-fixtures/recovery-transaction/quarantined-workspace/owner.marker",
+      "bytes": 20,
+      "sha256": "16d5ad33a205e1da8a167e7cf982de5b64147fe7e8b3b3436e7d49cca029ba0f"
+    },
+    {
+      "path": "recovery-fixtures/recovery-transaction/quarantined-workspace/partial.tmp",
+      "bytes": 28,
+      "sha256": "d78dd08b0388ef277749e7fa1ed413061802bf906be5ea1f60da9276f49f512e"
+    },
+    {
+      "path": "recovery-fixtures/recovery-transaction/ready",
+      "bytes": 5,
+      "sha256": "81bb263274dd6a8f38456d8d77ff7226aec7af2b42da4525098a3623ad1603a0"
+    },
+    {
+      "path": "recovery-fixtures/recovery-transaction/result.json",
+      "bytes": 625,
+      "sha256": "44a8051e7d9746251ff92cb2d1bd6833849aaf72e2d5d534286beb59a080ff43"
+    },
+    {
+      "path": "recovery-fixtures/sent/blocked-id.txt",
+      "bytes": 36,
+      "sha256": "2fd89afb2f5227cde8544823e3b3e69985a6e83341a8bf8145482b7466f7dee2"
+    },
+    {
+      "path": "recovery-fixtures/sent/child.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "recovery-fixtures/sent/child.stdout.log",
+      "bytes": 68,
+      "sha256": "6c72133ab5afd812a4465cfc2edbe1cedbfbab3d0aea701dfc55cdd0fc904a7e"
+    },
+    {
+      "path": "recovery-fixtures/sent/controller-lock.sqlite",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "recovery-fixtures/sent/fixture.sqlite",
+      "bytes": 315392,
+      "sha256": "53eadde8fdb349d35c58d0ca9421c32fd2b335fe3a6c0366bb08f35fd8f3980c"
+    },
+    {
+      "path": "recovery-fixtures/sent/quarantined-workspace/owner.marker",
+      "bytes": 4,
+      "sha256": "7afbb3347fb7252e533d58d99d72d9106fc6fdb3f30df23fa70b764c15ac42c5"
+    },
+    {
+      "path": "recovery-fixtures/sent/quarantined-workspace/partial.tmp",
+      "bytes": 28,
+      "sha256": "d78dd08b0388ef277749e7fa1ed413061802bf906be5ea1f60da9276f49f512e"
+    },
+    {
+      "path": "recovery-fixtures/sent/ready",
+      "bytes": 5,
+      "sha256": "9820b656661221692feea086011c897d98e8e38943116cd0f46bf70ab9e5aaa1"
+    },
+    {
+      "path": "recovery-fixtures/sent/result.json",
+      "bytes": 609,
+      "sha256": "f3aa443af414e34e8252c09f62d9c0e521b9fc75641084492eb6760075336094"
+    },
+    {
+      "path": "recovery-fixtures/uncommitted/blocked-id.txt",
+      "bytes": 36,
+      "sha256": "49749bd41cb91b6650ec091342eaffc107db21b54f56e5377a2b82e6101fbd8b"
+    },
+    {
+      "path": "recovery-fixtures/uncommitted/child.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "recovery-fixtures/uncommitted/child.stdout.log",
+      "bytes": 68,
+      "sha256": "6c72133ab5afd812a4465cfc2edbe1cedbfbab3d0aea701dfc55cdd0fc904a7e"
+    },
+    {
+      "path": "recovery-fixtures/uncommitted/controller-lock.sqlite",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "recovery-fixtures/uncommitted/fixture.sqlite",
+      "bytes": 315392,
+      "sha256": "58879a6cdafe8d17a6f7970958e61b9d279ae39373c9b938cf390f92d3d60a36"
+    },
+    {
+      "path": "recovery-fixtures/uncommitted/quarantined-workspace/owner.marker",
+      "bytes": 11,
+      "sha256": "fbf980930eee5837329586f5075e7f07e0d0d6ad409fedbb65d174144966c3fa"
+    },
+    {
+      "path": "recovery-fixtures/uncommitted/quarantined-workspace/partial.tmp",
+      "bytes": 28,
+      "sha256": "d78dd08b0388ef277749e7fa1ed413061802bf906be5ea1f60da9276f49f512e"
+    },
+    {
+      "path": "recovery-fixtures/uncommitted/ready",
+      "bytes": 5,
+      "sha256": "0400365406a2e0aa1180d0090a45cd4bed5b1ceff6113be56d4f70a624224989"
+    },
+    {
+      "path": "recovery-fixtures/uncommitted/result.json",
+      "bytes": 609,
+      "sha256": "dff9e66a433ca56016e8eeb212ede4ed6cc2cf03c82f13a1376e8f1884858020"
+    },
+    {
+      "path": "regression-verified.json",
+      "bytes": 222,
+      "sha256": "712bb13a6da9634ee898a99ea10161fc2ecbc3d63522a093159b15a2fc8e8bcf"
+    },
+    {
+      "path": "regression-verified.sha256",
+      "bytes": 65,
+      "sha256": "20a73f8999e9010d557d119e769d7e8ec42a64ea003e4f2be2e4fc01a1fa8b0b"
+    }
+  ]
+}

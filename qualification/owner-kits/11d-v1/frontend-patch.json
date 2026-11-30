@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "path": "src/main.tsx",
+  "pre_sha256": "a69bbc6f4e4c6a6ea48779746e51f9af80b2536a2a9f211f335444adb95026ab",
+  "post_sha256": "78d200e3de40205e147ab470b41c53eee87ec257523fc5b73c8044646dea9d97",
+  "post_bytes": 43876,
+  "patches": [
+    {
+      "kind": "replace",
+      "from": "import './style.css';",
+      "to": "import './style.css';\nimport {runStatusPoll} from './status-poll';"
+    },
+    {
+      "kind": "replace",
+      "from": "function App(){",
+      "to": "type DashboardSnapshot={supervisor:Supervisor,dashboard_available:boolean,dashboard:Dashboard|null,model:ModelView|null,repository:RepositoryView|null,live:RepositoryLiveView|null,real_source:RealSourceView|null,patch:PatchView|null};\nfunction App(){"
+    },
+    {
+      "kind": "span",
+      "start": " const key=useRef(crypto.randomUUID()),",
+      "end": " useEffect(()=>{void refresh();",
+      "to": " const key=useRef(crypto.randomUUID()),pending=useRef(false),stopPending=useRef(false),refreshing=useRef(false),revision=useRef(0),registryRefreshing=useRef(false);\n const [lastStatusAt,setLastStatusAt]=useState<number|null>(null),[statusError,setStatusError]=useState('');\n async function refreshDashboard(){\n  await runStatusPoll({pending,stopPending,refreshing,revision},()=>invoke<DashboardSnapshot>('dashboard_snapshot'),v=>{\n   setStatus(v.supervisor);setLastStatusAt(Date.now());setStatusError('');\n   setDash(v.dashboard_available?v.dashboard:null);setDashError(v.dashboard_available?'':'Dashboard lab status unavailable; no confirmed worker state.');\n   setModel(v.model);setModelError('');\n   setRepository(v.repository);setRepositoryError('');\n   setLive(v.live);setLiveError('');\n   setRealSource(v.real_source);setRealSourceError('');\n   setPatch(v.patch);setPatchError('');\n   if(!v.dashboard_available||!v.dashboard?.can_start)setConsent(false);\n   if(!v.model?.can_start)setModelConsent(false);\n   if(!v.live?.can_start)setLiveConsent(false);\n   if(!v.patch||(!v.patch.can_apply&&!v.patch.can_validate&&!v.patch.can_rollback))setPatchConsent(null);\n  },()=>{\n   setStatus(null);setStatusError('Controller status unavailable. Previous observations are not current; no task execution is permitted.');\n   setDash(null);setModel(null);setRepository(null);setLive(null);setRealSource(null);setPatch(null);\n   setConsent(false);setModelConsent(false);setLiveConsent(false);setPatchConsent(null);\n   setDashError('');setModelError('');setRepositoryError('');setLiveError('');setRealSourceError('');setPatchError('');\n  });\n }\n async function refresh(){\n  if(registryRefreshing.current||stopPending.current)return;\n  registryRefreshing.current=true;const rev=revision.current;\n  const current=()=>rev===revision.current&&!stopPending.current;\n  try{\n   await refreshDashboard();\n   if(!current())return;\n   try{const rows=await invoke<Task[]>('task_list');if(current()){setTasks(rows);setError('')}}\n   catch{if(current()){setTasks([]);setError('Request registry unavailable or rejected.')}}\n   if(!current())return;\n   try{const rows=await invoke<LabResult[]>('integration_history');if(current()){setLab(rows);setLabError('')}}\n   catch{if(current()){setLab([]);setLabError('Integration history unavailable or rejected.')}}\n  }finally{registryRefreshing.current=false}\n }\n"
+    },
+    {
+      "kind": "replace",
+      "from": "pending.current=true;setBusy(true);\n  try{await invoke('task_submit'",
+      "to": "pending.current=true;setBusy(true);++revision.current;\n  try{await invoke('task_submit'"
+    },
+    {
+      "kind": "replace",
+      "from": "if(!dash?.can_start||!consent||pending.current||stopPending.current)return;",
+      "to": "if(!dash?.can_start||!consent||!status||pending.current||stopPending.current)return;"
+    },
+    {
+      "kind": "replace",
+      "from": "try{setStatus(await invoke<Supervisor>('supervisor_stop'));setError('');",
+      "to": "try{setStatus(await invoke<Supervisor>('supervisor_stop'));setLastStatusAt(Date.now());setStatusError('');setError('');"
+    },
+    {
+      "kind": "replace",
+      "from": "catch{setStatus(null);setStopFailed(true);",
+      "to": "catch{setStatus(null);setStatusError('Controller stop acknowledgement unavailable.');setStopFailed(true);"
+    },
+    {
+      "kind": "replace",
+      "from": "<small>Recent persisted requests</small>",
+      "to": "<small>Recent persisted requests (up to 100)</small>"
+    },
+    {
+      "kind": "replace",
+      "from": "<h2>Supervisor</h2><p>Main stop latch:",
+      "to": "<h2>Supervisor</h2>{statusError&&<p className=\"error\" role=\"alert\">{statusError}</p>}<p className=\"small\">Last successful status observation: {lastStatusAt===null?'Not yet available':new Date(lastStatusAt).toLocaleTimeString()} · observation only, not a liveness guarantee.</p><p>Main stop latch:"
+    },
+    {
+      "kind": "replace",
+      "from": "disabled={!consent||busy||stopping} onClick={start}",
+      "to": "disabled={!consent||busy||stopping||!status} onClick={start}"
+    },
+    {
+      "kind": "replace",
+      "from": "Register a fixed-fixture task request. These requests remain blocked.",
+      "to": "Register a fixed-fixture task request. These requests remain blocked. Showing up to 100 newest requests, ordered by creation time and ID."
+    }
+  ]
+}

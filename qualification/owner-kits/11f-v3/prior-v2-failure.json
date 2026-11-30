@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "run_id": "4505ab2522714e1795a7bdbeeb73b7e7",
+  "archive_name": "DAKZO-Phase11F-evidence-4505ab2522714e1795a7bdbeeb73b7e7.zip",
+  "archive_sha256": "c1b642f7ec7ab56a37bb9e39e58bc3e4d398612bad6f38b00a7611056559b20b",
+  "report_sha256": "b78dd7e127c695c8a47a579af2c7fe6451ff6c721bbbd715077d80f47f2aff50",
+  "registration_exit_sha256": "7612b7b475a80014f6ed09339fe900aa44b9c59460d35fd95749bb69ff87b9bf",
+  "regression_exit_sha256": "3176a04d39dcbf611e2f2cc700641df1f1b534c94278cb422a7b13e5991cb93c",
+  "status": "PHASE_11F_FAILED_OR_INCONCLUSIVE",
+  "registration_exit": 0,
+  "regression_exit": 0,
+  "root_cause": "Regression binary changed. Cargo rebuilt between listing and regression. Prior run remains failed/inconclusive; no release qualification ran.",
+  "original_kit_sha256": "69e2d69b7c2201afd1c2cd5ca021d4c89f949213f42de39de33761b4b71e17b8",
+  "original_runner_sha256": "98b4aa478781da1e1e23cc14e9265bc7230f51f5612ad0e263f8a2e90daa5471",
+  "original_candidate_manifest_sha256": "bb17fb267733b007a5b2c319a2a9f8f6088bdc84271c5e297006f4223fd204f1",
+  "provenance": "Archive/checkpoint pins from owner console; exact archived records must be verified on owner machine. The failed-run test outcomes are historical, not acceptance of a stable binary."
+}

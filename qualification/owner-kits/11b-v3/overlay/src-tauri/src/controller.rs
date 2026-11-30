@@ -1,0 +1,568 @@
+//! Private inherited pipes for the synthetic-only preview.
+//! Versioned, session-bound and sequenced transport over inherited pipes.
+//! Same-user process separation is NOT authentication or an OS sandbox.
+use super::{init,list,submit,Task,supervisor,integration,dashboard,model_lab,repository_review,repository_live,real_source_review,patch_dashboard};
+use rusqlite::Connection;
+use crate::security11a::{self, Action as SecAction, Call as SecCall, Family as SecFamily, Scope as SecScope, Gate as SecGate, Outcome as SecOutcome};
+use serde::{Deserialize,Serialize};
+use std::{io::{self,Read,Write},path::Path,process::{Child,ChildStdin,ChildStdout,Command,Stdio},sync::mpsc,thread,time::{Duration,Instant}};
+
+const MAX_FRAME:usize=128*1024;
+const DEADLINE:Duration=Duration::from_secs(15);
+const PROTOCOL:u32=8;
+#[derive(Debug,Serialize,Deserialize)]
+#[serde(tag="op",rename_all="snake_case",deny_unknown_fields)]
+// Zero-argument operations use empty struct variants for strict field validation.
+pub(crate) enum Request { List{}, Submit{key:String}, Status{}, Stop{}, IntegrationHistory{}, DashboardStatus{}, DashboardStart{run_id:String,generation:i64}, ModelStatus{}, ModelStart{run_id:String,generation:i64}, RepositoryStatus{}, RepositoryLiveStatus{}, RepositoryLiveStart{run_id:String,generation:i64}, RealSourceStatus{}, PatchStatus{}, PatchAction{run_id:String,approval_sha256:String,generation:i64,action:patch_dashboard::Action} }
+#[derive(Debug,Serialize,Deserialize)]
+#[serde(tag="result",rename_all="snake_case",deny_unknown_fields)]
+pub(crate) enum Reply { Ready{}, Tasks{tasks:Vec<Task>}, Submitted{id:String}, Supervisor{status:supervisor::Status}, IntegrationHistory{runs:Vec<integration::LabResult>}, Dashboard{view:Option<dashboard::View>}, Model{view:Option<model_lab::View>}, Repository{view:Option<repository_review::View>}, RepositoryLive{view:Option<repository_live::View>}, RealSource{view:Option<real_source_review::View>}, Patch{view:Option<patch_dashboard::View>}, Rejected{} }
+
+// No secrets or user-provided commands cross the UI boundary.
+#[derive(Debug,Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Hello { protocol:u32, session:String }
+#[derive(Debug,Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Frame<T> { protocol:u32, session:String, sequence:u64, payload:T }
+
+struct Session { id:String, next:u64 }
+impl Session {
+    fn from_hello(hello:Hello)->io::Result<Self>{
+        let parsed=uuid::Uuid::parse_str(&hello.session).map_err(|_|invalid())?;
+        if hello.protocol!=PROTOCOL||parsed.get_version_num()!=4||parsed.to_string()!=hello.session{return Err(invalid())}
+        Ok(Self{id:hello.session,next:1})
+    }
+    fn new()->Self{Self{id:uuid::Uuid::new_v4().to_string(),next:1}}
+    fn hello(&self)->Hello{Hello{protocol:PROTOCOL,session:self.id.clone()}}
+    fn frame<T>(&self,sequence:u64,payload:T)->Frame<T>{Frame{protocol:PROTOCOL,session:self.id.clone(),sequence,payload}}
+    fn check<T>(&self,frame:&Frame<T>,sequence:u64)->io::Result<()>{
+        if frame.protocol!=PROTOCOL||frame.session!=self.id||frame.sequence!=sequence{return Err(invalid())}
+        Ok(())
+    }
+    fn allocate(&mut self)->io::Result<u64>{
+        let sequence=self.next;
+        self.next=sequence.checked_add(1).ok_or_else(invalid)?;
+        Ok(sequence)
+    }
+    fn accept<T>(&mut self,frame:Frame<T>)->io::Result<(u64,T)>{
+        self.check(&frame,self.next)?;
+        let sequence=self.allocate()?;
+        Ok((sequence,frame.payload))
+    }
+}
+
+fn invalid()->io::Error {io::Error::new(io::ErrorKind::InvalidData,"invalid controller frame")}
+fn failed()->io::Error {io::Error::new(io::ErrorKind::Other,"controller unavailable")}
+fn write_frame<T:Serialize>(w:&mut impl Write,v:&T)->io::Result<()>{
+    let bytes=serde_json::to_vec(v).map_err(|_|invalid())?;
+    if bytes.is_empty()||bytes.len()>MAX_FRAME{return Err(invalid())}
+    w.write_all(&(bytes.len() as u32).to_le_bytes())?;
+    w.write_all(&bytes)?;w.flush()
+}
+fn read_frame<T:serde::de::DeserializeOwned>(r:&mut impl Read)->io::Result<T>{
+    let mut header=[0u8;4];
+    // EOF before a frame is a clean disconnect. EOF inside a frame is malformed.
+    r.read_exact(&mut header[..1])?;r.read_exact(&mut header[1..]).map_err(|_|invalid())?;
+    let len=u32::from_le_bytes(header) as usize;
+    if len==0||len>MAX_FRAME{return Err(invalid())}
+    let mut bytes=vec![0;len];r.read_exact(&mut bytes).map_err(|_|invalid())?;
+    serde_json::from_slice(&bytes).map_err(|_|invalid())
+}
+pub(crate) fn serve(path:&Path)->io::Result<()>{
+    let mut input=io::stdin().lock();let mut output=io::stdout().lock();
+    // No database access before protocol negotiation. This is session binding,
+    // not proof of the caller's Windows identity.
+    let session=Session::from_hello(read_frame(&mut input)?)?;
+    validate_path(path)?;
+    let _guard=supervisor::acquire(&path.with_extension("controller-lock.sqlite")).map_err(|_|failed())?;
+    let mut db=Connection::open(path).map_err(|_|failed())?;
+    init(&mut db).map_err(|_|failed())?;
+    supervisor::recover_startup(&mut db).map_err(|_|failed())?;
+    // Never activate two independently authorized labs in one session.
+    let activations=["DAKZO_DASHBOARD_RUN","DAKZO_MODEL_RUN","DAKZO_REPO_LAB_RUN","DAKZO_REPO_LIVE_RUN","DAKZO_REAL_REVIEW_RUN","DAKZO_PATCH_UI_RUN"];
+    if activations.iter().filter(|k|std::env::var_os(**k).is_some()).count()>1{return Err(invalid())}
+    let real_source=real_source_review::open(path)?;
+    let mut patch=patch_dashboard::Lab::open(path).map_err(|_|failed())?;
+    let repository=repository_review::open(path)?;
+    let mut live=repository_live::Lab::open(path).map_err(|_|failed())?;
+    let mut lab=dashboard::Dashboard::open(path).map_err(|_|failed())?;
+    let mut model=model_lab::Lab::open(path).map_err(|_|failed())?;
+    // A dedicated frame reader lets the controller poll the native host even
+    // while the UI is idle. The controller remains the sole journal writer.
+    drop(input);
+    let (tx,rx)=mpsc::sync_channel(1);
+    thread::spawn(move||{
+        let mut input=io::stdin().lock();
+        loop{
+            let frame=read_frame::<Frame<Request>>(&mut input);
+            let good=frame.is_ok();
+            if tx.send(frame).is_err()||!good{break}
+        }
+    });
+    let result=serve_live(path,&mut db,session,&mut output,&rx,&mut lab,&mut model,&repository,&mut live,&real_source,&mut patch);
+    if let Some(p)=patch.as_mut(){p.shutdown()}
+    if let Some(l)=live.as_mut(){l.shutdown()}
+    if let Some(model)=model.as_mut(){model.shutdown()}
+    if let Some(lab)=lab.as_mut(){lab.shutdown()}
+    result
+}
+
+// The preview supports only its fixed app-local database on Windows.
+// Environment and path checks do not establish a same-user security boundary.
+fn validate_path(path:&Path)->io::Result<()>{
+    if !path.is_absolute()||path.file_name().and_then(|n|n.to_str())!=Some("synthetic-preview.sqlite"){return Err(invalid())}
+    #[cfg(windows)] {
+        use std::os::windows::fs::MetadataExt;
+        let base=std::path::PathBuf::from(std::env::var_os("LOCALAPPDATA").ok_or_else(invalid)?);
+        if !base.is_absolute(){return Err(invalid())}
+        let expected=base.join("com.dakzo.foundationpreview");
+        let parent=path.parent().ok_or_else(invalid)?;
+        let meta=std::fs::symlink_metadata(parent)?;
+        if !meta.is_dir()||meta.file_attributes()&0x400!=0||parent.canonicalize()?!=expected.canonicalize()?{return Err(invalid())}
+        let lock=path.with_extension("controller-lock.sqlite");
+        for file in [path,lock.as_path()]{
+            match std::fs::symlink_metadata(file){
+                Ok(meta) if meta.is_file()&&meta.file_attributes()&0x400==0=>{},
+                Err(e) if e.kind()==io::ErrorKind::NotFound=>{},
+                _=>return Err(invalid())
+            }
+        }
+    }
+    Ok(())
+}
+
+fn dispatch(path:&Path,db:&mut Connection,request:Request,lab:&mut Option<dashboard::Dashboard>,model:&mut Option<model_lab::Lab>,repository:&Option<repository_review::View>,live:&mut Option<repository_live::Lab>,real_source:&Option<real_source_review::View>,patch:&mut Option<patch_dashboard::Lab>)->Reply{
+    match request{
+        Request::IntegrationHistory{}=>integration::history(path).map(|runs|Reply::IntegrationHistory{runs}).unwrap_or(Reply::Rejected{}),
+        Request::Status{}=>supervisor::status(db).map(|status|Reply::Supervisor{status}).unwrap_or(Reply::Rejected{}),
+        Request::Stop{}=>{
+            // Cancel the local request immediately, without claiming server-side compute stopped.
+            if let Some(p)=patch.as_mut(){p.cancel()}
+            if let Some(l)=live.as_mut(){l.cancel()}
+            if let Some(model)=model.as_mut(){model.cancel()}
+            // Stop the lab worker regardless of the main journal's availability.
+            let lab_ok=lab.as_mut().map(|l|l.stop().is_ok()).unwrap_or(true);
+            let main=supervisor::emergency_stop(db);
+            match main{Ok(status) if lab_ok=>Reply::Supervisor{status},_=>Reply::Rejected{}}
+        },
+        Request::List{}=>list(db).map(|tasks|Reply::Tasks{tasks}).unwrap_or(Reply::Rejected{}),
+        Request::Submit{key}=>submit(db,&key).map(|id|Reply::Submitted{id}).unwrap_or(Reply::Rejected{}),
+        Request::DashboardStatus{}=>match lab.as_ref(){
+            Some(l)=>l.view().map(|view|Reply::Dashboard{view:Some(view)}).unwrap_or(Reply::Rejected{}),
+            None=>Reply::Dashboard{view:None}
+        },
+        Request::RepositoryStatus{}=>Reply::Repository{view:repository.clone()},
+        Request::RealSourceStatus{}=>Reply::RealSource{view:real_source.clone()},
+        Request::PatchStatus{}=>Reply::Patch{view:patch.as_ref().map(|p|p.view())},
+        Request::PatchAction{run_id,approval_sha256,generation,action}=>{
+            if real_source.is_some()||repository.is_some()||lab.is_some()||model.is_some()||live.is_some()||
+                !supervisor::status(db).map(|s|s.stop_latched&&!s.dispatch_allowed&&s.stop_generation==generation).unwrap_or(false){
+                return Reply::Rejected{}
+            }
+            match patch.as_mut(){
+                Some(p)=>match p.start(&run_id,&approval_sha256,action){Ok(())=>Reply::Patch{view:Some(p.view())},Err(_)=>Reply::Rejected{}},
+                None=>Reply::Rejected{}
+            }
+        },
+        Request::RepositoryLiveStatus{}=>Reply::RepositoryLive{view:live.as_ref().map(|l|l.view())},
+        Request::RepositoryLiveStart{run_id,generation}=>{
+            if patch.is_some()||real_source.is_some()||repository.is_some()||lab.is_some()||model.is_some()||
+                !supervisor::status(db).map(|s|s.stop_latched&&!s.dispatch_allowed&&s.stop_generation==generation).unwrap_or(false){
+                return Reply::Rejected{}
+            }
+            match live.as_mut(){
+                Some(l)=>match l.start(&run_id){Ok(())=>Reply::RepositoryLive{view:Some(l.view())},Err(_)=>Reply::Rejected{}},
+                None=>Reply::Rejected{}
+            }
+        },
+        Request::ModelStatus{}=>Reply::Model{view:model.as_ref().map(|m|m.view())},
+        Request::ModelStart{run_id,generation}=>{
+            // Stop latch remains SET: inference is a separate, inert synthetic
+            // evaluation. No model result can authorize any worker execution.
+            if patch.is_some()||real_source.is_some()||live.is_some()||repository.is_some()||lab.is_some()||!supervisor::status(db).map(|s|s.stop_latched&&!s.dispatch_allowed&&s.stop_generation==generation).unwrap_or(false){return Reply::Rejected{}}
+            match model.as_mut(){
+                Some(m)=>match m.start(&run_id){Ok(())=>Reply::Model{view:Some(m.view())},Err(_)=>Reply::Rejected{}},
+                None=>Reply::Rejected{}
+            }
+        },
+        Request::DashboardStart{run_id,generation}=>{
+            // Main dispatch stays locked. Only a separately armed debug lab
+            // can consume this request; no user path, executable, args or mode.
+            if patch.is_some()||real_source.is_some()||live.is_some()||repository.is_some()||model.is_some()||!supervisor::status(db).map(|s|s.stop_latched&&!s.dispatch_allowed).unwrap_or(false){return Reply::Rejected{}}
+            match lab.as_mut(){
+                Some(l)=>match l.start(&run_id,generation){
+                    Ok(())=>l.view().map(|view|Reply::Dashboard{view:Some(view)}).unwrap_or(Reply::Rejected{}),
+                    Err(_)=>Reply::Rejected{}
+                },
+                None=>Reply::Rejected{}
+            }
+        }
+    }
+}
+// Phase 11A: all wire-dispatched effects pass through this additional fence.
+// A grant is created only from the already-opened, owner-armed lab, never from
+// a request payload. The underlying lab checks are still required at dispatch.
+fn effect_call(request:&Request)->Option<SecCall>{
+    let (action,run,generation,approval)=match request{
+        Request::DashboardStart{run_id,generation}=>(SecAction::DashboardStart,run_id,*generation,None),
+        Request::ModelStart{run_id,generation}=>(SecAction::ModelStart,run_id,*generation,None),
+        Request::RepositoryLiveStart{run_id,generation}=>(SecAction::RepositoryLiveStart,run_id,*generation,None),
+        Request::PatchAction{run_id,generation,approval_sha256,action}=>{
+            let action=match action{patch_dashboard::Action::Apply=>SecAction::PatchApply,patch_dashboard::Action::Validate=>SecAction::PatchValidate,patch_dashboard::Action::Rollback=>SecAction::PatchRollback};
+            (action,run_id,*generation,Some(approval_sha256.clone()))
+        },
+        // These are fixed read-only/status operations, blocked task metadata,
+        // and emergency stop. No new request or general dispatch is enabled.
+        Request::List{}|Request::Submit{..}|Request::Status{}|Request::Stop{}|
+        Request::IntegrationHistory{}|Request::DashboardStatus{}|Request::ModelStatus{}|
+        Request::RepositoryStatus{}|Request::RepositoryLiveStatus{}|Request::RealSourceStatus{}|Request::PatchStatus{}=>return None,
+    };
+    Some(SecCall{action,run_id:run.clone(),generation,approval})
+}
+fn stop_fence(db:&Connection)->Option<i64>{
+    let status=supervisor::status(db).ok()?;
+    if status.stop_latched&&!status.dispatch_allowed{Some(status.stop_generation)}else{None}
+}
+fn initial_scope(db:&Connection,lab:&Option<dashboard::Dashboard>,model:&Option<model_lab::Lab>,repository:&Option<repository_review::View>,live:&Option<repository_live::Lab>,real_source:&Option<real_source_review::View>,patch:&Option<patch_dashboard::Lab>)->Option<SecScope>{
+    let stop_generation=stop_fence(db)?;
+    if [lab.is_some(),model.is_some(),repository.is_some(),live.is_some(),real_source.is_some(),patch.is_some()].iter().filter(|v|**v).count()!=1{return None}
+    let (family,run_id,generation,approval)=if let Some(l)=lab.as_ref(){
+        let v=l.view().ok()?;if v.review_only||!v.can_start||v.stop_generation!=0{return None}
+        (SecFamily::Dashboard,v.run_id,0,None)
+    }else if let Some(l)=model.as_ref(){
+        let v=l.view();if v.review_only||!v.can_start{return None}
+        (SecFamily::Model,v.run_id,stop_generation,None)
+    }else if let Some(l)=live.as_ref(){
+        let v=l.view();if v.review_only||!v.can_start{return None}
+        (SecFamily::RepositoryLive,v.run_id,stop_generation,None)
+    }else if let Some(l)=patch.as_ref(){
+        let v=l.view();if v.review_only||v.authorization_closed||!v.can_apply{return None}
+        (SecFamily::Patch,v.run_id,stop_generation,Some(v.summary?.approval_sha256))
+    }else{return None};
+    Some(SecScope{family,run_id,generation,stop_generation,approval})
+}
+fn effect_ready(call:&SecCall,lab:&Option<dashboard::Dashboard>,model:&Option<model_lab::Lab>,live:&Option<repository_live::Lab>,patch:&Option<patch_dashboard::Lab>)->bool{
+    match call.action{
+        #[cfg(test)] SecAction::ContainmentWorkflow=>false, // never eligible over application IPC
+        SecAction::DashboardStart=>lab.as_ref().and_then(|l|l.view().ok()).map_or(false,|v|!v.review_only&&v.can_start&&v.run_id==call.run_id&&v.stop_generation==call.generation),
+        SecAction::ModelStart=>model.as_ref().map_or(false,|l|{let v=l.view();!v.review_only&&v.can_start&&v.run_id==call.run_id}),
+        SecAction::RepositoryLiveStart=>live.as_ref().map_or(false,|l|{let v=l.view();!v.review_only&&v.can_start&&v.run_id==call.run_id}),
+        SecAction::PatchApply|SecAction::PatchValidate|SecAction::PatchRollback=>patch.as_ref().map_or(false,|l|{
+            let v=l.view();let ready=match call.action{SecAction::PatchApply=>v.can_apply,SecAction::PatchValidate=>v.can_validate,SecAction::PatchRollback=>v.can_rollback,_=>false};
+            ready&&!v.review_only&&!v.authorization_closed&&v.run_id==call.run_id&&v.summary.as_ref().map(|s|s.approval_sha256.as_str())==call.approval.as_deref()
+        }),
+    }
+}
+fn restrict_view(mut reply:Reply,gate:&SecGate,db:&Connection)->Reply{
+    if !gate.available(stop_fence(db),Instant::now()){
+        match &mut reply{
+            Reply::Dashboard{view:Some(v)}=>v.can_start=false,
+            Reply::Model{view:Some(v)}=>v.can_start=false,
+            Reply::RepositoryLive{view:Some(v)}=>v.can_start=false,
+            Reply::Patch{view:Some(v)}=>{v.can_apply=false;v.can_validate=false;v.can_rollback=false;v.authorization_closed=true;},
+            _=>{},
+        }
+    }
+    reply
+}
+fn dispatch_guarded(path:&Path,db:&mut Connection,request:Request,gate:&mut SecGate,session_id:&str,lab:&mut Option<dashboard::Dashboard>,model:&mut Option<model_lab::Lab>,repository:&Option<repository_review::View>,live:&mut Option<repository_live::Lab>,real_source:&Option<real_source_review::View>,patch:&mut Option<patch_dashboard::Lab>)->Reply{
+    if matches!(&request,Request::Stop{}){gate.revoke();return dispatch(path,db,request,lab,model,repository,live,real_source,patch)}
+    let Some(call)=effect_call(&request) else{let reply=dispatch(path,db,request,lab,model,repository,live,real_source,patch);return restrict_view(reply,gate,db)};
+    // Recheck the live supervisor fence and the specific stage immediately
+    // before reserving. A missing/inconsistent lab cannot consume a grant.
+    let ready=effect_ready(&call,lab,model,live,patch);
+    let pending=match gate.begin(&call,session_id,stop_fence(db),ready,Instant::now()){
+        Ok(p)=>p,Err(_)=>return Reply::Rejected{}
+    };
+    let reply=dispatch(path,db,request,lab,model,repository,live,real_source,patch);
+    let outcome=if matches!(&reply,Reply::Rejected{}){SecOutcome::DispatchRejectedOrUncertain}else{SecOutcome::DispatchReturned};
+    // This receipt records dispatch return, NOT successful execution. If the
+    // receipt cannot be persisted, cancel/revoke and never publish success.
+    if gate.finish(pending,outcome).is_err(){
+        gate.revoke();let _=dispatch(path,db,Request::Stop{},lab,model,repository,live,real_source,patch);return Reply::Rejected{}
+    }
+    restrict_view(reply,gate,db)
+}
+
+fn serve_live(path:&Path,db:&mut Connection,mut session:Session,output:&mut impl Write,rx:&mpsc::Receiver<io::Result<Frame<Request>>>,lab:&mut Option<dashboard::Dashboard>,model:&mut Option<model_lab::Lab>,repository:&Option<repository_review::View>,live:&mut Option<repository_live::Lab>,real_source:&Option<real_source_review::View>,patch:&mut Option<patch_dashboard::Lab>)->io::Result<()>{
+    let scope=initial_scope(db,lab,model,repository,live,real_source,patch);
+    let mut gate=SecGate::new(&session.id,scope,path.parent(),Instant::now());
+    write_frame(output,&session.frame(0,Reply::Ready{}))?;
+    loop{
+        // Give an incoming stop request priority over periodic reconciliation.
+        let frame=match rx.recv_timeout(Duration::from_millis(50)){
+            Ok(Ok(frame))=>frame,
+            Ok(Err(e)) if e.kind()==io::ErrorKind::UnexpectedEof=>return Ok(()),
+            Ok(Err(e))=>return Err(e),
+            Err(mpsc::RecvTimeoutError::Disconnected)=>return Ok(()),
+            Err(mpsc::RecvTimeoutError::Timeout)=>{if let Some(l)=lab.as_mut(){l.poll()}if let Some(m)=model.as_mut(){m.poll()}if let Some(l)=live.as_mut(){l.poll()}if let Some(p)=patch.as_mut(){p.poll()}continue}
+        };
+        let (sequence,request)=session.accept(frame)?;
+        if !matches!(&request,Request::Stop{}){if let Some(l)=lab.as_mut(){l.poll()}if let Some(m)=model.as_mut(){m.poll()}if let Some(l)=live.as_mut(){l.poll()}if let Some(p)=patch.as_mut(){p.poll()}}
+        let reply=dispatch_guarded(path,db,request,&mut gate,&session.id,lab,model,repository,live,real_source,patch);
+        write_frame(output,&session.frame(sequence,reply))?;
+    }
+}
+#[cfg(test)]
+fn serve_session(path:&Path,db:&mut Connection,mut session:Session,input:&mut impl Read,output:&mut impl Write)->io::Result<()>{
+    let mut gate=SecGate::new(&session.id,None,None,Instant::now());
+    write_frame(output,&session.frame(0,Reply::Ready{}))?;
+    loop{
+        let frame:Frame<Request>=match read_frame(input){
+            Ok(v)=>v,Err(e) if e.kind()==io::ErrorKind::UnexpectedEof=>return Ok(()),Err(e)=>return Err(e)
+        };
+        let (sequence,request)=session.accept(frame)?;
+        let reply=dispatch_guarded(path,db,request,&mut gate,&session.id,&mut None,&mut None,&None,&mut None,&None,&mut None);
+        write_frame(output,&session.frame(sequence,reply))?;
+    }
+}
+pub(crate) struct Client {
+    child:Child,
+    tx:Option<mpsc::SyncSender<Request>>,
+    rx:mpsc::Receiver<io::Result<Reply>>,
+    broken:bool,
+}
+fn pump(mut input:ChildStdin,mut output:ChildStdout,requests:mpsc::Receiver<Request>,replies:mpsc::Sender<io::Result<Reply>>){
+    let mut session=Session::new();
+    let hello=write_frame(&mut input,&session.hello()).and_then(|_|{
+        let frame:Frame<Reply>=read_frame(&mut output)?;
+        session.check(&frame,0)?;
+        if !matches!(&frame.payload,Reply::Ready{}){return Err(invalid())}
+        Ok(frame.payload)
+    });
+    let good=hello.is_ok();
+    if replies.send(hello).is_err()||!good{return}
+    while let Ok(request)=requests.recv(){
+        let reply=(||{
+            let sequence=session.allocate()?;
+            write_frame(&mut input,&session.frame(sequence,request))?;
+            let frame:Frame<Reply>=read_frame(&mut output)?;
+            session.check(&frame,sequence)?;
+            if matches!(&frame.payload,Reply::Ready{}){return Err(invalid())}
+            Ok(frame.payload)
+        })();
+        let good=reply.is_ok();
+        if replies.send(reply).is_err()||!good{return}
+    }
+}
+impl Client {
+    pub(crate) fn start(path:&Path)->io::Result<Self>{
+        validate_path(path)?;
+        let mut cmd=Command::new(std::env::current_exe()?);
+        cmd.arg("--synthetic-controller").arg(path).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+        security11a::restrict_environment(&mut cmd)?;
+        #[cfg(windows)] {use std::os::windows::process::CommandExt;cmd.creation_flags(0x08000000);}
+        let mut child=cmd.spawn()?;
+        let (Some(input),Some(output))=(child.stdin.take(),child.stdout.take()) else {
+            let _=child.kill();let _=child.wait();return Err(failed())
+        };
+        let (tx,requests)=mpsc::sync_channel(1);
+        let (replies,rx)=mpsc::channel();
+        thread::spawn(move||pump(input,output,requests,replies));
+        let mut client=Self{child,tx:Some(tx),rx,broken:false};
+        match client.receive(){Ok(Reply::Ready{})=>Ok(client),_=>{client.stop();Err(failed())}}
+    }
+    fn receive(&mut self)->io::Result<Reply>{
+        match self.rx.recv_timeout(DEADLINE){Ok(Ok(v))=>Ok(v),_=>{self.stop();Err(failed())}}
+    }
+    pub(crate) fn call(&mut self,request:Request)->io::Result<Reply>{
+        if self.broken{return Err(failed())}
+        if self.tx.as_ref().ok_or_else(failed)?.try_send(request).is_err(){self.stop();return Err(failed())}
+        self.receive()
+    }
+    fn stop(&mut self){
+        self.broken=true;self.tx.take();let _=self.child.kill();let _=self.child.wait();
+    }
+}
+impl Drop for Client {
+    fn drop(&mut self){
+        // Clean UI close requests EOF so the controller can stop and journal
+        // the lab. A crashed UI or hard-killed controller still closes pipes.
+        self.tx.take();
+        let until=Instant::now()+Duration::from_secs(4);
+        while Instant::now()<until{
+            match self.child.try_wait(){Ok(Some(_))=>return,Ok(None)=>thread::sleep(Duration::from_millis(25)),Err(_)=>break}
+        }
+        self.stop();
+    }
+}
+
+#[cfg(test)]
+mod tests{
+    use super::*;
+    #[test]fn round_trip(){let mut bytes=Vec::new();write_frame(&mut bytes,&Request::List{}).unwrap();assert!(matches!(read_frame::<Request>(&mut bytes.as_slice()).unwrap(),Request::List{}));}
+    #[test]fn oversized(){assert!(read_frame::<Request>(&mut ((MAX_FRAME+1) as u32).to_le_bytes().as_slice()).is_err());}
+    #[test]fn dashboard_not_armed_by_ipc(){
+        let mut db=Connection::open_in_memory().unwrap();init(&mut db).unwrap();
+        assert!(matches!(dispatch(Path::new("unused"),&mut db,Request::DashboardStart{run_id:uuid::Uuid::new_v4().simple().to_string(),generation:0},&mut None,&mut None,&None,&mut None,&None,&mut None),Reply::Rejected{}));
+        assert!(matches!(dispatch(Path::new("unused"),&mut db,Request::DashboardStatus{},&mut None,&mut None,&None,&mut None,&None,&mut None),Reply::Dashboard{view:None}));
+        assert!(supervisor::status(&db).unwrap().stop_latched);assert!(list(&db).unwrap().is_empty());
+        assert!(serde_json::from_str::<Request>(r#"{"op":"dashboard_start","run_id":"x","generation":0,"command":"cmd.exe"}"#).is_err());
+    }
+    #[test]fn model_not_armed_by_ipc_and_no_arbitrary_prompt(){
+        let mut db=Connection::open_in_memory().unwrap();init(&mut db).unwrap();
+        assert!(matches!(dispatch(Path::new("unused"),&mut db,Request::ModelStart{run_id:uuid::Uuid::new_v4().simple().to_string(),generation:0},&mut None,&mut None,&None,&mut None,&None,&mut None),Reply::Rejected{}));
+        assert!(matches!(dispatch(Path::new("unused"),&mut db,Request::ModelStatus{},&mut None,&mut None,&None,&mut None,&None,&mut None),Reply::Model{view:None}));
+        assert!(supervisor::status(&db).unwrap().stop_latched&&list(&db).unwrap().is_empty());
+        for field in ["prompt","url","model","command","path"]{
+            let mut obj=serde_json::json!({"op":"model_start","run_id":"x","generation":0});
+            obj[field]=serde_json::json!("untrusted");
+            assert!(serde_json::from_value::<Request>(obj).is_err());
+        }
+    }
+    #[test]fn repository_status_has_no_activation_or_arbitrary_input(){
+        let mut db=Connection::open_in_memory().unwrap();init(&mut db).unwrap();
+        assert!(matches!(dispatch(Path::new("unused"),&mut db,Request::RepositoryStatus{},&mut None,&mut None,&None,&mut None,&None,&mut None),Reply::Repository{view:None}));
+        for extra in ["path","run_id","prompt","command","model"]{
+            let mut v=serde_json::json!({"op":"repository_status"});v[extra]=serde_json::json!("untrusted");
+            assert!(serde_json::from_value::<Request>(v).is_err());
+        }
+        assert!(serde_json::from_str::<Request>(r#"{"op":"repository_start","run_id":"x"}"#).is_err());
+        assert!(supervisor::status(&db).unwrap().stop_latched);
+        assert!(list(&db).unwrap().is_empty());
+    }
+    #[test]fn empty_variants_reject_extra_fields_and_keep_wire_shape(){
+        // Internally tagged unit variants can ignore additional map fields
+        // even with deny_unknown_fields. Empty struct variants are strict.
+        for op in ["list","status","stop","integration_history","dashboard_status","model_status","repository_status","repository_live_status","real_source_status","patch_status"]{
+            let valid=serde_json::json!({"op":op});
+            let request:Request=serde_json::from_value(valid.clone()).unwrap();
+            assert_eq!(serde_json::to_value(&request).unwrap(),valid);
+            assert!(serde_json::from_str::<Request>(&valid.to_string()).is_ok());
+            for extra in ["path","run_id","prompt","command","model","generation"]{
+                let mut bad=valid.clone();
+                bad[extra]=serde_json::json!("untrusted");
+                assert!(serde_json::from_value::<Request>(bad.clone()).is_err(),"{op} accepted {extra}");
+                assert!(serde_json::from_str::<Request>(&bad.to_string()).is_err(),"{op} accepted {extra} on wire");
+            }
+        }
+        for result in ["ready","rejected"]{
+            let valid=serde_json::json!({"result":result});
+            let reply:Reply=serde_json::from_value(valid.clone()).unwrap();
+            assert_eq!(serde_json::to_value(&reply).unwrap(),valid);
+            let mut bad=valid;bad["unexpected"]=serde_json::json!(true);
+            assert!(serde_json::from_value::<Reply>(bad.clone()).is_err());
+            assert!(serde_json::from_str::<Reply>(&bad.to_string()).is_err());
+        }
+    }
+    #[test]fn repository_live_not_armed_by_ipc_and_strict_input(){
+        let mut db=Connection::open_in_memory().unwrap();init(&mut db).unwrap();
+        let run_id=uuid::Uuid::new_v4().simple().to_string();
+        assert!(matches!(dispatch(Path::new("unused"),&mut db,Request::RepositoryLiveStart{run_id:run_id.clone(),generation:0},&mut None,&mut None,&None,&mut None,&None,&mut None),Reply::Rejected{}));
+        assert!(matches!(dispatch(Path::new("unused"),&mut db,Request::RepositoryLiveStatus{},&mut None,&mut None,&None,&mut None,&None,&mut None),Reply::RepositoryLive{view:None}));
+        for extra in ["path","prompt","command","model","source_run_id","mode"]{
+            let mut v=serde_json::json!({"op":"repository_live_start","run_id":run_id,"generation":0});
+            v[extra]=serde_json::json!("untrusted");assert!(serde_json::from_value::<Request>(v).is_err());
+        }
+        assert!(supervisor::status(&db).unwrap().stop_latched);assert!(list(&db).unwrap().is_empty());
+    }
+    #[test]fn real_source_review_status_only_and_no_activation_by_ipc(){
+        let mut db=Connection::open_in_memory().unwrap();init(&mut db).unwrap();
+        assert!(matches!(dispatch(Path::new("unused"),&mut db,Request::RealSourceStatus{},&mut None,&mut None,&None,&mut None,&None,&mut None),Reply::RealSource{view:None}));
+        for op in ["real_source_start","real_source_apply","real_source_open","real_source_scan"]{
+            assert!(serde_json::from_value::<Request>(serde_json::json!({"op":op})).is_err());
+        }
+        for field in ["path","run_id","prompt","command","generation","source"]{
+            let mut v=serde_json::json!({"op":"real_source_status"});v[field]=serde_json::json!("untrusted");
+            assert!(serde_json::from_value::<Request>(v).is_err());
+        }
+        let v=real_source_review::View{run_id:uuid::Uuid::new_v4().simple().to_string(),
+            status:"UNCERTAIN".into(),review_only:true,evidence_sha256:None,summary:None,error:Some("REAL_SOURCE_EVIDENCE_REJECTED".into())};
+        let view=Some(v.clone());
+        assert!(matches!(dispatch(Path::new("unused"),&mut db,Request::RealSourceStatus{},&mut None,&mut None,&None,&mut None,&view,&mut None),Reply::RealSource{view:Some(r)} if r==v));
+        assert!(supervisor::status(&db).unwrap().stop_latched&&list(&db).unwrap().is_empty());
+    }
+    #[test]fn patch_actions_require_owner_armed_session_and_strict_inputs(){
+        let mut db=Connection::open_in_memory().unwrap();init(&mut db).unwrap();
+        assert!(matches!(dispatch(Path::new("unused"),&mut db,Request::PatchStatus{},&mut None,&mut None,&None,&mut None,&None,&mut None),Reply::Patch{view:None}));
+        for action in [patch_dashboard::Action::Apply,patch_dashboard::Action::Validate,patch_dashboard::Action::Rollback]{
+            assert!(matches!(dispatch(Path::new("unused"),&mut db,Request::PatchAction{run_id:uuid::Uuid::new_v4().simple().to_string(),
+                approval_sha256:"a".repeat(64),generation:0,action},&mut None,&mut None,&None,&mut None,&None,&mut None),Reply::Rejected{}));
+        }
+        let valid=serde_json::json!({"op":"patch_action","run_id":"x","approval_sha256":"x","generation":0,"action":"apply"});
+        assert!(serde_json::from_value::<Request>(valid.clone()).is_ok());
+        for field in ["path","command","python","code","diff","target"]{
+            let mut v=valid.clone();v[field]=serde_json::json!("untrusted");assert!(serde_json::from_value::<Request>(v).is_err());
+        }
+        let mut v=valid;v["action"]=serde_json::json!("execute");assert!(serde_json::from_value::<Request>(v).is_err());
+        assert!(supervisor::status(&db).unwrap().stop_latched&&list(&db).unwrap().is_empty());
+    }
+    #[test]fn phase11a_wire_effects_denied_without_grant_stop_and_read_available(){
+        let mut db=Connection::open_in_memory().unwrap();init(&mut db).unwrap();
+        let client=Session::new();let server=Session::from_hello(client.hello()).unwrap();
+        let run=uuid::Uuid::new_v4().simple().to_string();let mut wire=Vec::new();
+        let mut requests=vec![Request::DashboardStart{run_id:run.clone(),generation:0},Request::ModelStart{run_id:run.clone(),generation:0},Request::RepositoryLiveStart{run_id:run.clone(),generation:0}];
+        for action in [patch_dashboard::Action::Apply,patch_dashboard::Action::Validate,patch_dashboard::Action::Rollback]{requests.push(Request::PatchAction{run_id:run.clone(),generation:0,approval_sha256:"a".repeat(64),action});}
+        requests.push(Request::Stop{});requests.push(Request::List{});
+        for (i,request) in requests.into_iter().enumerate(){write_frame(&mut wire,&client.frame((i+1) as u64,request)).unwrap();}
+        let mut output=Vec::new();serve_session(Path::new("unused"),&mut db,server,&mut wire.as_slice(),&mut output).unwrap();let mut input=output.as_slice();
+        assert!(matches!(read_frame::<Frame<Reply>>(&mut input).unwrap().payload,Reply::Ready{}));
+        for i in 1..=6{let f=read_frame::<Frame<Reply>>(&mut input).unwrap();client.check(&f,i).unwrap();assert!(matches!(f.payload,Reply::Rejected{}));}
+        assert!(matches!(read_frame::<Frame<Reply>>(&mut input).unwrap().payload,Reply::Supervisor{..}));
+        assert!(matches!(read_frame::<Frame<Reply>>(&mut input).unwrap().payload,Reply::Tasks{tasks} if tasks.is_empty()));assert!(input.is_empty());
+        let status=supervisor::status(&db).unwrap();assert!(status.stop_latched&&!status.dispatch_allowed);assert_eq!(status.stop_generation,1);
+    }
+    #[test]fn phase11a_stop_not_dependent_on_audit_or_grant(){
+        let mut db=Connection::open_in_memory().unwrap();init(&mut db).unwrap();let session=Session::new();
+        let mut gate=SecGate::new(&session.id,None,None,Instant::now());gate.revoke();
+        assert!(matches!(dispatch_guarded(Path::new("unused"),&mut db,Request::Stop{},&mut gate,&session.id,&mut None,&mut None,&None,&mut None,&None,&mut None),Reply::Supervisor{..}));
+        assert_eq!(supervisor::status(&db).unwrap().stop_generation,1);
+    }
+    #[test]fn phase11a_blocked_metadata_stays_blocked_under_new_dispatcher(){
+        let mut db=Connection::open_in_memory().unwrap();init(&mut db).unwrap();let session=Session::new();let mut gate=SecGate::new(&session.id,None,None,Instant::now());
+        assert!(matches!(dispatch_guarded(Path::new("unused"),&mut db,Request::Submit{key:uuid::Uuid::new_v4().to_string()},&mut gate,&session.id,&mut None,&mut None,&None,&mut None,&None,&mut None),Reply::Submitted{..}));
+        let tasks=list(&db).unwrap();assert_eq!(tasks.len(),1);assert_eq!(tasks[0].state,"BLOCKED");assert!(!supervisor::status(&db).unwrap().dispatch_allowed);
+    }
+    #[test]fn unknown_command(){assert!(serde_json::from_str::<Request>(r#"{"op":"execute"}"#).is_err());}
+    #[test]fn extra_field(){assert!(serde_json::from_str::<Request>(r#"{"op":"submit","key":"x","path":"C:/"}"#).is_err());}
+    #[test]fn truncated(){
+        assert_eq!(read_frame::<Request>(&mut [4,0,0,0,123].as_slice()).unwrap_err().kind(),io::ErrorKind::InvalidData);
+        assert_eq!(read_frame::<Request>(&mut [4].as_slice()).unwrap_err().kind(),io::ErrorKind::InvalidData);
+        assert_eq!(read_frame::<Request>(&mut [].as_slice()).unwrap_err().kind(),io::ErrorKind::UnexpectedEof);
+    }
+    #[test]fn handshake_rejects_wrong_version_and_bad_session(){
+        let s=Session::new();
+        assert!(Session::from_hello(Hello{protocol:PROTOCOL+1,session:s.id.clone()}).is_err());
+        assert!(Session::from_hello(Hello{protocol:PROTOCOL,session:"invalid".into()}).is_err());
+        assert!(Session::from_hello(s.hello()).is_ok());
+    }
+    #[test]fn session_rejects_replay_skip_and_foreign_session(){
+        let mut s=Session::new();let foreign=Session::new();
+        assert!(s.accept(foreign.frame(1,Request::Stop{})).is_err());
+        let skip=s.frame(2,Request::Stop{});assert!(s.accept(skip).is_err());
+        let first=s.frame(1,Request::List{});assert!(s.accept(first).is_ok());
+        let replay=s.frame(1,Request::Stop{});assert!(s.accept(replay).is_err());
+        let mut wrong=s.frame(2,Request::Stop{});wrong.protocol+=1;assert!(s.accept(wrong).is_err());
+        let next=s.frame(2,Request::Status{});assert!(s.accept(next).is_ok());
+    }
+    #[test]fn reply_must_match_request(){
+        let s=Session::new();let foreign=Session::new();
+        assert!(s.check(&s.frame(1,Reply::Rejected{}),1).is_ok());
+        assert!(s.check(&s.frame(1,Reply::Rejected{}),2).is_err());
+        assert!(s.check(&foreign.frame(1,Reply::Rejected{}),1).is_err());
+    }
+    #[test]fn replay_cannot_repeat_stop_in_server(){
+        let mut db=Connection::open_in_memory().unwrap();init(&mut db).unwrap();
+        let client=Session::new();let server=Session::from_hello(client.hello()).unwrap();
+        let mut wire=Vec::new();
+        write_frame(&mut wire,&client.frame(1,Request::Stop{})).unwrap();
+        write_frame(&mut wire,&client.frame(1,Request::Stop{})).unwrap();
+        let mut out=Vec::new();
+        assert!(serve_session(Path::new("unused"),&mut db,server,&mut wire.as_slice(),&mut out).is_err());
+        let mut reader=out.as_slice();
+        let ready:Frame<Reply>=read_frame(&mut reader).unwrap();
+        client.check(&ready,0).unwrap();assert!(matches!(ready.payload,Reply::Ready{}));
+        let stopped:Frame<Reply>=read_frame(&mut reader).unwrap();
+        client.check(&stopped,1).unwrap();assert!(matches!(stopped.payload,Reply::Supervisor{..}));
+        assert!(reader.is_empty());
+        assert_eq!(supervisor::status(&db).unwrap().stop_generation,1);
+    }
+    #[test]fn server_rejects_foreign_submit_without_mutation(){
+        let mut db=Connection::open_in_memory().unwrap();init(&mut db).unwrap();
+        let server=Session::new();let foreign=Session::new();let mut wire=Vec::new();
+        write_frame(&mut wire,&foreign.frame(1,Request::Submit{key:uuid::Uuid::new_v4().to_string()})).unwrap();
+        assert!(serve_session(Path::new("unused"),&mut db,server,&mut wire.as_slice(),&mut Vec::new()).is_err());
+        assert!(list(&db).unwrap().is_empty());
+    }
+}

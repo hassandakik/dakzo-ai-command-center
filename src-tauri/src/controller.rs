@@ -3,19 +3,50 @@
 //! Same-user process separation is NOT authentication or an OS sandbox.
 use super::{init,list,submit,Task,supervisor,integration,dashboard,model_lab,repository_review,repository_live,real_source_review,patch_dashboard};
 use rusqlite::Connection;
+use crate::security11a::{self, Action as SecAction, Call as SecCall, Family as SecFamily, Scope as SecScope, Gate as SecGate, Outcome as SecOutcome};
 use serde::{Deserialize,Serialize};
 use std::{io::{self,Read,Write},path::Path,process::{Child,ChildStdin,ChildStdout,Command,Stdio},sync::mpsc,thread,time::{Duration,Instant}};
 
 const MAX_FRAME:usize=128*1024;
 const DEADLINE:Duration=Duration::from_secs(15);
-const PROTOCOL:u32=8;
+const PROTOCOL:u32=9;
 #[derive(Debug,Serialize,Deserialize)]
 #[serde(tag="op",rename_all="snake_case",deny_unknown_fields)]
 // Zero-argument operations use empty struct variants for strict field validation.
-pub(crate) enum Request { List{}, Submit{key:String}, Status{}, Stop{}, IntegrationHistory{}, DashboardStatus{}, DashboardStart{run_id:String,generation:i64}, ModelStatus{}, ModelStart{run_id:String,generation:i64}, RepositoryStatus{}, RepositoryLiveStatus{}, RepositoryLiveStart{run_id:String,generation:i64}, RealSourceStatus{}, PatchStatus{}, PatchAction{run_id:String,approval_sha256:String,generation:i64,action:patch_dashboard::Action} }
+pub(crate) enum Request { DashboardSnapshot{}, List{}, Submit{key:String}, Status{}, Stop{}, IntegrationHistory{}, DashboardStatus{}, DashboardStart{run_id:String,generation:i64}, ModelStatus{}, ModelStart{run_id:String,generation:i64}, RepositoryStatus{}, RepositoryLiveStatus{}, RepositoryLiveStart{run_id:String,generation:i64}, RealSourceStatus{}, PatchStatus{}, PatchAction{run_id:String,approval_sha256:String,generation:i64,action:patch_dashboard::Action} }
 #[derive(Debug,Serialize,Deserialize)]
 #[serde(tag="result",rename_all="snake_case",deny_unknown_fields)]
-pub(crate) enum Reply { Ready{}, Tasks{tasks:Vec<Task>}, Submitted{id:String}, Supervisor{status:supervisor::Status}, IntegrationHistory{runs:Vec<integration::LabResult>}, Dashboard{view:Option<dashboard::View>}, Model{view:Option<model_lab::View>}, Repository{view:Option<repository_review::View>}, RepositoryLive{view:Option<repository_live::View>}, RealSource{view:Option<real_source_review::View>}, Patch{view:Option<patch_dashboard::View>}, Rejected{} }
+pub(crate) enum Reply { Snapshot{snapshot:Snapshot}, Ready{}, Tasks{tasks:Vec<Task>}, Submitted{id:String}, Supervisor{status:supervisor::Status}, IntegrationHistory{runs:Vec<integration::LabResult>}, Dashboard{view:Option<dashboard::View>}, Model{view:Option<model_lab::View>}, Repository{view:Option<repository_review::View>}, RepositoryLive{view:Option<repository_live::View>}, RealSource{view:Option<real_source_review::View>}, Patch{view:Option<patch_dashboard::View>}, Rejected{} }
+
+// One current read-only projection; no cached grant, no effect payload.
+#[derive(Debug,Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Snapshot {
+    pub supervisor: supervisor::Status,
+    pub dashboard_available: bool,
+    pub dashboard: Option<dashboard::View>,
+    pub model: Option<model_lab::View>,
+    pub repository: Option<repository_review::View>,
+    pub live: Option<repository_live::View>,
+    pub real_source: Option<real_source_review::View>,
+    pub patch: Option<patch_dashboard::View>,
+}
+impl Snapshot {
+    fn close_authority(&mut self) {
+        if let Some(v)=self.dashboard.as_mut(){v.can_start=false;}
+        if let Some(v)=self.model.as_mut(){v.can_start=false;}
+        if let Some(v)=self.live.as_mut(){v.can_start=false;}
+        if let Some(v)=self.patch.as_mut(){v.can_apply=false;v.can_validate=false;v.can_rollback=false;v.authorization_closed=true;}
+    }
+}
+fn bounded_snapshot(snapshot: Snapshot)->Reply {
+    // Leave room for the unchanged version/session/sequence envelope. Reject
+    // oversized projections rather than disconnecting on write_frame.
+    match serde_json::to_vec(&snapshot){
+        Ok(bytes) if bytes.len()<=MAX_FRAME-1024=>Reply::Snapshot{snapshot},
+        _=>Reply::Rejected{},
+    }
+}
 
 // No secrets or user-provided commands cross the UI boundary.
 #[derive(Debug,Serialize,Deserialize)]
@@ -29,7 +60,7 @@ struct Session { id:String, next:u64 }
 impl Session {
     fn from_hello(hello:Hello)->io::Result<Self>{
         let parsed=uuid::Uuid::parse_str(&hello.session).map_err(|_|invalid())?;
-        if hello.protocol!=PROTOCOL||parsed.get_version_num()!=4||parsed.to_string()!=hello.session{return Err(invalid())}
+        if hello.protocol!=PROTOCOL||parsed.get_version_num()!=4||parsed.get_variant()!=uuid::Variant::RFC4122||parsed.to_string()!=hello.session{return Err(invalid())}
         Ok(Self{id:hello.session,next:1})
     }
     fn new()->Self{Self{id:uuid::Uuid::new_v4().to_string(),next:1}}
@@ -119,10 +150,24 @@ fn validate_path(path:&Path)->io::Result<()>{
         let parent=path.parent().ok_or_else(invalid)?;
         let meta=std::fs::symlink_metadata(parent)?;
         if !meta.is_dir()||meta.file_attributes()&0x400!=0||parent.canonicalize()?!=expected.canonicalize()?{return Err(invalid())}
-        let lock=path.with_extension("controller-lock.sqlite");
-        for file in [path,lock.as_path()]{
-            match std::fs::symlink_metadata(file){
-                Ok(meta) if meta.is_file()&&meta.file_attributes()&0x400==0=>{},
+        validate_sqlite_files(path)?;
+    }
+    Ok(())
+}
+
+// Check the fixed database and SQLite-managed sidecars before opening any
+// connection. This rejects observed non-file/reparse entries; it does not
+// establish a race-free boundary or detect all hardlinks/same-user tampering.
+#[cfg(any(windows,test))]
+fn validate_sqlite_files(path:&Path)->io::Result<()> {
+    let lock=path.with_extension("controller-lock.sqlite");
+    for base in [path,lock.as_path()] {
+        for suffix in ["","-wal","-shm","-journal"] {
+            let mut name=base.as_os_str().to_os_string();name.push(suffix);
+            match std::fs::symlink_metadata(std::path::PathBuf::from(name)) {
+                Ok(meta) if meta.is_file()&&!meta.file_type().is_symlink()=>{
+                    #[cfg(windows)] {use std::os::windows::fs::MetadataExt;if meta.file_attributes()&0x400!=0{return Err(invalid())}}
+                },
                 Err(e) if e.kind()==io::ErrorKind::NotFound=>{},
                 _=>return Err(invalid())
             }
@@ -133,6 +178,16 @@ fn validate_path(path:&Path)->io::Result<()>{
 
 fn dispatch(path:&Path,db:&mut Connection,request:Request,lab:&mut Option<dashboard::Dashboard>,model:&mut Option<model_lab::Lab>,repository:&Option<repository_review::View>,live:&mut Option<repository_live::Lab>,real_source:&Option<real_source_review::View>,patch:&mut Option<patch_dashboard::Lab>)->Reply{
     match request{
+        Request::DashboardSnapshot{}=>{
+            let status=match supervisor::status(db){Ok(s)=>s,Err(_)=>return Reply::Rejected{}};
+            let (dashboard_available,dashboard)=match lab.as_ref(){
+                Some(l)=>match l.view(){Ok(v)=>(true,Some(v)),Err(_)=>(false,None)},
+                None=>(true,None),
+            };
+            bounded_snapshot(Snapshot{supervisor:status,dashboard_available,dashboard,
+                model:model.as_ref().map(|m|m.view()),repository:repository.clone(),
+                live:live.as_ref().map(|l|l.view()),real_source:real_source.clone(),patch:patch.as_ref().map(|p|p.view())})
+        },
         Request::IntegrationHistory{}=>integration::history(path).map(|runs|Reply::IntegrationHistory{runs}).unwrap_or(Reply::Rejected{}),
         Request::Status{}=>supervisor::status(db).map(|status|Reply::Supervisor{status}).unwrap_or(Reply::Rejected{}),
         Request::Stop{}=>{
@@ -199,7 +254,95 @@ fn dispatch(path:&Path,db:&mut Connection,request:Request,lab:&mut Option<dashbo
         }
     }
 }
+// Phase 11A: all wire-dispatched effects pass through this additional fence.
+// A grant is created only from the already-opened, owner-armed lab, never from
+// a request payload. The underlying lab checks are still required at dispatch.
+fn effect_call(request:&Request)->Option<SecCall>{
+    let (action,run,generation,approval)=match request{
+        Request::DashboardStart{run_id,generation}=>(SecAction::DashboardStart,run_id,*generation,None),
+        Request::ModelStart{run_id,generation}=>(SecAction::ModelStart,run_id,*generation,None),
+        Request::RepositoryLiveStart{run_id,generation}=>(SecAction::RepositoryLiveStart,run_id,*generation,None),
+        Request::PatchAction{run_id,generation,approval_sha256,action}=>{
+            let action=match action{patch_dashboard::Action::Apply=>SecAction::PatchApply,patch_dashboard::Action::Validate=>SecAction::PatchValidate,patch_dashboard::Action::Rollback=>SecAction::PatchRollback};
+            (action,run_id,*generation,Some(approval_sha256.clone()))
+        },
+        // These are fixed read-only/status operations, blocked task metadata,
+        // and emergency stop. No new request or general dispatch is enabled.
+        Request::DashboardSnapshot{}|Request::List{}|Request::Submit{..}|Request::Status{}|Request::Stop{}|
+        Request::IntegrationHistory{}|Request::DashboardStatus{}|Request::ModelStatus{}|
+        Request::RepositoryStatus{}|Request::RepositoryLiveStatus{}|Request::RealSourceStatus{}|Request::PatchStatus{}=>return None,
+    };
+    Some(SecCall{action,run_id:run.clone(),generation,approval})
+}
+fn stop_fence(db:&Connection)->Option<i64>{
+    let status=supervisor::status(db).ok()?;
+    if status.stop_latched&&!status.dispatch_allowed{Some(status.stop_generation)}else{None}
+}
+fn initial_scope(db:&Connection,lab:&Option<dashboard::Dashboard>,model:&Option<model_lab::Lab>,repository:&Option<repository_review::View>,live:&Option<repository_live::Lab>,real_source:&Option<real_source_review::View>,patch:&Option<patch_dashboard::Lab>)->Option<SecScope>{
+    let stop_generation=stop_fence(db)?;
+    if [lab.is_some(),model.is_some(),repository.is_some(),live.is_some(),real_source.is_some(),patch.is_some()].iter().filter(|v|**v).count()!=1{return None}
+    let (family,run_id,generation,approval)=if let Some(l)=lab.as_ref(){
+        let v=l.view().ok()?;if v.review_only||!v.can_start||v.stop_generation!=0{return None}
+        (SecFamily::Dashboard,v.run_id,0,None)
+    }else if let Some(l)=model.as_ref(){
+        let v=l.view();if v.review_only||!v.can_start{return None}
+        (SecFamily::Model,v.run_id,stop_generation,None)
+    }else if let Some(l)=live.as_ref(){
+        let v=l.view();if v.review_only||!v.can_start{return None}
+        (SecFamily::RepositoryLive,v.run_id,stop_generation,None)
+    }else if let Some(l)=patch.as_ref(){
+        let v=l.view();if v.review_only||v.authorization_closed||!v.can_apply{return None}
+        (SecFamily::Patch,v.run_id,stop_generation,Some(v.summary?.approval_sha256))
+    }else{return None};
+    Some(SecScope{family,run_id,generation,stop_generation,approval})
+}
+fn effect_ready(call:&SecCall,lab:&Option<dashboard::Dashboard>,model:&Option<model_lab::Lab>,live:&Option<repository_live::Lab>,patch:&Option<patch_dashboard::Lab>)->bool{
+    match call.action{
+        #[cfg(test)] SecAction::ContainmentWorkflow=>false, // never eligible over application IPC
+        SecAction::DashboardStart=>lab.as_ref().and_then(|l|l.view().ok()).map_or(false,|v|!v.review_only&&v.can_start&&v.run_id==call.run_id&&v.stop_generation==call.generation),
+        SecAction::ModelStart=>model.as_ref().map_or(false,|l|{let v=l.view();!v.review_only&&v.can_start&&v.run_id==call.run_id}),
+        SecAction::RepositoryLiveStart=>live.as_ref().map_or(false,|l|{let v=l.view();!v.review_only&&v.can_start&&v.run_id==call.run_id}),
+        SecAction::PatchApply|SecAction::PatchValidate|SecAction::PatchRollback=>patch.as_ref().map_or(false,|l|{
+            let v=l.view();let ready=match call.action{SecAction::PatchApply=>v.can_apply,SecAction::PatchValidate=>v.can_validate,SecAction::PatchRollback=>v.can_rollback,_=>false};
+            ready&&!v.review_only&&!v.authorization_closed&&v.run_id==call.run_id&&v.summary.as_ref().map(|s|s.approval_sha256.as_str())==call.approval.as_deref()
+        }),
+    }
+}
+fn restrict_view(mut reply:Reply,gate:&SecGate,db:&Connection)->Reply{
+    if !gate.available(stop_fence(db),Instant::now()){
+        match &mut reply{
+            Reply::Snapshot{snapshot}=>snapshot.close_authority(),
+            Reply::Dashboard{view:Some(v)}=>v.can_start=false,
+            Reply::Model{view:Some(v)}=>v.can_start=false,
+            Reply::RepositoryLive{view:Some(v)}=>v.can_start=false,
+            Reply::Patch{view:Some(v)}=>{v.can_apply=false;v.can_validate=false;v.can_rollback=false;v.authorization_closed=true;},
+            _=>{},
+        }
+    }
+    reply
+}
+fn dispatch_guarded(path:&Path,db:&mut Connection,request:Request,gate:&mut SecGate,session_id:&str,lab:&mut Option<dashboard::Dashboard>,model:&mut Option<model_lab::Lab>,repository:&Option<repository_review::View>,live:&mut Option<repository_live::Lab>,real_source:&Option<real_source_review::View>,patch:&mut Option<patch_dashboard::Lab>)->Reply{
+    if matches!(&request,Request::Stop{}){gate.revoke();return dispatch(path,db,request,lab,model,repository,live,real_source,patch)}
+    let Some(call)=effect_call(&request) else{let reply=dispatch(path,db,request,lab,model,repository,live,real_source,patch);return restrict_view(reply,gate,db)};
+    // Recheck the live supervisor fence and the specific stage immediately
+    // before reserving. A missing/inconsistent lab cannot consume a grant.
+    let ready=effect_ready(&call,lab,model,live,patch);
+    let pending=match gate.begin(&call,session_id,stop_fence(db),ready,Instant::now()){
+        Ok(p)=>p,Err(_)=>return Reply::Rejected{}
+    };
+    let reply=dispatch(path,db,request,lab,model,repository,live,real_source,patch);
+    let outcome=if matches!(&reply,Reply::Rejected{}){SecOutcome::DispatchRejectedOrUncertain}else{SecOutcome::DispatchReturned};
+    // This receipt records dispatch return, NOT successful execution. If the
+    // receipt cannot be persisted, cancel/revoke and never publish success.
+    if gate.finish(pending,outcome).is_err(){
+        gate.revoke();let _=dispatch(path,db,Request::Stop{},lab,model,repository,live,real_source,patch);return Reply::Rejected{}
+    }
+    restrict_view(reply,gate,db)
+}
+
 fn serve_live(path:&Path,db:&mut Connection,mut session:Session,output:&mut impl Write,rx:&mpsc::Receiver<io::Result<Frame<Request>>>,lab:&mut Option<dashboard::Dashboard>,model:&mut Option<model_lab::Lab>,repository:&Option<repository_review::View>,live:&mut Option<repository_live::Lab>,real_source:&Option<real_source_review::View>,patch:&mut Option<patch_dashboard::Lab>)->io::Result<()>{
+    let scope=initial_scope(db,lab,model,repository,live,real_source,patch);
+    let mut gate=SecGate::new(&session.id,scope,path.parent(),Instant::now());
     write_frame(output,&session.frame(0,Reply::Ready{}))?;
     loop{
         // Give an incoming stop request priority over periodic reconciliation.
@@ -212,19 +355,20 @@ fn serve_live(path:&Path,db:&mut Connection,mut session:Session,output:&mut impl
         };
         let (sequence,request)=session.accept(frame)?;
         if !matches!(&request,Request::Stop{}){if let Some(l)=lab.as_mut(){l.poll()}if let Some(m)=model.as_mut(){m.poll()}if let Some(l)=live.as_mut(){l.poll()}if let Some(p)=patch.as_mut(){p.poll()}}
-        let reply=dispatch(path,db,request,lab,model,repository,live,real_source,patch);
+        let reply=dispatch_guarded(path,db,request,&mut gate,&session.id,lab,model,repository,live,real_source,patch);
         write_frame(output,&session.frame(sequence,reply))?;
     }
 }
 #[cfg(test)]
 fn serve_session(path:&Path,db:&mut Connection,mut session:Session,input:&mut impl Read,output:&mut impl Write)->io::Result<()>{
+    let mut gate=SecGate::new(&session.id,None,None,Instant::now());
     write_frame(output,&session.frame(0,Reply::Ready{}))?;
     loop{
         let frame:Frame<Request>=match read_frame(input){
             Ok(v)=>v,Err(e) if e.kind()==io::ErrorKind::UnexpectedEof=>return Ok(()),Err(e)=>return Err(e)
         };
         let (sequence,request)=session.accept(frame)?;
-        let reply=dispatch(path,db,request,&mut None,&mut None,&None,&mut None,&None,&mut None);
+        let reply=dispatch_guarded(path,db,request,&mut gate,&session.id,&mut None,&mut None,&None,&mut None,&None,&mut None);
         write_frame(output,&session.frame(sequence,reply))?;
     }
 }
@@ -262,6 +406,7 @@ impl Client {
         validate_path(path)?;
         let mut cmd=Command::new(std::env::current_exe()?);
         cmd.arg("--synthetic-controller").arg(path).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+        security11a::restrict_environment(&mut cmd)?;
         #[cfg(windows)] {use std::os::windows::process::CommandExt;cmd.creation_flags(0x08000000);}
         let mut child=cmd.spawn()?;
         let (Some(input),Some(output))=(child.stdin.take(),child.stdout.take()) else {
@@ -299,8 +444,92 @@ impl Drop for Client {
 }
 
 #[cfg(test)]
+pub(crate) fn phase11d_measure_poll(db:&mut Connection)->serde_json::Value {
+    // Actual framed session parser/dispatcher, in memory; not Windows IPC latency.
+    fn measure(db:&mut Connection,batch:bool)->(usize,usize,usize,Vec<u64>) {
+        let mut all_requests=0;let mut all_replies=0;let mut all_bytes=0;let mut times=Vec::new();
+        for _ in 0..100 {
+            let client=Session::new();let server=Session::from_hello(client.hello()).unwrap();
+            let requests=if batch{vec![Request::DashboardSnapshot{}]}else{vec![Request::DashboardStatus{},Request::ModelStatus{},Request::RepositoryStatus{},Request::RepositoryLiveStatus{},Request::RealSourceStatus{},Request::PatchStatus{}]};
+            let count=requests.len();let mut wire=Vec::new();
+            for (i,request) in requests.into_iter().enumerate(){write_frame(&mut wire,&client.frame((i+1) as u64,request)).unwrap();}
+            let start=Instant::now();let mut output=Vec::new();serve_session(Path::new("unused"),db,server,&mut wire.as_slice(),&mut output).unwrap();
+            times.push(start.elapsed().as_micros() as u64);
+            let mut input=output.as_slice();let ready=read_frame::<Frame<Reply>>(&mut input).unwrap();assert!(matches!(ready.payload,Reply::Ready{}));
+            let ready_bytes=output.len()-input.len();all_bytes+=wire.len()+output.len()-ready_bytes;
+            for i in 1..=count {let f=read_frame::<Frame<Reply>>(&mut input).unwrap();client.check(&f,i as u64).unwrap();
+                if batch {assert!(matches!(f.payload,Reply::Snapshot{snapshot} if snapshot.supervisor.stop_latched&&!snapshot.supervisor.dispatch_allowed&&snapshot.dashboard_available&&snapshot.dashboard.is_none()&&snapshot.model.is_none()&&snapshot.repository.is_none()&&snapshot.live.is_none()&&snapshot.real_source.is_none()&&snapshot.patch.is_none()));}
+                else {assert!(match (i,f.payload){(1,Reply::Dashboard{view:None})|(2,Reply::Model{view:None})|(3,Reply::Repository{view:None})|(4,Reply::RepositoryLive{view:None})|(5,Reply::RealSource{view:None})|(6,Reply::Patch{view:None})=>true,_=>false});}
+                all_replies+=1;
+            }
+            assert!(input.is_empty());all_requests+=count;
+        }
+        (all_requests,all_replies,all_bytes,times)
+    }
+    let (br,bp,bb,bt)=measure(db,false);let (ar,ap,ab,at)=measure(db,true);
+    assert_eq!((br,bp,ar,ap),(600,600,100,100));assert!(ab<bb);
+    serde_json::json!({"cycles":100,"baseline_requests":br,"baseline_replies":bp,"batch_requests":ar,"batch_replies":ap,"baseline_bytes":bb,"batch_bytes":ab,"baseline_us":bt,"batch_us":at})
+}
+
+#[cfg(test)]
 mod tests{
     use super::*;
+    #[test]fn phase11e_handshake_rejects_non_rfc_variant(){
+        let valid="12345678-1234-4234-8234-123456789abc";
+        assert!(Session::from_hello(Hello{protocol:PROTOCOL,session:valid.into()}).is_ok());
+        for bad in ["12345678-1234-4234-0234-123456789abc","12345678-1234-4234-c234-123456789abc","12345678-1234-4234-e234-123456789abc"]{
+            assert!(Session::from_hello(Hello{protocol:PROTOCOL,session:bad.into()}).is_err());
+        }
+    }
+    #[test]fn phase11e_sqlite_sidecars_reject_nonfiles(){
+        let root=std::env::temp_dir().join(format!("dakzo-11e-sidecars-{}",uuid::Uuid::new_v4()));std::fs::create_dir(&root).unwrap();
+        let path=root.join("synthetic-preview.sqlite");let lock=path.with_extension("controller-lock.sqlite");
+        assert!(validate_sqlite_files(&path).is_ok());
+        for base in [&path,&lock]{for suffix in ["","-wal","-shm","-journal"]{
+            let mut name=base.as_os_str().to_os_string();name.push(suffix);let entry=std::path::PathBuf::from(name);
+            std::fs::create_dir(&entry).unwrap();assert!(validate_sqlite_files(&path).is_err());std::fs::remove_dir(&entry).unwrap();
+            std::fs::write(&entry,b"fixed test marker").unwrap();assert!(validate_sqlite_files(&path).is_ok());std::fs::remove_file(&entry).unwrap();
+        }}
+        std::fs::remove_dir(root).unwrap();
+    }
+    #[test]fn phase11d_snapshot_strict_and_read_only(){
+        let mut db=Connection::open_in_memory().unwrap();init(&mut db).unwrap();
+        assert!(effect_call(&Request::DashboardSnapshot{}).is_none());
+        for field in ["path","action","approval","run_id","generation","command","extra"]{
+            let mut v=serde_json::json!({"op":"dashboard_snapshot"});v[field]=serde_json::json!("x");assert!(serde_json::from_value::<Request>(v).is_err());
+        }
+        let before:i64=db.query_row("SELECT total_changes()",[],|r|r.get(0)).unwrap();let m=phase11d_measure_poll(&mut db);assert_eq!(m["batch_requests"],100);assert_eq!(db.query_row("SELECT total_changes()",[],|r|r.get::<_,i64>(0)).unwrap(),before);
+        assert!(list(&db).unwrap().is_empty());assert_eq!(supervisor::status(&db).unwrap().stop_generation,0);
+    }
+    #[test]fn phase11d_snapshot_matches_legacy_review(){
+        let mut db=Connection::open_in_memory().unwrap();init(&mut db).unwrap();
+        let session=Session::new();let mut gate=SecGate::new(&session.id,None,None,Instant::now());
+        let review=Some(real_source_review::View{run_id:uuid::Uuid::new_v4().simple().to_string(),status:"UNCERTAIN".into(),review_only:true,evidence_sha256:None,summary:None,error:Some("REAL_SOURCE_EVIDENCE_REJECTED".into())});
+        let legacy=dispatch_guarded(Path::new("unused"),&mut db,Request::RealSourceStatus{},&mut gate,&session.id,&mut None,&mut None,&None,&mut None,&review,&mut None);
+        let batch=dispatch_guarded(Path::new("unused"),&mut db,Request::DashboardSnapshot{},&mut gate,&session.id,&mut None,&mut None,&None,&mut None,&review,&mut None);
+        let Reply::Snapshot{snapshot}=batch else {panic!("snapshot missing")};
+        assert_eq!(serde_json::to_value(legacy).unwrap()["view"],serde_json::to_value(&snapshot.real_source).unwrap());
+        assert!(snapshot.supervisor.stop_latched&&snapshot.dashboard_available&&snapshot.dashboard.is_none());
+        let stopped=dispatch_guarded(Path::new("unused"),&mut db,Request::Stop{},&mut gate,&session.id,&mut None,&mut None,&None,&mut None,&review,&mut None);
+        assert!(matches!(stopped,Reply::Supervisor{status} if status.stop_generation==1&&status.stop_latched));
+        let batch=dispatch_guarded(Path::new("unused"),&mut db,Request::DashboardSnapshot{},&mut gate,&session.id,&mut None,&mut None,&None,&mut None,&review,&mut None);
+        assert!(matches!(batch,Reply::Snapshot{snapshot} if snapshot.supervisor.stop_generation==1&&snapshot.supervisor.stop_latched));
+    }
+    #[test]fn phase11d_snapshot_closes_authority_and_bounds_frame(){
+        let mut db=Connection::open_in_memory().unwrap();init(&mut db).unwrap();
+        let snapshot=Snapshot{supervisor:supervisor::status(&db).unwrap(),dashboard_available:true,
+            dashboard:Some(dashboard::View{run_id:"fixed".into(),mode:"count".into(),review_only:false,can_start:true,task_id:None,task_state:"BLOCKED".into(),operation_state:None,worker_state:"IDLE".into(),host_pid:None,worker_pid:None,stop_latched:true,stop_generation:0,active_leases:0,unresolved_operations:0,termination_confirmed:false,stop_confirmed:false,stop_latency_ms:None,termination_reason:None,file_count:None,evidence_sha256:None,evidence_verified:false,error:None}),
+            model:Some(model_lab::View{run_id:"fixed".into(),model:"fixed".into(),model_digest:"fixed".into(),mode:"fixed".into(),review_only:false,can_start:true,status:"READY".into(),phase:"IDLE".into(),current_case:0,total_cases:4,completed_cases:0,passed_cases:0,elapsed_ms:0,case_budget_seconds:1,run_budget_seconds:1,server_version:None,model_info:None,cases:Vec::new(),cancellation_requested:false,cancelled_while_waiting_for_generation:false,client_request_ended:false,provider_compute_stopped_verified:false,evidence_verified:false,evidence_sha256:None,error:None}),
+            repository:None,real_source:None,
+            live:Some(repository_live::View{run_id:"fixed".into(),source_run_id:"fixed".into(),prior_run_id:"fixed".into(),model:"fixed".into(),model_digest:"fixed".into(),review_only:false,can_start:true,status:"READY".into(),phase:"IDLE".into(),requests_sent:0,total_requests:1,elapsed_ms:0,run_seconds:1,request_seconds:1,context_tokens:1,output_tokens:1,ai_status:None,ai_checks:None,deterministic_checks:None,risk_result:None,recommendations:Vec::new(),cancellation_requested:false,cancelled_in_flight:false,client_request_ended:false,provider_compute_stopped_verified:false,source_snapshot_unchanged:None,evidence_sha256:None,evidence_verified:false,error:None}),
+            patch:Some(patch_dashboard::View{run_id:"fixed".into(),status:"READY".into(),review_only:false,authorization_closed:false,can_apply:true,can_validate:true,can_rollback:true,summary:None,error:None})};
+        let session=Session::new();let gate=SecGate::new(&session.id,None,None,Instant::now());
+        let reply=restrict_view(bounded_snapshot(snapshot),&gate,&db);
+        let Reply::Snapshot{snapshot:mut closed}=reply else {panic!("snapshot missing")};
+        assert!(!closed.dashboard.as_ref().unwrap().can_start&&!closed.model.as_ref().unwrap().can_start&&!closed.live.as_ref().unwrap().can_start);
+        let p=closed.patch.as_ref().unwrap();assert!(p.authorization_closed&&!p.can_apply&&!p.can_validate&&!p.can_rollback);
+        closed.patch.as_mut().unwrap().error=Some("x".repeat(MAX_FRAME));assert!(matches!(bounded_snapshot(closed),Reply::Rejected{}));
+    }
     #[test]fn round_trip(){let mut bytes=Vec::new();write_frame(&mut bytes,&Request::List{}).unwrap();assert!(matches!(read_frame::<Request>(&mut bytes.as_slice()).unwrap(),Request::List{}));}
     #[test]fn oversized(){assert!(read_frame::<Request>(&mut ((MAX_FRAME+1) as u32).to_le_bytes().as_slice()).is_err());}
     #[test]fn dashboard_not_armed_by_ipc(){
@@ -335,7 +564,7 @@ mod tests{
     #[test]fn empty_variants_reject_extra_fields_and_keep_wire_shape(){
         // Internally tagged unit variants can ignore additional map fields
         // even with deny_unknown_fields. Empty struct variants are strict.
-        for op in ["list","status","stop","integration_history","dashboard_status","model_status","repository_status","repository_live_status","real_source_status","patch_status"]{
+        for op in ["dashboard_snapshot","list","status","stop","integration_history","dashboard_status","model_status","repository_status","repository_live_status","real_source_status","patch_status"]{
             let valid=serde_json::json!({"op":op});
             let request:Request=serde_json::from_value(valid.clone()).unwrap();
             assert_eq!(serde_json::to_value(&request).unwrap(),valid);
@@ -397,6 +626,32 @@ mod tests{
         }
         let mut v=valid;v["action"]=serde_json::json!("execute");assert!(serde_json::from_value::<Request>(v).is_err());
         assert!(supervisor::status(&db).unwrap().stop_latched&&list(&db).unwrap().is_empty());
+    }
+    #[test]fn phase11a_wire_effects_denied_without_grant_stop_and_read_available(){
+        let mut db=Connection::open_in_memory().unwrap();init(&mut db).unwrap();
+        let client=Session::new();let server=Session::from_hello(client.hello()).unwrap();
+        let run=uuid::Uuid::new_v4().simple().to_string();let mut wire=Vec::new();
+        let mut requests=vec![Request::DashboardStart{run_id:run.clone(),generation:0},Request::ModelStart{run_id:run.clone(),generation:0},Request::RepositoryLiveStart{run_id:run.clone(),generation:0}];
+        for action in [patch_dashboard::Action::Apply,patch_dashboard::Action::Validate,patch_dashboard::Action::Rollback]{requests.push(Request::PatchAction{run_id:run.clone(),generation:0,approval_sha256:"a".repeat(64),action});}
+        requests.push(Request::Stop{});requests.push(Request::List{});
+        for (i,request) in requests.into_iter().enumerate(){write_frame(&mut wire,&client.frame((i+1) as u64,request)).unwrap();}
+        let mut output=Vec::new();serve_session(Path::new("unused"),&mut db,server,&mut wire.as_slice(),&mut output).unwrap();let mut input=output.as_slice();
+        assert!(matches!(read_frame::<Frame<Reply>>(&mut input).unwrap().payload,Reply::Ready{}));
+        for i in 1..=6{let f=read_frame::<Frame<Reply>>(&mut input).unwrap();client.check(&f,i).unwrap();assert!(matches!(f.payload,Reply::Rejected{}));}
+        assert!(matches!(read_frame::<Frame<Reply>>(&mut input).unwrap().payload,Reply::Supervisor{..}));
+        assert!(matches!(read_frame::<Frame<Reply>>(&mut input).unwrap().payload,Reply::Tasks{tasks} if tasks.is_empty()));assert!(input.is_empty());
+        let status=supervisor::status(&db).unwrap();assert!(status.stop_latched&&!status.dispatch_allowed);assert_eq!(status.stop_generation,1);
+    }
+    #[test]fn phase11a_stop_not_dependent_on_audit_or_grant(){
+        let mut db=Connection::open_in_memory().unwrap();init(&mut db).unwrap();let session=Session::new();
+        let mut gate=SecGate::new(&session.id,None,None,Instant::now());gate.revoke();
+        assert!(matches!(dispatch_guarded(Path::new("unused"),&mut db,Request::Stop{},&mut gate,&session.id,&mut None,&mut None,&None,&mut None,&None,&mut None),Reply::Supervisor{..}));
+        assert_eq!(supervisor::status(&db).unwrap().stop_generation,1);
+    }
+    #[test]fn phase11a_blocked_metadata_stays_blocked_under_new_dispatcher(){
+        let mut db=Connection::open_in_memory().unwrap();init(&mut db).unwrap();let session=Session::new();let mut gate=SecGate::new(&session.id,None,None,Instant::now());
+        assert!(matches!(dispatch_guarded(Path::new("unused"),&mut db,Request::Submit{key:uuid::Uuid::new_v4().to_string()},&mut gate,&session.id,&mut None,&mut None,&None,&mut None,&None,&mut None),Reply::Submitted{..}));
+        let tasks=list(&db).unwrap();assert_eq!(tasks.len(),1);assert_eq!(tasks[0].state,"BLOCKED");assert!(!supervisor::status(&db).unwrap().dispatch_allowed);
     }
     #[test]fn unknown_command(){assert!(serde_json::from_str::<Request>(r#"{"op":"execute"}"#).is_err());}
     #[test]fn extra_field(){assert!(serde_json::from_str::<Request>(r#"{"op":"submit","key":"x","path":"C:/"}"#).is_err());}

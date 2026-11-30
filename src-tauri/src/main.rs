@@ -35,12 +35,23 @@ fn init(c: &mut Connection) -> rusqlite::Result<()> {
     t.execute("INSERT OR IGNORE INTO policies VALUES(?1,1,?2,'preview-only',?3,NULL)", params![PROJECT,hash(BLOCKER),now(&t)?])?;
     t.execute("INSERT OR IGNORE INTO objectives VALUES(?1,'preview','Synthetic file count')", [PROJECT])?;
     t.execute("INSERT OR IGNORE INTO plans VALUES(?1,'preview','preview',1,?2)", params![PROJECT,hash(MANIFEST)])?;
-    t.commit()
+    t.commit()?;
+    ensure_recent_task_index(c)
+}
+// Additive index only, after the existing stop-latch transaction commits.
+// Leave the accepted schema migration, version and task semantics unchanged.
+const RECENT_TASK_INDEX: &str = "CREATE INDEX tasks_recent_11d ON tasks(project_id,created_utc DESC,id DESC)";
+const RECENT_TASK_SQL: &str = "SELECT id,state,blocker_code,state_version FROM tasks WHERE project_id=?1 ORDER BY created_utc DESC,id DESC LIMIT 100";
+fn ensure_recent_task_index(c: &Connection) -> rusqlite::Result<()> {
+    c.execute_batch("CREATE INDEX IF NOT EXISTS tasks_recent_11d ON tasks(project_id,created_utc DESC,id DESC)")?;
+    let sql: String = c.query_row("SELECT sql FROM sqlite_master WHERE type='index' AND name='tasks_recent_11d' AND tbl_name='tasks'", [], |r| r.get(0))?;
+    if sql != RECENT_TASK_INDEX { return Err(rusqlite::Error::InvalidQuery); }
+    Ok(())
 }
 #[derive(Serialize, Deserialize, Debug, PartialEq)]
 struct Task { id: String, state: String, blocker: Option<String>, version: i64 }
 fn list(c: &Connection) -> rusqlite::Result<Vec<Task>> {
-    let mut s = c.prepare("SELECT id,state,blocker_code,state_version FROM tasks WHERE project_id=?1 ORDER BY created_utc DESC,id DESC LIMIT 100")?;
+    let mut s = c.prepare_cached(RECENT_TASK_SQL)?;
     let rows = s.query_map([PROJECT], |r| Ok(Task{id:r.get(0)?,state:r.get(1)?,blocker:r.get(2)?,version:r.get(3)?}))?;
     rows.collect()
 }
@@ -58,7 +69,12 @@ fn submit(c: &mut Connection, key: &str) -> rusqlite::Result<String> {
     t.commit()?; Ok(id)
 }
 mod controller;
+mod security11a;
+#[cfg(test)]
+mod security11b;
 mod supervisor;
+#[cfg(test)]
+mod performance11d;
 mod integration;
 mod dashboard;
 mod model_http;
@@ -78,6 +94,14 @@ struct Controller(Mutex<Client>);
 struct SubmitRequest { api_version: u32, idempotency_key: String }
 #[derive(Serialize)] struct Error { code: &'static str }
 fn error() -> Error { Error{code:"PREVIEW_REQUEST_REJECTED"} }
+
+#[tauri::command]
+fn dashboard_snapshot(state: tauri::State<'_,Controller>) -> Result<controller::Snapshot,Error> {
+    let mut client=state.0.lock().map_err(|_|error())?;
+    match client.call(Request::DashboardSnapshot{}).map_err(|_|error())? {
+        Reply::Snapshot{snapshot}=>Ok(snapshot), _=>Err(error())
+    }
+}
 
 #[tauri::command]
 fn task_list(state: tauri::State<'_,Controller>) -> Result<Vec<Task>,Error> {
@@ -210,7 +234,7 @@ fn main() {
         std::fs::create_dir_all(&dir)?;
         let client=Client::start(&dir.join("synthetic-preview.sqlite"))?;
         app.manage(Controller(Mutex::new(client))); Ok(())
-    }).invoke_handler(tauri::generate_handler![task_list,task_submit,supervisor_status,supervisor_stop,integration_history,dashboard_status,dashboard_start,model_status,model_start,repository_status,repository_live_status,repository_live_start,real_source_status,patch_status,patch_action])
+    }).invoke_handler(tauri::generate_handler![dashboard_snapshot,task_list,task_submit,supervisor_status,supervisor_stop,integration_history,dashboard_status,dashboard_start,model_status,model_start,repository_status,repository_live_status,repository_live_start,real_source_status,patch_status,patch_action])
       .run(tauri::generate_context!()).expect("Preview startup failed");
 }
 #[cfg(test)] mod tests {

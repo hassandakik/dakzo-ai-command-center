@@ -1,0 +1,77 @@
+{
+  "schema": 1,
+  "channel": "locked-owner-preview",
+  "version": "0.1.0",
+  "production_release_authorized": false,
+  "general_execution_authorized": false,
+  "third_party_certification": false,
+  "dependency_advisory_scan_performed": false,
+  "signed_provenance_verified": false,
+  "redistribution_authorized": false,
+  "open_production_risks": [
+    {
+      "id": "11E-04",
+      "severity": "high for general-purpose release",
+      "state": "open-release-risk",
+      "location": "src-tauri/src/controller.rs: serve, validate_path, Client::start; security11a.rs: restrict_environment",
+      "finding": "Inherited pipes, local launch environment and cooperative lock are not authentication against another process running as the same user.",
+      "required": "Define supported adversary model and OS-backed identity/authorization design before broadening privileges."
+    },
+    {
+      "id": "11E-05",
+      "severity": "high for general-purpose release",
+      "state": "open-release-risk",
+      "location": "src-tauri/src/security11a.rs: Journal::open; supervisor.rs: verify_recovery_audit",
+      "finding": "Hashes are unkeyed; complete journal removal or self-consistent history replacement before restart cannot be reliably distinguished from fresh state.",
+      "required": "External durable/authenticated history anchor, reset policy and crash-safe reconciliation; no automatic replay."
+    },
+    {
+      "id": "11E-06",
+      "severity": "high for general-purpose release",
+      "state": "open-release-risk",
+      "location": "src-tauri/src/main.rs: Controller(Mutex<Client>), supervisor_stop; controller.rs: DEADLINE, serve_live",
+      "finding": "Stop shares a synchronous serialized request path. A long or blocked request can delay stop acknowledgement; existing tests do not establish an independent bounded stop latency.",
+      "required": "Out-of-band cancellation/termination design and real stop-under-load tests, including lost controller."
+    },
+    {
+      "id": "11E-07",
+      "severity": "high for general-purpose release",
+      "state": "open-release-risk",
+      "location": "src-tauri/src/main.rs: cfg(test) security11b; Phase 11B native broker",
+      "finding": "Qualified AppContainer Cargo/Git broker is an owner-test fixture, not the general application's integrated executor. External network isolation and arbitrary build scripts are not established.",
+      "required": "Keep general dispatch disabled. Separate containment integration and adversarial resource/network qualification before enabling live code execution."
+    },
+    {
+      "id": "11E-08",
+      "severity": "unassessed",
+      "state": "open-release-risk",
+      "location": "Cargo.lock, package-lock.json, installed toolchain and release binaries",
+      "finding": "An offline lockfile/build is not a current vulnerability, license, binary provenance or supply-chain audit.",
+      "required": "Current trusted advisory scan, dependency/installer provenance and signature review. No online dependency scan in this kit."
+    },
+    {
+      "id": "11E-09",
+      "severity": "unassessed",
+      "state": "open-release-risk",
+      "location": "src/main.tsx, Tauri capabilities/CSP and release configuration",
+      "finding": "Status coordinator unit tests and a frontend build are not a real WebView/IPC origin, accessibility, or hostile-renderer test.",
+      "required": "Review complete configuration/source, test release-mode behavior and actual GUI trust boundaries."
+    }
+  ],
+  "preview_mitigations": [
+    "Separate packaged controller allowlist with no lab opening or effect dispatch",
+    "Separate app-data identifier",
+    "Six explicitly permitted local WebView commands, no general plugin permissions",
+    "Local-only navigation callback and deny new windows",
+    "Owner-local unsigned side-by-side package; no automatic updater or redistribution"
+  ],
+  "limitations": [
+    "No full hostile-renderer/OS boundary or same-user adversary qualification",
+    "No production executor, no unrestricted repository editing, no general-purpose network containment",
+    "No independent stop-under-load guarantee or physical power-loss qualification",
+    "No current dependency advisory/license/provenance scan",
+    "No signed installer, MSI/NSIS or clean-machine qualification",
+    "No production deployment or Git push",
+    "The pinned Tauri 2.12.7 / tauri-utils 2.10.4 configuration does not support browserAcceleratorKeys. General browser shortcut suppression is not provided or qualified; browser extensions and devtools are configured off, and the existing local navigation, CSP, and command restrictions remain."
+  ]
+}

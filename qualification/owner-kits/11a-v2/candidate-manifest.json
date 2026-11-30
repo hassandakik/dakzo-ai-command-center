@@ -1,0 +1,100 @@
+{
+  "schema": 1,
+  "candidate": "phase11a-controller-policy-v1",
+  "baseline_commit": "47c268bd73407e4dda2b611e1f1892768e45c144",
+  "source_bundle_sha256": "7e8e087b58e39f2df6959ec6ac61a32ce1bc7503491912ca4e1b27db1f2d4a5d",
+  "overlay": [
+    {
+      "path": "src-tauri/src/controller.rs",
+      "bytes": 39554,
+      "sha256": "82f8463d04fd1a5510ec2ca9b4cead4260953ab0e730e1bceed47a34eb312115",
+      "expected_base_sha256": "5784275214cb7ff833003f5a749212f09c4b695f8931783c105287e28d5630f4"
+    },
+    {
+      "path": "src-tauri/src/main.rs",
+      "bytes": 12931,
+      "sha256": "1e765fe484200c356d8c26030fd121112b6624bb3be9cfe78899336264dc4c21",
+      "expected_base_sha256": "3587e4594083ae4b19819ed1489badf4a9b8bc3495829c5619daaa8b34ae4c0a"
+    },
+    {
+      "path": "src-tauri/src/security11a.rs",
+      "bytes": 22458,
+      "sha256": "551730bed429c514d43aa6d12ac4581eafe131f76e65f866b6c7502a65f485b8",
+      "expected_base_sha256": null
+    }
+  ],
+  "new_tests": [
+    {
+      "name": "security11a::tests::no_grant_denies_even_with_ready_flag",
+      "outcome": "ok"
+    },
+    {
+      "name": "security11a::tests::exact_scope_and_session_and_stop_generation",
+      "outcome": "ok"
+    },
+    {
+      "name": "security11a::tests::expiry_is_monotonic_and_exact",
+      "outcome": "ok"
+    },
+    {
+      "name": "security11a::tests::stop_revokes_unconsumed_permission",
+      "outcome": "ok"
+    },
+    {
+      "name": "security11a::tests::durable_intent_and_result_bind_and_reopen",
+      "outcome": "ok"
+    },
+    {
+      "name": "security11a::tests::duplicate_action_rejected_across_sessions",
+      "outcome": "ok"
+    },
+    {
+      "name": "security11a::tests::patch_stages_are_separate_claims_and_require_current_readiness",
+      "outcome": "ok"
+    },
+    {
+      "name": "security11a::tests::interrupted_intent_blocks_new_effects",
+      "outcome": "ok"
+    },
+    {
+      "name": "security11a::tests::corrupt_receipt_blocks_new_effects",
+      "outcome": "ok"
+    },
+    {
+      "name": "security11a::tests::missing_journal_or_unexpected_file_fails_closed",
+      "outcome": "ok"
+    },
+    {
+      "name": "security11a::tests::failed_receipt_write_revokes_gate",
+      "outcome": "ok"
+    },
+    {
+      "name": "security11a::tests::env_is_exact_allowlist_not_generic_secret_filter",
+      "outcome": "ok"
+    },
+    {
+      "name": "security11a::tests::all_start_families_require_the_exact_bound_family",
+      "outcome": "ok"
+    },
+    {
+      "name": "security11a::tests::correctly_rehashed_receipt_cannot_rebind_intent",
+      "outcome": "ok"
+    },
+    {
+      "name": "security11a::tests::owner_qualification_retains_synthetic_journal",
+      "outcome": "ignored"
+    },
+    {
+      "name": "controller::tests::phase11a_wire_effects_denied_without_grant_stop_and_read_available",
+      "outcome": "ok"
+    },
+    {
+      "name": "controller::tests::phase11a_stop_not_dependent_on_audit_or_grant",
+      "outcome": "ok"
+    },
+    {
+      "name": "controller::tests::phase11a_blocked_metadata_stays_blocked_under_new_dispatcher",
+      "outcome": "ok"
+    }
+  ]
+}

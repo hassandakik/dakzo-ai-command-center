@@ -13,6 +13,10 @@ use std::{fs,io,path::{Path,PathBuf},process::{Command,Stdio},sync::atomic::Atom
 
 mod revised;
 mod hybrid;
+mod debugging;
+mod git_integration;
+mod workflow;
+mod verified_evidence;
 
 const PLAN_RUN:&str="6b7b02763f674211b414c3452a4e045d";
 const PLAN_HASH:&str="f62ca3d6fdc3eb3fdab179695e7fc35714e3e03b053bacbc7d9cac1de6ec8de9";

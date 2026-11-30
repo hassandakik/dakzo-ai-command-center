@@ -1,0 +1,91 @@
+{
+  "run_id": "49fce117cb894a47996597d8e8151b37",
+  "record_type": "independent offline review of recovered logs; NOT original owner qualification report",
+  "recovered_zip_sha256": "c404159d0ca8cbbdc6b8012dc046747feb60d0637029b9e1197191b66968a5b3",
+  "log_inventory": [
+    {
+      "name": "10e-after.log",
+      "bytes": 10287,
+      "sha256": "6618fb670fdd6ae326df0f917c9c31f03132b369b2628954c311e537782eab73"
+    },
+    {
+      "name": "10e-before.log",
+      "bytes": 10287,
+      "sha256": "78d15e8bea9f05b0824d64f5344367312a797009a386e91aa7721f3c988e4ea4"
+    },
+    {
+      "name": "build.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "build.stdout.log",
+      "bytes": 336,
+      "sha256": "8086c3a339ea72bf6b69543498ee18eb34ef6960b83101c9b77a56c015e278fd"
+    },
+    {
+      "name": "native.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "native.stdout.log",
+      "bytes": 2512,
+      "sha256": "5f94d3829c710bc6b2d301c3c842d063e80226b04ad5fdf8a789788dbec70d1a"
+    },
+    {
+      "name": "negative-command.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "negative-command.stdout.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "policy.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "policy.stdout.log",
+      "bytes": 29,
+      "sha256": "216aa7c87744c667d889018700e0d45762d10220906c02b96770c6a0cb741017"
+    },
+    {
+      "name": "regression.stderr.log",
+      "bytes": 2437,
+      "sha256": "9a8c8b74807004324887dd9fba921585307260022542852812487a68276e7c17"
+    },
+    {
+      "name": "regression.stdout.log",
+      "bytes": 33254,
+      "sha256": "d09a786b8e1fcc2efb05e289ff62b54e91079ddda224db07bfad82d9e98577e9"
+    }
+  ],
+  "previous_attempt_run": "5b0803e5b8d446c5af2be74f9e2545eb",
+  "fixture_files": [
+    {
+      "path": "workspace/alpha.txt",
+      "sha256": "6ffbbe12c3d609cbd5297aa4418f8371ce1ee554ce8b6919fee54d90398d44db",
+      "bytes": 9
+    },
+    {
+      "path": "workspace/beta.txt",
+      "sha256": "6ffbbe12c3d609cbd5297aa4418f8371ce1ee554ce8b6919fee54d90398d44db",
+      "bytes": 9
+    },
+    {
+      "path": "workspace/gamma.txt",
+      "sha256": "6ffbbe12c3d609cbd5297aa4418f8371ce1ee554ce8b6919fee54d90398d44db",
+      "bytes": 9
+    },
+    {
+      "path": "protected/canary.txt",
+      "sha256": "41521c6659a3ea7497d6f36d7995747abe609eed08ef245719db6a02d832c4dc",
+      "bytes": 17
+    }
+  ],
+  "original_report_finalized": false
+}

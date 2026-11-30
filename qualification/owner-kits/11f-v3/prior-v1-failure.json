@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "run_id": "b049b4934f6643ddb1721011e0d91070",
+  "archive_name": "DAKZO-Phase11F-evidence-b049b4934f6643ddb1721011e0d91070.zip",
+  "archive_sha256": "ccb51f3b5343fb412fad11c3a532925734c65db1f5a4220560124886d24ef801",
+  "report_sha256": "8d1ce6779c9a3a31a24ea8972418a5b27a9c01a1d95b599ddd9034d3afd74a5a",
+  "registration_exit_sha256": "07a4f0408964a8586005ba44745a512492cae82dcf4dfa283252e799a76e6a63",
+  "status": "PHASE_11F_FAILED_OR_INCONCLUSIVE",
+  "registration_exit": 101,
+  "root_cause": "Unsupported browserAcceleratorKeys field in pinned Tauri configuration. No release qualification ran.",
+  "original_kit_sha256": "18382207ffec0b97aa331b0b4f5746dec13a460b4651dae0a44ed95af36cba7a",
+  "original_candidate_manifest_sha256": "4f140c3c23b6e84d9bc372afdabe588905c35720adca729d70743d8f4b90fbc7",
+  "provenance": "Pinned from owner console; original archive must be verified on owner machine before qualification."
+}

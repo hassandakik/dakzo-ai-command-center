@@ -1,0 +1,35 @@
+# DAKZO Phase 11A — controller security candidate v1 / qualification runner v2
+
+Status: implementation candidate; **not Windows-qualified, installed, or accepted**.
+
+## Runner v2 correction
+
+The first owner run `48b9c7e61a834c0387e6d576c4c15c7c` stopped after Git archive creation with `Invalid manifest path.` before compilation. Preserve that run. Its report SHA-256 is `3dadfa99980396eb989c490b1ded577b25e0d4069e57d06bc51d9cb33b97b882`. The original rejection did not identify the path, so the precise offending filename or alias is not known. This correction avoids deriving relative names by slicing absolute Windows paths, separates trusted archive filename validation from strict manifest paths, rejects traversal, reparse points, unsafe components and case collisions, checks ZIP payload hashes before and after extraction, and checks the entire candidate inventory after tests. It adds 16 path-policy checks and pins the prior failed report and before/after evidence inventory. All three application overlay files and the candidate manifest remain byte-identical to v1; the Rust acceptance counts are unchanged. Windows runtime testing remains required. The new evidence ZIP includes `v2` in its filename.
+
+## Baseline and boundaries
+
+This overlay is based on the 76-file source handoff accepted before Phase 10F. The implementation commit is `47c268bd73407e4dda2b611e1f1892768e45c144`. The existing Phase 10E run and final report remain the authority for the supervised coding workflow. The Phase 10F v2 raw logs are pinned separately; its manual acceptance and missing original final report remain explicitly documented. This kit does not replace either accepted source or either previous evidence run.
+
+The qualification runner copies the pinned local Git commit into a fresh isolated **source copy** under the Windows temporary directory, overlays the exact exported source bytes, then overlays only `controller.rs`, `main.rs`, and new `security11a.rs`. A separate Cargo target directory is used. The original repository and evidence are read back, not installed over. The original read-only Phase 10E review runs before and after. The candidate never starts the GUI, invokes a model, applies a real patch, or performs a remote Git action.
+
+## Candidate design
+
+* Existing lab configuration and validation stay authoritative. The IPC dispatcher adds a default-deny gate for dashboard start, model start, repository live start, patch apply, validate, and rollback. No new wire command is introduced.
+* The gate binds an eligible startup lab to the session, action family, exact run, generation, approval digest (for patch stages), and current supervisor stop generation. Each call must still be ready under its original lab's checks. A 900-second monotonic session window is an initial conservative design choice; an expired or revoked grant is never silently renewed.
+* Emergency stop revokes the session grant and continues through the existing stop path without requiring an audit reservation. Status and read operations remain available; task submission is still blocked metadata, not dispatch.
+* Before dispatching an effect, create an exclusive, bounded JSON intent file and flush/read it back. A separate receipt links to the intent hash and records dispatch return or rejection/uncertainty, not actual task completion. Reopened records must agree, and duplicate claims, incomplete pairs, corrupt bytes, and unexpected journal files block new effects. An unsuccessful receipt write revokes the gate and requests the existing stop path. The replay claim is per run/action across sessions. No automatic deletion, journal repair, or retry is authorized.
+* The GUI's controller child receives an exact allowlist of existing OS and lab-startup environment variable names instead of the parent's general environment. Unknown DAKZO-prefixed overrides are rejected. This is credential-exposure reduction at this boundary, not an OS secret store or complete credential isolation.
+
+The controller journal is `security-11a-audit-v1` beside its database when an eligible lab is opened. A corrupt/incomplete record can lock later effects, including a rollback request. This is intentional fail-closed behavior; supervised recovery/reconciliation of uncertain actions is still required. Do not delete records to restore permissions.
+
+## Owner qualification (Windows PowerShell 5.1)
+
+1. Extract this kit into Downloads or another directory outside the accepted worktree. Close DAKZO and its development session. Open ordinary, non-elevated PowerShell.
+2. Run the exact script with `-SecurityCandidateConfirmed`. The baseline is the existing `Documents\Codex\2026-11-26\task\phase10-worktree`. It must still match the accepted source manifest. The runner needs the already-installed Git and Rust/Cargo toolchain and locally available locked dependencies. It does not install or fetch dependencies. Cargo uses `--locked --offline`; this is not an OS network sandbox.
+3. Expect the accepted 10E review before and after; 76/76 baseline source files; 12/12 pinned 10F raw logs; 290 registered Rust tests, 226 ordinary passed, 0 failed, 64 ignored; and a separate exact ignored synthetic audit-journal test (1 passed). These are required target results, not results observed by the authoring environment.
+4. The separate synthetic journal test must demonstrate a durable intent, hash-linked receipt, reopening, denial of a replay after reopening, and fail-closed handling of an intentionally incomplete intent. Its three sample records are retained and independently hash-checked by PowerShell. They do not represent real dispatches.
+5. The runner writes independent JSON/SHA256 checkpoints after stages, preserving evidence even if final ZIP creation fails. The final status target is `PHASE_11A_BOUNDED_CONTROLLER_SECURITY_PASSED_PENDING_REVIEW`. Upload the evidence ZIP printed by the runner for review; if it stops, send the console error and retained evidence. Do not reset/clean the repository or rerun automatically. The staged candidate and target are intentionally retained outside the accepted worktree; do not launch the candidate GUI.
+
+## Limits
+
+The authoring environment performed source inspection and static package/manifest checks, but did not have a Windows Rust/Cargo or PowerShell runtime. Neither compilation nor test passage is claimed here. The owner must qualify the candidate. Positive effects are synthetic journal exercises; actual controller IPC is tested for denied effects, metadata, read and stop behavior. No live accepted action is run through the candidate. Audit SHA-256 links are integrity checks, not authenticated signatures or tamper-proof storage against a same-user adversary. The controller uses same-user local activation, not strong identity authentication. The owner kit is a trusted local build/test harness; `--offline` and timeouts are not OS isolation. Complete filesystem boundaries, credential vaulting, process and external-network containment, crash-consistent recovery, and independent audit remain open. Phase 11B is not implemented by this kit.

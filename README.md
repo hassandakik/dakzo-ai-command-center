@@ -375,3 +375,231 @@ same hash-approved apply/validate/rollback engine, no primary source
 edits or Git commit/push. Expected 176 ordinary passed, 51 ignored.
 Windows qualification pending; general AI multi-file competency remains
 failed, not passed. See repository-lab README.
+
+### Phase 10B supervised hybrid qualification (2026-11-26)
+
+Qualified on 47c268bd73407e4dda2b611e1f1892768e45c144 as an explicitly
+supervised hybrid workflow, not model-only acceptance. Windows regression
+176 passed, zero failed, 51 ignored. Run d01ac8d03d464247bfefed8969c3be8e
+used proposal 35064a480d826429c251f3f95298a756fe30167ea82b426d8995167de9da8039.
+Apply c1d4f43ee52103422ef1769763619d67391ab368c20d393b25e35f990ac0a5f8
+changed exactly two disposable test files; validation
+7f2fc56eaa0b99bfcf6dd210e1b5a5d7c98543bd51e2b36683c1105b9f70592b
+passed both exact offline Cargo tests; rollback
+d4bbad8275ca504a36eac60c1499fe569d5eeb90ada7e2c20337d1cd50a027dd
+restored the 78/78 inventory and original manifest. Offline review passed.
+The original 2/6 and revised 5/6 model-only results remain rejected and
+unchanged. No new model request, primary-checkout edit, Git write or push.
+
+## Phase 10C bounded debugging candidate
+
+The first 10C slice accepts only one fixed benign Rust assertion-failure
+signature from the app-owned run-ID test. It requires the exact rolled-back
+10B proposal identity, bounded stdout/stderr, nonzero bounded elapsed time,
+Cargo exit 101, the exact test name and Rust assertion marker. It emits a
+typed supervised diagnosis and inert repair description. Unknown tests,
+successful exits, changed parents, unbounded or unfamiliar output, and
+mutated reports fail closed. No model, arbitrary command, source edit,
+vulnerability reproduction or exploit workflow. Full lifecycle integration
+and independent owner fixture qualification remain pending.
+
+### Phase 10C Windows fixture verification (2026-11-26)
+
+A fresh detached cbf1b59eda4f5ba768f893c68921ae89c829cbf2 worktree reproduced
+only the allowlisted UUID version-1 assertion failure. Cargo returned 101;
+the exact named test reported left false/right true and no other test ran.
+The digest-bound correction proposal was
+2cf9bc13a140e48bd04a070f8eea92dae3dd9350fdf230989aa8e7932b2354ec,
+preimage e6e4ed5c2e6c0a2978491fcd12a27bc7207664c482d739e958a98c8811f76fbb,
+postimage c4877915fdbcea9f3374bf3a50dc375f3e84d370c92c35a9b768a8eab83d17c1.
+The corrected exact test passed 1/1; rollback restored the exact failing
+preimage, then fixture cleanup restored the detached worktree to its original
+tracked bytes. This verifies one known supervised diagnostic/correction path,
+not arbitrary debugging, general model competence or production containment.
+
+### Phase 10D local/mock Git package candidate (2026-11-26)
+
+The TDD candidate consumes only the exact Phase 10C proposal
+`2cf9bc13a140e48bd04a070f8eea92dae3dd9350fdf230989aa8e7932b2354ec`.
+It accepts lowercase 40-hex commit/tree identities only with the inert
+`mock://local-only` marker and rejects network URLs, transmission, push,
+merge, changed parents, malformed identities, or a forged open PR state. The
+mock PR is always `not_created`; push, merge, and deployment authority remain
+false. Focused Windows tests passed 4/4 after the expected compile-failing RED
+run. No Git commit, remote, PR, push, or network action was performed. Because
+the current owner boundary forbids commits, the planned disposable
+local-commit fixture and independent commit/tree hashes remain an acceptance
+gate; this is a verified code slice, not full Phase 10D acceptance.
+
+### Phase 10E read-only chain candidate (2026-11-26)
+
+The read-only reconstruction requires exact statuses and proposal digests for
+10A through the 10D local-only package. It rejects missing, changed,
+applied-but-not-rolled-back, rejected, or transmitted parent states and any
+mutated authority projection. It grants no new model execution, source edit,
+push, GitHub transmission, merge, or deployment authority. Focused Windows
+tests passed 4/4 after the expected compile-failing RED run. Complete
+locked/offline Rust regression passed 188 tests, zero failed and 51 ignored
+(239 total). Lockfile-pinned frontend dependencies were restored from the
+local npm cache with lifecycle scripts disabled; `npm run build` passed (30
+modules, Vite 6.4.6). Full Phase 10E acceptance remains blocked on the unrun
+10D disposable local-commit fixture and independent retained report/sidecar
+qualification. The primary checkout was not edited and no commit, push, merge,
+deployment, GitHub call, or Phase 11 work occurred.
+
+### Phase 10D/10E local-scope acceptance (2026-11-26)
+
+The owner authorized one synthetic commit in a new standalone repository,
+separate from every project checkout and worktree. Fixture commit
+`ea2c2a0ec6cb5e75493a6cd18f05182c68e478f3` contains one inert file, tree
+`8214d013dd53e51685c7758068747f84c0bc7de1`, and blob
+`2653dc074ed2f646b077240d2a539d6a279c101d`. It has zero remotes, no object
+alternates, disabled hooks, one ref, a clean worktree, and passed strict Git
+object verification. The retained local package report SHA-256 is
+`4e56cca78f19ca2c3aca4e1d3254c00a5cd051a5297091c33d540f2471d78143`;
+its sidecar and commit/tree/blob values were independently reconstructed and
+matched.
+
+The read-only 10E report binds the accepted 10A report, rolled-back 10B hybrid
+lifecycle, rolled-back 10C fixture lifecycle, and the local-only 10D report.
+Its SHA-256 is
+`041c67bd9cc4fe6af6c611ca57333c60458babb2b61f6e0ca0eb52b152ec3f03`;
+its sidecar and linked 10D report hash independently matched. Fresh 10D and
+10E focused tests each passed 4/4, including changed-parent, malformed Git
+identity, network/side-effect, forged PR, incomplete chain, transmitted
+package, and mutated-authority rejection. Fresh full locked/offline Windows
+regression passed 188 tests, zero failed, 51 ignored (239 total); frontend
+build passed with 30 modules under Vite 6.4.6.
+
+This accepts Phase 10D and 10E only for the documented standalone local Git,
+mock PR, and read-only evidence-chain scope. It does not qualify a live GitHub
+API, remote push, PR creation, merge, deployment, arbitrary repository commit,
+production containment, or general autonomous coding. Both 10B model-only
+failures remain rejected. Primary/project repositories and existing refs were
+unchanged. No Phase 11 work was started.
+
+### Phase 10E fresh supervised end-to-end smoke (2026-11-26)
+
+A new standalone no-remote Rust repository executed a genuine fixed workflow,
+not only evidence replay. Fixed task and plan produced preview proposal
+`684d039d458e56b0db7fe4ca19468860b81ccfb907b4402e1e2a6f34267f20dd`.
+A deliberately stale digest was rejected with the baseline source hash and
+clean status unchanged. The approved transition changed only `src/lib.rs`,
+from SHA-256
+`18b905eed72dab15341fe197a6828b4949ce56c5eca9db4fa51cc525531af001`
+to `a5c591b1d0144e6c5fe3b90991f2eea324a7d0b3c6273e7b89c78005f744447e`.
+
+The first validation filter selected zero tests and is retained as inadequate,
+not a pass. The corrected fixed entry point
+`cargo test --locked --offline tests::fixed_version_four_regression -- --exact --nocapture`
+passed exactly 1/1. Applied-state commit
+`e4bb0592f1de1d886acbb3dafbec41b2634eaa6d` has tree
+`b1ea7c5f6319ac6ddb7d48164b0cec10cd6fb76b`; its mock PR remained
+`not_created` and untransmitted. Restoration commit
+`5addf222cad62f49dd417ebd5337c37f31329ab9` returned to baseline tree
+`d18aa0c1f56777945b70b0a13c97ba9428295d96` and the exact original source
+hash. The repository is clean, has zero remotes, disabled hooks and no shared
+object alternate. Independent offline review matched all retained identities
+and sidecar. Smoke report SHA-256:
+`8aed265c9c52bfab147e9497497df4b017ec073c1b8c7f24e747ea0fa30f7095`.
+
+This qualifies the complete fresh supervised workflow for one fixed benign
+synthetic test-only task: plan, preview, exact-digest approval, apply, fixed
+validation, local package/mock PR, and exact restoration. Existing negative
+unit tests still cover changed parents, network remotes, transmission and
+mutated authority. It does not qualify arbitrary model-generated commands,
+live GitHub, push, merge, deployment, real-project commits, or general-purpose
+autonomous coding. Those remain outside Phase 10's authorized local/mock
+acceptance scope.
+
+### Phase 10 final acceptance boundary (2026-11-27)
+
+Phase 10 is complete through 10E for supervised local coding plus the single
+owner-approved private-sandbox GitHub workflow. Phase 10A's bounded plan was
+accepted. Phase 10B is accepted only through the supervised hybrid lifecycle;
+the original AI-only 2/6 result and revised AI-only 5/6 result remain rejected
+and are not regraded. Phase 10C qualifies one allowlisted benign assertion
+failure with exact validation and restoration. Phase 10D includes both the
+local/mock package and the consumed live v2 operation: private sandbox repo ID
+`1473234613`, branch `dakzo/phase10d-e355ebf11ebd`, commit
+`7da72a29800c8a370626fdbb3de7a978bfc83b69`, tree
+`db5bbdb27ddaac719aae112c4ec7f01d4875e690`, only `fixture.txt`, and draft
+PR #1. Independent readback verified sandbox `main` remained
+`1e6418a5592d20d1425d8e86d8e92594e8b22781`. The live approval is consumed
+and must not be replayed.
+
+Fresh final Phase 10E run `14437c5bc64b4f9a93106d075d7e1b16`
+rejected a stale digest with zero mutation, applied one exact synthetic test,
+passed its fixed offline validation 1/1, packaged local commit
+`ec76790f51685b7769db26add0f907926437f974`, kept the simulated PR
+untransmitted, and restored the exact baseline tree in rollback commit
+`4c398be43f3bd5392c708bb8c0963660171f1eca`. Final locked/offline Windows
+regression passed 196 tests with zero failures and 52 ignored; the frontend
+production build passed with Vite 6.4.6 and 30 modules.
+
+This acceptance does not claim autonomous real-project coding, production
+readiness, unrestricted command execution, arbitrary GitHub operations,
+merge, deployment, or Phase 11. Those remain outside the accepted scope.
+
+### Independent acceptance correction (2026-11-27)
+
+The earlier archive is retained as historical demonstration, not current
+source proof. Corrected source now loads JSON evidence only with matching
+SHA-256 sidecars. Phase 10C repair preview/approval binds verified hybrid
+parent bytes, the exact diagnostic, and pre/postimage hashes; a caller-supplied
+status or proposal string is insufficient. Phase 10D now verifies real local
+commit and tree objects, the sole changed path, exact fixture bytes, patch
+digest and PR body digest before a plan can qualify. The historical v2 live
+approval is hard-blocked as consumed in the owner executable and was not
+replayed.
+
+Phase 10E now reconstructs its chain from verified retained report bytes and
+executes a fixed supervised local lifecycle through DAKZO code. Fresh evidence
+approval `b99615064810fea1787edcd8d8722712c2236e88b16db30a73ede6dd1943564c`
+produced package commit `de861fe80fb4e9ff0b0432119968b16a4fa98bc9`,
+passed the exact validation 1/1, kept the simulated PR untransmitted, and
+restored exactly in commit `4931d04a0ad5093d081e44beda68aef53e922d4f`.
+
+Corrected regression passed 201 main-binary tests plus one owner-binary test,
+with 52 ignored and zero failures. Frontend build passed. Tauri now selects the
+main app with an explicit `default-run`. A dedicated fresh synthetic app did
+open, but the automation surface could not attach to its WebView window, so the
+Phase 9D locked-panel visual acceptance remains outstanding; logs are not used
+as substitute visual evidence. The production-shaped live adapter and tested
+module remain separate from the legacy owner executable beyond the consumed
+approval block, so a future live operation requires further independent source
+integration review and a new exact approval.
+
+### Superseding correction closure (2026-11-27)
+
+The standalone `dakzo_phase10d` binary now imports and executes the same
+verified-input, transport, durable action-journal and independent-readback
+module as the main test surface. Its normal `qualify-preview` and
+`qualify-local` commands recompute the operation from real local commit/tree
+objects, exact `fixture.txt` bytes, diff bytes, hook and PR body. The trusted
+consumption record is keyed by that recomputed operation and remains effective
+when the caller changes the evidence-output directory. Fresh operation key
+`2627e758885a80089a610b84c203af7849e9a9a1a9242ef74b43fc58da923eca`
+completed as `LOCAL_MOCK_VERIFIED` with independently supplied mock readback
+and `network_started=0`; replay through a different evidence directory was
+rejected. The historical v2 `apply` digest remains permanently rejected before
+credential or network access.
+
+Phase 10C now also exposes a direct production connection to the genuine 10B
+hybrid reader. That reader reopens the original and revised rejected model
+evidence, verified hybrid proposal, validation, rollback, restored manifest
+and exact source preimages. Correctly hashed status-only JSON is rejected.
+Phase 10E now parses the fixed Cargo output and requires the exact named test
+and exactly 1 passed/0 failed/0 filtered; exit zero with zero tests is rejected.
+Wrong diff bytes/digest, changed body or hook, stale approval, changed remote
+fixture bytes and replay all have direct regressions.
+
+The Phase 9D visual gate is now complete on the supported Windows surface. A
+fresh synthetic profile opened the normal Tauri app with controller Connected,
+General dispatch Locked, main stop latch SET, zero active leases, zero
+unresolved operations, and Controlled editing Phase 9D Not enabled / Locked.
+The persistent Emergency stop control was visible. No unrelated window or
+credential surface was inspected. The original synthetic databases were then
+restored exactly.
+
+

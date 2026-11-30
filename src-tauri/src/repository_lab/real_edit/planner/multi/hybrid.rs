@@ -166,6 +166,22 @@ fn inspect(dir:&Path,run:&str,i:&HybridInput)->R<(HybridReport,String,State,Vec<
     let state=inspect_state(dir,&i.base,&r.lifecycle(&p),&h)?;
     Ok((r,h,state,p))
 }
+
+#[derive(Clone,Debug,PartialEq,Eq)]
+pub(super) struct VerifiedHybridParent{
+    pub status:String,pub proposal_sha256:String,pub parent_evidence_sha256:String,
+    pub restored_manifest_sha256:String,pub source_preimages:Vec<String>
+}
+fn verified_rolled_back_in(dir:&Path,run:&str,i:&HybridInput)->R<VerifiedHybridParent>{
+    let(r,h,s,_)=inspect(dir,run,i)?;
+    if s.status_with(&r.status)!="ROLLED_BACK_VERIFIED"||s.validation.as_ref().map(|x|x.0.status.as_str())!=Some("VALIDATION_VERIFIED")||s.rollback.is_none(){return Err(rejected().into())}
+    scan(dir,&i.base.binding.baseline,&r.config.git_marker_sha256)?;
+    Ok(VerifiedHybridParent{status:"ROLLED_BACK_VERIFIED".into(),proposal_sha256:h.clone(),parent_evidence_sha256:h,
+        restored_manifest_sha256:r.before_manifest_sha256,source_preimages:r.fragments.iter().map(|f|f.preimage_sha256.clone()).collect()})
+}
+pub(super) fn verified_rolled_back(app:&Path,run:&str)->R<VerifiedHybridParent>{
+    let i=accepted(app)?;verified_rolled_back_in(&app.join(LAB).join(run),run,&i)
+}
 fn capture<G>(dir:&Path,run:&str,commit:&str,mut gate:G)->R<(HybridReport,String,State,Vec<Patch>)>
 where G:FnMut()->R<HybridInput>{
     let i=gate()?;let c=HybridConfig::new(run,commit,&marker(dir)?,&i)?;
@@ -304,6 +320,7 @@ mod tests{
         assert_eq!(act(&d,&run,&i,&h,"validate").unwrap().2.status_with(&r.status),"VALIDATION_VERIFIED");
         assert_eq!(act(&d,&run,&i,&h,"rollback").unwrap().2.status_with(&r.status),"ROLLED_BACK_VERIFIED");
         scan(&d.0,&i.base.binding.baseline,&r.config.git_marker_sha256).unwrap();assert!(act(&d,&run,&i,&h,"apply").is_err());
+        let parent=verified_rolled_back_in(&d.0,&run,&i).unwrap();assert_eq!(parent.status,"ROLLED_BACK_VERIFIED");assert_eq!(parent.proposal_sha256,h);assert_eq!(parent.source_preimages.len(),2);
     }
     #[test]fn rejected_or_changed_history_blocks_hybrid(){
         let(d,run,i)=fixture();let(_,h,_,_)=prepare(&d,&run,&i);

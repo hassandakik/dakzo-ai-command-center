@@ -1,0 +1,89 @@
+{
+  "schema": 1,
+  "scope": "Data-minimized references to local qualification records, not the full original records. No new certification or release authority.",
+  "records": [
+    {
+      "record_name": "DAKZO-Phase10F-v2-offline-review.json",
+      "original_review_sha256": "55547cba47ac135ad84add7db2d42bb54cd1d11f54c6d475963f272db50306c2",
+      "decision": "BOUNDED_TEST_LOGS_VERIFIED_FINALIZATION_INCOMPLETE",
+      "review_date": "2026-11-27",
+      "run_id": "49fce117cb894a47996597d8e8151b37",
+      "recovered_zip_sha256": "c404159d0ca8cbbdc6b8012dc046747feb60d0637029b9e1197191b66968a5b3",
+      "general_execution_authorized": false
+    },
+    {
+      "record_name": "DAKZO-Phase11B-v3-offline-review.json",
+      "original_review_sha256": "54cc0f95bb0a9e25ecc6b90d9838c9268564cd6ebab88f83de5aeeef636983da",
+      "status": "PHASE_11B_BOUNDED_CONTAINED_WORKFLOW_ACCEPTED_OFFLINE_REVIEW",
+      "review_date": "2026-11-30",
+      "run_id": "1264cb6b32c54e919a95c91128be15a9",
+      "evidence_zip_sha256": "c9878041661ecd9d1e54dc6685c3f26aaffd50bc2f4e891735e7c8fcad701df0",
+      "qualification_report_sha256": "bf8c1a029c56ee8d2a811263df31a701522b53eb62ca72c84e4a6f637bcaa08a",
+      "owner_kit_sha256": "1ebc1bb78fa620e860e27edb6099af7f6ca387c71df3226624e61db5b44dc628"
+    },
+    {
+      "record_name": "DAKZO-Phase11C-v1-offline-review.json",
+      "original_review_sha256": "04d9cd21408afd1b592c360181ecf7d97e8822fffa118be43a63e24a031b9e82",
+      "status": "PHASE_11C_BOUNDED_RECOVERY_ACCEPTED_OFFLINE_REVIEW",
+      "review_date": "2026-11-30",
+      "run_id": "a3ce350d57be4ddd8bb7a25ce371652f",
+      "evidence_zip_sha256": "dafe42094940e20d662a7146b5bba5cfdc933f222ad007d98e703699caa8811d",
+      "qualification_report_sha256": "4c15568e3a1e294356e0d9c5de0f1b578a1ecb399ed98ad96346783b6fc0b530",
+      "candidate_manifest_sha256": "18959c7b7005c0128e60059d0afcf23500c40254e0255a285dfb302b3f1aaca5",
+      "owner_kit_sha256": "31bb26ebcc93f65f6f7b2681c78f6927e33cf0f2d36d102964da4faf04d535e0"
+    },
+    {
+      "record_name": "DAKZO-Phase11D-v1-offline-review.json",
+      "original_review_sha256": "2705594da696d1ca78a3a42a93bdee91774401de4e24d031bfb282e74911674e",
+      "status": "PHASE_11D_BOUNDED_PERFORMANCE_USABILITY_ACCEPTED_OFFLINE_REVIEW",
+      "review_date": "2026-11-30",
+      "run_id": "5eecc3e866ae49e3b45345f225a966b5",
+      "evidence_zip_sha256": "f69d81fdd874a10bc4625f0984c322e0640608643b82b918f922012426cf6983",
+      "qualification_report_sha256": "516e981ec8aaf53a3345474d1e09d8171d4a8747018f6fb038ad418a985768c2",
+      "candidate_manifest_sha256": "5e1d50ec7648f7d233f84094c8b4e7a86a30a612810b673d20e23599b118abb2",
+      "owner_kit_sha256": "7cd1f3b4d6511b5f02b501d2d3e72885f03a2abf28248b8e2a5e8b0d9fe4bd48"
+    },
+    {
+      "record_name": "DAKZO-Phase11E-v1-offline-review.json",
+      "original_review_sha256": "a8f891ff243ac020183b0a6cdb5d6db1d1609a368f384d46cd2638a87721f18b",
+      "status": "PHASE_11E_BOUNDED_SECURITY_AUDIT_ACCEPTED",
+      "review_date": "2026-11-30",
+      "run_id": "34144a07763a4709b318e37cf9d73caa",
+      "scope": "Internal offline evidence review of bounded Windows debug qualification; not independent third-party certification",
+      "evidence_zip_sha256": "6099f8c0b51dccc996189df518d8b2612f96dc5ea119b111f40da6c71c5290bd",
+      "report_sha256": "05a26f6ae3f119e6e9a73eab21b7eca37cc78d2fe449ccbd7003535048167a6f",
+      "candidate_manifest_sha256": "7951286024609cdbecbb752f67dce573ca69096c81f063ec0a9d146fb863ee6f",
+      "owner_kit_sha256": "3d0464814269e75c3edbb05a85c5caa69a763ffcf3b9a3c0aa74ae313c3656c8",
+      "production_release_authorized": false,
+      "production_effects_authorized": false,
+      "third_party_audit_performed": false,
+      "dependency_advisory_scan_performed": false,
+      "general_containment_qualified": false
+    },
+    {
+      "record_name": "DAKZO-Phase11F-v3-offline-review.json",
+      "original_review_sha256": "448807265530cfc1efd2d8651b35c48ce023cbed48e8c992730071df21b0e0b7",
+      "status": "PHASE_11F_LOCKED_PREVIEW_ACCEPTED_OFFLINE_REVIEW",
+      "review_date": "2026-11-30",
+      "run_id": "bee5645c96c34995b3e9a05b464248d4",
+      "scope": "Unsigned Windows x64 locked local owner preview only; internal evidence review, not production certification.",
+      "evidence_zip_sha256": "dc21c43023828d358fb4d95f3f175ea5998f2c5f8b513a4055362593509f53da",
+      "report_sha256": "42ffd0b0c78477a7c45f7f5d1ce30c8c8dbea6bd7ca4a8cc2d1dae52d406caa7",
+      "candidate_manifest_sha256": "bb17fb267733b007a5b2c319a2a9f8f6088bdc84271c5e297006f4223fd204f1",
+      "kit_sha256": "35cb5c47107e5f0b2bed3a1e02dba447add5ed2e4ca9079f918b17d9d2f6c26a",
+      "release_zip_sha256": "cc66cf8d0950caa93ce38854c28bb674ad3ddb45ce4b4cdf97e9951047a58770",
+      "package_manifest_sha256": "5ae80ea745f39ec0cb82d267790ce858648aeaf677fa823d334a71dfe64231bf",
+      "production_release_authorized": false,
+      "general_execution_authorized": false,
+      "redistribution_authorized": false
+    },
+    {
+      "record_name": "phase11a-recovery-report.json",
+      "run_id": "0c78c5820d8b49f8831ba89d31f491e0",
+      "status": "PHASE_11A_RECOVERY_VERIFIED_PENDING_REVIEW",
+      "report_sha256": "c946c1f49e5caa8865348bc725ae90ed25a39f542f5f2c84fadd45b5b6885c1b",
+      "evidence_zip_sha256": "1835fec05ec798dd25a4b1155937c9c523d281656ecfda0a87c6f9e12a217dc3",
+      "note": "Accepted recovery review of the bounded authorization checkpoint; original automated run not rewritten."
+    }
+  ]
+}

@@ -1,0 +1,1321 @@
+{
+  "schema": 1,
+  "tests": [
+    {
+      "name": "controller::tests::dashboard_not_armed_by_ipc",
+      "outcome": "ok"
+    },
+    {
+      "name": "controller::tests::empty_variants_reject_extra_fields_and_keep_wire_shape",
+      "outcome": "ok"
+    },
+    {
+      "name": "controller::tests::extra_field",
+      "outcome": "ok"
+    },
+    {
+      "name": "controller::tests::handshake_rejects_wrong_version_and_bad_session",
+      "outcome": "ok"
+    },
+    {
+      "name": "controller::tests::model_not_armed_by_ipc_and_no_arbitrary_prompt",
+      "outcome": "ok"
+    },
+    {
+      "name": "controller::tests::oversized",
+      "outcome": "ok"
+    },
+    {
+      "name": "controller::tests::patch_actions_require_owner_armed_session_and_strict_inputs",
+      "outcome": "ok"
+    },
+    {
+      "name": "controller::tests::phase11a_blocked_metadata_stays_blocked_under_new_dispatcher",
+      "outcome": "ok"
+    },
+    {
+      "name": "controller::tests::phase11a_stop_not_dependent_on_audit_or_grant",
+      "outcome": "ok"
+    },
+    {
+      "name": "controller::tests::phase11a_wire_effects_denied_without_grant_stop_and_read_available",
+      "outcome": "ok"
+    },
+    {
+      "name": "controller::tests::phase11d_snapshot_closes_authority_and_bounds_frame",
+      "outcome": "ok"
+    },
+    {
+      "name": "controller::tests::phase11d_snapshot_matches_legacy_review",
+      "outcome": "ok"
+    },
+    {
+      "name": "controller::tests::phase11d_snapshot_strict_and_read_only",
+      "outcome": "ok"
+    },
+    {
+      "name": "controller::tests::phase11e_handshake_rejects_non_rfc_variant",
+      "outcome": "ok"
+    },
+    {
+      "name": "controller::tests::phase11e_sqlite_sidecars_reject_nonfiles",
+      "outcome": "ok"
+    },
+    {
+      "name": "controller::tests::phase11f_release_allowlist_rejects_labs",
+      "outcome": "ok"
+    },
+    {
+      "name": "controller::tests::phase11f_release_environment_names",
+      "outcome": "ok"
+    },
+    {
+      "name": "controller::tests::phase11f_release_navigation_exact_origin",
+      "outcome": "ok"
+    },
+    {
+      "name": "controller::tests::real_source_review_status_only_and_no_activation_by_ipc",
+      "outcome": "ok"
+    },
+    {
+      "name": "controller::tests::replay_cannot_repeat_stop_in_server",
+      "outcome": "ok"
+    },
+    {
+      "name": "controller::tests::reply_must_match_request",
+      "outcome": "ok"
+    },
+    {
+      "name": "controller::tests::repository_live_not_armed_by_ipc_and_strict_input",
+      "outcome": "ok"
+    },
+    {
+      "name": "controller::tests::repository_status_has_no_activation_or_arbitrary_input",
+      "outcome": "ok"
+    },
+    {
+      "name": "controller::tests::round_trip",
+      "outcome": "ok"
+    },
+    {
+      "name": "controller::tests::server_rejects_foreign_submit_without_mutation",
+      "outcome": "ok"
+    },
+    {
+      "name": "controller::tests::session_rejects_replay_skip_and_foreign_session",
+      "outcome": "ok"
+    },
+    {
+      "name": "controller::tests::truncated",
+      "outcome": "ok"
+    },
+    {
+      "name": "controller::tests::unknown_command",
+      "outcome": "ok"
+    },
+    {
+      "name": "dashboard::tests::completion_readback_and_tamper_rejection",
+      "outcome": "ok"
+    },
+    {
+      "name": "dashboard::tests::native_evidence_requires_exact_reason_and_empty_job",
+      "outcome": "ok"
+    },
+    {
+      "name": "dashboard::tests::one_shot_consent_fence_and_durable_stop",
+      "outcome": "ok"
+    },
+    {
+      "name": "integration::runner::incomplete_intent_recovers_without_replay",
+      "outcome": "ok"
+    },
+    {
+      "name": "integration::runner::native_output_and_artifact_validation",
+      "outcome": "ok"
+    },
+    {
+      "name": "integration::runner::native_pipeline",
+      "outcome": "ignored"
+    },
+    {
+      "name": "integration::runner::network_lab_rejects_missing_controls_and_external_timeouts",
+      "outcome": "ok"
+    },
+    {
+      "name": "integration::runner::stale_generation_blocks_send",
+      "outcome": "ok"
+    },
+    {
+      "name": "integration::runner::stop_lab::live_stop_pipeline",
+      "outcome": "ignored"
+    },
+    {
+      "name": "integration::runner::stop_lab::network_pipeline",
+      "outcome": "ignored"
+    },
+    {
+      "name": "integration::runner::stop_lab_rejects_forged_or_out_of_range_watchdog_output",
+      "outcome": "ok"
+    },
+    {
+      "name": "integration::runner::stop_lab_rejects_new_and_stale_work_after_stop",
+      "outcome": "ok"
+    },
+    {
+      "name": "integration::runner::stop_lab_requires_exact_reason_and_process_confirmation",
+      "outcome": "ok"
+    },
+    {
+      "name": "integration::runner::test_latch_is_separate",
+      "outcome": "ok"
+    },
+    {
+      "name": "model_http::tests::accepts_bounded_json_and_chunked",
+      "outcome": "ok"
+    },
+    {
+      "name": "model_http::tests::cancellation_and_deadline_precede_connect",
+      "outcome": "ok"
+    },
+    {
+      "name": "model_http::tests::cancels_after_request_bytes_sent_to_mock_loopback",
+      "outcome": "ok"
+    },
+    {
+      "name": "model_http::tests::rejects_redirects_ambiguous_and_truncated",
+      "outcome": "ok"
+    },
+    {
+      "name": "model_lab::tests::budget_is_versioned_fixed_and_preserves_legacy_reports",
+      "outcome": "ok"
+    },
+    {
+      "name": "model_lab::tests::complete_mock_evaluation_has_exact_sequence_and_scores",
+      "outcome": "ok"
+    },
+    {
+      "name": "model_lab::tests::exact_schema_and_answer_scoring",
+      "outcome": "ok"
+    },
+    {
+      "name": "model_lab::tests::mock_digest_mismatch_never_generates",
+      "outcome": "ok"
+    },
+    {
+      "name": "model_lab::tests::mock_inflight_cancel_never_publishes_success_or_server_stop",
+      "outcome": "ok"
+    },
+    {
+      "name": "model_lab::tests::mock_wrong_answer_and_changed_model_cannot_pass",
+      "outcome": "ok"
+    },
+    {
+      "name": "model_lab::tests::only_pinned_local_model_metadata",
+      "outcome": "ok"
+    },
+    {
+      "name": "model_lab::tests::qwen3_exact_instruct_tag_family_and_quantization_only",
+      "outcome": "ok"
+    },
+    {
+      "name": "model_lab::tests::report_integrity_and_cancel_never_authorize_execution",
+      "outcome": "ok"
+    },
+    {
+      "name": "performance11d::tests::phase11d_index_idempotent_and_wrong_shape_rejected",
+      "outcome": "ok"
+    },
+    {
+      "name": "performance11d::tests::phase11d_index_preserves_order_scope_and_limit",
+      "outcome": "ok"
+    },
+    {
+      "name": "performance11d::tests::phase11d_owner_performance",
+      "outcome": "ignored"
+    },
+    {
+      "name": "real_source_review::tests::missing_evidence_fails_closed_and_invalid_id_is_not_a_path",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::controlled_edit::tests::apply_exactly_one_file_then_restore_original_bytes_and_no_replay",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::controlled_edit::tests::approval_hash_and_revision_required_before_any_mutation",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::controlled_edit::tests::interrupted_intents_never_replay_or_publish_verified_state",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::controlled_edit::tests::owner_apply",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::controlled_edit::tests::owner_preview",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::controlled_edit::tests::owner_review",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::controlled_edit::tests::owner_rollback",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::controlled_edit::tests::parent_change_rejected_and_extra_file_blocks_apply",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::controlled_edit::tests::preview_is_read_only_for_existing_source_and_exact_diff",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::controlled_edit::tests::rehashed_plan_and_transition_forgery_rejected",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::controlled_edit::tests::stale_target_other_file_canary_or_backup_rejected",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::controlled_edit::validation::proposal::single_code::graphical::tests::changed_candidate_or_workspace_fails_closed",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::controlled_edit::validation::proposal::single_code::graphical::tests::failed_validation_preserved_and_rollback_available",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::controlled_edit::validation::proposal::single_code::graphical::tests::graphical_lifecycle_binds_proposal_and_restores_bytes",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::controlled_edit::validation::proposal::single_code::graphical::tests::rehashed_validation_forgery_and_replay_rejected",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::controlled_edit::validation::proposal::single_code::graphical::tests::review_only_and_stop_close_all_action_controls",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::controlled_edit::validation::proposal::single_code::graphical::tests::stop_before_action_or_during_validation_cannot_publish_success",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::controlled_edit::validation::proposal::single_code::graphical::tests::wrong_approval_and_wrong_order_block_mutation",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::controlled_edit::validation::proposal::single_code::tests::changed_prior_or_missing_completion_fails_closed",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::controlled_edit::validation::proposal::single_code::tests::durable_new_report_does_not_modify_or_replay_legacy",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::controlled_edit::validation::proposal::single_code::tests::fixed_single_string_request_and_literal_postimage",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::controlled_edit::validation::proposal::single_code::tests::identity_or_timeout_blocks_candidate",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::controlled_edit::validation::proposal::single_code::tests::optional_terminal_lf_is_only_permitted_framing",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::controlled_edit::validation::proposal::single_code::tests::original_rejection_remains_verifiable_and_digest_bound",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::controlled_edit::validation::proposal::single_code::tests::owner_generate",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::controlled_edit::validation::proposal::single_code::tests::owner_review",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::controlled_edit::validation::proposal::single_code::tests::wrong_number_or_extra_fields_never_repaired",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::controlled_edit::validation::proposal::tests::durable_review_rederives_candidate_and_refuses_replay_and_forgery",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::controlled_edit::validation::proposal::tests::extra_code_paths_schema_and_traversal_rejected",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::controlled_edit::validation::proposal::tests::fixed_request_and_exact_model_generated_postimage",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::controlled_edit::validation::proposal::tests::identity_mismatch_prevents_generation_and_changed_identity_prevents_preview",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::controlled_edit::validation::proposal::tests::owner_generate",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::controlled_edit::validation::proposal::tests::owner_review",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::controlled_edit::validation::proposal::tests::parent_report_and_staged_bytes_are_bound",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::controlled_edit::validation::proposal::tests::timeout_truncation_and_invalid_metrics_never_authorize",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::controlled_edit::validation::proposal::tests::wrong_number_preserved_without_replacement",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::controlled_edit::validation::tests::applied_parent_is_not_enough",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::controlled_edit::validation::tests::exact_staged_cases_and_manifests",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::controlled_edit::validation::tests::extra_schema_or_output_is_rejected",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::controlled_edit::validation::tests::interrupted_or_changed_fixture_is_not_replayed",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::controlled_edit::validation::tests::owner_review",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::controlled_edit::validation::tests::owner_validate",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::controlled_edit::validation::tests::review_recomputes_scores_and_binds_parent",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::controlled_edit::validation::tests::syntax_error_and_wrong_test_names_never_validate",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::controlled_edit::validation::tests::wrong_exit_or_missing_tests_never_pass",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::tests::arithmetic_is_checked_not_hardcoded",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::tests::dashboard_view_fails_closed_on_missing_or_changed_chain",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::tests::dashboard_view_preserves_scores_and_does_not_read_workspace",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::tests::derive_from_verified_numbered_source",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::tests::modified_source_evidence_rejected",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::tests::owner_fallback",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::tests::owner_fallback_review",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::tests::preserves_failed_model_scores_and_offline_reopens",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::fallback::tests::tampered_scores_and_changed_live_source_fail_closed",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::live::tests::changed_input_and_tampered_terminal_evidence_rejected",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::live::tests::in_flight_stop_persists_no_deterministic_success",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::live::tests::one_shot_and_separate_scores_with_offline_review",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::live::tests::stop_before_start_consumes_authorization_and_review_never_replays",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::live::tests::stop_wins_before_publication",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::tests::actual_observed_failures_remain_failures",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::tests::intermediate_identity_change_stops_second_request",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::tests::offline_review_and_raw_response_tamper_rejected",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::tests::owner_focused",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::tests::owner_focused_review",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::tests::timeout_and_incomplete_evidence_cannot_pass",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::focused::tests::two_fixed_requests_same_legacy_scoring",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::tests::exact_intelligence_schema_and_reference_checks",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::tests::exact_mock_sequence_and_changed_identity",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::tests::offline_chain_review_and_recommendation_tamper_rejected",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::tests::owner_intelligence",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::tests::owner_intelligence_review",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::tests::verified_input_and_fixed_budget_only",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::intelligence::tests::wrong_answers_timeout_and_invalid_generation_cannot_pass",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::tests::evidence_review_binds_source_and_rejects_forged_score",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::tests::exact_schema_and_independent_references",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::tests::failed_answer_timeout_and_invalid_metrics_stay_failed",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::tests::initial_identity_rejection_never_generates",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::tests::only_verified_context_and_fixed_model_budget",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::tests::ordered_mock_analysis_and_changed_identity",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::analysis::tests::owner_analysis",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::analysis::tests::owner_analysis_review",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::debugging::owner_workflow::tests::correctly_hashed_fabricated_parent_is_not_authority",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::debugging::owner_workflow::tests::failed_validation_and_interrupted_intent_are_not_success",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::debugging::owner_workflow::tests::mock_lifecycle_stale_approval_and_exact_restore",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::debugging::owner_workflow::tests::owner_apply",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::debugging::owner_workflow::tests::owner_preview",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::debugging::owner_workflow::tests::owner_review",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::debugging::owner_workflow::tests::owner_rollback",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::debugging::owner_workflow::tests::owner_validate",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::debugging::tests::changed_parent_or_successful_test_is_uncertain",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::debugging::tests::fixed_benign_failure_produces_typed_supervised_diagnosis",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::debugging::tests::rehashed_or_mutated_diagnosis_does_not_verify",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::debugging::tests::unknown_test_output_or_unbounded_capture_is_rejected",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::debugging::tests::wrong_assertion_values_are_uncertain",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::git_integration::live_transport::tests::complete_entrypoint_persists_terminal_and_refuses_duplicate",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::git_integration::live_transport::tests::concurrent_submissions_have_one_reservation_and_one_transport",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::git_integration::live_transport::tests::credential_and_requests_are_exact_and_never_force",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::git_integration::live_transport::tests::durable_prepare_unknown_and_restart_reconcile_never_retry",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::git_integration::live_transport::tests::interrupted_empty_reservation_is_not_rearmed",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::git_integration::live_transport::tests::response_limits_auth_permission_and_changed_files_fail_closed",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::git_integration::live_transport::tests::shared_orchestration_binds_real_inputs_trusted_consumption_and_full_readback",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::git_integration::live_transport::tests::stale_or_mutated_inputs_never_reserve_or_send",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::git_integration::live_transport::tests::uncertain_outcomes_and_partial_success_never_replay_to_new_output",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::git_integration::live_transport::tests::wrong_returned_bytes_fail_and_reservation_survives",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::git_integration::tests::changed_parent_or_invalid_git_identity_is_rejected",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::git_integration::tests::independent_readback_binds_branch_commit_tree_diff_and_pr",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::git_integration::tests::live_plan_requires_exact_pin_credential_and_unexpired_approval",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::git_integration::tests::live_plan_requires_real_local_commit_tree_fixture_and_body_objects",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::git_integration::tests::local_commit_and_mock_pr_are_evidence_only",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::git_integration::tests::missing_pin_credential_stale_digest_expiry_and_wrong_repo_fail_closed",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::git_integration::tests::mutated_mock_pr_does_not_verify",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::git_integration::tests::network_remote_or_external_side_effect_is_rejected",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::git_integration::tests::owner_live_preview",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::git_integration::tests::uncertain_or_completed_action_cannot_be_replayed",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::hybrid::tests::actual_v2_reader_preserves_rejected_report_and_detects_tamper",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::hybrid::tests::failed_validation_is_retained_and_rollback_available",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::hybrid::tests::full_lifecycle_requires_exact_approval_and_restores_all_bytes",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::hybrid::tests::history_change_during_operation_fails_closed",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::hybrid::tests::owner_apply",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::hybrid::tests::owner_preview",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::hybrid::tests::owner_review",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::hybrid::tests::owner_rollback",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::hybrid::tests::owner_validate",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::hybrid::tests::rehashed_provenance_or_facts_forgery_rejected",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::hybrid::tests::rejected_or_changed_history_blocks_hybrid",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::hybrid::tests::retained_actual_http_hash_and_separate_provenance",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::hybrid::tests::uuid_oracle_reads_version_nibble_and_exact_shape",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::revised::tests::exact_single_line_and_no_repair",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::revised::tests::new_prompt_and_version_position_without_answer",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::revised::tests::original_observed_responses_still_rejected_and_v1_has_no_new_field",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::revised::tests::original_reader_checks_failed_evidence_and_retained_source",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::revised::tests::owner_apply",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::revised::tests::owner_preview",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::revised::tests::owner_review",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::revised::tests::owner_rollback",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::revised::tests::owner_validate",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::revised::tests::parent_change_between_requests_blocks_publication",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::revised::tests::revised_lifecycle_preserves_prior_failure_and_version",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::revised::tests::wrong_boolean_blocks_both",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::revised::tests::wrong_prior_hash_rejected",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::tests::both_literal_fragments_preserved_and_no_source_edit_on_preview",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::tests::failed_test_is_retained_and_rollback_still_available",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::tests::full_two_file_lifecycle_and_no_replay",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::tests::identity_error_stops_second_request_and_parent_change_blocks",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::tests::incomplete_first_replacement_fails_closed",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::tests::owner_apply",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::tests::owner_preview",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::tests::owner_review",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::tests::owner_rollback",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::tests::owner_validate",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::tests::rejected_second_fragment_blocks_all_writes",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::tests::report_rehash_does_not_authorize_forged_diff",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::tests::strict_token_grammar_accepts_spacing_not_changed_tokens",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::tests::wrong_approval_order_and_changed_other_file_rejected",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::verified_evidence::tests::evidence_loader_rejects_status_claim_without_matching_bytes_and_sidecar",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::workflow::tests::exact_named_validation_rejects_zero_tests",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::workflow::tests::incomplete_intent_blocks_replay",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::workflow::tests::local_package_reopens_actual_objects_and_restores_tree",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::workflow::tests::owner_apply",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::workflow::tests::owner_package",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::workflow::tests::owner_preview",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::workflow::tests::owner_review",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::workflow::tests::owner_rollback",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::workflow::tests::owner_validate",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::workflow::tests::pinned_receipt_rejects_correctly_hashed_status_only_json",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::multi::workflow::tests::stale_approval_is_rejected",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::tests::changed_parent_or_invalid_task_stops_publication",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::tests::malformed_extra_steps_duplicate_and_wrong_dependency_rejected",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::tests::model_identity_timeout_and_metrics_fail_closed",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::tests::offline_review_rejects_replay_and_rehashed_plan_forgery",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::tests::owner_generate",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::tests::owner_review",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::tests::real_excerpts_and_owner_task_bound_but_scope_not_leaked_to_request",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::tests::single_target_plans_and_out_of_scope_actions",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::tests::unsupported_decline_requires_independent_no_target_scope",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::planner::tests::valid_two_target_plan_preserves_model_order_and_no_authority",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::tests::compiler_exit_alone_cannot_pass_and_failure_can_rollback",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::tests::incomplete_intent_refuses_replay",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::tests::operation_lock_excludes_second_cooperating_process",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::tests::other_file_or_marker_change_rejected",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::tests::owner_apply",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::real_edit::tests::owner_preview",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::real_edit::tests::owner_review",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::real_edit::tests::owner_rollback",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::real_edit::tests::owner_validate",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::real_edit::tests::parent_gate_and_rehashed_forgery_rejected",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::tests::pinned_inventory_and_test_only_postimage",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::tests::real_worktree_lifecycle_and_exact_restore",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_edit::tests::wrong_approval_or_order_rejected",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_snapshot::review_analysis::reference_audit::tests::changed_parent_rejected_even_if_sidecar_rehashed",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_snapshot::review_analysis::reference_audit::tests::dashboard_projection_preserves_original_scores_and_bound_references",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_snapshot::review_analysis::reference_audit::tests::dashboard_projection_rejects_missing_and_changed_retained_evidence",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_snapshot::review_analysis::reference_audit::tests::durable_audit_reopens_without_overwrite_and_rejects_forgery",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_snapshot::review_analysis::reference_audit::tests::exact_source_notation_only_never_excuses_wrong_reference",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_snapshot::review_analysis::reference_audit::tests::observed_result_preserved_and_diagnostics_separate",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_snapshot::review_analysis::reference_audit::tests::owner_audit",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::real_snapshot::review_analysis::reference_audit::tests::owner_audit_review",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::real_snapshot::review_analysis::reference_audit::tests::source_token_extraction_refuses_changed_expected_or_missing_line",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_snapshot::review_analysis::tests::all_three_requests_and_independent_scoring",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_snapshot::review_analysis::tests::exact_excerpt_selection_and_wire_budget",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_snapshot::review_analysis::tests::identity_change_blocks_remaining_requests",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_snapshot::review_analysis::tests::offline_review_rejects_rehashed_forgery_and_source_change",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_snapshot::review_analysis::tests::owner_analysis_review",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::real_snapshot::review_analysis::tests::owner_analyze",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::real_snapshot::review_analysis::tests::timeout_and_changed_source_cannot_pass",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_snapshot::tests::capture_review_and_no_overwrite",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_snapshot::tests::changed_source_or_extra_stage_entry_rejected",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_snapshot::tests::fixed_allowlist_and_bounds",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_snapshot::tests::forged_metadata_rejected_even_with_rehashed_report",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_snapshot::tests::index_reports_line_candidates_not_executable_commands",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::real_snapshot::tests::owner_capture",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::real_snapshot::tests::owner_review",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::tests::changed_oversized_and_missing_source_rejected",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::tests::evidence_readback_rejects_tamper_and_run_reuse",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::tests::exact_inventory_and_numbered_context",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::tests::owner_review",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::tests::owner_scan",
+      "outcome": "ignored"
+    },
+    {
+      "name": "repository_lab::tests::unexpected_entries_fail_closed",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_lab::tests::wrong_file_kind_rejected",
+      "outcome": "ok"
+    },
+    {
+      "name": "repository_review::tests::invalid_run_is_not_a_path",
+      "outcome": "ok"
+    },
+    {
+      "name": "security11a::tests::all_start_families_require_the_exact_bound_family",
+      "outcome": "ok"
+    },
+    {
+      "name": "security11a::tests::correctly_rehashed_receipt_cannot_rebind_intent",
+      "outcome": "ok"
+    },
+    {
+      "name": "security11a::tests::corrupt_receipt_blocks_new_effects",
+      "outcome": "ok"
+    },
+    {
+      "name": "security11a::tests::duplicate_action_rejected_across_sessions",
+      "outcome": "ok"
+    },
+    {
+      "name": "security11a::tests::durable_intent_and_result_bind_and_reopen",
+      "outcome": "ok"
+    },
+    {
+      "name": "security11a::tests::env_is_exact_allowlist_not_generic_secret_filter",
+      "outcome": "ok"
+    },
+    {
+      "name": "security11a::tests::exact_scope_and_session_and_stop_generation",
+      "outcome": "ok"
+    },
+    {
+      "name": "security11a::tests::expiry_is_monotonic_and_exact",
+      "outcome": "ok"
+    },
+    {
+      "name": "security11a::tests::failed_receipt_write_revokes_gate",
+      "outcome": "ok"
+    },
+    {
+      "name": "security11a::tests::interrupted_intent_blocks_new_effects",
+      "outcome": "ok"
+    },
+    {
+      "name": "security11a::tests::missing_journal_or_unexpected_file_fails_closed",
+      "outcome": "ok"
+    },
+    {
+      "name": "security11a::tests::no_grant_denies_even_with_ready_flag",
+      "outcome": "ok"
+    },
+    {
+      "name": "security11a::tests::owner_qualification_retains_synthetic_journal",
+      "outcome": "ignored"
+    },
+    {
+      "name": "security11a::tests::patch_stages_are_separate_claims_and_require_current_readiness",
+      "outcome": "ok"
+    },
+    {
+      "name": "security11a::tests::phase11e_deleted_completed_pair_cannot_replay_live",
+      "outcome": "ok"
+    },
+    {
+      "name": "security11a::tests::phase11e_deleted_history_blocks_different_stage",
+      "outcome": "ok"
+    },
+    {
+      "name": "security11a::tests::phase11e_deleted_pending_intent_cannot_be_reserved_again",
+      "outcome": "ok"
+    },
+    {
+      "name": "security11a::tests::phase11e_deletion_during_dispatch_blocks_success_publication",
+      "outcome": "ok"
+    },
+    {
+      "name": "security11a::tests::phase11e_opened_history_is_pinned_for_new_run",
+      "outcome": "ok"
+    },
+    {
+      "name": "security11a::tests::phase11e_rehashed_receipt_replacement_blocks_next_stage",
+      "outcome": "ok"
+    },
+    {
+      "name": "security11a::tests::stop_revokes_unconsumed_permission",
+      "outcome": "ok"
+    },
+    {
+      "name": "security11b::tests::action_requires_token_job_image_and_cleanup",
+      "outcome": "ok"
+    },
+    {
+      "name": "security11b::tests::cargo_artifact_copy_is_bounded_and_durable",
+      "outcome": "ok"
+    },
+    {
+      "name": "security11b::tests::cargo_json_accepts_new_and_legacy_layouts",
+      "outcome": "ok"
+    },
+    {
+      "name": "security11b::tests::cargo_json_rejects_missing_stale_or_duplicate",
+      "outcome": "ok"
+    },
+    {
+      "name": "security11b::tests::cargo_json_rejects_wrong_scope",
+      "outcome": "ok"
+    },
+    {
+      "name": "security11b::tests::compiler_observation_not_exit_alone",
+      "outcome": "ok"
+    },
+    {
+      "name": "security11b::tests::filesystem_diagnostics_are_plan_bound",
+      "outcome": "ok"
+    },
+    {
+      "name": "security11b::tests::network_controls_require_real_receiver_and_expected_outcome",
+      "outcome": "ok"
+    },
+    {
+      "name": "security11b::tests::no_native_success_from_status_only",
+      "outcome": "ok"
+    },
+    {
+      "name": "security11b::tests::owner_contained_coding_workflow",
+      "outcome": "ignored"
+    },
+    {
+      "name": "security11b::tests::plan_pins_exact_parent_and_operations",
+      "outcome": "ok"
+    },
+    {
+      "name": "security11b::tests::plan_rejects_duplicate_and_changed_fixture",
+      "outcome": "ok"
+    },
+    {
+      "name": "security11b::tests::plan_rejects_paths_and_unknown_tool",
+      "outcome": "ok"
+    },
+    {
+      "name": "security11b::tests::plan_rejects_unapproved_schema_and_missing_binary",
+      "outcome": "ok"
+    },
+    {
+      "name": "security11b::tests::timeout_requires_real_termination_and_no_overflow",
+      "outcome": "ok"
+    },
+    {
+      "name": "supervisor::tests::emergency_stop_marks_sent_unknown_not_cancelled",
+      "outcome": "ok"
+    },
+    {
+      "name": "supervisor::tests::exclusive_controller_guard",
+      "outcome": "ok"
+    },
+    {
+      "name": "supervisor::tests::recovery11c_crash_child",
+      "outcome": "ignored"
+    },
+    {
+      "name": "supervisor::tests::recovery11c_invalid_database_is_not_recreated",
+      "outcome": "ok"
+    },
+    {
+      "name": "supervisor::tests::recovery11c_owner_crash_matrix",
+      "outcome": "ignored"
+    },
+    {
+      "name": "supervisor::tests::recovery11c_postconditions_detect_unreconciled_state",
+      "outcome": "ok"
+    },
+    {
+      "name": "supervisor::tests::recovery11c_rejects_corrupt_audit_before_quarantine",
+      "outcome": "ok"
+    },
+    {
+      "name": "supervisor::tests::recovery11c_valid_chain_and_idempotent_recovery",
+      "outcome": "ok"
+    },
+    {
+      "name": "supervisor::tests::recovery11c_workspace_refuses_unknown_entry",
+      "outcome": "ok"
+    },
+    {
+      "name": "supervisor::tests::recovery_refuses_unlatched_supervisor",
+      "outcome": "ok"
+    },
+    {
+      "name": "supervisor::tests::startup_quarantines_interrupted_work_once",
+      "outcome": "ok"
+    },
+    {
+      "name": "supervisor::tests::stop_is_persisted_and_audited",
+      "outcome": "ok"
+    },
+    {
+      "name": "tests::duplicate_and_blocked",
+      "outcome": "ok"
+    },
+    {
+      "name": "tests::reopen_retains_task",
+      "outcome": "ok"
+    }
+  ]
+}
