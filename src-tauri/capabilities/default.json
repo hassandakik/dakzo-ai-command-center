@@ -1,1 +1,16 @@
-{"identifier":"main-window","description":"Local preview window only","windows":["main"],"permissions":["core:default"]}
+{
+  "identifier": "main-window",
+  "description": "Locked preview fixed application commands only; no plugin permissions",
+  "windows": [
+    "main"
+  ],
+  "local": true,
+  "permissions": [
+    "allow-dashboard-snapshot",
+    "allow-task-list",
+    "allow-task-submit",
+    "allow-supervisor-status",
+    "allow-supervisor-stop",
+    "allow-integration-history"
+  ]
+}

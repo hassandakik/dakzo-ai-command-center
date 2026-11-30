@@ -229,13 +229,29 @@ fn main() {
         let result=controller::serve(std::path::Path::new(&args[2]));
         std::process::exit(if result.is_ok(){0}else{1});
     }
-    tauri::Builder::default().setup(|app| {
-        let dir=app.path().app_local_data_dir()?;
-        std::fs::create_dir_all(&dir)?;
-        let client=Client::start(&dir.join("synthetic-preview.sqlite"))?;
-        app.manage(Controller(Mutex::new(client))); Ok(())
-    }).invoke_handler(tauri::generate_handler![dashboard_snapshot,task_list,task_submit,supervisor_status,supervisor_stop,integration_history,dashboard_status,dashboard_start,model_status,model_start,repository_status,repository_live_status,repository_live_start,real_source_status,patch_status,patch_action])
-      .run(tauri::generate_context!()).expect("Preview startup failed");
+    // This separate packaging candidate has no debug GUI. The accepted 11E
+    // checkout remains the owner-run lab source. Release embeds local assets.
+    #[cfg(debug_assertions)]
+    std::process::exit(2);
+    #[cfg(not(debug_assertions))]
+    {
+        if args.len()!=1 || tauri::is_dev() || !controller::release11f_environment_clean() { std::process::exit(2); }
+        let context=tauri::generate_context!();
+        let config=context.config();
+        if config.identifier!="com.dakzo.releasepreview11f" || config.app.windows.len()!=1 || config.app.windows[0].create || config.app.windows[0].label!="main" { std::process::exit(2); }
+        tauri::Builder::default().setup(|app| {
+            let dir=app.path().app_local_data_dir()?;
+            std::fs::create_dir_all(&dir)?;
+            let client=Client::start(&dir.join("synthetic-preview.sqlite"))?;
+            app.manage(Controller(Mutex::new(client)));
+            tauri::WebviewWindowBuilder::from_config(app,&app.config().app.windows[0])?
+                .on_navigation(controller::release11f_navigation_allowed)
+                .on_new_window(|_,_|tauri::webview::NewWindowResponse::Deny)
+                .build()?;
+            Ok(())
+        }).invoke_handler(tauri::generate_handler![dashboard_snapshot,task_list,task_submit,supervisor_status,supervisor_stop,integration_history])
+          .run(context).expect("Locked preview startup failed");
+    }
 }
 #[cfg(test)] mod tests {
     use super::*;

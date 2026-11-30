@@ -1,1 +1,34 @@
-{"$schema":"https://schema.tauri.app/config/2","productName":"DAKZO Foundation Preview","version":"0.1.0","identifier":"com.dakzo.foundationpreview","build":{"beforeDevCommand":"npm run dev","devUrl":"http://localhost:1420","beforeBuildCommand":"npm run build","frontendDist":"../dist"},"app":{"windows":[{"label":"main","title":"DAKZO | Synthetic foundation preview","width":1100,"height":760}],"security":{"csp":"default-src 'self'; connect-src ipc: http://ipc.localhost; style-src 'self'; img-src 'self' data:; object-src 'none'; frame-src 'none'"}},"bundle":{"active":false}}
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "DAKZO Locked Preview",
+  "version": "0.1.0",
+  "identifier": "com.dakzo.releasepreview11f",
+  "build": {
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "DAKZO | Locked Release Preview",
+        "width": 1000,
+        "height": 760,
+        "minWidth": 680,
+        "minHeight": 520,
+        "create": false,
+        "devtools": false,
+        "browserExtensionsEnabled": false,
+        "useHttpsScheme": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; style-src 'self'; img-src 'self' data:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'",
+      "capabilities": [
+        "main-window"
+      ]
+    }
+  },
+  "bundle": {
+    "active": false
+  }
+}

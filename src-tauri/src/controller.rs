@@ -104,11 +104,17 @@ pub(crate) fn serve(path:&Path)->io::Result<()>{
     // No database access before protocol negotiation. This is session binding,
     // not proof of the caller's Windows identity.
     let session=Session::from_hello(read_frame(&mut input)?)?;
+    #[cfg(not(debug_assertions))]
+    if !release11f_environment_clean() || tauri::is_dev(){return Err(invalid())}
     validate_path(path)?;
     let _guard=supervisor::acquire(&path.with_extension("controller-lock.sqlite")).map_err(|_|failed())?;
     let mut db=Connection::open(path).map_err(|_|failed())?;
     init(&mut db).map_err(|_|failed())?;
     supervisor::recover_startup(&mut db).map_err(|_|failed())?;
+    #[cfg(not(debug_assertions))]
+    { return serve_release11f(&mut db,session,&mut input,&mut output); }
+    #[cfg(debug_assertions)]
+    {
     // Never activate two independently authorized labs in one session.
     let activations=["DAKZO_DASHBOARD_RUN","DAKZO_MODEL_RUN","DAKZO_REPO_LAB_RUN","DAKZO_REPO_LIVE_RUN","DAKZO_REAL_REVIEW_RUN","DAKZO_PATCH_UI_RUN"];
     if activations.iter().filter(|k|std::env::var_os(**k).is_some()).count()>1{return Err(invalid())}
@@ -136,6 +142,7 @@ pub(crate) fn serve(path:&Path)->io::Result<()>{
     if let Some(model)=model.as_mut(){model.shutdown()}
     if let Some(lab)=lab.as_mut(){lab.shutdown()}
     result
+    }
 }
 
 // The preview supports only its fixed app-local database on Windows.
@@ -146,7 +153,10 @@ fn validate_path(path:&Path)->io::Result<()>{
         use std::os::windows::fs::MetadataExt;
         let base=std::path::PathBuf::from(std::env::var_os("LOCALAPPDATA").ok_or_else(invalid)?);
         if !base.is_absolute(){return Err(invalid())}
+        #[cfg(debug_assertions)]
         let expected=base.join("com.dakzo.foundationpreview");
+        #[cfg(not(debug_assertions))]
+        let expected=base.join("com.dakzo.releasepreview11f");
         let parent=path.parent().ok_or_else(invalid)?;
         let meta=std::fs::symlink_metadata(parent)?;
         if !meta.is_dir()||meta.file_attributes()&0x400!=0||parent.canonicalize()?!=expected.canonicalize()?{return Err(invalid())}
@@ -174,6 +184,48 @@ fn validate_sqlite_files(path:&Path)->io::Result<()> {
         }
     }
     Ok(())
+}
+
+// Phase 11F: a dedicated allowlist. The packaged controller never opens
+// experimental labs, reads retained lab data, creates a grant, or calls an
+// execution dispatcher. The six operations below only expose fixed local
+// status, blocked metadata and the persisted stop latch.
+#[cfg(any(test,not(debug_assertions)))]
+fn release11f_reply(db:&mut Connection,request:Request)->Reply {
+    match request {
+        Request::DashboardSnapshot{}=>match supervisor::status(db){
+            Ok(supervisor)=>bounded_snapshot(Snapshot{supervisor,dashboard_available:true,dashboard:None,model:None,repository:None,live:None,real_source:None,patch:None}),
+            Err(_)=>Reply::Rejected{},
+        },
+        Request::Status{}=>supervisor::status(db).map(|status|Reply::Supervisor{status}).unwrap_or(Reply::Rejected{}),
+        Request::List{}=>list(db).map(|tasks|Reply::Tasks{tasks}).unwrap_or(Reply::Rejected{}),
+        Request::Submit{key}=>submit(db,&key).map(|id|Reply::Submitted{id}).unwrap_or(Reply::Rejected{}),
+        Request::Stop{}=>supervisor::emergency_stop(db).map(|status|Reply::Supervisor{status}).unwrap_or(Reply::Rejected{}),
+        Request::IntegrationHistory{}=>Reply::IntegrationHistory{runs:Vec::new()},
+        _=>Reply::Rejected{},
+    }
+}
+#[cfg(not(debug_assertions))]
+fn serve_release11f(db:&mut Connection,mut session:Session,input:&mut impl Read,output:&mut impl Write)->io::Result<()> {
+    write_frame(output,&session.frame(0,Reply::Ready{}))?;
+    loop {
+        let frame:Frame<Request>=match read_frame(input){Ok(v)=>v,Err(e) if e.kind()==io::ErrorKind::UnexpectedEof=>return Ok(()),Err(e)=>return Err(e)};
+        let (sequence,request)=session.accept(frame)?;
+        write_frame(output,&session.frame(sequence,release11f_reply(db,request)))?;
+    }
+}
+#[cfg(any(test,not(debug_assertions)))]
+fn release11f_forbidden_env(name:&std::ffi::OsStr)->bool {
+    let name=name.to_string_lossy().to_ascii_uppercase();
+    ["DAKZO_","WEBVIEW2_","TAURI_"].iter().any(|p|name.starts_with(*p))
+}
+#[cfg(not(debug_assertions))]
+pub(crate) fn release11f_environment_clean()->bool {
+    !std::env::vars_os().any(|(k,_)|release11f_forbidden_env(&k))
+}
+#[cfg(any(test,not(debug_assertions)))]
+pub(crate) fn release11f_navigation_allowed(url:&tauri::Url)->bool {
+    matches!(url.as_str(),"http://tauri.localhost/"|"http://tauri.localhost/index.html")
 }
 
 fn dispatch(path:&Path,db:&mut Connection,request:Request,lab:&mut Option<dashboard::Dashboard>,model:&mut Option<model_lab::Lab>,repository:&Option<repository_review::View>,live:&mut Option<repository_live::Lab>,real_source:&Option<real_source_review::View>,patch:&mut Option<patch_dashboard::Lab>)->Reply{
@@ -703,5 +755,26 @@ mod tests{
         write_frame(&mut wire,&foreign.frame(1,Request::Submit{key:uuid::Uuid::new_v4().to_string()})).unwrap();
         assert!(serve_session(Path::new("unused"),&mut db,server,&mut wire.as_slice(),&mut Vec::new()).is_err());
         assert!(list(&db).unwrap().is_empty());
+    }
+
+    #[test] fn phase11f_release_allowlist_rejects_labs(){
+        let mut db=Connection::open_in_memory().unwrap();init(&mut db).unwrap();
+        let run_id="12345678123442348234123456789abc".to_string();
+        let denied=vec![Request::DashboardStatus{},Request::ModelStatus{},Request::RepositoryStatus{},Request::RepositoryLiveStatus{},Request::RealSourceStatus{},Request::PatchStatus{},Request::DashboardStart{run_id:run_id.clone(),generation:0},Request::ModelStart{run_id:run_id.clone(),generation:0},Request::RepositoryLiveStart{run_id:run_id.clone(),generation:0},Request::PatchAction{run_id,approval_sha256:"a".repeat(64),generation:0,action:patch_dashboard::Action::Apply}];
+        for req in denied {assert!(matches!(release11f_reply(&mut db,req),Reply::Rejected{}));}
+        let Reply::Snapshot{snapshot}=release11f_reply(&mut db,Request::DashboardSnapshot{})else{panic!("snapshot")};
+        assert!(snapshot.supervisor.stop_latched&&!snapshot.supervisor.dispatch_allowed);
+        assert!(snapshot.dashboard.is_none()&&snapshot.model.is_none()&&snapshot.repository.is_none()&&snapshot.live.is_none()&&snapshot.real_source.is_none()&&snapshot.patch.is_none());
+        assert!(matches!(release11f_reply(&mut db,Request::IntegrationHistory{}),Reply::IntegrationHistory{runs} if runs.is_empty()));
+        assert_eq!(db.query_row("SELECT count(*) FROM operations",[],|r|r.get::<_,i64>(0)).unwrap(),0);
+        assert_eq!(db.query_row("SELECT count(*) FROM tasks",[],|r|r.get::<_,i64>(0)).unwrap(),0);
+    }
+    #[test] fn phase11f_release_navigation_exact_origin(){
+        for s in ["http://tauri.localhost/","http://tauri.localhost/index.html"] {assert!(release11f_navigation_allowed(&tauri::Url::parse(s).unwrap()));}
+        for s in ["https://tauri.localhost/","http://tauri.localhost.evil.invalid/","http://localhost:1420/","file:///C:/test.html","http://tauri.localhost/other","http://tauri.localhost/?external=1","http://user@tauri.localhost/"] {assert!(!release11f_navigation_allowed(&tauri::Url::parse(s).unwrap()));}
+    }
+    #[test] fn phase11f_release_environment_names(){
+        for name in ["DAKZO_MODEL_RUN","dakzo_patch_ui_run","WebView2_Additional_Browser_Arguments","TAURI_CONFIG"] {assert!(release11f_forbidden_env(std::ffi::OsStr::new(name)));}
+        for name in ["LOCALAPPDATA","SystemRoot","TEMP"] {assert!(!release11f_forbidden_env(std::ffi::OsStr::new(name)));}
     }
 }
