@@ -3,6 +3,8 @@ import {createRoot} from 'react-dom/client';
 import {invoke} from '@tauri-apps/api/core';
 import './style.css';
 import {runStatusPoll} from './status-poll';
+import {connectionHealth} from './command-center';
+import {boundedDevelopmentLogs,developmentControls,developmentPollError} from './development';
 type Task={id:string,state:string,blocker:string|null,version:number};
 type Supervisor={stop_latched:boolean,stop_generation:number,dispatch_allowed:boolean,active_leases:number,unresolved_operations:number,controller_pid:number};
 type LabResult={id:string,state:string,file_count:number|null,evidence_verified:boolean};
@@ -204,7 +206,65 @@ function PatchPanel({view,error,consent,setConsent,act,busy,stopping,connected}:
  </section>
 }
 
+type DevelopmentTask={title:string,files:string[]};
+type DevelopmentPlan={summary:string,tasks:DevelopmentTask[]};
+type TestEvidence={tests:number,passed:number,failed:number,skipped:number,todo:number,cancelled:number,exit_code:number};
+type IsolationEvidence={mechanism:string,wsl_distribution:string,linux_user:string,podman_version:string,rootless:boolean,image_reference:string,image_id:string,image_digest:string,
+ node_version:string,project_staged_in_linux:boolean,project_read_only:boolean,tests_read_only:boolean,writable_tmpfs:boolean,network_disabled:boolean,
+ capabilities_dropped:boolean,no_new_privileges:boolean,environment_sanitized:boolean,memory_limit_bytes:number,cpu_limit_nanos:number,pids_limit:number,
+ container_cleanup_verified:boolean,linux_stage_cleanup_verified:boolean};
+type CompletionEvidence={baseline:TestEvidence,candidate:TestEvidence,baseline_isolation:IsolationEvidence,candidate_isolation:IsolationEvidence,tests_immutable:boolean,source_manifest_verified:boolean,
+ baseline_checkpoint:string,candidate_checkpoint:string,diff_sha256:string,rollback_verified:boolean};
+type DevelopmentView={status:string,phase:string,progress:number,project_path:string|null,run_id:string|null,recovery_of:string|null,
+ workspace_path:string|null,objective:string|null,model:string|null,plan:DevelopmentPlan|null,changed_files:string[],test_attempts:number,
+ logs:string[],report:string|null,error:string|null,baseline_checkpoint:string|null,candidate_checkpoint:string|null,rollback_available:boolean,
+ diff:string|null,evidence:CompletionEvidence|null};
+type DevelopmentPreparation={authorization_token:string,canonical_path:string,test_label:string,expires_unix_ms:number};
+
+function DevelopmentPanel({view,preparation,path,setPath,objective,setObjective,model,setModel,authorized,setAuthorized,busy,error,
+ prepare,createDemo,start,cancel,recover,rollback}:{view:DevelopmentView;preparation:DevelopmentPreparation|null;path:string;setPath:(value:string)=>void;
+ objective:string;setObjective:(value:string)=>void;model:string;setModel:(value:string)=>void;authorized:boolean;setAuthorized:(value:boolean)=>void;
+ busy:boolean;error:string;prepare:()=>void;createDemo:()=>void;start:()=>void;cancel:()=>void;recover:()=>void;rollback:()=>void}){
+ const controls=developmentControls(view.status,authorized,objective);
+ const active=controls.canCancel||view.status==='CANCELLING';
+ return <section id="development" className="development-panel" aria-label="AI development workflow">
+  <div className="sectionhead"><div><p className="eyebrow">AUTHORIZED ISOLATED EXECUTION</p><h2>AI Development</h2><p>Plan and edit through the Rust broker; execute immutable tests only in verified rootless Podman containers inside WSL 2.</p></div><span className={`pill development-state development-${view.status.toLowerCase()}`}>{view.status}</span></div>
+  <div className="development-grid">
+   <label>Project workspace <input aria-label="Project workspace" value={path} disabled={active||busy} onChange={event=>{setPath(event.target.value);setAuthorized(false)}} placeholder="C:\path\to\project"/></label>
+   <label>Local model <input aria-label="Local model" value={model} disabled={active||busy} onChange={event=>setModel(event.target.value)} placeholder="qwen2.5-coder:1.5b"/></label>
+  </div>
+  <div className="development-actions"><button className="secondary" disabled={active||busy||!path.trim()} onClick={prepare}>Inspect project</button><button className="secondary" disabled={active||busy} onClick={createDemo}>Create demo workspace</button></div>
+  {preparation&&<div className="authorization-card"><p><b>Prepared:</b> <span className="mono">{preparation.canonical_path}</span></p><p>Detected verifier: <b>{preparation.test_label}</b> - authorization expires {new Date(preparation.expires_unix_ms).toLocaleTimeString()}</p>
+   <label><input type="checkbox" checked={authorized} disabled={active||busy} onChange={event=>setAuthorized(event.target.checked)}/> I authorize a fresh local copy, local Ollama planning, and test execution only if rootless Podman containment in Ubuntu-24.04 on WSL 2 is independently verified.</label></div>}
+  <label className="objective-label">Owner objective <textarea aria-label="Owner objective" value={objective} disabled={active||busy} onChange={event=>setObjective(event.target.value)} rows={4} maxLength={2000} placeholder="Describe the coding outcome and expected behavior."/></label>
+  <div className="development-actions">
+   <button disabled={!controls.canStart||busy||!preparation} onClick={start}>Start AI workflow</button>
+   <button className="stop-button" disabled={!controls.canCancel||busy} onClick={cancel}>Cancel run</button>
+   <button disabled={!controls.canRecover||busy||!preparation} onClick={recover}>Recover in fresh workspace</button>
+   <button className="secondary" disabled={!view.rollback_available||busy||!view.run_id} onClick={rollback}>Rollback workspace</button>
+  </div>
+  {error&&<p className="error" role="alert">{error}</p>}
+  <div className="development-progress"><div><b>{view.phase}</b><span>{view.progress}%</span></div><progress value={view.progress} max="100">{view.progress}%</progress></div>
+  <div className="metrics development-metrics"><article><small>Run</small><strong>{view.run_id?.slice(0,8)??'Not started'}</strong><small>{view.recovery_of?'Recovery of '+view.recovery_of.slice(0,8):'New isolated run'}</small></article><article><small>Candidate tests</small><strong>{view.test_attempts}</strong><small>Maximum two attempts</small></article><article><small>Changed files</small><strong>{view.changed_files.length}/5</strong><small>Disposable workspace only</small></article></div>
+  {view.plan&&<div className="development-plan"><h3>Automatic plan</h3><p>{view.plan.summary}</p><ol>{view.plan.tasks.map((task,index)=><li key={index}><b>{task.title}</b>{task.files.length>0&&<span className="mono"> · {task.files.join(', ')}</span>}</li>)}</ol></div>}
+  {view.workspace_path&&<p className="small">Disposable workspace: <span className="mono">{view.workspace_path}</span></p>}
+  {view.changed_files.length>0&&<p>Implemented files: <span className="mono">{view.changed_files.join(', ')}</span></p>}
+  <div className="development-log"><h3>Live execution log</h3><pre aria-live="polite">{boundedDevelopmentLogs(view.logs).join('\n')||'No execution events yet.'}</pre></div>
+  {view.report&&<div className="completion-report"><h3>Task completion report</h3><p>{view.report}</p></div>}
+  {view.evidence&&<details><summary>Completion evidence</summary>
+   <p>Immutable tests: baseline {view.evidence.baseline.failed} failed / {view.evidence.baseline.tests}; candidate {view.evidence.candidate.passed} passed / {view.evidence.candidate.tests}; skipped {view.evidence.candidate.skipped}.</p>
+   <p>Isolation: {view.evidence.candidate_isolation.mechanism}; rootless runtime, pinned local image, read-only Linux-staged project, immutable tests, bounded tmpfs, disabled network, dropped capabilities, no-new-privileges, resource limits and cleanup verified for baseline and candidate.</p>
+   <p className="mono small">Image: {view.evidence.candidate_isolation.image_digest}<br/>Node: {view.evidence.candidate_isolation.node_version} · Memory: {Math.round(view.evidence.candidate_isolation.memory_limit_bytes/1024/1024)} MiB · CPU: {view.evidence.candidate_isolation.cpu_limit_nanos/1_000_000_000} · PIDs: {view.evidence.candidate_isolation.pids_limit}</p>
+   <p className="mono small">Baseline: {view.evidence.baseline_checkpoint}<br/>Candidate: {view.evidence.candidate_checkpoint}<br/>Diff SHA-256: {view.evidence.diff_sha256}</p>
+   {view.diff&&<pre className="development-diff">{view.diff}</pre>}
+  </details>}
+  {view.error&&<p className="error" role="alert">{view.error}</p>}
+  <p className="small">The selected source project and Windows drives are never mounted into a container. Execution fails closed unless the exact installed image and rootless WSL 2 runtime are verified before a fixed Node command starts with read-only Linux mounts, no network, no capabilities, no inherited secrets, bounded resources and confirmed cleanup. Checkpoints are local to the run; no remote access or push is performed.</p>
+ </section>
+}
+
 type DashboardSnapshot={supervisor:Supervisor,dashboard_available:boolean,dashboard:Dashboard|null,model:ModelView|null,repository:RepositoryView|null,live:RepositoryLiveView|null,real_source:RealSourceView|null,patch:PatchView|null};
+type ControllerStartup={available:boolean,code:string|null,message:string};
 function App(){
  const [tasks,setTasks]=useState<Task[]>([]),[error,setError]=useState(''),[busy,setBusy]=useState(false),[status,setStatus]=useState<Supervisor|null>(null);
  const [lab,setLab]=useState<LabResult[]>([]),[labError,setLabError]=useState('');
@@ -216,9 +276,15 @@ function App(){
  const [patch,setPatch]=useState<PatchView|null>(null),[patchError,setPatchError]=useState(''),[patchConsent,setPatchConsent]=useState<PatchAction|null>(null);
  const key=useRef(crypto.randomUUID()),pending=useRef(false),stopPending=useRef(false),refreshing=useRef(false),revision=useRef(0),registryRefreshing=useRef(false);
  const [lastStatusAt,setLastStatusAt]=useState<number|null>(null),[statusError,setStatusError]=useState('');
+ const [now,setNow]=useState(()=>Date.now()),[manualRefreshing,setManualRefreshing]=useState(false);
+ const [controllerStartup,setControllerStartup]=useState<ControllerStartup|null>(null);
+ const [development,setDevelopment]=useState<DevelopmentView>({status:'IDLE',phase:'Awaiting project authorization',progress:0,project_path:null,run_id:null,recovery_of:null,workspace_path:null,objective:null,model:null,plan:null,changed_files:[],test_attempts:0,logs:[],report:null,error:null,baseline_checkpoint:null,candidate_checkpoint:null,rollback_available:false,diff:null,evidence:null});
+ const [devPreparation,setDevPreparation]=useState<DevelopmentPreparation|null>(null),[devPath,setDevPath]=useState(''),[devObjective,setDevObjective]=useState(''),[devModel,setDevModel]=useState('qwen2.5-coder:1.5b'),[devAuthorized,setDevAuthorized]=useState(false),[devBusy,setDevBusy]=useState(false),[devError,setDevError]=useState('');
+ const health=connectionHealth({controllerAvailable:!!status,lastSuccessAt:lastStatusAt,controllerError:statusError.length>0,now});
+ const connected=health.current;
  async function refreshDashboard(){
   await runStatusPoll({pending,stopPending,refreshing,revision},()=>invoke<DashboardSnapshot>('dashboard_snapshot'),v=>{
-   setStatus(v.supervisor);setLastStatusAt(Date.now());setStatusError('');
+   const observedAt=Date.now();setStatus(v.supervisor);setLastStatusAt(observedAt);setNow(observedAt);setStatusError('');
    setDash(v.dashboard_available?v.dashboard:null);setDashError(v.dashboard_available?'':'Dashboard lab status unavailable; no confirmed worker state.');
    setModel(v.model);setModelError('');
    setRepository(v.repository);setRepositoryError('');
@@ -242,6 +308,7 @@ function App(){
   const current=()=>rev===revision.current&&!stopPending.current;
   try{
    await refreshDashboard();
+   await refreshDevelopment();
    if(!current())return;
    try{const rows=await invoke<Task[]>('task_list');if(current()){setTasks(rows);setError('')}}
    catch{if(current()){setTasks([]);setError('Request registry unavailable or rejected.')}}
@@ -250,37 +317,83 @@ function App(){
    catch{if(current()){setLab([]);setLabError('Integration history unavailable or rejected.')}}
   }finally{registryRefreshing.current=false}
  }
- useEffect(()=>{void refresh();const timer=window.setInterval(()=>void refreshDashboard(),350);return()=>window.clearInterval(timer)},[]);
+ async function refreshDevelopment(){
+  try{setDevelopment(await invoke<DevelopmentView>('development_status'));setDevError(current=>developmentPollError(current,true))}
+  catch{setDevError(current=>developmentPollError(current,false))}
+ }
+ useEffect(()=>{
+  void invoke<ControllerStartup>('controller_startup_status').then(setControllerStartup).catch(()=>setControllerStartup({available:false,code:'status_unavailable',message:'Controller startup status could not be read.'}));
+  void refresh();
+  const pollTimer=window.setInterval(()=>{void refreshDashboard();void refreshDevelopment()},350);
+  const clockTimer=window.setInterval(()=>setNow(Date.now()),1_000);
+  return()=>{window.clearInterval(pollTimer);window.clearInterval(clockTimer)};
+ },[]);
+ async function prepareDevelopment(selectedPath=devPath){
+  if(devBusy||!selectedPath.trim())return;setDevBusy(true);setDevError('');setDevAuthorized(false);
+  try{const prepared=await invoke<DevelopmentPreparation>('development_prepare',{request:{api_version:1,project_path:selectedPath.trim()}});setDevPreparation(prepared);setDevPath(prepared.canonical_path);await refreshDevelopment()}
+  catch{setDevPreparation(null);setDevError('Project preparation was rejected. Phase 1 accepts a bounded Node project with at least one explicit .test/.spec file; unsupported isolation or empty test suites fail closed.')}
+  finally{setDevBusy(false)}
+ }
+ async function createDevelopmentDemo(){
+  if(devBusy)return;setDevBusy(true);setDevError('');setDevAuthorized(false);setDevPreparation(null);
+  try{const selected=await invoke<string>('development_create_demo');setDevPath(selected);setDevObjective('Repair the failing calculator so answer() returns 42 and all tests pass.');
+   const prepared=await invoke<DevelopmentPreparation>('development_prepare',{request:{api_version:1,project_path:selected}});setDevPreparation(prepared);await refreshDevelopment()}
+  catch{setDevError('The bundled isolated-development demo project could not be created.')}
+  finally{setDevBusy(false)}
+ }
+ async function runDevelopment(recovery:boolean){
+  if(devBusy||!devPreparation||!devAuthorized)return;setDevBusy(true);setDevError('');
+  const request={api_version:1,authorization_token:devPreparation.authorization_token,objective:devObjective,model:devModel};
+  try{setDevelopment(await invoke<DevelopmentView>(recovery?'development_recover':'development_start',{request}));setDevAuthorized(false)}
+  catch{setDevError(recovery?'Recovery was rejected. Prepare and authorize the project again.':'The AI workflow could not start. Verify local Ollama and the selected model, then prepare the project again.');await refreshDevelopment()}
+  finally{setDevBusy(false)}
+ }
+ async function cancelDevelopment(){
+  if(devBusy)return;setDevBusy(true);setDevError('');
+  try{setDevelopment(await invoke<DevelopmentView>('development_cancel'))}catch{setDevError('Cancellation acknowledgement is unavailable. Use Emergency stop and do not assume the worker exited.')}
+  finally{setDevBusy(false)}
+ }
+ async function rollbackDevelopment(){
+  if(devBusy||!development.run_id||!development.rollback_available)return;setDevBusy(true);setDevError('');
+  try{setDevelopment(await invoke<DevelopmentView>('development_rollback',{request:{api_version:1,run_id:development.run_id}}))}
+  catch{setDevError('Rollback was rejected or could not be independently verified. The candidate workspace was retained for review.')}
+  finally{setDevBusy(false)}
+ }
+ async function refreshNow(){
+  if(manualRefreshing||pending.current||stopPending.current)return;
+  setManualRefreshing(true);
+  try{await refresh()}finally{setManualRefreshing(false)}
+ }
  async function submit(){
-  if(pending.current||stopPending.current)return;
+  if(pending.current||stopPending.current||!connected)return;
   pending.current=true;setBusy(true);++revision.current;
   try{await invoke('task_submit',{request:{api_version:1,idempotency_key:key.current}});key.current=crypto.randomUUID();await refresh()}
   catch{setError('Request rejected or outcome uncertain. Retry uses the same request key.')}
   finally{pending.current=false;setBusy(false)}
  }
  async function start(){
-  if(!dash?.can_start||!consent||!status||pending.current||stopPending.current)return;
+  if(!dash?.can_start||!consent||!status||!connected||pending.current||stopPending.current)return;
   pending.current=true;setBusy(true);setConsent(false);setStopNotice('');setStopFailed(false);const rev=++revision.current;
   try{const d=await invoke<Dashboard>('dashboard_start',{request:{api_version:1,run_id:dash.run_id,generation:dash.stop_generation}});if(rev===revision.current){setDash(d);setDashError('')}}
   catch{if(rev===revision.current){setDashError('Start rejected or uncertain. This authorization cannot be retried.');setDash(old=>old?{...old,can_start:false}:old)}}
   finally{pending.current=false;setBusy(false);void refreshDashboard()}
  }
  async function startModel(){
-  if(!model?.can_start||!modelConsent||!status||pending.current||stopPending.current)return;
+  if(!model?.can_start||!modelConsent||!status||!connected||pending.current||stopPending.current)return;
   pending.current=true;setBusy(true);setModelConsent(false);setStopNotice('');setStopFailed(false);const rev=++revision.current;
   try{const v=await invoke<ModelView>('model_start',{request:{api_version:1,run_id:model.run_id,generation:status.stop_generation}});if(rev===revision.current){setModel(v);setModelError('')}}
   catch{if(rev===revision.current){setModelError('Inference start rejected or uncertain. Do not retry this run.');setModel(old=>old?{...old,can_start:false}:old)}}
   finally{pending.current=false;setBusy(false);void refreshDashboard()}
  }
  async function startRepository(){
-  if(!live?.can_start||!liveConsent||!status||pending.current||stopPending.current)return;
+  if(!live?.can_start||!liveConsent||!status||!connected||pending.current||stopPending.current)return;
   pending.current=true;setBusy(true);setLiveConsent(false);setStopNotice('');setStopFailed(false);const rev=++revision.current;
   try{const v=await invoke<RepositoryLiveView>('repository_live_start',{request:{api_version:1,run_id:live.run_id,generation:status.stop_generation}});if(rev===revision.current){setLive(v);setLiveError('')}}
   catch{if(rev===revision.current){setLiveError('Repository start rejected or uncertain. Do not retry this authorization.');setLive(old=>old?{...old,can_start:false}:old)}}
   finally{pending.current=false;setBusy(false);void refreshDashboard()}
  }
  async function runPatch(action:PatchAction){
-  if(!patch?.summary||!status||patchConsent!==action||pending.current||stopPending.current||
+  if(!patch?.summary||!status||!connected||patchConsent!==action||pending.current||stopPending.current||
      !(action==='apply'?patch.can_apply:action==='validate'?patch.can_validate:patch.can_rollback))return;
   pending.current=true;setBusy(true);setPatchConsent(null);setStopNotice('');setStopFailed(false);const rev=++revision.current;
   try{const v=await invoke<PatchView>('patch_action',{request:{api_version:1,run_id:patch.run_id,approval_sha256:patch.summary.approval_sha256,generation:status.stop_generation,action}});
@@ -294,19 +407,20 @@ function App(){
   setDash(old=>old?{...old,can_start:false}:old);setModel(old=>old?{...old,can_start:false}:old);setLive(old=>old?{...old,can_start:false}:old);setPatch(old=>old?{...old,can_apply:false,can_validate:false,can_rollback:false}:old);
   try{setStatus(await invoke<Supervisor>('supervisor_stop'));setLastStatusAt(Date.now());setStatusError('');setError('');setStopNotice('Controller acknowledged stop. Check worker termination or local inference cancellation evidence below.')}
   catch{setStatus(null);setStatusError('Controller stop acknowledgement unavailable.');setStopFailed(true);setStopNotice('Stop confirmation unavailable. Do not assume the worker exited. General dispatch remains prohibited.')}
-  finally{stopPending.current=false;setStopping(false);void refreshDashboard()}
+  finally{stopPending.current=false;setStopping(false);void refreshDashboard();void refreshDevelopment()}
  }
- return <div className="layout"><aside><div className="brand">DAKZO<span>AI COMMAND CENTER</span></div><div className="nav">Overview</div><div className="nav muted">Synthetic tasks</div><footer>v0.1 · dispatch prerequisites</footer></aside><main>
+ return <div className="layout"><aside><div className="brand">DAKZO<span>AI COMMAND CENTER</span></div><a className="nav" href="#overview">Overview</a><a className="nav" href="#development">AI Development</a><a className="nav muted" href="#supervisor">Supervisor</a><a className="nav muted" href="#tasks">Synthetic tasks</a><footer>v0.2 · controlled development</footer></aside><main>
  <div className="safety-bar" aria-label="Emergency stop controls">
-  <div className="safety-info"><div className="safety-heading">Safety controls <span className="safety-label" aria-live="polite">{dash?.stop_confirmed?'UI STOP CONFIRMED':dash?.worker_state==='LIVE_OBSERVED'?'LIVE OBSERVED':dash?.worker_state==='STARTING'?'STARTING':dash?.termination_confirmed?'EXIT CONFIRMED':live?.status==='CANCELLING'?'REPOSITORY CANCELLING':live?.status==='RUNNING'?live.phase.replaceAll('_',' '):live?.status==='CANCELLED'?'REPOSITORY CLIENT REQUEST ENDED':model?.status==='CANCELLING'?'INFERENCE CANCELLING':model?.status==='RUNNING'?(model.phase==='INFERENCE_REQUEST_SENT'?'INFERENCE REQUEST SENT':'INFERENCE RUNNING'):model?.status==='CANCELLED'?'CLIENT REQUEST ENDED':'General dispatch locked'}</span></div>
+  <div className="safety-info"><div className="safety-heading">Safety controls <span className="safety-label" aria-live="polite">{['COPYING','BASELINE_TEST','PLANNING','IMPLEMENTING','TESTING','DIAGNOSING','REPAIRING','VERIFYING','CANCELLING'].includes(development.status)?'AI DEVELOPMENT · '+development.status.replaceAll('_',' '):dash?.stop_confirmed?'UI STOP CONFIRMED':dash?.worker_state==='LIVE_OBSERVED'?'LIVE OBSERVED':dash?.worker_state==='STARTING'?'STARTING':dash?.termination_confirmed?'EXIT CONFIRMED':live?.status==='CANCELLING'?'REPOSITORY CANCELLING':live?.status==='RUNNING'?live.phase.replaceAll('_',' '):live?.status==='CANCELLED'?'REPOSITORY CLIENT REQUEST ENDED':model?.status==='CANCELLING'?'INFERENCE CANCELLING':model?.status==='RUNNING'?(model.phase==='INFERENCE_REQUEST_SENT'?'INFERENCE REQUEST SENT':'INFERENCE RUNNING'):model?.status==='CANCELLED'?'CLIENT REQUEST ENDED':'Preview dispatch locked'}</span></div>
    <div className={stopFailed?'safety-message error':'safety-message'} role={stopFailed?'alert':'status'}>{stopNotice||(dash?.mode==='hold'&&!dash.review_only?'When LIVE OBSERVED appears, click Emergency stop here.':'Available while viewing any dashboard section.')}</div>
   </div>
-  <button type="button" className="stop-button" disabled={stopping} onClick={stop}>{stopping?'Stopping…':'Emergency stop'}</button>
+  <button type="button" className="stop-button" disabled={stopping||controllerStartup?.available===false} onClick={stop}>{stopping?'Stopping…':'Emergency stop'}</button>
  </div>
- <div className="main-scroll"><header><div><p className="eyebrow">DISPATCH PREREQUISITES</p><h1>Command Center</h1></div><span className="pill">General execution locked</span></header>
- <div className="notice">Normal dispatch remains locked. Only an explicitly owner-prepared debug dashboard lab can launch one fixed synthetic worker. An independently owner-prepared Phase 7 session permits only fixed synthetic local inference. An independent Phase 8D2 session permits fixed verified repository analysis only. An independent Phase 8E3 session permits historical review of approved retained committed-source evidence. Phase 9D permits a separately owner-armed single approved disposable edit and fixed validation. No arbitrary commands, GitHub access, live project reads or live project editing.</div>
- <div className="metrics"><article><small>Controller</small><strong>{status?'Connected':'Unavailable'}</strong><small>{status?'PID '+status.controller_pid:''}</small></article><article><small>Recent persisted requests (up to 100)</small><strong>{tasks.length}</strong></article><article><small>General dispatch</small><strong>Locked</strong></article></div>
- <section><div className="sectionhead"><div><h2>Supervisor</h2>{statusError&&<p className="error" role="alert">{statusError}</p>}<p className="small">Last successful status observation: {lastStatusAt===null?'Not yet available':new Date(lastStatusAt).toLocaleTimeString()} · observation only, not a liveness guarantee.</p><p>Main stop latch: {status?(status.stop_latched?'SET':'UNEXPECTED — dispatch prohibited'):'Unconfirmed'} · Generation: {status?.stop_generation??'—'}</p><p>Active leases: {status?.active_leases??'—'} · Unresolved operations: {status?.unresolved_operations??'—'}</p></div></div><p>Use the persistent Emergency stop control at the top of the window. Stop attempts native lab termination, cancels local inference transport, latches the supervisor and quarantines unresolved work. A durable latch alone is not confirmation of worker exit. Resume is not available.</p></section>
+ <div className="main-scroll"><header id="overview"><div><p className="eyebrow">CONTROLLED LOCAL ENGINEERING</p><h1>Command Center</h1></div><div className="header-actions"><span className="pill">Preview locked · Development explicit</span><button type="button" className="secondary refresh-button" disabled={manualRefreshing||busy||stopping} onClick={()=>void refreshNow()}>{manualRefreshing?'Refreshing…':'Refresh data'}</button></div></header>
+ <div className="notice">The locked preview and historical safety labs remain unchanged. AI Development is a separate owner-authorized Rust workflow: local Ollama proposes bounded file bytes, immutable original tests execute only in rootless Podman inside WSL 2, and completion requires source-manifest readback plus local Git evidence. It never invokes the nested Codex runner, mounts a Windows drive, or writes the selected source project.</div>
+ <div className="metrics"><article className={`connection-card connection-${health.state}`}><small>Controller</small><strong aria-live="polite">{health.label}</strong><small>{status?'Last observed PID '+status.controller_pid:'Waiting for a current observation'}</small></article><article><small>AI development</small><strong>{development.status}</strong><small>{development.phase}</small></article><article><small>Locked preview dispatch</small><strong>Locked</strong><small>Existing controls preserved</small></article></div>
+ <DevelopmentPanel view={development} preparation={devPreparation} path={devPath} setPath={setDevPath} objective={devObjective} setObjective={setDevObjective} model={devModel} setModel={setDevModel} authorized={devAuthorized} setAuthorized={setDevAuthorized} busy={devBusy||stopping} error={devError} prepare={()=>void prepareDevelopment()} createDemo={()=>void createDevelopmentDemo()} start={()=>void runDevelopment(false)} cancel={()=>void cancelDevelopment()} recover={()=>void runDevelopment(true)} rollback={()=>void rollbackDevelopment()}/>
+ <section id="supervisor"><div className="sectionhead"><div><h2>Supervisor</h2>{controllerStartup?.available===false&&<p className="error" role="alert">Controller unavailable ({controllerStartup.code??'startup_failed'}): {controllerStartup.message} No execution is permitted.</p>}{statusError&&<p className="error" role="alert">{statusError}</p>}{health.state==='stale'&&<p className="error" role="alert">Controller status is stale. Start and mutation controls are disabled until a current observation succeeds.</p>}<p className="small">Last successful status observation: {lastStatusAt===null?'Not yet available':new Date(lastStatusAt).toLocaleTimeString()} · observation only, not a liveness guarantee.</p><p>Main stop latch: {status?(status.stop_latched?'SET':'UNEXPECTED — dispatch prohibited'):'Unconfirmed'} · Generation: {status?.stop_generation??'—'}</p><p>Active leases: {status?.active_leases??'—'} · Unresolved operations: {status?.unresolved_operations??'—'}</p></div></div><p>Use the persistent Emergency stop control at the top of the window. Stop attempts native lab termination, cancels local inference transport, latches the supervisor and quarantines unresolved work. A durable latch alone is not confirmation of worker exit. Resume is not available.</p></section>
  <section className="dashboard-lab"><div className="sectionhead"><div><h2>Dashboard execution lab · 6E</h2><p>{dash?dash.review_only?'Recovery / evidence review only':'One-shot owner-prepared synthetic execution':'Not enabled in this session. Normal execution remains locked.'}</p></div><span className="pill">{dash?.review_only?'Review only':dash?.can_start?'Awaiting consent':dash?'Authorization closed':'Locked'}</span></div>
  {dashError&&<p className="error" role="alert">{dashError}</p>}
  {dash&&<><p className="mono">Run: {dash.run_id}</p><p>Fixed action: {dash.mode==='count'?'Read-only synthetic file count (3 files)':'Bounded synthetic hold for emergency stop'}</p>
@@ -316,7 +430,7 @@ function App(){
  <p>Verified file count: {dash.file_count??'—'} · Evidence: {dash.evidence_verified?'Verified readback':'Not verified'}</p>
  {dash.evidence_sha256&&<p className="mono">SHA-256: {dash.evidence_sha256}</p>}
  {dash.error&&<p role="alert" className="error">{dash.error}</p>}
- {dash.can_start&&<div className="consent"><label><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> I authorize this one fixed synthetic action only.</label><button disabled={!consent||busy||stopping||!status} onClick={start}>Start synthetic worker</button></div>}
+ {dash.can_start&&<div className="consent"><label><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> I authorize this one fixed synthetic action only.</label><button disabled={!consent||busy||stopping||!connected} onClick={start}>Start synthetic worker</button></div>}
  <p className="small">A live marker is a recent observation, not a guarantee of current liveness. The native host independently limits hold to 20 seconds and count to 5 seconds. Stopped or interrupted tasks remain RECOVERING / UNKNOWN; no automatic retry.</p></>}
  </section>
  <section className="model-lab"><div className="sectionhead"><div><h2>Local AI evaluation · Phase 7</h2><p>{model?model.review_only?'Evidence review only · no network calls authorized':'One-shot synthetic evaluation via local Ollama':'Not enabled in this session. No inference or remote model requests.'}</p></div><span className="pill">{model?.review_only?'Review only':model?.status??'Locked'}</span></div>
@@ -328,7 +442,7 @@ function App(){
  <p className="small">Client deadline: {model.case_budget_seconds} s per question · {model.run_budget_seconds} s overall · 192 output tokens per request.</p>
  <div className="metrics"><article><small>State</small><strong>{model.status}</strong><small>{model.phase.replaceAll('_',' ')}</small></article><article><small>{model.evidence_verified?'Cases passed / total':'Provisional score / total'}</small><strong>{model.passed_cases}/{model.total_cases}</strong><small>Completed: {model.completed_cases} · Current: {model.current_case||'—'}</small></article><article><small>Elapsed</small><strong>{(model.elapsed_ms/1000).toFixed(1)} s</strong><small>Ollama version: {model.server_version??'—'}</small></article></div>
  {model.model_info&&<p>Installed model: {mib(model.model_info.size_bytes)} · {model.model_info.parameters} · {model.model_info.quantization}</p>}
- {model.can_start&&<div className="consent"><label><input type="checkbox" checked={modelConsent} onChange={e=>setModelConsent(e.target.checked)}/> I authorize only this fixed local synthetic inference.</label><button disabled={!modelConsent||busy||stopping||!status} onClick={startModel}>Start local AI evaluation</button></div>}
+ {model.can_start&&<div className="consent"><label><input type="checkbox" checked={modelConsent} onChange={e=>setModelConsent(e.target.checked)}/> I authorize only this fixed local synthetic inference.</label><button disabled={!modelConsent||busy||stopping||!connected} onClick={startModel}>Start local AI evaluation</button></div>}
  {model.status==='RUNNING'&&model.mode==='cancel'&&<p>Click the persistent Emergency stop button when INFERENCE REQUEST SENT appears.</p>}
  {model.error&&<p role="alert" className="error">{model.error}</p>}
  {model.cases.length>0&&!model.evidence_verified&&<p className="small">Provisional model responses — not an accepted or persisted result.</p>}
@@ -350,10 +464,10 @@ function App(){
  </>}
  </section>
  <RepositoryPanel view={repository} error={repositoryError}/>
- <RepositoryLivePanel view={live} error={liveError} consent={liveConsent} setConsent={setLiveConsent} start={startRepository} busy={busy} stopping={stopping} connected={!!status}/>
+ <RepositoryLivePanel view={live} error={liveError} consent={liveConsent} setConsent={setLiveConsent} start={startRepository} busy={busy} stopping={stopping} connected={connected}/>
  <RealSourcePanel view={realSource} error={realSourceError}/>
- <PatchPanel view={patch} error={patchError} consent={patchConsent} setConsent={setPatchConsent} act={runPatch} busy={busy} stopping={stopping} connected={!!status}/>
- <section><div className="sectionhead"><div><h2>Synthetic file count request registry</h2><p>Register a fixed-fixture task request. These requests remain blocked. Showing up to 100 newest requests, ordered by creation time and ID.</p></div><button disabled={!status||busy||stopping} onClick={submit}>{busy?'Working…':'Create request'}</button></div>{error&&<p role="alert" className="error">{error}</p>}<table><thead><tr><th>Task ID</th><th>State</th><th>Reason</th></tr></thead><tbody>{tasks.map(t=><tr key={t.id}><td>{t.id}</td><td>{t.state}</td><td>{t.blocker}</td></tr>)}</tbody></table>{tasks.length===0&&<p className="empty">No requests loaded.</p>}<button className="secondary" disabled={busy||stopping} onClick={refresh}>Refresh</button></section>
+ <PatchPanel view={patch} error={patchError} consent={patchConsent} setConsent={setPatchConsent} act={runPatch} busy={busy} stopping={stopping} connected={connected}/>
+ <section id="tasks"><div className="sectionhead"><div><h2>Synthetic file count request registry</h2><p>Register a fixed-fixture task request. These requests remain blocked. Showing up to 100 newest requests, ordered by creation time and ID.</p></div><button disabled={!connected||busy||stopping} onClick={submit}>{busy?'Working…':'Create request'}</button></div>{error&&<p role="alert" className="error">{error}</p>}<table><thead><tr><th>Task ID</th><th>State</th><th>Reason</th></tr></thead><tbody>{tasks.map(t=><tr key={t.id}><td>{t.id}</td><td>{t.state}</td><td>{t.blocker}</td></tr>)}</tbody></table>{tasks.length===0&&<p className="empty">No requests loaded.</p>}<button className="secondary" disabled={busy||stopping} onClick={()=>void refreshNow()}>Refresh</button></section>
  <section><h2>Synthetic integration history</h2><p>Read-only evidence from the separate owner-run test database. These are not normal queued requests.</p>{labError&&<p className="error" role="alert">{labError}</p>}<table><thead><tr><th>Test task ID</th><th>State</th><th>File count</th><th>Evidence</th></tr></thead><tbody>{lab.map(r=><tr key={r.id}><td>{r.id}</td><td>{r.state}</td><td>{r.file_count??'—'}</td><td>{r.evidence_verified?'Verified readback':'Not verified'}</td></tr>)}</tbody></table>{lab.length===0&&!labError&&<p className="empty">No integration results yet.</p>}</section></div></main></div>
 }
 createRoot(document.getElementById('root')!).render(<App/>);

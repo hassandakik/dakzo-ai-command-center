@@ -5,6 +5,7 @@ edition = "2021"
 default-run = "dakzo-foundation"
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
+cc = "1"
 [dependencies]
 tauri = { version = "2", features = [] }
 serde = { version = "1", features = ["derive"] }

@@ -535,6 +535,7 @@ dependencies = [
 name = "dakzo-foundation"
 version = "0.1.0"
 dependencies = [
+ "cc",
  "rusqlite",
  "serde",
  "serde_json",

@@ -121,13 +121,12 @@ pub(super) struct SharedPlan {
 // All Git calls here are local read-only object inspection. No remote lookup,
 // credential access, hook execution or external diff/text conversion.
 fn git_bytes(repo: &Path, args: &[&str]) -> Result<Vec<u8>, &'static str> {
-    if std::env::vars_os().any(|(k,_)| k.to_string_lossy().to_ascii_uppercase().starts_with("GIT_")) {
-        return Err("inherited Git override rejected");
-    }
     plain_dir(repo)?;
-    let output = Command::new("git").current_dir(repo).env("GIT_CONFIG_NOSYSTEM", "1")
-        .env("GIT_TERMINAL_PROMPT", "0").env("GIT_NO_LAZY_FETCH", "1")
-        .args(["--no-replace-objects", "-c", "core.fsmonitor=false", "-c", "core.autocrlf=false"])
+    let mut command=Command::new("git");command.current_dir(repo).env_clear();
+    for key in ["PATH","Path","PATHEXT","SystemRoot","WINDIR"]{if let Some(value)=std::env::var_os(key){command.env(key,value);}}
+    let output = command.env("GIT_CONFIG_NOSYSTEM", "1").env("GIT_CONFIG_GLOBAL",if cfg!(windows){"NUL"}else{"/dev/null"})
+        .env("GIT_TERMINAL_PROMPT", "0").env("GIT_NO_LAZY_FETCH", "1").env("GIT_PAGER","cat")
+        .args(["--no-replace-objects", "-c", "core.fsmonitor=false", "-c", "core.autocrlf=false", "-c", "core.longpaths=true"])
         .args(args).output().map_err(|_| "Git verification unavailable")?;
     if !output.status.success() || output.stdout.len() > MAX_RESPONSE { return Err("Git verification failed"); }
     Ok(output.stdout)

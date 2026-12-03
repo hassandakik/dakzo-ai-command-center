@@ -52,11 +52,12 @@ fn one_pass(o:&Observation)->bool{o.exit_code==0&&line(o,"running 1 test")&&o.st
 // or by the existing 10D local package adapter. No caller-controlled command.
 pub(super) fn git(repo:&Path,args:&[&str])->R<Vec<u8>>{
     plain(repo,true)?;
-    check(!std::env::vars_os().any(|(k,_)|k.to_string_lossy().to_ascii_uppercase().starts_with("GIT_")))?;
     check(matches!(args.first().copied(),Some("init"|"add"|"commit"|"checkout"|"rev-parse"|"status"|"remote"|"show"|"diff-tree"|"ls-tree")))?;
     // The disabled hook directory must not exist. No global/system Git config.
     let hooks=repo.join(".git/dakzo-disabled-hooks"); check(matches!(fs::symlink_metadata(&hooks),Err(e) if e.kind()==io::ErrorKind::NotFound))?;
-    let mut cmd=Command::new("git"); cmd.current_dir(repo).env("GIT_CONFIG_NOSYSTEM","1")
+    let mut cmd=Command::new("git");cmd.current_dir(repo).env_clear();
+    for key in ["PATH","Path","PATHEXT","SystemRoot","WINDIR"]{if let Some(value)=std::env::var_os(key){cmd.env(key,value);}}
+    cmd.env("GIT_CONFIG_NOSYSTEM","1")
         .env("GIT_CONFIG_GLOBAL",if cfg!(windows){"NUL"}else{"/dev/null"})
         .env("GIT_NO_LAZY_FETCH","1").env("GIT_TERMINAL_PROMPT","0")
         .args(["--no-replace-objects","-c","core.autocrlf=false","-c","core.eol=lf","-c","core.longpaths=true","-c","core.fsmonitor=false","-c","commit.gpgsign=false","-c","user.name=DAKZO fixture","-c","user.email=fixture@invalid.local","-c"])

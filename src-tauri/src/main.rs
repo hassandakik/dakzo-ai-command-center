@@ -83,61 +83,67 @@ mod repository_review;
 mod repository_live;
 mod real_source_review;
 mod patch_dashboard;
+mod development;
 #[cfg(any(test,all(windows,debug_assertions)))]
 #[cfg_attr(not(test),allow(dead_code,unused_imports))]
 mod repository_lab;
-use controller::{Client, Request, Reply};
+use controller::{Client, Request, Reply, StartupFailure, StartupStatus};
 use std::sync::Mutex;
 
-struct Controller(Mutex<Client>);
+struct Controller { client:Mutex<Option<Client>>, startup:StartupStatus }
+impl Controller {
+    fn call(&self,request:Request)->Result<Reply,Error>{
+        let mut client=self.client.lock().map_err(|_|error())?;
+        client.as_mut().ok_or_else(controller_error)?.call(request).map_err(|_|controller_error())
+    }
+}
 #[derive(Deserialize)] #[serde(deny_unknown_fields)]
 struct SubmitRequest { api_version: u32, idempotency_key: String }
 #[derive(Serialize)] struct Error { code: &'static str }
 fn error() -> Error { Error{code:"PREVIEW_REQUEST_REJECTED"} }
+fn controller_error() -> Error { Error{code:"CONTROLLER_UNAVAILABLE"} }
+
+#[tauri::command]
+fn controller_startup_status(state:tauri::State<'_,Controller>)->StartupStatus {state.startup.clone()}
 
 #[tauri::command]
 fn dashboard_snapshot(state: tauri::State<'_,Controller>) -> Result<controller::Snapshot,Error> {
-    let mut client=state.0.lock().map_err(|_|error())?;
-    match client.call(Request::DashboardSnapshot{}).map_err(|_|error())? {
+    match state.call(Request::DashboardSnapshot{})? {
         Reply::Snapshot{snapshot}=>Ok(snapshot), _=>Err(error())
     }
 }
 
 #[tauri::command]
 fn task_list(state: tauri::State<'_,Controller>) -> Result<Vec<Task>,Error> {
-    let mut client=state.0.lock().map_err(|_|error())?;
-    match client.call(Request::List{}).map_err(|_|error())? {
+    match state.call(Request::List{})? {
         Reply::Tasks{tasks}=>Ok(tasks), _=>Err(error())
     }
 }
 #[tauri::command]
 fn task_submit(state: tauri::State<'_,Controller>, request: SubmitRequest) -> Result<String,Error> {
     if request.api_version!=1 {return Err(error())}
-    let mut client=state.0.lock().map_err(|_|error())?;
-    match client.call(Request::Submit{key:request.idempotency_key}).map_err(|_|error())? {
+    match state.call(Request::Submit{key:request.idempotency_key})? {
         Reply::Submitted{id}=>Ok(id), _=>Err(error())
     }
 }
 
 #[tauri::command]
 fn supervisor_status(state: tauri::State<'_,Controller>) -> Result<supervisor::Status,Error> {
-    let mut client=state.0.lock().map_err(|_|error())?;
-    match client.call(Request::Status{}).map_err(|_|error())? {
+    match state.call(Request::Status{})? {
         Reply::Supervisor{status}=>Ok(status), _=>Err(error())
     }
 }
 #[tauri::command]
-fn supervisor_stop(state: tauri::State<'_,Controller>) -> Result<supervisor::Status,Error> {
-    let mut client=state.0.lock().map_err(|_|error())?;
-    match client.call(Request::Stop{}).map_err(|_|error())? {
+fn supervisor_stop(state: tauri::State<'_,Controller>,development:tauri::State<'_,development::DevelopmentController>) -> Result<supervisor::Status,Error> {
+    let _=development.cancel();
+    match state.call(Request::Stop{})? {
         Reply::Supervisor{status}=>Ok(status), _=>Err(error())
     }
 }
 
 #[tauri::command]
 fn integration_history(state: tauri::State<'_,Controller>) -> Result<Vec<integration::LabResult>,Error> {
-    let mut client=state.0.lock().map_err(|_|error())?;
-    match client.call(Request::IntegrationHistory{}).map_err(|_|error())? {
+    match state.call(Request::IntegrationHistory{})? {
         Reply::IntegrationHistory{runs}=>Ok(runs), _=>Err(error())
     }
 }
@@ -145,16 +151,14 @@ fn integration_history(state: tauri::State<'_,Controller>) -> Result<Vec<integra
 struct DashboardRequest{api_version:u32,run_id:String,generation:i64}
 #[tauri::command]
 fn dashboard_status(state:tauri::State<'_,Controller>)->Result<Option<dashboard::View>,Error>{
-    let mut client=state.0.lock().map_err(|_|error())?;
-    match client.call(Request::DashboardStatus{}).map_err(|_|error())?{
+    match state.call(Request::DashboardStatus{})?{
         Reply::Dashboard{view}=>Ok(view),_=>Err(error())
     }
 }
 #[tauri::command]
 fn dashboard_start(state:tauri::State<'_,Controller>,request:DashboardRequest)->Result<dashboard::View,Error>{
     if request.api_version!=1{return Err(error())}
-    let mut client=state.0.lock().map_err(|_|error())?;
-    match client.call(Request::DashboardStart{run_id:request.run_id,generation:request.generation}).map_err(|_|error())?{
+    match state.call(Request::DashboardStart{run_id:request.run_id,generation:request.generation})?{
         Reply::Dashboard{view:Some(view)}=>Ok(view),_=>Err(error())
     }
 }
@@ -162,45 +166,39 @@ fn dashboard_start(state:tauri::State<'_,Controller>,request:DashboardRequest)->
 struct ModelRequest{api_version:u32,run_id:String,generation:i64}
 #[tauri::command]
 fn model_status(state:tauri::State<'_,Controller>)->Result<Option<model_lab::View>,Error>{
-    let mut client=state.0.lock().map_err(|_|error())?;
-    match client.call(Request::ModelStatus{}).map_err(|_|error())?{
+    match state.call(Request::ModelStatus{})?{
         Reply::Model{view}=>Ok(view),_=>Err(error())
     }
 }
 #[tauri::command]
 fn model_start(state:tauri::State<'_,Controller>,request:ModelRequest)->Result<model_lab::View,Error>{
     if request.api_version!=1{return Err(error())}
-    let mut client=state.0.lock().map_err(|_|error())?;
-    match client.call(Request::ModelStart{run_id:request.run_id,generation:request.generation}).map_err(|_|error())?{
+    match state.call(Request::ModelStart{run_id:request.run_id,generation:request.generation})?{
         Reply::Model{view:Some(view)}=>Ok(view),_=>Err(error())
     }
 }
 #[tauri::command]
 fn repository_status(state:tauri::State<'_,Controller>)->Result<Option<repository_review::View>,Error>{
-    let mut client=state.0.lock().map_err(|_|error())?;
-    match client.call(Request::RepositoryStatus{}).map_err(|_|error())?{
+    match state.call(Request::RepositoryStatus{})?{
         Reply::Repository{view}=>Ok(view),_=>Err(error())
     }
 }
 #[tauri::command]
 fn repository_live_status(state:tauri::State<'_,Controller>)->Result<Option<repository_live::View>,Error>{
-    let mut client=state.0.lock().map_err(|_|error())?;
-    match client.call(Request::RepositoryLiveStatus{}).map_err(|_|error())?{
+    match state.call(Request::RepositoryLiveStatus{})?{
         Reply::RepositoryLive{view}=>Ok(view),_=>Err(error())
     }
 }
 #[tauri::command]
 fn repository_live_start(state:tauri::State<'_,Controller>,request:ModelRequest)->Result<repository_live::View,Error>{
     if request.api_version!=1{return Err(error())}
-    let mut client=state.0.lock().map_err(|_|error())?;
-    match client.call(Request::RepositoryLiveStart{run_id:request.run_id,generation:request.generation}).map_err(|_|error())?{
+    match state.call(Request::RepositoryLiveStart{run_id:request.run_id,generation:request.generation})?{
         Reply::RepositoryLive{view:Some(view)}=>Ok(view),_=>Err(error())
     }
 }
 #[tauri::command]
 fn real_source_status(state:tauri::State<'_,Controller>)->Result<Option<real_source_review::View>,Error>{
-    let mut client=state.0.lock().map_err(|_|error())?;
-    match client.call(Request::RealSourceStatus{}).map_err(|_|error())?{
+    match state.call(Request::RealSourceStatus{})?{
         Reply::RealSource{view}=>Ok(view),_=>Err(error())
     }
 }
@@ -208,20 +206,41 @@ fn real_source_status(state:tauri::State<'_,Controller>)->Result<Option<real_sou
 struct PatchRequest{api_version:u32,run_id:String,approval_sha256:String,generation:i64,action:patch_dashboard::Action}
 #[tauri::command]
 fn patch_status(state:tauri::State<'_,Controller>)->Result<Option<patch_dashboard::View>,Error>{
-    let mut client=state.0.lock().map_err(|_|error())?;
-    match client.call(Request::PatchStatus{}).map_err(|_|error())?{
+    match state.call(Request::PatchStatus{})?{
         Reply::Patch{view}=>Ok(view),_=>Err(error())
     }
 }
 #[tauri::command]
 fn patch_action(state:tauri::State<'_,Controller>,request:PatchRequest)->Result<patch_dashboard::View,Error>{
     if request.api_version!=1{return Err(error())}
-    let mut client=state.0.lock().map_err(|_|error())?;
-    match client.call(Request::PatchAction{run_id:request.run_id,approval_sha256:request.approval_sha256,
-        generation:request.generation,action:request.action}).map_err(|_|error())?{
+    match state.call(Request::PatchAction{run_id:request.run_id,approval_sha256:request.approval_sha256,
+        generation:request.generation,action:request.action})?{
         Reply::Patch{view:Some(view)}=>Ok(view),_=>Err(error())
     }
 }
+#[derive(Deserialize)] #[serde(deny_unknown_fields)]
+struct DevelopmentPrepareRequest{api_version:u32,project_path:String}
+#[tauri::command]
+fn development_prepare(state:tauri::State<'_,development::DevelopmentController>,request:DevelopmentPrepareRequest)->Result<development::Preparation,development::DevelopmentError>{
+    if request.api_version!=1{return Err(development::DevelopmentError{code:"DEVELOPMENT_REQUEST_REJECTED"})}
+    state.prepare(request.project_path)
+}
+#[tauri::command]
+fn development_status(state:tauri::State<'_,development::DevelopmentController>)->development::DevelopmentView{state.status()}
+#[tauri::command]
+fn development_start(state:tauri::State<'_,development::DevelopmentController>,request:development::StartRequest)->Result<development::DevelopmentView,development::DevelopmentError>{state.start(request)}
+#[tauri::command]
+fn development_recover(state:tauri::State<'_,development::DevelopmentController>,request:development::StartRequest)->Result<development::DevelopmentView,development::DevelopmentError>{state.recover(request)}
+#[tauri::command]
+fn development_cancel(state:tauri::State<'_,development::DevelopmentController>)->development::DevelopmentView{state.cancel()}
+#[derive(Deserialize)] #[serde(deny_unknown_fields)]
+struct DevelopmentRollbackRequest{api_version:u32,run_id:String}
+#[tauri::command]
+fn development_rollback(state:tauri::State<'_,development::DevelopmentController>,request:DevelopmentRollbackRequest)->Result<development::DevelopmentView,development::DevelopmentError>{
+    if request.api_version!=1{return Err(development::DevelopmentError{code:"DEVELOPMENT_REQUEST_REJECTED"})}state.rollback(request.run_id)
+}
+#[tauri::command]
+fn development_create_demo(state:tauri::State<'_,development::DevelopmentController>)->Result<String,development::DevelopmentError>{state.create_demo()}
 fn main() {
     let args:Vec<_>=std::env::args_os().collect();
     if args.get(1).map(|a|a=="--synthetic-controller")==Some(true) {
@@ -229,13 +248,41 @@ fn main() {
         let result=controller::serve(std::path::Path::new(&args[2]));
         std::process::exit(if result.is_ok(){0}else{1});
     }
+    let mut context=tauri::generate_context!();
+    #[cfg(debug_assertions)] {
+        // Debug controller state, locks, journals and the WebView profile all
+        // live outside the installed application's directory.
+        context.config_mut().app.app_directories_override=Some(
+            tauri::utils::config::AppDirectoriesOverride::Root(
+                std::path::PathBuf::from(format!("./{}",controller::APP_DATA_DIR))));
+    }
     tauri::Builder::default().setup(|app| {
-        let dir=app.path().app_local_data_dir()?;
-        std::fs::create_dir_all(&dir)?;
-        let client=Client::start(&dir.join("synthetic-preview.sqlite"))?;
-        app.manage(Controller(Mutex::new(client))); Ok(())
-    }).invoke_handler(tauri::generate_handler![dashboard_snapshot,task_list,task_submit,supervisor_status,supervisor_stop,integration_history,dashboard_status,dashboard_start,model_status,model_start,repository_status,repository_live_status,repository_live_start,real_source_status,patch_status,patch_action])
-      .run(tauri::generate_context!()).expect("Preview startup failed");
+        let started=(||->Result<Client,StartupFailure>{
+            let dir=app.path().app_local_data_dir().map_err(|_|StartupFailure::DataDirectoryUnavailable)?;
+            std::fs::create_dir_all(&dir).map_err(|_|StartupFailure::DataDirectoryUnavailable)?;
+            Client::start(&dir.join("synthetic-preview.sqlite"))
+        })();
+        let (client,startup)=match started{
+            Ok(client)=>(Some(client),StartupStatus::ready()),
+            Err(code)=>{
+                eprintln!("DAKZO controller startup failed [{code:?}]: {}",code.message());
+                if let Some(window)=app.get_webview_window("main"){
+                    let _=window.set_title(&format!("DAKZO | Controller unavailable ({code:?})"));
+                }
+                (None,StartupStatus::failed(code))
+            },
+        };
+        #[cfg(debug_assertions)] {
+            if let Ok(dir)=app.path().app_local_data_dir(){
+                let value=startup.code.map(|code|format!("unavailable:{code:?}\n")).unwrap_or_else(||"ready\n".to_owned());
+                let _=std::fs::write(dir.join("startup-status.txt"),value);
+            }
+        }
+        let development_dir=app.path().app_local_data_dir().map(|path|path.join("development-runs")).unwrap_or_default();
+        app.manage(Controller{client:Mutex::new(client),startup});
+        app.manage(development::DevelopmentController::new(development_dir)); Ok(())
+    }).invoke_handler(tauri::generate_handler![controller_startup_status,dashboard_snapshot,task_list,task_submit,supervisor_status,supervisor_stop,integration_history,dashboard_status,dashboard_start,model_status,model_start,repository_status,repository_live_status,repository_live_start,real_source_status,patch_status,patch_action,development_prepare,development_status,development_start,development_recover,development_cancel,development_rollback,development_create_demo])
+      .run(context).expect("Preview startup failed");
 }
 #[cfg(test)] mod tests {
     use super::*;
