@@ -3,6 +3,7 @@ mod workspace;
 mod isolation;
 mod checkpoint;
 mod intelligence;
+mod sequential;
 pub(crate) use provider::InstalledModel;
 
 use serde::{Deserialize,Serialize};
