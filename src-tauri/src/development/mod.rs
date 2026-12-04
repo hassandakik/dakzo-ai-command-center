@@ -30,12 +30,12 @@ pub(crate) struct DevelopmentView{
     pub plan:Option<provider::PlanResponse>,pub changed_files:Vec<String>,pub test_attempts:u8,pub logs:Vec<String>,
     pub report:Option<String>,pub error:Option<String>,pub baseline_checkpoint:Option<String>,pub candidate_checkpoint:Option<String>,
     pub rollback_available:bool,pub diff:Option<String>,pub evidence:Option<CompletionEvidence>,pub repository:Option<intelligence::RepositorySummary>,
-    pub context:Option<intelligence::ContextSelection>
+    pub context:Option<intelligence::ContextSelection>,pub current_task:Option<String>,pub task_index:usize,pub task_total:usize
 }
 impl Default for DevelopmentView{
     fn default()->Self{Self{status:"IDLE".into(),phase:"Awaiting project authorization".into(),progress:0,project_path:None,
         run_id:None,recovery_of:None,workspace_path:None,objective:None,model:None,plan:None,changed_files:Vec::new(),
-        test_attempts:0,logs:Vec::new(),report:None,error:None,baseline_checkpoint:None,candidate_checkpoint:None,rollback_available:false,diff:None,evidence:None,repository:None,context:None}}
+        test_attempts:0,logs:Vec::new(),report:None,error:None,baseline_checkpoint:None,candidate_checkpoint:None,rollback_available:false,diff:None,evidence:None,repository:None,context:None,current_task:None,task_index:0,task_total:0}}
 }
 
 #[derive(Debug,Clone,Serialize)]
@@ -112,7 +112,7 @@ impl DevelopmentController{
         let starting=DevelopmentView{status:"COPYING".into(),phase:"Creating disposable workspace".into(),progress:5,project_path:Some(auth.canonical_path.clone()),
             run_id:Some(run_id.clone()),recovery_of:recovery_of.clone(),workspace_path:Some(work.to_string_lossy().into_owned()),objective:Some(request.objective.clone()),
             model:Some(request.model.clone()),plan:None,changed_files:Vec::new(),test_attempts:0,logs:vec![if recovery{"Recovery authorized; creating a fresh isolated workspace.".into()}else{"Execution authorized; creating an isolated workspace.".into()}],report:None,error:None,
-            baseline_checkpoint:None,candidate_checkpoint:None,rollback_available:false,diff:None,evidence:None,repository:Some(auth.repository.clone()),context:None};
+            baseline_checkpoint:None,candidate_checkpoint:None,rollback_available:false,diff:None,evidence:None,repository:Some(auth.repository.clone()),context:None,current_task:None,task_index:0,task_total:0};
         let run_root=self.base_dir.join(&run_id);fs::create_dir_all(&run_root).map_err(|_|DevelopmentError::new("DEVELOPMENT_STORAGE_UNAVAILABLE"))?;
         let active=ActiveRun{schema:1,run_id:run_id.clone(),project_path:auth.canonical_path.clone(),workspace_path:work.to_string_lossy().into_owned(),objective:request.objective.clone(),model:request.model.clone(),recovery_of:recovery_of.clone()};
         let active_bytes=serde_json::to_vec_pretty(&active).map_err(|_|DevelopmentError::new("STATE_PERSIST_FAILED"))?;
@@ -240,9 +240,9 @@ fn failed_workspace<F:FnMut(&DevelopmentView)>(view:&mut DevelopmentView,error:&
     failed(view,error.code(),on_update)
 }
 fn test_excerpt(output:&str)->String{let chars:Vec<char>=output.chars().collect();chars[chars.len().saturating_sub(4_000)..].iter().collect()}
-fn compact(value:&str,max:usize)->String{value.chars().take(max).collect()}
-fn prompt_excerpt(output:&str)->String{let chars:Vec<char>=output.chars().collect();chars[chars.len().saturating_sub(800)..].iter().collect()}
-fn compact_plan(plan:&provider::PlanResponse)->String{
+#[cfg(test)]fn compact(value:&str,max:usize)->String{value.chars().take(max).collect()}
+#[cfg(test)]fn prompt_excerpt(output:&str)->String{let chars:Vec<char>=output.chars().collect();chars[chars.len().saturating_sub(800)..].iter().collect()}
+#[cfg(test)]fn compact_plan(plan:&provider::PlanResponse)->String{
     let mut value=compact(&plan.summary,600);
     for task in &plan.tasks{let line=format!("\n- {} [{}]",compact(&task.title,80),task.files.iter().take(3).map(|path|compact(path,80)).collect::<Vec<_>>().join(", "));if value.len()+line.len()>1_200{break}value.push_str(&line)}
     value
@@ -275,13 +275,19 @@ where P:FnMut(&str,&str)->Result<provider::Generation,&'static str>,V:FnMut(&pro
     Ok(edits)
 }
 
+fn actual_changed_files(work:&Path,tasks:&[sequential::ExecutionTask],baseline:&std::collections::HashMap<String,Vec<u8>>)->Result<Vec<String>,&'static str>{
+    let mut changed=Vec::new();
+    for task in tasks{let current=fs::read(work.join(&task.target)).map_err(|_|"WORKSPACE_READ_FAILED")?;if baseline.get(&task.target).is_none_or(|before|*before!=current){changed.push(task.target.clone())}}
+    Ok(changed)
+}
+
 fn run_workflow<P,V,U>(source:&Path,runs:&Path,objective:&str,model:&str,test:workspace::TestSpec,source_manifest_sha256:&str,run_id:String,recovery_of:Option<String>,cancel:Arc<AtomicBool>,mut provider_call:P,mut verify:V,mut on_update:U)->DevelopmentView
 where P:FnMut(&str,&str)->Result<provider::Generation,&'static str>,V:FnMut(&Path,&Path,&workspace::TestSpec,&Path,&Arc<AtomicBool>,Duration,u8)->Result<workspace::TestResult,workspace::WorkspaceError>,U:FnMut(&DevelopmentView){
     let run_root=runs.join(&run_id);let work=run_root.join("workspace");
     let mut view=DevelopmentView{status:"COPYING".into(),phase:"Creating disposable workspace".into(),progress:5,
         project_path:Some(source.to_string_lossy().into_owned()),run_id:Some(run_id.clone()),recovery_of,workspace_path:Some(work.to_string_lossy().into_owned()),
         objective:Some(objective.into()),model:Some(model.into()),plan:None,changed_files:Vec::new(),test_attempts:0,logs:Vec::new(),report:None,error:None,
-        baseline_checkpoint:None,candidate_checkpoint:None,rollback_available:false,diff:None,evidence:None,repository:None,context:None};
+        baseline_checkpoint:None,candidate_checkpoint:None,rollback_available:false,diff:None,evidence:None,repository:None,context:None,current_task:None,task_index:0,task_total:0};
     on_update(&view);
     if cancelled(&mut view,&cancel,&mut on_update){return view}
     if objective.trim().len()<3||objective.len()>2_000{return failed(&mut view,"OBJECTIVE_REJECTED",&mut on_update)}
@@ -304,72 +310,101 @@ where P:FnMut(&str,&str)->Result<provider::Generation,&'static str>,V:FnMut(&Pat
     if baseline.passed||baseline.evidence.failed==0{return failed(&mut view,"BASELINE_NOT_RED",&mut on_update)}
     log(&mut view,format!("Independent baseline verified red: {} test(s), {} expected failure(s), no skips/todos.",baseline.evidence.tests,baseline.evidence.failed),&mut on_update);
     log(&mut view,test_excerpt(&baseline.output),&mut on_update);
-    let planning_budget=prompt_context_budget(model,objective.len()+test.label.len());
+    let protected=test.files.iter().map(|file|file.path.to_ascii_lowercase()).collect::<std::collections::HashSet<_>>();
+    let eligible_paths=sequential::eligible_source_paths(&repository,&protected);if eligible_paths.is_empty(){return failed(&mut view,"PLAN_NO_ELIGIBLE_SOURCE_PATHS",&mut on_update)}
+    let immutable_tests=test.files.iter().map(|file|file.path.clone()).collect::<Vec<_>>();let read_only_references=sequential::read_only_reference_paths(&repository,&protected);
+    let eligible_json=match serde_json::to_string(&eligible_paths){Ok(value)=>value,Err(_)=>return failed(&mut view,"PLAN_ALLOWLIST_SERIALIZATION_FAILED",&mut on_update)};
+    let tests_json=match serde_json::to_string(&immutable_tests){Ok(value)=>value,Err(_)=>return failed(&mut view,"PLAN_ALLOWLIST_SERIALIZATION_FAILED",&mut on_update)};
+    let references_json=match serde_json::to_string(&read_only_references){Ok(value)=>value,Err(_)=>return failed(&mut view,"PLAN_ALLOWLIST_SERIALIZATION_FAILED",&mut on_update)};
+    let planning_constraints=format!("ELIGIBLE EDITABLE SOURCE PATHS (JSON)\n{eligible_json}\nIMMUTABLE TEST PATHS (JSON; NEVER TARGET)\n{tests_json}\nREAD-ONLY REFERENCE PATHS (JSON; NEVER TARGET)\n{references_json}");
+    let planning_budget=prompt_context_budget(model,objective.len()+test.label.len()+planning_constraints.len()+512);
     let planning_selection=intelligence::select_context(&repository,objective,&[],model,planning_budget);view.context=Some(planning_selection.clone());on_update(&view);
     let context=match intelligence::render_context(&work,&repository,&planning_selection){Ok(v)=>v,Err(e)=>return failed(&mut view,e.code(),&mut on_update)};
     publish(&mut view,"PLANNING","AI is creating a task plan",30,&mut on_update);
-    let plan_prompt=format!("OBJECTIVE\n{objective}\nTEST\n{}\nCONTEXT\n{context}",test.label);
+    let plan_prompt=format!("OBJECTIVE\n{objective}\nTEST\n{}\n{planning_constraints}\nCONTEXT (READ-ONLY)\n{context}",test.label);
     let plan_generation=match provider_call("plan",&plan_prompt){Ok(v)=>v,Err(e)=>{if cancelled(&mut view,&cancel,&mut on_update){return view}return failed(&mut view,provider_failure("plan",e),&mut on_update)}};
     log_inference(&mut view,"planning",&plan_generation,&mut on_update);if plan_generation.truncated{return failed(&mut view,"PLANNING_GENERATION_TRUNCATED",&mut on_update)}
-    let plan=match provider::parse_plan(&plan_generation.response){Ok(v)=>v,Err(_)=>return failed(&mut view,"PLAN_RESPONSE_REJECTED",&mut on_update)};
-    log(&mut view,format!("Plan accepted with {} task(s): {}",plan.tasks.len(),plan.summary),&mut on_update);view.plan=Some(plan.clone());on_update(&view);
+    let validate_plan=|response:&str|->Result<(provider::PlanResponse,Vec<sequential::ExecutionTask>),&'static str>{
+        let plan=provider::parse_plan(response).map_err(|error|error.code())?;let tasks=sequential::execution_tasks(&plan,&repository,&protected)?;Ok((plan,tasks))
+    };
+    let (plan,tasks)=match validate_plan(&plan_generation.response){Ok(value)=>value,Err(reason)=>{
+        log(&mut view,format!("Plan validation rejected the complete response: {reason}. Requesting one bounded automatic correction."),&mut on_update);
+        let correction_prompt=format!("{plan_prompt}\n\nPLAN CORRECTION\nThe previous complete plan was rejected for exactly this reason: {reason}.\nEligible editable source paths: {eligible_json}\nReturn a complete replacement plan. Preserve all required implementation work, target only eligible paths, use each path once, use non-empty tasks, and make every dependency name an earlier task id. Never target immutable tests or read-only references. Output only the required JSON.");
+        let corrected=match provider_call("plan",&correction_prompt){Ok(value)=>value,Err(error)=>{if cancelled(&mut view,&cancel,&mut on_update){return view}return failed(&mut view,provider_failure("plan",error),&mut on_update)}};
+        log_inference(&mut view,"planning correction",&corrected,&mut on_update);if corrected.truncated{return failed(&mut view,"PLANNING_CORRECTION_TRUNCATED",&mut on_update)}
+        match validate_plan(&corrected.response){Ok(value)=>value,Err(code)=>{log(&mut view,format!("Corrected complete plan was rejected: {code}. No implementation was authorized."),&mut on_update);return failed(&mut view,code,&mut on_update)}}
+    }};
+    log(&mut view,format!("Plan accepted with {} task(s) after complete validation: {}",plan.tasks.len(),plan.summary),&mut on_update);view.plan=Some(plan.clone());on_update(&view);
     if cancelled(&mut view,&cancel,&mut on_update){return view}
-    let plan_files=plan.tasks.iter().flat_map(|task|task.files.iter().cloned()).collect::<Vec<_>>();
-    let plan_text=compact_plan(&plan);let baseline_text=prompt_excerpt(&baseline.output);
-    let implementation_budget=prompt_context_budget(model,objective.len()+plan_text.len()+baseline_text.len());
-    let implementation_selection=intelligence::select_context(&repository,objective,&plan_files,model,implementation_budget);view.context=Some(implementation_selection.clone());on_update(&view);
-    let implementation_context=match intelligence::render_context(&work,&repository,&implementation_selection){Ok(v)=>v,Err(e)=>return failed(&mut view,e.code(),&mut on_update)};
-    publish(&mut view,"IMPLEMENTING","AI is producing bounded file changes",50,&mut on_update);
-    let implementation_prompt=format!("OWNER OBJECTIVE:\n{objective}\n\nACCEPTED PLAN:\n{plan_text}\n\nBASELINE TEST OUTPUT:\n{baseline_text}\n\nTARGETED PROJECT CONTEXT:{implementation_context}");
-    let implementation_generation=match provider_call("implement",&implementation_prompt){Ok(v)=>v,Err(e)=>{if cancelled(&mut view,&cancel,&mut on_update){return view}return failed(&mut view,provider_failure("implement",e),&mut on_update)}};
-    log_inference(&mut view,"implementation",&implementation_generation,&mut on_update);if implementation_generation.truncated{return failed(&mut view,"IMPLEMENTATION_GENERATION_TRUNCATED",&mut on_update)}
-    let protected=test.files.iter().map(|file|file.path.to_ascii_lowercase()).collect::<std::collections::HashSet<_>>();
-    let mut validate_implementation=|edits:&provider::EditResponse|workspace::validate_changes_protected(&work,&edits.changes,&protected);
-    let edits=match parse_edits_with_correction("implement",&implementation_prompt,&implementation_generation,&mut view,&mut provider_call,&mut validate_implementation,&mut on_update){
-        Ok(v)=>v,Err(e)=>{if cancelled(&mut view,&cancel,&mut on_update){return view}return failed(&mut view,e,&mut on_update)}};
-    view.changed_files=match workspace::apply_changes_protected(&work,&edits.changes,&protected){Ok(v)=>v,Err(e)=>return failed(&mut view,e.code(),&mut on_update)};
-    if !workspace::verify_test_files(&work,&test.files).unwrap_or(false){return failed(&mut view,"TEST_MANIFEST_CHANGED",&mut on_update)}
-    let change_count=view.changed_files.len();
-    log(&mut view,format!("Applied {change_count} bounded change(s) in the disposable workspace: {}",edits.summary),&mut on_update);
-    publish(&mut view,"TESTING","Testing candidate implementation",70,&mut on_update);view.test_attempts=1;on_update(&view);
-    let candidate_timeout=run_deadline.saturating_duration_since(Instant::now()).min(Duration::from_secs(90));
-    let mut candidate=match verify_unchanged(&mut verify,&run_root,&work,&test,&source_probe,&cancel,candidate_timeout,1){
-        Ok(v)=>v,Err(e)=>{if cancelled(&mut view,&cancel,&mut on_update){return view}return failed(&mut view,e.code(),&mut on_update)}};
-    if candidate.cancelled||cancelled(&mut view,&cancel,&mut on_update){return view}
-    if candidate.timed_out{return failed(&mut view,"CANDIDATE_TEST_TIMEOUT",&mut on_update)}
+    view.task_total=tasks.len();on_update(&view);
+    let mut baseline_sources=std::collections::HashMap::new();
+    for task in &tasks{match fs::read(work.join(&task.target)){Ok(bytes)=>{baseline_sources.insert(task.target.clone(),bytes);},Err(_)=>return failed(&mut view,"WORKSPACE_READ_FAILED",&mut on_update)}}
+    let mut candidate=baseline.clone();let mut observation=sequential::observe(&baseline);let mut repair_diagnostics=std::collections::HashMap::<String,Vec<sequential::FailureDiagnostic>>::new();let mut repaired_tasks=std::collections::HashSet::new();
+    for (index,task) in tasks.iter().enumerate(){
+        if cancelled(&mut view,&cancel,&mut on_update){return view}
+        view.current_task=Some(task.title.clone());view.task_index=index+1;let progress=40+((index*35/tasks.len().max(1)) as u8);
+        publish(&mut view,"IMPLEMENTING",&format!("Task {} of {}: {}",index+1,tasks.len(),task.title),progress,&mut on_update);
+        let current_bytes=match fs::read(work.join(&task.target)){Ok(bytes)=>bytes,Err(_)=>return failed(&mut view,"WORKSPACE_READ_FAILED",&mut on_update)};
+        let current=match String::from_utf8(current_bytes.clone()){Ok(value)=>value,Err(_)=>return failed(&mut view,"WORKSPACE_UTF8_REJECTED",&mut on_update)};
+        let references=match sequential::read_references(&work,&task.dependencies){Ok(value)=>value,Err(error)=>return failed(&mut view,error.code(),&mut on_update)};
+        let symbols=repository.files.iter().find(|file|file.path==task.target).map(|file|file.symbols.clone()).unwrap_or_default();
+        let assertions=match sequential::applicable_assertions(&work,&test.files,&symbols){Ok(value)=>value,Err(error)=>return failed(&mut view,error.code(),&mut on_update)};
+        let diagnostics=sequential::relevant_diagnostics(&assertions,&observation,&candidate);
+        let prompt=match sequential::task_prompt(objective,task,index+1,tasks.len(),&current,&references,&assertions,&diagnostics){Ok(value)=>value,Err(code)=>return failed(&mut view,code,&mut on_update)};
+        let generation=match provider_call("implement",&prompt){Ok(value)=>value,Err(error)=>{if cancelled(&mut view,&cancel,&mut on_update){return view}return failed(&mut view,provider_failure("implement",error),&mut on_update)}};
+        log_inference(&mut view,&format!("implementation task {}",index+1),&generation,&mut on_update);if generation.truncated{return failed(&mut view,"IMPLEMENTATION_GENERATION_TRUNCATED",&mut on_update)}
+        let mut validate=|edits:&provider::EditResponse|sequential::validate_task_edit(&work,&task.target,&current_bytes,edits,&protected);
+        let edits=match parse_edits_with_correction("implement",&prompt,&generation,&mut view,&mut provider_call,&mut validate,&mut on_update){Ok(value)=>value,Err(error)=>{if cancelled(&mut view,&cancel,&mut on_update){return view}return failed(&mut view,error,&mut on_update)}};
+        if let Err(error)=workspace::apply_changes_protected(&work,&edits.changes,&protected){return failed(&mut view,error.code(),&mut on_update)}
+        view.changed_files=match actual_changed_files(&work,&tasks,&baseline_sources){Ok(value)=>value,Err(error)=>return failed(&mut view,error,&mut on_update)};
+        log(&mut view,format!("Task {} of {} applied to {}: {}",index+1,tasks.len(),task.target,edits.summary),&mut on_update);
+        publish(&mut view,"TESTING",&format!("Checkpoint testing task {} of {}",index+1,tasks.len()),progress.saturating_add(5),&mut on_update);view.test_attempts=view.test_attempts.saturating_add(1);on_update(&view);
+        let timeout=run_deadline.saturating_duration_since(Instant::now()).min(Duration::from_secs(90));
+        let tested=match verify_unchanged(&mut verify,&run_root,&work,&test,&source_probe,&cancel,timeout,view.test_attempts){Ok(value)=>value,Err(error)=>{if cancelled(&mut view,&cancel,&mut on_update){return view}return failed(&mut view,error.code(),&mut on_update)}};
+        if tested.cancelled||cancelled(&mut view,&cancel,&mut on_update){return view}if tested.timed_out{return failed(&mut view,"CANDIDATE_TEST_TIMEOUT",&mut on_update)}
+        let tested_observation=sequential::observe(&tested);
+        if sequential::regressed(&observation,&tested_observation){
+            log(&mut view,format!("Task {} regressed passing behavior; restoring its pre-task checkpoint before a bounded retry.",index+1),&mut on_update);
+            if fs::write(work.join(&task.target),&current_bytes).is_err(){return failed(&mut view,"CHECKPOINT_RECOVERY_FAILED",&mut on_update)}
+            repair_diagnostics.insert(task.id.clone(),tested_observation.failures.clone());view.changed_files=match actual_changed_files(&work,&tasks,&baseline_sources){Ok(value)=>value,Err(error)=>return failed(&mut view,error,&mut on_update)};
+            view.test_attempts=view.test_attempts.saturating_add(1);let recovery_timeout=run_deadline.saturating_duration_since(Instant::now()).min(Duration::from_secs(90));
+            let recovered=match verify_unchanged(&mut verify,&run_root,&work,&test,&source_probe,&cancel,recovery_timeout,view.test_attempts){Ok(value)=>value,Err(error)=>return failed(&mut view,error.code(),&mut on_update)};
+            let recovered_observation=sequential::observe(&recovered);if recovered.timed_out||sequential::regressed(&observation,&recovered_observation){return failed(&mut view,"CHECKPOINT_RECOVERY_FAILED",&mut on_update)}
+            candidate=recovered;
+        }else{candidate=tested;observation=tested_observation;}
+    }
     let mut repaired=false;
     if !candidate.passed{
-        log(&mut view,"Candidate tests failed.",&mut on_update);log(&mut view,test_excerpt(&candidate.output),&mut on_update);
-        log(&mut view,"Diagnosing failed candidate tests.",&mut on_update);
-        publish(&mut view,"DIAGNOSING","Diagnosing failed candidate tests",80,&mut on_update);
-        let updated_repository=match intelligence::scan(&work){Ok(value)=>value,Err(e)=>return failed(&mut view,e.code(),&mut on_update)};
-        let mut repair_seeds=plan_files.clone();repair_seeds.extend(view.changed_files.iter().cloned());
-        let candidate_text=prompt_excerpt(&candidate.output);let repair_budget=prompt_context_budget(model,objective.len()+plan_text.len()+candidate_text.len());
-        let repair_selection=intelligence::select_context(&updated_repository,objective,&repair_seeds,model,repair_budget);view.context=Some(repair_selection.clone());on_update(&view);
-        let updated=match intelligence::render_context(&work,&updated_repository,&repair_selection){Ok(v)=>v,Err(e)=>return failed(&mut view,e.code(),&mut on_update)};
-        publish(&mut view,"REPAIRING","AI is producing one bounded repair",86,&mut on_update);
-        let repair_prompt=format!("OWNER OBJECTIVE:\n{objective}\n\nACCEPTED PLAN:\n{plan_text}\n\nFAILED TEST OUTPUT:\n{candidate_text}\n\nCURRENT PROJECT SNAPSHOT:{updated}");
-        let repair_generation=match provider_call("repair",&repair_prompt){Ok(v)=>v,Err(e)=>{if cancelled(&mut view,&cancel,&mut on_update){return view}return failed(&mut view,provider_failure("repair",e),&mut on_update)}};
-        log_inference(&mut view,"repair",&repair_generation,&mut on_update);if repair_generation.truncated{return failed(&mut view,"REPAIR_GENERATION_TRUNCATED",&mut on_update)}
-        let existing=view.changed_files.iter().map(|path|path.to_ascii_lowercase()).collect::<std::collections::HashSet<_>>();
-        let mut validate_repair=|edits:&provider::EditResponse|{workspace::validate_changes_protected(&work,&edits.changes,&protected)?;
-            let mut unique=existing.clone();for change in &edits.changes{unique.insert(change.path.to_ascii_lowercase());}if unique.len()>5{return Err(workspace::WorkspaceError::new("CHANGE_LIMIT"))}Ok(())};
-        let repair=match parse_edits_with_correction("repair",&repair_prompt,&repair_generation,&mut view,&mut provider_call,&mut validate_repair,&mut on_update){
-            Ok(v)=>v,Err(e)=>{if cancelled(&mut view,&cancel,&mut on_update){return view}return failed(&mut view,e,&mut on_update)}};
-        let mut unique=view.changed_files.iter().map(|path|path.to_ascii_lowercase()).collect::<std::collections::HashSet<_>>();
-        for change in &repair.changes{unique.insert(change.path.to_ascii_lowercase());}
-        if unique.len()>5{return failed(&mut view,"CHANGE_LIMIT",&mut on_update)}
-        let repaired_files=match workspace::apply_changes_protected(&work,&repair.changes,&protected){Ok(v)=>v,Err(e)=>return failed(&mut view,e.code(),&mut on_update)};
-        if !workspace::verify_test_files(&work,&test.files).unwrap_or(false){return failed(&mut view,"TEST_MANIFEST_CHANGED",&mut on_update)}
-        for path in repaired_files{if !view.changed_files.contains(&path){view.changed_files.push(path)}}
-        log(&mut view,format!("Applied one repair: {}",repair.summary),&mut on_update);
-        publish(&mut view,"VERIFYING","Retesting repaired implementation",94,&mut on_update);view.test_attempts=2;on_update(&view);
-        let repair_timeout=run_deadline.saturating_duration_since(Instant::now()).min(Duration::from_secs(90));
-        candidate=match verify_unchanged(&mut verify,&run_root,&work,&test,&source_probe,&cancel,repair_timeout,2){
-            Ok(v)=>v,Err(e)=>{if cancelled(&mut view,&cancel,&mut on_update){return view}return failed(&mut view,e.code(),&mut on_update)}};
-        if candidate.cancelled||cancelled(&mut view,&cancel,&mut on_update){return view}
-        if candidate.timed_out{return failed(&mut view,"REPAIR_TEST_TIMEOUT",&mut on_update)}
-        repaired=true;
+        log(&mut view,"Diagnosing failed candidate tests with compact structured diagnostics.",&mut on_update);
+        log(&mut view,"Sequential implementation left unresolved tests; starting bounded task-specific retries.",&mut on_update);
+        for (index,task) in tasks.iter().enumerate(){
+            if candidate.passed{break}if repaired_tasks.contains(&task.id)||cancelled(&mut view,&cancel,&mut on_update){if cancel.load(Ordering::Acquire){return view}continue}
+            let symbols=repository.files.iter().find(|file|file.path==task.target).map(|file|file.symbols.clone()).unwrap_or_default();
+            let assertions=match sequential::applicable_assertions(&work,&test.files,&symbols){Ok(value)=>value,Err(error)=>return failed(&mut view,error.code(),&mut on_update)};
+            let current_observation=sequential::observe(&candidate);let assertion_names=assertions.iter().map(|item|item.test.as_str()).collect::<std::collections::HashSet<_>>();
+            let mut diagnostics=repair_diagnostics.remove(&task.id).unwrap_or_else(||current_observation.failures.iter().filter(|failure|assertion_names.contains(failure.test.as_str())).cloned().collect());
+            if diagnostics.is_empty()&&current_observation.failures.is_empty()&&index+1==tasks.len(){diagnostics.push(sequential::FailureDiagnostic{test:"immutable suite remains red".into(),expected:format!("{} passing tests",candidate.evidence.tests),actual:format!("{} passing tests",candidate.evidence.passed),details:"Structured assertion details were unavailable; retrying the final dependency task.".into()})}
+            if diagnostics.is_empty(){continue}
+            repaired_tasks.insert(task.id.clone());repaired=true;view.current_task=Some(task.title.clone());view.task_index=index+1;
+            publish(&mut view,"REPAIRING",&format!("Retrying task {} of {}: {}",index+1,tasks.len(),task.title),82+((index*10/tasks.len().max(1)) as u8),&mut on_update);
+            let current_bytes=match fs::read(work.join(&task.target)){Ok(bytes)=>bytes,Err(_)=>return failed(&mut view,"WORKSPACE_READ_FAILED",&mut on_update)};let current=match String::from_utf8(current_bytes.clone()){Ok(value)=>value,Err(_)=>return failed(&mut view,"WORKSPACE_UTF8_REJECTED",&mut on_update)};
+            let references=match sequential::read_references(&work,&task.dependencies){Ok(value)=>value,Err(error)=>return failed(&mut view,error.code(),&mut on_update)};
+            let prompt=match sequential::task_prompt(objective,task,index+1,tasks.len(),&current,&references,&assertions,&diagnostics){Ok(value)=>value,Err(code)=>return failed(&mut view,code,&mut on_update)};
+            let generation=match provider_call("repair",&prompt){Ok(value)=>value,Err(error)=>return failed(&mut view,provider_failure("repair",error),&mut on_update)};log_inference(&mut view,&format!("repair task {}",index+1),&generation,&mut on_update);
+            if generation.truncated{return failed(&mut view,"REPAIR_GENERATION_TRUNCATED",&mut on_update)}let mut validate=|edits:&provider::EditResponse|sequential::validate_task_edit(&work,&task.target,&current_bytes,edits,&protected);
+            let edits=match parse_edits_with_correction("repair",&prompt,&generation,&mut view,&mut provider_call,&mut validate,&mut on_update){Ok(value)=>value,Err(error)=>return failed(&mut view,error,&mut on_update)};
+            if let Err(error)=workspace::apply_changes_protected(&work,&edits.changes,&protected){return failed(&mut view,error.code(),&mut on_update)}view.changed_files=match actual_changed_files(&work,&tasks,&baseline_sources){Ok(value)=>value,Err(error)=>return failed(&mut view,error,&mut on_update)};
+            publish(&mut view,"VERIFYING",&format!("Testing retry for task {} of {}",index+1,tasks.len()),94,&mut on_update);view.test_attempts=view.test_attempts.saturating_add(1);on_update(&view);
+            let timeout=run_deadline.saturating_duration_since(Instant::now()).min(Duration::from_secs(90));let tested=match verify_unchanged(&mut verify,&run_root,&work,&test,&source_probe,&cancel,timeout,view.test_attempts){Ok(value)=>value,Err(error)=>return failed(&mut view,error.code(),&mut on_update)};
+            if tested.cancelled||cancelled(&mut view,&cancel,&mut on_update){return view}if tested.timed_out{return failed(&mut view,"REPAIR_TEST_TIMEOUT",&mut on_update)}let tested_observation=sequential::observe(&tested);
+            if sequential::regressed(&observation,&tested_observation){
+                if fs::write(work.join(&task.target),&current_bytes).is_err(){return failed(&mut view,"CHECKPOINT_RECOVERY_FAILED",&mut on_update)}view.changed_files=match actual_changed_files(&work,&tasks,&baseline_sources){Ok(value)=>value,Err(error)=>return failed(&mut view,error,&mut on_update)};
+                view.test_attempts=view.test_attempts.saturating_add(1);let recovery_timeout=run_deadline.saturating_duration_since(Instant::now()).min(Duration::from_secs(90));
+                let recovered=match verify_unchanged(&mut verify,&run_root,&work,&test,&source_probe,&cancel,recovery_timeout,view.test_attempts){Ok(value)=>value,Err(error)=>return failed(&mut view,error.code(),&mut on_update)};let recovered_observation=sequential::observe(&recovered);
+                if recovered.cancelled||cancelled(&mut view,&cancel,&mut on_update){return view}if recovered.timed_out||sequential::regressed(&observation,&recovered_observation){return failed(&mut view,"CHECKPOINT_RECOVERY_FAILED",&mut on_update)}
+                candidate=recovered;observation=recovered_observation;log(&mut view,format!("Retry for task {} regressed passing behavior; its checkpoint was restored and reverified.",index+1),&mut on_update);
+            }else{candidate=tested;observation=tested_observation;log(&mut view,format!("Applied bounded retry for task {}: {}",index+1,edits.summary),&mut on_update);}
+        }
     }
     if !candidate.passed{log(&mut view,test_excerpt(&candidate.output),&mut on_update);return failed(&mut view,"TESTS_FAILED_AFTER_REPAIR",&mut on_update)}
     if candidate.evidence.tests!=baseline.evidence.tests||candidate.evidence.passed!=candidate.evidence.tests||candidate.evidence.failed!=0{return failed(&mut view,"TEST_EVIDENCE_MISMATCH",&mut on_update)}
@@ -380,13 +415,13 @@ where P:FnMut(&str,&str)->Result<provider::Generation,&'static str>,V:FnMut(&Pat
     let candidate_checkpoint=match checkpoints.candidate(&work){Ok(v)=>v,Err(e)=>return failed_workspace(&mut view,&e,&mut on_update)};
     if workspace::verification_manifest(&work).ok().as_deref()!=Some(verified_candidate_manifest.as_str()){return failed(&mut view,"WORKSPACE_CHANGED_DURING_CHECKPOINT",&mut on_update)}
     view.candidate_checkpoint=Some(candidate_checkpoint.commit.clone());view.diff=Some(candidate_checkpoint.diff.clone());view.rollback_available=true;
-    let report=format!("Independently verified {} immutable test(s): baseline red ({} failed), candidate green ({} passed){}; rootless Podman/WSL 2 containment and cleanup evidence verified independently for baseline and candidate; original project manifest unchanged; local checkpoints {} -> {}. {} file(s) changed: {}. Run: {}.",
-        candidate.evidence.tests,baseline.evidence.failed,candidate.evidence.passed,if repaired{" after one diagnosis and repair attempt"}else{""},checkpoints.baseline,candidate_checkpoint.commit,view.changed_files.len(),view.changed_files.join(", "),run_id);
+    let report=format!("Independently verified {} immutable test(s): baseline red ({} failed), candidate green ({} passed){}; rootless Podman/WSL 2 containment and cleanup evidence verified independently for baseline and candidate; original project manifest unchanged; local checkpoints {} -> {}. {} file(s) changed by actual content diff: {}. Run: {}.",
+        candidate.evidence.tests,baseline.evidence.failed,candidate.evidence.passed,if repaired{" after bounded task-specific repair attempts"}else{""},checkpoints.baseline,candidate_checkpoint.commit,view.changed_files.len(),view.changed_files.join(", "),run_id);
     let completion=CompletionEvidence{baseline:baseline.evidence.clone(),candidate:candidate.evidence.clone(),baseline_isolation:baseline.isolation.clone(),candidate_isolation:candidate.isolation.clone(),tests_immutable:true,
         source_manifest_verified:source_verified,baseline_checkpoint:checkpoints.baseline.clone(),candidate_checkpoint:candidate_checkpoint.commit.clone(),diff_sha256:candidate_checkpoint.diff_sha256.clone(),rollback_verified:false};
     if fs::create_dir_all(&run_root).is_err(){return failed(&mut view,"REPORT_WRITE_FAILED",&mut on_update)}
     let report_value=serde_json::json!({"schema":1,"run_id":run_id,"objective":objective,"model":model,"status":"COMPLETED","source_project":source,
-        "workspace":work,"plan":plan,"changed_files":view.changed_files,"test_attempts":view.test_attempts,"source_untouched":source_verified,
+        "workspace":work,"plan":plan,"execution_tasks":tasks,"changed_files":view.changed_files,"test_attempts":view.test_attempts,"source_untouched":source_verified,
         "baseline_checkpoint":checkpoints.baseline,"candidate_checkpoint":candidate_checkpoint.commit,"diff_sha256":candidate_checkpoint.diff_sha256,
         "verification":completion,"summary":report});
     let bytes=match serde_json::to_vec_pretty(&report_value){Ok(v)=>v,Err(_)=>return failed(&mut view,"REPORT_WRITE_FAILED",&mut on_update)};
@@ -474,6 +509,14 @@ mod tests {
             provider::FileChange{path:"../outside.js".into(),content:"bad\n".into()}];
         assert_eq!(workspace::apply_changes(t.path(),&changes).unwrap_err().code(),"UNSAFE_MODEL_PATH");
         assert!(!t.path().join("src/good.js").exists());assert!(!t.path().join("../outside.js").exists());
+    }
+
+    #[test]
+    fn changed_files_are_derived_from_content_diffs_not_requested_replacements(){
+        let t=Temp::new();let root=t.path().join("project");fs::create_dir(&root).unwrap();fs::write(root.join("same.js"),"export const value = 1;\n").unwrap();
+        let changes=vec![provider::FileChange{path:"same.js".into(),content:"export const value = 1;\n".into()}];
+        assert!(workspace::apply_changes(&root,&changes).unwrap().is_empty());
+        assert_eq!(fs::read_to_string(root.join("same.js")).unwrap(),"export const value = 1;\n");
     }
 
     #[test]
@@ -615,6 +658,20 @@ mod tests {
     }
 
     #[test]
+    fn initial_and_noop_correction_prompts_keep_concrete_checkpoint_failure_evidence(){
+        let t=Temp::new();let source=t.path().join("source");node_fixture(&source,42);let inspection=workspace::inspect_project(&source).unwrap();
+        let provider_calls=AtomicUsize::new(0);let test_calls=AtomicUsize::new(0);
+        let view=super::run_workflow(&source,&t.path().join("runs"),"Make answer return 42","qwen2.5-coder:3b",inspection.test,&inspection.source_manifest_sha256,Uuid::new_v4().to_string(),None,Arc::new(AtomicBool::new(false)),
+            |kind,prompt|Ok(provider::Generation::synthetic(match provider_calls.fetch_add(1,Ordering::SeqCst){
+                0=>r#"{"summary":"Fix answer","tasks":[{"id":"app","title":"Fix answer","files":["app.js"],"dependencies":[]}]}"#.into(),
+                1=>{assert_eq!(kind,"implement");assert!(prompt.contains("\"expected\":\"42\"")&&prompt.contains("\"actual\":\"41\"")&&prompt.contains("assert.equal(answer(),42)")&&prompt.contains("export function answer(){return 41}")&&prompt.contains("READ-ONLY REFERENCE DEPENDENCIES"));r#"{"summary":"No change","changes":[{"path":"app.js","content":"export function answer(){return 41}\n"}]}"#.into()},
+                2=>{assert_eq!(kind,"implement");assert!(prompt.contains("NO_OP_REPLACEMENT")&&prompt.contains("same concrete failing-test evidence")&&prompt.contains("\"expected\":\"42\"")&&prompt.contains("\"actual\":\"41\"")&&prompt.contains("assert.equal(answer(),42)"));r#"{"summary":"Fix answer","changes":[{"path":"app.js","content":"export function answer(){return 42}\n"}]}"#.into()},
+                _=>panic!("only one no-op correction is allowed") })),
+            |_,_,_,_,_,_,_|{let passed=test_calls.fetch_add(1,Ordering::SeqCst)>0;let mut result=verified_result(passed);result.output=if passed{serde_json::json!({"type":"test:pass","data":{"name":"answer"}}).to_string()}else{serde_json::json!({"type":"test:fail","data":{"name":"answer","details":{"error":{"message":"Expected values to be strictly equal","expected":42,"actual":41,"operator":"strictEqual"}}}}).to_string()};Ok(result)},|_|{});
+        assert_eq!(view.status,"COMPLETED","{:?}",view.error);assert_eq!(provider_calls.load(Ordering::SeqCst),3);assert_eq!(view.test_attempts,1);
+    }
+
+    #[test]
     fn a_second_invalid_edit_response_fails_with_specific_diagnostic_and_applies_nothing(){
         let t=Temp::new();let source=t.path().join("source");node_fixture(&source,42);let calls=AtomicUsize::new(0);
         let view=super::run_workflow_for_test(&source,&t.path().join("runs"),"Make answer return 42","qwen2.5-coder:3b",Arc::new(AtomicBool::new(false)),|_,_|{
@@ -645,6 +702,21 @@ mod tests {
     }
 
     #[test]
+    fn protected_plan_target_gets_one_complete_correction_with_exact_allowlist(){
+        let t=Temp::new();let source=t.path().join("source");node_fixture(&source,42);let calls=AtomicUsize::new(0);
+        let view=super::run_workflow_for_test(&source,&t.path().join("runs"),"Make answer return 42","qwen2.5-coder:3b",Arc::new(AtomicBool::new(false)),|kind,prompt|{
+            Ok(match calls.fetch_add(1,Ordering::SeqCst){
+                0=>{assert_eq!(kind,"plan");assert!(prompt.contains("ELIGIBLE EDITABLE SOURCE PATHS (JSON)\n[\"app.js\"]"));assert!(prompt.contains("IMMUTABLE TEST PATHS (JSON; NEVER TARGET)\n[\"app.test.js\"]"));assert!(prompt.contains("READ-ONLY REFERENCE PATHS (JSON; NEVER TARGET)\n[\"package.json\"]"));r#"{"summary":"Wrong target","tasks":[{"id":"test","title":"Change expectation","files":["app.test.js"],"dependencies":[]}]}"#.into()},
+                1=>{assert_eq!(kind,"plan");assert!(prompt.contains("rejected for exactly this reason: PLAN_TARGET_PROTECTED")&&prompt.contains("Eligible editable source paths: [\"app.js\"]"));r#"{"summary":"Fix source","tasks":[{"id":"app","title":"Fix answer","files":["app.js"],"dependencies":[]}]}"#.into()},
+                2=>{assert_eq!(kind,"implement");r#"{"summary":"Fixed","changes":[{"path":"app.js","content":"export function answer(){return 42}\n"}]}"#.into()},
+                _=>panic!("only one plan correction and one implementation are allowed")
+            })
+        });
+        assert_eq!(view.status,"COMPLETED");assert_eq!(calls.load(Ordering::SeqCst),3);assert_eq!(view.plan.as_ref().unwrap().tasks[0].files,vec!["app.js"]);
+        assert!(view.logs.iter().any(|line|line.contains("PLAN_TARGET_PROTECTED")&&line.contains("automatic correction")));
+    }
+
+    #[test]
     fn phase2_fixture_requires_three_source_changes_and_preserves_originals(){
         let source=PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("tests").join("fixtures").join("phase2-node");
         let before=workspace::inspect_project(&source).unwrap();let original_manifest=before.source_manifest_sha256.clone();let original_tests=before.test.files.clone();
@@ -652,15 +724,20 @@ mod tests {
         let view=super::run_workflow_for_test(&source,&t.path().join("runs"),"Make catalog lookup case insensitive, calculate discounted quantity totals, and format order summaries as currency.","qwen2.5-coder:7b",Arc::new(AtomicBool::new(false)),|kind,prompt|{
             match calls.fetch_add(1,Ordering::SeqCst){
                 0=>{assert_eq!(kind,"plan");assert!(prompt.contains("src/summary.js"));Ok(r#"{"summary":"Coordinate catalog, pricing, and summary behavior","tasks":[{"id":"catalog","title":"Normalize catalog lookup","files":["src/catalog.js"],"dependencies":[]},{"id":"pricing","title":"Calculate quantity totals","files":["src/pricing.js"],"dependencies":["catalog"]},{"id":"summary","title":"Format the integrated summary","files":["src/summary.js"],"dependencies":["pricing"]}]}"#.into())},
-                1=>{assert_eq!(kind,"implement");assert!(prompt.contains("src/catalog.js")&&prompt.contains("src/pricing.js")&&prompt.contains("src/summary.js"));Ok(r#"{"summary":"Implemented the coordinated order flow","changes":[{"path":"src/catalog.js","content":"const products = {\n  keyboard: { name: 'Keyboard', price: 80 }\n};\n\nexport function getProduct(id) {\n  return products[id.toLowerCase()];\n}\n"},{"path":"src/pricing.js","content":"export function lineTotal(price, quantity, discount) {\n  return price * quantity * (1 - discount);\n}\n"},{"path":"src/summary.js","content":"import { getProduct } from './catalog.js';\nimport { lineTotal } from './pricing.js';\n\nexport function summarizeOrder(productId, quantity, discount) {\n  const product = getProduct(productId);\n  const total = lineTotal(product.price, quantity, discount);\n  return `${product.name} — $${total.toFixed(2)}`;\n}\n"}]}"#.into())},
+                1=>{assert_eq!(kind,"implement");assert!(prompt.contains("CURRENT TASK 1 OF 3")&&prompt.contains("EDITABLE SOURCE FILE (ONLY AUTHORIZED PATH)\nsrc/catalog.js"));Ok(r#"{"summary":"Normalize lookup","changes":[{"path":"src/catalog.js","content":"const products = {\n  keyboard: { name: 'Keyboard', price: 80 }\n};\n\nexport function getProduct(id) {\n  return products[id.toLowerCase()];\n}\n"}]}"#.into())},
+                2=>{assert_eq!(kind,"implement");assert!(prompt.contains("CURRENT TASK 2 OF 3")&&prompt.contains("EDITABLE SOURCE FILE (ONLY AUTHORIZED PATH)\nsrc/pricing.js")&&prompt.contains("READ-ONLY FILE: src/catalog.js"));Ok(r#"{"summary":"Calculate totals","changes":[{"path":"src/pricing.js","content":"export function lineTotal(price, quantity, discount) {\n  return price * quantity * (1 - discount);\n}\n"}]}"#.into())},
+                3=>{assert_eq!(kind,"implement");assert!(prompt.contains("CURRENT TASK 3 OF 3")&&prompt.contains("EDITABLE SOURCE FILE (ONLY AUTHORIZED PATH)\nsrc/summary.js")&&prompt.contains("READ-ONLY FILE: src/pricing.js"));Ok(r#"{"summary":"Format summaries","changes":[{"path":"src/summary.js","content":"import { getProduct } from './catalog.js';\nimport { lineTotal } from './pricing.js';\n\nexport function summarizeOrder(productId, quantity, discount) {\n  const product = getProduct(productId);\n  const total = lineTotal(product.price, quantity, discount);\n  return `${product.name} — $${total.toFixed(2)}`;\n}\n"}]}"#.into())},
                 _=>panic!("unexpected provider call")
             }
         });
-        assert_eq!(view.status,"COMPLETED");assert_eq!(view.changed_files.len(),3);assert_eq!(view.test_attempts,1);
+        assert_eq!(view.status,"COMPLETED");assert_eq!(view.changed_files.len(),3);assert_eq!(view.test_attempts,3);assert_eq!(calls.load(Ordering::SeqCst),4);
+        assert_eq!((view.current_task.as_deref(),view.task_index,view.task_total),(Some("Format the integrated summary"),3,3));
         assert_eq!(view.changed_files,vec!["src/catalog.js","src/pricing.js","src/summary.js"]);
         let evidence=view.evidence.unwrap();assert!(evidence.baseline.failed>0&&evidence.candidate.passed==evidence.candidate.tests);
         assert!(evidence.tests_immutable&&evidence.source_manifest_verified&&evidence.baseline_isolation.container_cleanup_verified&&evidence.candidate_isolation.container_cleanup_verified);
         assert!(!evidence.baseline_checkpoint.is_empty()&&!evidence.candidate_checkpoint.is_empty()&&evidence.baseline_checkpoint!=evidence.candidate_checkpoint);
+        let report:serde_json::Value=serde_json::from_slice(&fs::read(t.path().join("runs").join(view.run_id.as_deref().unwrap()).join("completion-report.json")).unwrap()).unwrap();
+        assert_eq!(report["execution_tasks"].as_array().map(Vec::len),Some(3));assert_eq!(report.pointer("/execution_tasks/1/target").and_then(|value|value.as_str()),Some("src/pricing.js"));
         let after=workspace::inspect_project(&source).unwrap();assert_eq!(after.source_manifest_sha256,original_manifest);assert_eq!(after.test.files,original_tests);
     }
 
@@ -683,13 +760,36 @@ mod tests {
     }
 
     #[test]
+    fn regression_restores_task_checkpoint_before_task_specific_retry(){
+        let t=Temp::new();let source=t.path().join("source");fs::create_dir(&source).unwrap();
+        fs::write(source.join("package.json"),"{\"type\":\"module\",\"scripts\":{\"test\":\"node --test\"}}\n").unwrap();
+        fs::write(source.join("app.js"),"export function stable(){return 7}\nexport function answer(){return 41}\n").unwrap();
+        fs::write(source.join("app.test.js"),"import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport {stable,answer} from './app.js';\ntest('stable behavior',()=>assert.equal(stable(),7));\ntest('answer behavior',()=>assert.equal(answer(),42));\n").unwrap();
+        let inspection=workspace::inspect_project(&source).unwrap();let provider_calls=AtomicUsize::new(0);let test_calls=AtomicUsize::new(0);
+        let event=|kind:&str,name:&str,expected:i32,actual:i32|serde_json::json!({"type":kind,"data":{"name":name,"details":{"type":"test","error":{"message":"strict equality","expected":expected,"actual":actual,"operator":"strictEqual"}},"file":"/workspace/app.test.js","line":1}}).to_string();
+        let view=super::run_workflow(&source,&t.path().join("runs"),"Fix answer while preserving stable behavior","qwen2.5-coder:3b",inspection.test,&inspection.source_manifest_sha256,Uuid::new_v4().to_string(),None,Arc::new(AtomicBool::new(false)),
+            |_,_|Ok(provider::Generation::synthetic(match provider_calls.fetch_add(1,Ordering::SeqCst){
+                0=>r#"{"summary":"Fix safely","tasks":[{"id":"app","title":"Fix answer","files":["app.js"],"dependencies":[]}] }"#.into(),
+                1=>r#"{"summary":"Fix answer but regress stable","changes":[{"path":"app.js","content":"export function stable(){return 0}\nexport function answer(){return 42}\n"}]}"#.into(),
+                2=>r#"{"summary":"Preserve both behaviors","changes":[{"path":"app.js","content":"export function stable(){return 7}\nexport function answer(){return 42}\n"}]}"#.into(),
+                _=>panic!("unexpected provider call") })),
+            |_,_,_,_,_,_,_|{let call=test_calls.fetch_add(1,Ordering::SeqCst);let mut result=verified_result(call==3);match call{
+                0|2=>{result.passed=false;result.evidence.tests=2;result.evidence.passed=1;result.evidence.failed=1;result.output=format!("{}\n{}",event("test:pass","stable behavior",7,7),event("test:fail","answer behavior",42,41));},
+                1=>{result.passed=false;result.evidence.tests=2;result.evidence.passed=1;result.evidence.failed=1;result.output=format!("{}\n{}",event("test:fail","stable behavior",7,0),event("test:pass","answer behavior",42,42));},
+                _=>{result.evidence.tests=2;result.evidence.passed=2;result.evidence.failed=0;result.output=format!("{}\n{}",event("test:pass","stable behavior",7,7),event("test:pass","answer behavior",42,42));}
+            }Ok(result)},|_|{});
+        assert_eq!(view.status,"COMPLETED");assert_eq!(view.test_attempts,3);assert_eq!(provider_calls.load(Ordering::SeqCst),3);assert_eq!(test_calls.load(Ordering::SeqCst),4);
+        assert!(view.logs.iter().any(|line|line.contains("restoring its pre-task checkpoint")));assert_eq!(fs::read_to_string(Path::new(view.workspace_path.as_deref().unwrap()).join("app.js")).unwrap(),"export function stable(){return 7}\nexport function answer(){return 42}\n");
+    }
+
+    #[test]
     fn workflow_compacts_every_provider_prompt_below_transport_limit(){
         let t=Temp::new();let source=t.path().join("source");node_fixture(&source,42);fs::write(source.join("large.js"),"x".repeat(20_000)).unwrap();
-        let calls=AtomicUsize::new(0);let objective="o".repeat(2_000);let long="f".repeat(200);
+        let calls=AtomicUsize::new(0);let objective="o".repeat(2_000);
         let view=super::run_workflow_for_test(&source,&t.path().join("runs"),&objective,"qwen2.5-coder:1.5b",Arc::new(AtomicBool::new(false)),|_,prompt|{
             assert!(prompt.len()<=6*1024,"prompt was {} bytes",prompt.len());
             Ok(match calls.fetch_add(1,Ordering::SeqCst){
-                0=>serde_json::json!({"summary":"s".repeat(1_000),"tasks":(0..12).map(|_|serde_json::json!({"title":"t".repeat(190),"files":(0..5).map(|_|format!("src/{long}.js")).collect::<Vec<_>>() })).collect::<Vec<_>>() }).to_string(),
+                0=>serde_json::json!({"summary":"s".repeat(1_000),"tasks":[{"id":"app","title":"t".repeat(190),"files":["app.js"],"dependencies":[]}]}).to_string(),
                 1=>r#"{"summary":"Fixed","changes":[{"path":"app.js","content":"export function answer(){return 42}\n"}]}"#.into(),
                 _=>panic!("unexpected provider call")
             })
@@ -826,6 +926,23 @@ mod tests {
         let evidence_root=runs.join(&run_id).join("execution-evidence");
         for file in ["podman-backend.json","test-0.inspect.json","test-0.stdout","test-0.stderr","test-0.preflight.json","test-0.containment.json","test-1.inspect.json","test-1.stdout","test-1.stderr","test-1.preflight.json","test-1.containment.json"]{assert!(evidence_root.join(file).is_file(),"missing {file}");}
         assert_eq!(fs::read_to_string(source.join("app.js")).unwrap(),"export function answer(){return 41}\n");
+    }
+
+    #[test]
+    #[ignore = "requires installed qwen2.5-coder:3b (or DAKZO_OWNER_ACCEPTANCE_MODEL=qwen2.5-coder:7b), real Ollama, and owner-context production Podman"]
+    fn owner_qwen3b_sequential_phase2_in_production_podman(){
+        let source=PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("tests").join("fixtures").join("phase2-node");
+        let model=std::env::var("DAKZO_OWNER_ACCEPTANCE_MODEL").unwrap_or_else(|_|"qwen2.5-coder:3b".into());
+        assert!(matches!(model.as_str(),"qwen2.5-coder:3b"|"qwen2.5-coder:7b"),"owner acceptance model must be the default 3b or stronger installed 7b model");
+        let request_timeout=if model=="qwen2.5-coder:7b"{Duration::from_secs(300)}else{Duration::from_secs(180)};
+        let inspection=workspace::inspect_project(&source).unwrap();let original_manifest=inspection.source_manifest_sha256.clone();let t=Temp::new();let cancel=Arc::new(AtomicBool::new(false));let provider_cancel=cancel.clone();let deadline=Instant::now()+super::WORKFLOW_TIMEOUT;let generation_model=model.clone();
+        provider::ensure_model_available(&model,&cancel).unwrap();let verifier=super::production_verifier();
+        let view=super::run_workflow(&source,&t.path().join("runs"),"Make catalog lookup case insensitive, calculate discounted quantity totals, and format order summaries as currency.",&model,inspection.test,&inspection.source_manifest_sha256,Uuid::new_v4().to_string(),None,cancel,
+            move|kind,prompt|provider::generate(&generation_model,kind,prompt,&provider_cancel,(Instant::now()+request_timeout).min(deadline)),
+            move|run_root,work,test,probe,cancel,timeout,sequence|verifier(run_root,work,test,probe,cancel,timeout,sequence),|view|println!("status={} progress={} task={}/{} phase={}",view.status,view.progress,view.task_index,view.task_total,view.phase));
+        assert_eq!(view.status,"COMPLETED","error={:?} logs={:?}",view.error,view.logs);assert_eq!(view.changed_files,vec!["src/catalog.js","src/pricing.js","src/summary.js"]);assert_eq!(view.task_total,3);
+        let evidence=view.evidence.unwrap();assert_eq!(evidence.candidate.passed,3);assert_eq!(evidence.candidate.failed,0);assert!(evidence.candidate_isolation.rootless&&evidence.candidate_isolation.container_cleanup_verified&&evidence.candidate_isolation.linux_stage_cleanup_verified);
+        assert!(workspace::verify_source_manifest(&source,&original_manifest).unwrap());
     }
 
     #[test]

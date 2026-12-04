@@ -156,6 +156,10 @@ pub(crate) fn apply_changes_protected(root:&Path,changes:&[FileChange],protected
     let prepared=prepare_changes(root,changes,protected)?;
     let mut paths=Vec::new();
     for (target,change) in prepared{
+        if target.exists(){
+            let current=fs::read(&target).map_err(|_|err("WORKSPACE_READ_FAILED"))?;
+            if current==change.content.as_bytes(){continue}
+        }
         fs::create_dir_all(target.parent().ok_or_else(||err("UNSAFE_MODEL_PATH"))?).map_err(|_|err("WORKSPACE_WRITE_FAILED"))?;
         fs::write(&target,change.content.as_bytes()).map_err(|_|err("WORKSPACE_WRITE_FAILED"))?;
         paths.push(change.path.clone());
