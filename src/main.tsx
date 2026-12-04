@@ -2,9 +2,10 @@ import React,{useEffect,useState,useRef} from 'react';
 import {createRoot} from 'react-dom/client';
 import {invoke} from '@tauri-apps/api/core';
 import './style.css';
+import './development.css';
 import {runStatusPoll} from './status-poll';
 import {connectionHealth} from './command-center';
-import {boundedDevelopmentLogs,developmentControls,developmentPollError} from './development';
+import {boundedDevelopmentLogs,developmentControls,developmentErrorMessage,developmentPollError,selectDevelopmentModel,type InstalledDevelopmentModel} from './development';
 type Task={id:string,state:string,blocker:string|null,version:number};
 type Supervisor={stop_latched:boolean,stop_generation:number,dispatch_allowed:boolean,active_leases:number,unresolved_operations:number,controller_pid:number};
 type LabResult={id:string,state:string,file_count:number|null,evidence_verified:boolean};
@@ -206,8 +207,12 @@ function PatchPanel({view,error,consent,setConsent,act,busy,stopping,connected}:
  </section>
 }
 
-type DevelopmentTask={title:string,files:string[]};
+type DevelopmentTask={id:string,title:string,files:string[],dependencies:string[]};
 type DevelopmentPlan={summary:string,tasks:DevelopmentTask[]};
+type DevelopmentRepositoryFile={path:string,bytes:number,language:string,symbols:string[],imports:string[],dependencies:string[],dependants:string[]};
+type DevelopmentRelationship={from:string,to:string};
+type DevelopmentRepository={total_files:number,total_bytes:number,displayed_files:number,inventory_truncated:boolean,directories:string[],languages:Record<string,number>,files:DevelopmentRepositoryFile[],relationships:DevelopmentRelationship[],excluded:{ignored:number,secret:number,generated:number,binary:number,oversized:number}};
+type DevelopmentContext={files:string[],dependencies:DevelopmentRelationship[],budget_bytes:number,used_bytes:number,model_capacity_tokens:number,truncated:boolean};
 type TestEvidence={tests:number,passed:number,failed:number,skipped:number,todo:number,cancelled:number,exit_code:number};
 type IsolationEvidence={mechanism:string,wsl_distribution:string,linux_user:string,podman_version:string,rootless:boolean,image_reference:string,image_id:string,image_digest:string,
  node_version:string,project_staged_in_linux:boolean,project_read_only:boolean,tests_read_only:boolean,writable_tmpfs:boolean,network_disabled:boolean,
@@ -218,27 +223,28 @@ type CompletionEvidence={baseline:TestEvidence,candidate:TestEvidence,baseline_i
 type DevelopmentView={status:string,phase:string,progress:number,project_path:string|null,run_id:string|null,recovery_of:string|null,
  workspace_path:string|null,objective:string|null,model:string|null,plan:DevelopmentPlan|null,changed_files:string[],test_attempts:number,
  logs:string[],report:string|null,error:string|null,baseline_checkpoint:string|null,candidate_checkpoint:string|null,rollback_available:boolean,
- diff:string|null,evidence:CompletionEvidence|null};
-type DevelopmentPreparation={authorization_token:string,canonical_path:string,test_label:string,expires_unix_ms:number};
+ diff:string|null,evidence:CompletionEvidence|null,repository:DevelopmentRepository|null,context:DevelopmentContext|null};
+type DevelopmentPreparation={authorization_token:string,canonical_path:string,test_label:string,expires_unix_ms:number,repository:DevelopmentRepository};
 
 function DevelopmentPanel({view,preparation,path,setPath,objective,setObjective,model,setModel,authorized,setAuthorized,busy,error,
- prepare,createDemo,start,cancel,recover,rollback}:{view:DevelopmentView;preparation:DevelopmentPreparation|null;path:string;setPath:(value:string)=>void;
+ models,modelsError,refreshModels,prepare,createDemo,start,cancel,recover,rollback}:{view:DevelopmentView;preparation:DevelopmentPreparation|null;path:string;setPath:(value:string)=>void;
  objective:string;setObjective:(value:string)=>void;model:string;setModel:(value:string)=>void;authorized:boolean;setAuthorized:(value:boolean)=>void;
- busy:boolean;error:string;prepare:()=>void;createDemo:()=>void;start:()=>void;cancel:()=>void;recover:()=>void;rollback:()=>void}){
+ busy:boolean;error:string;models:InstalledDevelopmentModel[];modelsError:string;refreshModels:()=>void;prepare:()=>void;createDemo:()=>void;start:()=>void;cancel:()=>void;recover:()=>void;rollback:()=>void}){
  const controls=developmentControls(view.status,authorized,objective);
  const active=controls.canCancel||view.status==='CANCELLING';
  return <section id="development" className="development-panel" aria-label="AI development workflow">
   <div className="sectionhead"><div><p className="eyebrow">AUTHORIZED ISOLATED EXECUTION</p><h2>AI Development</h2><p>Plan and edit through the Rust broker; execute immutable tests only in verified rootless Podman containers inside WSL 2.</p></div><span className={`pill development-state development-${view.status.toLowerCase()}`}>{view.status}</span></div>
   <div className="development-grid">
    <label>Project workspace <input aria-label="Project workspace" value={path} disabled={active||busy} onChange={event=>{setPath(event.target.value);setAuthorized(false)}} placeholder="C:\path\to\project"/></label>
-   <label>Local model <input aria-label="Local model" value={model} disabled={active||busy} onChange={event=>setModel(event.target.value)} placeholder="qwen2.5-coder:1.5b"/></label>
+   <label>Installed local model <select aria-label="Installed local model" value={model} disabled={active||busy||models.length===0} onChange={event=>setModel(event.target.value)}>{models.length===0?<option value="">No installed models detected</option>:models.map(option=><option value={option.name} key={option.name}>{option.name} · {mib(option.size)}</option>)}</select></label>
   </div>
-  <div className="development-actions"><button className="secondary" disabled={active||busy||!path.trim()} onClick={prepare}>Inspect project</button><button className="secondary" disabled={active||busy} onClick={createDemo}>Create demo workspace</button></div>
+  <div className="development-actions"><button className="secondary" disabled={active||busy||!path.trim()} onClick={prepare}>Inspect project</button><button className="secondary" disabled={active||busy} onClick={createDemo}>Create demo workspace</button><button className="secondary" disabled={active||busy} onClick={refreshModels}>Refresh installed models</button></div>
+  {modelsError&&<p className="error" role="alert">{modelsError}</p>}
   {preparation&&<div className="authorization-card"><p><b>Prepared:</b> <span className="mono">{preparation.canonical_path}</span></p><p>Detected verifier: <b>{preparation.test_label}</b> - authorization expires {new Date(preparation.expires_unix_ms).toLocaleTimeString()}</p>
    <label><input type="checkbox" checked={authorized} disabled={active||busy} onChange={event=>setAuthorized(event.target.checked)}/> I authorize a fresh local copy, local Ollama planning, and test execution only if rootless Podman containment in Ubuntu-24.04 on WSL 2 is independently verified.</label></div>}
   <label className="objective-label">Owner objective <textarea aria-label="Owner objective" value={objective} disabled={active||busy} onChange={event=>setObjective(event.target.value)} rows={4} maxLength={2000} placeholder="Describe the coding outcome and expected behavior."/></label>
   <div className="development-actions">
-   <button disabled={!controls.canStart||busy||!preparation} onClick={start}>Start AI workflow</button>
+   <button disabled={!controls.canStart||busy||!preparation||!model} onClick={start}>Start AI workflow</button>
    <button className="stop-button" disabled={!controls.canCancel||busy} onClick={cancel}>Cancel run</button>
    <button disabled={!controls.canRecover||busy||!preparation} onClick={recover}>Recover in fresh workspace</button>
    <button className="secondary" disabled={!view.rollback_available||busy||!view.run_id} onClick={rollback}>Rollback workspace</button>
@@ -246,7 +252,9 @@ function DevelopmentPanel({view,preparation,path,setPath,objective,setObjective,
   {error&&<p className="error" role="alert">{error}</p>}
   <div className="development-progress"><div><b>{view.phase}</b><span>{view.progress}%</span></div><progress value={view.progress} max="100">{view.progress}%</progress></div>
   <div className="metrics development-metrics"><article><small>Run</small><strong>{view.run_id?.slice(0,8)??'Not started'}</strong><small>{view.recovery_of?'Recovery of '+view.recovery_of.slice(0,8):'New isolated run'}</small></article><article><small>Candidate tests</small><strong>{view.test_attempts}</strong><small>Maximum two attempts</small></article><article><small>Changed files</small><strong>{view.changed_files.length}/5</strong><small>Disposable workspace only</small></article></div>
-  {view.plan&&<div className="development-plan"><h3>Automatic plan</h3><p>{view.plan.summary}</p><ol>{view.plan.tasks.map((task,index)=><li key={index}><b>{task.title}</b>{task.files.length>0&&<span className="mono"> · {task.files.join(', ')}</span>}</li>)}</ol></div>}
+  {view.repository&&<div className="development-plan"><h3>Repository intelligence</h3><p>{view.repository.total_files.toLocaleString()} files · {view.repository.total_bytes.toLocaleString()} bytes · {Object.entries(view.repository.languages).map(([language,count])=>`${language} ${count}`).join(' · ')||'No source languages'}</p><p className="small">Excluded: {view.repository.excluded.ignored} ignored/dependency · {view.repository.excluded.secret} secret · {view.repository.excluded.generated} generated · {view.repository.excluded.binary} binary · {view.repository.excluded.oversized} oversized</p><details><summary>Repository structure ({view.repository.displayed_files}{view.repository.inventory_truncated?' shown':''})</summary><div className="repository-tree">{view.repository.files.map(file=><p key={file.path}><span className="mono">{file.path}</span> <small>{file.language}{file.symbols.length>0?' · '+file.symbols.join(', '):''}</small></p>)}</div></details></div>}
+  {view.context&&<div className="development-plan"><h3>Selected AI context</h3><p>{view.context.files.length} files · {view.context.used_bytes.toLocaleString()} / {view.context.budget_bytes.toLocaleString()} bytes · model capacity {view.context.model_capacity_tokens.toLocaleString()} tokens{view.context.truncated?' · budget constrained':''}</p><p className="mono">{view.context.files.join(', ')||'No matching files selected'}</p>{view.context.dependencies.length>0&&<ul>{view.context.dependencies.map(edge=><li key={`${edge.from}->${edge.to}`}><span className="mono">{edge.from} → {edge.to}</span></li>)}</ul>}</div>}
+  {view.plan&&<div className="development-plan"><h3>Dependency-aware implementation plan</h3><p>{view.plan.summary}</p><ol>{view.plan.tasks.map(task=><li key={task.id}><b>{task.title}</b>{task.files.length>0&&<span className="mono"> · {task.files.join(', ')}</span>}{task.dependencies.length>0&&<small> · after {task.dependencies.join(', ')}</small>}</li>)}</ol></div>}
   {view.workspace_path&&<p className="small">Disposable workspace: <span className="mono">{view.workspace_path}</span></p>}
   {view.changed_files.length>0&&<p>Implemented files: <span className="mono">{view.changed_files.join(', ')}</span></p>}
   <div className="development-log"><h3>Live execution log</h3><pre aria-live="polite">{boundedDevelopmentLogs(view.logs).join('\n')||'No execution events yet.'}</pre></div>
@@ -278,8 +286,8 @@ function App(){
  const [lastStatusAt,setLastStatusAt]=useState<number|null>(null),[statusError,setStatusError]=useState('');
  const [now,setNow]=useState(()=>Date.now()),[manualRefreshing,setManualRefreshing]=useState(false);
  const [controllerStartup,setControllerStartup]=useState<ControllerStartup|null>(null);
- const [development,setDevelopment]=useState<DevelopmentView>({status:'IDLE',phase:'Awaiting project authorization',progress:0,project_path:null,run_id:null,recovery_of:null,workspace_path:null,objective:null,model:null,plan:null,changed_files:[],test_attempts:0,logs:[],report:null,error:null,baseline_checkpoint:null,candidate_checkpoint:null,rollback_available:false,diff:null,evidence:null});
- const [devPreparation,setDevPreparation]=useState<DevelopmentPreparation|null>(null),[devPath,setDevPath]=useState(''),[devObjective,setDevObjective]=useState(''),[devModel,setDevModel]=useState('qwen2.5-coder:1.5b'),[devAuthorized,setDevAuthorized]=useState(false),[devBusy,setDevBusy]=useState(false),[devError,setDevError]=useState('');
+ const [development,setDevelopment]=useState<DevelopmentView>({status:'IDLE',phase:'Awaiting project authorization',progress:0,project_path:null,run_id:null,recovery_of:null,workspace_path:null,objective:null,model:null,plan:null,changed_files:[],test_attempts:0,logs:[],report:null,error:null,baseline_checkpoint:null,candidate_checkpoint:null,rollback_available:false,diff:null,evidence:null,repository:null,context:null});
+ const [devPreparation,setDevPreparation]=useState<DevelopmentPreparation|null>(null),[devPath,setDevPath]=useState(''),[devObjective,setDevObjective]=useState(''),[devModel,setDevModel]=useState(''),[devModels,setDevModels]=useState<InstalledDevelopmentModel[]>([]),[devModelsError,setDevModelsError]=useState(''),[devAuthorized,setDevAuthorized]=useState(false),[devBusy,setDevBusy]=useState(false),[devError,setDevError]=useState('');
  const health=connectionHealth({controllerAvailable:!!status,lastSuccessAt:lastStatusAt,controllerError:statusError.length>0,now});
  const connected=health.current;
  async function refreshDashboard(){
@@ -321,9 +329,14 @@ function App(){
   try{setDevelopment(await invoke<DevelopmentView>('development_status'));setDevError(current=>developmentPollError(current,true))}
   catch{setDevError(current=>developmentPollError(current,false))}
  }
+ async function refreshDevelopmentModels(){
+  try{const installed=await invoke<InstalledDevelopmentModel[]>('development_models');setDevModels(installed);setDevModel(current=>selectDevelopmentModel(installed,current));setDevModelsError(installed.length===0?'Ollama is available, but no installed models were reported. DAKZO will not download one automatically.':'')}
+  catch(error){setDevModels([]);setDevModel('');setDevModelsError(developmentErrorMessage(error))}
+ }
  useEffect(()=>{
   void invoke<ControllerStartup>('controller_startup_status').then(setControllerStartup).catch(()=>setControllerStartup({available:false,code:'status_unavailable',message:'Controller startup status could not be read.'}));
   void refresh();
+  void refreshDevelopmentModels();
   const pollTimer=window.setInterval(()=>{void refreshDashboard();void refreshDevelopment()},350);
   const clockTimer=window.setInterval(()=>setNow(Date.now()),1_000);
   return()=>{window.clearInterval(pollTimer);window.clearInterval(clockTimer)};
@@ -345,7 +358,7 @@ function App(){
   if(devBusy||!devPreparation||!devAuthorized)return;setDevBusy(true);setDevError('');
   const request={api_version:1,authorization_token:devPreparation.authorization_token,objective:devObjective,model:devModel};
   try{setDevelopment(await invoke<DevelopmentView>(recovery?'development_recover':'development_start',{request}));setDevAuthorized(false)}
-  catch{setDevError(recovery?'Recovery was rejected. Prepare and authorize the project again.':'The AI workflow could not start. Verify local Ollama and the selected model, then prepare the project again.');await refreshDevelopment()}
+  catch(error){setDevError(recovery?'Recovery was rejected. Prepare and authorize the project again.':developmentErrorMessage(error));await refreshDevelopment();void refreshDevelopmentModels()}
   finally{setDevBusy(false)}
  }
  async function cancelDevelopment(){
@@ -419,7 +432,7 @@ function App(){
  <div className="main-scroll"><header id="overview"><div><p className="eyebrow">CONTROLLED LOCAL ENGINEERING</p><h1>Command Center</h1></div><div className="header-actions"><span className="pill">Preview locked · Development explicit</span><button type="button" className="secondary refresh-button" disabled={manualRefreshing||busy||stopping} onClick={()=>void refreshNow()}>{manualRefreshing?'Refreshing…':'Refresh data'}</button></div></header>
  <div className="notice">The locked preview and historical safety labs remain unchanged. AI Development is a separate owner-authorized Rust workflow: local Ollama proposes bounded file bytes, immutable original tests execute only in rootless Podman inside WSL 2, and completion requires source-manifest readback plus local Git evidence. It never invokes the nested Codex runner, mounts a Windows drive, or writes the selected source project.</div>
  <div className="metrics"><article className={`connection-card connection-${health.state}`}><small>Controller</small><strong aria-live="polite">{health.label}</strong><small>{status?'Last observed PID '+status.controller_pid:'Waiting for a current observation'}</small></article><article><small>AI development</small><strong>{development.status}</strong><small>{development.phase}</small></article><article><small>Locked preview dispatch</small><strong>Locked</strong><small>Existing controls preserved</small></article></div>
- <DevelopmentPanel view={development} preparation={devPreparation} path={devPath} setPath={setDevPath} objective={devObjective} setObjective={setDevObjective} model={devModel} setModel={setDevModel} authorized={devAuthorized} setAuthorized={setDevAuthorized} busy={devBusy||stopping} error={devError} prepare={()=>void prepareDevelopment()} createDemo={()=>void createDevelopmentDemo()} start={()=>void runDevelopment(false)} cancel={()=>void cancelDevelopment()} recover={()=>void runDevelopment(true)} rollback={()=>void rollbackDevelopment()}/>
+ <DevelopmentPanel view={development} preparation={devPreparation} path={devPath} setPath={setDevPath} objective={devObjective} setObjective={setDevObjective} model={devModel} setModel={setDevModel} models={devModels} modelsError={devModelsError} refreshModels={()=>void refreshDevelopmentModels()} authorized={devAuthorized} setAuthorized={setDevAuthorized} busy={devBusy||stopping} error={devError} prepare={()=>void prepareDevelopment()} createDemo={()=>void createDevelopmentDemo()} start={()=>void runDevelopment(false)} cancel={()=>void cancelDevelopment()} recover={()=>void runDevelopment(true)} rollback={()=>void rollbackDevelopment()}/>
  <section id="supervisor"><div className="sectionhead"><div><h2>Supervisor</h2>{controllerStartup?.available===false&&<p className="error" role="alert">Controller unavailable ({controllerStartup.code??'startup_failed'}): {controllerStartup.message} No execution is permitted.</p>}{statusError&&<p className="error" role="alert">{statusError}</p>}{health.state==='stale'&&<p className="error" role="alert">Controller status is stale. Start and mutation controls are disabled until a current observation succeeds.</p>}<p className="small">Last successful status observation: {lastStatusAt===null?'Not yet available':new Date(lastStatusAt).toLocaleTimeString()} · observation only, not a liveness guarantee.</p><p>Main stop latch: {status?(status.stop_latched?'SET':'UNEXPECTED — dispatch prohibited'):'Unconfirmed'} · Generation: {status?.stop_generation??'—'}</p><p>Active leases: {status?.active_leases??'—'} · Unresolved operations: {status?.unresolved_operations??'—'}</p></div></div><p>Use the persistent Emergency stop control at the top of the window. Stop attempts native lab termination, cancels local inference transport, latches the supervisor and quarantines unresolved work. A durable latch alone is not confirmation of worker exit. Resume is not available.</p></section>
  <section className="dashboard-lab"><div className="sectionhead"><div><h2>Dashboard execution lab · 6E</h2><p>{dash?dash.review_only?'Recovery / evidence review only':'One-shot owner-prepared synthetic execution':'Not enabled in this session. Normal execution remains locked.'}</p></div><span className="pill">{dash?.review_only?'Review only':dash?.can_start?'Awaiting consent':dash?'Authorization closed':'Locked'}</span></div>
  {dashError&&<p className="error" role="alert">{dashError}</p>}

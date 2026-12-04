@@ -1,15 +1,16 @@
 use super::provider::FileChange;
 use super::isolation::IsolationEvidence;
+use super::intelligence;
 use serde::Serialize;
 use sha2::{Digest,Sha256};
-use std::{collections::HashSet,fs,io::{self,Read,Write},path::{Component,Path,PathBuf}};
+use std::{collections::HashSet,fs,io::{self,Write},path::{Component,Path,PathBuf}};
+#[cfg(test)]use std::io::Read;
 #[cfg(test)]use std::{process::{Command,Stdio},sync::{Arc,atomic::{AtomicBool,Ordering}},thread,time::{Duration,Instant}};
 
-const MAX_FILES:usize=200;
-const MAX_BYTES:u64=2*1024*1024;
-const MAX_FILE:u64=256*1024;
-const MAX_PROTECTION_FILES:usize=1000;
-const MAX_PROTECTION_BYTES:u64=64*1024*1024;
+const MAX_FILES:usize=10_000;
+const MAX_BYTES:u64=128*1024*1024;
+const MAX_PROTECTION_FILES:usize=20_000;
+const MAX_PROTECTION_BYTES:u64=512*1024*1024;
 
 #[derive(Debug,Clone,PartialEq,Eq)]
 pub(crate) struct WorkspaceError{code:&'static str,diagnostic:Option<String>}
@@ -28,7 +29,7 @@ pub(crate) struct TestFile{pub path:String,pub bytes:u64,pub sha256:String}
 pub(crate) struct TestSpec{pub label:String,pub files:Vec<TestFile>,pub source_probe:String}
 
 #[derive(Debug,Clone,Serialize,PartialEq,Eq)]
-pub(crate) struct Inspection{pub canonical_path:String,pub test:TestSpec,pub source_manifest_sha256:String}
+pub(crate) struct Inspection{pub canonical_path:String,pub test:TestSpec,pub source_manifest_sha256:String,pub repository:intelligence::RepositorySummary}
 
 #[derive(Debug,Clone,Serialize,PartialEq,Eq)]
 pub(crate) struct CopySummary{pub files:usize,pub bytes:u64}
@@ -44,19 +45,6 @@ fn err(code:&'static str)->WorkspaceError{WorkspaceError::new(code)}
 fn sha(bytes:&[u8])->String{format!("{:x}",Sha256::digest(bytes))}
 fn test_name(name:&str)->bool{
     let lower=name.to_ascii_lowercase();[".test.js",".test.mjs",".test.cjs",".spec.js",".spec.mjs",".spec.cjs"].iter().any(|suffix|lower.ends_with(suffix))
-}
-fn scan_manifest(root:&Path,current:&Path,files:&mut Vec<TestFile>,tests:&mut Vec<TestFile>,depth:usize)->R<()> {
-    if depth>32{return Err(err("PROJECT_SCAN_LIMIT"))}
-    let mut entries=fs::read_dir(current).map_err(|_|err("PROJECT_READ_FAILED"))?.collect::<io::Result<Vec<_>>>().map_err(|_|err("PROJECT_READ_FAILED"))?;
-    entries.sort_by_key(|entry|entry.file_name());
-    for entry in entries{
-        let name=entry.file_name();let Some(name)=name.to_str()else{return Err(err("PROJECT_PATH_REJECTED"))};let meta=fs::symlink_metadata(entry.path()).map_err(|_|err("PROJECT_READ_FAILED"))?;
-        if meta.file_type().is_symlink(){continue}if meta.is_dir(){if ignored_dir(name){continue}scan_manifest(root,&entry.path(),files,tests,depth+1)?;continue}
-        if !meta.is_file()||!allowed_file(name,&entry.path())||meta.len()>MAX_FILE{continue}if files.len()>=MAX_FILES{return Err(err("PROJECT_SCAN_LIMIT"))}
-        let bytes=fs::read(entry.path()).map_err(|_|err("PROJECT_READ_FAILED"))?;if bytes.contains(&0){continue}
-        let path=entry.path().strip_prefix(root).map_err(|_|err("PROJECT_READ_FAILED"))?.to_string_lossy().replace('\\',"/");
-        let record=TestFile{path,bytes:bytes.len() as u64,sha256:sha(&bytes)};if test_name(name){tests.push(record.clone())}files.push(record);
-    }Ok(())
 }
 fn manifest_digest(files:&[TestFile])->String{
     let mut hash=Sha256::new();for file in files{hash.update(file.path.as_bytes());hash.update([0]);hash.update(file.bytes.to_le_bytes());hash.update(file.sha256.as_bytes());hash.update([0]);}format!("{:x}",hash.finalize())
@@ -96,12 +84,13 @@ pub(crate) fn inspect_project(path:&Path)->R<Inspection>{
     if !meta.is_dir()||meta.file_type().is_symlink(){return Err(err("PROJECT_UNAVAILABLE"))}
     let canonical=fs::canonicalize(path).map_err(|_|err("PROJECT_UNAVAILABLE"))?;
     if !canonical.join("package.json").is_file(){return Err(err("NO_AUTHORIZED_ISOLATION"))}
-    let mut files=Vec::new();let mut tests=Vec::new();scan_manifest(&canonical,&canonical,&mut files,&mut tests,0)?;
+    let index=intelligence::scan(&canonical).map_err(|e|err(e.code()))?;let mut files=Vec::new();let mut tests=Vec::new();
+    for indexed in &index.files{let bytes=fs::read(canonical.join(&indexed.path)).map_err(|_|err("PROJECT_READ_FAILED"))?;let record=TestFile{path:indexed.path.clone(),bytes:bytes.len() as u64,sha256:sha(&bytes)};if test_name(indexed.path.rsplit('/').next().unwrap_or(&indexed.path)){tests.push(record.clone())}files.push(record)}
     if tests.is_empty(){return Err(err("TEST_SUITE_EMPTY"))}
     let source_probe=files.iter().find(|file|file.path=="package.json").ok_or_else(||err("PROJECT_UNAVAILABLE"))?.path.clone();
     let test=TestSpec{label:format!("Node test runner - {} immutable test file(s)",tests.len()),files:tests,source_probe};
     let mut protection=Vec::new();let mut total=0;scan_protection_manifest(&canonical,&canonical,&mut protection,&mut total,0)?;
-    Ok(Inspection{canonical_path:canonical.to_string_lossy().into_owned(),test,source_manifest_sha256:manifest_digest(&protection)})
+    Ok(Inspection{canonical_path:canonical.to_string_lossy().into_owned(),test,source_manifest_sha256:manifest_digest(&protection),repository:index.summary()})
 }
 
 pub(crate) fn verify_source_manifest(path:&Path,expected:&str)->R<bool>{
@@ -130,32 +119,20 @@ fn allowed_file(name:&str,path:&Path)->bool{
         Some("rs"|"ts"|"tsx"|"js"|"jsx"|"mjs"|"cjs"|"py"|"go"|"java"|"kt"|"cs"|"cpp"|"c"|"h"|"hpp"|"html"|"css"|"json"|"toml"|"yaml"|"yml"|"md"|"txt"|"sql"))
 }
 
-fn copy_dir(source:&Path,dest:&Path,summary:&mut CopySummary,depth:usize)->R<()>{
-    if depth>32{return Err(err("PROJECT_COPY_LIMIT"))}
-    let mut entries=fs::read_dir(source).map_err(|_|err("PROJECT_READ_FAILED"))?.collect::<io::Result<Vec<_>>>().map_err(|_|err("PROJECT_READ_FAILED"))?;
-    entries.sort_by_key(|entry|entry.file_name());
-    for entry in entries{
-        let name=entry.file_name();let Some(name)=name.to_str()else{continue};
-        let meta=fs::symlink_metadata(entry.path()).map_err(|_|err("PROJECT_READ_FAILED"))?;
-        if meta.file_type().is_symlink(){continue}
-        if meta.is_dir(){if ignored_dir(name){continue}copy_dir(&entry.path(),&dest.join(name),summary,depth+1)?;continue}
-        if !meta.is_file()||!allowed_file(name,&entry.path())||meta.len()>MAX_FILE{continue}
-        if summary.files>=MAX_FILES||summary.bytes.checked_add(meta.len()).is_none_or(|n|n>MAX_BYTES){return Err(err("PROJECT_COPY_LIMIT"))}
-        fs::create_dir_all(dest).map_err(|_|err("WORKSPACE_WRITE_FAILED"))?;
-        let mut input=fs::File::open(entry.path()).map_err(|_|err("PROJECT_READ_FAILED"))?;
-        let mut bytes=Vec::with_capacity(meta.len() as usize);input.read_to_end(&mut bytes).map_err(|_|err("PROJECT_READ_FAILED"))?;
-        if bytes.contains(&0){continue}
-        let mut output=fs::OpenOptions::new().create_new(true).write(true).open(dest.join(name)).map_err(|_|err("WORKSPACE_WRITE_FAILED"))?;
-        output.write_all(&bytes).map_err(|_|err("WORKSPACE_WRITE_FAILED"))?;
-        summary.files+=1;summary.bytes+=bytes.len() as u64;
-    }
-    Ok(())
-}
-
 pub(crate) fn copy_project(source:&Path,dest:&Path)->R<CopySummary>{
     if dest.exists(){return Err(err("WORKSPACE_ALREADY_EXISTS"))}
-    fs::create_dir_all(dest).map_err(|_|err("WORKSPACE_WRITE_FAILED"))?;
-    let mut summary=CopySummary{files:0,bytes:0};copy_dir(source,dest,&mut summary,0)?;
+    let index=intelligence::scan(source).map_err(|e|WorkspaceError::new(if e.code()=="PROJECT_SCAN_LIMIT"{"PROJECT_COPY_LIMIT"}else{e.code()}))?;
+    if index.directories.iter().any(|path|Path::new(path).components().count()>32){return Err(err("PROJECT_COPY_LIMIT"))}
+    fs::create_dir_all(dest).map_err(|_|err("WORKSPACE_WRITE_FAILED"))?;let mut summary=CopySummary{files:0,bytes:0};
+    for file in &index.files{
+        if Path::new(&file.path).components().count()>32||summary.files>=MAX_FILES||summary.bytes.checked_add(file.bytes).is_none_or(|n|n>MAX_BYTES){return Err(err("PROJECT_COPY_LIMIT"))}
+        let relative=relative(&file.path)?;let input=source.join(&relative);let meta=fs::symlink_metadata(&input).map_err(|_|err("PROJECT_READ_FAILED"))?;
+        if !meta.is_file()||meta.file_type().is_symlink()||meta.len()!=file.bytes{return Err(err("PROJECT_CHANGED_DURING_COPY"))}
+        let bytes=fs::read(&input).map_err(|_|err("PROJECT_READ_FAILED"))?;if bytes.contains(&0){return Err(err("PROJECT_CHANGED_DURING_COPY"))}
+        let output=dest.join(&relative);fs::create_dir_all(output.parent().ok_or_else(||err("WORKSPACE_WRITE_FAILED"))?).map_err(|_|err("WORKSPACE_WRITE_FAILED"))?;
+        fs::OpenOptions::new().create_new(true).write(true).open(output).and_then(|mut output|output.write_all(&bytes)).map_err(|_|err("WORKSPACE_WRITE_FAILED"))?;
+        summary.files+=1;summary.bytes+=bytes.len() as u64;
+    }
     if summary.files==0{return Err(err("PROJECT_EMPTY"))}Ok(summary)
 }
 
@@ -172,10 +149,23 @@ fn relative(path:&str)->R<PathBuf>{
     if output.as_os_str().is_empty(){return Err(err("UNSAFE_MODEL_PATH"))}Ok(output)
 }
 
-pub(crate) fn apply_changes(root:&Path,changes:&[FileChange])->R<Vec<String>>{
+#[cfg(test)]pub(crate) fn apply_changes(root:&Path,changes:&[FileChange])->R<Vec<String>>{
     apply_changes_protected(root,changes,&HashSet::new())
 }
 pub(crate) fn apply_changes_protected(root:&Path,changes:&[FileChange],protected:&HashSet<String>)->R<Vec<String>>{
+    let prepared=prepare_changes(root,changes,protected)?;
+    let mut paths=Vec::new();
+    for (target,change) in prepared{
+        fs::create_dir_all(target.parent().ok_or_else(||err("UNSAFE_MODEL_PATH"))?).map_err(|_|err("WORKSPACE_WRITE_FAILED"))?;
+        fs::write(&target,change.content.as_bytes()).map_err(|_|err("WORKSPACE_WRITE_FAILED"))?;
+        paths.push(change.path.clone());
+    }
+    Ok(paths)
+}
+pub(crate) fn validate_changes_protected(root:&Path,changes:&[FileChange],protected:&HashSet<String>)->R<()>{
+    prepare_changes(root,changes,protected).map(|_|())
+}
+fn prepare_changes<'a>(root:&Path,changes:&'a [FileChange],protected:&HashSet<String>)->R<Vec<(PathBuf,&'a FileChange)>>{
     if changes.is_empty()||changes.len()>5{return Err(err("CHANGE_LIMIT"))}
     let mut seen=HashSet::new();let mut prepared=Vec::new();
     for change in changes{
@@ -189,32 +179,8 @@ pub(crate) fn apply_changes_protected(root:&Path,changes:&[FileChange],protected
         if target.exists()&&fs::symlink_metadata(&target).map_err(|_|err("WORKSPACE_WRITE_FAILED"))?.file_type().is_symlink(){return Err(err("UNSAFE_MODEL_PATH"))}
         prepared.push((target,change));
     }
-    let mut paths=Vec::new();
-    for (target,change) in prepared{
-        fs::create_dir_all(target.parent().ok_or_else(||err("UNSAFE_MODEL_PATH"))?).map_err(|_|err("WORKSPACE_WRITE_FAILED"))?;
-        fs::write(&target,change.content.as_bytes()).map_err(|_|err("WORKSPACE_WRITE_FAILED"))?;
-        paths.push(change.path.clone());
-    }
-    Ok(paths)
+    Ok(prepared)
 }
-
-fn context_dir(root:&Path,current:&Path,out:&mut String)->R<()>{
-    let mut entries=fs::read_dir(current).map_err(|_|err("WORKSPACE_READ_FAILED"))?.collect::<io::Result<Vec<_>>>().map_err(|_|err("WORKSPACE_READ_FAILED"))?;
-    entries.sort_by_key(|entry|entry.file_name());
-    for entry in entries{
-        let meta=fs::symlink_metadata(entry.path()).map_err(|_|err("WORKSPACE_READ_FAILED"))?;
-        if meta.file_type().is_symlink(){return Err(err("WORKSPACE_CHANGED_UNSAFELY"))}
-        if meta.is_dir(){context_dir(root,&entry.path(),out)?;continue}
-        if !meta.is_file()||meta.len()>MAX_FILE{continue}
-        let path=entry.path();let relative=path.strip_prefix(root).map_err(|_|err("WORKSPACE_READ_FAILED"))?.to_string_lossy().replace('\\',"/");
-        let bytes=fs::read(&path).map_err(|_|err("WORKSPACE_READ_FAILED"))?;let Ok(text)=String::from_utf8(bytes)else{continue};
-        let block=format!("\n--- FILE: {relative} ---\n{text}");
-        if out.len()+block.len()>1_400{break}out.push_str(&block);
-    }
-    Ok(())
-}
-
-pub(crate) fn model_context(root:&Path)->R<String>{let mut out=String::new();context_dir(root,root,&mut out)?;Ok(out)}
 
 #[cfg(test)]fn terminate(child:&mut std::process::Child){
     #[cfg(windows)]{let _=Command::new("taskkill.exe").args(["/PID",&child.id().to_string(),"/T","/F"]).stdout(Stdio::null()).stderr(Stdio::null()).status();}

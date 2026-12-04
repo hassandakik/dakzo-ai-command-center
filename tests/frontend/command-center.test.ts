@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {connectionHealth} from '../../src/command-center.ts';
-import {boundedDevelopmentLogs,developmentControls,developmentPollError} from '../../src/development.ts';
+import {boundedDevelopmentLogs,developmentControls,developmentErrorMessage,developmentPollError,selectDevelopmentModel} from '../../src/development.ts';
 
 test('reports connecting before the first controller observation',()=>{
  const health=connectionHealth({controllerAvailable:false,lastSuccessAt:null,controllerError:false,now:10_000});
@@ -63,4 +63,18 @@ test('successful status polling preserves action errors but clears a recovered p
  assert.match(unavailable,/status is unavailable/i);
  assert.equal(developmentPollError('Project preparation was rejected.',true),'Project preparation was rejected.');
  assert.equal(developmentPollError(unavailable,true),'');
+});
+
+test('model selection retains an installed choice and otherwise uses the first installed model',()=>{
+ const models=[{name:'deepseek-coder:6.7b',size:1,modified_at:'now'},{name:'qwen2.5-coder:7b',size:2,modified_at:'now'}];
+ assert.equal(selectDevelopmentModel(models,'qwen2.5-coder:7b'),'qwen2.5-coder:7b');
+ assert.equal(selectDevelopmentModel(models,'removed:latest'),'deepseek-coder:6.7b');
+ assert.equal(selectDevelopmentModel([], 'qwen2.5-coder:7b'),'');
+});
+
+test('development errors explain unavailable models and local Ollama discovery failures',()=>{
+ assert.match(developmentErrorMessage({code:'MODEL_UNAVAILABLE'}),/not installed/i);
+ assert.match(developmentErrorMessage({code:'LOCAL_SERVER_UNAVAILABLE'}),/Ollama/i);
+ assert.match(developmentErrorMessage({code:'MODEL_LIST_REJECTED'}),/model list/i);
+ assert.match(developmentErrorMessage(new Error('unknown')),/rejected/i);
 });

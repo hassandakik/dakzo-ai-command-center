@@ -228,6 +228,8 @@ fn development_prepare(state:tauri::State<'_,development::DevelopmentController>
 #[tauri::command]
 fn development_status(state:tauri::State<'_,development::DevelopmentController>)->development::DevelopmentView{state.status()}
 #[tauri::command]
+fn development_models(state:tauri::State<'_,development::DevelopmentController>)->Result<Vec<development::InstalledModel>,development::DevelopmentError>{state.models()}
+#[tauri::command]
 fn development_start(state:tauri::State<'_,development::DevelopmentController>,request:development::StartRequest)->Result<development::DevelopmentView,development::DevelopmentError>{state.start(request)}
 #[tauri::command]
 fn development_recover(state:tauri::State<'_,development::DevelopmentController>,request:development::StartRequest)->Result<development::DevelopmentView,development::DevelopmentError>{state.recover(request)}
@@ -281,7 +283,7 @@ fn main() {
         let development_dir=app.path().app_local_data_dir().map(|path|path.join("development-runs")).unwrap_or_default();
         app.manage(Controller{client:Mutex::new(client),startup});
         app.manage(development::DevelopmentController::new(development_dir)); Ok(())
-    }).invoke_handler(tauri::generate_handler![controller_startup_status,dashboard_snapshot,task_list,task_submit,supervisor_status,supervisor_stop,integration_history,dashboard_status,dashboard_start,model_status,model_start,repository_status,repository_live_status,repository_live_start,real_source_status,patch_status,patch_action,development_prepare,development_status,development_start,development_recover,development_cancel,development_rollback,development_create_demo])
+    }).invoke_handler(tauri::generate_handler![controller_startup_status,dashboard_snapshot,task_list,task_submit,supervisor_status,supervisor_stop,integration_history,dashboard_status,dashboard_start,model_status,model_start,repository_status,repository_live_status,repository_live_start,real_source_status,patch_status,patch_action,development_prepare,development_status,development_models,development_start,development_recover,development_cancel,development_rollback,development_create_demo])
       .run(context).expect("Preview startup failed");
 }
 #[cfg(test)] mod tests {

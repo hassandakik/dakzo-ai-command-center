@@ -2,12 +2,16 @@ mod provider;
 mod workspace;
 mod isolation;
 mod checkpoint;
+mod intelligence;
+pub(crate) use provider::InstalledModel;
 
 use serde::{Deserialize,Serialize};
 use std::{fs,path::{Path,PathBuf},sync::{Arc,Mutex,atomic::{AtomicBool,Ordering}},time::{Duration,Instant,SystemTime,UNIX_EPOCH}};
 use uuid::Uuid;
 
 const AUTHORIZATION_TTL:Duration=Duration::from_secs(10*60);
+const PROVIDER_REQUEST_TIMEOUT:Duration=Duration::from_secs(180);
+const WORKFLOW_TIMEOUT:Duration=Duration::from_secs(10*60);
 
 #[derive(Debug,Clone,Serialize)]
 pub(crate) struct DevelopmentError{pub code:&'static str}
@@ -15,7 +19,7 @@ impl DevelopmentError{fn new(code:&'static str)->Self{Self{code}}}
 
 #[derive(Debug,Clone,Serialize)]
 pub(crate) struct Preparation{
-    pub authorization_token:String,pub canonical_path:String,pub test_label:String,pub expires_unix_ms:u64
+    pub authorization_token:String,pub canonical_path:String,pub test_label:String,pub expires_unix_ms:u64,pub repository:intelligence::RepositorySummary
 }
 
 #[derive(Debug,Clone,Serialize)]
@@ -24,12 +28,13 @@ pub(crate) struct DevelopmentView{
     pub recovery_of:Option<String>,pub workspace_path:Option<String>,pub objective:Option<String>,pub model:Option<String>,
     pub plan:Option<provider::PlanResponse>,pub changed_files:Vec<String>,pub test_attempts:u8,pub logs:Vec<String>,
     pub report:Option<String>,pub error:Option<String>,pub baseline_checkpoint:Option<String>,pub candidate_checkpoint:Option<String>,
-    pub rollback_available:bool,pub diff:Option<String>,pub evidence:Option<CompletionEvidence>
+    pub rollback_available:bool,pub diff:Option<String>,pub evidence:Option<CompletionEvidence>,pub repository:Option<intelligence::RepositorySummary>,
+    pub context:Option<intelligence::ContextSelection>
 }
 impl Default for DevelopmentView{
     fn default()->Self{Self{status:"IDLE".into(),phase:"Awaiting project authorization".into(),progress:0,project_path:None,
         run_id:None,recovery_of:None,workspace_path:None,objective:None,model:None,plan:None,changed_files:Vec::new(),
-        test_attempts:0,logs:Vec::new(),report:None,error:None,baseline_checkpoint:None,candidate_checkpoint:None,rollback_available:false,diff:None,evidence:None}}
+        test_attempts:0,logs:Vec::new(),report:None,error:None,baseline_checkpoint:None,candidate_checkpoint:None,rollback_available:false,diff:None,evidence:None,repository:None,context:None}}
 }
 
 #[derive(Debug,Clone,Serialize)]
@@ -41,13 +46,14 @@ pub(crate) struct CompletionEvidence{
 }
 
 #[derive(Clone)]
-struct Authorization{token:String,canonical_path:String,test:workspace::TestSpec,source_manifest_sha256:String,expires_unix_ms:u64}
+struct Authorization{token:String,canonical_path:String,test:workspace::TestSpec,source_manifest_sha256:String,repository:intelligence::RepositorySummary,expires_unix_ms:u64}
 struct State{authorization:Option<Authorization>,view:DevelopmentView,active_cancel:Option<Arc<AtomicBool>>,active_run:Option<String>}
 
 #[derive(Serialize,Deserialize)]#[serde(deny_unknown_fields)]
 struct ActiveRun{schema:u32,run_id:String,project_path:String,workspace_path:String,objective:String,model:String,recovery_of:Option<String>}
 
-type ProviderFn=Arc<dyn Fn(&str,&str,&AtomicBool)->Result<String,&'static str>+Send+Sync>;
+type ProviderFn=Arc<dyn Fn(&str,&str,&AtomicBool)->Result<provider::Generation,&'static str>+Send+Sync>;
+#[cfg(test)]type TestProviderFn=Arc<dyn Fn(&str,&str,&AtomicBool)->Result<String,&'static str>+Send+Sync>;
 type VerifierFn=Arc<dyn Fn(&Path,&Path,&workspace::TestSpec,&Path,&Arc<AtomicBool>,Duration,u8)->Result<workspace::TestResult,workspace::WorkspaceError>+Send+Sync>;
 type IsolationRunnerFn=Arc<dyn Fn(&Path,&Path,&isolation::Staged,&[workspace::TestFile],&Path,&Arc<AtomicBool>,Duration,u8)->Result<workspace::TestResult,workspace::WorkspaceError>+Send+Sync>;
 type IsolationStageFn=Arc<dyn Fn(&Path,&AtomicBool)->Result<isolation::Staged,workspace::WorkspaceError>+Send+Sync>;
@@ -69,17 +75,20 @@ impl DevelopmentController{
         let expires_unix_ms=SystemTime::now().checked_add(AUTHORIZATION_TTL).and_then(|t|t.duration_since(UNIX_EPOCH).ok())
             .map(|d|d.as_millis() as u64).ok_or_else(||DevelopmentError::new("CLOCK_UNAVAILABLE"))?;
         let token=Uuid::new_v4().to_string();
-        let prepared=Preparation{authorization_token:token.clone(),canonical_path:inspection.canonical_path.clone(),test_label:inspection.test.label.clone(),expires_unix_ms};
+        let prepared=Preparation{authorization_token:token.clone(),canonical_path:inspection.canonical_path.clone(),test_label:inspection.test.label.clone(),expires_unix_ms,repository:inspection.repository.clone()};
         let mut state=self.state.lock().map_err(|_|DevelopmentError::new("DEVELOPMENT_STATE_UNAVAILABLE"))?;
         if state.active_cancel.is_some(){return Err(DevelopmentError::new("DEVELOPMENT_ALREADY_RUNNING"))}
-        state.authorization=Some(Authorization{token,canonical_path:inspection.canonical_path.clone(),test:inspection.test,source_manifest_sha256:inspection.source_manifest_sha256,expires_unix_ms});
+        state.authorization=Some(Authorization{token,canonical_path:inspection.canonical_path.clone(),test:inspection.test,source_manifest_sha256:inspection.source_manifest_sha256,repository:inspection.repository.clone(),expires_unix_ms});
         if state.view.error.as_deref()==Some("INTERRUPTED_RUN_RECOVERED"){
             state.view.status="FAILED".into();state.view.phase="Interrupted run retained; project prepared for fresh recovery".into();state.view.project_path=Some(inspection.canonical_path);
-        }else{state.view=DevelopmentView{status:"READY".into(),phase:"Project prepared; explicit authorization required".into(),project_path:Some(inspection.canonical_path),..DevelopmentView::default()};}
+        }else{state.view=DevelopmentView{status:"READY".into(),phase:"Project prepared; explicit authorization required".into(),project_path:Some(inspection.canonical_path),repository:Some(inspection.repository),..DevelopmentView::default()};}
         Ok(prepared)
     }
     pub(crate) fn status(&self)->DevelopmentView{
         self.state.lock().map(|state|state.view.clone()).unwrap_or_else(|_|DevelopmentView{status:"FAILED".into(),phase:"State unavailable".into(),error:Some("DEVELOPMENT_STATE_UNAVAILABLE".into()),..DevelopmentView::default()})
+    }
+    pub(crate) fn models(&self)->Result<Vec<provider::InstalledModel>,DevelopmentError>{
+        provider::discover_models(&AtomicBool::new(false)).map_err(DevelopmentError::new)
     }
     #[cfg(test)] fn authorization_matches(&self,token:&str,path:&str)->bool{
         let now=SystemTime::now().duration_since(UNIX_EPOCH).map(|d|d.as_millis() as u64).unwrap_or(u64::MAX);
@@ -102,7 +111,7 @@ impl DevelopmentController{
         let starting=DevelopmentView{status:"COPYING".into(),phase:"Creating disposable workspace".into(),progress:5,project_path:Some(auth.canonical_path.clone()),
             run_id:Some(run_id.clone()),recovery_of:recovery_of.clone(),workspace_path:Some(work.to_string_lossy().into_owned()),objective:Some(request.objective.clone()),
             model:Some(request.model.clone()),plan:None,changed_files:Vec::new(),test_attempts:0,logs:vec![if recovery{"Recovery authorized; creating a fresh isolated workspace.".into()}else{"Execution authorized; creating an isolated workspace.".into()}],report:None,error:None,
-            baseline_checkpoint:None,candidate_checkpoint:None,rollback_available:false,diff:None,evidence:None};
+            baseline_checkpoint:None,candidate_checkpoint:None,rollback_available:false,diff:None,evidence:None,repository:Some(auth.repository.clone()),context:None};
         let run_root=self.base_dir.join(&run_id);fs::create_dir_all(&run_root).map_err(|_|DevelopmentError::new("DEVELOPMENT_STORAGE_UNAVAILABLE"))?;
         let active=ActiveRun{schema:1,run_id:run_id.clone(),project_path:auth.canonical_path.clone(),workspace_path:work.to_string_lossy().into_owned(),objective:request.objective.clone(),model:request.model.clone(),recovery_of:recovery_of.clone()};
         let active_bytes=serde_json::to_vec_pretty(&active).map_err(|_|DevelopmentError::new("STATE_PERSIST_FAILED"))?;
@@ -127,15 +136,21 @@ impl DevelopmentController{
         Ok(starting)
     }
     pub(crate) fn start(&self,request:StartRequest)->Result<DevelopmentView,DevelopmentError>{
-        let model=request.model.clone();let run_deadline=Instant::now()+Duration::from_secs(5*60);
+        provider::ensure_model_available(&request.model,&AtomicBool::new(false)).map_err(DevelopmentError::new)?;
+        let model=request.model.clone();let run_deadline=Instant::now()+WORKFLOW_TIMEOUT;
         self.launch(request,false,Arc::new(move|kind,prompt,cancel|provider::generate(&model,kind,prompt,cancel,bounded_provider_deadline(Instant::now(),run_deadline))),production_verifier())
     }
     pub(crate) fn recover(&self,request:StartRequest)->Result<DevelopmentView,DevelopmentError>{
-        let model=request.model.clone();let run_deadline=Instant::now()+Duration::from_secs(5*60);
+        provider::ensure_model_available(&request.model,&AtomicBool::new(false)).map_err(DevelopmentError::new)?;
+        let model=request.model.clone();let run_deadline=Instant::now()+WORKFLOW_TIMEOUT;
         self.launch(request,true,Arc::new(move|kind,prompt,cancel|provider::generate(&model,kind,prompt,cancel,bounded_provider_deadline(Instant::now(),run_deadline))),production_verifier())
     }
-    #[cfg(test)] fn start_with(&self,request:StartRequest,provider:ProviderFn)->Result<DevelopmentView,DevelopmentError>{self.launch(request,false,provider,test_verifier())}
-    #[cfg(test)] fn recover_with(&self,request:StartRequest,provider:ProviderFn)->Result<DevelopmentView,DevelopmentError>{self.launch(request,true,provider,test_verifier())}
+    #[cfg(test)] fn start_with(&self,request:StartRequest,provider:TestProviderFn)->Result<DevelopmentView,DevelopmentError>{
+        self.launch(request,false,Arc::new(move|kind,prompt,cancel|provider(kind,prompt,cancel).map(provider::Generation::synthetic)),test_verifier())
+    }
+    #[cfg(test)] fn recover_with(&self,request:StartRequest,provider:TestProviderFn)->Result<DevelopmentView,DevelopmentError>{
+        self.launch(request,true,Arc::new(move|kind,prompt,cancel|provider(kind,prompt,cancel).map(provider::Generation::synthetic)),test_verifier())
+    }
     pub(crate) fn cancel(&self)->DevelopmentView{
         let mut state=match self.state.lock(){Ok(v)=>v,Err(_)=>return DevelopmentView{status:"FAILED".into(),error:Some("DEVELOPMENT_STATE_UNAVAILABLE".into()),..DevelopmentView::default()}};
         if let Some(cancel)=&state.active_cancel{cancel.store(true,Ordering::Release);state.view.status="CANCELLING".into();state.view.phase="Cancellation requested".into();state.view.logs.push("Cancellation requested by owner.".into());}
@@ -231,22 +246,51 @@ fn compact_plan(plan:&provider::PlanResponse)->String{
     for task in &plan.tasks{let line=format!("\n- {} [{}]",compact(&task.title,80),task.files.iter().take(3).map(|path|compact(path,80)).collect::<Vec<_>>().join(", "));if value.len()+line.len()>1_200{break}value.push_str(&line)}
     value
 }
-fn bounded_provider_deadline(now:Instant,run_deadline:Instant)->Instant{(now+Duration::from_secs(90)).min(run_deadline)}
+fn prompt_context_budget(model:&str,fixed_bytes:usize)->usize{
+    intelligence::context_budget(model).min((6*1024usize).saturating_sub(fixed_bytes.saturating_add(1_024))).max(1)
+}
+fn bounded_provider_deadline(now:Instant,run_deadline:Instant)->Instant{(now+PROVIDER_REQUEST_TIMEOUT).min(run_deadline)}
+fn provider_failure(kind:&str,error:&'static str)->&'static str{match (kind,error){
+    ("plan","TIMEOUT")=>"PLANNING_TIMEOUT",("implement","TIMEOUT")=>"IMPLEMENTATION_TIMEOUT",("repair","TIMEOUT")=>"REPAIR_TIMEOUT",_=>error
+}}
+fn log_inference<F:FnMut(&DevelopmentView)>(view:&mut DevelopmentView,kind:&str,generation:&provider::Generation,on_update:&mut F){
+    log(view,format!("Inference {kind}: duration={} ms; tokens={}; speed={:.2} tokens/sec; termination={}",generation.metrics.duration_ms,generation.metrics.token_count,generation.metrics.tokens_per_second,generation.metrics.termination_reason),on_update)
+}
+fn parse_edits_with_correction<P,V,U>(kind:&str,prompt:&str,initial:&provider::Generation,view:&mut DevelopmentView,provider_call:&mut P,validate:&mut V,on_update:&mut U)->Result<provider::EditResponse,&'static str>
+where P:FnMut(&str,&str)->Result<provider::Generation,&'static str>,V:FnMut(&provider::EditResponse)->Result<(),workspace::WorkspaceError>,U:FnMut(&DevelopmentView){
+    let (first_code,first_diagnostic)=match provider::parse_edits(&initial.response){
+        Ok(edits)=>match validate(&edits){Ok(())=>return Ok(edits),Err(error)=>(error.code(),error.code().to_owned())},
+        Err(error)=>(error.code(),error.diagnostic())
+    };
+    log(view,format!("Edit response validation failed: {first_diagnostic}. Requesting one bounded automatic correction."),on_update);
+    let correction_prompt=format!("{prompt}\n\nRESPONSE CORRECTION\nThe previous response failed validation: {first_code}. {} Generate the full response again. Follow the required JSON shape exactly; do not explain the correction and do not reproduce the invalid response.",provider::correction_instruction(first_code));
+    let corrected=provider_call(kind,&correction_prompt).map_err(|error|provider_failure(kind,error))?;
+    log_inference(view,&format!("{kind} correction"),&corrected,on_update);
+    if corrected.truncated{return Err(match kind{"repair"=>"REPAIR_CORRECTION_TRUNCATED",_=>"IMPLEMENTATION_CORRECTION_TRUNCATED"})}
+    let edits=provider::parse_edits(&corrected.response).map_err(|error|{
+        log(view,format!("Corrected edit response validation failed: {}.",error.diagnostic()),on_update);error.failure_code(kind)
+    })?;
+    validate(&edits).map_err(|error|{log(view,format!("Corrected edit response security validation failed: {}.",error.code()),on_update);error.code()})?;
+    Ok(edits)
+}
 
 fn run_workflow<P,V,U>(source:&Path,runs:&Path,objective:&str,model:&str,test:workspace::TestSpec,source_manifest_sha256:&str,run_id:String,recovery_of:Option<String>,cancel:Arc<AtomicBool>,mut provider_call:P,mut verify:V,mut on_update:U)->DevelopmentView
-where P:FnMut(&str,&str)->Result<String,&'static str>,V:FnMut(&Path,&Path,&workspace::TestSpec,&Path,&Arc<AtomicBool>,Duration,u8)->Result<workspace::TestResult,workspace::WorkspaceError>,U:FnMut(&DevelopmentView){
+where P:FnMut(&str,&str)->Result<provider::Generation,&'static str>,V:FnMut(&Path,&Path,&workspace::TestSpec,&Path,&Arc<AtomicBool>,Duration,u8)->Result<workspace::TestResult,workspace::WorkspaceError>,U:FnMut(&DevelopmentView){
     let run_root=runs.join(&run_id);let work=run_root.join("workspace");
     let mut view=DevelopmentView{status:"COPYING".into(),phase:"Creating disposable workspace".into(),progress:5,
         project_path:Some(source.to_string_lossy().into_owned()),run_id:Some(run_id.clone()),recovery_of,workspace_path:Some(work.to_string_lossy().into_owned()),
         objective:Some(objective.into()),model:Some(model.into()),plan:None,changed_files:Vec::new(),test_attempts:0,logs:Vec::new(),report:None,error:None,
-        baseline_checkpoint:None,candidate_checkpoint:None,rollback_available:false,diff:None,evidence:None};
+        baseline_checkpoint:None,candidate_checkpoint:None,rollback_available:false,diff:None,evidence:None,repository:None,context:None};
     on_update(&view);
     if cancelled(&mut view,&cancel,&mut on_update){return view}
     if objective.trim().len()<3||objective.len()>2_000{return failed(&mut view,"OBJECTIVE_REJECTED",&mut on_update)}
     let copied=match workspace::copy_project(source,&work){Ok(v)=>v,Err(e)=>return failed(&mut view,e.code(),&mut on_update)};
     log(&mut view,format!("Created disposable workspace with {} files ({} bytes).",copied.files,copied.bytes),&mut on_update);
+    let repository=match intelligence::scan(&work){Ok(value)=>value,Err(e)=>return failed(&mut view,e.code(),&mut on_update)};
+    view.repository=Some(repository.summary());
+    log(&mut view,format!("Indexed {} source files across {} detected language(s).",repository.total_files,repository.languages.len()),&mut on_update);
     if cancelled(&mut view,&cancel,&mut on_update){return view}
-    let run_deadline=Instant::now()+Duration::from_secs(5*60);
+    let run_deadline=Instant::now()+WORKFLOW_TIMEOUT;
     let checkpoints=match checkpoint::Checkpoints::create(&work,&run_root){Ok(v)=>v,Err(e)=>return failed_workspace(&mut view,&e,&mut on_update)};
     view.baseline_checkpoint=Some(checkpoints.baseline.clone());log(&mut view,format!("Created local baseline checkpoint {}.",checkpoints.baseline),&mut on_update);
     let source_probe=source.join(&test.source_probe);
@@ -259,18 +303,29 @@ where P:FnMut(&str,&str)->Result<String,&'static str>,V:FnMut(&Path,&Path,&works
     if baseline.passed||baseline.evidence.failed==0{return failed(&mut view,"BASELINE_NOT_RED",&mut on_update)}
     log(&mut view,format!("Independent baseline verified red: {} test(s), {} expected failure(s), no skips/todos.",baseline.evidence.tests,baseline.evidence.failed),&mut on_update);
     log(&mut view,test_excerpt(&baseline.output),&mut on_update);
-    let context=match workspace::model_context(&work){Ok(v)=>v,Err(e)=>return failed(&mut view,e.code(),&mut on_update)};
+    let planning_budget=prompt_context_budget(model,objective.len()+test.label.len());
+    let planning_selection=intelligence::select_context(&repository,objective,&[],model,planning_budget);view.context=Some(planning_selection.clone());on_update(&view);
+    let context=match intelligence::render_context(&work,&repository,&planning_selection){Ok(v)=>v,Err(e)=>return failed(&mut view,e.code(),&mut on_update)};
     publish(&mut view,"PLANNING","AI is creating a task plan",30,&mut on_update);
-    let plan_prompt=format!("OWNER OBJECTIVE:\n{objective}\n\nDETECTED TEST RUNNER: {}\n\nPROJECT SNAPSHOT:{context}",test.label);
-    let raw_plan=match provider_call("plan",&plan_prompt){Ok(v)=>v,Err(e)=>{if cancelled(&mut view,&cancel,&mut on_update){return view}return failed(&mut view,e,&mut on_update)}};
-    let plan=match provider::parse_plan(&raw_plan){Ok(v)=>v,Err(_)=>return failed(&mut view,"PLAN_RESPONSE_REJECTED",&mut on_update)};
+    let plan_prompt=format!("OBJECTIVE\n{objective}\nTEST\n{}\nCONTEXT\n{context}",test.label);
+    let plan_generation=match provider_call("plan",&plan_prompt){Ok(v)=>v,Err(e)=>{if cancelled(&mut view,&cancel,&mut on_update){return view}return failed(&mut view,provider_failure("plan",e),&mut on_update)}};
+    log_inference(&mut view,"planning",&plan_generation,&mut on_update);if plan_generation.truncated{return failed(&mut view,"PLANNING_GENERATION_TRUNCATED",&mut on_update)}
+    let plan=match provider::parse_plan(&plan_generation.response){Ok(v)=>v,Err(_)=>return failed(&mut view,"PLAN_RESPONSE_REJECTED",&mut on_update)};
     log(&mut view,format!("Plan accepted with {} task(s): {}",plan.tasks.len(),plan.summary),&mut on_update);view.plan=Some(plan.clone());on_update(&view);
     if cancelled(&mut view,&cancel,&mut on_update){return view}
+    let plan_files=plan.tasks.iter().flat_map(|task|task.files.iter().cloned()).collect::<Vec<_>>();
+    let plan_text=compact_plan(&plan);let baseline_text=prompt_excerpt(&baseline.output);
+    let implementation_budget=prompt_context_budget(model,objective.len()+plan_text.len()+baseline_text.len());
+    let implementation_selection=intelligence::select_context(&repository,objective,&plan_files,model,implementation_budget);view.context=Some(implementation_selection.clone());on_update(&view);
+    let implementation_context=match intelligence::render_context(&work,&repository,&implementation_selection){Ok(v)=>v,Err(e)=>return failed(&mut view,e.code(),&mut on_update)};
     publish(&mut view,"IMPLEMENTING","AI is producing bounded file changes",50,&mut on_update);
-    let implementation_prompt=format!("OWNER OBJECTIVE:\n{objective}\n\nACCEPTED PLAN:\n{}\n\nBASELINE TEST OUTPUT:\n{}\n\nPROJECT SNAPSHOT:{context}",compact_plan(&plan),prompt_excerpt(&baseline.output));
-    let raw_edits=match provider_call("implement",&implementation_prompt){Ok(v)=>v,Err(e)=>{if cancelled(&mut view,&cancel,&mut on_update){return view}return failed(&mut view,e,&mut on_update)}};
-    let edits=match provider::parse_edits(&raw_edits){Ok(v)=>v,Err(_)=>return failed(&mut view,"EDIT_RESPONSE_REJECTED",&mut on_update)};
+    let implementation_prompt=format!("OWNER OBJECTIVE:\n{objective}\n\nACCEPTED PLAN:\n{plan_text}\n\nBASELINE TEST OUTPUT:\n{baseline_text}\n\nTARGETED PROJECT CONTEXT:{implementation_context}");
+    let implementation_generation=match provider_call("implement",&implementation_prompt){Ok(v)=>v,Err(e)=>{if cancelled(&mut view,&cancel,&mut on_update){return view}return failed(&mut view,provider_failure("implement",e),&mut on_update)}};
+    log_inference(&mut view,"implementation",&implementation_generation,&mut on_update);if implementation_generation.truncated{return failed(&mut view,"IMPLEMENTATION_GENERATION_TRUNCATED",&mut on_update)}
     let protected=test.files.iter().map(|file|file.path.to_ascii_lowercase()).collect::<std::collections::HashSet<_>>();
+    let mut validate_implementation=|edits:&provider::EditResponse|workspace::validate_changes_protected(&work,&edits.changes,&protected);
+    let edits=match parse_edits_with_correction("implement",&implementation_prompt,&implementation_generation,&mut view,&mut provider_call,&mut validate_implementation,&mut on_update){
+        Ok(v)=>v,Err(e)=>{if cancelled(&mut view,&cancel,&mut on_update){return view}return failed(&mut view,e,&mut on_update)}};
     view.changed_files=match workspace::apply_changes_protected(&work,&edits.changes,&protected){Ok(v)=>v,Err(e)=>return failed(&mut view,e.code(),&mut on_update)};
     if !workspace::verify_test_files(&work,&test.files).unwrap_or(false){return failed(&mut view,"TEST_MANIFEST_CHANGED",&mut on_update)}
     let change_count=view.changed_files.len();
@@ -286,11 +341,20 @@ where P:FnMut(&str,&str)->Result<String,&'static str>,V:FnMut(&Path,&Path,&works
         log(&mut view,"Candidate tests failed.",&mut on_update);log(&mut view,test_excerpt(&candidate.output),&mut on_update);
         log(&mut view,"Diagnosing failed candidate tests.",&mut on_update);
         publish(&mut view,"DIAGNOSING","Diagnosing failed candidate tests",80,&mut on_update);
-        let updated=match workspace::model_context(&work){Ok(v)=>v,Err(e)=>return failed(&mut view,e.code(),&mut on_update)};
+        let updated_repository=match intelligence::scan(&work){Ok(value)=>value,Err(e)=>return failed(&mut view,e.code(),&mut on_update)};
+        let mut repair_seeds=plan_files.clone();repair_seeds.extend(view.changed_files.iter().cloned());
+        let candidate_text=prompt_excerpt(&candidate.output);let repair_budget=prompt_context_budget(model,objective.len()+plan_text.len()+candidate_text.len());
+        let repair_selection=intelligence::select_context(&updated_repository,objective,&repair_seeds,model,repair_budget);view.context=Some(repair_selection.clone());on_update(&view);
+        let updated=match intelligence::render_context(&work,&updated_repository,&repair_selection){Ok(v)=>v,Err(e)=>return failed(&mut view,e.code(),&mut on_update)};
         publish(&mut view,"REPAIRING","AI is producing one bounded repair",86,&mut on_update);
-        let repair_prompt=format!("OWNER OBJECTIVE:\n{objective}\n\nACCEPTED PLAN:\n{}\n\nFAILED TEST OUTPUT:\n{}\n\nCURRENT PROJECT SNAPSHOT:{updated}",compact_plan(&plan),prompt_excerpt(&candidate.output));
-        let raw_repair=match provider_call("repair",&repair_prompt){Ok(v)=>v,Err(e)=>{if cancelled(&mut view,&cancel,&mut on_update){return view}return failed(&mut view,e,&mut on_update)}};
-        let repair=match provider::parse_edits(&raw_repair){Ok(v)=>v,Err(_)=>return failed(&mut view,"REPAIR_RESPONSE_REJECTED",&mut on_update)};
+        let repair_prompt=format!("OWNER OBJECTIVE:\n{objective}\n\nACCEPTED PLAN:\n{plan_text}\n\nFAILED TEST OUTPUT:\n{candidate_text}\n\nCURRENT PROJECT SNAPSHOT:{updated}");
+        let repair_generation=match provider_call("repair",&repair_prompt){Ok(v)=>v,Err(e)=>{if cancelled(&mut view,&cancel,&mut on_update){return view}return failed(&mut view,provider_failure("repair",e),&mut on_update)}};
+        log_inference(&mut view,"repair",&repair_generation,&mut on_update);if repair_generation.truncated{return failed(&mut view,"REPAIR_GENERATION_TRUNCATED",&mut on_update)}
+        let existing=view.changed_files.iter().map(|path|path.to_ascii_lowercase()).collect::<std::collections::HashSet<_>>();
+        let mut validate_repair=|edits:&provider::EditResponse|{workspace::validate_changes_protected(&work,&edits.changes,&protected)?;
+            let mut unique=existing.clone();for change in &edits.changes{unique.insert(change.path.to_ascii_lowercase());}if unique.len()>5{return Err(workspace::WorkspaceError::new("CHANGE_LIMIT"))}Ok(())};
+        let repair=match parse_edits_with_correction("repair",&repair_prompt,&repair_generation,&mut view,&mut provider_call,&mut validate_repair,&mut on_update){
+            Ok(v)=>v,Err(e)=>{if cancelled(&mut view,&cancel,&mut on_update){return view}return failed(&mut view,e,&mut on_update)}};
         let mut unique=view.changed_files.iter().map(|path|path.to_ascii_lowercase()).collect::<std::collections::HashSet<_>>();
         for change in &repair.changes{unique.insert(change.path.to_ascii_lowercase());}
         if unique.len()>5{return failed(&mut view,"CHANGE_LIMIT",&mut on_update)}
@@ -332,7 +396,7 @@ where P:FnMut(&str,&str)->Result<String,&'static str>,V:FnMut(&Path,&Path,&works
 
 #[cfg(test)]
 fn run_workflow_for_test<P>(source:&Path,runs:&Path,objective:&str,model:&str,cancel:Arc<AtomicBool>,provider:P)->DevelopmentView
-where P:FnMut(&str,&str)->Result<String,&'static str>{let inspection=workspace::inspect_project(source).unwrap();run_workflow(source,runs,objective,model,inspection.test,&inspection.source_manifest_sha256,Uuid::new_v4().to_string(),None,cancel,provider,|_,work,test,_,cancel,timeout,_|workspace::run_test(work,test,cancel,Instant::now()+timeout),|_|{})}
+where P:FnMut(&str,&str)->Result<String,&'static str>{let inspection=workspace::inspect_project(source).unwrap();let mut provider=provider;run_workflow(source,runs,objective,model,inspection.test,&inspection.source_manifest_sha256,Uuid::new_v4().to_string(),None,cancel,move|kind,prompt|provider(kind,prompt).map(provider::Generation::synthetic),|_,work,test,_,cancel,timeout,_|workspace::run_test(work,test,cancel,Instant::now()+timeout),|_|{})}
 
 #[cfg(test)]
 mod tests {
@@ -420,8 +484,10 @@ mod tests {
 {"summary":"Implemented","changes":[{"path":"src/app.js","content":"ok"}]}
 ```"#).unwrap();
         assert_eq!(edits.changes.len(),1);
-        assert!(provider::parse_edits(r#"{"summary":"x","changes":[{"path":"a","content":"x","mode":"exec"}]}"#).is_err());
-        assert!(provider::parse_edits(&"x".repeat(300_000)).is_err());
+        assert_eq!(provider::parse_edits(r#"{"summary":"x","changes":[{"path":"a","content":"x","mode":"exec"}]}"#).unwrap_err().code(),"UNEXPECTED_CHANGE_FIELD");
+        assert_eq!(provider::parse_edits(r#"{"summary":"x","changes":[{"path":"a"}]}"#).unwrap_err().code(),"CONTENT_MISSING");
+        assert_eq!(provider::parse_edits("{not json").unwrap_err().diagnostic(),"INVALID_JSON at line 1, column 2");
+        assert_eq!(provider::parse_edits(&"x".repeat(300_000)).unwrap_err().code(),"RESPONSE_TOO_LARGE");
     }
 
     #[test]
@@ -497,8 +563,8 @@ mod tests {
         let t=Temp::new();let source=t.path().join("source");node_fixture(&source,42);let calls=AtomicUsize::new(0);
         let view=super::run_workflow_for_test(&source,&t.path().join("runs"),"Make answer return 42","local",Arc::new(AtomicBool::new(false)),|_,_|Ok(match calls.fetch_add(1,Ordering::SeqCst){
             0=>r#"{"summary":"Plan","tasks":[{"title":"Fix","files":["app.js"]}]}"#.into(),
-            1=>r#"{"summary":"Use a temporary dependency","changes":[{"path":"app.js","content":"export {answer} from './.dakzo-test-temp/answer.js'\n"},{"path":".dakzo-test-temp/answer.js","content":"export function answer(){return 42}\n"}]}"#.into(),
-            _=>panic!("candidate tests or repair must not run")
+            1|2=>r#"{"summary":"Use a temporary dependency","changes":[{"path":"app.js","content":"export {answer} from './.dakzo-test-temp/answer.js'\n"},{"path":".dakzo-test-temp/answer.js","content":"export function answer(){return 42}\n"}]}"#.into(),
+            _=>panic!("only one correction is allowed")
         }));
         assert_eq!(view.status,"FAILED");assert_eq!(view.error.as_deref(),Some("RESERVED_WORKSPACE_PATH"));assert_eq!(view.test_attempts,0);
         assert_eq!(fs::read_to_string(Path::new(view.workspace_path.as_deref().unwrap()).join("app.js")).unwrap(),"export function answer(){return 41}\n");
@@ -530,6 +596,74 @@ mod tests {
     }
 
     #[test]
+    fn invalid_edit_response_gets_one_correction_before_any_change_is_applied(){
+        let t=Temp::new();let source=t.path().join("source");node_fixture(&source,42);let calls=AtomicUsize::new(0);
+        let view=super::run_workflow_for_test(&source,&t.path().join("runs"),"Make answer return 42","qwen2.5-coder:3b",Arc::new(AtomicBool::new(false)),|kind,prompt|{
+            Ok(match calls.fetch_add(1,Ordering::SeqCst){
+                0=>r#"{"summary":"Plan","tasks":[{"title":"Fix","files":["app.js"]}]}"#.into(),
+                1=>r#"{"summary":"Incomplete batch","changes":[{"path":"app.js","content":"export function answer(){return 0}\n"},{"path":"other.js"}]}"#.into(),
+                2=>{assert_eq!(kind,"implement");assert!(prompt.contains("CONTENT_MISSING"));r#"{"summary":"Fixed","changes":[{"path":"app.js","content":"export function answer(){return 42}\n"}]}"#.into()},
+                _=>panic!("only one correction is allowed")
+            })
+        });
+        assert_eq!(view.status,"COMPLETED");assert_eq!(calls.load(Ordering::SeqCst),3);
+        assert!(view.logs.iter().any(|line|line.contains("CONTENT_MISSING")&&line.contains("automatic correction")));
+        let workspace=Path::new(view.workspace_path.as_deref().unwrap());
+        assert_eq!(fs::read_to_string(workspace.join("app.js")).unwrap(),"export function answer(){return 42}\n");
+        assert!(!workspace.join("other.js").exists());
+    }
+
+    #[test]
+    fn a_second_invalid_edit_response_fails_with_specific_diagnostic_and_applies_nothing(){
+        let t=Temp::new();let source=t.path().join("source");node_fixture(&source,42);let calls=AtomicUsize::new(0);
+        let view=super::run_workflow_for_test(&source,&t.path().join("runs"),"Make answer return 42","qwen2.5-coder:3b",Arc::new(AtomicBool::new(false)),|_,_|{
+            Ok(match calls.fetch_add(1,Ordering::SeqCst){
+                0=>r#"{"summary":"Plan","tasks":[{"title":"Fix","files":["app.js"]}]}"#.into(),
+                1|2=>r#"{"summary":"No files","changes":[]}"#.into(),
+                _=>panic!("only one correction is allowed")
+            })
+        });
+        assert_eq!(view.status,"FAILED");assert_eq!(view.error.as_deref(),Some("EDIT_RESPONSE_CHANGES_EMPTY"));assert_eq!(calls.load(Ordering::SeqCst),3);
+        assert_eq!(fs::read_to_string(Path::new(view.workspace_path.as_deref().unwrap()).join("app.js")).unwrap(),"export function answer(){return 41}\n");
+        assert!(view.changed_files.is_empty());assert_eq!(view.test_attempts,0);
+    }
+
+    #[test]
+    fn immutable_test_target_gets_one_correction_before_any_change_is_applied(){
+        let t=Temp::new();let source=t.path().join("source");node_fixture(&source,42);let calls=AtomicUsize::new(0);
+        let view=super::run_workflow_for_test(&source,&t.path().join("runs"),"Make answer return 42","qwen2.5-coder:3b",Arc::new(AtomicBool::new(false)),|kind,prompt|{
+            Ok(match calls.fetch_add(1,Ordering::SeqCst){
+                0=>r#"{"summary":"Plan","tasks":[{"title":"Fix","files":["app.js"]}]}"#.into(),
+                1=>r#"{"summary":"Wrong target","changes":[{"path":"app.test.js","content":"changed\n"}]}"#.into(),
+                2=>{assert_eq!(kind,"implement");assert!(prompt.contains("TEST_MODIFICATION_REJECTED"));r#"{"summary":"Fixed source","changes":[{"path":"app.js","content":"export function answer(){return 42}\n"}]}"#.into()},
+                _=>panic!("only one correction is allowed")
+            })
+        });
+        assert_eq!(view.status,"COMPLETED");assert_eq!(calls.load(Ordering::SeqCst),3);
+        assert!(view.logs.iter().any(|line|line.contains("TEST_MODIFICATION_REJECTED")&&line.contains("automatic correction")));
+    }
+
+    #[test]
+    fn phase2_fixture_requires_three_source_changes_and_preserves_originals(){
+        let source=PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("tests").join("fixtures").join("phase2-node");
+        let before=workspace::inspect_project(&source).unwrap();let original_manifest=before.source_manifest_sha256.clone();let original_tests=before.test.files.clone();
+        let t=Temp::new();let calls=AtomicUsize::new(0);
+        let view=super::run_workflow_for_test(&source,&t.path().join("runs"),"Make catalog lookup case insensitive, calculate discounted quantity totals, and format order summaries as currency.","qwen2.5-coder:7b",Arc::new(AtomicBool::new(false)),|kind,prompt|{
+            match calls.fetch_add(1,Ordering::SeqCst){
+                0=>{assert_eq!(kind,"plan");assert!(prompt.contains("src/summary.js"));Ok(r#"{"summary":"Coordinate catalog, pricing, and summary behavior","tasks":[{"id":"catalog","title":"Normalize catalog lookup","files":["src/catalog.js"],"dependencies":[]},{"id":"pricing","title":"Calculate quantity totals","files":["src/pricing.js"],"dependencies":["catalog"]},{"id":"summary","title":"Format the integrated summary","files":["src/summary.js"],"dependencies":["pricing"]}]}"#.into())},
+                1=>{assert_eq!(kind,"implement");assert!(prompt.contains("src/catalog.js")&&prompt.contains("src/pricing.js")&&prompt.contains("src/summary.js"));Ok(r#"{"summary":"Implemented the coordinated order flow","changes":[{"path":"src/catalog.js","content":"const products = {\n  keyboard: { name: 'Keyboard', price: 80 }\n};\n\nexport function getProduct(id) {\n  return products[id.toLowerCase()];\n}\n"},{"path":"src/pricing.js","content":"export function lineTotal(price, quantity, discount) {\n  return price * quantity * (1 - discount);\n}\n"},{"path":"src/summary.js","content":"import { getProduct } from './catalog.js';\nimport { lineTotal } from './pricing.js';\n\nexport function summarizeOrder(productId, quantity, discount) {\n  const product = getProduct(productId);\n  const total = lineTotal(product.price, quantity, discount);\n  return `${product.name} — $${total.toFixed(2)}`;\n}\n"}]}"#.into())},
+                _=>panic!("unexpected provider call")
+            }
+        });
+        assert_eq!(view.status,"COMPLETED");assert_eq!(view.changed_files.len(),3);assert_eq!(view.test_attempts,1);
+        assert_eq!(view.changed_files,vec!["src/catalog.js","src/pricing.js","src/summary.js"]);
+        let evidence=view.evidence.unwrap();assert!(evidence.baseline.failed>0&&evidence.candidate.passed==evidence.candidate.tests);
+        assert!(evidence.tests_immutable&&evidence.source_manifest_verified&&evidence.baseline_isolation.container_cleanup_verified&&evidence.candidate_isolation.container_cleanup_verified);
+        assert!(!evidence.baseline_checkpoint.is_empty()&&!evidence.candidate_checkpoint.is_empty()&&evidence.baseline_checkpoint!=evidence.candidate_checkpoint);
+        let after=workspace::inspect_project(&source).unwrap();assert_eq!(after.source_manifest_sha256,original_manifest);assert_eq!(after.test.files,original_tests);
+    }
+
+    #[test]
     fn failed_candidate_is_diagnosed_repaired_and_retested_once(){
         let t=Temp::new();let source=t.path().join("source");node_fixture(&source,42);
         let calls=AtomicUsize::new(0);let cancel=Arc::new(AtomicBool::new(false));
@@ -558,6 +692,17 @@ mod tests {
                 1=>r#"{"summary":"Fixed","changes":[{"path":"app.js","content":"export function answer(){return 42}\n"}]}"#.into(),
                 _=>panic!("unexpected provider call")
             })
+        });
+        assert_eq!(view.status,"COMPLETED");
+    }
+
+    #[test]
+    fn workflow_reserves_transport_space_around_relevant_context(){
+        let t=Temp::new();let source=t.path().join("source");node_fixture(&source,42);fs::write(source.join("feature.js"),format!("export const feature = '{}';\n","x".repeat(4_400))).unwrap();
+        let objective="feature ".repeat(250);let calls=AtomicUsize::new(0);
+        let view=super::run_workflow_for_test(&source,&t.path().join("runs"),objective.trim(),"qwen2.5-coder:7b",Arc::new(AtomicBool::new(false)),|_,prompt|{
+            assert!(prompt.len()<=6*1024,"prompt was {} bytes",prompt.len());
+            Ok(match calls.fetch_add(1,Ordering::SeqCst){0=>r#"{"summary":"Plan","tasks":[{"title":"Fix","files":["app.js"]}]}"#.into(),1=>r#"{"summary":"Fixed","changes":[{"path":"app.js","content":"export function answer(){return 42}\n"}]}"#.into(),_=>panic!("unexpected provider call")})
         });
         assert_eq!(view.status,"COMPLETED");
     }
@@ -637,7 +782,25 @@ mod tests {
     fn provider_deadline_never_exceeds_run_deadline(){
         let now=Instant::now();let run=now+Duration::from_secs(30);
         assert_eq!(super::bounded_provider_deadline(now,run),run);
-        let long_run=now+Duration::from_secs(300);assert_eq!(super::bounded_provider_deadline(now,long_run),now+Duration::from_secs(90));
+        let long_run=now+Duration::from_secs(600);assert_eq!(super::bounded_provider_deadline(now,long_run),now+Duration::from_secs(180));
+    }
+
+    #[test]
+    fn provider_timeouts_identify_the_active_phase(){
+        assert_eq!(super::provider_failure("plan","TIMEOUT"),"PLANNING_TIMEOUT");
+        assert_eq!(super::provider_failure("implement","TIMEOUT"),"IMPLEMENTATION_TIMEOUT");
+        assert_eq!(super::provider_failure("repair","TIMEOUT"),"REPAIR_TIMEOUT");
+        assert_eq!(super::provider_failure("plan","TRANSPORT_ERROR"),"TRANSPORT_ERROR");
+    }
+
+    #[test]
+    fn inference_log_contains_metrics_but_not_generated_source(){
+        let secret="export const privateSource = true;";
+        let generation=provider::Generation{response:secret.into(),truncated:false,metrics:provider::InferenceMetrics{
+            duration_ms:12_345,token_count:77,tokens_per_second:6.24,termination_reason:"stop".into()}};
+        let mut view=super::DevelopmentView::default();super::log_inference(&mut view,"planning",&generation,&mut |_|{});
+        let line=view.logs.last().unwrap();assert!(line.contains("duration=12345 ms")&&line.contains("tokens=77")&&line.contains("speed=6.24 tokens/sec")&&line.contains("termination=stop"));
+        assert!(!line.contains(secret));
     }
 
     #[test]
