@@ -191,13 +191,18 @@ fn prepare_changes<'a>(root:&Path,changes:&'a [FileChange],protected:&HashSet<St
     let _=child.kill();let _=child.wait();
 }
 
-#[cfg(test)]pub(crate) fn run_test(root:&Path,_spec:&TestSpec,cancel:&Arc<AtomicBool>,deadline:Instant)->R<TestResult>{
+#[cfg(test)]pub(crate) fn run_test(root:&Path,spec:&TestSpec,cancel:&Arc<AtomicBool>,deadline:Instant)->R<TestResult>{
+    run_test_observed(root,spec,cancel,deadline,None)
+}
+
+#[cfg(test)]pub(crate) fn run_test_observed(root:&Path,_spec:&TestSpec,cancel:&Arc<AtomicBool>,deadline:Instant,started:Option<std::sync::mpsc::SyncSender<()>>)->R<TestResult>{
     let temp=root.join(".dakzo-test-temp");fs::create_dir_all(&temp).map_err(|_|err("WORKSPACE_WRITE_FAILED"))?;
     let mut command=Command::new("node");command.arg("--test").current_dir(root).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).env_clear();
     for key in ["PATH","Path","PATHEXT","SystemRoot","WINDIR"]{if let Some(value)=std::env::var_os(key){command.env(key,value);}}
     command.env("NO_COLOR","1").env("CI","1").env("TEMP",&temp).env("TMP",&temp);
     #[cfg(windows)]{use std::os::windows::process::CommandExt;command.creation_flags(0x08000000);}
     let mut child=command.spawn().map_err(|_|err("TEST_RUNNER_UNAVAILABLE"))?;
+    if let Some(started)=started{let _=started.send(());}
     let stdout=child.stdout.take().ok_or_else(||err("TEST_RUNNER_UNAVAILABLE"))?;let stderr=child.stderr.take().ok_or_else(||err("TEST_RUNNER_UNAVAILABLE"))?;
     let reader=|mut input:Box<dyn Read+Send>|thread::spawn(move||{let mut out=Vec::new();let _=input.by_ref().take(64*1024).read_to_end(&mut out);out});
     let out_thread=reader(Box::new(stdout));let err_thread=reader(Box::new(stderr));

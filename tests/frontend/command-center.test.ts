@@ -36,21 +36,28 @@ test('does not treat a backwards wall clock adjustment as stale',()=>{
 });
 
 test('development start requires a prepared authorization and meaningful objective',()=>{
- assert.deepEqual(developmentControls('READY',false,'Implement the feature'),{canStart:false,canCancel:false,canRecover:false});
- assert.deepEqual(developmentControls('READY',true,'   '),{canStart:false,canCancel:false,canRecover:false});
- assert.deepEqual(developmentControls('READY',true,'Implement the feature'),{canStart:true,canCancel:false,canRecover:false});
+ assert.deepEqual(developmentControls('READY',false,'Implement the feature'),{canStart:false,canCancel:false,canRecover:false,canPause:false,canResume:false});
+ assert.deepEqual(developmentControls('READY',true,'   '),{canStart:false,canCancel:false,canRecover:false,canPause:false,canResume:false});
+ assert.deepEqual(developmentControls('READY',true,'Implement the feature'),{canStart:true,canCancel:false,canRecover:false,canPause:false,canResume:false});
 });
 
 test('active development can only be cancelled',()=>{
  for(const status of ['COPYING','BASELINE_TEST','PLANNING','IMPLEMENTING','TESTING','DIAGNOSING','REPAIRING','VERIFYING']){
-  assert.deepEqual(developmentControls(status,true,'objective'),{canStart:false,canCancel:true,canRecover:false});
+  assert.deepEqual(developmentControls(status,true,'objective'),{canStart:false,canCancel:true,canRecover:false,canPause:status!=='COPYING',canResume:false});
  }
 });
 
+test('autonomous work exposes pause and safe resume without enabling a second start',()=>{
+ assert.deepEqual(developmentControls('IMPLEMENTING',true,'objective'),{canStart:false,canCancel:true,canRecover:false,canPause:true,canResume:false});
+ assert.deepEqual(developmentControls('PAUSING',true,'objective'),{canStart:false,canCancel:true,canRecover:false,canPause:false,canResume:false});
+ assert.deepEqual(developmentControls('PAUSED',true,'objective'),{canStart:false,canCancel:true,canRecover:false,canPause:false,canResume:true});
+ assert.deepEqual(developmentControls('INTERRUPTED',true,'objective'),{canStart:false,canCancel:false,canRecover:true,canPause:false,canResume:false});
+});
+
 test('failed and cancelled development runs recover into a fresh run',()=>{
- assert.deepEqual(developmentControls('FAILED',true,'objective'),{canStart:false,canCancel:false,canRecover:true});
- assert.deepEqual(developmentControls('CANCELLED',true,'objective'),{canStart:false,canCancel:false,canRecover:true});
- assert.deepEqual(developmentControls('COMPLETED',true,'objective'),{canStart:false,canCancel:false,canRecover:false});
+ assert.deepEqual(developmentControls('FAILED',true,'objective'),{canStart:false,canCancel:false,canRecover:true,canPause:false,canResume:false});
+ assert.deepEqual(developmentControls('CANCELLED',true,'objective'),{canStart:false,canCancel:false,canRecover:true,canPause:false,canResume:false});
+ assert.deepEqual(developmentControls('COMPLETED',true,'objective'),{canStart:false,canCancel:false,canRecover:false,canPause:false,canResume:false});
 });
 
 test('development logs retain only the newest bounded entries',()=>{
@@ -72,9 +79,11 @@ test('model selection retains an installed choice and otherwise uses the first i
  assert.equal(selectDevelopmentModel([], 'qwen2.5-coder:7b'),'');
 });
 
-test('development errors explain unavailable models and local Ollama discovery failures',()=>{
+test('development errors explain unavailable models and expose sanitized checkpoint diagnostics',()=>{
  assert.match(developmentErrorMessage({code:'MODEL_UNAVAILABLE'}),/not installed/i);
  assert.match(developmentErrorMessage({code:'LOCAL_SERVER_UNAVAILABLE'}),/Ollama/i);
  assert.match(developmentErrorMessage({code:'MODEL_LIST_REJECTED'}),/model list/i);
+ assert.match(developmentErrorMessage({code:'PROJECT_BUDGET_REJECTED'}),/60 minutes/i);
+ assert.equal(developmentErrorMessage({code:'GIT_CHECKPOINT_ANCESTRY_FAILED',diagnostic:'Git diagnostic: command=git merge-base; exit=1; stderr='}),'Git diagnostic: command=git merge-base; exit=1; stderr=');
  assert.match(developmentErrorMessage(new Error('unknown')),/rejected/i);
 });

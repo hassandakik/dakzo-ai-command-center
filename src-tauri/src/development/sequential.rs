@@ -2,12 +2,14 @@ use super::{intelligence::RepositoryIndex,provider::{EditResponse,PlanResponse},
 use serde::Serialize;
 use std::{collections::{HashMap,HashSet},fs,path::Path};
 
-const MAX_EXECUTION_TASKS:usize=5;
+const MAX_EXECUTION_TASKS:usize=60;
+const MAX_BATCH_TASKS:usize=5;
 const MAX_PROMPT_BYTES:usize=5*1024;
+const MAX_RETRY_PROMPT_BYTES:usize=6*1024;
 
 #[derive(Debug,Clone,Serialize,PartialEq,Eq)]
 pub(crate) struct ExecutionTask{
-    pub id:String,pub title:String,pub target:String,pub dependencies:Vec<String>
+    pub id:String,pub title:String,pub target:String,pub dependencies:Vec<String>,pub prerequisites:Vec<String>
 }
 
 #[derive(Debug,Clone,PartialEq,Eq)]
@@ -58,12 +60,74 @@ pub(crate) fn execution_tasks(plan:&PlanResponse,index:&RepositoryIndex,protecte
                 for dependency in &task.dependencies{expand(dependency,plan,groups,visited,out);if let Some(paths)=groups.get(dependency){for path in paths{if visited.insert(path.to_ascii_lowercase()){out.push(path.clone())}}}}
             }
             expand(&task.id,plan,&groups,&mut visited,&mut dependencies);
-            for earlier in targets.iter().take(index){if visited.insert(earlier.to_ascii_lowercase()){dependencies.push(earlier.clone())}}
             if let Some(file)=indexed.get(&target.to_ascii_lowercase()){for path in &file.dependencies{let key=path.to_ascii_lowercase();if !protected.contains(&key)&&visited.insert(key){dependencies.push(path.clone())}}}
-            output.push(ExecutionTask{id:if targets.len()==1{task.id.clone()}else{format!("{}-{}",task.id,index+1)},title:task.title.clone(),target:target.clone(),dependencies});
+            output.push(ExecutionTask{id:if targets.len()==1{task.id.clone()}else{format!("{}-{}",task.id,index+1)},title:task.title.clone(),target:target.clone(),dependencies,prerequisites:Vec::new()});
+        }
+    }
+    let target_index=output.iter().enumerate().map(|(position,task)|(task.target.to_ascii_lowercase(),position)).collect::<HashMap<_,_>>();
+    let mut reachable=vec![vec![false;output.len()];output.len()];
+    for (position,task) in output.iter().enumerate(){
+        let Some(file)=indexed.get(&task.target.to_ascii_lowercase())else{continue};
+        let mut pending=file.dependencies.iter().map(|path|path.to_ascii_lowercase()).collect::<Vec<_>>();let mut traversed=HashSet::new();
+        while let Some(dependency)=pending.pop(){
+            if !traversed.insert(dependency.clone()){continue}
+            if let Some(target)=target_index.get(&dependency){reachable[position][*target]=true}
+            if let Some(indexed_dependency)=indexed.get(&dependency){pending.extend(indexed_dependency.dependencies.iter().map(|path|path.to_ascii_lowercase()))}
+        }
+    }
+    for middle in 0..output.len(){for from in 0..output.len(){if reachable[from][middle]{for to in 0..output.len(){if reachable[middle][to]{reachable[from][to]=true}}}}}
+    let mut component=vec![usize::MAX;output.len()];
+    for position in 0..output.len(){
+        if component[position]!=usize::MAX{continue}
+        component[position]=position;
+        for peer in position+1..output.len(){if reachable[position][peer]&&reachable[peer][position]{component[peer]=position}}
+    }
+    for from in 0..output.len(){
+        let mut prerequisites=HashSet::new();
+        for dependency in 0..output.len(){
+            if component[from]!=component[dependency]&&reachable[from][dependency]{
+                for member in 0..output.len(){if component[member]==component[dependency]{prerequisites.insert(output[member].target.to_ascii_lowercase());}}
+            }
+        }
+        output[from].prerequisites=output.iter().filter(|task|prerequisites.contains(&task.target.to_ascii_lowercase())).map(|task|task.target.clone()).collect();
+    }
+    for task in &plan.tasks{
+        let Some(targets)=groups.get(&task.id)else{return Err("PLAN_TASK_INVALID")};
+        for dependency_id in &task.dependencies{
+            let Some(dependency_targets)=groups.get(dependency_id)else{return Err("PLAN_DEPENDENCY_INVALID")};
+            for target in targets{for dependency in dependency_targets{
+                let from=*target_index.get(&target.to_ascii_lowercase()).ok_or("PLAN_TASK_INVALID")?;
+                let to=*target_index.get(&dependency.to_ascii_lowercase()).ok_or("PLAN_TASK_INVALID")?;
+                if component[from]==component[to]{continue}
+                if reachable[to][from]{return Err("PLAN_DEPENDENCY_CONFLICT")}
+                if !output[from].prerequisites.iter().any(|path|path.eq_ignore_ascii_case(dependency)){output[from].prerequisites.push(dependency.clone())}
+            }}
         }
     }
     Ok(output)
+}
+
+pub(crate) fn execution_batches(tasks:&[ExecutionTask])->Vec<Vec<String>>{
+    tasks.chunks(MAX_BATCH_TASKS).map(|batch|batch.iter().map(|task|task.id.clone()).collect()).collect()
+}
+
+pub(crate) fn dependency_conflict_evidence(plan:&PlanResponse,index:&RepositoryIndex)->Option<String>{
+    let graph=index.files.iter().map(|file|(
+        file.path.to_ascii_lowercase(),
+        file.dependencies.iter().map(|path|path.to_ascii_lowercase()).collect::<Vec<_>>()
+    )).collect::<HashMap<_,_>>();
+    let reaches=|start:&str,goal:&str|{
+        let mut pending=vec![start.to_ascii_lowercase()];let mut seen=HashSet::new();let goal=goal.to_ascii_lowercase();
+        while let Some(path)=pending.pop(){if path==goal{return true}if !seen.insert(path.clone()){continue}if let Some(next)=graph.get(&path){pending.extend(next.iter().cloned())}}
+        false
+    };
+    for task in &plan.tasks{for dependency_id in &task.dependencies{
+        let dependency=plan.tasks.iter().find(|candidate|candidate.id==*dependency_id)?;
+        for target in &task.files{for prerequisite in &dependency.files{
+            if reaches(prerequisite,target)&&!reaches(target,prerequisite){return Some(format!("model edge {} -> {} requires {} after {}; repository imports require {} before {}",task.id,dependency.id,target,prerequisite,target,prerequisite))}
+        }}
+    }}
+    None
 }
 
 fn read_utf8(path:&Path,code:&'static str)->Result<String,WorkspaceError>{
@@ -111,7 +175,7 @@ fn unused_declared_inputs(source:&str)->Vec<String>{
 
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn task_prompt(objective:&str,task:&ExecutionTask,ordinal:usize,total:usize,current:&str,references:&[ReferenceFile],assertions:&[TestAssertion],diagnostics:&[FailureDiagnostic])->Result<String,&'static str>{
-    let references=if references.is_empty(){"(none)".into()}else{references.iter().map(|file|format!("--- READ-ONLY FILE: {} ---\n{}",file.path,file.content)).collect::<Vec<_>>().join("\n")};
+    let references=if references.is_empty(){"(none)".into()}else{references.iter().map(|file|format!("--- READ-ONLY FILE: {} ---\n{}",file.path,compact(&file.content,300))).collect::<Vec<_>>().join("\n")};
     let diagnostic_directive=if diagnostics.is_empty(){"No structured failing value was supplied.".into()}else{diagnostics.iter().take(3).map(|item|{
         let assertion=assertions.iter().find(|assertion|assertion.test==item.test).map(|assertion|compact(&assertion.assertion,400)).unwrap_or_else(||"(see immutable assertions above)".into());
         let numeric_clue=match (item.expected.parse::<f64>(),item.actual.parse::<f64>()){
@@ -124,6 +188,26 @@ pub(crate) fn task_prompt(objective:&str,task:&ExecutionTask,ordinal:usize,total
     let diagnostics=if diagnostics.is_empty(){"(none; this is the initial implementation request)".into()}else{serde_json::to_string(diagnostics).map_err(|_|"TASK_PROMPT_SERIALIZATION_FAILED")?};
     let prompt=format!("OWNER OBJECTIVE (READ-ONLY REQUIREMENT)\n{objective}\n\nCURRENT TASK {ordinal} OF {total}\nID: {}\nOBJECTIVE: {}\nDEPENDENCY TARGETS ALREADY PROCESSED: {}\n\nEDITABLE SOURCE FILE (ONLY AUTHORIZED PATH)\n{}\nNo other path is editable. Return exactly one replacement whose path is exactly this value.\n\nCOMPLETE CURRENT UTF-8 CONTENT OF AUTHORIZED TARGET\n--- BEGIN {} ---\n{current}\n--- END {} ---\n\nREAD-ONLY REFERENCE DEPENDENCIES\n{references}\n\nREAD-ONLY IMMUTABLE TEST ASSERTIONS\n{assertions}\n\nCOMPACT FAILING TEST DIAGNOSTICS\n{diagnostics}\n\nREQUIRED BEHAVIOR CHANGE\n{diagnostic_directive}\n\nSTATIC CURRENT-SOURCE CLUE\n{source_clue}\nTrace those actual values through the current source and read-only dependencies, then change the authorized source so it satisfies the immutable assertions. Inspect every argument used by each failing assertion and whether the current implementation ignores an input that affects the expected result. When expected and actual values are numeric, compare their relationship with the assertion arguments as a debugging clue. The replacement's relevant behavior or expression must differ from the current source. Do not copy the current source unchanged and do not make irrelevant byte-only changes. Preserve passing behavior. Do not edit tests, references, or any path except the authorized target. A byte-for-byte no-op replacement is invalid.",task.id,task.title,if task.dependencies.is_empty(){"(none)".into()}else{task.dependencies.join(", ")},task.target,task.target,task.target);
     if prompt.len()>MAX_PROMPT_BYTES{return Err("TASK_PROMPT_LIMIT")}Ok(prompt)
+}
+
+pub(crate) fn recovery_task_prompt(objective:&str,task:&ExecutionTask,current:&str,references:&[ReferenceFile],assertions:&[TestAssertion],diagnostics:&[FailureDiagnostic])->Result<String,&'static str>{repair_task_prompt(objective,task,current,references,assertions,diagnostics)}
+
+fn repair_task_prompt(objective:&str,task:&ExecutionTask,current:&str,references:&[ReferenceFile],assertions:&[TestAssertion],diagnostics:&[FailureDiagnostic])->Result<String,&'static str>{
+    let references=references.iter().map(|file|format!("--- {} ---\n{}",file.path,compact(&file.content,180))).collect::<Vec<_>>().join("\n");
+    let assertions=assertions.iter().take(3).map(|item|format!("- {}: {}",item.test,compact(&item.assertion,450))).collect::<Vec<_>>().join("\n");
+    let failures=diagnostics.iter().take(3).map(|item|format!("- {}\n  expected: {}\n  actual: {}\n  details: {}",item.test,item.expected,item.actual,compact(&item.details,220))).collect::<Vec<_>>().join("\n");
+    let prompt=format!("OWNER OBJECTIVE (READ-ONLY)\n{}\n\nEDITABLE SOURCE FILE (ONLY AUTHORIZED PATH)\n{}\n\nCOMPLETE CURRENT UTF-8 CONTENT OF AUTHORIZED TARGET\n--- BEGIN {} ---\n{}\n--- END {} ---\n\nCOMPACT READ-ONLY DEPENDENCY BEHAVIOR\n{}\n\nIMMUTABLE ASSERTIONS RELEVANT TO THIS TARGET\n{}\n\nCONCRETE FAILURE VALUES\n{}\n\nRepair only the authorized target. Trace the assertion's concrete inputs through each intermediate expression and the dependency return values. Compare that trace with expected versus actual, identify the arithmetic stage or operation order that creates the difference, and change that expression while preserving passing behavior. Return one complete replacement file exactly once; do not append a second declaration, repeat the current module, edit tests, or include any other path.",compact(objective,500),task.target,task.target,current,task.target,if references.is_empty(){"(none)"}else{&references},if assertions.is_empty(){"(none)"}else{&assertions},failures);
+    if prompt.len()>MAX_PROMPT_BYTES{return Err("TASK_PROMPT_LIMIT")}Ok(prompt)
+}
+
+pub(crate) fn retry_feedback_prompt(prompt:&str,test_output:&str)->Result<String,&'static str>{
+    let lines=test_output.lines().collect::<Vec<_>>();let mut focused=lines.iter().filter(|line|serde_json::from_str::<serde_json::Value>(line).ok().and_then(|value|value.get("type").and_then(serde_json::Value::as_str).map(|kind|matches!(kind,"test:fail"|"test:summary"))).unwrap_or(false)||line.contains("SyntaxError")||line.contains("ReferenceError")||line.contains("TypeError")).copied().take(12).collect::<Vec<_>>();if focused.is_empty(){focused.extend(lines.iter().take(4).copied());focused.extend(lines.iter().skip(lines.len().saturating_sub(4)).copied());}let raw=focused.join("\n");let fixed="\n\nPREVIOUS CONTINUATION ATTEMPT FAILED INDEPENDENT COMPILATION OR TESTING (READ-ONLY EVIDENCE)\n\nReturn a corrected complete replacement file exactly once. Do not append a second copy of an existing declaration or module.";let allowance=MAX_RETRY_PROMPT_BYTES.saturating_sub(prompt.len()+fixed.len());let evidence=compact(&raw,allowance.min(800));
+    let retry=format!("{prompt}\n\nPREVIOUS CONTINUATION ATTEMPT FAILED INDEPENDENT COMPILATION OR TESTING (READ-ONLY EVIDENCE)\n{evidence}\nReturn a corrected complete replacement file exactly once. Do not append a second copy of an existing declaration or module.");
+    if retry.len()>MAX_RETRY_PROMPT_BYTES{return Err("TASK_PROMPT_LIMIT")}Ok(retry)
+}
+
+pub(crate) fn diagnosis_context_prompt(prompt:&str,diagnosis:&str)->Result<String,&'static str>{
+    let label="\n\nMODEL ROOT-CAUSE DIAGNOSIS (READ-ONLY; USE IT TO PRODUCE THE REPLACEMENT)\n";let allowance=MAX_RETRY_PROMPT_BYTES.saturating_sub(prompt.len()+label.len());let value=format!("{prompt}{label}{}",compact(diagnosis,allowance.min(700)));if value.len()>MAX_RETRY_PROMPT_BYTES{return Err("TASK_PROMPT_LIMIT")}Ok(value)
 }
 
 pub(crate) fn validate_task_edit(root:&Path,target:&str,current:&[u8],edits:&EditResponse,protected:&HashSet<String>)->Result<(),WorkspaceError>{
@@ -185,7 +269,56 @@ mod tests{
     fn splits_plan_into_dependency_ordered_one_file_tasks(){
         let (_temp,index,test)=fixture();let plan=provider::parse_plan(r#"{"summary":"ordered","tasks":[{"id":"catalog","title":"Catalog","files":["src/catalog.js"],"dependencies":[]},{"id":"pricing","title":"Pricing","files":["src/pricing.js"],"dependencies":["catalog"]}]}"#).unwrap();
         let protected=test.files.iter().map(|file|file.path.to_ascii_lowercase()).collect();let tasks=execution_tasks(&plan,&index,&protected).unwrap();
-        assert_eq!(tasks,vec![ExecutionTask{id:"catalog".into(),title:"Catalog".into(),target:"src/catalog.js".into(),dependencies:vec![]},ExecutionTask{id:"pricing".into(),title:"Pricing".into(),target:"src/pricing.js".into(),dependencies:vec!["src/catalog.js".into()]}]);
+        assert_eq!(tasks,vec![ExecutionTask{id:"catalog".into(),title:"Catalog".into(),target:"src/catalog.js".into(),dependencies:vec![],prerequisites:vec![]},ExecutionTask{id:"pricing".into(),title:"Pricing".into(),target:"src/pricing.js".into(),dependencies:vec!["src/catalog.js".into()],prerequisites:vec!["src/catalog.js".into()]}]);
+    }
+
+    #[test]
+    fn rejects_model_order_that_opposes_repository_import_prerequisites(){
+        let (_temp,index,test)=fixture();
+        let protected=test.files.iter().map(|file|file.path.to_ascii_lowercase()).collect();
+        let plan=provider::parse_plan(r#"{"summary":"conflicting order","tasks":[{"id":"pricing","title":"Pricing","files":["src/pricing.js"],"dependencies":[]},{"id":"catalog","title":"Catalog","files":["src/catalog.js"],"dependencies":["pricing"]}]}"#).unwrap();
+        assert_eq!(execution_tasks(&plan,&index,&protected),Err("PLAN_DEPENDENCY_CONFLICT"));
+    }
+
+    #[test]
+    fn collapses_genuine_repository_dependency_cycles_for_safe_execution(){
+        let (temp,_,test)=fixture();
+        fs::write(temp.path().join("src/catalog.js"),"import { total } from './pricing.js';\nexport function getProduct(id) { return total(id); }\n").unwrap();
+        fs::write(temp.path().join("src/pricing.js"),"import { getProduct } from './catalog.js';\nexport function total(id) { return getProduct(id); }\n").unwrap();
+        let index=intelligence::scan(temp.path()).unwrap();
+        let protected=test.files.iter().map(|file|file.path.to_ascii_lowercase()).collect();
+        let plan=provider::parse_plan(r#"{"summary":"mutual imports","tasks":[{"id":"catalog","title":"Catalog","files":["src/catalog.js"],"dependencies":[]},{"id":"pricing","title":"Pricing","files":["src/pricing.js"],"dependencies":[]}]}"#).unwrap();
+        let tasks=execution_tasks(&plan,&index,&protected).unwrap();
+        let target_ids=tasks.iter().map(|task|(task.target.as_str(),task.id.as_str())).collect::<HashMap<_,_>>();
+        let durable=tasks.iter().map(|task|{
+            let prerequisites=task.prerequisites.iter().filter_map(|path|target_ids.get(path.as_str()).copied());
+            crate::development::autonomous::DurableTask::queued(&task.id,&task.title,&task.target,prerequisites,1)
+        }).collect::<Vec<_>>();
+        assert!(crate::development::autonomous::Scheduler::new(&durable).is_ok());
+    }
+
+    #[test]
+    fn follows_repository_prerequisites_through_unplanned_import_bridges(){
+        let (temp,_,test)=fixture();
+        fs::write(temp.path().join("src/bridge.js"),"import { base } from './base.js';\nexport const bridged = base;\n").unwrap();
+        fs::write(temp.path().join("src/base.js"),"export const base = 1;\n").unwrap();
+        fs::write(temp.path().join("src/catalog.js"),"import { bridged } from './bridge.js';\nexport function getProduct() { return bridged; }\n").unwrap();
+        let index=intelligence::scan(temp.path()).unwrap();let protected=test.files.iter().map(|file|file.path.to_ascii_lowercase()).collect();
+        let plan=provider::parse_plan(r#"{"summary":"bridge","tasks":[{"id":"catalog","title":"Catalog","files":["src/catalog.js"],"dependencies":[]},{"id":"base","title":"Base","files":["src/base.js"],"dependencies":[]}]}"#).unwrap();
+        let tasks=execution_tasks(&plan,&index,&protected).unwrap();let catalog=tasks.iter().find(|task|task.id=="catalog").unwrap();
+        assert_eq!(catalog.prerequisites,vec!["src/base.js"]);
+    }
+
+    #[test]
+    fn collapses_repository_cycles_that_cross_unplanned_import_bridges(){
+        let (temp,_,test)=fixture();
+        fs::write(temp.path().join("src/bridge.js"),"import { base } from './base.js';\nexport const bridged = base;\n").unwrap();
+        fs::write(temp.path().join("src/base.js"),"import { getProduct } from './catalog.js';\nexport const base = getProduct;\n").unwrap();
+        fs::write(temp.path().join("src/catalog.js"),"import { bridged } from './bridge.js';\nexport function getProduct() { return bridged; }\n").unwrap();
+        let index=intelligence::scan(temp.path()).unwrap();let protected=test.files.iter().map(|file|file.path.to_ascii_lowercase()).collect();
+        let plan=provider::parse_plan(r#"{"summary":"bridged cycle","tasks":[{"id":"catalog","title":"Catalog","files":["src/catalog.js"],"dependencies":[]},{"id":"base","title":"Base","files":["src/base.js"],"dependencies":["catalog"]}]}"#).unwrap();
+        let tasks=execution_tasks(&plan,&index,&protected).unwrap();assert!(tasks.iter().all(|task|task.prerequisites.is_empty()));
+        assert!(dependency_conflict_evidence(&plan,&index).is_none());
     }
 
     #[test]
@@ -200,8 +333,23 @@ mod tests{
     }
 
     #[test]
+    fn accepts_project_plans_above_five_targets_and_partitions_only_the_execution_batch(){
+        let (temp,_,test)=fixture();
+        for name in ["a","b","c","d","e"] {
+            let path=format!("src/{name}.js");fs::write(temp.path().join(&path),format!("export const {name} = 0;\n")).unwrap();
+        }
+        let index=intelligence::scan(temp.path()).unwrap();
+        let protected=test.files.iter().map(|file|file.path.to_ascii_lowercase()).collect();
+        let plan=provider::parse_plan(r#"{"summary":"seven files","tasks":[{"id":"foundation","title":"Foundation","files":["src/a.js","src/b.js","src/c.js","src/d.js","src/e.js"],"dependencies":[]},{"id":"features","title":"Features","files":["src/catalog.js","src/pricing.js"],"dependencies":["foundation"]}]}"#).unwrap();
+        let tasks=execution_tasks(&plan,&index,&protected).unwrap();
+        assert_eq!(tasks.len(),7);
+        let batches=execution_batches(&tasks);
+        assert_eq!(batches.iter().map(Vec::len).collect::<Vec<_>>(),vec![5,2]);
+    }
+
+    #[test]
     fn prompt_names_one_editable_target_and_marks_dependencies_and_assertions_read_only(){
-        let (temp,index,test)=fixture();let task=ExecutionTask{id:"pricing".into(),title:"Pricing".into(),target:"src/pricing.js".into(),dependencies:vec!["src/catalog.js".into()]};
+        let (temp,index,test)=fixture();let task=ExecutionTask{id:"pricing".into(),title:"Pricing".into(),target:"src/pricing.js".into(),dependencies:vec!["src/catalog.js".into()],prerequisites:vec!["src/catalog.js".into()]};
         let current=fs::read_to_string(temp.path().join(&task.target)).unwrap();let references=read_references(temp.path(),&task.dependencies).unwrap();
         let symbols=index.files.iter().find(|file|file.path==task.target).unwrap().symbols.clone();let assertions=applicable_assertions(temp.path(),&test.files,&symbols).unwrap();
         let prompt=task_prompt("Fix café pricing",&task,2,2,&current,&references,&assertions,&[]).unwrap();
@@ -212,8 +360,34 @@ mod tests{
 
     #[test]
     fn oversized_complete_target_is_rejected_instead_of_truncated(){
-        let task=ExecutionTask{id:"x".into(),title:"x".into(),target:"src/x.js".into(),dependencies:vec![]};
+        let task=ExecutionTask{id:"x".into(),title:"x".into(),target:"src/x.js".into(),dependencies:vec![],prerequisites:vec![]};
         assert_eq!(task_prompt("objective",&task,1,1,&"x".repeat(6*1024),&[],&[],&[]),Err("TASK_PROMPT_LIMIT"));
+    }
+
+    #[test]
+    fn task_prompt_compacts_large_read_only_dependencies_while_preserving_failure_evidence(){
+        let task=ExecutionTask{id:"total".into(),title:"Compose total".into(),target:"src/total.js".into(),dependencies:(0..5).map(|index|format!("src/dependency-{index}.js")).collect(),prerequisites:vec![]};
+        let references=(0..5).map(|index|ReferenceFile{path:format!("src/dependency-{index}.js"),content:format!("export const value{index} = {};\n", "x".repeat(900))}).collect::<Vec<_>>();
+        let assertions=vec![TestAssertion{test:"order total".into(),assertion:"assert.equal(orderTotal(50, 2, 'gold', 'EU'), 108);".into()}];
+        let diagnostics=vec![FailureDiagnostic{test:"order total".into(),expected:"108".into(),actual:"110".into(),details:"strictEqual".into()}];
+        let prompt=recovery_task_prompt("compose discounted tax total",&task,"export function orderTotal(){return 110;}\n",&references,&assertions,&diagnostics).unwrap();
+        assert!(prompt.len()<4*1024);
+        assert!(prompt.contains("expected: 108")&&prompt.contains("actual: 110"));
+        assert!(prompt.contains("src/dependency-4.js"));
+    }
+
+    #[test]
+    fn retry_prompt_adds_bounded_compilation_feedback(){
+        let prompt="x".repeat(5*1024);let output=format!("{}\nSyntaxError: Identifier 'orderTotal' has already been declared", "irrelevant\n".repeat(100));
+        let retry=retry_feedback_prompt(&prompt,&output).unwrap();assert!(retry.len()<=6*1024);assert!(retry.contains("SyntaxError"));assert!(retry.contains("Do not append a second copy"));
+    }
+
+    #[test]
+    fn retry_prompt_prioritizes_concrete_independent_failure_values(){
+        let passes=(0..40).map(|index|format!(r#"{{"type":"test:pass","data":{{"name":"pass {index}"}}}}"#)).collect::<Vec<_>>().join("\n");
+        let failed=r#"{"type":"test:fail","data":{"name":"order total composes subtotal discount tax and shipping","details":{"error":{"cause":{"actual":118,"expected":108,"operator":"strictEqual"}}}}}"#;
+        let output=format!("{passes}\n{failed}\n{{\"type\":\"test:summary\",\"data\":{{\"success\":false}}}}");let retry=retry_feedback_prompt("repair",&output).unwrap();
+        assert!(retry.contains("\"actual\":118")&&retry.contains("\"expected\":108"));assert!(!retry.contains("pass 39"));
     }
 
     #[test]
