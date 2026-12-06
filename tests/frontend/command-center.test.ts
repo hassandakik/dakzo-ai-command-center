@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {connectionHealth} from '../../src/command-center.ts';
-import {boundedDevelopmentLogs,developmentControls,developmentErrorMessage,developmentPollError,selectDevelopmentModel} from '../../src/development.ts';
+import {boundedDevelopmentLogs,developmentArtifactControls,developmentControls,developmentErrorMessage,developmentPollError,selectDevelopmentModel} from '../../src/development.ts';
 
 test('reports connecting before the first controller observation',()=>{
  const health=connectionHealth({controllerAvailable:false,lastSuccessAt:null,controllerError:false,now:10_000});
@@ -86,4 +86,17 @@ test('development errors explain unavailable models and expose sanitized checkpo
  assert.match(developmentErrorMessage({code:'PROJECT_BUDGET_REJECTED'}),/60 minutes/i);
  assert.equal(developmentErrorMessage({code:'GIT_CHECKPOINT_ANCESTRY_FAILED',diagnostic:'Git diagnostic: command=git merge-base; exit=1; stderr='}),'Git diagnostic: command=git merge-base; exit=1; stderr=');
  assert.match(developmentErrorMessage(new Error('unknown')),/rejected/i);
+});
+
+test('verified artifacts require explicit approval before export',()=>{
+ assert.deepEqual(developmentArtifactControls('COMPLETED',false,''),{canApprove:true,canExport:false});
+ assert.deepEqual(developmentArtifactControls('COMPLETED',true,''),{canApprove:false,canExport:false});
+ assert.deepEqual(developmentArtifactControls('COMPLETED',true,'C:\\exports\\dakzo'),{canApprove:false,canExport:true});
+ assert.deepEqual(developmentArtifactControls('FAILED',true,'C:\\exports\\dakzo'),{canApprove:false,canExport:false});
+});
+
+test('development errors identify missing verified build prerequisites and approval gates',()=>{
+ assert.match(developmentErrorMessage({code:'VERIFICATION_PROFILE_NOT_QUALIFIED',diagnostic:'Planned image: localhost/dakzo/rust-build:1'}),/rust-build:1/i);
+ assert.match(developmentErrorMessage({code:'EXPORT_NOT_APPROVED'}),/approve/i);
+ assert.match(developmentErrorMessage({code:'EXPORT_DESTINATION_EXISTS'}),/already exists/i);
 });

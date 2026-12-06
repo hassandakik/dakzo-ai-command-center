@@ -1,0 +1,18 @@
+ARG RUST_BASE
+ARG NODE_BASE
+FROM ${NODE_BASE} AS node_runtime
+FROM ${RUST_BASE}
+LABEL org.opencontainers.image.title="DAKZO Rust offline verifier"
+ENV DAKZO_PROFILE=rust-v1 \
+    NODE_VERSION=24.23.0 \
+    CARGO_HOME=/opt/dakzo/cargo \
+    CARGO_NET_OFFLINE=true \
+    PATH=/usr/local/cargo/bin:/usr/local/bin:/usr/bin:/bin
+COPY --from=node_runtime /usr/local/bin/node /usr/local/bin/node
+COPY --from=node_runtime /usr/local/lib/node_modules/ /usr/local/lib/node_modules/
+RUN ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+ && ln -s /usr/local/lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
+COPY caches/cargo/ /opt/dakzo/cargo/
+RUN chown -R 1000:1000 /opt/dakzo
+USER 1000:1000
+WORKDIR /tmp/dakzo-build

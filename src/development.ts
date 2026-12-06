@@ -3,6 +3,7 @@ export type DevelopmentStatus=
  'DIAGNOSING'|'REPAIRING'|'VERIFYING'|'REVIEWING'|'BLOCKED'|'PAUSING'|'PAUSED'|'INTERRUPTED'|'COMPLETED'|'ROLLED_BACK'|'FAILED'|'CANCELLING'|'CANCELLED';
 
 export type DevelopmentControls={canStart:boolean;canCancel:boolean;canRecover:boolean;canPause:boolean;canResume:boolean};
+export type DevelopmentArtifactControls={canApprove:boolean;canExport:boolean};
 
 const ACTIVE=new Set<DevelopmentStatus>([
  'COPYING','RECOVERING','BASELINE_TEST','PLANNING','IMPLEMENTING','TESTING','DIAGNOSING','REPAIRING','VERIFYING','REVIEWING','PAUSING','PAUSED','CANCELLING'
@@ -17,6 +18,10 @@ export function developmentControls(status:string,authorized:boolean,objective:s
   canPause:active&&!['CANCELLING','COPYING','PAUSING','PAUSED'].includes(status),
   canResume:status==='PAUSED'
  };
+}
+
+export function developmentArtifactControls(status:string,approved:boolean,destination:string):DevelopmentArtifactControls{
+ return {canApprove:status==='COMPLETED'&&!approved,canExport:status==='COMPLETED'&&approved&&destination.trim().length>0};
 }
 
 export function boundedDevelopmentLogs(lines:readonly string[],limit=200):string[]{
@@ -46,7 +51,13 @@ export function developmentErrorMessage(error:unknown):string{
   MODEL_LIST_REJECTED:'Ollama returned an invalid or oversized installed model list. No model was selected.',
   MODEL_REJECTED:'The selected model name is invalid.',
   PROMPT_LIMIT:'The targeted repository context exceeded the safe model prompt budget.',
-  PROJECT_BUDGET_REJECTED:'The project execution budget must be finite and no longer than 60 minutes.'
+  PROJECT_BUDGET_REJECTED:'The project execution budget must be finite and no longer than 60 minutes.',
+  VERIFICATION_PROFILE_NOT_QUALIFIED:'This repository was recognized, but its contained offline verification runner has not yet been owner-qualified in this build.',
+  REVIEW_CONTEXT_INCOMPLETE:'The bounded review context was incomplete. Prior findings remain unresolved and completion was blocked.',
+  EXPORT_NOT_APPROVED:'Approve the independently verified candidate before exporting it.',
+  EXPORT_EVIDENCE_REJECTED:'The approved workspace or approval record changed after verification. Export was blocked.',
+  EXPORT_DESTINATION_EXISTS:'The export destination already exists. Choose a new empty path; DAKZO will not overwrite it.',
+  EXPORT_PATH_REJECTED:'Choose a new absolute export path outside the original source repository.'
  };
  return diagnostic||(messages[code]??'The AI development request was rejected. Review the repository, model, and retained workflow status before retrying.');
 }

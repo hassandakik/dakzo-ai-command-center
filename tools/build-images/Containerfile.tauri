@@ -1,0 +1,25 @@
+ARG NODE_BASE
+ARG RUST_BASE
+FROM ${NODE_BASE} AS node_runtime
+FROM ${RUST_BASE}
+LABEL org.opencontainers.image.title="DAKZO Tauri Linux offline verifier"
+ENV DAKZO_PROFILE=tauri-v1 \
+    NODE_VERSION=24.23.0 \
+    CARGO_HOME=/opt/dakzo/cargo \
+    CARGO_NET_OFFLINE=true \
+    npm_config_cache=/opt/dakzo/npm-cache \
+    npm_config_offline=true \
+    PATH=/usr/local/cargo/bin:/usr/local/bin:/usr/bin:/bin
+USER root
+COPY --from=node_runtime /usr/local/bin/node /usr/local/bin/node
+COPY --from=node_runtime /usr/local/lib/node_modules/ /usr/local/lib/node_modules/
+COPY caches/apt/*.deb /tmp/dakzo-apt/
+COPY caches/npm/ /opt/dakzo/npm-cache/
+COPY caches/cargo/ /opt/dakzo/cargo/
+RUN ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+ && ln -s /usr/local/lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \
+ && dpkg -i /tmp/dakzo-apt/*.deb \
+ && rm -rf /tmp/dakzo-apt \
+ && chown -R 1000:1000 /opt/dakzo
+USER 1000:1000
+WORKDIR /tmp/dakzo-build

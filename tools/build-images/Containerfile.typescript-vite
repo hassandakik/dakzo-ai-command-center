@@ -1,0 +1,9 @@
+ARG NODE_BASE
+FROM ${NODE_BASE}
+LABEL org.opencontainers.image.title="DAKZO TypeScript/Vite offline verifier"
+ENV DAKZO_PROFILE=typescript-vite-v1 \
+    npm_config_cache=/opt/dakzo/npm-cache \
+    npm_config_offline=true
+COPY --chown=1000:1000 caches/npm/ /opt/dakzo/npm-cache/
+USER 1000:1000
+WORKDIR /tmp/dakzo-build

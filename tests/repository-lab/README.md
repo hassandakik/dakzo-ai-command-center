@@ -1373,3 +1373,12 @@ Not enabled / Locked. The visual gate is accepted for the dedicated fresh
 synthetic profile; the original synthetic databases were restored afterward.
 
 
+# Phase 4 consolidated owner verification
+
+From ordinary, non-elevated PowerShell with the application closed:
+
+```powershell
+& .\tests\repository-lab\Run-Phase4Acceptance.ps1
+```
+
+This runs frontend tests/build, the locked Rust regression suite, and the Windows NSIS bundle, then inventories the exact local Podman images without pulling anything. Add `-LiveSelfDevelopment -LocalOnlyConfirmed -Model <installed-local-tag>` for the remaining disposable DAKZO self-development gate. That mode fails closed with exact missing image/profile prerequisites and never substitutes Windows-host execution.
