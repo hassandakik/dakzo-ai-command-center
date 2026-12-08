@@ -7,7 +7,7 @@ use sha2::{Digest, Sha256};
 #[cfg(test)]
 use std::io::Read;
 use std::{
-    collections::HashSet,
+    collections::{BTreeSet, HashSet},
     fs,
     io::{self, Write},
     path::{Component, Path, PathBuf},
@@ -142,6 +142,323 @@ fn manifest_digest(files: &[TestFile]) -> String {
     }
     format!("{:x}", hash.finalize())
 }
+
+pub(crate) fn build_input_paths(profile: VerificationProfile) -> &'static [&'static str] {
+    match profile {
+        VerificationProfile::Node => &["package.json"],
+        VerificationProfile::TypeScript | VerificationProfile::ReactVite => {
+            &["package.json", "package-lock.json"]
+        }
+        VerificationProfile::Cargo => &["Cargo.toml", "Cargo.lock"],
+        VerificationProfile::Tauri => &[
+            "package.json",
+            "package-lock.json",
+            "src-tauri/Cargo.toml",
+            "src-tauri/Cargo.lock",
+        ],
+        VerificationProfile::Unsupported => &[],
+    }
+}
+
+fn build_input_error(
+    code: &'static str,
+    stage: &str,
+    root: &Path,
+    path: &str,
+    reason: &str,
+) -> WorkspaceError {
+    WorkspaceError::with_diagnostic(
+        code,
+        format!(
+            "build-input stage={stage} cwd={} path={path} reason={reason}",
+            root.display()
+        ),
+    )
+}
+
+fn valid_json_object(bytes: &[u8]) -> bool {
+    serde_json::from_slice::<serde_json::Value>(bytes)
+        .ok()
+        .is_some_and(|value| value.is_object())
+}
+
+fn valid_package_lock(bytes: &[u8]) -> bool {
+    let Ok(value) = serde_json::from_slice::<serde_json::Value>(bytes) else {
+        return false;
+    };
+    let version = value
+        .get("lockfileVersion")
+        .and_then(|version| version.as_u64());
+    value.is_object()
+        && version.is_some_and(|version| version > 0)
+        && if version.is_some_and(|version| version >= 2) {
+            value
+                .get("packages")
+                .and_then(|packages| packages.as_object())
+                .and_then(|packages| packages.get(""))
+                .is_some_and(|root| root.is_object())
+        } else {
+            value
+                .get("dependencies")
+                .is_some_and(|dependencies| dependencies.is_object())
+        }
+}
+
+fn valid_cargo_manifest(text: &str) -> bool {
+    let text = text.trim_start_matches('\u{feff}');
+    cargo_toml::Manifest::from_str(text)
+        .ok()
+        .is_some_and(|manifest| manifest.package.is_some() || manifest.workspace.is_some())
+}
+
+fn valid_npm_pair(root: &Path) -> bool {
+    let Ok(package_bytes) = fs::read(root.join("package.json")) else {
+        return false;
+    };
+    let Ok(lock_bytes) = fs::read(root.join("package-lock.json")) else {
+        return false;
+    };
+    let Ok(package) = serde_json::from_slice::<serde_json::Value>(&package_bytes) else {
+        return false;
+    };
+    let Ok(lock) = serde_json::from_slice::<serde_json::Value>(&lock_bytes) else {
+        return false;
+    };
+    let Some(lock_root) = lock
+        .get("packages")
+        .and_then(|packages| packages.get(""))
+        .and_then(|value| value.as_object())
+    else {
+        return lock
+            .get("lockfileVersion")
+            .and_then(|version| version.as_u64())
+            == Some(1);
+    };
+    for field in ["name", "version"] {
+        if package.get(field) != lock.get(field) {
+            return false;
+        }
+    }
+    for field in [
+        "name",
+        "version",
+        "dependencies",
+        "devDependencies",
+        "optionalDependencies",
+        "peerDependencies",
+        "peerDependenciesMeta",
+        "bundleDependencies",
+        "bundledDependencies",
+    ] {
+        let package_value = package.get(field);
+        let lock_value = lock_root.get(field);
+        let empty_objects = package_value
+            .is_none_or(|value| value.as_object().is_some_and(serde_json::Map::is_empty))
+            && lock_value
+                .is_none_or(|value| value.as_object().is_some_and(serde_json::Map::is_empty));
+        if !empty_objects && package_value != lock_value {
+            return false;
+        }
+    }
+    true
+}
+
+fn valid_cargo_lock(text: &str) -> bool {
+    let mut version = None;
+    let mut package = false;
+    for line in text.trim_start_matches('\u{feff}').lines().map(str::trim) {
+        if version.is_none() && !package {
+            if let Some(value) = line.strip_prefix("version = ") {
+                version = value.parse::<u8>().ok();
+            }
+        }
+        package |= line == "[[package]]";
+    }
+    version.is_some_and(|value| (1..=4).contains(&value)) && package
+}
+
+fn valid_build_input(path: &str, bytes: &[u8]) -> bool {
+    match path
+        .rsplit('/')
+        .next()
+        .unwrap_or(path)
+        .to_ascii_lowercase()
+        .as_str()
+    {
+        "package.json" => valid_json_object(bytes),
+        "package-lock.json" => valid_package_lock(bytes),
+        "cargo.toml" => std::str::from_utf8(bytes).is_ok_and(valid_cargo_manifest),
+        "cargo.lock" => std::str::from_utf8(bytes).is_ok_and(valid_cargo_lock),
+        _ => false,
+    }
+}
+
+pub(crate) fn validated_build_inputs(
+    root: &Path,
+    profile: VerificationProfile,
+    stage: &str,
+) -> R<Vec<TestFile>> {
+    let mut inputs = Vec::new();
+    for relative_path in build_input_paths(profile) {
+        let relative = relative(relative_path)?;
+        let path = root.join(&relative);
+        let meta = fs::symlink_metadata(&path).map_err(|_| {
+            build_input_error("BUILD_INPUT_MISSING", stage, root, relative_path, "missing")
+        })?;
+        if !meta.is_file() || meta.file_type().is_symlink() {
+            return Err(build_input_error(
+                "BUILD_INPUT_INVALID",
+                stage,
+                root,
+                relative_path,
+                "not-regular-file",
+            ));
+        }
+        if meta.len() == 0 || meta.len() > 16 * 1024 * 1024 {
+            return Err(build_input_error(
+                "BUILD_INPUT_INVALID",
+                stage,
+                root,
+                relative_path,
+                "size",
+            ));
+        }
+        let bytes = fs::read(&path).map_err(|_| {
+            build_input_error(
+                "BUILD_INPUT_INVALID",
+                stage,
+                root,
+                relative_path,
+                "unreadable",
+            )
+        })?;
+        if bytes.len() as u64 != meta.len() || !valid_build_input(relative_path, &bytes) {
+            return Err(build_input_error(
+                "BUILD_INPUT_INVALID",
+                stage,
+                root,
+                relative_path,
+                "structure",
+            ));
+        }
+        inputs.push(TestFile {
+            path: (*relative_path).into(),
+            bytes: bytes.len() as u64,
+            sha256: sha(&bytes),
+        });
+    }
+    if matches!(
+        profile,
+        VerificationProfile::TypeScript
+            | VerificationProfile::ReactVite
+            | VerificationProfile::Tauri
+    ) && !valid_npm_pair(root)
+    {
+        return Err(build_input_error(
+            "BUILD_INPUT_INVALID",
+            stage,
+            root,
+            "package-lock.json",
+            "package-lock-consistency",
+        ));
+    }
+    Ok(inputs)
+}
+
+pub(crate) fn verify_build_inputs(
+    root: &Path,
+    profile: VerificationProfile,
+    expected: &[TestFile],
+    stage: &str,
+) -> R<()> {
+    let actual = validated_build_inputs(root, profile, stage)?;
+    if actual.len() != expected.len() {
+        return Err(build_input_error(
+            "BUILD_INPUT_CHANGED",
+            stage,
+            root,
+            "(set)",
+            "path-set",
+        ));
+    }
+    for actual in actual {
+        let Some(expected) = expected
+            .iter()
+            .find(|expected| expected.path == actual.path)
+        else {
+            return Err(build_input_error(
+                "BUILD_INPUT_CHANGED",
+                stage,
+                root,
+                &actual.path,
+                "path-set",
+            ));
+        };
+        if actual.bytes != expected.bytes {
+            return Err(build_input_error(
+                "BUILD_INPUT_CHANGED",
+                stage,
+                root,
+                &actual.path,
+                "bytes",
+            ));
+        }
+        if actual.sha256 != expected.sha256 {
+            return Err(build_input_error(
+                "BUILD_INPUT_CHANGED",
+                stage,
+                root,
+                &actual.path,
+                "sha256",
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn required_build_assets(root: &Path, profile: VerificationProfile) -> R<Vec<TestFile>> {
+    if profile != VerificationProfile::Tauri {
+        return Ok(Vec::new());
+    }
+    let config_root = root.join("src-tauri");
+    let config_path = config_root.join("tauri.conf.json");
+    let config_bytes = fs::read(&config_path).map_err(|_| err("BUILD_ASSET_INVALID"))?;
+    let config: serde_json::Value =
+        serde_json::from_slice(&config_bytes).map_err(|_| err("BUILD_ASSET_INVALID"))?;
+    let Some(icons) = config.pointer("/bundle/icon") else {
+        return Ok(Vec::new());
+    };
+    let icons = icons.as_array().ok_or_else(|| err("BUILD_ASSET_INVALID"))?;
+    let mut assets = Vec::new();
+    let mut seen = BTreeSet::new();
+    for icon in icons {
+        let icon = icon.as_str().ok_or_else(|| err("BUILD_ASSET_INVALID"))?;
+        let project_path = format!("src-tauri/{icon}");
+        let relative = relative(&project_path).map_err(|_| err("BUILD_ASSET_INVALID"))?;
+        if !seen.insert(project_path.to_ascii_lowercase()) {
+            continue;
+        }
+        let path = root.join(&relative);
+        let meta = fs::symlink_metadata(&path).map_err(|_| err("BUILD_ASSET_MISSING"))?;
+        if !meta.is_file()
+            || meta.file_type().is_symlink()
+            || meta.len() == 0
+            || meta.len() > 2 * 1024 * 1024
+        {
+            return Err(err("BUILD_ASSET_INVALID"));
+        }
+        let bytes = fs::read(path).map_err(|_| err("BUILD_ASSET_INVALID"))?;
+        if bytes.len() as u64 != meta.len() {
+            return Err(err("BUILD_ASSET_CHANGED"));
+        }
+        assets.push(TestFile {
+            path: project_path,
+            bytes: bytes.len() as u64,
+            sha256: sha(&bytes),
+        });
+    }
+    Ok(assets)
+}
 fn scan_protection_manifest(
     root: &Path,
     current: &Path,
@@ -275,6 +592,8 @@ pub(crate) fn inspect_project(path: &Path) -> R<Inspection> {
             .unavailable_code
             .unwrap_or("NO_AUTHORIZED_ISOLATION")));
     }
+    validated_build_inputs(&canonical, descriptor.profile, "source-inspection")?;
+    required_build_assets(&canonical, descriptor.profile)?;
     for indexed in &index.files {
         let bytes =
             fs::read(canonical.join(&indexed.path)).map_err(|_| err("PROJECT_READ_FAILED"))?;
@@ -467,6 +786,9 @@ pub(crate) fn copy_project(source: &Path, dest: &Path) -> R<CopySummary> {
             e.code()
         })
     })?;
+    let selected_profile = profile::profile_for_kind(index.kind).profile;
+    let build_inputs = validated_build_inputs(source, selected_profile, "controller-source-copy")?;
+    let build_assets = required_build_assets(source, selected_profile)?;
     if index
         .directories
         .iter()
@@ -476,7 +798,31 @@ pub(crate) fn copy_project(source: &Path, dest: &Path) -> R<CopySummary> {
     }
     fs::create_dir_all(dest).map_err(|_| err("WORKSPACE_WRITE_FAILED"))?;
     let mut summary = CopySummary { files: 0, bytes: 0 };
-    for file in &index.files {
+    let mut copy_files = index
+        .files
+        .iter()
+        .map(|file| TestFile {
+            path: file.path.clone(),
+            bytes: file.bytes,
+            sha256: String::new(),
+        })
+        .collect::<Vec<_>>();
+    let mut included = copy_files
+        .iter()
+        .map(|file| file.path.to_ascii_lowercase())
+        .collect::<BTreeSet<_>>();
+    for input in &build_inputs {
+        if included.insert(input.path.to_ascii_lowercase()) {
+            copy_files.push(input.clone());
+        }
+    }
+    for asset in &build_assets {
+        if included.insert(asset.path.to_ascii_lowercase()) {
+            copy_files.push(asset.clone());
+        }
+    }
+    copy_files.sort_by(|left, right| left.path.cmp(&right.path));
+    for file in &copy_files {
         if Path::new(&file.path).components().count() > 32
             || summary.files >= MAX_FILES
             || summary
@@ -493,7 +839,9 @@ pub(crate) fn copy_project(source: &Path, dest: &Path) -> R<CopySummary> {
             return Err(err("PROJECT_CHANGED_DURING_COPY"));
         }
         let bytes = fs::read(&input).map_err(|_| err("PROJECT_READ_FAILED"))?;
-        if bytes.contains(&0) {
+        if (file.sha256.is_empty() && bytes.contains(&0))
+            || (!file.sha256.is_empty() && sha(&bytes) != file.sha256)
+        {
             return Err(err("PROJECT_CHANGED_DURING_COPY"));
         }
         let output = dest.join(&relative);
@@ -515,6 +863,12 @@ pub(crate) fn copy_project(source: &Path, dest: &Path) -> R<CopySummary> {
     if summary.files == 0 {
         return Err(err("PROJECT_EMPTY"));
     }
+    verify_build_inputs(
+        dest,
+        selected_profile,
+        &build_inputs,
+        "controller-workspace",
+    )?;
     Ok(summary)
 }
 
@@ -588,6 +942,38 @@ pub(crate) fn validate_changes_protected(
 ) -> R<()> {
     prepare_changes(root, changes, protected).map(|_| ())
 }
+pub(crate) fn validate_change_paths_protected(
+    changes: &[FileChange],
+    protected: &HashSet<String>,
+) -> R<()> {
+    if changes.is_empty() || changes.len() > 5 {
+        return Err(err("CHANGE_LIMIT"));
+    }
+    let mut seen = HashSet::new();
+    for change in changes {
+        let path = change.path();
+        let relative = relative(path)?;
+        if protected.contains(&path.to_ascii_lowercase()) {
+            return Err(err("TEST_MODIFICATION_REJECTED"));
+        }
+        if protected_project_path(path) {
+            return Err(err("PROTECTED_PROJECT_FILE"));
+        }
+        if !allowed_file(
+            relative
+                .file_name()
+                .and_then(|value| value.to_str())
+                .ok_or_else(|| err("UNSAFE_MODEL_PATH"))?,
+            &relative,
+        ) {
+            return Err(err("UNSAFE_MODEL_PATH"));
+        }
+        if !seen.insert(path.to_ascii_lowercase()) {
+            return Err(err("DUPLICATE_MODEL_PATH"));
+        }
+    }
+    Ok(())
+}
 fn protected_project_path(path: &str) -> bool {
     let lower = path.to_ascii_lowercase();
     let name = lower.rsplit('/').next().unwrap_or(&lower);
@@ -618,32 +1004,11 @@ fn prepare_changes(
     changes: &[FileChange],
     protected: &HashSet<String>,
 ) -> R<Vec<(PathBuf, String, Vec<u8>)>> {
-    if changes.is_empty() || changes.len() > 5 {
-        return Err(err("CHANGE_LIMIT"));
-    }
-    let mut seen = HashSet::new();
+    validate_change_paths_protected(changes, protected)?;
     let mut prepared = Vec::new();
     for change in changes {
         let path = change.path();
         let relative = relative(path)?;
-        if protected.contains(&path.to_ascii_lowercase()) {
-            return Err(err("TEST_MODIFICATION_REJECTED"));
-        }
-        if protected_project_path(path) {
-            return Err(err("PROTECTED_PROJECT_FILE"));
-        }
-        if !allowed_file(
-            relative
-                .file_name()
-                .and_then(|v| v.to_str())
-                .ok_or_else(|| err("UNSAFE_MODEL_PATH"))?,
-            &relative,
-        ) {
-            return Err(err("UNSAFE_MODEL_PATH"));
-        }
-        if !seen.insert(path.to_ascii_lowercase()) {
-            return Err(err("DUPLICATE_MODEL_PATH"));
-        }
         let target = root.join(&relative);
         let mut cursor = root.to_path_buf();
         if let Some(parent) = relative.parent() {
@@ -686,6 +1051,19 @@ fn prepare_changes(
                     return Err(err("CREATE_PARENT_MISSING"));
                 }
                 content.as_bytes().to_vec()
+            }
+            FileChange::Targeted(super::provider::TargetedChange::AppendText {
+                content, ..
+            }) => {
+                if !target.is_file() {
+                    return Err(err("EDIT_TARGET_MISSING"));
+                }
+                if content.is_empty() {
+                    return Err(err("NO_OP_REPLACEMENT"));
+                }
+                let mut current = fs::read(&target).map_err(|_| err("WORKSPACE_READ_FAILED"))?;
+                current.extend_from_slice(content.as_bytes());
+                current
             }
             FileChange::Targeted(super::provider::TargetedChange::ReplaceExact {
                 exact,
@@ -873,6 +1251,25 @@ mod targeted_edit_tests {
     }
 
     #[test]
+    fn cargo_manifest_validation_uses_toml_syntax_and_accepts_multiline_strings() {
+        assert!(valid_cargo_manifest(
+            r#"[package]
+name = "valid-manifest"
+version = "0.1.0"
+description = """
+valid multiline TOML
+"""
+"#
+        ));
+        assert!(!valid_cargo_manifest(
+            "[package]\nname = bare\nversion = \"0.1.0\"\n"
+        ));
+        assert!(valid_cargo_manifest(
+            "[workspace]\nmembers = [\"crates/core\"]\n"
+        ));
+    }
+
+    #[test]
     fn exact_replacement_requires_one_anchor_and_creation_requires_an_absent_authorized_source_path(
     ) {
         let root = temp();
@@ -917,6 +1314,22 @@ mod targeted_edit_tests {
         assert_eq!(
             apply_changes(&root, &[create]).unwrap_err().code(),
             "CREATE_TARGET_EXISTS"
+        );
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn append_text_adds_only_bounded_content_to_an_existing_source_file() {
+        let root = temp();
+        fs::write(root.join("src/large.ts"), "export const existing = true;\n").unwrap();
+        let append = FileChange::Targeted(TargetedChange::AppendText {
+            path: "src/large.ts".into(),
+            content: "\nexport const added = true;\n".into(),
+        });
+        apply_changes(&root, &[append]).unwrap();
+        assert_eq!(
+            fs::read_to_string(root.join("src/large.ts")).unwrap(),
+            "export const existing = true;\n\nexport const added = true;\n"
         );
         let _ = fs::remove_dir_all(root);
     }

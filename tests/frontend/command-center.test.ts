@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {connectionHealth} from '../../src/command-center.ts';
-import {boundedDevelopmentLogs,developmentArtifactControls,developmentControls,developmentErrorMessage,developmentPollError,selectDevelopmentModel} from '../../src/development.ts';
+import {boundedDevelopmentLogs,changeFallbackModel,developmentArtifactControls,developmentControls,developmentErrorMessage,developmentPollError,developmentRunFailureMessage,emergencyStopEnabled,fallbackAuthorizationMessage,selectDevelopmentModel} from '../../src/development.ts';
 
 test('reports connecting before the first controller observation',()=>{
  const health=connectionHealth({controllerAvailable:false,lastSuccessAt:null,controllerError:false,now:10_000});
@@ -99,4 +99,37 @@ test('development errors identify missing verified build prerequisites and appro
  assert.match(developmentErrorMessage({code:'VERIFICATION_PROFILE_NOT_QUALIFIED',diagnostic:'Planned image: localhost/dakzo/rust-build:1'}),/rust-build:1/i);
  assert.match(developmentErrorMessage({code:'EXPORT_NOT_APPROVED'}),/approve/i);
  assert.match(developmentErrorMessage({code:'EXPORT_DESTINATION_EXISTS'}),/already exists/i);
+});
+
+test('emergency stop remains available for active AI development without the legacy controller',()=>{
+ assert.equal(emergencyStopEnabled(false,'PLANNING'),true);
+ assert.equal(emergencyStopEnabled(false,'CANCELLING'),true);
+ assert.equal(emergencyStopEnabled(false,'IDLE'),false);
+ assert.equal(emergencyStopEnabled(true,'IDLE'),true);
+});
+
+test('model recovery exhaustion explains the failed phase and explicit fallback recovery',()=>{
+ const message=developmentRunFailureMessage('MODEL_RECOVERY_EXHAUSTED',[{role:'Architect',model:'qwen2.5-coder:3b',duration_ms:1200,tokens:80,tokens_per_second:12,outcome:'invalid:PLAN_JSON_INVALID'}]);
+ assert.match(message,/planning/i);
+ assert.match(message,/two bounded attempts/i);
+ assert.match(message,/qwen2\.5-coder:3b/i);
+ assert.match(message,/select an installed fallback/i);
+ assert.match(message,/explicitly authorize/i);
+ assert.match(message,/PLAN_JSON_INVALID/i);
+});
+
+test('terminal run errors use the actionable error catalogue instead of raw codes',()=>{
+ assert.match(developmentRunFailureMessage('MODEL_UNAVAILABLE',[]),/not installed/i);
+ assert.match(developmentRunFailureMessage('EXPORT_NOT_APPROVED',[]),/approve/i);
+});
+
+test('fallback status never implies authorization from selection alone',()=>{
+ assert.match(fallbackAuthorizationMessage('',false),/no fallback selected/i);
+ assert.match(fallbackAuthorizationMessage('qwen2.5-coder:7b',false),/not authorized/i);
+ assert.match(fallbackAuthorizationMessage('qwen2.5-coder:7b',true),/explicitly authorized/i);
+});
+
+test('changing the fallback model always clears prior authorization',()=>{
+ assert.deepEqual(changeFallbackModel('qwen2.5-coder:7b'),{fallbackModel:'qwen2.5-coder:7b',allowEscalation:false});
+ assert.deepEqual(changeFallbackModel(''),{fallbackModel:'',allowEscalation:false});
 });

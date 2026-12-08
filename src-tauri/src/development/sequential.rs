@@ -110,7 +110,7 @@ pub(crate) fn authorized_new_source_roots(index: &RepositoryIndex) -> Vec<String
     roots.dedup();
     roots.into_iter().take(20).collect()
 }
-fn valid_new_source(index: &RepositoryIndex, path: &str) -> bool {
+fn valid_new_source(path: &str, authorized_roots: &HashSet<String>) -> bool {
     if path.contains(['\\', '\0'])
         || path.starts_with('/')
         || path
@@ -122,10 +122,7 @@ fn valid_new_source(index: &RepositoryIndex, path: &str) -> bool {
     let Some((parent, name)) = path.rsplit_once('/') else {
         return false;
     };
-    if !authorized_new_source_roots(index)
-        .iter()
-        .any(|root| root == parent)
-    {
+    if !authorized_roots.contains(parent) {
         return false;
     }
     let lower = name.to_ascii_lowercase();
@@ -141,6 +138,24 @@ fn valid_new_source(index: &RepositoryIndex, path: &str) -> bool {
         )
 }
 
+pub(crate) fn validate_new_source_target(
+    index: &RepositoryIndex,
+    path: &str,
+    authorized_roots: &HashSet<String>,
+) -> Result<(), &'static str> {
+    if index
+        .files
+        .iter()
+        .any(|file| file.path.eq_ignore_ascii_case(path))
+    {
+        return Err("PLAN_CREATE_TARGET_EXISTS");
+    }
+    if !valid_new_source(path, authorized_roots) {
+        return Err("PLAN_CREATE_TARGET_REJECTED");
+    }
+    Ok(())
+}
+
 pub(crate) fn execution_tasks(
     plan: &PlanResponse,
     index: &RepositoryIndex,
@@ -154,6 +169,9 @@ pub(crate) fn execution_tasks(
     let mut groups = HashMap::<String, Vec<String>>::new();
     let mut seen = HashSet::new();
     let mut count = 0usize;
+    let authorized_roots = authorized_new_source_roots(index)
+        .into_iter()
+        .collect::<HashSet<_>>();
     for task in &plan.tasks {
         if task.files.is_empty() && task.create_files.is_empty() {
             return Err("PLAN_TASK_FILES_EMPTY");
@@ -166,12 +184,7 @@ pub(crate) fn execution_tasks(
                 .iter()
                 .any(|path| path.eq_ignore_ascii_case(requested));
             if creating {
-                if indexed.contains_key(&key) {
-                    return Err("PLAN_CREATE_TARGET_EXISTS");
-                }
-                if !valid_new_source(index, requested) {
-                    return Err("PLAN_CREATE_TARGET_REJECTED");
-                }
+                validate_new_source_target(index, requested, &authorized_roots)?;
             } else {
                 let file = indexed.get(&key).ok_or("PLAN_TARGET_NOT_INDEXED")?;
                 if protected.contains(&key) {
@@ -583,20 +596,48 @@ pub(crate) fn task_prompt(
     } else {
         format!("Declared function inputs absent from the current function body: {}. Use the assertion and expected/actual evidence to decide whether they must affect the corrected behavior.",unused_inputs.join(", "))
     };
-    let assertions = if assertions.is_empty() {
+    let mut prioritized_assertions = Vec::new();
+    for diagnostic in diagnostics {
+        if let Some(assertion) = assertions
+            .iter()
+            .find(|assertion| assertion.test == diagnostic.test)
+        {
+            prioritized_assertions.push(assertion);
+        }
+    }
+    for assertion in assertions {
+        if !prioritized_assertions.iter().any(|selected| {
+            selected.test == assertion.test && selected.assertion == assertion.assertion
+        }) {
+            prioritized_assertions.push(assertion);
+        }
+    }
+    let assertions = if prioritized_assertions.is_empty() {
         "(none selected for this target)".into()
     } else {
-        serde_json::to_string(assertions).map_err(|_| "TASK_PROMPT_SERIALIZATION_FAILED")?
+        prioritized_assertions
+            .into_iter()
+            .take(3)
+            .map(|assertion| {
+                format!(
+                    "- {}: {}",
+                    compact(&assertion.test, 120),
+                    compact(&assertion.assertion, 360)
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
     };
     let diagnostics = if diagnostics.is_empty() {
         "(none; this is the initial implementation request)".into()
     } else {
         serde_json::to_string(diagnostics).map_err(|_| "TASK_PROMPT_SERIALIZATION_FAILED")?
     };
-    let (source_label, source, instruction) = if current.is_empty() {
+    let mut excerpt_center = None;
+    let (source_label, mut source, instruction) = if current.is_empty() {
         ("AUTHORIZED NEW SOURCE TARGET (FILE DOES NOT EXIST)","(absent)".to_owned(),"Return operation create_file with the complete new source content. No other operation is authorized.".to_owned())
     } else if current.len() <= 2_400 {
-        ("COMPLETE CURRENT UTF-8 CONTENT OF AUTHORIZED TARGET",current.to_owned(),"Return replace_exact or a legacy complete replacement. The selected exact anchor must occur once.".to_owned())
+        ("COMPLETE CURRENT UTF-8 CONTENT OF AUTHORIZED TARGET",current.to_owned(),"Return append_text only to add a new top-level declaration; otherwise return replace_exact or a legacy complete replacement. The selected exact anchor must occur once.".to_owned())
     } else {
         let mut center = current.len() / 2;
         for token in
@@ -612,6 +653,7 @@ pub(crate) fn task_prompt(
                 break;
             }
         }
+        excerpt_center = Some(center);
         let mut start = center.saturating_sub(1_200);
         while start > 0 && !current.is_char_boundary(start) {
             start -= 1
@@ -620,9 +662,30 @@ pub(crate) fn task_prompt(
         while end > start && !current.is_char_boundary(end) {
             end -= 1
         }
-        ("BOUNDED CURRENT SOURCE EXCERPT (TARGET IS TOO LARGE FOR FULL REPLACEMENT)",format!("[bytes {start}..{end} of {}]\n{}",current.len(),&current[start..end]),"Return operation replace_exact only. Copy an exact unique anchor from this excerpt and provide its replacement; never return the full file.".to_owned())
+        ("BOUNDED CURRENT SOURCE EXCERPT (TARGET IS TOO LARGE FOR FULL REPLACEMENT)",format!("[bytes {start}..{end} of {}]\n{}",current.len(),&current[start..end]),"Return append_text only to add a new top-level declaration; otherwise return operation replace_exact. Copy an exact unique anchor from this excerpt and provide its replacement; never return the full file.".to_owned())
     };
-    let prompt=format!("OWNER OBJECTIVE (READ-ONLY REQUIREMENT)\n{objective}\n\nCURRENT TASK {ordinal} OF {total}\nID: {}\nOBJECTIVE: {}\nDEPENDENCY TARGETS ALREADY PROCESSED: {}\n\nEDITABLE SOURCE FILE (ONLY AUTHORIZED PATH)\n{}\nNo other path is editable. {instruction}\n\n{source_label}\n--- BEGIN {} ---\n{source}\n--- END {} ---\n\nREAD-ONLY REFERENCE DEPENDENCIES\n{references}\n\nREAD-ONLY IMMUTABLE TEST ASSERTIONS\n{assertions}\n\nCOMPACT FAILING TEST DIAGNOSTICS\n{diagnostics}\n\nREQUIRED BEHAVIOR CHANGE\n{diagnostic_directive}\n\nSTATIC CURRENT-SOURCE CLUE\n{source_clue}\nTrace actual values through the current source and dependencies, then make one targeted source change. Preserve passing behavior. Do not edit tests, manifests, build scripts, test configuration, references, or any path except the authorized target. Missing or ambiguous exact anchors are rejected.",task.id,task.title,if task.dependencies.is_empty(){"(none)".into()}else{task.dependencies.join(", ")},task.target,task.target,task.target);
+    let render = |source: &str| format!("OWNER OBJECTIVE (READ-ONLY REQUIREMENT)\n{objective}\n\nCURRENT TASK {ordinal} OF {total}\nID: {}\nOBJECTIVE: {}\nDEPENDENCY TARGETS ALREADY PROCESSED: {}\n\nEDITABLE SOURCE FILE (ONLY AUTHORIZED PATH)\n{}\nNo other path is editable. {instruction}\n\n{source_label}\n--- BEGIN {} ---\n{source}\n--- END {} ---\n\nREAD-ONLY REFERENCE DEPENDENCIES\n{references}\n\nREAD-ONLY IMMUTABLE TEST ASSERTIONS\n{assertions}\n\nCOMPACT FAILING TEST DIAGNOSTICS\n{diagnostics}\n\nREQUIRED BEHAVIOR CHANGE\n{diagnostic_directive}\n\nSTATIC CURRENT-SOURCE CLUE\n{source_clue}\nTrace actual values through the current source and dependencies, then make one targeted source change. Preserve passing behavior. Do not edit tests, manifests, build scripts, test configuration, references, or any path except the authorized target. Missing or ambiguous exact anchors are rejected.",task.id,task.title,if task.dependencies.is_empty(){"(none)".into()}else{task.dependencies.join(", ")},task.target,task.target,task.target);
+    let mut prompt = render(&source);
+    if let Some(center) = excerpt_center {
+        if prompt.len() > MAX_PROMPT_BYTES {
+            let overflow = prompt.len() - MAX_PROMPT_BYTES;
+            let excerpt_bytes = 2_400usize.saturating_sub(overflow + 32).max(400);
+            let mut start = center.saturating_sub(excerpt_bytes / 2);
+            while start > 0 && !current.is_char_boundary(start) {
+                start -= 1
+            }
+            let mut end = (start + excerpt_bytes).min(current.len());
+            while end > start && !current.is_char_boundary(end) {
+                end -= 1
+            }
+            source = format!(
+                "[bytes {start}..{end} of {}]\n{}",
+                current.len(),
+                &current[start..end]
+            );
+            prompt = render(&source);
+        }
+    }
     if prompt.len() > MAX_PROMPT_BYTES {
         return Err("TASK_PROMPT_LIMIT");
     }
@@ -746,10 +809,11 @@ pub(crate) fn validate_task_edit(
     edits: &EditResponse,
     protected: &HashSet<String>,
 ) -> Result<(), WorkspaceError> {
-    super::workspace::validate_changes_protected(root, &edits.changes, protected)?;
+    super::workspace::validate_change_paths_protected(&edits.changes, protected)?;
     if edits.changes.len() != 1 || edits.changes[0].path() != target {
         return Err(WorkspaceError::new("UNAUTHORIZED_TARGET_PATH"));
     }
+    super::workspace::validate_changes_protected(root, &edits.changes, protected)?;
     match &edits.changes[0] {
         super::provider::FileChange::Legacy(value) if value.content.as_bytes() == current => {
             Err(WorkspaceError::new("NO_OP_REPLACEMENT"))
@@ -1172,9 +1236,60 @@ mod tests {
         )
         .unwrap();
         assert!(
-            prompt.contains("BOUNDED CURRENT SOURCE EXCERPT") && prompt.contains("replace_exact")
+            prompt.contains("BOUNDED CURRENT SOURCE EXCERPT")
+                && prompt.contains("replace_exact")
+                && prompt.contains("append_text")
         );
         assert!(prompt.len() <= MAX_PROMPT_BYTES);
+    }
+
+    #[test]
+    fn large_target_prompt_reserves_space_for_the_authorized_objective() {
+        let task = ExecutionTask {
+            id: "1".into(),
+            title: "Implement verificationPlatformNotice function".into(),
+            target: "src/development.ts".into(),
+            dependencies: vec![],
+            prerequisites: vec![],
+        };
+        let source = format!(
+            "{}\nexport function existingBoundary(){{ return ''; }}\n{}",
+            "x".repeat(2_000),
+            "y".repeat(2_000)
+        );
+        let objective = "In src/development.ts, implement and export verificationPlatformNotice(profile: string): string. Return exactly 'Linux verification does not verify Windows-specific Rust/Tauri behavior.' for TAURI and CARGO (case-insensitive), and return an empty string for other profiles. Make the smallest targeted source edit required by the immutable acceptance test; do not change tests, manifests, configuration, build scripts, or dependencies.";
+
+        let assertions = (0..8)
+            .map(|index| TestAssertion {
+                test: format!("existing development behavior {index}"),
+                assertion: format!(
+                    "assert.equal(developmentControl{index}('READY', true, '{}'), true);",
+                    "bounded-read-only-context-".repeat(20)
+                ),
+            })
+            .collect::<Vec<_>>();
+        let diagnostics = vec![FailureDiagnostic {
+            test: "reports the Linux verification boundary for mixed desktop repositories".into(),
+            expected: "function".into(),
+            actual: "undefined".into(),
+            details: "verificationPlatformNotice export is absent".into(),
+        }];
+
+        let prompt = task_prompt(
+            objective,
+            &task,
+            1,
+            1,
+            &source,
+            &[],
+            &assertions,
+            &diagnostics,
+        )
+            .expect("the authorized objective, immutable assertion, and a useful exact-match excerpt must fit together");
+
+        assert!(prompt.len() <= MAX_PROMPT_BYTES);
+        assert!(prompt.contains("export function existingBoundary()"));
+        assert!(prompt.contains("replace_exact"));
     }
 
     #[test]
@@ -1302,6 +1417,16 @@ mod tests {
         .unwrap();
         assert_eq!(
             validate_task_edit(temp.path(), "src/catalog.js", &current, &wrong, &protected)
+                .unwrap_err()
+                .code(),
+            "UNAUTHORIZED_TARGET_PATH"
+        );
+        let missing = provider::parse_edits(
+            r#"{"summary":"missing","changes":[{"path":"src/not-present.js","content":"changed\n"}]}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            validate_task_edit(temp.path(), "src/catalog.js", &current, &missing, &protected)
                 .unwrap_err()
                 .code(),
             "UNAUTHORIZED_TARGET_PATH"

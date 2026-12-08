@@ -533,8 +533,9 @@ dependencies = [
 
 [[package]]
 name = "dakzo-foundation"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
+ "cargo_toml",
  "cc",
  "rusqlite",
  "serde",

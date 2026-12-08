@@ -30,8 +30,8 @@ pub(crate) fn profile_for_kind(kind: RepositoryKind) -> ProfileDescriptor {
         RepositoryKind::JavaScript=>ProfileDescriptor{profile:VerificationProfile::Node,image_reference:"docker.io/library/node:24-bookworm-slim",commands:vec![vec!["node","--test"]],unavailable_code:None,memory_limit_bytes:268_435_456,pids_limit:64,tmpfs_limit_bytes:67_108_864,image_profile:"node-24.23.0",linux_platform_notice:None},
         RepositoryKind::TypeScript=>ProfileDescriptor{profile:VerificationProfile::TypeScript,image_reference:"localhost/dakzo/typescript-vite-build:1",commands:vec![vec!["npm","ci","--offline","--ignore-scripts"],vec!["npm","run","build","--offline"],vec!["npm","test","--offline"]],unavailable_code:None,memory_limit_bytes:1_073_741_824,pids_limit:128,tmpfs_limit_bytes:536_870_912,image_profile:"typescript-vite-v1",linux_platform_notice:None},
         RepositoryKind::ReactVite=>ProfileDescriptor{profile:VerificationProfile::ReactVite,image_reference:"localhost/dakzo/typescript-vite-build:1",commands:vec![vec!["npm","ci","--offline","--ignore-scripts"],vec!["npm","run","build","--offline"],vec!["npm","test","--offline"]],unavailable_code:None,memory_limit_bytes:1_073_741_824,pids_limit:128,tmpfs_limit_bytes:536_870_912,image_profile:"typescript-vite-v1",linux_platform_notice:None},
-        RepositoryKind::RustCargo=>ProfileDescriptor{profile:VerificationProfile::Cargo,image_reference:"localhost/dakzo/rust-build:1",commands:vec![vec!["cargo","test","--locked","--offline","--no-run","--message-format=json"],vec!["cargo","test","--locked","--offline","--","--test-threads=1"]],unavailable_code:None,memory_limit_bytes:3_221_225_472,pids_limit:256,tmpfs_limit_bytes:2_147_483_648,image_profile:"rust-v1",linux_platform_notice:None},
-        RepositoryKind::Tauri=>ProfileDescriptor{profile:VerificationProfile::Tauri,image_reference:"localhost/dakzo/tauri-build:1",commands:vec![vec!["npm","ci","--offline","--ignore-scripts"],vec!["npm","run","build","--offline"],vec!["npm","test","--offline"],vec!["cargo","test","--locked","--offline","--no-run","--message-format=json","--manifest-path","src-tauri/Cargo.toml"],vec!["cargo","test","--locked","--offline","--manifest-path","src-tauri/Cargo.toml","--","--test-threads=1"]],unavailable_code:None,memory_limit_bytes:4_294_967_296,pids_limit:384,tmpfs_limit_bytes:2_147_483_648,image_profile:"tauri-v1",linux_platform_notice:Some("Linux compilation and tests do not verify Windows-specific Rust/Tauri code paths or Windows runtime behavior.")},
+        RepositoryKind::RustCargo=>ProfileDescriptor{profile:VerificationProfile::Cargo,image_reference:"localhost/dakzo/rust-build:1",commands:vec![vec!["cargo","test","--locked","--offline","--no-run","--message-format=json"],vec!["cargo","test","--locked","--offline","--","--test-threads=1"]],unavailable_code:None,memory_limit_bytes:8_589_934_592,pids_limit:256,tmpfs_limit_bytes:6_442_450_944,image_profile:"rust-v1",linux_platform_notice:None},
+        RepositoryKind::Tauri=>ProfileDescriptor{profile:VerificationProfile::Tauri,image_reference:"localhost/dakzo/tauri-build:1",commands:vec![vec!["npm","ci","--offline","--ignore-scripts"],vec!["npm","run","build","--offline"],vec!["npm","test","--offline"],vec!["cargo","test","--locked","--offline","--no-run","--message-format=json","--manifest-path","src-tauri/Cargo.toml"],vec!["cargo","test","--locked","--offline","--manifest-path","src-tauri/Cargo.toml","--","--test-threads=1"]],unavailable_code:None,memory_limit_bytes:12_884_901_888,pids_limit:384,tmpfs_limit_bytes:8_589_934_592,image_profile:"tauri-v1",linux_platform_notice:Some("Linux compilation and tests do not verify Windows-specific Rust/Tauri code paths or Windows runtime behavior.")},
         RepositoryKind::Unknown=>ProfileDescriptor{profile:VerificationProfile::Unsupported,image_reference:"",commands:Vec::new(),unavailable_code:Some("NO_AUTHORIZED_ISOLATION"),memory_limit_bytes:0,pids_limit:0,tmpfs_limit_bytes:0,image_profile:"",linux_platform_notice:None},
     }
 }
@@ -103,8 +103,9 @@ mod tests {
                 ]
             ]
         );
-        assert_eq!(cargo.memory_limit_bytes, 3_221_225_472);
+        assert_eq!(cargo.memory_limit_bytes, 8_589_934_592);
         assert_eq!(cargo.pids_limit, 256);
+        assert_eq!(cargo.tmpfs_limit_bytes, 6_442_450_944);
 
         let tauri = profile_for_kind(RepositoryKind::Tauri);
         assert_eq!(tauri.profile, VerificationProfile::Tauri);
@@ -137,8 +138,9 @@ mod tests {
                 ]
             ]
         );
-        assert_eq!(tauri.memory_limit_bytes, 4_294_967_296);
+        assert_eq!(tauri.memory_limit_bytes, 12_884_901_888);
         assert_eq!(tauri.pids_limit, 384);
+        assert_eq!(tauri.tmpfs_limit_bytes, 8_589_934_592);
         assert!(tauri
             .linux_platform_notice
             .is_some_and(|notice| notice.contains("Windows-specific")));

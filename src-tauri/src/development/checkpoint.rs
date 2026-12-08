@@ -71,9 +71,19 @@ fn command_path(path: &Path, current: &Path) -> PathBuf {
         Err(_) => native,
     }
 }
+pub(crate) fn git_executable() -> &'static str {
+    #[cfg(windows)]
+    {
+        "git.exe"
+    }
+    #[cfg(unix)]
+    {
+        "git"
+    }
+}
 fn restricted_git(root: &Path) -> (Command, PathBuf) {
     let current = process_dir(root);
-    let mut command = Command::new("git.exe");
+    let mut command = crate::background_command(git_executable());
     command
         .current_dir(&current)
         .env_clear()
@@ -442,9 +452,17 @@ impl Checkpoints {
 
 #[cfg(test)]
 mod tests {
-    use super::{sanitize_git_diagnostic, Checkpoints};
+    use super::{git_executable, sanitize_git_diagnostic, Checkpoints};
     use std::{fs, path::Path};
     use uuid::Uuid;
+
+    #[test]
+    fn checkpoint_git_executable_matches_the_host_platform() {
+        #[cfg(windows)]
+        assert_eq!(git_executable(), "git.exe");
+        #[cfg(unix)]
+        assert_eq!(git_executable(), "git");
+    }
 
     #[test]
     fn git_diagnostic_retains_failure_without_absolute_paths() {

@@ -5,7 +5,7 @@ import './style.css';
 import './development.css';
 import {runStatusPoll} from './status-poll';
 import {connectionHealth} from './command-center';
-import {boundedDevelopmentLogs,developmentArtifactControls,developmentControls,developmentErrorMessage,developmentPollError,selectDevelopmentModel,type InstalledDevelopmentModel} from './development';
+import {boundedDevelopmentLogs,changeFallbackModel,developmentArtifactControls,developmentControls,developmentErrorMessage,developmentPollError,developmentRunFailureMessage,emergencyStopEnabled,fallbackAuthorizationMessage,selectDevelopmentModel,type InstalledDevelopmentModel} from './development';
 type Task={id:string,state:string,blocker:string|null,version:number};
 type Supervisor={stop_latched:boolean,stop_generation:number,dispatch_allowed:boolean,active_leases:number,unresolved_operations:number,controller_pid:number};
 type LabResult={id:string,state:string,file_count:number|null,evidence_verified:boolean};
@@ -242,7 +242,7 @@ function DevelopmentPanel({view,preparation,path,setPath,objective,setObjective,
   <div className="development-grid">
    <label>Project workspace <input aria-label="Project workspace" value={path} disabled={active||busy} onChange={event=>{setPath(event.target.value);setAuthorized(false)}} placeholder="C:\path\to\project"/></label>
    <label>Installed local model <select aria-label="Installed local model" value={model} disabled={active||busy||models.length===0} onChange={event=>{setModel(event.target.value);if(fallbackModel===event.target.value){setFallbackModel('');setAllowEscalation(false)}}}>{models.length===0?<option value="">No installed models detected</option>:models.map(option=><option value={option.name} key={option.name}>{option.name} · {mib(option.size)}</option>)}</select></label>
-   <label>Authorized fallback model <select aria-label="Authorized fallback model" value={fallbackModel} disabled={active||busy||models.length<2} onChange={event=>setFallbackModel(event.target.value)}><option value="">No fallback</option>{models.filter(option=>option.name!==model).map(option=><option value={option.name} key={option.name}>{option.name} · {mib(option.size)}</option>)}</select></label>
+   <label>Authorized fallback model <select aria-label="Authorized fallback model" value={fallbackModel} disabled={active||busy||models.length<2} onChange={event=>{const next=changeFallbackModel(event.target.value);setFallbackModel(next.fallbackModel);setAllowEscalation(next.allowEscalation)}}><option value="">No fallback</option>{models.filter(option=>option.name!==model).map(option=><option value={option.name} key={option.name}>{option.name} · {mib(option.size)}</option>)}</select></label>
   </div>
   <div className="development-actions"><button className="secondary" disabled={active||busy||!path.trim()} onClick={prepare}>Inspect project</button><button className="secondary" disabled={active||busy} onClick={createDemo}>Create demo workspace</button><button className="secondary" disabled={active||busy} onClick={refreshModels}>Refresh installed models</button></div>
   {modelsError&&<p className="error" role="alert">{modelsError}</p>}
@@ -250,6 +250,7 @@ function DevelopmentPanel({view,preparation,path,setPath,objective,setObjective,
    <label><input type="checkbox" checked={authorized} disabled={active||busy} onChange={event=>setAuthorized(event.target.checked)}/> I authorize a fresh local copy, local Ollama planning, and test execution only if rootless Podman containment in Ubuntu-24.04 on WSL 2 is independently verified.</label></div>}
   <label className="objective-label">Owner objective <textarea aria-label="Owner objective" value={objective} disabled={active||busy} onChange={event=>setObjective(event.target.value)} rows={4} maxLength={2000} placeholder="Describe the coding outcome and expected behavior."/></label>
   <label><input type="checkbox" checked={allowEscalation} disabled={active||busy||!fallbackModel} onChange={event=>setAllowEscalation(event.target.checked)}/> Allow escalation to the explicitly selected installed fallback after repeated invalid, ineffective, or timed-out attempts.</label>
+  <p className="small" role="status">{fallbackAuthorizationMessage(fallbackModel,allowEscalation)}</p>
   <div className="development-actions">
    <button disabled={!controls.canStart||busy||!preparation||!model} onClick={start}>Start AI workflow</button>
    <button className="stop-button" disabled={!controls.canCancel||busy} onClick={cancel}>Cancel run</button>
@@ -279,7 +280,7 @@ function DevelopmentPanel({view,preparation,path,setPath,objective,setObjective,
    <p className="mono small">Baseline: {view.evidence.baseline_checkpoint}<br/>Candidate: {view.evidence.candidate_checkpoint}<br/>Diff SHA-256: {view.evidence.diff_sha256}</p>
    {view.diff&&<pre className="development-diff">{view.diff}</pre>}
   </details>}
-  {view.error&&<p className="error" role="alert">{view.error}</p>}
+  {view.error&&<p className="error" role="alert">{developmentRunFailureMessage(view.error,view.inference)}</p>}
   <p className="small">The selected source project and Windows drives are never mounted into a container. Execution fails closed unless the exact installed image and rootless WSL 2 runtime are verified before the fixed authorized Node, TypeScript/Vite, Cargo, or Tauri command sequence starts with read-only Linux source and test mounts, isolated writable build storage, no network, no capabilities, no inherited secrets, bounded resources and confirmed cleanup. Linux Tauri compilation does not verify Windows-specific code paths or Windows runtime behavior. Checkpoints are local to the run; no remote access or push is performed.</p>
  </section>
 }
@@ -455,16 +456,22 @@ function App(){
   if(stopPending.current)return;
   stopPending.current=true;setStopping(true);setConsent(false);setModelConsent(false);setLiveConsent(false);setPatchConsent(null);setStopFailed(false);setStopNotice('Stop request in progress…');++revision.current;
   setDash(old=>old?{...old,can_start:false}:old);setModel(old=>old?{...old,can_start:false}:old);setLive(old=>old?{...old,can_start:false}:old);setPatch(old=>old?{...old,can_apply:false,can_validate:false,can_rollback:false}:old);
-  try{setStatus(await invoke<Supervisor>('supervisor_stop'));setLastStatusAt(Date.now());setStatusError('');setError('');setStopNotice('Controller acknowledged stop. Check worker termination or local inference cancellation evidence below.')}
+  try{
+   const developmentActive=emergencyStopEnabled(false,development.status);
+   if(developmentActive)setDevelopment(await invoke<DevelopmentView>('development_cancel'));
+   if(controllerStartup?.available!==false){setStatus(await invoke<Supervisor>('supervisor_stop'));setLastStatusAt(Date.now());setStatusError('');setError('');setStopNotice(developmentActive?'AI development cancellation and controller stop were acknowledged. Check retained termination evidence below.':'Controller acknowledged stop. Check worker termination or local inference cancellation evidence below.')}
+   else if(developmentActive){setStopNotice('AI development cancellation was acknowledged. The unavailable legacy controller was not treated as a successful stop acknowledgement.')}
+   else throw new Error('No available stop target');
+  }
   catch{setStatus(null);setStatusError('Controller stop acknowledgement unavailable.');setStopFailed(true);setStopNotice('Stop confirmation unavailable. Do not assume the worker exited. General dispatch remains prohibited.')}
   finally{stopPending.current=false;setStopping(false);void refreshDashboard();void refreshDevelopment()}
  }
- return <div className="layout"><aside><div className="brand">DAKZO<span>AI COMMAND CENTER</span></div><a className="nav" href="#overview">Overview</a><a className="nav" href="#development">AI Development</a><a className="nav muted" href="#supervisor">Supervisor</a><a className="nav muted" href="#tasks">Synthetic tasks</a><footer>v0.2 · controlled development</footer></aside><main>
+ return <div className="layout"><aside><div className="brand">DAKZO<span>AI COMMAND CENTER</span></div><a className="nav" href="#overview">Overview</a><a className="nav" href="#development">AI Development</a><a className="nav muted" href="#supervisor">Supervisor</a><a className="nav muted" href="#tasks">Synthetic tasks</a><footer>v0.2.0 · controlled development</footer></aside><main>
  <div className="safety-bar" aria-label="Emergency stop controls">
   <div className="safety-info"><div className="safety-heading">Safety controls <span className="safety-label" aria-live="polite">{['COPYING','RECOVERING','BASELINE_TEST','PLANNING','IMPLEMENTING','TESTING','DIAGNOSING','REPAIRING','VERIFYING','REVIEWING','PAUSING','PAUSED','INTERRUPTED','BLOCKED','CANCELLING'].includes(development.status)?'AI DEVELOPMENT · '+development.status.replaceAll('_',' '):dash?.stop_confirmed?'UI STOP CONFIRMED':dash?.worker_state==='LIVE_OBSERVED'?'LIVE OBSERVED':dash?.worker_state==='STARTING'?'STARTING':dash?.termination_confirmed?'EXIT CONFIRMED':live?.status==='CANCELLING'?'REPOSITORY CANCELLING':live?.status==='RUNNING'?live.phase.replaceAll('_',' '):live?.status==='CANCELLED'?'REPOSITORY CLIENT REQUEST ENDED':model?.status==='CANCELLING'?'INFERENCE CANCELLING':model?.status==='RUNNING'?(model.phase==='INFERENCE_REQUEST_SENT'?'INFERENCE REQUEST SENT':'INFERENCE RUNNING'):model?.status==='CANCELLED'?'CLIENT REQUEST ENDED':'Preview dispatch locked'}</span></div>
    <div className={stopFailed?'safety-message error':'safety-message'} role={stopFailed?'alert':'status'}>{stopNotice||(dash?.mode==='hold'&&!dash.review_only?'When LIVE OBSERVED appears, click Emergency stop here.':'Available while viewing any dashboard section.')}</div>
   </div>
-  <button type="button" className="stop-button" disabled={stopping||controllerStartup?.available===false} onClick={stop}>{stopping?'Stopping…':'Emergency stop'}</button>
+  <button type="button" className="stop-button" disabled={stopping||!emergencyStopEnabled(controllerStartup?.available!==false,development.status)} onClick={stop}>{stopping?'Stopping…':'Emergency stop'}</button>
  </div>
  <div className="main-scroll"><header id="overview"><div><p className="eyebrow">CONTROLLED LOCAL ENGINEERING</p><h1>Command Center</h1></div><div className="header-actions"><span className="pill">Preview locked · Development explicit</span><button type="button" className="secondary refresh-button" disabled={manualRefreshing||busy||stopping} onClick={()=>void refreshNow()}>{manualRefreshing?'Refreshing…':'Refresh data'}</button></div></header>
  <div className="notice">The locked preview and historical safety labs remain unchanged. AI Development is a separate owner-authorized Rust workflow: local Ollama proposes bounded targeted source edits, immutable original tests execute only in rootless Podman inside WSL 2, and completion requires source-manifest readback plus local Git evidence. It never invokes the nested Codex runner, mounts a Windows drive, or writes the selected source project.</div>

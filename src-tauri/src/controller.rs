@@ -5,12 +5,13 @@ use super::{init,list,submit,Task,supervisor,integration,dashboard,model_lab,rep
 use rusqlite::Connection;
 use crate::security11a::{self, Action as SecAction, Call as SecCall, Family as SecFamily, Scope as SecScope, Gate as SecGate, Outcome as SecOutcome};
 use serde::{Deserialize,Serialize};
-use std::{io::{self,Read,Write},path::Path,process::{Child,ChildStdin,ChildStdout,Command,Stdio},sync::mpsc,thread,time::{Duration,Instant}};
+use std::{io::{self,Read,Write},path::Path,process::{Child,ChildStdin,ChildStdout,Stdio},sync::mpsc,thread,time::{Duration,Instant}};
 
 const MAX_FRAME:usize=128*1024;
 const DEADLINE:Duration=Duration::from_secs(15);
 const PROTOCOL:u32=9;
-pub(crate) const APP_DATA_DIR:&str=if cfg!(debug_assertions){"dakzo-development-data-v1"}else{"com.dakzo.foundationpreview"};
+const fn release_app_data_dir()->&'static str{"com.dakzo.autonomous"}
+pub(crate) const APP_DATA_DIR:&str=if cfg!(debug_assertions){"dakzo-development-data-v1"}else{release_app_data_dir()};
 #[derive(Debug,Serialize,Deserialize)]
 #[serde(tag="op",rename_all="snake_case",deny_unknown_fields)]
 // Zero-argument operations use empty struct variants for strict field validation.
@@ -461,10 +462,9 @@ fn pump(mut input:ChildStdin,mut output:ChildStdout,requests:mpsc::Receiver<Requ
 impl Client {
     pub(crate) fn start(path:&Path)->Result<Self,StartupFailure>{
         validate_path(path).map_err(|_|StartupFailure::DataPathRejected)?;
-        let mut cmd=Command::new(std::env::current_exe().map_err(|_|StartupFailure::ProcessLaunchFailed)?);
+        let mut cmd=crate::background_command(std::env::current_exe().map_err(|_|StartupFailure::ProcessLaunchFailed)?);
         cmd.arg("--synthetic-controller").arg(path).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
         security11a::restrict_environment(&mut cmd).map_err(|_|StartupFailure::EnvironmentRejected)?;
-        #[cfg(windows)] {use std::os::windows::process::CommandExt;cmd.creation_flags(0x08000000);}
         let mut child=cmd.spawn().map_err(|_|StartupFailure::ProcessLaunchFailed)?;
         let (Some(input),Some(output))=(child.stdin.take(),child.stdout.take()) else {
             let _=child.kill();let _=child.wait();return Err(StartupFailure::PipeSetupFailed)
@@ -562,6 +562,10 @@ mod tests{
     #[test]fn debug_data_directory_is_not_the_installed_directory(){
         if cfg!(debug_assertions){assert_eq!(APP_DATA_DIR,"dakzo-development-data-v1");}
         assert_ne!("dakzo-development-data-v1","com.dakzo.foundationpreview");
+    }
+    #[test]fn release_data_directory_matches_the_installed_identifier(){
+        assert_eq!(release_app_data_dir(),"com.dakzo.autonomous");
+        assert_ne!(release_app_data_dir(),"com.dakzo.foundationpreview");
     }
     #[test]fn phase11e_sqlite_sidecars_reject_nonfiles(){
         let root=std::env::temp_dir().join(format!("dakzo-11e-sidecars-{}",uuid::Uuid::new_v4()));std::fs::create_dir(&root).unwrap();

@@ -165,6 +165,20 @@ mod supervisor;
 use controller::{Client, Reply, Request, StartupFailure, StartupStatus};
 use std::sync::Mutex;
 
+#[cfg(windows)]
+const fn background_process_creation_flags()->u32{0x08000000}
+#[cfg(not(windows))]
+const fn background_process_creation_flags()->u32{0}
+fn background_command(program:impl AsRef<std::ffi::OsStr>)->std::process::Command{
+    let mut command=std::process::Command::new(program);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(background_process_creation_flags());
+    }
+    command
+}
+
 struct Controller {
     client: Mutex<Option<Client>>,
     startup: StartupStatus,
@@ -633,6 +647,19 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn installed_application_versions_are_aligned() {
+        let tauri: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        let package: serde_json::Value = serde_json::from_str(include_str!("../../package.json")).unwrap();
+        assert_eq!(env!("CARGO_PKG_VERSION"), "0.2.0");
+        assert_eq!(tauri["version"], "0.2.0");
+        assert_eq!(package["version"], "0.2.0");
+        assert!(include_str!("../../src/main.tsx").contains("v0.2.0 · controlled development"));
+    }
+    #[test]
+    fn windows_background_process_flag_is_create_no_window() {
+        assert_eq!(background_process_creation_flags(), 0x08000000);
+    }
     #[test]
     fn duplicate_and_blocked() {
         let mut c = Connection::open_in_memory().unwrap();

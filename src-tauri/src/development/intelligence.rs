@@ -239,18 +239,52 @@ fn language(path: &Path) -> Option<&'static str> {
 fn looks_secret(bytes: &[u8]) -> bool {
     let text = String::from_utf8_lossy(bytes);
     let lower = text.to_ascii_lowercase();
-    text.contains("-----BEGIN PRIVATE KEY-----")
-        || text.contains("-----BEGIN OPENSSH PRIVATE KEY-----")
+    text.lines().any(|line| {
+        matches!(
+            line.trim(),
+            "-----BEGIN PRIVATE KEY-----" | "-----BEGIN OPENSSH PRIVATE KEY-----"
+        )
+    })
         || ["api_key=", "apikey=", "access_token=", "client_secret="]
             .iter()
             .any(|needle| {
-                lower.find(needle).is_some_and(|at| {
-                    lower[at + needle.len()..]
-                        .trim_start_matches([' ', '\"', '\''])
-                        .chars()
-                        .take(16)
-                        .count()
-                        >= 16
+                lower.match_indices(needle).any(|(at, _)| {
+                    let tail = lower[at + needle.len()..].trim_start_matches([' ', '\t']);
+                    let candidate = match tail.chars().next() {
+                        Some(quote @ ('\"' | '\'')) => tail[quote.len_utf8()..]
+                            .split(quote)
+                            .next()
+                            .unwrap_or(""),
+                        Some(_) => tail
+                            .split(|character: char| {
+                                character.is_whitespace()
+                                    || matches!(
+                                        character,
+                                        ',' | ';' | ')' | ']' | '}' | '"' | '\''
+                                    )
+                            })
+                            .next()
+                            .unwrap_or(""),
+                        None => "",
+                    };
+                    candidate.chars().count() >= 16
+                        && candidate.chars().all(|character| {
+                            !character.is_whitespace()
+                                && !matches!(
+                                    character,
+                                    ','
+                                        | ';'
+                                        | '('
+                                        | ')'
+                                        | '['
+                                        | ']'
+                                        | '{'
+                                        | '}'
+                                        | '"'
+                                        | '\''
+                                        | '\\'
+                                )
+                        })
                 })
             })
 }
@@ -819,6 +853,85 @@ pub(crate) fn context_budget(model: &str) -> usize {
         .saturating_mul(3)
         .clamp(2_048, 4_800)
 }
+pub(crate) fn ranked_planning_paths(
+    index: &RepositoryIndex,
+    objective: &str,
+    maximum: usize,
+) -> Vec<String> {
+    let wanted = terms(objective);
+    let mut ranked = index
+        .files
+        .iter()
+        .map(|file| {
+            let path = file.path.to_ascii_lowercase();
+            let mut score = 0usize;
+            for term in &wanted {
+                if path.contains(term) {
+                    score += 10
+                }
+                if file
+                    .symbols
+                    .iter()
+                    .any(|symbol| symbol.to_ascii_lowercase().contains(term))
+                {
+                    score += 8
+                }
+            }
+            (score, file.path.clone())
+        })
+        .filter(|(score, _)| *score > 0)
+        .collect::<Vec<_>>();
+    ranked.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+    if ranked.is_empty() {
+        ranked = index
+            .files
+            .iter()
+            .map(|file| {
+                let stem = Path::new(&file.path)
+                    .file_stem()
+                    .and_then(|value| value.to_str())
+                    .unwrap_or("")
+                    .to_ascii_lowercase();
+                let score = if matches!(stem.as_str(), "index" | "main" | "app") {
+                    2
+                } else {
+                    1
+                };
+                (score, file.path.clone())
+            })
+            .collect();
+        ranked.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+    }
+    let strongest = ranked.first().map(|(score, _)| *score).unwrap_or(0);
+    let seeds = ranked
+        .into_iter()
+        .filter(|(score, _)| strongest == 0 || score.saturating_mul(2) > strongest)
+        .take(maximum)
+        .map(|(_, path)| path)
+        .collect::<Vec<_>>();
+    let by_path = index
+        .files
+        .iter()
+        .map(|file| (file.path.as_str(), file))
+        .collect::<HashMap<_, _>>();
+    let mut queue = VecDeque::from(seeds);
+    let mut selected = Vec::new();
+    let mut seen = HashSet::new();
+    while let Some(path) = queue.pop_front() {
+        if selected.len() == maximum || !seen.insert(path.clone()) {
+            continue;
+        }
+        selected.push(path.clone());
+        if let Some(file) = by_path.get(path.as_str()) {
+            // Planning scope follows the bounded connected source component:
+            // prerequisites and their consumers can both be required by one
+            // objective even when only the entry point contains its terms.
+            queue.extend(file.dependencies.iter().cloned());
+            queue.extend(file.dependants.iter().cloned());
+        }
+    }
+    selected
+}
 pub(crate) fn select_context(
     index: &RepositoryIndex,
     objective: &str,
@@ -1048,6 +1161,35 @@ mod tests {
         assert!(index.excluded.binary >= 1);
         assert!(index.excluded.generated >= 2);
         assert!(index.excluded.ignored >= 4);
+    }
+
+    #[test]
+    fn source_that_defines_secret_detection_needles_is_not_itself_treated_as_a_secret() {
+        assert!(!super::looks_secret(include_bytes!("intelligence.rs")));
+        let t = Temp::new();
+        t.write(
+            "src/detector.rs",
+            br#"const NEEDLES: &[&str] = &["api_key=", "apikey=", "access_token=", "client_secret="];
+const PEM_HEADERS: &[&str] = &["-----BEGIN PRIVATE KEY-----", "-----BEGIN OPENSSH PRIVATE KEY-----"];"#,
+        );
+        t.write(
+            "src/actual-secret.rs",
+            b"const EXAMPLE: &str = \"api_key=\"; const VALUE: &str = \"api_key=abcdefghijklmnop\";",
+        );
+        t.write(
+            "src/actual-private-key.pem.txt",
+            b"-----BEGIN PRIVATE KEY-----\nZmFrZS1idXQtc2VjcmV0\n-----END PRIVATE KEY-----\n",
+        );
+        let index = scan(t.path()).unwrap();
+        assert!(index.files.iter().any(|file| file.path == "src/detector.rs"));
+        assert!(!index
+            .files
+            .iter()
+            .any(|file| file.path == "src/actual-secret.rs"));
+        assert!(!index
+            .files
+            .iter()
+            .any(|file| file.path == "src/actual-private-key.pem.txt"));
     }
 
     #[test]

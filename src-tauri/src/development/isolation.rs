@@ -16,7 +16,10 @@ use std::{
 use uuid::Uuid;
 
 use super::workspace::{TestEvidence, TestFile, TestResult, WorkspaceError};
-use super::{profile, workspace::TestSpec};
+use super::{
+    profile,
+    workspace::{self, TestSpec},
+};
 
 const WSL_DISTRIBUTION: &str = "Ubuntu-24.04";
 const WSL_USER: &str = "dakzo";
@@ -33,7 +36,7 @@ const MAX_STAGE_FILES: usize = 10_000;
 const MAX_STAGE_FILE_BYTES: u64 = 16 * 1024 * 1024;
 const MAX_STAGE_BYTES: u64 = 512 * 1024 * 1024;
 const WSL_COMMAND_TIMEOUT: Duration = Duration::from_secs(20);
-const NODE_OPTIONS: &str = "--preserve-symlinks --preserve-symlinks-main";
+const NODE_TEST_OPTIONS: &str = "--preserve-symlinks --preserve-symlinks-main";
 
 const REPORTER: &str = r#"export default async function* report(source) {
   for await (const event of source) {
@@ -46,7 +49,9 @@ const REPORTER: &str = r#"export default async function* report(source) {
 "#;
 
 const RUNTIME_PREFLIGHT: &str = r#"import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
+const buildRoot = process.env.DAKZO_BUILD_ROOT === '/dakzo-build/dakzo' ? '/dakzo-build/dakzo' : '/tmp/dakzo/build';
 function projectDenied() {
   try {
     const probe = process.env.DAKZO_SOURCE_PROBE;
@@ -63,6 +68,8 @@ function tempWritable() {
   try {
     fs.mkdirSync('/tmp/dakzo', { recursive: true, mode: 0o700 });
     fs.writeFileSync('/tmp/dakzo/probe', 'isolated', { flag: 'wx', mode: 0o600 });
+    fs.mkdirSync(buildRoot, { recursive: true, mode: 0o700 });
+    fs.writeFileSync(`${buildRoot}/probe`, 'isolated', { flag: 'wx', mode: 0o600 });
     return { outcome: 'created', error: null };
   } catch (error) {
     return { outcome: 'error', error: typeof error?.code === 'string' ? error.code : 'OTHER' };
@@ -98,10 +105,79 @@ const verified = record.node === 'v24.23.0' && record.uid === 1000 && record.pro
   record.temp.outcome === 'created' && zeroCaps && record.noNewPrivs === '1' &&
   record.limits.cpuQuota === '200000' && record.limits.cpuPeriod === '100000' && record.limits.memory === expectedMemory && record.limits.pids === expectedPids;
 if (!verified) process.exit(24);
-fs.mkdirSync('/tmp/dakzo-build', { recursive: true, mode: 0o700 });
-const build = '/tmp/dakzo-build/workspace';
+function buildInputFailure(stage, cwd, path, reason) {
+  fs.writeSync(2, `DAKZO_BUILD_INPUT_ERROR ${JSON.stringify({ stage, cwd, path, reason })}\n`);
+  process.exit(27);
+}
+function buildInputs() {
+  let inputs;
+  try { inputs = JSON.parse(process.env.DAKZO_BUILD_INPUTS ?? '[]'); }
+  catch { buildInputFailure('container-configuration', process.cwd(), '(set)', 'structure'); }
+  if (!Array.isArray(inputs) || inputs.length === 0) buildInputFailure('container-configuration', process.cwd(), '(set)', 'structure');
+  const seen = new Set();
+  for (const input of inputs) {
+    const safePath = typeof input?.path === 'string' && input.path.length > 0 && !input.path.includes('\\') &&
+      input.path.split('/').every(part => part.length > 0 && part !== '.' && part !== '..');
+    const safeHash = typeof input?.sha256 === 'string' && /^[0-9a-f]{64}$/.test(input.sha256);
+    const safeBytes = Number.isSafeInteger(input?.bytes) && input.bytes > 0 && input.bytes <= 16 * 1024 * 1024;
+    if (!safePath || !safeHash || !safeBytes || seen.has(input.path)) buildInputFailure('container-configuration', process.cwd(), input?.path ?? '(set)', 'structure');
+    seen.add(input.path);
+  }
+  return inputs;
+}
+function validBuildInput(path, bytes) {
+  const name = path.split('/').at(-1)?.toLowerCase();
+  if (name === 'package.json' || name === 'package-lock.json') {
+    try {
+      const value = JSON.parse(bytes.toString('utf8'));
+      if (!value || Array.isArray(value) || typeof value !== 'object') return false;
+      if (name === 'package-lock.json') return Number.isInteger(value.lockfileVersion) && value.lockfileVersion > 0 &&
+        ((!Array.isArray(value.packages) && typeof value.packages === 'object' && value.packages !== null) ||
+         (!Array.isArray(value.dependencies) && typeof value.dependencies === 'object' && value.dependencies !== null));
+      return true;
+    } catch { return false; }
+  }
+  const decoded = bytes.toString('utf8');
+  if (Buffer.from(decoded, 'utf8').compare(bytes) !== 0) return false;
+  const text = decoded.replace(/^\uFEFF/, '');
+  if (text.trim().length === 0) return false;
+  if (name === 'cargo.toml') return text.split(/\r?\n/).map(line => line.trim()).some(line => line === '[package]' || line === '[workspace]') &&
+    text.split(/\r?\n/).map(line => line.trim()).filter(line => line.startsWith('[')).every(line => line.endsWith(']'));
+  if (name === 'cargo.lock') {
+    const beforePackage = text.split('[[package]]', 1)[0];
+    const match = beforePackage.match(/^version\s*=\s*([1-4])\s*$/m);
+    return match !== null && text.split(/\r?\n/).some(line => line.trim() === '[[package]]');
+  }
+  return false;
+}
+function verifyBuildInputs(root, stage, inputs) {
+  for (const input of inputs) {
+    const path = `${root}/${input.path}`;
+    let stat;
+    let bytes;
+    try {
+      stat = fs.lstatSync(path);
+      bytes = fs.readFileSync(path);
+    } catch (error) {
+      buildInputFailure(stage, root, input.path, error?.code === 'ENOENT' ? 'missing' : 'unreadable');
+    }
+    if (!stat.isFile() || stat.isSymbolicLink()) buildInputFailure(stage, root, input.path, 'not-regular-file');
+    if (!validBuildInput(input.path, bytes)) buildInputFailure(stage, root, input.path, 'structure');
+    if (bytes.length !== input.bytes) buildInputFailure(stage, root, input.path, 'bytes');
+    if (createHash('sha256').update(bytes).digest('hex') !== input.sha256) buildInputFailure(stage, root, input.path, 'sha256');
+  }
+}
+const requiredBuildInputs = buildInputs();
+verifyBuildInputs('/workspace', 'container-readonly-source', requiredBuildInputs);
+// The container workdir is deliberately /tmp. Podman creates a missing workdir
+// before switching to the configured UID, which made /tmp/dakzo-build root-owned
+// in rootless containers. The selected build root is instead created here by
+// the verified unprivileged UID on its bounded tmpfs.
+fs.mkdirSync(buildRoot, { recursive: true, mode: 0o700 });
+const build = `${buildRoot}/workspace`;
 fs.cpSync('/workspace', build, { recursive: true, force: false, errorOnExist: true });
-for (const [source, destination] of [['/opt/dakzo/npm-cache','/tmp/dakzo/npm-cache'],['/opt/dakzo/cargo','/tmp/dakzo/cargo']]) {
+verifyBuildInputs(build, 'container-writable-workspace', requiredBuildInputs);
+for (const [source, destination] of [['/opt/dakzo/npm-cache','/tmp/dakzo/cache/npm'],['/opt/dakzo/cargo','/tmp/dakzo/cache/cargo']]) {
   if (fs.existsSync(source)) fs.cpSync(source, destination, { recursive: true, force: false, errorOnExist: true });
   else fs.mkdirSync(destination, { recursive: true, mode: 0o700 });
 }
@@ -111,9 +187,9 @@ try { commands = JSON.parse(process.argv[2]); } catch { process.exit(26); }
 if (!Array.isArray(commands) || commands.length === 0 || commands.some(command => !Array.isArray(command) || command.length === 0 || command.some(value => typeof value !== 'string' || value.includes('\0')))) process.exit(26);
 const childEnvironment = {
   PATH: '/usr/local/cargo/bin:/usr/local/bin:/usr/bin:/bin', HOME: process.env.HOME, TMPDIR: process.env.TMPDIR,
-  CI: '1', NO_COLOR: '1', NODE_OPTIONS: process.env.NODE_OPTIONS, CARGO_HOME: '/tmp/dakzo/cargo',
-  CARGO_TARGET_DIR: '/tmp/dakzo-build/target', CARGO_NET_OFFLINE: 'true', RUSTUP_HOME: '/usr/local/rustup',
-  npm_config_cache: '/tmp/dakzo/npm-cache', npm_config_offline: 'true'
+  CI: '1', NO_COLOR: '1', CARGO_HOME: '/tmp/dakzo/cache/cargo',
+  CARGO_TARGET_DIR: `${buildRoot}/target`, CARGO_NET_OFFLINE: 'true', RUSTUP_HOME: '/usr/local/rustup',
+  npm_config_cache: '/tmp/dakzo/cache/npm', npm_config_offline: 'true'
 };
 for (const [index, fixed] of commands.entries()) {
   const command = fixed[0];
@@ -187,6 +263,7 @@ struct LinuxStage {
     root: String,
     project: String,
     tools: String,
+    build_inputs: Vec<TestFile>,
 }
 
 #[derive(Debug)]
@@ -322,7 +399,7 @@ fn wsl_command(program: &str, args: &[String]) -> Result<Command, WorkspaceError
         return Err(err("FIXED_COMMAND_REJECTED"));
     }
     let (executable, system_root) = wsl_executable()?;
-    let mut command = Command::new(executable);
+    let mut command = crate::background_command(executable);
     command
         .args([
             "--distribution",
@@ -806,8 +883,124 @@ fn write_linux_file(path: &str, bytes: &[u8]) -> Result<(), WorkspaceError> {
     .map(|_| ())
 }
 
+fn verification_build_input_error(error: WorkspaceError) -> WorkspaceError {
+    let code = match error.code() {
+        "BUILD_INPUT_MISSING" => "VERIFICATION_MANIFEST_MISSING",
+        "BUILD_INPUT_INVALID" => "VERIFICATION_MANIFEST_INVALID",
+        "BUILD_INPUT_CHANGED" => "VERIFICATION_MANIFEST_CHANGED",
+        _ => return error,
+    };
+    WorkspaceError::with_diagnostic(
+        code,
+        error
+            .diagnostic()
+            .unwrap_or("build-input validation failed")
+            .to_owned(),
+    )
+}
+
+fn verify_linux_build_inputs(project: &str, expected: &[TestFile]) -> Result<(), WorkspaceError> {
+    for input in expected {
+        let path = format!("{project}/{}", input.path);
+        let digest = wsl_capture("/usr/bin/sha256sum", &["--".into(), path.clone()])?;
+        if !digest.status.success() {
+            return Err(WorkspaceError::with_diagnostic(
+                "VERIFICATION_MANIFEST_MISSING",
+                format!(
+                    "build-input stage=linux-staging cwd={project} path={} reason=missing",
+                    input.path
+                ),
+            ));
+        }
+        let observed = String::from_utf8_lossy(&digest.stdout)
+            .split_whitespace()
+            .next()
+            .unwrap_or("")
+            .to_owned();
+        if observed != input.sha256 {
+            return Err(WorkspaceError::with_diagnostic(
+                "VERIFICATION_MANIFEST_CHANGED",
+                format!(
+                    "build-input stage=linux-staging cwd={project} path={} reason=sha256",
+                    input.path
+                ),
+            ));
+        }
+        let size = wsl_capture("/usr/bin/stat", &["--format=%s".into(), "--".into(), path])?;
+        if !size.status.success()
+            || String::from_utf8_lossy(&size.stdout).trim() != input.bytes.to_string()
+        {
+            return Err(WorkspaceError::with_diagnostic(
+                "VERIFICATION_MANIFEST_CHANGED",
+                format!(
+                    "build-input stage=linux-staging cwd={project} path={} reason=bytes",
+                    input.path
+                ),
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn source_root_for_profile(
+    source_probe: &Path,
+    profile: profile::VerificationProfile,
+) -> Result<&Path, WorkspaceError> {
+    let parent = source_probe.parent().ok_or_else(|| {
+        WorkspaceError::with_diagnostic(
+            "VERIFICATION_MANIFEST_INVALID",
+            format!(
+                "build-input stage=original-source-pre-verification cwd={} path=(probe) reason=cwd",
+                source_probe.display()
+            ),
+        )
+    })?;
+    let (expected_name, root) = match profile {
+        profile::VerificationProfile::Node
+        | profile::VerificationProfile::TypeScript
+        | profile::VerificationProfile::ReactVite => ("package.json", parent),
+        profile::VerificationProfile::Cargo => ("Cargo.toml", parent),
+        profile::VerificationProfile::Tauri => (
+            "Cargo.toml",
+            parent
+                .parent()
+                .filter(|_| {
+                    parent
+                        .file_name()
+                        .is_some_and(|name| name.eq_ignore_ascii_case("src-tauri"))
+                })
+                .ok_or_else(|| {
+                    WorkspaceError::with_diagnostic(
+                        "VERIFICATION_MANIFEST_INVALID",
+                        format!(
+                            "build-input stage=original-source-pre-verification cwd={} path=(probe) reason=cwd",
+                            source_probe.display()
+                        ),
+                    )
+                })?,
+        ),
+        profile::VerificationProfile::Unsupported => {
+            return Err(err("VERIFICATION_PROFILE_REJECTED"))
+        }
+    };
+    if !source_probe
+        .file_name()
+        .is_some_and(|name| name.eq_ignore_ascii_case(expected_name))
+    {
+        return Err(WorkspaceError::with_diagnostic(
+            "VERIFICATION_MANIFEST_INVALID",
+            format!(
+                "build-input stage=original-source-pre-verification cwd={} path=(probe) reason=cwd",
+                source_probe.display()
+            ),
+        ));
+    }
+    Ok(root)
+}
+
 fn stage_snapshot(
     workspace: &Path,
+    build_contract: Option<(profile::VerificationProfile, &[TestFile])>,
     cancel: &AtomicBool,
     deadline: Instant,
 ) -> Result<LinuxStage, WorkspaceError> {
@@ -816,6 +1009,19 @@ fn stage_snapshot(
     let project = format!("{root}/project");
     let tools = format!("{root}/tools");
     let result = (|| {
+        let build_inputs = match build_contract {
+            Some((profile, expected)) => {
+                workspace::verify_build_inputs(
+                    workspace,
+                    profile,
+                    expected,
+                    "controller-workspace-pre-stage",
+                )
+                .map_err(verification_build_input_error)?;
+                expected.to_vec()
+            }
+            None => Vec::new(),
+        };
         if cancel.load(Ordering::Acquire) {
             return Err(err("ISOLATED_PROCESS_CANCELLED"));
         }
@@ -863,10 +1069,12 @@ fn stage_snapshot(
             &format!("{tools}/runtime-preflight.mjs"),
             RUNTIME_PREFLIGHT.as_bytes(),
         )?;
+        verify_linux_build_inputs(&project, &build_inputs)?;
         Ok(LinuxStage {
             root: root.clone(),
             project,
             tools,
+            build_inputs,
         })
     })();
     if result.is_err() {
@@ -934,7 +1142,7 @@ fn base_podman_create_args(
         "--env=HOME=/tmp/dakzo".into(),
         "--env=TMPDIR=/tmp/dakzo".into(),
         "--env=PATH=/usr/local/bin:/usr/bin:/bin".into(),
-        format!("--env=NODE_OPTIONS={NODE_OPTIONS}"),
+        format!("--env=NODE_OPTIONS={NODE_TEST_OPTIONS}"),
         "--tmpfs=/tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777".into(),
         format!(
             "--mount=type=bind,src={},dst=/workspace,ro=true",
@@ -974,15 +1182,28 @@ fn profile_podman_create_args(
     if descriptor.image_reference != spec.image_reference {
         return Err(err("VERIFICATION_PROFILE_REJECTED"));
     }
+    let expected_paths = workspace::build_input_paths(spec.profile);
+    if staged.build_inputs.len() != expected_paths.len()
+        || expected_paths.iter().any(|expected| {
+            !staged
+                .build_inputs
+                .iter()
+                .any(|input| input.path == *expected)
+        })
+    {
+        return Err(err("VERIFICATION_MANIFEST_CHANGED"));
+    }
     if !exact_sha256(&image.id) || !exact_digest_for_reference(&image.digest, &spec.image_reference)
     {
         return Err(err("PODMAN_IMAGE_IDENTITY_REJECTED"));
     }
     let memory = descriptor.memory_limit_bytes;
     let pids = descriptor.pids_limit;
+    let container_timeout = profile_container_timeout(spec.profile);
     let tmpfs = descriptor.tmpfs_limit_bytes / (1024 * 1024);
-    let commands = serde_json::to_string(&spec.commands)
-        .map_err(|_| err("FIXED_COMMAND_REJECTED"))?;
+    let cache_tmpfs = descriptor.tmpfs_limit_bytes.min(2_147_483_648) / (1024 * 1024);
+    let commands =
+        serde_json::to_string(&spec.commands).map_err(|_| err("FIXED_COMMAND_REJECTED"))?;
     let wrapped: Vec<String> = [
         "node".into(),
         "/dakzo-tools/runtime-preflight.mjs".into(),
@@ -998,12 +1219,14 @@ fn profile_podman_create_args(
             .collect::<Vec<_>>(),
     )
     .map_err(|_| err("TEST_MANIFEST_CHANGED"))?;
+    let build_inputs = serde_json::to_string(&staged.build_inputs)
+        .map_err(|_| err("VERIFICATION_MANIFEST_INVALID"))?;
     Ok(vec![
         "create".into(),
         format!("--name={name}"),
         "--pull=never".into(),
         "--rm".into(),
-        "--timeout=90".into(),
+        format!("--timeout={container_timeout}"),
         "--network=none".into(),
         "--no-hosts".into(),
         "--read-only".into(),
@@ -1023,15 +1246,24 @@ fn profile_podman_create_args(
         "--env=npm_config_offline=true".into(),
         format!("--env=DAKZO_SOURCE_PROBE={}", spec.source_probe),
         format!("--env=DAKZO_TEST_FILES={tests}"),
+        format!("--env=DAKZO_BUILD_INPUTS={build_inputs}"),
         format!("--env=DAKZO_MEMORY_LIMIT={memory}"),
         format!("--env=DAKZO_PIDS_LIMIT={pids}"),
         "--env=PATH=/usr/local/cargo/bin:/usr/local/bin:/usr/bin:/bin".into(),
-        "--env=CARGO_HOME=/tmp/dakzo/cargo".into(),
-        "--env=CARGO_TARGET_DIR=/tmp/dakzo-build/target".into(),
+        "--env=CARGO_HOME=/tmp/dakzo/cache/cargo".into(),
+        "--env=CARGO_TARGET_DIR=/dakzo-build/dakzo/target".into(),
+        "--env=DAKZO_BUILD_ROOT=/dakzo-build/dakzo".into(),
         "--env=RUSTUP_HOME=/usr/local/rustup".into(),
-        "--env=npm_config_cache=/tmp/dakzo/npm-cache".into(),
-        format!("--env=NODE_OPTIONS={NODE_OPTIONS}"),
-        format!("--tmpfs=/tmp:rw,noexec,nosuid,nodev,size={tmpfs}m,mode=1777"),
+        "--env=npm_config_cache=/tmp/dakzo/cache/npm".into(),
+        // The fixed npm launcher and npm's tsc/vite children must use normal
+        // Linux executable resolution. In particular, preserve-symlinks-main
+        // makes node_modules/.bin/tsc resolve ../lib/tsc.js from .bin instead
+        // of from the installed TypeScript package. An explicit empty value
+        // also prevents an image-level NODE_OPTIONS value from leaking into
+        // the allowlisted child environment above.
+        "--env=NODE_OPTIONS=".into(),
+        format!("--tmpfs=/tmp:rw,noexec,nosuid,nodev,size={cache_tmpfs}m,mode=1777"),
+        format!("--tmpfs=/dakzo-build:rw,exec,nosuid,nodev,size={tmpfs}m,mode=1777"),
         format!(
             "--mount=type=bind,src={},dst=/workspace,ro=true",
             staged.project
@@ -1040,12 +1272,24 @@ fn profile_podman_create_args(
             "--mount=type=bind,src={},dst=/dakzo-tools,ro=true",
             staged.tools
         ),
-        "--workdir=/tmp/dakzo-build".into(),
+        "--workdir=/tmp".into(),
         image.id.clone(),
     ]
     .into_iter()
     .chain(wrapped)
     .collect())
+}
+
+fn profile_container_timeout(profile: profile::VerificationProfile) -> u64 {
+    match profile {
+        profile::VerificationProfile::Node => 90,
+        profile::VerificationProfile::TypeScript | profile::VerificationProfile::ReactVite => {
+            5 * 60
+        }
+        profile::VerificationProfile::Cargo => 15 * 60,
+        profile::VerificationProfile::Tauri => 20 * 60,
+        profile::VerificationProfile::Unsupported => 1,
+    }
 }
 
 fn podman_create_args(
@@ -1161,11 +1405,16 @@ fn tmpfs_is_bounded(value: &str) -> bool {
     has_flags && size == Some(TMPFS_LIMIT)
 }
 
-fn profile_tmpfs_is_exact(value: &str, expected: u64) -> bool {
+fn profile_tmpfs_is_exact(value: &str, expected: u64, execution: &str) -> bool {
     let flags = value.split(',').collect::<Vec<_>>();
-    let has_flags = ["rw", "noexec", "nosuid", "nodev", "mode=1777"]
+    let has_flags = ["rw", execution, "nosuid", "nodev", "mode=1777"]
         .iter()
-        .all(|flag| flags.contains(flag));
+        .all(|flag| flags.contains(flag))
+        && !flags.contains(&if execution == "exec" {
+            "noexec"
+        } else {
+            "exec"
+        });
     let size = flags
         .iter()
         .find_map(|flag| flag.strip_prefix("size="))
@@ -1441,8 +1690,24 @@ fn verify_profile_container_inspection(
             .and_then(|v| v.as_object())
             .and_then(|values| values.get("/tmp"))
             .and_then(|v| v.as_str())
-            .is_some_and(|value| profile_tmpfs_is_exact(value, descriptor.tmpfs_limit_bytes)),
+            .is_some_and(|value| {
+                profile_tmpfs_is_exact(
+                    value,
+                    descriptor.tmpfs_limit_bytes.min(2_147_483_648),
+                    "noexec",
+                )
+            }),
         "HostConfig.Tmpfs[/tmp]",
+    )?;
+    require_field(
+        host.get("Tmpfs")
+            .and_then(|v| v.as_object())
+            .and_then(|values| values.get("/dakzo-build"))
+            .and_then(|v| v.as_str())
+            .is_some_and(|value| {
+                profile_tmpfs_is_exact(value, descriptor.tmpfs_limit_bytes, "exec")
+            }),
+        "HostConfig.Tmpfs[/dakzo-build]",
     )?;
     let mounts = container
         .get("Mounts")
@@ -1452,7 +1717,8 @@ fn verify_profile_container_inspection(
     verify_mount(mounts, project, "/workspace")?;
     verify_mount(mounts, tools, "/dakzo-tools")?;
     require_field(
-        config.get("Timeout").and_then(|v| v.as_u64()) == Some(90),
+        config.get("Timeout").and_then(|v| v.as_u64())
+            == Some(profile_container_timeout(spec.profile)),
         "Config.Timeout",
     )?;
     require_field(
@@ -1460,7 +1726,7 @@ fn verify_profile_container_inspection(
         "Config.User",
     )?;
     require_field(
-        config.get("WorkingDir").and_then(|v| v.as_str()) == Some("/tmp/dakzo-build"),
+        config.get("WorkingDir").and_then(|v| v.as_str()) == Some("/tmp"),
         "Config.WorkingDir",
     )?;
     require_field(safe_environment(config), "Config.Env")
@@ -1472,8 +1738,16 @@ fn kill_client(child: &mut Child) {
 }
 
 fn failed_exit_status() -> ExitStatus {
-    use std::os::windows::process::ExitStatusExt;
-    ExitStatus::from_raw(1)
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::ExitStatusExt;
+        ExitStatus::from_raw(1)
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::ExitStatusExt;
+        ExitStatus::from_raw(1 << 8)
+    }
 }
 
 fn run_attached(
@@ -1827,6 +2101,41 @@ fn count_before(line: &str, label: &str) -> Option<u32> {
         .parse()
         .ok()
 }
+fn node_summary_count(output: &str, label: &str) -> Option<u32> {
+    output.lines().rev().find_map(|line| {
+        let line = line.trim();
+        let line = line
+            .strip_prefix("# ")
+            .or_else(|| line.strip_prefix("ℹ "))?;
+        line.strip_prefix(label)?.trim().parse::<u32>().ok()
+    })
+}
+fn parse_node_summary(output: &str, exit_code: u32) -> Result<TestEvidence, WorkspaceError> {
+    let tests = node_summary_count(output, "tests").ok_or_else(|| err("TEST_EVIDENCE_REJECTED"))?;
+    let passed = node_summary_count(output, "pass").ok_or_else(|| err("TEST_EVIDENCE_REJECTED"))?;
+    let failed = node_summary_count(output, "fail").ok_or_else(|| err("TEST_EVIDENCE_REJECTED"))?;
+    let skipped = node_summary_count(output, "skipped").unwrap_or(0);
+    let todo = node_summary_count(output, "todo").unwrap_or(0);
+    let cancelled = node_summary_count(output, "cancelled").unwrap_or(0);
+    if tests == 0
+        || skipped != 0
+        || todo != 0
+        || cancelled != 0
+        || passed.checked_add(failed) != Some(tests)
+        || (exit_code == 0) != (failed == 0)
+    {
+        return Err(err("TEST_EVIDENCE_REJECTED"));
+    }
+    Ok(TestEvidence {
+        tests,
+        passed,
+        failed,
+        skipped,
+        todo,
+        cancelled,
+        exit_code,
+    })
+}
 fn parse_profile_evidence(
     profile: profile::VerificationProfile,
     output: &str,
@@ -1839,16 +2148,34 @@ fn parse_profile_evidence(
         profile,
         profile::VerificationProfile::Cargo | profile::VerificationProfile::Tauri
     ) {
-        let line = output
-            .lines()
-            .rev()
-            .find(|line| line.contains("test result:"))
-            .ok_or_else(|| err("TEST_EVIDENCE_REJECTED"))?;
-        (
-            count_before(line, " passed").ok_or_else(|| err("TEST_EVIDENCE_REJECTED"))?,
-            count_before(line, " failed").ok_or_else(|| err("TEST_EVIDENCE_REJECTED"))?,
-            count_before(line, " ignored").unwrap_or(0),
-        )
+        let mut totals = (0u32, 0u32, 0u32);
+        let mut summaries = 0u32;
+        for line in output.lines().filter(|line| line.contains("test result:")) {
+            let line_passed =
+                count_before(line, " passed").ok_or_else(|| err("TEST_EVIDENCE_REJECTED"))?;
+            let line_failed =
+                count_before(line, " failed").ok_or_else(|| err("TEST_EVIDENCE_REJECTED"))?;
+            let line_ignored = count_before(line, " ignored").unwrap_or(0);
+            totals.0 = totals
+                .0
+                .checked_add(line_passed)
+                .ok_or_else(|| err("TEST_EVIDENCE_REJECTED"))?;
+            totals.1 = totals
+                .1
+                .checked_add(line_failed)
+                .ok_or_else(|| err("TEST_EVIDENCE_REJECTED"))?;
+            totals.2 = totals
+                .2
+                .checked_add(line_ignored)
+                .ok_or_else(|| err("TEST_EVIDENCE_REJECTED"))?;
+            summaries = summaries
+                .checked_add(1)
+                .ok_or_else(|| err("TEST_EVIDENCE_REJECTED"))?;
+        }
+        if summaries == 0 {
+            return Err(err("TEST_EVIDENCE_REJECTED"));
+        }
+        totals
     } else {
         let line = output
             .lines()
@@ -1885,12 +2212,149 @@ fn parse_profile_evidence(
     })
 }
 
+fn command_markers(output: &str, spec: &TestSpec) -> Result<usize, WorkspaceError> {
+    let mut count = 0usize;
+    for line in output.lines() {
+        if !line.starts_with("DAKZO_FIXED_COMMAND ") {
+            continue;
+        }
+        let Some(command) = spec.commands.get(count) else {
+            return Err(err("TEST_EVIDENCE_REJECTED"));
+        };
+        let expected = format!(
+            "DAKZO_FIXED_COMMAND {}/{} {}",
+            count + 1,
+            spec.commands.len(),
+            serde_json::to_string(command).map_err(|_| err("TEST_EVIDENCE_REJECTED"))?
+        );
+        if line.trim_end_matches('\r') != expected {
+            return Err(err("TEST_EVIDENCE_REJECTED"));
+        }
+        count += 1;
+    }
+    Ok(count)
+}
+
+fn without_command_markers(output: &str) -> String {
+    output
+        .lines()
+        .filter(|line| !line.starts_with("DAKZO_FIXED_COMMAND "))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn is_test_command(command: &[String]) -> bool {
+    match command.first().map(String::as_str) {
+        Some("node") => command.iter().any(|value| value == "--test"),
+        Some("npm") => command.get(1).is_some_and(|value| value == "test"),
+        Some("cargo") => {
+            command.get(1).is_some_and(|value| value == "test")
+                && !command.iter().any(|value| value == "--no-run")
+        }
+        _ => false,
+    }
+}
+
+fn parse_command_test_evidence(
+    verification_profile: profile::VerificationProfile,
+    command: &[String],
+    output: &str,
+    exit_code: u32,
+) -> Result<TestEvidence, WorkspaceError> {
+    if command.first().is_some_and(|value| value == "cargo") {
+        parse_profile_evidence(profile::VerificationProfile::Cargo, output, exit_code)
+    } else {
+        parse_evidence(output, exit_code)
+            .or_else(|_| parse_node_summary(output, exit_code))
+            .or_else(|_| parse_profile_evidence(verification_profile, output, exit_code))
+    }
+}
+
+fn execution_failure(output: &str, command: Option<&[String]>) -> WorkspaceError {
+    let lower = output.to_ascii_lowercase();
+    if output.contains("DAKZO_BUILD_INPUT_ERROR ") {
+        let code = if output.contains("\"reason\":\"missing\"") {
+            "VERIFICATION_MANIFEST_MISSING"
+        } else if output.contains("\"reason\":\"structure\"")
+            || output.contains("\"reason\":\"unreadable\"")
+            || output.contains("\"reason\":\"not-regular-file\"")
+        {
+            "VERIFICATION_MANIFEST_INVALID"
+        } else {
+            "VERIFICATION_MANIFEST_CHANGED"
+        };
+        return diagnostic(code, output);
+    }
+    if lower.contains("eacces")
+        || lower.contains("permission denied")
+        || lower.contains("operation not permitted")
+    {
+        return diagnostic("VERIFICATION_PERMISSION_FAILED", output);
+    }
+    if lower.contains("offline")
+        && (lower.contains("not found")
+            || lower.contains("no matching package")
+            || lower.contains("failed to download")
+            || lower.contains("could not resolve"))
+    {
+        return diagnostic("VERIFICATION_DEPENDENCY_FAILED", output);
+    }
+    if command.is_some_and(|command| {
+        command.first().is_some_and(|value| value == "npm")
+            && command.get(1).is_some_and(|value| value == "ci")
+    }) {
+        return diagnostic("VERIFICATION_DEPENDENCY_FAILED", output);
+    }
+    if command.is_some_and(|command| {
+        command.iter().any(|value| value == "--no-run")
+            || (command.first().is_some_and(|value| value == "npm")
+                && command.get(1).is_some_and(|value| value == "run")
+                && command.get(2).is_some_and(|value| value == "build"))
+    }) || lower.contains("could not compile")
+        || lower.contains("failed to compile")
+    {
+        return diagnostic("VERIFICATION_COMPILATION_FAILED", output);
+    }
+    diagnostic("VERIFICATION_INFRASTRUCTURE_FAILED", output)
+}
+
+fn authoritative_profile_evidence(
+    spec: &TestSpec,
+    output: &str,
+    exit_code: u32,
+) -> Result<TestEvidence, WorkspaceError> {
+    let started = command_markers(output, spec)?;
+    let clean = without_command_markers(output);
+    let command = started
+        .checked_sub(1)
+        .and_then(|index| spec.commands.get(index));
+    if exit_code != 0 {
+        if let Some(command) = command.filter(|command| is_test_command(command)) {
+            if let Ok(evidence) =
+                parse_command_test_evidence(spec.profile, command, &clean, exit_code)
+            {
+                return Ok(evidence);
+            }
+        }
+        return Err(execution_failure(&clean, command.map(Vec::as_slice)));
+    }
+    if started != spec.commands.len() {
+        return Err(execution_failure(&clean, command.map(Vec::as_slice)));
+    }
+    let final_command = spec
+        .commands
+        .last()
+        .filter(|command| is_test_command(command))
+        .ok_or_else(|| err("TEST_EVIDENCE_REJECTED"))?;
+    parse_command_test_evidence(spec.profile, final_command, &clean, exit_code)
+}
+
 pub(crate) fn run_profile_test(
     run_root: &Path,
     workspace: &Path,
     staged: &Staged,
     spec: &TestSpec,
-    _source_probe: &Path,
+    source_probe: &Path,
     cancel: &Arc<AtomicBool>,
     timeout: Duration,
     sequence: u8,
@@ -1906,7 +2370,23 @@ pub(crate) fn run_profile_test(
     let evidence_root = run_root.join("execution-evidence");
     fs::create_dir_all(&evidence_root).map_err(|_| err("ISOLATION_SETUP_FAILED"))?;
     let deadline = Instant::now() + timeout;
-    let linux = stage_snapshot(workspace, cancel, deadline)?;
+    let source_root = source_root_for_profile(source_probe, spec.profile)?;
+    let build_inputs = workspace::validated_build_inputs(
+        source_root,
+        spec.profile,
+        "original-source-pre-verification",
+    )
+    .map_err(verification_build_input_error)?;
+    let linux = stage_snapshot(
+        workspace,
+        Some((spec.profile, &build_inputs)),
+        cancel,
+        deadline,
+    )?;
+    write_json(
+        &evidence_root.join(format!("test-{sequence}.build-inputs.json")),
+        &linux.build_inputs,
+    )?;
     let mut output = String::new();
     let mut final_evidence = None;
     let mut cleanup_verified = false;
@@ -1941,24 +2421,11 @@ pub(crate) fn run_profile_test(
         )?;
         parse_profile_preflight(preflight, spec)?;
         output = format!("{stdout}\n{}", execution.stderr);
-        let final_marker = format!(
-            "DAKZO_FIXED_COMMAND {}/{} ",
-            spec.commands.len(),
-            spec.commands.len()
-        );
-        final_evidence = Some(if output.contains(&final_marker) {
-            parse_profile_evidence(spec.profile, &output, execution.exit_code)?
-        } else {
-            TestEvidence {
-                tests: 1,
-                passed: 0,
-                failed: 1,
-                skipped: 0,
-                todo: 0,
-                cancelled: 0,
-                exit_code: execution.exit_code,
-            }
-        });
+        final_evidence = Some(authoritative_profile_evidence(
+            spec,
+            &output,
+            execution.exit_code,
+        )?);
         Ok(())
     })();
     let cleanup = cleanup_linux_root(&linux.root);
@@ -2052,7 +2519,7 @@ pub(crate) fn run_node_test(
     let evidence_root = run_root.join("execution-evidence");
     fs::create_dir_all(&evidence_root).map_err(|_| err("ISOLATION_SETUP_FAILED"))?;
     let deadline = Instant::now() + timeout;
-    let linux = stage_snapshot(workspace, cancel, deadline)?;
+    let linux = stage_snapshot(workspace, None, cancel, deadline)?;
     let suffix = Uuid::new_v4().simple().to_string();
     let test_name = format!("dakzo-test-{sequence}-{suffix}");
     let result = (|| {
@@ -2188,6 +2655,174 @@ mod tests {
     }
 
     #[test]
+    fn profile_evidence_rejects_the_observed_pre_test_eacces_as_permission_infrastructure() {
+        let spec = workspace::TestSpec {
+            label: "tauri".into(),
+            files: vec![workspace::TestFile {
+                path: "tests/frontend/command-center.test.ts".into(),
+                bytes: 1,
+                sha256: "a".repeat(64),
+            }],
+            source_probe: "package.json".into(),
+            profile: profile::VerificationProfile::Tauri,
+            image_reference: "localhost/dakzo/tauri-build:1".into(),
+            commands: profile::descriptor(profile::VerificationProfile::Tauri)
+                .commands
+                .into_iter()
+                .map(|command| command.into_iter().map(str::to_owned).collect())
+                .collect(),
+        };
+        let observed =
+            "Error: EACCES, Permission denied '/tmp/dakzo-build/workspace' during fs.cpSync";
+        let failure = authoritative_profile_evidence(&spec, observed, 1).unwrap_err();
+        assert_eq!(failure.code(), "VERIFICATION_PERMISSION_FAILED");
+        assert!(failure
+            .diagnostic()
+            .is_some_and(|value| value.contains("EACCES")));
+    }
+
+    #[test]
+    fn profile_evidence_requires_an_executed_test_summary_and_classifies_prior_stages() {
+        let descriptor = profile::descriptor(profile::VerificationProfile::Tauri);
+        let spec = workspace::TestSpec {
+            label: "tauri".into(),
+            files: vec![workspace::TestFile {
+                path: "tests/frontend/command-center.test.ts".into(),
+                bytes: 1,
+                sha256: "a".repeat(64),
+            }],
+            source_probe: "package.json".into(),
+            profile: descriptor.profile,
+            image_reference: descriptor.image_reference.into(),
+            commands: descriptor
+                .commands
+                .into_iter()
+                .map(|command| command.into_iter().map(str::to_owned).collect())
+                .collect(),
+        };
+        let marker = |index: usize| {
+            format!(
+                "DAKZO_FIXED_COMMAND {}/{} {}",
+                index + 1,
+                spec.commands.len(),
+                serde_json::to_string(&spec.commands[index]).unwrap()
+            )
+        };
+        let dependency = authoritative_profile_evidence(&spec, &marker(0), 1).unwrap_err();
+        assert_eq!(dependency.code(), "VERIFICATION_DEPENDENCY_FAILED");
+        let compilation =
+            authoritative_profile_evidence(&spec, &format!("{}\n{}", marker(0), marker(1)), 1)
+                .unwrap_err();
+        assert_eq!(compilation.code(), "VERIFICATION_COMPILATION_FAILED");
+        let asserted = authoritative_profile_evidence(
+            &spec,
+            &format!(
+                "{}\n{}\n{}\ncode: 'ERR_ASSERTION'\n# tests 2\n# pass 1\n# fail 1\n# cancelled 0\n# skipped 0\n# todo 0",
+                marker(0), marker(1), marker(2)
+            ),
+            1,
+        )
+        .unwrap();
+        assert_eq!(
+            (asserted.tests, asserted.passed, asserted.failed),
+            (2, 1, 1)
+        );
+    }
+
+    #[test]
+    fn npm_profile_evidence_accepts_vitest_summaries_and_non_assertion_failures() {
+        let command = vec!["npm".to_owned(), "test".to_owned()];
+        let green = parse_command_test_evidence(
+            profile::VerificationProfile::TypeScript,
+            &command,
+            " Test Files  1 passed (1)\n      Tests  4 passed (4)\n",
+            0,
+        )
+        .unwrap();
+        assert_eq!((green.tests, green.passed, green.failed), (4, 4, 0));
+
+        let failed = parse_command_test_evidence(
+            profile::VerificationProfile::ReactVite,
+            &command,
+            "TypeError: expected a function\n Test Files  1 failed (1)\n      Tests  1 failed | 3 passed (4)\n",
+            1,
+        )
+        .unwrap();
+        assert_eq!((failed.tests, failed.passed, failed.failed), (4, 3, 1));
+
+        let node_failure = parse_node_summary(
+            "TypeError: explicit test failure\n# tests 2\n# pass 1\n# fail 1\n# cancelled 0\n# skipped 0\n# todo 0\n",
+            1,
+        )
+        .unwrap();
+        assert_eq!(node_failure.failed, 1);
+    }
+
+    #[test]
+    fn profile_evidence_classifies_pre_command_build_input_diagnostics_explicitly() {
+        let descriptor = profile::descriptor(profile::VerificationProfile::Tauri);
+        let spec = workspace::TestSpec {
+            label: "tauri".into(),
+            files: vec![workspace::TestFile {
+                path: "tests/frontend/command-center.test.ts".into(),
+                bytes: 1,
+                sha256: "a".repeat(64),
+            }],
+            source_probe: "package.json".into(),
+            profile: descriptor.profile,
+            image_reference: descriptor.image_reference.into(),
+            commands: descriptor
+                .commands
+                .into_iter()
+                .map(|command| command.into_iter().map(str::to_owned).collect())
+                .collect(),
+        };
+        for (reason, code) in [
+            ("missing", "VERIFICATION_MANIFEST_MISSING"),
+            ("structure", "VERIFICATION_MANIFEST_INVALID"),
+            ("sha256", "VERIFICATION_MANIFEST_CHANGED"),
+        ] {
+            let output = format!(
+                "DAKZO_BUILD_INPUT_ERROR {{\"stage\":\"container-readonly-source\",\"cwd\":\"/workspace\",\"path\":\"package-lock.json\",\"reason\":\"{reason}\"}}"
+            );
+            let failure = authoritative_profile_evidence(&spec, &output, 27).unwrap_err();
+            assert_eq!(failure.code(), code);
+            assert!(failure.diagnostic().is_some_and(|value| {
+                value.contains("/workspace") && value.contains("package-lock.json")
+            }));
+        }
+    }
+
+    #[test]
+    fn profile_source_root_tracks_the_actual_npm_and_cargo_command_cwd() {
+        let source = Path::new("C:/owner/source");
+        assert_eq!(
+            source_root_for_profile(
+                &source.join("package.json"),
+                profile::VerificationProfile::TypeScript,
+            )
+            .unwrap(),
+            source
+        );
+        assert_eq!(
+            source_root_for_profile(
+                &source.join("Cargo.toml"),
+                profile::VerificationProfile::Cargo,
+            )
+            .unwrap(),
+            source
+        );
+        assert_eq!(
+            source_root_for_profile(
+                &source.join("src-tauri/Cargo.toml"),
+                profile::VerificationProfile::Tauri,
+            )
+            .unwrap(),
+            source
+        );
+    }
+
+    #[test]
     fn cargo_evidence_records_ignored_tests_without_rejecting_a_green_suite() {
         let evidence = parse_profile_evidence(
             profile::VerificationProfile::Cargo,
@@ -2202,6 +2837,41 @@ mod tests {
     }
 
     #[test]
+    fn cargo_evidence_aggregates_every_test_binary_summary() {
+        let output = [
+            "test result: ok. 416 passed; 0 failed; 75 ignored; 0 measured; 0 filtered out; finished in 80.20s",
+            "test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.59s",
+        ]
+        .join("\n");
+        let evidence =
+            parse_profile_evidence(profile::VerificationProfile::Cargo, &output, 0).unwrap();
+        assert_eq!(evidence.tests, 502);
+        assert_eq!(evidence.passed, 427);
+        assert_eq!(evidence.failed, 0);
+        assert_eq!(evidence.skipped, 75);
+    }
+
+    #[test]
+    fn profile_container_runtime_cap_matches_the_authorized_verification_window() {
+        assert_eq!(
+            profile_container_timeout(profile::VerificationProfile::Node),
+            90
+        );
+        assert_eq!(
+            profile_container_timeout(profile::VerificationProfile::ReactVite),
+            5 * 60
+        );
+        assert_eq!(
+            profile_container_timeout(profile::VerificationProfile::Cargo),
+            15 * 60
+        );
+        assert_eq!(
+            profile_container_timeout(profile::VerificationProfile::Tauri),
+            20 * 60
+        );
+    }
+
+    #[test]
     fn podman_create_arguments_are_fixed_hardened_and_linux_only() {
         let staged = LinuxStage {
             root: "/home/dakzo/.local/share/dakzo/executions/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -2212,6 +2882,7 @@ mod tests {
             tools:
                 "/home/dakzo/.local/share/dakzo/executions/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/tools"
                     .into(),
+            build_inputs: Vec::new(),
         };
         let image=ImageIdentity{id:"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".into(),digest:"docker.io/library/node@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb".into()};
         let args =
@@ -2432,8 +3103,7 @@ mod tests {
         );
         let locally_built = serde_json::json!([{"Id":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","Digest":"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","RepoDigests":[],"Os":"linux","Architecture":"amd64","Config":{"Env":["DAKZO_PROFILE=rust-v1"]}}]);
         let identity =
-            parse_profile_image_identity(&locally_built.to_string(), reference, "rust-v1")
-                .unwrap();
+            parse_profile_image_identity(&locally_built.to_string(), reference, "rust-v1").unwrap();
         assert_eq!(identity.digest,"localhost/dakzo/rust-build@sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc");
     }
 
@@ -2461,16 +3131,40 @@ mod tests {
             root: format!("{LINUX_ROOT}/{}", "a".repeat(32)),
             project: "/stage/project".into(),
             tools: "/stage/tools".into(),
+            build_inputs: vec![
+                workspace::TestFile {
+                    path: "Cargo.toml".into(),
+                    bytes: 42,
+                    sha256: "c".repeat(64),
+                },
+                workspace::TestFile {
+                    path: "Cargo.lock".into(),
+                    bytes: 84,
+                    sha256: "d".repeat(64),
+                },
+            ],
         };
         let image=ImageIdentity{id:"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".into(),digest:"localhost/dakzo/rust-build@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb".into()};
         let args = profile_podman_create_args("dakzo-test-1", &staged, &image, &spec).unwrap();
         let joined = args.join(" ");
         assert!(joined.contains("--network=none") && joined.contains("--pull=never"));
+        assert!(joined.contains("--memory=8589934592"));
         assert!(joined.contains("/workspace:ro") || joined.contains("dst=/workspace,ro=true"));
-        assert!(joined.contains("/tmp/dakzo-build"));
+        assert!(joined.contains("--workdir=/tmp"));
+        assert!(joined.contains("/dakzo-build/dakzo/target"));
         assert!(args.contains(&serde_json::to_string(&spec.commands).unwrap()));
-        assert!(joined.contains("CARGO_HOME=/tmp/dakzo/cargo"));
+        assert!(joined.contains("CARGO_HOME=/tmp/dakzo/cache/cargo"));
         assert!(joined.contains("RUSTUP_HOME=/usr/local/rustup"));
+        assert!(joined.contains("PATH=/usr/local/cargo/bin:/usr/local/bin:/usr/bin:/bin"));
+        assert!(args.contains(&"--env=NODE_OPTIONS=".to_owned()));
+        assert!(!joined.contains("preserve-symlinks"));
+        assert!(!RUNTIME_PREFLIGHT.contains("NODE_OPTIONS: process.env.NODE_OPTIONS"));
+        assert!(args.contains(&format!(
+            "--env=DAKZO_BUILD_INPUTS={}",
+            serde_json::to_string(&staged.build_inputs).unwrap()
+        )));
+        assert!(joined.contains("--tmpfs=/tmp:rw,noexec,nosuid,nodev,size=2048m,mode=1777"));
+        assert!(joined.contains("--tmpfs=/dakzo-build:rw,exec,nosuid,nodev,size=6144m,mode=1777"));
         assert!(!joined.contains(" sh ") && !joined.contains(" bash "));
 
         let mut incomplete = spec.clone();

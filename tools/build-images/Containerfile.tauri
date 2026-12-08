@@ -9,7 +9,7 @@ ENV DAKZO_PROFILE=tauri-v1 \
     CARGO_NET_OFFLINE=true \
     npm_config_cache=/opt/dakzo/npm-cache \
     npm_config_offline=true \
-    PATH=/usr/local/cargo/bin:/usr/local/bin:/usr/bin:/bin
+    PATH=/usr/local/cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 USER root
 COPY --from=node_runtime /usr/local/bin/node /usr/local/bin/node
 COPY --from=node_runtime /usr/local/lib/node_modules/ /usr/local/lib/node_modules/
@@ -18,8 +18,12 @@ COPY caches/npm/ /opt/dakzo/npm-cache/
 COPY caches/cargo/ /opt/dakzo/cargo/
 RUN ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
  && ln -s /usr/local/lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \
- && dpkg -i /tmp/dakzo-apt/*.deb \
+ && DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-recommends --no-remove install /tmp/dakzo-apt/*.deb && apt-get check && test -z "$(dpkg --audit)" \
  && rm -rf /tmp/dakzo-apt \
  && chown -R 1000:1000 /opt/dakzo
+RUN rm -f /usr/local/bin/npm /usr/local/bin/npx \
+ && printf '#!/bin/sh\nexec /usr/local/bin/node /usr/local/lib/node_modules/npm/bin/npm-cli.js "$@"\n' > /usr/local/bin/npm \
+ && printf '#!/bin/sh\nexec /usr/local/bin/node /usr/local/lib/node_modules/npm/bin/npx-cli.js "$@"\n' > /usr/local/bin/npx \
+ && chmod 755 /usr/local/bin/npm /usr/local/bin/npx
 USER 1000:1000
 WORKDIR /tmp/dakzo-build

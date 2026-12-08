@@ -36,10 +36,32 @@ export function developmentPollError(current:string,available:boolean):string{
 }
 
 export type InstalledDevelopmentModel={name:string;size:number;modified_at:string};
+export type DevelopmentInferenceRecord={role:string;model:string;outcome:string};
 
 export function selectDevelopmentModel(models:readonly InstalledDevelopmentModel[],current:string):string{
  if(models.some(model=>model.name===current))return current;
  return models[0]?.name??'';
+}
+
+export function emergencyStopEnabled(controllerAvailable:boolean,developmentStatus:string):boolean{
+ return controllerAvailable||ACTIVE.has(developmentStatus as DevelopmentStatus);
+}
+
+export function fallbackAuthorizationMessage(fallbackModel:string,authorized:boolean):string{
+ if(!fallbackModel)return 'No fallback selected. DAKZO will use only the primary model.';
+ if(!authorized)return `${fallbackModel} is selected but not authorized. Selection alone never grants fallback permission.`;
+ return `${fallbackModel} is explicitly authorized as the bounded fallback model.`;
+}
+export function changeFallbackModel(fallbackModel:string):{fallbackModel:string;allowEscalation:false}{
+ return {fallbackModel,allowEscalation:false};
+}
+
+export function developmentRunFailureMessage(code:string|null,inference:readonly DevelopmentInferenceRecord[]):string{
+ if(code!=='MODEL_RECOVERY_EXHAUSTED')return code?developmentErrorMessage({code}):'';
+ const last=inference.at(-1);
+ const detail=last?.outcome.startsWith('invalid:')?` Last validation result: ${last.outcome.slice('invalid:'.length)}.`:'';
+ const model=last?.model??'the selected model';
+ return `Planning failed after two bounded attempts with ${model}.${detail} Review the retained run, then select an installed fallback model and explicitly authorize fallback before starting a fresh recovery run.`;
 }
 
 export function developmentErrorMessage(error:unknown):string{
@@ -50,6 +72,7 @@ export function developmentErrorMessage(error:unknown):string{
   LOCAL_SERVER_UNAVAILABLE:'Local Ollama is unavailable at 127.0.0.1:11434. Start Ollama, then refresh installed models.',
   MODEL_LIST_REJECTED:'Ollama returned an invalid or oversized installed model list. No model was selected.',
   MODEL_REJECTED:'The selected model name is invalid.',
+  MODEL_RECOVERY_EXHAUSTED:'The selected model exhausted its bounded recovery attempts. Review the retained inference diagnostics, then select and explicitly authorize an installed fallback before starting a fresh recovery run.',
   PROMPT_LIMIT:'The targeted repository context exceeded the safe model prompt budget.',
   PROJECT_BUDGET_REJECTED:'The project execution budget must be finite and no longer than 60 minutes.',
   VERIFICATION_PROFILE_NOT_QUALIFIED:'This repository was recognized, but its contained offline verification runner has not yet been owner-qualified in this build.',

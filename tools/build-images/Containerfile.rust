@@ -14,5 +14,9 @@ RUN ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
  && ln -s /usr/local/lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
 COPY caches/cargo/ /opt/dakzo/cargo/
 RUN chown -R 1000:1000 /opt/dakzo
+RUN rm -f /usr/local/bin/npm /usr/local/bin/npx \
+ && printf '#!/bin/sh\nexec /usr/local/bin/node /usr/local/lib/node_modules/npm/bin/npm-cli.js "$@"\n' > /usr/local/bin/npm \
+ && printf '#!/bin/sh\nexec /usr/local/bin/node /usr/local/lib/node_modules/npm/bin/npx-cli.js "$@"\n' > /usr/local/bin/npx \
+ && chmod 755 /usr/local/bin/npm /usr/local/bin/npx
 USER 1000:1000
 WORKDIR /tmp/dakzo-build

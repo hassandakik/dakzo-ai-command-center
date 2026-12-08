@@ -720,7 +720,7 @@ impl DevelopmentController {
             if let Ok(mut state)=shared.lock(){if state.active_run.as_deref()==terminal.run_id.as_deref(){
                 apply_cancellation_priority(&mut terminal,terminal_cancel.load(Ordering::Acquire)||state.view.status=="CANCELLING");
                 persist_terminal_project_state(&run_root,&terminal);
-                if terminal.status!="INTERRUPTED"{let persisted=serde_json::to_vec_pretty(&serde_json::json!({"schema":1,"run_id":thread_run_id,"status":terminal.status,"error":terminal.error,"progress":terminal.progress}))
+                if terminal.status!="INTERRUPTED"{let persisted=serde_json::to_vec_pretty(&serde_json::json!({"schema":1,"run_id":thread_run_id,"status":terminal.status,"phase":terminal.phase,"error":terminal.error,"progress":terminal.progress,"current_role":terminal.current_role,"selected_model":terminal.selected_model,"inference":terminal.inference}))
                     .ok().and_then(|bytes|fs::OpenOptions::new().create_new(true).write(true).open(&terminal_path).ok().and_then(|mut file|{use std::io::Write;file.write_all(&bytes).ok()?;file.sync_all().ok()?;Some(())})).is_some();
                 if persisted{let _=fs::remove_file(runs.join(&thread_run_id).join("active-run.json"));}else{terminal.status="FAILED".into();terminal.phase="Terminal state could not be persisted; run retained for recovery".into();terminal.error=Some("STATE_PERSIST_FAILED".into());terminal.report=None;terminal.evidence=None;terminal.rollback_available=false;}}
                 if let (Some(started),Some(budget))=(state.active_started,terminal.budget.as_mut()){budget.elapsed_ms=budget.elapsed_ms.max(started.elapsed().as_millis().min(u64::MAX as u128) as u64).min(budget.authorized_ms);budget.remaining_ms=budget.authorized_ms.saturating_sub(budget.elapsed_ms);}state.view=terminal;state.active_cancel=None;state.active_pause=None;state.active_paused=None;state.active_run=None;state.active_started=None;
@@ -960,7 +960,7 @@ impl DevelopmentController {
                     cancel,
                     deadline,
                     Some(failed),
-                    |model, _| provider(model, kind, prompt, cancel),
+                    |model, attempt_prompt, _| provider(model, kind, attempt_prompt, cancel),
                 )
             }),
             test_verifier(),
@@ -1125,8 +1125,7 @@ impl DevelopmentController {
             .ok_or_else(|| DevelopmentError::new("APPROVAL_EVIDENCE_REJECTED"))?;
         if !evidence.tests_immutable
             || !evidence.source_manifest_verified
-            || evidence.candidate.failed != 0
-            || evidence.candidate.passed != evidence.candidate.tests
+            || !green_test_evidence(&evidence.candidate)
         {
             return Err(DevelopmentError::new("APPROVAL_EVIDENCE_REJECTED"));
         }
@@ -1763,8 +1762,7 @@ fn terminal_project_view(run_root: &Path, project: autonomous::DurableProject) -
                             != Some(item.diff_sha256.as_str())
                         || !item.tests_immutable
                         || !item.source_manifest_verified
-                        || item.candidate.failed != 0
-                        || item.candidate.passed != item.candidate.tests
+                        || !green_test_evidence(&item.candidate)
                     {
                         return None;
                     }
@@ -2137,6 +2135,68 @@ fn prompt_context_budget(model: &str, fixed_bytes: usize) -> usize {
         .min((6 * 1024usize).saturating_sub(fixed_bytes.saturating_add(1_024)))
         .max(1)
 }
+fn bounded_paths(paths: &[String], max_items: usize, max_json_bytes: usize) -> Vec<String> {
+    let mut selected = Vec::new();
+    for path in paths.iter().take(max_items) {
+        let mut candidate = selected.clone();
+        candidate.push(path.clone());
+        if serde_json::to_vec(&candidate)
+            .map(|bytes| bytes.len() > max_json_bytes)
+            .unwrap_or(true)
+        {
+            break;
+        }
+        selected = candidate;
+    }
+    selected
+}
+fn bounded_planning_targets(
+    repository: &intelligence::RepositoryIndex,
+    protected: &std::collections::HashSet<String>,
+    preferred: &[String],
+) -> Vec<String> {
+    let eligible = sequential::eligible_source_paths(repository, protected);
+    let eligible_keys = eligible
+        .iter()
+        .map(|path| path.to_ascii_lowercase())
+        .collect::<std::collections::HashSet<_>>();
+    let mut ordered = preferred
+        .iter()
+        .filter(|path| eligible_keys.contains(&path.to_ascii_lowercase()))
+        .cloned()
+        .collect::<Vec<_>>();
+    if ordered.is_empty() {
+        ordered.extend(eligible.into_iter().take(3));
+    }
+    let mut seen = std::collections::HashSet::new();
+    ordered.retain(|path| seen.insert(path.to_ascii_lowercase()));
+    bounded_paths(&ordered, 24, 1_024)
+}
+fn objective_explicit_existing_target(
+    repository: &intelligence::RepositoryIndex,
+    protected: &std::collections::HashSet<String>,
+    objective: &str,
+) -> Option<String> {
+    fn is_path_byte(byte: u8) -> bool {
+        byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-' | b'.' | b'/' | b'\\')
+    }
+    let objective = objective.to_ascii_lowercase();
+    let objective_bytes = objective.as_bytes();
+    let mut matches = sequential::eligible_source_paths(repository, protected)
+        .into_iter()
+        .filter(|path| {
+            let needle = path.to_ascii_lowercase();
+            objective.match_indices(&needle).any(|(start, _)| {
+                let end = start + needle.len();
+                (start == 0 || !is_path_byte(objective_bytes[start - 1]))
+                    && (end == objective_bytes.len() || !is_path_byte(objective_bytes[end]))
+            })
+        })
+        .collect::<Vec<_>>();
+    matches.sort();
+    matches.dedup();
+    (matches.len() == 1).then(|| matches.remove(0))
+}
 fn bounded_provider_deadline(now: Instant, run_deadline: Instant) -> Instant {
     (now + PROVIDER_REQUEST_TIMEOUT).min(run_deadline)
 }
@@ -2144,23 +2204,23 @@ fn response_feedback(
     kind: &str,
     prompt: &str,
     generation: &provider::Generation,
-) -> Option<&'static str> {
+) -> Option<String> {
     if kind == "plan" {
         return provider::parse_plan(&generation.response)
             .err()
-            .map(|_| "invalid");
+            .map(|error| format!("invalid:{}",error.code()));
     }
     if kind == "review" {
         return provider::parse_review(&generation.response)
             .err()
-            .map(|_| "invalid");
+            .map(|code| format!("invalid:{code}"));
     }
     if !matches!(kind, "implement" | "repair") {
         return None;
     }
     let edits = match provider::parse_edits(&generation.response) {
         Ok(value) => value,
-        Err(_) => return Some("invalid"),
+        Err(error) => return Some(format!("invalid:{}",error.code())),
     };
     let start_marker = "COMPLETE CURRENT UTF-8 CONTENT OF AUTHORIZED TARGET\n--- BEGIN ";
     let end_marker = "\n--- END ";
@@ -2172,10 +2232,28 @@ fn response_feedback(
     if edits.changes.len() == 1
         && current.is_some_and(|body| edits.changes[0].legacy_content() == Some(body))
     {
-        Some("ineffective")
+        Some("ineffective".into())
     } else {
         None
     }
+}
+fn failure_kind(outcome:&str)->&'static str{
+    if outcome.starts_with("invalid:"){"invalid"}else if outcome=="ineffective"{"ineffective"}else{"invalid"}
+}
+fn correction_prompt(original:&str,kind:&str,outcome:&str)->String{
+    let label=kind.to_ascii_uppercase();
+    let instruction=format!("\n\n{label} CORRECTION REQUIRED\nValidation code: {}\nReturn a completely new response that satisfies the original JSON schema and constraints. Do not repeat or discuss the invalid response.",outcome.strip_prefix("invalid:").unwrap_or(outcome));
+    let available=provider::MAX_PROMPT.saturating_sub(instruction.len());
+    if original.len()<=available{return format!("{original}{instruction}")}
+    const GAP:&str="\n...[bounded context elided for correction retry]...\n";
+    let content_budget=available.saturating_sub(GAP.len());
+    let prefix_budget=content_budget/2;
+    let suffix_budget=content_budget-prefix_budget;
+    let mut prefix_end=prefix_budget.min(original.len());
+    while !original.is_char_boundary(prefix_end){prefix_end-=1}
+    let mut suffix_start=original.len().saturating_sub(suffix_budget);
+    while suffix_start<original.len()&&!original.is_char_boundary(suffix_start){suffix_start+=1}
+    format!("{}{}{}{}",&original[..prefix_end],GAP,&original[suffix_start..],instruction)
 }
 fn inference_scope(kind: &str, prompt: &str) -> String {
     let target = prompt
@@ -2209,7 +2287,7 @@ fn routed_generate_with<G>(
     mut generate: G,
 ) -> Result<provider::Generation, &'static str>
 where
-    G: FnMut(&str, Instant) -> Result<provider::Generation, &'static str>,
+    G: FnMut(&str, &str, Instant) -> Result<provider::Generation, &'static str>,
 {
     if kind == "feedback-ineffective" {
         let mut route = router.lock().map_err(|_| "MODEL_ROUTER_UNAVAILABLE")?;
@@ -2252,6 +2330,7 @@ where
     }
     let mut prior = Vec::new();
     let scope = inference_scope(kind, prompt);
+    let mut attempt_prompt=prompt.to_owned();
     loop {
         if cancel.load(Ordering::Acquire) {
             return Err("CANCELLED");
@@ -2278,7 +2357,7 @@ where
             return Err("PROJECT_BUDGET_EXHAUSTED");
         }
         let deadline = bounded_provider_deadline(now, run_deadline).min(now + budget);
-        match generate(&selected, deadline) {
+        match generate(&selected, &attempt_prompt, deadline) {
             Ok(mut generation) => {
                 if let Some(execution) = execution_budget {
                     let mut execution = execution.lock().map_err(|_| "BUDGET_STATE_UNAVAILABLE")?;
@@ -2303,13 +2382,13 @@ where
                         generation.metrics.token_count,
                         generation.metrics.tokens_per_second,
                     )?;
-                if let Some(feedback) = response_feedback(kind, prompt, &generation) {
+                if let Some(feedback) = response_feedback(kind, &attempt_prompt, &generation) {
                     prior.push(provider::InferenceAttempt {
                         model: selected.clone(),
                         duration_ms: generation.metrics.duration_ms,
                         tokens: generation.metrics.token_count,
                         tokens_per_second: generation.metrics.tokens_per_second,
-                        outcome: feedback.into(),
+                        outcome: feedback.clone(),
                     });
                     let mut route = router.lock().map_err(|_| "MODEL_ROUTER_UNAVAILABLE")?;
                     let result = route.record_scoped_failure(
@@ -2317,13 +2396,16 @@ where
                         &selected,
                         generation.metrics.duration_ms,
                         generation.metrics.tokens_per_second,
-                        feedback,
+                        failure_kind(&feedback),
                     );
                     if let Err(code) = result {
                         retain_failed_inference(failed_sink, kind, &prior);
                         return Err(code);
                     }
                     if route.can_retry_scope(&scope) {
+                        if feedback.starts_with("invalid:"){
+                            attempt_prompt=correction_prompt(prompt,kind,&feedback);
+                        }
                         continue;
                     }
                     retain_failed_inference(failed_sink, kind, &prior);
@@ -2384,7 +2466,7 @@ fn routed_generate(
         cancel,
         run_deadline,
         failed_sink,
-        |selected, deadline| provider::generate(selected, kind, prompt, cancel, deadline),
+        |selected, attempt_prompt, deadline| provider::generate(selected, kind, attempt_prompt, cancel, deadline),
     )
 }
 fn provider_failure(kind: &str, error: &'static str) -> &'static str {
@@ -2556,10 +2638,73 @@ fn validate_expanded_plan(
     repository: &intelligence::RepositoryIndex,
     protected: &std::collections::HashSet<String>,
 ) -> Result<ValidatedPlan, PlanFailure> {
+    let authorized = sequential::eligible_source_paths(repository, protected)
+        .into_iter()
+        .collect::<std::collections::HashSet<_>>();
+    let authorized_new_roots = sequential::authorized_new_source_roots(repository)
+        .into_iter()
+        .collect::<std::collections::HashSet<_>>();
+    validate_expanded_plan_in_scope(
+        response,
+        repository,
+        protected,
+        &authorized,
+        &authorized_new_roots,
+    )
+}
+fn validate_expanded_plan_in_scope(
+    response: &str,
+    repository: &intelligence::RepositoryIndex,
+    protected: &std::collections::HashSet<String>,
+    authorized: &std::collections::HashSet<String>,
+    authorized_new_roots: &std::collections::HashSet<String>,
+) -> Result<ValidatedPlan, PlanFailure> {
     let plan = provider::parse_plan(response).map_err(|error| PlanFailure {
         code: error.code(),
         evidence: error.code().into(),
     })?;
+    for path in plan.tasks.iter().flat_map(|task| &task.files) {
+        let key = path.to_ascii_lowercase();
+        if protected.contains(&key) {
+            return Err(PlanFailure {
+                code: "PLAN_TARGET_PROTECTED",
+                evidence: format!("protected target: {path}"),
+            });
+        }
+        if !authorized.contains(path) {
+            return Err(PlanFailure {
+                code: "PLAN_TARGET_NOT_AUTHORIZED",
+                evidence: format!(
+                    "existing target must exactly match an indexed path in the bounded planning authorization: {path}"
+                ),
+            });
+        }
+    }
+    for path in plan.tasks.iter().flat_map(|task| &task.create_files) {
+        if let Err(code) =
+            sequential::validate_new_source_target(repository, path, authorized_new_roots)
+        {
+            let evidence = if code == "PLAN_CREATE_TARGET_EXISTS" {
+                let indexed = repository
+                    .files
+                    .iter()
+                    .find(|file| file.path.eq_ignore_ascii_case(path))
+                    .map(|file| file.path.as_str())
+                    .unwrap_or("unknown");
+                format!(
+                    "create_files target already exists in the repository index: requested={path}; indexed={indexed}; put the exact indexed path in files"
+                )
+            } else {
+                let mut roots = authorized_new_roots.iter().cloned().collect::<Vec<_>>();
+                roots.sort();
+                let roots = serde_json::to_string(&roots).unwrap_or_else(|_| "[]".into());
+                format!(
+                    "create_files target is not authorized as a new source file: requested={path}; authorized_new_source_roots={roots}"
+                )
+            };
+            return Err(PlanFailure { code, evidence });
+        }
+    }
     let tasks =
         sequential::execution_tasks(&plan, repository, protected).map_err(|code| PlanFailure {
             code,
@@ -2653,6 +2798,24 @@ fn durable_evidence(result: &workspace::TestResult) -> String {
         result.evidence.failed,
         result.evidence.exit_code
     )
+}
+fn candidate_evidence_covers_baseline(
+    baseline: &workspace::TestEvidence,
+    candidate: &workspace::TestEvidence,
+) -> bool {
+    green_test_evidence(candidate)
+        && candidate.tests >= baseline.tests
+        && candidate.passed >= baseline.tests
+}
+
+fn green_test_evidence(evidence: &workspace::TestEvidence) -> bool {
+    evidence.tests > 0
+        && evidence.passed > 0
+        && evidence.failed == 0
+        && evidence.passed.checked_add(evidence.skipped) == Some(evidence.tests)
+        && evidence.todo == 0
+        && evidence.cancelled == 0
+        && evidence.exit_code == 0
 }
 
 fn bounded_utf8(value: &str, max_bytes: usize) -> String {
@@ -3933,7 +4096,7 @@ where
             if cancelled(&mut view, &cancel, &mut on_update) {
                 return view;
             }
-            return failed(&mut view, e.code(), &mut on_update);
+            return failed_workspace(&mut view, &e, &mut on_update);
         }
     };
     if baseline.cancelled || cancelled(&mut view, &cancel, &mut on_update) {
@@ -3968,17 +4131,39 @@ where
         .iter()
         .map(|file| file.path.to_ascii_lowercase())
         .collect::<std::collections::HashSet<_>>();
-    let eligible_paths = sequential::eligible_source_paths(&repository, &protected);
-    let new_source_roots = sequential::authorized_new_source_roots(&repository);
+    let explicit_existing_target =
+        objective_explicit_existing_target(&repository, &protected, objective);
+    let ranked_targets = intelligence::ranked_planning_paths(&repository, objective, 64);
+    let eligible_paths = explicit_existing_target
+        .as_ref()
+        .map(|path| vec![path.clone()])
+        .unwrap_or_else(|| bounded_planning_targets(&repository, &protected, &ranked_targets));
+    let new_source_roots = if explicit_existing_target.is_some() {
+        Vec::new()
+    } else {
+        bounded_paths(
+            &sequential::authorized_new_source_roots(&repository),
+            12,
+            512,
+        )
+    };
     if eligible_paths.is_empty() && new_source_roots.is_empty() {
         return failed(&mut view, "PLAN_NO_ELIGIBLE_SOURCE_PATHS", &mut on_update);
     }
-    let immutable_tests = test
-        .files
-        .iter()
-        .map(|file| file.path.clone())
-        .collect::<Vec<_>>();
-    let read_only_references = sequential::read_only_reference_paths(&repository, &protected);
+    let immutable_tests = bounded_paths(
+        &test
+            .files
+            .iter()
+            .map(|file| file.path.clone())
+            .collect::<Vec<_>>(),
+        16,
+        768,
+    );
+    let read_only_references = bounded_paths(
+        &sequential::read_only_reference_paths(&repository, &protected),
+        16,
+        768,
+    );
     let eligible_json = match serde_json::to_string(&eligible_paths) {
         Ok(value) => value,
         Err(_) => {
@@ -4019,29 +4204,49 @@ where
             )
         }
     };
-    let planning_constraints=format!("ELIGIBLE EDITABLE SOURCE PATHS (JSON)\n{eligible_json}\nAUTHORIZED NEW SOURCE ROOTS (JSON)\n{roots_json}\nIMMUTABLE TEST PATHS (JSON; NEVER TARGET)\n{tests_json}\nREAD-ONLY REFERENCE PATHS (JSON; NEVER TARGET)\n{references_json}");
-    let planning_budget = prompt_context_budget(
+    let authorization_mode = if explicit_existing_target.is_some() {
+        "EDIT_EXISTING_ONLY"
+    } else {
+        "EDIT_EXISTING_OR_CREATE_AUTHORIZED_NEW_SOURCE"
+    };
+    let planning_constraints=format!("PLANNING AUTHORIZATION MODE\n{authorization_mode}\nELIGIBLE EDITABLE SOURCE PATHS (JSON)\n{eligible_json}\nAUTHORIZED NEW SOURCE ROOTS (JSON)\n{roots_json}\nPLANNING FIELD CONTRACT\nfiles contains only edits to existing files and every value must exactly match an eligible indexed path. create_files contains only genuinely absent files directly below an authorized new source root. When the authorization mode is EDIT_EXISTING_ONLY, create_files must be []. Never put an existing path in create_files. Never infer or authorize another path.\nIMMUTABLE TEST PATHS (JSON; NEVER TARGET)\n{tests_json}\nIMMUTABLE TEST PATH COUNT (LIST IS A BOUNDED SAMPLE; ALL TESTS ARE PROTECTED LOCALLY)\n{}\nREAD-ONLY REFERENCE PATHS (JSON; NEVER TARGET)\n{references_json}\nREFERENCE LIST IS A BOUNDED SAMPLE; ALL REFERENCES ARE PROTECTED LOCALLY.",test.files.len());
+    let mut planned = None;
+    let maximum_context = prompt_context_budget(
         model,
-        objective.len() + test.label.len() + planning_constraints.len() + 512,
+        objective.len() + test.label.len() + planning_constraints.len() + 256,
     );
-    let planning_selection =
-        intelligence::select_context(&repository, objective, &[], model, planning_budget);
+    for budget in [maximum_context, 3_600, 2_800, 2_000, 1_200, 600, 1] {
+        let selection = intelligence::select_context(
+            &repository,
+            objective,
+            &eligible_paths,
+            model,
+            budget.min(maximum_context),
+        );
+        let context = match intelligence::render_context(&work, &repository, &selection) {
+            Ok(value) => value,
+            Err(error) => return failed(&mut view, error.code(), &mut on_update),
+        };
+        let prompt = format!(
+            "OBJECTIVE\n{objective}\nTEST\n{}\n{planning_constraints}\nCONTEXT (READ-ONLY; AUTHORITATIVE INVENTORY RETAINED LOCALLY)\n{context}",
+            test.label
+        );
+        if provider::request_wire_size(model, "plan", &prompt).is_ok() {
+            planned = Some((selection, prompt));
+            break;
+        }
+    }
+    let Some((planning_selection, plan_prompt)) = planned else {
+        return failed(&mut view, "PLAN_PROMPT_BUDGET", &mut on_update);
+    };
     view.context = Some(planning_selection.clone());
     on_update(&view);
-    let context = match intelligence::render_context(&work, &repository, &planning_selection) {
-        Ok(v) => v,
-        Err(e) => return failed(&mut view, e.code(), &mut on_update),
-    };
     publish(
         &mut view,
         "PLANNING",
         "AI is creating a task plan",
         30,
         &mut on_update,
-    );
-    let plan_prompt = format!(
-        "OBJECTIVE\n{objective}\nTEST\n{}\n{planning_constraints}\nCONTEXT (READ-ONLY)\n{context}",
-        test.label
     );
     let plan_generation = match provider_call("plan", &plan_prompt) {
         Ok(v) => v,
@@ -4056,12 +4261,25 @@ where
     if plan_generation.truncated {
         return failed(&mut view, "PLANNING_GENERATION_TRUNCATED", &mut on_update);
     }
-    let validated = match validate_expanded_plan(&plan_generation.response, &repository, &protected)
-    {
+    let authorized_targets = eligible_paths
+        .iter()
+        .cloned()
+        .collect::<std::collections::HashSet<_>>();
+    let authorized_new_roots = new_source_roots
+        .iter()
+        .cloned()
+        .collect::<std::collections::HashSet<_>>();
+    let validated = match validate_expanded_plan_in_scope(
+        &plan_generation.response,
+        &repository,
+        &protected,
+        &authorized_targets,
+        &authorized_new_roots,
+    ) {
         Ok(value) => value,
         Err(reason) => {
             log(&mut view,format!("Plan validation rejected the complete response: {}. Requesting one bounded automatic correction.",reason.code),&mut on_update);
-            let correction_prompt=format!("{plan_prompt}\n\nPLAN CORRECTION\nThe previous complete plan was rejected for exactly this reason: {}.\nConflict evidence: {}.\nEligible editable source paths: {eligible_json}\nReturn a complete replacement plan. Preserve all required implementation work, target only eligible paths, use each path once, use non-empty tasks, and make every dependency name an earlier task id. Repository import prerequisites are authoritative; do not reverse them. Never target immutable tests or read-only references. Output only the required JSON.",reason.code,reason.evidence);
+            let correction_prompt=format!("OBJECTIVE\n{objective}\n{planning_constraints}\n\nPLAN CORRECTION\nThe previous complete plan was rejected for exactly this reason: {}.\nExact rejection evidence: {}.\nReturn a complete replacement plan under the identical machine-readable authorization and field contract above. Preserve all required implementation work, target only eligible paths, use each path once, use non-empty tasks, and make every dependency name an earlier task id. Repository import prerequisites are authoritative; do not reverse them. Never target immutable tests or read-only references. Output only the required JSON.",reason.code,reason.evidence);
             let corrected = match provider_call("plan", &correction_prompt) {
                 Ok(value) => value,
                 Err(error) => {
@@ -4075,7 +4293,13 @@ where
             if corrected.truncated {
                 return failed(&mut view, "PLANNING_CORRECTION_TRUNCATED", &mut on_update);
             }
-            match validate_expanded_plan(&corrected.response, &repository, &protected) {
+            match validate_expanded_plan_in_scope(
+                &corrected.response,
+                &repository,
+                &protected,
+                &authorized_targets,
+                &authorized_new_roots,
+            ) {
                 Ok(value) => value,
                 Err(corrected_failure) => {
                     log(&mut view,format!("Corrected complete plan was rejected: {}. No implementation was authorized on model {}.",corrected_failure.code,corrected.model),&mut on_update);
@@ -4090,7 +4314,7 @@ where
                         return failed(&mut view, corrected_failure.code, &mut on_update);
                     }
                     log(&mut view,format!("Semantic planning recovery escalated from {} to authorized fallback {}.",corrected.model,recovery.model),&mut on_update);
-                    let fallback_prompt=format!("{plan_prompt}\n\nAUTHORIZED MODEL FALLBACK RECOVERY\nTwo complete plans from the previous model failed semantic validation. Latest reason: {}.\nDependency conflict evidence: {}.\nReturn one complete replacement plan whose fully expanded repository and model dependency graph is acyclic. Preserve every required source change; do not target tests or omit prerequisites. Output only the required JSON.",corrected_failure.code,corrected_failure.evidence);
+                    let fallback_prompt=format!("OBJECTIVE\n{objective}\n{planning_constraints}\n\nAUTHORIZED MODEL FALLBACK RECOVERY\nTwo complete plans from the previous model failed semantic validation. Latest reason: {}.\nExact rejection evidence: {}.\nReturn one complete replacement plan under the identical machine-readable authorization and field contract above. Its fully expanded repository and model dependency graph must be acyclic. Preserve every required source change; do not target tests or omit prerequisites. Output only the required JSON.",corrected_failure.code,corrected_failure.evidence);
                     let fallback = match provider_call("plan", &fallback_prompt) {
                         Ok(value) => value,
                         Err(error) => {
@@ -4105,7 +4329,13 @@ where
                     if fallback.truncated {
                         return failed(&mut view, "PLANNING_FALLBACK_TRUNCATED", &mut on_update);
                     }
-                    match validate_expanded_plan(&fallback.response, &repository, &protected) {
+                    match validate_expanded_plan_in_scope(
+                        &fallback.response,
+                        &repository,
+                        &protected,
+                        &authorized_targets,
+                        &authorized_new_roots,
+                    ) {
                         Ok(value) => value,
                         Err(failure) => {
                             log(&mut view,format!("Fallback complete plan was rejected before acceptance: {}; {}.",failure.code,failure.evidence),&mut on_update);
@@ -4884,10 +5114,7 @@ where
         log(&mut view, test_excerpt(&candidate.output), &mut on_update);
         return failed(&mut view, "TESTS_FAILED_AFTER_REPAIR", &mut on_update);
     }
-    if candidate.evidence.tests != baseline.evidence.tests
-        || candidate.evidence.passed != candidate.evidence.tests
-        || candidate.evidence.failed != 0
-    {
+    if !candidate_evidence_covers_baseline(&baseline.evidence, &candidate.evidence) {
         return failed(&mut view, "TEST_EVIDENCE_MISMATCH", &mut on_update);
     }
     let final_observation = sequential::observe(&candidate);
@@ -5060,7 +5287,11 @@ where
                         return failed(&mut view, "REVIEW_DEFECTS_IDENTIFIED", &mut on_update);
                     }
                     let Some(task) = tasks.iter().find(|task| task.target == context.scope) else {
-                        return failed(&mut view, "REVIEW_DEFECT_TARGET_UNRESOLVED", &mut on_update);
+                        return failed(
+                            &mut view,
+                            "REVIEW_DEFECT_TARGET_UNRESOLVED",
+                            &mut on_update,
+                        );
                     };
                     let current_bytes = match fs::read(work.join(&task.target)) {
                         Ok(value) => value,
@@ -5397,6 +5628,11 @@ mod tests {
         )
         .unwrap();
         fs::write(
+            rust.path().join("Cargo.lock"),
+            "# This file is automatically @generated by Cargo.\nversion = 4\n\n[[package]]\nname = \"demo\"\nversion = \"0.1.0\"\n",
+        )
+        .unwrap();
+        fs::write(
             rust.path().join("src/lib.rs"),
             "pub fn answer() -> u8 { 41 }\n",
         )
@@ -5435,7 +5671,12 @@ mod tests {
         fs::create_dir_all(tauri.path().join("src-tauri/tests")).unwrap();
         fs::write(
             tauri.path().join("package.json"),
-            r#"{"dependencies":{"@tauri-apps/api":"^2"},"devDependencies":{"vite":"^6"}}"#,
+            r#"{"name":"desktop","version":"0.1.0","dependencies":{"@tauri-apps/api":"^2"},"devDependencies":{"vite":"^6"}}"#,
+        )
+        .unwrap();
+        fs::write(
+            tauri.path().join("package-lock.json"),
+            r#"{"name":"desktop","version":"0.1.0","lockfileVersion":3,"requires":true,"packages":{"":{"name":"desktop","version":"0.1.0","dependencies":{"@tauri-apps/api":"^2"},"devDependencies":{"vite":"^6"}}}}"#,
         )
         .unwrap();
         fs::write(
@@ -5446,6 +5687,11 @@ mod tests {
         fs::write(
             tauri.path().join("src-tauri/Cargo.toml"),
             "[package]\nname='desktop'\nversion='0.1.0'\n",
+        )
+        .unwrap();
+        fs::write(
+            tauri.path().join("src-tauri/Cargo.lock"),
+            "# This file is automatically @generated by Cargo.\nversion = 4\n\n[[package]]\nname = \"desktop\"\nversion = \"0.1.0\"\n",
         )
         .unwrap();
         fs::write(tauri.path().join("src-tauri/tauri.conf.json"), "{}\n").unwrap();
@@ -5459,6 +5705,182 @@ mod tests {
         assert_eq!(mixed.profile, profile::VerificationProfile::Tauri);
         assert_eq!(mixed.image_reference, "localhost/dakzo/tauri-build:1");
         assert_eq!(mixed.commands.len(), 5);
+    }
+
+    #[test]
+    fn inspection_rejects_missing_or_invalid_build_inputs_before_dependency_tools_run() {
+        let typescript = Temp::new();
+        fs::create_dir_all(typescript.path().join("src")).unwrap();
+        fs::write(
+            typescript.path().join("package.json"),
+            r#"{"name":"demo","version":"0.1.0","scripts":{"build":"tsc","test":"node --test"},"dependencies":{"left-pad":"^1.3.0"}}"#,
+        )
+        .unwrap();
+        fs::write(
+            typescript.path().join("src/app.ts"),
+            "export const answer: number = 42;\n",
+        )
+        .unwrap();
+        fs::write(
+            typescript.path().join("app.test.ts"),
+            "import test from 'node:test'; test('answer',()=>{});\n",
+        )
+        .unwrap();
+        let missing = workspace::inspect_project(typescript.path()).unwrap_err();
+        assert_eq!(missing.code(), "BUILD_INPUT_MISSING");
+        assert!(missing.diagnostic().is_some_and(
+            |value| value.contains("package-lock.json") && value.contains("source-inspection")
+        ));
+        fs::write(
+            typescript.path().join("package-lock.json"),
+            r#"{"name":"demo","version":"0.1.0","lockfileVersion":3,"packages":{"":{"name":"demo","version":"0.1.0"}}}"#,
+        )
+        .unwrap();
+        let inconsistent = workspace::inspect_project(typescript.path()).unwrap_err();
+        assert_eq!(inconsistent.code(), "BUILD_INPUT_INVALID");
+        assert!(inconsistent.diagnostic().is_some_and(|value| {
+            value.contains("package-lock.json") && value.contains("package-lock-consistency")
+        }));
+
+        let cargo = Temp::new();
+        fs::create_dir_all(cargo.path().join("src")).unwrap();
+        fs::create_dir_all(cargo.path().join("tests")).unwrap();
+        fs::write(
+            cargo.path().join("Cargo.toml"),
+            "[package]\nthis is not valid toml\n",
+        )
+        .unwrap();
+        fs::write(
+            cargo.path().join("Cargo.lock"),
+            "version = 4\n\n[[package]]\nname = \"demo\"\nversion = \"0.1.0\"\n",
+        )
+        .unwrap();
+        fs::write(
+            cargo.path().join("src/lib.rs"),
+            "pub fn answer() -> u8 { 42 }\n",
+        )
+        .unwrap();
+        fs::write(
+            cargo.path().join("tests/answer.rs"),
+            "#[test]\nfn answer_is_42(){}\n",
+        )
+        .unwrap();
+        let invalid_manifest = workspace::inspect_project(cargo.path()).unwrap_err();
+        assert_eq!(invalid_manifest.code(), "BUILD_INPUT_INVALID");
+        assert!(invalid_manifest.diagnostic().is_some_and(
+            |value| value.contains("Cargo.toml") && value.contains("source-inspection")
+        ));
+        fs::write(
+            cargo.path().join("Cargo.toml"),
+            "[package]\nname='demo'\nversion='0.1.0'\n",
+        )
+        .unwrap();
+        fs::write(cargo.path().join("Cargo.lock"), "not a Cargo lockfile\n").unwrap();
+        let invalid = workspace::inspect_project(cargo.path()).unwrap_err();
+        assert_eq!(invalid.code(), "BUILD_INPUT_INVALID");
+        assert!(invalid.diagnostic().is_some_and(
+            |value| value.contains("Cargo.lock") && value.contains("source-inspection")
+        ));
+    }
+
+    #[test]
+    fn disposable_copy_preserves_exact_npm_and_cargo_manifests_and_lockfiles() {
+        let t = Temp::new();
+        let source = t.path().join("source");
+        let dest = t.path().join("dest");
+        fs::create_dir_all(source.join("src")).unwrap();
+        fs::create_dir_all(source.join("src-tauri/src")).unwrap();
+        fs::create_dir_all(source.join("tests")).unwrap();
+        let inputs = [
+            (
+                "package.json",
+                br#"{"name":"desktop","version":"0.1.0","scripts":{"build":"vite build","test":"node --test"},"dependencies":{"@tauri-apps/api":"^2"},"devDependencies":{"vite":"^6"}}"#.as_slice(),
+            ),
+            (
+                "package-lock.json",
+                br#"{"name":"desktop","version":"0.1.0","lockfileVersion":3,"requires":true,"packages":{"":{"name":"desktop","version":"0.1.0","dependencies":{"@tauri-apps/api":"^2"},"devDependencies":{"vite":"^6"}}}}"#.as_slice(),
+            ),
+            (
+                "src-tauri/Cargo.toml",
+                b"[package]\nname='desktop'\nversion='0.1.0'\n".as_slice(),
+            ),
+            (
+                "src-tauri/Cargo.lock",
+                b"# This file is automatically @generated by Cargo.\nversion = 4\n\n[[package]]\nname = \"desktop\"\nversion = \"0.1.0\"\n".as_slice(),
+            ),
+        ];
+        for (relative, bytes) in inputs {
+            let target = source.join(relative);
+            fs::create_dir_all(target.parent().unwrap()).unwrap();
+            fs::write(target, bytes).unwrap();
+        }
+        fs::write(source.join("src/app.ts"), "export const answer = 42;\n").unwrap();
+        fs::write(
+            source.join("tests/app.test.ts"),
+            "import test from 'node:test'; test('answer',()=>{});\n",
+        )
+        .unwrap();
+        fs::write(source.join("src-tauri/src/main.rs"), "fn main() {}\n").unwrap();
+        fs::create_dir_all(source.join("src-tauri/icons")).unwrap();
+        let icon = b"\0binary-icon\xFF";
+        fs::write(source.join("src-tauri/icons/icon.ico"), icon).unwrap();
+        fs::write(
+            source.join("src-tauri/tauri.conf.json"),
+            r#"{"bundle":{"icon":["icons/icon.ico"]}}"#,
+        )
+        .unwrap();
+
+        workspace::copy_project(&source, &dest).unwrap();
+
+        for (relative, bytes) in inputs {
+            assert_eq!(fs::read(dest.join(relative)).unwrap(), bytes, "{relative}");
+        }
+        assert_eq!(
+            fs::read(dest.join("src-tauri/icons/icon.ico")).unwrap(),
+            icon
+        );
+    }
+
+    #[test]
+    fn build_input_hash_verification_rejects_a_changed_lockfile_before_staging() {
+        let t = Temp::new();
+        fs::create_dir_all(t.path().join("src")).unwrap();
+        fs::write(
+            t.path().join("package.json"),
+            r#"{"name":"demo","version":"0.1.0"}"#,
+        )
+        .unwrap();
+        fs::write(
+            t.path().join("package-lock.json"),
+            r#"{"name":"demo","version":"0.1.0","lockfileVersion":3,"packages":{"":{"name":"demo","version":"0.1.0"}}}"#,
+        )
+        .unwrap();
+        fs::write(t.path().join("src/app.ts"), "export const answer = 42;\n").unwrap();
+        let expected = workspace::validated_build_inputs(
+            t.path(),
+            profile::VerificationProfile::TypeScript,
+            "controller-workspace",
+        )
+        .unwrap();
+        fs::write(
+            t.path().join("package-lock.json"),
+            r#"{"version":"0.1.0","name":"demo","lockfileVersion":3,"packages":{"":{"name":"demo","version":"0.1.0"}}}"#,
+        )
+        .unwrap();
+
+        let failure = workspace::verify_build_inputs(
+            t.path(),
+            profile::VerificationProfile::TypeScript,
+            &expected,
+            "linux-staging-source",
+        )
+        .unwrap_err();
+        assert_eq!(failure.code(), "BUILD_INPUT_CHANGED");
+        assert!(failure.diagnostic().is_some_and(|value| {
+            value.contains("package-lock.json")
+                && value.contains("linux-staging-source")
+                && value.contains("sha256")
+        }));
     }
 
     #[test]
@@ -5935,7 +6357,7 @@ mod tests {
             .any(|line| line.contains("baseline verified red")));
         let run = t.path().join("runs").join(view.run_id.as_deref().unwrap());
         let candidate = view.candidate_checkpoint.as_deref().unwrap();
-        let committed = Command::new("git.exe")
+        let committed = Command::new(checkpoint::git_executable())
             .arg(format!(
                 "--git-dir={}",
                 run.join("checkpoint.git").to_string_lossy()
@@ -6138,7 +6560,10 @@ mod tests {
                         assert!(
                             prompt.contains(
                                 "rejected for exactly this reason: PLAN_TARGET_PROTECTED"
-                            ) && prompt.contains("Eligible editable source paths: [\"app.js\"]")
+                            ) && prompt.contains(
+                                "Exact rejection evidence: protected target: app.test.js"
+                            ) && prompt
+                                .contains("ELIGIBLE EDITABLE SOURCE PATHS (JSON)\n[\"app.js\"]")
                         );
                         r#"{"summary":"Fix source","tasks":[{"id":"app","title":"Fix answer","files":["app.js"],"dependencies":[]}]}"#.into()
                     }
@@ -6158,6 +6583,152 @@ mod tests {
             .iter()
             .any(|line| line.contains("PLAN_TARGET_PROTECTED")
                 && line.contains("automatic correction")));
+    }
+
+    #[test]
+    fn planning_distinguishes_rejected_creation_existing_creation_and_exact_existing_paths() {
+        let t = Temp::new();
+        let source = t.path().join("source");
+        node_fixture(&source, 42);
+        let repository = super::intelligence::scan(&source).unwrap();
+        let protected = std::collections::HashSet::from(["app.test.js".into()]);
+        let authorized = std::collections::HashSet::from(["app.js".into()]);
+        let authorized_new_roots = std::collections::HashSet::new();
+
+        let rejected = match super::validate_expanded_plan_in_scope(
+            r#"{"summary":"Unnecessary module","tasks":[{"id":"new","title":"Create helper","files":[],"create_files":["src/new.js"],"dependencies":[]}]}"#,
+            &repository,
+            &protected,
+            &authorized,
+            &authorized_new_roots,
+        ) {
+            Ok(_) => panic!("unauthorized creation was accepted"),
+            Err(error) => error,
+        };
+        assert_eq!(rejected.code, "PLAN_CREATE_TARGET_REJECTED");
+        assert_eq!(
+            rejected.evidence,
+            "create_files target is not authorized as a new source file: requested=src/new.js; authorized_new_source_roots=[]"
+        );
+
+        let exists = match super::validate_expanded_plan_in_scope(
+            r#"{"summary":"Wrong field","tasks":[{"id":"app","title":"Edit app","files":[],"create_files":["app.js"],"dependencies":[]}]}"#,
+            &repository,
+            &protected,
+            &authorized,
+            &authorized_new_roots,
+        ) {
+            Ok(_) => panic!("existing path was accepted as a creation"),
+            Err(error) => error,
+        };
+        assert_eq!(exists.code, "PLAN_CREATE_TARGET_EXISTS");
+        assert_eq!(
+            exists.evidence,
+            "create_files target already exists in the repository index: requested=app.js; indexed=app.js; put the exact indexed path in files"
+        );
+
+        let wrong_case = match super::validate_expanded_plan_in_scope(
+            r#"{"summary":"Wrong case","tasks":[{"id":"app","title":"Edit app","files":["APP.JS"],"create_files":[],"dependencies":[]}]}"#,
+            &repository,
+            &protected,
+            &authorized,
+            &authorized_new_roots,
+        ) {
+            Ok(_) => panic!("non-exact existing path was accepted"),
+            Err(error) => error,
+        };
+        assert_eq!(wrong_case.code, "PLAN_TARGET_NOT_AUTHORIZED");
+        assert!(wrong_case
+            .evidence
+            .contains("exactly match an indexed path"));
+    }
+
+    #[test]
+    fn rejected_new_file_plan_correction_keeps_scope_and_reaches_existing_file_implementation() {
+        let t = Temp::new();
+        let source = t.path().join("source");
+        node_fixture(&source, 42);
+        let calls = AtomicUsize::new(0);
+        let view = super::run_workflow_for_test(
+            &source,
+            &t.path().join("runs"),
+            "In app.js, correct the answer function and change no other file.",
+            "qwen2.5-coder:7b",
+            Arc::new(AtomicBool::new(false)),
+            |kind, prompt| {
+                Ok(match calls.fetch_add(1, Ordering::SeqCst) {
+                    0 => {
+                        assert_eq!(kind, "plan");
+                        assert!(prompt.contains(
+                            "PLANNING AUTHORIZATION MODE\nEDIT_EXISTING_ONLY\nELIGIBLE EDITABLE SOURCE PATHS (JSON)\n[\"app.js\"]\nAUTHORIZED NEW SOURCE ROOTS (JSON)\n[]"
+                        ));
+                        assert!(prompt.contains("When the authorization mode is EDIT_EXISTING_ONLY, create_files must be []."));
+                        r#"{"summary":"Create helper","tasks":[{"id":"helper","title":"Create helper","files":[],"create_files":["src/new.js"],"dependencies":[]}]}"#.into()
+                    }
+                    1 => {
+                        assert_eq!(kind, "plan");
+                        assert!(prompt.contains(
+                            "rejected for exactly this reason: PLAN_CREATE_TARGET_REJECTED"
+                        ));
+                        assert!(prompt.contains(
+                            "Exact rejection evidence: create_files target is not authorized as a new source file: requested=src/new.js; authorized_new_source_roots=[]"
+                        ));
+                        assert!(prompt.contains(
+                            "PLANNING AUTHORIZATION MODE\nEDIT_EXISTING_ONLY\nELIGIBLE EDITABLE SOURCE PATHS (JSON)\n[\"app.js\"]\nAUTHORIZED NEW SOURCE ROOTS (JSON)\n[]"
+                        ));
+                        r#"{"summary":"Edit existing target","tasks":[{"id":"app","title":"Correct answer","files":["app.js"],"create_files":[],"dependencies":[]}]}"#.into()
+                    }
+                    2 => {
+                        assert_eq!(kind, "implement");
+                        assert!(
+                            prompt.contains("EDITABLE SOURCE FILE (ONLY AUTHORIZED PATH)\napp.js")
+                        );
+                        r#"{"summary":"Corrected answer","changes":[{"path":"app.js","content":"export function answer(){return 42}\n"}]}"#.into()
+                    }
+                    _ => {
+                        panic!("expected one rejected plan, one correction, and one implementation")
+                    }
+                })
+            },
+        );
+        assert_eq!(view.status, "COMPLETED", "{:?}", view.error);
+        assert_eq!(calls.load(Ordering::SeqCst), 3);
+        assert_eq!(view.changed_files, vec!["app.js"]);
+    }
+
+    #[test]
+    fn observed_create_plan_failures_recur_across_the_single_correction_request() {
+        let t = Temp::new();
+        let source = t.path().join("source");
+        node_fixture(&source, 42);
+        let calls = AtomicUsize::new(0);
+        let view = super::run_workflow_for_test(
+            &source,
+            &t.path().join("runs"),
+            "In app.js, correct the answer function and change no other file.",
+            "qwen2.5-coder:7b",
+            Arc::new(AtomicBool::new(false)),
+            |kind, prompt| {
+                assert_eq!(kind, "plan");
+                Ok(match calls.fetch_add(1, Ordering::SeqCst) {
+                    0 => r#"{"summary":"Create helper","tasks":[{"id":"helper","title":"Create helper","files":[],"create_files":["src/new.js"],"dependencies":[]}]}"#.into(),
+                    1 => {
+                        assert!(prompt.contains(
+                            "rejected for exactly this reason: PLAN_CREATE_TARGET_REJECTED"
+                        ));
+                        assert!(prompt.contains(
+                            "PLANNING AUTHORIZATION MODE\nEDIT_EXISTING_ONLY\nELIGIBLE EDITABLE SOURCE PATHS (JSON)\n[\"app.js\"]\nAUTHORIZED NEW SOURCE ROOTS (JSON)\n[]"
+                        ));
+                        r#"{"summary":"Treat existing target as new","tasks":[{"id":"app","title":"Create app","files":[],"create_files":["app.js"],"dependencies":[]}]}"#.into()
+                    }
+                    _ => panic!("implementation must not be reached after two rejected plans"),
+                })
+            },
+        );
+        assert_eq!(view.status, "FAILED");
+        assert_eq!(view.error.as_deref(), Some("PLAN_CREATE_TARGET_EXISTS"));
+        assert_eq!(calls.load(Ordering::SeqCst), 2);
+        assert!(view.changed_files.is_empty());
     }
 
     #[test]
@@ -6397,13 +6968,145 @@ mod tests {
     }
 
     #[test]
+    fn planning_over_242_file_repository_uses_bounded_targets_and_fits_wire_schema() {
+        let t = Temp::new();
+        let source = t.path().join("source");
+        node_fixture(&source, 42);
+        fs::create_dir_all(source.join("src")).unwrap();
+        for index in 0..239 {
+            fs::write(
+                source.join(format!("src/unrelated-{index:03}.js")),
+                format!("export const unrelated{index} = {index};\n"),
+            )
+            .unwrap();
+        }
+        let repository = super::intelligence::scan(&source).unwrap();
+        let protected = std::collections::HashSet::from(["app.test.js".into()]);
+        let authorized = std::collections::HashSet::from(["app.js".into()]);
+        let authorized_new_roots = std::collections::HashSet::new();
+        let rejected = match super::validate_expanded_plan_in_scope(
+            r#"{"summary":"escape","tasks":[{"id":"escape","title":"escape","files":["src/unrelated-238.js"],"dependencies":[]}]}"#,
+            &repository,
+            &protected,
+            &authorized,
+            &authorized_new_roots,
+        ) {
+            Ok(_) => panic!("out-of-scope planning target was accepted"),
+            Err(error) => error,
+        };
+        assert_eq!(rejected.code, "PLAN_TARGET_NOT_AUTHORIZED");
+        let calls = AtomicUsize::new(0);
+        let view = super::run_workflow_for_test(
+            &source,
+            &t.path().join("runs"),
+            "Correct the answer function in app.js",
+            "qwen2.5-coder:3b",
+            Arc::new(AtomicBool::new(false)),
+            |kind, prompt| {
+                if calls.fetch_add(1, Ordering::SeqCst) == 0 {
+                    assert_eq!(kind, "plan");
+                    assert!(
+                        provider::request_wire_size("qwen2.5-coder:3b", "plan", prompt).is_ok()
+                    );
+                    assert!(prompt.contains("ELIGIBLE EDITABLE SOURCE PATHS (JSON)\n[\"app.js\"]"));
+                    assert!(!prompt.contains("src/unrelated-238.js"));
+                    Ok(r#"{"summary":"Repair answer","tasks":[{"id":"answer","title":"Repair answer","files":["app.js"],"dependencies":[]}] }"#.into())
+                } else {
+                    Ok(r#"{"summary":"Fixed","changes":[{"path":"app.js","content":"export function answer(){return 42}\n"}]}"#.into())
+                }
+            },
+        );
+        assert_eq!(view.status, "COMPLETED", "{:?}", view.error);
+        assert!(view
+            .repository
+            .as_ref()
+            .is_some_and(|index| index.total_files >= 242));
+        assert!(view
+            .context
+            .as_ref()
+            .is_some_and(|context| context.files.len() < 20));
+    }
+
+    #[test]
+    fn baseline_permission_infrastructure_blocks_every_planning_call() {
+        let t = Temp::new();
+        let source = t.path().join("source");
+        node_fixture(&source, 42);
+        let inspection = workspace::inspect_project(&source).unwrap();
+        let provider_calls = AtomicUsize::new(0);
+        let view = super::run_workflow(
+            &source,
+            &t.path().join("runs"),
+            "Correct the answer",
+            "qwen2.5-coder:3b",
+            inspection.test,
+            &inspection.source_manifest_sha256,
+            Uuid::new_v4().to_string(),
+            None,
+            false,
+            super::WORKFLOW_TIMEOUT,
+            Arc::new(AtomicBool::new(false)),
+            Arc::new(AtomicBool::new(false)),
+            Arc::new(AtomicBool::new(false)),
+            |_, _| {
+                provider_calls.fetch_add(1, Ordering::SeqCst);
+                Ok(provider::Generation::synthetic("{}".into()))
+            },
+            |_, _, _, _, _, _, _| {
+                Err(workspace::WorkspaceError::with_diagnostic(
+                    "VERIFICATION_PERMISSION_FAILED",
+                    "EACCES /tmp/dakzo-build/workspace".into(),
+                ))
+            },
+            |_| {},
+        );
+        assert_eq!(view.status, "FAILED");
+        assert_eq!(
+            view.error.as_deref(),
+            Some("VERIFICATION_PERMISSION_FAILED")
+        );
+        assert_eq!(provider_calls.load(Ordering::SeqCst), 0);
+        assert!(view.inference.is_empty());
+    }
+
+    #[test]
+    fn successful_multi_profile_candidate_may_cover_more_tests_than_red_baseline() {
+        let mut baseline = verified_result(false).evidence;
+        baseline.tests = 84;
+        baseline.passed = 83;
+        baseline.failed = 1;
+        baseline.exit_code = 1;
+        let mut candidate = verified_result(true).evidence;
+        candidate.tests = 469;
+        candidate.passed = 469;
+        assert!(super::candidate_evidence_covers_baseline(
+            &baseline, &candidate
+        ));
+        candidate.tests = 83;
+        candidate.passed = 83;
+        assert!(!super::candidate_evidence_covers_baseline(
+            &baseline, &candidate
+        ));
+
+        candidate.tests = 502;
+        candidate.passed = 427;
+        candidate.skipped = 75;
+        assert!(super::candidate_evidence_covers_baseline(
+            &baseline, &candidate
+        ));
+    }
+
+    #[test]
     fn workflow_reserves_transport_space_around_relevant_context() {
         let t = Temp::new();
         let source = t.path().join("source");
         node_fixture(&source, 42);
         fs::write(
             source.join("feature.js"),
-            format!("export const feature = '{}';\n", "x".repeat(4_400)),
+            format!(
+                "import {{answer}} from './app.js';\nexport const feature = '{}';\n",
+                "x".repeat(4_400)
+            ),
         )
         .unwrap();
         let objective = "feature ".repeat(250);
@@ -6553,7 +7256,7 @@ mod tests {
         assert!(terminal
             .inference
             .iter()
-            .any(|record| record.model == "small:3b" && record.outcome == "invalid"));
+            .any(|record| record.model == "small:3b" && record.outcome == "invalid:PLAN_RESPONSE_REJECTED"));
         assert!(terminal
             .inference
             .iter()
@@ -6569,7 +7272,7 @@ mod tests {
         assert!(project
             .inference
             .iter()
-            .any(|record| record.model == "small:3b" && record.outcome == "invalid"));
+            .any(|record| record.model == "small:3b" && record.outcome == "invalid:PLAN_RESPONSE_REJECTED"));
     }
 
     #[test]
@@ -6838,12 +7541,52 @@ mod tests {
         let router =
             std::sync::Mutex::new(autonomous::ModelRouter::new(policy, &installed).unwrap());
         let seen = std::sync::Mutex::new(Vec::new());
-        let generation=super::routed_generate_with(&router,None,"plan","prompt",&AtomicBool::new(false),Instant::now()+Duration::from_secs(30),None,|model,_deadline|{
+        let generation=super::routed_generate_with(&router,None,"plan","prompt",&AtomicBool::new(false),Instant::now()+Duration::from_secs(30),None,|model,_prompt,_deadline|{
             seen.lock().unwrap().push(model.to_owned());
             Ok(provider::Generation{model:model.into(),response:if model=="small:3b"{"not json".into()}else{r#"{"summary":"ok","tasks":[{"id":"a","title":"a","files":["a.js"],"dependencies":[]}]}"#.into()},truncated:false,metrics:provider::InferenceMetrics{duration_ms:10,token_count:1,tokens_per_second:10.0,termination_reason:"stop".into()},prior:Vec::new()})
         }).unwrap();
         assert_eq!(generation.model, "strong:7b");
         assert_eq!(*seen.lock().unwrap(), vec!["small:3b", "strong:7b"]);
+    }
+
+    #[test]
+    fn production_router_retries_invalid_plan_with_validation_specific_prompt() {
+        let installed=std::collections::BTreeSet::from(["small:3b".to_string()]);
+        let policy=autonomous::ModelPolicy::new("small:3b",Vec::new(),false,1,2).unwrap();
+        let router=std::sync::Mutex::new(autonomous::ModelRouter::new(policy,&installed).unwrap());
+        let prompts=std::sync::Mutex::new(Vec::new());
+        let calls=AtomicUsize::new(0);
+        let generation=super::routed_generate_with(
+            &router,None,"plan","ORIGINAL PROMPT",&AtomicBool::new(false),
+            Instant::now()+Duration::from_secs(30),None,
+            |model,prompt,_deadline|{
+                prompts.lock().unwrap().push(prompt.to_owned());
+                Ok(provider::Generation{
+                    model:model.into(),
+                    response:if calls.fetch_add(1,Ordering::SeqCst)==0{"not json".into()}else{r#"{"summary":"ok","tasks":[{"id":"a","title":"a","files":["a.js"],"dependencies":[]}]}"#.into()},
+                    truncated:false,
+                    metrics:provider::InferenceMetrics{duration_ms:10,token_count:1,tokens_per_second:10.0,termination_reason:"stop".into()},
+                    prior:Vec::new(),
+                })
+            },
+        ).unwrap();
+        assert_eq!(generation.model,"small:3b");
+        assert_eq!(generation.prior[0].outcome,"invalid:PLAN_RESPONSE_REJECTED");
+        let prompts=prompts.lock().unwrap();
+        assert_eq!(prompts[0],"ORIGINAL PROMPT");
+        assert!(prompts[1].contains("PLAN CORRECTION"));
+        assert!(prompts[1].contains("PLAN_RESPONSE_REJECTED"));
+        assert!(!prompts[1].contains("not json"));
+    }
+
+    #[test]
+    fn correction_prompt_stays_within_provider_budget_on_utf8_boundaries() {
+        let prompt="é".repeat(4_000);
+        let corrected=super::correction_prompt(&prompt,"plan","invalid:PLAN_RESPONSE_REJECTED");
+        assert!(corrected.len()<=6*1024);
+        assert!(corrected.is_char_boundary(corrected.len()));
+        assert!(corrected.contains("PLAN_RESPONSE_REJECTED"));
+        assert!(corrected.contains("PLAN CORRECTION"));
     }
 
     #[test]
@@ -7369,7 +8112,15 @@ mod tests {
                 diff: Some(candidate.diff.clone()),
                 evidence: Some(super::CompletionEvidence {
                     baseline: verified_result(false).evidence,
-                    candidate: verified_result(true).evidence,
+                    candidate: workspace::TestEvidence {
+                        tests: 2,
+                        passed: 1,
+                        failed: 0,
+                        skipped: 1,
+                        todo: 0,
+                        cancelled: 0,
+                        exit_code: 0,
+                    },
                     baseline_isolation: verified_result(false).isolation,
                     candidate_isolation: verified_result(true).isolation,
                     tests_immutable: true,
@@ -7487,7 +8238,7 @@ mod tests {
             &AtomicBool::new(false),
             Instant::now() + Duration::from_secs(30),
             None,
-            |model, _| {
+            |model, _prompt, _| {
                 if calls.fetch_add(1, Ordering::SeqCst) == 0 {
                     return Err("TIMEOUT");
                 }
@@ -7769,7 +8520,7 @@ mod tests {
         assert_eq!(inspection.test.profile, profile::VerificationProfile::Tauri);
         assert_eq!(inspection.test.commands.len(), 5);
 
-        let controller = DevelopmentController::new(evidence_root);
+        let controller = DevelopmentController::new(evidence_root.clone());
         let prepared = controller
             .prepare(source.to_string_lossy().into_owned())
             .unwrap();
@@ -7831,10 +8582,30 @@ mod tests {
         let generated = fs::read_to_string(workspace.join("src/development.ts")).unwrap();
         assert!(generated.contains("verificationPlatformNotice"));
         assert!(workspace::verify_source_manifest(&source, &original_manifest).unwrap());
+        let run_id = view.run_id.clone().unwrap();
+        let approved = controller.approve(&run_id).unwrap();
+        assert!(approved.approved && approved.approval_sha256.is_some());
+        drop(controller);
+        let restarted = DevelopmentController::new(evidence_root.clone());
+        let restored = restarted.status();
+        assert_eq!(restored.status, "COMPLETED");
+        assert!(restored.approved && restored.approval_sha256.is_some());
+        let export = evidence_root.join("approved-export");
+        let exported = restarted
+            .export(&run_id, export.to_string_lossy().into_owned())
+            .unwrap();
+        assert_eq!(
+            exported.export_path.as_deref(),
+            Some(export.to_string_lossy().as_ref())
+        );
+        assert!(fs::read_to_string(export.join("src/development.ts"))
+            .unwrap()
+            .contains("verificationPlatformNotice"));
         println!(
-            "phase4-selfdev completed run={} workspace={}",
-            view.run_id.as_deref().unwrap_or("unknown"),
-            workspace.display()
+            "phase4-selfdev completed, approved, restored, and exported run={} workspace={} export={}",
+            run_id,
+            workspace.display(),
+            export.display()
         );
     }
 
@@ -8502,6 +9273,56 @@ mod tests {
     }
 
     #[test]
+    fn early_planning_failure_persists_sanitized_inference_diagnostics() {
+        let t=Temp::new();
+        let source=t.path().join("source");
+        node_fixture(&source,42);
+        let runs=t.path().join("runs");
+        let controller=DevelopmentController::new(runs.clone());
+        let prepared=controller.prepare(source.to_string_lossy().into_owned()).unwrap();
+        let request=StartRequest{
+            api_version:1,
+            authorization_token:prepared.authorization_token,
+            objective:"repair answer".into(),
+            model:"small:3b".into(),
+            fallback_models:Vec::new(),
+            allow_model_escalation:false,
+            project_budget_seconds:None,
+            recovery_run_id:None,
+        };
+        let started=controller.start_routed_with(
+            request,
+            std::collections::BTreeSet::from(["small:3b".to_string()]),
+            Arc::new(|model,kind,_,_|{
+                assert_eq!(kind,"plan");
+                Ok(provider::Generation{
+                    model:model.into(),
+                    response:"SECRET RAW RESPONSE".into(),
+                    truncated:false,
+                    metrics:provider::InferenceMetrics{duration_ms:5,token_count:2,tokens_per_second:20.0,termination_reason:"stop".into()},
+                    prior:Vec::new(),
+                })
+            }),
+        ).unwrap();
+        let run_id=started.run_id.unwrap();
+        let deadline=Instant::now()+Duration::from_secs(5);
+        loop{
+            if controller.status().status=="FAILED"{break}
+            assert!(Instant::now()<deadline);
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let bytes=fs::read(runs.join(run_id).join("terminal-state.json")).unwrap();
+        let text=String::from_utf8(bytes.clone()).unwrap();
+        assert!(!text.contains("SECRET RAW RESPONSE"));
+        let terminal:serde_json::Value=serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(terminal["error"],"MODEL_RECOVERY_EXHAUSTED");
+        assert_eq!(terminal["selected_model"],"small:3b");
+        assert_eq!(terminal["current_role"],"Architect");
+        assert_eq!(terminal["inference"].as_array().unwrap().len(),2);
+        assert_eq!(terminal["inference"][0]["outcome"],"invalid:PLAN_RESPONSE_REJECTED");
+    }
+
+    #[test]
     fn authorized_failed_run_continuation_uses_validated_checkpoints_without_replaying_planning() {
         let t = Temp::new();
         let source = t.path().join("source");
@@ -8947,7 +9768,9 @@ mod tests {
             .unwrap();
         let store = autonomous::DurableStore::create(&root.join("project-state"), project).unwrap();
         let baseline = verified_result(false);
-        let verified = verified_result(true);
+        let mut verified = verified_result(true);
+        verified.evidence.tests = 2;
+        verified.evidence.skipped = 1;
         let verification = super::CompletionEvidence {
             baseline: baseline.evidence,
             candidate: verified.evidence,
