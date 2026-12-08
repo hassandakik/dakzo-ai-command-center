@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "status": "UNSIGNED_INDEPENDENT_REVIEW_HANDOFF",
+  "authorizes_execution": false,
+  "bootstrap_commit": "0fcb892a1c2dbebf2cdc61db3823f12bb44b2428",
+  "confidentiality": "Local owner-controlled review package; not uploaded to GitHub or sent to a reviewer. Contains accepted owner/design records but no hardware inventory, private keys, installer or runtime logs.",
+  "integrity": "SHA-256 of exact archive entry bytes. PACKAGE-MANIFEST.json excludes itself; external outer archive digest is recorded separately.",
+  "entries": [
+    {
+      "path": "START_HERE.md",
+      "bytes": 5374,
+      "sha256": "3b9fe2fcd649ac25ee3948d7a165fc41d8b3a517d277a26e291ffada34b9cf39"
+    },
+    {
+      "path": "WITNESS-OPTIONS.md",
+      "bytes": 7681,
+      "sha256": "1a4f7f924768f11eb2d32d79d6012b4bc36d1a05df4c66b36804779383de4155"
+    },
+    {
+      "path": "RUNTIME-RECORD.md",
+      "bytes": 4003,
+      "sha256": "dec5ea37da7f01f7bd64e62c19e66f8ed0c7f196e99145ec36fb8a54990e6c8d"
+    },
+    {
+      "path": "bootstrap-artifacts-0fcb892.zip",
+      "bytes": 35800,
+      "sha256": "efef6d052b0ceac7e86aa445216a052c9e9d8fb269e59fbac1ad3be125684c6e"
+    },
+    {
+      "path": "DAKZO-Phase12-Accepted-Design-Baseline-C9.zip",
+      "bytes": 20856554,
+      "sha256": "7a0b32dd9786e302d94dbaf426b6fdf0af27a2eaae3c6edfc28d5961f8749531"
+    },
+    {
+      "path": "DAKZO-F00-ReadOnly-Method-Review.zip",
+      "bytes": 14579,
+      "sha256": "c72e45db044b6e1149f2e390c49cff1e9d064c6cada3126b19ff9683230bb9f4"
+    }
+  ]
+}
