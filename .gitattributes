@@ -1,0 +1,7 @@
+# Byte-stable offline bootstrap review artifacts; no global checkout policy change.
+/qualification/g02/*.mjs text eol=lf
+/qualification/g02/*.json text eol=lf
+/qualification/g02/README.md text eol=lf
+/docs/G02-EXACT-ACTIONS.md text eol=lf
+/docs/G02-BOOTSTRAP-CHECKPOINT.md text eol=lf
+/.gitattributes text eol=lf
