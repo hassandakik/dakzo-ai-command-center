@@ -1,5 +1,10 @@
 # Batch 1 development checkpoint — 2026-12-08
 
+Historical checkpoint through `e2e3d4a`. The current continuation results,
+resolved controller failures, complete roadmap crosswalk and exact G02 blockers
+are in [BATCH1-CONTINUATION.md](BATCH1-CONTINUATION.md). Historical failed runs
+below remain evidence, not the current regression status.
+
 This is bounded maintenance of existing v0.2.0 functionality under the owner's
 Batch 1 directive. It is not formal acceptance of original Phases 13–15.
 Major implementation remains gated by G02. No gate evidence is synthesized.
@@ -40,12 +45,12 @@ that record. The current directive supplies implementation authority but
 expressly preserves mandatory prerequisites; it is not a G02 waiver. No later
 G02 acceptance record was found in the identified project materials.
 
-The located original roadmap uses 00–23: original 13 is Recovery hardening,
-14 is Memory and context, 15 is Research/docs/personal assistant. The current
-directive's Security/Containment/Providers labels are treated as workstreams,
-not a silent replacement of original phases. Its asserted 25-phase numbering
-and Phase 24 final qualification were not verified in the located original
-roadmap. Original obligations and early gates remain in force. The C9 record
+The original roadmap uses 00–23: original 13 is Recovery hardening,
+14 is Memory and context, 15 is Research/docs/personal assistant. Continuation
+inspection located the Phase 12 reconciled roadmap assigning completion work
+to 12–25 without changing original requirement IDs, assertions or gate timing.
+See the complete 235-row crosswalk and continuation report. The earlier
+numbering-ambiguity blocker is resolved; original obligations remain. The C9 record
 reserves Claude for the final comprehensive product audit; no such audit is
 claimed here.
 
@@ -186,7 +191,7 @@ the directive's security/provider/recovery dependencies and the original roadmap
 Rows marked partial or unverified are not original acceptance passes. Remaining
 mandatory Batch 1/gate work is not silently deferred to Phase 24.
 
-## Final verification ledger
+## Historical verification ledger at e2e3d4a
 
 | Check | Executed | Passed | Failed | Ignored / not executed |
 | --- | ---: | ---: | ---: | ---: |
@@ -272,18 +277,14 @@ screen is not a comprehensive secret-scanning certification.
 
 ## Remaining blockers and continuation
 
-- **Original gates and scope:** C9 accepts design but leaves G02 pending; the
-  located original roadmap disagrees with the directive's numbering. Inspected
-  both original archives, C9 acceptance and historical qualification/audit
-  references without finding later clearance. Obtain protected G02 evidence and
-  an authoritative numbering/amendment decision before major implementation or
-  Batch 2 acceptance. Maintenance changes do not satisfy that gate.
-- **Controller timing verification:** the latest complete regression has two
-  polling-deadline failures; isolated diagnostics narrow one to late review.
-  Historical fixture drift was corrected independently. Next engineering step:
-  instrument checkpoint/review latency and worker completion, reproduce with
-  unchanged assertions, and establish a clean full run. Do not infer completed
-  cleanup or performance qualification from focused passes.
+- **Original gates and scope:** C9 accepts design but leaves G02 pending.
+  Continuation inspection resolved the numbering distinction using the Phase 12
+  reconciled completion roadmap. Protected G02 evidence remains required before
+  major implementation or Batch 2 acceptance; maintenance does not satisfy it.
+- **Controller timing verification (resolved in continuation):** the two failures
+  recorded above were corrected through native Git resolution with unchanged
+  deadlines and assertions. See BATCH1-CONTINUATION.md for fresh full regression
+  results. Those passes do not establish production cleanup/performance qualification.
 - **Linux/BSD dependency:** glib 0.18.5 remains affected. Exact cached manifests
   establish GTK 0.18 constraints; Linux tree verification was blocked by missing
   offline atk 0.18.2. A compatible upstream correction and authorized Linux
