@@ -1,0 +1,176 @@
+{
+  "schema": 1,
+  "date": "2026-12-08",
+  "reference": "qualification/accepted/review-references.json",
+  "authorizes_execution": false,
+  "scope": "Identity checks against accepted references, not new qualification or authentication of current protected gate records.",
+  "hash_comparisons": {
+    "matched": 18,
+    "mismatched": 0
+  },
+  "file_checks": [
+    {
+      "kind": "review",
+      "name": "DAKZO-Phase10F-v2-offline-review.json",
+      "expected": "55547cba47ac135ad84add7db2d42bb54cd1d11f54c6d475963f272db50306c2",
+      "actual": "55547cba47ac135ad84add7db2d42bb54cd1d11f54c6d475963f272db50306c2",
+      "matches": true
+    },
+    {
+      "kind": "archive",
+      "name": "DAKZO-Phase11B-evidence-1264cb6b32c54e919a95c91128be15a9.zip",
+      "expected": "c9878041661ecd9d1e54dc6685c3f26aaffd50bc2f4e891735e7c8fcad701df0",
+      "actual": "c9878041661ecd9d1e54dc6685c3f26aaffd50bc2f4e891735e7c8fcad701df0",
+      "matches": true
+    },
+    {
+      "kind": "review",
+      "name": "DAKZO-Phase11C-v1-offline-review.json",
+      "expected": "04d9cd21408afd1b592c360181ecf7d97e8822fffa118be43a63e24a031b9e82",
+      "actual": "04d9cd21408afd1b592c360181ecf7d97e8822fffa118be43a63e24a031b9e82",
+      "matches": true
+    },
+    {
+      "kind": "archive",
+      "name": "DAKZO-Phase11C-evidence-a3ce350d57be4ddd8bb7a25ce371652f.zip",
+      "expected": "dafe42094940e20d662a7146b5bba5cfdc933f222ad007d98e703699caa8811d",
+      "actual": "dafe42094940e20d662a7146b5bba5cfdc933f222ad007d98e703699caa8811d",
+      "matches": true
+    },
+    {
+      "kind": "review",
+      "name": "DAKZO-Phase11D-v1-offline-review.json",
+      "expected": "2705594da696d1ca78a3a42a93bdee91774401de4e24d031bfb282e74911674e",
+      "actual": "2705594da696d1ca78a3a42a93bdee91774401de4e24d031bfb282e74911674e",
+      "matches": true
+    },
+    {
+      "kind": "archive",
+      "name": "DAKZO-Phase11D-evidence-5eecc3e866ae49e3b45345f225a966b5.zip",
+      "expected": "f69d81fdd874a10bc4625f0984c322e0640608643b82b918f922012426cf6983",
+      "actual": "f69d81fdd874a10bc4625f0984c322e0640608643b82b918f922012426cf6983",
+      "matches": true
+    },
+    {
+      "kind": "archive",
+      "name": "DAKZO-Phase11E-evidence-34144a07763a4709b318e37cf9d73caa.zip",
+      "expected": "6099f8c0b51dccc996189df518d8b2612f96dc5ea119b111f40da6c71c5290bd",
+      "actual": "6099f8c0b51dccc996189df518d8b2612f96dc5ea119b111f40da6c71c5290bd",
+      "matches": true
+    },
+    {
+      "kind": "review",
+      "name": "DAKZO-Phase11F-v3-offline-review.json",
+      "expected": "448807265530cfc1efd2d8651b35c48ce023cbed48e8c992730071df21b0e0b7",
+      "actual": "448807265530cfc1efd2d8651b35c48ce023cbed48e8c992730071df21b0e0b7",
+      "matches": true
+    },
+    {
+      "kind": "archive",
+      "name": "DAKZO-Phase11F-evidence-bee5645c96c34995b3e9a05b464248d4.zip",
+      "expected": "dc21c43023828d358fb4d95f3f175ea5998f2c5f8b513a4055362593509f53da",
+      "actual": "dc21c43023828d358fb4d95f3f175ea5998f2c5f8b513a4055362593509f53da",
+      "matches": true
+    },
+    {
+      "kind": "archive",
+      "name": "DAKZO-Phase11A-recovery-evidence-0c78c5820d8b49f8831ba89d31f491e0.zip",
+      "expected": "1835fec05ec798dd25a4b1155937c9c523d281656ecfda0a87c6f9e12a217dc3",
+      "actual": "1835fec05ec798dd25a4b1155937c9c523d281656ecfda0a87c6f9e12a217dc3",
+      "matches": true
+    }
+  ],
+  "archive_entry_checks": [
+    {
+      "archive": "DAKZO-Phase11B-evidence-1264cb6b32c54e919a95c91128be15a9 (2).zip",
+      "entry": "execution\\phase11b-report.json",
+      "reference": "qualification_report_sha256",
+      "sha256": "bf8c1a029c56ee8d2a811263df31a701522b53eb62ca72c84e4a6f637bcaa08a",
+      "matches": true
+    },
+    {
+      "archive": "DAKZO-Phase11C-evidence-a3ce350d57be4ddd8bb7a25ce371652f (2).zip",
+      "entry": "candidate-manifest.json",
+      "reference": "candidate_manifest_sha256",
+      "sha256": "18959c7b7005c0128e60059d0afcf23500c40254e0255a285dfb302b3f1aaca5",
+      "matches": true
+    },
+    {
+      "archive": "DAKZO-Phase11C-evidence-a3ce350d57be4ddd8bb7a25ce371652f (2).zip",
+      "entry": "phase11c-report.json",
+      "reference": "qualification_report_sha256",
+      "sha256": "4c15568e3a1e294356e0d9c5de0f1b578a1ecb399ed98ad96346783b6fc0b530",
+      "matches": true
+    },
+    {
+      "archive": "DAKZO-Phase11D-evidence-5eecc3e866ae49e3b45345f225a966b5.zip",
+      "entry": "candidate-manifest.json",
+      "reference": "candidate_manifest_sha256",
+      "sha256": "5e1d50ec7648f7d233f84094c8b4e7a86a30a612810b673d20e23599b118abb2",
+      "matches": true
+    },
+    {
+      "archive": "DAKZO-Phase11D-evidence-5eecc3e866ae49e3b45345f225a966b5.zip",
+      "entry": "phase11d-report.json",
+      "reference": "qualification_report_sha256",
+      "sha256": "516e981ec8aaf53a3345474d1e09d8171d4a8747018f6fb038ad418a985768c2",
+      "matches": true
+    },
+    {
+      "archive": "DAKZO-Phase11E-evidence-34144a07763a4709b318e37cf9d73caa.zip",
+      "entry": "candidate-manifest.json",
+      "reference": "candidate_manifest_sha256",
+      "sha256": "7951286024609cdbecbb752f67dce573ca69096c81f063ec0a9d146fb863ee6f",
+      "matches": true
+    },
+    {
+      "archive": "DAKZO-Phase11E-evidence-34144a07763a4709b318e37cf9d73caa.zip",
+      "entry": "phase11e-report.json",
+      "reference": "report_sha256",
+      "sha256": "05a26f6ae3f119e6e9a73eab21b7eca37cc78d2fe449ccbd7003535048167a6f",
+      "matches": true
+    },
+    {
+      "archive": "DAKZO-Phase11A-recovery-evidence-0c78c5820d8b49f8831ba89d31f491e0.zip",
+      "entry": "phase11a-recovery-report.json",
+      "reference": "report_sha256",
+      "sha256": "c946c1f49e5caa8865348bc725ae90ed25a39f542f5f2c84fadd45b5b6885c1b",
+      "matches": true
+    }
+  ],
+  "not_verified": [
+    "11B and 11E original review JSON not located as loose project-root files; accepted references retained, not newly authenticated.",
+    "11F internal report/manifest were not matched by the bounded archive-entry scan; archive and loose review hashes matched.",
+    "10F recovered archive not checked by this scan.",
+    "No current signed G01/F00/G02 decision, identity enrollment, revocation/freshness or protected witness admission verified."
+  ],
+  "runtime_observations": {
+    "rootless": true,
+    "cgroup_version": "v2",
+    "cgroup_manager": "systemd",
+    "cgroup_controllers": [
+      "cpu",
+      "memory",
+      "pids"
+    ],
+    "oci_runtime": "crun 1.14.1",
+    "dakzo_containers_listed": 0,
+    "container_launched": false,
+    "images": [
+      {
+        "reference": "localhost/dakzo/tauri-build:1",
+        "id": "d826947ba5249d7b6edd1d4342ef33991812619c3268a3cf7fec501f30c82e92"
+      },
+      {
+        "reference": "localhost/dakzo/rust-build:1",
+        "id": "9e16b5e5770e22a206b417861ade487f7f7e1650daaf162acf3d5d43ee132fbb"
+      },
+      {
+        "reference": "localhost/dakzo/typescript-vite-build:1",
+        "id": "ad948fa043f98e72a0de019ba2f3200ea204457aa6078df01d4751f33f5bc169"
+      }
+    ],
+    "image_platform": "linux/amd64",
+    "limits": "Availability only; no enforced-limit, escape, network, cleanup, image provenance or complete offline-cache qualification."
+  }
+}
