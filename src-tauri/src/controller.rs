@@ -5,18 +5,65 @@ use super::{init,list,submit,Task,supervisor,integration,dashboard,model_lab,rep
 use rusqlite::Connection;
 use crate::security11a::{self, Action as SecAction, Call as SecCall, Family as SecFamily, Scope as SecScope, Gate as SecGate, Outcome as SecOutcome};
 use serde::{Deserialize,Serialize};
-use std::{io::{self,Read,Write},path::Path,process::{Child,ChildStdin,ChildStdout,Command,Stdio},sync::mpsc,thread,time::{Duration,Instant}};
+use std::{io::{self,Read,Write},path::Path,process::{Child,ChildStdin,ChildStdout,Stdio},sync::mpsc,thread,time::{Duration,Instant}};
 
 const MAX_FRAME:usize=128*1024;
 const DEADLINE:Duration=Duration::from_secs(15);
 const PROTOCOL:u32=9;
+const fn release_app_data_dir()->&'static str{"com.dakzo.autonomous"}
+pub(crate) const APP_DATA_DIR:&str=if cfg!(debug_assertions){"dakzo-development-data-v1"}else{release_app_data_dir()};
 #[derive(Debug,Serialize,Deserialize)]
 #[serde(tag="op",rename_all="snake_case",deny_unknown_fields)]
 // Zero-argument operations use empty struct variants for strict field validation.
 pub(crate) enum Request { DashboardSnapshot{}, List{}, Submit{key:String}, Status{}, Stop{}, IntegrationHistory{}, DashboardStatus{}, DashboardStart{run_id:String,generation:i64}, ModelStatus{}, ModelStart{run_id:String,generation:i64}, RepositoryStatus{}, RepositoryLiveStatus{}, RepositoryLiveStart{run_id:String,generation:i64}, RealSourceStatus{}, PatchStatus{}, PatchAction{run_id:String,approval_sha256:String,generation:i64,action:patch_dashboard::Action} }
 #[derive(Debug,Serialize,Deserialize)]
 #[serde(tag="result",rename_all="snake_case",deny_unknown_fields)]
-pub(crate) enum Reply { Snapshot{snapshot:Snapshot}, Ready{}, Tasks{tasks:Vec<Task>}, Submitted{id:String}, Supervisor{status:supervisor::Status}, IntegrationHistory{runs:Vec<integration::LabResult>}, Dashboard{view:Option<dashboard::View>}, Model{view:Option<model_lab::View>}, Repository{view:Option<repository_review::View>}, RepositoryLive{view:Option<repository_live::View>}, RealSource{view:Option<real_source_review::View>}, Patch{view:Option<patch_dashboard::View>}, Rejected{} }
+pub(crate) enum Reply { Snapshot{snapshot:Snapshot}, Ready{}, StartupFailed{code:StartupFailure}, Tasks{tasks:Vec<Task>}, Submitted{id:String}, Supervisor{status:supervisor::Status}, IntegrationHistory{runs:Vec<integration::LabResult>}, Dashboard{view:Option<dashboard::View>}, Model{view:Option<model_lab::View>}, Repository{view:Option<repository_review::View>}, RepositoryLive{view:Option<repository_live::View>}, RealSource{view:Option<real_source_review::View>}, Patch{view:Option<patch_dashboard::View>}, Rejected{} }
+
+#[derive(Clone,Copy,Debug,Serialize,Deserialize,PartialEq,Eq)]
+#[serde(rename_all="snake_case")]
+pub(crate) enum StartupFailure {
+    DataDirectoryUnavailable,
+    DataPathRejected,
+    EnvironmentRejected,
+    ProcessLaunchFailed,
+    PipeSetupFailed,
+    HandshakeFailed,
+    HandshakeTimeout,
+    ControllerBusy,
+    DatabaseOpenFailed,
+    DatabaseInitializationFailed,
+    RecoveryValidationFailed,
+    StartupConfigurationRejected,
+    ReviewInitializationFailed,
+    DashboardInitializationFailed,
+    ModelInitializationFailed,
+}
+impl StartupFailure {
+    pub(crate) fn message(self)->&'static str { match self {
+        Self::DataDirectoryUnavailable=>"The isolated application data directory is unavailable.",
+        Self::DataPathRejected=>"The controller rejected the application data location.",
+        Self::EnvironmentRejected=>"The controller launch environment was rejected by the security policy.",
+        Self::ProcessLaunchFailed=>"The controller process could not be launched.",
+        Self::PipeSetupFailed=>"Private controller communication could not be established.",
+        Self::HandshakeFailed=>"The controller startup handshake was rejected or interrupted.",
+        Self::HandshakeTimeout=>"The controller did not complete its startup handshake in time.",
+        Self::ControllerBusy=>"Another controller holds the application data guard.",
+        Self::DatabaseOpenFailed=>"The isolated controller database could not be opened.",
+        Self::DatabaseInitializationFailed=>"The isolated controller database did not pass initialization validation.",
+        Self::RecoveryValidationFailed=>"Controller recovery validation failed; execution remains locked.",
+        Self::StartupConfigurationRejected=>"The controller startup configuration was rejected.",
+        Self::ReviewInitializationFailed=>"A read-only review component could not be initialized.",
+        Self::DashboardInitializationFailed=>"A dashboard component could not be initialized.",
+        Self::ModelInitializationFailed=>"A local model component could not be initialized.",
+    }}
+}
+#[derive(Clone,Debug,Serialize)]
+pub(crate) struct StartupStatus { pub available:bool, pub code:Option<StartupFailure>, pub message:&'static str }
+impl StartupStatus {
+    pub(crate) fn ready()->Self {Self{available:true,code:None,message:"Controller startup completed."}}
+    pub(crate) fn failed(code:StartupFailure)->Self {Self{available:false,code:Some(code),message:code.message()}}
+}
 
 // One current read-only projection; no cached grant, no effect payload.
 #[derive(Debug,Serialize,Deserialize)]
@@ -104,20 +151,27 @@ pub(crate) fn serve(path:&Path)->io::Result<()>{
     // No database access before protocol negotiation. This is session binding,
     // not proof of the caller's Windows identity.
     let session=Session::from_hello(read_frame(&mut input)?)?;
-    validate_path(path)?;
-    let _guard=supervisor::acquire(&path.with_extension("controller-lock.sqlite")).map_err(|_|failed())?;
-    let mut db=Connection::open(path).map_err(|_|failed())?;
-    init(&mut db).map_err(|_|failed())?;
-    supervisor::recover_startup(&mut db).map_err(|_|failed())?;
+    macro_rules! startup {
+        ($value:expr,$code:expr) => { match $value {Ok(v)=>v,Err(_)=>{
+            let _=write_frame(&mut output,&session.frame(0,Reply::StartupFailed{code:$code}));return Err(failed())
+        }}};
+    }
+    startup!(validate_path(path),StartupFailure::DataPathRejected);
+    let _guard=startup!(supervisor::acquire(&path.with_extension("controller-lock.sqlite")),StartupFailure::ControllerBusy);
+    let mut db=startup!(Connection::open(path),StartupFailure::DatabaseOpenFailed);
+    startup!(init(&mut db),StartupFailure::DatabaseInitializationFailed);
+    startup!(supervisor::recover_startup(&mut db),StartupFailure::RecoveryValidationFailed);
     // Never activate two independently authorized labs in one session.
     let activations=["DAKZO_DASHBOARD_RUN","DAKZO_MODEL_RUN","DAKZO_REPO_LAB_RUN","DAKZO_REPO_LIVE_RUN","DAKZO_REAL_REVIEW_RUN","DAKZO_PATCH_UI_RUN"];
-    if activations.iter().filter(|k|std::env::var_os(**k).is_some()).count()>1{return Err(invalid())}
-    let real_source=real_source_review::open(path)?;
-    let mut patch=patch_dashboard::Lab::open(path).map_err(|_|failed())?;
-    let repository=repository_review::open(path)?;
-    let mut live=repository_live::Lab::open(path).map_err(|_|failed())?;
-    let mut lab=dashboard::Dashboard::open(path).map_err(|_|failed())?;
-    let mut model=model_lab::Lab::open(path).map_err(|_|failed())?;
+    if activations.iter().filter(|k|std::env::var_os(**k).is_some()).count()>1{
+        let _=write_frame(&mut output,&session.frame(0,Reply::StartupFailed{code:StartupFailure::StartupConfigurationRejected}));return Err(failed())
+    }
+    let real_source=startup!(real_source_review::open(path),StartupFailure::ReviewInitializationFailed);
+    let mut patch=startup!(patch_dashboard::Lab::open(path),StartupFailure::DashboardInitializationFailed);
+    let repository=startup!(repository_review::open(path),StartupFailure::ReviewInitializationFailed);
+    let mut live=startup!(repository_live::Lab::open(path),StartupFailure::DashboardInitializationFailed);
+    let mut lab=startup!(dashboard::Dashboard::open(path),StartupFailure::DashboardInitializationFailed);
+    let mut model=startup!(model_lab::Lab::open(path),StartupFailure::ModelInitializationFailed);
     // A dedicated frame reader lets the controller poll the native host even
     // while the UI is idle. The controller remains the sole journal writer.
     drop(input);
@@ -138,15 +192,19 @@ pub(crate) fn serve(path:&Path)->io::Result<()>{
     result
 }
 
-// The preview supports only its fixed app-local database on Windows.
+// Release supports only its fixed app-local database. Debug builds use a
+// fixed directory beside the debug executable so installed data is untouched.
 // Environment and path checks do not establish a same-user security boundary.
 fn validate_path(path:&Path)->io::Result<()>{
     if !path.is_absolute()||path.file_name().and_then(|n|n.to_str())!=Some("synthetic-preview.sqlite"){return Err(invalid())}
     #[cfg(windows)] {
         use std::os::windows::fs::MetadataExt;
-        let base=std::path::PathBuf::from(std::env::var_os("LOCALAPPDATA").ok_or_else(invalid)?);
-        if !base.is_absolute(){return Err(invalid())}
-        let expected=base.join("com.dakzo.foundationpreview");
+        let expected=if cfg!(debug_assertions){
+            std::env::current_exe()?.parent().ok_or_else(invalid)?.join(APP_DATA_DIR)
+        }else{
+            let base=std::path::PathBuf::from(std::env::var_os("LOCALAPPDATA").ok_or_else(invalid)?);
+            if !base.is_absolute(){return Err(invalid())}base.join(APP_DATA_DIR)
+        };
         let parent=path.parent().ok_or_else(invalid)?;
         let meta=std::fs::symlink_metadata(parent)?;
         if !meta.is_dir()||meta.file_attributes()&0x400!=0||parent.canonicalize()?!=expected.canonicalize()?{return Err(invalid())}
@@ -383,7 +441,7 @@ fn pump(mut input:ChildStdin,mut output:ChildStdout,requests:mpsc::Receiver<Requ
     let hello=write_frame(&mut input,&session.hello()).and_then(|_|{
         let frame:Frame<Reply>=read_frame(&mut output)?;
         session.check(&frame,0)?;
-        if !matches!(&frame.payload,Reply::Ready{}){return Err(invalid())}
+        if !matches!(&frame.payload,Reply::Ready{}|Reply::StartupFailed{..}){return Err(invalid())}
         Ok(frame.payload)
     });
     let good=hello.is_ok();
@@ -402,21 +460,25 @@ fn pump(mut input:ChildStdin,mut output:ChildStdout,requests:mpsc::Receiver<Requ
     }
 }
 impl Client {
-    pub(crate) fn start(path:&Path)->io::Result<Self>{
-        validate_path(path)?;
-        let mut cmd=Command::new(std::env::current_exe()?);
+    pub(crate) fn start(path:&Path)->Result<Self,StartupFailure>{
+        validate_path(path).map_err(|_|StartupFailure::DataPathRejected)?;
+        let mut cmd=crate::background_command(std::env::current_exe().map_err(|_|StartupFailure::ProcessLaunchFailed)?);
         cmd.arg("--synthetic-controller").arg(path).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
-        security11a::restrict_environment(&mut cmd)?;
-        #[cfg(windows)] {use std::os::windows::process::CommandExt;cmd.creation_flags(0x08000000);}
-        let mut child=cmd.spawn()?;
+        security11a::restrict_environment(&mut cmd).map_err(|_|StartupFailure::EnvironmentRejected)?;
+        let mut child=cmd.spawn().map_err(|_|StartupFailure::ProcessLaunchFailed)?;
         let (Some(input),Some(output))=(child.stdin.take(),child.stdout.take()) else {
-            let _=child.kill();let _=child.wait();return Err(failed())
+            let _=child.kill();let _=child.wait();return Err(StartupFailure::PipeSetupFailed)
         };
         let (tx,requests)=mpsc::sync_channel(1);
         let (replies,rx)=mpsc::channel();
         thread::spawn(move||pump(input,output,requests,replies));
         let mut client=Self{child,tx:Some(tx),rx,broken:false};
-        match client.receive(){Ok(Reply::Ready{})=>Ok(client),_=>{client.stop();Err(failed())}}
+        match client.rx.recv_timeout(DEADLINE){
+            Ok(Ok(Reply::Ready{}))=>Ok(client),
+            Ok(Ok(Reply::StartupFailed{code}))=>{client.stop();Err(code)},
+            Err(mpsc::RecvTimeoutError::Timeout)=>{client.stop();Err(StartupFailure::HandshakeTimeout)},
+            _=>{client.stop();Err(StartupFailure::HandshakeFailed)},
+        }
     }
     fn receive(&mut self)->io::Result<Reply>{
         match self.rx.recv_timeout(DEADLINE){Ok(Ok(v))=>Ok(v),_=>{self.stop();Err(failed())}}
@@ -480,6 +542,30 @@ mod tests{
         for bad in ["12345678-1234-4234-0234-123456789abc","12345678-1234-4234-c234-123456789abc","12345678-1234-4234-e234-123456789abc"]{
             assert!(Session::from_hello(Hello{protocol:PROTOCOL,session:bad.into()}).is_err());
         }
+    }
+    #[test]fn startup_failure_frame_is_strict_and_sanitized(){
+        let value=serde_json::json!({"result":"startup_failed","code":"recovery_validation_failed"});
+        let reply:Reply=serde_json::from_value(value.clone()).unwrap();
+        assert!(matches!(reply,Reply::StartupFailed{code:StartupFailure::RecoveryValidationFailed}));
+        assert_eq!(serde_json::to_value(Reply::StartupFailed{code:StartupFailure::RecoveryValidationFailed}).unwrap(),value);
+        let mut extra=value;extra["detail"]=serde_json::json!("C:\\private\\database.sqlite");
+        assert!(serde_json::from_value::<Reply>(extra).is_err());
+        for code in [StartupFailure::DataDirectoryUnavailable,StartupFailure::DataPathRejected,StartupFailure::EnvironmentRejected,
+            StartupFailure::ProcessLaunchFailed,StartupFailure::PipeSetupFailed,StartupFailure::HandshakeFailed,
+            StartupFailure::HandshakeTimeout,StartupFailure::ControllerBusy,StartupFailure::DatabaseOpenFailed,
+            StartupFailure::DatabaseInitializationFailed,StartupFailure::RecoveryValidationFailed,
+            StartupFailure::StartupConfigurationRejected,StartupFailure::ReviewInitializationFailed,
+            StartupFailure::DashboardInitializationFailed,StartupFailure::ModelInitializationFailed]{
+            let message=code.message();assert!(!message.is_empty()&&!message.contains('\\')&&!message.contains(':'));
+        }
+    }
+    #[test]fn debug_data_directory_is_not_the_installed_directory(){
+        if cfg!(debug_assertions){assert_eq!(APP_DATA_DIR,"dakzo-development-data-v1");}
+        assert_ne!("dakzo-development-data-v1","com.dakzo.foundationpreview");
+    }
+    #[test]fn release_data_directory_matches_the_installed_identifier(){
+        assert_eq!(release_app_data_dir(),"com.dakzo.autonomous");
+        assert_ne!(release_app_data_dir(),"com.dakzo.foundationpreview");
     }
     #[test]fn phase11e_sqlite_sidecars_reject_nonfiles(){
         let root=std::env::temp_dir().join(format!("dakzo-11e-sidecars-{}",uuid::Uuid::new_v4()));std::fs::create_dir(&root).unwrap();

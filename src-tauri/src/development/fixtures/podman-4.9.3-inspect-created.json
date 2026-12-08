@@ -1,0 +1,71 @@
+[
+  {
+    "Image": "223d29a9310af711a8ce0f8c735f6388794920047b3e6f61aed2edf8ef0f08cf",
+    "EffectiveCaps": null,
+    "BoundingCaps": null,
+    "State": {
+      "Status": "created",
+      "Running": false
+    },
+    "Config": {
+      "User": "1000:1000",
+      "WorkingDir": "/workspace",
+      "Timeout": 90,
+      "Env": [
+        "CI=1",
+        "NO_COLOR=1",
+        "HOME=/tmp/dakzo",
+        "TMPDIR=/tmp/dakzo",
+        "PATH=/usr/local/bin:/usr/bin:/bin",
+        "HOSTNAME=dakzo-test",
+        "NODE_OPTIONS=--preserve-symlinks --preserve-symlinks-main",
+        "NODE_VERSION=24.23.0",
+        "YARN_VERSION=1.22.22"
+      ]
+    },
+    "HostConfig": {
+      "AutoRemove": true,
+      "Privileged": false,
+      "NetworkMode": "none",
+      "ReadonlyRootfs": true,
+      "Memory": 268435456,
+      "NanoCpus": 1000000000,
+      "CpuQuota": 100000,
+      "CpuPeriod": 100000,
+      "PidsLimit": 64,
+      "CapDrop": [
+        "CAP_CHOWN",
+        "CAP_DAC_OVERRIDE",
+        "CAP_FOWNER",
+        "CAP_FSETID",
+        "CAP_KILL",
+        "CAP_NET_BIND_SERVICE",
+        "CAP_SETFCAP",
+        "CAP_SETGID",
+        "CAP_SETPCAP",
+        "CAP_SETUID",
+        "CAP_SYS_CHROOT"
+      ],
+      "SecurityOpt": ["no-new-privileges"],
+      "Tmpfs": {
+        "/tmp": "rw,noexec,nosuid,nodev,size=64m,mode=1777,rprivate,tmpcopyup"
+      }
+    },
+    "Mounts": [
+      {
+        "Type": "bind",
+        "Source": "/home/dakzo/.local/share/dakzo/executions/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/project",
+        "Destination": "/workspace",
+        "RW": false,
+        "Propagation": "rprivate"
+      },
+      {
+        "Type": "bind",
+        "Source": "/home/dakzo/.local/share/dakzo/executions/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/tools",
+        "Destination": "/dakzo-tools",
+        "RW": false,
+        "Propagation": "rprivate"
+      }
+    ]
+  }
+]

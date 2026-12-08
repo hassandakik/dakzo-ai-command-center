@@ -1373,3 +1373,26 @@ Not enabled / Locked. The visual gate is accepted for the dedicated fresh
 synthetic profile; the original synthetic databases were restored afterward.
 
 
+# Phase 4 consolidated owner verification
+
+From ordinary, non-elevated PowerShell with the application closed:
+
+```powershell
+& .\tests\repository-lab\Run-Phase4Acceptance.ps1
+```
+
+This runs frontend tests/build, the locked Rust regression suite, and the Windows NSIS bundle, then inventories the exact local Podman images without pulling anything. It reports `PHASE4_NON_LIVE_CHECKS_PASSED`, not final acceptance, until live verification succeeds.
+
+After those checks have already been owner-verified, run only the remaining disposable production-controller gate with the existing caches, rootless Podman images, and installed 7B model:
+
+```powershell
+& .\tests\repository-lab\Run-Phase4Acceptance.ps1 -FocusedLiveSelfDevelopment -LocalOnlyConfirmed -Model 'qwen2.5-coder:7b'
+```
+
+Focused mode performs no downloads or image builds, fails closed on exact image identity/digest/platform/profile or containment mismatches, never executes generated code directly on Windows, and prints `PHASE4_FOCUSED_LIVE_SELF_DEVELOPMENT_PASSED` after the real production-controller live test succeeds. The final `PHASE4_ACCEPTANCE_PASSED` label is reserved for a single invocation that also executes the regression, release, startup, and installer gates; using `-SkipInstaller` yields `PHASE4_PARTIAL_CHECKS_PASSED` instead.
+
+For the final single-invocation release gate, run every required check plus live self-development without either shortcut:
+
+```powershell
+& .\tests\repository-lab\Run-Phase4Acceptance.ps1 -LiveSelfDevelopment -LocalOnlyConfirmed -Model 'qwen2.5-coder:7b'
+```

@@ -1,0 +1,135 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {connectionHealth} from '../../src/command-center.ts';
+import {boundedDevelopmentLogs,changeFallbackModel,developmentArtifactControls,developmentControls,developmentErrorMessage,developmentPollError,developmentRunFailureMessage,emergencyStopEnabled,fallbackAuthorizationMessage,selectDevelopmentModel} from '../../src/development.ts';
+
+test('reports connecting before the first controller observation',()=>{
+ const health=connectionHealth({controllerAvailable:false,lastSuccessAt:null,controllerError:false,now:10_000});
+ assert.equal(health.state,'connecting');
+ assert.equal(health.current,false);
+});
+
+test('reports a recent controller observation as connected',()=>{
+ const health=connectionHealth({controllerAvailable:true,lastSuccessAt:8_500,controllerError:false,now:10_000});
+ assert.equal(health.state,'connected');
+ assert.equal(health.current,true);
+ assert.equal(health.ageMs,1_500);
+});
+
+test('marks an old observation stale so command controls fail closed',()=>{
+ const health=connectionHealth({controllerAvailable:true,lastSuccessAt:6_999,controllerError:false,now:10_000,staleAfterMs:3_000});
+ assert.equal(health.state,'stale');
+ assert.equal(health.current,false);
+ assert.equal(health.ageMs,3_001);
+});
+
+test('reports a rejected controller poll as unavailable',()=>{
+ const health=connectionHealth({controllerAvailable:false,lastSuccessAt:9_900,controllerError:true,now:10_000});
+ assert.equal(health.state,'unavailable');
+ assert.equal(health.current,false);
+});
+
+test('does not treat a backwards wall clock adjustment as stale',()=>{
+ const health=connectionHealth({controllerAvailable:true,lastSuccessAt:10_100,controllerError:false,now:10_000});
+ assert.equal(health.state,'connected');
+ assert.equal(health.ageMs,0);
+});
+
+test('development start requires a prepared authorization and meaningful objective',()=>{
+ assert.deepEqual(developmentControls('READY',false,'Implement the feature'),{canStart:false,canCancel:false,canRecover:false,canPause:false,canResume:false});
+ assert.deepEqual(developmentControls('READY',true,'   '),{canStart:false,canCancel:false,canRecover:false,canPause:false,canResume:false});
+ assert.deepEqual(developmentControls('READY',true,'Implement the feature'),{canStart:true,canCancel:false,canRecover:false,canPause:false,canResume:false});
+});
+
+test('active development can only be cancelled',()=>{
+ for(const status of ['COPYING','BASELINE_TEST','PLANNING','IMPLEMENTING','TESTING','DIAGNOSING','REPAIRING','VERIFYING']){
+  assert.deepEqual(developmentControls(status,true,'objective'),{canStart:false,canCancel:true,canRecover:false,canPause:status!=='COPYING',canResume:false});
+ }
+});
+
+test('autonomous work exposes pause and safe resume without enabling a second start',()=>{
+ assert.deepEqual(developmentControls('IMPLEMENTING',true,'objective'),{canStart:false,canCancel:true,canRecover:false,canPause:true,canResume:false});
+ assert.deepEqual(developmentControls('PAUSING',true,'objective'),{canStart:false,canCancel:true,canRecover:false,canPause:false,canResume:false});
+ assert.deepEqual(developmentControls('PAUSED',true,'objective'),{canStart:false,canCancel:true,canRecover:false,canPause:false,canResume:true});
+ assert.deepEqual(developmentControls('INTERRUPTED',true,'objective'),{canStart:false,canCancel:false,canRecover:true,canPause:false,canResume:false});
+});
+
+test('failed and cancelled development runs recover into a fresh run',()=>{
+ assert.deepEqual(developmentControls('FAILED',true,'objective'),{canStart:false,canCancel:false,canRecover:true,canPause:false,canResume:false});
+ assert.deepEqual(developmentControls('CANCELLED',true,'objective'),{canStart:false,canCancel:false,canRecover:true,canPause:false,canResume:false});
+ assert.deepEqual(developmentControls('COMPLETED',true,'objective'),{canStart:false,canCancel:false,canRecover:false,canPause:false,canResume:false});
+});
+
+test('development logs retain only the newest bounded entries',()=>{
+ assert.deepEqual(boundedDevelopmentLogs(['one','two','three','four'],3),['two','three','four']);
+ assert.deepEqual(boundedDevelopmentLogs(['one'],0),[]);
+});
+
+test('successful status polling preserves action errors but clears a recovered poll error',()=>{
+ const unavailable=developmentPollError('',false);
+ assert.match(unavailable,/status is unavailable/i);
+ assert.equal(developmentPollError('Project preparation was rejected.',true),'Project preparation was rejected.');
+ assert.equal(developmentPollError(unavailable,true),'');
+});
+
+test('model selection retains an installed choice and otherwise uses the first installed model',()=>{
+ const models=[{name:'deepseek-coder:6.7b',size:1,modified_at:'now'},{name:'qwen2.5-coder:7b',size:2,modified_at:'now'}];
+ assert.equal(selectDevelopmentModel(models,'qwen2.5-coder:7b'),'qwen2.5-coder:7b');
+ assert.equal(selectDevelopmentModel(models,'removed:latest'),'deepseek-coder:6.7b');
+ assert.equal(selectDevelopmentModel([], 'qwen2.5-coder:7b'),'');
+});
+
+test('development errors explain unavailable models and expose sanitized checkpoint diagnostics',()=>{
+ assert.match(developmentErrorMessage({code:'MODEL_UNAVAILABLE'}),/not installed/i);
+ assert.match(developmentErrorMessage({code:'LOCAL_SERVER_UNAVAILABLE'}),/Ollama/i);
+ assert.match(developmentErrorMessage({code:'MODEL_LIST_REJECTED'}),/model list/i);
+ assert.match(developmentErrorMessage({code:'PROJECT_BUDGET_REJECTED'}),/60 minutes/i);
+ assert.equal(developmentErrorMessage({code:'GIT_CHECKPOINT_ANCESTRY_FAILED',diagnostic:'Git diagnostic: command=git merge-base; exit=1; stderr='}),'Git diagnostic: command=git merge-base; exit=1; stderr=');
+ assert.match(developmentErrorMessage(new Error('unknown')),/rejected/i);
+});
+
+test('verified artifacts require explicit approval before export',()=>{
+ assert.deepEqual(developmentArtifactControls('COMPLETED',false,''),{canApprove:true,canExport:false});
+ assert.deepEqual(developmentArtifactControls('COMPLETED',true,''),{canApprove:false,canExport:false});
+ assert.deepEqual(developmentArtifactControls('COMPLETED',true,'C:\\exports\\dakzo'),{canApprove:false,canExport:true});
+ assert.deepEqual(developmentArtifactControls('FAILED',true,'C:\\exports\\dakzo'),{canApprove:false,canExport:false});
+});
+
+test('development errors identify missing verified build prerequisites and approval gates',()=>{
+ assert.match(developmentErrorMessage({code:'VERIFICATION_PROFILE_NOT_QUALIFIED',diagnostic:'Planned image: localhost/dakzo/rust-build:1'}),/rust-build:1/i);
+ assert.match(developmentErrorMessage({code:'EXPORT_NOT_APPROVED'}),/approve/i);
+ assert.match(developmentErrorMessage({code:'EXPORT_DESTINATION_EXISTS'}),/already exists/i);
+});
+
+test('emergency stop remains available for active AI development without the legacy controller',()=>{
+ assert.equal(emergencyStopEnabled(false,'PLANNING'),true);
+ assert.equal(emergencyStopEnabled(false,'CANCELLING'),true);
+ assert.equal(emergencyStopEnabled(false,'IDLE'),false);
+ assert.equal(emergencyStopEnabled(true,'IDLE'),true);
+});
+
+test('model recovery exhaustion explains the failed phase and explicit fallback recovery',()=>{
+ const message=developmentRunFailureMessage('MODEL_RECOVERY_EXHAUSTED',[{role:'Architect',model:'qwen2.5-coder:3b',duration_ms:1200,tokens:80,tokens_per_second:12,outcome:'invalid:PLAN_JSON_INVALID'}]);
+ assert.match(message,/planning/i);
+ assert.match(message,/two bounded attempts/i);
+ assert.match(message,/qwen2\.5-coder:3b/i);
+ assert.match(message,/select an installed fallback/i);
+ assert.match(message,/explicitly authorize/i);
+ assert.match(message,/PLAN_JSON_INVALID/i);
+});
+
+test('terminal run errors use the actionable error catalogue instead of raw codes',()=>{
+ assert.match(developmentRunFailureMessage('MODEL_UNAVAILABLE',[]),/not installed/i);
+ assert.match(developmentRunFailureMessage('EXPORT_NOT_APPROVED',[]),/approve/i);
+});
+
+test('fallback status never implies authorization from selection alone',()=>{
+ assert.match(fallbackAuthorizationMessage('',false),/no fallback selected/i);
+ assert.match(fallbackAuthorizationMessage('qwen2.5-coder:7b',false),/not authorized/i);
+ assert.match(fallbackAuthorizationMessage('qwen2.5-coder:7b',true),/explicitly authorized/i);
+});
+
+test('changing the fallback model always clears prior authorization',()=>{
+ assert.deepEqual(changeFallbackModel('qwen2.5-coder:7b'),{fallbackModel:'qwen2.5-coder:7b',allowEscalation:false});
+ assert.deepEqual(changeFallbackModel(''),{fallbackModel:'',allowEscalation:false});
+});

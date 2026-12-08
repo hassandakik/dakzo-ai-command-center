@@ -1,0 +1,12 @@
+{
+  "name": "@dakzo/autonomous-runner",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test ./test/process.test.mjs ./test/runner.test.mjs ./test/worker.test.mjs",
+    "test:e2e": "node ./test/e2e-authenticated.mjs",
+    "start": "node ./bin/dakzo-autonomous.mjs"
+  },
+  "engines": { "node": ">=20" }
+}

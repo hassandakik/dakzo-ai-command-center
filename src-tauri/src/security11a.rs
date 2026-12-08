@@ -63,6 +63,7 @@ impl Scope {
 // Only exact, existing controller startup variables are carried across the
 // child boundary. No PATH, tokens, proxy configuration or generic DAKZO prefix.
 // These are launch inputs from the local owner, not an authentication factor.
+// The data root is never environment-selected; main/controller pin it by build mode.
 const ENV: &[&str] = &[
     "SYSTEMROOT", "WINDIR", "LOCALAPPDATA", "TEMP", "TMP",
     "DAKZO_DASHBOARD_RUN", "DAKZO_DASHBOARD_MODE", "DAKZO_DASHBOARD_COMMIT", "DAKZO_DASHBOARD_SOURCE_SHA256", "DAKZO_DASHBOARD_HELPER_SHA256",

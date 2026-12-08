@@ -1,0 +1,8 @@
+{
+  "name": "dakzo-phase2-order-summary",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}
