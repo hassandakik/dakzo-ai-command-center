@@ -4,6 +4,7 @@ mod autonomous_tests;
 mod checkpoint;
 mod intelligence;
 mod isolation;
+mod path_security;
 mod profile;
 mod provider;
 mod sequential;
