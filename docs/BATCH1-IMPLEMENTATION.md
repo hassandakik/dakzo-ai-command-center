@@ -65,6 +65,25 @@ replacement. Strong principal isolation/human-presence approval and protected
 audit storage remain unqualified. No new credential store or cloud adapter was
 enabled.
 
+## Recovery maintenance (directive Phase 14 workstream)
+
+- Launch consumes its preparation token under the controller lock that reserves
+  the active run; failed/cancelled continuation requires a newly inspected source
+  and fresh explicit authorization. Cancellation also revokes unused preparation.
+- Desktop state clears consumed/revoked preparation and explains reauthorization.
+- Durable-store create/open/read/write reject redirected roots and ancestors;
+  transition reads inspect link metadata instead of following links.
+- Added three regressions, each observed failing before correction. Strengthened
+  the existing cancellation/recovery test to reject replay before fresh recovery.
+
+Focused locked/offline Rust run: 8 passed, 0 failed, 0 ignored (504 filtered out),
+including fresh-authorized continuation, restart recovery, unpublished journal
+handling and a real Windows junction redirection. Frontend: 20 passed; TypeScript
+and Vite build passed. These overlap earlier/final runs and are not additive.
+No new containment backend or owner qualification is claimed. Existing fixed
+offline rootless-Podman execution policy is unchanged. Journal path checks do not
+provide protected storage against an attacker controlling the local account.
+
 ## Dependency finding
 
 The current [GHSA-wrw7-89jp-8q8g advisory](https://github.com/advisories/GHSA-wrw7-89jp-8q8g)

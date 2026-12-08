@@ -68,6 +68,8 @@ export function developmentErrorMessage(error:unknown):string{
  const code=typeof error==='object'&&error!==null&&'code' in error&&typeof (error as {code?:unknown}).code==='string'?(error as {code:string}).code:'';
  const diagnostic=typeof error==='object'&&error!==null&&'diagnostic' in error&&typeof (error as {diagnostic?:unknown}).diagnostic==='string'?(error as {diagnostic:string}).diagnostic:'';
  const messages:Record<string,string>={
+  AUTHORIZATION_REJECTED:'The project authorization expired, was consumed, or was revoked. Inspect the project again and explicitly authorize a fresh run.',
+  PROJECT_STORE_UNAVAILABLE:'Recovery storage is unavailable or contains a filesystem redirect. Preserve the run evidence and inspect the project storage before retrying.',
   MODEL_UNAVAILABLE:'The selected Ollama model is not installed. Refresh the installed model list and select an available model.',
   LOCAL_SERVER_UNAVAILABLE:'Local Ollama is unavailable at 127.0.0.1:11434. Start Ollama, then refresh installed models.',
   MODEL_LIST_REJECTED:'Ollama returned an invalid or oversized installed model list. No model was selected.',

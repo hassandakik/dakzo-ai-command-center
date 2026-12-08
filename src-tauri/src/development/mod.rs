@@ -690,6 +690,9 @@ impl DevelopmentController {
                 })
                 .map_err(|_| DevelopmentError::new("STATE_PERSIST_FAILED"))?;
         }
+        // Consume once while holding the same lock that reserves the active run.
+        // A failed spawn or cancelled run requires a fresh preparation.
+        state.authorization = None;
         state.active_cancel = Some(cancel.clone());
         state.active_pause = Some(pause.clone());
         state.active_paused = Some(paused.clone());
@@ -978,6 +981,7 @@ impl DevelopmentController {
                 }
             }
         };
+        state.authorization = None;
         if let Some(cancel) = &state.active_cancel {
             cancel.store(true, Ordering::Release);
             if let Some(pause) = &state.active_pause {
@@ -6111,6 +6115,47 @@ mod tests {
         fs::write(root.join("app.test.js"),format!("import test from 'node:test';import assert from 'node:assert/strict';import {{answer}} from './app.js';test('answer',()=>assert.equal(answer(),{expected}));\n")).unwrap();
     }
 
+    #[test]
+    fn cancellation_revokes_an_unconsumed_preparation() {
+        let t = Temp::new();
+        let source = t.path().join("source");
+        node_fixture(&source, 42);
+        let controller = DevelopmentController::new(t.path().join("runs"));
+        let prepared = controller.prepare(source.to_string_lossy().into_owned()).unwrap();
+        controller.cancel();
+        assert!(!controller.authorization_matches(&prepared.authorization_token, &prepared.canonical_path));
+        let renewed = controller.prepare(source.to_string_lossy().into_owned()).unwrap();
+        assert_ne!(renewed.authorization_token, prepared.authorization_token);
+        assert!(controller.authorization_matches(&renewed.authorization_token, &renewed.canonical_path));
+    }
+
+    #[test]
+    fn launch_consumes_authorization_and_failed_recovery_rejects_replay() {
+        let t = Temp::new();
+        let source = t.path().join("source");
+        node_fixture(&source, 42);
+        let controller = DevelopmentController::new(t.path().join("runs"));
+        let prepared = controller.prepare(source.to_string_lossy().into_owned()).unwrap();
+        let request = StartRequest {
+            api_version: 1, authorization_token: prepared.authorization_token.clone(),
+            objective: "Keep the existing answer".into(), model: "qwen2.5-coder:3b".into(),
+            fallback_models: Vec::new(), allow_model_escalation: false,
+            project_budget_seconds: None, recovery_run_id: None,
+        };
+        controller.start_with_verifier(request.clone(),
+            Arc::new(|_,_,_| panic!("no inference after failed verification")),
+            Arc::new(|_,_,_,_,_,_,_| Err(workspace::WorkspaceError::new("TEST_FIXTURE_STOP")))).unwrap();
+        let consumed = !controller.authorization_matches(&prepared.authorization_token, &prepared.canonical_path);
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while controller.state.lock().unwrap().active_cancel.is_some() {
+            assert!(Instant::now() < deadline);
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert!(consumed, "launch token remained reusable");
+        assert_eq!(controller.recover_with(request, Arc::new(|_,_,_| panic!("replay must not infer"))).unwrap_err().code,
+            "AUTHORIZATION_REJECTED");
+    }
+
     fn verified_result(passed: bool) -> workspace::TestResult {
         workspace::TestResult {
             passed,
@@ -7380,6 +7425,11 @@ mod tests {
         assert!(terminal.report.is_none());
         assert_ne!(terminal.progress, 100);
         let cancelled_run = terminal.run_id.clone().unwrap();
+        assert_eq!(controller.recover_with(request.clone(), Arc::new(|_,_,_| panic!("replayed token"))).unwrap_err().code,
+            "AUTHORIZATION_REJECTED");
+        let renewed = controller.prepare(source.to_string_lossy().into_owned()).unwrap();
+        let mut request = request;
+        request.authorization_token = renewed.authorization_token;
         let calls = Arc::new(AtomicUsize::new(0));
         let recovery_calls = calls.clone();
         let recovered=controller.recover_with(request,Arc::new(move|_,_,_|Ok(match recovery_calls.fetch_add(1,Ordering::SeqCst){

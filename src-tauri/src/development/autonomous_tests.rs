@@ -346,6 +346,27 @@ fn unpublished_atomic_journal_temp_is_never_loaded_as_a_transition() {
     assert_eq!(store.load().unwrap().sequence, 1);
 }
 
+#[cfg(windows)]
+#[test]
+fn recovery_rejects_a_junction_in_the_transition_directory() {
+    use std::os::windows::process::CommandExt;
+    let temp = Temp::new();
+    let store = DurableStore::create(&temp.0, DurableProject::new(
+        "project-1", "objective", "source", "tests", "small:3b", vec![task("a", &[], 1)])).unwrap();
+    let transitions = temp.0.join("transitions");
+    let redirected = temp.0.join("redirected");
+    fs::rename(&transitions, &redirected).unwrap();
+    let result = std::process::Command::new("C:\\Windows\\System32\\cmd.exe")
+        .args(["/d", "/c", "mklink", "/J"]).arg(&transitions).arg(&redirected)
+        .creation_flags(0x08000000).output().unwrap();
+    assert!(result.status.success());
+    let loaded = store.load();
+    fs::remove_dir(&transitions).unwrap();
+    fs::rename(&redirected, &transitions).unwrap();
+    assert!(loaded.is_err(), "recovery followed a redirected journal");
+    assert_eq!(store.load().unwrap().sequence, 0);
+}
+
 #[test]
 fn final_evidence_requires_current_manifests_all_tasks_and_verified_checkpoint() {
     let mut project = DurableProject::new(
