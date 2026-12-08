@@ -15,10 +15,10 @@ impl Fault{pub(crate) fn code(self)->&'static str{match self{
  Self::TooLarge=>"RESPONSE_LIMIT",Self::ServerRejected=>"SERVER_REJECTED",Self::InvalidJson=>"INVALID_JSON"
 }}}
 type R<T>=Result<T,Fault>;
-#[derive(Clone,Copy)]
-pub(crate) enum Route{Version,Tags,Running,Generate}
+#[derive(Debug,Clone,Copy,PartialEq,Eq)]
+pub(crate) enum Route{Version,Tags,Running,Show,Generate}
 impl Route{
- fn path(self)->&'static str{match self{Self::Version=>"/api/version",Self::Tags=>"/api/tags",Self::Running=>"/api/ps",Self::Generate=>"/api/generate"}}
+ fn path(self)->&'static str{match self{Self::Version=>"/api/version",Self::Tags=>"/api/tags",Self::Running=>"/api/ps",Self::Show=>"/api/show",Self::Generate=>"/api/generate"}}
 }
 fn check(cancel:&AtomicBool,deadline:Instant)->R<()>{
  if cancel.load(Ordering::Acquire){Err(Fault::Cancelled)}else if Instant::now()>=deadline{Err(Fault::Timeout)}else{Ok(())}
@@ -90,7 +90,7 @@ pub(crate) fn request(route:Route,body:Option<&Value>,cancel:&AtomicBool,deadlin
 fn request_at(endpoint:SocketAddrV4,route:Route,body:Option<&Value>,cancel:&AtomicBool,deadline:Instant,on_sent:Option<&dyn Fn()>)->R<Value>{
  check(cancel,deadline)?;
  if !endpoint.ip().is_loopback(){return Err(Fault::Protocol)}
- if matches!(route,Route::Generate)!=body.is_some(){return Err(Fault::Protocol)}
+ if matches!(route,Route::Generate|Route::Show)!=body.is_some(){return Err(Fault::Protocol)}
  let bytes=body.map(serde_json::to_vec).transpose().map_err(|_|Fault::InvalidJson)?.unwrap_or_default();
  if bytes.len()>8192{return Err(Fault::TooLarge)}
  let mut stream=TcpStream::connect_timeout(&endpoint.into(),Duration::from_millis(800).min(deadline.saturating_duration_since(Instant::now()).max(Duration::from_millis(1)))).map_err(|_|Fault::Unavailable)?;
@@ -131,6 +131,29 @@ fn request_at(endpoint:SocketAddrV4,route:Route,body:Option<&Value>,cancel:&Atom
 #[cfg(test)]
 mod tests{
  use super::*;
+ #[test]fn model_metadata_uses_fixed_post_route_without_private_prompt(){
+  use std::{net::TcpListener,thread};
+  let listener=TcpListener::bind((Ipv4Addr::LOCALHOST,0)).unwrap();
+  let endpoint=match listener.local_addr().unwrap(){std::net::SocketAddr::V4(a)=>a,_=>panic!("not IPv4")};
+  let body=serde_json::json!({"model":"local:3b","verbose":false});
+  let expected=serde_json::to_vec(&body).unwrap();
+  let server=thread::spawn(move||{
+   let (mut stream,_)=listener.accept().unwrap();
+   stream.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+   let mut bytes=Vec::new();let mut buffer=[0u8;1024];
+   while !bytes.ends_with(&expected){
+    let n=stream.read(&mut buffer).unwrap();assert!(n>0);
+    bytes.extend_from_slice(&buffer[..n]);assert!(bytes.len()<8192);
+   }
+   assert!(bytes.starts_with(b"POST /api/show HTTP/1.1\r\n"));
+   let offset=delimiter(&bytes,b"\r\n\r\n").unwrap()+4;
+   assert_eq!(&bytes[offset..],&expected);
+   stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{}").unwrap();
+  });
+  let result=request_at(endpoint,Route::Show,Some(&body),&AtomicBool::new(false),Instant::now()+Duration::from_secs(3),None);
+  server.join().unwrap();
+  assert_eq!(result.unwrap(),serde_json::json!({}));
+ }
  #[test]fn accepts_bounded_json_and_chunked(){
   let a=b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 7\r\n\r\n{\"a\":1}";
   assert_eq!(decode(a).unwrap()["a"],1);

@@ -68,12 +68,17 @@ export function developmentErrorMessage(error:unknown):string{
  const code=typeof error==='object'&&error!==null&&'code' in error&&typeof (error as {code?:unknown}).code==='string'?(error as {code:string}).code:'';
  const diagnostic=typeof error==='object'&&error!==null&&'diagnostic' in error&&typeof (error as {diagnostic?:unknown}).diagnostic==='string'?(error as {diagnostic:string}).diagnostic:'';
  const messages:Record<string,string>={
+  AUTHORIZATION_REQUIRED:'Inspect the project again and explicitly authorize a fresh run. No current preparation authorization is available.',
   AUTHORIZATION_REJECTED:'The project authorization expired, was consumed, or was revoked. Inspect the project again and explicitly authorize a fresh run.',
   PROJECT_STORE_UNAVAILABLE:'Recovery storage is unavailable or contains a filesystem redirect. Preserve the run evidence and inspect the project storage before retrying.',
   MODEL_UNAVAILABLE:'The selected Ollama model is not installed. Refresh the installed model list and select an available model.',
   LOCAL_SERVER_UNAVAILABLE:'Local Ollama is unavailable at 127.0.0.1:11434. Start Ollama, then refresh installed models.',
   MODEL_LIST_REJECTED:'Ollama returned an invalid or oversized installed model list. No model was selected.',
   MODEL_REJECTED:'The selected model name is invalid.',
+  CLOUD_MODEL_NOT_AUTHORIZED:'The selected Ollama model is cloud-backed or has unverified remote metadata. Choose an installed local model; cloud inference is not authorized.',
+  MODEL_METADATA_REJECTED:'Ollama did not provide usable local model capability and context metadata. Inspect the installed model and server version; no task prompt was sent.',
+  MODEL_CAPABILITY_REJECTED:'The installed model does not report completion capability. Select a local coding model that supports text completion.',
+  MODEL_CONTEXT_BUDGET_EXCEEDED:'The request and reserved output exceed the model context estimate. Narrow the task or explicitly select a local model with sufficient reported context; the request was not silently truncated.',
   MODEL_RECOVERY_EXHAUSTED:'The selected model exhausted its bounded recovery attempts. Review the retained inference diagnostics, then select and explicitly authorize an installed fallback before starting a fresh recovery run.',
   PROMPT_LIMIT:'The targeted repository context exceeded the safe model prompt budget.',
   PROJECT_BUDGET_REJECTED:'The project execution budget must be finite and no longer than 60 minutes.',

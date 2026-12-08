@@ -363,6 +363,18 @@ fn valid_model(model: &str) -> bool {
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b':' | b'-'))
 }
+fn cloud_tag(model: &str) -> bool {
+    let lower = model.to_ascii_lowercase();
+    lower.ends_with("-cloud") || lower.contains(":cloud")
+}
+fn local_origin(value: &serde_json::Value) -> bool {
+    // Missing/empty fields are the documented local response. Malformed remote
+    // metadata is not evidence of locality. Never log its contents.
+    ["remote_host", "remote_model"].iter().all(|key| match value.get(*key) {
+        None => true,
+        Some(value) => value.as_str() == Some(""),
+    })
+}
 pub(crate) fn parse_models(value: &serde_json::Value) -> Result<Vec<InstalledModel>, ()> {
     let rows = value
         .get("models")
@@ -396,6 +408,9 @@ pub(crate) fn parse_models(value: &serde_json::Value) -> Result<Vec<InstalledMod
             || !names.insert(name.to_owned())
         {
             return Err(());
+        }
+        if cloud_tag(name) || !local_origin(row) {
+            continue;
         }
         models.push(InstalledModel {
             name: name.into(),
@@ -525,6 +540,9 @@ fn request_payload(
 ) -> Result<serde_json::Value, &'static str> {
     if !valid_model(model) {
         return Err("MODEL_REJECTED");
+    }
+    if cloud_tag(model) {
+        return Err("CLOUD_MODEL_NOT_AUTHORIZED");
     }
     if prompt.len() > MAX_PROMPT {
         return Err("PROMPT_LIMIT");
@@ -687,6 +705,9 @@ pub(crate) fn parse_edits(raw: &str) -> Result<EditResponse, EditValidationError
 }
 
 fn parse_generation(value: &serde_json::Value, model: &str) -> Result<Generation, &'static str> {
+    if !local_origin(value) {
+        return Err("CLOUD_MODEL_NOT_AUTHORIZED");
+    }
     if value.get("model").and_then(serde_json::Value::as_str) != Some(model)
         || value.get("done").and_then(serde_json::Value::as_bool) != Some(true)
     {
@@ -714,7 +735,7 @@ fn parse_generation(value: &serde_json::Value, model: &str) -> Result<Generation
     let termination_reason = value
         .get("done_reason")
         .and_then(serde_json::Value::as_str)
-        .filter(|v| !v.is_empty() && v.len() <= 32)
+        .filter(|v| matches!(*v, "stop" | "length"))
         .ok_or("MODEL_RESPONSE_REJECTED")?
         .to_owned();
     let tokens_per_second = token_count as f64 / (eval_duration as f64 / 1_000_000_000.0);
@@ -739,10 +760,68 @@ pub(crate) fn generate(
     cancel: &AtomicBool,
     deadline: Instant,
 ) -> Result<Generation, &'static str> {
-    let payload = request_payload(model, kind, prompt)?;
-    let value = model_http::request(Route::Generate, Some(&payload), cancel, deadline, None)
-        .map_err(|fault| fault.code())?;
+    generate_with(model, kind, prompt, cancel, deadline, |route, body| {
+        model_http::request(route, Some(body), cancel, deadline, None).map_err(|fault| fault.code())
+    })
+}
+
+fn generate_with(
+    model: &str, kind: &str, prompt: &str, cancel: &AtomicBool, deadline: Instant,
+    mut transport: impl FnMut(Route, &serde_json::Value) -> Result<serde_json::Value, &'static str>,
+) -> Result<Generation, &'static str> {
+    let check = || {
+        if cancel.load(std::sync::atomic::Ordering::Acquire) { Err("CANCELLED") }
+        else if Instant::now() >= deadline { Err("TIMEOUT") }
+        else { Ok(()) }
+    };
+    check()?;
+    let mut payload = request_payload(model, kind, prompt)?;
+    // Only the selected model name leaves the application during preflight.
+    // This is metadata validation of a trusted local server, not an OS egress
+    // boundary against a compromised server or concurrent model replacement.
+    let info = transport(Route::Show, &serde_json::json!({"model":model,"verbose":false}))?;
+    check()?;
+    validate_metadata(&info, &mut payload)?;
+    check()?;
+    let value = transport(Route::Generate, &payload)?;
+    check()?;
     parse_generation(&value, model)
+}
+
+fn validate_metadata(info: &serde_json::Value, payload: &mut serde_json::Value) -> Result<(), &'static str> {
+    if !local_origin(info) { return Err("CLOUD_MODEL_NOT_AUTHORIZED"); }
+    let capabilities = info.get("capabilities").and_then(serde_json::Value::as_array)
+        .ok_or("MODEL_METADATA_REJECTED")?;
+    if capabilities.len() > 32 || capabilities.iter().any(|v| v.as_str().is_none()) {
+        return Err("MODEL_METADATA_REJECTED");
+    }
+    if !capabilities.iter().any(|v| v.as_str() == Some("completion")) {
+        return Err("MODEL_CAPABILITY_REJECTED");
+    }
+    let model_info = info.get("model_info").and_then(serde_json::Value::as_object)
+        .ok_or("MODEL_METADATA_REJECTED")?;
+    let architecture = model_info.get("general.architecture").and_then(serde_json::Value::as_str)
+        .filter(|v| !v.is_empty() && v.len() <= 64 && v.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_'))
+        .ok_or("MODEL_METADATA_REJECTED")?;
+    let maximum = model_info.get(&format!("{architecture}.context_length"))
+        .and_then(serde_json::Value::as_u64).filter(|v| *v > 0)
+        .ok_or("MODEL_METADATA_REJECTED")?;
+    let template = info.get("template").and_then(serde_json::Value::as_str)
+        .filter(|v| v.len() <= MAX_RESPONSE).ok_or("MODEL_METADATA_REJECTED")?;
+    let requested = payload["options"]["num_ctx"].as_u64().ok_or("MODEL_METADATA_REJECTED")?;
+    let context = maximum.min(requested);
+    let output = payload["options"]["num_predict"].as_u64().ok_or("MODEL_METADATA_REJECTED")?;
+    // Conservative byte-based estimate, NOT an exact token count. Reserve output
+    // and a 512-token framing margin. Never silently truncate trusted instructions
+    // or the owner objective to fit; unsupported/oversized inputs fail explicitly.
+    let input_estimate = payload["prompt"].as_str().ok_or("MODEL_METADATA_REJECTED")?.len() as u64
+        + payload["system"].as_str().ok_or("MODEL_METADATA_REJECTED")?.len() as u64
+        + template.len() as u64 + 512;
+    if input_estimate.saturating_add(output) > context {
+        return Err("MODEL_CONTEXT_BUDGET_EXCEEDED");
+    }
+    payload["options"]["num_ctx"] = context.into();
+    Ok(())
 }
 
 #[cfg(test)]
@@ -751,6 +830,112 @@ mod tests {
         generation_num_ctx, output_budget, parse_edits, parse_generation, parse_models, parse_plan,
         parse_review, request_payload, FileChange, Generation, TargetedChange, REQUEST_BODY_LIMIT,
     };
+
+    #[test]
+    fn local_discovery_excludes_cloud_tags_and_remote_aliases() {
+        let rows = [
+            serde_json::json!({"name":"local:3b","model":"local:3b","size":12,"modified_at":"now"}),
+            serde_json::json!({"name":"alias:latest","model":"alias:latest","size":12,"modified_at":"now","remote_model":"remote","remote_host":"https://example.invalid"}),
+            serde_json::json!({"name":"model:cloud","model":"model:cloud","size":12,"modified_at":"now"}),
+            serde_json::json!({"name":"model-cloud","model":"model-cloud","size":12,"modified_at":"now"}),
+        ];
+        let models = parse_models(&serde_json::json!({"models":rows})).unwrap();
+        assert_eq!(models.iter().map(|m| m.name.as_str()).collect::<Vec<_>>(), vec!["local:3b"]);
+    }
+
+    #[test]
+    fn provider_rejects_cloud_tag_before_serializing_private_prompt() {
+        for model in ["model:cloud", "model-cloud", "model:CLOUD"] {
+            assert_eq!(request_payload(model, "plan", "synthetic private task").unwrap_err(), "CLOUD_MODEL_NOT_AUTHORIZED");
+        }
+    }
+
+    #[test]
+    fn completion_rejects_remote_origin_and_unknown_termination() {
+        let valid = serde_json::json!({"model":"local:3b","done":true,"response":"{}",
+            "eval_count":1,"eval_duration":1,"total_duration":1,"done_reason":"stop"});
+        assert!(parse_generation(&valid, "local:3b").is_ok());
+        let mut remote = valid.clone();
+        remote["remote_host"] = "https://example.invalid".into();
+        assert!(parse_generation(&remote, "local:3b").is_err());
+        let mut unknown = valid;
+        unknown["done_reason"] = "unexpected".into();
+        assert!(parse_generation(&unknown, "local:3b").is_err());
+    }
+
+    fn metadata(context: u64) -> serde_json::Value {
+        serde_json::json!({"capabilities":["completion"],"template":"{{ .Prompt }}",
+            "model_info":{"general.architecture":"llama","llama.context_length":context}})
+    }
+
+    fn completion() -> serde_json::Value {
+        serde_json::json!({"model":"local:3b","done":true,"response":"{}",
+            "eval_count":1,"eval_duration":1,"total_duration":1,"done_reason":"stop"})
+    }
+
+    #[test]
+    fn metadata_preflight_prevents_private_request_to_remote_or_unknown_model() {
+        use super::Route;
+        let mut remote = metadata(8192);
+        remote["remote_model"] = "remote-alias".into();
+        let mut embedding = metadata(8192);
+        embedding["capabilities"] = serde_json::json!(["embedding"]);
+        for (info, error) in [
+            (remote, "CLOUD_MODEL_NOT_AUTHORIZED"),
+            (serde_json::json!({}), "MODEL_METADATA_REJECTED"),
+            (embedding, "MODEL_CAPABILITY_REJECTED"),
+            (metadata(128), "MODEL_CONTEXT_BUDGET_EXCEEDED"),
+        ] {
+            let mut generated = false;
+            let result = super::generate_with("local:3b", "plan", "synthetic private task",
+                &std::sync::atomic::AtomicBool::new(false), std::time::Instant::now()+std::time::Duration::from_secs(2),
+                |route, body| {
+                    if route == Route::Show {
+                        assert_eq!(body, &serde_json::json!({"model":"local:3b","verbose":false}));
+                        Ok(info.clone())
+                    } else { generated = true; Ok(completion()) }
+                });
+            assert_eq!(result.unwrap_err(), error);
+            assert!(!generated, "private prompt was sent before metadata validation");
+        }
+    }
+
+    #[test]
+    fn local_preflight_clamps_context_and_reserves_output_without_truncating_prompt() {
+        let prompt = "synthetic UTF-8 task: العربية 🦀";
+        let mut calls = Vec::new();
+        let result = super::generate_with("local:3b", "plan", prompt,
+            &std::sync::atomic::AtomicBool::new(false), std::time::Instant::now()+std::time::Duration::from_secs(2),
+            |route, body| {
+                calls.push(route);
+                if route == super::Route::Show { Ok(metadata(4096)) } else {
+                    assert_eq!(body["prompt"], prompt);
+                    assert_eq!(body["options"]["num_ctx"], 4096);
+                    assert_eq!(body["options"]["num_predict"], 512);
+                    Ok(completion())
+                }
+            }).unwrap();
+        assert_eq!(calls, [super::Route::Show, super::Route::Generate]);
+        assert!(!result.truncated);
+    }
+
+    #[test]
+    fn preflight_cancellation_or_expired_deadline_never_starts_generation() {
+        use std::{sync::atomic::{AtomicBool, Ordering}, time::{Instant, Duration}};
+        for cancel_during_show in [false, true] {
+            let cancel = AtomicBool::new(!cancel_during_show);
+            let mut generated = false;
+            let result = super::generate_with("local:3b", "plan", "task", &cancel,
+                Instant::now()+Duration::from_secs(2), |route, _| {
+                    if route == super::Route::Show { cancel.store(true, Ordering::Release); Ok(metadata(8192)) }
+                    else { generated = true; Ok(completion()) }
+                });
+            assert_eq!(result.unwrap_err(), "CANCELLED");
+            assert!(!generated);
+        }
+        assert_eq!(super::generate_with("local:3b", "plan", "task", &AtomicBool::new(false),
+            Instant::now(), |_,_| panic!("expired request must not use transport")).unwrap_err(), "TIMEOUT");
+    }
 
     #[test]
     fn edit_schema_accepts_exact_replacement_and_authorized_creation_without_full_file_content() {

@@ -88,6 +88,14 @@ test('development errors explain unavailable models and expose sanitized checkpo
  assert.match(developmentErrorMessage(new Error('unknown')),/rejected/i);
 });
 
+test('consumed approval and provider-policy failures give safe recovery guidance',()=>{
+ assert.match(developmentErrorMessage({code:'AUTHORIZATION_REQUIRED'}),/inspect.*again/i);
+ assert.match(developmentErrorMessage({code:'AUTHORIZATION_REJECTED'}),/fresh run/i);
+ assert.match(developmentErrorMessage({code:'CLOUD_MODEL_NOT_AUTHORIZED'}),/not authorized/i);
+ assert.match(developmentErrorMessage({code:'MODEL_METADATA_REJECTED'}),/no task prompt was sent/i);
+ assert.match(developmentErrorMessage({code:'MODEL_CONTEXT_BUDGET_EXCEEDED'}),/not silently truncated/i);
+});
+
 test('verified artifacts require explicit approval before export',()=>{
  assert.deepEqual(developmentArtifactControls('COMPLETED',false,''),{canApprove:true,canExport:false});
  assert.deepEqual(developmentArtifactControls('COMPLETED',true,''),{canApprove:false,canExport:false});

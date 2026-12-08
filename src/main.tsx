@@ -374,7 +374,7 @@ function App(){
   if(devBusy||!devPreparation||!devAuthorized)return;setDevBusy(true);setDevError('');
   const request={api_version:1,authorization_token:devPreparation.authorization_token,objective:devObjective,model:devModel,fallback_models:devFallbackModel?[devFallbackModel]:[],allow_model_escalation:devAllowEscalation,project_budget_seconds:3600,recovery_run_id:recovery&&development.status==='FAILED'?development.run_id:null};
   try{setDevelopment(await invoke<DevelopmentView>(recovery?'development_recover':'development_start',{request}));setDevAuthorized(false);setDevPreparation(null)}
-  catch(error){setDevError(developmentErrorMessage(error));await refreshDevelopment();void refreshDevelopmentModels()}
+  catch(error){setDevAuthorized(false);setDevPreparation(null);setDevError(developmentErrorMessage(error));await refreshDevelopment();void refreshDevelopmentModels()}
   finally{setDevBusy(false)}
  }
  async function cancelDevelopment(){

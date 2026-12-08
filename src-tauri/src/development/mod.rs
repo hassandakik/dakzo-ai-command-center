@@ -7353,7 +7353,9 @@ mod tests {
             if matches!(view.status.as_str(), "COMPLETED" | "FAILED") {
                 break view;
             }
-            assert!(Instant::now() < deadline);
+            assert!(Instant::now() < deadline,
+                "controller polling deadline: status={} phase={} error={:?} logs={:?}",
+                view.status, view.phase, view.error, view.logs);
             std::thread::sleep(Duration::from_millis(10));
         };
         assert_eq!(terminal.status, "COMPLETED", "{:?}", terminal.error);
@@ -9589,7 +9591,9 @@ mod tests {
             if matches!(view.status.as_str(), "COMPLETED" | "FAILED") {
                 break view;
             }
-            assert!(Instant::now() < deadline);
+            assert!(Instant::now() < deadline,
+                "recovery polling deadline: status={} phase={} error={:?} logs={:?}",
+                view.status, view.phase, view.error, view.logs);
             std::thread::sleep(Duration::from_millis(10));
         };
         assert_eq!(

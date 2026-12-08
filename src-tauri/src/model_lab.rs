@@ -400,6 +400,7 @@ mod tests{
   let mut sequence=Vec::new();let mut index=0;
   let r=evaluate_report(&c,&flag,&tx,|route,body,_,_,sent|{
    match route{
+    Route::Show=>panic!("metadata preflight is not part of this laboratory protocol"),
     Route::Version=>{sequence.push("version");assert!(body.is_none());Ok(json!({"version":"test"}))},
     Route::Tags=>{sequence.push("tags");assert!(body.is_none());Ok(tags(&c))},
     Route::Generate=>{
@@ -431,6 +432,7 @@ mod tests{
   for changed in [false,true]{
    let mut generated=0;let mut tag_calls=0;
    let r=evaluate_report(&c,&flag,&tx,|route,_,_,_,sent|match route{
+    Route::Show=>panic!("metadata preflight is not part of this laboratory protocol"),
     Route::Version=>Ok(json!({"version":"test"})),
     Route::Tags=>{tag_calls+=1;let mut v=tags(&c);if changed&&tag_calls==2{v["models"][0]["digest"]=json!("d".repeat(64))}Ok(v)},
     Route::Generate=>{sent.unwrap()();let i=generated;generated+=1;Ok(generation(&c,if i==0{"A"}else{CASES[i].expected}))},
@@ -443,6 +445,7 @@ mod tests{
  #[test]fn mock_inflight_cancel_never_publishes_success_or_server_stop(){
   let mut c=cfg();c.mode="cancel".into();let flag=AtomicBool::new(false);let (tx,_rx)=mpsc::channel();
   let r=evaluate_report(&c,&flag,&tx,|route,body,signal,_,sent|match route{
+   Route::Show=>panic!("metadata preflight is not part of this laboratory protocol"),
    Route::Version=>Ok(json!({"version":"test"})),
    Route::Tags=>Ok(tags(&c)),
    Route::Generate=>{
