@@ -1,7 +1,7 @@
 # Initial authority ceremony clarification — PROPOSED, NOT APPROVED
 
-This narrow clarification accompanies the targeted corrections to development
-commit `98791ce593cf1cff7905e721e2b3c8df2a8f9f85`. It is not an authority record,
+This narrow clarification continues the targeted corrections from development
+commit `e3e6e3d83e5a41953b1bcc0aec356e8c8dba8150`. It is not an authority record,
 gate waiver, permission to collect inventory, or permission to configure Windows
 or Cloudflare. All 235 original requirements and the accepted graph remain intact.
 
@@ -87,7 +87,79 @@ lock protected admission, and use reviewed reconciliation or an explicitly revie
 new isolated deployment with old effects fenced. Never reset to sequence zero or
 re-arm on owner consent alone. Local emergency stop must not depend on the cloud.
 
-## One consolidated owner/reviewer request — review only now
+## Minimum owner-controlled sequence and exact unavoidable review
+
+The current contracts do **not** authorize an owner-only substitution for the
+method reviewer. The exact obligation is C8 `SCOPED_AUTHORIZATION_CONTRACT_C8.md`
+**C03**, implemented by `CLOSURE:F00:INVENTORY_SCOPE_REVIEW -> OWNER_F00`.
+P12-OD-B in the accepted owner packet's `OWNER_APPROVAL_RECORD.json` permits a
+qualified non-authoring alternative to Claude, exact-revision review, recorded
+findings and applicable checks; corrective changes require re-verification.
+R6 section 5 requires distinct reviewer/author identities and verified competence
+and role before admitted decisions. None requires a completed F04 witness trial
+merely to inspect source or return technical findings.
+
+The shortest sequence is therefore: attributable technical review now; owner
+confirmation of reviewer eligibility and acceptance of the exact initial-ceremony
+interpretation; exact reviewed maintenance preparation in the owner's private
+console; actual protected identity/custody establishment and owner-controlled root
+enrollment; only then protected admission of exact F00 review and owner permission.
+The first enrollment derives trust from direct owner identity verification and
+out-of-band pinned keys under R6 sections 2–3, **not** an approval signed by the
+registry being created. No preexisting enrolled reviewer is needed to produce
+technical findings; those findings are not yet an admitted gate record.
+
+There is no currently executable end-to-end procedure: clauses 2–4 above still
+need review/acceptance, actual custody is absent, and corrected A/B are not approved.
+A manual signed-record ceremony is a proposed initial-root mechanism only, not a
+substitute for the live R6 CAS ledger, stop/recovery service or mandatory F04/F05.
+If it cannot meet the unchanged protections, the reviewer must identify the exact
+minimal amendment; owner acceptance alone cannot declare its protection proven.
+
+Simplest no-extra-cost candidate: a fresh, non-authoring ChatGPT review arrangement
+using already available access, with attribution, exact-byte inspection, applicable
+checks and declared limitations, followed by owner-confirmed eligibility. This
+development session and its subagents are **not** that reviewer. Session separation
+alone proves neither competence nor independence. If the available review session
+cannot inspect/run the required material, use a qualified non-authoring human
+already available at no charge; otherwise the gate remains pending. A reviewer
+need not also be the witness custodian. A new paid subscription, extra device or
+third cloud service is not imposed by this clarification; actual independent
+failure-domain protection still has to be demonstrated.
+
+## One consolidated owner request — two decisions, no account creation
+
+**Decision 1: permit only the synthetic account test runner below**, or retain its
+blocked status. Effective Windows PowerShell policy was `Restricted` on 2026-12-10
+(all five scopes `Undefined`). Request a one-process `RemoteSigned` exception for
+these exact local files, ordinary privileges, no elevation, no persistent policy
+change, no Group Policy override, no Unblock-File and no downloaded script execution:
+
+| File under `qualification/windows-authority/` | SHA-256 |
+| --- | --- |
+| `account-readback.tests.ps1` | `337b8024fc920c111fff0e97b582af72b57e74b9b6491112adbb0e751fa81d55` |
+| `account-readback.ps1` | `67c44b1eb2ec0729b09239654c848326b2f41ecaf69879f62cabb45415c202be` |
+
+After explicit approval, recheck both hashes and the unchanged policy scopes, then:
+
+```powershell
+& 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' -NoLogo -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File 'C:\Users\firas.HASSAN\DAKZO-AUTONOMOUS\qualification\windows-authority\account-readback.tests.ps1'
+```
+
+Purpose/evidence: execute the existing 27 injected-fixture readback cases and
+record their actual counts. No OS account reader or writer is used. Risk: this
+process can execute unsigned local PowerShell; verify exact source and harness
+before launch. If policy or file-zone enforcement still denies it, stop; do not
+weaken it further. Rollback: exit this child, discard fixture memory, verify policy
+scopes unchanged. No accounts, files, services, credentials or ACLs are modified.
+This is a **request**, not permission inferred from the development assignment.
+The existing hold in `ACCOUNT-CORRECTION.md` remains until explicitly superseded
+for this test only. Microsoft's [execution-policy scope documentation](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_execution_policies?view=powershell-5.1)
+describes the process-only lifetime; this does not constitute a security qualification.
+
+**Decision 2: identify the non-authoring review arrangement above**, and confirm
+eligibility only after its actual evidence is available. No key/credential is
+requested. No enrollment approval or unconditional A/B permission is requested.
 
 **Operation/purpose:** arrange a qualified, non-authoring targeted review of the
 correction supplement and this initial-ceremony clarification. Claude is not
@@ -115,4 +187,5 @@ F00 method disposition. No invented signatures, enrollment or gate records.
 **Cleanup/rollback:** this review creates no deployed state. Reject or revise the
 proposal while retaining the historical artifacts. Later maintenance, enrollment,
 F00 and deployment each need their exact post-review authorization, not blanket
-approval of unknown future hashes. No immediate OS operation is requested.
+approval of unknown future hashes. Only Decision 1 requests an immediate, scoped
+test-process policy exception; no bootstrap OS configuration is authorized.

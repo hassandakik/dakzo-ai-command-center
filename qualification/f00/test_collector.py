@@ -1,12 +1,14 @@
-"""Offline regressions: no collector main, CIM, inventory or external processes."""
+"""Offline regressions: no collector main/CIM; fixed inert Python transport children only."""
 import datetime as dt
 import importlib.util
+import io
 import json
 import os
+import sys
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 spec = importlib.util.spec_from_file_location('f00_collector', Path(__file__).with_name('collector.py'))
 c = importlib.util.module_from_spec(spec)
@@ -26,6 +28,9 @@ class CollectorRegression(unittest.TestCase):
         self.process_guard = patch.object(c.subprocess, 'run', side_effect=AssertionError('external process forbidden'))
         self.process_guard.start()
         self.addCleanup(self.process_guard.stop)
+        self.launch_guard = patch.object(c.subprocess, 'Popen', side_effect=AssertionError('external process forbidden'))
+        self.launch_guard.start()
+        self.addCleanup(self.launch_guard.stop)
 
     def test_duplicate_control_keys_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -178,6 +183,135 @@ class CollectorRegression(unittest.TestCase):
                     c.publish_report(target, b'{"complete":true}')
             self.assertFalse(target.exists())
             self.assertEqual(list(Path(tmp).iterdir()), [])
+
+
+class TransportRegression(unittest.TestCase):
+    """Only fixed, inert Python children; never PowerShell or collector main."""
+
+    def capture(self, code, timeout=5):
+        capture = getattr(c, 'bounded_query', None)
+        self.assertTrue(callable(capture), 'bounded subprocess transport missing')
+        # Record handles so every real child is independently checked/reaped.
+        launch = c.subprocess.Popen
+        children = []
+        def tracked(*args, **kwargs):
+            child = launch(*args, **kwargs)
+            children.append(child)
+            return child
+        try:
+            with patch.object(c.subprocess, 'Popen', side_effect=tracked):
+                return capture([sys.executable, '-I', '-B', '-c', code],
+                               env={'SystemRoot': os.environ.get('SystemRoot', '')},
+                               cwd=str(Path(__file__).parent), timeout=timeout)
+        finally:
+            for child in children:
+                alive = child.poll() is None
+                if alive:
+                    child.kill()
+                    child.wait(timeout=5)
+                self.assertFalse(alive, 'transport left its direct child alive')
+
+    def test_bounded_transport_success(self):
+        self.assertEqual(self.capture("import os; os.write(1, b'{\"ok\":true}')"), b'{"ok":true}')
+
+    def test_bounded_transport_exact_limit(self):
+        self.assertEqual(len(self.capture('import os; os.write(1, b"x" * 262144)')), c.MAX_RESULT_BYTES)
+
+    def test_bounded_transport_stdout_overflow(self):
+        with self.assertRaisesRegex(ValueError, 'output limit'):
+            self.capture('import os; os.write(1, b"x" * 262145)')
+
+    def test_bounded_transport_stderr_overflow_is_redacted(self):
+        with self.assertRaisesRegex(ValueError, '^Inventory output limit exceeded$'):
+            self.capture('import os; os.write(2, b"SYNTHETIC_PRIVATE_DATA" * 1000)')
+
+    def test_bounded_transport_deadline_reaps_child(self):
+        started = c.time.monotonic()
+        with self.assertRaisesRegex(ValueError, 'deadline'):
+            self.capture('import time; time.sleep(30)', timeout=0.25)
+        self.assertLess(c.time.monotonic() - started, 5, 'deadline or fixed cleanup budget not enforced')
+
+    def test_bounded_transport_nonzero_exit_is_redacted(self):
+        with self.assertRaisesRegex(ValueError, '^Inventory query failed$'):
+            self.capture('import os; os.write(2, b"SYNTHETIC_PRIVATE_DATA"); raise SystemExit(7)')
+
+    def test_bounded_transport_stderr_drained_concurrently(self):
+        self.assertEqual(self.capture('import os; os.write(2, b"x" * 8192); os.write(1, b"ok")'), b'ok')
+
+    def test_reader_failure_racing_with_child_exit_cannot_publish(self):
+        # Freeze the interleaving: the first failure snapshot precedes reader
+        # completion, but done/child-exit are observed afterwards.
+        event_type = c.threading.Event
+        class LateFailure(event_type):
+            def __init__(self):
+                super().__init__()
+                self.first = True
+            def is_set(self):
+                if self.first:
+                    self.first = False
+                    return False
+                return super().is_set()
+        class InlineReader:
+            def __init__(self, target, args, **kwargs):
+                self.target, self.args = target, args
+            def start(self): self.target(*self.args)
+            def join(self, **kwargs): pass
+            def is_alive(self): return False
+        class BrokenPipe(io.BytesIO):
+            def read(self, n): raise OSError('SYNTHETIC_PRIVATE_DATA')
+        class Child:
+            returncode = 0
+            def poll(self): return 0
+            def wait(self, **kwargs): return 0
+        for overflow in (True, False):
+            child = Child()
+            child.stdout = io.BytesIO(b'ok')
+            child.stderr = io.BytesIO(b'x' * 8193) if overflow else BrokenPipe()
+            events = [LateFailure() if overflow else event_type(),
+                      event_type() if overflow else LateFailure(),
+                      event_type(), event_type(), event_type()]
+            with self.subTest(overflow=overflow), patch.object(c.subprocess, 'Popen', return_value=child), patch.object(c.threading, 'Thread', InlineReader), patch.object(c.threading, 'Event', side_effect=events):
+                with self.assertRaisesRegex(ValueError, 'output limit|pipe read'):
+                    c.bounded_query(['synthetic'], env={}, cwd='.')
+
+    def test_stuck_reader_cannot_report_success(self):
+        child = Mock(stdout=io.BytesIO(), stderr=io.BytesIO())
+        child.poll.return_value = None
+        child.wait.return_value = 0
+        reader = Mock()
+        reader.is_alive.return_value = True
+        with patch.object(c.subprocess, 'Popen', return_value=child), patch.object(c.threading, 'Thread', return_value=reader):
+            with self.assertRaisesRegex(ValueError, '^Inventory cleanup uncertain; collection remains blocked$'):
+                c.bounded_query(['synthetic'], env={}, cwd='.', timeout=0.001)
+        child.kill.assert_called_once()
+        self.assertEqual(reader.join.call_count, 2)
+        self.assertTrue(all(0 <= call.kwargs['timeout'] <= 2 for call in reader.join.call_args_list))
+        # A blocked-reader pipe must not be closed from the controller thread.
+        self.assertFalse(child.stdout.closed)
+        self.assertFalse(child.stderr.closed)
+        child.stdout.close()
+        child.stderr.close()
+
+    def test_second_reader_start_failure_reaps_child_and_closes_unowned_pipe(self):
+        child = Mock(stdout=io.BytesIO(), stderr=io.BytesIO())
+        child.poll.return_value = None
+        child.wait.return_value = 0
+        class InlineReader:
+            def __init__(self, target, args, **kwargs):
+                self.target, self.args = target, args
+            def start(self):
+                if self.args[1] == 1:
+                    raise RuntimeError('synthetic start failure')
+                self.target(*self.args)
+            def join(self, **kwargs): pass
+            def is_alive(self): return False
+        with patch.object(c.subprocess, 'Popen', return_value=child), patch.object(c.threading, 'Thread', InlineReader):
+            with self.assertRaisesRegex(ValueError, '^Inventory reader startup failed$'):
+                c.bounded_query(['synthetic'], env={}, cwd='.')
+        child.kill.assert_called_once()
+        child.wait.assert_called_once()
+        self.assertTrue(child.stdout.closed)
+        self.assertTrue(child.stderr.closed)
 
 
 if __name__ == '__main__':

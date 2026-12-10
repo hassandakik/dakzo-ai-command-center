@@ -42,10 +42,19 @@ closure of unavailable historical wording.
   hard links fail closed. ACL, power-loss durability and quarantine custody still
   require review and authorized Windows qualification.
 
-The retained live adapter has not been exercised: subprocess output is checked
-after capture, so it is not a proven memory-bounded transport; provider value
-representations and module loading are also unqualified. Before activation, a
-reviewed adapter must bound transport, verify fresh protected signed authority,
+The retained inventory adapter has not been exercised. Its capture helper now
+drains both pipes concurrently, caps stdout at 262,144 bytes and discards stderr
+after counting at most 8,192 bytes (one additional byte detects overflow). It
+rejects overflow, read errors, nonzero exit and the 300-second deadline, then
+reaps the direct child within one 2-second cleanup budget. Reader-completion
+flags are rechecked before success; uncertain cleanup cannot publish a report.
+Seven Windows tests use only fixed inert Python children; three additional tests
+cover completion races, stuck readers and partial reader-start failure. This is
+not PowerShell inventory or descendant-process qualification. A descendant that
+closes inherited pipes could outlive the direct child: verified process-tree
+ownership/termination remains required before removing the admission stop.
+Provider value representations and module loading are also unqualified. Before
+activation, a reviewed adapter must verify fresh protected signed authority,
 issuer eligibility, owner designation/permission, exact method and collector
 hashes, nonce and validity, and the applicable pre-run graph. Replacing the stop
 changes the collector hash and requires a new method and exact review/approval.
@@ -53,7 +62,7 @@ This proposal does not extend any earlier approval or owner designation.
 
 ## Frozen proposal
 
-- Collector: `82517d8f8d11cf1fd2f4ee59e9a1d64dabb0b7d1751217e80dc8439b9105d256`
+- Collector: `b43431c76f491c91b51b22a1d668faf0f0066f0fffb60ee16a5052f475e6d823`
 - Method: exact SHA-256 in `docs/G02-TARGETED-CORRECTIONS.json` (no earlier draft approval exists).
 - Proposed nonce: `ca02a8a246df40d59387d15282d6956d`
 - Proposed validity: 2026-12-10T00:00:00Z through 2026-12-17T00:00:00Z (exclusive).
@@ -67,12 +76,17 @@ Run from the repository root:
 & 'C:\Users\firas.HASSAN\AppData\Local\Programs\Python\Python314-DAKZO-F00\python.exe' -I -B qualification/f00/test_collector.py
 ```
 
-18 tests pass: adversarial executable environment, ambiguous SSD association,
+28 tests pass: adversarial executable environment, ambiguous SSD association,
 null/type/privacy rules, sleep normalization, strict JSON/control records/dates,
 unconditional admission refusal, fsync/link interruption and no-overwrite
-publication. The tests import definitions only; they never invoke collector main,
-CIM, inventory, OS capability APIs or external subprocesses. A subprocess guard
-rejects accidental launches. Only temporary synthetic files are written.
+publication, bounded pipe capture/deadlines, cleanup and completion races. The
+18 parser/publication tests import definitions only and guard both process-launch
+APIs. Seven transport tests launch fixed inert children through the already
+installed absolute Python executable; three use synthetic process/thread doubles.
+None invokes collector main, CIM, PowerShell inventory or hardware capability APIs.
+Only temporary synthetic files are written. The first seven transport regressions
+failed before implementation; the late-reader-failure regression then reproduced
+both overflow and read-error races before the final completion check was fixed.
 The first 15 regressions failed against the original (28 assertion failures), then
 passed after corrections; an additional link-failure test also passes. The new
 UTF-8/Unicode test first failed for all three malformed inputs and now passes.

@@ -1,6 +1,7 @@
 # Targeted correction checkpoint — 2026-12-10
 
-Base: `98791ce593cf1cff7905e721e2b3c8df2a8f9f85`, development branch only.
+Original correction base: `98791ce593cf1cff7905e721e2b3c8df2a8f9f85`.
+Continuation base: `e3e6e3d83e5a41953b1bcc0aec356e8c8dba8150`, development branch only.
 **Offline implementation/review preparation; not protected authorization or G02 PASS.**
 Current exact bytes are indexed in `G02-TARGETED-CORRECTIONS.json`. Historical
 review ZIPs, continuation manifest, accepted graph, 235 requirements and roadmap
@@ -15,7 +16,7 @@ They explicitly do not establish reviewer independence or execution permission.
 
 | Finding | Correction/evidence | Remaining limit |
 | --- | --- | --- |
-| T01 F00 collector | New correction proposal and synthetic tests under `qualification/f00/`; old collector/archive untouched | **Partially addressed:** positive physical-media association and bounded live transport remain incomplete. Revised method needs exact review/permission and protected pre-run record; collection stays unconditionally blocked. Historical four-defect report itself was not found; no closure of invented historical wording |
+| T01 F00 collector | Correction proposal under `qualification/f00/`; bounded concurrent pipe capture, deadlines, redaction and direct-child cleanup now tested with inert Windows children; old collector/archive untouched | **Partially addressed:** positive physical-media association, descendant ownership, actual provider/ACL behavior and protected admission remain unqualified/incomplete. Revised method needs exact review/permission and protected pre-run record; collection stays unconditionally blocked. Historical four-defect report itself was not found; no closure of invented historical wording |
 | T02 account readback | Shared `account-readback.ps1`; fresh exact Name/SID, strictly Boolean disabled state, Users-only direct groups, second identity/state read; revised A/B in `ACCOUNT-CORRECTION.md` | Two scripts and two procedure blocks parse; 27 behavioral cases are **not green-verified**, blocked by execution policy. No account created. Changed A/B require fresh exact approval |
 | T03 key separation | Canonical DER identity checks exclude receipt key from both roots and every enrolled producer/reader/reviewer | Synthetic keys only; actual custody/eligibility not established |
 | T04 derived state/recovery | Explicit dual-signed offline genesis, no automatic state recreation; authenticate complete ordered history and replay registry/revocation/consumption transitions before admission/readback/checkpoint, compare stored derived state; mismatch fails closed | Does not repair corruption or authenticate an empty database as a genuinely new deployment. Complete matching rollback still needs a surviving independent observation |
@@ -52,7 +53,27 @@ these corrections. Their original requirements remain mandatory. Historical
 application results (476 passing) are not new evidence and were not rerun because
 no production application source or dependency lock changed.
 
-## Verification record
+## Continuation verification
+
+The current F00 suite executed **28 tests: 28 passed, 0 failed, 0 skipped**. Eighteen
+retained cases use synthetic files/inputs, seven launch fixed inert Python children
+on Windows, and three test completion-race/cleanup paths using process/thread doubles.
+No collector main, PowerShell inventory, CIM, hardware query or actual account
+operation ran. New transport tests first failed; an engineering review then found
+and reproduced a late-reader-error success race and unsanitized reader-start error.
+Both were corrected and the complete affected suite passed. The development
+reviewer is not an independently eligible C9 issuer. No production application or
+witness source changed, so their passing suites below were not repeated.
+
+Windows account behavioral verification remains blocked: effective policy is
+`Restricted`, all five scopes `Undefined`. No dynamic-script workaround, policy
+change or alternative runner was used. The exact one-process test permission and
+reviewer decision are consolidated in `G02-BOOTSTRAP-CLARIFICATION-PROPOSED.md`.
+The proposed F00 method hash changes with the code; its validity window is not
+extended and no old approval is reused. Existing archives/continuation manifest
+and all accepted requirements/gates remain unchanged. No new review ZIP is made.
+
+## Prior-checkpoint verification record (e3e6e3d; not rerun)
 
 - Affected Node suite: `node --test qualification/g02/*.test.mjs qualification/cloudflare-witness/*.test.mjs` — **63 executed, 63 passed, 0 failed, 0 cancelled, 0 skipped, 0 todo**. This includes 40 ledger, 1 locked-handler and 22 retained qualification tests; intermediate runs are not added again. SQLite experimental warning remains visible.
 - `node --check` on ledger and Worker: passed. PowerShell AST: both new scripts and both proposed creation blocks, **0 parse errors**. Syntax is not runtime proof.
@@ -60,7 +81,7 @@ no production application source or dependency lock changed.
 - F00 synthetic suite: **18 executed, 18 passed, 0 failed, 0 skipped** using the already installed absolute Python path with `-I -B`. It imports definitions and uses synthetic temporary files only; no collector main or hardware query. Unicode and truncated-sleep corrections also have failing-then-passing regressions. The new method is a separate unapproved proposal, not an extension of the original December 16 packet.
 - The F00 development subagent also ran `npm.cmd test`: **21 frontend tests passed, 0 failed/cancelled/skipped/todo**, exit 0. No rerun or application-regression credit is added; the historical 476-test suite was not repeated. Its preceding `npm test` entrypoint was blocked by PowerShell policy.
 
-## One owner action now: arrange targeted independent review
+## Existing reviewer handoff (reuse; owner decisions are in the clarification)
 
 Reuse the existing package, do not make another ZIP. Only the owner uploads the
 selected project files through already available no-extra-cost review access.

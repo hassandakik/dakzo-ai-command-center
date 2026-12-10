@@ -2,7 +2,7 @@
   "schema": 1,
   "status": "UNSIGNED_OFFLINE_CORRECTION_SUPPLEMENT",
   "authorizes_execution": false,
-  "base_commit": "98791ce593cf1cff7905e721e2b3c8df2a8f9f85",
+  "base_commit": "e3e6e3d83e5a41953b1bcc0aec356e8c8dba8150",
   "byte_profile": "SHA-256 of exact LF checkout bytes; this index is excluded from itself and establishes no protected custody.",
   "review_inputs": [
     {
@@ -44,13 +44,13 @@
     },
     {
       "path": "docs/G02-BOOTSTRAP-CLARIFICATION-PROPOSED.md",
-      "bytes": 7980,
-      "sha256": "4daaaaf27590d9e3fc61c988559cdc795867e6894e58e4541ecac41485287943"
+      "bytes": 13021,
+      "sha256": "f37b64f04b4181ff905dfba6fd931c9d94851893447b4a1bd5de9d59e7d90559"
     },
     {
       "path": "docs/G02-TARGETED-CORRECTIONS.md",
-      "bytes": 12432,
-      "sha256": "8a245c4ce4e65b12b58dde7865db6a1bfd7ace1d109bcf83533dd514baf002e8"
+      "bytes": 14051,
+      "sha256": "d55b2688d707c0cd0de447b9ee89bbbd2f648675356642f1d165e048859ad9eb"
     },
     {
       "path": "qualification/cloudflare-witness/.gitattributes",
@@ -119,23 +119,23 @@
     },
     {
       "path": "qualification/f00/collector.py",
-      "bytes": 29792,
-      "sha256": "82517d8f8d11cf1fd2f4ee59e9a1d64dabb0b7d1751217e80dc8439b9105d256"
+      "bytes": 33619,
+      "sha256": "b43431c76f491c91b51b22a1d668faf0f0066f0fffb60ee16a5052f475e6d823"
     },
     {
       "path": "qualification/f00/test_collector.py",
-      "bytes": 10821,
-      "sha256": "20d643dff1570df1436cf1c597e090f0f25a051ebb804f9d1481a82aff947fd2"
+      "bytes": 17642,
+      "sha256": "98bd47e3f756325912a957a80576560b492ea5eac8fab3543f88bce3f576aad5"
     },
     {
       "path": "qualification/f00/F00_METHOD.json",
-      "bytes": 5610,
-      "sha256": "3e0cf849e875f4defba0d9cbc0599b5de697539ca9b8a963f61cebfb68d98067"
+      "bytes": 5930,
+      "sha256": "60e4be7037970f23789330419afbc6a68785ddbcdbd8cf927b628b3c1fe8dd34"
     },
     {
       "path": "qualification/f00/README.md",
-      "bytes": 5162,
-      "sha256": "31dd834248729053e1fc0e6ba9fc6866f74f0a5c75aea90161bd99ea6571f6f3"
+      "bytes": 6278,
+      "sha256": "2846057be72f59dc5b17d99e80ba55f1a3c2f20a774b0d3d5b1afc0a3b2e98f8"
     }
   ],
   "verification": [
@@ -147,15 +147,18 @@
       "cancelled": 0,
       "skipped": 0,
       "todo": 0,
-      "scope": "Synthetic offline tests, not Cloudflare/Windows qualification; overlapping runs excluded."
+      "scope": "Synthetic offline tests, not Cloudflare/Windows qualification; overlapping runs excluded.",
+      "evidence_commit": "e3e6e3d83e5a41953b1bcc0aec356e8c8dba8150",
+      "rerun_this_increment": false
     },
     {
       "command": "C:\\Users\\firas.HASSAN\\AppData\\Local\\Programs\\Python\\Python314-DAKZO-F00\\python.exe -I -B qualification/f00/test_collector.py",
-      "executed": 18,
-      "passed": 18,
+      "executed": 28,
+      "passed": 28,
       "failed": 0,
       "skipped": 0,
-      "scope": "Synthetic files/inputs; no collector main, OS capability queries or external subprocess."
+      "scope": "18 synthetic parser/publication tests, 7 fixed inert Python child transport tests on Windows, 3 mocked completion/cleanup tests; no inventory, CIM or collector main.",
+      "red_green": "Missing transport, late-reader failure race and reader-start diagnostic regression reproduced before corrections; final full affected suite passed."
     },
     {
       "command": "npm.cmd test",
@@ -165,32 +168,38 @@
       "cancelled": 0,
       "skipped": 0,
       "todo": 0,
-      "scope": "Development subagent's completed frontend run; not repeated or combined with historical 476."
+      "scope": "Development subagent's completed frontend run; not repeated or combined with historical 476.",
+      "evidence_commit": "e3e6e3d83e5a41953b1bcc0aec356e8c8dba8150",
+      "rerun_this_increment": false
     },
     {
       "command": "PowerShell AST parse",
       "scripts": 2,
       "procedure_blocks": 2,
       "parse_errors": 0,
-      "scope": "Syntax only; not behavioral verification."
+      "scope": "Syntax only; not behavioral verification.",
+      "evidence_commit": "e3e6e3d83e5a41953b1bcc0aec356e8c8dba8150",
+      "rerun_this_increment": false
     },
     {
       "command": "PowerShell account behavioral harness",
       "status": "BLOCKED_BY_EXISTING_EXECUTION_POLICY",
       "prepared_cases": 27,
       "completed_implementation_runtime_verified": false,
-      "note": "Initial scriptblock workaround stopped; its 27 pre-implementation failures are disclosed in ACCOUNT-CORRECTION.md, not accepted as compliant verification."
+      "note": "Initial scriptblock workaround stopped; its 27 pre-implementation failures are disclosed in ACCOUNT-CORRECTION.md, not accepted as compliant verification.",
+      "evidence_commit": "e3e6e3d83e5a41953b1bcc0aec356e8c8dba8150",
+      "rerun_this_increment": false
     }
   ],
   "findings": {
-    "T01": "PARTIALLY_ADDRESSED_OFFLINE: remaining positive media association, bounded live transport and protected admission/qualification.",
+    "T01": "PARTIALLY_ADDRESSED_OFFLINE: bounded capture/deadline/direct-child cleanup verified with synthetic Windows children; positive media association, descendant ownership, protected admission and inventory qualification remain.",
     "T02": "SOURCE_AND_SYNTAX_CORRECTED; behavioral verification and renewed approval pending.",
     "T03": "CORRECTED_AND_SYNTHETICALLY_VERIFIED; actual key custody remains unqualified.",
     "T04": "CORRECTED_AND_SYNTHETICALLY_VERIFIED_OFFLINE; live recovery and complete rollback qualification pending.",
     "T05": "CORRECTED_AND_SYNTHETICALLY_VERIFIED_OFFLINE; trusted runtime authorization boundary pending.",
     "T06": "UNRESOLVED_OPERATIONAL_CONTINUITY; precise failure-model/custody decision requested.",
     "T07": "BOUNDED_OFFLINE_VERIFICATION_IMPLEMENTED; Cloudflare CPU/quota/durability qualification pending.",
-    "T08": "MINIMAL_CLARIFICATION_PROPOSED; eligibility, acceptance and genuine protected enrollment pending."
+    "T08": "MINIMUM_OWNER_CONTROLLED_SEQUENCE_IDENTIFIED_NOT_AUTHORIZED; exact C8 C03/P12-OD-B/R6 review requirements and one-process synthetic account test permission consolidated in existing clarification."
   },
   "qualification": {
     "inventory": "Established 61-item G02 pre-major feasibility inventory; broader G02 obligations unchanged",

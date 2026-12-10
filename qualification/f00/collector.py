@@ -13,12 +13,108 @@ import tempfile
 from pathlib import Path
 import subprocess
 import sys
+import threading
+import time
 
 HOST = 'DAKZO-HOST-01'
 C9 = '526a12e51a1e6e6a778e86357113985b655880d2691b9c506ea77442b1a14fef'
 UTC = dt.timezone.utc
 HERE = Path(os.path.abspath(__file__)).parent
 MAX_RESULT_BYTES = 262144
+
+
+def bounded_query(argv, *, env, cwd, timeout=300):
+    """Bound pipe capture while reading; never export subprocess diagnostics.
+
+    This reaps the direct child, not an independently verified Windows process
+    tree. The admission stop remains mandatory until tree ownership is reviewed.
+    """
+    if type(timeout) not in (int, float) or not math.isfinite(timeout) or not 0 < timeout <= 300:
+        raise ValueError('Invalid inventory deadline')
+    deadline = time.monotonic() + timeout
+    output = bytearray()
+    overflow = threading.Event()
+    read_error = threading.Event()
+    done = [threading.Event(), threading.Event()]
+    changed = threading.Event()
+    child = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                             stderr=subprocess.PIPE, bufsize=0, shell=False,
+                             env=env, cwd=cwd, close_fds=True)
+    readers = []
+
+    def drain(pipe, index, limit):
+        count = 0
+        try:
+            while True:
+                chunk = pipe.read(min(8192, limit - count + 1))
+                if not chunk:
+                    break
+                count += len(chunk)
+                if count > limit:
+                    overflow.set()
+                    break
+                if index == 0:
+                    output.extend(chunk)
+                # stderr is counted and discarded, never retained or reported.
+        except (OSError, ValueError):
+            read_error.set()
+        finally:
+            try:
+                pipe.close()
+            except OSError:
+                read_error.set()
+            done[index].set()
+            changed.set()
+
+    try:
+        for index, (pipe, limit) in enumerate(((child.stdout, MAX_RESULT_BYTES), (child.stderr, 8192))):
+            reader = threading.Thread(target=drain, args=(pipe, index, limit), daemon=True)
+            try:
+                reader.start()
+            except RuntimeError:
+                raise ValueError('Inventory reader startup failed') from None
+            readers.append(reader)
+        while True:
+            if overflow.is_set():
+                raise ValueError('Inventory output limit exceeded')
+            if read_error.is_set():
+                raise ValueError('Inventory pipe read failed')
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise ValueError('Inventory deadline exceeded')
+            if all(event.is_set() for event in done) and child.poll() is not None:
+                # Reader failure can race with the earlier flag snapshot. Done
+                # is published only after its final flags; check them again.
+                if overflow.is_set():
+                    raise ValueError('Inventory output limit exceeded')
+                if read_error.is_set():
+                    raise ValueError('Inventory pipe read failed')
+                if child.returncode != 0:
+                    raise ValueError('Inventory query failed')
+                return bytes(output)
+            changed.wait(min(remaining, 0.02))
+            changed.clear()
+    finally:
+        # One fixed cleanup deadline; no repeated kill/retry loop. A descendant
+        # retaining a pipe cannot turn direct-child exit into successful capture.
+        cleanup_deadline = time.monotonic() + 2
+        uncertain = False
+        try:
+            if child.poll() is None:
+                child.kill()
+            child.wait(timeout=max(0, cleanup_deadline - time.monotonic()))
+        except (OSError, subprocess.TimeoutExpired):
+            uncertain = True
+        for reader in readers:
+            reader.join(timeout=max(0, cleanup_deadline - time.monotonic()))
+            uncertain = uncertain or reader.is_alive()
+        # Do not close a pipe from this thread while a reader is blocked on it.
+        for index, pipe in enumerate((child.stdout, child.stderr)):
+            if index >= len(readers):
+                pipe.close()
+        if uncertain:
+            raise ValueError('Inventory cleanup uncertain; collection remains blocked') from None
+
 # Each query requests only the listed fields. No computer name, username,
 # serial, UUID, device key, key protector, account, or network address is output.
 POWERSHELL = r'''
@@ -431,10 +527,8 @@ def main():
     command = POWERSHELL.replace('__TRUSTED_POWERCFG__', str(power).replace("'", "''"))
     env={'SystemRoot':str(systemroot),'WINDIR':str(systemroot),'PATH':str(systemroot/'System32'),
          'PSModulePath':str(ps.parent/'Modules')}
-    result=subprocess.run([str(ps),'-NoLogo','-NoProfile','-NonInteractive','-Command',command],stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=300,check=False,env=env,cwd=str(power.parent))
-    if result.returncode!=0 or len(result.stdout)>MAX_RESULT_BYTES:
-        raise ValueError('Read-only inventory query failed or exceeded output limit; no raw error dump retained')
-    data=check_observations(strict_json(result.stdout.decode('utf-8-sig')))
+    captured=bounded_query([str(ps),'-NoLogo','-NoProfile','-NonInteractive','-Command',command],env=env,cwd=str(power.parent))
+    data=check_observations(strict_json(captured.decode('utf-8-sig')))
     # Windows GetFirmwareType is a read-only Kernel32 query. No firmware write.
     try:
         fw=ctypes.c_uint(0)
