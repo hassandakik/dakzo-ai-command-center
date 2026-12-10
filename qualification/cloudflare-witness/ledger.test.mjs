@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { generateKeyPairSync, sign, verify } from 'node:crypto';
+import { createHash, generateKeyPairSync, sign, verify } from 'node:crypto';
 import { canonical } from '../g02/authority.mjs';
 import { Ledger, verifyCheckpoint } from './ledger.mjs';
 
@@ -11,6 +11,15 @@ const writer = generateKeyPairSync('ed25519'), witness = generateKeyPairSync('ed
 const pem = pair => pair.publicKey.export({ type: 'spki', format: 'pem' });
 const commandDomain = Buffer.from('DAKZO/BOOTSTRAP-CANDIDATE/COMMAND/v1\0');
 const receiptDomain = Buffer.from('DAKZO/BOOTSTRAP-CANDIDATE/RECEIPT/v1\0');
+const lookupDomain = Buffer.from('DAKZO/BOOTSTRAP-CANDIDATE/LOOKUP/v1\0');
+const readbackDomain = Buffer.from('DAKZO/BOOTSTRAP-CANDIDATE/READBACK/v1\0');
+function lookup(f, requestId, time = now, pair = writer, issuer = 'writer', patch = {}) {
+  const body = { version: 1, deployment: f.config.deployment, epoch: 1, issuer,
+    challenge: 'fresh-read-challenge', request_id: requestId, issued_ms: time,
+    expires_ms: time + 60000, anchor: f.anchor(), ...patch };
+  return Buffer.from(JSON.stringify({ body, signature: sign(null,
+    Buffer.concat([lookupDomain, canonical(body)]), pair.privateKey).toString('base64') }));
+}
 function envelope(body, signers) {
   return Buffer.from(JSON.stringify({ body, signatures: signers.map(([id, pair]) => ({
     id, signature: sign(null, Buffer.concat([commandDomain, canonical(body)]), pair.privateKey).toString('base64')
@@ -167,4 +176,107 @@ test('overlapping append and checkpoint do not return signatures while durabilit
   assert.equal(appended, true); assert.equal(checkpointed, false);
   barriers[1](); const proof = await checkpoint;
   assert.equal(verifyCheckpoint(proof, 'fresh', floor, f.config, pem(witness)).sequence, 2);
+});
+
+test('authenticated lookup reconciles an expired original request without appending or authorizing replay', async t => {
+  const f = setup(t); await f.enroll(); const request = f.event(); const receipt = await f.submit(request);
+  const query = lookup(f, JSON.parse(request).body.request_id, now + 61000);
+  const proof = await f.ledger.reconcile(query, () => now + 61000);
+  assert.equal(proof.body.status, 'RECORDED'); assert.equal(proof.body.authorizes_execution, false);
+  assert.equal(proof.body.proves_external_outcome, false);
+  assert.equal(proof.body.record.envelope, request.toString());
+  assert.equal(proof.body.record.record_hash, receipt.body.record_hash);
+  assert.ok(verify(null, Buffer.concat([readbackDomain, canonical(proof.body)]), witness.publicKey, Buffer.from(proof.signature, 'base64')));
+  assert.equal(verifyCheckpoint(proof.body.checkpoint, 'fresh-read-challenge', f.anchor(), f.config, pem(witness)).sequence, 2);
+  assert.equal(f.ledger.records(0, 10).length, 2);
+});
+
+test('lookup rejects revoked, wrong-key, stale and foreign-scope queries', async t => {
+  const f = setup(t); await f.enroll(); const request = f.event(); await f.submit(request); const target = JSON.parse(request).body.request_id;
+  await assert.rejects(f.ledger.reconcile(lookup(f, target, now, reviewer), () => now), /signature/);
+  await assert.rejects(f.ledger.reconcile(lookup(f, target, now, writer, 'writer', {expires_ms: now}), () => now), /validity/);
+  await assert.rejects(f.ledger.reconcile(lookup(f, target, now, writer, 'writer', {deployment:'other'}), () => now), /scope/);
+  await f.submit(f.make('REVOKE', { id: 'writer', key_epoch: 1 }));
+  await assert.rejects(f.ledger.reconcile(lookup(f, target), () => now), /authority/);
+});
+
+test('unknown lookup never certifies absence of an external effect', async t => {
+  const f = setup(t); await f.enroll();
+  const proof = await f.ledger.reconcile(lookup(f, 'unknown-event'), () => now);
+  assert.equal(proof.body.status, 'NOT_FOUND_OR_NOT_VISIBLE'); assert.equal(proof.body.record, null);
+  assert.equal(proof.body.proves_external_outcome, false); assert.equal(proof.body.authorizes_execution, false);
+});
+
+test('writer cannot read another producer record; enrolled reader can reconcile it', async t => {
+  const f = setup(t); await f.enroll();
+  const other = generateKeyPairSync('ed25519');
+  await f.submit(f.make('ENROLL', {id:'other',public_key:pem(other),role:'writer',key_epoch:1,expires_ms:now+3600000,eligibility_sha256:h}));
+  const request = f.make('EVENT', {event_kind:'STOP',intent_sha256:h,evidence_sha256:h,approval_id:null}, [['other', other]]);
+  await f.submit(request); const target = JSON.parse(request).body.request_id;
+  const hidden = await f.ledger.reconcile(lookup(f, target), () => now);
+  assert.equal(hidden.body.status, 'NOT_FOUND_OR_NOT_VISIBLE'); assert.equal(hidden.body.record, null);
+  // A genuinely distinct synthetic key is necessary: root keys cannot be enrolled.
+  const reader = generateKeyPairSync('ed25519');
+  await f.submit(f.make('ENROLL', {id:'reader',public_key:pem(reader),role:'reader',key_epoch:1,expires_ms:now+3600000,eligibility_sha256:h}));
+  const proof = await f.ledger.reconcile(lookup(f, target, now, reader, 'reader'), () => now);
+  assert.equal(proof.body.status, 'RECORDED'); assert.equal(proof.body.record.envelope, request.toString());
+});
+
+test('lookup withholds response on uncertain durability and rejects historical corruption', async t => {
+  const f = setup(t); await f.enroll(); const request = f.event(); await f.submit(request); const target = JSON.parse(request).body.request_id;
+  f.storage.sync = async () => { throw Error('uncertain durability'); };
+  await assert.rejects(f.ledger.reconcile(lookup(f, target), () => now), /uncertain durability/);
+  f.storage.sync = async () => {};
+  await f.submit(f.event()); // Target is earlier than the independently retained floor.
+  f.db.prepare("UPDATE entries SET envelope='{}' WHERE request_id=?").run(target);
+  await assert.rejects(f.ledger.reconcile(lookup(f, target), () => now), /integrity/);
+});
+
+test('lookup rejects an unanchored query and never releases a readback after revocation during sync', async t => {
+  const f = setup(t); await f.enroll();
+  await assert.rejects(f.ledger.reconcile(lookup(f, 'unknown', now, writer, 'writer', {anchor:null}), () => now), /anchor/);
+  let release; f.storage.sync = () => new Promise(resolve => { release = resolve; });
+  const pending = f.ledger.reconcile(lookup(f, 'unknown'), () => now);
+  f.storage.sync = async () => {};
+  await f.submit(f.make('REVOKE', {id:'writer',key_epoch:1}));
+  release(); await assert.rejects(pending, /authority/);
+});
+
+test('lookup rejects a self-consistent rewritten historical record disconnected from retained anchor', async t => {
+  const f = setup(t); await f.enroll(); const original = f.event(); await f.submit(original);
+  await f.submit(f.event()); // Independently retained floor is now sequence 3.
+  const changed = JSON.parse(original); changed.body.payload.intent_sha256 = 'b'.repeat(64);
+  const envelope = JSON.stringify(changed), row = f.ledger.records(1, 1)[0];
+  const hash = bytes => createHash('sha256').update(bytes).digest('hex');
+  f.db.prepare('UPDATE entries SET envelope=?,request_hash=?,record_hash=? WHERE sequence=2').run(
+    envelope, hash(envelope), hash(canonical({sequence:2,previous_hash:row.previous_hash,envelope})));
+  await assert.rejects(f.ledger.reconcile(lookup(f, changed.body.request_id), () => now), /integrity/);
+});
+
+test('lookup detects a broken intermediate link between target and retained floor', async t => {
+  const f = setup(t); await f.enroll(); const original = f.event(); await f.submit(original);
+  await f.submit(f.event()); await f.submit(f.event());
+  f.db.prepare('UPDATE entries SET previous_hash=? WHERE sequence=3').run(h);
+  await assert.rejects(f.ledger.reconcile(lookup(f, JSON.parse(original).body.request_id), () => now), /integrity/);
+});
+
+test('lookup rejects expiry and same-key epoch rotation while the durability barrier is pending', async t => {
+  for (const mutation of ['expiry','epoch']) {
+    const f = setup(t); await f.enroll(); let currentTime = now, release;
+    f.storage.sync = () => new Promise(resolve => { release = resolve; });
+    const pending = f.ledger.reconcile(lookup(f, 'unknown'), () => currentTime);
+    f.storage.sync = async () => {};
+    if (mutation === 'expiry') currentTime = now + 60000;
+    else await f.submit(f.make('ENROLL', {id:'writer',public_key:pem(writer),role:'writer',key_epoch:2,expires_ms:now+3600000,eligibility_sha256:h}));
+    release(); await assert.rejects(pending, mutation === 'expiry' ? /validity/ : /authority changed/);
+  }
+});
+
+test('lookup strict size/schema and signature-domain checks reject malformed or substituted requests', async t => {
+  const f = setup(t); await f.enroll();
+  await assert.rejects(f.ledger.reconcile(Buffer.alloc(4097), () => now), /size/);
+  await assert.rejects(f.ledger.reconcile(Buffer.from('{"body":{},"body":{}}'), () => now), /duplicate/);
+  const query = JSON.parse(lookup(f, 'unknown'));
+  query.signature = sign(null, Buffer.concat([commandDomain, canonical(query.body)]), writer.privateKey).toString('base64');
+  await assert.rejects(f.ledger.reconcile(Buffer.from(JSON.stringify(query)), () => now), /signature/);
 });

@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "status": "UNSIGNED_OFFLINE_REVIEW_SUPPLEMENT",
+  "authorizes_execution": false,
+  "base_commit": "af2e13000e5b0fc54737f284f1796d70670b27c7",
+  "byte_profile": "SHA-256 of exact LF checkout bytes. This manifest is excluded from its own index; it is not a protected authority record.",
+  "unchanged_private_base_archive": {
+    "path": "evidence/g02-cloudflare-review-20261209/DAKZO-G02-Cloudflare-Review-20261209.zip",
+    "sha256": "05316e9573972c8c557744cb4dcb1f637b48363ebb86812f6844f36bc963ac67",
+    "bytes": 20932980,
+    "usage": "Reuse locally with this supplement. REVIEW-MANIFEST.json describes archived baseline bytes, not the modified checkout. No upload authorized by this manifest."
+  },
+  "artifacts": [
+    {
+      "path": ".gitattributes",
+      "bytes": 361,
+      "sha256": "6d4b0e48a84ac37f3af2811b01d089d4ea53a14e8a0bfe71fcc67561872f1fd1"
+    },
+    {
+      "path": "qualification/cloudflare-witness/ledger.mjs",
+      "bytes": 17986,
+      "sha256": "dfc76317f47bc40c4f8eb34106288bccb648902e55381acea76b93a3b2ce761c"
+    },
+    {
+      "path": "qualification/cloudflare-witness/ledger.test.mjs",
+      "bytes": 19332,
+      "sha256": "bdc42ef26159fc9eebbec28fbae4314761ed316b3ae722898a7bd6e4655413d5"
+    },
+    {
+      "path": "docs/G02-AUTHORITY-NEXT-ACTIONS.md",
+      "bytes": 14421,
+      "sha256": "e4a3caebe40ccbfdb1c3e7d5e392913b62f0168f7ab021c190b8dacc14173eaf"
+    }
+  ],
+  "verification": {
+    "command": "node --test qualification/g02/*.test.mjs qualification/cloudflare-witness/*.test.mjs",
+    "executed": 48,
+    "passed": 48,
+    "failed": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0,
+    "scope": "Synthetic offline tests with in-memory SQLite and controlled barriers, not Windows or Cloudflare qualification. Overlapping runs excluded."
+  },
+  "limitations": [
+    "Worker remains locked; no gated prototype build, deployment or run.",
+    "Owner account creation commands are a pending exact request; syntax parsed only, not executed.",
+    "No real protected authority, independent reviewer enrollment or third-domain continuity anchor exists.",
+    "Original accepted C9/R6 requirements and all gate prerequisites remain unchanged.",
+    "G02 direct prerequisites: 0 satisfied, 0 pending-actionable, 61 blocked."
+  ]
+}

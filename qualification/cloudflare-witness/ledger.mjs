@@ -7,6 +7,8 @@ const ZERO = '0'.repeat(64);
 const COMMAND = Buffer.from('DAKZO/BOOTSTRAP-CANDIDATE/COMMAND/v1\0');
 const RECEIPT = Buffer.from('DAKZO/BOOTSTRAP-CANDIDATE/RECEIPT/v1\0');
 const CHECKPOINT = Buffer.from('DAKZO/BOOTSTRAP-CANDIDATE/CHECKPOINT/v1\0');
+const LOOKUP = Buffer.from('DAKZO/BOOTSTRAP-CANDIDATE/LOOKUP/v1\0');
+const READBACK = Buffer.from('DAKZO/BOOTSTRAP-CANDIDATE/READBACK/v1\0');
 const ensure = (ok, error) => { if (!ok) throw Error(error); };
 const integer = n => Number.isSafeInteger(n) && n >= 0;
 const id = s => typeof s === 'string' && /^[A-Za-z0-9_-]{1,96}$/.test(s);
@@ -140,8 +142,50 @@ export class Ledger {
     ensure(integer(after) && integer(limit) && limit > 0 && limit <= 100, 'page bounds');
     return this.rows('SELECT * FROM entries WHERE sequence>? ORDER BY sequence LIMIT ?', after, limit);
   }
-  async checkpoint(challenge, anchor) {
+  async reconcile(bytes, clock) {
+    ensure(Buffer.isBuffer(bytes) && bytes.length <= 4096, 'request size');
+    ensure(typeof clock === 'function', 'trusted clock required');
+    const query = parseStrict(bytes); fields(query, ['body','signature']); const b = query.body;
+    fields(b, ['version','deployment','epoch','issuer','challenge','request_id','issued_ms','expires_ms','anchor']);
+    ensure(b.version === 1 && b.deployment === this.config.deployment && b.epoch === this.config.epoch, 'scope');
+    ensure(id(b.issuer) && id(b.challenge) && id(b.request_id), 'request');
+    ensure(b.anchor, 'independent anchor required'); anchorCheck(b.anchor, this.config);
+    const authenticate = () => {
+      const now = clock();
+      ensure(integer(now) && integer(b.issued_ms) && integer(b.expires_ms) && b.issued_ms <= now && now < b.expires_ms && b.expires_ms - b.issued_ms <= 300000, 'validity');
+      ensure(this.state().config_hash === this.configHash, 'configuration');
+      const authority = this.rows('SELECT * FROM registry WHERE id=?', b.issuer)[0];
+      ensure(authority && !authority.revoked && ['writer','reader'].includes(authority.role) &&
+        now < authority.expires_ms && b.expires_ms <= authority.expires_ms, 'authority');
+      checkSignature(b, query.signature, authority.public_key, LOOKUP);
+      return authority;
+    };
+    const authority = authenticate();
+    let record = this.rows('SELECT * FROM entries WHERE request_id=?', b.request_id)[0] ?? null;
+    if (record) {
+      ensure(typeof record.envelope === 'string' && Buffer.byteLength(record.envelope) <= 16384 &&
+        record.request_hash === hash(Buffer.from(record.envelope)) &&
+        record.record_hash === hash(canonical({sequence:record.sequence,previous_hash:record.previous_hash,envelope:record.envelope})), 'ledger integrity');
+      const original = parseStrict(Buffer.from(record.envelope));
+      ensure(original.body?.request_id === record.request_id && original.body?.issuer === record.issuer &&
+        original.body?.nonce === record.nonce, 'ledger integrity');
+      if (authority.role === 'writer' && record.issuer !== b.issuer) record = null;
+    }
+    // No await occurs between authentication, record capture and checkpoint
+    // snapshot. The checkpoint waits for the durability barrier before signing.
+    // Link older records all the way through the retained anchor, not merely
+    // their self-contained hashes. No independent anchor is replaced here.
+    const checkpoint = await this.checkpoint(b.challenge, b.anchor, record?.sequence ?? b.anchor.sequence);
+    const current = authenticate(); // Deny revocation, rotation or expiry during sync.
+    ensure(current.role === authority.role && current.key_epoch === authority.key_epoch, 'authority changed');
+    return signed({version:1,deployment:this.config.deployment,epoch:this.config.epoch,
+      key_epoch:this.config.key_epoch,config_hash:this.configHash,challenge:b.challenge,
+      request_hash:hash(bytes),status:record ? 'RECORDED' : 'NOT_FOUND_OR_NOT_VISIBLE',
+      record,checkpoint,authorizes_execution:false,proves_external_outcome:false}, this.signer, READBACK);
+  }
+  async checkpoint(challenge, anchor, verifyFrom = anchor?.sequence) {
     ensure(anchor, 'independent anchor required'); anchorCheck(anchor, this.config); ensure(id(challenge), 'challenge');
+    ensure(integer(verifyFrom) && verifyFrom <= this.config.max_records, 'ledger integrity');
     const s = this.storage.transactionSync(() => {
       const snapshot = this.state(); ensure(snapshot?.config_hash === this.configHash, 'configuration');
       ensure(integer(snapshot.sequence) && snapshot.sequence <= this.config.max_records && digest(snapshot.head), 'ledger integrity');
@@ -149,10 +193,10 @@ export class Ledger {
       ensure(snapshot.sequence >= anchor.sequence && at === anchor.record_hash, 'rollback or fork');
       // Bounded suffix verification catches inconsistent storage, not a malicious
       // provider that controls both the database and the receipt signing key.
-      const start = Math.max(1, anchor.sequence);
+      const start = Math.max(1, Math.min(anchor.sequence, verifyFrom));
       const suffix = this.rows('SELECT * FROM entries WHERE sequence>=? ORDER BY sequence LIMIT ?', start, this.config.max_records + 1);
       ensure(suffix.length === snapshot.sequence - start + 1, 'ledger integrity');
-      let previous = anchor.sequence === 0 ? ZERO : null;
+      let previous = start === 1 ? ZERO : null;
       for (let i = 0; i < suffix.length; i++) {
         const row = suffix[i];
         ensure(row.sequence === start + i && typeof row.envelope === 'string' && Buffer.byteLength(row.envelope) <= 16384 &&
