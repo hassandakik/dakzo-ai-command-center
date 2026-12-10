@@ -17,10 +17,20 @@ closure of unavailable historical wording.
 
 - Resolve PowerShell and powercfg beneath `GetSystemDirectoryW`, validate fixed
   non-reparse paths, and ignore caller SystemRoot/WINDIR/PATH roots.
-- Match each fixed volume to a unique partition and disk number. There is no
-  verified physical-media join in the source. Media type and free SSD bytes stay
-  UNKNOWN, including when an unrelated drive reports SSD or sizes match. Positive
-  volume-to-physical-media association is still missing; T01 is not fully closed.
+- Match each fixed volume through unique partition/disk number and equal unique
+  VPD83 **type and value** to physical media. Require compatible bus/capacity and
+  valid volume free space. Size, order, DeviceId or another SSD never supplies
+  missing identity. Conservative format 2/3 fixed-hex support; unsupported or
+  ambiguous observations remain UNKNOWN. Publish volume free bytes, not disk size.
+- UniqueId/UniqueIdFormat are **new proposed transient read scope**, requiring new
+  independent privacy/method review and exact owner approval. Vendor/SCSI-name text
+  is removed before pipe output; both fields are removed before publication. No
+  identifiers or identifier hashes are persisted. Deleting Python references does
+  not guarantee memory zeroization or protection against dumps.
+- Bind both support-module digests in the method. Verify fixed-local non-reparse
+  paths and bounded reads, then compile the exact checked buffer once. Control
+  reads also remain bounded if a file grows after metadata inspection. These path
+  checks do not claim race-proof protection against hostile concurrent replacement.
 - Retain all original observation groups and fields. Enforce field-specific
   booleans, nonnegative bounded integers, enums, version patterns and arrays.
   Free-form names, captions, vendors, models and firmware labels become null.
@@ -46,14 +56,22 @@ The retained inventory adapter has not been exercised. Its capture helper now
 drains both pipes concurrently, caps stdout at 262,144 bytes and discards stderr
 after counting at most 8,192 bytes (one additional byte detects overflow). It
 rejects overflow, read errors, nonzero exit and the 300-second deadline, then
-reaps the direct child within one 2-second cleanup budget. Reader-completion
-flags are rechecked before success; uncertain cleanup cannot publish a report.
-Seven Windows tests use only fixed inert Python children; three additional tests
-cover completion races, stuck readers and partial reader-start failure. This is
-not PowerShell inventory or descendant-process qualification. A descendant that
-closes inherited pipes could outlive the direct child: verified process-tree
-ownership/termination remains required before removing the admission stop.
-Provider value representations and module loading are also unqualified. Before
+reaps the process tree within one 2-second cleanup budget. The x64 native launcher
+assigns a noninherited Job Object at process creation, uses explicit stdio-handle
+inheritance, verifies membership before resume, disables breakaway, and configures
+8-process / 512 MiB committed-memory limits and kill-on-close. Completion requires
+EOF, root signaling and empty-job readback. Even descendants closing their pipes
+cannot manufacture success; uncertain cleanup prevents publication. CIM rows stop
+at 257 and reject over 256; sleep text is bounded during accumulation.
+
+Jobs provide process ownership, not an untrusted-code sandbox. Work brokered by
+external services need not join this job; the fixed collector requests no such
+creation method. See Microsoft's [job objects](https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects)
+and [creation attributes](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-updateprocthreadattribute).
+Association uses documented [disk](https://learn.microsoft.com/en-us/windows-hardware/drivers/storage/msft-disk)
+and [physical-disk](https://learn.microsoft.com/en-us/windows-hardware/drivers/storage/msft-physicaldisk)
+properties, not hardware attestation. Actual PowerShell/CIM behavior, resource
+behavior, restricted identity/provider access and hardware association are unqualified. Before
 activation, a reviewed adapter must verify fresh protected signed authority,
 issuer eligibility, owner designation/permission, exact method and collector
 hashes, nonce and validity, and the applicable pre-run graph. Replacing the stop
@@ -62,7 +80,7 @@ This proposal does not extend any earlier approval or owner designation.
 
 ## Frozen proposal
 
-- Collector: `b43431c76f491c91b51b22a1d668faf0f0066f0fffb60ee16a5052f475e6d823`
+- Collector/support digests: `F00_METHOD.json`, indexed in `docs/G02-TARGETED-CORRECTIONS.json`.
 - Method: exact SHA-256 in `docs/G02-TARGETED-CORRECTIONS.json` (no earlier draft approval exists).
 - Proposed nonce: `ca02a8a246df40d59387d15282d6956d`
 - Proposed validity: 2026-12-10T00:00:00Z through 2026-12-17T00:00:00Z (exclusive).
@@ -76,7 +94,7 @@ Run from the repository root:
 & 'C:\Users\firas.HASSAN\AppData\Local\Programs\Python\Python314-DAKZO-F00\python.exe' -I -B qualification/f00/test_collector.py
 ```
 
-28 tests pass: adversarial executable environment, ambiguous SSD association,
+Prior checkpoint: 28 tests passed for adversarial executable environment, ambiguous SSD association,
 null/type/privacy rules, sleep normalization, strict JSON/control records/dates,
 unconditional admission refusal, fsync/link interruption and no-overwrite
 publication, bounded pipe capture/deadlines, cleanup and completion races. The
@@ -93,5 +111,26 @@ UTF-8/Unicode test first failed for all three malformed inputs and now passes.
 Tests use only the committed proposal fixture, not ignored private owner evidence.
 Engineering review found that truncated available-state text could appear complete;
 the new regression failed first, then passed after requiring the section boundary.
-`npm.cmd test`: 21 frontend tests pass. The plain `npm test` PowerShell entrypoint
+Prior `npm.cmd test`: 21 frontend tests passed. The plain `npm test` PowerShell entrypoint
 was blocked by execution policy; no policy was changed.
+
+Current increment (same absolute Python with `-I -B`):
+
+- `qualification/f00/test_collector.py`: 35 passed, 0 failed, 0 skipped.
+- `qualification/f00/test_media.py`: 26 passed, 0 failed, 0 skipped.
+- `qualification/f00/test_windows_job.py`: 7 passed, 0 failed, 0 skipped.
+
+68 unique cases, excluding overlapping earlier runs. Only synthetic files/data and
+fixed inert Python children; no collector main, PowerShell inventory, CIM or hardware
+capability queries. Native cases cover descendant termination after root exit,
+abrupt owner death, denied breakaway and deadlines. Two cleanup faults reproduced
+before correction: constructor termination failure skipped handle release, and empty
+job readback could be accepted before root signaling. Additional failing-then-passing
+regressions cover bounded control reads, transient-identity redaction and support-path
+checks. Production application/witness suites were not repeated (source unchanged).
+
+Protected admission preparation is exact method/component/field/nonce binding only.
+No redundant validator or local JSON authority was added. A future reviewed adapter
+must validate eligible current signed issuer/registry/revocation/parent proofs and
+a durable protected pre-run receipt. The unconditional stop remains until that
+boundary and its changed exact artifacts are reviewed and authorized.

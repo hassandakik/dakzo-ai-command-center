@@ -2,7 +2,7 @@
   "schema": 1,
   "status": "UNSIGNED_OFFLINE_CORRECTION_SUPPLEMENT",
   "authorizes_execution": false,
-  "base_commit": "e3e6e3d83e5a41953b1bcc0aec356e8c8dba8150",
+  "base_commit": "38e0b1d1b6f366b3949ec1f14df34058f3fa3307",
   "byte_profile": "SHA-256 of exact LF checkout bytes; this index is excluded from itself and establishes no protected custody.",
   "review_inputs": [
     {
@@ -49,8 +49,8 @@
     },
     {
       "path": "docs/G02-TARGETED-CORRECTIONS.md",
-      "bytes": 14051,
-      "sha256": "d55b2688d707c0cd0de447b9ee89bbbd2f648675356642f1d165e048859ad9eb"
+      "bytes": 15748,
+      "sha256": "8790f96e15f451aff6e65e3f16445d6fefa0d4b4e4ef3956abc20c29612d3420"
     },
     {
       "path": "qualification/cloudflare-witness/.gitattributes",
@@ -99,8 +99,8 @@
     },
     {
       "path": "qualification/windows-authority/ACCOUNT-CORRECTION.md",
-      "bytes": 9983,
-      "sha256": "ca68c88c0d419a7fd56307f066cddd05987b83d1bdfffdeffc5af409a91c3fa8"
+      "bytes": 10605,
+      "sha256": "e959d795462f9e8116cced52030c2a5d5b4e288e018d34f050ba2f800d61225f"
     },
     {
       "path": "qualification/windows-authority/account-readback.ps1",
@@ -119,23 +119,43 @@
     },
     {
       "path": "qualification/f00/collector.py",
-      "bytes": 33619,
-      "sha256": "b43431c76f491c91b51b22a1d668faf0f0066f0fffb60ee16a5052f475e6d823"
+      "bytes": 36768,
+      "sha256": "383de02fb56ef77ff19cb172e18233a081a8bd1bc489b4a3d29fef547fcd05e2"
     },
     {
       "path": "qualification/f00/test_collector.py",
-      "bytes": 17642,
-      "sha256": "98bd47e3f756325912a957a80576560b492ea5eac8fab3543f88bce3f576aad5"
+      "bytes": 22370,
+      "sha256": "3f01bd5604294f67c0234a847656851cdc994e1cf1809567dc750498429e4700"
     },
     {
       "path": "qualification/f00/F00_METHOD.json",
-      "bytes": 5930,
-      "sha256": "60e4be7037970f23789330419afbc6a68785ddbcdbd8cf927b628b3c1fe8dd34"
+      "bytes": 7308,
+      "sha256": "b049839550c16a4da53a9b53440b8638fe33ff3e1062caca62350e98e63f6492"
     },
     {
       "path": "qualification/f00/README.md",
-      "bytes": 6278,
-      "sha256": "2846057be72f59dc5b17d99e80ba55f1a3c2f20a774b0d3d5b1afc0a3b2e98f8"
+      "bytes": 9226,
+      "sha256": "0be379a2f245cdcce3f5b9247803a32cf0eb9c3ed220977acc99bd4c13a34829"
+    },
+    {
+      "path": "qualification/f00/media.py",
+      "bytes": 7026,
+      "sha256": "25a9f6adf369a7b11e5547b23c3105f39c191541884c27c9491ff447e097a8da"
+    },
+    {
+      "path": "qualification/f00/test_media.py",
+      "bytes": 13394,
+      "sha256": "f81044247d6a0bca169c3deb08697239a1e07c47073785669f7d82a0f9a1d260"
+    },
+    {
+      "path": "qualification/f00/windows_job.py",
+      "bytes": 12023,
+      "sha256": "fe85a25d5484268ec8eed596f7e8c8cab8513a3246a8887019c1ce1422530358"
+    },
+    {
+      "path": "qualification/f00/test_windows_job.py",
+      "bytes": 7898,
+      "sha256": "e363d514b48433fd35cc67fdd05f3bb010d8802c9ce4e062265b4a61f027898f"
     }
   ],
   "verification": [
@@ -153,12 +173,12 @@
     },
     {
       "command": "C:\\Users\\firas.HASSAN\\AppData\\Local\\Programs\\Python\\Python314-DAKZO-F00\\python.exe -I -B qualification/f00/test_collector.py",
-      "executed": 28,
-      "passed": 28,
+      "executed": 35,
+      "passed": 35,
       "failed": 0,
       "skipped": 0,
-      "scope": "18 synthetic parser/publication tests, 7 fixed inert Python child transport tests on Windows, 3 mocked completion/cleanup tests; no inventory, CIM or collector main.",
-      "red_green": "Missing transport, late-reader failure race and reader-start diagnostic regression reproduced before corrections; final full affected suite passed."
+      "scope": "23 synthetic parser/publication/loader cases; 9 fixed inert Python child transport cases on Windows; 3 process/thread-double cleanup cases. No collector main/CIM.",
+      "red_green": "Positive association/privacy, bounded control read, support-path guard and two native cleanup defects reproduced before correction. Full affected suites passed."
     },
     {
       "command": "npm.cmd test",
@@ -182,24 +202,45 @@
       "rerun_this_increment": false
     },
     {
-      "command": "PowerShell account behavioral harness",
-      "status": "BLOCKED_BY_EXISTING_EXECUTION_POLICY",
-      "prepared_cases": 27,
-      "completed_implementation_runtime_verified": false,
-      "note": "Initial scriptblock workaround stopped; its 27 pre-implementation failures are disclosed in ACCOUNT-CORRECTION.md, not accepted as compliant verification.",
-      "evidence_commit": "e3e6e3d83e5a41953b1bcc0aec356e8c8dba8150",
-      "rerun_this_increment": false
+      "command": "PowerShell account behavioral harness: exact Decision 1 -ExecutionPolicy RemoteSigned -File",
+      "executed": 27,
+      "passed": 27,
+      "failed": 0,
+      "skipped": 0,
+      "scope": "Non-administrator injected fixtures only; no OS account reader/writer; approved source and clarification hashes unchanged.",
+      "policy_before_after": "All five scopes Undefined; effective Restricted. Only child process RemoteSigned, no persistent/Group Policy changes."
+    },
+    {
+      "command": "Absolute installed Python -I -B qualification/f00/test_media.py",
+      "executed": 26,
+      "passed": 26,
+      "failed": 0,
+      "skipped": 0,
+      "scope": "Pure synthetic association data; no I/O or hardware queries."
+    },
+    {
+      "command": "Absolute installed Python -I -B qualification/f00/test_windows_job.py",
+      "executed": 7,
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0,
+      "scope": "Native Windows jobs with fixed inert Python children plus injected failure cases; not inventory or containment qualification."
+    },
+    {
+      "command": "PowerShell AST parse of fixed collector query string",
+      "parse_errors": 0,
+      "scope": "Parse only; query not executed."
     }
   ],
   "findings": {
-    "T01": "PARTIALLY_ADDRESSED_OFFLINE: bounded capture/deadline/direct-child cleanup verified with synthetic Windows children; positive media association, descendant ownership, protected admission and inventory qualification remain.",
-    "T02": "SOURCE_AND_SYNTAX_CORRECTED; behavioral verification and renewed approval pending.",
+    "T01": "OFFLINE_IMPLEMENTATION_ADVANCED: positive typed-identity media association, native descendant ownership, bounded collection and exact helper bindings focused-tested; protected admission, custody and real inventory qualification remain blocked.",
+    "T02": "SYNTHETIC_BEHAVIOR_VERIFIED: exact approved scripts passed 27 cases under Decision 1; no account created, corrected A/B require review and renewed exact authorization.",
     "T03": "CORRECTED_AND_SYNTHETICALLY_VERIFIED; actual key custody remains unqualified.",
     "T04": "CORRECTED_AND_SYNTHETICALLY_VERIFIED_OFFLINE; live recovery and complete rollback qualification pending.",
     "T05": "CORRECTED_AND_SYNTHETICALLY_VERIFIED_OFFLINE; trusted runtime authorization boundary pending.",
     "T06": "UNRESOLVED_OPERATIONAL_CONTINUITY; precise failure-model/custody decision requested.",
     "T07": "BOUNDED_OFFLINE_VERIFICATION_IMPLEMENTED; Cloudflare CPU/quota/durability qualification pending.",
-    "T08": "MINIMUM_OWNER_CONTROLLED_SEQUENCE_IDENTIFIED_NOT_AUTHORIZED; exact C8 C03/P12-OD-B/R6 review requirements and one-process synthetic account test permission consolidated in existing clarification."
+    "T08": "INITIAL_CEREMONY_PROPOSED_NOT_ADOPTED: Decision 1 test permission executed; fresh non-authoring ChatGPT nominated subject to P12-OD-B eligibility evidence and owner confirmation. No protected enrollment."
   },
   "qualification": {
     "inventory": "Established 61-item G02 pre-major feasibility inventory; broader G02 obligations unchanged",
@@ -215,5 +256,13 @@
     "F00 inventory remains unconditionally blocked; new proposal cannot extend old approval.",
     "No owner/reviewer key, signature, enrollment, protected record or independent eligibility fabricated.",
     "Original accepted contracts, historical review packages, all 235 requirements and roadmap unchanged."
-  ]
+  ],
+  "current_increment_totals": {
+    "executed": 95,
+    "passed": 95,
+    "failed": 0,
+    "skipped": 0,
+    "overlapping_runs_excluded": true,
+    "historical_application_tests_not_repeated": true
+  }
 }

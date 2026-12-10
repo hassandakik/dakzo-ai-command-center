@@ -28,7 +28,7 @@ class CollectorRegression(unittest.TestCase):
         self.process_guard = patch.object(c.subprocess, 'run', side_effect=AssertionError('external process forbidden'))
         self.process_guard.start()
         self.addCleanup(self.process_guard.stop)
-        self.launch_guard = patch.object(c.subprocess, 'Popen', side_effect=AssertionError('external process forbidden'))
+        self.launch_guard = patch.object(c, 'launch_query', side_effect=AssertionError('external process forbidden'))
         self.launch_guard.start()
         self.addCleanup(self.launch_guard.stop)
 
@@ -146,12 +146,75 @@ class CollectorRegression(unittest.TestCase):
         for mutation in ({'schema': True}, {'nonce': '../escape'}, {'unexpected': True}, {'collection_authorized': 0}):
             with self.subTest(method_mutation=mutation), self.assertRaises(ValueError):
                 c.validate_preflight(method | mutation, 'a' * 64, record, now, method['collector_sha256'])
+        for mutation in ({'support_sha256': {}}, {'support_sha256': {'media':'0' * 64, 'windows_job':'f' * 64}},
+                         {'transient_cim_fields': {}}, {'support_sha256': {'media': True, 'windows_job':'f' * 64}}):
+            with self.subTest(component_mutation=mutation), self.assertRaises(ValueError):
+                c.validate_preflight(method | mutation, 'a' * 64, record, now, method['collector_sha256'])
 
     def test_collection_admission_remains_blocked_even_with_local_record(self):
         guard = getattr(c, 'require_protected_admission', None)
         self.assertTrue(callable(guard), 'local control records must not authorize collection')
         with self.assertRaises(ValueError):
             guard()
+
+    def test_control_read_is_bounded_after_metadata_check(self):
+        fake = Mock()
+        fake.is_symlink.return_value = False
+        fake.is_file.return_value = True
+        fake.stat.return_value.st_size = 2
+        stream = io.BytesIO(b' ' * 100)
+        fake.open.return_value.__enter__ = Mock(return_value=stream)
+        fake.open.return_value.__exit__ = Mock(return_value=False)
+        with patch.object(c, 'fixed_nonreparse', return_value=fake):
+            with self.assertRaises(ValueError):
+                c.load_local('control.json', limit=16)
+        self.assertEqual(stream.tell(), 17)
+        fake.read_bytes.assert_not_called()
+
+    def test_support_exact_digest_and_bounded_source(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / 'media.py'
+            source.write_bytes(b'VALUE = 7\n')
+            with patch.object(c, 'HERE', Path(tmp)):
+                self.assertEqual(c.load_support('media', c.sha(source.read_bytes())).VALUE, 7)
+                with self.assertRaises(ValueError):
+                    c.load_support('media', 'a' * 64)
+                source.write_bytes(b' ' * 131073)
+                with self.assertRaises(ValueError):
+                    c.load_support('media')
+
+    def test_support_checks_local_path_before_read(self):
+        with patch.object(c, 'fixed_nonreparse', side_effect=ValueError('Reparse path refused')) as check, patch.object(Path, 'open') as opened:
+            opened.return_value.__enter__.return_value.read.return_value = b''
+            with self.assertRaisesRegex(ValueError, 'Reparse'):
+                c.load_support('media', 'a' * 64)
+            check.assert_called_once_with(c.HERE / 'media.py')
+            opened.assert_not_called()
+
+    def test_transient_media_identity_associates_but_never_exports(self):
+        d = observations()
+        d['fixed_volumes'] = {'status':'OBSERVED', 'rows':[{'DeviceID':'C:', 'Size':1000, 'FreeSpace':417, 'FileSystem':'NTFS'}]}
+        d['partitions'] = {'status':'OBSERVED', 'rows':[{'DriveLetter':'C', 'DiskNumber':0}]}
+        identity = {'UniqueIdFormat':3, 'UniqueId':'0123456789ABCDEF'}
+        d['disks'] = {'status':'OBSERVED', 'rows':[dict(Number=0, BusType=17, Size=1000, IsBoot=True, IsSystem=True, **identity)]}
+        d['physical_media'] = {'status':'OBSERVED', 'rows':[dict(MediaType=4, BusType=17, Size=1000, SpindleSpeed=0, **identity)]}
+        result = c.volume_media(d)
+        self.assertEqual(result[0]['free_ssd_bytes'], 417)
+        public = c.check_observations(d)
+        serialized = json.dumps({'observations':public, 'volume_media':result})
+        self.assertNotIn('UniqueId', serialized)
+        self.assertNotIn(identity['UniqueId'], serialized)
+        d['disks']['rows'][0]['UniqueId'] = 'private-vendor-label'
+        self.assertEqual(c.volume_media(d)[0]['media_type'], 'UNKNOWN')
+        self.assertNotIn('private-vendor-label', json.dumps(c.check_observations(d)))
+
+    def test_transient_media_fields_reject_wrong_shapes(self):
+        for extra in ({'UniqueId': '0123456789ABCDEF'}, {'UniqueId':'x', 'UniqueIdFormat':True},
+                      {'UniqueId':['x'], 'UniqueIdFormat':3}):
+            d = observations()
+            d['disks'] = {'status':'OBSERVED', 'rows':[dict(Number=0, BusType=17, Size=1000, IsBoot=True, IsSystem=True, **extra)]}
+            with self.subTest(extra=extra), self.assertRaises(ValueError):
+                c.check_observations(d)
 
     def test_atomic_publication_failure_leaves_no_final_file(self):
         publish = getattr(c, 'publish_report', None)
@@ -188,18 +251,26 @@ class CollectorRegression(unittest.TestCase):
 class TransportRegression(unittest.TestCase):
     """Only fixed, inert Python children; never PowerShell or collector main."""
 
+    def test_descendant_retaining_pipe_is_killed_on_deadline(self):
+        with self.assertRaisesRegex(ValueError, 'deadline'):
+            self.capture('import subprocess,sys; subprocess.Popen([sys.executable,"-I","-B","-c","import time; time.sleep(30)"])', timeout=0.2)
+
+    def test_descendant_without_pipe_prevents_false_success(self):
+        with self.assertRaisesRegex(ValueError, 'deadline'):
+            self.capture('import subprocess,sys; subprocess.Popen([sys.executable,"-I","-B","-c","import time; time.sleep(30)"],stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)', timeout=0.2)
+
     def capture(self, code, timeout=5):
         capture = getattr(c, 'bounded_query', None)
         self.assertTrue(callable(capture), 'bounded subprocess transport missing')
         # Record handles so every real child is independently checked/reaped.
-        launch = c.subprocess.Popen
+        launch = c.launch_query
         children = []
         def tracked(*args, **kwargs):
             child = launch(*args, **kwargs)
             children.append(child)
             return child
         try:
-            with patch.object(c.subprocess, 'Popen', side_effect=tracked):
+            with patch.object(c, 'launch_query', side_effect=tracked):
                 return capture([sys.executable, '-I', '-B', '-c', code],
                                env={'SystemRoot': os.environ.get('SystemRoot', '')},
                                cwd=str(Path(__file__).parent), timeout=timeout)
@@ -209,7 +280,9 @@ class TransportRegression(unittest.TestCase):
                 if alive:
                     child.kill()
                     child.wait(timeout=5)
+                    child.close(timeout=2)
                 self.assertFalse(alive, 'transport left its direct child alive')
+                self.assertTrue(child.tree_empty(), 'transport left descendants or uncertain cleanup')
 
     def test_bounded_transport_success(self):
         self.assertEqual(self.capture("import os; os.write(1, b'{\"ok\":true}')"), b'{"ok":true}')
@@ -263,6 +336,8 @@ class TransportRegression(unittest.TestCase):
             returncode = 0
             def poll(self): return 0
             def wait(self, **kwargs): return 0
+            def tree_empty(self): return True
+            def close(self, **kwargs): pass
         for overflow in (True, False):
             child = Child()
             child.stdout = io.BytesIO(b'ok')
@@ -270,7 +345,7 @@ class TransportRegression(unittest.TestCase):
             events = [LateFailure() if overflow else event_type(),
                       event_type() if overflow else LateFailure(),
                       event_type(), event_type(), event_type()]
-            with self.subTest(overflow=overflow), patch.object(c.subprocess, 'Popen', return_value=child), patch.object(c.threading, 'Thread', InlineReader), patch.object(c.threading, 'Event', side_effect=events):
+            with self.subTest(overflow=overflow), patch.object(c, 'launch_query', return_value=child), patch.object(c.threading, 'Thread', InlineReader), patch.object(c.threading, 'Event', side_effect=events):
                 with self.assertRaisesRegex(ValueError, 'output limit|pipe read'):
                     c.bounded_query(['synthetic'], env={}, cwd='.')
 
@@ -280,7 +355,7 @@ class TransportRegression(unittest.TestCase):
         child.wait.return_value = 0
         reader = Mock()
         reader.is_alive.return_value = True
-        with patch.object(c.subprocess, 'Popen', return_value=child), patch.object(c.threading, 'Thread', return_value=reader):
+        with patch.object(c, 'launch_query', return_value=child), patch.object(c.threading, 'Thread', return_value=reader):
             with self.assertRaisesRegex(ValueError, '^Inventory cleanup uncertain; collection remains blocked$'):
                 c.bounded_query(['synthetic'], env={}, cwd='.', timeout=0.001)
         child.kill.assert_called_once()
@@ -305,7 +380,7 @@ class TransportRegression(unittest.TestCase):
                 self.target(*self.args)
             def join(self, **kwargs): pass
             def is_alive(self): return False
-        with patch.object(c.subprocess, 'Popen', return_value=child), patch.object(c.threading, 'Thread', InlineReader):
+        with patch.object(c, 'launch_query', return_value=child), patch.object(c.threading, 'Thread', InlineReader):
             with self.assertRaisesRegex(ValueError, '^Inventory reader startup failed$'):
                 c.bounded_query(['synthetic'], env={}, cwd='.')
         child.kill.assert_called_once()

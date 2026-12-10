@@ -1,7 +1,11 @@
 # T02 account readback correction proposal
 
 Prepared offline against `98791ce593cf1cff7905e721e2b3c8df2a8f9f85`.
-**HOLD: NOT AUTHORIZED / NOT EXECUTED / RUNTIME VERIFICATION INCOMPLETE.**
+**HOLD: ACCOUNT CREATION NOT AUTHORIZED / NOT EXECUTED.**
+Synthetic readback verification completed on 2026-12-10 under the owner's exact
+Decision 1 permission: 27 executed, 27 passed, 0 failed, 0 skipped. This clears
+only the synthetic-test hold; independent review, protected recording and renewed
+exact approval of the corrected A/B procedures remain outstanding.
 This is an unsigned engineering correction, not protected authority or qualification.
 The current protected-authority/reviewer-enrollment gap remains open.
 
@@ -18,9 +22,9 @@ approval binding this document and the readback source; revised B separately
 requires exact owner approval. Applicable independent bootstrap review and recording
 prerequisites must actually be satisfied for either procedure. Resolve the protected
 enrollment dependency under the operative contracts; this document creates no exemption.
-First complete synthetic runtime verification through an authorized, policy-compliant
-runner and freeze the reviewed hashes. Do not change/bypass execution policy to test
-or run these files. No account procedure may be run merely because syntax checks pass.
+The approved source/harness hashes remained unchanged during verification. No
+further policy exception is inferred for revised scripts or account creation.
+No account procedure may be run merely because synthetic tests pass.
 
 ## Common reviewed readback source
 
@@ -127,17 +131,20 @@ scoped review before recovery. No account deletion or primary-account change is 
   That workaround was stopped as a permissible route when the policy constraint was
   clarified; it is disclosed, not treated as policy-compliant verification. No execution
   policy was changed and no OS account command was called.
-- The harness now uses ordinary dot-sourcing. The completed implementation has **not
-  been runtime-tested**; GREEN verification remains BLOCKED. There is no passing-test,
-  complete TDD, protected readback, independent review or qualification claim.
+- The completed harness was subsequently run using ordinary dot-sourcing and the
+  owner's exact process-only RemoteSigned authorization: **27 passed, 0 failed,
+  0 skipped**, exit 0. The test process was non-administrator. Complete source and
+  both hashes were checked first; every OS reader was replaced by a fixture.
+  No account reader/writer, credential or ACL operation ran. Before and afterward,
+  MachinePolicy/UserPolicy/Process/CurrentUser/LocalMachine were all `Undefined`,
+  effective policy `Restricted`; both approved script hashes were unchanged.
 
-The policy-compliant runtime command to use only in an authorized environment where
-script execution is already permitted is:
+Exact command used under Decision 1 (not permission for any changed script):
 
 ```text
-powershell.exe -NoProfile -NonInteractive -File qualification/windows-authority/account-readback.tests.ps1
+& 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' -NoLogo -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File 'C:\Users\firas.HASSAN\DAKZO-AUTONOMOUS\qualification\windows-authority\account-readback.tests.ps1'
 ```
 
-No local policy override, signed-authority fabrication or account creation is needed
-for those synthetic tests. Resolve the test-runner constraint before treating this
-proposal as verified. G02 remains 0/61; account preparation earns no qualification credit.
+No persistent policy or Group Policy change was made. This result establishes
+fixture behavior, not protected OS account readback or independent qualification.
+G02 remains 0/61; no account preparation or gate admission has occurred.

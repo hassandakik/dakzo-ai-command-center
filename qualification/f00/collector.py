@@ -6,6 +6,7 @@ import math
 import stat
 import datetime as dt
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -23,11 +24,32 @@ HERE = Path(os.path.abspath(__file__)).parent
 MAX_RESULT_BYTES = 262144
 
 
-def bounded_query(argv, *, env, cwd, timeout=300):
+def load_support(name, expected_digest=None):
+    if name not in ('windows_job', 'media'):
+        raise ValueError('Unsupported F00 component')
+    path = fixed_nonreparse(HERE / (name + '.py'))
+    if not stat.S_ISREG(path.stat().st_mode) or path.stat().st_size > 131072:
+        raise ValueError('Invalid F00 component file')
+    with path.open('rb') as stream:
+        raw = stream.read(131073)
+    if len(raw) > 131072 or (expected_digest is not None and sha(raw) != expected_digest):
+        raise ValueError('F00 component digest or size mismatch')
+    spec = importlib.util.spec_from_file_location('f00_' + name, path)
+    module = importlib.util.module_from_spec(spec)
+    # Execute the exact checked bytes, not a second mutable read or .pyc cache.
+    exec(compile(raw, str(path), 'exec'), module.__dict__)
+    return module
+
+
+def launch_query(argv, *, env, cwd):
+    return load_support('windows_job').WindowsJobProcess(argv, env=env, cwd=cwd)
+
+
+def bounded_query(argv, *, env, cwd, timeout=300, launcher=None):
     """Bound pipe capture while reading; never export subprocess diagnostics.
 
-    This reaps the direct child, not an independently verified Windows process
-    tree. The admission stop remains mandatory until tree ownership is reviewed.
+    The Windows launcher owns a job from creation. Completion requires empty-job
+    readback as well as EOF/exit; actual inventory qualification remains gated.
     """
     if type(timeout) not in (int, float) or not math.isfinite(timeout) or not 0 < timeout <= 300:
         raise ValueError('Invalid inventory deadline')
@@ -37,9 +59,7 @@ def bounded_query(argv, *, env, cwd, timeout=300):
     read_error = threading.Event()
     done = [threading.Event(), threading.Event()]
     changed = threading.Event()
-    child = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                             stderr=subprocess.PIPE, bufsize=0, shell=False,
-                             env=env, cwd=cwd, close_fds=True)
+    child = (launcher or launch_query)(argv, env=env, cwd=cwd)
     readers = []
 
     def drain(pipe, index, limit):
@@ -91,7 +111,8 @@ def bounded_query(argv, *, env, cwd, timeout=300):
                     raise ValueError('Inventory pipe read failed')
                 if child.returncode != 0:
                     raise ValueError('Inventory query failed')
-                return bytes(output)
+                if child.tree_empty():
+                    return bytes(output)
             changed.wait(min(remaining, 0.02))
             changed.clear()
     finally:
@@ -100,11 +121,18 @@ def bounded_query(argv, *, env, cwd, timeout=300):
         cleanup_deadline = time.monotonic() + 2
         uncertain = False
         try:
-            if child.poll() is None:
+            if child.poll() is None or not child.tree_empty():
                 child.kill()
             child.wait(timeout=max(0, cleanup_deadline - time.monotonic()))
-        except (OSError, subprocess.TimeoutExpired):
+            child.close(timeout=max(0, cleanup_deadline - time.monotonic()))
+        except (OSError, ValueError, subprocess.TimeoutExpired):
             uncertain = True
+            # Always release the noninherited kill-on-close job, including if
+            # termination/wait/readback failed. Never report success in that case.
+            try:
+                child.close(timeout=0)
+            except (OSError, ValueError):
+                pass
         for reader in readers:
             reader.join(timeout=max(0, cleanup_deadline - time.monotonic()))
             uncertain = uncertain or reader.is_alive()
@@ -123,10 +151,26 @@ $ProgressPreference = 'SilentlyContinue'
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
 function QueryLocal([string]$Namespace, [string]$Query, [string[]]$Fields) {
     try {
-        $data = @(Get-CimInstance -Namespace $Namespace -Query $Query -OperationTimeoutSec 12 -ErrorAction Stop | Select-Object -Property $Fields)
+        $data = @(Get-CimInstance -Namespace $Namespace -Query $Query -OperationTimeoutSec 12 -ErrorAction Stop | Select-Object -First 257 -Property $Fields)
+        if ($data.Count -gt 256) { throw 'Row limit' }
         $state = if ($data.Count -eq 0) { 'NO_ROWS_RETURNED' } else { 'OBSERVED' }
         return [ordered]@{status=$state; rows=$data}
     } catch { return [ordered]@{status='UNKNOWN_OR_DENIED'; rows=@()} }
+}
+function QueryMedia([string]$Query, [string[]]$Fields) {
+    $group = QueryLocal 'root/Microsoft/Windows/Storage' $Query $Fields
+    foreach ($row in $group.rows) {
+        # Transient VPD83 equality only. Never output vendor text, SCSI name
+        # strings or hashes of identifiers. Python removes both fields before
+        # publication. This changed method still requires exact review/approval.
+        if (($row.UniqueIdFormat -notin @(2,3)) -or
+            ($row.UniqueId -isnot [string]) -or
+            ($row.UniqueId -cnotmatch '^(?:[0-9A-Fa-f]{16}|[0-9A-Fa-f]{32})$')) {
+            $row.UniqueId = $null
+            $row.UniqueIdFormat = $null
+        }
+    }
+    return $group
 }
 function ReadRegistry([string]$Path, [string]$Name) {
     try {
@@ -144,9 +188,9 @@ $r.system = QueryLocal 'root/cimv2' 'SELECT Manufacturer,Model,TotalPhysicalMemo
 $r.cpu = QueryLocal 'root/cimv2' 'SELECT Name,Architecture,NumberOfCores,NumberOfLogicalProcessors,MaxClockSpeed,VirtualizationFirmwareEnabled,SecondLevelAddressTranslationExtensions,VMMonitorModeExtensions FROM Win32_Processor' @('Name','Architecture','NumberOfCores','NumberOfLogicalProcessors','MaxClockSpeed','VirtualizationFirmwareEnabled','SecondLevelAddressTranslationExtensions','VMMonitorModeExtensions')
 $r.gpu = QueryLocal 'root/cimv2' 'SELECT Name,DriverVersion,AdapterRAM FROM Win32_VideoController' @('Name','DriverVersion','AdapterRAM')
 $r.fixed_volumes = QueryLocal 'root/cimv2' 'SELECT DeviceID,Size,FreeSpace,FileSystem FROM Win32_LogicalDisk WHERE DriveType=3' @('DeviceID','Size','FreeSpace','FileSystem')
-$r.physical_media = QueryLocal 'root/Microsoft/Windows/Storage' 'SELECT MediaType,BusType,Size,SpindleSpeed FROM MSFT_PhysicalDisk' @('MediaType','BusType','Size','SpindleSpeed')
+$r.physical_media = QueryMedia 'SELECT MediaType,BusType,Size,SpindleSpeed,UniqueId,UniqueIdFormat FROM MSFT_PhysicalDisk' @('MediaType','BusType','Size','SpindleSpeed','UniqueId','UniqueIdFormat')
 $r.partitions = QueryLocal 'root/Microsoft/Windows/Storage' 'SELECT DriveLetter,DiskNumber FROM MSFT_Partition' @('DriveLetter','DiskNumber')
-$r.disks = QueryLocal 'root/Microsoft/Windows/Storage' 'SELECT Number,BusType,Size,IsBoot,IsSystem FROM MSFT_Disk' @('Number','BusType','Size','IsBoot','IsSystem')
+$r.disks = QueryMedia 'SELECT Number,BusType,Size,IsBoot,IsSystem,UniqueId,UniqueIdFormat FROM MSFT_Disk' @('Number','BusType','Size','IsBoot','IsSystem','UniqueId','UniqueIdFormat')
 # ProtectionStatus is not encryption percentage. Do not read key protectors or
 # invoke encryption management methods. Unknown/suspended is not proof of encryption.
 $r.encryption_protection = QueryLocal 'root/CIMV2/Security/MicrosoftVolumeEncryption' 'SELECT DriveLetter,ProtectionStatus FROM Win32_EncryptableVolume' @('DriveLetter','ProtectionStatus')
@@ -162,7 +206,14 @@ $r.battery_sensor = QueryLocal 'root/cimv2' 'SELECT BatteryStatus FROM Win32_Bat
 $r.acpi_thermal_sensor = QueryLocal 'root/wmi' 'SELECT Active FROM MSAcpi_ThermalZoneTemperature' @('Active')
 try {
     $p = '__TRUSTED_POWERCFG__'
-    $text = (& $p /a 2>$null | Out-String)
+    $buffer = New-Object System.Text.StringBuilder
+    $lineCount = 0
+    & $p /a 2>$null | ForEach-Object {
+        $lineCount++
+        if ($lineCount -gt 256 -or $buffer.Length + $_.Length + 2 -gt 16384) { throw 'Sleep output limit' }
+        [void]$buffer.AppendLine($_)
+    }
+    $text = $buffer.ToString()
     $code = $LASTEXITCODE
     if ($code -eq 0 -and $text.Length -gt 0 -and $text.Length -le 16384) {
         $r.sleep = [ordered]@{status='OBSERVED'; exit_code=$code; output=$text.Trim()}
@@ -190,6 +241,7 @@ EXPECTED = {
     'acpi_thermal_sensor': {'Active'},
 }
 REGISTRY = {'edition_id','display_version','update_build_revision','firmware_type_registry','secure_boot'}
+TRANSIENT = {'disks': {'UniqueId','UniqueIdFormat'}, 'physical_media': {'UniqueId','UniqueIdFormat'}}
 
 def sha(data):
     return hashlib.sha256(data).hexdigest()
@@ -294,7 +346,10 @@ def load_local(name, limit=262144):
     p = fixed_nonreparse(HERE / name)
     if p.is_symlink() or not p.is_file() or p.stat().st_size > limit:
         raise ValueError('Required local control file missing or invalid: ' + name)
-    raw = p.read_bytes()
+    with p.open('rb') as stream:
+        raw = stream.read(limit + 1)
+    if len(raw) > limit:
+        raise ValueError('Control file size limit')
     return strict_json(raw), sha(raw)
 
 # Free-form firmware/vendor/model/device labels can contain personal identifiers.
@@ -401,8 +456,12 @@ def check_observations(d):
             raise ValueError('Invalid observation state')
         rows = []
         for row in v['rows']:
-            if not isinstance(row, dict) or set(row) != fields:
+            if not isinstance(row, dict) or set(row) not in (fields, fields | TRANSIENT.get(key, set())):
                 raise ValueError('Unexpected fields')
+            if key in TRANSIENT and set(row) != fields:
+                identity, kind = row['UniqueId'], row['UniqueIdFormat']
+                if (identity is not None and (type(identity) is not str or len(identity) > 4096)) or (kind is not None and (type(kind) is not int or not 0 <= kind <= 255)):
+                    raise ValueError('Invalid transient media identity')
             rows.append({field: field_value(key, field, row[field]) for field in sorted(fields)})
         values = [value for row in rows for value in row.values()]
         state = v['status']
@@ -421,20 +480,7 @@ def check_observations(d):
     return output
 
 def volume_media(d):
-    result = []
-    for volume in d['fixed_volumes']['rows']:
-        drive = volume['DeviceID']
-        matches = [p for p in d['partitions']['rows'] if drive is not None and p['DriveLetter'] is not None and p['DriveLetter'].rstrip(':') == drive.rstrip(':')]
-        disk = None
-        if len(matches) == 1 and matches[0]['DiskNumber'] is not None:
-            disks = [x for x in d['disks']['rows'] if x['Number'] == matches[0]['DiskNumber']]
-            if len(disks) == 1:
-                disk = disks[0]['Number']
-        # MSFT_PhysicalDisk rows have no verified relation to MSFT_Disk here.
-        # Equal sizes, ordering, BusType, DeviceId or a single SSD are NOT a join.
-        result.append({'volume': drive, 'disk_number': disk, 'media_type': 'UNKNOWN',
-                       'free_ssd_bytes': None, 'association': 'UNSUPPORTED_PHYSICAL_MEDIA_RELATION'})
-    return result
+    return load_support('media').volume_media(d)
 
 def validate_preflight(method, method_hash, record, now, script_hash):
     method_keys = {'schema','status','host_designation','nonce','accepted_c9_sha256',
@@ -442,7 +488,7 @@ def validate_preflight(method, method_hash, record, now, script_hash):
                    'valid_from_utc','expires_utc','local_output_filename','local_output_directory',
                    'collection_authorized','authority_status','allowed_cim_output_fields',
                    'allowed_registry_output_groups','other_methods','allowed_local_writes',
-                   'constraints','command_after_approval','pre_run_record'}
+                   'constraints','command_after_approval','pre_run_record','support_sha256','transient_cim_fields'}
     record_keys = {'schema','status','host_designation','accepted_c9_sha256','method_sha256',
                    'collector_sha256','nonce','local_output_filename','external_transmission_authorized',
                    'phase13_authorized','review_record_sha256','owner_exact_method_approval_record_sha256',
@@ -461,6 +507,11 @@ def validate_preflight(method, method_hash, record, now, script_hash):
         raise ValueError('Invalid output binding')
     if method['allowed_cim_output_fields'] != {k: sorted(v) for k,v in EXPECTED.items()} or method['allowed_registry_output_groups'] != sorted(REGISTRY):
         raise ValueError('Observation allowlist mismatch')
+    if method['transient_cim_fields'] != {k: sorted(v) for k,v in TRANSIENT.items()}:
+        raise ValueError('Transient observation allowlist mismatch')
+    support = method['support_sha256']
+    if type(support) is not dict or set(support) != {'media','windows_job'} or any(type(v) is not str or not re.fullmatch('[0-9a-f]{64}', v) or v == '0' * 64 for v in support.values()):
+        raise ValueError('Exact support component digests required')
     if method['status'] != 'PROPOSED_METHOD_PENDING_INDEPENDENT_REVIEW':
         raise ValueError('Unexpected method state')
     for key in ('authority_status','command_after_approval','pre_run_record'):
@@ -509,6 +560,10 @@ def main():
     now=dt.datetime.now(UTC)
     script_hash=sha(Path(__file__).read_bytes())
     validate_preflight(method,mh,record,now,script_hash)
+    # Preparation for a future protected adapter, not authority: method hash
+    # commits the exact helper digests. Check and execute each byte buffer once.
+    job_module = load_support('windows_job', method['support_sha256']['windows_job'])
+    media_module = load_support('media', method['support_sha256']['media'])
     filename=method['local_output_filename']
     if filename != 'DAKZO-F00-'+method['nonce']+'.json' or Path(filename).name != filename:
         raise ValueError('Output filename mismatch')
@@ -527,8 +582,11 @@ def main():
     command = POWERSHELL.replace('__TRUSTED_POWERCFG__', str(power).replace("'", "''"))
     env={'SystemRoot':str(systemroot),'WINDIR':str(systemroot),'PATH':str(systemroot/'System32'),
          'PSModulePath':str(ps.parent/'Modules')}
-    captured=bounded_query([str(ps),'-NoLogo','-NoProfile','-NonInteractive','-Command',command],env=env,cwd=str(power.parent))
-    data=check_observations(strict_json(captured.decode('utf-8-sig')))
+    captured=bounded_query([str(ps),'-NoLogo','-NoProfile','-NonInteractive','-Command',command],env=env,cwd=str(power.parent),launcher=job_module.WindowsJobProcess)
+    observations = strict_json(captured.decode('utf-8-sig'))
+    data=check_observations(observations)
+    associations=media_module.volume_media(observations)
+    del captured, observations  # No raw identifiers in reports or diagnostics.
     # Windows GetFirmwareType is a read-only Kernel32 query. No firmware write.
     try:
         fw=ctypes.c_uint(0)
@@ -541,7 +599,7 @@ def main():
       'host_designation':HOST,'nonce':method['nonce'],'accepted_c9_sha256':C9,
       'method_sha256':mh,'collector_sha256':script_hash,'pre_run_record_sha256':rh,
       'started_utc':now.isoformat(),'finished_utc':dt.datetime.now(UTC).isoformat(),
-      'observations':data,'firmware_type_api':firmware_api,'volume_media':volume_media(data),
+      'observations':data,'firmware_type_api':firmware_api,'volume_media':associations,
       'limitations':[
         'Null, no rows or access denied is not proof of absence or support.',
         'Fixed-volume free space and physical media are distinct observations; no unsupported disk-to-media inference.',
