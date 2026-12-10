@@ -1,0 +1,210 @@
+{
+  "schema": 1,
+  "status": "UNSIGNED_OFFLINE_CORRECTION_SUPPLEMENT",
+  "authorizes_execution": false,
+  "base_commit": "98791ce593cf1cff7905e721e2b3c8df2a8f9f85",
+  "byte_profile": "SHA-256 of exact LF checkout bytes; this index is excluded from itself and establishes no protected custody.",
+  "review_inputs": [
+    {
+      "path": "C:/Users/firas.HASSAN/Downloads/TARGETED-REVIEW.md",
+      "sha256": "21ccce3c13eed23bbca67a7023830db99a61d9d6393356e5586d7c3f10b3efc9"
+    },
+    {
+      "path": "C:/Users/firas.HASSAN/Downloads/TARGETED-REVIEW.json",
+      "sha256": "85b0154041b955609c387229f989f95d2eebc203619182d0fab839113ea9e1c1"
+    }
+  ],
+  "historical_inputs": [
+    {
+      "path": "evidence/g02-cloudflare-review-20261209/DAKZO-G02-Cloudflare-Review-20261209.zip",
+      "sha256": "05316e9573972c8c557744cb4dcb1f637b48363ebb86812f6844f36bc963ac67",
+      "unchanged": true
+    },
+    {
+      "path": "qualification/cloudflare-witness/CONTINUATION-MANIFEST.json",
+      "sha256": "4099b72843ec8b78e65834742198300b72f19925db31152132fb3eca51f76b6c",
+      "unchanged": true
+    },
+    {
+      "path": "evidence/g02-c9-inputs/EFFECTIVE_GATE_GRAPH_C9.json",
+      "sha256": "faee008ff16e0d189dbdc6a11f86d1106053c0fde76fb477a958113d6fe8b536",
+      "unchanged": true
+    },
+    {
+      "path": "evidence/f00-method-20261209/F00_METHOD.json",
+      "sha256": "0822a5390a7011aaf875a7c274615d393fd301f18d5f4df2017e86527535e5d6",
+      "unchanged": true
+    }
+  ],
+  "artifacts": [
+    {
+      "path": ".gitattributes",
+      "bytes": 513,
+      "sha256": "d81f250cf23b65b0f4dbeec60e241b36b4c6367fb49ec6a575a8e4123c54da9e"
+    },
+    {
+      "path": "docs/G02-BOOTSTRAP-CLARIFICATION-PROPOSED.md",
+      "bytes": 7980,
+      "sha256": "4daaaaf27590d9e3fc61c988559cdc795867e6894e58e4541ecac41485287943"
+    },
+    {
+      "path": "docs/G02-TARGETED-CORRECTIONS.md",
+      "bytes": 12432,
+      "sha256": "8a245c4ce4e65b12b58dde7865db6a1bfd7ace1d109bcf83533dd514baf002e8"
+    },
+    {
+      "path": "qualification/cloudflare-witness/.gitattributes",
+      "bytes": 14,
+      "sha256": "a79691a93b46e49ce460c26ef22afcc03d6eca1e63bf2edbc20e96159510f6c9"
+    },
+    {
+      "path": "qualification/cloudflare-witness/README.md",
+      "bytes": 13363,
+      "sha256": "632d4e843fcf2433841ad37068f7c4c29fe284d15f343e0eaa3857df95245581"
+    },
+    {
+      "path": "qualification/cloudflare-witness/ledger.mjs",
+      "bytes": 25387,
+      "sha256": "b1f6defd764398ca378eb432ecc976243f353da4d9e0d684bd0cc8cf9477f0fd"
+    },
+    {
+      "path": "qualification/cloudflare-witness/ledger.test.mjs",
+      "bytes": 28579,
+      "sha256": "1f5d0a37fac0912fe7fc70339603d5dc8384189f31c648ca9427a400529a3308"
+    },
+    {
+      "path": "qualification/cloudflare-witness/worker.mjs",
+      "bytes": 504,
+      "sha256": "0bacf78f71ab03e4fc0b1d7397c799faeb4f60541b6eb088133e2136ab1123e5"
+    },
+    {
+      "path": "qualification/cloudflare-witness/locked-handler.mjs",
+      "bytes": 343,
+      "sha256": "1e68466cf058f7d811af9765eed3bd92588a053b7ee2759f41bc82810c2195d8"
+    },
+    {
+      "path": "qualification/cloudflare-witness/locked-handler.test.mjs",
+      "bytes": 637,
+      "sha256": "8d1af507e42cc05579314f8134c96d0336e1214d6f6feb05ee547b25dee36cae"
+    },
+    {
+      "path": "qualification/cloudflare-witness/wrangler.jsonc",
+      "bytes": 447,
+      "sha256": "2c3560f7110eb361bfd622e22b827fcd303f9ebf51148c118432177676f216fb"
+    },
+    {
+      "path": "qualification/windows-authority/.gitattributes",
+      "bytes": 14,
+      "sha256": "a79691a93b46e49ce460c26ef22afcc03d6eca1e63bf2edbc20e96159510f6c9"
+    },
+    {
+      "path": "qualification/windows-authority/ACCOUNT-CORRECTION.md",
+      "bytes": 9983,
+      "sha256": "ca68c88c0d419a7fd56307f066cddd05987b83d1bdfffdeffc5af409a91c3fa8"
+    },
+    {
+      "path": "qualification/windows-authority/account-readback.ps1",
+      "bytes": 3676,
+      "sha256": "67c44b1eb2ec0729b09239654c848326b2f41ecaf69879f62cabb45415c202be"
+    },
+    {
+      "path": "qualification/windows-authority/account-readback.tests.ps1",
+      "bytes": 6555,
+      "sha256": "337b8024fc920c111fff0e97b582af72b57e74b9b6491112adbb0e751fa81d55"
+    },
+    {
+      "path": "qualification/f00/.gitattributes",
+      "bytes": 14,
+      "sha256": "a79691a93b46e49ce460c26ef22afcc03d6eca1e63bf2edbc20e96159510f6c9"
+    },
+    {
+      "path": "qualification/f00/collector.py",
+      "bytes": 29792,
+      "sha256": "82517d8f8d11cf1fd2f4ee59e9a1d64dabb0b7d1751217e80dc8439b9105d256"
+    },
+    {
+      "path": "qualification/f00/test_collector.py",
+      "bytes": 10821,
+      "sha256": "20d643dff1570df1436cf1c597e090f0f25a051ebb804f9d1481a82aff947fd2"
+    },
+    {
+      "path": "qualification/f00/F00_METHOD.json",
+      "bytes": 5610,
+      "sha256": "3e0cf849e875f4defba0d9cbc0599b5de697539ca9b8a963f61cebfb68d98067"
+    },
+    {
+      "path": "qualification/f00/README.md",
+      "bytes": 5162,
+      "sha256": "31dd834248729053e1fc0e6ba9fc6866f74f0a5c75aea90161bd99ea6571f6f3"
+    }
+  ],
+  "verification": [
+    {
+      "command": "node --test qualification/g02/*.test.mjs qualification/cloudflare-witness/*.test.mjs",
+      "executed": 63,
+      "passed": 63,
+      "failed": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "scope": "Synthetic offline tests, not Cloudflare/Windows qualification; overlapping runs excluded."
+    },
+    {
+      "command": "C:\\Users\\firas.HASSAN\\AppData\\Local\\Programs\\Python\\Python314-DAKZO-F00\\python.exe -I -B qualification/f00/test_collector.py",
+      "executed": 18,
+      "passed": 18,
+      "failed": 0,
+      "skipped": 0,
+      "scope": "Synthetic files/inputs; no collector main, OS capability queries or external subprocess."
+    },
+    {
+      "command": "npm.cmd test",
+      "executed": 21,
+      "passed": 21,
+      "failed": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "scope": "Development subagent's completed frontend run; not repeated or combined with historical 476."
+    },
+    {
+      "command": "PowerShell AST parse",
+      "scripts": 2,
+      "procedure_blocks": 2,
+      "parse_errors": 0,
+      "scope": "Syntax only; not behavioral verification."
+    },
+    {
+      "command": "PowerShell account behavioral harness",
+      "status": "BLOCKED_BY_EXISTING_EXECUTION_POLICY",
+      "prepared_cases": 27,
+      "completed_implementation_runtime_verified": false,
+      "note": "Initial scriptblock workaround stopped; its 27 pre-implementation failures are disclosed in ACCOUNT-CORRECTION.md, not accepted as compliant verification."
+    }
+  ],
+  "findings": {
+    "T01": "PARTIALLY_ADDRESSED_OFFLINE: remaining positive media association, bounded live transport and protected admission/qualification.",
+    "T02": "SOURCE_AND_SYNTAX_CORRECTED; behavioral verification and renewed approval pending.",
+    "T03": "CORRECTED_AND_SYNTHETICALLY_VERIFIED; actual key custody remains unqualified.",
+    "T04": "CORRECTED_AND_SYNTHETICALLY_VERIFIED_OFFLINE; live recovery and complete rollback qualification pending.",
+    "T05": "CORRECTED_AND_SYNTHETICALLY_VERIFIED_OFFLINE; trusted runtime authorization boundary pending.",
+    "T06": "UNRESOLVED_OPERATIONAL_CONTINUITY; precise failure-model/custody decision requested.",
+    "T07": "BOUNDED_OFFLINE_VERIFICATION_IMPLEMENTED; Cloudflare CPU/quota/durability qualification pending.",
+    "T08": "MINIMAL_CLARIFICATION_PROPOSED; eligibility, acceptance and genuine protected enrollment pending."
+  },
+  "qualification": {
+    "inventory": "Established 61-item G02 pre-major feasibility inventory; broader G02 obligations unchanged",
+    "satisfied": 0,
+    "pending_actionable": 0,
+    "blocked": 61,
+    "admitted_new_records": 0,
+    "batch1_qualified": false,
+    "batch2_permitted": false
+  },
+  "limitations": [
+    "Worker remains hardlocked. No gated prototype build/deploy/run.",
+    "F00 inventory remains unconditionally blocked; new proposal cannot extend old approval.",
+    "No owner/reviewer key, signature, enrollment, protected record or independent eligibility fabricated.",
+    "Original accepted contracts, historical review packages, all 235 requirements and roadmap unchanged."
+  ]
+}

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { createHash, generateKeyPairSync, sign, verify } from 'node:crypto';
 import { canonical } from '../g02/authority.mjs';
-import { Ledger, verifyCheckpoint } from './ledger.mjs';
+import { Ledger, verifyCheckpoint, initializeLedger } from './ledger.mjs';
 
 const zero = '0'.repeat(64), h = 'a'.repeat(64), now = 1800000000000;
 const owner = generateKeyPairSync('ed25519'), reviewer = generateKeyPairSync('ed25519');
@@ -14,7 +14,7 @@ const receiptDomain = Buffer.from('DAKZO/BOOTSTRAP-CANDIDATE/RECEIPT/v1\0');
 const lookupDomain = Buffer.from('DAKZO/BOOTSTRAP-CANDIDATE/LOOKUP/v1\0');
 const readbackDomain = Buffer.from('DAKZO/BOOTSTRAP-CANDIDATE/READBACK/v1\0');
 function lookup(f, requestId, time = now, pair = writer, issuer = 'writer', patch = {}) {
-  const body = { version: 1, deployment: f.config.deployment, epoch: 1, issuer,
+  const body = { version: 1, deployment: f.config.deployment, epoch: 1, issuer, issuer_key_epoch:1,
     challenge: 'fresh-read-challenge', request_id: requestId, issued_ms: time,
     expires_ms: time + 60000, anchor: f.anchor(), ...patch };
   return Buffer.from(JSON.stringify({ body, signature: sign(null,
@@ -35,20 +35,25 @@ function setup(t, overrides = {}) {
   const config = { deployment: 'synthetic-deployment', epoch: 1, key_epoch: 1,
     graph_sha256: h, policy_sha256: h, max_records: 10000,
     owner: { id: 'owner', key: pem(owner) }, reviewer: { id: 'reviewer', key: pem(reviewer) }, ...overrides };
+  const configHash = createHash('sha256').update(canonical({config,receipt_key:witness.publicKey.export({type:'spki',format:'der'}).toString('base64')})).digest('hex');
+  const genesisBody = {version:1,config_hash:configHash,nonce:'synthetic-genesis-only',purpose:'OFFLINE_CANDIDATE_GENESIS'};
+  const ceremony = {body:genesisBody,signatures:[['owner',owner],['reviewer',reviewer]].map(([id,pair]) => ({id,
+    signature:sign(null,Buffer.concat([Buffer.from('DAKZO/BOOTSTRAP-CANDIDATE/GENESIS/v1\0'),canonical(genesisBody)]),pair.privateKey).toString('base64')}))};
+  initializeLedger(storage, config, witness.privateKey, ceremony);
   const ledger = new Ledger(storage, config, witness.privateKey);
   let seq = 0, head = zero, next = 0;
   function make(kind, payload, signers = [['owner', owner], ['reviewer', reviewer]], patch = {}) {
     const body = { version: 1, deployment: config.deployment, epoch: 1, request_id: 'request-' + ++next,
-      nonce: 'nonce-' + next, issuer: signers[0][0], issued_ms: now, expires_ms: now + 60000,
+      nonce: 'nonce-' + next, issuer: signers[0][0], issuer_key_epoch:1, issued_ms: now, expires_ms: now + 60000,
       expected_seq: seq, expected_hash: head, kind, payload, ...patch };
     return envelope(body, signers);
   }
-  async function submit(bytes) { const r = await ledger.append(bytes, now); seq = r.body.sequence; head = r.body.record_hash; return r; }
+  async function submit(bytes) { const r = await ledger.append(bytes, () => now); seq = r.body.sequence; head = r.body.record_hash; return r; }
   const enroll = () => submit(make('ENROLL', { id: 'writer', public_key: pem(writer), role: 'writer',
     key_epoch: 1, expires_ms: now + 3600000, eligibility_sha256: h }));
   const event = (patch = {}) => make('EVENT', { event_kind: 'PREPARED', intent_sha256: h,
     evidence_sha256: h, approval_id: 'approval-' + next }, [['writer', writer]], patch);
-  return { db, storage, config, ledger, make, submit, enroll, event,
+  return { db, storage, config, ledger, ceremony, make, submit, enroll, event,
     anchor: () => ({ deployment: config.deployment, epoch: 1, sequence: seq, record_hash: head }) };
 }
 
@@ -77,15 +82,15 @@ test('unregistered, expired, revoked and over-scoped writers cannot append', asy
 });
 test('idempotent exact retry returns the same receipt; changed request and replayed nonce are rejected', async t => {
   const f = setup(t); await f.enroll(); const request = f.event(); const first = await f.submit(request);
-  assert.deepEqual(await f.ledger.append(request, now), first);
+  assert.deepEqual(await f.ledger.append(request, () => now), first);
   const b = JSON.parse(request).body; b.payload.intent_sha256 = 'b'.repeat(64);
-  await assert.rejects(f.ledger.append(envelope(b, [['writer', writer]]), now), /request conflict/);
+  await assert.rejects(f.ledger.append(envelope(b, [['writer', writer]]), () => now), /request conflict/);
   await assert.rejects(f.submit(f.event({ nonce: JSON.parse(request).body.nonce })), /nonce replay/);
   assert.equal(f.ledger.records(0, 10).length, 2);
 });
 test('compare-and-swap admits only one competing head and approval consumption cannot duplicate', async t => {
   const f = setup(t); await f.enroll(); const a = f.event(), b = f.event(); await f.submit(a);
-  await assert.rejects(f.ledger.append(b, now), /head conflict/);
+  await assert.rejects(f.ledger.append(b, () => now), /head conflict/);
   const next = JSON.parse(f.event()).body; next.payload.approval_id = JSON.parse(a).body.payload.approval_id;
   await assert.rejects(f.submit(envelope(next, [['writer', writer]])), /approval replay/);
 });
@@ -99,9 +104,9 @@ test('SQL failure rolls registry and ledger mutation back together', async t => 
 test('durability barrier failure returns no receipt and exact retry reconciles the existing record', async t => {
   const f = setup(t); await f.enroll(); const request = f.event();
   f.storage.sync = async () => { throw Error('durability uncertain'); };
-  await assert.rejects(f.ledger.append(request, now), /durability uncertain/);
+  await assert.rejects(f.ledger.append(request, () => now), /durability uncertain/);
   assert.equal(f.ledger.records(0, 10).length, 2);
-  f.storage.sync = async () => {}; const r = await f.ledger.append(request, now);
+  f.storage.sync = async () => {}; const r = await f.ledger.append(request, () => now);
   assert.equal(r.body.sequence, 2); assert.equal(f.ledger.records(0, 10).length, 2);
 });
 test('external retained checkpoint detects database rollback and fresh challenge rejects stale signed replies', async t => {
@@ -111,6 +116,7 @@ test('external retained checkpoint detects database rollback and fresh challenge
   assert.throws(() => verifyCheckpoint(proof, 'different-challenge', current, f.config, pem(witness)), /checkpoint/);
   // Simulate a provider-side restore to the earlier committed database state.
   f.db.prepare('DELETE FROM entries WHERE sequence > ?').run(old.sequence);
+  f.db.prepare('DELETE FROM consumptions WHERE sequence > ?').run(old.sequence);
   f.db.prepare('UPDATE state SET sequence=?, head=? WHERE singleton=1').run(old.sequence, old.record_hash);
   await assert.rejects(f.ledger.checkpoint('fresh', current), /rollback/);
   await assert.rejects(f.ledger.checkpoint('fresh', null), /anchor/);
@@ -144,9 +150,9 @@ test('bounded strict request schema rejects extra content and invalid time windo
 test('ledger reconstruction preserves history, replay index, and revocations', async t => {
   const f = setup(t); await f.enroll(); const command = f.event(); const first = await f.submit(command);
   const reopened = new Ledger(f.storage, f.config, witness.privateKey);
-  assert.deepEqual(await reopened.append(command, now), first);
+  assert.deepEqual(await reopened.append(command, () => now), first);
   await f.submit(f.make('REVOKE', { id: 'writer', key_epoch: 1 }));
-  await assert.rejects(reopened.append(f.event(), now), /authority/);
+  await assert.rejects(reopened.append(f.event(), () => now), /authority/);
   assert.equal(reopened.records(0, 2).length, 2);
   assert.equal(reopened.records(2, 2).length, 1);
 });
@@ -168,7 +174,7 @@ test('overlapping append and checkpoint do not return signatures while durabilit
   const f = setup(t); await f.enroll(); const floor = f.anchor(), barriers = [];
   f.storage.sync = () => new Promise(resolve => barriers.push(resolve));
   let appended = false, checkpointed = false;
-  const append = f.ledger.append(f.event(), now).then(r => { appended = true; return r; });
+  const append = f.ledger.append(f.event(), () => now).then(r => { appended = true; return r; });
   const checkpoint = f.ledger.checkpoint('fresh', floor).then(r => { checkpointed = true; return r; });
   await Promise.resolve();
   assert.equal(barriers.length, 2); assert.equal(appended, false); assert.equal(checkpointed, false);
@@ -250,7 +256,7 @@ test('lookup rejects a self-consistent rewritten historical record disconnected 
   const hash = bytes => createHash('sha256').update(bytes).digest('hex');
   f.db.prepare('UPDATE entries SET envelope=?,request_hash=?,record_hash=? WHERE sequence=2').run(
     envelope, hash(envelope), hash(canonical({sequence:2,previous_hash:row.previous_hash,envelope})));
-  await assert.rejects(f.ledger.reconcile(lookup(f, changed.body.request_id), () => now), /integrity/);
+  await assert.rejects(f.ledger.reconcile(lookup(f, changed.body.request_id), () => now), /integrity|signature/);
 });
 
 test('lookup detects a broken intermediate link between target and retained floor', async t => {
@@ -268,7 +274,7 @@ test('lookup rejects expiry and same-key epoch rotation while the durability bar
     f.storage.sync = async () => {};
     if (mutation === 'expiry') currentTime = now + 60000;
     else await f.submit(f.make('ENROLL', {id:'writer',public_key:pem(writer),role:'writer',key_epoch:2,expires_ms:now+3600000,eligibility_sha256:h}));
-    release(); await assert.rejects(pending, mutation === 'expiry' ? /validity/ : /authority changed/);
+    release(); await assert.rejects(pending, mutation === 'expiry' ? /validity/ : /authority/);
   }
 });
 
@@ -279,4 +285,151 @@ test('lookup strict size/schema and signature-domain checks reject malformed or 
   const query = JSON.parse(lookup(f, 'unknown'));
   query.signature = sign(null, Buffer.concat([commandDomain, canonical(query.body)]), writer.privateKey).toString('base64');
   await assert.rejects(f.ledger.reconcile(Buffer.from(JSON.stringify(query)), () => now), /signature/);
+});
+
+test('receipt signing keys cannot overlap either root even with alternate PEM newlines', t => {
+  const f = setup(t);
+  for (const root of ['owner', 'reviewer']) {
+    const config = {...f.config, [root]: {...f.config[root], key:pem(witness).replaceAll('\n','\r\n')}};
+    assert.throws(() => new Ledger(f.storage, config, witness.privateKey), /independent authority/);
+  }
+});
+
+test('receipt signing key cannot be enrolled as a producer', async t => {
+  const f = setup(t);
+  await assert.rejects(f.submit(f.make('ENROLL', {id:'receipt-alias', public_key:pem(witness),
+    role:'writer',key_epoch:1,expires_ms:now+3600000,eligibility_sha256:h})), /independent authority/);
+  assert.equal(f.ledger.records(0,10).length,0);
+});
+
+test('derived registry corruption fails before new admission even with an intact chain', async t => {
+  const f=setup(t); await f.enroll();
+  f.db.prepare('UPDATE registry SET expires_ms=? WHERE id=?').run(now+7200000,'writer');
+  await assert.rejects(f.submit(f.event()), /derived state/);
+  assert.equal(f.ledger.records(0,10).length,1);
+});
+
+test('deleted consumption cannot authorize consuming an approval again', async t => {
+  const f=setup(t);await f.enroll();const original=f.event();await f.submit(original);
+  f.db.exec('DELETE FROM consumptions');
+  const b=JSON.parse(f.event()).body;b.payload.approval_id=JSON.parse(original).body.payload.approval_id;
+  await assert.rejects(f.submit(envelope(b,[['writer',writer]])), /derived state/);
+});
+
+test('missing state is never silently recreated over existing history', async t => {
+  const f=setup(t);await f.enroll();f.db.exec('DELETE FROM state');
+  assert.throws(() => new Ledger(f.storage,f.config,witness.privateKey), /genesis|state|recovery/);
+  assert.equal(f.db.prepare('SELECT count(*) AS n FROM state').get().n,0);
+});
+
+test('checkpoint verification never materializes an unbounded envelope suffix', async t => {
+  const f=setup(t);await f.enroll();for(let i=0;i<20;i++)await f.submit(f.event());
+  const original=f.storage.sql.exec;
+  f.storage.sql.exec=(sql,...args)=>{
+    const result=original(sql,...args);
+    if(sql.startsWith('SELECT') && sql.includes('entries') && result.some(r=>Object.hasOwn(r,'envelope')))
+      assert.ok(result.length<=16,'verification page exceeded 16 envelopes');
+    return result;
+  };
+  await f.ledger.checkpoint('bounded-read',f.anchor());
+  await f.ledger.checkpoint('bounded-genesis-read',{...f.anchor(),sequence:0,record_hash:zero});
+});
+
+test('append withholds receipts after expiry, revocation or same-key rotation during sync', async t => {
+  for (const mutation of ['expiry','revocation','rotation']) {
+    const f = setup(t); await f.enroll(); let current = now, release;
+    f.storage.sync = () => new Promise(resolve => { release = resolve; });
+    const pending = f.ledger.append(f.event(), () => current);
+    f.storage.sync = async () => {};
+    const head = f.ledger.records(1, 1)[0], patch = {expected_seq:head.sequence,expected_hash:head.record_hash};
+    if (mutation === 'expiry') current += 60000;
+    else if (mutation === 'revocation') await f.submit(f.make('REVOKE', {id:'writer',key_epoch:1}, undefined, patch));
+    else await f.submit(f.make('ENROLL', {id:'writer',public_key:pem(writer),role:'writer',key_epoch:2,expires_ms:now+3600000,eligibility_sha256:h}, undefined, patch));
+    release(); await assert.rejects(pending, mutation === 'expiry' ? /validity/ : /authority/);
+    assert.equal(f.ledger.records(1, 1).length, 1); // Historical evidence, never an execution grant.
+  }
+});
+
+test('same-key rotation rejects earlier epoch append and lookup signatures', async t => {
+  const f = setup(t); await f.enroll(); const staleQuery = lookup(f, 'unknown');
+  await f.submit(f.make('ENROLL', {id:'writer',public_key:pem(writer),role:'writer',key_epoch:2,expires_ms:now+3600000,eligibility_sha256:h}));
+  await assert.rejects(f.submit(f.event()), /authority/);
+  await assert.rejects(f.ledger.reconcile(staleQuery, () => now), /authority/);
+  await f.submit(f.event({issuer_key_epoch:2}));
+  assert.equal((await f.ledger.reconcile(lookup(f, 'unknown', now, writer, 'writer', {issuer_key_epoch:2}), () => now)).body.status, 'NOT_FOUND_OR_NOT_VISIBLE');
+});
+
+test('genesis is explicit, dual-signed, preserved and cannot reset existing storage', t => {
+  const f = setup(t);
+  assert.throws(() => initializeLedger(f.storage, f.config, witness.privateKey, f.ceremony), /new empty storage/);
+  const bad = structuredClone(f.ceremony); bad.body.nonce = 'replaced';
+  assert.throws(() => initializeLedger(f.storage, f.config, witness.privateKey, bad), /signature/);
+  f.db.prepare('UPDATE genesis SET envelope=?').run(JSON.stringify(bad));
+  assert.throws(() => new Ledger(f.storage, f.config, witness.privateKey), /signature/);
+  assert.equal(f.db.prepare('SELECT COUNT(*) AS n FROM state').get().n, 1);
+});
+
+test('append requires a live clock and rejects expired exact replay', async t => {
+  const f = setup(t); await f.enroll(); const request = f.event(); await f.submit(request);
+  await assert.rejects(f.ledger.append(request, now), /trusted clock/);
+  await assert.rejects(f.ledger.append(request, () => now + 60000), /validity/);
+});
+
+test('oversized retained history fails before envelope pages are materialized', async t => {
+  const f = setup(t), insert = f.db.prepare('INSERT INTO entries VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+  for (let i = 1; i <= 513; i++) insert.run(i, 'r'+i, 'writer', 'n'+i, h, h, h, 'x'.repeat(16384));
+  f.db.prepare('UPDATE state SET sequence=513,head=?').run(h);
+  const exec = f.storage.sql.exec;
+  f.storage.sql.exec = (sql, ...args) => {
+    assert.ok(!/SELECT \* FROM entries/i.test(sql), 'materialized oversized history');
+    return exec(sql, ...args);
+  };
+  await assert.rejects(f.ledger.checkpoint('budget', {...f.anchor(),sequence:0,record_hash:zero}), /verification byte budget/);
+});
+
+test('new admission reserves verification bytes before committing a record', async t => {
+  const f = setup(t); await f.enroll(); const exec = f.storage.sql.exec;
+  f.storage.sql.exec = (sql, ...args) => {
+    const rows = Array.from(exec(sql, ...args));
+    if (/SUM\(length\(CAST\(envelope AS BLOB\)\)\)/i.test(sql)) rows[0].bytes = 8 * 1024 * 1024;
+    return rows;
+  };
+  await assert.rejects(f.submit(f.event()), /verification byte budget/);
+  assert.equal(f.ledger.records(0, 10).length, 1);
+});
+
+test('lookup uses current time after integrity work at the release boundary', async t => {
+  const f = setup(t); await f.enroll(); let time = now, calls = 0;
+  const integrity = f.ledger.integrity.bind(f.ledger);
+  f.ledger.integrity = () => { const result = integrity(); if (++calls === 4) time = now + 60000; return result; };
+  await assert.rejects(f.ledger.reconcile(lookup(f, 'unknown'), () => time), /validity/);
+});
+
+test('corrupt non-envelope text is rejected before row materialization', async t => {
+  for (const [table, column, damage] of [
+    ['entries','request_id',"UPDATE entries SET request_id=? WHERE sequence=1"],
+    ['registry','role',"UPDATE registry SET role=? WHERE id='writer'"],
+    ['consumptions','approval_id','UPDATE consumptions SET approval_id=?'],
+    ['state','head','UPDATE state SET head=?'],
+  ]) {
+    const f = setup(t); await f.enroll(); await f.submit(f.event());
+    f.db.prepare(damage).run('x'.repeat(1024*1024));
+    const exec = f.storage.sql.exec;
+    f.storage.sql.exec = (sql, ...args) => {
+      const rows = Array.from(exec(sql, ...args));
+      for (const row of rows) assert.ok(typeof row[column] !== 'string' || row[column].length <= 16384, 'materialized oversized '+table+'.'+column);
+      return rows;
+    };
+    await assert.rejects(f.ledger.checkpoint('bounded-fields', f.anchor()), /integrity|derived state/);
+  }
+});
+
+test('checkpoint withholds a proof if its captured history is rolled back during sync', async t => {
+  const f = setup(t); await f.enroll(); const old = f.anchor(); await f.submit(f.event());
+  let release; f.storage.sync = () => new Promise(resolve => { release = resolve; });
+  const pending = f.ledger.checkpoint('pending-rollback', old);
+  f.db.prepare('DELETE FROM entries WHERE sequence>?').run(old.sequence);
+  f.db.prepare('DELETE FROM consumptions WHERE sequence>?').run(old.sequence);
+  f.db.prepare('UPDATE state SET sequence=?,head=?').run(old.sequence, old.record_hash);
+  release(); await assert.rejects(pending, /rollback/);
 });

@@ -1,0 +1,137 @@
+{
+  "schema": 1,
+  "status": "PROPOSED_METHOD_PENDING_INDEPENDENT_REVIEW",
+  "host_designation": "DAKZO-HOST-01",
+  "nonce": "ca02a8a246df40d59387d15282d6956d",
+  "accepted_c9_sha256": "526a12e51a1e6e6a778e86357113985b655880d2691b9c506ea77442b1a14fef",
+  "effective_graph_sha256": "faee008ff16e0d189dbdc6a11f86d1106053c0fde76fb477a958113d6fe8b536",
+  "accepted_baseline_archive_sha256": "7a0b32dd9786e302d94dbaf426b6fdf0af27a2eaae3c6edfc28d5961f8749531",
+  "collector_sha256": "82517d8f8d11cf1fd2f4ee59e9a1d64dabb0b7d1751217e80dc8439b9105d256",
+  "valid_from_utc": "2026-12-10T00:00:00Z",
+  "expires_utc": "2026-12-17T00:00:00Z",
+  "local_output_filename": "DAKZO-F00-ca02a8a246df40d59387d15282d6956d.json",
+  "local_output_directory": "%LOCALAPPDATA%\\DAKZO-F00-Inventory",
+  "collection_authorized": false,
+  "authority_status": "OFFLINE CORRECTION PROPOSAL ONLY. New nonce is proposed, not owner-designated. No exact method review, approval, protected admission, enrollment or collection authority. Existing approval is not extended.",
+  "allowed_cim_output_fields": {
+    "windows": [
+      "BuildNumber",
+      "Caption",
+      "FreePhysicalMemory",
+      "OSArchitecture",
+      "OperatingSystemSKU",
+      "SystemDrive",
+      "Version"
+    ],
+    "system": [
+      "HypervisorPresent",
+      "Manufacturer",
+      "Model",
+      "NumberOfLogicalProcessors",
+      "TotalPhysicalMemory"
+    ],
+    "cpu": [
+      "Architecture",
+      "MaxClockSpeed",
+      "Name",
+      "NumberOfCores",
+      "NumberOfLogicalProcessors",
+      "SecondLevelAddressTranslationExtensions",
+      "VMMonitorModeExtensions",
+      "VirtualizationFirmwareEnabled"
+    ],
+    "gpu": [
+      "AdapterRAM",
+      "DriverVersion",
+      "Name"
+    ],
+    "fixed_volumes": [
+      "DeviceID",
+      "FileSystem",
+      "FreeSpace",
+      "Size"
+    ],
+    "physical_media": [
+      "BusType",
+      "MediaType",
+      "Size",
+      "SpindleSpeed"
+    ],
+    "partitions": [
+      "DiskNumber",
+      "DriveLetter"
+    ],
+    "disks": [
+      "BusType",
+      "IsBoot",
+      "IsSystem",
+      "Number",
+      "Size"
+    ],
+    "encryption_protection": [
+      "DriveLetter",
+      "ProtectionStatus"
+    ],
+    "encryption_conversion": [
+      "ConversionStatus",
+      "DriveLetter"
+    ],
+    "firmware": [
+      "Manufacturer",
+      "SMBIOSBIOSVersion"
+    ],
+    "tpm_capability": [
+      "IsActivated_InitialValue",
+      "IsEnabled_InitialValue",
+      "SpecVersion"
+    ],
+    "device_guard": [
+      "AvailableSecurityProperties",
+      "RequiredSecurityProperties",
+      "SecurityServicesConfigured",
+      "SecurityServicesRunning",
+      "VirtualizationBasedSecurityStatus"
+    ],
+    "optional_features": [
+      "InstallState",
+      "Name"
+    ],
+    "battery_sensor": [
+      "BatteryStatus"
+    ],
+    "acpi_thermal_sensor": [
+      "Active"
+    ]
+  },
+  "allowed_registry_output_groups": [
+    "display_version",
+    "edition_id",
+    "firmware_type_registry",
+    "secure_boot",
+    "update_build_revision"
+  ],
+  "other_methods": [
+    "GetSystemDirectoryW trusted executable directory; fixed/non-reparse paths; no environment-root resolution",
+    "GetFirmwareType read-only kernel32 call (run remains blocked)",
+    "powercfg.exe /a transient text only, max 16384 characters; publish recognized canonical available-state enums or UNKNOWN, never raw text",
+    "Bind fixed volume to unique partition DiskNumber and MSFT_Disk Number; physical-media relation and free SSD remain UNKNOWN (positive association not implemented)"
+  ],
+  "allowed_local_writes": [
+    "After separately reviewed admission only: create %LOCALAPPDATA%\\DAKZO-F00-Inventory if absent",
+    "Create same-directory .pending-*.quarantine file; flush and fsync; publish complete bytes via atomic hard link that refuses an existing target; remove staging name",
+    "Interrupted .pending-*.quarantine files are not reports; no automatic recovery or reuse. Cleanup/custody procedure requires review"
+  ],
+  "constraints": [
+    "Normal non-admin Windows session; no elevation or policy bypass",
+    "No installs, feature enablement, security configuration, reboot, sleep, workload, credentials, serial numbers, unique device IDs, keys or key protectors",
+    "No network calls, automatic uploads, remote CIM or automatic transmission; fixed local drive and non-reparse paths required",
+    "No repository operations, file enumeration, application code or production effect",
+    "Unknown/denied/empty results remain explicit; no assumed capability",
+    "No production keys or signed authority created; local pre-run guard is syntactic only",
+    "Execution is unconditionally blocked in this proposal; local JSON cannot unlock it. A separately reviewed protected admission integration and new exact hashes/approval are required.",
+    "Every original field remains present. Free-form names, vendors, models, captions and firmware strings are null; field-specific bounded values only. Null means UNKNOWN, never unsupported or qualified.",
+    "Runtime subprocess capture, Windows provider conversions, filesystem crash/ACL behavior, protected custody and positive media association remain unqualified; no live qualification claimed."
+  ],
+  "command_after_approval": "DISABLED: this exact collector is an offline proposal. No command can authorize collection.",
+  "pre_run_record": "No F00_PRE_RUN_RECORD.json issued. Syntax checks only; a future reviewed protected verifier must bind current signed reviewer/owner/designation authority, exact new method/collector hashes, nonce, validity and protected records before any observation."
+}

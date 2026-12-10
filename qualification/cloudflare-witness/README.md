@@ -1,5 +1,12 @@
 # Cloudflare witness bootstrap candidate - review entry point
 
+**Current correction supplement:** [targeted corrections](../../docs/G02-TARGETED-CORRECTIONS.md)
+and its exact-byte manifest supersede the source/test and action descriptions below.
+The remainder is the retained December 9 engineering checkpoint, not current
+approval. Cloudflare account/email/2FA/recovery-code/Free-plan setup is already
+owner-confirmed; do not repeat it. The old F00 collector/method is superseded for
+new review, not silently re-approved. Historical ZIPs and manifests are unchanged.
+
 Continues synchronized development commit `303d2927569d344845e47323709cbf14609124a9`.
 **Offline engineering only; no live service, protected enrollment or G02 PASS.**
 This is the current Cloudflare/F00 action packet; older packets remain historical.
