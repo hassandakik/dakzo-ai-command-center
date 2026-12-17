@@ -541,6 +541,49 @@ class TransportRegression(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'output limit|pipe read'):
                     c.bounded_query(['synthetic'], env={}, cwd='.')
 
+    def test_unexpected_cleanup_errors_are_redacted_and_remaining_cleanup_attempted(self):
+        for fault in ('poll', 'wait', 'close', 'join', 'is_alive'):
+            calls = []
+            class Reader:
+                def __init__(self, target, args, **kwargs):
+                    self.target, self.args = target, args
+                    self.index = args[1]
+                def start(self): self.target(*self.args)
+                def join(self, **kwargs):
+                    calls.append(('join', self.index))
+                    if self.index == 0 and fault == 'join':
+                        raise RuntimeError('SYNTHETIC_PRIVATE_DATA')
+                def is_alive(self):
+                    calls.append(('is_alive', self.index))
+                    if self.index == 0 and fault == 'is_alive':
+                        raise RuntimeError('SYNTHETIC_PRIVATE_DATA')
+                    return False
+            class Child:
+                returncode = 0
+                stdout = io.BytesIO(b'ok')
+                stderr = io.BytesIO(b'')
+                def poll(self):
+                    calls.append('poll')
+                    if calls.count('poll') > 1 and fault == 'poll':
+                        raise RuntimeError('SYNTHETIC_PRIVATE_DATA')
+                    return 0
+                def tree_empty(self): return True
+                def kill(self): calls.append('kill')
+                def wait(self, **kwargs):
+                    calls.append('wait')
+                    if fault == 'wait': raise RuntimeError('SYNTHETIC_PRIVATE_DATA')
+                    return 0
+                def close(self, **kwargs):
+                    calls.append('close')
+                    if fault == 'close': raise RuntimeError('SYNTHETIC_PRIVATE_DATA')
+            with self.subTest(fault=fault), patch.object(c.threading, 'Thread', Reader):
+                with self.assertRaisesRegex(ValueError, '^Inventory cleanup uncertain; collection remains blocked$'):
+                    c.bounded_query(['synthetic'], env={}, cwd='.', launcher=lambda *a, **k: Child())
+                self.assertEqual(calls.count('close'), 1)
+                self.assertIn(('join', 0), calls)
+                self.assertIn(('join', 1), calls)
+                self.assertIn(('is_alive', 1), calls)
+
     def test_unexpected_reader_errors_cannot_return_partial_capture(self):
         class BrokenPipe(io.BytesIO):
             def read(self, n):

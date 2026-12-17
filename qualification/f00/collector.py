@@ -145,18 +145,23 @@ def bounded_query(argv, *, env, cwd, timeout=300, launcher=None):
             if child.poll() is None or not child.tree_empty():
                 child.kill()
             child.wait(timeout=max(0, cleanup_deadline - time.monotonic()))
-            child.close(timeout=max(0, cleanup_deadline - time.monotonic()))
-        except (OSError, ValueError, subprocess.TimeoutExpired):
+        except Exception:
+            # Unexpected native-wrapper errors also leave cleanup uncertain.
             uncertain = True
-            # Always release the noninherited kill-on-close job, including if
-            # termination/wait/readback failed. Never report success in that case.
-            try:
-                child.close(timeout=0)
-            except (OSError, ValueError):
-                pass
+        # Always attempt release of the noninherited kill-on-close job once,
+        # even if termination/wait/readback failed. Do not retry an uncertain close.
+        try:
+            child.close(timeout=0 if uncertain else max(0, cleanup_deadline - time.monotonic()))
+        except Exception:
+            uncertain = True
         for reader in readers:
-            reader.join(timeout=max(0, cleanup_deadline - time.monotonic()))
-            uncertain = uncertain or reader.is_alive()
+            try:
+                reader.join(timeout=max(0, cleanup_deadline - time.monotonic()))
+                if reader.is_alive():
+                    uncertain = True
+            except Exception:
+                # Keep checking the other reader; never cross-close its pipe.
+                uncertain = True
         # Do not close a pipe from this thread while a reader is blocked on it.
         for index, pipe in enumerate((child.stdout, child.stderr)):
             if index >= len(readers):
