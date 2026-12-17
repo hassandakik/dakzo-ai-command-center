@@ -140,6 +140,35 @@ class JobRegression(unittest.TestCase):
                 api.WaitForSingleObject(captured['observer'], 2000)
                 api.CloseHandle(captured['observer'])
 
+    def test_handle_close_failure_denies_cleanup_and_attempts_both_handles(self):
+        module = self.module()
+        for failed in (11, 12):
+            for raises in (False, True):
+                with self.subTest(failed=failed, raises=raises):
+                    calls = []
+                    class Kernel:
+                        def QueryInformationJobObject(self, *args): return True
+                        def WaitForSingleObject(self, *args): return 0
+                        def GetExitCodeProcess(self, *args): return True
+                        def CloseHandle(self, handle):
+                            calls.append(handle)
+                            if handle == failed and raises:
+                                raise OSError('synthetic private diagnostic')
+                            return handle != failed
+                    child = module.WindowsJobProcess.__new__(module.WindowsJobProcess)
+                    child.k = Kernel()
+                    child.job, child.process, child.returncode = 11, 12, None
+                    child._empty_confirmed = False
+                    with self.assertRaisesRegex(ValueError, 'handle cleanup unconfirmed'):
+                        child.close(timeout=1)
+                    self.assertEqual(calls, [12, 11])
+                    self.assertFalse(child.tree_empty())
+                    self.assertIsNone(child.job)
+                    self.assertIsNone(child.process)
+                    with self.assertRaisesRegex(ValueError, 'handle cleanup unconfirmed'):
+                        child.close(timeout=0)
+                    self.assertEqual(calls, [12, 11])
+
     def test_cleanup_needs_process_signaling_not_only_empty_job(self):
         module = self.module()
         class Kernel:

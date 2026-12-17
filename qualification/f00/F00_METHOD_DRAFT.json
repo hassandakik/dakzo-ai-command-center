@@ -9,7 +9,7 @@
   "collector_sha256": "71efdc3a527cb43b77fdeb5894893476ea3d26e6127902140c8a8927497f011a",
   "support_sha256": {
     "media": "f726ff4117ec81880959028393b497992200f7baa2b842549b1142447127d0e6",
-    "windows_job": "fe85a25d5484268ec8eed596f7e8c8cab8513a3246a8887019c1ce1422530358"
+    "windows_job": "f947acb3a2fd4563bca47e22552f171131575f48f0e5c459d1443f9420b47087"
   },
   "transient_cim_fields": {
     "disks": [
@@ -157,7 +157,8 @@
     "Recheck the monotonic capture deadline after native exit/empty-job readback and byte capture, and the separate cleanup deadline after closing/joining. Late completion rejects the report; this is not a guarantee of interrupting a blocked native OS call.",
     "Local time-window accident guard checks both observed UTC and monotonic elapsed time before output-directory creation and collection, before firmware query, at report completion, before staging and after staging-file flush before publication. Expiry of either method or approval or observed clock rollback denies continuation. This is not protected time, revocation, lease, or atomic publication-time authorization.",
     "If staging-name cleanup fails before or after linking, fail with publication/cleanup uncertainty, preserve possible final and quarantine files, and prohibit retry or deletion pending reviewed reconciliation. A successful link is not rolled back. This is not native crash or custody qualification.",
-    "On reader startup failure, attempt to close every pipe without an owning reader; a close error denies capture as cleanup uncertainty without exporting raw diagnostics. Do not interrupt or cross-close an active reader."
+    "On reader startup failure, attempt to close every pipe without an owning reader; a close error denies capture as cleanup uncertainty without exporting raw diagnostics. Do not interrupt or cross-close an active reader.",
+    "Job cleanup must observe successful process and job handle closure; a failed close denies capture and latches uncertainty without retrying an ambiguous handle. Synthetic API fault injection does not prove native handle release."
   ],
   "command_after_approval": "DISABLED: this draft is not valid for preflight or execution.",
   "pre_run_record": "None. No admission or authority generated. New exact method, protected parent proof and pre-run receipt required.",

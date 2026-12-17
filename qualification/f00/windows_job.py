@@ -222,6 +222,8 @@ class WindowsJobProcess:
 
     def close(self, timeout=2):
         if not self.job:
+            if getattr(self, '_handle_cleanup_uncertain', False):
+                raise ValueError('F00 job handle cleanup unconfirmed')
             return
         deadline = time.monotonic() + min(max(timeout, 0), 2)
         try:
@@ -238,9 +240,22 @@ class WindowsJobProcess:
                     raise ValueError('F00 job cleanup unconfirmed') from None
             self._empty_confirmed = True
         finally:
-            if self.process:
-                self.k.CloseHandle(self.process)
-                self.process = None
-            if self.job:
-                self.k.CloseHandle(self.job)
-                self.job = None
+            # A successful process/job readback is not proof of handle release.
+            # Attempt each closure once, even if the other fails. A failed
+            # close leaves ownership uncertain; do not retry an ambiguous
+            # numeric handle or permit a later close to report success.
+            failed = False
+            for name in ('process', 'job'):
+                handle = getattr(self, name)
+                if handle:
+                    try:
+                        if not self.k.CloseHandle(handle):
+                            failed = True
+                    except Exception:
+                        failed = True
+                    finally:
+                        setattr(self, name, None)
+            if failed:
+                self._empty_confirmed = False
+                self._handle_cleanup_uncertain = True
+                raise ValueError('F00 job handle cleanup unconfirmed') from None

@@ -133,7 +133,7 @@ class CaptureRegression(unittest.TestCase):
                          'b049839550c16a4da53a9b53440b8638fe33ff3e1062caca62350e98e63f6492')
         self.assertEqual(d['collector_sha256'], sha256((directory / 'collector.py').read_bytes()).hexdigest())
         self.assertEqual(d['support_sha256']['media'], sha256((directory / 'media.py').read_bytes()).hexdigest())
-        self.assertEqual(d['support_sha256']['windows_job'], c.strict_json(old)['support_sha256']['windows_job'])
+        self.assertEqual(d['support_sha256']['windows_job'], sha256((directory / 'windows_job.py').read_bytes()).hexdigest())
         self.assertEqual(d['accepted_c9_sha256'], c.C9)
         self.assertEqual(d['effective_graph_sha256'], c.EFFECTIVE_GRAPH)
         self.assertEqual(d['accepted_baseline_archive_sha256'], c.ACCEPTED_BASELINE_ARCHIVE)
