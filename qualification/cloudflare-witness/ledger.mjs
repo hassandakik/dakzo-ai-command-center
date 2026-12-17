@@ -181,6 +181,9 @@ export class Ledger {
       const verified = this.integrity();
       const now = clock(); this.request(bytes, now);
       this.authorize(e, now); // Recheck against current registry inside the same transaction.
+      // Preserve signed-time mutation and deterministic replay, but never admit an
+      // enrollment whose target has already expired on the live transaction clock.
+      if (b.kind === 'ENROLL') ensure(integer(b.payload?.expires_ms) && now < b.payload.expires_ms, 'enrollment target expired');
       const prior = this.rows('SELECT * FROM entries WHERE request_id=?', b.request_id)[0];
       if (prior) { ensure(prior.request_hash === requestHash, 'request conflict'); return prior; }
       ensure(verified.verified_bytes + bytes.length <= VERIFY_BYTES, 'verification byte budget');
@@ -199,6 +202,11 @@ export class Ledger {
     this.storage.transactionSync(() => {
       this.integrity(); const now = clock(); this.request(bytes, now); this.authorize(e, now);
       ensure(this.rows('SELECT record_hash FROM entries WHERE sequence=?', row.sequence)[0]?.record_hash === row.record_hash, 'ledger integrity');
+      if (b.kind === 'ENROLL') {
+        const target = this.registry(b.payload.id);
+        ensure(target && target.revoked === 0 && target.key_epoch === b.payload.key_epoch &&
+          now < target.expires_ms, 'enrollment target no longer current');
+      }
     });
     return signed({ version: 1, deployment: this.config.deployment, epoch: this.config.epoch,
       key_epoch: this.config.key_epoch, config_hash: this.configHash, sequence: row.sequence,

@@ -433,3 +433,58 @@ test('checkpoint withholds a proof if its captured history is rolled back during
   f.db.prepare('UPDATE state SET sequence=?,head=?').run(old.sequence, old.record_hash);
   release(); await assert.rejects(pending, /rollback/);
 });
+
+test('enrollment target must be unexpired at fresh commit time', async t => {
+  const f = setup(t);
+  const request = f.make('ENROLL', {id:'writer',public_key:pem(writer),role:'writer',
+    key_epoch:1,expires_ms:now+1000,eligibility_sha256:h});
+  let reads = 0;
+  await assert.rejects(f.ledger.append(request, () => ++reads === 1 ? now : now+1000), /enrollment/);
+  assert.equal(f.ledger.records(0, 10).length, 0);
+  assert.equal(f.ledger.registry('writer'), undefined);
+});
+
+test('enrollment receipt is withheld when target expires during sync; history remains intact', async t => {
+  const f = setup(t);
+  const request = f.make('ENROLL', {id:'writer',public_key:pem(writer),role:'writer',
+    key_epoch:1,expires_ms:now+1000,eligibility_sha256:h});
+  let current = now, release;
+  f.storage.sync = () => new Promise(resolve => { release = resolve; });
+  const pending = f.ledger.append(request, () => current);
+  current = now+1000; release();
+  await assert.rejects(pending, /enrollment/);
+  f.storage.sync = async () => {};
+  await assert.rejects(f.ledger.append(request, () => current), /enrollment/);
+  assert.equal(f.ledger.records(0, 10).length, 1);
+  assert.equal(f.ledger.integrity().sequence, 1);
+});
+
+test('enrollment receipt is withheld on target rotation or revocation during sync', async t => {
+  for (const change of ['rotation','revocation']) {
+    const f = setup(t);
+    const request = f.make('ENROLL', {id:'writer',public_key:pem(writer),role:'writer',
+      key_epoch:1,expires_ms:now+3600000,eligibility_sha256:h});
+    let release;
+    f.storage.sync = () => new Promise(resolve => { release = resolve; });
+    const pending = f.ledger.append(request, () => now);
+    f.storage.sync = async () => {};
+    const head = f.ledger.records(0, 1)[0], patch = {expected_seq:head.sequence,expected_hash:head.record_hash};
+    if (change === 'revocation') await f.ledger.append(f.make('REVOKE', {id:'writer',key_epoch:1}, undefined, patch), () => now);
+    else await f.ledger.append(f.make('ENROLL', {id:'writer',public_key:pem(writer),role:'writer',
+      key_epoch:2,expires_ms:now+3600000,eligibility_sha256:h}, undefined, patch), () => now);
+    release(); await assert.rejects(pending, /enrollment/);
+    await assert.rejects(f.ledger.append(request, () => now), /enrollment/);
+    assert.equal(f.ledger.integrity().sequence, 2);
+  }
+});
+
+test('delayed unexpired enrollment and exact current retry return the same non-authorizing receipt', async t => {
+  const f = setup(t);
+  const request = f.make('ENROLL', {id:'writer',public_key:pem(writer),role:'writer',
+    key_epoch:1,expires_ms:now+1000,eligibility_sha256:h});
+  const receipt = await f.ledger.append(request, () => now+999);
+  assert.equal(receipt.body.authorizes_execution, false);
+  assert.deepEqual(await f.ledger.append(request, () => now+999), receipt);
+  assert.equal(f.ledger.records(0, 10).length, 1);
+  assert.equal(f.ledger.integrity().sequence, 1);
+});
