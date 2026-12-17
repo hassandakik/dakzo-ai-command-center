@@ -19,6 +19,8 @@ import time
 
 HOST = 'DAKZO-HOST-01'
 C9 = '526a12e51a1e6e6a778e86357113985b655880d2691b9c506ea77442b1a14fef'
+EFFECTIVE_GRAPH = 'faee008ff16e0d189dbdc6a11f86d1106053c0fde76fb477a958113d6fe8b536'
+ACCEPTED_BASELINE_ARCHIVE = '7a0b32dd9786e302d94dbaf426b6fdf0af27a2eaae3c6edfc28d5961f8749531'
 UTC = dt.timezone.utc
 HERE = Path(os.path.abspath(__file__)).parent
 MAX_RESULT_BYTES = 262144
@@ -501,6 +503,9 @@ def validate_preflight(method, method_hash, record, now, script_hash):
     for value in (method_hash, script_hash, method['accepted_c9_sha256'], method['effective_graph_sha256'], method['accepted_baseline_archive_sha256'], method['collector_sha256']):
         if type(value) is not str or not re.fullmatch('[0-9a-f]{64}', value) or value == '0' * 64:
             raise ValueError('Invalid digest')
+    if (method['effective_graph_sha256'] != EFFECTIVE_GRAPH
+            or method['accepted_baseline_archive_sha256'] != ACCEPTED_BASELINE_ARCHIVE):
+        raise ValueError('Accepted baseline binding mismatch')
     if type(method['nonce']) is not str or not re.fullmatch('[0-9a-f]{32}', method['nonce']):
         raise ValueError('Invalid nonce')
     if method['local_output_filename'] != 'DAKZO-F00-' + method['nonce'] + '.json' or method['local_output_directory'] != r'%LOCALAPPDATA%\DAKZO-F00-Inventory':

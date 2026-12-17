@@ -146,6 +146,10 @@ class CollectorRegression(unittest.TestCase):
         for mutation in ({'schema': True}, {'nonce': '../escape'}, {'unexpected': True}, {'collection_authorized': 0}):
             with self.subTest(method_mutation=mutation), self.assertRaises(ValueError):
                 c.validate_preflight(method | mutation, 'a' * 64, record, now, method['collector_sha256'])
+        for mutation in ({'effective_graph_sha256': 'e' * 64},
+                         {'accepted_baseline_archive_sha256': 'f' * 64}):
+            with self.subTest(contract_mutation=mutation), self.assertRaisesRegex(ValueError, 'Accepted baseline binding'):
+                c.validate_preflight(method | mutation, 'a' * 64, record, now, method['collector_sha256'])
         for mutation in ({'support_sha256': {}}, {'support_sha256': {'media':'0' * 64, 'windows_job':'f' * 64}},
                          {'transient_cim_fields': {}}, {'support_sha256': {'media': True, 'windows_job':'f' * 64}}):
             with self.subTest(component_mutation=mutation), self.assertRaises(ValueError):
