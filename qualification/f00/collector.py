@@ -16,6 +16,7 @@ import subprocess
 import sys
 import threading
 import time
+import uuid
 
 HOST = 'DAKZO-HOST-01'
 C9 = '526a12e51a1e6e6a778e86357113985b655880d2691b9c506ea77442b1a14fef'
@@ -69,6 +70,10 @@ def bounded_query(argv, *, env, cwd, timeout=300, launcher=None):
         try:
             while True:
                 chunk = pipe.read(min(8192, limit - count + 1))
+                # A blocking binary pipe must return bytes, including b'' at EOF.
+                # None, text and other unexpected values do not establish EOF.
+                if type(chunk) is not bytes:
+                    raise ValueError('Invalid inventory pipe result')
                 if not chunk:
                     break
                 count += len(chunk)
@@ -78,15 +83,21 @@ def bounded_query(argv, *, env, cwd, timeout=300, launcher=None):
                 if index == 0:
                     output.extend(chunk)
                 # stderr is counted and discarded, never retained or reported.
-        except (OSError, ValueError):
+        except BaseException:
+            # Dedicated reader-thread boundary: any abnormal exit must fail the
+            # capture, including unexpected exceptions, without a traceback
+            # containing transient provider diagnostics. Main-thread interrupts
+            # and the controller's cleanup policy are not changed.
             read_error.set()
         finally:
             try:
                 pipe.close()
-            except OSError:
+            except BaseException:
                 read_error.set()
-            done[index].set()
-            changed.set()
+            finally:
+                # Publish failure flags before completion, even on close error.
+                done[index].set()
+                changed.set()
 
     try:
         for index, (pipe, limit) in enumerate(((child.stdout, MAX_RESULT_BYTES), (child.stderr, 8192))):
@@ -114,7 +125,15 @@ def bounded_query(argv, *, env, cwd, timeout=300, launcher=None):
                 if child.returncode != 0:
                     raise ValueError('Inventory query failed')
                 if child.tree_empty():
-                    return bytes(output)
+                    captured = bytes(output)
+                    # Native process/job readback and scheduling can consume
+                    # the remaining budget. Never accept a late result.
+                    if time.monotonic() >= deadline:
+                        raise ValueError('Inventory deadline exceeded')
+                    return captured
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise ValueError('Inventory deadline exceeded')
             changed.wait(min(remaining, 0.02))
             changed.clear()
     finally:
@@ -141,8 +160,16 @@ def bounded_query(argv, *, env, cwd, timeout=300, launcher=None):
         # Do not close a pipe from this thread while a reader is blocked on it.
         for index, pipe in enumerate((child.stdout, child.stderr)):
             if index >= len(readers):
-                pipe.close()
-        if uncertain:
+                try:
+                    pipe.close()
+                except Exception:
+                    # Unowned pipe closure is best-effort for every pipe. A
+                    # close error must not skip the other pipe or expose raw
+                    # diagnostics; uncertainty still denies the capture.
+                    uncertain = True
+        # A native operation can return after its requested wait limit.
+        # Reject the result even if it eventually reports successful cleanup.
+        if uncertain or time.monotonic() >= cleanup_deadline:
             raise ValueError('Inventory cleanup uncertain; collection remains blocked') from None
 
 # Each query requests only the listed fields. No computer name, username,
@@ -174,6 +201,14 @@ function QueryMedia([string]$Query, [string[]]$Fields) {
     }
     return $group
 }
+function ReadStorageTopology {
+    $topology = [ordered]@{}
+    $topology.fixed_volumes = QueryLocal 'root/cimv2' 'SELECT DeviceID,Size,FreeSpace,FileSystem FROM Win32_LogicalDisk WHERE DriveType=3' @('DeviceID','Size','FreeSpace','FileSystem')
+    $topology.physical_media = QueryMedia 'SELECT MediaType,BusType,Size,SpindleSpeed,IsPartial,UniqueId,UniqueIdFormat FROM MSFT_PhysicalDisk' @('MediaType','BusType','Size','SpindleSpeed','IsPartial','UniqueId','UniqueIdFormat')
+    $topology.partitions = QueryLocal 'root/Microsoft/Windows/Storage' 'SELECT DriveLetter,DiskNumber FROM MSFT_Partition' @('DriveLetter','DiskNumber')
+    $topology.disks = QueryMedia 'SELECT Number,BusType,Size,IsBoot,IsSystem,UniqueId,UniqueIdFormat FROM MSFT_Disk' @('Number','BusType','Size','IsBoot','IsSystem','UniqueId','UniqueIdFormat')
+    return $topology
+}
 function ReadRegistry([string]$Path, [string]$Name) {
     try {
         $v = Get-ItemPropertyValue -LiteralPath $Path -Name $Name -ErrorAction Stop
@@ -189,10 +224,10 @@ $r.update_build_revision = ReadRegistry 'HKLM:\SOFTWARE\Microsoft\Windows NT\Cur
 $r.system = QueryLocal 'root/cimv2' 'SELECT Manufacturer,Model,TotalPhysicalMemory,HypervisorPresent,NumberOfLogicalProcessors FROM Win32_ComputerSystem' @('Manufacturer','Model','TotalPhysicalMemory','HypervisorPresent','NumberOfLogicalProcessors')
 $r.cpu = QueryLocal 'root/cimv2' 'SELECT Name,Architecture,NumberOfCores,NumberOfLogicalProcessors,MaxClockSpeed,VirtualizationFirmwareEnabled,SecondLevelAddressTranslationExtensions,VMMonitorModeExtensions FROM Win32_Processor' @('Name','Architecture','NumberOfCores','NumberOfLogicalProcessors','MaxClockSpeed','VirtualizationFirmwareEnabled','SecondLevelAddressTranslationExtensions','VMMonitorModeExtensions')
 $r.gpu = QueryLocal 'root/cimv2' 'SELECT Name,DriverVersion,AdapterRAM FROM Win32_VideoController' @('Name','DriverVersion','AdapterRAM')
-$r.fixed_volumes = QueryLocal 'root/cimv2' 'SELECT DeviceID,Size,FreeSpace,FileSystem FROM Win32_LogicalDisk WHERE DriveType=3' @('DeviceID','Size','FreeSpace','FileSystem')
-$r.physical_media = QueryMedia 'SELECT MediaType,BusType,Size,SpindleSpeed,UniqueId,UniqueIdFormat FROM MSFT_PhysicalDisk' @('MediaType','BusType','Size','SpindleSpeed','UniqueId','UniqueIdFormat')
-$r.partitions = QueryLocal 'root/Microsoft/Windows/Storage' 'SELECT DriveLetter,DiskNumber FROM MSFT_Partition' @('DriveLetter','DiskNumber')
-$r.disks = QueryMedia 'SELECT Number,BusType,Size,IsBoot,IsSystem,UniqueId,UniqueIdFormat FROM MSFT_Disk' @('Number','BusType','Size','IsBoot','IsSystem','UniqueId','UniqueIdFormat')
+# Proposed expanded method: two bounded, separately acquired storage snapshots.
+$firstTopology = ReadStorageTopology
+foreach ($name in $firstTopology.Keys) { $r[$name] = $firstTopology[$name] }
+$r.media_recheck = ReadStorageTopology
 # ProtectionStatus is not encryption percentage. Do not read key protectors or
 # invoke encryption management methods. Unknown/suspended is not proof of encryption.
 $r.encryption_protection = QueryLocal 'root/CIMV2/Security/MicrosoftVolumeEncryption' 'SELECT DriveLetter,ProtectionStatus FROM Win32_EncryptableVolume' @('DriveLetter','ProtectionStatus')
@@ -230,7 +265,7 @@ EXPECTED = {
     'cpu': {'Name','Architecture','NumberOfCores','NumberOfLogicalProcessors','MaxClockSpeed','VirtualizationFirmwareEnabled','SecondLevelAddressTranslationExtensions','VMMonitorModeExtensions'},
     'gpu': {'Name','DriverVersion','AdapterRAM'},
     'fixed_volumes': {'DeviceID','Size','FreeSpace','FileSystem'},
-    'physical_media': {'MediaType','BusType','Size','SpindleSpeed'},
+    'physical_media': {'MediaType','BusType','Size','SpindleSpeed','IsPartial'},
     'partitions': {'DriveLetter','DiskNumber'},
     'disks': {'Number','BusType','Size','IsBoot','IsSystem'},
     'encryption_protection': {'DriveLetter','ProtectionStatus'},
@@ -242,6 +277,7 @@ EXPECTED = {
     'battery_sensor': {'BatteryStatus'},
     'acpi_thermal_sensor': {'Active'},
 }
+RECHECK_GROUPS = {'fixed_volumes','physical_media','partitions','disks'}
 REGISTRY = {'edition_id','display_version','update_build_revision','firmware_type_registry','secure_boot'}
 TRANSIENT = {'disks': {'UniqueId','UniqueIdFormat'}, 'physical_media': {'UniqueId','UniqueIdFormat'}}
 
@@ -308,25 +344,97 @@ def trusted_system_paths():
         raise ValueError('Built-in system executable unavailable')
     return ps, power
 
+def os_local_appdata_paths():
+    # Resolve the current user's known folder through the OS, not inherited
+    # LOCALAPPDATA. Request paths only (no creation or network existence check).
+    # Both current and default path are needed to reject explicit redirection.
+    ole = ctypes.WinDLL('ole32', use_last_error=True)
+    shell = ctypes.WinDLL('shell32', use_last_error=True)
+    initialize = ole.CoInitializeEx
+    initialize.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
+    initialize.restype = ctypes.c_int32
+    uninitialize = ole.CoUninitialize
+    uninitialize.argtypes = []
+    uninitialize.restype = None
+    free = ole.CoTaskMemFree
+    free.argtypes = [ctypes.c_void_p]
+    free.restype = None
+    get = shell.SHGetKnownFolderPath
+    get.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_void_p,
+                    ctypes.POINTER(ctypes.c_void_p)]
+    get.restype = ctypes.c_int32
+    folder = (ctypes.c_ubyte * 16).from_buffer_copy(
+        uuid.UUID('f1b32785-6fba-4fcf-9d55-7b8e7f157091').bytes_le)
+    if initialize(None, 2) not in (0, 1):  # STA; fail closed on incompatible COM state.
+        raise ValueError('Local app-data resolution unavailable')
+    try:
+        paths = []
+        for flags in (0x4000, 0x4400):  # DONT_VERIFY, then DEFAULT_PATH | DONT_VERIFY.
+            pointer = ctypes.c_void_p()
+            try:
+                if get(ctypes.byref(folder), flags, None, ctypes.byref(pointer)) != 0 or not pointer.value:
+                    raise ValueError('Local app-data resolution unavailable')
+                paths.append(ctypes.wstring_at(pointer.value))
+            finally:
+                if pointer.value:
+                    free(pointer)
+        return tuple(paths)
+    finally:
+        uninitialize()
+
+
+def trusted_local_appdata():
+    try:
+        current, default = os_local_appdata_paths()
+    except (AttributeError, OSError) as exc:
+        raise ValueError('Local app-data resolution unavailable') from exc
+    # Validate the original spelling before any path normalization or filesystem
+    # access. Explicit redirection, UNC, drive-relative and device paths fail.
+    if (type(current) is not str or type(default) is not str or current != default
+            or not re.fullmatch(r'[A-Za-z]:\\[^\\]+(?:\\[^\\]+)*', current)
+            or any(part in ('.', '..') or part.endswith((' ', '.'))
+                   or any(ord(ch) < 32 or ch in ':*?"<>|/' for ch in part)
+                   for part in current[3:].split('\\'))):
+        raise ValueError('Local app-data path is redirected or invalid')
+    base = fixed_nonreparse(Path(current))
+    if not base.is_dir():
+        raise ValueError('Local app-data directory unavailable')
+    return base
+
 def require_protected_admission():
     # There is deliberately no JSON flag, environment override or CLI bypass.
     # A future reviewed adapter must verify fresh protected authority and exact
     # method/owner/designation bindings before replacing this unconditional stop.
     raise ValueError('Offline proposal: protected admission adapter not qualified')
 
-def publish_report(out, raw):
+class PublicationCleanupUncertain(ValueError):
+    """A final or quarantine name may survive; never assume no publication."""
+
+
+def publish_report(out, raw, *, before_link=None):
     # Same-directory temporary inode: complete+flush before atomic, no-replace
     # hard-link publication. Unsupported filesystems fail closed, no fallback.
-    # A hard kill may leave only .pending-*; those are never valid inventories.
+    # Interruption can leave quarantine alone or both names. Neither situation
+    # is automatic authority to recover, delete, or repeat collection.
     fd, pending = tempfile.mkstemp(prefix='.pending-', suffix='.quarantine', dir=out.parent)
     try:
         with os.fdopen(fd, 'wb') as stream:
             stream.write(raw)
             stream.flush()
             os.fsync(stream.fileno())
+        if before_link is not None:
+            before_link()
         os.link(pending, out)
     finally:
-        os.unlink(pending)
+        try:
+            os.unlink(pending)
+        except OSError:
+            # A successful hard link is not rolled back by a failed unlink.
+            # Preserve both possible names and report uncertainty, not generic
+            # failure that might invite a second inventory. No raw path/error.
+            raise PublicationCleanupUncertain(
+                'Publication cleanup uncertain; preserve final/quarantine files, reconcile independently; do not rerun.'
+            ) from None
 
 def fixed_nonreparse(path, allow_missing_leaf=False):
     # Refuse UNC, mapped/network/removable drives and any reparse point in the
@@ -359,7 +467,7 @@ def load_local(name, limit=262144):
 REDACT = {'Caption', 'Manufacturer', 'Model', 'SMBIOSBIOSVersion'}
 BOOLS = {'HypervisorPresent', 'VirtualizationFirmwareEnabled',
          'SecondLevelAddressTranslationExtensions', 'VMMonitorModeExtensions',
-         'IsBoot', 'IsSystem', 'IsEnabled_InitialValue', 'IsActivated_InitialValue', 'Active'}
+         'IsBoot', 'IsSystem', 'IsPartial', 'IsEnabled_InitialValue', 'IsActivated_InitialValue', 'Active'}
 ARRAY_ENUMS = {'AvailableSecurityProperties', 'RequiredSecurityProperties',
                'SecurityServicesConfigured', 'SecurityServicesRunning'}
 ENUMS = {'Architecture': set(range(15)), 'MediaType': {0, 3, 4, 5},
@@ -433,45 +541,82 @@ def normalized_sleep(v):
              'Standby (S0 Low Power Idle) Network Disconnected': 'S0_NETWORK_DISCONNECTED',
              'Hibernate': 'HIBERNATE', 'Hybrid Sleep': 'HYBRID_SLEEP', 'Fast Startup': 'FAST_STARTUP'}
     states = []
+    denied = set()
     boundary_seen = False
-    for line in lines[1:]:
-        line = line.strip()
-        if line == unavailable:
-            boundary_seen = True
-            break
+    reason_seen = False
+    # The generic S0 name is used in the unavailable block. It conflicts
+    # with either available network variant, but is not a new public state.
+    denied_names = {**names, 'Standby (S0 Low Power Idle)': 'S0_GENERIC'}
+    for raw in lines[1:]:
+        line = raw.strip()
         if not line:
             continue
-        if line not in names or names[line] in states:
+        if line == unavailable:
+            if boundary_seen or not states or raw != unavailable:
+                return unknown
+            boundary_seen = True
+            continue
+        if line == available:
             return unknown
-        states.append(names[line])
-    return {'status': 'OBSERVED', 'states': states} if states and boundary_seen else unknown
+        # Accept only the documented English indented layout; reason text
+        # is inspected structurally, never returned or stored.
+        if raw.startswith('        '):
+            if not boundary_seen or not denied or line in denied_names:
+                return unknown
+            reason_seen = True
+            continue
+        if not raw.startswith('    ') or raw[4:] != raw[4:].lstrip():
+            return unknown
+        if not boundary_seen:
+            if line not in names or names[line] in states:
+                return unknown
+            states.append(names[line])
+            continue
+        if line not in denied_names or (denied and not reason_seen):
+            return unknown
+        state = denied_names[line]
+        if state in states or state in denied:
+            return unknown
+        if state == 'S0_GENERIC' and any(x.startswith('S0_') for x in (*states, *denied)):
+            return unknown
+        if state.startswith('S0_') and 'S0_GENERIC' in denied:
+            return unknown
+        denied.add(state)
+        reason_seen = False
+    if not states or not boundary_seen or not denied or not reason_seen:
+        return unknown
+    return {'status': 'OBSERVED', 'states': states}
+
+def check_group(key, v, *, exact_transient=False):
+    fields = EXPECTED[key]
+    if not isinstance(v, dict) or set(v) != {'status','rows'} or type(v['rows']) is not list or len(v['rows']) > 256:
+        raise ValueError('Invalid group')
+    if v['status'] not in ('OBSERVED','NO_ROWS_RETURNED','UNKNOWN_OR_DENIED') or (v['status'] == 'OBSERVED') != bool(v['rows']):
+        raise ValueError('Invalid observation state')
+    rows = []
+    for row in v['rows']:
+        if not isinstance(row, dict) or set(row) not in (fields, fields | TRANSIENT.get(key, set())):
+            raise ValueError('Unexpected fields')
+        if exact_transient and set(row) != fields | TRANSIENT.get(key, set()):
+            raise ValueError('Missing exact transient projection')
+        if key in TRANSIENT and set(row) != fields:
+            identity, kind = row['UniqueId'], row['UniqueIdFormat']
+            if (identity is not None and (type(identity) is not str or len(identity) > 4096)) or (kind is not None and (type(kind) is not int or not 0 <= kind <= 255)):
+                raise ValueError('Invalid transient media identity')
+        rows.append({field: field_value(key, field, row[field]) for field in sorted(fields)})
+    values = [value for row in rows for value in row.values()]
+    state = v['status']
+    if values and all(value is None for value in values):
+        state = 'UNKNOWN'
+    elif any(value is None for value in values):
+        state = 'PARTIAL'
+    return {'status': state, 'rows': rows}
+
 
 def check_observations(d):
     if not isinstance(d, dict) or set(d) != set(EXPECTED) | REGISTRY | {'sleep'}:
         raise ValueError('Unexpected observation groups')
-    output = {}
-    for key, fields in EXPECTED.items():
-        v = d[key]
-        if not isinstance(v, dict) or set(v) != {'status','rows'} or type(v['rows']) is not list or len(v['rows']) > 256:
-            raise ValueError('Invalid group')
-        if v['status'] not in ('OBSERVED','NO_ROWS_RETURNED','UNKNOWN_OR_DENIED') or (v['status'] == 'OBSERVED') != bool(v['rows']):
-            raise ValueError('Invalid observation state')
-        rows = []
-        for row in v['rows']:
-            if not isinstance(row, dict) or set(row) not in (fields, fields | TRANSIENT.get(key, set())):
-                raise ValueError('Unexpected fields')
-            if key in TRANSIENT and set(row) != fields:
-                identity, kind = row['UniqueId'], row['UniqueIdFormat']
-                if (identity is not None and (type(identity) is not str or len(identity) > 4096)) or (kind is not None and (type(kind) is not int or not 0 <= kind <= 255)):
-                    raise ValueError('Invalid transient media identity')
-            rows.append({field: field_value(key, field, row[field]) for field in sorted(fields)})
-        values = [value for row in rows for value in row.values()]
-        state = v['status']
-        if values and all(value is None for value in values):
-            state = 'UNKNOWN'
-        elif any(value is None for value in values):
-            state = 'PARTIAL'
-        output[key] = {'status': state, 'rows': rows}
+    output = {key: check_group(key, d[key]) for key in EXPECTED}
     for key in REGISTRY:
         v = d[key]
         if not isinstance(v, dict) or set(v) != {'status','value'} or v['status'] not in ('OBSERVED','UNKNOWN','UNKNOWN_OR_DENIED') or (v['status']=='OBSERVED') != (v['value'] is not None):
@@ -484,13 +629,41 @@ def check_observations(d):
 def volume_media(d):
     return load_support('media').volume_media(d)
 
+
+def check_capture(capture, media_module):
+    """Validate both bounded projections; retain only public primary fields and summaries."""
+    if type(capture) is not dict or set(capture) != set(EXPECTED) | REGISTRY | {'sleep','media_recheck'}:
+        raise ValueError('Unexpected capture groups')
+    repeated = capture['media_recheck']
+    if type(repeated) is not dict or set(repeated) != RECHECK_GROUPS:
+        raise ValueError('Unexpected storage recheck groups')
+    primary = {key: value for key, value in capture.items() if key != 'media_recheck'}
+    # Check the exact queried shapes on both snapshots before association. A
+    # denied provider returns an empty group; unknown values do not become proof.
+    canonical = True
+    for key in RECHECK_GROUPS:
+        for snapshot in (primary, repeated):
+            checked = check_group(key, snapshot[key], exact_transient=True)
+            # The media helper must not promote a value the public validator
+            # considers unknown (for example an invalid volume identifier).
+            for raw, normalized in zip(snapshot[key]['rows'], checked['rows']):
+                if any(raw[field] != normalized[field] for field in EXPECTED[key]):
+                    canonical = False
+                if key == 'fixed_volumes' and normalized['FileSystem'] is None:
+                    canonical = False
+    public = check_observations(primary)
+    if not canonical:
+        return public, media_module.volume_media(public)
+    return public, media_module.volume_media(primary, repeated)
+
 def validate_preflight(method, method_hash, record, now, script_hash):
     method_keys = {'schema','status','host_designation','nonce','accepted_c9_sha256',
                    'effective_graph_sha256','accepted_baseline_archive_sha256','collector_sha256',
                    'valid_from_utc','expires_utc','local_output_filename','local_output_directory',
                    'collection_authorized','authority_status','allowed_cim_output_fields',
                    'allowed_registry_output_groups','other_methods','allowed_local_writes',
-                   'constraints','command_after_approval','pre_run_record','support_sha256','transient_cim_fields'}
+                   'constraints','command_after_approval','pre_run_record','support_sha256','transient_cim_fields',
+                   'repeated_cim_groups'}
     record_keys = {'schema','status','host_designation','accepted_c9_sha256','method_sha256',
                    'collector_sha256','nonce','local_output_filename','external_transmission_authorized',
                    'phase13_authorized','review_record_sha256','owner_exact_method_approval_record_sha256',
@@ -514,6 +687,8 @@ def validate_preflight(method, method_hash, record, now, script_hash):
         raise ValueError('Observation allowlist mismatch')
     if method['transient_cim_fields'] != {k: sorted(v) for k,v in TRANSIENT.items()}:
         raise ValueError('Transient observation allowlist mismatch')
+    if method['repeated_cim_groups'] != sorted(RECHECK_GROUPS):
+        raise ValueError('Repeated observation allowlist mismatch')
     support = method['support_sha256']
     if type(support) is not dict or set(support) != {'media','windows_job'} or any(type(v) is not str or not re.fullmatch('[0-9a-f]{64}', v) or v == '0' * 64 for v in support.values()):
         raise ValueError('Exact support component digests required')
@@ -550,6 +725,28 @@ def validate_preflight(method, method_hash, record, now, script_hash):
     # This is a local accident guard, NOT a signature/witness verifier. Issuance
     # and verification of the protected records must happen separately.
 
+def local_window_check(method, record, started, started_tick, *, wall_clock=None, monotonic=None):
+    # Local accident guard only, after structural preflight. Use both clocks:
+    # an observed backward wall-clock change or expiry on either clock stops.
+    # No trusted clock, revocation check, protected lease or authority is supplied.
+    wall_clock = wall_clock or (lambda: dt.datetime.now(UTC))
+    monotonic = monotonic or time.monotonic
+    expiry = min(utc(method['expires_utc']), utc(record['expires_utc']))
+    budget = (expiry - started).total_seconds()
+    last_wall, last_tick = started, started_tick
+
+    def check():
+        nonlocal last_wall, last_tick
+        wall = wall_clock()
+        tick = monotonic()
+        if (not math.isfinite(started_tick) or not math.isfinite(tick)
+                or tick < last_tick or wall < last_wall or wall >= expiry
+                or tick - started_tick >= budget):
+            raise ValueError('Local inventory time window expired or inconsistent')
+        last_wall, last_tick = wall, tick
+        return wall
+    return check
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--run-reviewed-inventory',action='store_true')
@@ -562,9 +759,11 @@ def main():
         raise ValueError('This collector is restricted to Windows')
     method, mh=load_local('F00_METHOD.json')
     record,rh=load_local('F00_PRE_RUN_RECORD.json')
+    started_tick=time.monotonic()
     now=dt.datetime.now(UTC)
     script_hash=sha(Path(__file__).read_bytes())
     validate_preflight(method,mh,record,now,script_hash)
+    check_window=local_window_check(method,record,now,started_tick)
     # Preparation for a future protected adapter, not authority: method hash
     # commits the exact helper digests. Check and execute each byte buffer once.
     job_module = load_support('windows_job', method['support_sha256']['windows_job'])
@@ -572,10 +771,11 @@ def main():
     filename=method['local_output_filename']
     if filename != 'DAKZO-F00-'+method['nonce']+'.json' or Path(filename).name != filename:
         raise ValueError('Output filename mismatch')
-    # Keep inventory output under the current user's local app-data directory,
-    # not a possibly cloud-synced Downloads/Documents folder. No folder scan.
-    base=fixed_nonreparse(Path(os.environ['LOCALAPPDATA']))
+    # Resolve the current user's unredirected known folder; no environment fallback.
+    # This is not proof of unsynced storage or protected ACL/handle custody.
+    base=trusted_local_appdata()
     directory=fixed_nonreparse(base/'DAKZO-F00-Inventory',allow_missing_leaf=True)
+    check_window()
     directory.mkdir(exist_ok=True)
     directory=fixed_nonreparse(directory)
     out=fixed_nonreparse(directory/filename,allow_missing_leaf=True)
@@ -587,11 +787,12 @@ def main():
     command = POWERSHELL.replace('__TRUSTED_POWERCFG__', str(power).replace("'", "''"))
     env={'SystemRoot':str(systemroot),'WINDIR':str(systemroot),'PATH':str(systemroot/'System32'),
          'PSModulePath':str(ps.parent/'Modules')}
+    check_window()
     captured=bounded_query([str(ps),'-NoLogo','-NoProfile','-NonInteractive','-Command',command],env=env,cwd=str(power.parent),launcher=job_module.WindowsJobProcess)
     observations = strict_json(captured.decode('utf-8-sig'))
-    data=check_observations(observations)
-    associations=media_module.volume_media(observations)
+    data, associations = check_capture(observations, media_module)
     del captured, observations  # No raw identifiers in reports or diagnostics.
+    check_window()
     # Windows GetFirmwareType is a read-only Kernel32 query. No firmware write.
     try:
         fw=ctypes.c_uint(0)
@@ -603,11 +804,12 @@ def main():
       'schema':1,'status':'RAW_F00_INVENTORY_PENDING_INDEPENDENT_VERIFICATION',
       'host_designation':HOST,'nonce':method['nonce'],'accepted_c9_sha256':C9,
       'method_sha256':mh,'collector_sha256':script_hash,'pre_run_record_sha256':rh,
-      'started_utc':now.isoformat(),'finished_utc':dt.datetime.now(UTC).isoformat(),
+      'started_utc':now.isoformat(),'finished_utc':check_window().isoformat(),
       'observations':data,'firmware_type_api':firmware_api,'volume_media':associations,
       'limitations':[
         'Null, no rows or access denied is not proof of absence or support.',
         'Fixed-volume free space and physical media are distinct observations; no unsupported disk-to-media inference.',
+        'Matching bounded storage snapshots are non-atomic observations, not hardware attestation or proof against transient topology changes.',
         'BitLocker protection and conversion status are independent observations; no key protector data collected.',
         'GetFirmwareType returns 1=BIOS, 2=UEFI; if unavailable or inconsistent, firmware type remains unverified.',
         'GPU AdapterRAM is reported metadata, not measured usable VRAM.',
@@ -616,7 +818,8 @@ def main():
       ],'F00':'PENDING_REVIEW','G02':'PENDING','phase13_authorized':False,'external_transmission_performed':False
     }
     raw=(json.dumps(report,ensure_ascii=False,indent=2,allow_nan=False)+'\n').encode('utf-8')
-    publish_report(out, raw)
+    check_window()
+    publish_report(out, raw, before_link=check_window)
     print('Local report: %LOCALAPPDATA%\\DAKZO-F00-Inventory\\'+out.name)
     print('SHA256:',sha(raw))
     print('F00 pending independent verification. No transmission performed.')
@@ -625,6 +828,9 @@ def main():
 if __name__=='__main__':
     try:
         sys.exit(main())
+    except PublicationCleanupUncertain:
+        print('F00 publication/cleanup uncertain: final and/or quarantine files may exist. Preserve them for reviewed reconciliation; do not rerun or delete.',file=sys.stderr)
+        sys.exit(1)
     except (ValueError,KeyError,OSError,subprocess.SubprocessError,UnicodeError):
         print('F00 stopped: missing approval, unavailable method, or invalid output. No raw diagnostics exported. Do not elevate or bypass protections.',file=sys.stderr)
         sys.exit(1)

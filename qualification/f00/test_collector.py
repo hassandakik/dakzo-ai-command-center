@@ -98,6 +98,41 @@ class CollectorRegression(unittest.TestCase):
                       'output':'The following sleep states are available on this system:\n    Standby (S3)\n'}
         self.assertEqual(c.check_observations(d)['sleep'], {'status':'UNKNOWN', 'states':None})
 
+    def test_sleep_rejects_contradictory_or_incomplete_unavailable_section(self):
+        prefix = ('The following sleep states are available on this system:\n'
+                  '    Standby (S3)\n\n'
+                  'The following sleep states are not available on this system:\n')
+        for tail in ('', '    Standby (S3)\n        synthetic reason\n',
+                     '    Standby (S1)\n',
+                     '    Standby (S1)\n        reason\n    Standby (S1)\n        reason\n',
+                     '        orphan reason\n    Standby (S1)\n        reason\n',
+                     '    Standby (S1)\n        reason\n    unknown state\n        reason\n',
+                     '    Standby (S1)\n        reason\nThe following sleep states are available on this system:\n    Hibernate\n'):
+            with self.subTest(tail=tail):
+                self.assertEqual(c.normalized_sleep({'status':'OBSERVED', 'exit_code':0,
+                                                    'output':prefix + tail}),
+                                 {'status':'UNKNOWN', 'states':None})
+
+    def test_sleep_generic_unavailable_s0_conflicts_with_available_variant(self):
+        for variant in ('Network Connected', 'Network Disconnected'):
+            with self.subTest(variant=variant):
+                text = ('The following sleep states are available on this system:\n'
+                        '    Standby (S0 Low Power Idle) ' + variant + '\n\n'
+                        'The following sleep states are not available on this system:\n'
+                        '    Standby (S0 Low Power Idle)\n        synthetic reason\n')
+                self.assertEqual(c.normalized_sleep({'status':'OBSERVED', 'exit_code':0, 'output':text}),
+                                 {'status':'UNKNOWN', 'states':None})
+
+    def test_sleep_supported_layout_preserves_only_available_state_names(self):
+        text = ('The following sleep states are available on this system:\r\n'
+                '    Hibernate\r\n    Fast Startup\r\n\r\n'
+                'The following sleep states are not available on this system:\r\n'
+                '    Standby (S3)\r\n        synthetic-private-label\r\n'
+                '    Standby (S0 Low Power Idle)\r\n        synthetic-private-label\r\n')
+        result = c.normalized_sleep({'status':'OBSERVED', 'exit_code':0, 'output':text})
+        self.assertEqual(result, {'status':'OBSERVED', 'states':['HIBERNATE','FAST_STARTUP']})
+        self.assertNotIn('synthetic-private-label', json.dumps(result))
+
     def test_system_executables_ignore_environment(self):
         resolver = getattr(c, 'trusted_system_paths', None)
         self.assertTrue(callable(resolver), 'trusted OS path resolution missing')
@@ -106,6 +141,71 @@ class CollectorRegression(unittest.TestCase):
         self.assertEqual(ps, Path('C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe'))
         self.assertEqual(power, Path('C:/Windows/System32/powercfg.exe'))
 
+    def test_output_root_ignores_inherited_localappdata(self):
+        good = r'C:\Users\fixture\AppData\Local'
+        with patch.dict(os.environ, {'LOCALAPPDATA': r'D:\unreviewed'}), \
+                patch.object(c, 'os_local_appdata_paths', return_value=(good, good), create=True), \
+                patch.object(c, 'fixed_nonreparse', side_effect=lambda p: p), \
+                patch.object(Path, 'is_dir', return_value=True):
+            self.assertEqual(c.trusted_local_appdata(), Path(good))
+
+    def test_output_root_rejects_redirection_and_nonabsolute_paths_before_io(self):
+        good = r'C:\Users\fixture\AppData\Local'
+        for current, default in ((r'D:\redirected', good), ('relative', 'relative'),
+                                 (r'C:relative', r'C:relative'), (r'\\server\share', r'\\server\share'),
+                                 (r'C:\Users\fixture\..\Local', r'C:\Users\fixture\..\Local'),
+                                 (r'C:\Users\fixture\Local:stream', r'C:\Users\fixture\Local:stream'),
+                                 ('C:\\', 'C:\\'), ('', ''), (None, None)):
+            with self.subTest(current=current), patch.dict(os.environ, {'LOCALAPPDATA': good}), \
+                    patch.object(c, 'os_local_appdata_paths', return_value=(current, default), create=True), \
+                    patch.object(c, 'fixed_nonreparse', side_effect=lambda p: p) as guard:
+                with self.assertRaises(ValueError):
+                    c.trusted_local_appdata()
+                guard.assert_not_called()
+
+    def test_output_root_denies_unavailable_api_or_missing_directory(self):
+        good = r'C:\Users\fixture\AppData\Local'
+        with patch.dict(os.environ, {'LOCALAPPDATA': good}), \
+                patch.object(c, 'os_local_appdata_paths', side_effect=OSError('synthetic'), create=True):
+            with self.assertRaises(ValueError):
+                c.trusted_local_appdata()
+        with patch.dict(os.environ, {'LOCALAPPDATA': good}), \
+                patch.object(c, 'os_local_appdata_paths', return_value=(good, good), create=True), \
+                patch.object(c, 'fixed_nonreparse', side_effect=lambda p: p), \
+                patch.object(Path, 'is_dir', return_value=False):
+            with self.assertRaises(ValueError):
+                c.trusted_local_appdata()
+
+    def test_known_folder_api_uses_current_user_no_create_and_releases_memory(self):
+        import ctypes
+        import uuid
+        for failure in (None, 'first', 'second', 'com'):
+            with self.subTest(failure=failure):
+                ole = Mock()
+                shell = Mock()
+                ole.CoInitializeEx.return_value = -1 if failure == 'com' else 1
+                buffers = [ctypes.create_unicode_buffer(r'C:\Users\fixture\AppData\Local') for _ in range(2)]
+                calls = []
+                def get(guid, flags, token, out):
+                    self.assertEqual(ctypes.string_at(guid, 16), uuid.UUID('f1b32785-6fba-4fcf-9d55-7b8e7f157091').bytes_le)
+                    self.assertIsNone(token)
+                    index = len(calls)
+                    calls.append(flags)
+                    ctypes.cast(out, ctypes.POINTER(ctypes.c_void_p))[0] = ctypes.addressof(buffers[index])
+                    return -1 if failure == ('first' if index == 0 else 'second') else 0
+                shell.SHGetKnownFolderPath.side_effect = get
+                with patch.object(c.ctypes, 'WinDLL', side_effect=lambda name, **kw: {'ole32':ole, 'shell32':shell}[name], create=True):
+                    if failure is None:
+                        self.assertEqual(c.os_local_appdata_paths(), (buffers[0].value, buffers[1].value))
+                    else:
+                        with self.assertRaises(ValueError):
+                            c.os_local_appdata_paths()
+                ole.CoInitializeEx.assert_called_once_with(None, 2)
+                self.assertEqual(calls, [] if failure == 'com' else [0x4000] if failure == 'first' else [0x4000, 0x4400])
+                self.assertEqual([call.args[0].value for call in ole.CoTaskMemFree.call_args_list],
+                                 [ctypes.addressof(buf) for buf in buffers[:len(calls)]])
+                self.assertEqual(ole.CoUninitialize.call_count, 0 if failure == 'com' else 1)
+
     def test_ambiguous_media_does_not_borrow_ssd_from_other_disk(self):
         associate = getattr(c, 'volume_media', None)
         self.assertTrue(callable(associate), 'relevant-volume association missing')
@@ -113,10 +213,12 @@ class CollectorRegression(unittest.TestCase):
         d['fixed_volumes'] = {'status': 'OBSERVED', 'rows': [{'DeviceID': 'C:', 'Size': 1000, 'FreeSpace': 500, 'FileSystem': 'NTFS'}]}
         d['partitions'] = {'status': 'OBSERVED', 'rows': [{'DriveLetter': 'C', 'DiskNumber': 0}]}
         d['disks'] = {'status': 'OBSERVED', 'rows': [{'Number': 0, 'Size': 1000, 'BusType': 17, 'IsBoot': True, 'IsSystem': True}]}
-        d['physical_media'] = {'status': 'OBSERVED', 'rows': [{'MediaType': 4, 'BusType': 17, 'Size': 1000, 'SpindleSpeed': 0}]}
-        self.assertEqual(associate(d), [{'volume': 'C:', 'disk_number': 0, 'media_type': 'UNKNOWN', 'free_ssd_bytes': None, 'association': 'UNSUPPORTED_PHYSICAL_MEDIA_RELATION'}])
+        d['physical_media'] = {'status': 'OBSERVED', 'rows': [{'MediaType': 4, 'BusType': 17, 'Size': 1000, 'SpindleSpeed': 0, 'IsPartial': False}]}
+        with patch.object(c, 'fixed_nonreparse', return_value=c.HERE / 'media.py'):
+            self.assertEqual(associate(d), [{'volume': 'C:', 'disk_number': 0, 'media_type': 'UNKNOWN', 'free_ssd_bytes': None, 'association': 'UNSUPPORTED_PHYSICAL_MEDIA_RELATION'}])
         d['partitions']['rows'].append({'DriveLetter': 'C', 'DiskNumber': 1})
-        self.assertIsNone(associate(d)[0]['disk_number'])
+        with patch.object(c, 'fixed_nonreparse', return_value=c.HERE / 'media.py'):
+            self.assertIsNone(associate(d)[0]['disk_number'])
 
     def test_naive_and_noncanonical_control_dates_rejected(self):
         for value in ('2026-12-10', '2026-12-10T12:00:00', '2026-12-10T12:00:00+03:00'):
@@ -124,7 +226,13 @@ class CollectorRegression(unittest.TestCase):
                 c.utc(value)
 
     def test_preflight_rejects_extra_keys_and_boolean_schema(self):
-        method = json.loads(Path(__file__).with_name('F00_METHOD.json').read_text(encoding='utf-8'))
+        historical = json.loads(Path(__file__).with_name('F00_METHOD.json').read_text(encoding='utf-8'))
+        # This is an in-memory syntactic candidate, never a refreshed grant.
+        method = json.loads(json.dumps(historical))
+        method['allowed_cim_output_fields']['physical_media'] = sorted(method['allowed_cim_output_fields']['physical_media'] + ['IsPartial'])
+        method['repeated_cim_groups'] = ['disks','fixed_volumes','partitions','physical_media']
+        method['collector_sha256'] = c.sha(Path(c.__file__).read_bytes())
+        method['support_sha256']['media'] = c.sha((c.HERE / 'media.py').read_bytes())
         method['valid_from_utc'] = '2026-12-09T00:00:00Z'
         method['expires_utc'] = '2026-12-16T00:00:00Z'
         record = {'schema': 1, 'status': 'REVIEWED_AND_OWNER_APPROVED_FOR_LOCAL_F00_ONLY',
@@ -137,6 +245,9 @@ class CollectorRegression(unittest.TestCase):
                   'independent_method_review': 'PASS', 'owner_exact_method_approval': True,
                   'issued_utc': '2026-12-10T00:00:00Z', 'expires_utc': '2026-12-15T00:00:00Z'}
         now = dt.datetime(2026, 12, 10, 12, tzinfo=dt.timezone.utc)
+        # The expired, narrower historical proposal is not the new candidate.
+        with self.assertRaises(ValueError):
+            c.validate_preflight(historical, 'a' * 64, record, now, historical['collector_sha256'])
         # A valid synthetic record passes syntax only; it cannot admit a run.
         self.assertIsNone(c.validate_preflight(method, 'a' * 64, record, now, method['collector_sha256']))
         for mutation in ({'schema': True}, {'unexpected': 'allowed?'}, {'phase13_authorized': 0}):
@@ -151,7 +262,9 @@ class CollectorRegression(unittest.TestCase):
             with self.subTest(contract_mutation=mutation), self.assertRaisesRegex(ValueError, 'Accepted baseline binding'):
                 c.validate_preflight(method | mutation, 'a' * 64, record, now, method['collector_sha256'])
         for mutation in ({'support_sha256': {}}, {'support_sha256': {'media':'0' * 64, 'windows_job':'f' * 64}},
-                         {'transient_cim_fields': {}}, {'support_sha256': {'media': True, 'windows_job':'f' * 64}}):
+                         {'transient_cim_fields': {}}, {'support_sha256': {'media': True, 'windows_job':'f' * 64}},
+                         {'repeated_cim_groups': []}, {'repeated_cim_groups': ['disks']},
+                         {'repeated_cim_groups': method['repeated_cim_groups'] + ['cpu']}):
             with self.subTest(component_mutation=mutation), self.assertRaises(ValueError):
                 c.validate_preflight(method | mutation, 'a' * 64, record, now, method['collector_sha256'])
 
@@ -179,7 +292,7 @@ class CollectorRegression(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             source = Path(tmp) / 'media.py'
             source.write_bytes(b'VALUE = 7\n')
-            with patch.object(c, 'HERE', Path(tmp)):
+            with patch.object(c, 'HERE', Path(tmp)), patch.object(c, 'fixed_nonreparse', return_value=source):
                 self.assertEqual(c.load_support('media', c.sha(source.read_bytes())).VALUE, 7)
                 with self.assertRaises(ValueError):
                     c.load_support('media', 'a' * 64)
@@ -201,8 +314,9 @@ class CollectorRegression(unittest.TestCase):
         d['partitions'] = {'status':'OBSERVED', 'rows':[{'DriveLetter':'C', 'DiskNumber':0}]}
         identity = {'UniqueIdFormat':3, 'UniqueId':'0123456789ABCDEF'}
         d['disks'] = {'status':'OBSERVED', 'rows':[dict(Number=0, BusType=17, Size=1000, IsBoot=True, IsSystem=True, **identity)]}
-        d['physical_media'] = {'status':'OBSERVED', 'rows':[dict(MediaType=4, BusType=17, Size=1000, SpindleSpeed=0, **identity)]}
-        result = c.volume_media(d)
+        d['physical_media'] = {'status':'OBSERVED', 'rows':[dict(MediaType=4, BusType=17, Size=1000, SpindleSpeed=0, IsPartial=False, **identity)]}
+        with patch.object(c, 'fixed_nonreparse', return_value=c.HERE / 'media.py'):
+            result = c.volume_media(d)
         self.assertEqual(result[0]['media_type'], 'UNKNOWN')
         self.assertIsNone(result[0]['free_ssd_bytes'])
         public = c.check_observations(d)
@@ -212,7 +326,8 @@ class CollectorRegression(unittest.TestCase):
         self.assertNotIn('UniqueId', serialized)
         self.assertNotIn(identity['UniqueId'], serialized)
         d['disks']['rows'][0]['UniqueId'] = 'private-vendor-label'
-        self.assertEqual(c.volume_media(d)[0]['media_type'], 'UNKNOWN')
+        with patch.object(c, 'fixed_nonreparse', return_value=c.HERE / 'media.py'):
+            self.assertEqual(c.volume_media(d)[0]['media_type'], 'UNKNOWN')
         self.assertNotIn('private-vendor-label', json.dumps(c.check_observations(d)))
 
     def test_transient_media_fields_reject_wrong_shapes(self):
@@ -233,6 +348,74 @@ class CollectorRegression(unittest.TestCase):
                     publish(target, b'{"complete":true}\n')
             self.assertFalse(target.exists())
             self.assertEqual(list(Path(tmp).iterdir()), [])
+
+    def test_local_window_rechecks_both_clocks(self):
+        start = dt.datetime(2026, 12, 10, 12, tzinfo=dt.timezone.utc)
+        method = {'expires_utc': '2026-12-10T12:02:00Z'}
+        record = {'expires_utc': '2026-12-10T12:01:00Z'}
+        for wall_offset, elapsed in ((60, 1), (1, 60), (-1, 1), (1, -1), (1, float('nan'))):
+            with self.subTest(wall_offset=wall_offset, elapsed=elapsed):
+                check = c.local_window_check(method, record, start, 100,
+                    wall_clock=lambda: start + dt.timedelta(seconds=wall_offset),
+                    monotonic=lambda: 100 + elapsed)
+                with self.assertRaisesRegex(ValueError, 'Local inventory time window'):
+                    check()
+        check = c.local_window_check(method, record, start, 100,
+            wall_clock=lambda: start + dt.timedelta(seconds=59), monotonic=lambda: 159)
+        self.assertEqual(check(), start + dt.timedelta(seconds=59))
+
+    def test_local_window_rejects_rollback_between_checks(self):
+        start = dt.datetime(2026, 12, 10, 12, tzinfo=dt.timezone.utc)
+        method = record = {'expires_utc': '2026-12-10T12:01:00Z'}
+        wall = iter(start + dt.timedelta(seconds=i) for i in (20, 19))
+        ticks = iter((120, 121))
+        check = c.local_window_check(method, record, start, 100,
+                                     wall_clock=lambda: next(wall), monotonic=lambda: next(ticks))
+        self.assertEqual(check(), start + dt.timedelta(seconds=20))
+        with self.assertRaisesRegex(ValueError, 'Local inventory time window'):
+            check()
+
+    def test_publication_rechecks_after_flush_and_refuses_late_link(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / 'final.json'
+            events = []
+            def reject():
+                events.append('check')
+                raise ValueError('Local inventory time window expired')
+            with patch.object(c.os, 'fsync', side_effect=lambda fd: events.append('flush')), \
+                    patch.object(c.os, 'link') as link:
+                with self.assertRaisesRegex(ValueError, 'Local inventory time window'):
+                    c.publish_report(target, b'complete', before_link=reject)
+                link.assert_not_called()
+            self.assertEqual(events, ['flush', 'check'])
+            self.assertEqual(list(Path(tmp).iterdir()), [])
+
+    def test_cleanup_failure_after_link_preserves_completed_file_and_requires_reconciliation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / 'final.json'
+            raw = b'{"complete":true}\n'
+            with patch.object(c.os, 'unlink', side_effect=OSError('private staging path')) as unlink:
+                with self.assertRaisesRegex(ValueError, 'Publication cleanup uncertain.*do not rerun') as failure:
+                    c.publish_report(target, raw)
+                self.assertNotIn('private staging path', str(failure.exception))
+                unlink.assert_called_once()
+            self.assertEqual(target.read_bytes(), raw)
+            pending = list(Path(tmp).glob('.pending-*.quarantine'))
+            self.assertEqual(len(pending), 1)
+            self.assertTrue(os.path.samefile(target, pending[0]))
+
+    def test_cleanup_failure_before_link_preserves_quarantine_and_requires_reconciliation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / 'final.json'
+            with patch.object(c.os, 'unlink', side_effect=OSError('private staging path')) as unlink, \
+                    patch.object(c.os, 'link') as link:
+                with self.assertRaisesRegex(ValueError, 'Publication cleanup uncertain.*do not rerun') as failure:
+                    c.publish_report(target, b'complete', before_link=Mock(side_effect=ValueError('expired')))
+                self.assertNotIn('private staging path', str(failure.exception))
+                unlink.assert_called_once()
+                link.assert_not_called()
+            self.assertFalse(target.exists())
+            self.assertEqual(len(list(Path(tmp).glob('.pending-*.quarantine'))), 1)
 
     def test_atomic_publication_never_overwrites(self):
         publish = getattr(c, 'publish_report', None)
@@ -267,6 +450,8 @@ class TransportRegression(unittest.TestCase):
             self.capture('import subprocess,sys; subprocess.Popen([sys.executable,"-I","-B","-c","import time; time.sleep(30)"],stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)', timeout=0.2)
 
     def capture(self, code, timeout=5):
+        if sys.platform != 'win32':
+            self.skipTest('requires native Windows job transport')
         capture = getattr(c, 'bounded_query', None)
         self.assertTrue(callable(capture), 'bounded subprocess transport missing')
         # Record handles so every real child is independently checked/reaped.
@@ -356,6 +541,112 @@ class TransportRegression(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'output limit|pipe read'):
                     c.bounded_query(['synthetic'], env={}, cwd='.')
 
+    def test_unexpected_reader_errors_cannot_return_partial_capture(self):
+        class BrokenPipe(io.BytesIO):
+            def read(self, n):
+                chunk = super().read(n)
+                if chunk:
+                    return chunk
+                raise RuntimeError('SYNTHETIC_PRIVATE_DATA')
+        for stream in ('stdout', 'stderr'):
+            with self.subTest(stream=stream):
+                child = Mock(stdout=io.BytesIO(b'ok'), stderr=io.BytesIO(b'warning'))
+                setattr(child, stream, BrokenPipe(b'partial'))
+                child.poll.return_value = child.returncode = 0
+                child.tree_empty.return_value = True
+                with patch.object(c.threading, 'excepthook') as hook:
+                    with self.assertRaisesRegex(ValueError, '^Inventory pipe read failed$'):
+                        c.bounded_query(['synthetic'], env={}, cwd='.', launcher=lambda *a, **kw: child)
+                    hook.assert_not_called()
+                child.close.assert_called_once()
+
+    def test_non_bytes_reader_result_is_not_eof(self):
+        for invalid in (None, '', 'private-text', bytearray()):
+            with self.subTest(invalid=invalid):
+                child = Mock(stdout=io.BytesIO(b'ok'), stderr=Mock())
+                child.stderr.read.return_value = invalid
+                child.poll.return_value = child.returncode = 0
+                child.tree_empty.return_value = True
+                with self.assertRaisesRegex(ValueError, '^Inventory pipe read failed$'):
+                    c.bounded_query(['synthetic'], env={}, cwd='.', launcher=lambda *a, **kw: child)
+                child.stderr.close.assert_called_once()
+
+    def test_unexpected_pipe_close_error_is_reported_without_diagnostics(self):
+        for stream in ('stdout', 'stderr'):
+            with self.subTest(stream=stream):
+                pipe = Mock()
+                pipe.read.side_effect = [b'partial', b'']
+                pipe.close.side_effect = RuntimeError('SYNTHETIC_PRIVATE_DATA')
+                child = Mock(stdout=io.BytesIO(b'ok'), stderr=io.BytesIO())
+                setattr(child, stream, pipe)
+                child.poll.return_value = child.returncode = 0
+                child.tree_empty.return_value = True
+                with patch.object(c.threading, 'excepthook') as hook:
+                    with self.assertRaisesRegex(ValueError, '^Inventory pipe read failed$'):
+                        c.bounded_query(['synthetic'], env={}, cwd='.', timeout=0.2, launcher=lambda *a, **kw: child)
+                    hook.assert_not_called()
+                child.close.assert_called_once()
+
+    def test_synthetic_binary_capture_completes_at_eof(self):
+        child = Mock(stdout=io.BytesIO(b'ok'), stderr=io.BytesIO(b'warning'))
+        child.poll.return_value = child.returncode = 0
+        child.tree_empty.return_value = True
+        self.assertEqual(c.bounded_query(['synthetic'], env={}, cwd='.', launcher=lambda *a, **kw: child), b'ok')
+        self.assertTrue(child.stdout.closed and child.stderr.closed)
+        child.close.assert_called_once()
+
+    def test_late_process_readback_cannot_return_capture(self):
+        # Model time passing during the native process/empty-job readback,
+        # including scheduling delays. No real process or OS query is involved.
+        class InlineReader:
+            def __init__(self, target, args, **kwargs):
+                self.target, self.args = target, args
+            def start(self): self.target(*self.args)
+            def join(self, **kwargs): pass
+            def is_alive(self): return False
+        for late_stage in ('poll', 'tree_empty'):
+            with self.subTest(stage=late_stage):
+                clock = [10.0]
+                child = Mock(stdout=io.BytesIO(b'ok'), stderr=io.BytesIO())
+                child.returncode = 0
+                def readback(stage, result):
+                    if stage == late_stage:
+                        clock[0] = 11.0  # Exact deadline, not before it.
+                    return result
+                child.poll.side_effect = lambda: readback('poll', 0)
+                child.tree_empty.side_effect = lambda: readback('tree_empty', True)
+                with patch.object(c.time, 'monotonic', side_effect=lambda: clock[0]), patch.object(c.threading, 'Thread', InlineReader):
+                    with self.assertRaisesRegex(ValueError, '^Inventory deadline exceeded$'):
+                        c.bounded_query(['synthetic'], env={}, cwd='.', timeout=1, launcher=lambda *a, **kw: child)
+                child.close.assert_called_once()
+
+    def test_cleanup_budget_checked_after_native_close_and_reader_join(self):
+        class InlineReader:
+            def __init__(self, target, args, **kwargs):
+                self.target, self.args = target, args
+            def start(self): self.target(*self.args)
+            def join(self, **kwargs):
+                if late_stage == 'join':
+                    clock[0] = 12.25
+            def is_alive(self): return False
+        for late_stage in ('close', 'join', 'within_budget'):
+            with self.subTest(stage=late_stage):
+                clock = [10.0]
+                child = Mock(stdout=io.BytesIO(b'ok'), stderr=io.BytesIO())
+                child.poll.return_value = child.returncode = 0
+                child.tree_empty.return_value = True
+                def close(**kwargs):
+                    if late_stage == 'close': clock[0] = 12.25
+                    if late_stage == 'within_budget': clock[0] = 11.25
+                child.close.side_effect = close
+                with patch.object(c.time, 'monotonic', side_effect=lambda: clock[0]), patch.object(c.threading, 'Thread', InlineReader):
+                    if late_stage == 'within_budget':
+                        self.assertEqual(c.bounded_query(['synthetic'], env={}, cwd='.', timeout=1, launcher=lambda *a, **kw: child), b'ok')
+                    else:
+                        with self.assertRaisesRegex(ValueError, '^Inventory cleanup uncertain; collection remains blocked$'):
+                            c.bounded_query(['synthetic'], env={}, cwd='.', timeout=1, launcher=lambda *a, **kw: child)
+                child.close.assert_called_once()
+
     def test_stuck_reader_cannot_report_success(self):
         child = Mock(stdout=io.BytesIO(), stderr=io.BytesIO())
         child.poll.return_value = None
@@ -394,6 +685,25 @@ class TransportRegression(unittest.TestCase):
         child.wait.assert_called_once()
         self.assertTrue(child.stdout.closed)
         self.assertTrue(child.stderr.closed)
+
+
+    def test_unowned_pipe_close_failure_does_not_skip_other_cleanup(self):
+        for failing_stream in ('stdout', 'stderr'):
+            with self.subTest(stream=failing_stream):
+                child = Mock(stdout=Mock(), stderr=Mock())
+                child.poll.return_value = None
+                child.wait.return_value = 0
+                getattr(child, failing_stream).close.side_effect = RuntimeError('SYNTHETIC_PRIVATE_DATA')
+                reader = Mock()
+                reader.start.side_effect = RuntimeError('synthetic start failure')
+                with patch.object(c.threading, 'Thread', return_value=reader):
+                    with self.assertRaisesRegex(ValueError, '^Inventory cleanup uncertain; collection remains blocked$'):
+                        c.bounded_query(['synthetic'], env={}, cwd='.', launcher=lambda *a, **kw: child)
+                child.kill.assert_called_once()
+                child.wait.assert_called_once()
+                child.close.assert_called_once()
+                child.stdout.close.assert_called_once()
+                child.stderr.close.assert_called_once()
 
 
 if __name__ == '__main__':
