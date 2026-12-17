@@ -1,6 +1,6 @@
 // Read-only planning support. This is deliberately NOT a decision verifier.
 import { createHash } from 'node:crypto';
-import { openSync, closeSync, fstatSync, readSync } from 'node:fs';
+import { constants, openSync, closeSync, fstatSync, readSync, statSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 
@@ -11,7 +11,10 @@ const PREMAJOR = 'G02_PRE_MAJOR';
 
 export function readBounded(path, limit = MAX_BYTES) {
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_BYTES) throw Error('invalid size limit');
-  const fd = openSync(path, 'r');
+  // Reject non-regular inputs before opening. On POSIX, a path replaced with a
+  // FIFO between stat and open must not block before the descriptor check.
+  if (!statSync(path).isFile()) throw Error('invalid file size');
+  const fd = openSync(path, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0));
   try {
     const stat = fstatSync(fd);
     if (!stat.isFile() || stat.size > limit) throw Error('invalid file size');

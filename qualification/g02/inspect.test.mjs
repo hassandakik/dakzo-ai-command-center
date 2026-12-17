@@ -60,6 +60,21 @@ test('bounded read returns exact bytes and rejects oversize without truncation',
     assert.throws(() => readBounded(path, 4), /size/);
   } finally { rmSync(dir, { recursive: true }); }
 });
+test('bounded read refuses a FIFO with no writer without hanging', { skip: process.platform === 'win32' }, () => {
+  const cli = fileURLToPath(new URL('./inspect.mjs', import.meta.url));
+  const dir = mkdtempSync(join(tmpdir(), 'dakzo-g02-fifo-'));
+  try {
+    const path = join(dir, 'input.fifo');
+    const created = spawnSync('mkfifo', [path], { encoding: 'utf8', timeout: 2000 });
+    assert.ifError(created.error);
+    assert.equal(created.status, 0, created.stderr);
+    const result = spawnSync(process.execPath, [cli, path], { encoding: 'utf8', timeout: 2000 });
+    assert.ifError(result.error);
+    assert.equal(result.status, 1);
+    assert.equal(result.stdout, '');
+    assert.match(result.stderr, /invalid file size/);
+  } finally { rmSync(dir, { recursive: true }); }
+});
 test('PASS strings are never authenticated gate evidence', () => {
   const graph = fixture();
   graph.nodes.G02_PRE_MAJOR_FEASIBILITY = node(['root'], [], 'derived');
