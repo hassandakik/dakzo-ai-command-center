@@ -342,5 +342,47 @@ class MediaRegression(unittest.TestCase):
                 self.assertNotIn('private', str(raised.exception))
 
 
+    def test_combined_volume_capacity_cannot_exceed_physical_disk(self):
+        data = observations()
+        data['fixed_volumes']['rows'].append(
+            {'DeviceID': 'D:', 'Size': 400, 'FreeSpace': 350, 'FileSystem': 'NTFS'})
+        data['partitions']['rows'].append({'DriveLetter': 'D', 'DiskNumber': 0})
+        self.assertEqual([row['free_ssd_bytes'] for row in associate(data)], [None, None])
+        self.assertEqual([row['media_type'] for row in associate(data)], ['UNKNOWN', 'UNKNOWN'])
+        data['fixed_volumes']['rows'][1].update(Size=200, FreeSpace=150)
+        self.assertEqual([row['free_ssd_bytes'] for row in associate(data)], [321, 150])
+
+    def test_unknown_or_duplicate_disk_number_invalidates_topology(self):
+        for number in (None, True, -1, 2**32, '0', 0):
+            with self.subTest(number=number):
+                data = observations()
+                data['disks']['rows'].append(dict(data['disks']['rows'][0],
+                    Number=number, UniqueId='1123456789ABCDEF'))
+                self.assertIsNone(associate(data)[0]['free_ssd_bytes'])
+        data = observations()
+        data['disks']['rows'].append(dict(data['disks']['rows'][0],
+            Number=1, UniqueId='1123456789ABCDEF'))
+        self.assertEqual(associate(data)[0]['free_ssd_bytes'], 321)
+
+    def test_unknown_or_duplicate_fixed_volume_identity_invalidates_topology(self):
+        for identifier in (None, '', 'not-a-drive', 'C:', 'c:'):
+            with self.subTest(identifier=identifier):
+                data = observations()
+                data['fixed_volumes']['rows'].append(
+                    {'DeviceID': identifier, 'Size': 100, 'FreeSpace': 20, 'FileSystem': 'NTFS'})
+                self.assertTrue(all(row['free_ssd_bytes'] is None for row in associate(data)))
+
+    def test_capacity_is_checked_per_disk_not_across_all_devices(self):
+        data = observations()
+        data['fixed_volumes']['rows'].append(
+            {'DeviceID': 'D:', 'Size': 400, 'FreeSpace': 350, 'FileSystem': 'NTFS'})
+        data['partitions']['rows'].append({'DriveLetter': 'D', 'DiskNumber': 1})
+        data['disks']['rows'].append(dict(data['disks']['rows'][0],
+            Number=1, UniqueId='1123456789ABCDEF'))
+        data['physical_media']['rows'].append(dict(data['physical_media']['rows'][0],
+            UniqueId='1123456789ABCDEF'))
+        self.assertEqual([row['free_ssd_bytes'] for row in associate(data)], [321, 350])
+
+
 if __name__ == '__main__':
     unittest.main()

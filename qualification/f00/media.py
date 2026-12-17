@@ -111,6 +111,34 @@ def _topology(groups):
             return None
         # Python bool compares equal to int; preserve the scalar type explicitly.
         result[name] = Counter(tuple((type(row[f]), row[f]) for f in fields) for row in rows)
+    # Stable snapshots can still describe contradictory storage. Each fixed
+    # volume must map uniquely to a known disk, and the total reported logical
+    # volume capacity on that disk must fit its reported physical capacity.
+    # A missing identity may hide a duplicate; never silently skip such rows.
+    disks = groups['disks']['rows']
+    sizes = {}
+    for disk in disks:
+        number, size = disk.get('Number'), disk.get('Size')
+        if not _uint(number, 32) or number in sizes or not _uint(size, positive=True):
+            return None
+        sizes[number] = size
+    drives = set()
+    used = Counter()
+    partitions = groups['partitions']['rows']
+    for volume in groups['fixed_volumes']['rows']:
+        drive = _drive(volume.get('DeviceID'))
+        if drive is None or drive in drives:
+            return None
+        drives.add(drive)
+        linked = [row for row in partitions if _drive(row.get('DriveLetter')) == drive]
+        if len(linked) != 1:
+            return None
+        number = linked[0].get('DiskNumber')
+        if not _uint(number, 32) or number not in sizes:
+            return None
+        used[number] += volume['Size']
+        if used[number] > sizes[number]:
+            return None
     return result
 
 
