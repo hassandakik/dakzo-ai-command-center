@@ -191,7 +191,7 @@ class CollectorRegression(unittest.TestCase):
             check.assert_called_once_with(c.HERE / 'media.py')
             opened.assert_not_called()
 
-    def test_transient_media_identity_associates_but_never_exports(self):
+    def test_transient_media_identity_without_reviewed_recheck_stays_unknown_and_never_exports(self):
         d = observations()
         d['fixed_volumes'] = {'status':'OBSERVED', 'rows':[{'DeviceID':'C:', 'Size':1000, 'FreeSpace':417, 'FileSystem':'NTFS'}]}
         d['partitions'] = {'status':'OBSERVED', 'rows':[{'DriveLetter':'C', 'DiskNumber':0}]}
@@ -199,8 +199,11 @@ class CollectorRegression(unittest.TestCase):
         d['disks'] = {'status':'OBSERVED', 'rows':[dict(Number=0, BusType=17, Size=1000, IsBoot=True, IsSystem=True, **identity)]}
         d['physical_media'] = {'status':'OBSERVED', 'rows':[dict(MediaType=4, BusType=17, Size=1000, SpindleSpeed=0, **identity)]}
         result = c.volume_media(d)
-        self.assertEqual(result[0]['free_ssd_bytes'], 417)
+        self.assertEqual(result[0]['media_type'], 'UNKNOWN')
+        self.assertIsNone(result[0]['free_ssd_bytes'])
         public = c.check_observations(d)
+        # The independently observed fixed-volume free-space value is retained.
+        self.assertEqual(public['fixed_volumes']['rows'][0]['FreeSpace'], 417)
         serialized = json.dumps({'observations':public, 'volume_media':result})
         self.assertNotIn('UniqueId', serialized)
         self.assertNotIn(identity['UniqueId'], serialized)

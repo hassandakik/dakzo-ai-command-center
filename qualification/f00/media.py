@@ -5,6 +5,7 @@ never include the raw observations in a report. Only this function's five-field
 result is public. This helper does not authorize inventory collection.
 """
 import re
+from collections import Counter
 
 # Official property definitions, reviewed 2026-12-10:
 # https://learn.microsoft.com/en-us/windows-hardware/drivers/storage/msft-disk
@@ -18,6 +19,14 @@ import re
 MAX_ROWS = 256
 MAX_TEXT = 4096
 GROUPS = ('fixed_volumes', 'partitions', 'disks', 'physical_media')
+# Compare all fields used to establish the relation; ordinary free-space changes
+# are not topology changes. No identity or topology digest is exported.
+TOPOLOGY_FIELDS = {
+    'fixed_volumes': ('DeviceID', 'Size', 'FileSystem'),
+    'partitions': ('DriveLetter', 'DiskNumber'),
+    'disks': ('Number', 'BusType', 'Size', 'UniqueIdFormat', 'UniqueId'),
+    'physical_media': ('MediaType', 'BusType', 'Size', 'UniqueIdFormat', 'UniqueId', 'IsPartial'),
+}
 STATES = ('OBSERVED', 'UNKNOWN', 'UNKNOWN_OR_DENIED', 'PARTIAL', 'NO_ROWS_RETURNED')
 # Conservatively exclude SCSI/FC because these observations cannot establish
 # locality, as well as remote, RAID, virtual, Storage Spaces and unknown buses.
@@ -85,22 +94,57 @@ def _unique_identities(rows):
     return result
 
 
-def volume_media(observations):
-    """Return safe media summaries from one bounded observation snapshot.
+def _topology(groups):
+    """Return an in-memory, type-exact, order-independent comparison only."""
+    result = {}
+    for name, fields in TOPOLOGY_FIELDS.items():
+        group = groups[name]
+        if group['status'] != 'OBSERVED' or not group['rows']:
+            return None
+        rows = group['rows']
+        if any(not all(field in row for field in fields) for row in rows):
+            return None
+        if name == 'fixed_volumes' and any(
+                not _uint(row.get('Size'), positive=True)
+                or not _uint(row.get('FreeSpace'))
+                or row['FreeSpace'] > row['Size'] for row in rows):
+            return None
+        # Python bool compares equal to int; preserve the scalar type explicitly.
+        result[name] = Counter(tuple((type(row[f]), row[f]) for f in fields) for row in rows)
+    return result
+
+
+def volume_media(observations, repeated_observations=None):
+    """Return safe media summaries, requiring a matching bounded re-observation.
 
     Malformed containers/types/limits raise a generic ValueError without data.
     Missing fields and unsupported scalar values yield UNKNOWN. All four groups
-    must be OBSERVED, with complete unique identities on both disk sides, for a
-    positive association. No input mutation, key caching, hashing, or logging.
-    A reported association is evidence from the provider snapshot, not hardware
-    attestation or a qualification result.
+    must be OBSERVED twice, with stable topology, an explicit non-partial device
+    and complete unique identities on both disk sides, for a positive association.
+    Free bytes are from the first observation; the second must also be valid.
+    No input mutation, persistent identity hashing, caching, or logging. Matching snapshots are
+    not atomic, cannot prove independent acquisition, and are not attestation or
+    qualification. Without the separately reviewed re-observation, media stays
+    UNKNOWN. The current collector deliberately supplies only the original scope.
     """
     groups = _groups(observations)
     volumes = groups['fixed_volumes']['rows']
     partitions = groups['partitions']['rows']
     disks = groups['disks']['rows']
     physical = groups['physical_media']['rows']
-    observed = all(groups[name]['status'] == 'OBSERVED' for name in GROUPS)
+    repeated = (_groups(repeated_observations)
+                if repeated_observations is not None and repeated_observations is not observations else None)
+    # Reject accidental reuse of mutable observation objects. A deep copy still
+    # is not proof of separate acquisition; that belongs to the reviewed collector.
+    if repeated is not None:
+        for name in GROUPS:
+            first, second = groups[name], repeated[name]
+            if (first is second or first['rows'] is second['rows']
+                    or {id(row) for row in first['rows']} & {id(row) for row in second['rows']}):
+                repeated = None
+                break
+    topology = _topology(groups) if repeated is not None else None
+    observed = topology is not None and topology == _topology(repeated)
     disk_ids = _unique_identities(disks) if observed else None
     physical_ids = _unique_identities(physical) if observed else None
     result = []
@@ -135,8 +179,8 @@ def volume_media(observations):
         if (not _uint(disk_size, positive=True) or not _uint(device.get('Size'), positive=True)
                 or device['Size'] != disk_size):
             continue
-        # If supplied, a partial physical disk cannot support this simple join.
-        if 'IsPartial' in device and device['IsPartial'] is not False:
+        # Missing, unknown or partial is not an explicit non-partial observation.
+        if device.get('IsPartial') is not False:
             continue
         size, free = volume.get('Size'), volume.get('FreeSpace')
         if (not _uint(size, positive=True) or size > disk_size
