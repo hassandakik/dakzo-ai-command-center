@@ -119,13 +119,13 @@
     },
     {
       "path": "qualification/f00/collector.py",
-      "bytes": 48243,
-      "sha256": "a6ef631d3c554677489234543ec43a36630b034f07f7c2dedc5d9dcaafcb50f9"
+      "bytes": 48463,
+      "sha256": "e86d1499aca51f225e7514de448947eec21a7a569678e3c5cb68c53b973fef6f"
     },
     {
       "path": "qualification/f00/test_collector.py",
-      "bytes": 46482,
-      "sha256": "01177f0355cb5374d34d54cba4a0cfc9f2e01bf494c761ca5bc0252b4f10cad1"
+      "bytes": 48387,
+      "sha256": "c163cc9af8ffb02df8bbd8b2f996aaca5fe8677fdba7f7e50f41b9fa9ba5f225"
     },
     {
       "path": "qualification/f00/F00_METHOD.json",
@@ -159,8 +159,8 @@
     },
     {
       "path": "qualification/f00/F00_METHOD_DRAFT.json",
-      "bytes": 10791,
-      "sha256": "f05477dbb96e51edfb27e8b93b27a020f3163f296aab76b911b41df7212085a7"
+      "bytes": 11005,
+      "sha256": "31064f4986ed86aa8a93f61acae0a70b5915dcc6a0c87158c2616f2d37a028f3"
     },
     {
       "path": "qualification/f00/test_capture.py",
@@ -277,18 +277,18 @@
     "No owner/reviewer key, signature, enrollment, protected record or independent eligibility fabricated.",
     "Original accepted contracts, historical review packages, all 235 requirements and roadmap unchanged."
   ],
-  "artifact_source_commit": "da37eaaf872d1ba1db2841b32c2c57d5bb9f31fb",
+  "artifact_source_commit": "d87a29020a5f39ce3ed7dc7c63df8e6d3690399c",
   "artifact_refresh": {
     "date": "2026-12-18",
-    "previous_index_blob": "eae882aa25293d521c2f8d91c39ab487dd7d393a",
-    "previous_index_available_at_commit": "1b89c6bc8af00e27a25e3efa821e0a128fcf9fd2",
+    "previous_index_blob": "d21bd1360ed535d32b9885ecb509874e00f99ac6",
+    "previous_index_available_at_commit": "431fd57542a6607f17dbfcef416f514ae046e53b",
     "verified_current_files": 28,
-    "stale_entries_replaced": 2,
-    "previous_entries_unchanged": 26,
+    "stale_entries_replaced": 3,
+    "previous_entries_unchanged": 25,
     "added_current_artifacts": [],
-    "scope": "Two changed witness artifacts match the exact locally tested bytes by Git blob and SHA-256; the other 26 indexed files are unchanged from the preceding exact-source index, confirmed by complete tree comparison. No protected authority or gate admission."
+    "scope": "Three changed F00 artifact blob identities match the locally tested bytes; remaining 25 are unchanged according to the exact parent tree and source commit diff. No protected authority or gate admission."
   },
-  "verification_scope": "The verification array and historical_increment_totals retain the earlier supplement's developer evidence as recorded at 7f2e9b89e24d0a92d147c33aee1c3b6e4b35d258; they are not new results for artifact_source_commit. current_witness_verification is separate source-specific authoring evidence; prior application, account, F00 and other witness/tooling counts are not added. All skipped and unexecuted cases remain outstanding until disposition.",
+  "verification_scope": "The verification array and historical_increment_totals retain the earlier supplement's developer evidence as recorded at 7f2e9b89e24d0a92d147c33aee1c3b6e4b35d258; they are not new results for artifact_source_commit. current_witness_verification is separate source-specific authoring evidence; prior application, account, F00 and other witness/tooling counts are not added. All skipped and unexecuted cases remain outstanding until disposition. current_f00_staging_verification is separate source-specific evidence; native Windows and full component capture checks were not run in this increment.",
   "historical_increment_totals": {
     "executed": 95,
     "passed": 95,
@@ -319,5 +319,24 @@
       "Positive control: legitimate extension preserves captured checkpoint"
     ],
     "scope": "Offline authoring regression evidence, not independent review, Cloudflare behavior or qualification. No gated witness build/deploy/run, no real keys, no protected admission; worker and locked handler bytes unchanged."
+  },
+  "current_f00_staging_verification": {
+    "source_commit": "d87a29020a5f39ce3ed7dc7c63df8e6d3690399c",
+    "commands": [
+      "python -I -B qualification/f00/test_collector.py -v",
+      "python -I -B qualification/f00/test_media.py -v"
+    ],
+    "environment": "Linux, synthetic files and injected short-write/truncation fixtures only",
+    "discovered": 94,
+    "executed": 85,
+    "passed": 85,
+    "failed": 0,
+    "skipped": 9,
+    "red_before_fix": {
+      "executed": 2,
+      "passed": 0,
+      "failed": 2
+    },
+    "scope": "No collector main, hardware query or protected operations. Full test_capture.py and Windows job suite not run; Windows-only transport, PowerShell syntax and native job tests remain outstanding. Exact staging byte count and descriptor size checks do not prove content integrity against concurrent modification or native crash durability."
   }
 }
