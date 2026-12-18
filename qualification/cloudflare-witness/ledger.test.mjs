@@ -725,3 +725,31 @@ test('initialization does not allow a serialization hook to replace the authenti
   assert.deepEqual(JSON.parse(db.prepare('SELECT envelope FROM genesis').get().envelope), f.ceremony);
   assert.doesNotThrow(() => new Ledger(storage, f.config, witness.privateKey));
 });
+
+test('checkpoint cannot substitute a weaker anchor on transaction entry', async t => {
+  const f = setup(t); await f.enroll();
+  const anchor = {...f.anchor(), record_hash: h};
+  const transact = f.storage.transactionSync.bind(f.storage);
+  let first = true;
+  f.storage.transactionSync = fn => {
+    if (first) { first = false; Object.assign(anchor, {sequence:0, record_hash:zero}); }
+    return transact(fn);
+  };
+  await assert.rejects(f.ledger.checkpoint('original-fork', anchor), /rollback or fork/);
+});
+
+test('checkpoint signs the verified anchor even if caller changes it after transaction exit', async t => {
+  const f = setup(t); await f.enroll();
+  const anchor = f.anchor(), original = {...anchor};
+  const transact = f.storage.transactionSync.bind(f.storage);
+  let first = true;
+  f.storage.transactionSync = fn => {
+    const result = transact(fn);
+    if (first) { first = false; Object.assign(anchor, {sequence:0, record_hash:zero}); }
+    return result;
+  };
+  const proof = await f.ledger.checkpoint('original-floor', anchor);
+  assert.equal(proof.body.anchor_sequence, original.sequence);
+  assert.equal(proof.body.anchor_hash, original.record_hash);
+  assert.deepEqual(verifyCheckpoint(proof, 'original-floor', original, f.config, pem(witness)), original);
+});

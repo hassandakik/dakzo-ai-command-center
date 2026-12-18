@@ -341,7 +341,10 @@ export class Ledger {
       record,checkpoint,authorizes_execution:false,proves_external_outcome:false}, this.signer, READBACK);
   }
   async checkpoint(challenge, anchor, verifyFrom = anchor?.sequence) {
-    ensure(anchor, 'independent anchor required'); anchorCheck(anchor, this.config); ensure(id(challenge), 'challenge');
+    ensure(anchor, 'independent anchor required');
+    // Use one owned anchor for the continuity check and the signed proof.
+    anchor = parseStrict(canonical(anchor));
+    anchorCheck(anchor, this.config); ensure(id(challenge), 'challenge');
     ensure(integer(verifyFrom) && verifyFrom <= this.config.max_records, 'ledger integrity');
     const s = this.storage.transactionSync(() => {
       const snapshot = this.integrity();
