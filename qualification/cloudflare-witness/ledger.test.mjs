@@ -686,3 +686,42 @@ test('corrupt genesis singleton cardinality is rejected without materializing su
   };
   await assert.rejects(f.ledger.checkpoint('surplus-genesis', f.anchor()), /genesis integrity/);
 });
+
+test('initialization persists the authenticated genesis snapshot despite caller mutation at transaction entry', t => {
+  const f = setup(t);
+  const db = new DatabaseSync(':memory:'); t.after(() => db.close());
+  const ceremony = structuredClone(f.ceremony);
+  const storage = {
+    sql: {exec: (sql, ...args) => db.prepare(sql).all(...args)},
+    transactionSync(fn) {
+      ceremony.body.nonce = 'mutated-after-verification';
+      db.exec('BEGIN IMMEDIATE');
+      try { const result = fn(); db.exec('COMMIT'); return result; }
+      catch (e) { db.exec('ROLLBACK'); throw e; }
+    },
+    async sync() {},
+  };
+  initializeLedger(storage, f.config, witness.privateKey, ceremony);
+  assert.equal(JSON.parse(db.prepare('SELECT envelope FROM genesis').get().envelope).body.nonce,
+    f.ceremony.body.nonce);
+  assert.doesNotThrow(() => new Ledger(storage, f.config, witness.privateKey));
+});
+
+test('initialization does not allow a serialization hook to replace the authenticated genesis', t => {
+  const f = setup(t);
+  const db = new DatabaseSync(':memory:'); t.after(() => db.close());
+  const ceremony = structuredClone(f.ceremony);
+  Object.defineProperty(ceremony, 'toJSON', {value: () => ({body: {}, signatures: []})});
+  const storage = {
+    sql: {exec: (sql, ...args) => db.prepare(sql).all(...args)},
+    transactionSync(fn) {
+      db.exec('BEGIN IMMEDIATE');
+      try { const result = fn(); db.exec('COMMIT'); return result; }
+      catch (e) { db.exec('ROLLBACK'); throw e; }
+    },
+    async sync() {},
+  };
+  initializeLedger(storage, f.config, witness.privateKey, ceremony);
+  assert.deepEqual(JSON.parse(db.prepare('SELECT envelope FROM genesis').get().envelope), f.ceremony);
+  assert.doesNotThrow(() => new Ledger(storage, f.config, witness.privateKey));
+});

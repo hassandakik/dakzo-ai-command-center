@@ -57,6 +57,10 @@ function receiptKey(config, signer) {
 // an empty/replaced database alone cannot prove that no earlier history existed.
 export function initializeLedger(storage, config, signer, ceremony) {
   const publicKey = receiptKey(config, signer), configHash = configurationHash(config, publicKey);
+  // Verify and persist one owned canonical snapshot, not the caller's object.
+  const genesisBytes = canonical(ceremony);
+  ensure(genesisBytes.length <= 4096, 'genesis integrity');
+  ceremony = parseStrict(genesisBytes);
   fields(ceremony, ['body','signatures']);
   fields(ceremony.body, ['version','config_hash','nonce','purpose']);
   ensure(ceremony.body.version === 1 && ceremony.body.config_hash === configHash && id(ceremony.body.nonce) &&
@@ -74,7 +78,7 @@ export function initializeLedger(storage, config, signer, ceremony) {
     rows('CREATE TABLE entries (sequence INTEGER PRIMARY KEY, request_id TEXT NOT NULL UNIQUE, issuer TEXT NOT NULL, nonce TEXT NOT NULL, request_hash TEXT NOT NULL, previous_hash TEXT NOT NULL, record_hash TEXT NOT NULL, envelope TEXT NOT NULL, UNIQUE(issuer, nonce))');
     rows('CREATE TABLE consumptions (approval_id TEXT PRIMARY KEY, sequence INTEGER NOT NULL)');
     rows('CREATE TABLE genesis (singleton INTEGER PRIMARY KEY CHECK(singleton=1), envelope TEXT NOT NULL)');
-    rows('INSERT INTO genesis VALUES (1, ?)', JSON.stringify(ceremony));
+    rows('INSERT INTO genesis VALUES (1, ?)', genesisBytes.toString('utf8'));
     rows('INSERT INTO state VALUES (1, ?, 0, ?)', configHash, ZERO);
   });
 }
