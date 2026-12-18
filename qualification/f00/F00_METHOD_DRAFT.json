@@ -6,7 +6,7 @@
   "accepted_c9_sha256": "526a12e51a1e6e6a778e86357113985b655880d2691b9c506ea77442b1a14fef",
   "effective_graph_sha256": "faee008ff16e0d189dbdc6a11f86d1106053c0fde76fb477a958113d6fe8b536",
   "accepted_baseline_archive_sha256": "7a0b32dd9786e302d94dbaf426b6fdf0af27a2eaae3c6edfc28d5961f8749531",
-  "collector_sha256": "e86d1499aca51f225e7514de448947eec21a7a569678e3c5cb68c53b973fef6f",
+  "collector_sha256": "4c91b19fdb2defb246e9d1921e6e863125310a29c423ff409c74ec868654698c",
   "support_sha256": {
     "media": "f726ff4117ec81880959028393b497992200f7baa2b842549b1142447127d0e6",
     "windows_job": "f947acb3a2fd4563bca47e22552f171131575f48f0e5c459d1443f9420b47087"
@@ -160,7 +160,7 @@
     "On reader startup failure, attempt to close every pipe without an owning reader; a close error denies capture as cleanup uncertainty without exporting raw diagnostics. Do not interrupt or cross-close an active reader.",
     "Job cleanup must observe successful process and job handle closure; a failed close denies capture and latches uncertainty without retrying an ambiguous handle. Synthetic API fault injection does not prove native handle release.",
     "Ordinary process cleanup and reader join/readback exceptions deny capture without raw diagnostics; attempt the remaining job and reader cleanup without retrying an uncertain job close. This is not proof of native cleanup.",
-    "Require the exact staging write count and descriptor size after flush before linking; incomplete staging never becomes a final report. This is not protected handle custody or crash durability qualification."
+    "Require the exact staging write count, descriptor size and bounded exact-byte readback from the same descriptor after flush before linking; a detected incomplete or mismatched staging file never becomes a final report. This is not protected handle custody, protection against subsequent concurrent modification, or crash durability qualification."
   ],
   "command_after_approval": "DISABLED: this draft is not valid for preflight or execution.",
   "pre_run_record": "None. No admission or authority generated. New exact method, protected parent proof and pre-run receipt required.",

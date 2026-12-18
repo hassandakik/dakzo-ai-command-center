@@ -392,6 +392,49 @@ class CollectorRegression(unittest.TestCase):
             self.assertFalse(target.exists())
             self.assertEqual(list(Path(tmp).iterdir()), [])
 
+    def test_same_size_staging_corruption_never_publishes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / 'final.json'
+            raw = b'{"complete":true}\n'
+            real_fsync = os.fsync
+
+            def corrupted_after_flush(fd):
+                os.lseek(fd, 0, os.SEEK_SET)
+                os.write(fd, b'X')
+                real_fsync(fd)
+
+            with patch.object(c.os, 'fsync', side_effect=corrupted_after_flush), \
+                    patch.object(c.os, 'link', wraps=os.link) as link:
+                with self.assertRaisesRegex(ValueError, 'Inventory staging readback mismatch'):
+                    c.publish_report(target, raw)
+                link.assert_not_called()
+            self.assertFalse(target.exists())
+            self.assertEqual(list(Path(tmp).iterdir()), [])
+
+    def test_staging_readback_failure_never_publishes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / 'final.json'
+            real_fdopen = os.fdopen
+
+            def unreadable(fd, mode):
+                stream = real_fdopen(fd, mode)
+                wrapper = Mock(wraps=stream)
+                wrapper.read.side_effect = OSError('synthetic read error')
+                from contextlib import contextmanager
+                @contextmanager
+                def managed():
+                    with stream:
+                        yield wrapper
+                return managed()
+
+            with patch.object(c.os, 'fdopen', side_effect=unreadable), \
+                    patch.object(c.os, 'link', wraps=os.link) as link:
+                with self.assertRaises(OSError):
+                    c.publish_report(target, b'complete')
+                link.assert_not_called()
+            self.assertFalse(target.exists())
+            self.assertEqual(list(Path(tmp).iterdir()), [])
+
     def test_local_window_rechecks_both_clocks(self):
         start = dt.datetime(2026, 12, 10, 12, tzinfo=dt.timezone.utc)
         method = {'expires_utc': '2026-12-10T12:02:00Z'}

@@ -433,13 +433,18 @@ def publish_report(out, raw, *, before_link=None):
     # is automatic authority to recover, delete, or repeat collection.
     fd, pending = tempfile.mkstemp(prefix='.pending-', suffix='.quarantine', dir=out.parent)
     try:
-        with os.fdopen(fd, 'wb') as stream:
+        with os.fdopen(fd, 'w+b') as stream:
             if stream.write(raw) != len(raw):
                 raise ValueError('Incomplete inventory staging write')
             stream.flush()
             os.fsync(stream.fileno())
             if os.fstat(stream.fileno()).st_size != len(raw):
                 raise ValueError('Incomplete inventory staging write')
+            # Size alone cannot detect same-length corruption. Read bounded
+            # bytes from the original descriptor, not a reopened pathname.
+            stream.seek(0)
+            if stream.read(len(raw) + 1) != raw:
+                raise ValueError('Inventory staging readback mismatch')
         if before_link is not None:
             before_link()
         os.link(pending, out)
