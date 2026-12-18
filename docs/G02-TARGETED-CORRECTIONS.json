@@ -119,13 +119,13 @@
     },
     {
       "path": "qualification/f00/collector.py",
-      "bytes": 48463,
-      "sha256": "e86d1499aca51f225e7514de448947eec21a7a569678e3c5cb68c53b973fef6f"
+      "bytes": 48763,
+      "sha256": "4c91b19fdb2defb246e9d1921e6e863125310a29c423ff409c74ec868654698c"
     },
     {
       "path": "qualification/f00/test_collector.py",
-      "bytes": 48387,
-      "sha256": "c163cc9af8ffb02df8bbd8b2f996aaca5fe8677fdba7f7e50f41b9fa9ba5f225"
+      "bytes": 50249,
+      "sha256": "7359105a5498007ab16f26f4ceabc56c757a00c1158212c7a7871e1c6a602410"
     },
     {
       "path": "qualification/f00/F00_METHOD.json",
@@ -159,8 +159,8 @@
     },
     {
       "path": "qualification/f00/F00_METHOD_DRAFT.json",
-      "bytes": 11005,
-      "sha256": "31064f4986ed86aa8a93f61acae0a70b5915dcc6a0c87158c2616f2d37a028f3"
+      "bytes": 11145,
+      "sha256": "33e67700cf520d8503192ef5de815d25ac59938e34d8a25db38c1add814346ac"
     },
     {
       "path": "qualification/f00/test_capture.py",
@@ -277,18 +277,18 @@
     "No owner/reviewer key, signature, enrollment, protected record or independent eligibility fabricated.",
     "Original accepted contracts, historical review packages, all 235 requirements and roadmap unchanged."
   ],
-  "artifact_source_commit": "d87a29020a5f39ce3ed7dc7c63df8e6d3690399c",
+  "artifact_source_commit": "b75b3d286ca9e24bc6f7e8c22ed0d558204d61bb",
   "artifact_refresh": {
     "date": "2026-12-18",
-    "previous_index_blob": "d21bd1360ed535d32b9885ecb509874e00f99ac6",
-    "previous_index_available_at_commit": "431fd57542a6607f17dbfcef416f514ae046e53b",
+    "previous_index_blob": "a773e8f2051817780441bda5d32c4587b6a8a5d2",
+    "previous_index_available_at_commit": "185500e860f596bf1c4e234e3239ca042cf140a6",
     "verified_current_files": 28,
     "stale_entries_replaced": 3,
     "previous_entries_unchanged": 25,
     "added_current_artifacts": [],
-    "scope": "Three changed F00 artifact blob identities match the locally tested bytes; remaining 25 are unchanged according to the exact parent tree and source commit diff. No protected authority or gate admission."
+    "scope": "Three changed F00 artifact blob identities match locally tested bytes; remaining 25 match the unchanged entries in the complete parent and source trees. This unsigned index does not establish protected authority or gate admission."
   },
-  "verification_scope": "The verification array and historical_increment_totals retain the earlier supplement's developer evidence as recorded at 7f2e9b89e24d0a92d147c33aee1c3b6e4b35d258; they are not new results for artifact_source_commit. current_witness_verification is separate source-specific authoring evidence; prior application, account, F00 and other witness/tooling counts are not added. All skipped and unexecuted cases remain outstanding until disposition. current_f00_staging_verification is separate source-specific evidence; native Windows and full component capture checks were not run in this increment.",
+  "verification_scope": "The verification array and historical_increment_totals retain the earlier supplement's developer evidence as recorded at 7f2e9b89e24d0a92d147c33aee1c3b6e4b35d258; they are not new results for artifact_source_commit. current_witness_verification is separate source-specific authoring evidence; prior application, account, F00 and other witness/tooling counts are not added. All skipped and unexecuted cases remain outstanding until disposition. current_f00_staging_verification is separate source-specific evidence; native Windows and full component capture checks were not run in this increment. current_f00_staging_readback_verification is the later source-specific authoring evidence and does not accumulate historical passes. The full capture-binding suite was run with its Windows-only syntax test skipped.",
   "historical_increment_totals": {
     "executed": 95,
     "passed": 95,
@@ -338,5 +338,20 @@
       "failed": 2
     },
     "scope": "No collector main, hardware query or protected operations. Full test_capture.py and Windows job suite not run; Windows-only transport, PowerShell syntax and native job tests remain outstanding. Exact staging byte count and descriptor size checks do not prove content integrity against concurrent modification or native crash durability."
+  },
+  "current_f00_staging_readback_verification": {
+    "source_commit": "b75b3d286ca9e24bc6f7e8c22ed0d558204d61bb",
+    "commands": [
+      "python -I -B qualification/f00/test_collector.py -v",
+      "python -I -B qualification/f00/test_media.py -v",
+      "python -I -B qualification/f00/test_capture.py -v"
+    ],
+    "environment": "Linux; synthetic filesystem and capture fixtures; exact Git blob identities verified against source base",
+    "discovered": 106,
+    "executed": 96,
+    "passed": 96,
+    "failed": 0,
+    "skipped": 10,
+    "scope": "60 collector tests (51 passed, 9 skipped), 36 media tests passed, 10 capture tests (9 passed, 1 skipped); exact method, collector and support binding passed. Six native job cases remain unexecuted in addition to ten skips. No protected operations, live hardware, Cloudflare trial or production authorization. Readback does not establish protected custody or protection against concurrent change after verification."
   }
 }
