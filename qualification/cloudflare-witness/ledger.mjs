@@ -107,8 +107,9 @@ export class Ledger {
   }
   state() {
     this.boundedTable('state');
-    const state = this.rows('SELECT * FROM state WHERE singleton=1')[0];
-    ensure(state, 'missing state; recovery required'); return state;
+    const rows = this.rows('SELECT * FROM state LIMIT 2');
+    ensure(rows.length === 1 && rows[0].singleton === 1, 'state integrity; recovery required');
+    return rows[0];
   }
   registry(id, derived) { return derived ? derived.registry.get(id) : this.rows('SELECT * FROM registry WHERE id=?', id)[0]; }
   authorize(e, now, derived) {
@@ -238,8 +239,9 @@ export class Ledger {
     const snapshot = this.state();
     ensure(snapshot.config_hash === this.configHash, 'configuration');
     ensure(integer(snapshot.sequence) && snapshot.sequence <= this.config.max_records && digest(snapshot.head), 'ledger integrity');
-    const genesisRows = this.rows('SELECT singleton, length(CAST(envelope AS BLOB)) AS size FROM genesis');
-    ensure(genesisRows.length === 1 && genesisRows[0].singleton === 1 && genesisRows[0].size <= 4096, 'genesis integrity');
+    const genesisRows = this.rows('SELECT singleton, typeof(envelope) AS storage_type, length(CAST(envelope AS BLOB)) AS size FROM genesis LIMIT 2');
+    ensure(genesisRows.length === 1 && genesisRows[0].singleton === 1 && genesisRows[0].storage_type === 'text' &&
+      integer(genesisRows[0].size) && genesisRows[0].size <= 4096, 'genesis integrity');
     const genesis = parseStrict(Buffer.from(this.rows('SELECT envelope FROM genesis WHERE singleton=1')[0].envelope));
     fields(genesis, ['body','signatures']); fields(genesis.body, ['version','config_hash','nonce','purpose']);
     ensure(genesis.body.version === 1 && genesis.body.config_hash === this.configHash && id(genesis.body.nonce) &&

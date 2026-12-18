@@ -656,3 +656,33 @@ test('lookup signs the original authenticated request hash through the durabilit
   assert.ok(verify(null, Buffer.concat([readbackDomain, canonical(proof.body)]),
     witness.publicKey, Buffer.from(proof.signature, 'base64')));
 });
+
+test('checkpoint refuses an extra state row rather than signing only the expected singleton', async t => {
+  const f = setup(t); await f.enroll();
+  // Synthetic in-memory corruption fixture: simulate a broken singleton invariant.
+  f.db.exec('PRAGMA ignore_check_constraints=ON');
+  f.db.prepare('INSERT INTO state VALUES (2, ?, 0, ?)').run(h, zero);
+  f.db.exec('PRAGMA ignore_check_constraints=OFF');
+  await assert.rejects(f.ledger.checkpoint('extra-state', f.anchor()), /state integrity/);
+});
+
+test('checkpoint refuses a genesis envelope stored as a BLOB even if signed bytes match', async t => {
+  const f = setup(t);
+  f.db.exec('UPDATE genesis SET envelope=CAST(envelope AS BLOB)');
+  await assert.rejects(f.ledger.checkpoint('blob-genesis', f.anchor()), /genesis integrity/);
+});
+
+test('corrupt genesis singleton cardinality is rejected without materializing surplus rows', async t => {
+  const f = setup(t);
+  f.db.exec('PRAGMA ignore_check_constraints=ON');
+  f.db.exec('INSERT INTO genesis SELECT 2, envelope FROM genesis WHERE singleton=1');
+  f.db.exec('INSERT INTO genesis SELECT 3, envelope FROM genesis WHERE singleton=1');
+  f.db.exec('PRAGMA ignore_check_constraints=OFF');
+  const exec = f.storage.sql.exec;
+  f.storage.sql.exec = (sql, ...args) => {
+    const rows = exec(sql, ...args);
+    if (/SELECT .*FROM genesis/i.test(sql)) assert.ok(rows.length <= 2, 'materialized surplus genesis rows');
+    return rows;
+  };
+  await assert.rejects(f.ledger.checkpoint('surplus-genesis', f.anchor()), /genesis integrity/);
+});
