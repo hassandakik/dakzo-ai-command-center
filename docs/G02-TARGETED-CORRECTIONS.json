@@ -64,13 +64,13 @@
     },
     {
       "path": "qualification/cloudflare-witness/ledger.mjs",
-      "bytes": 25387,
-      "sha256": "b1f6defd764398ca378eb432ecc976243f353da4d9e0d684bd0cc8cf9477f0fd"
+      "bytes": 25946,
+      "sha256": "b66a380d32747119aada8565661164efaf7c8370384ae94df76293456e38f00f"
     },
     {
       "path": "qualification/cloudflare-witness/ledger.test.mjs",
-      "bytes": 28579,
-      "sha256": "1f5d0a37fac0912fe7fc70339603d5dc8384189f31c648ca9427a400529a3308"
+      "bytes": 31528,
+      "sha256": "d5c0633bca571fa149f9cce9a9055827176d8cf8021e9079fa68dc35393b3b32"
     },
     {
       "path": "qualification/cloudflare-witness/worker.mjs",
@@ -119,13 +119,13 @@
     },
     {
       "path": "qualification/f00/collector.py",
-      "bytes": 36768,
-      "sha256": "383de02fb56ef77ff19cb172e18233a081a8bd1bc489b4a3d29fef547fcd05e2"
+      "bytes": 48243,
+      "sha256": "a6ef631d3c554677489234543ec43a36630b034f07f7c2dedc5d9dcaafcb50f9"
     },
     {
       "path": "qualification/f00/test_collector.py",
-      "bytes": 22370,
-      "sha256": "3f01bd5604294f67c0234a847656851cdc994e1cf1809567dc750498429e4700"
+      "bytes": 46482,
+      "sha256": "01177f0355cb5374d34d54cba4a0cfc9f2e01bf494c761ca5bc0252b4f10cad1"
     },
     {
       "path": "qualification/f00/F00_METHOD.json",
@@ -134,28 +134,48 @@
     },
     {
       "path": "qualification/f00/README.md",
-      "bytes": 9226,
-      "sha256": "0be379a2f245cdcce3f5b9247803a32cf0eb9c3ed220977acc99bd4c13a34829"
+      "bytes": 10120,
+      "sha256": "455cdeaabe1b5ff898c487b6c77639eecebc7b7c773429d79c412481ae6a8529"
     },
     {
       "path": "qualification/f00/media.py",
-      "bytes": 7026,
-      "sha256": "25a9f6adf369a7b11e5547b23c3105f39c191541884c27c9491ff447e097a8da"
+      "bytes": 10626,
+      "sha256": "f726ff4117ec81880959028393b497992200f7baa2b842549b1142447127d0e6"
     },
     {
       "path": "qualification/f00/test_media.py",
-      "bytes": 13394,
-      "sha256": "f81044247d6a0bca169c3deb08697239a1e07c47073785669f7d82a0f9a1d260"
+      "bytes": 19141,
+      "sha256": "274bf076c91725dcf53d3768f3dc90feba983e1fb0aa255d576e3c6e8f539540"
     },
     {
       "path": "qualification/f00/windows_job.py",
-      "bytes": 12023,
-      "sha256": "fe85a25d5484268ec8eed596f7e8c8cab8513a3246a8887019c1ce1422530358"
+      "bytes": 12873,
+      "sha256": "f947acb3a2fd4563bca47e22552f171131575f48f0e5c459d1443f9420b47087"
     },
     {
       "path": "qualification/f00/test_windows_job.py",
-      "bytes": 7898,
-      "sha256": "e363d514b48433fd35cc67fdd05f3bb010d8802c9ce4e062265b4a61f027898f"
+      "bytes": 9531,
+      "sha256": "0a647c18ce7bdfaf9593ee141dc8f25baeb0a42f70153fb0ddc277b702210b20"
+    },
+    {
+      "path": "qualification/f00/F00_METHOD_DRAFT.json",
+      "bytes": 10791,
+      "sha256": "f05477dbb96e51edfb27e8b93b27a020f3163f296aab76b911b41df7212085a7"
+    },
+    {
+      "path": "qualification/f00/test_capture.py",
+      "bytes": 11294,
+      "sha256": "31b239a237989fc9de685d25bee7bff9bde8bcc7be2127befa5805b69100da1d"
+    },
+    {
+      "path": "qualification/g02/inspect.mjs",
+      "bytes": 6896,
+      "sha256": "4c04826b0e6d33d87c783bbcf7f5ec6434f2039d7a4e6d3d49543c7e9421090c"
+    },
+    {
+      "path": "qualification/g02/inspect.test.mjs",
+      "bytes": 5380,
+      "sha256": "105c648723bb3bdf610a3e8f86a0794b32ea7e7c022c4ecac49433764edd4bc2"
     }
   ],
   "verification": [
@@ -257,7 +277,24 @@
     "No owner/reviewer key, signature, enrollment, protected record or independent eligibility fabricated.",
     "Original accepted contracts, historical review packages, all 235 requirements and roadmap unchanged."
   ],
-  "current_increment_totals": {
+  "artifact_source_commit": "46200f07860517796183b1daeb31e8728d49d37b",
+  "artifact_refresh": {
+    "date": "2026-12-18",
+    "previous_index_blob": "fe1e23f24e7c5fab281d01e65f762f7048de6c1a",
+    "previous_index_available_at_commit": "7f2e9b89e24d0a92d147c33aee1c3b6e4b35d258",
+    "verified_current_files": 28,
+    "stale_entries_replaced": 9,
+    "previous_entries_unchanged": 15,
+    "added_current_artifacts": [
+      "qualification/f00/F00_METHOD_DRAFT.json",
+      "qualification/f00/test_capture.py",
+      "qualification/g02/inspect.mjs",
+      "qualification/g02/inspect.test.mjs"
+    ],
+    "scope": "Existing unsigned targeted-review index only. Exact current Git blob bytes were independently hashed in the authoring environment; the indexed source is unchanged. This does not establish reviewer independence, authority, a runtime test result, or gate admission."
+  },
+  "verification_scope": "The verification array and historical_increment_totals retain the earlier supplement's developer evidence, as recorded in its unchanged prior index at 7f2e9b89e24d0a92d147c33aee1c3b6e4b35d258. They are not results for artifact_source_commit, and no application, account, witness, F00 or native Windows behavioral test was rerun for this index-only refresh. Later source-specific test evidence must be reconciled separately; all skipped and unexecuted cases remain outstanding until disposition.",
+  "historical_increment_totals": {
     "executed": 95,
     "passed": 95,
     "failed": 0,
