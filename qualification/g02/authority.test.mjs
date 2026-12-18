@@ -114,3 +114,34 @@ test('witness receipt binds full event and predecessor; rejects fork, gap, rollb
   assert.throws(() => checkWitness(raw(event), raw({ ...receipt, durable: false }), context));
   assert.throws(() => checkWitness(raw(event), raw(receipt), { ...context, public_key: publicKey(reviewer) }));
 });
+
+test('canonical stops at the byte budget before visiting subsequent array elements', () => {
+  const large = '\u0000'.repeat(180000); // Escapes expand to >1 MiB.
+  const values = [large, null];
+  let visited = false;
+  Object.defineProperty(values, '1', { get() { visited = true; return null; } });
+  assert.throws(() => canonical(values), /invalid size/);
+  assert.equal(visited, false);
+});
+test('canonical stops at the byte budget before visiting subsequent object values', () => {
+  const large = '€'.repeat(180000);
+  const value = { a: large, b: large, get c() { throw Error('visited past budget'); } };
+  assert.throws(() => canonical(value), /invalid size/);
+});
+test('canonical byte limit includes UTF8, escaping, keys and delimiters', () => {
+  const limit = 1024 * 1024;
+  const text = '€'.repeat((limit - 4) / 3) + 'aa';
+  assert.equal(canonical(text).length, limit);
+  assert.throws(() => canonical(text + 'a'), /invalid size/);
+  const escaped = '\u0000'.repeat((limit - 4) / 6) + 'aa';
+  assert.equal(canonical(escaped).length, limit);
+  assert.throws(() => canonical(escaped + 'a'), /invalid size/);
+  const object = { a: 'a'.repeat(limit - 8) };
+  assert.equal(canonical(object).length, limit);
+  assert.throws(() => canonical({ a: object.a + 'a' }), /invalid size/);
+});
+test('canonical encodes array elements directly instead of trusting an overridden map method', () => {
+  const values = [1, 2];
+  values.map = () => ['false'];
+  assert.equal(canonical(values).toString(), '[1,2]');
+});

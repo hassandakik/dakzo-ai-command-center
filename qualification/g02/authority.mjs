@@ -75,25 +75,54 @@ export function parseStrict(bytes) {
 }
 
 // RFC8785 serialization for the bounded integer-only decision profile. Floats
-// are refused, not rounded. Sorting serialized fragments avoids JS integer-key
-// enumeration overriding the required UTF16 lexical order.
+// are refused, not rounded. Emit sorted keys directly so JS integer-key
+// enumeration cannot override the required UTF16 lexical order.
 export function canonical(value) {
-  let count = 0;
+  let count = 0, size = 0;
+  const chunks = [];
+  function append(text) {
+    size += Buffer.byteLength(text, 'utf8');
+    requireThat(size <= LIMIT, 'invalid size');
+    chunks.push(text);
+  }
+  function quoted(s) {
+    // Every UTF16 code unit contributes at least one output byte, and quotes
+    // add two. Reject oversized input before escaping or scanning it.
+    requireThat(s.length + 2 <= LIMIT - size, 'invalid size');
+    append(JSON.stringify(unicode(s)));
+  }
   function encode(v, depth) {
     requireThat(depth <= 64 && ++count <= 100000, 'invalid depth or node count');
-    if (v === null || typeof v === 'boolean') return JSON.stringify(v);
-    if (typeof v === 'string') return JSON.stringify(unicode(v));
-    if (typeof v === 'number') { requireThat(Number.isSafeInteger(v), 'invalid number'); return JSON.stringify(v); }
+    if (v === null || typeof v === 'boolean') { append(JSON.stringify(v)); return; }
+    if (typeof v === 'string') { quoted(v); return; }
+    if (typeof v === 'number') { requireThat(Number.isSafeInteger(v), 'invalid number'); append(JSON.stringify(v)); return; }
     if (Array.isArray(v)) {
       requireThat(v.length <= 100000, 'invalid array size');
-      for (let i = 0; i < v.length; i++) requireThat(Object.hasOwn(v, i), 'invalid array hole');
-      return '[' + v.map(x => encode(x, depth + 1)).join(',') + ']';
+      append('[');
+      for (let i = 0; i < v.length; i++) {
+        requireThat(Object.hasOwn(v, i), 'invalid array hole');
+        if (i) append(',');
+        encode(v[i], depth + 1);
+      }
+      append(']');
+      return;
     }
     requireThat(isObject(v) && [null, Object.prototype].includes(Object.getPrototypeOf(v)), 'invalid object');
-    return '{' + Object.keys(v).sort().map(k => JSON.stringify(unicode(k)) + ':' + encode(v[k], depth + 1)).join(',') + '}';
+    const keys = Object.keys(v);
+    requireThat(keys.length <= 100000 - count, 'invalid node count');
+    keys.sort();
+    append('{');
+    for (let i = 0; i < keys.length; i++) {
+      if (i) append(',');
+      const k = keys[i];
+      quoted(k);
+      append(':');
+      encode(v[k], depth + 1);
+    }
+    append('}');
   }
-  const bytes = Buffer.from(encode(value, 0)); requireThat(bytes.length <= LIMIT, 'invalid size');
-  return bytes;
+  encode(value, 0);
+  return Buffer.from(chunks.join(''), 'utf8');
 }
 function timestamp(s) {
   requireThat(typeof s === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(s), 'invalid UTC timestamp');
