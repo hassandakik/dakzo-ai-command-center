@@ -115,7 +115,13 @@ def bounded_query(argv, *, env, cwd, timeout=300, launcher=None):
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 raise ValueError('Inventory deadline exceeded')
-            if all(event.is_set() for event in done) and child.poll() is not None:
+            exited = False
+            if all(event.is_set() for event in done):
+                try:
+                    exited = child.poll() is not None
+                except Exception:
+                    raise ValueError('Inventory completion readback failed') from None
+            if exited:
                 # Reader failure can race with the earlier flag snapshot. Done
                 # is published only after its final flags; check them again.
                 if overflow.is_set():
@@ -124,7 +130,11 @@ def bounded_query(argv, *, env, cwd, timeout=300, launcher=None):
                     raise ValueError('Inventory pipe read failed')
                 if child.returncode != 0:
                     raise ValueError('Inventory query failed')
-                if child.tree_empty():
+                try:
+                    empty = child.tree_empty()
+                except Exception:
+                    raise ValueError('Inventory completion readback failed') from None
+                if empty:
                     captured = bytes(output)
                     # Native process/job readback and scheduling can consume
                     # the remaining budget. Never accept a late result.

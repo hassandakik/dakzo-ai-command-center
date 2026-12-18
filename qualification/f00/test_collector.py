@@ -584,6 +584,30 @@ class TransportRegression(unittest.TestCase):
                 self.assertIn(('join', 1), calls)
                 self.assertIn(('is_alive', 1), calls)
 
+    def test_unexpected_completion_readback_errors_are_redacted(self):
+        # An initial native readback can fail transiently, while cleanup later
+        # succeeds. Cleanup success must not expose the original diagnostics.
+        class InlineReader:
+            def __init__(self, target, args, **kwargs):
+                self.target, self.args = target, args
+            def start(self): self.target(*self.args)
+            def join(self, **kwargs): pass
+            def is_alive(self): return False
+        for stage in ('poll', 'tree_empty'):
+            with self.subTest(stage=stage):
+                child = Mock(stdout=io.BytesIO(b'ok'), stderr=io.BytesIO(b''))
+                child.poll.return_value = child.returncode = 0
+                child.tree_empty.return_value = True
+                operation = getattr(child, stage)
+                operation.side_effect = [RuntimeError('SYNTHETIC_PRIVATE_DATA'),
+                                         operation.return_value]
+                with patch.object(c.threading, 'Thread', InlineReader):
+                    with self.assertRaisesRegex(ValueError, '^Inventory completion readback failed$'):
+                        c.bounded_query(['synthetic'], env={}, cwd='.', launcher=lambda *a, **kw: child)
+                child.wait.assert_called_once()
+                child.close.assert_called_once()
+                self.assertTrue(child.stdout.closed and child.stderr.closed)
+
     def test_unexpected_reader_errors_cannot_return_partial_capture(self):
         class BrokenPipe(io.BytesIO):
             def read(self, n):
