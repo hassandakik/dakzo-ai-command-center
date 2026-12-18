@@ -349,6 +349,49 @@ class CollectorRegression(unittest.TestCase):
             self.assertFalse(target.exists())
             self.assertEqual(list(Path(tmp).iterdir()), [])
 
+    def test_short_staging_write_never_publishes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / 'final.json'
+            raw = b'{"complete":true}\n'
+            real_fdopen = os.fdopen
+
+            def short_writer(fd, mode):
+                stream = real_fdopen(fd, mode)
+                wrapper = Mock(wraps=stream)
+                wrapper.write.side_effect = lambda data: stream.write(data[:-1])
+                from contextlib import contextmanager
+                @contextmanager
+                def managed():
+                    with stream:
+                        yield wrapper
+                return managed()
+
+            with patch.object(c.os, 'fdopen', side_effect=short_writer), \
+                    patch.object(c.os, 'link', wraps=os.link) as link:
+                with self.assertRaisesRegex(ValueError, 'Incomplete inventory staging write'):
+                    c.publish_report(target, raw)
+                link.assert_not_called()
+            self.assertFalse(target.exists())
+            self.assertEqual(list(Path(tmp).iterdir()), [])
+
+    def test_staging_size_mismatch_never_publishes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / 'final.json'
+            raw = b'{"complete":true}\n'
+            real_fsync = os.fsync
+
+            def truncated_after_flush(fd):
+                os.ftruncate(fd, len(raw) - 1)
+                real_fsync(fd)
+
+            with patch.object(c.os, 'fsync', side_effect=truncated_after_flush), \
+                    patch.object(c.os, 'link', wraps=os.link) as link:
+                with self.assertRaisesRegex(ValueError, 'Incomplete inventory staging write'):
+                    c.publish_report(target, raw)
+                link.assert_not_called()
+            self.assertFalse(target.exists())
+            self.assertEqual(list(Path(tmp).iterdir()), [])
+
     def test_local_window_rechecks_both_clocks(self):
         start = dt.datetime(2026, 12, 10, 12, tzinfo=dt.timezone.utc)
         method = {'expires_utc': '2026-12-10T12:02:00Z'}

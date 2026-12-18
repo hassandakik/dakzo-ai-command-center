@@ -434,9 +434,12 @@ def publish_report(out, raw, *, before_link=None):
     fd, pending = tempfile.mkstemp(prefix='.pending-', suffix='.quarantine', dir=out.parent)
     try:
         with os.fdopen(fd, 'wb') as stream:
-            stream.write(raw)
+            if stream.write(raw) != len(raw):
+                raise ValueError('Incomplete inventory staging write')
             stream.flush()
             os.fsync(stream.fileno())
+            if os.fstat(stream.fileno()).st_size != len(raw):
+                raise ValueError('Incomplete inventory staging write')
         if before_link is not None:
             before_link()
         os.link(pending, out)
