@@ -64,13 +64,13 @@
     },
     {
       "path": "qualification/cloudflare-witness/ledger.mjs",
-      "bytes": 25946,
-      "sha256": "b66a380d32747119aada8565661164efaf7c8370384ae94df76293456e38f00f"
+      "bytes": 26454,
+      "sha256": "66bce092eceecbac8da606b44e527b6e6ddf83ef43cdc8dbb026744693b0c3b9"
     },
     {
       "path": "qualification/cloudflare-witness/ledger.test.mjs",
-      "bytes": 31528,
-      "sha256": "d5c0633bca571fa149f9cce9a9055827176d8cf8021e9079fa68dc35393b3b32"
+      "bytes": 34714,
+      "sha256": "d839d51f635f9606ea17f983aafecf13926504cd8e63f5f98bfa101105cbee10"
     },
     {
       "path": "qualification/cloudflare-witness/worker.mjs",
@@ -277,23 +277,18 @@
     "No owner/reviewer key, signature, enrollment, protected record or independent eligibility fabricated.",
     "Original accepted contracts, historical review packages, all 235 requirements and roadmap unchanged."
   ],
-  "artifact_source_commit": "46200f07860517796183b1daeb31e8728d49d37b",
+  "artifact_source_commit": "da37eaaf872d1ba1db2841b32c2c57d5bb9f31fb",
   "artifact_refresh": {
     "date": "2026-12-18",
-    "previous_index_blob": "fe1e23f24e7c5fab281d01e65f762f7048de6c1a",
-    "previous_index_available_at_commit": "7f2e9b89e24d0a92d147c33aee1c3b6e4b35d258",
+    "previous_index_blob": "eae882aa25293d521c2f8d91c39ab487dd7d393a",
+    "previous_index_available_at_commit": "1b89c6bc8af00e27a25e3efa821e0a128fcf9fd2",
     "verified_current_files": 28,
-    "stale_entries_replaced": 9,
-    "previous_entries_unchanged": 15,
-    "added_current_artifacts": [
-      "qualification/f00/F00_METHOD_DRAFT.json",
-      "qualification/f00/test_capture.py",
-      "qualification/g02/inspect.mjs",
-      "qualification/g02/inspect.test.mjs"
-    ],
-    "scope": "Existing unsigned targeted-review index only. Exact current Git blob bytes were independently hashed in the authoring environment; the indexed source is unchanged. This does not establish reviewer independence, authority, a runtime test result, or gate admission."
+    "stale_entries_replaced": 2,
+    "previous_entries_unchanged": 26,
+    "added_current_artifacts": [],
+    "scope": "Two changed witness artifacts match the exact locally tested bytes by Git blob and SHA-256; the other 26 indexed files are unchanged from the preceding exact-source index, confirmed by complete tree comparison. No protected authority or gate admission."
   },
-  "verification_scope": "The verification array and historical_increment_totals retain the earlier supplement's developer evidence, as recorded in its unchanged prior index at 7f2e9b89e24d0a92d147c33aee1c3b6e4b35d258. They are not results for artifact_source_commit, and no application, account, witness, F00 or native Windows behavioral test was rerun for this index-only refresh. Later source-specific test evidence must be reconciled separately; all skipped and unexecuted cases remain outstanding until disposition.",
+  "verification_scope": "The verification array and historical_increment_totals retain the earlier supplement's developer evidence as recorded at 7f2e9b89e24d0a92d147c33aee1c3b6e4b35d258; they are not new results for artifact_source_commit. current_witness_verification is separate source-specific authoring evidence; prior application, account, F00 and other witness/tooling counts are not added. All skipped and unexecuted cases remain outstanding until disposition.",
   "historical_increment_totals": {
     "executed": 95,
     "passed": 95,
@@ -301,5 +296,28 @@
     "skipped": 0,
     "overlapping_runs_excluded": true,
     "historical_application_tests_not_repeated": true
+  },
+  "current_witness_verification": {
+    "source_commit": "da37eaaf872d1ba1db2841b32c2c57d5bb9f31fb",
+    "command": "node --test qualification/cloudflare-witness/ledger.test.mjs",
+    "environment": "Node v22.16.0, Linux, in-memory SQLite and ephemeral synthetic test keys only",
+    "executed": 47,
+    "passed": 47,
+    "failed": 0,
+    "skipped": 0,
+    "cancelled": 0,
+    "todo": 0,
+    "red_before_fix": {
+      "executed": 47,
+      "passed": 45,
+      "failed": 2,
+      "skipped": 0
+    },
+    "new_regressions": [
+      "Rollback after nested checkpoint signing before outer readback",
+      "Valid same-height fork at the same boundary",
+      "Positive control: legitimate extension preserves captured checkpoint"
+    ],
+    "scope": "Offline authoring regression evidence, not independent review, Cloudflare behavior or qualification. No gated witness build/deploy/run, no real keys, no protected admission; worker and locked handler bytes unchanged."
   }
 }
