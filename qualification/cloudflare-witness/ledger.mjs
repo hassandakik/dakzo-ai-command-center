@@ -140,9 +140,22 @@ export class Ledger {
       ensure(![keyId(this.config.owner.key), keyId(this.config.reviewer.key), this.receiptKeyId].includes(normalized), 'independent authority');
       const prior = this.registry(p.id, derived);
       ensure(p.key_epoch === (prior ? prior.key_epoch + 1 : 1), 'registry epoch');
-      const duplicates = derived ? [...derived.registry.values()].filter(r => r.id !== p.id) : this.rows('SELECT public_key FROM registry WHERE id<>?', p.id);
+      if (derived) {
+        // Replay reconstructs this reverse index from signed history only. Keep
+        // revoked keys reserved; a replacement for the same id frees its old key.
+        const holder = derived.keyOwners.get(normalized);
+        ensure(holder === undefined || holder === p.id, 'duplicate authority key');
+        if (prior) {
+          const oldKey = keyId(prior.public_key);
+          ensure(derived.keyOwners.get(oldKey) === p.id, 'derived key ownership');
+          if (oldKey !== normalized) derived.keyOwners.delete(oldKey);
+        }
+        derived.keyOwners.set(normalized, p.id);
+        derived.registry.set(p.id, {...p, revoked:0});
+        return;
+      }
+      const duplicates = this.rows('SELECT public_key FROM registry WHERE id<>?', p.id);
       ensure(!duplicates.some(row => keyId(row.public_key) === normalized), 'duplicate authority key');
-      if (derived) { derived.registry.set(p.id, {...p, revoked:0}); return; }
       this.rows('INSERT INTO registry VALUES (?, ?, ?, ?, ?, ?, 0) ON CONFLICT(id) DO UPDATE SET public_key=excluded.public_key, role=excluded.role, key_epoch=excluded.key_epoch, expires_ms=excluded.expires_ms, eligibility_sha256=excluded.eligibility_sha256, revoked=0',
         p.id, p.public_key, p.role, p.key_epoch, p.expires_ms, p.eligibility_sha256);
     } else if (b.kind === 'REVOKE') {
@@ -237,7 +250,7 @@ export class Ledger {
     const sizes = this.rows('SELECT COUNT(*) AS n, COALESCE(SUM(length(CAST(envelope AS BLOB))),0) AS bytes, COALESCE(MAX(length(CAST(envelope AS BLOB))),0) AS largest FROM entries')[0];
     ensure(sizes.n === snapshot.sequence && sizes.largest <= 16384, 'ledger integrity');
     ensure(sizes.bytes <= VERIFY_BYTES, 'verification byte budget');
-    const derived = {registry:new Map(), consumptions:new Map()};
+    const derived = {registry:new Map(), keyOwners:new Map(), consumptions:new Map()};
     const requests = new Set(), nonces = new Set();
     let sequence = 0, previous = ZERO;
     while (sequence < snapshot.sequence) {

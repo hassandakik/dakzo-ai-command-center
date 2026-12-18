@@ -565,3 +565,55 @@ test('lookup permits a legitimate extension of the signed checkpoint before oute
     assert.equal(f.ledger.integrity().sequence, captured.sequence+1);
   } finally { await append; }
 });
+
+test('replay enrollment avoids iterating all previous registry keys', async t => {
+  const f = setup(t);
+  for (let i = 0; i < 8; i++) {
+    await f.submit(f.make('ENROLL', {id:'reader-'+i,public_key:pem(generateKeyPairSync('ed25519')),
+      role:'reader',key_epoch:1,expires_ms:now+3600000,eligibility_sha256:h}));
+  }
+  const mutate = f.ledger.mutate.bind(f.ledger);
+  let replayed = 0;
+  f.ledger.mutate = (body, time, sequence, derived) => {
+    if (derived && body.kind === 'ENROLL') {
+      replayed++;
+      derived.registry.values = () => { throw Error('unbounded repeated registry scan'); };
+    }
+    return mutate(body, time, sequence, derived);
+  };
+  assert.equal(f.ledger.integrity().sequence, 8);
+  assert.equal(replayed, 8);
+});
+
+test('replay key ownership survives same-key rotation, revocation and replacement', async t => {
+  const f = setup(t); await f.enroll();
+  const payload = (id, pair, epoch, alternate = false) => ({id,public_key:alternate ? pem(pair).replaceAll('\n','\r\n') : pem(pair),
+    role:'writer',key_epoch:epoch,expires_ms:now+3600000,eligibility_sha256:h});
+  await f.submit(f.make('ENROLL', payload('writer', writer, 2, true)));
+  await f.submit(f.make('REVOKE', {id:'writer',key_epoch:2}));
+  await assert.rejects(f.submit(f.make('ENROLL', payload('other', writer, 1))), /duplicate authority key/);
+  const replacement = generateKeyPairSync('ed25519');
+  await f.submit(f.make('ENROLL', payload('writer', replacement, 3)));
+  await assert.rejects(f.submit(f.make('ENROLL', payload('other', replacement, 1, true))), /duplicate authority key/);
+  // Retain the existing rule: a different-key rotation replaces the old registry row.
+  await f.submit(f.make('ENROLL', payload('other', writer, 1)));
+  const reopened = new Ledger(f.storage, f.config, witness.privateKey);
+  assert.equal(reopened.integrity().sequence, 5);
+  assert.equal(reopened.registry('writer').key_epoch, 3);
+  assert.equal(reopened.registry('other').public_key, pem(writer));
+});
+
+test('replay rejects a signed duplicate normalized key in a tampered retained history', async t => {
+  const f = setup(t); await f.enroll();
+  const p = {id:'alias',public_key:pem(writer).replaceAll('\n','\r\n'),role:'reader',
+    key_epoch:1,expires_ms:now+3600000,eligibility_sha256:h};
+  const bytes = f.make('ENROLL', p), b = JSON.parse(bytes).body;
+  const floor = f.anchor(), sequence = floor.sequence+1, envelope = bytes.toString('utf8');
+  const recordHash = createHash('sha256').update(canonical({sequence,previous_hash:floor.record_hash,envelope})).digest('hex');
+  // Inject synthetic, correctly signed but inadmissible history and matching derived rows.
+  f.db.prepare('INSERT INTO entries VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(sequence,b.request_id,b.issuer,b.nonce,
+    createHash('sha256').update(bytes).digest('hex'),floor.record_hash,recordHash,envelope);
+  f.db.prepare('INSERT INTO registry VALUES (?, ?, ?, ?, ?, ?, 0)').run(p.id,p.public_key,p.role,p.key_epoch,p.expires_ms,p.eligibility_sha256);
+  f.db.prepare('UPDATE state SET sequence=?,head=? WHERE singleton=1').run(sequence,recordHash);
+  assert.throws(() => f.ledger.integrity(), /duplicate authority key/);
+});
