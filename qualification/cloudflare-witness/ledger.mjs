@@ -279,16 +279,16 @@ export class Ledger {
     ensure(id(b.issuer) && id(b.challenge) && id(b.request_id), 'request');
     ensure(b.anchor, 'independent anchor required'); anchorCheck(b.anchor, this.config);
     const authenticate = () => {
-      this.integrity();
+      const snapshot = this.integrity();
       const now = clock();
       ensure(integer(now) && integer(b.issued_ms) && integer(b.expires_ms) && b.issued_ms <= now && now < b.expires_ms && b.expires_ms - b.issued_ms <= 300000, 'validity');
       const authority = this.rows('SELECT * FROM registry WHERE id=?', b.issuer)[0];
       ensure(authority && !authority.revoked && ['writer','reader'].includes(authority.role) &&
         b.issuer_key_epoch === authority.key_epoch && now < authority.expires_ms && b.expires_ms <= authority.expires_ms, 'authority');
       checkSignature(b, query.signature, authority.public_key, LOOKUP);
-      return authority;
+      return {authority, snapshot};
     };
-    const authority = authenticate();
+    const {authority} = authenticate();
     let record = this.rows('SELECT * FROM entries WHERE request_id=?', b.request_id)[0] ?? null;
     if (record) {
       ensure(typeof record.envelope === 'string' && Buffer.byteLength(record.envelope) <= 16384 &&
@@ -304,8 +304,13 @@ export class Ledger {
     // Link older records all the way through the retained anchor, not merely
     // their self-contained hashes. No independent anchor is replaced here.
     const checkpoint = await this.checkpoint(b.challenge, b.anchor, record?.sequence ?? b.anchor.sequence);
-    const current = authenticate(); // Deny revocation, rotation or expiry during sync.
+    const {authority:current, snapshot} = authenticate(); // Deny revocation, rotation or expiry during sync.
     ensure(current.role === authority.role && current.key_epoch === authority.key_epoch, 'authority changed');
+    // The checkpoint's own final check precedes this outer async continuation.
+    // Re-bind the captured tip to the freshly authenticated history before signing.
+    const tip = checkpoint.body;
+    const captured = tip.sequence === 0 ? ZERO : this.rows('SELECT record_hash FROM entries WHERE sequence=?', tip.sequence)[0]?.record_hash;
+    ensure(snapshot.sequence >= tip.sequence && captured === tip.record_hash, 'rollback or fork before readback');
     return signed({version:1,deployment:this.config.deployment,epoch:this.config.epoch,
       key_epoch:this.config.key_epoch,config_hash:this.configHash,challenge:b.challenge,
       request_hash:hash(bytes),status:record ? 'RECORDED' : 'NOT_FOUND_OR_NOT_VISIBLE',

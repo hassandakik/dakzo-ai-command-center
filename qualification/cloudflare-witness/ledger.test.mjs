@@ -488,3 +488,54 @@ test('delayed unexpired enrollment and exact current retry return the same non-a
   assert.equal(f.ledger.records(0, 10).length, 1);
   assert.equal(f.ledger.integrity().sequence, 1);
 });
+
+test('lookup withholds a readback if the signed checkpoint is rolled back before outer signing', async t => {
+  const f = setup(t); await f.enroll(); const floor = f.anchor();
+  const original = f.event(); await f.submit(original);
+  let release; f.storage.sync = () => new Promise(resolve => { release = resolve; });
+  const pending = f.ledger.reconcile(lookup(f, JSON.parse(original).body.request_id, now, writer, 'writer', {anchor:floor}), () => now);
+  release(); await Promise.resolve(); // Inner checkpoint has signed; outer reconciliation has not resumed.
+  f.storage.transactionSync(() => {
+    f.db.prepare('DELETE FROM entries WHERE sequence>?').run(floor.sequence);
+    f.db.prepare('DELETE FROM consumptions WHERE sequence>?').run(floor.sequence);
+    f.db.prepare('UPDATE state SET sequence=?,head=?').run(floor.sequence, floor.record_hash);
+  });
+  assert.equal(f.ledger.integrity().sequence, floor.sequence);
+  await assert.rejects(pending, /rollback or fork/);
+});
+
+test('lookup withholds a readback if a valid same-height fork replaces the signed checkpoint before outer signing', async t => {
+  const f = setup(t); await f.enroll(); const floor = f.anchor();
+  const original = f.event(); await f.submit(original); const captured = f.anchor();
+  const fork = f.event({expected_seq:floor.sequence,expected_hash:floor.record_hash});
+  let release; f.storage.sync = () => new Promise(resolve => { release = resolve; });
+  const pending = f.ledger.reconcile(lookup(f, JSON.parse(original).body.request_id, now, writer, 'writer', {anchor:floor}), () => now);
+  release(); await Promise.resolve();
+  f.storage.transactionSync(() => {
+    f.db.prepare('DELETE FROM entries WHERE sequence>?').run(floor.sequence);
+    f.db.prepare('DELETE FROM consumptions WHERE sequence>?').run(floor.sequence);
+    f.db.prepare('UPDATE state SET sequence=?,head=?').run(floor.sequence, floor.record_hash);
+  });
+  f.storage.sync = async () => {};
+  const append = f.ledger.append(fork, () => now); // Commits synchronously before waiting on durability.
+  const current = f.ledger.integrity();
+  assert.equal(current.sequence, captured.sequence); assert.notEqual(current.head, captured.record_hash);
+  try { await assert.rejects(pending, /rollback or fork/); } finally { await append; }
+});
+
+test('lookup permits a legitimate extension of the signed checkpoint before outer signing', async t => {
+  const f = setup(t); await f.enroll(); const original = f.event(); await f.submit(original);
+  const captured = f.anchor(), extension = f.event();
+  let release; f.storage.sync = () => new Promise(resolve => { release = resolve; });
+  const pending = f.ledger.reconcile(lookup(f, JSON.parse(original).body.request_id), () => now);
+  release(); await Promise.resolve();
+  f.storage.sync = async () => {};
+  const append = f.ledger.append(extension, () => now);
+  try {
+    const proof = await pending;
+    assert.equal(proof.body.status, 'RECORDED');
+    assert.equal(proof.body.checkpoint.body.record_hash, captured.record_hash);
+    assert.equal(proof.body.authorizes_execution, false);
+    assert.equal(f.ledger.integrity().sequence, captured.sequence+1);
+  } finally { await append; }
+});
