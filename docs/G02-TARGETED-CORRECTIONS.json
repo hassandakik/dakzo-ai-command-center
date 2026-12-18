@@ -64,13 +64,13 @@
     },
     {
       "path": "qualification/cloudflare-witness/ledger.mjs",
-      "bytes": 26454,
-      "sha256": "66bce092eceecbac8da606b44e527b6e6ddf83ef43cdc8dbb026744693b0c3b9"
+      "bytes": 26608,
+      "sha256": "571e45cbf066e8585dbdd15de685c3fb71e1715d5377ca0140acc020577f5058"
     },
     {
       "path": "qualification/cloudflare-witness/ledger.test.mjs",
-      "bytes": 34714,
-      "sha256": "d839d51f635f9606ea17f983aafecf13926504cd8e63f5f98bfa101105cbee10"
+      "bytes": 36709,
+      "sha256": "605e7ab21c386886468b2e96215215de9d6dbd276064d1eb041ce70325da5db7"
     },
     {
       "path": "qualification/cloudflare-witness/worker.mjs",
@@ -277,18 +277,18 @@
     "No owner/reviewer key, signature, enrollment, protected record or independent eligibility fabricated.",
     "Original accepted contracts, historical review packages, all 235 requirements and roadmap unchanged."
   ],
-  "artifact_source_commit": "b75b3d286ca9e24bc6f7e8c22ed0d558204d61bb",
+  "artifact_source_commit": "8ab754b030b62f1a5506dc976b32ad060214e1a1",
   "artifact_refresh": {
     "date": "2026-12-18",
-    "previous_index_blob": "a773e8f2051817780441bda5d32c4587b6a8a5d2",
-    "previous_index_available_at_commit": "185500e860f596bf1c4e234e3239ca042cf140a6",
+    "previous_index_blob": "ba77a13cfda88ab6a021eed27ecabce0b83cabcd",
+    "previous_index_available_at_commit": "546020a4713be41bb1959249352dbe14df0840e2",
     "verified_current_files": 28,
-    "stale_entries_replaced": 3,
-    "previous_entries_unchanged": 25,
+    "stale_entries_replaced": 2,
+    "previous_entries_unchanged": 26,
     "added_current_artifacts": [],
-    "scope": "Three changed F00 artifact blob identities match locally tested bytes; remaining 25 match the unchanged entries in the complete parent and source trees. This unsigned index does not establish protected authority or gate admission."
+    "scope": "Two changed witness source blob identities and SHA-256 values match the complete locally tested files; remaining 26 indexed paths have the same Git blob identities and lengths in the previous indexed source, parent and new source trees. No protected authority, custody or gate admission is established."
   },
-  "verification_scope": "The verification array and historical_increment_totals retain the earlier supplement's developer evidence as recorded at 7f2e9b89e24d0a92d147c33aee1c3b6e4b35d258; they are not new results for artifact_source_commit. current_witness_verification is separate source-specific authoring evidence; prior application, account, F00 and other witness/tooling counts are not added. All skipped and unexecuted cases remain outstanding until disposition. current_f00_staging_verification is separate source-specific evidence; native Windows and full component capture checks were not run in this increment. current_f00_staging_readback_verification is the later source-specific authoring evidence and does not accumulate historical passes. The full capture-binding suite was run with its Windows-only syntax test skipped.",
+  "verification_scope": "The verification array and historical_increment_totals retain the earlier supplement's developer evidence as recorded at 7f2e9b89e24d0a92d147c33aee1c3b6e4b35d258; they are not new results for artifact_source_commit. current_witness_verification is separate source-specific authoring evidence; prior application, account, F00 and other witness/tooling counts are not added. All skipped and unexecuted cases remain outstanding until disposition. current_f00_staging_verification is separate source-specific evidence; native Windows and full component capture checks were not run in this increment. current_f00_staging_readback_verification is the later source-specific authoring evidence and does not accumulate historical passes. The full capture-binding suite was run with its Windows-only syntax test skipped. current_checkpoint_verifier_verification records a separate exact-source witness/authority test run. Do not sum overlapping results or treat offline evidence as formal qualification.",
   "historical_increment_totals": {
     "executed": 95,
     "passed": 95,
@@ -353,5 +353,32 @@
     "failed": 0,
     "skipped": 10,
     "scope": "60 collector tests (51 passed, 9 skipped), 36 media tests passed, 10 capture tests (9 passed, 1 skipped); exact method, collector and support binding passed. Six native job cases remain unexecuted in addition to ten skips. No protected operations, live hardware, Cloudflare trial or production authorization. Readback does not establish protected custody or protection against concurrent change after verification."
+  },
+  "current_checkpoint_verifier_verification": {
+    "source_commit": "8ab754b030b62f1a5506dc976b32ad060214e1a1",
+    "base_commit": "546020a4713be41bb1959249352dbe14df0840e2",
+    "commands": [
+      "node --test qualification/cloudflare-witness/ledger.test.mjs",
+      "node --test qualification/g02/authority.test.mjs qualification/cloudflare-witness/locked-handler.test.mjs"
+    ],
+    "environment": "Node v22.16.0, Linux, in-memory SQLite and ephemeral synthetic test keys; complete affected file bytes verified by Git blob identity",
+    "executed": 61,
+    "passed": 61,
+    "failed": 0,
+    "skipped": 0,
+    "cancelled": 0,
+    "todo": 0,
+    "ledger_tests": 51,
+    "authority_tests": 9,
+    "locked_handler_tests": 1,
+    "red_before_fix": {
+      "command": "node --test --test-name-pattern='checkpoint verifier' qualification/cloudflare-witness/ledger.test.mjs",
+      "implementation": "546020a4713be41bb1959249352dbe14df0840e2",
+      "executed": 4,
+      "passed": 1,
+      "failed": 3,
+      "skipped": 0
+    },
+    "scope": "Four new regression cases reject owner/reviewer receipt-key aliases and an above-budget sequence while accepting the ceiling with a distinct key. Exact full ledger suite plus authority and locked-handler tests, not a full repository or Cloudflare runtime suite. No gated build, deployment, real keys, hardware, protected admission or formal qualification. Previously outstanding native Windows tests not run."
   }
 }
