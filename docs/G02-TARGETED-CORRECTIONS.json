@@ -64,13 +64,13 @@
     },
     {
       "path": "qualification/cloudflare-witness/ledger.mjs",
-      "bytes": 26608,
-      "sha256": "571e45cbf066e8585dbdd15de685c3fb71e1715d5377ca0140acc020577f5058"
+      "bytes": 27171,
+      "sha256": "01306e15ec0a7380dc5c7649e82b0c0af5fc4cce0b051be97853a6dec5bb591d"
     },
     {
       "path": "qualification/cloudflare-witness/ledger.test.mjs",
-      "bytes": 36709,
-      "sha256": "605e7ab21c386886468b2e96215215de9d6dbd276064d1eb041ce70325da5db7"
+      "bytes": 39891,
+      "sha256": "f071e6e47ddfc4707dafad2940e8bbb4231e75d36fd565aadcaa9a42d199de21"
     },
     {
       "path": "qualification/cloudflare-witness/worker.mjs",
@@ -269,7 +269,7 @@
     "T04": "CORRECTED_AND_SYNTHETICALLY_VERIFIED_OFFLINE; live recovery and complete rollback qualification pending.",
     "T05": "CORRECTED_AND_SYNTHETICALLY_VERIFIED_OFFLINE; trusted runtime authorization boundary pending.",
     "T06": "UNRESOLVED_OPERATIONAL_CONTINUITY; precise failure-model/custody decision requested.",
-    "T07": "BOUNDED_OFFLINE_VERIFICATION_IMPLEMENTED; Cloudflare CPU/quota/durability qualification pending.",
+    "T07": "BOUNDED_OFFLINE_VERIFICATION_IMPLEMENTED: authenticated-history replay reverse key-ownership index eliminates repeated registry-key scans; exact candidate passed 54 synthetic ledger cases. Full history replay, live mutation scan, Cloudflare CPU/quota/durability qualification remain.",
     "T08": "INITIAL_CEREMONY_PROPOSED_NOT_ADOPTED: Decision 1 test permission executed; fresh non-authoring ChatGPT nominated subject to P12-OD-B eligibility evidence and owner confirmation. No protected enrollment."
   },
   "qualification": {
@@ -287,21 +287,18 @@
     "No owner/reviewer key, signature, enrollment, protected record or independent eligibility fabricated.",
     "Original accepted contracts, historical review packages, all 235 requirements and roadmap unchanged."
   ],
-  "artifact_source_commit": "88e816d9baa77cf61b9772f38d518b0c4ad64d9b",
+  "artifact_source_commit": "e50255fac24d99a8f56fc30964bfdc7cb87b529b",
   "artifact_refresh": {
     "date": "2026-12-18",
-    "previous_index_blob": "c555581ff69eb2cae965337c21b31c77f8c41da7",
-    "previous_index_available_at_commit": "80f5a3792e8591d808e90c0f3c04ee735fe6e702",
+    "previous_index_blob": "a4d2ba5192d53532d8d63e96b58ef26641f5cc0a",
+    "previous_index_available_at_commit": "37d1903445ee19d7a2cf6f2c76bb3dbef0473271",
     "verified_current_files": 30,
-    "stale_entries_replaced": 0,
+    "stale_entries_replaced": 2,
     "previous_entries_unchanged": 28,
-    "added_current_artifacts": [
-      "qualification/g02/authority.mjs",
-      "qualification/g02/authority.test.mjs"
-    ],
-    "scope": "The two newly indexed authority files have exact locally tested Git blob identities, sizes and SHA-256 digests; all 28 existing entries retain the same Git blob identities and lengths across the previous indexed source, parent and new source trees. No protected authority, custody or gate admission is established."
+    "added_current_artifacts": [],
+    "scope": "Two witness source artifacts exactly match the previously tested candidate Git blob identities and SHA-256 digests. Other 28 entries retain identical blob identities and byte counts across the indexed, base, and new source trees. No protected custody or admission."
   },
-  "verification_scope": "The verification array and historical_increment_totals retain the earlier supplement's developer evidence as recorded at 7f2e9b89e24d0a92d147c33aee1c3b6e4b35d258; they are not new results for artifact_source_commit. current_witness_verification is separate source-specific authoring evidence; prior application, account, F00 and other witness/tooling counts are not added. All skipped and unexecuted cases remain outstanding until disposition. current_f00_staging_verification is separate source-specific evidence; native Windows and full component capture checks were not run in this increment. current_f00_staging_readback_verification is the later source-specific authoring evidence and does not accumulate historical passes. The full capture-binding suite was run with its Windows-only syntax test skipped. current_checkpoint_verifier_verification records a separate exact-source witness/authority test run. Do not sum overlapping results or treat offline evidence as formal qualification. current_authority_canonical_verification records a separate full offline G02/witness test run of this exact source. Earlier 13 authority passes and intermediate 64 integration passes overlap the final 79; do not add them. Compatibility diagnostic is separate and not a suite count.",
+  "verification_scope": "The verification array and historical_increment_totals retain the earlier supplement's developer evidence as recorded at 7f2e9b89e24d0a92d147c33aee1c3b6e4b35d258; they are not new results for artifact_source_commit. current_witness_verification is separate source-specific authoring evidence; prior application, account, F00 and other witness/tooling counts are not added. All skipped and unexecuted cases remain outstanding until disposition. current_f00_staging_verification is separate source-specific evidence; native Windows and full component capture checks were not run in this increment. current_f00_staging_readback_verification is the later source-specific authoring evidence and does not accumulate historical passes. The full capture-binding suite was run with its Windows-only syntax test skipped. current_checkpoint_verifier_verification records a separate exact-source witness/authority test run. Do not sum overlapping results or treat offline evidence as formal qualification. current_authority_canonical_verification records a separate full offline G02/witness test run of this exact source. Earlier 13 authority passes and intermediate 64 integration passes overlap the final 79; do not add them. Compatibility diagnostic is separate and not a suite count. current_witness_replay_key_index_verification records the earlier exact-candidate 54 ledger tests, not a new execution in the synchronization increment. The isolated enrollment-path scaling diagnostic is separate and not a complete replay or live Cloudflare performance result.",
   "historical_increment_totals": {
     "executed": 95,
     "passed": 95,
@@ -429,5 +426,36 @@
       "scope": "Prior run with same candidate blobs; one synthetic receipt signed with original serialization verified against candidate; not a new suite run."
     },
     "scope": "Two source files changed to enforce the existing canonical UTF-8 byte budget incrementally and avoid caller-overridden array map. The full offline G02/witness regression command was executed on the exact corrected source and complete pinned dependencies. No protected operations, live Windows/Cloudflare tests, hardware collection, real keys, admission, gated build or deployment. Outstanding Windows and other qualification tests remain outstanding."
+  },
+  "current_witness_replay_key_index_verification": {
+    "source_commit": "e50255fac24d99a8f56fc30964bfdc7cb87b529b",
+    "base_commit": "37d1903445ee19d7a2cf6f2c76bb3dbef0473271",
+    "command": "node --test qualification/cloudflare-witness/ledger.test.mjs",
+    "environment": "Node v22.16.0, Linux, in-memory SQLite, disposable synthetic signing keys; exact source blobs verified",
+    "executed": 54,
+    "passed": 54,
+    "failed": 0,
+    "skipped": 0,
+    "cancelled": 0,
+    "todo": 0,
+    "rerun_this_increment": false,
+    "previous_red_before_fix": {
+      "executed": 3,
+      "passed": 2,
+      "failed": 1,
+      "skipped": 0
+    },
+    "test_log_sha256": "30fd6f7c94df323e56b7ec522f7ff43b09ed57fcb26cb6720035ddd979754fae",
+    "patch_sha256": "b7fa7cb9ad74c012e5770562980ad8e723a88ff1731629311b2a7bdc2b581a81",
+    "prior_scaling_diagnostic": {
+      "enrollments": 256,
+      "normalizations_before": 33408,
+      "normalizations_after": 768,
+      "registry_comparisons_passed": 8,
+      "operation_count_assertions_passed": 8,
+      "log_sha256": "fb36e8598474797e4aafe0d9f83a0f96e8df8621d97bff827d8947bbcad57202",
+      "scope": "Isolated enrollment code path, not complete signed replay or live Cloudflare performance."
+    },
+    "scope": "Authoring evidence for same tested blobs, no new behavioral run or formal qualification. Existing native Windows and other unexecuted tests remain outstanding."
   }
 }
