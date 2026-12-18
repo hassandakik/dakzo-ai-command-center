@@ -617,3 +617,42 @@ test('replay rejects a signed duplicate normalized key in a tampered retained hi
   f.db.prepare('UPDATE state SET sequence=?,head=? WHERE singleton=1').run(sequence,recordHash);
   assert.throws(() => f.ledger.integrity(), /duplicate authority key/);
 });
+
+test('append snapshots signed request bytes before the clock can reenter', async t => {
+  const f = setup(t); await f.enroll();
+  const request = f.event(), original = Buffer.from(request);
+  let calls = 0;
+  const receipt = await f.ledger.append(request, () => {
+    if (++calls === 2) request[request.indexOf(h)] = 98;
+    return now;
+  });
+  assert.notDeepEqual(request, original);
+  assert.equal(receipt.body.request_hash, createHash('sha256').update(original).digest('hex'));
+  assert.equal(f.ledger.records(1, 1)[0].envelope, original.toString('utf8'));
+  assert.equal(f.ledger.integrity().sequence, 2);
+});
+
+test('append snapshots signed request bytes through the durability barrier', async t => {
+  const f = setup(t); await f.enroll();
+  const request = f.event(), original = Buffer.from(request);
+  let release; f.storage.sync = () => new Promise(resolve => { release = resolve; });
+  const pending = f.ledger.append(request, () => now);
+  request.fill(0); release();
+  const receipt = await pending;
+  assert.equal(receipt.body.request_hash, createHash('sha256').update(original).digest('hex'));
+  assert.equal(f.ledger.records(1, 1)[0].envelope, original.toString('utf8'));
+  assert.equal(f.ledger.integrity().sequence, 2);
+});
+
+test('lookup signs the original authenticated request hash through the durability barrier', async t => {
+  const f = setup(t); await f.enroll();
+  const request = lookup(f, 'unknown'), original = Buffer.from(request);
+  let release; f.storage.sync = () => new Promise(resolve => { release = resolve; });
+  const pending = f.ledger.reconcile(request, () => now);
+  request.fill(0); release();
+  const proof = await pending;
+  assert.equal(proof.body.request_hash, createHash('sha256').update(original).digest('hex'));
+  assert.equal(proof.body.status, 'NOT_FOUND_OR_NOT_VISIBLE');
+  assert.ok(verify(null, Buffer.concat([readbackDomain, canonical(proof.body)]),
+    witness.publicKey, Buffer.from(proof.signature, 'base64')));
+});

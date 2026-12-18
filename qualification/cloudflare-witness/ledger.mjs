@@ -187,6 +187,9 @@ export class Ledger {
     return e;
   }
   async append(bytes, clock) {
+    ensure(Buffer.isBuffer(bytes) && bytes.length <= 16384, 'request size');
+    // Own the exact bytes before calling the clock or crossing a durability wait.
+    bytes = Buffer.from(bytes);
     ensure(typeof clock === 'function', 'trusted clock required');
     const e = this.request(bytes, clock()), b = e.body;
     const requestHash = hash(bytes);
@@ -285,6 +288,8 @@ export class Ledger {
   }
   async reconcile(bytes, clock) {
     ensure(Buffer.isBuffer(bytes) && bytes.length <= 4096, 'request size');
+    // Bind the signed readback to the same bytes that were authenticated.
+    bytes = Buffer.from(bytes);
     ensure(typeof clock === 'function', 'trusted clock required');
     const query = parseStrict(bytes); fields(query, ['body','signature']); const b = query.body;
     fields(b, ['version','deployment','epoch','issuer','issuer_key_epoch','challenge','request_id','issued_ms','expires_ms','anchor']);
