@@ -128,6 +128,32 @@ test('checkpoint rejects same-height forks, signatures from another key and miss
   assert.throws(() => verifyCheckpoint(proof, 'fresh', anchor, f.config, pem(writer)), /signature/);
   assert.throws(() => verifyCheckpoint(proof, 'fresh', null, f.config, pem(witness)), /anchor/);
 });
+function syntheticCheckpoint(pair, config, sequence, publicKey = pem(pair)) {
+  const anchor = { deployment: config.deployment, epoch: config.epoch, sequence: 0, record_hash: zero };
+  const receipt_key = pair.publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
+  const body = { version: 1, deployment: config.deployment, epoch: config.epoch,
+    key_epoch: config.key_epoch, config_hash: createHash('sha256').update(canonical({ config, receipt_key })).digest('hex'),
+    challenge: 'checkpoint-boundary', anchor_sequence: anchor.sequence, anchor_hash: anchor.record_hash,
+    sequence, record_hash: sequence === 0 ? zero : h, authorizes_execution: false };
+  const signature = sign(null, Buffer.concat([Buffer.from('DAKZO/BOOTSTRAP-CANDIDATE/CHECKPOINT/v1\0'),
+    canonical(body)]), pair.privateKey).toString('base64');
+  return () => verifyCheckpoint({ body, signature }, body.challenge, anchor, config, publicKey);
+}
+const checkpointBoundaryConfig = () => ({ deployment: 'synthetic-deployment', epoch: 1, key_epoch: 1,
+  graph_sha256: h, policy_sha256: h, max_records: 2,
+  owner: { id: 'owner', key: pem(owner) }, reviewer: { id: 'reviewer', key: pem(reviewer) } });
+test('checkpoint verifier rejects an owner key as a witness signing key', () => {
+  assert.throws(syntheticCheckpoint(owner, checkpointBoundaryConfig(), 1), /independent authority/);
+});
+test('checkpoint verifier rejects a reviewer key despite different PEM line endings', () => {
+  assert.throws(syntheticCheckpoint(reviewer, checkpointBoundaryConfig(), 1, pem(reviewer).replace(/\n/g, '\r\n')), /independent authority/);
+});
+test('checkpoint verifier rejects a correctly signed checkpoint beyond the record budget', () => {
+  assert.throws(syntheticCheckpoint(witness, checkpointBoundaryConfig(), 3), /checkpoint/);
+});
+test('checkpoint verifier accepts a distinct witness key at the record budget', () => {
+  assert.equal(syntheticCheckpoint(witness, checkpointBoundaryConfig(), 2)().sequence, 2);
+});
 test('record budget fails closed without deleting continuity or allowing namespace reset', async t => {
   const f = setup(t, { max_records: 1 }); await f.enroll();
   await assert.rejects(f.submit(f.event()), /record budget/);

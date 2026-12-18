@@ -340,13 +340,14 @@ export class Ledger {
 
 export function verifyCheckpoint(proof, challenge, anchor, config, publicKey) {
   ensure(anchor, 'independent anchor required'); configCheck(config); anchorCheck(anchor, config);
+  ensure(![keyId(config.owner.key), keyId(config.reviewer.key)].includes(keyId(publicKey)), 'independent authority');
   fields(proof, ['body','signature']); const b = proof.body;
   fields(b, ['version','deployment','epoch','key_epoch','config_hash','challenge','anchor_sequence','anchor_hash','sequence','record_hash','authorizes_execution']);
   checkSignature(b, proof.signature, publicKey, CHECKPOINT);
   ensure(b.version === 1 && b.authorizes_execution === false && id(challenge) && b.challenge === challenge &&
     b.deployment === config.deployment && b.epoch === config.epoch && b.key_epoch === config.key_epoch &&
     b.config_hash === configurationHash(config, publicKey) && b.anchor_sequence === anchor.sequence && b.anchor_hash === anchor.record_hash &&
-    integer(b.sequence) && b.sequence >= anchor.sequence && digest(b.record_hash) &&
+    integer(b.sequence) && b.sequence >= anchor.sequence && b.sequence <= config.max_records && digest(b.record_hash) &&
     (b.sequence !== anchor.sequence || b.record_hash === anchor.record_hash), 'checkpoint');
   // Caller must durably retain this in independent protected custody BEFORE use.
   // Returning it does not establish that custody or authorize any operation.
