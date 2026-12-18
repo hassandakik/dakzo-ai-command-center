@@ -176,6 +176,16 @@
       "path": "qualification/g02/inspect.test.mjs",
       "bytes": 5380,
       "sha256": "105c648723bb3bdf610a3e8f86a0794b32ea7e7c022c4ecac49433764edd4bc2"
+    },
+    {
+      "path": "qualification/g02/authority.mjs",
+      "bytes": 12167,
+      "sha256": "4b307a23d5d71ec951bae4eb2e255c7a7ff7f4dedc91e1322b2efb4a6e20cb46"
+    },
+    {
+      "path": "qualification/g02/authority.test.mjs",
+      "bytes": 9695,
+      "sha256": "dbe120a6c7681cb1cc86c252cf8f135655e00c6f2e514173decc35d0c7c8bf11"
     }
   ],
   "verification": [
@@ -277,18 +287,21 @@
     "No owner/reviewer key, signature, enrollment, protected record or independent eligibility fabricated.",
     "Original accepted contracts, historical review packages, all 235 requirements and roadmap unchanged."
   ],
-  "artifact_source_commit": "8ab754b030b62f1a5506dc976b32ad060214e1a1",
+  "artifact_source_commit": "88e816d9baa77cf61b9772f38d518b0c4ad64d9b",
   "artifact_refresh": {
     "date": "2026-12-18",
-    "previous_index_blob": "ba77a13cfda88ab6a021eed27ecabce0b83cabcd",
-    "previous_index_available_at_commit": "546020a4713be41bb1959249352dbe14df0840e2",
-    "verified_current_files": 28,
-    "stale_entries_replaced": 2,
-    "previous_entries_unchanged": 26,
-    "added_current_artifacts": [],
-    "scope": "Two changed witness source blob identities and SHA-256 values match the complete locally tested files; remaining 26 indexed paths have the same Git blob identities and lengths in the previous indexed source, parent and new source trees. No protected authority, custody or gate admission is established."
+    "previous_index_blob": "c555581ff69eb2cae965337c21b31c77f8c41da7",
+    "previous_index_available_at_commit": "80f5a3792e8591d808e90c0f3c04ee735fe6e702",
+    "verified_current_files": 30,
+    "stale_entries_replaced": 0,
+    "previous_entries_unchanged": 28,
+    "added_current_artifacts": [
+      "qualification/g02/authority.mjs",
+      "qualification/g02/authority.test.mjs"
+    ],
+    "scope": "The two newly indexed authority files have exact locally tested Git blob identities, sizes and SHA-256 digests; all 28 existing entries retain the same Git blob identities and lengths across the previous indexed source, parent and new source trees. No protected authority, custody or gate admission is established."
   },
-  "verification_scope": "The verification array and historical_increment_totals retain the earlier supplement's developer evidence as recorded at 7f2e9b89e24d0a92d147c33aee1c3b6e4b35d258; they are not new results for artifact_source_commit. current_witness_verification is separate source-specific authoring evidence; prior application, account, F00 and other witness/tooling counts are not added. All skipped and unexecuted cases remain outstanding until disposition. current_f00_staging_verification is separate source-specific evidence; native Windows and full component capture checks were not run in this increment. current_f00_staging_readback_verification is the later source-specific authoring evidence and does not accumulate historical passes. The full capture-binding suite was run with its Windows-only syntax test skipped. current_checkpoint_verifier_verification records a separate exact-source witness/authority test run. Do not sum overlapping results or treat offline evidence as formal qualification.",
+  "verification_scope": "The verification array and historical_increment_totals retain the earlier supplement's developer evidence as recorded at 7f2e9b89e24d0a92d147c33aee1c3b6e4b35d258; they are not new results for artifact_source_commit. current_witness_verification is separate source-specific authoring evidence; prior application, account, F00 and other witness/tooling counts are not added. All skipped and unexecuted cases remain outstanding until disposition. current_f00_staging_verification is separate source-specific evidence; native Windows and full component capture checks were not run in this increment. current_f00_staging_readback_verification is the later source-specific authoring evidence and does not accumulate historical passes. The full capture-binding suite was run with its Windows-only syntax test skipped. current_checkpoint_verifier_verification records a separate exact-source witness/authority test run. Do not sum overlapping results or treat offline evidence as formal qualification. current_authority_canonical_verification records a separate full offline G02/witness test run of this exact source. Earlier 13 authority passes and intermediate 64 integration passes overlap the final 79; do not add them. Compatibility diagnostic is separate and not a suite count.",
   "historical_increment_totals": {
     "executed": 95,
     "passed": 95,
@@ -380,5 +393,41 @@
       "skipped": 0
     },
     "scope": "Four new regression cases reject owner/reviewer receipt-key aliases and an above-budget sequence while accepting the ceiling with a distinct key. Exact full ledger suite plus authority and locked-handler tests, not a full repository or Cloudflare runtime suite. No gated build, deployment, real keys, hardware, protected admission or formal qualification. Previously outstanding native Windows tests not run."
+  },
+  "current_authority_canonical_verification": {
+    "source_commit": "88e816d9baa77cf61b9772f38d518b0c4ad64d9b",
+    "base_commit": "80f5a3792e8591d808e90c0f3c04ee735fe6e702",
+    "commands": [
+      "node --test qualification/g02/*.test.mjs qualification/cloudflare-witness/*.test.mjs"
+    ],
+    "environment": "Node v22.16.0, Linux, in-memory SQLite, ephemeral synthetic test keys and temporary fixtures; all 12 complete test and implementation file bytes verified by exact Git blob identity",
+    "executed": 79,
+    "passed": 79,
+    "failed": 0,
+    "skipped": 0,
+    "cancelled": 0,
+    "todo": 0,
+    "suites": {
+      "authority": 13,
+      "ledger": 51,
+      "locked_handler": 1,
+      "inspect": 10,
+      "preflight": 1,
+      "prepare": 3
+    },
+    "prior_red_before_fix": {
+      "executed": 4,
+      "passed": 1,
+      "failed": 3,
+      "skipped": 0,
+      "source_commit": "80f5a3792e8591d808e90c0f3c04ee735fe6e702"
+    },
+    "prior_compatibility_diagnostic": {
+      "cases": 2000,
+      "identical_bytes": 2000,
+      "strict_roundtrips": 2000,
+      "scope": "Prior run with same candidate blobs; one synthetic receipt signed with original serialization verified against candidate; not a new suite run."
+    },
+    "scope": "Two source files changed to enforce the existing canonical UTF-8 byte budget incrementally and avoid caller-overridden array map. The full offline G02/witness regression command was executed on the exact corrected source and complete pinned dependencies. No protected operations, live Windows/Cloudflare tests, hardware collection, real keys, admission, gated build or deployment. Outstanding Windows and other qualification tests remain outstanding."
   }
 }
