@@ -782,3 +782,27 @@ test('entry replay and readback never materialize unbounded extra storage column
   assert.equal(proof.body.status, 'RECORDED');
   assert.equal((await f.ledger.append(request, () => now)).body.sequence, 2);
 });
+
+test('checkpoint verifier cannot return a tip different from the authenticated proof', async t => {
+  const f = setup(t); await f.enroll();
+  const anchor = f.anchor(); await f.submit(f.event());
+  const proof = await f.ledger.checkpoint('verified-tip', anchor);
+  const original = {deployment: f.config.deployment, epoch: 1,
+    sequence: proof.body.sequence, record_hash: proof.body.record_hash};
+  let seqReads = 0, hashReads = 0;
+  Object.defineProperty(proof.body, 'sequence', {enumerable: true,
+    get: () => ++seqReads === 1 ? original.sequence : original.sequence + 1});
+  Object.defineProperty(proof.body, 'record_hash', {enumerable: true,
+    get: () => ++hashReads === 1 ? original.record_hash : 'b'.repeat(64)});
+  assert.deepEqual(verifyCheckpoint(proof, 'verified-tip', anchor, f.config, pem(witness)), original);
+});
+
+test('checkpoint verification cannot downgrade the retained anchor while reading proof fields', async t => {
+  const f = setup(t); await f.enroll(); const old = f.anchor();
+  await f.submit(f.event()); const retained = f.anchor();
+  const proof = await f.ledger.checkpoint('retained-floor', old);
+  Object.defineProperty(proof.body, 'challenge', {enumerable: true, get() {
+    Object.assign(retained, old); return 'retained-floor';
+  }});
+  assert.throws(() => verifyCheckpoint(proof, 'retained-floor', retained, f.config, pem(witness)), /checkpoint/);
+});

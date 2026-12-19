@@ -369,8 +369,14 @@ export class Ledger {
 }
 
 export function verifyCheckpoint(proof, challenge, anchor, config, publicKey) {
-  ensure(anchor, 'independent anchor required'); configCheck(config); anchorCheck(anchor, config);
+  ensure(anchor, 'independent anchor required');
+  // Capture trusted comparison inputs before reading the supplied proof. Use
+  // the same owned proof body for signature checking, validation and return.
+  anchor = parseStrict(canonical(anchor));
+  config = parseStrict(canonical(config));
+  configCheck(config); anchorCheck(anchor, config);
   ensure(![keyId(config.owner.key), keyId(config.reviewer.key)].includes(keyId(publicKey)), 'independent authority');
+  proof = parseStrict(canonical(proof));
   fields(proof, ['body','signature']); const b = proof.body;
   fields(b, ['version','deployment','epoch','key_epoch','config_hash','challenge','anchor_sequence','anchor_hash','sequence','record_hash','authorizes_execution']);
   checkSignature(b, proof.signature, publicKey, CHECKPOINT);
