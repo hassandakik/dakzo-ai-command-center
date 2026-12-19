@@ -407,7 +407,7 @@ test('oversized retained history fails before envelope pages are materialized', 
   f.db.prepare('UPDATE state SET sequence=513,head=?').run(h);
   const exec = f.storage.sql.exec;
   f.storage.sql.exec = (sql, ...args) => {
-    assert.ok(!/SELECT \* FROM entries/i.test(sql), 'materialized oversized history');
+    assert.doesNotMatch(sql, /^SELECT\s+(?:\*|[^()]*\benvelope\b[^()]*)\s+FROM\s+entries\b/i, 'materialized oversized history');
     return exec(sql, ...args);
   };
   await assert.rejects(f.ledger.checkpoint('budget', {...f.anchor(),sequence:0,record_hash:zero}), /verification byte budget/);
@@ -752,4 +752,33 @@ test('checkpoint signs the verified anchor even if caller changes it after trans
   assert.equal(proof.body.anchor_sequence, original.sequence);
   assert.equal(proof.body.anchor_hash, original.record_hash);
   assert.deepEqual(verifyCheckpoint(proof, 'original-floor', original, f.config, pem(witness)), original);
+});
+
+test('entry readback and records do not disclose unauthenticated extra storage columns', async t => {
+  const f = setup(t); await f.enroll(); const request = f.event(); await f.submit(request);
+  const requestId = JSON.parse(request).body.request_id;
+  const expected = f.ledger.records(1, 1)[0];
+  // Extra column is not part of the authenticated record format.
+  f.db.exec("ALTER TABLE entries ADD COLUMN synthetic_private_metadata TEXT DEFAULT 'fixture-only'");
+  const proof = await f.ledger.reconcile(lookup(f, requestId), () => now);
+  assert.deepEqual(proof.body.record, expected);
+  assert.ok(verify(null, Buffer.concat([readbackDomain, canonical(proof.body)]),
+    witness.publicKey, Buffer.from(proof.signature, 'base64')));
+  assert.deepEqual(f.ledger.records(1, 1)[0], expected);
+});
+
+test('entry replay and readback never materialize unbounded extra storage columns', async t => {
+  const f = setup(t); await f.enroll(); const request = f.event(); await f.submit(request);
+  f.db.exec('ALTER TABLE entries ADD COLUMN synthetic_extra BLOB');
+  f.db.exec('UPDATE entries SET synthetic_extra=zeroblob(1048576)');
+  const exec = f.storage.sql.exec;
+  f.storage.sql.exec = (sql, ...args) => {
+    assert.doesNotMatch(sql, /SELECT\s+\*\s+FROM\s+entries\b/i);
+    return exec(sql, ...args);
+  };
+  assert.equal(f.ledger.integrity().sequence, 2);
+  assert.equal(f.ledger.records(0, 2).length, 2);
+  const proof = await f.ledger.reconcile(lookup(f, JSON.parse(request).body.request_id), () => now);
+  assert.equal(proof.body.status, 'RECORDED');
+  assert.equal((await f.ledger.append(request, () => now)).body.sequence, 2);
 });

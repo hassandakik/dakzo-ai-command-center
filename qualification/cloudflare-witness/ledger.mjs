@@ -11,6 +11,9 @@ const LOOKUP = Buffer.from('DAKZO/BOOTSTRAP-CANDIDATE/LOOKUP/v1\0');
 const READBACK = Buffer.from('DAKZO/BOOTSTRAP-CANDIDATE/READBACK/v1\0');
 const GENESIS = Buffer.from('DAKZO/BOOTSTRAP-CANDIDATE/GENESIS/v1\0');
 const PAGE = 16, VERIFY_BYTES = 8 * 1024 * 1024;
+// Only the fields covered by the authenticated record format may be materialized.
+// Extra storage columns must not evade byte bounds or enter a signed readback.
+const ENTRY_COLUMNS = 'sequence, request_id, issuer, nonce, request_hash, previous_hash, record_hash, envelope';
 const ensure = (ok, error) => { if (!ok) throw Error(error); };
 const integer = n => Number.isSafeInteger(n) && n >= 0;
 const id = s => typeof s === 'string' && /^[A-Za-z0-9_-]{1,96}$/.test(s);
@@ -205,7 +208,7 @@ export class Ledger {
       // Preserve signed-time mutation and deterministic replay, but never admit an
       // enrollment whose target has already expired on the live transaction clock.
       if (b.kind === 'ENROLL') ensure(integer(b.payload?.expires_ms) && now < b.payload.expires_ms, 'enrollment target expired');
-      const prior = this.rows('SELECT * FROM entries WHERE request_id=?', b.request_id)[0];
+      const prior = this.rows(`SELECT ${ENTRY_COLUMNS} FROM entries WHERE request_id=?`, b.request_id)[0];
       if (prior) { ensure(prior.request_hash === requestHash, 'request conflict'); return prior; }
       ensure(verified.verified_bytes + bytes.length <= VERIFY_BYTES, 'verification byte budget');
       const s = this.state(); ensure(s.config_hash === this.configHash, 'configuration');
@@ -217,7 +220,7 @@ export class Ledger {
       this.mutate(b, b.issued_ms, sequence);
       this.rows('INSERT INTO entries VALUES (?, ?, ?, ?, ?, ?, ?, ?)', sequence, b.request_id, b.issuer, b.nonce, requestHash, s.head, recordHash, envelope);
       this.rows('UPDATE state SET sequence=?, head=? WHERE singleton=1 AND sequence=? AND head=?', sequence, recordHash, s.sequence, s.head);
-      return this.rows('SELECT * FROM entries WHERE sequence=?', sequence)[0];
+      return this.rows(`SELECT ${ENTRY_COLUMNS} FROM entries WHERE sequence=?`, sequence)[0];
     });
     await this.storage.sync(); // Never return a signed receipt before the storage barrier.
     this.storage.transactionSync(() => {
@@ -237,7 +240,7 @@ export class Ledger {
   records(after, limit) {
     ensure(integer(after) && integer(limit) && limit > 0 && limit <= 100, 'page bounds');
     this.boundedTable('entries');
-    return this.rows('SELECT * FROM entries WHERE sequence>? ORDER BY sequence LIMIT ?', after, limit);
+    return this.rows(`SELECT ${ENTRY_COLUMNS} FROM entries WHERE sequence>? ORDER BY sequence LIMIT ?`, after, limit);
   }
   integrity() {
     const snapshot = this.state();
@@ -263,7 +266,7 @@ export class Ledger {
     const requests = new Set(), nonces = new Set();
     let sequence = 0, previous = ZERO;
     while (sequence < snapshot.sequence) {
-      const page = this.rows('SELECT * FROM entries WHERE sequence>? ORDER BY sequence LIMIT ?', sequence, PAGE);
+      const page = this.rows(`SELECT ${ENTRY_COLUMNS} FROM entries WHERE sequence>? ORDER BY sequence LIMIT ?`, sequence, PAGE);
       ensure(page.length > 0, 'ledger integrity');
       for (const row of page) {
         ensure(row.sequence === sequence + 1 && typeof row.envelope === 'string' && Buffer.byteLength(row.envelope) <= 16384 &&
@@ -313,7 +316,7 @@ export class Ledger {
       return {authority, snapshot};
     };
     const {authority} = authenticate();
-    let record = this.rows('SELECT * FROM entries WHERE request_id=?', b.request_id)[0] ?? null;
+    let record = this.rows(`SELECT ${ENTRY_COLUMNS} FROM entries WHERE request_id=?`, b.request_id)[0] ?? null;
     if (record) {
       ensure(typeof record.envelope === 'string' && Buffer.byteLength(record.envelope) <= 16384 &&
         record.request_hash === hash(Buffer.from(record.envelope)) &&
