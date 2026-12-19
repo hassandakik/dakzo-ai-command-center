@@ -145,3 +145,37 @@ test('canonical encodes array elements directly instead of trusting an overridde
   values.map = () => ['false'];
   assert.equal(canonical(values).toString(), '[1,2]');
 });
+
+test('decision digest binds the authenticated input even if caller mutates its buffer during verification', () => {
+  const { envelope, context } = fixture();
+  const bytes = raw(envelope);
+  const expectedHash = hash(bytes);
+  const position = bytes.indexOf('synthetic-nonce');
+  assert.ok(position >= 0);
+  const now = context.now;
+  Object.defineProperty(context, 'now', { get() {
+    bytes[position] = 'X'.charCodeAt(0);
+    return now;
+  } });
+  const checked = checkDecision(bytes, context);
+  assert.notEqual(hash(bytes), expectedHash);
+  assert.equal(checked.signature_valid, true);
+  assert.equal(checked.authorizes_execution, false);
+  assert.equal(checked.envelope_sha256, expectedHash);
+});
+
+test('decision digest preserves exact noncanonical wire bytes, not a reserialized body', () => {
+  const { envelope, context } = fixture();
+  const bytes = Buffer.from(' \n' + JSON.stringify(envelope, null, 2) + '\r\n');
+  assert.notEqual(hash(bytes), hash(raw(envelope)));
+  const checked = checkDecision(bytes, context);
+  assert.equal(checked.envelope_sha256, hash(bytes));
+  assert.equal(checked.authorizes_execution, false);
+});
+
+test('decision snapshot preserves existing type and size limits before reading caller context', () => {
+  const context = { get expected() { throw Error('context must not be read'); } };
+  for (const bytes of [new Uint8Array(1), Buffer.alloc(1024 * 1024 + 1)]) {
+    assert.throws(() => checkDecision(bytes, context), /invalid size/);
+  }
+});

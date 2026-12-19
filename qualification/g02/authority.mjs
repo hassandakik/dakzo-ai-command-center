@@ -146,7 +146,11 @@ const DECISION_FIELDS = [...EXPECTED, 'schema','decision_id','parent_proofs','si
 const result = extra => ({ ...extra, authorizes_execution: false, trust: 'CALLER_CONTEXT_NOT_AUTHENTICATED' });
 
 export function checkDecision(bytes, context) {
-  const e = parseStrict(bytes); fields(e, DECISION_FIELDS);
+  // Bound the copy first, then parse and identify the same private snapshot.
+  // Caller-owned buffers can change while the supplied context is inspected.
+  requireThat(Buffer.isBuffer(bytes) && bytes.length <= LIMIT, 'invalid size');
+  const snapshot = Buffer.from(bytes);
+  const e = parseStrict(snapshot); fields(e, DECISION_FIELDS);
   requireThat(e.schema === 6 && e.signature_algorithm === 'Ed25519', 'unsupported envelope profile');
   HASH_FIELDS.forEach(k => requireThat(sha(e[k]), 'invalid digest'));
   ['deployment_id','decision_id','subject','scope_slot','issuer_id','issuer_role','author_id','nonce'].forEach(k => requireThat(id(e[k]), 'invalid identifier'));
@@ -177,7 +181,7 @@ export function checkDecision(bytes, context) {
   requireThat(canonical(parents).equals(canonical(context.parents)), 'parent mismatch');
   const body = { ...e }; delete body.signature_base64;
   signature(body, e.signature_base64, entry.public_key, context.domain);
-  return result({ signature_valid: true, envelope_sha256: hash(bytes), subject: e.subject,
+  return result({ signature_valid: true, envelope_sha256: hash(snapshot), subject: e.subject,
     limitation: 'Registry, time, parent proofs, replay index, graph semantics and raw evidence require independent protected validation.' });
 }
 
