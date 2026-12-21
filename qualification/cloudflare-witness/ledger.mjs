@@ -19,6 +19,16 @@ const integer = n => Number.isSafeInteger(n) && n >= 0;
 const id = s => typeof s === 'string' && /^[A-Za-z0-9_-]{1,96}$/.test(s);
 const digest = s => typeof s === 'string' && /^[0-9a-f]{64}$/.test(s);
 const hash = b => createHash('sha256').update(b).digest('hex');
+// Inspect the actual Buffer view, not caller-overridable length or valueOf.
+// Copy only after bounding the intrinsic size and before any caller callback.
+function snapshotRequest(bytes, max) {
+  ensure(Buffer.isBuffer(bytes) && ArrayBuffer.isView(bytes), 'request size');
+  const typedArray = Object.getPrototypeOf(Uint8Array.prototype);
+  const get = name => Object.getOwnPropertyDescriptor(typedArray, name).get.call(bytes);
+  const size = get('byteLength');
+  ensure(size <= max, 'request size');
+  return Buffer.from(new Uint8Array(get('buffer'), get('byteOffset'), size));
+}
 function fields(v, names) {
   ensure(v && typeof v === 'object' && !Array.isArray(v) &&
     Object.keys(v).length === names.length && names.every(k => Object.hasOwn(v, k)), 'fields');
@@ -185,8 +195,7 @@ export class Ledger {
     }
   }
   request(bytes, now) {
-    ensure(Buffer.isBuffer(bytes) && bytes.length <= 16384, 'request size');
-    const e = parseStrict(bytes); fields(e, ['body','signatures']); const b = e.body;
+    const e = parseStrict(snapshotRequest(bytes, 16384)); fields(e, ['body','signatures']); const b = e.body;
     fields(b, ['version','deployment','epoch','request_id','nonce','issuer','issuer_key_epoch','issued_ms','expires_ms','expected_seq','expected_hash','kind','payload']);
     ensure(b.version === 1 && b.deployment === this.config.deployment && b.epoch === this.config.epoch, 'scope');
     ensure(id(b.request_id) && id(b.nonce) && id(b.issuer) && integer(b.expected_seq) && digest(b.expected_hash), 'request');
@@ -195,9 +204,8 @@ export class Ledger {
     return e;
   }
   async append(bytes, clock) {
-    ensure(Buffer.isBuffer(bytes) && bytes.length <= 16384, 'request size');
     // Own the exact bytes before calling the clock or crossing a durability wait.
-    bytes = Buffer.from(bytes);
+    bytes = snapshotRequest(bytes, 16384);
     ensure(typeof clock === 'function', 'trusted clock required');
     const e = this.request(bytes, clock()), b = e.body;
     const requestHash = hash(bytes);
@@ -296,9 +304,8 @@ export class Ledger {
     return {...snapshot, verified_bytes:sizes.bytes};
   }
   async reconcile(bytes, clock) {
-    ensure(Buffer.isBuffer(bytes) && bytes.length <= 4096, 'request size');
     // Bind the signed readback to the same bytes that were authenticated.
-    bytes = Buffer.from(bytes);
+    bytes = snapshotRequest(bytes, 4096);
     ensure(typeof clock === 'function', 'trusted clock required');
     const query = parseStrict(bytes); fields(query, ['body','signature']); const b = query.body;
     fields(b, ['version','deployment','epoch','issuer','issuer_key_epoch','challenge','request_id','issued_ms','expires_ms','anchor']);

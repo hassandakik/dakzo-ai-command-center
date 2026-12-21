@@ -806,3 +806,49 @@ test('checkpoint verification cannot downgrade the retained anchor while reading
   }});
   assert.throws(() => verifyCheckpoint(proof, 'retained-floor', retained, f.config, pem(witness)), /checkpoint/);
 });
+
+test('append authenticates the supplied byte view rather than a valueOf substitute', async t => {
+  const f = setup(t); await f.enroll();
+  const original = f.event(), substitute = f.event();
+  let invoked = false;
+  Object.defineProperty(original, 'valueOf', {value: () => { invoked = true; return substitute; }});
+  const receipt = await f.submit(original);
+  assert.equal(invoked, false);
+  assert.equal(receipt.body.request_hash, createHash('sha256').update(original).digest('hex'));
+  assert.equal(f.ledger.records(1, 1)[0].envelope, original.toString('utf8'));
+});
+
+test('lookup authenticates the supplied byte view rather than a valueOf substitute', async t => {
+  const f = setup(t); await f.enroll(); const event = f.event(); await f.submit(event);
+  const original = lookup(f, JSON.parse(event.toString()).body.request_id);
+  const substitute = lookup(f, 'unknown'); let invoked = false;
+  Object.defineProperty(original, 'valueOf', {value: () => { invoked = true; return substitute; }});
+  const proof = await f.ledger.reconcile(original, () => now);
+  assert.equal(invoked, false);
+  assert.equal(proof.body.status, 'RECORDED');
+  assert.equal(proof.body.request_hash, createHash('sha256').update(original).digest('hex'));
+});
+
+for (const [method, limit] of [['append', 16384], ['reconcile', 4096]]) {
+  test(`${method} rejects a genuinely oversized byte view before calling user hooks`, async t => {
+    const f = setup(t); await f.enroll();
+    const substitute = method === 'append' ? f.event() : lookup(f, 'unknown');
+    const input = Buffer.alloc(limit + 1); let invoked = false;
+    Object.defineProperties(input, {
+      length: {value: 1},
+      valueOf: {value: () => { invoked = true; return substitute; }},
+    });
+    await assert.rejects(f.ledger[method](input, () => { invoked = true; return now; }), /request size/);
+    assert.equal(invoked, false);
+    assert.equal(f.ledger.integrity().sequence, 1);
+  });
+}
+
+test('request validation enforces the real byte-view limit before parsing', t => {
+  const f = setup(t);
+  const original = f.make('ENROLL', {id:'writer',public_key:pem(writer),role:'writer',key_epoch:1,
+    expires_ms:now+3600000,eligibility_sha256:h});
+  const oversized = Buffer.concat([original, Buffer.alloc(16385 - original.length, 32)]);
+  Object.defineProperty(oversized, 'length', {value: original.length});
+  assert.throws(() => f.ledger.request(oversized, now), /request size/);
+});
