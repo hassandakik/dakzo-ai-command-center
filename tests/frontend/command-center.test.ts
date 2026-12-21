@@ -287,3 +287,40 @@ test('pending startup keeps cancellation available even with stale idle status',
  assert.equal(emergencyStopEnabled(false,'IDLE',true),true);
  assert.equal(emergencyStopEnabled(false,'INTERRUPTED',true),true);
 });
+
+import {requireDevelopmentStatusObservation,developmentStatusObservationCurrent} from '../../src/development.ts';
+
+test('development status rejects state-lock failures, invalid states and malformed error fields',()=>{
+ for(const view of [null,undefined,{},'READY',{status:'UNKNOWN',error:null},{status:'READY'},{status:'READY',error:42},{status:'FAILED',error:'DEVELOPMENT_STATE_UNAVAILABLE'}]){
+  assert.throws(()=>requireDevelopmentStatusObservation(view),/status unavailable/i);
+ }
+ for(const status of ['IDLE','READY','COPYING','RECOVERING','BASELINE_TEST','PLANNING','IMPLEMENTING','TESTING','DIAGNOSING','REPAIRING','VERIFYING','REVIEWING','BLOCKED','PAUSING','PAUSED','INTERRUPTED','COMPLETED','ROLLED_BACK','FAILED','CANCELLING','CANCELLED']){
+  const view={status,error:status==='FAILED'?'MODEL_UNAVAILABLE':null};
+  assert.equal(requireDevelopmentStatusObservation(view),view,status);
+ }
+});
+
+test('development freshness fails closed before first observation and on stale or invalid clocks',()=>{
+ assert.equal(developmentStatusObservationCurrent(null,10_000),false);
+ assert.equal(developmentStatusObservationCurrent(7_000,10_000),true);
+ assert.equal(developmentStatusObservationCurrent(6_999,10_000),false);
+ assert.equal(developmentStatusObservationCurrent(10_001,10_000),false);
+ for(const invalid of [NaN,Infinity,-Infinity]){
+  assert.equal(developmentStatusObservationCurrent(invalid,10_000),false);
+  assert.equal(developmentStatusObservationCurrent(10_000,invalid),false);
+ }
+});
+
+test('unknown development status requires stop availability even without the legacy controller',()=>{
+ assert.equal(emergencyStopEnabled(false,'IDLE',false,false),true);
+ assert.equal(emergencyStopEnabled(false,'FAILED',false,false),true);
+ assert.equal(emergencyStopEnabled(false,'IDLE',false,true),false);
+ assert.equal(emergencyStopEnabled(false,'PLANNING',false,true),true);
+});
+
+test('unknown error codes cannot resolve to inherited catalogue values',()=>{
+ const fallback=developmentErrorMessage({code:'UNKNOWN_ERROR'});
+ for(const code of ['constructor','toString','__proto__','hasOwnProperty','valueOf']){
+  assert.equal(developmentErrorMessage({code}),fallback,code);
+ }
+});

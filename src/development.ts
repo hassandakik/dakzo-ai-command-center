@@ -43,8 +43,26 @@ export function selectDevelopmentModel(models:readonly InstalledDevelopmentModel
  return models[0]?.name??'';
 }
 
-export function emergencyStopEnabled(controllerAvailable:boolean,developmentStatus:string,starting=false):boolean{
- return controllerAvailable||starting||ACTIVE.has(developmentStatus as DevelopmentStatus);
+// A state-lock error is a failed observation, not a current terminal run.
+const OBSERVABLE_DEVELOPMENT_STATES=new Set<string>([...ACTIVE,'IDLE','READY','BLOCKED','INTERRUPTED','COMPLETED','ROLLED_BACK','FAILED','CANCELLED']);
+export function requireDevelopmentStatusObservation<T>(view:T):T{
+ if(typeof view!=='object'||view===null||!('status' in view)||!('error' in view)||
+  typeof view.status!=='string'||!OBSERVABLE_DEVELOPMENT_STATES.has(view.status)||
+  (view.error!==null&&typeof view.error!=='string')||view.error==='DEVELOPMENT_STATE_UNAVAILABLE'){
+  throw new Error('Development status unavailable');
+ }
+ return view;
+}
+
+// Stale or invalid clocks never establish a current development observation.
+export function developmentStatusObservationCurrent(observedAt:number|null,now:number):boolean{
+ if(observedAt===null||!Number.isFinite(observedAt)||!Number.isFinite(now))return false;
+ const age=now-observedAt;
+ return Number.isFinite(age)&&age>=0&&age<=3_000;
+}
+
+export function emergencyStopEnabled(controllerAvailable:boolean,developmentStatus:string,starting=false,statusCurrent=true):boolean{
+ return controllerAvailable||!statusCurrent||starting||ACTIVE.has(developmentStatus as DevelopmentStatus);
 }
 
 export function fallbackAuthorizationMessage(fallbackModel:string,authorized:boolean):string{
@@ -89,7 +107,7 @@ export function developmentErrorMessage(error:unknown):string{
   EXPORT_DESTINATION_EXISTS:'The export destination already exists. Choose a new empty path; DAKZO will not overwrite it.',
   EXPORT_PATH_REJECTED:'Choose a new absolute export path outside the original source repository.'
  };
- return diagnostic||(messages[code]??'The AI development request was rejected. Review the repository, model, and retained workflow status before retrying.');
+ return diagnostic||(Object.hasOwn(messages,code)?messages[code]:'The AI development request was rejected. Review the repository, model, and retained workflow status before retrying.');
 }
 
 // Request both stops immediately. An IPC acknowledgement does not prove exit.
