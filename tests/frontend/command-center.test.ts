@@ -215,3 +215,50 @@ test('read failures propagate and release the coordinator',async()=>{
  await f.run(true,f.record);
  assert.deepEqual(f.events,['read','read']);
 });
+
+import {requestEmergencyStops} from '../../src/development.ts';
+
+for(const first of ['controller','development']){
+ test('emergency stop dispatches both requests before '+first+' settles',async()=>{
+  const gate=Promise.withResolvers<void>();
+  const calls:string[]=[];
+  const request=async(name:string)=>{
+   calls.push(name);
+   if(name===first)await gate.promise;
+  };
+  const result=requestEmergencyStops(()=>request('controller'),()=>request('development'));
+  await Promise.resolve();
+  assert.deepEqual(calls.sort(),['controller','development']);
+  gate.resolve();
+  assert.deepEqual(await result,{controller:'acknowledged',development:'acknowledged'});
+ });
+}
+test('controller stop still runs when cancellation throws synchronously',async()=>{
+ let calls=0;
+ const result=await requestEmergencyStops(async()=>{calls++},()=>{throw Error('offline')});
+ assert.equal(calls,1);
+ assert.deepEqual(result,{controller:'acknowledged',development:'unknown'});
+});
+test('controller rejection cannot suppress cancellation or trigger automatic retries',async()=>{
+ let calls=0;
+ const result=await requestEmergencyStops(async()=>{throw Error('offline')},async()=>{calls++});
+ assert.equal(calls,1);
+ assert.deepEqual(result,{controller:'unknown',development:'acknowledged'});
+});
+test('missing stop targets are never acknowledged',async()=>{
+ assert.deepEqual(await requestEmergencyStops(undefined,undefined),{controller:'unavailable',development:'unavailable'});
+ assert.deepEqual(await requestEmergencyStops(undefined,async()=>{}),{controller:'unavailable',development:'acknowledged'});
+});
+
+import {controllerStopConfirmed} from '../../src/development.ts';
+test('only a latched controller with dispatch denied confirms stop',()=>{
+ for(const stop_latched of [true,false]){
+  for(const dispatch_allowed of [true,false]){
+   assert.equal(controllerStopConfirmed({stop_latched,dispatch_allowed}),stop_latched&&!dispatch_allowed);
+  }
+ }
+});
+test('pending startup keeps cancellation available even with stale idle status',()=>{
+ assert.equal(emergencyStopEnabled(false,'IDLE',true),true);
+ assert.equal(emergencyStopEnabled(false,'INTERRUPTED',true),true);
+});

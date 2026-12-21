@@ -43,8 +43,8 @@ export function selectDevelopmentModel(models:readonly InstalledDevelopmentModel
  return models[0]?.name??'';
 }
 
-export function emergencyStopEnabled(controllerAvailable:boolean,developmentStatus:string):boolean{
- return controllerAvailable||ACTIVE.has(developmentStatus as DevelopmentStatus);
+export function emergencyStopEnabled(controllerAvailable:boolean,developmentStatus:string,starting=false):boolean{
+ return controllerAvailable||starting||ACTIVE.has(developmentStatus as DevelopmentStatus);
 }
 
 export function fallbackAuthorizationMessage(fallbackModel:string,authorized:boolean):string{
@@ -90,4 +90,24 @@ export function developmentErrorMessage(error:unknown):string{
   EXPORT_PATH_REJECTED:'Choose a new absolute export path outside the original source repository.'
  };
  return diagnostic||(messages[code]??'The AI development request was rejected. Review the repository, model, and retained workflow status before retrying.');
+}
+
+// Request both stops immediately. An IPC acknowledgement does not prove exit.
+type StopRequest = (()=>Promise<void>) | undefined;
+async function requestStop(send:StopRequest):Promise<'acknowledged'|'unknown'|'unavailable'>{
+ if(!send)return 'unavailable';
+ try{await send();return 'acknowledged'}
+ catch{return 'unknown'}
+}
+
+export async function requestEmergencyStops(controllerStop:StopRequest,developmentCancel:StopRequest){
+ const [controller,development]=await Promise.all([
+  requestStop(controllerStop),
+  requestStop(developmentCancel),
+ ]);
+ return {controller,development};
+}
+
+export function controllerStopConfirmed(status:{stop_latched:boolean;dispatch_allowed:boolean}):boolean{
+ return status.stop_latched===true&&status.dispatch_allowed===false;
 }

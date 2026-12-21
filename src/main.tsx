@@ -5,7 +5,7 @@ import './style.css';
 import './development.css';
 import {coordinateReads,runStatusPoll,type ControllerReads} from './status-poll';
 import {connectionHealth} from './command-center';
-import {boundedDevelopmentLogs,changeFallbackModel,developmentArtifactControls,developmentControls,developmentErrorMessage,developmentPollError,developmentRunFailureMessage,emergencyStopEnabled,fallbackAuthorizationMessage,selectDevelopmentModel,type InstalledDevelopmentModel} from './development';
+import {controllerStopConfirmed,requestEmergencyStops,boundedDevelopmentLogs,changeFallbackModel,developmentArtifactControls,developmentControls,developmentErrorMessage,developmentPollError,developmentRunFailureMessage,emergencyStopEnabled,fallbackAuthorizationMessage,selectDevelopmentModel,type InstalledDevelopmentModel} from './development';
 type Task={id:string,state:string,blocker:string|null,version:number};
 type Supervisor={stop_latched:boolean,stop_generation:number,dispatch_allowed:boolean,active_leases:number,unresolved_operations:number,controller_pid:number};
 type LabResult={id:string,state:string,file_count:number|null,evidence_verified:boolean};
@@ -301,6 +301,7 @@ function App(){
  const [now,setNow]=useState(()=>Date.now()),[manualRefreshing,setManualRefreshing]=useState(false);
  const [controllerStartup,setControllerStartup]=useState<ControllerStartup|null>(null);
  const [development,setDevelopment]=useState<DevelopmentView>({status:'IDLE',phase:'Awaiting project authorization',progress:0,project_path:null,run_id:null,recovery_of:null,workspace_path:null,objective:null,model:null,plan:null,changed_files:[],test_attempts:0,logs:[],report:null,error:null,baseline_checkpoint:null,candidate_checkpoint:null,rollback_available:false,diff:null,evidence:null,repository:null,context:null,current_task:null,task_index:0,task_total:0,current_role:null,task_queue:[],batch_index:0,batch_total:0,inference:[],blockers:[],budget:null,selected_model:null,completed_task_count:0,approved:false,approval_sha256:null,export_path:null});
+ const [devStarting,setDevStarting]=useState(false);
  const [devPreparation,setDevPreparation]=useState<DevelopmentPreparation|null>(null),[devPath,setDevPath]=useState(''),[devObjective,setDevObjective]=useState(''),[devModel,setDevModel]=useState(''),[devModels,setDevModels]=useState<InstalledDevelopmentModel[]>([]),[devModelsError,setDevModelsError]=useState(''),[devAuthorized,setDevAuthorized]=useState(false),[devBusy,setDevBusy]=useState(false),[devError,setDevError]=useState('');
  const [devFallbackModel,setDevFallbackModel]=useState(''),[devAllowEscalation,setDevAllowEscalation]=useState(false);
  const [devExportPath,setDevExportPath]=useState('');
@@ -373,11 +374,11 @@ function App(){
   finally{setDevBusy(false)}
  }
  async function runDevelopment(recovery:boolean){
-  if(devBusy||!devPreparation||!devAuthorized)return;setDevBusy(true);setDevError('');
+  if(stopPending.current||devBusy||!devPreparation||!devAuthorized)return;setDevBusy(true);setDevStarting(true);setDevError('');
   const request={api_version:1,authorization_token:devPreparation.authorization_token,objective:devObjective,model:devModel,fallback_models:devFallbackModel?[devFallbackModel]:[],allow_model_escalation:devAllowEscalation,project_budget_seconds:3600,recovery_run_id:recovery&&development.status==='FAILED'?development.run_id:null};
   try{setDevelopment(await invoke<DevelopmentView>(recovery?'development_recover':'development_start',{request}));setDevAuthorized(false);setDevPreparation(null)}
   catch(error){setDevAuthorized(false);setDevPreparation(null);setDevError(developmentErrorMessage(error));await refreshDevelopment();void refreshDevelopmentModels()}
-  finally{setDevBusy(false)}
+  finally{setDevStarting(false);setDevBusy(false)}
  }
  async function cancelDevelopment(){
   if(devBusy)return;setDevBusy(true);setDevError('');
@@ -390,9 +391,9 @@ function App(){
   finally{setDevBusy(false)}
  }
  async function resumeDevelopment(){
-  if(devBusy)return;setDevBusy(true);setDevError('');
+  if(stopPending.current||devBusy)return;setDevBusy(true);setDevStarting(true);setDevError('');
   try{setDevelopment(await invoke<DevelopmentView>('development_resume'))}catch{setDevError('Safe resume was rejected because no paused authorized run could be validated.')}
-  finally{setDevBusy(false)}
+  finally{setDevStarting(false);setDevBusy(false)}
  }
  async function rollbackDevelopment(){
   if(devBusy||!development.run_id||!development.rollback_available)return;setDevBusy(true);setDevError('');
@@ -459,22 +460,41 @@ function App(){
   if(stopPending.current)return;
   stopPending.current=true;setStopping(true);setConsent(false);setModelConsent(false);setLiveConsent(false);setPatchConsent(null);setStopFailed(false);setStopNotice('Stop request in progress…');++revision.current;
   setDash(old=>old?{...old,can_start:false}:old);setModel(old=>old?{...old,can_start:false}:old);setLive(old=>old?{...old,can_start:false}:old);setPatch(old=>old?{...old,can_apply:false,can_validate:false,can_rollback:false}:old);
+  setDevAuthorized(false);
+  setDevPreparation(null);
+  const warning=window.setTimeout(()=>{
+   setStopFailed(true);
+   setStopNotice('Still waiting for stop confirmation. Do not assume workers have exited.');
+  },5000);
   try{
-   const developmentActive=emergencyStopEnabled(false,development.status);
-   if(developmentActive)setDevelopment(await invoke<DevelopmentView>('development_cancel'));
-   if(controllerStartup?.available!==false){setStatus(await invoke<Supervisor>('supervisor_stop'));setLastStatusAt(Date.now());setStatusError('');setError('');setStopNotice(developmentActive?'AI development cancellation and controller stop were acknowledged. Check retained termination evidence below.':'Controller acknowledged stop. Check worker termination or local inference cancellation evidence below.')}
-   else if(developmentActive){setStopNotice('AI development cancellation was acknowledged. The unavailable legacy controller was not treated as a successful stop acknowledgement.')}
-   else throw new Error('No available stop target');
-  }
-  catch{setStatus(null);setStatusError('Controller stop acknowledgement unavailable.');setStopFailed(true);setStopNotice('Stop confirmation unavailable. Do not assume the worker exited. General dispatch remains prohibited.')}
-  finally{stopPending.current=false;setStopping(false);void refreshDashboard();void refreshDevelopment()}
+   const developmentActive=emergencyStopEnabled(false,development.status,devStarting);
+   const result=await requestEmergencyStops(
+    controllerStartup?.available===false?undefined:async()=>{
+     const stopped=await invoke<Supervisor>('supervisor_stop');
+     if(!controllerStopConfirmed(stopped))throw Error('Stop state unconfirmed');
+     setStatus(stopped);
+     setLastStatusAt(Date.now());setStatusError('');setError('');
+    },
+    developmentActive?async()=>{setDevelopment(await invoke<DevelopmentView>('development_cancel'))}:undefined,
+   );
+   if(result.controller==='unknown'){
+    setStatus(null);setStatusError('Controller stop acknowledgement unavailable.');
+   }
+   const uncertain=devStarting||result.controller!=='acknowledged'||result.development==='unknown';
+   setStopFailed(uncertain);
+   const messages=[result.controller==='acknowledged'?'Controller acknowledged stop.':'Controller stop unconfirmed.'];
+   if(devStarting)messages.push('A start or resume was pending. Its cancellation is unconfirmed.');
+   else if(developmentActive)messages.push(result.development==='acknowledged'?'Development cancellation acknowledged.':'Development cancellation unconfirmed.');
+   messages.push('Check termination evidence before assuming workers exited.');
+   setStopNotice(messages.join(' '));
+  }finally{window.clearTimeout(warning);stopPending.current=false;setStopping(false);void refreshDashboard();void refreshDevelopment()}
  }
  return <div className="layout"><aside><div className="brand">DAKZO<span>AI COMMAND CENTER</span></div><a className="nav" href="#overview">Overview</a><a className="nav" href="#development">AI Development</a><a className="nav muted" href="#supervisor">Supervisor</a><a className="nav muted" href="#tasks">Synthetic tasks</a><footer>v0.2.0 · controlled development</footer></aside><main>
  <div className="safety-bar" aria-label="Emergency stop controls">
   <div className="safety-info"><div className="safety-heading">Safety controls <span className="safety-label" aria-live="polite">{['COPYING','RECOVERING','BASELINE_TEST','PLANNING','IMPLEMENTING','TESTING','DIAGNOSING','REPAIRING','VERIFYING','REVIEWING','PAUSING','PAUSED','INTERRUPTED','BLOCKED','CANCELLING'].includes(development.status)?'AI DEVELOPMENT · '+development.status.replaceAll('_',' '):dash?.stop_confirmed?'UI STOP CONFIRMED':dash?.worker_state==='LIVE_OBSERVED'?'LIVE OBSERVED':dash?.worker_state==='STARTING'?'STARTING':dash?.termination_confirmed?'EXIT CONFIRMED':live?.status==='CANCELLING'?'REPOSITORY CANCELLING':live?.status==='RUNNING'?live.phase.replaceAll('_',' '):live?.status==='CANCELLED'?'REPOSITORY CLIENT REQUEST ENDED':model?.status==='CANCELLING'?'INFERENCE CANCELLING':model?.status==='RUNNING'?(model.phase==='INFERENCE_REQUEST_SENT'?'INFERENCE REQUEST SENT':'INFERENCE RUNNING'):model?.status==='CANCELLED'?'CLIENT REQUEST ENDED':'Preview dispatch locked'}</span></div>
    <div className={stopFailed?'safety-message error':'safety-message'} role={stopFailed?'alert':'status'}>{stopNotice||(dash?.mode==='hold'&&!dash.review_only?'When LIVE OBSERVED appears, click Emergency stop here.':'Available while viewing any dashboard section.')}</div>
   </div>
-  <button type="button" className="stop-button" disabled={stopping||!emergencyStopEnabled(controllerStartup?.available!==false,development.status)} onClick={stop}>{stopping?'Stopping…':'Emergency stop'}</button>
+  <button type="button" className="stop-button" disabled={stopping||!emergencyStopEnabled(controllerStartup?.available!==false,development.status,devStarting)} onClick={stop}>{stopping?'Stopping…':'Emergency stop'}</button>
  </div>
  <div className="main-scroll"><header id="overview"><div><p className="eyebrow">CONTROLLED LOCAL ENGINEERING</p><h1>Command Center</h1></div><div className="header-actions"><span className="pill">Preview locked · Development explicit</span><button type="button" className="secondary refresh-button" disabled={manualRefreshing||busy||stopping} onClick={()=>void refreshNow()}>{manualRefreshing?'Refreshing…':'Refresh data'}</button></div></header>
  <div className="notice">The locked preview and historical safety labs remain unchanged. AI Development is a separate owner-authorized Rust workflow: local Ollama proposes bounded targeted source edits, immutable original tests execute only in rootless Podman inside WSL 2, and completion requires source-manifest readback plus local Git evidence. It never invokes the nested Codex runner, mounts a Windows drive, or writes the selected source project.</div>
