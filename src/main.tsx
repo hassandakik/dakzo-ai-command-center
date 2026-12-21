@@ -4,7 +4,7 @@ import {invoke} from '@tauri-apps/api/core';
 import './style.css';
 import './development.css';
 import {coordinateReads,runStatusPoll,type ControllerReads} from './status-poll';
-import {connectionHealth} from './command-center';
+import {connectionHealth,requestDevelopmentCancellation} from './command-center';
 import {controllerStopConfirmed,requestEmergencyStops,boundedDevelopmentLogs,changeFallbackModel,developmentArtifactControls,developmentControls,developmentErrorMessage,developmentPollError,developmentRunFailureMessage,emergencyStopEnabled,fallbackAuthorizationMessage,selectDevelopmentModel,type InstalledDevelopmentModel} from './development';
 type Task={id:string,state:string,blocker:string|null,version:number};
 type Supervisor={stop_latched:boolean,stop_generation:number,dispatch_allowed:boolean,active_leases:number,unresolved_operations:number,controller_pid:number};
@@ -382,7 +382,7 @@ function App(){
  }
  async function cancelDevelopment(){
   if(devBusy)return;setDevBusy(true);setDevError('');
-  try{setDevelopment(await invoke<DevelopmentView>('development_cancel'));setDevAuthorized(false);setDevPreparation(null)}catch{setDevError('Cancellation acknowledgement is unavailable. Use Emergency stop and do not assume the worker exited.')}
+  try{setDevelopment(await requestDevelopmentCancellation(()=>invoke<DevelopmentView>('development_cancel')));setDevAuthorized(false);setDevPreparation(null)}catch{setDevError('Cancellation acknowledgement is unavailable. Use Emergency stop and do not assume the worker exited.')}
   finally{setDevBusy(false)}
  }
  async function pauseDevelopment(){
@@ -475,7 +475,7 @@ function App(){
      setStatus(stopped);
      setLastStatusAt(Date.now());setStatusError('');setError('');
     },
-    developmentActive?async()=>{setDevelopment(await invoke<DevelopmentView>('development_cancel'))}:undefined,
+    developmentActive?async()=>{setDevelopment(await requestDevelopmentCancellation(()=>invoke<DevelopmentView>('development_cancel')))}:undefined,
    );
    if(result.controller==='unknown'){
     setStatus(null);setStatusError('Controller stop acknowledgement unavailable.');

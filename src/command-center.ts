@@ -36,3 +36,16 @@ export function connectionHealth(input:ConnectionHealthInput):ConnectionHealth{
  }
  return {state:'connected',current:true,ageMs,label:'Connected'};
 }
+
+// The native cancel command may resolve with a state-lock failure instead of rejecting.
+// Acknowledgement is not termination evidence; an idle or retained terminal view is valid.
+const CANCELLATION_ACK_STATES=new Set(['IDLE','READY','BLOCKED','INTERRUPTED','COMPLETED','ROLLED_BACK','FAILED','CANCELLED','CANCELLING']);
+export async function requestDevelopmentCancellation<T>(request:()=>Promise<T>):Promise<T>{
+ const view=await request();
+ if(typeof view!=='object'||view===null||!('status' in view)||!('error' in view)||
+  typeof view.status!=='string'||!CANCELLATION_ACK_STATES.has(view.status)||
+  (view.error!==null&&typeof view.error!=='string')||view.error==='DEVELOPMENT_STATE_UNAVAILABLE'){
+  throw new Error('Development cancellation acknowledgement unavailable');
+ }
+ return view;
+}
