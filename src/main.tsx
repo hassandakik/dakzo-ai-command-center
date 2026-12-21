@@ -3,7 +3,7 @@ import {createRoot} from 'react-dom/client';
 import {invoke} from '@tauri-apps/api/core';
 import './style.css';
 import './development.css';
-import {runStatusPoll} from './status-poll';
+import {coordinateReads,runStatusPoll,type ControllerReads} from './status-poll';
 import {connectionHealth} from './command-center';
 import {boundedDevelopmentLogs,changeFallbackModel,developmentArtifactControls,developmentControls,developmentErrorMessage,developmentPollError,developmentRunFailureMessage,emergencyStopEnabled,fallbackAuthorizationMessage,selectDevelopmentModel,type InstalledDevelopmentModel} from './development';
 type Task={id:string,state:string,blocker:string|null,version:number};
@@ -296,7 +296,7 @@ function App(){
  const [live,setLive]=useState<RepositoryLiveView|null>(null),[liveError,setLiveError]=useState(''),[liveConsent,setLiveConsent]=useState(false);
  const [realSource,setRealSource]=useState<RealSourceView|null>(null),[realSourceError,setRealSourceError]=useState('');
  const [patch,setPatch]=useState<PatchView|null>(null),[patchError,setPatchError]=useState(''),[patchConsent,setPatchConsent]=useState<PatchAction|null>(null);
- const key=useRef(crypto.randomUUID()),pending=useRef(false),stopPending=useRef(false),refreshing=useRef(false),revision=useRef(0),registryRefreshing=useRef(false);
+ const key=useRef(crypto.randomUUID()),pending=useRef(false),stopPending=useRef(false),refreshing=useRef(false),revision=useRef(0),reads=useRef<ControllerReads>({});
  const [lastStatusAt,setLastStatusAt]=useState<number|null>(null),[statusError,setStatusError]=useState('');
  const [now,setNow]=useState(()=>Date.now()),[manualRefreshing,setManualRefreshing]=useState(false);
  const [controllerStartup,setControllerStartup]=useState<ControllerStartup|null>(null);
@@ -306,7 +306,7 @@ function App(){
  const [devExportPath,setDevExportPath]=useState('');
  const health=connectionHealth({controllerAvailable:!!status,lastSuccessAt:lastStatusAt,controllerError:statusError.length>0,now});
  const connected=health.current;
- async function refreshDashboard(){
+ async function readDashboard(){
   await runStatusPoll({pending,stopPending,refreshing,revision},()=>invoke<DashboardSnapshot>('dashboard_snapshot'),v=>{
    const observedAt=Date.now();setStatus(v.supervisor);setLastStatusAt(observedAt);setNow(observedAt);setStatusError('');
    setDash(v.dashboard_available?v.dashboard:null);setDashError(v.dashboard_available?'':'Dashboard lab status unavailable; no confirmed worker state.');
@@ -326,20 +326,22 @@ function App(){
    setDashError('');setModelError('');setRepositoryError('');setLiveError('');setRealSourceError('');setPatchError('');
   });
  }
- async function refresh(){
-  if(registryRefreshing.current||stopPending.current)return;
-  registryRefreshing.current=true;const rev=revision.current;
-  const current=()=>rev===revision.current&&!stopPending.current;
-  try{
-   await refreshDashboard();
-   await refreshDevelopment();
-   if(!current())return;
+ function refreshDashboard(){
+  return coordinateReads(reads.current,{pending,stopPending,revision},false,[readDashboard]);
+ }
+ function refresh(){
+  return coordinateReads(reads.current,{pending,stopPending,revision},true,[
+   readDashboard,
+   refreshDevelopment,
+   async current=>{
    try{const rows=await invoke<Task[]>('task_list');if(current()){setTasks(rows);setError('')}}
    catch{if(current()){setTasks([]);setError('Request registry unavailable or rejected.')}}
-   if(!current())return;
+   },
+   async current=>{
    try{const rows=await invoke<LabResult[]>('integration_history');if(current()){setLab(rows);setLabError('')}}
    catch{if(current()){setLab([]);setLabError('Integration history unavailable or rejected.')}}
-  }finally{registryRefreshing.current=false}
+   },
+  ]);
  }
  async function refreshDevelopment(){
   try{setDevelopment(await invoke<DevelopmentView>('development_status'));setDevError(current=>developmentPollError(current,true))}
@@ -417,10 +419,11 @@ function App(){
  }
  async function submit(){
   if(pending.current||stopPending.current||!connected)return;
-  pending.current=true;setBusy(true);++revision.current;
-  try{await invoke('task_submit',{request:{api_version:1,idempotency_key:key.current}});key.current=crypto.randomUUID();await refresh()}
-  catch{setError('Request rejected or outcome uncertain. Retry uses the same request key.')}
+  pending.current=true;setBusy(true);const rev=++revision.current;
+  try{await invoke('task_submit',{request:{api_version:1,idempotency_key:key.current}});key.current=crypto.randomUUID()}
+  catch{setError('Request rejected or outcome uncertain. Retry uses the same request key.');return}
   finally{pending.current=false;setBusy(false)}
+  if(rev===revision.current)await refresh();
  }
  async function start(){
   if(!dash?.can_start||!consent||!status||!connected||pending.current||stopPending.current)return;

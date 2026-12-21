@@ -12,3 +12,36 @@ export async function runStatusPoll<T>(state:PollState,load:()=>Promise<T>,apply
   if(current())apply(value);
  }finally{state.refreshing.current=false;}
 }
+
+// A full refresh waits for the current controller read. Timer ticks never queue.
+// A newer revision supersedes a queued refresh without cancelling native IPC.
+export type ControllerReads = {
+ active?: Promise<void>;
+ registryRevision?: number;
+};
+
+export async function coordinateReads(
+ reads:ControllerReads,
+ state:Pick<PollState,'pending'|'stopPending'|'revision'>,
+ registry:boolean,
+ steps:ReadonlyArray<(current:()=>boolean)=>Promise<void>>,
+):Promise<void>{
+ const revision=state.revision.current;
+ const current=()=>revision===state.revision.current&&!state.pending.current&&!state.stopPending.current;
+ if(!current()||(!registry&&reads.active)||(registry&&reads.registryRevision===revision))return;
+ const previous=reads.active;
+ if(registry)reads.registryRevision=revision;
+ const active=(async()=>{
+  // The original caller handles errors. A failed earlier read cannot poison this one.
+  await previous?.catch(()=>{});
+  for(const step of steps){
+   if(!current())return;
+   await step(current);
+  }
+ })();
+ reads.active=active;
+ try{await active}finally{
+  if(reads.active===active)delete reads.active;
+  if(registry&&reads.registryRevision===revision)delete reads.registryRevision;
+ }
+}

@@ -141,3 +141,77 @@ test('changing the fallback model always clears prior authorization',()=>{
  assert.deepEqual(changeFallbackModel('qwen2.5-coder:7b'),{fallbackModel:'qwen2.5-coder:7b',allowEscalation:false});
  assert.deepEqual(changeFallbackModel(''),{fallbackModel:'',allowEscalation:false});
 });
+
+import {coordinateReads,type ControllerReads} from '../../src/status-poll.ts';
+
+function controllerFixture(){
+ const reads:ControllerReads={};
+ const state={pending:{current:false},stopPending:{current:false},revision:{current:0}};
+ const events:string[]=[];
+ const gate=Promise.withResolvers<void>();
+ const started=Promise.withResolvers<void>();
+ const slow=async(current:()=>boolean)=>{
+  events.push('start');
+  started.resolve();
+  await gate.promise;
+  if(current())events.push('finish');
+ };
+ const record=async()=>{events.push('read')};
+ const run=(registry:boolean,...steps:Parameters<typeof coordinateReads>[3])=>coordinateReads(reads,state,registry,steps);
+ return {state,events,gate,started,slow,record,run};
+}
+
+test('registry waits for dashboard and duplicate refreshes and ticks are dropped',async()=>{
+ const f=controllerFixture();
+ const dashboard=f.run(false,f.slow);
+ await f.started.promise;
+ const registry=f.run(true,f.record,f.record);
+ await f.run(true,f.record);
+ await f.run(false,f.record);
+ assert.deepEqual(f.events,['start']);
+ f.gate.resolve();
+ await Promise.all([dashboard,registry]);
+ assert.deepEqual(f.events,['start','finish','read','read']);
+});
+
+for(const registry of [true,false]){
+ test('stop invalidates '+(registry?'active registry':'dashboard and queued registry'),async()=>{
+  const f=controllerFixture();
+  const active=f.run(registry,f.slow,f.record);
+  await f.started.promise;
+  const queued=f.run(true,f.record);
+  f.state.stopPending.current=true;
+  f.state.revision.current++;
+  await f.run(true,f.record);
+  f.state.stopPending.current=false;
+  f.gate.resolve();
+  await Promise.all([active,queued]);
+  assert.deepEqual(f.events,['start']);
+  await f.run(false,f.record);
+  assert.deepEqual(f.events,['start','read']);
+ });
+}
+
+test('latest post-submit registry refresh survives stale work',async()=>{
+ const f=controllerFixture();
+ const active=f.run(true,f.slow,f.record);
+ await f.started.promise;
+ f.state.pending.current=true;
+ f.state.revision.current++;
+ await f.run(true,f.record);
+ f.state.pending.current=false;
+ const next=f.run(true,f.record);
+ f.gate.resolve();
+ await Promise.all([active,next]);
+ assert.deepEqual(f.events,['start','read']);
+});
+
+test('read failures propagate and release the coordinator',async()=>{
+ const f=controllerFixture();
+ const first=f.run(false,async()=>{throw Error('offline')});
+ const next=f.run(true,f.record);
+ await assert.rejects(first,/offline/);
+ await next;
+ await f.run(true,f.record);
+ assert.deepEqual(f.events,['read','read']);
+});
