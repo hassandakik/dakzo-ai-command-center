@@ -48,7 +48,7 @@ export function trialPacket(graph, id) {
   };
 }
 export function dispositionPacket(id, node) {
-  if (!id.endsWith(':DISPOSITION') || !routes[node.scope_slot]) throw Error('unsupported disposition');
+  if (!id.endsWith(':DISPOSITION') || !Object.hasOwn(routes, node.scope_slot)) throw Error('unsupported disposition');
   return { id, scope: node.scope_slot, requires_all: node.requires_all, requires_any: node.requires_any,
     candidate_route_and_missing_evidence: routes[node.scope_slot], availability: 'NOT_ESTABLISHED',
     unavailable_evidence: null, owner_disposition: null, authorizes_execution: false };

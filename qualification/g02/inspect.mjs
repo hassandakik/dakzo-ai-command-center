@@ -34,9 +34,16 @@ export function readBounded(path, limit = MAX_BYTES) {
 }
 
 export function parsePinnedGraph(bytes) {
-  if (!Buffer.isBuffer(bytes) || bytes.length > MAX_BYTES) throw Error('invalid graph size');
-  if (createHash('sha256').update(bytes).digest('hex') !== GRAPH_SHA256) throw Error('C9 graph digest mismatch');
-  return JSON.parse(bytes.toString('utf8'));
+  if (!Buffer.isBuffer(bytes)) throw Error('invalid graph size');
+  // Bound the actual view before copying. Do not consult caller-owned properties
+  // or methods. Hash and decode the same private snapshot, even for shared input.
+  const typedArray = Object.getPrototypeOf(Uint8Array.prototype);
+  const get = name => Object.getOwnPropertyDescriptor(typedArray, name).get.call(bytes);
+  const size = get('byteLength');
+  if (size > MAX_BYTES) throw Error('invalid graph size');
+  const snapshot = Buffer.from(new Uint8Array(get('buffer'), get('byteOffset'), size));
+  if (createHash('sha256').update(snapshot).digest('hex') !== GRAPH_SHA256) throw Error('C9 graph digest mismatch');
+  return JSON.parse(snapshot.toString('utf8'));
 }
 
 function checkList(list, nonempty = false) {
@@ -51,7 +58,7 @@ export function inspectGraph(graph, roots) {
   checkList(roots, true);
   const nodes = graph.nodes;
   const get = id => {
-    if (!Object.hasOwn(nodes, id)) throw Error(`missing node: ${id}`);
+    if (!Object.hasOwn(nodes, id)) throw Error('missing node');
     return nodes[id];
   };
   const state = new Map();
@@ -60,10 +67,11 @@ export function inspectGraph(graph, roots) {
     const [id, exiting] = stack.pop();
     if (exiting) { state.set(id, 2); continue; }
     if (state.get(id) === 2) continue;
-    if (state.get(id) === 1) throw Error(`cycle at: ${id}`);
+    if (state.get(id) === 1) throw Error('cycle detected');
     const n = get(id);
     if (!n || typeof n !== 'object' || typeof n.role !== 'string' ||
-        typeof n.record_required !== 'boolean') throw Error(`invalid node: ${id}`);
+        typeof n.record_required !== 'boolean' ||
+        (Object.hasOwn(n, 'id') && n.id !== id)) throw Error('invalid node');
     checkList(n.requires_all);
     if (!Array.isArray(n.requires_any)) throw Error('invalid alternatives');
     n.requires_any.forEach(group => checkList(group, true));
@@ -78,15 +86,15 @@ export function inspectGraph(graph, roots) {
     return group.some(id => state.has(id));
   });
   const ids = [...state.keys()].sort();
-  const roles = {};
-  const kinds = {};
+  const roles = new Map();
+  const kinds = new Map();
   for (const id of ids) {
     const n = nodes[id];
-    roles[n.role] = (roles[n.role] ?? 0) + 1;
-    kinds[n.kind] = (kinds[n.kind] ?? 0) + 1;
+    roles.set(n.role, (roles.get(n.role) ?? 0) + 1);
+    kinds.set(n.kind, (kinds.get(n.kind) ?? 0) + 1);
   }
   return {
-    ids, roles, kinds, exclusions,
+    ids, roles: Object.fromEntries(roles), kinds: Object.fromEntries(kinds), exclusions,
     leaves: ids.filter(id => !nodes[id].requires_all.length && !nodes[id].requires_any.length),
     // Preserve AND lists, alternative groups and exclusion edges verbatim.
     nodes: ids.map(id => ({ id, ...nodes[id] })),
@@ -96,7 +104,8 @@ export function inspectGraph(graph, roots) {
 export function summarize(graph) {
   const closure = inspectGraph(graph, [PREMAJOR]);
   const direct = graph.nodes[DIRECT];
-  if (!direct || direct.requires_any.length || !direct.requires_all.length ||
+  if (!graph.nodes[PREMAJOR].requires_all.includes(DIRECT) ||
+      !direct || direct.requires_any.length || !direct.requires_all.length ||
       new Set(direct.requires_all).size !== direct.requires_all.length) throw Error('invalid direct gate');
   const rows = direct.requires_all.map(id => {
     const n = graph.nodes[id];
@@ -146,7 +155,15 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   try { main(process.argv.slice(2)); }
   catch (error) {
     // Do not expose local paths or input contents in CLI diagnostics.
-    process.stderr.write(`G02 inspection refused: ${error.code ?? error.message}\n`);
+    const messages = new Set([
+      'invalid size limit', 'invalid file size', 'invalid graph size', 'C9 graph digest mismatch',
+      'invalid dependency list', 'invalid graph nodes', 'missing node', 'cycle detected',
+      'invalid node', 'invalid alternatives', 'invalid exclusions', 'invalid direct gate',
+      'usage: inspect.mjs GRAPH.json [--inventory | --node EXACT_ID]',
+    ]);
+    const codes = new Set(['ENOENT', 'EACCES', 'EPERM', 'ENOTDIR', 'ELOOP', 'EISDIR']);
+    const reason = codes.has(error.code) ? error.code : messages.has(error.message) ? error.message : 'invalid graph or request';
+    process.stderr.write(`G02 inspection refused: ${reason}\n`);
     process.exitCode = 1;
   }
 }

@@ -34,3 +34,15 @@ test('review index drops duplicated descriptions but preserves every dependency 
   assert.equal(result.trials[0].nodes, undefined);
   assert.equal(report.trials[0].nodes[0].description, 'source oracle');
 });
+
+test('unknown scopes cannot resolve inherited object properties as disposition routes', () => {
+  for (const scope of ['__proto__', 'constructor', 'toString', 'hasOwnProperty']) {
+    assert.throws(() => dispositionPacket('F01:unknown:DISPOSITION', { ...node(), scope_slot: scope }), /unsupported disposition/);
+  }
+});
+test('trial preparation rejects a conflicting embedded node identity rather than dropping a required case', () => {
+  const required = 'F04:parser:CASE:filesystem:RAW';
+  const graph = { nodes: { 'F04:parser:PASS': node([required]),
+    [required]: { ...node(), id: 'unrelated:case' } }, mutually_exclusive_nodes: [] };
+  assert.throws(() => trialPacket(graph, 'F04:parser:PASS'), /invalid node/);
+});

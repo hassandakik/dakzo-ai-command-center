@@ -104,3 +104,56 @@ test('CLI rejects invalid arguments and unpinned input without disclosing conten
     }
   } finally { rmSync(dir, { recursive: true }); }
 });
+
+test('invalid node identifiers are not echoed into diagnostics', () => {
+  const secret = 'synthetic-private-path/\nprivate-marker';
+  const check = (action, expected) => assert.throws(action, error => {
+    assert.equal(error.message, expected);
+    return true;
+  });
+  check(() => inspectGraph(fixture(), [secret]), 'missing node');
+  const cycle = fixture();
+  cycle.nodes[secret] = node([secret]);
+  check(() => inspectGraph(cycle, [secret]), 'cycle detected');
+  const invalid = fixture();
+  invalid.nodes[secret] = null;
+  check(() => inspectGraph(invalid, [secret]), 'invalid node');
+});
+
+test('structural counts preserve literal role and kind names even when they collide with object properties', () => {
+  const graph = fixture();
+  graph.nodes.a.role = '__proto__';
+  graph.nodes.b.role = 'constructor';
+  graph.nodes.a.kind = 'toString';
+  graph.nodes.b.kind = 'toString';
+  const report = JSON.parse(JSON.stringify(inspectGraph(graph, ['root'])));
+  assert.equal(Object.hasOwn(report.roles, '__proto__'), true);
+  assert.equal(report.roles['__proto__'], 1);
+  assert.equal(report.roles.constructor, 1);
+  assert.equal(report.kinds.toString, 2);
+  assert.equal(Object.values(report.roles).reduce((a, b) => a + b, 0), report.ids.length);
+  assert.equal(Object.values(report.kinds).reduce((a, b) => a + b, 0), report.ids.length);
+});
+
+test('pre-major inventory refuses a detached or optional feasibility gate', () => {
+  for (const required of [node(['root']), node([], [['G02_PRE_MAJOR_FEASIBILITY', 'root']])]) {
+    const graph = fixture();
+    graph.nodes.G02_PRE_MAJOR_FEASIBILITY = node(['root'], [], 'derived');
+    graph.nodes.G02_PRE_MAJOR = required;
+    assert.throws(() => summarize(graph), /invalid direct gate/);
+  }
+});
+
+test('graph size checks use actual view length, not caller-controlled properties', () => {
+  const oversized = Buffer.alloc(64 * 1024 * 1024 + 1);
+  Object.defineProperties(oversized, { length: { value: 1 }, byteLength: { value: 1 } });
+  assert.throws(() => parsePinnedGraph(oversized), /invalid graph size/);
+});
+
+test('unpinned graph bytes do not invoke caller-controlled view accessors', () => {
+  const bytes = Buffer.from('{}');
+  for (const key of ['length', 'byteLength', 'byteOffset', 'buffer', 'toString']) {
+    Object.defineProperty(bytes, key, { get() { throw Error('caller accessor invoked'); } });
+  }
+  assert.throws(() => parsePinnedGraph(bytes), /C9 graph digest mismatch/);
+});
