@@ -1,1 +1,13 @@
-{"identifier":"main-window","description":"Local preview window only","windows":["main"],"permissions":["core:default"]}
+{
+  "identifier": "main-window",
+  "description": "Local preview window only; deny new Tauri 2.13 defaults to preserve existing renderer authority",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "core:path:deny-resolve-external-bin",
+    "core:tray:deny-set-icon-templated",
+    "core:tray:deny-set-native-icon",
+    "core:tray:deny-set-show-menu-on-right-click",
+    "core:tray:deny-show-menu"
+  ]
+}
