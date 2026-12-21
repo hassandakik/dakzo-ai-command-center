@@ -179,13 +179,13 @@
     },
     {
       "path": "qualification/g02/authority.mjs",
-      "bytes": 12448,
-      "sha256": "143c7d9d01115a72a6a776c534915d3798979773310706d6eaf53253c0abf68a"
+      "bytes": 12892,
+      "sha256": "aca1da61b6c5eea136346dcf61991fc5ae362bae736fcdfaf2b3e74cb72de194"
     },
     {
       "path": "qualification/g02/authority.test.mjs",
-      "bytes": 11178,
-      "sha256": "4b782734a64b013bbfbe907ab88b9a273de5848c34249615f4e59f20b115df68"
+      "bytes": 12490,
+      "sha256": "fec298ff4d092b3c9b704dda10e53a11d91be248ff669dce6e40e9829c2878af"
     },
     {
       "path": "qualification/g02/prepare.mjs",
@@ -196,6 +196,16 @@
       "path": "qualification/g02/prepare.test.mjs",
       "bytes": 3025,
       "sha256": "72b671614aa50d7e5d856831b0259a14efa619af2b237338c155c1828c64bfd8"
+    },
+    {
+      "path": "qualification/g02/preflight.mjs",
+      "bytes": 944,
+      "sha256": "4b90cbe39e7b32734ac876c4414ed425472a2b656abfd7c36e96d55f4b62e203"
+    },
+    {
+      "path": "qualification/g02/preflight.test.mjs",
+      "bytes": 6770,
+      "sha256": "036cd4d0878a02a8d985d98e3d415fae353c60f59f28a706a740a903468b70fe"
     }
   ],
   "verification": [
@@ -297,21 +307,21 @@
     "No owner/reviewer key, signature, enrollment, protected record or independent eligibility fabricated.",
     "Original accepted contracts, historical review packages, all 235 requirements and roadmap unchanged."
   ],
-  "artifact_source_commit": "f85b4245584b47eb4f1d534ecc37b14994a25be3",
+  "artifact_source_commit": "6995a2c725ef2092f82af5aa6c5192208249a00d",
   "artifact_refresh": {
     "date": "2026-12-21",
-    "previous_index_blob": "2edb18532ed25775ce2246bfb864fe5f05d12b53",
-    "previous_index_available_at_commit": "4c8702a09b7956c3bed2f834cf8c9e2081e09371",
-    "verified_current_files": 32,
+    "previous_index_blob": "57e2cdf84685385bbcb31fba7fadbaed205997a0",
+    "previous_index_available_at_commit": "671a661175c6c06e63af9198ee771818349fc6af",
+    "verified_current_files": 34,
     "stale_entries_replaced": 2,
-    "previous_entries_unchanged": 28,
+    "previous_entries_unchanged": 30,
     "added_current_artifacts": [
-      "qualification/g02/prepare.mjs",
-      "qualification/g02/prepare.test.mjs"
+      "qualification/g02/preflight.mjs",
+      "qualification/g02/preflight.test.mjs"
     ],
-    "scope": "Four candidate blobs matched exact local tested Git object identities; 28 other indexed paths unchanged according to the GitHub comparison from the previous indexed source commit and the four-path source update. No protected custody or admission."
+    "scope": "Three changed blobs matched the exact locally tested candidate; preflight source and bounded-reader dependency matched exact current blobs. GitHub comparison from the prior indexed source identified no other indexed changes. Remaining 30 entries retained by ancestry, not independently rehashed this increment. No protected custody or admission."
   },
-  "verification_scope": "The verification array and historical_increment_totals retain the earlier supplement's developer evidence as recorded at 7f2e9b89e24d0a92d147c33aee1c3b6e4b35d258; they are not new results for artifact_source_commit. current_witness_verification is separate source-specific authoring evidence; prior application, account, F00 and other witness/tooling counts are not added. All skipped and unexecuted cases remain outstanding until disposition. current_f00_staging_verification is separate source-specific evidence; native Windows and full component capture checks were not run in this increment. current_f00_staging_readback_verification is the later source-specific authoring evidence and does not accumulate historical passes. The full capture-binding suite was run with its Windows-only syntax test skipped. current_checkpoint_verifier_verification records a separate exact-source witness/authority test run. Do not sum overlapping results or treat offline evidence as formal qualification. current_authority_canonical_verification records a separate full offline G02/witness test run of this exact source. Earlier 13 authority passes and intermediate 64 integration passes overlap the final 79; do not add them. Compatibility diagnostic is separate and not a suite count. current_witness_replay_key_index_verification records the earlier exact-candidate 54 ledger tests, not a new execution in the synchronization increment. The isolated enrollment-path scaling diagnostic is separate and not a complete replay or live Cloudflare performance result. current_witness_request_snapshot_verification records the earlier exact-candidate 57 ledger cases, including 54 overlapping historical cases; no behavioral rerun in the synchronization increment. current_witness_singleton_verification records the exact candidate's prior 60 ledger regression tests, not a new execution in the synchronization increment. Overlapping prior ledger counts are not additive. current_witness_genesis_snapshot_verification records the exact candidate's prior 62 ledger regression tests, not a new execution in the synchronization increment. Overlapping prior ledger counts are not additive. current_witness_checkpoint_anchor_verification records the exact candidate's prior 64 ledger regression tests, not a new execution in the synchronization increment. Overlapping prior ledger counts are not additive. current_witness_entry_projection_verification records the exact candidate's prior 66 ledger regression tests, not a new execution in the synchronization increment. Overlapping prior ledger counts are not additive. current_witness_verifier_snapshot_verification records the exact candidate's prior 68 ledger regression tests, not a new execution in the synchronization increment. Overlapping prior ledger counts are not additive. current_authority_decision_digest_verification records the exact candidate's prior 16 authority regression tests, not a new execution in the synchronization increment. Overlapping historical authority counts are not additive. current_graph_inspection_preparation_verification is separate scoped authoring evidence; no protected admission and no change to the original pinned graph.",
+  "verification_scope": "The verification array and historical_increment_totals retain the earlier supplement's developer evidence as recorded at 7f2e9b89e24d0a92d147c33aee1c3b6e4b35d258; they are not new results for artifact_source_commit. current_witness_verification is separate source-specific authoring evidence; prior application, account, F00 and other witness/tooling counts are not added. All skipped and unexecuted cases remain outstanding until disposition. current_f00_staging_verification is separate source-specific evidence; native Windows and full component capture checks were not run in this increment. current_f00_staging_readback_verification is the later source-specific authoring evidence and does not accumulate historical passes. The full capture-binding suite was run with its Windows-only syntax test skipped. current_checkpoint_verifier_verification records a separate exact-source witness/authority test run. Do not sum overlapping results or treat offline evidence as formal qualification. current_authority_canonical_verification records a separate full offline G02/witness test run of this exact source. Earlier 13 authority passes and intermediate 64 integration passes overlap the final 79; do not add them. Compatibility diagnostic is separate and not a suite count. current_witness_replay_key_index_verification records the earlier exact-candidate 54 ledger tests, not a new execution in the synchronization increment. The isolated enrollment-path scaling diagnostic is separate and not a complete replay or live Cloudflare performance result. current_witness_request_snapshot_verification records the earlier exact-candidate 57 ledger cases, including 54 overlapping historical cases; no behavioral rerun in the synchronization increment. current_witness_singleton_verification records the exact candidate's prior 60 ledger regression tests, not a new execution in the synchronization increment. Overlapping prior ledger counts are not additive. current_witness_genesis_snapshot_verification records the exact candidate's prior 62 ledger regression tests, not a new execution in the synchronization increment. Overlapping prior ledger counts are not additive. current_witness_checkpoint_anchor_verification records the exact candidate's prior 64 ledger regression tests, not a new execution in the synchronization increment. Overlapping prior ledger counts are not additive. current_witness_entry_projection_verification records the exact candidate's prior 66 ledger regression tests, not a new execution in the synchronization increment. Overlapping prior ledger counts are not additive. current_witness_verifier_snapshot_verification records the exact candidate's prior 68 ledger regression tests, not a new execution in the synchronization increment. Overlapping prior ledger counts are not additive. current_authority_decision_digest_verification records the exact candidate's prior 16 authority regression tests, not a new execution in the synchronization increment. Overlapping historical authority counts are not additive. current_graph_inspection_preparation_verification is separate scoped authoring evidence; no protected admission and no change to the original pinned graph. current_authority_snapshot_preflight_verification records the scoped recovered authority/preflight candidate. The previous 16 authority results overlap the current 19 authority cases; do not add them. Witness ledger behavior was not rerun.",
   "historical_increment_totals": {
     "executed": 95,
     "passed": 95,
@@ -643,5 +653,26 @@
       "skipped": 0
     },
     "scope": "Complete two affected suites. Exact four source/test blobs verified. Node syntax and reverse patch check passed. No pinned graph readback, live hardware, Windows runtime, protected admission or formal qualification."
+  },
+  "current_authority_snapshot_preflight_verification": {
+    "source_commit": "6995a2c725ef2092f82af5aa6c5192208249a00d",
+    "base_commit": "671a661175c6c06e63af9198ee771818349fc6af",
+    "command": "node --test qualification/g02/authority.test.mjs qualification/g02/preflight.test.mjs",
+    "environment": "Node v22.16.0 Linux; transient synthetic keys and disposable test files",
+    "executed": 25,
+    "passed": 25,
+    "failed": 0,
+    "skipped": 0,
+    "cancelled": 0,
+    "todo": 0,
+    "red_before_fix": {
+      "executed": 25,
+      "passed": 22,
+      "failed": 3,
+      "skipped": 0
+    },
+    "patch_sha256": "f3702a252e728a7e9eda07eeab63b6edbfe27ef4851865292f716cbd4b00f693",
+    "test_log_sha256": "c0f9de13307cd49da10102fa170ee1ed89a4ced8479424ad9288e20f8ebf1065",
+    "scope": "Bounds use intrinsic view length; authenticated bytes cannot be substituted by caller length/valueOf/accessors. Positive and negative decision/witness CLI tests include exact wire digest, tamper, replay, continuity, size, malformed JSON and sanitized diagnostics. Exact tested blobs verified; syntax/diff checks passed. Offline authoring tests only, no protected admission or independent review; dependent ledger suite not run."
   }
 }
