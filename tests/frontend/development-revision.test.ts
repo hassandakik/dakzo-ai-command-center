@@ -1,0 +1,57 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {beginStatusMutation,currentStatusMutation,runStatusPoll} from '../../src/status-poll.ts';
+const state=()=>({pending:{current:false},stopPending:{current:false},refreshing:{current:false},revision:{current:0}});
+function deferred<T>(){let resolve!:(value:T)=>void,reject!:(error:Error)=>void;const promise=new Promise<T>((a,b)=>{resolve=a;reject=b});return {promise,resolve,reject}}
+
+test('mutation reservation is synchronous, exclusive and cannot start during stop',()=>{
+ const s=state();
+ const rev=beginStatusMutation(s);assert.equal(rev,1);assert.equal(s.pending.current,true);
+ assert.equal(beginStatusMutation(s),null);assert.equal(s.revision.current,1);
+ s.pending.current=false;s.stopPending.current=true;
+ assert.equal(beginStatusMutation(s),null);assert.equal(s.revision.current,1);
+ s.stopPending.current=false;assert.equal(beginStatusMutation(s),2);
+});
+test('stop invalidates pending success and failure handlers even after stop settles',()=>{
+ const s=state(),rev=beginStatusMutation(s)!;
+ assert.equal(currentStatusMutation(s,rev),true);
+ s.stopPending.current=true;++s.revision.current;
+ assert.equal(currentStatusMutation(s,rev),false);
+ s.stopPending.current=false;
+ assert.equal(currentStatusMutation(s,rev),false);
+ s.pending.current=false;const next=beginStatusMutation(s)!;
+ assert.equal(currentStatusMutation(s,next),true);assert.equal(currentStatusMutation(s,rev),false);
+});
+for(const rejected of [false,true]){
+ test('pre-action poll '+(rejected?'failure':'success')+' cannot overwrite newer acknowledgement',async()=>{
+  const s=state(),d=deferred<string>(),applied:string[]=[];
+  const poll=runStatusPoll(s,()=>d.promise,v=>applied.push(v),()=>applied.push('unavailable'));
+  const rev=beginStatusMutation(s)!;
+  assert.equal(currentStatusMutation(s,rev),true);applied.push('acknowledged');s.pending.current=false;
+  if(rejected)d.reject(Error('synthetic'));else d.resolve('stale');await poll;
+  assert.deepEqual(applied,['acknowledged']);assert.equal(s.refreshing.current,false);
+  await runStatusPoll(s,async()=> 'fresh',v=>applied.push(v),()=>assert.fail());assert.deepEqual(applied,['acknowledged','fresh']);
+ });
+}
+test('timer polls are suppressed during mutation and coalesced when a read is in flight',async()=>{
+ const s=state();let loads=0;beginStatusMutation(s);
+ await runStatusPoll(s,async()=>{loads++;return 1},()=>assert.fail(),()=>assert.fail());assert.equal(loads,0);
+ s.pending.current=false;const d=deferred<number>();
+ const poll=runStatusPoll(s,()=>{loads++;return d.promise},()=>{},()=>assert.fail());
+ await runStatusPoll(s,async()=>{loads++;return 1},()=>assert.fail(),()=>assert.fail());assert.equal(loads,1);
+ d.resolve(1);await poll;assert.equal(s.refreshing.current,false);
+});
+test('separate development revision does not invalidate legacy reads',async()=>{
+ const legacy=state(),development=state();development.stopPending=legacy.stopPending;
+ const d=deferred<string>(),applied:string[]=[];
+ const poll=runStatusPoll(legacy,()=>d.promise,v=>applied.push(v),()=>assert.fail());
+ beginStatusMutation(development);d.resolve('legacy status');await poll;
+ assert.deepEqual(applied,['legacy status']);assert.equal(legacy.revision.current,0);
+});
+test('stop invalidates an in-flight development poll even after stop settles',async()=>{
+ const s=state(),d=deferred<string>(),applied:string[]=[];
+ const poll=runStatusPoll(s,()=>d.promise,v=>applied.push(v),()=>applied.push('unavailable'));
+ s.stopPending.current=true;++s.revision.current;s.stopPending.current=false;
+ d.resolve('pre-stop');await poll;assert.deepEqual(applied,[]);
+ await runStatusPoll(s,async()=> 'post-stop',v=>applied.push(v),()=>assert.fail());assert.deepEqual(applied,['post-stop']);
+});

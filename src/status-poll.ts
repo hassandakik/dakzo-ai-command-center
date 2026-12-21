@@ -45,3 +45,13 @@ export async function coordinateReads(
   if(registry&&reads.registryRevision===revision)delete reads.registryRevision;
  }
 }
+
+// Reserve a UI mutation synchronously; this is not native authorization.
+export function beginStatusMutation(state:Pick<PollState,'pending'|'stopPending'|'revision'>):number|null{
+ if(state.pending.current||state.stopPending.current)return null;
+ state.pending.current=true;
+ return ++state.revision.current;
+}
+export function currentStatusMutation(state:Pick<PollState,'pending'|'stopPending'|'revision'>,revision:number):boolean{
+ return state.pending.current&&!state.stopPending.current&&state.revision.current===revision;
+}
