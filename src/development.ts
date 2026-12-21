@@ -43,6 +43,15 @@ export function selectDevelopmentModel(models:readonly InstalledDevelopmentModel
  return models[0]?.name??'';
 }
 
+// Model discovery is advisory; do not launch with a removed or duplicate
+// selection, or with escalation enabled without an explicit fallback.
+export function developmentModelRequest(models:readonly InstalledDevelopmentModel[],model:string,fallbackModel:string,allowEscalation:boolean):{model:string;fallback_models:string[];allow_model_escalation:boolean}|null{
+ if(!model||!models.some(item=>item.name===model))return null;
+ if(fallbackModel&&(fallbackModel===model||!models.some(item=>item.name===fallbackModel)))return null;
+ if(allowEscalation&&!fallbackModel)return null;
+ return {model,fallback_models:fallbackModel?[fallbackModel]:[],allow_model_escalation:allowEscalation};
+}
+
 // A state-lock error is a failed observation, not a current terminal run.
 const OBSERVABLE_DEVELOPMENT_STATES=new Set<string>([...ACTIVE,'IDLE','READY','BLOCKED','INTERRUPTED','COMPLETED','ROLLED_BACK','FAILED','CANCELLED']);
 export function requireDevelopmentStatusObservation<T>(view:T):T{

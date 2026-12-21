@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {connectionHealth} from '../../src/command-center.ts';
-import {boundedDevelopmentLogs,changeFallbackModel,developmentArtifactControls,developmentControls,developmentErrorMessage,developmentPollError,developmentRunFailureMessage,emergencyStopEnabled,fallbackAuthorizationMessage,selectDevelopmentModel} from '../../src/development.ts';
+import {developmentModelRequest,boundedDevelopmentLogs,changeFallbackModel,developmentArtifactControls,developmentControls,developmentErrorMessage,developmentPollError,developmentRunFailureMessage,emergencyStopEnabled,fallbackAuthorizationMessage,selectDevelopmentModel} from '../../src/development.ts';
 
 test('reports connecting before the first controller observation',()=>{
  const health=connectionHealth({controllerAvailable:false,lastSuccessAt:null,controllerError:false,now:10_000});
@@ -323,4 +323,25 @@ test('unknown error codes cannot resolve to inherited catalogue values',()=>{
  for(const code of ['constructor','toString','__proto__','hasOwnProperty','valueOf']){
   assert.equal(developmentErrorMessage({code}),fallback,code);
  }
+});
+
+
+test('model request rejects removed primary or fallback after inventory changes',()=>{
+ const models=[{name:'local-a',size:1,modified_at:'now'},{name:'local-b',size:1,modified_at:'now'}];
+ assert.equal(developmentModelRequest(models,'removed','local-b',true),null);
+ assert.equal(developmentModelRequest(models,'local-a','removed',true),null);
+ assert.equal(developmentModelRequest(models,'local-a','removed',false),null);
+ assert.equal(developmentModelRequest([],'local-a','',false),null);
+});
+test('model request never carries ambiguous or missing fallback authority',()=>{
+ const models=[{name:'local-a',size:1,modified_at:'now'},{name:'local-b',size:1,modified_at:'now'}];
+ assert.equal(developmentModelRequest(models,'local-a','local-a',true),null);
+ assert.equal(developmentModelRequest(models,'local-a','local-a',false),null);
+ assert.equal(developmentModelRequest(models,'local-a','',true),null);
+ assert.deepEqual(developmentModelRequest(models,'local-a','',false),{model:'local-a',fallback_models:[],allow_model_escalation:false});
+});
+test('a current fallback selection is not itself authorization',()=>{
+ const models=[{name:'local-a',size:1,modified_at:'now'},{name:'local-b',size:1,modified_at:'now'}];
+ assert.deepEqual(developmentModelRequest(models,'local-a','local-b',false),{model:'local-a',fallback_models:['local-b'],allow_model_escalation:false});
+ assert.deepEqual(developmentModelRequest(models,'local-a','local-b',true),{model:'local-a',fallback_models:['local-b'],allow_model_escalation:true});
 });
