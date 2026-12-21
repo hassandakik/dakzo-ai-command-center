@@ -179,3 +179,32 @@ test('decision snapshot preserves existing type and size limits before reading c
     assert.throws(() => checkDecision(bytes, context), /invalid size/);
   }
 });
+
+test('authority byte limits use actual view size even when the reported length is false', () => {
+  const bytes = Buffer.alloc(1024 * 1024 + 1, 0x20);
+  bytes[0] = 0x30; // Valid JSON zero followed by whitespace.
+  Object.defineProperty(bytes, 'length', { value: 1 });
+  assert.throws(() => parseStrict(bytes), /invalid size/);
+  assert.throws(() => checkDecision(bytes, {}), /invalid size/);
+  assert.throws(() => checkWitness(bytes, raw({}), {}), /invalid size/);
+});
+
+test('decision snapshot cannot be substituted through a caller-owned valueOf method', () => {
+  const { envelope, context } = fixture();
+  const bytes = raw(envelope);
+  const digest = hash(bytes);
+  let visited = false;
+  bytes.valueOf = () => { visited = true; return raw({}); };
+  const checked = checkDecision(bytes, context);
+  assert.equal(visited, false);
+  assert.equal(checked.envelope_sha256, digest);
+  assert.equal(checked.authorizes_execution, false);
+});
+
+test('strict parser respects the exact view without invoking caller-owned accessors', () => {
+  const bytes = Buffer.from('xx{"x":1}yy').subarray(2, 9);
+  for (const name of ['length', 'byteLength', 'byteOffset', 'buffer']) {
+    Object.defineProperty(bytes, name, { get() { throw Error('caller accessor invoked'); } });
+  }
+  assert.equal(parseStrict(bytes).x, 1);
+});

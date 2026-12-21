@@ -19,8 +19,21 @@ function fields(value, expected) {
     expected.every(k => Object.hasOwn(value, k)), 'invalid fields');
 }
 
+function snapshotBytes(bytes) {
+  requireThat(Buffer.isBuffer(bytes) && ArrayBuffer.isView(bytes), 'invalid size');
+  // Read intrinsic view metadata before allocating; caller properties are not bounds.
+  const typedArray = Object.getPrototypeOf(Uint8Array.prototype);
+  const get = name => Object.getOwnPropertyDescriptor(typedArray, name).get.call(bytes);
+  const size = get('byteLength');
+  requireThat(size <= LIMIT, 'invalid size');
+  return Buffer.from(new Uint8Array(get('buffer'), get('byteOffset'), size));
+}
+
 export function parseStrict(bytes) {
-  requireThat(Buffer.isBuffer(bytes) && bytes.length <= LIMIT, 'invalid size');
+  return parseSnapshot(snapshotBytes(bytes));
+}
+
+function parseSnapshot(bytes) {
   const s = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
   let p = 0, count = 0;
   const ws = () => { while (/[ \t\r\n]/.test(s[p] ?? 'x')) p++; };
@@ -148,9 +161,8 @@ const result = extra => ({ ...extra, authorizes_execution: false, trust: 'CALLER
 export function checkDecision(bytes, context) {
   // Bound the copy first, then parse and identify the same private snapshot.
   // Caller-owned buffers can change while the supplied context is inspected.
-  requireThat(Buffer.isBuffer(bytes) && bytes.length <= LIMIT, 'invalid size');
-  const snapshot = Buffer.from(bytes);
-  const e = parseStrict(snapshot); fields(e, DECISION_FIELDS);
+  const snapshot = snapshotBytes(bytes);
+  const e = parseSnapshot(snapshot); fields(e, DECISION_FIELDS);
   requireThat(e.schema === 6 && e.signature_algorithm === 'Ed25519', 'unsupported envelope profile');
   HASH_FIELDS.forEach(k => requireThat(sha(e[k]), 'invalid digest'));
   ['deployment_id','decision_id','subject','scope_slot','issuer_id','issuer_role','author_id','nonce'].forEach(k => requireThat(id(e[k]), 'invalid identifier'));
