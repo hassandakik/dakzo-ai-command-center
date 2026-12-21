@@ -35,6 +35,31 @@ test('does not treat a backwards wall clock adjustment as stale',()=>{
  assert.equal(health.ageMs,0);
 });
 
+test('invalid timestamps and staleness limits never enable controller controls',()=>{
+ const good={controllerAvailable:true,lastSuccessAt:8_500,controllerError:false,now:10_000};
+ for(const overrides of [{now:NaN},{now:Infinity},{lastSuccessAt:NaN},{lastSuccessAt:Infinity},{lastSuccessAt:-Infinity},{staleAfterMs:NaN},{staleAfterMs:Infinity},{staleAfterMs:-1},{now:Number.MAX_VALUE,lastSuccessAt:-Number.MAX_VALUE}]){
+  const health=connectionHealth({...good,...overrides});
+  assert.equal(health.current,false,JSON.stringify(overrides));
+  assert.equal(health.state,'unavailable');
+  assert.equal(health.ageMs,null);
+ }
+});
+
+test('error observations never expose nonfinite age',()=>{
+ const health=connectionHealth({controllerAvailable:false,lastSuccessAt:NaN,controllerError:true,now:10_000});
+ assert.equal(health.state,'unavailable');
+ assert.equal(health.current,false);
+ assert.equal(health.ageMs,null);
+});
+
+test('valid observations retain zero-age clock rollback and exact staleness boundary',()=>{
+ const input={controllerAvailable:true,lastSuccessAt:10_000,controllerError:false,now:13_000};
+ assert.equal(connectionHealth(input).current,true);
+ assert.equal(connectionHealth({...input,now:13_001}).state,'stale');
+ assert.equal(connectionHealth({...input,now:9_999}).ageMs,0);
+ assert.equal(connectionHealth({...input,controllerError:true}).ageMs,3000);
+});
+
 test('development start requires a prepared authorization and meaningful objective',()=>{
  assert.deepEqual(developmentControls('READY',false,'Implement the feature'),{canStart:false,canCancel:false,canRecover:false,canPause:false,canResume:false});
  assert.deepEqual(developmentControls('READY',true,'   '),{canStart:false,canCancel:false,canRecover:false,canPause:false,canResume:false});
