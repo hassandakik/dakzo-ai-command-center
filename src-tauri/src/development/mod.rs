@@ -335,6 +335,30 @@ impl CommitGate {
     }
 }
 
+struct MarkerWatch(Option<std::sync::mpsc::Sender<()>>,Option<std::thread::JoinHandle<()>>);
+impl MarkerWatch {
+    fn start(base:PathBuf,gate:Arc<CommitGate>,cancel:Arc<AtomicBool>)->Result<Self,DevelopmentError>{
+        let (end,rx)=std::sync::mpsc::channel();
+        let worker=std::thread::Builder::new().name("dakzo-stop-watch".into()).spawn(move||{
+            loop {
+                if gate.stopped() || stop_marker_present(&base) {
+                    gate.stop();
+                    cancel.store(true,Ordering::Release);
+                    break;
+                }
+                if !matches!(rx.recv_timeout(Duration::from_millis(75)),Err(std::sync::mpsc::RecvTimeoutError::Timeout)){break}
+            }
+        }).map_err(|_|DevelopmentError::new("STOP_WATCH_UNAVAILABLE"))?;
+        Ok(Self(Some(end),Some(worker)))
+    }
+}
+impl Drop for MarkerWatch {
+    fn drop(&mut self){
+        drop(self.0.take());
+        if let Some(worker)=self.1.take(){let _=worker.join();}
+    }
+}
+
 pub(crate) struct DevelopmentController {
     gate: Arc<CommitGate>,
     // No workflow, filesystem or controller IPC runs while this slot is held.
@@ -363,7 +387,7 @@ impl DevelopmentController {
     }
     fn check_stop(&self) -> Result<(), DevelopmentError> {
         if self.gate.stopped() || stop_marker_present(&self.base_dir) {
-            self.gate.stop();
+            self.emergency_signal();
             return Err(DevelopmentError::new("EMERGENCY_STOP_LATCHED"));
         }
         Ok(())
@@ -788,6 +812,8 @@ impl DevelopmentController {
         }
         self.check_stop()?;
         self.register_stop(&cancel)?;
+        let watch=MarkerWatch::start(self.base_dir.clone(),self.gate.clone(),cancel.clone())?;
+        self.check_stop()?;
         let run_root = self.base_dir.join(&run_id);
         if interrupted_continuation {
             let active: ActiveRun = fs::read(run_root.join("active-run.json"))
@@ -868,6 +894,7 @@ impl DevelopmentController {
         let gate=self.gate.clone();
         let thread_run_id = run_id.clone();
         let spawn=std::thread::Builder::new().name("dakzo-development-worker".into()).spawn(move||{
+            let _watch=watch;
             let update_shared=shared.clone();let update_run=thread_run_id.clone();let provider_cancel=cancel.clone();let update_pause=pause.clone();let update_paused=paused.clone();let terminal_cancel=cancel.clone();let update_cancel=terminal_cancel.clone();
             let failed_inference=Arc::new(FailedInferenceSink::new(Vec::new()));let provider_failed_inference=failed_inference.clone();let mut terminal=run_workflow(&source,&runs,&objective,&model,test,&source_manifest_sha256,thread_run_id.clone(),recovery_of,continuation,project_budget,cancel,pause,paused,
                 move|kind,prompt|provider_fn(kind,prompt,&provider_cancel,&provider_failed_inference),move|run_root,work,test,probe,cancel,timeout,sequence|verifier(run_root,work,test,probe,cancel,timeout,sequence),move|view|{
@@ -5752,6 +5779,44 @@ where
 
 #[cfg(test)]
 mod tests {
+    fn probe_start(t:&Temp)->(DevelopmentController,PathBuf,Arc<AtomicBool>,std::sync::mpsc::Receiver<()>,Arc<AtomicBool>){
+        let source=t.path().join("source");node_fixture(&source,42);
+        let runs=t.path().join("runs");
+        let c=DevelopmentController::new(runs.clone());
+        let p=c.prepare(source.to_string_lossy().into_owned()).unwrap();
+        let request=StartRequest{api_version:1,authorization_token:p.authorization_token,objective:"Make answer return 42".into(),model:"synthetic:3b".into(),fallback_models:Vec::new(),allow_model_escalation:false,project_budget_seconds:None,recovery_run_id:None};
+        let (tx,rx)=std::sync::mpsc::sync_channel(1);let release=Arc::new(AtomicBool::new(false));let r=release.clone();let saw=Arc::new(AtomicBool::new(false));let s2=saw.clone();let calls=AtomicUsize::new(0);
+        c.start_with(request,Arc::new(move|_,_,cancel|{let call=calls.fetch_add(1,Ordering::SeqCst);
+            if call==1{let _=tx.send(());while !r.load(Ordering::Acquire){if cancel.load(Ordering::Acquire){s2.store(true,Ordering::Release);return Err("CANCELLED")}std::thread::sleep(Duration::from_millis(5));}}
+            Ok(match call{0=>r#"{"summary":"fix","tasks":[{"id":"app","title":"fix","files":["app.js"],"dependencies":[] }]}"#.into(),
+              1=>r#"{"summary":"fixed","changes":[{"path":"app.js","content":"export function answer(){return 42}\n"}]}"#.into(),_=>panic!("extra")})})).unwrap();
+        (c,runs,release,rx,saw)
+    }
+
+    #[test]
+    fn outside_marker_cancels_without_status_lock() {
+        for poll in [false,true] {
+            for _ in 0..20 {
+                let t=Temp::new();
+                let (c,runs,release,rx,saw)=probe_start(&t);
+                rx.recv_timeout(Duration::from_secs(10)).unwrap();
+                let start=Instant::now();
+                fs::write(runs.join("emergency-stop.latch"),b"").unwrap();
+                while !saw.load(Ordering::Acquire) && start.elapsed()<Duration::from_millis(500) {
+                    if poll {let _=c.status();}
+                    std::thread::sleep(Duration::from_millis(2));
+                }
+                release.store(true,Ordering::Release);
+                assert!(saw.load(Ordering::Acquire)&&start.elapsed()<Duration::from_millis(500));
+                while c.state.lock().unwrap().active_run.is_some() {
+                    assert!(start.elapsed()<Duration::from_secs(20));
+                    std::thread::sleep(Duration::from_millis(10));
+                }
+                assert_eq!(c.state.lock().unwrap().view.status,"CANCELLED");
+            }
+        }
+    }
+
     #[test]
     fn probe_stop_during_export(){
         let t=Temp::new();let runs=t.path().join("runs");let run_id=Uuid::new_v4().to_string();let run_root=runs.join(&run_id);let work=run_root.join("workspace");
