@@ -303,7 +303,7 @@ function App(){
  const [controllerStartup,setControllerStartup]=useState<ControllerStartup|null>(null);
  const [development,setDevelopment]=useState<DevelopmentView>({status:'IDLE',phase:'Awaiting project authorization',progress:0,project_path:null,run_id:null,recovery_of:null,workspace_path:null,objective:null,model:null,plan:null,changed_files:[],test_attempts:0,logs:[],report:null,error:null,baseline_checkpoint:null,candidate_checkpoint:null,rollback_available:false,diff:null,evidence:null,repository:null,context:null,current_task:null,task_index:0,task_total:0,current_role:null,task_queue:[],batch_index:0,batch_total:0,inference:[],blockers:[],budget:null,selected_model:null,completed_task_count:0,approved:false,approval_sha256:null,export_path:null});
  const developmentPending=useRef(false),developmentRefreshing=useRef(false),developmentRevision=useRef(0);
- const devObservation=useRef<number|null>(null),[devObservedAt,setDevObservedAt]=useState<number|null>(null);
+ const devObservation=useRef<ControllerObservation<DevelopmentView>|null>(null),[devObservedAt,setDevObservedAt]=useState<number|null>(null);
  const devCurrent=developmentStatusObservationCurrent(devObservedAt,now);
  const [devPreparation,setDevPreparation]=useState<DevelopmentPreparation|null>(null),[devPath,setDevPath]=useState(''),[devObjective,setDevObjective]=useState(''),[devModel,setDevModel]=useState(''),[devModels,setDevModels]=useState<InstalledDevelopmentModel[]>([]),[devModelsError,setDevModelsError]=useState(''),[devAuthorized,setDevAuthorized]=useState(false),[devBusy,setDevBusy]=useState(false),[devError,setDevError]=useState('');
  const [devFallbackModel,setDevFallbackModel]=useState(''),[devAllowEscalation,setDevAllowEscalation]=useState(false);
@@ -353,10 +353,11 @@ function App(){
    },
   ]);
  }
- function recordDevelopmentObservation(at:number|null){devObservation.current=at;setDevObservedAt(at);}
+ function recordDevelopmentObservation(observation:ControllerObservation<DevelopmentView>|null){devObservation.current=observation;setDevObservedAt(observation?.observedAt??null);}
+ function developmentActionCurrent(){return controllerActionCurrent(devObservation.current,development,devObservedAt,Date.now())}
  async function refreshDevelopment(){
   await runStatusPoll({pending:developmentPending,stopPending,refreshing:developmentRefreshing,revision:developmentRevision},async()=>requireDevelopmentStatusObservation(await invoke<DevelopmentView>('development_status')),(v,observedAt)=>{
-   recordDevelopmentObservation(observedAt);setNow(Date.now());setDevelopment(v);setDevError(current=>developmentPollError(current,true))
+   recordDevelopmentObservation({value:v,observedAt});setNow(Date.now());setDevelopment(v);setDevError(current=>developmentPollError(current,true))
   },()=>{recordDevelopmentObservation(null);setDevAuthorized(false);setDevPreparation(null);setDevError(current=>developmentPollError(current,false))});
  }
  async function refreshDevelopmentModels(){
@@ -380,7 +381,7 @@ function App(){
   return()=>{window.clearInterval(pollTimer);window.clearInterval(clockTimer)};
  },[]);
  function beginDevelopmentAction(allowUnavailable=false){
-  if(!allowUnavailable&&!developmentStatusObservationCurrent(devObservation.current,Date.now()))return null;
+  if(!allowUnavailable&&!developmentActionCurrent())return null;
   const rev=beginStatusMutation({pending:developmentPending,stopPending,revision:developmentRevision});
   if(rev!==null){recordDevelopmentObservation(null);setDevBusy(true);setDevError('')}
   return rev;
@@ -499,7 +500,7 @@ function App(){
  async function stop(){
   if(stopPending.current)return;
   const actionPending=developmentPending.current;
-  const developmentWasCurrent=developmentStatusObservationCurrent(devObservation.current,Date.now());
+  const developmentWasCurrent=developmentActionCurrent();
   recordDevelopmentObservation(null);
   invalidateDashboardObservation();stopPending.current=true;++developmentRevision.current;setStopping(true);setConsent(false);setModelConsent(false);setLiveConsent(false);setPatchConsent(null);setStopFailed(false);setStopNotice('Stop request in progress…');++revision.current;
   setDash(old=>old?{...old,can_start:false}:old);setModel(old=>old?{...old,can_start:false}:old);setLive(old=>old?{...old,can_start:false}:old);setPatch(old=>old?{...old,can_apply:false,can_validate:false,can_rollback:false}:old);

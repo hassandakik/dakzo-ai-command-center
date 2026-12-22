@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {controllerActionCurrent,type ControllerObservation} from '../../src/command-center.ts';
 import {beginStatusMutation,currentStatusMutation,runStatusPoll} from '../../src/status-poll.ts';
 const state=()=>({pending:{current:false},stopPending:{current:false},refreshing:{current:false},revision:{current:0}});
 function deferred<T>(){let resolve!:(value:T)=>void,reject!:(error:Error)=>void;const promise=new Promise<T>((a,b)=>{resolve=a;reject=b});return {promise,resolve,reject}}
@@ -76,4 +77,16 @@ test('an overdue reply from an invalidated revision does not clear newer state',
  const s=state(),d=deferred<string>();let now=1000;const observations:string[]=[];
  const poll=runStatusPoll(s,()=>d.promise,value=>observations.push(value),()=>observations.push('unavailable'),()=>now);
  ++s.revision.current;now=9000;d.resolve('stale');await poll;assert.deepEqual(observations,[]);
+});
+
+test('a newer development poll at the same timestamp cannot authorize a stale rendered run',async()=>{
+ const s=state();const old={status:'FAILED',run_id:'old'};const replacement={status:'INTERRUPTED',run_id:'new'};
+ let observation:ControllerObservation<typeof old>|null=null;
+ await runStatusPoll(s,async()=>old,(value,observedAt)=>{observation={value,observedAt}},()=>assert.fail(),()=>1000);
+ assert.equal(controllerActionCurrent(observation,old,1000,1001),true);
+ await runStatusPoll(s,async()=>replacement,(value,observedAt)=>{observation={value,observedAt}},()=>assert.fail(),()=>1000);
+ assert.equal(controllerActionCurrent(observation,old,1000,1001),false);
+ assert.equal(controllerActionCurrent(observation,replacement,1000,1001),true);
+ observation=null;
+ assert.equal(controllerActionCurrent(observation,replacement,1000,1001),false);
 });
