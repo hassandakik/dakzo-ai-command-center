@@ -381,6 +381,11 @@ fn restrict_view(mut reply:Reply,gate:&SecGate,db:&Connection)->Reply{
 }
 fn dispatch_guarded(path:&Path,db:&mut Connection,request:Request,gate:&mut SecGate,session_id:&str,lab:&mut Option<dashboard::Dashboard>,model:&mut Option<model_lab::Lab>,repository:&Option<repository_review::View>,live:&mut Option<repository_live::Lab>,real_source:&Option<real_source_review::View>,patch:&mut Option<patch_dashboard::Lab>)->Reply{
     if matches!(&request,Request::Stop{}){gate.revoke();return dispatch(path,db,request,lab,model,repository,live,real_source,patch)}
+    if (effect_call(&request).is_some() || matches!(&request,Request::Submit{..}))
+        && path.parent().map(|dir|crate::development::stop_marker_present(&dir.join("development-runs"))).unwrap_or(true) {
+        gate.revoke();
+        return Reply::Rejected{}
+    }
     let Some(call)=effect_call(&request) else{let reply=dispatch(path,db,request,lab,model,repository,live,real_source,patch);return restrict_view(reply,gate,db)};
     // Recheck the live supervisor fence and the specific stage immediately
     // before reserving. A missing/inconsistent lab cannot consume a grant.
@@ -402,7 +407,13 @@ fn serve_live(path:&Path,db:&mut Connection,mut session:Session,output:&mut impl
     let scope=initial_scope(db,lab,model,repository,live,real_source,patch);
     let mut gate=SecGate::new(&session.id,scope,path.parent(),Instant::now());
     write_frame(output,&session.frame(0,Reply::Ready{}))?;
+    let stop_dir=path.parent().ok_or_else(invalid)?.join("development-runs");
+    let mut marker_handled=false;
     loop{
+        if !marker_handled && crate::development::stop_marker_present(&stop_dir) {
+            gate.revoke();
+            marker_handled=matches!(dispatch(path,db,Request::Stop{},lab,model,repository,live,real_source,patch),Reply::Supervisor{..});
+        }
         // Give an incoming stop request priority over periodic reconciliation.
         let frame=match rx.recv_timeout(Duration::from_millis(50)){
             Ok(Ok(frame))=>frame,
@@ -727,6 +738,24 @@ mod tests{
         assert!(matches!(read_frame::<Frame<Reply>>(&mut input).unwrap().payload,Reply::Supervisor{..}));
         assert!(matches!(read_frame::<Frame<Reply>>(&mut input).unwrap().payload,Reply::Tasks{tasks} if tasks.is_empty()));assert!(input.is_empty());
         let status=supervisor::status(&db).unwrap();assert!(status.stop_latched&&!status.dispatch_allowed);assert_eq!(status.stop_generation,1);
+    }
+    #[test]
+    fn independent_stop_marker_denies_broker_submission() {
+        let root=std::env::temp_dir().join(format!("dakzo-stop-{}",uuid::Uuid::new_v4()));
+        let dir=root.join("development-runs");
+        std::fs::create_dir_all(&dir).unwrap();
+        let marker=dir.join("emergency-stop.latch");
+        std::fs::File::create_new(&marker).unwrap();
+        let mut db=Connection::open_in_memory().unwrap();
+        init(&mut db).unwrap();
+        let session=Session::new();
+        let mut gate=SecGate::new(&session.id,None,None,Instant::now());
+        let reply=dispatch_guarded(&root.join("synthetic-preview.sqlite"),&mut db,Request::Submit{key:uuid::Uuid::new_v4().to_string()},&mut gate,&session.id,&mut None,&mut None,&None,&mut None,&None,&mut None);
+        assert!(matches!(reply,Reply::Rejected{}));
+        assert!(list(&db).unwrap().is_empty());
+        std::fs::remove_file(marker).unwrap();
+        std::fs::remove_dir(dir).unwrap();
+        std::fs::remove_dir(root).unwrap();
     }
     #[test]fn phase11a_stop_not_dependent_on_audit_or_grant(){
         let mut db=Connection::open_in_memory().unwrap();init(&mut db).unwrap();let session=Session::new();

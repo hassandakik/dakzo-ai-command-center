@@ -511,7 +511,7 @@ function App(){
   try{
    const developmentActive=stopFailed||emergencyStopEnabled(false,development.status,actionPending||devPreparation!==null,developmentWasCurrent);
    const result=await requestEmergencyStops(
-    controllerStartup?.available===false?undefined:async()=>{
+    async()=>{
      const stopped=await invoke<Supervisor>('supervisor_stop');
      if(!controllerStopConfirmed(stopped))throw Error('Stop state unconfirmed');
     },

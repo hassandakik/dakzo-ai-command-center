@@ -291,7 +291,17 @@ pub(crate) struct StartRequest {
     pub recovery_run_id: Option<String>,
 }
 
+pub(crate) fn stop_marker_present(base: &Path) -> bool {
+    match fs::symlink_metadata(base.join("emergency-stop.latch")) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => false,
+        _ => true,
+    }
+}
+
 pub(crate) struct DevelopmentController {
+    halted: AtomicBool,
+    // No workflow, filesystem or controller IPC runs while this slot is held.
+    stop_slot: Mutex<Option<std::sync::Weak<AtomicBool>>>,
     base_dir: PathBuf,
     state: Arc<Mutex<State>>,
 }
@@ -299,6 +309,8 @@ impl DevelopmentController {
     pub(crate) fn new(base_dir: PathBuf) -> Self {
         let view = reconcile_persisted(&base_dir).unwrap_or_default();
         Self {
+            halted: AtomicBool::new(base_dir.as_os_str().is_empty() || stop_marker_present(&base_dir)),
+            stop_slot: Mutex::new(None),
             base_dir,
             state: Arc::new(Mutex::new(State {
                 authorization: None,
@@ -312,6 +324,35 @@ impl DevelopmentController {
             })),
         }
     }
+    fn check_stop(&self) -> Result<(), DevelopmentError> {
+        if self.halted.load(Ordering::Acquire) {
+            return Err(DevelopmentError::new("EMERGENCY_STOP_LATCHED"));
+        }
+        Ok(())
+    }
+    fn register_stop(&self, cancel: &Arc<AtomicBool>) -> Result<(), DevelopmentError> {
+        let mut slot = self.stop_slot.lock().unwrap_or_else(|e| e.into_inner());
+        self.check_stop()?;
+        *slot = Some(Arc::downgrade(cancel));
+        Ok(())
+    }
+    pub(crate) fn emergency_signal(&self) {
+        self.halted.store(true, Ordering::Release);
+        let slot = self.stop_slot.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(cancel) = slot.as_ref().and_then(std::sync::Weak::upgrade) {
+            cancel.store(true, Ordering::Release);
+        }
+    }
+    pub(crate) fn persist_stop(&self) -> std::io::Result<()> {
+        if self.base_dir.as_os_str().is_empty() { return Err(std::io::ErrorKind::InvalidInput.into()); }
+        fs::create_dir_all(&self.base_dir)?;
+        let path = self.base_dir.join("emergency-stop.latch");
+        match fs::OpenOptions::new().create_new(true).write(true).open(&path) {
+            Ok(file) => file.sync_all(),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && fs::symlink_metadata(&path)?.is_file() => Ok(()),
+            Err(e) => Err(e),
+        }
+    }
     pub(crate) fn prepare(&self, project_path: String) -> Result<Preparation, DevelopmentError> {
         self.prepare_with_inspection(project_path, workspace::inspect_project)
     }
@@ -321,6 +362,7 @@ impl DevelopmentController {
         project_path: String,
         inspect: impl FnOnce(&Path) -> Result<workspace::Inspection, workspace::WorkspaceError>,
     ) -> Result<Preparation, DevelopmentError> {
+        self.check_stop()?;
         if project_path.len() > 1024 || project_path.trim() != project_path {
             return Err(DevelopmentError::new("PROJECT_PATH_REJECTED"));
         }
@@ -376,6 +418,7 @@ impl DevelopmentController {
             return Err(DevelopmentError::new("PREPARATION_INVALIDATED"));
         }
         state.pending_preparation = None;
+        self.check_stop()?;
         state.authorization = Some(Authorization {
             token,
             canonical_path: inspection.canonical_path.clone(),
@@ -498,6 +541,7 @@ impl DevelopmentController {
         verifier: VerifierFn,
         clock: impl Fn() -> u64,
     ) -> Result<DevelopmentView, DevelopmentError> {
+        self.check_stop()?;
         if request.api_version != 1
             || request.objective.trim().len() < 3
             || request.objective.len() > 2_000
@@ -680,6 +724,7 @@ impl DevelopmentController {
             state.authorization = None;
             return Err(DevelopmentError::new("AUTHORIZATION_REJECTED"));
         }
+        self.register_stop(&cancel)?;
         let run_root = self.base_dir.join(&run_id);
         if interrupted_continuation {
             let active: ActiveRun = fs::read(run_root.join("active-run.json"))
@@ -738,6 +783,7 @@ impl DevelopmentController {
                 })
                 .map_err(|_| DevelopmentError::new("STATE_PERSIST_FAILED"))?;
         }
+        self.check_stop()?;
         // Consume once while holding the same lock that reserves the active run.
         // A failed spawn or cancelled run requires a fresh preparation.
         state.authorization = None;
@@ -796,6 +842,7 @@ impl DevelopmentController {
         Ok(starting)
     }
     pub(crate) fn start(&self, request: StartRequest) -> Result<DevelopmentView, DevelopmentError> {
+        self.check_stop()?;
         self.require_qualified_profile()?;
         let project_budget = Duration::from_secs(
             request
@@ -854,6 +901,7 @@ impl DevelopmentController {
         &self,
         request: StartRequest,
     ) -> Result<DevelopmentView, DevelopmentError> {
+        self.check_stop()?;
         self.require_qualified_profile()?;
         let project_budget = Duration::from_secs(
             request
@@ -1084,6 +1132,7 @@ impl DevelopmentController {
         Ok(state.view.clone())
     }
     pub(crate) fn resume(&self) -> Result<DevelopmentView, DevelopmentError> {
+        self.check_stop()?;
         let mut state = self
             .state
             .lock()
@@ -1115,6 +1164,7 @@ impl DevelopmentController {
         Ok(state.view.clone())
     }
     pub(crate) fn create_demo(&self) -> Result<String, DevelopmentError> {
+        self.check_stop()?;
         let parent = self
             .base_dir
             .parent()
@@ -1138,6 +1188,7 @@ impl DevelopmentController {
         Ok(root.to_string_lossy().into_owned())
     }
     pub(crate) fn rollback(&self, run_id: String) -> Result<DevelopmentView, DevelopmentError> {
+        self.check_stop()?;
         let mut state = self
             .state
             .lock()
@@ -1176,6 +1227,7 @@ impl DevelopmentController {
         Ok(state.view.clone())
     }
     pub(crate) fn approve(&self, run_id: &str) -> Result<DevelopmentView, DevelopmentError> {
+        self.check_stop()?;
         let mut state = self
             .state
             .lock()
@@ -1247,6 +1299,7 @@ impl DevelopmentController {
         run_id: &str,
         destination: String,
     ) -> Result<DevelopmentView, DevelopmentError> {
+        self.check_stop()?;
         let mut state = self
             .state
             .lock()
@@ -7691,6 +7744,56 @@ mod tests {
             assert!(Instant::now() < deadline);
             std::thread::sleep(Duration::from_millis(10));
         }
+    }
+
+    #[test]
+    fn independent_stop_reaches_process_under_state_contention() {
+        let t = Temp::new();
+        let source = t.path().join("source");
+        node_fixture(&source, 41);
+        fs::write(source.join("slow.test.js"),"import test from 'node:test';test('slow',async()=>{await new Promise(resolve=>setTimeout(resolve,60000))});\n").unwrap();
+        let spec = workspace::inspect_project(&source).unwrap().test;
+        let cancel = Arc::new(AtomicBool::new(false));
+        let controller = DevelopmentController::new(t.path().join("runs"));
+        controller.register_stop(&cancel).unwrap();
+        let worker_cancel = cancel.clone();
+        let worker_source = source.clone();
+        let (started_tx, started_rx) = std::sync::mpsc::sync_channel(0);
+        let started = Instant::now();
+        let worker = std::thread::spawn(move || {
+            workspace::run_test_observed(
+                &worker_source,
+                &spec,
+                &worker_cancel,
+                Instant::now() + Duration::from_secs(10),
+                Some(started_tx),
+            )
+            .unwrap()
+        });
+        started_rx
+            .recv_timeout(Duration::from_secs(2))
+            .expect("test process did not reach the deterministic spawn barrier");
+        let guard = controller.state.lock().unwrap();
+        controller.emergency_signal();
+        assert!(cancel.load(Ordering::Acquire));
+        drop(guard);
+        let result = worker.join().unwrap();
+        assert!(result.cancelled);
+        assert!(!result.passed);
+        assert!(started.elapsed() < Duration::from_secs(5));
+    }
+
+    #[test]
+    fn independent_stop_survives_reopen_and_denies_fresh_launch() {
+        let t = Temp::new();
+        let root = t.path().join("runs");
+        let c = DevelopmentController::new(root.clone());
+        c.emergency_signal();
+        c.persist_stop().unwrap();
+        c.persist_stop().unwrap();
+        let reopened = DevelopmentController::new(root);
+        assert_eq!(reopened.prepare("unused".into()).unwrap_err().code, "EMERGENCY_STOP_LATCHED");
+        assert!(reopened.register_stop(&Arc::new(AtomicBool::new(false))).is_err());
     }
 
     #[test]

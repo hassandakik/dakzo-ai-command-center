@@ -258,12 +258,20 @@ fn supervisor_status(state: tauri::State<'_, Controller>) -> Result<supervisor::
     }
 }
 #[tauri::command]
-fn supervisor_stop(
+async fn supervisor_stop(
     state: tauri::State<'_, Controller>,
     development: tauri::State<'_, development::DevelopmentController>,
 ) -> Result<supervisor::Status, Error> {
-    let _ = development.cancel();
-    match state.call(Request::Stop {})? {
+    stop_native(&state, &development)
+}
+fn stop_native(state: &Controller, development: &development::DevelopmentController) -> Result<supervisor::Status, Error> {
+    development.emergency_signal();
+    let persisted = development.persist_stop();
+    let mut client = state.client.try_lock().map_err(|_| controller_error())?;
+    let reply = client.as_mut().ok_or_else(controller_error)?
+        .call(Request::Stop {}).map_err(|_| controller_error())?;
+    persisted.map_err(|_| controller_error())?;
+    match reply {
         Reply::Supervisor { status } => Ok(status),
         _ => Err(error()),
     }
@@ -463,10 +471,10 @@ fn development_recover(
     state.recover(request)
 }
 #[tauri::command]
-fn development_cancel(
+async fn development_cancel(
     state: tauri::State<'_, development::DevelopmentController>,
-) -> development::DevelopmentView {
-    state.cancel()
+) -> Result<development::DevelopmentView, Error> {
+    Ok(state.cancel())
 }
 #[tauri::command]
 fn development_pause(
@@ -647,6 +655,18 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn independent_stop_persists_even_when_client_is_busy() {
+        let dir = std::env::temp_dir().join(format!("dakzo-stop-{}", Uuid::new_v4()));
+        let dev = development::DevelopmentController::new(dir.clone());
+        let state = Controller { client: Mutex::new(None), startup: StartupStatus::ready() };
+        let guard = state.client.lock().unwrap();
+        assert!(stop_native(&state, &dev).is_err());
+        assert!(development::stop_marker_present(&dir));
+        drop(guard);
+        std::fs::remove_file(dir.join("emergency-stop.latch")).unwrap();
+        std::fs::remove_dir(dir).unwrap();
+    }
     #[test]
     fn installed_application_versions_are_aligned() {
         let tauri: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
