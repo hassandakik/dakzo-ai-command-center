@@ -36,10 +36,13 @@ export async function runStatusPoll<T>(state:PollState,load:()=>Promise<T>,apply
 }
 
 // A full refresh waits for the current controller read. Timer ticks never queue.
-// A newer revision supersedes a queued refresh without cancelling native IPC.
+// Retain only the latest queued registry revision, settling superseded callers
+// immediately. In-flight native IPC is never cancelled or overlapped.
+type QueuedRead = {revision:number;run:()=>Promise<void>;resolve:()=>void;reject:(error:unknown)=>void};
 export type ControllerReads = {
  active?: Promise<void>;
  registryRevision?: number;
+ queued?: QueuedRead;
 };
 
 export async function coordinateReads(
@@ -50,21 +53,31 @@ export async function coordinateReads(
 ):Promise<void>{
  const revision=state.revision.current;
  const current=()=>revision===state.revision.current&&!state.pending.current&&!state.stopPending.current;
- if(!current()||(!registry&&reads.active)||(registry&&reads.registryRevision===revision))return;
- const previous=reads.active;
- if(registry)reads.registryRevision=revision;
- const active=(async()=>{
-  // The original caller handles errors. A failed earlier read cannot poison this one.
-  await previous?.catch(()=>{});
-  for(const step of steps){
-   if(!current())return;
-   await step(current);
-  }
- })();
- reads.active=active;
- try{await active}finally{
-  if(reads.active===active)delete reads.active;
-  if(registry&&reads.registryRevision===revision)delete reads.registryRevision;
+ if(!current())return;
+ if(reads.active){
+  if(!registry||reads.registryRevision===revision||reads.queued?.revision===revision)return;
+  return new Promise<void>((resolve,reject)=>{
+   reads.queued?.resolve();
+   reads.queued={revision,run:execute,resolve,reject};
+  });
+ }
+ return execute();
+ function execute():Promise<void>{
+  if(registry)reads.registryRevision=revision;
+  const active=Promise.resolve().then(async()=>{
+   for(const step of steps){
+    if(!current())return;
+    await step(current);
+   }
+  });
+  reads.active=active;
+  return active.finally(()=>{
+   delete reads.active;
+   delete reads.registryRevision;
+   const next=reads.queued;
+   delete reads.queued;
+   if(next)void next.run().then(next.resolve,next.reject);
+  });
  }
 }
 
