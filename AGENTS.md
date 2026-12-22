@@ -17,8 +17,8 @@ explicitly revoked. Do not ask the owner to repeat it.
 - No spending, primary-account changes, unrestricted administration, automatic
   deployment, force-push, branch deletion, history rewrite or main/release changes.
 - Preserve `remote.origin.pushurl=DISABLED`. Authorized backup destination only:
-  `https://github.com/Hassan-Merhi/dakzo-ai-command-center.git`, ref
-  `refs/heads/development/autonomous-engine`. Check concurrent remote work, push
+  `https://github.com/hassandakik/dakzo-ai-command-center.git`, ref
+  `refs/heads/development/autonomous-engine` (repository ID `1469978291`). Check concurrent remote work, push
   normally (never force), and verify the remote commit.
 - Do not re-run completed tests without a relevant change or verification rule.
   Do not treat historical passing tests as new evidence or synthetic checks as

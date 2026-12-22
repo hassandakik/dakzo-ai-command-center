@@ -13,7 +13,7 @@ unchanged. More specific valid exact-artifact restrictions still apply.
 
 ## Project and checkpoint at issuance
 
-- Repository: `Hassan-Merhi/dakzo-ai-command-center`.
+- Repository: `hassandakik/dakzo-ai-command-center` (ID `1469978291`).
 - Workspace: `C:\Users\firas.HASSAN\DAKZO-AUTONOMOUS`.
 - Authorized branch: `development/autonomous-engine`.
 - Synchronized source checkpoint: `7f2e9b89e24d0a92d147c33aee1c3b6e4b35d258`.
@@ -22,6 +22,23 @@ unchanged. More specific valid exact-artifact restrictions still apply.
 - G02: 0/61 satisfied; existing inventory is 0 satisfied, 0 pending-actionable,
   61 blocked. Broader graph obligations are unchanged.
 - Additional spending budget: **$0**.
+
+## Clarified owner decisions — 2026-12-22
+
+The owner confirmed the canonical repository above and the existing development
+branch as the backup destination. Controller loss or inability to verify the
+journal must deny AI development. The owner is unsure whether their normal
+installation has a historical emergency stop: preserve all existing journal and
+marker data; do not install the interim candidate on that installation or unlock
+it. These are ordinary conversational decisions, not signed gate records. No
+permission to kill a live test process is inferred.
+
+Historical account instructions and their hash-bound approvals are retained for
+provenance only. Do not run the old A/B blocks in G02-AUTHORITY-NEXT-ACTIONS.md
+or SETUP-REQUESTS.md. The corrected proposal in
+[ACCOUNT-CORRECTION.md](../qualification/windows-authority/ACCOUNT-CORRECTION.md)
+also remains on hold pending required independent review, protected recording and
+renewed exact approval. No account creation is authorized by this clarification.
 
 ## Standing authorized routine operations
 
@@ -71,7 +88,7 @@ intended project changes, make normal development commits/checkpoints, maintain 
 recoverable working tree and synchronize the authorized development branch with:
 
 ```text
-git push https://github.com/Hassan-Merhi/dakzo-ai-command-center.git refs/heads/development/autonomous-engine:refs/heads/development/autonomous-engine
+git push https://github.com/hassandakik/dakzo-ai-command-center.git refs/heads/development/autonomous-engine:refs/heads/development/autonomous-engine
 ```
 
 Check repository identity, branch, worktree and concurrent remote work first.
