@@ -155,7 +155,7 @@ test('checkpoint verifier accepts a distinct witness key at the record budget', 
   assert.equal(syntheticCheckpoint(witness, checkpointBoundaryConfig(), 2)().sequence, 2);
 });
 test('record budget fails closed without deleting continuity or allowing namespace reset', async t => {
-  const f = setup(t, { max_records: 1 }); await f.enroll();
+  const f = setup(t, { max_records: 4 }); await f.enroll();
   await assert.rejects(f.submit(f.event()), /record budget/);
   assert.throws(() => new Ledger(f.storage, { ...f.config, epoch: 2 }, witness.privateKey), /configuration/);
   assert.equal(f.ledger.records(0, 10).length, 1);
@@ -874,3 +874,75 @@ for (const table of ['state', 'registry', 'consumptions']) {
     assert.equal((await f.ledger.append(request, () => now)).body.sequence, 2);
   });
 }
+
+// L-02: only authenticated safety records may use the finite reserve. The
+// existing fixture remains an offline ledger, not a stop state machine.
+const reserveEvent = (f, event_kind, patch = {}) => f.make('EVENT', {
+  event_kind, intent_sha256:h, evidence_sha256:h, approval_id:null
+}, [['writer',writer]], patch);
+const reserveRevoke = (f, patch = {}) => f.make('REVOKE', {id:'writer', key_epoch:1},
+  [['owner',owner],['reviewer',reviewer]], patch);
+
+test('ordinary count exhaustion retains STOP, UNKNOWN and REVOKE capacity across reopen', async t => {
+  const f = setup(t, {max_records:5}); await f.enroll(); await f.submit(f.event());
+  const ordinary = f.event(), before = f.anchor();
+  await assert.rejects(f.submit(ordinary), /record budget/);
+  assert.equal(f.ledger.integrity().sequence, before.sequence);
+  const bad = JSON.parse(reserveEvent(f,'STOP')).body;
+  await assert.rejects(f.submit(envelope(bad,[['writer',reviewer]])), /signature/);
+  await assert.rejects(f.submit(envelope({...bad,payload:{...bad.payload,approval_id:'invalid'}},[['writer',writer]])), /approval binding/);
+  const stop = reserveEvent(f,'STOP'); const stopped = await f.submit(stop);
+  assert.equal(stopped.body.authorizes_execution,false);
+  assert.deepEqual(await f.ledger.append(stop,()=>now),stopped);
+  const reopened = new Ledger(f.storage,f.config,witness.privateKey);
+  await assert.rejects(reopened.append(reserveEvent(f,'STOP'),()=>now), /safety reserve/);
+  await f.submit(reserveEvent(f,'UNKNOWN'));
+  const revoke = reserveRevoke(f); const revoked = await f.submit(revoke);
+  assert.equal(revoked.body.sequence,5);
+  assert.deepEqual(await reopened.append(revoke,()=>now),revoked);
+  await assert.rejects(f.submit(f.make('ENROLL',{id:'reader',public_key:pem(generateKeyPairSync('ed25519')),role:'reader',key_epoch:1,expires_ms:now+3600000,eligibility_sha256:h})),/record budget/);
+  const proof = await reopened.checkpoint('reserved-tip',f.anchor());
+  assert.equal(verifyCheckpoint(proof,'reserved-tip',f.anchor(),f.config,pem(witness)).sequence,5);
+  assert.equal(reopened.records(0,10).length,5);
+});
+
+test('small configured record caps cannot be expanded to make room for ordinary records', async t => {
+  for (const max_records of [1,2,3]) {
+    const f=setup(t,{max_records});
+    await assert.rejects(f.enroll(), /record budget/);
+    assert.equal(f.ledger.records(0,10).length,0);
+  }
+});
+
+test('real byte exhaustion retains one maximum-sized record for each safety kind', async t => {
+  const f=setup(t); await f.enroll();
+  const cap=8*1024*1024, max=16384, ordinary=cap-3*max;
+  const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
+  const pad=(bytes,size)=>{assert.ok(bytes.length<=size); return Buffer.concat([bytes,Buffer.alloc(size-bytes.length,32)]);};
+  let {sequence,head}=f.ledger.integrity();
+  let used=f.ledger.integrity().verified_bytes;
+  // Construct a valid signed historical chain in one transaction rather than
+  // replaying ~8 MiB on every seed append. The actual ledger independently
+  // verifies each seeded record, registry, hash and bound before any new write.
+  f.storage.transactionSync(()=>{
+    while (used<ordinary) {
+      const raw=reserveEvent(f,'SENT',{expected_seq:sequence,expected_hash:head});
+      const bytes=pad(raw,Math.min(max,ordinary-used));
+      const b=JSON.parse(raw).body, text=bytes.toString('utf8');
+      const record=sha(canonical({sequence:sequence+1,previous_hash:head,envelope:text}));
+      f.db.prepare('INSERT INTO entries VALUES (?,?,?,?,?,?,?,?)').run(++sequence,b.request_id,b.issuer,b.nonce,sha(bytes),head,record,text);
+      head=record;used+=bytes.length;
+    }
+    f.db.prepare('UPDATE state SET sequence=?,head=? WHERE singleton=1').run(sequence,head);
+  });
+  const patch=()=>({expected_seq:sequence,expected_hash:head});
+  const append=async bytes=>{const r=await f.ledger.append(bytes,()=>now);sequence=r.body.sequence;head=r.body.record_hash;return r;};
+  assert.equal(f.ledger.integrity().verified_bytes,ordinary);
+  await assert.rejects(append(reserveEvent(f,'SENT',patch())), /verification byte budget/);
+  await append(pad(reserveEvent(f,'STOP',patch()),max));
+  await assert.rejects(append(reserveEvent(f,'STOP',patch())), /safety reserve/);
+  await append(pad(reserveEvent(f,'UNKNOWN',patch()),max));
+  await append(pad(reserveRevoke(f,patch()),max));
+  assert.equal(f.ledger.integrity().verified_bytes,cap);
+  await assert.rejects(append(f.make('ENROLL',{id:'reader',public_key:pem(generateKeyPairSync('ed25519')),role:'reader',key_epoch:1,expires_ms:now+3600000,eligibility_sha256:h},[['owner',owner],['reviewer',reviewer]],patch())), /verification byte budget/);
+});

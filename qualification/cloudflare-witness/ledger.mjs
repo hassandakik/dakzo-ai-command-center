@@ -11,6 +11,17 @@ const LOOKUP = Buffer.from('DAKZO/BOOTSTRAP-CANDIDATE/LOOKUP/v1\0');
 const READBACK = Buffer.from('DAKZO/BOOTSTRAP-CANDIDATE/READBACK/v1\0');
 const GENESIS = Buffer.from('DAKZO/BOOTSTRAP-CANDIDATE/GENESIS/v1\0');
 const PAGE = 16, VERIFY_BYTES = 8 * 1024 * 1024;
+const SAFETY_RECORDS = 3, SAFETY_BYTES = SAFETY_RECORDS * 16384;
+// Reserve one maximum-sized record per existing safety kind. This is an
+// admission limit, not a new event schema or emergency-stop authority.
+function safetyKind(body) {
+  if (body.kind === 'REVOKE') return 'REVOKE';
+  return body.kind === 'EVENT' && ['STOP','UNKNOWN'].includes(body.payload?.event_kind)
+    ? body.payload.event_kind : null;
+}
+function reserveRequired(sequence, bytes, maxRecords) {
+  return sequence > Math.max(0, maxRecords - SAFETY_RECORDS) || bytes > VERIFY_BYTES - SAFETY_BYTES;
+}
 // Only the fields covered by the authenticated record format may be materialized.
 // Extra storage columns must not evade byte bounds or enter a signed readback.
 const STATE_COLUMNS = 'singleton, config_hash, sequence, head';
@@ -225,6 +236,13 @@ export class Ledger {
       const s = this.state(); ensure(s.config_hash === this.configHash, 'configuration');
       ensure(s.sequence === b.expected_seq && s.head === b.expected_hash, 'head conflict');
       ensure(s.sequence < this.config.max_records, 'record budget');
+      const nextBytes = verified.verified_bytes + bytes.length;
+      if (reserveRequired(s.sequence + 1, nextBytes, this.config.max_records)) {
+        const kind = safetyKind(b);
+        ensure(kind, s.sequence + 1 > Math.max(0, this.config.max_records - SAFETY_RECORDS)
+          ? 'record budget: safety reserve' : 'verification byte budget: safety reserve');
+        ensure(!verified.reserved_safety.includes(kind), 'safety reserve exhausted for record kind');
+      }
       ensure(!this.rows('SELECT sequence FROM entries WHERE issuer=? AND nonce=?', b.issuer, b.nonce).length, 'nonce replay');
       const sequence = s.sequence + 1, envelope = bytes.toString('utf8');
       const recordHash = hash(canonical({ sequence, previous_hash: s.head, envelope }));
@@ -275,7 +293,11 @@ export class Ledger {
     ensure(sizes.bytes <= VERIFY_BYTES, 'verification byte budget');
     const derived = {registry:new Map(), keyOwners:new Map(), consumptions:new Map()};
     const requests = new Set(), nonces = new Set();
-    let sequence = 0, previous = ZERO;
+    // Derive reserve use from authenticated history, not a mutable counter.
+    // Existing histories are still verified under the original hard ceilings;
+    // no retroactive denial, truncation or reset is permitted.
+    const reservedSafety = new Set();
+    let sequence = 0, previous = ZERO, replayedBytes = 0;
     while (sequence < snapshot.sequence) {
       const page = this.rows(`SELECT ${ENTRY_COLUMNS} FROM entries WHERE sequence>? ORDER BY sequence LIMIT ?`, sequence, PAGE);
       ensure(page.length > 0, 'ledger integrity');
@@ -289,6 +311,9 @@ export class Ledger {
           !requests.has(b.request_id) && !nonces.has(b.issuer + ':' + b.nonce), 'ledger integrity');
         this.authorize(e, b.issued_ms, derived);
         this.mutate(b, b.issued_ms, row.sequence, derived);
+        replayedBytes += raw.length;
+        const kind = safetyKind(b);
+        if (kind && reserveRequired(row.sequence, replayedBytes, this.config.max_records)) reservedSafety.add(kind);
         requests.add(b.request_id); nonces.add(b.issuer + ':' + b.nonce);
         sequence = row.sequence; previous = row.record_hash;
       }
@@ -304,7 +329,7 @@ export class Ledger {
     for (const row of this.rows(`SELECT ${CONSUMPTION_COLUMNS} FROM consumptions ORDER BY approval_id`)) {
       ensure(derived.consumptions.get(row.approval_id) === row.sequence, 'derived state');
     }
-    return {...snapshot, verified_bytes:sizes.bytes};
+    return {...snapshot, verified_bytes:sizes.bytes, reserved_safety:[...reservedSafety].sort()};
   }
   async reconcile(bytes, clock) {
     // Bind the signed readback to the same bytes that were authenticated.

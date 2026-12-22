@@ -64,13 +64,13 @@
     },
     {
       "path": "qualification/cloudflare-witness/ledger.mjs",
-      "bytes": 29318,
-      "sha256": "8027231f4b18488f4827d5110bc3c323c828c31afd2aadfc958b0e00158a75f6"
+      "bytes": 30875,
+      "sha256": "473e5e17aaffb2bb72a24b4123e463c5d27d9dfbda58423365247b6415202db0"
     },
     {
       "path": "qualification/cloudflare-witness/ledger.test.mjs",
-      "bytes": 53168,
-      "sha256": "9d58e77651a2b211f166d51024eedad3c6c0aa0436c0f74a34d7ce8b9f93740a"
+      "bytes": 57846,
+      "sha256": "dcd2d307e94c88a70df7e721ec152637d3eafa23841f1c34f4707a9e6bf8d63b"
     },
     {
       "path": "qualification/cloudflare-witness/worker.mjs",
@@ -756,5 +756,24 @@
     "authorizes_execution": false,
     "protected_restart": false,
     "frontend_build": "PASS"
+  },
+  "current_witness_safety_reserve_verification": {
+    "base_commit": "6c0d559b25c0975a9196bf297a1e95da7cd908c7",
+    "environment": "Node v22.16.0 Linux, real in-memory SQLite, ephemeral synthetic Ed25519 keys",
+    "executed": 24,
+    "passed": 24,
+    "failed": 0,
+    "skipped": 0,
+    "cancelled": 0,
+    "todo": 0,
+    "red_before_fix": {
+      "executed": 3,
+      "passed": 0,
+      "failed": 3
+    },
+    "scope": "Scoped source-exact ledger tests: first 212 lines of existing suite with revised small-cap test, two existing byte-limit tests and three new regressions. Full existing ledger suite not rerun. New admission preserves three maximum-envelope safety records, one each STOP, UNKNOWN and REVOKE, within original signed count and 8 MiB hard ceilings; use derived from authenticated replay. A valid signed synthetic history was seeded directly to exercise actual byte exhaustion. Historical replay remains permitted within original ceilings. Finite reserve is not operational STOP enforcement or G02 admission.",
+    "test_log_sha256": "bc762022e8275fb1227370b302dc7908440eff6242686fb9251e07d36a15ce30",
+    "tested_ledger_sha256": "473e5e17aaffb2bb72a24b4123e463c5d27d9dfbda58423365247b6415202db0",
+    "new_test_block_sha256": "a9baaa19b3d57efc981b939b011e4ffcaf8d5a4ca729918605bbe2f7944662b0"
   }
 }
