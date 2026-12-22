@@ -360,6 +360,7 @@ impl Drop for MarkerWatch {
 }
 
 pub(crate) struct DevelopmentController {
+    verified: AtomicBool,
     gate: Arc<CommitGate>,
     // No workflow, filesystem or controller IPC runs while this slot is held.
     stop_slot: Mutex<Option<std::sync::Weak<AtomicBool>>>,
@@ -367,9 +368,30 @@ pub(crate) struct DevelopmentController {
     state: Arc<Mutex<State>>,
 }
 impl DevelopmentController {
-    pub(crate) fn new(base_dir: PathBuf) -> Self {
+    #[cfg(test)]
+    pub(crate) fn new(base_dir:PathBuf)->Self {
+        let dev=Self::pending(base_dir);
+        dev.verified.store(true,Ordering::Release);
+        dev
+    }
+    // Both local records can be deleted by a same-user process. This is
+    // recovery redundancy, not protected custody or a rearm mechanism.
+    pub(crate) fn observe_journal(&self,status:Option<&crate::supervisor::Status>){
+        if let Some(s)=status {
+            if s.stop_state=="EMERGENCY_STOPPED" {
+                self.emergency_signal();
+                if let Some(id)=&s.incident {
+                    if !stop_marker_present(&self.base_dir){let _=self.persist_incident(id);}
+                }
+            }
+        }
+        let ready=status.is_some_and(|s|s.stop_state=="STARTUP_DENY"&&s.stop_latched&&!s.dispatch_allowed&&s.active_leases==0&&s.unresolved_operations==0);
+        self.verified.store(ready,Ordering::Release);
+    }
+    pub(crate) fn pending(base_dir: PathBuf) -> Self {
         let view = reconcile_persisted(&base_dir).unwrap_or_default();
         Self {
+            verified: AtomicBool::new(false),
             gate: Arc::new(CommitGate(std::sync::atomic::AtomicU8::new(u8::from(base_dir.as_os_str().is_empty() || stop_marker_present(&base_dir))))),
             stop_slot: Mutex::new(None),
             base_dir,
@@ -389,6 +411,9 @@ impl DevelopmentController {
         if self.gate.stopped() || stop_marker_present(&self.base_dir) {
             self.emergency_signal();
             return Err(DevelopmentError::new("EMERGENCY_STOP_LATCHED"));
+        }
+        if !self.verified.load(Ordering::Acquire) {
+            return Err(DevelopmentError::new("RECOVERY_BLOCKED"));
         }
         Ok(())
     }
@@ -528,16 +553,17 @@ impl DevelopmentController {
         Ok(prepared)
     }
     pub(crate) fn status(&self) -> DevelopmentView {
-        let stopped = self.check_stop().is_err();
+        let blocked=self.check_stop().err();
         self.state
             .lock()
             .map(|state| {
                 let mut view = state.view.clone();
-                if stopped && state.active_cancel.is_none() {
+                if let (Some(reason),None)=(&blocked,&state.active_cancel) {
                     // Overlay the lock without replacing retained terminal evidence.
                     view.status = "BLOCKED".into();
                     view.phase = "Emergency stop latched. Restart requires protected authorization.".into();
-                    view.error = Some("EMERGENCY_STOP_LATCHED".into());
+                    if reason.code=="RECOVERY_BLOCKED" {view.phase="Controller journal unverified. Development blocked.".into();}
+                    view.error = Some(reason.code.into());
                     view.rollback_available = false;
                 }
                 if let (Some(started), Some(budget)) = (state.active_started, view.budget.as_mut())
@@ -5779,6 +5805,28 @@ where
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn journal_restores_lost_or_unwritten_marker() {
+        for lost in [true,false] {
+            let t=Temp::new();
+            let base=t.path().join("runs");
+            let mut db=rusqlite::Connection::open_in_memory().unwrap();
+            crate::init(&mut db).unwrap();
+            let dev=DevelopmentController::pending(base.clone());
+            assert!(dev.prepare("unused".into()).is_err());
+            let id=Uuid::new_v4().to_string();
+            if lost {
+                dev.persist_incident(&id).unwrap();
+                fs::remove_file(base.join("emergency-stop.latch")).unwrap();
+            }
+            crate::supervisor::stop_incident(&mut db,&id).unwrap();
+            let reopened=DevelopmentController::pending(base.clone());
+            reopened.observe_journal(Some(&crate::supervisor::recover_startup(&mut db).unwrap()));
+            assert_eq!(super::marker_id(&base),id);
+            assert_eq!(reopened.prepare("unused".into()).unwrap_err().code,"EMERGENCY_STOP_LATCHED");
+        }
+    }
+
     fn probe_start(t:&Temp)->(DevelopmentController,PathBuf,Arc<AtomicBool>,std::sync::mpsc::Receiver<()>,Arc<AtomicBool>){
         let source=t.path().join("source");node_fixture(&source,42);
         let runs=t.path().join("runs");

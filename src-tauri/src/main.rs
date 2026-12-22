@@ -184,6 +184,12 @@ struct Controller {
     startup: StartupStatus,
 }
 impl Controller {
+    fn verify(&self,dev:&development::DevelopmentController) {
+        match self.call(Request::Status{}) {
+            Ok(Reply::Supervisor{status})=>dev.observe_journal(Some(&status)),
+            _=>dev.observe_journal(None),
+        }
+    }
     fn call(&self, request: Request) -> Result<Reply, Error> {
         let mut client = self.client.lock().map_err(|_| error())?;
         client
@@ -434,9 +440,11 @@ struct DevelopmentPrepareRequest {
 }
 #[tauri::command]
 fn development_prepare(
+    controller:tauri::State<'_,Controller>,
     state: tauri::State<'_, development::DevelopmentController>,
     request: DevelopmentPrepareRequest,
 ) -> Result<development::Preparation, development::DevelopmentError> {
+    controller.verify(&state);
     if request.api_version != 1 {
         return Err(development::DevelopmentError {
             code: "DEVELOPMENT_REQUEST_REJECTED",
@@ -459,16 +467,20 @@ fn development_models(
 }
 #[tauri::command]
 fn development_start(
+    controller:tauri::State<'_,Controller>,
     state: tauri::State<'_, development::DevelopmentController>,
     request: development::StartRequest,
 ) -> Result<development::DevelopmentView, development::DevelopmentError> {
+    controller.verify(&state);
     state.start(request)
 }
 #[tauri::command]
 fn development_recover(
+    controller:tauri::State<'_,Controller>,
     state: tauri::State<'_, development::DevelopmentController>,
     request: development::StartRequest,
 ) -> Result<development::DevelopmentView, development::DevelopmentError> {
+    controller.verify(&state);
     state.recover(request)
 }
 #[tauri::command]
@@ -485,8 +497,10 @@ fn development_pause(
 }
 #[tauri::command]
 fn development_resume(
+    controller:tauri::State<'_,Controller>,
     state: tauri::State<'_, development::DevelopmentController>,
 ) -> Result<development::DevelopmentView, development::DevelopmentError> {
+    controller.verify(&state);
     state.resume()
 }
 #[derive(Deserialize)]
@@ -497,9 +511,11 @@ struct DevelopmentRollbackRequest {
 }
 #[tauri::command]
 fn development_rollback(
+    controller:tauri::State<'_,Controller>,
     state: tauri::State<'_, development::DevelopmentController>,
     request: DevelopmentRollbackRequest,
 ) -> Result<development::DevelopmentView, development::DevelopmentError> {
+    controller.verify(&state);
     if request.api_version != 1 {
         return Err(development::DevelopmentError {
             code: "DEVELOPMENT_REQUEST_REJECTED",
@@ -516,9 +532,11 @@ struct DevelopmentApprovalRequest {
 }
 #[tauri::command]
 fn development_approve(
+    controller:tauri::State<'_,Controller>,
     state: tauri::State<'_, development::DevelopmentController>,
     request: DevelopmentApprovalRequest,
 ) -> Result<development::DevelopmentView, development::DevelopmentError> {
+    controller.verify(&state);
     if request.api_version != 1 {
         return Err(development::DevelopmentError {
             code: "DEVELOPMENT_REQUEST_REJECTED",
@@ -536,9 +554,11 @@ struct DevelopmentExportRequest {
 }
 #[tauri::command]
 fn development_export(
+    controller:tauri::State<'_,Controller>,
     state: tauri::State<'_, development::DevelopmentController>,
     request: DevelopmentExportRequest,
 ) -> Result<development::DevelopmentView, development::DevelopmentError> {
+    controller.verify(&state);
     if request.api_version != 1 {
         return Err(development::DevelopmentError {
             code: "DEVELOPMENT_REQUEST_REJECTED",
@@ -549,8 +569,10 @@ fn development_export(
 }
 #[tauri::command]
 fn development_create_demo(
+    controller:tauri::State<'_,Controller>,
     state: tauri::State<'_, development::DevelopmentController>,
 ) -> Result<String, development::DevelopmentError> {
+    controller.verify(&state);
     state.create_demo()
 }
 fn main() {
@@ -616,7 +638,9 @@ fn main() {
                 client: Mutex::new(client),
                 startup,
             });
-            app.manage(development::DevelopmentController::new(development_dir));
+            let dev=development::DevelopmentController::pending(development_dir);
+            app.state::<Controller>().verify(&dev);
+            app.manage(dev);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
