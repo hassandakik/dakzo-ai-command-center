@@ -293,3 +293,38 @@ consumption. Do not publish private records. [Azure confidential ledger](https:/
 is customer-managed. A ledger in the owner's own subscription alone does not
 demonstrate independent control. Neither option has been qualified or provisioned.
 Independent review of the implementation remains a separate requirement.
+
+## Backblaze B2 candidate and owner decisions
+
+The owner accepted evaluating B2, separate Windows accounts and a qualified
+non-authoring ChatGPT review. No expenditure is authorized. Even below USD 5,
+obtain explicit approval before incurring any charge. Existing account,
+service, disclosure, enrollment and production restrictions still apply.
+
+The offline checkArchiveCopy helper verifies one bounded archive object using
+a separately trusted manifest, exact version metadata, downloaded bytes and
+a trusted observation time. For a future approved trial, compare the specific
+file ID, bucket, account, name, length and SHA-256, and require readable
+compliance retention through the approved horizon. See the provider's
+[metadata contract](https://www.backblaze.com/apidocs/b2-get-file-info) and
+[retention modes](https://www.backblaze.com/docs/cloud-storage-object-lock).
+No cloud request or credential is part of this helper.
+
+An old version can still pass a matching old manifest. The check provides no
+latest-state proof, ordering, one-use consumption, external signature or
+independent control. Never substitute the archive for the custodian. Require
+independent review of metadata authenticity, version discovery after rollback,
+retention renewal, loss of account access, billing limits and recovery from
+missing or conflicting versions before any live trial. No automatic fallback
+to weaker retention is allowed.
+
+### Additional questions for the non-authoring reviewer
+
+Use the exact revision supplied by the owner. Apply the earlier review
+instructions with the current repository name. Assess the solo operator
+proposal against the actual accepted clauses. Distinguish retention from
+independent control. Identify any qualified zero-cost alternative or explain
+which specific guarantees remain missing. Check both the archive helper and
+the signed stop comparison. Record inspected hashes, authorship separation,
+test results, limitations and the disposition of each outstanding prerequisite.
+No changes to live accounts, services, policy, keys or protected records.

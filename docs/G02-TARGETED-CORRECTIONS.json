@@ -49,8 +49,8 @@
     },
     {
       "path": "docs/G02-TARGETED-CORRECTIONS.md",
-      "bytes": 22681,
-      "sha256": "984f3def7735b28305abe7521ae5def907a750d2d9e3803ce4ee235f13d7e583"
+      "bytes": 24761,
+      "sha256": "6133cc2561e3a877260d925283b431f9bf7a23fbe0e3a84841b7ee315712519a"
     },
     {
       "path": "qualification/cloudflare-witness/.gitattributes",
@@ -211,6 +211,16 @@
       "path": "qualification/g02/rearm-model.test.mjs",
       "bytes": 7003,
       "sha256": "2d5ddb79c9c1daa195df3351ab5f36af2a2dc341ff2943df9b9fde7362be11a4"
+    },
+    {
+      "path": "qualification/cloudflare-witness/b2-readback.mjs",
+      "bytes": 1912,
+      "sha256": "f6bb8ed1ad06415b3730020c41072acf2a6c064d1ff27dce2ef362f3b3eb267d"
+    },
+    {
+      "path": "qualification/cloudflare-witness/b2-readback.test.mjs",
+      "bytes": 2846,
+      "sha256": "3728f66d4a31217d9671c184a18967ee14187f1605204afaaf9ac472cff0c493"
     }
   ],
   "verification": [
@@ -798,6 +808,13 @@
     "failed": 0,
     "skipped": 0,
     "scope": "Offline suite including prior tests. No real custodian, qualification or deployment.",
+    "authorizes_execution": false
+  },
+  "b2_offline_readback": {
+    "command": "node --test qualification/cloudflare-witness/b2-readback.test.mjs",
+    "passed": 6,
+    "failed": 0,
+    "scope": "Synthetic version and retention checks only. No cloud access or custody established.",
     "authorizes_execution": false
   }
 }
