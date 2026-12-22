@@ -360,6 +360,7 @@ impl Drop for MarkerWatch {
 }
 
 pub(crate) struct DevelopmentController {
+    recovery: std::sync::atomic::AtomicU8,
     verified: AtomicBool,
     gate: Arc<CommitGate>,
     // No workflow, filesystem or controller IPC runs while this slot is held.
@@ -371,6 +372,7 @@ impl DevelopmentController {
     #[cfg(test)]
     pub(crate) fn new(base_dir:PathBuf)->Self {
         let dev=Self::pending(base_dir);
+        dev.recovery.store(1,Ordering::Release);
         dev.verified.store(true,Ordering::Release);
         dev
     }
@@ -391,6 +393,7 @@ impl DevelopmentController {
     pub(crate) fn pending(base_dir: PathBuf) -> Self {
         let view = reconcile_persisted(&base_dir).unwrap_or_default();
         Self {
+            recovery: std::sync::atomic::AtomicU8::new(0),
             verified: AtomicBool::new(false),
             gate: Arc::new(CommitGate(std::sync::atomic::AtomicU8::new(u8::from(base_dir.as_os_str().is_empty() || stop_marker_present(&base_dir))))),
             stop_slot: Mutex::new(None),
@@ -407,6 +410,16 @@ impl DevelopmentController {
             })),
         }
     }
+    pub(crate) fn recover_containers(&self) {
+        if self.base_dir.as_os_str().is_empty() {return}
+        let result=isolation::recover_owned(&self.base_dir);
+        if let Ok(ids)=&result {
+            if let Ok(mut state)=self.state.lock(){
+                for id in ids {state.view.logs.push(format!("Unlabelled container left untouched: {id}"));}
+            }
+        }
+        self.recovery.store(if result.is_ok(){1}else{2},Ordering::Release);
+    }
     fn check_stop(&self) -> Result<(), DevelopmentError> {
         if self.gate.stopped() || stop_marker_present(&self.base_dir) {
             self.emergency_signal();
@@ -415,7 +428,11 @@ impl DevelopmentController {
         if !self.verified.load(Ordering::Acquire) {
             return Err(DevelopmentError::new("RECOVERY_BLOCKED"));
         }
-        Ok(())
+        match self.recovery.load(Ordering::Acquire) {
+            1=>Ok(()),
+            0=>Err(DevelopmentError::new("CONTAINER_RECOVERY_PENDING")),
+            _=>Err(DevelopmentError::new("CONTAINER_RECOVERY_FAILED")),
+        }
     }
     fn register_stop(&self, cancel: &Arc<AtomicBool>) -> Result<(), DevelopmentError> {
         let mut slot = self.stop_slot.lock().unwrap_or_else(|e| e.into_inner());
@@ -563,6 +580,11 @@ impl DevelopmentController {
                     view.status = "BLOCKED".into();
                     view.phase = "Emergency stop latched. Restart requires protected authorization.".into();
                     if reason.code=="RECOVERY_BLOCKED" {view.phase="Controller journal unverified. Development blocked.".into();}
+                    match reason.code {
+                        "CONTAINER_RECOVERY_PENDING"=>view.phase="Container recovery pending".into(),
+                        "CONTAINER_RECOVERY_FAILED"=>view.phase="Cannot verify container cleanup. Check WSL and Podman.".into(),
+                        _=>{}
+                    }
                     view.error = Some(reason.code.into());
                     view.rollback_available = false;
                 }

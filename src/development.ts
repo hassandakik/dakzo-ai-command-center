@@ -100,6 +100,10 @@ export function developmentErrorMessage(error:unknown):string{
  const code=typeof error==='object'&&error!==null&&'code' in error&&typeof (error as {code?:unknown}).code==='string'?(error as {code:string}).code:'';
  const diagnostic=typeof error==='object'&&error!==null&&'diagnostic' in error&&typeof (error as {diagnostic?:unknown}).diagnostic==='string'?(error as {diagnostic:string}).diagnostic:'';
  const messages:Record<string,string>={
+  CONTAINER_RECOVERY_PENDING:'Container recovery pending.',
+  CONTAINER_RECOVERY_FAILED:'Cannot verify container cleanup. Check WSL and Podman.',
+  RECOVERY_BLOCKED:'Controller journal unverified. Development blocked.',
+  ADMITTED_BEFORE_STOP_OUTCOME_UNCERTAIN:'Admitted before stop. Verify the outcome before taking further action.',
   EMERGENCY_STOP_LATCHED:'Emergency stop is latched. Preserve recovery evidence; restart requires protected authorization.',
   AUTHORIZATION_REQUIRED:'Inspect the project again and explicitly authorize a fresh run. No current preparation authorization is available.',
   AUTHORIZATION_REJECTED:'The project authorization expired, was consumed, or was revoked. Inspect the project again and explicitly authorize a fresh run.',

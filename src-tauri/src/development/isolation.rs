@@ -260,6 +260,8 @@ pub(crate) fn staged_fixture() -> Staged {
 
 #[derive(Debug, Clone)]
 struct LinuxStage {
+    install:String,
+    run:String,
     root: String,
     project: String,
     tools: String,
@@ -999,6 +1001,7 @@ fn source_root_for_profile(
 }
 
 fn stage_snapshot(
+    run_root:&Path,
     workspace: &Path,
     build_contract: Option<(profile::VerificationProfile, &[TestFile])>,
     cancel: &AtomicBool,
@@ -1070,7 +1073,11 @@ fn stage_snapshot(
             RUNTIME_PREFLIGHT.as_bytes(),
         )?;
         verify_linux_build_inputs(&project, &build_inputs)?;
+        let install=installation(run_root.parent().ok_or_else(||err("INSTALLATION_UNKNOWN"))?,false)?;
+        let run=run_root.file_name().and_then(|s|s.to_str()).filter(|s|valid_uuid(s))
+            .ok_or_else(||err("INSTALLATION_UNKNOWN"))?.to_owned();
         Ok(LinuxStage {
+            install,run,
             root: root.clone(),
             project,
             tools,
@@ -1123,6 +1130,9 @@ fn base_podman_create_args(
     Ok(vec![
         "create".into(),
         format!("--name={name}"),
+        "--label=io.dakzo.owner=development".into(),
+        format!("--label=io.dakzo.install={}",staged.install),
+        format!("--label=io.dakzo.run={}",staged.run),
         "--pull=never".into(),
         "--rm".into(),
         "--timeout=90".into(),
@@ -1224,6 +1234,9 @@ fn profile_podman_create_args(
     Ok(vec![
         "create".into(),
         format!("--name={name}"),
+        "--label=io.dakzo.owner=development".into(),
+        format!("--label=io.dakzo.install={}",staged.install),
+        format!("--label=io.dakzo.run={}",staged.run),
         "--pull=never".into(),
         "--rm".into(),
         format!("--timeout={container_timeout}"),
@@ -1850,6 +1863,62 @@ fn run_attached(
     ))
 }
 
+fn valid_uuid(s:&str)->bool {
+    Uuid::parse_str(s).is_ok_and(|v|v.get_version_num()==4 && v.to_string()==s)
+}
+fn installation(base:&Path,initialize:bool)->Result<String,WorkspaceError>{
+    let file=base.join("installation.id");
+    if initialize && matches!(fs::symlink_metadata(&file),Err(e) if e.kind()==std::io::ErrorKind::NotFound) {
+        fs::create_dir_all(base).map_err(|_|err("INSTALLATION_UNKNOWN"))?;
+        write_new(&file,Uuid::new_v4().to_string().as_bytes())?;
+    }
+    let meta=fs::symlink_metadata(&file).map_err(|_|err("INSTALLATION_UNKNOWN"))?;
+    if !meta.is_file() || meta.len()!=36 {return Err(err("INSTALLATION_UNKNOWN"))}
+    let s=fs::read_to_string(file).map_err(|_|err("INSTALLATION_UNKNOWN"))?;
+    if !valid_uuid(&s){return Err(err("INSTALLATION_UNKNOWN"))}
+    Ok(s)
+}
+fn full_id(id:&str)->bool {
+    id.len()==64 && id.bytes().all(|b|b.is_ascii_hexdigit())
+}
+fn matches_owner(row:&serde_json::Value,id:&str,install:&str)->bool{
+    let labels=&row["Config"]["Labels"];
+    full_id(id) && valid_uuid(install) && row["Id"].as_str()==Some(id)
+        && labels["io.dakzo.owner"]=="development"
+        && labels["io.dakzo.install"].as_str()==Some(install)
+        && labels["io.dakzo.run"].as_str().is_some_and(valid_uuid)
+}
+fn owned_ids(install:&str)->Result<Vec<String>,WorkspaceError>{
+    let raw=podman_output(&["ps".into(),"--all".into(),"--no-trunc".into(),
+        "--filter=label=io.dakzo.owner=development".into(),
+        format!("--filter=label=io.dakzo.install={install}"),
+        "--format=json".into()],"RECOVERY_LIST_FAILED")?;
+    let rows:Vec<serde_json::Value>=serde_json::from_str(&raw).map_err(|_|err("RECOVERY_LIST_FAILED"))?;
+    if rows.len()>128 {return Err(err("RECOVERY_LIST_FAILED"))}
+    rows.iter().map(|row|row["Id"].as_str().filter(|s|full_id(s))
+        .map(str::to_owned).ok_or_else(||err("RECOVERY_LIST_FAILED"))).collect()
+}
+// Only run under the single controller startup reservation, before jobs.
+pub(super) fn recover_owned(base:&Path)->Result<Vec<String>,WorkspaceError>{
+    let install=installation(base,true)?;
+    verify_rootless_info(&podman_output(&["info".into(),"--format=json".into()],"PODMAN_UNAVAILABLE")?)?;
+    let ids=owned_ids(&install)?;
+    for id in &ids {
+        let raw=podman_output(&["container".into(),"inspect".into(),id.clone()],"RECOVERY_INSPECT_FAILED")?;
+        let rows:Vec<serde_json::Value>=serde_json::from_str(&raw).map_err(|_|err("RECOVERY_INSPECT_FAILED"))?;
+        if rows.len()!=1 || !matches_owner(&rows[0],id,&install) {return Err(err("RECOVERY_OWNER_MISMATCH"))}
+        cleanup_container(id)?;
+    }
+    if !owned_ids(&install)?.is_empty(){return Err(err("CONTAINER_CLEANUP_FAILED"))}
+    // Name alone is never authority to remove a pre-label container.
+    let raw=podman_output(&["ps".into(),"--all".into(),"--no-trunc".into(),
+        "--filter=name=^dakzo-test-".into(),"--format=json".into()],"RECOVERY_LIST_FAILED")?;
+    let rows:Vec<serde_json::Value>=serde_json::from_str(&raw).map_err(|_|err("RECOVERY_LIST_FAILED"))?;
+    rows.iter().filter(|r|r["Labels"]["io.dakzo.owner"].is_null()).map(|r|
+        r["Id"].as_str().filter(|s|full_id(s)).map(str::to_owned)
+            .ok_or_else(||err("RECOVERY_LIST_FAILED"))).collect()
+}
+
 fn cleanup_container(name: &str) -> Result<(), WorkspaceError> {
     let removed = wsl_capture(
         "/usr/bin/podman",
@@ -1891,7 +1960,7 @@ fn container_absent(exit_code: Option<i32>) -> bool {
 fn execute_container(
     staged: &LinuxStage,
     image: &ImageIdentity,
-    name: &str,
+    _name: &str,
     create_args: Vec<String>,
     inspection_evidence: &Path,
     stdout_evidence: &Path,
@@ -1904,7 +1973,6 @@ fn execute_container(
     let created = match podman_output(&create_args, "CONTAINER_CREATE_FAILED") {
         Ok(value) => value,
         Err(error) => {
-            cleanup_container(name)?;
             return Err(error);
         }
     };
@@ -1914,7 +1982,6 @@ fn execute_container(
         .all(|value| value.is_ascii_hexdigit())
         || created.trim().len() != 64
     {
-        cleanup_container(name)?;
         return Err(err("CONTAINER_CREATE_FAILED"));
     }
     let id = created.trim();
@@ -2423,6 +2490,7 @@ pub(crate) fn run_profile_test(
     )
     .map_err(verification_build_input_error)?;
     let linux = stage_snapshot(
+        run_root,
         workspace,
         Some((spec.profile, &build_inputs)),
         cancel,
@@ -2564,7 +2632,7 @@ pub(crate) fn run_node_test(
     let evidence_root = run_root.join("execution-evidence");
     fs::create_dir_all(&evidence_root).map_err(|_| err("ISOLATION_SETUP_FAILED"))?;
     let deadline = Instant::now() + timeout;
-    let linux = stage_snapshot(workspace, None, cancel, deadline)?;
+    let linux = stage_snapshot(run_root, workspace, None, cancel, deadline)?;
     let suffix = Uuid::new_v4().simple().to_string();
     let test_name = format!("dakzo-test-{sequence}-{suffix}");
     let result = (|| {
@@ -2665,6 +2733,20 @@ pub(crate) fn run_node_test(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn cleanup_requires_exact_install_run_and_full_id() {
+        let install=Uuid::new_v4().to_string();
+        let run=Uuid::new_v4().to_string();
+        let id="a".repeat(64);
+        let config=serde_json::json!({"Id":id,"Config":{"Labels":{
+            "io.dakzo.owner":"development","io.dakzo.install":install,"io.dakzo.run":run}}});
+        assert!(matches_owner(&config,&id,&install));
+        assert!(!matches_owner(&config,&id,&Uuid::new_v4().to_string()));
+        assert!(!matches_owner(&config,&id[..12],&install));
+        assert!(!matches_owner(&serde_json::json!({"Id":id}),&id,&install));
+        assert!(!matches_owner(&config,&"b".repeat(64),&install));
+    }
+
     use super::*;
 
     #[test]
@@ -2995,6 +3077,8 @@ mod tests {
     #[test]
     fn podman_create_arguments_are_fixed_hardened_and_linux_only() {
         let staged = LinuxStage {
+            install:Uuid::new_v4().to_string(),
+            run:Uuid::new_v4().to_string(),
             root: "/home/dakzo/.local/share/dakzo/executions/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
                 .into(),
             project:
@@ -3009,6 +3093,9 @@ mod tests {
         let args =
             podman_create_args("dakzo-test-1", &staged, &image, &["app.test.js".into()]).unwrap();
         let joined = args.join(" ");
+        assert!(args.contains(&"--label=io.dakzo.owner=development".to_string()));
+        assert!(args.contains(&format!("--label=io.dakzo.install={}",staged.install)));
+        assert!(args.contains(&format!("--label=io.dakzo.run={}",staged.run)));
         for required in [
             "--pull=never",
             "--rm",
@@ -3249,6 +3336,8 @@ mod tests {
                 .collect(),
         };
         let staged = LinuxStage {
+            install:Uuid::new_v4().to_string(),
+            run:Uuid::new_v4().to_string(),
             root: format!("{LINUX_ROOT}/{}", "a".repeat(32)),
             project: "/stage/project".into(),
             tools: "/stage/tools".into(),
@@ -3268,6 +3357,9 @@ mod tests {
         let image=ImageIdentity{id:"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".into(),digest:"localhost/dakzo/rust-build@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb".into()};
         let args = profile_podman_create_args("dakzo-test-1", &staged, &image, &spec).unwrap();
         let joined = args.join(" ");
+        assert!(args.contains(&"--label=io.dakzo.owner=development".to_string()));
+        assert!(args.contains(&format!("--label=io.dakzo.install={}",staged.install)));
+        assert!(args.contains(&format!("--label=io.dakzo.run={}",staged.run)));
         assert!(joined.contains("--network=none") && joined.contains("--pull=never"));
         assert!(joined.contains("--memory=8589934592"));
         assert!(joined.contains("/workspace:ro") || joined.contains("dst=/workspace,ro=true"));

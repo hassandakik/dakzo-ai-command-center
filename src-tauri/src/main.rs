@@ -769,6 +769,12 @@ fn main() {
             let dev=development::DevelopmentController::pending(development_dir);
             app.state::<Controller>().verify(&dev);
             app.manage(dev);
+            if app.state::<Controller>().startup.available {
+                let handle=app.handle().clone();
+                tauri::async_runtime::spawn_blocking(move||{
+                    handle.state::<development::DevelopmentController>().recover_containers();
+                });
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
