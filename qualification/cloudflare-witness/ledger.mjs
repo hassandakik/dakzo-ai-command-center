@@ -47,9 +47,17 @@ function fields(v, names) {
   ensure(v && typeof v === 'object' && !Array.isArray(v) &&
     Object.keys(v).length === names.length && names.every(k => Object.hasOwn(v, k)), 'fields');
 }
+// Bound reusable public-key parsing only. Signature checks, authorization,
+// revocation and all database reads still run on every replay.
+const parsedKeys = new Map();
 function key(pem) {
   ensure(typeof pem === 'string' && pem.length <= 1024 && pem.startsWith('-----BEGIN PUBLIC KEY-----'), 'public key');
-  const k = createPublicKey(pem); ensure(k.asymmetricKeyType === 'ed25519', 'key algorithm'); return k;
+  if (parsedKeys.has(pem)) return parsedKeys.get(pem);
+  const k = createPublicKey(pem);
+  ensure(k.asymmetricKeyType === 'ed25519', 'key algorithm');
+  if (parsedKeys.size >= 128) parsedKeys.delete(parsedKeys.keys().next().value);
+  parsedKeys.set(pem,k);
+  return k;
 }
 const keyId = pem => key(pem).export({ type: 'spki', format: 'der' }).toString('base64');
 const configurationHash = (config, publicKey) => hash(canonical({ config, receipt_key: keyId(publicKey) }));
@@ -225,7 +233,10 @@ export class Ledger {
     }
   }
   request(bytes, now) {
-    const e = parseStrict(snapshotRequest(bytes, 16384)); fields(e, ['body','signatures']); const b = e.body;
+    return this.#validateRequest(parseStrict(snapshotRequest(bytes, 16384)), now);
+  }
+  #validateRequest(e, now) {
+    fields(e, ['body','signatures']); const b = e.body;
     fields(b, ['version','deployment','epoch','request_id','nonce','issuer','issuer_key_epoch','issued_ms','expires_ms','expected_seq','expected_hash','kind','payload']);
     ensure(b.version === 1 && b.deployment === this.config.deployment && b.epoch === this.config.epoch, 'scope');
     ensure(id(b.request_id) && id(b.nonce) && id(b.issuer) && integer(b.expected_seq) && digest(b.expected_hash), 'request');
@@ -324,7 +335,7 @@ export class Ledger {
           row.previous_hash === previous && row.request_hash === hash(Buffer.from(row.envelope)) &&
           row.record_hash === hash(canonical({sequence:row.sequence,previous_hash:row.previous_hash,envelope:row.envelope})), 'ledger integrity');
         const raw = Buffer.from(row.envelope), original = parseStrict(raw);
-        const e = this.request(raw, original.body?.issued_ms), b = e.body;
+        const e = this.#validateRequest(original, original.body?.issued_ms), b = e.body;
         ensure(b.expected_seq === sequence && b.expected_hash === previous && b.request_id === row.request_id && b.issuer === row.issuer && b.nonce === row.nonce &&
           !requests.has(b.request_id) && !nonces.has(b.issuer + ':' + b.nonce), 'ledger integrity');
         this.authorize(e, b.issued_ms, derived);
@@ -332,7 +343,10 @@ export class Ledger {
         transition(flow, b);
         replayedBytes += raw.length;
         const kind = safetyKind(b);
-        if (kind && reserveRequired(row.sequence, replayedBytes, this.config.max_records)) reservedSafety.add(kind);
+        if (reserveRequired(row.sequence, replayedBytes, this.config.max_records)) {
+          ensure(kind && !reservedSafety.has(kind), 'ledger integrity: safety reserve');
+          reservedSafety.add(kind);
+        }
         requests.add(b.request_id); nonces.add(b.issuer + ':' + b.nonce);
         sequence = row.sequence; previous = row.record_hash;
       }

@@ -64,13 +64,13 @@
     },
     {
       "path": "qualification/cloudflare-witness/ledger.mjs",
-      "bytes": 35481,
-      "sha256": "b1eedbcc7332b059ac9df5fa35b9f05c25b91e00d747f5f15da5aba57492d95b"
+      "bytes": 35995,
+      "sha256": "189b8e03a2b2dbb91e97ba947f31f819cd942e7dda3e9da70386f87e0d39915e"
     },
     {
       "path": "qualification/cloudflare-witness/ledger.test.mjs",
-      "bytes": 66206,
-      "sha256": "9161283164a792bc1e6caf2802f698198a496336e661b5e7f4877324442b3b86"
+      "bytes": 67911,
+      "sha256": "0d86b5e89d76d4c5e30caaf2bfc1938ec4cc559cff204ddf2cd5689c5093fa9d"
     },
     {
       "path": "qualification/cloudflare-witness/worker.mjs",
@@ -209,13 +209,13 @@
     },
     {
       "path": "qualification/g02/rearm-model.test.mjs",
-      "bytes": 9191,
-      "sha256": "fd7c403be03d52c0778238a825945bef0757635241ac3d4f372fdb677d8d494c"
+      "bytes": 12912,
+      "sha256": "7c6f2db4983aebecf7220ae810ebf52f7570ea5288b6bca875102ee74655bead"
     },
     {
       "path": "qualification/g02/REARM-RECOVERY.md",
-      "bytes": 1159,
-      "sha256": "ed629d039422231a5cc49580121a170a5b2ae48e949be0c241d7899b8055caf8"
+      "bytes": 1662,
+      "sha256": "8705f085367a2d4462c1f6eae37c4d305a855f37af287f8675227a87b2d8c96b"
     },
     {
       "path": "qualification/cloudflare-witness/b2-readback.mjs",

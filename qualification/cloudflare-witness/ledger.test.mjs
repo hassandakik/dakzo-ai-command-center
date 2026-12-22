@@ -1110,3 +1110,30 @@ test('authenticated historical send without preparation blocks recovery',async t
   f.db.prepare('UPDATE state SET sequence=2,head=?').run(record);
   assert.throws(()=>new Ledger(f.storage,f.config,witness.privateKey),/intent order/);
 });
+
+test('replay still rejects a changed signature after warming the public key cache',async t=>{
+  const f=setup(t); await f.enroll(); await f.submit(f.event());
+  assert.equal(f.ledger.integrity().sequence,2);
+  const row=f.db.prepare('SELECT * FROM entries WHERE sequence=2').get();
+  const forged=envelope(JSON.parse(row.envelope).body,[['writer',reviewer]]);
+  const sha=value=>createHash('sha256').update(value).digest('hex');
+  const record=sha(canonical({sequence:2,previous_hash:row.previous_hash,envelope:forged.toString()}));
+  f.db.prepare('UPDATE entries SET request_hash=?,record_hash=?,envelope=? WHERE sequence=2').run(sha(forged),record,forged.toString());
+  f.db.prepare('UPDATE state SET head=?').run(record);
+  assert.throws(()=>f.ledger.integrity(),/signature/);
+});
+
+test('replay rejects authenticated history that bypassed the safety reserve',async t=>{
+  for(const repeated of [false,true]){
+    const f=setup(t,{max_records:5});
+    await f.enroll(); await f.submit(f.event());
+    if(repeated) await f.submit(reserveEvent(f,'STOP'));
+    const bytes=repeated ? reserveEvent(f,'STOP') : reserveEvent(f,'SENT');
+    const b=JSON.parse(bytes).body, sequence=b.expected_seq+1;
+    const sha=value=>createHash('sha256').update(value).digest('hex');
+    const record=sha(canonical({sequence,previous_hash:b.expected_hash,envelope:bytes.toString()}));
+    f.db.prepare('INSERT INTO entries VALUES (?,?,?,?,?,?,?,?)').run(sequence,b.request_id,b.issuer,b.nonce,sha(bytes),b.expected_hash,record,bytes.toString());
+    f.db.prepare('UPDATE state SET sequence=?,head=?').run(sequence,record);
+    assert.throws(()=>new Ledger(f.storage,f.config,witness.privateKey),/safety reserve/);
+  }
+});

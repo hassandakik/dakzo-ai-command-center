@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -17,17 +17,26 @@ const observation = {
   ...context, now: 100, authenticated: true, current: true, auditHealthy: true,
   witnessHead: context.head, leases: 0, workers: 0, unknown: 0, stopped: true,
 };
-function fixture(t) {
+function fixture(t, grant=approval) {
   const dir = mkdtempSync(join(tmpdir(), 'dakzo-rearm-'));
   const handles = new Set();
   t.after(() => {
     for (const db of handles) db.close();
     rmSync(dir, {recursive:true, force:true});
   });
+  // A separate file models a surviving custodian, not a real trust boundary.
+  const registryPath=join(dir,'retained.db');
+  const retained=new DatabaseSync(registryPath);
+  handles.add(retained);
+  retained.exec(`PRAGMA synchronous=FULL; PRAGMA busy_timeout=0;
+    CREATE TABLE grants(binding TEXT PRIMARY KEY NOT NULL, spent INTEGER NOT NULL CHECK(spent IN (0,1)),
+      nonce TEXT UNIQUE NOT NULL, deployment TEXT NOT NULL, generation INTEGER NOT NULL, UNIQUE(deployment,generation))`);
+  retained.prepare('INSERT INTO grants VALUES(?,0,?,?,?)').run(JSON.stringify(grant),grant.nonce,grant.deployment,grant.generation);
   function open() {
     const db = new DatabaseSync(join(dir, 'synthetic.db'));
     handles.add(db);
     db.exec('PRAGMA synchronous=FULL; PRAGMA busy_timeout=0');
+    db.retained=retained;
     return db;
   }
   const db = open();
@@ -43,6 +52,9 @@ function consume(db, request, observe, boundary = () => {}) {
     consumed, outcome:consumed ? 'SPENT_NOT_RESTARTED' : 'DENIED',
     dispatchAllowed:false, stopLatched:true
   });
+  const retained=db.retained;
+  const binding=JSON.stringify(Object.fromEntries(
+    [...Object.keys(context),'nonce','issued','expires'].map(k=>[k,a[k]])));
   let last = -1;
   function check() {
     const s = observe();
@@ -57,9 +69,14 @@ function consume(db, request, observe, boundary = () => {}) {
         || a.expires - a.issued > 30 || a.issued < 0 || s.now < last || s.now < a.issued || s.now >= a.expires
         || typeof a.nonce !== 'string' || !/^[a-z0-9-]{1,64}$/.test(a.nonce))
       throw new Error('denied');
+    if (!retained?.isOpen || retained.isTransaction !== false ||
+        retained.prepare('PRAGMA journal_mode').get().journal_mode !== 'delete' ||
+        retained.prepare('PRAGMA synchronous').get().synchronous !== 2 ||
+        retained.prepare('SELECT spent FROM grants WHERE binding=?').get(binding)?.spent !== Number(reserved))
+      throw new Error('denied');
     last = s.now;
   }
-  let writing = false, committed = false;
+  let writing = false, reserved = false;
   try {
     check();
     boundary('before-lock');
@@ -71,8 +88,14 @@ function consume(db, request, observe, boundary = () => {}) {
     db.prepare('INSERT INTO spent VALUES(?,?,?)').run(a.nonce,a.deployment,a.generation);
     boundary('before-commit');
     check();
+    // Autocommit on the surviving store precedes the host's commit. Once
+    // reserved, a crash or local rollback must never make the grant reusable.
+    if (retained.prepare('UPDATE grants SET spent=1 WHERE binding=? AND spent=0').run(binding).changes!==1)
+      throw new Error('denied');
+    reserved=true;
+    boundary('reserved');
+    check();
     db.exec('COMMIT');
-    committed = true;
     writing = false;
     boundary('committed');
     check();
@@ -80,7 +103,7 @@ function consume(db, request, observe, boundary = () => {}) {
   } catch (error) {
     if (writing) db.exec('ROLLBACK');
     if (error.message !== 'denied' && ![5,1555,2067].includes(error.errcode)) throw error;
-    return result(committed);
+    return result(reserved);
   }
 }
 const read = () => ({...observation});
@@ -150,7 +173,7 @@ test('expiry, clock rollback and revocation during consumption roll back the rec
   }
   assert.equal(count(db),0);
 });
-for (const phase of ['before-commit','committed']) {
+for (const phase of ['before-commit','reserved','committed']) {
   test('abrupt writer exit at '+phase, t=>{
     const {db,path,open,close} = fixture(t);
     close(db);
@@ -159,17 +182,19 @@ for (const phase of ['before-commit','committed']) {
       const {DatabaseSync} = require('node:sqlite');
       const db = new DatabaseSync(process.argv[1]);
       db.exec('PRAGMA synchronous=FULL');
+      db.retained=new DatabaseSync(process.argv[3]);
+      db.retained.exec('PRAGMA synchronous=FULL');
       const context = ${JSON.stringify(context)};
       (${consume.toString()})(db,${JSON.stringify(approval)},()=>(
         ${JSON.stringify(observation)}
       ), at=>{if (at===process.argv[2]) process.exit(73)});
     `;
-    const child = spawnSync(process.execPath,['--input-type=commonjs','-e',script,path,phase],
+    const child = spawnSync(process.execPath,['--input-type=commonjs','-e',script,path,phase,join(path,'..','retained.db')],
       {timeout:5000,encoding:'utf8',env:{}});
     assert.equal(child.status,73,child.stderr);
     const reopened = open();
     assert.equal(count(reopened),Number(phase==='committed'));
-    if (phase==='committed') assert.deepEqual(consume(reopened,approval,read),denied);
+    if (phase!=='before-commit') assert.deepEqual(consume(reopened,approval,read),denied);
   });
 }
 
@@ -216,5 +241,55 @@ test('reject unbounded approval before reserving database and recheck inside loc
     if(p==='locked') state.current=false;
   }),denied);
   assert.deepEqual(phases,['before-lock','locked']);
+  assert.equal(count(db),0);
+});
+
+test('restoring the host snapshot cannot spend the same approval twice', t=>{
+  const {db,path,open,close}=fixture(t);
+  const snapshot=readFileSync(path);
+  assert.deepEqual(consume(db,approval,read),spent);
+  close(db);
+  writeFileSync(path,snapshot);
+  const restored=open();
+  assert.equal(count(restored),0);
+  assert.deepEqual(consume(restored,approval,read),denied);
+  assert.equal(count(restored),0);
+});
+
+test('matching forged caller state and request cannot replace pinned authority',t=>{
+  const {db}=fixture(t);
+  for(const patch of [{deployment:'other'},{ownerEpoch:3},{policy:'other'},{generation:8},{head:'other'},{nonce:'other'}])
+    assert.deepEqual(consume(db,{...approval,...patch},()=>({...read(),...patch})),denied);
+  assert.equal(count(db),0);
+});
+
+test('custodian unavailable, unsafe, or inside a transaction denies before reservation',t=>{
+  const {db}=fixture(t);
+  const r=db.retained;
+  for(const [unsafe,restore] of [['BEGIN','ROLLBACK'],['PRAGMA synchronous=OFF','PRAGMA synchronous=FULL'],
+    ['PRAGMA journal_mode=MEMORY','PRAGMA journal_mode=DELETE']]){
+    r.exec(unsafe);
+    assert.deepEqual(consume(db,approval,read),denied);
+    r.exec(restore);
+  }
+  assert.equal(r.prepare('SELECT spent FROM grants').get().spent,0);
+  db.retained=undefined;
+  assert.deepEqual(consume(db,approval,read),denied);
+  assert.equal(count(db),0);
+});
+test('stop in the two-store commit gap burns the grant and leaves the host locked',t=>{
+  const {db,open}=fixture(t);
+  const state=read();
+  assert.deepEqual(consume(db,approval,()=>state,phase=>{
+    if(phase==='reserved') state.workers++;
+  }),spent);
+  assert.equal(count(db),0);
+  assert.deepEqual(consume(open(),approval,read),denied);
+  assert.equal(db.retained.prepare('SELECT spent FROM grants').get().spent,1);
+});
+test('even an enrolled approval with excessive lifetime is denied',t=>{
+  const grant={...approval,expires:121};
+  const {db}=fixture(t,grant);
+  assert.deepEqual(consume(db,grant,read),denied);
   assert.equal(count(db),0);
 });

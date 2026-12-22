@@ -46,3 +46,16 @@ Source review of the 36 OPEN items from f2a3366808518f165bac3c880bfe92801cd60b04
 Node v24.24.0 ran all 90 ledger tests successfully on Linux with synthetic keys and SQLite. New cases cover STOP across reopen, ordered intent transitions, rollback of a rejected duplicate preparation, and rejection of an authenticated orphan send on recovery. Other rows are source assessments or refer to prior evidence. No live Windows or cloud trial was run in this reassessment.
 
 A historical chain with newly forbidden transitions will fail verification. Preserve it unchanged for independent reconciliation. Never erase, reseed or bypass the lock. The offline ledger supplies no external enforcement. Existing signed formats and historical packages remain unchanged.
+
+## Follow-up from 5b9eef60e256fabf009399e724feeb315207df35
+
+The original table above records the earlier assessment. The following changes supersede those rows for the offline candidate only. All 25 remaining findings still require work or evidence. There are now 13 partial and 12 open.
+
+| Finding | Updated disposition | Remaining evidence |
+| --- | --- | --- |
+| RM-02 | Partial. A second file retains consumption across host restoration and abrupt exit before the host commits. | Both files can still be rolled back together. Require an independent register and real recovery trial. |
+| RM-03 | Partial. The exact grant must exist in the retained fixture even if the request and observation agree. | Live identity, clock, quiescence and revocation observations remain unauthenticated. |
+| L-02 | Partial. Reopening now refuses histories that bypassed the reserve or used one reserved kind twice. | Preserve refused stores for reconciliation. No protected rollover at absolute capacity. |
+| L-04 | Partial. Each replay parses each envelope once and reuses at most 128 parsed public keys. Signature and authority checks still run every time. | Replay remains linear. No hosted performance qualification. |
+
+On Linux with Node v24.24.0, 92 ledger and 21 restart tests passed. No protected records, host setup, inventory collection or live service changes occurred. The first external dependency is an eligible non-authoring reviewer and an independently administered recording arrangement for initial decisions. Never use either historical Windows account block or the expired F00 method.
