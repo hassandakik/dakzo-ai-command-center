@@ -59,10 +59,10 @@ impl StartupFailure {
     }}
 }
 #[derive(Clone,Debug,Serialize)]
-pub(crate) struct StartupStatus { pub available:bool, pub code:Option<StartupFailure>, pub message:&'static str }
+pub(crate) struct StartupStatus { pub stop_state:&'static str, pub available:bool, pub code:Option<StartupFailure>, pub message:&'static str }
 impl StartupStatus {
-    pub(crate) fn ready()->Self {Self{available:true,code:None,message:"Controller startup completed."}}
-    pub(crate) fn failed(code:StartupFailure)->Self {Self{available:false,code:Some(code),message:code.message()}}
+    pub(crate) fn ready()->Self {Self{stop_state:"STARTUP_DENY",available:true,code:None,message:"Controller startup completed."}}
+    pub(crate) fn failed(code:StartupFailure)->Self {Self{stop_state:"RECOVERY_BLOCKED",available:false,code:Some(code),message:code.message()}}
 }
 
 // One current read-only projection; no cached grant, no effect payload.
@@ -337,7 +337,7 @@ fn effect_call(request:&Request)->Option<SecCall>{
 }
 fn stop_fence(db:&Connection)->Option<i64>{
     let status=supervisor::status(db).ok()?;
-    if status.stop_latched&&!status.dispatch_allowed{Some(status.stop_generation)}else{None}
+    if status.stop_state=="STARTUP_DENY"&&status.stop_latched&&!status.dispatch_allowed{Some(status.stop_generation)}else{None}
 }
 fn initial_scope(db:&Connection,lab:&Option<dashboard::Dashboard>,model:&Option<model_lab::Lab>,repository:&Option<repository_review::View>,live:&Option<repository_live::Lab>,real_source:&Option<real_source_review::View>,patch:&Option<patch_dashboard::Lab>)->Option<SecScope>{
     let stop_generation=stop_fence(db)?;
@@ -385,7 +385,7 @@ fn restrict_view(mut reply:Reply,gate:&SecGate,db:&Connection)->Reply{
 fn dispatch_guarded(path:&Path,db:&mut Connection,request:Request,gate:&mut SecGate,session_id:&str,lab:&mut Option<dashboard::Dashboard>,model:&mut Option<model_lab::Lab>,repository:&Option<repository_review::View>,live:&mut Option<repository_live::Lab>,real_source:&Option<real_source_review::View>,patch:&mut Option<patch_dashboard::Lab>)->Reply{
     if matches!(&request,Request::Stop{}|Request::StopIncident{..}){gate.revoke();return dispatch(path,db,request,lab,model,repository,live,real_source,patch)}
     if (effect_call(&request).is_some() || matches!(&request,Request::Submit{..}))
-        && path.parent().map(|dir|crate::development::stop_marker_present(&dir.join("development-runs"))).unwrap_or(true) {
+        && (stop_fence(db).is_none() || path.parent().map(|dir|crate::development::stop_marker_present(&dir.join("development-runs"))).unwrap_or(true)) {
         gate.revoke();
         return Reply::Rejected{}
     }

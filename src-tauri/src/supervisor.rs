@@ -8,6 +8,7 @@ use super::{hash,now,PROJECT};
 #[derive(Debug,Serialize,Deserialize)]
 pub(crate) struct Status {
     pub stop_latched: bool,
+    pub stop_state: String,
     pub stop_generation: i64,
     pub dispatch_allowed: bool,
     pub active_leases: i64,
@@ -17,7 +18,8 @@ pub(crate) struct Status {
 
 pub(crate) fn status(db:&Connection)->rusqlite::Result<Status>{
     let (latch,generation):(i64,i64)=db.query_row("SELECT stop_latched,stop_generation FROM supervisor_state WHERE singleton=1",[],|r|Ok((r.get(0)?,r.get(1)?)))?;
-    Ok(Status{stop_latched:latch==1,stop_generation:generation,dispatch_allowed:false,
+    let stopped:bool=db.query_row("SELECT EXISTS(SELECT 1 FROM events WHERE task_id IS NULL AND event_type='EMERGENCY_STOP')",[],|r|r.get(0))?;
+    Ok(Status{stop_state:if stopped{"EMERGENCY_STOPPED"}else{"STARTUP_DENY"}.to_owned(),stop_latched:latch==1,stop_generation:generation,dispatch_allowed:false,
         active_leases:db.query_row("SELECT count(*) FROM leases WHERE active=1",[],|r|r.get(0))?,
         unresolved_operations:db.query_row("SELECT count(*) FROM operations WHERE state IN('PREPARED','SENT','UNKNOWN')",[],|r|r.get(0))?,
         controller_pid:std::process::id()})
@@ -168,7 +170,8 @@ pub(crate) fn stop_incident(db:&mut Connection,id:&str)->rusqlite::Result<Status
     let changed=t.execute("UPDATE supervisor_state SET stop_latched=1,stop_generation=stop_generation+?1 WHERE singleton=1",[if replay{0}else{1}])?;
     if changed!=1{return Err(rusqlite::Error::InvalidQuery)}
     let q=quarantine(&t)?;
-    let s=status(&t)?;
+    let mut s=status(&t)?;
+    s.stop_state="EMERGENCY_STOPPED".into();
     if !replay {record_id(&t,"EMERGENCY_STOP",&s,&q,now(&t)?,id)?;}
     t.commit()?;
     Ok(s)
@@ -176,6 +179,17 @@ pub(crate) fn stop_incident(db:&mut Connection,id:&str)->rusqlite::Result<Status
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn ordinary_generation_is_not_an_emergency() {
+        let mut db=Connection::open_in_memory().unwrap();
+        init(&mut db).unwrap();
+        db.execute("UPDATE supervisor_state SET stop_generation=8",[]).unwrap();
+        assert_eq!(recover_startup(&mut db).unwrap().stop_state,"STARTUP_DENY");
+        assert_eq!(emergency_stop(&mut db).unwrap().stop_state,"EMERGENCY_STOPPED");
+        init(&mut db).unwrap();
+        assert_eq!(recover_startup(&mut db).unwrap().stop_state,"EMERGENCY_STOPPED");
+        assert!(crate::controller::StartupStatus::failed(crate::controller::StartupFailure::RecoveryValidationFailed).stop_state=="RECOVERY_BLOCKED");
+    }
     #[test]
     fn incident_replay_survives_ten_reopens() {
         let mut db=Connection::open_in_memory().unwrap();
