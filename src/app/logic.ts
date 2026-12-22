@@ -6,14 +6,19 @@ export type Delta={conversation_id:string;message_id:string;text:string;length:n
 
 /** Adds only the part of streamed text that is not on screen yet; never guesses at a gap. */
 export function applyDelta(conversation:Conversation,delta:Delta):{conversation:Conversation;gap:boolean}{
+ if(conversation.id!==delta.conversation_id)return {conversation,gap:false};
  const index=conversation.messages.findIndex(m=>m.id===delta.message_id);
  const message=conversation.messages[index];
  if(!message)return {conversation,gap:true};
+ if(message.role!=='assistant'||message.status!=='streaming')return {conversation,gap:false};
+ if(!Number.isSafeInteger(delta.length)||delta.length<delta.text.length)return {conversation,gap:true};
+ const start=delta.length-delta.text.length;
+ if(start>message.content.length)return {conversation,gap:true};
+ const overlap=Math.min(message.content.length-start,delta.text.length);
+ if(message.content.slice(start,start+overlap)!==delta.text.slice(0,overlap))return {conversation,gap:true};
  if(message.content.length>=delta.length)return {conversation,gap:false};
- const from=message.content.length-(delta.length-delta.text.length);
- if(from<0)return {conversation,gap:true};
  const messages=conversation.messages.slice();
- messages[index]={...message,content:message.content+delta.text.slice(from)};
+ messages[index]={...message,content:message.content+delta.text.slice(overlap)};
  return {conversation:{...conversation,messages},gap:false};
 }
 /** A fetch that started before the newest streamed text must not shorten it. */
