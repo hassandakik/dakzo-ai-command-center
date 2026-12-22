@@ -134,8 +134,8 @@
     },
     {
       "path": "qualification/f00/README.md",
-      "bytes": 10120,
-      "sha256": "455cdeaabe1b5ff898c487b6c77639eecebc7b7c773429d79c412481ae6a8529"
+      "bytes": 10140,
+      "sha256": "49c5c983e399f9879b6ada92568eb2bed8f7b466323872e5139065ca3cdf3230"
     },
     {
       "path": "qualification/f00/media.py",
@@ -206,6 +206,11 @@
       "path": "qualification/g02/preflight.test.mjs",
       "bytes": 6770,
       "sha256": "036cd4d0878a02a8d985d98e3d415fae353c60f59f28a706a740a903468b70fe"
+    },
+    {
+      "path": "qualification/g02/rearm-model.test.mjs",
+      "bytes": 7003,
+      "sha256": "2d5ddb79c9c1daa195df3351ab5f36af2a2dc341ff2943df9b9fde7362be11a4"
     }
   ],
   "verification": [
@@ -307,16 +312,18 @@
     "No owner/reviewer key, signature, enrollment, protected record or independent eligibility fabricated.",
     "Original accepted contracts, historical review packages, all 235 requirements and roadmap unchanged."
   ],
-  "artifact_source_commit": "9f9cbe660eb00a841e9e903edd6b2fe61fc7a804",
+  "artifact_source_commit": "e4aefde007484521dbff150e963c54174b736f0b",
   "artifact_refresh": {
     "date": "2026-12-22",
-    "previous_index_blob": "e504d1a8004a6df2806426551b35eb2843bc141a",
-    "previous_index_available_at_commit": "9f9cbe660eb00a841e9e903edd6b2fe61fc7a804",
-    "verified_current_files": 34,
-    "stale_entries_replaced": 2,
-    "previous_entries_unchanged": 32,
-    "added_current_artifacts": [],
-    "scope": "Two changed indexed files match exact locally tested source blobs and SHA-256; remaining 32 retained by exact indexed-revision blob comparison, not separately rehashed. No protected custody or admission."
+    "previous_index_blob": "70dc4d68b504daedc7f4b2c40d639fe316b2e5db",
+    "previous_index_available_at_commit": "a7a795ce621a73078f33508007765e78ac24ea32",
+    "verified_current_files": 35,
+    "stale_entries_replaced": 1,
+    "previous_entries_unchanged": 33,
+    "added_current_artifacts": [
+      "qualification/g02/rearm-model.test.mjs"
+    ],
+    "scope": "All 34 prior entries checked by byte count and SHA-256. Updated F00 scope description and added an offline STOP-5 test model. No collection or execution permission."
   },
   "verification_scope": "The verification array and historical_increment_totals retain the earlier supplement's developer evidence as recorded at 7f2e9b89e24d0a92d147c33aee1c3b6e4b35d258; they are not new results for artifact_source_commit. current_witness_verification is separate source-specific authoring evidence; prior application, account, F00 and other witness/tooling counts are not added. All skipped and unexecuted cases remain outstanding until disposition. current_f00_staging_verification is separate source-specific evidence; native Windows and full component capture checks were not run in this increment. current_f00_staging_readback_verification is the later source-specific authoring evidence and does not accumulate historical passes. The full capture-binding suite was run with its Windows-only syntax test skipped. current_checkpoint_verifier_verification records a separate exact-source witness/authority test run. Do not sum overlapping results or treat offline evidence as formal qualification. current_authority_canonical_verification records a separate full offline G02/witness test run of this exact source. Earlier 13 authority passes and intermediate 64 integration passes overlap the final 79; do not add them. Compatibility diagnostic is separate and not a suite count. current_witness_replay_key_index_verification records the earlier exact-candidate 54 ledger tests, not a new execution in the synchronization increment. The isolated enrollment-path scaling diagnostic is separate and not a complete replay or live Cloudflare performance result. current_witness_request_snapshot_verification records the earlier exact-candidate 57 ledger cases, including 54 overlapping historical cases; no behavioral rerun in the synchronization increment. current_witness_singleton_verification records the exact candidate's prior 60 ledger regression tests, not a new execution in the synchronization increment. Overlapping prior ledger counts are not additive. current_witness_genesis_snapshot_verification records the exact candidate's prior 62 ledger regression tests, not a new execution in the synchronization increment. Overlapping prior ledger counts are not additive. current_witness_checkpoint_anchor_verification records the exact candidate's prior 64 ledger regression tests, not a new execution in the synchronization increment. Overlapping prior ledger counts are not additive. current_witness_entry_projection_verification records the exact candidate's prior 66 ledger regression tests, not a new execution in the synchronization increment. Overlapping prior ledger counts are not additive. current_witness_verifier_snapshot_verification records the exact candidate's prior 68 ledger regression tests, not a new execution in the synchronization increment. Overlapping prior ledger counts are not additive. current_authority_decision_digest_verification records the exact candidate's prior 16 authority regression tests, not a new execution in the synchronization increment. Overlapping historical authority counts are not additive. current_graph_inspection_preparation_verification is separate scoped authoring evidence; no protected admission and no change to the original pinned graph. current_authority_snapshot_preflight_verification records the scoped recovered authority/preflight candidate. The previous 16 authority results overlap the current 19 authority cases; do not add them. Witness ledger behavior was not rerun. current_witness_intrinsic_snapshot_verification records the complete current ledger suite against exact source and authority dependency; earlier overlapping witness results are not additive. No production or protected qualification. current_witness_derived_projection_verification records 76 exact-source ledger cases; overlapping prior results are not additive. No operational qualification.",
   "historical_increment_totals": {
@@ -717,5 +724,13 @@
     "patch_sha256": "bf881eba7d913988c1c64505631fa9db3b47b3c0fddc5bbf1a6db3fe9c8588c1",
     "test_log_sha256": "ba5eb92c6774470da29b29f4c357f7cec7910f945dc1f736dbac461c88b43661",
     "scope": "Fixed explicit state, registry and consumption read projections, with synthetic oversized extra-column regressions before row materialization. Existing authenticated field checks retained. No schema provenance or new-write compatibility claim, protected admission, independent review, Windows or live Cloudflare verification."
+  },
+  "current_rearm_model_verification": {
+    "command": "node --test qualification/g02/rearm-model.test.mjs",
+    "node": "24.24.0",
+    "passed": 11,
+    "failed": 0,
+    "skipped": 0,
+    "scope": "Disposable SQLite only, including process exit before and after commit. Synthetic approval and trusted observations. No native authorization, physical stop, protected custody, service or restart. STOP-1 through STOP-5 remain open."
   }
 }
