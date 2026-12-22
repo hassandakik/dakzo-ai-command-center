@@ -181,6 +181,7 @@ struct Authorization {
 }
 struct State {
     authorization: Option<Authorization>,
+    pending_preparation: Option<Uuid>,
     view: DevelopmentView,
     active_cancel: Option<Arc<AtomicBool>>,
     active_pause: Option<Arc<AtomicBool>>,
@@ -301,6 +302,7 @@ impl DevelopmentController {
             base_dir,
             state: Arc::new(Mutex::new(State {
                 authorization: None,
+                pending_preparation: None,
                 view,
                 active_cancel: None,
                 active_pause: None,
@@ -311,20 +313,42 @@ impl DevelopmentController {
         }
     }
     pub(crate) fn prepare(&self, project_path: String) -> Result<Preparation, DevelopmentError> {
+        self.prepare_with_inspection(project_path, workspace::inspect_project)
+    }
+
+    fn prepare_with_inspection(
+        &self,
+        project_path: String,
+        inspect: impl FnOnce(&Path) -> Result<workspace::Inspection, workspace::WorkspaceError>,
+    ) -> Result<Preparation, DevelopmentError> {
         if project_path.len() > 1024 || project_path.trim() != project_path {
             return Err(DevelopmentError::new("PROJECT_PATH_REJECTED"));
         }
-        if self
-            .state
-            .lock()
-            .map_err(|_| DevelopmentError::new("DEVELOPMENT_STATE_UNAVAILABLE"))?
-            .active_cancel
-            .is_some()
+        let preparation_id = Uuid::new_v4();
         {
-            return Err(DevelopmentError::new("DEVELOPMENT_ALREADY_RUNNING"));
+            let mut state = self
+                .state
+                .lock()
+                .map_err(|_| DevelopmentError::new("DEVELOPMENT_STATE_UNAVAILABLE"))?;
+            if state.active_cancel.is_some() {
+                return Err(DevelopmentError::new("DEVELOPMENT_ALREADY_RUNNING"));
+            }
+            // A later preparation, cancellation or launch invalidates this inspection.
+            state.authorization = None;
+            state.pending_preparation = Some(preparation_id);
         }
-        let inspection = workspace::inspect_project(std::path::Path::new(&project_path))
-            .map_err(|e| DevelopmentError::new(e.code()))?;
+        let inspection = match inspect(Path::new(&project_path)) {
+            Ok(value) => value,
+            Err(error) => {
+                let mut state = self.state.lock()
+                    .map_err(|_| DevelopmentError::new("DEVELOPMENT_STATE_UNAVAILABLE"))?;
+                if state.pending_preparation != Some(preparation_id) {
+                    return Err(DevelopmentError::new("PREPARATION_INVALIDATED"));
+                }
+                state.pending_preparation = None;
+                return Err(DevelopmentError::new(error.code()));
+            }
+        };
         let expires_unix_ms = SystemTime::now()
             .checked_add(AUTHORIZATION_TTL)
             .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
@@ -348,6 +372,10 @@ impl DevelopmentController {
         if state.active_cancel.is_some() {
             return Err(DevelopmentError::new("DEVELOPMENT_ALREADY_RUNNING"));
         }
+        if state.pending_preparation != Some(preparation_id) {
+            return Err(DevelopmentError::new("PREPARATION_INVALIDATED"));
+        }
+        state.pending_preparation = None;
         state.authorization = Some(Authorization {
             token,
             canonical_path: inspection.canonical_path.clone(),
@@ -454,6 +482,22 @@ impl DevelopmentController {
         provider_fn: ProviderFn,
         verifier: VerifierFn,
     ) -> Result<DevelopmentView, DevelopmentError> {
+        self.launch_with_clock(request, recovery, project_budget, provider_fn, verifier, || {
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map(|d| d.as_millis().min(u64::MAX as u128) as u64)
+                .unwrap_or(u64::MAX)
+        })
+    }
+    fn launch_with_clock(
+        &self,
+        request: StartRequest,
+        recovery: bool,
+        project_budget: Duration,
+        provider_fn: ProviderFn,
+        verifier: VerifierFn,
+        clock: impl Fn() -> u64,
+    ) -> Result<DevelopmentView, DevelopmentError> {
         if request.api_version != 1
             || request.objective.trim().len() < 3
             || request.objective.len() > 2_000
@@ -474,10 +518,6 @@ impl DevelopmentController {
         if !recovery && request.recovery_run_id.is_some() {
             return Err(DevelopmentError::new("DEVELOPMENT_REQUEST_REJECTED"));
         }
-        let now = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map(|d| d.as_millis() as u64)
-            .unwrap_or(u64::MAX);
         let mut state = self
             .state
             .lock()
@@ -505,6 +545,8 @@ impl DevelopmentController {
         if !recovery && state.view.status != "READY" {
             return Err(DevelopmentError::new("DEVELOPMENT_NOT_READY"));
         }
+        // Sample after lock acquisition and any retained recovery lookup.
+        let now = clock();
         let auth = state
             .authorization
             .clone()
@@ -632,6 +674,12 @@ impl DevelopmentController {
             approval_sha256: None,
             export_path: None,
         };
+        // Reinspection and preparation of the view may outlive the grant.
+        // Reject before writing any run journal or starting a worker.
+        if clock() > auth.expires_unix_ms {
+            state.authorization = None;
+            return Err(DevelopmentError::new("AUTHORIZATION_REJECTED"));
+        }
         let run_root = self.base_dir.join(&run_id);
         if interrupted_continuation {
             let active: ActiveRun = fs::read(run_root.join("active-run.json"))
@@ -693,6 +741,7 @@ impl DevelopmentController {
         // Consume once while holding the same lock that reserves the active run.
         // A failed spawn or cancelled run requires a fresh preparation.
         state.authorization = None;
+        state.pending_preparation = None;
         state.active_cancel = Some(cancel.clone());
         state.active_pause = Some(pause.clone());
         state.active_paused = Some(paused.clone());
@@ -753,6 +802,13 @@ impl DevelopmentController {
                 .project_budget_seconds
                 .unwrap_or(autonomous::DEFAULT_PROJECT_BUDGET_SECONDS),
         );
+        let budget = Arc::new(Mutex::new(
+            autonomous::ExecutionBudget::new(project_budget.as_secs())
+                .map_err(DevelopmentError::new)?,
+        ));
+        if request.recovery_run_id.is_some() {
+            return Err(DevelopmentError::new("DEVELOPMENT_REQUEST_REJECTED"));
+        }
         let started = Instant::now();
         let planning_deadline = started + project_budget.min(Duration::from_secs(15 * 60));
         let run_deadline = started + project_budget;
@@ -771,10 +827,6 @@ impl DevelopmentController {
         .map_err(DevelopmentError::new)?;
         let router = Arc::new(Mutex::new(
             autonomous::ModelRouter::new(policy, &installed).map_err(DevelopmentError::new)?,
-        ));
-        let budget = Arc::new(Mutex::new(
-            autonomous::ExecutionBudget::new(project_budget.as_secs())
-                .map_err(DevelopmentError::new)?,
         ));
         self.launch(
             request,
@@ -808,6 +860,15 @@ impl DevelopmentController {
                 .project_budget_seconds
                 .unwrap_or(autonomous::DEFAULT_PROJECT_BUDGET_SECONDS),
         );
+        let budget = Arc::new(Mutex::new(
+            autonomous::ExecutionBudget::new(project_budget.as_secs())
+                .map_err(DevelopmentError::new)?,
+        ));
+        if request.recovery_run_id.as_deref().is_some_and(|id|
+            Uuid::parse_str(id).ok().map(|value| value.to_string()).as_deref() != Some(id)
+        ) {
+            return Err(DevelopmentError::new("RECOVERY_RUN_NOT_AVAILABLE"));
+        }
         let run_deadline = Instant::now() + project_budget;
         let installed = provider::discover_models(&AtomicBool::new(false))
             .map_err(DevelopmentError::new)?
@@ -828,6 +889,11 @@ impl DevelopmentController {
                 .ok()
                 .and_then(|state| state.view.run_id.clone())
         });
+        if recovery_id.as_deref().is_some_and(|id|
+            Uuid::parse_str(id).ok().map(|value| value.to_string()).as_deref() != Some(id)
+        ) {
+            return Err(DevelopmentError::new("RECOVERY_RUN_NOT_AVAILABLE"));
+        }
         let history = recovery_id
             .as_deref()
             .and_then(|id| {
@@ -844,10 +910,6 @@ impl DevelopmentController {
             .restore_from_history(&history)
             .map_err(DevelopmentError::new)?;
         let router = Arc::new(Mutex::new(restored_router));
-        let budget = Arc::new(Mutex::new(
-            autonomous::ExecutionBudget::new(project_budget.as_secs())
-                .map_err(DevelopmentError::new)?,
-        ));
         self.launch(
             request,
             true,
@@ -982,6 +1044,7 @@ impl DevelopmentController {
             }
         };
         state.authorization = None;
+        state.pending_preparation = None;
         if let Some(cancel) = &state.active_cancel {
             cancel.store(true, Ordering::Release);
             if let Some(pause) = &state.active_pause {
@@ -6063,6 +6126,34 @@ mod tests {
     }
 
     #[test]
+    fn invalid_budget_and_recovery_identity_fail_before_provider_preflight() {
+        let t = Temp::new();
+        let source = t.path().join("source");
+        node_fixture(&source, 42);
+        let controller = DevelopmentController::new(t.path().join("runs"));
+        let prepared = controller.prepare(source.to_string_lossy().into_owned()).unwrap();
+        let request = StartRequest {
+            api_version: 1, authorization_token: prepared.authorization_token.clone(),
+            objective: "Keep the existing answer".into(), model: "qwen2.5-coder:3b".into(),
+            fallback_models: Vec::new(), allow_model_escalation: false,
+            project_budget_seconds: None, recovery_run_id: None,
+        };
+        for seconds in [0, u64::MAX] {
+            let mut bad = request.clone();
+            bad.project_budget_seconds = Some(seconds);
+            assert_eq!(controller.start(bad.clone()).unwrap_err().code, "PROJECT_BUDGET_REJECTED");
+            assert_eq!(controller.recover(bad).unwrap_err().code, "PROJECT_BUDGET_REJECTED");
+        }
+        for id in ["../outside", "not-a-run", "00000000-0000-0000-0000-00000000000A"] {
+            let mut bad = request.clone();
+            bad.recovery_run_id = Some(id.into());
+            assert_eq!(controller.start(bad.clone()).unwrap_err().code, "DEVELOPMENT_REQUEST_REJECTED");
+            assert_eq!(controller.recover(bad).unwrap_err().code, "RECOVERY_RUN_NOT_AVAILABLE");
+        }
+        assert!(controller.authorization_matches(&prepared.authorization_token, &prepared.canonical_path));
+    }
+
+    #[test]
     fn preparation_binds_expiring_authorization_to_canonical_project() {
         let t = Temp::new();
         let source = t.path().join("source");
@@ -6127,6 +6218,100 @@ mod tests {
         let renewed = controller.prepare(source.to_string_lossy().into_owned()).unwrap();
         assert_ne!(renewed.authorization_token, prepared.authorization_token);
         assert!(controller.authorization_matches(&renewed.authorization_token, &renewed.canonical_path));
+    }
+
+    #[test]
+    fn cancellation_during_inspection_cannot_restore_authorization() {
+        let t = Temp::new();
+        let source = t.path().join("source");
+        node_fixture(&source, 42);
+        let controller = DevelopmentController::new(t.path().join("runs"));
+        let path = source.to_string_lossy().into_owned();
+        let prior = controller.prepare(path.clone()).unwrap();
+        let rejected = controller.prepare_with_inspection(path.clone(), |path| {
+            assert!(!controller.authorization_matches(&prior.authorization_token, &prior.canonical_path));
+            let inspected = workspace::inspect_project(path)?;
+            controller.cancel();
+            Ok(inspected)
+        }).unwrap_err();
+        assert_eq!(rejected.code, "PREPARATION_INVALIDATED");
+        assert!(controller.state.lock().unwrap().authorization.is_none());
+        assert!(!controller.authorization_matches(&prior.authorization_token, &prior.canonical_path));
+        let fresh = controller.prepare(path).unwrap();
+        assert!(controller.authorization_matches(&fresh.authorization_token, &fresh.canonical_path));
+    }
+
+    #[test]
+    fn failed_replacement_inspection_revokes_prior_authorization() {
+        let t = Temp::new();
+        let source = t.path().join("source");
+        node_fixture(&source, 42);
+        let controller = DevelopmentController::new(t.path().join("runs"));
+        let path = source.to_string_lossy().into_owned();
+        let prior = controller.prepare(path.clone()).unwrap();
+        let rejected = controller.prepare_with_inspection(path.clone(), |_| {
+            assert!(!controller.authorization_matches(&prior.authorization_token, &prior.canonical_path));
+            Err(workspace::WorkspaceError::new("TEST_FIXTURE_STOP"))
+        }).unwrap_err();
+        assert_eq!(rejected.code, "TEST_FIXTURE_STOP");
+        let state = controller.state.lock().unwrap();
+        assert!(state.authorization.is_none());
+        assert!(state.pending_preparation.is_none());
+        drop(state);
+        let fresh = controller.prepare(path).unwrap();
+        assert!(controller.authorization_matches(&fresh.authorization_token, &fresh.canonical_path));
+    }
+
+    #[test]
+    fn older_inspection_cannot_replace_newer_preparation() {
+        let t = Temp::new();
+        let source = t.path().join("source");
+        node_fixture(&source, 42);
+        let controller = DevelopmentController::new(t.path().join("runs"));
+        let path = source.to_string_lossy().into_owned();
+        let mut newer = None;
+        let rejected = controller.prepare_with_inspection(path.clone(), |source| {
+            let inspected = workspace::inspect_project(source)?;
+            newer = Some(controller.prepare(path.clone()).unwrap());
+            Ok(inspected)
+        }).unwrap_err();
+        assert_eq!(rejected.code, "PREPARATION_INVALIDATED");
+        let newer = newer.unwrap();
+        assert!(controller.authorization_matches(&newer.authorization_token, &newer.canonical_path));
+    }
+
+    #[test]
+    fn launch_rechecks_expiry_before_persisting_or_spawning() {
+        let t = Temp::new();
+        let source = t.path().join("source");
+        node_fixture(&source, 42);
+        let runs = t.path().join("runs");
+        let controller = DevelopmentController::new(runs.clone());
+        let prepared = controller.prepare(source.to_string_lossy().into_owned()).unwrap();
+        let request = StartRequest {
+            api_version: 1, authorization_token: prepared.authorization_token.clone(),
+            objective: "Keep the existing answer".into(), model: "qwen2.5-coder:3b".into(),
+            fallback_models: Vec::new(), allow_model_escalation: false,
+            project_budget_seconds: None, recovery_run_id: None,
+        };
+        let reads = std::cell::Cell::new(0);
+        let deadline = prepared.expires_unix_ms;
+        let result = controller.launch_with_clock(
+            request, false, super::WORKFLOW_TIMEOUT,
+            Arc::new(|_, _, _, _| panic!("expired authorization must not invoke provider")),
+            Arc::new(|_, _, _, _, _, _, _| panic!("expired authorization must not invoke verifier")),
+            || {
+                let prior = reads.get();
+                reads.set(prior + 1);
+                if prior == 0 { deadline } else { deadline + 1 }
+            },
+        );
+        assert_eq!(result.unwrap_err().code, "AUTHORIZATION_REJECTED");
+        assert_eq!(reads.get(), 2);
+        let state = controller.state.lock().unwrap();
+        assert!(state.authorization.is_none());
+        assert!(state.active_cancel.is_none());
+        assert!(!runs.exists() || fs::read_dir(&runs).unwrap().next().is_none());
     }
 
     #[test]
