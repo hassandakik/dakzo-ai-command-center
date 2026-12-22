@@ -174,22 +174,27 @@ def operate(root, mode, install, ident="", run=""):
                 before = os.fstat(directory)
                 try:
                     info = os.stat(OWNER, dir_fd=directory, follow_symlinks=False)
-                except FileNotFoundError:
+                except FileNotFoundError as error:
+                    # A crash or failed final rmdir may leave a stage after its
+                    # owner record was removed. Do not clear recovery on it.
+                    raise RuntimeError("staging ownership unconfirmed") from error
+                if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size != 109:
+                    raise ValueError("staging ownership unconfirmed")
+                owner_bytes = read_owner(directory, info)
+                try:
+                    version, key, job, tag = owner_bytes.decode("ascii").split(" ")
+                except ValueError as error:
+                    raise ValueError("staging ownership unconfirmed") from error
+                if version != "v1" or tag != name or not valid(key) or not valid(job):
+                    raise ValueError("staging ownership unconfirmed")
+                verify_root()
+                if not os.path.samestat(before, os.stat(name, dir_fd=fd, follow_symlinks=False)):
+                    raise RuntimeError("staging identity changed")
+                if key != install:
                     if mode == "remove":
-                        raise
+                        raise ValueError("staging owner mismatch")
                     skipped.append(name)
                     continue
-                if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size != 109:
-                    raise ValueError()
-                owner_bytes = read_owner(directory, info)
-                version, key, job, tag = owner_bytes.decode("ascii").split(" ")
-                if (version, key, tag) != ("v1", install, name) or not valid(job):
-                    raise ValueError()
-            except ValueError:
-                if mode == "remove":
-                    raise
-                skipped.append(name)
-                continue
             finally:
                 os.close(directory)
             remove_verified(fd, name, before, info, owner_bytes, verify_root)

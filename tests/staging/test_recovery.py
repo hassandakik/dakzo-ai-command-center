@@ -38,7 +38,8 @@ class Recovery(unittest.TestCase):
         link = self.root / uuid.uuid4().hex
         link.symlink_to(self.base)
         (self.folder / module.OWNER).unlink()
-        self.assertEqual(len(self.call("recover")), 2)
+        with self.assertRaisesRegex(RuntimeError, "staging ownership unconfirmed"):
+            self.call("recover")
         self.assertTrue(link.is_symlink() and self.folder.exists())
 
     def test_redirected_root(self):
@@ -52,7 +53,9 @@ class Recovery(unittest.TestCase):
         owner = self.folder / module.OWNER
         owner.rename(self.base / "saved")
         owner.symlink_to(self.base / "saved")
-        self.assertEqual(self.call("recover"), [self.name])
+        with self.assertRaisesRegex(ValueError, "staging ownership unconfirmed"):
+            self.call("recover")
+        self.assertTrue(owner.is_symlink() and (self.base / "saved").is_file())
 
     def test_nested_link(self):
         sentinel = self.base / "sentinel"
@@ -256,6 +259,30 @@ class Recovery(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "staging root identity changed"):
                 module.operate(str(parent / "runs"), "recover", self.install)
         self.assertEqual((parent / "runs" / "sentinel").read_text(), "fixture")
+
+    def test_interrupted_final_rmdir_remains_blocked_on_recovery(self):
+        # A failed final rmdir leaves a real stage without its ownership record.
+        # The next startup must not treat that uncertainty as a harmless notice.
+        with patch.object(module.os, "rmdir", side_effect=PermissionError("injected final removal failure")):
+            with self.assertRaises(PermissionError):
+                self.call("remove")
+        self.assertTrue(self.folder.is_dir())
+        self.assertFalse((self.folder / module.OWNER).exists())
+        (self.folder / "keep.txt").write_text("fixture")
+        for _ in range(2):
+            with self.assertRaisesRegex(RuntimeError, "staging ownership unconfirmed"):
+                self.call("recover")
+            self.assertEqual((self.folder / "keep.txt").read_text(), "fixture")
+
+    def test_malformed_foreign_binding_cannot_clear_recovery(self):
+        owner = self.folder / module.OWNER
+        owner.chmod(0o600)
+        owner.write_text(f"v1 {uuid.uuid4()} {self.run} {uuid.uuid4().hex}")
+        (self.folder / "keep.txt").write_text("fixture")
+        with self.assertRaisesRegex(ValueError, "staging ownership unconfirmed"):
+            self.call("recover")
+        self.assertTrue(owner.is_file())
+        self.assertEqual((self.folder / "keep.txt").read_text(), "fixture")
 
 if __name__ == "__main__":
     unittest.main()
