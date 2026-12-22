@@ -127,6 +127,7 @@ async function invocation(spec, cwd) {
 export async function runVerification(specs, options) {
   const normalized = validateVerificationSpecs(specs);
   const results = [];
+  const evidenceBindings = [];
   const checkWindow = () => {
     const remaining = options.deadlineMs ? options.deadlineMs - Date.now() : options.timeoutMs;
     if (remaining !== undefined && remaining <= 0) throw new Error('run time limit exceeded during verification');
@@ -157,9 +158,14 @@ export async function runVerification(specs, options) {
     if (result.code !== 0) throw new Error(`verification failed (${spec.kind}), exit ${result.code}: ${(result.stderr || result.stdout).slice(-1200)}`);
     const output = `${result.stdout}\n${result.stderr}`;
     const evidence = call.evidence ? call.evidence(output, result.outputTruncated) : {};
-    results.push({ kind: spec.kind, ...evidence });
+    const summary = { kind: spec.kind, ...evidence };
+    results.push(summary);
+    // Bind the selected adapter and captured evidence, not just aggregate counts.
+    // This is a local checkpoint binding, not independently authenticated proof.
+    evidenceBindings.push({ spec, summary, outputDigest: crypto.createHash('sha256')
+      .update(JSON.stringify([result.stdout, result.stderr])).digest('hex') });
   }
-  const digest = crypto.createHash('sha256').update(JSON.stringify(results)).digest('hex');
+  const digest = crypto.createHash('sha256').update(JSON.stringify({ schema: 1, evidence: evidenceBindings })).digest('hex');
   checkWindow();
   return { results, digest };
 }
