@@ -185,3 +185,41 @@ not a claim that the broader `G02` aggregate has only 61 edges: its additional
 aggregate/disposition obligations remain in the unchanged graph. No new protected
 decision was admitted. Batch 1 gained corrected offline prerequisite infrastructure;
 its qualification is incomplete. Batch 2 cannot safely begin past its mandatory gate.
+
+## Interim stop candidate · implementation only, no gate credit
+
+The N-01 to N-08 brief covers the local preview only. Preserve every existing
+journal and marker. A historical emergency blocks startup for development.
+No approved unlock exists. Same-user deletion of both records remains possible.
+Controller loss or an unreadable journal must deny new development.
+
+* N-08 keeps the button enabled outside a request. The added source regression
+  failed before the fix. Node 24.24.0 on Linux passed 72/72 with npm test.
+* N-05 uses a separate incident-bearing request under protocol 10 and retains
+  the empty stop request for legacy callers inside the same build. Complete
+  marker bytes are linked without replacement. Duplicate delivery still cancels
+  and quarantines. A failed marker write and failed IPC cannot prove durability.
+* N-06 and N-03 derive the emergency from journal events, re-create a missing
+  marker and keep controller uncertainty separate from an emergency.
+* N-04 orders local admission using a two-bit atomic and a drop guard.
+  Cross-process marker observation is not an atomic interprocess fence.
+* N-02 monitors the marker without polling the UI. N-01 reserves a thread for
+  stop delivery, limits outstanding calls and serializes ordinary mutations.
+* N-07 uses installation and run labels, inspects full IDs and verifies absence.
+  A legacy name alone can only be reported. This depends on the same runtime.
+
+Offline review tests passed 133/133 with
+`node --test qualification/cloudflare-witness/*.test.mjs qualification/g02/*.test.mjs`.
+No existing assertions were removed. The reviewer's native baseline probes are
+external evidence. The native candidate, frontend production build and Windows
+trials are unverified here. Run the non-ignored Cargo suite on a disposable
+checkout. No installed application or owner data may be used for crash trials.
+
+Pending separate authorized Windows trials with an isolated app identity and
+fresh data per trial, measure 20 each under controller suspension, export,
+model listing, preparation and 32 blocked calls. Record input, handler entry and
+cancel observation against the proposed 100 ms per interval. Test 20 marker
+deliveries per polling mode at 500 ms. Interrupt disposable workers five times
+at each of create, start and attach. Verify owned IDs absent on restart, preserve
+unrelated IDs and deny jobs if runtime status is unknown. These are interim
+targets only. STOP-1 through STOP-5 and G02 remain open.

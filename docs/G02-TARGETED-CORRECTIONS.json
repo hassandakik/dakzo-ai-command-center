@@ -732,5 +732,23 @@
     "failed": 0,
     "skipped": 0,
     "scope": "Disposable SQLite only, including process exit before and after commit. Synthetic approval and trusted observations. No native authorization, physical stop, protected custody, service or restart. STOP-1 through STOP-5 remain open."
+  },
+  "interim_stop_candidate": {
+    "scope": "implementation only, no gate credit",
+    "reviewed_base": "f2a3366808518f165bac3c880bfe92801cd60b04",
+    "button_commit": "73e0617b84aa06f8fe923699cbad23324b1d0ae8",
+    "frontend": {
+      "passed": 72,
+      "failed": 0
+    },
+    "offline_g02_and_witness": {
+      "passed": 133,
+      "failed": 0
+    },
+    "native_suite": "NOT_RUN",
+    "webview2_timing": "NOT_RUN",
+    "podman_crash_matrix": "NOT_RUN",
+    "authorizes_execution": false,
+    "protected_restart": false
   }
 }
