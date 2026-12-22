@@ -298,6 +298,18 @@ pub(crate) fn stop_marker_present(base: &Path) -> bool {
     }
 }
 
+pub(crate) fn marker_id(base:&Path)->String {
+    let path=base.join("emergency-stop.latch");
+    let valid=(|| {
+        let metadata=fs::symlink_metadata(&path).ok()?;
+        if !metadata.is_file() || metadata.len()>512 {return None}
+        let value:serde_json::Value=serde_json::from_slice(&fs::read(path).ok()?).ok()?;
+        if value["schema"]!=1 {return None}
+        Some(Uuid::parse_str(value["incident"].as_str()?).ok()?.to_string())
+    })();
+    valid.unwrap_or_else(||Uuid::nil().to_string())
+}
+
 pub(crate) struct DevelopmentController {
     halted: AtomicBool,
     // No workflow, filesystem or controller IPC runs while this slot is held.
@@ -347,14 +359,28 @@ impl DevelopmentController {
         }
     }
     pub(crate) fn persist_stop(&self) -> std::io::Result<()> {
-        if self.base_dir.as_os_str().is_empty() { return Err(std::io::ErrorKind::InvalidInput.into()); }
+        self.persist_incident(&Uuid::new_v4().to_string())
+    }
+    pub(crate) fn persist_incident(&self,id:&str)->std::io::Result<()> {
+        use std::io::Write;
+        if self.base_dir.as_os_str().is_empty(){return Err(std::io::ErrorKind::InvalidInput.into())}
         fs::create_dir_all(&self.base_dir)?;
-        let path = self.base_dir.join("emergency-stop.latch");
-        match fs::OpenOptions::new().create_new(true).write(true).open(&path) {
-            Ok(file) => file.sync_all(),
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && fs::symlink_metadata(&path)?.is_file() => Ok(()),
-            Err(e) => Err(e),
-        }
+        let path=self.base_dir.join("emergency-stop.latch");
+        // Publish complete bytes without ever overwriting the first incident.
+        let temp=self.base_dir.join(format!(".incident-{}",Uuid::new_v4()));
+        let mut file=fs::OpenOptions::new().create_new(true).write(true).open(&temp)?;
+        let result=(|| {
+            let time=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs();
+            file.write_all(serde_json::json!({"schema":1,"incident":id,"unix_seconds":time}).to_string().as_bytes())?;
+            file.sync_all()?;
+            drop(file);
+            match fs::hard_link(&temp,&path) {
+                Err(e) if e.kind()==std::io::ErrorKind::AlreadyExists && fs::symlink_metadata(&path)?.is_file()=>Ok(()),
+                other=>other,
+            }
+        })();
+        let _=fs::remove_file(temp);
+        result
     }
     pub(crate) fn prepare(&self, project_path: String) -> Result<Preparation, DevelopmentError> {
         self.prepare_with_inspection(project_path, workspace::inspect_project)

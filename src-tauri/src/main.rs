@@ -266,10 +266,11 @@ async fn supervisor_stop(
 }
 fn stop_native(state: &Controller, development: &development::DevelopmentController) -> Result<supervisor::Status, Error> {
     development.emergency_signal();
-    let persisted = development.persist_stop();
+    let incident=Uuid::new_v4().to_string();
+    let persisted = development.persist_incident(&incident);
     let mut client = state.client.try_lock().map_err(|_| controller_error())?;
     let reply = client.as_mut().ok_or_else(controller_error)?
-        .call(Request::Stop {}).map_err(|_| controller_error())?;
+        .call(Request::StopIncident{incident}).map_err(|_| controller_error())?;
     persisted.map_err(|_| controller_error())?;
     match reply {
         Reply::Supervisor { status } => Ok(status),

@@ -57,7 +57,9 @@ fn quarantine(t:&Transaction<'_>)->rusqlite::Result<Quarantine>{
 
 fn record(t:&Transaction<'_>,name:&str,s:&Status,q:&Quarantine)->rusqlite::Result<()>{
     let ts=now(t)?;
-    let correlation=Uuid::new_v4().to_string();
+    record_id(t,name,s,q,ts,&Uuid::new_v4().to_string())
+}
+fn record_id(t:&Transaction<'_>,name:&str,s:&Status,q:&Quarantine,ts:String,correlation:&str)->rusqlite::Result<()>{
     let payload=serde_json::json!({"stop_generation":s.stop_generation,"dispatch_allowed":false,
         "active_leases":s.active_leases,"unresolved_operations":s.unresolved_operations,
         "quarantined":q,"process_termination_confirmed":false}).to_string();
@@ -158,18 +160,35 @@ pub(crate) fn recover_startup(db:&mut Connection)->rusqlite::Result<Status>{
 }
 
 pub(crate) fn emergency_stop(db:&mut Connection)->rusqlite::Result<Status>{
+    stop_incident(db,&Uuid::new_v4().to_string())
+}
+pub(crate) fn stop_incident(db:&mut Connection,id:&str)->rusqlite::Result<Status>{
     let t=db.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    let changed=t.execute("UPDATE supervisor_state SET stop_latched=1,stop_generation=stop_generation+1 WHERE singleton=1",[])?;
+    let replay:bool=t.query_row("SELECT EXISTS(SELECT 1 FROM events WHERE task_id IS NULL AND event_type='EMERGENCY_STOP' AND correlation_id=?1)",[id],|r|r.get(0))?;
+    let changed=t.execute("UPDATE supervisor_state SET stop_latched=1,stop_generation=stop_generation+?1 WHERE singleton=1",[if replay{0}else{1}])?;
     if changed!=1{return Err(rusqlite::Error::InvalidQuery)}
     let q=quarantine(&t)?;
     let s=status(&t)?;
-    record(&t,"EMERGENCY_STOP",&s,&q)?;
+    if !replay {record_id(&t,"EMERGENCY_STOP",&s,&q,now(&t)?,id)?;}
     t.commit()?;
     Ok(s)
 }
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn incident_replay_survives_ten_reopens() {
+        let mut db=Connection::open_in_memory().unwrap();
+        init(&mut db).unwrap();
+        let id=Uuid::new_v4().to_string();
+        for _ in 0..11 {
+            init(&mut db).unwrap();
+            recover_startup(&mut db).unwrap();
+            assert_eq!(stop_incident(&mut db,&id).unwrap().stop_generation,1);
+        }
+        assert_eq!(db.query_row("SELECT count(*) FROM events WHERE event_type='EMERGENCY_STOP'",[],|r|r.get::<_,i64>(0)).unwrap(),1);
+        assert_eq!(emergency_stop(&mut db).unwrap().stop_generation,2);
+    }
     use super::*;
     use crate::init;
     use rusqlite::OptionalExtension;

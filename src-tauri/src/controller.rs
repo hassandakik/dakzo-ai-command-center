@@ -9,13 +9,13 @@ use std::{io::{self,Read,Write},path::Path,process::{Child,ChildStdin,ChildStdou
 
 const MAX_FRAME:usize=128*1024;
 const DEADLINE:Duration=Duration::from_secs(15);
-const PROTOCOL:u32=9;
+const PROTOCOL:u32=10;
 const fn release_app_data_dir()->&'static str{"com.dakzo.autonomous"}
 pub(crate) const APP_DATA_DIR:&str=if cfg!(debug_assertions){"dakzo-development-data-v1"}else{release_app_data_dir()};
 #[derive(Debug,Serialize,Deserialize)]
 #[serde(tag="op",rename_all="snake_case",deny_unknown_fields)]
 // Zero-argument operations use empty struct variants for strict field validation.
-pub(crate) enum Request { DashboardSnapshot{}, List{}, Submit{key:String}, Status{}, Stop{}, IntegrationHistory{}, DashboardStatus{}, DashboardStart{run_id:String,generation:i64}, ModelStatus{}, ModelStart{run_id:String,generation:i64}, RepositoryStatus{}, RepositoryLiveStatus{}, RepositoryLiveStart{run_id:String,generation:i64}, RealSourceStatus{}, PatchStatus{}, PatchAction{run_id:String,approval_sha256:String,generation:i64,action:patch_dashboard::Action} }
+pub(crate) enum Request { DashboardSnapshot{}, List{}, Submit{key:String}, Status{}, Stop{}, StopIncident{incident:String}, IntegrationHistory{}, DashboardStatus{}, DashboardStart{run_id:String,generation:i64}, ModelStatus{}, ModelStart{run_id:String,generation:i64}, RepositoryStatus{}, RepositoryLiveStatus{}, RepositoryLiveStart{run_id:String,generation:i64}, RealSourceStatus{}, PatchStatus{}, PatchAction{run_id:String,approval_sha256:String,generation:i64,action:patch_dashboard::Action} }
 #[derive(Debug,Serialize,Deserialize)]
 #[serde(tag="result",rename_all="snake_case",deny_unknown_fields)]
 pub(crate) enum Reply { Snapshot{snapshot:Snapshot}, Ready{}, StartupFailed{code:StartupFailure}, Tasks{tasks:Vec<Task>}, Submitted{id:String}, Supervisor{status:supervisor::Status}, IntegrationHistory{runs:Vec<integration::LabResult>}, Dashboard{view:Option<dashboard::View>}, Model{view:Option<model_lab::View>}, Repository{view:Option<repository_review::View>}, RepositoryLive{view:Option<repository_live::View>}, RealSource{view:Option<real_source_review::View>}, Patch{view:Option<patch_dashboard::View>}, Rejected{} }
@@ -248,14 +248,17 @@ fn dispatch(path:&Path,db:&mut Connection,request:Request,lab:&mut Option<dashbo
         },
         Request::IntegrationHistory{}=>integration::history(path).map(|runs|Reply::IntegrationHistory{runs}).unwrap_or(Reply::Rejected{}),
         Request::Status{}=>supervisor::status(db).map(|status|Reply::Supervisor{status}).unwrap_or(Reply::Rejected{}),
-        Request::Stop{}=>{
+        Request::Stop{} | Request::StopIncident{..}=>{
             // Cancel the local request immediately, without claiming server-side compute stopped.
             if let Some(p)=patch.as_mut(){p.cancel()}
             if let Some(l)=live.as_mut(){l.cancel()}
             if let Some(model)=model.as_mut(){model.cancel()}
             // Stop the lab worker regardless of the main journal's availability.
             let lab_ok=lab.as_mut().map(|l|l.stop().is_ok()).unwrap_or(true);
-            let main=supervisor::emergency_stop(db);
+            let main=match request {
+                Request::StopIncident{incident} if uuid::Uuid::parse_str(&incident).is_ok()=>supervisor::stop_incident(db,&incident),
+                _=>supervisor::emergency_stop(db),
+            };
             match main{Ok(status) if lab_ok=>Reply::Supervisor{status},_=>Reply::Rejected{}}
         },
         Request::List{}=>list(db).map(|tasks|Reply::Tasks{tasks}).unwrap_or(Reply::Rejected{}),
@@ -326,7 +329,7 @@ fn effect_call(request:&Request)->Option<SecCall>{
         },
         // These are fixed read-only/status operations, blocked task metadata,
         // and emergency stop. No new request or general dispatch is enabled.
-        Request::DashboardSnapshot{}|Request::List{}|Request::Submit{..}|Request::Status{}|Request::Stop{}|
+        Request::DashboardSnapshot{}|Request::List{}|Request::Submit{..}|Request::Status{}|Request::Stop{}|Request::StopIncident{..}|
         Request::IntegrationHistory{}|Request::DashboardStatus{}|Request::ModelStatus{}|
         Request::RepositoryStatus{}|Request::RepositoryLiveStatus{}|Request::RealSourceStatus{}|Request::PatchStatus{}=>return None,
     };
@@ -380,7 +383,7 @@ fn restrict_view(mut reply:Reply,gate:&SecGate,db:&Connection)->Reply{
     reply
 }
 fn dispatch_guarded(path:&Path,db:&mut Connection,request:Request,gate:&mut SecGate,session_id:&str,lab:&mut Option<dashboard::Dashboard>,model:&mut Option<model_lab::Lab>,repository:&Option<repository_review::View>,live:&mut Option<repository_live::Lab>,real_source:&Option<real_source_review::View>,patch:&mut Option<patch_dashboard::Lab>)->Reply{
-    if matches!(&request,Request::Stop{}){gate.revoke();return dispatch(path,db,request,lab,model,repository,live,real_source,patch)}
+    if matches!(&request,Request::Stop{}|Request::StopIncident{..}){gate.revoke();return dispatch(path,db,request,lab,model,repository,live,real_source,patch)}
     if (effect_call(&request).is_some() || matches!(&request,Request::Submit{..}))
         && path.parent().map(|dir|crate::development::stop_marker_present(&dir.join("development-runs"))).unwrap_or(true) {
         gate.revoke();
@@ -412,7 +415,7 @@ fn serve_live(path:&Path,db:&mut Connection,mut session:Session,output:&mut impl
     loop{
         if !marker_handled && crate::development::stop_marker_present(&stop_dir) {
             gate.revoke();
-            marker_handled=matches!(dispatch(path,db,Request::Stop{},lab,model,repository,live,real_source,patch),Reply::Supervisor{..});
+            marker_handled=matches!(dispatch(path,db,Request::StopIncident{incident:crate::development::marker_id(&stop_dir)},lab,model,repository,live,real_source,patch),Reply::Supervisor{..});
         }
         // Give an incoming stop request priority over periodic reconciliation.
         let frame=match rx.recv_timeout(Duration::from_millis(50)){
@@ -423,7 +426,7 @@ fn serve_live(path:&Path,db:&mut Connection,mut session:Session,output:&mut impl
             Err(mpsc::RecvTimeoutError::Timeout)=>{if let Some(l)=lab.as_mut(){l.poll()}if let Some(m)=model.as_mut(){m.poll()}if let Some(l)=live.as_mut(){l.poll()}if let Some(p)=patch.as_mut(){p.poll()}continue}
         };
         let (sequence,request)=session.accept(frame)?;
-        if !matches!(&request,Request::Stop{}){if let Some(l)=lab.as_mut(){l.poll()}if let Some(m)=model.as_mut(){m.poll()}if let Some(l)=live.as_mut(){l.poll()}if let Some(p)=patch.as_mut(){p.poll()}}
+        if !matches!(&request,Request::Stop{}|Request::StopIncident{..}){if let Some(l)=lab.as_mut(){l.poll()}if let Some(m)=model.as_mut(){m.poll()}if let Some(l)=live.as_mut(){l.poll()}if let Some(p)=patch.as_mut(){p.poll()}}
         let reply=dispatch_guarded(path,db,request,&mut gate,&session.id,lab,model,repository,live,real_source,patch);
         write_frame(output,&session.frame(sequence,reply))?;
     }
