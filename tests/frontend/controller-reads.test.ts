@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {coordinateReads,type ControllerReads} from '../../src/status-poll.ts';
+import {coordinateReads,runStatusPoll,beginStatusMutation,currentStatusMutation,type ControllerReads} from '../../src/status-poll.ts';
+import {controllerMutationAllowed,controllerActionCurrent,type ControllerObservation} from '../../src/command-center.ts';
 const state=()=>({pending:{current:false},stopPending:{current:false},revision:{current:0}});
 const deferred=()=>{let resolve!:()=>void;const promise=new Promise<void>(r=>resolve=r);return {promise,resolve}};
 const tick=()=>new Promise<void>(r=>setImmediate(r));
@@ -58,4 +59,37 @@ test('a new revision can replace a queued request after a stop without executing
  let settled=false;void stale.then(()=>{settled=true});await tick();
  try{assert.equal(settled,true)}finally{gate.resolve();await Promise.all([first,stale,fresh]);}
  assert.deepEqual(seen,['fresh']);
+});
+
+const composedState=()=>({pending:{current:false},stopPending:{current:false},refreshing:{current:false},revision:{current:0}});
+const normal={stop_state:'STARTUP_DENY',stop_latched:true,dispatch_allowed:false};
+const stopped={...normal,stop_state:'EMERGENCY_STOPPED'};
+const dev={error:null};
+
+test('composed queue, dashboard poll and action gate reject a stale pre-stop snapshot and deny actions on fresh stop',async()=>{
+ const s=composedState(),reads:ControllerReads={},gate=Promise.withResolvers<typeof normal>();
+ let now=0,latest:ControllerObservation<typeof normal>|null=null,loads=0;const seen:string[]=[];
+ const poll=(load:()=>Promise<typeof normal>)=>runStatusPoll(s,async()=>{loads++;return load()},(value,observedAt)=>{latest={value,observedAt};seen.push(value.stop_state)},()=>{latest=null;seen.push('unavailable')},()=>now);
+ const first=coordinateReads(reads,s,false,[()=>poll(()=>gate.promise)]);
+ await Promise.resolve();assert.equal(loads,1);
+ const old=coordinateReads(reads,s,true,[()=>poll(async()=>normal)]);
+ const action=beginStatusMutation(s)!;assert.equal(currentStatusMutation(s,action),true);
+ s.stopPending.current=true;++s.revision.current;assert.equal(currentStatusMutation(s,action),false);
+ s.pending.current=false;s.stopPending.current=false;now=100;
+ const fresh=coordinateReads(reads,s,true,[()=>poll(async()=>stopped)]);
+ gate.resolve(normal);await Promise.all([first,old,fresh]);
+ assert.equal(loads,2);assert.deepEqual(seen,['EMERGENCY_STOPPED']);
+ assert.equal(controllerActionCurrent(latest,stopped,100,100),true);
+ assert.equal(controllerMutationAllowed(stopped,dev),false);
+ assert.equal(controllerActionCurrent(latest,normal,0,100),false);
+});
+
+test('queued registry observation starts its freshness clock at actual load, not when queued',async()=>{
+ const s=composedState(),reads:ControllerReads={},first=Promise.withResolvers<string>(),second=Promise.withResolvers<string>(),started=Promise.withResolvers<void>();
+ let now=1000;const seen:unknown[]=[];
+ const poll=(load:()=>Promise<string>)=>runStatusPoll(s,load,(v,at)=>seen.push([v,at]),()=>seen.push('unavailable'),()=>now);
+ const a=coordinateReads(reads,s,false,[()=>poll(()=>first.promise)]);await Promise.resolve();
+ const b=coordinateReads(reads,s,true,[()=>poll(()=>{started.resolve();return second.promise})]);
+ now=6000;first.resolve('old');await started.promise;now=8999;second.resolve('new');await Promise.all([a,b]);
+ assert.deepEqual(seen,['unavailable',['new',6000]]);
 });
