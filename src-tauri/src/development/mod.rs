@@ -360,7 +360,8 @@ impl Drop for MarkerWatch {
 }
 
 pub(crate) struct DevelopmentController {
-    recovery: std::sync::atomic::AtomicU8,
+    recovery: Arc<std::sync::atomic::AtomicU8>,
+    lost: AtomicBool,
     verified: AtomicBool,
     gate: Arc<CommitGate>,
     // No workflow, filesystem or controller IPC runs while this slot is held.
@@ -393,7 +394,8 @@ impl DevelopmentController {
     pub(crate) fn pending(base_dir: PathBuf) -> Self {
         let view = reconcile_persisted(&base_dir).unwrap_or_default();
         Self {
-            recovery: std::sync::atomic::AtomicU8::new(0),
+            recovery: Arc::new(std::sync::atomic::AtomicU8::new(0)),
+            lost: AtomicBool::new(false),
             verified: AtomicBool::new(false),
             gate: Arc::new(CommitGate(std::sync::atomic::AtomicU8::new(u8::from(!base_dir.as_os_str().is_empty() && stop_marker_present(&base_dir))))),
             stop_slot: Mutex::new(None),
@@ -410,12 +412,30 @@ impl DevelopmentController {
             })),
         }
     }
+    pub(crate) fn desktop_lock(&self)->Option<rusqlite::Connection>{
+        if self.base_dir.as_os_str().is_empty(){return None}
+        fs::create_dir_all(&self.base_dir).ok()?;
+        crate::supervisor::acquire(&self.base_dir.join("development-lock.sqlite")).ok()
+    }
+    pub(crate) fn controller_lost(&self){
+        self.lost.store(true,Ordering::Release);
+        self.verified.store(false,Ordering::Release);
+        let slot=self.stop_slot.lock().unwrap_or_else(|e|e.into_inner());
+        if let Some(cancel)=slot.as_ref().and_then(std::sync::Weak::upgrade){
+            cancel.store(true,Ordering::Release);
+        }
+    }
     pub(crate) fn recover_containers(&self) {
         if self.base_dir.as_os_str().is_empty() {return}
         let result=isolation::recover_owned(&self.base_dir);
         if let Ok(ids)=&result {
             if let Ok(mut state)=self.state.lock(){
                 for id in ids {state.view.logs.push(format!("Unlabelled container left untouched: {id}"));}
+            }
+        }
+        if let Err(e)=&result {
+            if let Ok(mut state)=self.state.lock(){
+                state.view.logs.push(format!("Recovery failed {} {}",e.code(),e.diagnostic().unwrap_or("")));
             }
         }
         self.recovery.store(if result.is_ok(){1}else{2},Ordering::Release);
@@ -425,6 +445,7 @@ impl DevelopmentController {
             self.emergency_signal();
             return Err(DevelopmentError::new("EMERGENCY_STOP_LATCHED"));
         }
+        if self.lost.load(Ordering::Acquire){return Err(DevelopmentError::new("CONTROLLER_LOST"))}
         if self.base_dir.as_os_str().is_empty() || !self.verified.load(Ordering::Acquire) {
             return Err(DevelopmentError::new("RECOVERY_BLOCKED"));
         }
@@ -449,16 +470,22 @@ impl DevelopmentController {
             cancel.store(true, Ordering::Release);
         }
     }
+    pub(crate) fn saved_incident(&self,id:&str)->bool{
+        !self.base_dir.as_os_str().is_empty() && marker_id(&self.base_dir)==id
+    }
     pub(crate) fn persist_stop(&self) -> std::io::Result<()> {
         self.persist_incident(&Uuid::new_v4().to_string())
     }
     pub(crate) fn persist_incident(&self,id:&str)->std::io::Result<()> {
+        Self::write_incident(&self.base_dir,id)
+    }
+    pub(crate) fn write_incident(base:&Path,id:&str)->std::io::Result<()> {
         use std::io::Write;
-        if self.base_dir.as_os_str().is_empty(){return Err(std::io::ErrorKind::InvalidInput.into())}
-        fs::create_dir_all(&self.base_dir)?;
-        let path=self.base_dir.join("emergency-stop.latch");
+        if base.as_os_str().is_empty(){return Err(std::io::ErrorKind::InvalidInput.into())}
+        fs::create_dir_all(base)?;
+        let path=base.join("emergency-stop.latch");
         // Publish complete bytes without ever overwriting the first incident.
-        let temp=self.base_dir.join(format!(".incident-{}",Uuid::new_v4()));
+        let temp=base.join(format!(".incident-{}",Uuid::new_v4()));
         let mut file=fs::OpenOptions::new().create_new(true).write(true).open(&temp)?;
         let result=(|| {
             let time=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs();
@@ -467,7 +494,14 @@ impl DevelopmentController {
             drop(file);
             match fs::hard_link(&temp,&path) {
                 Err(e) if e.kind()==std::io::ErrorKind::AlreadyExists && fs::symlink_metadata(&path)?.is_file()=>Ok(()),
-                other=>other,
+                Ok(())=>Ok(()),
+                Err(e) if e.kind()==std::io::ErrorKind::AlreadyExists=>Err(e),
+                Err(_)=>{
+                    let bytes=fs::read(&temp)?;
+                    let mut fallback=fs::OpenOptions::new().write(true).create_new(true).open(&path)?;
+                    fallback.write_all(&bytes)?;
+                    fallback.sync_all()
+                },
             }
         })();
         let _=fs::remove_file(temp);
@@ -581,6 +615,7 @@ impl DevelopmentController {
                     view.phase = "Emergency stop latched. Restart requires protected authorization.".into();
                     if reason.code=="RECOVERY_BLOCKED" {view.phase="Controller journal unverified. Development blocked.".into();}
                     match reason.code {
+                        "CONTROLLER_LOST"=>view.phase="Controller lost. Restart required.".into(),
                         "CONTAINER_RECOVERY_PENDING"=>view.phase="Container recovery pending".into(),
                         "CONTAINER_RECOVERY_FAILED"=>view.phase="Cannot verify container cleanup. Check WSL and Podman.".into(),
                         _=>{}
@@ -940,11 +975,17 @@ impl DevelopmentController {
         let test = auth.test;
         let source_manifest_sha256 = auth.source_manifest_sha256;
         let gate=self.gate.clone();
+        let recovery_flag=self.recovery.clone();
         let thread_run_id = run_id.clone();
         let spawn=std::thread::Builder::new().name("dakzo-development-worker".into()).spawn(move||{
             let _watch=watch;
+            isolation::bind_recovery(recovery_flag);
             let update_shared=shared.clone();let update_run=thread_run_id.clone();let provider_cancel=cancel.clone();let update_pause=pause.clone();let update_paused=paused.clone();let terminal_cancel=cancel.clone();let update_cancel=terminal_cancel.clone();
-            let failed_inference=Arc::new(FailedInferenceSink::new(Vec::new()));let provider_failed_inference=failed_inference.clone();let mut terminal=run_workflow(&source,&runs,&objective,&model,test,&source_manifest_sha256,thread_run_id.clone(),recovery_of,continuation,project_budget,cancel,pause,paused,
+            let failed_inference=Arc::new(FailedInferenceSink::new(Vec::new()));let provider_failed_inference=failed_inference.clone();let mut admission=None;
+            let mut terminal=run_workflow(&mut ||{
+                admission=gate.admit(&runs).ok();
+                admission.is_some()
+            },&source,&runs,&objective,&model,test,&source_manifest_sha256,thread_run_id.clone(),recovery_of,continuation,project_budget,cancel,pause,paused,
                 move|kind,prompt|provider_fn(kind,prompt,&provider_cancel,&provider_failed_inference),move|run_root,work,test,probe,cancel,timeout,sequence|verifier(run_root,work,test,probe,cancel,timeout,sequence),move|view|{
                     if matches!(view.status.as_str(),"COMPLETED"|"FAILED"|"CANCELLED"){return}
                     if let Ok(mut state)=update_shared.lock(){if state.active_run.as_deref()==Some(update_run.as_str()){
@@ -956,13 +997,16 @@ impl DevelopmentController {
             if let Ok(mut failures)=failed_inference.lock(){for failure in failures.drain(..){let role=if failure.kind=="plan"{autonomous::AiRole::Architect}else if failure.kind=="review"{autonomous::AiRole::Reviewer}else{autonomous::AiRole::Developer};let attempt=failure.attempt;terminal.current_role=Some(role);terminal.selected_model=Some(attempt.model.clone());terminal.inference.push(autonomous::InferenceRecord{role,model:attempt.model,duration_ms:attempt.duration_ms,tokens:attempt.tokens,tokens_per_second:attempt.tokens_per_second,outcome:attempt.outcome});}}
             let run_root=runs.join(&thread_run_id);let terminal_path=run_root.join("terminal-state.json");
             if let Ok(mut state)=shared.lock(){if state.active_run.as_deref()==terminal.run_id.as_deref(){
-                let admission=gate.admit(&runs);
-                apply_cancellation_priority(&mut terminal,admission.is_err()||terminal_cancel.load(Ordering::Acquire)||state.view.status=="CANCELLING");
-                if admission.is_ok(){gate.report(&mut terminal);}
-                persist_terminal_project_state(&run_root,&terminal);
+                if admission.is_none() {
+                    apply_cancellation_priority(&mut terminal,gate.stopped()||terminal_cancel.load(Ordering::Acquire)||state.view.status=="CANCELLING");
+                } else {
+                    terminal.logs.push("Completion admitted before final persistence.".into());
+                    gate.report(&mut terminal);
+                }
+                let saved=persist_terminal_project_state(&run_root,&terminal).is_ok();
                 if terminal.status!="INTERRUPTED"{let persisted=serde_json::to_vec_pretty(&serde_json::json!({"schema":1,"run_id":thread_run_id,"status":terminal.status,"phase":terminal.phase,"error":terminal.error,"progress":terminal.progress,"current_role":terminal.current_role,"selected_model":terminal.selected_model,"inference":terminal.inference}))
                     .ok().and_then(|bytes|fs::OpenOptions::new().create_new(true).write(true).open(&terminal_path).ok().and_then(|mut file|{use std::io::Write;file.write_all(&bytes).ok()?;file.sync_all().ok()?;Some(())})).is_some();
-                if persisted{let _=fs::remove_file(runs.join(&thread_run_id).join("active-run.json"));}else{terminal.status="FAILED".into();terminal.phase="Terminal state could not be persisted; run retained for recovery".into();terminal.error=Some("STATE_PERSIST_FAILED".into());terminal.report=None;terminal.evidence=None;terminal.rollback_available=false;}}
+                if saved && persisted && terminal.error.as_deref()!=Some("REPORT_WRITE_FAILED"){let _=fs::remove_file(runs.join(&thread_run_id).join("active-run.json"));}else{terminal.status="FAILED".into();terminal.phase="Terminal state could not be persisted; run retained for recovery".into();terminal.error=Some("STATE_PERSIST_FAILED".into());terminal.report=None;terminal.evidence=None;terminal.rollback_available=false;}}
                 if let (Some(started),Some(budget))=(state.active_started,terminal.budget.as_mut()){budget.elapsed_ms=budget.elapsed_ms.max(started.elapsed().as_millis().min(u64::MAX as u128) as u64).min(budget.authorized_ms);budget.remaining_ms=budget.authorized_ms.saturating_sub(budget.elapsed_ms);}state.view=terminal;state.active_cancel=None;state.active_pause=None;state.active_paused=None;state.active_run=None;state.active_started=None;
             }}
         });
@@ -1937,29 +1981,30 @@ fn latest_transition_modified(root: &Path) -> Option<SystemTime> {
         .max()
 }
 
-fn persist_terminal_project_state(run_root: &Path, view: &DevelopmentView) {
+fn persist_terminal_project_state(run_root: &Path, view: &DevelopmentView) -> Result<(),()> {
     let desired = match view.status.as_str() {
         "FAILED" => Some(autonomous::ProjectStatus::Failed),
         "CANCELLED" => Some(autonomous::ProjectStatus::Cancelled),
         "INTERRUPTED" => Some(autonomous::ProjectStatus::Interrupted),
         _ => None,
     };
-    let Some(desired) = desired else { return };
+    let Some(desired) = desired else { return Ok(()) };
+    if !run_root.join("project-state").try_exists().map_err(|_|())? {return Ok(())}
     let Ok(store) = autonomous::DurableStore::open(&run_root.join("project-state")) else {
-        return;
+        return Err(());
     };
-    let Ok(project) = store.load() else { return };
+    let Ok(project) = store.load() else { return Err(()) };
     if matches!(
         project.status,
         autonomous::ProjectStatus::Failed | autonomous::ProjectStatus::Cancelled
     ) || (project.status == autonomous::ProjectStatus::Completed
         && desired != autonomous::ProjectStatus::Cancelled)
     {
-        return;
+        return Ok(());
     }
     let error = view.error.clone();
     let inference = view.inference.clone();
-    let _=store.transition(project.sequence,|state|{state.status=desired;state.active_task=None;state.inference=inference;if desired==autonomous::ProjectStatus::Cancelled{state.final_evidence_valid=false;state.final_evidence_digest=None;state.blockers.push("Owner cancellation won the terminal-state decision; any earlier completion artifact is retained only as invalid historical evidence.".into());}if let Some(error)=error{state.blockers.push(error);}for task in &mut state.tasks{if matches!(task.status,autonomous::TaskStatus::Implementing|autonomous::TaskStatus::Testing|autonomous::TaskStatus::Reviewing|autonomous::TaskStatus::Repairing){task.status=if desired==autonomous::ProjectStatus::Cancelled{autonomous::TaskStatus::Cancelled}else if desired==autonomous::ProjectStatus::Interrupted{autonomous::TaskStatus::Interrupted}else{autonomous::TaskStatus::Failed};}}});
+    store.transition(project.sequence,|state|{state.status=desired;state.active_task=None;state.inference=inference;if desired==autonomous::ProjectStatus::Cancelled{state.final_evidence_valid=false;state.final_evidence_digest=None;state.blockers.push("Owner cancellation won the terminal-state decision; any earlier completion artifact is retained only as invalid historical evidence.".into());}if let Some(error)=error{state.blockers.push(error);}for task in &mut state.tasks{if matches!(task.status,autonomous::TaskStatus::Implementing|autonomous::TaskStatus::Testing|autonomous::TaskStatus::Reviewing|autonomous::TaskStatus::Repairing){task.status=if desired==autonomous::ProjectStatus::Cancelled{autonomous::TaskStatus::Cancelled}else if desired==autonomous::ProjectStatus::Interrupted{autonomous::TaskStatus::Interrupted}else{autonomous::TaskStatus::Failed};}}}).map(|_|()).map_err(|_|())
 }
 
 fn terminal_project_view(run_root: &Path, project: autonomous::DurableProject) -> DevelopmentView {
@@ -1972,6 +2017,18 @@ fn terminal_project_view(run_root: &Path, project: autonomous::DurableProject) -
         _ => "FAILED",
     }
     .to_owned();
+    if status=="COMPLETED" {
+        let path=run_root.join("terminal-state.json");
+        match fs::read(path) {
+            Ok(bytes)=>match serde_json::from_slice::<serde_json::Value>(&bytes).ok().and_then(|v|v["status"].as_str().map(str::to_owned)).as_deref(){
+                Some("CANCELLED")=>status="CANCELLED".into(),
+                Some("COMPLETED")=>{},
+                _=>status="FAILED".into(),
+            },
+            Err(e) if e.kind()==std::io::ErrorKind::NotFound=>{},
+            Err(_)=>status="FAILED".into(),
+        }
+    }
     let mut phase = match status.as_str() {
         "COMPLETED" => "Verified project restored from durable state",
         "CANCELLED" => "Cancelled project restored from durable state",
@@ -3326,6 +3383,7 @@ fn record_review_approval(
 
 #[allow(clippy::too_many_arguments)]
 fn resume_workflow<P, V, U>(
+    admit: &mut dyn FnMut()->bool,
     source: &Path,
     runs: &Path,
     objective: &str,
@@ -4150,6 +4208,10 @@ where
         diff_sha256: candidate_checkpoint.diff_sha256.clone(),
         rollback_verified: false,
     };
+    if cancel.load(Ordering::Acquire) || !admit() {
+        apply_cancellation_priority(&mut view,true);
+        return view;
+    }
     let report_value = serde_json::json!({"schema":1,"run_id":run_id,"objective":objective,"model":model,"status":"COMPLETED","source_project":source,"workspace":work,"changed_files":view.changed_files,"baseline_checkpoint":checkpoints.baseline,"candidate_checkpoint":candidate_checkpoint.commit,"diff_sha256":candidate_checkpoint.diff_sha256,"verification":completion,"reviews":durable_project.reviews,"summary":report});
     let bytes = match serde_json::to_vec_pretty(&report_value) {
         Ok(value) => value,
@@ -4197,6 +4259,7 @@ where
 }
 
 fn run_workflow<P, V, U>(
+    admit: &mut dyn FnMut()->bool,
     source: &Path,
     runs: &Path,
     objective: &str,
@@ -4228,7 +4291,7 @@ where
     U: FnMut(&DevelopmentView),
 {
     if continuation {
-        return resume_workflow(
+        return resume_workflow(admit,
             source,
             runs,
             objective,
@@ -5738,6 +5801,10 @@ where
     if fs::create_dir_all(&run_root).is_err() {
         return failed(&mut view, "REPORT_WRITE_FAILED", &mut on_update);
     }
+    if cancel.load(Ordering::Acquire) || !admit() {
+        apply_cancellation_priority(&mut view,true);
+        return view;
+    }
     let report_value = serde_json::json!({"schema":1,"run_id":run_id,"objective":objective,"model":model,"status":"COMPLETED","source_project":source,
         "workspace":work,"plan":plan,"execution_tasks":tasks,"changed_files":view.changed_files,"test_attempts":view.test_attempts,"source_untouched":source_verified,
         "baseline_checkpoint":checkpoints.baseline,"candidate_checkpoint":candidate_checkpoint.commit,"diff_sha256":candidate_checkpoint.diff_sha256,
@@ -5801,9 +5868,23 @@ fn run_workflow_for_test<P>(
 where
     P: FnMut(&str, &str) -> Result<String, &'static str>,
 {
+    workflow_with_admission(&mut ||true,source,runs,objective,model,cancel,provider)
+}
+#[cfg(test)]
+fn workflow_with_admission<P>(admit:&mut dyn FnMut()->bool,
+    source: &Path,
+    runs: &Path,
+    objective: &str,
+    model: &str,
+    cancel: Arc<AtomicBool>,
+    provider: P,
+) -> DevelopmentView
+where
+    P: FnMut(&str, &str) -> Result<String, &'static str>,
+{
     let inspection = workspace::inspect_project(source).unwrap();
     let mut provider = provider;
-    run_workflow(
+    run_workflow(admit,
         source,
         runs,
         objective,
@@ -5827,6 +5908,22 @@ where
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn lost_controller_cancels_without_emergency_and_requires_restart(){
+        let t=Temp::new();
+        let dev=DevelopmentController::new(t.path().to_owned());
+        let cancel=Arc::new(AtomicBool::new(false));
+        dev.register_stop(&cancel).unwrap();
+        let _lock=dev.desktop_lock().unwrap();
+        assert!(dev.desktop_lock().is_none());
+        drop(_lock);
+        let _reacquired=dev.desktop_lock().expect("desktop reservation released");
+        dev.controller_lost();
+        assert!(cancel.load(Ordering::Acquire));
+        assert!(!super::stop_marker_present(t.path()));
+        assert_eq!(dev.check_stop().unwrap_err().code,"CONTROLLER_LOST");
+    }
+
     #[test]
     fn malformed_or_empty_marker_survives_replay() {
         for bytes in [b"".as_slice(),b"{broken".as_slice()] {
@@ -6765,7 +6862,7 @@ mod tests {
         let inspection = workspace::inspect_project(&source).unwrap();
         let calls = AtomicUsize::new(0);
         let run_id = Uuid::new_v4().to_string();
-        let view = super::run_workflow(
+        let view = super::run_workflow(&mut ||true,
             &source,
             &t.path().join("runs"),
             "Make answer return 42",
@@ -6808,7 +6905,7 @@ mod tests {
         let inspection = workspace::inspect_project(&source).unwrap();
         let calls = AtomicUsize::new(0);
         let run_id = Uuid::new_v4().to_string();
-        let view = super::run_workflow(
+        let view = super::run_workflow(&mut ||true,
             &source,
             &t.path().join("runs"),
             "Make answer return 42",
@@ -6878,6 +6975,30 @@ mod tests {
         );
     }
 
+    #[test]
+    fn denied_completion_never_writes_report() {
+        let t = Temp::new();
+        let source = t.path().join("source");
+        node_fixture(&source, 42);
+        let calls = AtomicUsize::new(0);
+        let cancel = Arc::new(AtomicBool::new(false));
+        let view = super::workflow_with_admission(&mut ||false,
+            &source,
+            &t.path().join("runs"),
+            "Make answer return 42",
+            "qwen2.5-coder:1.5b",
+            cancel,
+            |_, _| {
+                Ok(match calls.fetch_add(1,Ordering::SeqCst){
+                0=>r#"{"summary":"Return the expected answer","tasks":[{"title":"Fix answer","files":["app.js"]}]}"#.into(),
+                1=>r#"{"summary":"Fixed answer","changes":[{"path":"app.js","content":"export function answer(){return 42}\n"}]}"#.into(),
+                _=>panic!("unexpected provider call")
+            })
+            },
+        );
+        assert_eq!(view.status,"CANCELLED");
+        assert!(!t.path().join("runs").join(view.run_id.unwrap()).join("completion-report.json").exists());
+    }
     #[test]
     fn workflow_plans_edits_tests_and_reports_without_touching_source() {
         let t = Temp::new();
@@ -6988,7 +7109,7 @@ mod tests {
         let inspection = workspace::inspect_project(&source).unwrap();
         let provider_calls = AtomicUsize::new(0);
         let test_calls = AtomicUsize::new(0);
-        let view = super::run_workflow(
+        let view = super::run_workflow(&mut ||true,
             &source,
             &t.path().join("runs"),
             "Make answer return 42",
@@ -7422,7 +7543,7 @@ mod tests {
         let event = |kind: &str, name: &str, expected: i32, actual: i32| {
             serde_json::json!({"type":kind,"data":{"name":name,"details":{"type":"test","error":{"message":"strict equality","expected":expected,"actual":actual,"operator":"strictEqual"}},"file":"/workspace/app.test.js","line":1}}).to_string()
         };
-        let view = super::run_workflow(
+        let view = super::run_workflow(&mut ||true,
             &source,
             &t.path().join("runs"),
             "Fix answer while preserving stable behavior",
@@ -7596,7 +7717,7 @@ mod tests {
         node_fixture(&source, 42);
         let inspection = workspace::inspect_project(&source).unwrap();
         let provider_calls = AtomicUsize::new(0);
-        let view = super::run_workflow(
+        let view = super::run_workflow(&mut ||true,
             &source,
             &t.path().join("runs"),
             "Correct the answer",
@@ -8938,7 +9059,7 @@ mod tests {
         let run_id = Uuid::new_v4().to_string();
         let calls = AtomicUsize::new(0);
         let verifier = super::production_verifier();
-        let view = super::run_workflow(
+        let view = super::run_workflow(&mut ||true,
             &source,
             &runs,
             "Make answer return 42",
@@ -9040,7 +9161,7 @@ mod tests {
         let generation_model = model.clone();
         provider::ensure_model_available(&model, &cancel).unwrap();
         let verifier = super::production_verifier();
-        let view=super::run_workflow(&source,&t.path().join("runs"),"Make catalog lookup case insensitive, calculate discounted quantity totals, and format order summaries as currency.",&model,inspection.test,&inspection.source_manifest_sha256,Uuid::new_v4().to_string(),None,false,super::WORKFLOW_TIMEOUT,cancel,Arc::new(AtomicBool::new(false)),Arc::new(AtomicBool::new(false)),
+        let view=super::run_workflow(&mut ||true,&source,&t.path().join("runs"),"Make catalog lookup case insensitive, calculate discounted quantity totals, and format order summaries as currency.",&model,inspection.test,&inspection.source_manifest_sha256,Uuid::new_v4().to_string(),None,false,super::WORKFLOW_TIMEOUT,cancel,Arc::new(AtomicBool::new(false)),Arc::new(AtomicBool::new(false)),
             move|kind,prompt|provider::generate(&generation_model,kind,prompt,&provider_cancel,(Instant::now()+request_timeout).min(deadline)),
             move|run_root,work,test,probe,cancel,timeout,sequence|verifier(run_root,work,test,probe,cancel,timeout,sequence),|view|println!("status={} progress={} task={}/{} phase={}",view.status,view.progress,view.task_index,view.task_total,view.phase));
         assert_eq!(
@@ -10259,7 +10380,7 @@ mod tests {
         let update_cancel = cancel.clone();
         let calls = Arc::new(AtomicUsize::new(0));
         let first_calls = calls.clone();
-        let first = super::run_workflow(
+        let first = super::run_workflow(&mut ||true,
             &source,
             &runs,
             "repair both modules",

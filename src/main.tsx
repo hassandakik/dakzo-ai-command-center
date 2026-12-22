@@ -518,10 +518,12 @@ function App(){
   stopUncertain.current=true;
   try{
    const developmentActive=stopFailed||nativeStopLatched||emergencyStopEnabled(false,development.status,actionPending||devPreparation!==null,developmentWasCurrent);
+   let storage:string="unconfirmed";
    const result=await requestEmergencyStops(
     async()=>{
-     const stopped=await invoke<Supervisor>('supervisor_stop');
-     if(!controllerStopConfirmed(stopped))throw Error('Stop state unconfirmed');
+     const receipt=await invoke<{saved:string,status:Supervisor|null}>('supervisor_stop');
+     storage=receipt.saved;
+     if(!receipt.status||!controllerStopConfirmed(receipt.status))throw Error('Stop state unconfirmed');
     },
     developmentActive?async()=>{await requestDevelopmentCancellation(()=>invoke<DevelopmentView>('development_cancel'))}:undefined,
    );
@@ -531,6 +533,9 @@ function App(){
    const uncertain=actionPending||result.controller!=='acknowledged'||result.development==='unknown';
    stopUncertain.current=uncertain;setStopFailed(uncertain);
    const messages=[result.controller==='acknowledged'?'Controller acknowledged stop.':'Controller stop unconfirmed.'];
+   if(storage==="none")messages.unshift("STOP NOT SAVED. Work is blocked in this window. Do not close DAKZO.");
+   else if(storage==="unconfirmed")messages.unshift("Stop storage unconfirmed. Do not close DAKZO.");
+   else messages.push("Stop saved: "+storage+".");
    if(actionPending)messages.push('A development action was pending. Its outcome is unconfirmed.');
    else if(developmentActive)messages.push(result.development==='acknowledged'?'Development cancellation acknowledged.':'Development cancellation unconfirmed.');
    if(uncertain)messages.push('Actions blocked. Retry Emergency stop.');

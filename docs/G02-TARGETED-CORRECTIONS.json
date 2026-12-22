@@ -49,8 +49,8 @@
     },
     {
       "path": "docs/G02-TARGETED-CORRECTIONS.md",
-      "bytes": 15748,
-      "sha256": "8790f96e15f451aff6e65e3f16445d6fefa0d4b4e4ef3956abc20c29612d3420"
+      "bytes": 18965,
+      "sha256": "1085932c500136d2307309941e8bf88d60f8fe1924c370728edf7781247ddfde"
     },
     {
       "path": "qualification/cloudflare-witness/.gitattributes",

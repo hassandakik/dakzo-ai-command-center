@@ -1131,6 +1131,7 @@ fn base_podman_create_args(
         "create".into(),
         format!("--name={name}"),
         "--label=io.dakzo.owner=development".into(),
+        format!("--label=io.dakzo.exec={}",Uuid::new_v4()),
         format!("--label=io.dakzo.install={}",staged.install),
         format!("--label=io.dakzo.run={}",staged.run),
         "--pull=never".into(),
@@ -1235,6 +1236,7 @@ fn profile_podman_create_args(
         "create".into(),
         format!("--name={name}"),
         "--label=io.dakzo.owner=development".into(),
+        format!("--label=io.dakzo.exec={}",Uuid::new_v4()),
         format!("--label=io.dakzo.install={}",staged.install),
         format!("--label=io.dakzo.run={}",staged.run),
         "--pull=never".into(),
@@ -1870,7 +1872,11 @@ fn installation(base:&Path,initialize:bool)->Result<String,WorkspaceError>{
     let file=base.join("installation.id");
     if initialize && matches!(fs::symlink_metadata(&file),Err(e) if e.kind()==std::io::ErrorKind::NotFound) {
         fs::create_dir_all(base).map_err(|_|err("INSTALLATION_UNKNOWN"))?;
-        write_new(&file,Uuid::new_v4().to_string().as_bytes())?;
+        let temp=base.join(format!(".install-{}",Uuid::new_v4()));
+        write_new(&temp,Uuid::new_v4().to_string().as_bytes())?;
+        let linked=fs::hard_link(&temp,&file);
+        let _=fs::remove_file(&temp);
+        if let Err(e)=linked {if e.kind()!=std::io::ErrorKind::AlreadyExists{return Err(err("INSTALLATION_UNKNOWN"))}}
     }
     let meta=fs::symlink_metadata(&file).map_err(|_|err("INSTALLATION_UNKNOWN"))?;
     if !meta.is_file() || meta.len()!=36 {return Err(err("INSTALLATION_UNKNOWN"))}
@@ -1898,6 +1904,26 @@ fn owned_ids(install:&str)->Result<Vec<String>,WorkspaceError>{
     rows.iter().map(|row|row["Id"].as_str().filter(|s|full_id(s))
         .map(str::to_owned).ok_or_else(||err("RECOVERY_LIST_FAILED"))).collect()
 }
+fn sweep(ids:&[String],mut remove:impl FnMut(&str)->bool)->Vec<String>{
+    ids.iter().filter(|id|!remove(id)).cloned().collect()
+}
+fn remove_owned(id:&str,install:&str,execution:Option<(&str,&str)>)->Result<(),WorkspaceError>{
+    let raw=match podman_output(&["container".into(),"inspect".into(),id.into()],"RECOVERY_INSPECT_FAILED"){
+        Ok(raw)=>raw,
+        Err(error)=>{
+            let check=wsl_capture("/usr/bin/podman",&["container".into(),"exists".into(),id.into()])?;
+            if container_absent(check.status.code()){return Ok(())}
+            return Err(error)
+        }
+    };
+    let rows:Vec<serde_json::Value>=serde_json::from_str(&raw).map_err(|_|err("RECOVERY_INSPECT_FAILED"))?;
+    if rows.len()!=1 || !matches_owner(&rows[0],id,install){return Err(err("RECOVERY_OWNER_MISMATCH"))}
+    if let Some((run,exec))=execution {
+        let labels=&rows[0]["Config"]["Labels"];
+        if labels["io.dakzo.run"]!=run || labels["io.dakzo.exec"]!=exec{return Err(err("RECOVERY_OWNER_MISMATCH"))}
+    }
+    cleanup_container(id)
+}
 // Only run under the single controller startup reservation, before jobs.
 pub(super) fn recover_owned(base:&Path)->Result<Vec<String>,WorkspaceError>{
     if checked_output("/usr/bin/id",&["-un".into()],"ROOTLESS_PODMAN_NOT_VERIFIED")?.trim()!=WSL_USER
@@ -1907,16 +1933,8 @@ pub(super) fn recover_owned(base:&Path)->Result<Vec<String>,WorkspaceError>{
     let install=installation(base,true)?;
     verify_rootless_info(&podman_output(&["info".into(),"--format=json".into()],"PODMAN_UNAVAILABLE")?)?;
     let ids=owned_ids(&install)?;
-    for id in &ids {
-        let raw=podman_output(&["container".into(),"inspect".into(),id.clone()],"RECOVERY_INSPECT_FAILED")?;
-        let rows:Vec<serde_json::Value>=serde_json::from_str(&raw).map_err(|_|err("RECOVERY_INSPECT_FAILED"))?;
-        if rows.len()!=1 || !matches_owner(&rows[0],id,&install) {return Err(err("RECOVERY_OWNER_MISMATCH"))}
-        let run=rows[0]["Config"]["Labels"]["io.dakzo.run"].as_str().ok_or_else(||err("RECOVERY_OWNER_MISMATCH"))?;
-        if !fs::symlink_metadata(base.join(run)).is_ok_and(|m|m.is_dir()) {
-            return Err(err("RECOVERY_OWNER_MISMATCH"));
-        }
-        cleanup_container(id)?;
-    }
+    let failed=sweep(&ids,|id|remove_owned(id,&install,None).is_ok());
+    if !failed.is_empty(){return Err(diagnostic("CONTAINER_CLEANUP_FAILED",&failed.join(", ")))}
     if installation(base,false)?!=install || !owned_ids(&install)?.is_empty(){return Err(err("CONTAINER_CLEANUP_FAILED"))}
     // Name alone is never authority to remove a pre-label container.
     let raw=podman_output(&["ps".into(),"--all".into(),"--no-trunc".into(),
@@ -1965,6 +1983,17 @@ fn container_absent(exit_code: Option<i32>) -> bool {
     exit_code == Some(1)
 }
 
+// The verifier runs on the development worker. Mark uncertainty here,
+// before cancellation or report conversion can mask an isolation error.
+thread_local! {
+    static RECOVERY:std::cell::RefCell<Option<Arc<std::sync::atomic::AtomicU8>>> = std::cell::RefCell::new(None);
+}
+pub(super) fn bind_recovery(flag:Arc<std::sync::atomic::AtomicU8>){
+    RECOVERY.with(|cell|*cell.borrow_mut()=Some(flag));
+}
+fn refuse_jobs(){
+    RECOVERY.with(|cell|if let Some(flag)=cell.borrow().as_ref(){flag.store(2,Ordering::Release)});
+}
 fn execute_container(
     staged: &LinuxStage,
     image: &ImageIdentity,
@@ -1978,20 +2007,29 @@ fn execute_container(
     spec: Option<&TestSpec>,
 ) -> Result<ContainerExecution, WorkspaceError> {
     if cancel.load(Ordering::Acquire) { return Err(err("ISOLATED_PROCESS_CANCELLED")); }
-    let created = match podman_output(&create_args, "CONTAINER_CREATE_FAILED") {
-        Ok(value) => value,
-        Err(error) => {
-            return Err(error);
+    if !matches!(owned_ids(&staged.install),Ok(ids) if ids.is_empty()){
+        refuse_jobs();
+        return Err(err("CONTAINER_RECOVERY_FAILED"));
+    }
+    let exec=create_args.iter().find_map(|a|a.strip_prefix("--label=io.dakzo.exec="))
+        .filter(|v|valid_uuid(v)).ok_or_else(||err("CONTAINER_CREATE_FAILED"))?;
+    let created=match podman_output(&create_args,"CONTAINER_CREATE_FAILED"){
+        Ok(value) if full_id(value.trim())=>value,
+        _=>{
+            refuse_jobs();
+            // Even repeated empty lists cannot disprove a late WSL create.
+            let until=Instant::now()+Duration::from_secs(4);
+            while Instant::now()<until {
+                let Ok(ids)=owned_ids(&staged.install) else {break};
+                for id in ids {
+                    if Instant::now()>=until {break}
+                    let _=remove_owned(&id,&staged.install,Some((&staged.run,exec)));
+                }
+                thread::sleep(Duration::from_millis(250));
+            }
+            return Err(err("CONTAINER_CREATE_UNRESOLVED"));
         }
     };
-    if !created
-        .trim()
-        .bytes()
-        .all(|value| value.is_ascii_hexdigit())
-        || created.trim().len() != 64
-    {
-        return Err(err("CONTAINER_CREATE_FAILED"));
-    }
     let id = created.trim();
     let result = (|| {
         let inspection = podman_output(
@@ -2017,7 +2055,7 @@ fn execute_container(
             .and_then(|_| write_new(stderr_evidence, &captured.stderr)),
         Err(_) => Ok(()),
     };
-    cleanup_container(id)?;
+    cleanup_container(id).map_err(|e|{refuse_jobs();e})?;
     evidence_result?;
     let (captured, was_cancelled, timed_out) = result?;
     if was_cancelled {
@@ -2741,6 +2779,33 @@ pub(crate) fn run_node_test(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn cleanup_denial_reaches_shared_state(){
+        let flag=Arc::new(std::sync::atomic::AtomicU8::new(1));
+        bind_recovery(flag.clone());
+        refuse_jobs();
+        assert_eq!(flag.load(Ordering::Acquire),2);
+    }
+
+    #[test]
+    fn recovery_continues_after_one_failure(){
+        let ids=vec!["a".repeat(64),"b".repeat(64),"c".repeat(64)];
+        let mut visited=Vec::new();
+        let failed=sweep(&ids,|id|{visited.push(id.to_owned());id!=ids[0]});
+        assert_eq!(visited,ids);
+        assert_eq!(failed,vec![ids[0].clone()]);
+    }
+    #[test]
+    fn damaged_installation_is_never_replaced(){
+        let root=std::env::temp_dir().join(Uuid::new_v4().to_string());
+        let id=installation(&root,true).unwrap_or_else(|_|panic!());
+        assert!(valid_uuid(&id));
+        fs::write(root.join("installation.id"),b"broken").unwrap();
+        assert!(installation(&root,true).is_err());
+        assert_eq!(fs::read(root.join("installation.id")).unwrap(),b"broken");
+        fs::remove_dir_all(root).unwrap();
+    }
+
     #[test]
     fn cleanup_requires_exact_install_run_and_full_id() {
         let install=Uuid::new_v4().to_string();

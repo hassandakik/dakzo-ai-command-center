@@ -187,7 +187,7 @@ impl Controller {
     fn verify(&self,dev:&development::DevelopmentController) {
         match self.call(Request::Status{}) {
             Ok(Reply::Supervisor{status})=>dev.observe_journal(Some(&status)),
-            _=>dev.observe_journal(None),
+            _=>dev.controller_lost(),
         }
     }
     fn call(&self, request: Request) -> Result<Reply, Error> {
@@ -246,7 +246,10 @@ async fn dashboard_snapshot(app:tauri::AppHandle) -> Result<controller::Snapshot
         let _permit=permit;
         let state=app.state::<Controller>();
         match state.call(Request::DashboardSnapshot {})? {
-            Reply::Snapshot { snapshot } => Ok(snapshot),
+            Reply::Snapshot { snapshot } => {
+                app.state::<development::DevelopmentController>().observe_journal(Some(&snapshot.supervisor));
+                Ok(snapshot)
+            },
             _ => Err(error()),
         }
     }).await.map_err(|_|controller_error())?
@@ -292,30 +295,59 @@ async fn supervisor_status(app:tauri::AppHandle) -> Result<supervisor::Status, E
         let _permit=permit;
         let state=app.state::<Controller>();
         match state.call(Request::Status {})? {
-            Reply::Supervisor { status } => Ok(status),
+            Reply::Supervisor { status } => {
+                app.state::<development::DevelopmentController>().observe_journal(Some(&status));
+                Ok(status)
+            },
             _ => Err(error()),
         }
     }).await.map_err(|_|controller_error())?
 }
+#[derive(Serialize)]
+struct StopReceipt { saved:&'static str, status:Option<supervisor::Status> }
 #[tauri::command]
-async fn supervisor_stop(app:tauri::AppHandle)->Result<supervisor::Status,Error> {
+async fn supervisor_stop(app:tauri::AppHandle)->Result<StopReceipt,Error> {
     app.state::<development::DevelopmentController>().emergency_signal();
     static STOP:std::sync::atomic::AtomicBool=std::sync::atomic::AtomicBool::new(false);
+    static PENDING:Mutex<Option<String>>=Mutex::new(None);
     let permit=CommandSlot::take(&STOP).ok_or_else(controller_error)?;
-    // Dedicated thread: neither the Tokio workers nor their blocking queue
-    // are needed for the marker write and controller request.
     let (tx,mut rx)=tauri::async_runtime::channel(1);
     std::thread::Builder::new().name("dakzo-stop".into()).spawn(move||{
         let _permit=permit;
-        let result=stop_native(&app.state::<Controller>(),&app.state::<development::DevelopmentController>());
-        let _=tx.try_send(result);
+        let incident=PENDING.lock().unwrap_or_else(|e|e.into_inner())
+            .get_or_insert_with(||Uuid::new_v4().to_string()).clone();
+        let dev=app.state::<development::DevelopmentController>();
+        let mut first=true;
+        loop {
+            let (marker,status)=attempt_stop(&app.state::<Controller>(),&dev,&incident);
+            let acknowledged=status.is_some();
+            let saved=match (marker,acknowledged){
+                (true,true)=>"both",(true,false)=>"marker",(false,true)=>"journal",_=>"none"
+            };
+            if first {
+                if tx.try_send(StopReceipt{saved,status}).is_ok() && acknowledged {
+                    *PENDING.lock().unwrap_or_else(|e|e.into_inner())=None;
+                }
+                first=false;
+            }
+            if marker || acknowledged {break}
+            std::thread::sleep(std::time::Duration::from_secs(1));
+        }
     }).map_err(|_|controller_error())?;
-    rx.recv().await.ok_or_else(controller_error)?
+    rx.recv().await.ok_or_else(controller_error)
 }
-fn stop_native(state: &Controller, development: &development::DevelopmentController) -> Result<supervisor::Status, Error> {
+fn attempt_stop(state:&Controller,dev:&development::DevelopmentController,id:&str)->(bool,Option<supervisor::Status>){
+    dev.emergency_signal();
+    let marker=dev.persist_incident(id).is_ok() && dev.saved_incident(id);
+    (marker,send_stop(state,id.to_owned()).ok())
+}
+#[cfg(test)]
+fn stop_native(state:&Controller,development:&development::DevelopmentController)->Result<supervisor::Status,Error>{
     development.emergency_signal();
     let incident=Uuid::new_v4().to_string();
-    let persisted = development.persist_incident(&incident);
+    attempt_stop(state,development,&incident).1.ok_or_else(controller_error)
+}
+fn send_stop(state:&Controller,incident:String)->Result<supervisor::Status,Error>{
     let deadline=std::time::Instant::now()+std::time::Duration::from_millis(850);
     let mut client=loop {
         match state.client.try_lock() {
@@ -327,7 +359,6 @@ fn stop_native(state: &Controller, development: &development::DevelopmentControl
     };
     let reply = client.as_mut().ok_or_else(controller_error)?
         .call(Request::StopIncident{incident}).map_err(|_| controller_error())?;
-    persisted.map_err(|_| controller_error())?;
     match reply {
         Reply::Supervisor { status } => Ok(status),
         _ => Err(error()),
@@ -770,11 +801,36 @@ fn main() {
             app.manage(dev);
             if app.state::<Controller>().startup.available {
                 let handle=app.handle().clone();
-                tauri::async_runtime::spawn_blocking(move||{
+                std::thread::Builder::new().name("dakzo-controller-monitor".into()).spawn(move||{
                     let dev=handle.state::<development::DevelopmentController>();
-                    handle.state::<Controller>().verify(&dev);
-                    dev.recover_containers();
-                });
+                    let Some(lock)=dev.desktop_lock() else {dev.controller_lost();return};
+                    // Retain the exclusive transaction even after a missed heartbeat.
+                    handle.manage(std::sync::Mutex::new(lock));
+                    let (tx,rx)=std::sync::mpsc::sync_channel(1);
+                    let poll=handle.clone();
+                    let started=std::thread::Builder::new().name("dakzo-journal-reader".into()).spawn(move||{
+                        loop {
+                            match poll.state::<Controller>().call(Request::Status{}) {
+                                Ok(Reply::Supervisor{status})=>if tx.send(status).is_err(){return},
+                                _=>return,
+                            }
+                            std::thread::sleep(std::time::Duration::from_millis(250));
+                        }
+                    });
+                    if started.is_err(){dev.controller_lost();return}
+                    let mut first=true;
+                    while let Ok(status)=rx.recv_timeout(std::time::Duration::from_secs(3)){
+                        dev.observe_journal(Some(&status));
+                        if first {
+                            first=false;
+                            let cleanup=handle.clone();
+                            tauri::async_runtime::spawn_blocking(move||{
+                                cleanup.state::<development::DevelopmentController>().recover_containers();
+                            });
+                        }
+                    }
+                    dev.controller_lost();
+                })?;
             }
             Ok(())
         })

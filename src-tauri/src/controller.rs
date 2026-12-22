@@ -59,10 +59,10 @@ impl StartupFailure {
     }}
 }
 #[derive(Clone,Debug,Serialize)]
-pub(crate) struct StartupStatus { pub stop_state:&'static str, pub available:bool, pub code:Option<StartupFailure>, pub message:&'static str }
+pub(crate) struct StartupStatus { #[serde(skip_serializing_if="Option::is_none")] pub stop_state:Option<&'static str>, pub available:bool, pub code:Option<StartupFailure>, pub message:&'static str }
 impl StartupStatus {
-    pub(crate) fn ready()->Self {Self{stop_state:"STARTUP_DENY",available:true,code:None,message:"Controller startup completed."}}
-    pub(crate) fn failed(code:StartupFailure)->Self {Self{stop_state:"RECOVERY_BLOCKED",available:false,code:Some(code),message:code.message()}}
+    pub(crate) fn ready()->Self {Self{stop_state:None,available:true,code:None,message:"Controller startup completed."}}
+    pub(crate) fn failed(code:StartupFailure)->Self {Self{stop_state:Some("RECOVERY_BLOCKED"),available:false,code:Some(code),message:code.message()}}
 }
 
 // One current read-only projection; no cached grant, no effect payload.
@@ -401,7 +401,12 @@ fn dispatch_guarded(path:&Path,db:&mut Connection,request:Request,gate:&mut SecG
     // This receipt records dispatch return, NOT successful execution. If the
     // receipt cannot be persisted, cancel/revoke and never publish success.
     if gate.finish(pending,outcome).is_err(){
-        gate.revoke();let _=dispatch(path,db,Request::Stop{},lab,model,repository,live,real_source,patch);return Reply::Rejected{}
+        gate.revoke();
+        let incident=uuid::Uuid::new_v4().to_string();
+        if let Some(dir)=path.parent(){
+            let _=crate::development::DevelopmentController::write_incident(&dir.join("development-runs"),&incident);
+        }
+        let _=dispatch(path,db,Request::StopIncident{incident},lab,model,repository,live,real_source,patch);return Reply::Rejected{}
     }
     restrict_view(reply,gate,db)
 }

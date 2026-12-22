@@ -224,3 +224,14 @@ deliveries per polling mode at 500 ms. Interrupt disposable workers five times
 at each of create, start and attach. Verify owned IDs absent on restart, preserve
 unrelated IDs and deny jobs if runtime status is unknown. These are interim
 targets only. STOP-1 through STOP-5 and G02 remain open.
+
+## Follow-up evidence at d8b12e3
+
+The disposable container fixture passed 15 checks (five per lifecycle state)
+in 103.34 seconds. It used synthetic arguments and did not kill a desktop
+process. This is developer evidence only. No gate credit. The prior Windows
+log did not capture independently verified wall-clock start and end times.
+Raw logs remain private. The following hashes identify the unmodified inputs.
+
+- DAKZO-NATIVE-RESULT-20261222-110640.txt dcde088de6fd1893d0678ec5c144b052f6d57dab93357c5fca781e278fcfdb12
+- DAKZO-RECOVERY-RESULT-20261222-114040.txt 64e3b68ddc2c7504b3125878adee270429828b763e52cc29b34e15c233be37f5

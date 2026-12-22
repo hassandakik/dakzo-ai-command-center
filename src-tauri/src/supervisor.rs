@@ -190,7 +190,7 @@ mod tests {
         assert_eq!(emergency_stop(&mut db).unwrap().stop_state,"EMERGENCY_STOPPED");
         init(&mut db).unwrap();
         assert_eq!(recover_startup(&mut db).unwrap().stop_state,"EMERGENCY_STOPPED");
-        assert!(crate::controller::StartupStatus::failed(crate::controller::StartupFailure::RecoveryValidationFailed).stop_state=="RECOVERY_BLOCKED");
+        assert!(crate::controller::StartupStatus::failed(crate::controller::StartupFailure::RecoveryValidationFailed).stop_state==Some("RECOVERY_BLOCKED"));
     }
     #[test]
     fn incident_replay_survives_ten_reopens() {
