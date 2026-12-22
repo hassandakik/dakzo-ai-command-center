@@ -4,7 +4,7 @@ import {invoke} from '@tauri-apps/api/core';
 import './style.css';
 import './development.css';
 import {beginStatusMutation,currentStatusMutation,coordinateReads,runStatusPoll,type ControllerReads} from './status-poll';
-import {connectionHealth,requestDevelopmentCancellation} from './command-center';
+import {connectionHealth,controllerActionCurrent,requestDevelopmentCancellation,type ControllerObservation} from './command-center';
 import {controllerStopConfirmed,requestEmergencyStops,requireDevelopmentStatusObservation,developmentStatusObservationCurrent,boundedDevelopmentLogs,changeFallbackModel,developmentArtifactControls,developmentControls,developmentErrorMessage,developmentPollError,developmentRunFailureMessage,emergencyStopEnabled,fallbackAuthorizationMessage,selectDevelopmentModel,developmentModelRequest,type InstalledDevelopmentModel} from './development';
 type Task={id:string,state:string,blocker:string|null,version:number};
 type Supervisor={stop_latched:boolean,stop_generation:number,dispatch_allowed:boolean,active_leases:number,unresolved_operations:number,controller_pid:number};
@@ -297,6 +297,7 @@ function App(){
  const [realSource,setRealSource]=useState<RealSourceView|null>(null),[realSourceError,setRealSourceError]=useState('');
  const [patch,setPatch]=useState<PatchView|null>(null),[patchError,setPatchError]=useState(''),[patchConsent,setPatchConsent]=useState<PatchAction|null>(null);
  const key=useRef(crypto.randomUUID()),pending=useRef(false),stopPending=useRef(false),refreshing=useRef(false),revision=useRef(0),reads=useRef<ControllerReads>({});
+ const dashboardObservation=useRef<ControllerObservation<Supervisor>|null>(null);
  const [lastStatusAt,setLastStatusAt]=useState<number|null>(null),[statusError,setStatusError]=useState('');
  const [now,setNow]=useState(()=>Date.now()),[manualRefreshing,setManualRefreshing]=useState(false);
  const [controllerStartup,setControllerStartup]=useState<ControllerStartup|null>(null);
@@ -311,8 +312,11 @@ function App(){
  const [devExportPath,setDevExportPath]=useState('');
  const health=connectionHealth({controllerAvailable:!!status,lastSuccessAt:lastStatusAt,controllerError:statusError.length>0,now});
  const connected=health.current;
+ function dashboardActionCurrent(){return controllerActionCurrent(dashboardObservation.current,status,lastStatusAt,Date.now())}
+ function invalidateDashboardObservation(){dashboardObservation.current=null;setLastStatusAt(null)}
  async function readDashboard(){
   await runStatusPoll({pending,stopPending,refreshing,revision},()=>invoke<DashboardSnapshot>('dashboard_snapshot'),(v,observedAt)=>{
+   dashboardObservation.current={value:v.supervisor,observedAt};
    setStatus(v.supervisor);setLastStatusAt(observedAt);setNow(Date.now());setStatusError('');
    setDash(v.dashboard_available?v.dashboard:null);setDashError(v.dashboard_available?'':'Dashboard lab status unavailable; no confirmed worker state.');
    setModel(v.model);setModelError('');
@@ -325,6 +329,7 @@ function App(){
    if(!v.live?.can_start)setLiveConsent(false);
    if(!v.patch||(!v.patch.can_apply&&!v.patch.can_validate&&!v.patch.can_rollback))setPatchConsent(null);
   },()=>{
+   invalidateDashboardObservation();
    setStatus(null);setStatusError('Controller status unavailable. Previous observations are not current; no task execution is permitted.');
    setDash(null);setModel(null);setRepository(null);setLive(null);setRealSource(null);setPatch(null);
    setConsent(false);setModelConsent(false);setLiveConsent(false);setPatchConsent(null);
@@ -454,38 +459,38 @@ function App(){
   try{await refresh()}finally{setManualRefreshing(false)}
  }
  async function submit(){
-  if(pending.current||stopPending.current||!connected)return;
-  pending.current=true;setBusy(true);const rev=++revision.current;
+  if(pending.current||stopPending.current||!dashboardActionCurrent())return;
+  invalidateDashboardObservation();pending.current=true;setBusy(true);const rev=++revision.current;
   try{await invoke('task_submit',{request:{api_version:1,idempotency_key:key.current}});key.current=crypto.randomUUID()}
   catch{setError('Request rejected or outcome uncertain. Retry uses the same request key.');return}
   finally{pending.current=false;setBusy(false)}
   if(rev===revision.current)await refresh();
  }
  async function start(){
-  if(!dash?.can_start||!consent||!status||!connected||pending.current||stopPending.current)return;
-  pending.current=true;setBusy(true);setConsent(false);setStopNotice('');setStopFailed(false);const rev=++revision.current;
+  if(!dash?.can_start||!consent||!status||!dashboardActionCurrent()||pending.current||stopPending.current)return;
+  invalidateDashboardObservation();pending.current=true;setBusy(true);setConsent(false);setStopNotice('');setStopFailed(false);const rev=++revision.current;
   try{const d=await invoke<Dashboard>('dashboard_start',{request:{api_version:1,run_id:dash.run_id,generation:dash.stop_generation}});if(rev===revision.current){setDash(d);setDashError('')}}
   catch{if(rev===revision.current){setDashError('Start rejected or uncertain. This authorization cannot be retried.');setDash(old=>old?{...old,can_start:false}:old)}}
   finally{pending.current=false;setBusy(false);void refreshDashboard()}
  }
  async function startModel(){
-  if(!model?.can_start||!modelConsent||!status||!connected||pending.current||stopPending.current)return;
-  pending.current=true;setBusy(true);setModelConsent(false);setStopNotice('');setStopFailed(false);const rev=++revision.current;
+  if(!model?.can_start||!modelConsent||!status||!dashboardActionCurrent()||pending.current||stopPending.current)return;
+  invalidateDashboardObservation();pending.current=true;setBusy(true);setModelConsent(false);setStopNotice('');setStopFailed(false);const rev=++revision.current;
   try{const v=await invoke<ModelView>('model_start',{request:{api_version:1,run_id:model.run_id,generation:status.stop_generation}});if(rev===revision.current){setModel(v);setModelError('')}}
   catch{if(rev===revision.current){setModelError('Inference start rejected or uncertain. Do not retry this run.');setModel(old=>old?{...old,can_start:false}:old)}}
   finally{pending.current=false;setBusy(false);void refreshDashboard()}
  }
  async function startRepository(){
-  if(!live?.can_start||!liveConsent||!status||!connected||pending.current||stopPending.current)return;
-  pending.current=true;setBusy(true);setLiveConsent(false);setStopNotice('');setStopFailed(false);const rev=++revision.current;
+  if(!live?.can_start||!liveConsent||!status||!dashboardActionCurrent()||pending.current||stopPending.current)return;
+  invalidateDashboardObservation();pending.current=true;setBusy(true);setLiveConsent(false);setStopNotice('');setStopFailed(false);const rev=++revision.current;
   try{const v=await invoke<RepositoryLiveView>('repository_live_start',{request:{api_version:1,run_id:live.run_id,generation:status.stop_generation}});if(rev===revision.current){setLive(v);setLiveError('')}}
   catch{if(rev===revision.current){setLiveError('Repository start rejected or uncertain. Do not retry this authorization.');setLive(old=>old?{...old,can_start:false}:old)}}
   finally{pending.current=false;setBusy(false);void refreshDashboard()}
  }
  async function runPatch(action:PatchAction){
-  if(!patch?.summary||!status||!connected||patchConsent!==action||pending.current||stopPending.current||
+  if(!patch?.summary||!status||!dashboardActionCurrent()||patchConsent!==action||pending.current||stopPending.current||
      !(action==='apply'?patch.can_apply:action==='validate'?patch.can_validate:patch.can_rollback))return;
-  pending.current=true;setBusy(true);setPatchConsent(null);setStopNotice('');setStopFailed(false);const rev=++revision.current;
+  invalidateDashboardObservation();pending.current=true;setBusy(true);setPatchConsent(null);setStopNotice('');setStopFailed(false);const rev=++revision.current;
   try{const v=await invoke<PatchView>('patch_action',{request:{api_version:1,run_id:patch.run_id,approval_sha256:patch.summary.approval_sha256,generation:status.stop_generation,action}});
     if(rev===revision.current){setPatch(v);setPatchError('')}}
   catch{if(rev===revision.current){setPatchError('Patch action rejected or uncertain. Review retained state; do not retry an incomplete operation.');setPatch(old=>old?{...old,can_apply:false,can_validate:false,can_rollback:false}:old)}}
@@ -496,7 +501,7 @@ function App(){
   const actionPending=developmentPending.current;
   const developmentWasCurrent=developmentStatusObservationCurrent(devObservation.current,Date.now());
   recordDevelopmentObservation(null);
-  stopPending.current=true;++developmentRevision.current;setStopping(true);setConsent(false);setModelConsent(false);setLiveConsent(false);setPatchConsent(null);setStopFailed(false);setStopNotice('Stop request in progress…');++revision.current;
+  invalidateDashboardObservation();stopPending.current=true;++developmentRevision.current;setStopping(true);setConsent(false);setModelConsent(false);setLiveConsent(false);setPatchConsent(null);setStopFailed(false);setStopNotice('Stop request in progress…');++revision.current;
   setDash(old=>old?{...old,can_start:false}:old);setModel(old=>old?{...old,can_start:false}:old);setLive(old=>old?{...old,can_start:false}:old);setPatch(old=>old?{...old,can_apply:false,can_validate:false,can_rollback:false}:old);
   setDevAuthorized(false);setDevAllowEscalation(false);
   setDevPreparation(null);
@@ -511,7 +516,7 @@ function App(){
      const stopped=await invoke<Supervisor>('supervisor_stop');
      if(!controllerStopConfirmed(stopped))throw Error('Stop state unconfirmed');
      setStatus(stopped);
-     setLastStatusAt(Date.now());setStatusError('');setError('');
+     setStatusError('');setError('');
     },
     developmentActive?async()=>{setDevelopment(await requestDevelopmentCancellation(()=>invoke<DevelopmentView>('development_cancel')))}:undefined,
    );

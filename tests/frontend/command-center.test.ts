@@ -29,10 +29,11 @@ test('reports a rejected controller poll as unavailable',()=>{
  assert.equal(health.current,false);
 });
 
-test('does not treat a backwards wall clock adjustment as stale',()=>{
- const health=connectionHealth({controllerAvailable:true,lastSuccessAt:10_100,controllerError:false,now:10_000});
- assert.equal(health.state,'connected');
- assert.equal(health.ageMs,0);
+test('a backward clock cannot make a future dashboard observation current',()=>{
+ const health=connectionHealth({controllerAvailable:true,lastSuccessAt:10001,controllerError:false,now:10000});
+ assert.equal(health.current,false);
+ assert.equal(health.state,'unavailable');
+ assert.equal(health.ageMs,null);
 });
 
 test('invalid timestamps and staleness limits never enable controller controls',()=>{
@@ -52,11 +53,11 @@ test('error observations never expose nonfinite age',()=>{
  assert.equal(health.ageMs,null);
 });
 
-test('valid observations retain zero-age clock rollback and exact staleness boundary',()=>{
+test('valid observations retain exact staleness boundary and reject clock rollback',()=>{
  const input={controllerAvailable:true,lastSuccessAt:10_000,controllerError:false,now:13_000};
  assert.equal(connectionHealth(input).current,true);
  assert.equal(connectionHealth({...input,now:13_001}).state,'stale');
- assert.equal(connectionHealth({...input,now:9_999}).ageMs,0);
+ assert.equal(connectionHealth({...input,now:9_999}).ageMs,null);
  assert.equal(connectionHealth({...input,controllerError:true}).ageMs,3000);
 });
 
@@ -344,4 +345,27 @@ test('a current fallback selection is not itself authorization',()=>{
  const models=[{name:'local-a',size:1,modified_at:'now'},{name:'local-b',size:1,modified_at:'now'}];
  assert.deepEqual(developmentModelRequest(models,'local-a','local-b',false),{model:'local-a',fallback_models:['local-b'],allow_model_escalation:false});
  assert.deepEqual(developmentModelRequest(models,'local-a','local-b',true),{model:'local-a',fallback_models:['local-b'],allow_model_escalation:true});
+});
+
+import * as center from '../../src/command-center.ts';
+
+test('action-time freshness rejects a snapshot that expired since rendering',()=>{
+ const value={generation:1};const observation={value,observedAt:1000};
+ assert.equal(center.connectionHealth({controllerAvailable:true,lastSuccessAt:1000,controllerError:false,now:3999}).current,true);
+ assert.equal(center.controllerActionCurrent(observation,value,1000,4000),true);
+ assert.equal(center.controllerActionCurrent(observation,value,1000,4001),false);
+});
+
+test('actions reject invalidated, superseded or missing snapshots',()=>{
+ const value={generation:1};const observation={value,observedAt:1000};
+ assert.equal(center.controllerActionCurrent(null,value,1000,1001),false);
+ assert.equal(center.controllerActionCurrent(observation,{generation:1},1000,1001),false);
+ assert.equal(center.controllerActionCurrent(observation,value,999,1001),false);
+ assert.equal(center.controllerActionCurrent(observation,value,null,1001),false);
+ assert.equal(center.controllerActionCurrent(observation,null,1000,1001),false);
+});
+
+test('actions fail closed when clock is invalid or rolls backward',()=>{
+ const value={generation:1};const observation={value,observedAt:1000};
+ for(const now of [999,NaN,Infinity,-Infinity])assert.equal(center.controllerActionCurrent(observation,value,1000,now),false);
 });

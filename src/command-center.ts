@@ -21,7 +21,7 @@ export function connectionHealth(input:ConnectionHealthInput):ConnectionHealth{
  const {controllerAvailable,lastSuccessAt,controllerError,now}=input;
  const elapsed=lastSuccessAt===null?null:now-lastSuccessAt;
  const staleAfterMs=input.staleAfterMs??DEFAULT_STALE_AFTER_MS;
- if(!Number.isFinite(now)||(elapsed!==null&&!Number.isFinite(elapsed))||!Number.isFinite(staleAfterMs)||staleAfterMs<0){
+ if(!Number.isFinite(now)||(elapsed!==null&&(!Number.isFinite(elapsed)||elapsed<0))||!Number.isFinite(staleAfterMs)||staleAfterMs<0){
   return {state:'unavailable',current:false,ageMs:null,label:'Unavailable'};
  }
  if(controllerError){
@@ -35,6 +35,14 @@ export function connectionHealth(input:ConnectionHealthInput):ConnectionHealth{
   return {state:'stale',current:false,ageMs,label:'Status stale'};
  }
  return {state:'connected',current:true,ageMs,label:'Connected'};
+}
+
+// A render may lag behind the last poll, invalidation or elapsed wall clock.
+// Only the exact still-current dashboard observation can enable a UI mutation.
+export type ControllerObservation<T>={value:T;observedAt:number};
+export function controllerActionCurrent<T>(latest:ControllerObservation<T>|null,rendered:T|null,renderedAt:number|null,now:number):boolean{
+ return latest!==null&&rendered!==null&&latest.value===rendered&&latest.observedAt===renderedAt&&
+  connectionHealth({controllerAvailable:true,lastSuccessAt:renderedAt,controllerError:false,now}).current;
 }
 
 // The native cancel command may resolve with a state-lock failure instead of rejecting.
