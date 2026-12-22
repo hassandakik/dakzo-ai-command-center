@@ -39,7 +39,10 @@ function fixture(t) {
 // Independent stop observation lives outside the journal writer lock.
 function consume(db, request, observe, boundary = () => {}) {
   const a = Object.freeze({...request});
-  const result = consumed => ({consumed, dispatchAllowed:false, stopLatched:true});
+  const result = consumed => ({
+    consumed, outcome:consumed ? 'SPENT_NOT_RESTARTED' : 'DENIED',
+    dispatchAllowed:false, stopLatched:true
+  });
   let last = -1;
   function check() {
     const s = observe();
@@ -50,23 +53,26 @@ function consume(db, request, observe, boundary = () => {}) {
         || s.stopped !== true || s.witnessHead !== s.head
         || s.leases !== 0 || s.workers !== 0 || s.unknown !== 0
         || ![a.issued,a.expires,s.now].every(Number.isSafeInteger)
-        || a.issued < 0 || s.now < last || s.now < a.issued || s.now >= a.expires
+        // Synthetic ceiling in fixture ticks, not a production policy.
+        || a.expires - a.issued > 30 || a.issued < 0 || s.now < last || s.now < a.issued || s.now >= a.expires
         || typeof a.nonce !== 'string' || !/^[a-z0-9-]{1,64}$/.test(a.nonce))
       throw new Error('denied');
     last = s.now;
   }
-  let writing = false;
+  let writing = false, committed = false;
   try {
     check();
     boundary('before-lock');
     db.exec('BEGIN IMMEDIATE');
     writing = true;
     boundary('locked');
+    if (db.prepare('PRAGMA synchronous').get().synchronous !== 2) throw new Error('denied');
     check();
     db.prepare('INSERT INTO spent VALUES(?,?,?)').run(a.nonce,a.deployment,a.generation);
     boundary('before-commit');
     check();
     db.exec('COMMIT');
+    committed = true;
     writing = false;
     boundary('committed');
     check();
@@ -74,11 +80,12 @@ function consume(db, request, observe, boundary = () => {}) {
   } catch (error) {
     if (writing) db.exec('ROLLBACK');
     if (error.message !== 'denied' && ![5,1555,2067].includes(error.errcode)) throw error;
-    return result(false);
+    return result(committed);
   }
 }
 const read = () => ({...observation});
-const denied = {consumed:false, dispatchAllowed:false, stopLatched:true};
+const denied = {consumed:false, outcome:"DENIED", dispatchAllowed:false, stopLatched:true};
+const spent = {...denied,consumed:true,outcome:"SPENT_NOT_RESTARTED"};
 const count = db => db.prepare('SELECT count(*) AS n FROM spent').get().n;
 
 test('all bindings are mandatory and must match', t => {
@@ -108,7 +115,7 @@ for (const phase of ['before-lock','locked','before-commit','committed']) {
     const state = read();
     assert.deepEqual(consume(db,approval,()=>state, at=>{
       if (at === phase) state.generation++;
-    }),denied);
+    }),phase==='committed' ? spent : denied);
     assert.equal(count(db),Number(phase==='committed'));
   });
 }
@@ -118,7 +125,7 @@ test('competing writer, alternate nonce and cross-generation replay cannot doubl
   const result = consume(db,approval,read, at=>{
     if (at==='locked') assert.deepEqual(consume(other,approval,read),denied);
   });
-  assert.deepEqual(result,{...denied,consumed:true});
+  assert.deepEqual(result,spent);
   assert.deepEqual(consume(other,{...approval,nonce:'another'},read),denied);
   assert.deepEqual(consume(other,{...approval,generation:8},()=>({...read(),generation:8})),denied);
   assert.equal(count(db),1);
@@ -165,3 +172,49 @@ for (const phase of ['before-commit','committed']) {
     if (phase==='committed') assert.deepEqual(consume(reopened,approval,read),denied);
   });
 }
+
+test('expiry after commit consumes the approval without restarting', t=>{
+  const {db,open} = fixture(t);
+  const state = read();
+  const receipt = consume(db,approval,()=>state,at=>{
+    if (at==='committed') state.now=approval.expires;
+  });
+  assert.equal(receipt.outcome,'SPENT_NOT_RESTARTED');
+  assert.equal(receipt.consumed,true);
+  assert.equal(receipt.dispatchAllowed,false);
+  assert.equal(receipt.stopLatched,true);
+  const other=open();
+  assert.equal(count(other),1);
+  assert.deepEqual(consume(other,{...approval,nonce:'replacement'},read),denied);
+});
+test('approval snapshot cannot be replaced after initial verification', t=>{
+  const {db} = fixture(t);
+  const request = {...approval};
+  const result = consume(db,request,read,at=>{
+    if (at==='before-lock') request.nonce='changed';
+  });
+  assert.equal(result.consumed,true);
+  assert.equal(db.prepare('SELECT nonce FROM spent').get().nonce,approval.nonce);
+});
+test('weak durability on any writer fails before consumption', t=>{
+  const {db,open}=fixture(t);
+  for (const writer of [db,open()]) {
+    assert.equal(writer.prepare('PRAGMA synchronous').get().synchronous,2);
+    writer.exec('PRAGMA synchronous=OFF');
+    assert.deepEqual(consume(writer,approval,read),denied);
+    assert.equal(count(writer),0);
+  }
+});
+test('reject unbounded approval before reserving database and recheck inside lock', t=>{
+  const {db}=fixture(t);
+  const phases=[];
+  assert.deepEqual(consume(db,{...approval,expires:4e12},read,p=>phases.push(p)),denied);
+  assert.deepEqual(phases,[]);
+  const state=read();
+  assert.deepEqual(consume(db,approval,()=>state,p=>{
+    phases.push(p);
+    if(p==='locked') state.current=false;
+  }),denied);
+  assert.deepEqual(phases,['before-lock','locked']);
+  assert.equal(count(db),0);
+});

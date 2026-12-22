@@ -209,8 +209,13 @@
     },
     {
       "path": "qualification/g02/rearm-model.test.mjs",
-      "bytes": 7003,
-      "sha256": "2d5ddb79c9c1daa195df3351ab5f36af2a2dc341ff2943df9b9fde7362be11a4"
+      "bytes": 9191,
+      "sha256": "fd7c403be03d52c0778238a825945bef0757635241ac3d4f372fdb677d8d494c"
+    },
+    {
+      "path": "qualification/g02/REARM-RECOVERY.md",
+      "bytes": 1159,
+      "sha256": "ed629d039422231a5cc49580121a170a5b2ae48e949be0c241d7899b8055caf8"
     },
     {
       "path": "qualification/cloudflare-witness/b2-readback.mjs",
