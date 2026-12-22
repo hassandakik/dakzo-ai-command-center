@@ -30,14 +30,32 @@ def bounded_inventory(fd):
     return names
 
 
-def remove_verified(fd, name, before, owner_info):
+def read_owner(directory, expected):
+    def matches(actual):
+        return (os.path.samestat(expected, actual) and stat.S_ISREG(actual.st_mode)
+                and actual.st_nlink == 1 and actual.st_size == 109
+                and actual.st_ctime_ns == expected.st_ctime_ns
+                and actual.st_mtime_ns == expected.st_mtime_ns)
+
+    owner = os.open(OWNER, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
+    with os.fdopen(owner, "rb") as src:
+        if not matches(os.fstat(src.fileno())):
+            raise RuntimeError("staging owner changed")
+        data = src.read(110)
+        if (len(data) != 109 or not matches(os.fstat(src.fileno()))
+                or not matches(os.stat(OWNER, dir_fd=directory, follow_symlinks=False))):
+            raise RuntimeError("staging owner changed")
+    return data
+
+
+def remove_verified(fd, name, before, owner_info, owner_bytes):
     # Keep the ownership record until all source and tools are removed. A
     # partial deletion must not turn a known stage into an unowned orphan.
     directory = os.open(name, DIRECTORY, dir_fd=fd)
     try:
         if not os.path.samestat(before, os.fstat(directory)):
             raise RuntimeError("staging identity changed")
-        if not os.path.samestat(owner_info, os.stat(OWNER, dir_fd=directory, follow_symlinks=False)):
+        if read_owner(directory, owner_info) != owner_bytes:
             raise RuntimeError("staging owner changed")
         with os.scandir(directory) as entries:
             for entry in entries:
@@ -53,9 +71,14 @@ def remove_verified(fd, name, before, owner_info):
                 raise RuntimeError("staging contents remain")
         if not os.path.samestat(before, os.stat(name, dir_fd=fd, follow_symlinks=False)):
             raise RuntimeError("staging identity changed")
-        if not os.path.samestat(owner_info, os.stat(OWNER, dir_fd=directory, follow_symlinks=False)):
+        if read_owner(directory, owner_info) != owner_bytes:
             raise RuntimeError("staging owner changed")
         os.fsync(directory)
+        # Recheck at the final removal boundary, not merely at discovery.
+        if not os.path.samestat(before, os.stat(name, dir_fd=fd, follow_symlinks=False)):
+            raise RuntimeError("staging identity changed")
+        if read_owner(directory, owner_info) != owner_bytes:
+            raise RuntimeError("staging owner changed")
         os.unlink(OWNER, dir_fd=directory)
         os.fsync(directory)
         os.rmdir(name, dir_fd=fd)
@@ -128,11 +151,8 @@ def operate(root, mode, install, ident="", run=""):
                     continue
                 if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size != 109:
                     raise ValueError()
-                owner = os.open(OWNER, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
-                with os.fdopen(owner, "rb") as src:
-                    if not os.path.samestat(info, os.fstat(src.fileno())):
-                        raise RuntimeError("staging owner changed")
-                    version, key, job, tag = src.read(110).decode("ascii").split(" ")
+                owner_bytes = read_owner(directory, info)
+                version, key, job, tag = owner_bytes.decode("ascii").split(" ")
                 if (version, key, tag) != ("v1", install, name) or not valid(job):
                     raise ValueError()
             except ValueError:
@@ -142,7 +162,7 @@ def operate(root, mode, install, ident="", run=""):
                 continue
             finally:
                 os.close(directory)
-            remove_verified(fd, name, before, info)
+            remove_verified(fd, name, before, info, owner_bytes)
             try:
                 os.stat(name, dir_fd=fd, follow_symlinks=False)
             except FileNotFoundError:

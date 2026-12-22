@@ -122,6 +122,47 @@ class Recovery(unittest.TestCase):
         self.assertTrue((self.folder / module.OWNER).is_file())
         self.assertEqual(self.call("recover"), [])
 
+    def test_changed_owner_bytes_before_cleanup_preserve_stage(self):
+        owner = self.folder / module.OWNER
+        project = self.folder / "project"
+        project.mkdir()
+        sentinel = project / "keep.txt"
+        sentinel.write_text("fixture")
+        old_identity = owner.stat()
+        original = module.remove_verified
+        foreign = str(uuid.uuid4())
+
+        def replace_contents(*args, **kwargs):
+            owner.chmod(0o600)
+            owner.write_text(f"v1 {foreign} {self.run} {self.name}")
+            self.assertTrue(os.path.samestat(old_identity, owner.stat()))
+            return original(*args, **kwargs)
+
+        with patch.object(module, "remove_verified", side_effect=replace_contents):
+            with self.assertRaisesRegex(RuntimeError, "staging owner changed"):
+                self.call("recover")
+        self.assertEqual(sentinel.read_text(), "fixture")
+        self.assertEqual(owner.read_text(), f"v1 {foreign} {self.run} {self.name}")
+
+    def test_owner_hardlink_added_before_cleanup_preserves_stage(self):
+        owner = self.folder / module.OWNER
+        project = self.folder / "project"
+        project.mkdir()
+        sentinel = project / "keep.txt"
+        sentinel.write_text("fixture")
+        other_link = self.base / "owner-link"
+        original = module.remove_verified
+
+        def add_link(*args, **kwargs):
+            os.link(owner, other_link)
+            return original(*args, **kwargs)
+
+        with patch.object(module, "remove_verified", side_effect=add_link):
+            with self.assertRaisesRegex(RuntimeError, "staging owner changed"):
+                self.call("recover")
+        self.assertEqual(sentinel.read_text(), "fixture")
+        self.assertTrue(owner.exists() and other_link.exists())
+
     def test_oversized_inventory_refuses_before_removal(self):
         # Count the actual fixture plus 4096 additional entries.
         for i in range(4096):
