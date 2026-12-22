@@ -5,17 +5,19 @@ approval, reviewer eligibility, protected enrollment or qualification is claimed
 `collector.py` defaults to preparation and unconditionally refuses inventory runs.
 No local JSON record can unlock it. No pre-run record is supplied.
 
-**2026-12-17 correction:** the media helper now requires explicit `IsPartial=False`
-and two matching, bounded, separately acquired topology observations before it can
-produce a positive media association. Missing or changing observations stay UNKNOWN;
-the existing collector has only the historical single-read scope and intentionally
-cannot supply this positive result. The public fixed-volume free-space observation
-remains available independently. No additional CIM field or query is enabled by
-this change. The earlier method below expired and its hashes describe historical
-bytes, not this helper revision. A new, exact, independently reviewed method must
-cover the proposed partial flag and re-observation, resource/privacy limits and
-protected admission before any real collection. Matching snapshots are not atomic
-or proof of live acquisition; no F00 or G02 qualification is implied.
+**2026-12-22 scope correction.** The frozen historical permission covered a
+single storage observation and has expired. The current draft collector calls
+`ReadStorageTopology` twice, once for the initial values and once for
+`media_recheck`. Each call queries fixed volumes, physical media (including
+`IsPartial`), partitions and disks. Both reads include transient storage identity
+fields. These expanded queries require fresh independent method review and
+exact owner authorization before inventory. Review resource bounds, privacy,
+the final method hashes, nonce, time window and output name together.
+
+The helper requires explicit `IsPartial=False` and two matching, bounded topology
+observations for a positive association. Missing or changing evidence leaves
+the association UNKNOWN. Fixed-volume free space alone cannot establish SSD
+capacity. Matching snapshots do not prove atomicity or live acquisition.
 
 The original ZIP is untouched. Its `Collect-DAKZO-F00.py` is 17,662 bytes and hashes
 to `7d76e63095bda6ac5371ce3f738bfb3fa25434db998870f57f9ad8343279dbf0`.

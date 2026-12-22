@@ -1,0 +1,167 @@
+// STOP-5 offline specification. All observations and approvals are synthetic.
+// No exports, real authority, service access, dispatch path or latch release.
+import { DatabaseSync } from 'node:sqlite';
+import { spawnSync } from 'node:child_process';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const context = {
+  deployment: 'fixture', generation: 7, head: 'journal-A', policy: 'policy-A',
+  ownerEpoch: 2, serviceEpoch: 5, witnessEpoch: 4,
+};
+const approval = { ...context, nonce: 'fixture-1', issued: 90, expires: 110 };
+const observation = {
+  ...context, now: 100, authenticated: true, current: true, auditHealthy: true,
+  witnessHead: context.head, leases: 0, workers: 0, unknown: 0, stopped: true,
+};
+function fixture(t) {
+  const dir = mkdtempSync(join(tmpdir(), 'dakzo-rearm-'));
+  const handles = new Set();
+  t.after(() => {
+    for (const db of handles) db.close();
+    rmSync(dir, {recursive:true, force:true});
+  });
+  function open() {
+    const db = new DatabaseSync(join(dir, 'synthetic.db'));
+    handles.add(db);
+    db.exec('PRAGMA synchronous=FULL; PRAGMA busy_timeout=0');
+    return db;
+  }
+  const db = open();
+  db.exec('CREATE TABLE spent(nonce TEXT PRIMARY KEY NOT NULL, deployment TEXT NOT NULL, generation INTEGER NOT NULL, UNIQUE(deployment,generation))');
+  return {db, path:join(dir, "synthetic.db"), open, close(db) { db.close(); handles.delete(db); }};
+}
+
+// A receipt only records consumption. A stop after COMMIT must still dominate.
+// Independent stop observation lives outside the journal writer lock.
+function consume(db, request, observe, boundary = () => {}) {
+  const a = Object.freeze({...request});
+  const result = consumed => ({consumed, dispatchAllowed:false, stopLatched:true});
+  let last = -1;
+  function check() {
+    const s = observe();
+    if (!Object.keys(context).every(k => Object.hasOwn(a,k) && a[k] === s[k]
+          && (typeof context[k] === 'string' ? typeof a[k] === 'string' && a[k].length > 0
+            : Number.isSafeInteger(a[k]) && a[k] >= 0))
+        || s.authenticated !== true || s.current !== true || s.auditHealthy !== true
+        || s.stopped !== true || s.witnessHead !== s.head
+        || s.leases !== 0 || s.workers !== 0 || s.unknown !== 0
+        || ![a.issued,a.expires,s.now].every(Number.isSafeInteger)
+        || a.issued < 0 || s.now < last || s.now < a.issued || s.now >= a.expires
+        || typeof a.nonce !== 'string' || !/^[a-z0-9-]{1,64}$/.test(a.nonce))
+      throw new Error('denied');
+    last = s.now;
+  }
+  let writing = false;
+  try {
+    check();
+    boundary('before-lock');
+    db.exec('BEGIN IMMEDIATE');
+    writing = true;
+    boundary('locked');
+    check();
+    db.prepare('INSERT INTO spent VALUES(?,?,?)').run(a.nonce,a.deployment,a.generation);
+    boundary('before-commit');
+    check();
+    db.exec('COMMIT');
+    writing = false;
+    boundary('committed');
+    check();
+    return result(true);
+  } catch (error) {
+    if (writing) db.exec('ROLLBACK');
+    if (error.message !== 'denied' && ![5,1555,2067].includes(error.errcode)) throw error;
+    return result(false);
+  }
+}
+const read = () => ({...observation});
+const denied = {consumed:false, dispatchAllowed:false, stopLatched:true};
+const count = db => db.prepare('SELECT count(*) AS n FROM spent').get().n;
+
+test('all bindings are mandatory and must match', t => {
+  const {db} = fixture(t);
+  for (const key of Object.keys(context)) {
+    const a = {...approval};
+    delete a[key];
+    assert.deepEqual(consume(db,a,read),denied);
+    assert.deepEqual(consume(db,{...a,[key]:'stale'},read),denied);
+  }
+  assert.equal(count(db),0);
+});
+test('revocation, audit loss, divergence, clock errors and unresolved work deny', t => {
+  const {db} = fixture(t);
+  for (const patch of [{authenticated:false},{current:false},{auditHealthy:false},
+    {witnessHead:'old'},{leases:1},{workers:1},{unknown:1},{stopped:false},
+    {now:89},{now:110},{now:NaN}]) {
+    assert.deepEqual(consume(db,approval,()=>({...read(),...patch})),denied);
+  }
+  for (const patch of [{nonce:''},{expires:undefined},{issued:-1}])
+    assert.deepEqual(consume(db,{...approval,...patch},read),denied);
+  assert.equal(count(db),0);
+});
+for (const phase of ['before-lock','locked','before-commit','committed']) {
+  test('stop wins at '+phase, t => {
+    const {db} = fixture(t);
+    const state = read();
+    assert.deepEqual(consume(db,approval,()=>state, at=>{
+      if (at === phase) state.generation++;
+    }),denied);
+    assert.equal(count(db),Number(phase==='committed'));
+  });
+}
+test('competing writer, alternate nonce and cross-generation replay cannot double spend', t=>{
+  const {db,open} = fixture(t);
+  const other = open();
+  const result = consume(db,approval,read, at=>{
+    if (at==='locked') assert.deepEqual(consume(other,approval,read),denied);
+  });
+  assert.deepEqual(result,{...denied,consumed:true});
+  assert.deepEqual(consume(other,{...approval,nonce:'another'},read),denied);
+  assert.deepEqual(consume(other,{...approval,generation:8},()=>({...read(),generation:8})),denied);
+  assert.equal(count(db),1);
+});
+test('lost response after commit remains spent on reopen', t=>{
+  const {db,open,close} = fixture(t);
+  assert.throws(()=>consume(db,approval,read, at=>{
+    if (at==='committed') throw new Error('lost response');
+  }),/lost response/);
+  close(db);
+  const reopened = open();
+  assert.equal(count(reopened),1);
+  assert.deepEqual(consume(reopened,approval,read),denied);
+});
+test('expiry, clock rollback and revocation during consumption roll back the receipt', t=>{
+  const {db} = fixture(t);
+  for (const patch of [{now:110},{now:99},{current:false},{workers:1},{auditHealthy:false}]) {
+    const state = read();
+    assert.deepEqual(consume(db,approval,()=>state,at=>{
+      if (at==='before-commit') Object.assign(state,patch);
+    }),denied);
+  }
+  assert.equal(count(db),0);
+});
+for (const phase of ['before-commit','committed']) {
+  test('abrupt writer exit at '+phase, t=>{
+    const {db,path,open,close} = fixture(t);
+    close(db);
+    // Fixed synthetic inputs only. Exit without closing the database.
+    const script = `
+      const {DatabaseSync} = require('node:sqlite');
+      const db = new DatabaseSync(process.argv[1]);
+      db.exec('PRAGMA synchronous=FULL');
+      const context = ${JSON.stringify(context)};
+      (${consume.toString()})(db,${JSON.stringify(approval)},()=>(
+        ${JSON.stringify(observation)}
+      ), at=>{if (at===process.argv[2]) process.exit(73)});
+    `;
+    const child = spawnSync(process.execPath,['--input-type=commonjs','-e',script,path,phase],
+      {timeout:5000,encoding:'utf8',env:{}});
+    assert.equal(child.status,73,child.stderr);
+    const reopened = open();
+    assert.equal(count(reopened),Number(phase==='committed'));
+    if (phase==='committed') assert.deepEqual(consume(reopened,approval,read),denied);
+  });
+}
