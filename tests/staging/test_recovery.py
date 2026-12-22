@@ -172,5 +172,50 @@ class Recovery(unittest.TestCase):
                 self.call("recover")
         self.assertTrue((self.folder / module.OWNER).is_file())
 
+    def test_stage_moved_after_open_preserves_detached_contents(self):
+        (self.folder / "keep.txt").write_text("fixture")
+        moved = self.base / "moved"
+        original = module.os.open
+        calls = 0
+
+        def move_after_open(path, *args, **kwargs):
+            nonlocal calls
+            fd = original(path, *args, **kwargs)
+            if path == self.name:
+                calls += 1
+                if calls == 2:
+                    self.folder.rename(moved)
+                    self.folder.mkdir()
+            return fd
+
+        with patch.object(module.os, "open", side_effect=move_after_open):
+            with self.assertRaisesRegex(RuntimeError, "staging identity changed"):
+                self.call("recover")
+        self.assertEqual((moved / "keep.txt").read_text(), "fixture")
+        self.assertTrue((moved / module.OWNER).is_file())
+        self.assertTrue(self.folder.is_dir())
+
+    def test_owner_changed_during_inventory_preserves_contents(self):
+        owner = self.folder / module.OWNER
+        (self.folder / "keep.txt").write_text("fixture")
+        original = module.os.scandir
+        folder_identity = self.folder.stat()
+        foreign = str(uuid.uuid4())
+        changed = False
+
+        def change_on_scan(fd):
+            nonlocal changed
+            if isinstance(fd, int) and os.path.samestat(os.fstat(fd), folder_identity) and not changed:
+                changed = True
+                owner.chmod(0o600)
+                owner.write_text(f"v1 {foreign} {self.run} {self.name}")
+            return original(fd)
+
+        with patch.object(module.os, "scandir", side_effect=change_on_scan):
+            with self.assertRaisesRegex(RuntimeError, "staging owner changed"):
+                self.call("recover")
+        self.assertEqual((self.folder / "keep.txt").read_text(), "fixture")
+        self.assertTrue(owner.is_file())
+
 if __name__ == "__main__":
     unittest.main()

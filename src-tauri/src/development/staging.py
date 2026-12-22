@@ -53,14 +53,22 @@ def remove_verified(fd, name, before, owner_info, owner_bytes):
     # partial deletion must not turn a known stage into an unowned orphan.
     directory = os.open(name, DIRECTORY, dir_fd=fd)
     try:
-        if not os.path.samestat(before, os.fstat(directory)):
-            raise RuntimeError("staging identity changed")
-        if read_owner(directory, owner_info) != owner_bytes:
-            raise RuntimeError("staging owner changed")
+        def revalidate():
+            if (not os.path.samestat(before, os.fstat(directory))
+                    or not os.path.samestat(before, os.stat(name, dir_fd=fd, follow_symlinks=False))):
+                raise RuntimeError("staging identity changed")
+            if read_owner(directory, owner_info) != owner_bytes:
+                raise RuntimeError("staging owner changed")
+
+        revalidate()
         with os.scandir(directory) as entries:
             for entry in entries:
                 if entry.name == OWNER:
                     continue
+                # An open directory descriptor can survive a rename. Refuse
+                # observed detachment or changed ownership before each child,
+                # rather than discovering it only after destructive cleanup.
+                revalidate()
                 if entry.is_dir(follow_symlinks=False):
                     shutil.rmtree(entry.name, dir_fd=directory)
                 else:
@@ -69,16 +77,10 @@ def remove_verified(fd, name, before, owner_info, owner_bytes):
         with os.scandir(directory) as entries:
             if any(entry.name != OWNER for entry in entries):
                 raise RuntimeError("staging contents remain")
-        if not os.path.samestat(before, os.stat(name, dir_fd=fd, follow_symlinks=False)):
-            raise RuntimeError("staging identity changed")
-        if read_owner(directory, owner_info) != owner_bytes:
-            raise RuntimeError("staging owner changed")
+        revalidate()
         os.fsync(directory)
         # Recheck at the final removal boundary, not merely at discovery.
-        if not os.path.samestat(before, os.stat(name, dir_fd=fd, follow_symlinks=False)):
-            raise RuntimeError("staging identity changed")
-        if read_owner(directory, owner_info) != owner_bytes:
-            raise RuntimeError("staging owner changed")
+        revalidate()
         os.unlink(OWNER, dir_fd=directory)
         os.fsync(directory)
         os.rmdir(name, dir_fd=fd)
