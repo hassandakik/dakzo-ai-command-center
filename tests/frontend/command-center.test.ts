@@ -369,3 +369,20 @@ test('actions fail closed when clock is invalid or rolls backward',()=>{
  const value={generation:1};const observation={value,observedAt:1000};
  for(const now of [999,NaN,Infinity,-Infinity])assert.equal(center.controllerActionCurrent(observation,value,1000,now),false);
 });
+
+for(const blocked of ['controller','development','both']){
+ test('stop deadline preserves independent results when '+blocked+' hangs',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const gate=Promise.withResolvers<void>();
+  const send=(name:string)=>()=>blocked===name||blocked==='both'?gate.promise:Promise.resolve();
+  const result=requestEmergencyStops(send('controller'),send('development'));
+  await Promise.resolve();await Promise.resolve();
+  t.mock.timers.tick(5000);
+  const expected={controller:blocked==='development'?'acknowledged':'unknown',development:blocked==='controller'?'acknowledged':'unknown'};
+  const missed=Symbol();
+  const outcome=await Promise.race([result,new Promise(resolve=>setImmediate(()=>resolve(missed)))]);
+  assert.deepEqual(outcome,expected);
+  gate.reject(Error('late failure'));
+  assert.deepEqual(await result,expected);
+ });
+}

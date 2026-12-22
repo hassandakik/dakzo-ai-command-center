@@ -123,8 +123,12 @@ export function developmentErrorMessage(error:unknown):string{
 type StopRequest = (()=>Promise<void>) | undefined;
 async function requestStop(send:StopRequest):Promise<'acknowledged'|'unknown'|'unavailable'>{
  if(!send)return 'unavailable';
- try{await send();return 'acknowledged'}
- catch{return 'unknown'}
+ let timer:ReturnType<typeof setTimeout>|undefined;
+ const timeout=new Promise<'unknown'>(resolve=>{timer=setTimeout(()=>resolve('unknown'),5000)});
+ try{
+  return await Promise.race([send().then(()=> 'acknowledged' as const),timeout]);
+ }catch{return 'unknown'}
+ finally{if(timer!==undefined)clearTimeout(timer)}
 }
 
 export async function requestEmergencyStops(controllerStop:StopRequest,developmentCancel:StopRequest){
