@@ -13,6 +13,9 @@ const GENESIS = Buffer.from('DAKZO/BOOTSTRAP-CANDIDATE/GENESIS/v1\0');
 const PAGE = 16, VERIFY_BYTES = 8 * 1024 * 1024;
 // Only the fields covered by the authenticated record format may be materialized.
 // Extra storage columns must not evade byte bounds or enter a signed readback.
+const STATE_COLUMNS = 'singleton, config_hash, sequence, head';
+const REGISTRY_COLUMNS = 'id, public_key, role, key_epoch, expires_ms, eligibility_sha256, revoked';
+const CONSUMPTION_COLUMNS = 'approval_id, sequence';
 const ENTRY_COLUMNS = 'sequence, request_id, issuer, nonce, request_hash, previous_hash, record_hash, envelope';
 const ensure = (ok, error) => { if (!ok) throw Error(error); };
 const integer = n => Number.isSafeInteger(n) && n >= 0;
@@ -124,11 +127,11 @@ export class Ledger {
   }
   state() {
     this.boundedTable('state');
-    const rows = this.rows('SELECT * FROM state LIMIT 2');
+    const rows = this.rows(`SELECT ${STATE_COLUMNS} FROM state LIMIT 2`);
     ensure(rows.length === 1 && rows[0].singleton === 1, 'state integrity; recovery required');
     return rows[0];
   }
-  registry(id, derived) { return derived ? derived.registry.get(id) : this.rows('SELECT * FROM registry WHERE id=?', id)[0]; }
+  registry(id, derived) { return derived ? derived.registry.get(id) : this.rows(`SELECT ${REGISTRY_COLUMNS} FROM registry WHERE id=?`, id)[0]; }
   authorize(e, now, derived) {
     const { body: b, signatures } = e;
     ensure(Array.isArray(signatures) && signatures.length > 0 && signatures.length <= 2, 'authority');
@@ -295,10 +298,10 @@ export class Ledger {
     ensure(registrySize.n === derived.registry.size && registrySize.key_size <= 1024, 'derived state');
     const consumedSize = this.rows('SELECT COUNT(*) AS n FROM consumptions')[0];
     ensure(consumedSize.n === derived.consumptions.size, 'derived state');
-    for (const row of this.rows('SELECT * FROM registry ORDER BY id')) {
+    for (const row of this.rows(`SELECT ${REGISTRY_COLUMNS} FROM registry ORDER BY id`)) {
       ensure(derived.registry.has(row.id) && canonical(row).equals(canonical(derived.registry.get(row.id))), 'derived state');
     }
-    for (const row of this.rows('SELECT * FROM consumptions ORDER BY approval_id')) {
+    for (const row of this.rows(`SELECT ${CONSUMPTION_COLUMNS} FROM consumptions ORDER BY approval_id`)) {
       ensure(derived.consumptions.get(row.approval_id) === row.sequence, 'derived state');
     }
     return {...snapshot, verified_bytes:sizes.bytes};
@@ -316,7 +319,7 @@ export class Ledger {
       const snapshot = this.integrity();
       const now = clock();
       ensure(integer(now) && integer(b.issued_ms) && integer(b.expires_ms) && b.issued_ms <= now && now < b.expires_ms && b.expires_ms - b.issued_ms <= 300000, 'validity');
-      const authority = this.rows('SELECT * FROM registry WHERE id=?', b.issuer)[0];
+      const authority = this.rows(`SELECT ${REGISTRY_COLUMNS} FROM registry WHERE id=?`, b.issuer)[0];
       ensure(authority && !authority.revoked && ['writer','reader'].includes(authority.role) &&
         b.issuer_key_epoch === authority.key_epoch && now < authority.expires_ms && b.expires_ms <= authority.expires_ms, 'authority');
       checkSignature(b, query.signature, authority.public_key, LOOKUP);

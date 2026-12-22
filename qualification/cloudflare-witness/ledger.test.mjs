@@ -852,3 +852,25 @@ test('request validation enforces the real byte-view limit before parsing', t =>
   Object.defineProperty(oversized, 'length', {value: original.length});
   assert.throws(() => f.ledger.request(oversized, now), /request size/);
 });
+
+// The authenticated schemas are fixed even if storage has unrelated columns.
+// Reject an unbounded projection before SQLite materializes the synthetic blob.
+for (const table of ['state', 'registry', 'consumptions']) {
+  test(`${table} replay and lookup never materialize unbounded extra storage columns`, async t => {
+    const f = setup(t); await f.enroll(); const request = f.event(); await f.submit(request);
+    const expected = f.ledger.integrity();
+    const requestId = JSON.parse(request).body.request_id;
+    f.db.exec(`ALTER TABLE ${table} ADD COLUMN synthetic_extra BLOB`);
+    f.db.exec(`UPDATE ${table} SET synthetic_extra=zeroblob(1048576)`);
+    const exec = f.storage.sql.exec;
+    f.storage.sql.exec = (sql, ...args) => {
+      assert.doesNotMatch(sql, new RegExp(`SELECT\\s+\\*\\s+FROM\\s+${table}\\b`, 'i'));
+      return exec(sql, ...args);
+    };
+    assert.deepEqual(f.ledger.integrity(), expected);
+    const proof = await f.ledger.reconcile(lookup(f, requestId), () => now);
+    assert.equal(proof.body.status, 'RECORDED');
+    assert.equal(proof.body.authorizes_execution, false);
+    assert.equal((await f.ledger.append(request, () => now)).body.sequence, 2);
+  });
+}
