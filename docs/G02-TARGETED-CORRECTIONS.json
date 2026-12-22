@@ -49,8 +49,8 @@
     },
     {
       "path": "docs/G02-TARGETED-CORRECTIONS.md",
-      "bytes": 21166,
-      "sha256": "5f84afc7e7ab05bae80963d1f53c7cd35c6b8aa4a3fd918708b713de1013ef42"
+      "bytes": 22681,
+      "sha256": "984f3def7735b28305abe7521ae5def907a750d2d9e3803ce4ee235f13d7e583"
     },
     {
       "path": "qualification/cloudflare-witness/.gitattributes",
@@ -64,13 +64,13 @@
     },
     {
       "path": "qualification/cloudflare-witness/ledger.mjs",
-      "bytes": 33858,
-      "sha256": "343e5e0ef96e4a5eab526039402562ab74303d216a1619b9bff60a42576236bc"
+      "bytes": 34663,
+      "sha256": "a304eae14bf617ee6750677ae9e65660d62c8dca4a48ba105eb27802388a762c"
     },
     {
       "path": "qualification/cloudflare-witness/ledger.test.mjs",
-      "bytes": 62848,
-      "sha256": "a2620425ed06438d2e9da73033e440f5a7cf652442988cb79f30dd7a53152b49"
+      "bytes": 63607,
+      "sha256": "bd362fcf08d536639b1fce473214178250949eb42952820fede46fa60f550bbc"
     },
     {
       "path": "qualification/cloudflare-witness/worker.mjs",
@@ -787,6 +787,17 @@
     "skipped": 0,
     "new_comparison_cases": 6,
     "scope": "Offline developer verification only. No independent register, service identity, key enrollment, deployment, execution or restart authority. Counts overlap prior ledger runs.",
+    "authorizes_execution": false
+  },
+  "solo_comparison_verification": {
+    "base_commit": "7a1f6a3cdd3f37977c5d31735041b096b3ed00f2",
+    "command": "node --test ledger.test.mjs",
+    "working_directory": "qualification/cloudflare-witness",
+    "executed": 86,
+    "passed": 86,
+    "failed": 0,
+    "skipped": 0,
+    "scope": "Offline suite including prior tests. No real custodian, qualification or deployment.",
     "authorizes_execution": false
   }
 }

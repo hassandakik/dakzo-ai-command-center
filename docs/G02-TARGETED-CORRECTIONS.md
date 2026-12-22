@@ -270,3 +270,26 @@ Neither is a service identity. Do not execute historical account commands.
 No service registration, access policy edits, operational witness trial or
 restart is requested. Real workload termination, service identity isolation,
 independent custody and one-time protected rearm remain unqualified.
+
+## Solo operator assessment, 2026-12-22
+
+No independently administered register has been identified. Keep the existing
+accounts, service configuration and stop records unchanged. The offline
+Ledger.beginStopComparison method checks the current authenticated ledger tip
+and excludes host or custodian keys found in its registry, including retained
+revoked entries. Separate keys do not establish separate administrative control.
+
+A candidate for independent review is an external operator that maintains the
+register on the owner's behalf. This would require explicit acceptance under the
+initial ceremony rules. The service must reject replacement history, retain full
+recovery records, serialize one-use consumption, sign fresh reads of its own
+latest state and remain verifiable if both Windows and Cloudflare are restored.
+Prove that the ordinary owner login cannot reset the independent record. Test
+loss, rollback, forks and interrupted consumption before relying on it.
+
+[Rekor](https://docs.sigstore.dev/logging/overview/) provides transparency proofs.
+Inclusion alone cannot prove the latest private deployment state or exclusive
+consumption. Do not publish private records. [Azure confidential ledger](https://learn.microsoft.com/en-us/azure/confidential-ledger/overview)
+is customer-managed. A ledger in the owner's own subscription alone does not
+demonstrate independent control. Neither option has been qualified or provisioned.
+Independent review of the implementation remains a separate requirement.

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { createHash, generateKeyPairSync, sign, verify } from 'node:crypto';
 import { canonical } from '../g02/authority.mjs';
-import { Ledger, verifyCheckpoint, initializeLedger, beginStopComparison } from './ledger.mjs';
+import { Ledger, verifyCheckpoint, initializeLedger } from './ledger.mjs';
 
 const zero = '0'.repeat(64), h = 'a'.repeat(64), now = 1800000000000;
 const owner = generateKeyPairSync('ed25519'), reviewer = generateKeyPairSync('ed25519');
@@ -950,7 +950,7 @@ test('real byte exhaustion retains one maximum-sized record for each safety kind
 const hostSigner = generateKeyPairSync('ed25519');
 const keeper = generateKeyPairSync('ed25519');
 function custodyRequest(f, options = {}) {
-  return beginStopComparison(f.config, {
+  return f.ledger.beginStopComparison({
     witness: pem(witness), host: pem(hostSigner), custodian: pem(keeper),
     host_epoch: 2, custodian_epoch: 3, ...options
   });
@@ -1046,4 +1046,19 @@ test('stop comparison consumes failed challenges and rejects expiration and cloc
     clock -= delta;
     assert.throws(()=>q.compare(...args), /spent/);
   }
+});
+
+test('stop comparison excludes enrolled identities and stale witness tips', async t => {
+  const f = setup(t); await f.enroll();
+  for (const role of ['host','custodian']) {
+    const probe = custodyRequest(f,{[role]:pem(writer).replaceAll('\n','\r\n')});
+    const proof = await f.ledger.checkpoint(probe.challenge,f.anchor());
+    assert.throws(()=>probe.compare(proof,
+      statement('HOST',proof,{},role==='host'?writer:hostSigner),
+      statement('CUSTODIAN',proof,{},role==='custodian'?writer:keeper)), /enrolled role/);
+  }
+  const probe = custodyRequest(f);
+  const stale = await f.ledger.checkpoint(probe.challenge,f.anchor());
+  await f.submit(f.event());
+  assert.throws(()=>probe.compare(stale,statement('HOST',stale),statement('CUSTODIAN',stale)), /advanced/);
 });

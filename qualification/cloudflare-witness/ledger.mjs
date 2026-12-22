@@ -331,6 +331,21 @@ export class Ledger {
     }
     return {...snapshot, verified_bytes:sizes.bytes, reserved_safety:[...reservedSafety].sort()};
   }
+  beginStopComparison(pins) {
+    return beginStopComparison(this.config, pins, (tip, keys) => {
+      this.storage.transactionSync(() => {
+        const current = this.integrity();
+        ensure(current.sequence === tip.sequence && current.head === tip.record_hash,
+          'ledger advanced or diverged during comparison');
+        ensure(this.receiptKeyId === keyId(keys.witness), 'witness identity');
+        const separate = new Set([keyId(keys.host), keyId(keys.custodian)]);
+        // Include revoked rows. Key reuse does not become independent on revocation.
+        for (const row of this.rows('SELECT public_key FROM registry')) {
+          ensure(!separate.has(keyId(row.public_key)), 'stop key overlaps enrolled role');
+        }
+      });
+    });
+  }
   async reconcile(bytes, clock) {
     // Bind the signed readback to the same bytes that were authenticated.
     bytes = snapshotRequest(bytes, 4096);
@@ -431,7 +446,7 @@ export function verifyCheckpoint(proof, challenge, anchor, config, publicKey) {
 const HOST_STOP = Buffer.from('DAKZO/STOP-COMPARISON/HOST/v1\0');
 const CUSTODY_STOP = Buffer.from('DAKZO/STOP-COMPARISON/CUSTODIAN/v1\0');
 
-export function beginStopComparison(config, pins) {
+function beginStopComparison(config, pins, checkRegistry) {
   config = parseStrict(canonical(config));
   pins = parseStrict(canonical(pins));
   configCheck(config);
@@ -475,6 +490,7 @@ export function beginStopComparison(config, pins) {
     const {deployment,epoch,sequence,record_hash} = b;
     const tip = verifyCheckpoint(w,challenge,{deployment,epoch,sequence,record_hash},config,pins.witness);
     ensure(tip.sequence === sequence && tip.record_hash === record_hash, 'witness divergence');
+    checkRegistry(tip, pins);
     checkTime();
     return Object.freeze({matched:true,authorizes_execution:false});
   }
