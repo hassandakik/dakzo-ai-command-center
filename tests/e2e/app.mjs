@@ -99,6 +99,20 @@ try{
   await click('Scheduled tasks','.dz-side');await click('New schedule','.dz-page');await fill('dialog input[maxlength]','Evening review');await fill('dialog textarea','Review my changes');await click('Save','dialog');await text('Every day at 09:00');
   await click('Memory','.dz-side');await click('Add memory','.dz-page');await fill('dialog textarea','I prefer short answers');await click('Save','dialog');await text('I prefer short answers');
  });
+ await step('a roadmap runs its steps in order',async()=>{
+  await click('Roadmaps','.dz-side');await click('New roadmap','.dz-page');await fill('dialog input[maxlength]','Release check');await click('Add step','dialog');
+  for(const [n,name,work] of [[0,'Look','Give me an overview'],[1,'Summarise','Give me a summary']]){await fill(`dialog fieldset:nth-of-type(${n+1}) input[maxlength]`,name);await fill(`dialog fieldset:nth-of-type(${n+1}) textarea`,work)}
+  await shot('16-roadmap-edit');await click('Save','dialog footer');await text('Not started','.dz-goal');await click('Start','.dz-goal');await text('2 of 2 steps done','.dz-goal');await shot('17-roadmap');
+ });
+ await step('a saved prompt is inserted and a backup restores a deleted chat',async()=>{
+  await click('New chat','.dz-side');await click('Saved prompts','.dz-composer');await click('New prompt','dialog');await fill('dialog input','Greeting');await fill('dialog textarea','Prompt text here');await click('Save','dialog');await click('Insert','dialog');
+  await until('inserted',`return document.querySelector('.dz-composer textarea').value==='Prompt text here'`);await fill('.dz-composer textarea','');
+  await click('Settings','.dz-side');await click('Back up now','.dz-page');await text('Made by you','.dz-page');await js(`[...document.querySelectorAll('.dz-settings h2')].find(h=>h.innerText==='Startup and background work').scrollIntoView()`);await shot('18-system');
+  await click('Memory','.dz-side');await click('Options','.dz-page');await click('Forget','.dz-page [role=menu]');await click('Forget','dialog footer');
+  await until('memory gone',`return !document.querySelector('.dz-page').innerText.includes('I prefer short answers')`);
+  await click('Settings','.dz-side');await until('restore menu',`const r=[...document.querySelectorAll('.dz-list-row')].find(r=>r.innerText.includes('Made by you'));const b=r?.querySelector('[aria-haspopup]');b?.click();return !!b`);await click('Restore','.dz-page [role=menu]');await click('Restore','dialog footer');await text('Backup restored','.dz-toasts');
+  await click('Memory','.dz-side');await text('I prefer short answers','.dz-page');
+ });
  await step('Arabic is right to left, French and dark theme apply',async()=>{
   await click('Settings','.dz-side');await click('العربية','.dz-page');await until('rtl',`return document.documentElement.dir==='rtl'`);await click('داكن','.dz-page');
   await click('محادثة جديدة','.dz-side');await fill('.dz-composer textarea','مرحبا كيف حالك؟');await click('إرسال','.dz-composer');await text('رد تجريبي','.dz-md');await pause(500);await shot('10-arabic-dark');

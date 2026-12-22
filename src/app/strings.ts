@@ -326,7 +326,69 @@ Your earlier version and its answer are kept.|يُحتفظ بنسختك السا
 Your private AI workspace. Chat, plan, review and change projects on this computer.|مساحة عمل خاصة بالذكاء الاصطناعي. تحدث وخطط وراجع وغيّر المشاريع على هذا الحاسوب.|Votre espace de travail IA privé. Discutez, planifiez, révisez et modifiez des projets sur cet ordinateur.
 iPhone and remote access|iPhone والوصول عن بُعد|iPhone et accès à distance
 {a} in / {b} out tokens|{a} رموز داخلة / {b} خارجة|{a} jetons en entrée / {b} en sortie
-{name} is attached, but DAKZO cannot read this format yet. Text and image files can be read.|تم إرفاق {name}، لكن لا يمكن لـ DAKZO قراءة هذا التنسيق بعد. يمكن قراءة الملفات النصية والصور.|{name} est joint, mais DAKZO ne peut pas encore lire ce format. Les fichiers texte et les images peuvent être lus.
+{name} is attached, but DAKZO cannot read this format. It reads text, images, PDF, Word, Excel, PowerPoint and ZIP files.|تم إرفاق {name}، لكن لا يمكن لـ DAKZO قراءة هذا التنسيق. يقرأ النصوص والصور وملفات PDF وWord وExcel وPowerPoint وZIP.|{name} est joint, mais DAKZO ne peut pas lire ce format. Il lit les textes, images, PDF, Word, Excel, PowerPoint et ZIP.
+Roadmaps|خرائط الطريق|Feuilles de route
+New roadmap|خارطة طريق جديدة|Nouvelle feuille de route
+Edit roadmap|تعديل خارطة الطريق|Modifier la feuille de route
+No roadmaps|لا توجد خرائط طريق|Aucune feuille de route
+Step {n}|الخطوة {n}|Étape {n}
+Starts after|تبدأ بعد|Commence après
+after step {list}|بعد الخطوة {list}|après l’étape {list}
+Remove step|إزالة الخطوة|Retirer l’étape
+Add step|إضافة خطوة|Ajouter une étape
+Steps that change files need a project.|تحتاج الخطوات التي تغيّر الملفات إلى مشروع.|Les étapes qui modifient des fichiers nécessitent un projet.
+Open chat|فتح المحادثة|Ouvrir la discussion
+Split a larger goal into steps. Each step runs as its own chat, in order, and still asks before it changes anything.|قسّم هدفًا أكبر إلى خطوات. تعمل كل خطوة في محادثتها الخاصة وبالترتيب، وتطلب الإذن قبل تغيير أي شيء.|Divisez un objectif en étapes. Chaque étape s’exécute dans sa propre discussion, dans l’ordre, et demande toujours avant de modifier quoi que ce soit.
+Create one here, or ask in Plan mode: “Make a roadmap for…”.|أنشئ واحدة هنا، أو اطلب في وضع التخطيط: «أنشئ خارطة طريق لـ…».|Créez-en une ici, ou demandez en mode Planifier : « Fais une feuille de route pour… ».
+{done} of {all} steps done|اكتملت {done} من {all} خطوات|{done} étape(s) sur {all} terminée(s)
+Steps already running finish; no new step starts.|تكتمل الخطوات الجارية ولا تبدأ خطوة جديدة.|Les étapes en cours se terminent ; aucune nouvelle étape ne démarre.
+Start|بدء|Démarrer
+Delete this roadmap?|حذف خارطة الطريق هذه؟|Supprimer cette feuille de route ?
+Chats from its steps stay in History.|تبقى محادثات خطواتها في السجل.|Les discussions de ses étapes restent dans l’historique.
+Saved prompts|المطالبات المحفوظة|Invites enregistrées
+New prompt|مطالبة جديدة|Nouvelle invite
+Edit prompt|تعديل المطالبة|Modifier l’invite
+Insert|إدراج|Insérer
+Save text you use often and insert it into any chat.|احفظ النصوص التي تستخدمها كثيرًا وأدرجها في أي محادثة.|Enregistrez les textes que vous utilisez souvent et insérez-les dans n’importe quelle discussion.
+Backups|النسخ الاحتياطية|Sauvegardes
+Replace your data with this backup?|استبدال بياناتك بهذه النسخة؟|Remplacer vos données par cette sauvegarde ?
+Chats, files, memory and settings return to {time}. Your current data is backed up first. Schedules are turned off and roadmaps paused. The emergency stop is not changed.|تعود المحادثات والملفات والذاكرة والإعدادات إلى {time}. تُنسخ بياناتك الحالية احتياطيًا أولًا. تُوقف الجداول وتُعلّق خرائط الطريق. لا يتغير الإيقاف الطارئ.|Les discussions, fichiers, mémoire et réglages reviennent au {time}. Vos données actuelles sont d’abord sauvegardées. Les planifications sont désactivées et les feuilles de route mises en pause. L’arrêt d’urgence ne change pas.
+Restore|استعادة|Restaurer
+Backup restored|تمت استعادة النسخة|Sauvegarde restaurée
+A backup holds your chats, files, memory and settings, not your project folders. It is not encrypted, so keep copies somewhere private.|تحتوي النسخة على محادثاتك وملفاتك وذاكرتك وإعداداتك، لا على مجلدات مشاريعك. وهي غير مشفرة، فاحتفظ بها في مكان خاص.|Une sauvegarde contient vos discussions, fichiers, mémoire et réglages, pas vos dossiers de projet. Elle n’est pas chiffrée : gardez les copies en lieu privé.
+Back up automatically every day|نسخ احتياطي تلقائي كل يوم|Sauvegarder automatiquement chaque jour
+The seven newest automatic backups are kept.|يُحتفظ بأحدث سبع نسخ تلقائية.|Les sept sauvegardes automatiques les plus récentes sont conservées.
+Backup created and checked|تم إنشاء النسخة والتحقق منها|Sauvegarde créée et vérifiée
+Working…|جارٍ العمل…|En cours…
+Back up now|نسخ احتياطي الآن|Sauvegarder maintenant
+In Downloads|في التنزيلات|Dans Téléchargements
+Automatic|تلقائي|Automatique
+Made before a restore|أُنشئت قبل استعادة|Créée avant une restauration
+Made by you|أنشأتها أنت|Créée par vous
+Copy to Downloads|نسخ إلى التنزيلات|Copier dans Téléchargements
+Delete this backup?|حذف هذه النسخة؟|Supprimer cette sauvegarde ?
+Startup and background work|بدء التشغيل والعمل في الخلفية|Démarrage et travail en arrière-plan
+Start with Windows is available in the installed Windows version of DAKZO.|يتوفر البدء مع Windows في نسخة DAKZO المثبتة على Windows.|Le démarrage avec Windows est disponible dans la version Windows installée de DAKZO.
+Start with Windows|البدء مع Windows|Démarrer avec Windows
+Opens in the tray when you sign in, so schedules can run.|يفتح في علبة النظام عند تسجيل دخولك حتى تعمل الجداول.|S’ouvre dans la zone de notification à la connexion, pour que les planifications s’exécutent.
+Hold background work below this battery level|تأجيل عمل الخلفية تحت مستوى البطارية هذا|Suspendre le travail en arrière-plan sous ce niveau de batterie
+Applies to schedules and roadmap steps while unplugged. Chats you start always run.|ينطبق على الجداول وخطوات خرائط الطريق دون شاحن. المحادثات التي تبدؤها تعمل دائمًا.|S’applique aux planifications et aux étapes sur batterie. Les discussions que vous lancez s’exécutent toujours.
+Never hold|عدم التأجيل أبدًا|Ne jamais suspendre
+No battery reported|لا توجد بطارية|Aucune batterie signalée
+Battery {n}%, plugged in|البطارية {n}%، موصولة بالشاحن|Batterie {n} %, branchée
+Battery {n}%, not plugged in|البطارية {n}%، غير موصولة|Batterie {n} %, non branchée
+{free} of {all} memory free|{free} من {all} من الذاكرة متاحة|{free} de mémoire libre sur {all}
+Quiet hours|ساعات الهدوء|Heures calmes
+No pop-ups or taskbar signals. Notifications are still saved.|لا رسائل منبثقة ولا إشارات في شريط المهام. تبقى الإشعارات محفوظة.|Aucun message ni signal dans la barre des tâches. Les notifications restent enregistrées.
+From|من|De
+Until|حتى|Jusqu’à
+Versions, settings, counts and error codes. No chats, memory, file names or paths.|الإصدارات والإعدادات والأعداد ورموز الأخطاء. بلا محادثات أو ذاكرة أو أسماء ملفات أو مسارات.|Versions, réglages, compteurs et codes d’erreur. Aucune discussion, mémoire, nom de fichier ni chemin.
+Save support report|حفظ تقرير الدعم|Enregistrer le rapport d’assistance
+Web pages|صفحات الويب|Pages web
+On|مفعّل|Activé
+Lets DAKZO read a public web page after you approve its exact address. It sends no cookies, files or chat text. There is no web search.|يتيح لـ DAKZO قراءة صفحة ويب عامة بعد موافقتك على عنوانها الدقيق. لا يرسل ملفات تعريف ارتباط أو ملفات أو نص محادثة. لا يوجد بحث في الويب.|Permet à DAKZO de lire une page web publique après votre accord sur son adresse exacte. Aucun cookie, fichier ou texte de discussion n’est envoyé. Il n’y a pas de recherche web.
+Allow DAKZO to ask to open web pages|السماح لـ DAKZO بطلب فتح صفحات الويب|Autoriser DAKZO à demander l’ouverture de pages web
+Address|العنوان|Adresse
 {name} is larger than 10 MB.|{name} أكبر من 10 ميغابايت.|{name} dépasse 10 Mo.
 {n} failed|فشل {n}|{n} en échec
 Installed models: {n}|النماذج المثبتة: {n}|Modèles installés : {n}
@@ -359,6 +421,7 @@ Rating|التقييم|Évaluation
 
 /** Stored status and option codes. */
 export const LABELS:Record<string,[string,string,string]>={
+ goal_draft:['Not started','لم تبدأ','Non démarrée'],goal_running:['Running','قيد التشغيل','En cours'],goal_paused:['Paused','متوقفة مؤقتًا','En pause'],goal_blocked:['Needs you','تحتاج إليك','Action requise'],goal_done:['Finished','انتهت','Terminée'],
  queued:['Queued','في الانتظار','En attente'],running:['Running','قيد التشغيل','En cours'],pausing:['Pausing after this step','سيتوقف مؤقتًا بعد هذه الخطوة','Pause après cette étape'],paused:['Paused','متوقف مؤقتًا','En pause'],waiting_approval:['Waiting for your approval','بانتظار موافقتك','En attente de votre approbation'],completed:['Completed','مكتمل','Terminé'],failed:['Failed','فشل','Échec'],cancelled:['Cancelled','ملغى','Annulé'],interrupted:['Interrupted','انقطع','Interrompu'],
  done:['Done','تم','Terminé'],waiting:['Waiting for you','بانتظارك','En attente de vous'],pending:['Waiting','معلّق','En attente'],approved:['Approved','تمت الموافقة','Approuvé'],rejected:['Rejected','مرفوض','Refusé'],expired:['Expired','منتهي الصلاحية','Expiré'],undone:['Undone','تم التراجع','Annulé'],
  auto:['Automatic','تلقائي','Automatique'],ask:['Ask','سؤال','Demander'],plan:['Plan','تخطيط','Planifier'],execute:['Execute','تنفيذ','Exécuter'],review:['Review','مراجعة','Réviser'],
@@ -376,6 +439,29 @@ export const ERRORS:Record<string,[string,string,string]>={
  DEVELOPMENT_STATE_UNAVAILABLE:['The safety state could not be read, so AI work is blocked. Close DAKZO and open it again.','تعذرت قراءة حالة الأمان، لذلك عمل الذكاء الاصطناعي محظور. أغلق DAKZO وافتحه مرة أخرى.','L’état de sécurité n’a pas pu être lu, le travail de l’IA est donc bloqué. Fermez puis rouvrez DAKZO.'],
  CONTAINER_RECOVERY_PENDING:['DAKZO is checking for test containers left by an earlier run.','يتحقق DAKZO من حاويات اختبار متبقية من تشغيل سابق.','DAKZO vérifie s’il reste des conteneurs de test d’une exécution précédente.'],
  CONTAINER_RECOVERY_FAILED:['The test sandbox could not be checked. Install or start WSL 2 with Podman, then open DAKZO again. Chat and file edits still work.','تعذر التحقق من بيئة الاختبار. ثبّت أو شغّل WSL 2 مع Podman ثم افتح DAKZO مرة أخرى. ما زالت المحادثة وتعديلات الملفات تعمل.','Le bac à sable de test n’a pas pu être vérifié. Installez ou démarrez WSL 2 avec Podman, puis rouvrez DAKZO. Les discussions et modifications de fichiers fonctionnent toujours.'],
+ LOW_BATTERY:['Schedules and roadmap steps are waiting because the battery is low. Plug in to continue.','تنتظر الجداول وخطوات خرائط الطريق لأن البطارية منخفضة. صِل الشاحن للمتابعة.','Les planifications et étapes attendent car la batterie est faible. Branchez l’ordinateur pour continuer.'],
+ LOW_MEMORY:['Schedules and roadmap steps are waiting because less than 1 GB of memory is free.','تنتظر الجداول وخطوات خرائط الطريق لأن الذاكرة المتاحة أقل من 1 غيغابايت.','Les planifications et étapes attendent car moins de 1 Go de mémoire est libre.'],
+ ROADMAP_REJECTED:['Every roadmap needs a name and 1 to 30 steps, each with a name and instructions.','تحتاج كل خارطة طريق إلى اسم ومن 1 إلى 30 خطوة، ولكل خطوة اسم وتعليمات.','Une feuille de route a besoin d’un nom et de 1 à 30 étapes, chacune avec un nom et des instructions.'],
+ ROADMAP_ORDER_REJECTED:['A step can only wait for steps before it.','لا يمكن للخطوة أن تنتظر إلا خطوات قبلها.','Une étape ne peut attendre que des étapes précédentes.'],
+ ROADMAP_NEEDS_PROJECT:['Steps in Execute mode change files, so choose a project first.','خطوات وضع التنفيذ تغيّر الملفات، لذا اختر مشروعًا أولًا.','Les étapes en mode Exécuter modifient des fichiers : choisissez d’abord un projet.'],
+ ROADMAP_ALREADY_STARTED:['This roadmap has already started and can no longer be edited.','بدأت خارطة الطريق هذه ولا يمكن تعديلها.','Cette feuille de route a déjà démarré et ne peut plus être modifiée.'],
+ ROADMAP_RUNNING:['Pause this roadmap before deleting it.','أوقف خارطة الطريق مؤقتًا قبل حذفها.','Mettez cette feuille de route en pause avant de la supprimer.'],
+ CHAT_DELETED:['The chat for this step was deleted.','حُذفت محادثة هذه الخطوة.','La discussion de cette étape a été supprimée.'],
+ PROMPT_REJECTED:['Enter a name and text for the prompt.','أدخل اسمًا ونصًا للمطالبة.','Saisissez un nom et un texte pour l’invite.'],
+ BACKUP_DAMAGED:['This backup is damaged or was changed, so it was not used. Your data is unchanged.','هذه النسخة تالفة أو معدّلة، لذلك لم تُستخدم. بياناتك لم تتغير.','Cette sauvegarde est endommagée ou modifiée et n’a pas été utilisée. Vos données sont inchangées.'],
+ BACKUP_OTHER_VERSION:['This backup was made by a different version of DAKZO. Your data is unchanged.','أُنشئت هذه النسخة بإصدار مختلف من DAKZO. بياناتك لم تتغير.','Cette sauvegarde vient d’une autre version de DAKZO. Vos données sont inchangées.'],
+ RESTORE_FAILED:['The backup could not be restored. Your previous data was put back.','تعذرت استعادة النسخة. أُعيدت بياناتك السابقة.','La sauvegarde n’a pas pu être restaurée. Vos données précédentes ont été remises.'],
+ TASKS_RUNNING:['Cancel or finish running tasks first.','ألغِ المهام الجارية أو أكملها أولًا.','Annulez ou terminez d’abord les tâches en cours.'],
+ AUTOSTART_UNAVAILABLE:['Start with Windows works only in the installed Windows version.','يعمل البدء مع Windows في النسخة المثبتة على Windows فقط.','Le démarrage avec Windows ne fonctionne que dans la version Windows installée.'],
+ AUTOSTART_FAILED:['Windows did not save this startup setting.','لم يحفظ Windows إعداد بدء التشغيل.','Windows n’a pas enregistré ce réglage de démarrage.'],
+ DOCUMENT_UNREADABLE:['This document could not be read. It may be damaged or password-protected.','تعذرت قراءة هذا المستند. قد يكون تالفًا أو محميًا بكلمة مرور.','Ce document est illisible. Il est peut-être endommagé ou protégé par mot de passe.'],
+ DOCUMENT_HAS_NO_TEXT:['This document contains no text. It may be a scan.','لا يحتوي هذا المستند على نص. قد يكون ممسوحًا ضوئيًا.','Ce document ne contient aucun texte. Il s’agit peut-être d’une numérisation.'],
+ WEB_ADDRESS_REJECTED:['Only public https addresses can be opened.','يمكن فتح عناوين https العامة فقط.','Seules les adresses https publiques peuvent être ouvertes.'],
+ WEB_ADDRESS_HAS_SECRET:['This address appears to contain a password or key, so it was not opened.','يبدو أن هذا العنوان يحتوي على كلمة مرور أو مفتاح، لذلك لم يُفتح.','Cette adresse semble contenir un mot de passe ou une clé ; elle n’a pas été ouverte.'],
+ WEB_PAGE_UNREACHABLE:['The web page could not be reached.','تعذر الوصول إلى صفحة الويب.','La page web est injoignable.'],
+ WEB_PAGE_REFUSED:['The website did not return this page.','لم يُرجع الموقع هذه الصفحة.','Le site n’a pas renvoyé cette page.'],
+ WEB_PAGE_NOT_TEXT:['This address is not a readable text page.','هذا العنوان ليس صفحة نصية قابلة للقراءة.','Cette adresse n’est pas une page de texte lisible.'],
+ WEB_PAGE_TOO_LARGE:['This web page is too large to read.','صفحة الويب هذه أكبر من أن تُقرأ.','Cette page web est trop volumineuse.'],
  STATUS_UNAVAILABLE:['DAKZO cannot confirm its safety status.','لا يستطيع DAKZO تأكيد حالة الأمان.','DAKZO ne peut pas confirmer son état de sécurité.'],
  CANCELLED:['Cancelled. The partial result is kept.','تم الإلغاء. احتُفظ بالنتيجة الجزئية.','Annulé. Le résultat partiel est conservé.'],
  REDIRECTED:['Stopped to follow your new instruction.','توقف لاتباع تعليماتك الجديدة.','Arrêté pour suivre votre nouvelle instruction.'],
@@ -496,6 +582,14 @@ Scheduled task did not start|لم تبدأ المهمة المجدولة|La tâc
 * was due while DAKZO was closed.|حان موعد * أثناء إغلاق DAKZO.|* devait s’exécuter pendant que DAKZO était fermé.
 * task(s) were still running when DAKZO closed. Their recorded activity is kept; use Regenerate to run them again.|كانت * من المهام قيد التشغيل عند إغلاق DAKZO. احتُفظ بنشاطها المسجل؛ استخدم إعادة الإنشاء لتشغيلها مرة أخرى.|* tâche(s) étaient en cours à la fermeture de DAKZO. Leur activité est conservée ; utilisez Régénérer pour les relancer.
 Suggested by the assistant|اقترحها المساعد|Suggéré par l’assistant
+Open a web page|فتح صفحة ويب|Ouvrir une page web
+Reading a web page|قراءة صفحة ويب|Lecture d’une page web
+Refusing a web address|رفض عنوان ويب|Refus d’une adresse web
+Sends this address to that website. No cookies, files or chat text are sent.|يرسل هذا العنوان إلى ذلك الموقع. لا تُرسل ملفات تعريف ارتباط أو ملفات أو نص محادثة.|Envoie cette adresse au site. Aucun cookie, fichier ou texte de discussion n’est envoyé.
+Saving roadmap “*”|حفظ خارطة الطريق «*»|Enregistrement de la feuille de route « * »
+Roadmap finished|انتهت خارطة الطريق|Feuille de route terminée
+Roadmap needs you|خارطة الطريق تحتاج إليك|La feuille de route a besoin de vous
+Automatic backup failed|فشل النسخ الاحتياطي التلقائي|Échec de la sauvegarde automatique
 Added by you|أضفتها أنت|Ajouté par vous
 Rejected by you|رفضته أنت|Refusé par vous
 Rejected by you: *|رفضته أنت: *|Refusé par vous : *

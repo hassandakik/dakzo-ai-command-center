@@ -94,6 +94,7 @@ export function Tasks(){
  const active=(tasks.data??[]).filter(r=>isActive(r.status)),past=(tasks.data??[]).filter(r=>!isActive(r.status)),now=useNow(active.length>0);
  const row=(r:Task)=><div className="dz-task" key={r.id}><button type="button" className="dz-list-row" onClick={()=>go({view:'chat',id:r.conversation_id})}><i className={`dz-dot is-${r.status}`}/><span><strong dir="auto">{r.title}</strong><small>{label(r.status)}{r.latest&&<> · {title(r.latest)}</>}{r.error&&<> · {explain(r.error)}</>}</small></span><small className="dz-task-meta">{label(r.mode)} · {r.started_ms?duration((r.ended_ms??now)-r.started_ms):t('Not started')}<br/>{date(r.created_ms)}</small></button>{isActive(r.status)&&<RunControls run={r}/>}</div>;
  return <Page title={t('Active tasks')} intro={t('Work continues while you use other chats. Closing DAKZO completely interrupts it.')} actions={active.length>0&&<Button icon="stop" onClick={()=>void confirm({title:t('Cancel all running tasks?'),body:t('Their activity and partial answers are kept.'),action:t('Cancel all')}).then(ok=>{if(ok)void act(async()=>{const r=await call<{requested:number}>('cancel_all');toast(t('Cancellation requested for {n} task(s)',{n:r.requested}))})})}>{t('Cancel all')}</Button>}>
+  {status.waiting&&<p className="dz-warn"><Icon name="alert"/>{explain(status.waiting)}</p>}
   {tasks.error&&<Failed text={tasks.error} retry={tasks.reload}/>}
   {active.length?active.map(row):!tasks.loading&&<Empty icon="pulse" title={t('Nothing is running')}><p>{t('Tasks you start in a chat appear here.')}</p></Empty>}
   {past.length>0&&<section><h2>{t('Recent')}</h2>{past.map(row)}</section>}
@@ -157,6 +158,7 @@ export function Connections(){
  const remote=useLoad(async()=>{for(const p of projects){const i=await call<Info>('project_info',{id:p.id}).catch(()=>null);if(i?.git?.remote)return {project:p.name,url:i.git.remote}}return null},[projects.length]);
  const h=health.data;
  const card=(icon:IconName,name:string,state:'on'|'off'|'error'|'locked',status:string,body:React.ReactNode)=><section className="dz-connection" key={name}><Icon name={icon} size={22}/><div><h2>{name}<span className={`dz-tag is-${state}`}>{status}</span></h2>{body}</div></section>;
+ const web=settings.web==='1';
  return <Page title={t('Connected applications')} intro={t('What DAKZO can reach right now. Each status is checked when you open this page.')} actions={<Button icon="retry" disabled={health.loading} onClick={health.reload}>{health.loading?t('Checking…'):t('Check again')}</Button>}>
   {health.error&&<Failed text={health.error} retry={health.reload}/>}
   {h&&<>
@@ -164,6 +166,7 @@ export function Connections(){
    {card('git','Git',h.git?'on':'error',h.git?t('Ready'):t('Not found'),<p>{h.git??t('Install Git for Windows to use history, commits and branches.')}</p>)}
    {card('git','GitHub',remote.data?'on':'off',remote.data?t('Remote found'):t('No remote'),<p>{remote.data?<><bdi>{remote.data.project}</bdi> → <bdi dir="ltr">{remote.data.url}</bdi>. {t('Pushes use the sign-in already saved in Git on this computer, and each push needs your approval.')}</>:t('Add a project whose Git remote is on GitHub. DAKZO uses the sign-in already saved in Git and never asks for your password.')}</p>)}
    {card('terminal',t('Isolated test sandbox'),h.sandbox?h.sandbox.error?'error':'on':'off',h.sandbox?label(h.sandbox.status):t('Not available'),<><p>{t('Runs your project’s tests in a container without network access.')}</p>{h.sandbox?.error&&<p>{explain(h.sandbox.error)}</p>}<Button onClick={()=>go({view:'engine'})}>{t('Open Engine room')}</Button></>)}
+   {card('globe',t('Web pages'),web?'on':'off',web?t('On'):t('Off'),<><p>{t('Lets DAKZO read a public web page after you approve its exact address. It sends no cookies, files or chat text. There is no web search.')}</p><Switch label={t('Allow DAKZO to ask to open web pages')} on={web} change={on=>void setSetting('web',on?'1':'0')}/></>)}
    {card('spark','ChatGPT, Claude, Gemini','locked',t('Not available'),<p>{t('DAKZO does not use cloud AI. A ChatGPT or Claude subscription does not include API access, API use costs money, and the project’s spending and account approvals are still pending. No key can be entered yet.')}</p>)}
    {card('plug',t('iPhone and remote access'),'locked',t('Not available'),<p>{t('DAKZO accepts no connections from other devices. Remote access needs a separate security approval first.')}</p>)}
   </>}

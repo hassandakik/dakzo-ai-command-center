@@ -773,7 +773,7 @@ struct TrayReady;
 fn background_signal(app:&tauri::AppHandle,event:&serde_json::Value){
     match event["type"].as_str() {
         Some("attention")=>if let Some(w)=app.get_webview_window("main"){
-            if !w.is_focused().unwrap_or(true){let _=w.request_user_attention(Some(tauri::UserAttentionType::Informational));}
+            if !w.is_focused().unwrap_or(true)&&!app.state::<assistant::Assistant>().quiet_now(){let _=w.request_user_attention(Some(tauri::UserAttentionType::Informational));}
         },
         Some("activity")=>if let Some(tray)=app.tray_by_id("dakzo"){
             let _=tray.set_tooltip(Some(match event["active"].as_u64(){Some(n) if n>0=>format!("DAKZO · {n} running"),_=>"DAKZO".into()}));
@@ -821,7 +821,11 @@ fn main() {
                 std::path::PathBuf::from(format!("./{}", controller::APP_DATA_DIR)),
             ));
     }
-    tauri::Builder::default()
+    let builder=tauri::Builder::default();
+    // A second start shows the running window instead of competing for its data.
+    #[cfg(windows)]
+    let builder=builder.plugin(tauri_plugin_single_instance::init(|app,_,_|show_main(app)));
+    builder
         .setup(|app| {
             let started = (|| -> Result<Client, StartupFailure> {
                 let dir = app
@@ -882,7 +886,13 @@ fn main() {
             // A missing tray must not stop the application from starting; the
             // window then closes normally instead of hiding.
             match build_tray(app) {
-                Ok(())=>{app.manage(TrayReady);},
+                Ok(())=>{
+                    app.manage(TrayReady);
+                    // Started with Windows: stay in the tray until opened.
+                    if std::env::args().any(|a|a=="--background") {
+                        if let Some(w)=app.get_webview_window("main"){let _=w.hide();}
+                    }
+                },
                 Err(error)=>eprintln!("DAKZO tray unavailable: {error}"),
             }
             if app.state::<Controller>().startup.available {

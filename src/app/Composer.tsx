@@ -2,6 +2,7 @@ import React,{useEffect,useImperativeHandle,useRef,useState} from 'react';
 import {call,type Attachment,type Mode,type Model,type Run} from './api';
 import {bytes} from './logic';
 import {label,t} from './i18n';
+import {Prompts} from './System';
 import {Button,Icon,Menu,useAct,useApp} from './ui';
 
 export const MODES:Mode[]=['auto','ask','plan','execute','review'];
@@ -13,7 +14,7 @@ const encode=(file:File)=>new Promise<string>((resolve,reject)=>{const r=new Fil
 
 export const Composer=React.forwardRef<ComposerHandle,{draftKey:string;run:Run|null;mode:Mode;setMode:(m:Mode)=>void;model:string;setModel:(m:string)=>void;models:Model[]|null;modelError:string;canAct:boolean;send:(text:string,attachments:string[])=>Promise<boolean>;instruct:(text:string,redirect:boolean)=>Promise<boolean>}>(function Composer(p,ref){
  const {status,toast,go}=useApp(),act=useAct();
- const [text,setText]=useState(drafts.get(p.draftKey)??''),[files,setFiles]=useState<Attachment[]>([]),[uploading,setUploading]=useState(0),[busy,setBusy]=useState(false);
+ const [text,setText]=useState(drafts.get(p.draftKey)??''),[files,setFiles]=useState<Attachment[]>([]),[uploading,setUploading]=useState(0),[busy,setBusy]=useState(false),[prompts,setPrompts]=useState(false);
  const area=useRef<HTMLTextAreaElement>(null),picker=useRef<HTMLInputElement>(null);
  const change=(v:string)=>{setText(v);if(v)drafts.set(p.draftKey,v);else drafts.delete(p.draftKey)};
  useEffect(()=>{setText(drafts.get(p.draftKey)??'');setFiles([]);area.current?.focus()},[p.draftKey]);
@@ -26,7 +27,7 @@ export const Composer=React.forwardRef<ComposerHandle,{draftKey:string;run:Run|n
    const saved=file.size>10*1024*1024?(toast(t('{name} is larger than 10 MB.',{name:file.name}),'error'),undefined):await act(async()=>call<Attachment>('upload',{name:file.name||'pasted.png',data:await encode(file)}));
    if(saved){
     setFiles(f=>[...f,saved]);
-    if(saved.kind==='other')toast(t('{name} is attached, but DAKZO cannot read this format yet. Text and image files can be read.',{name:saved.name}),'info');
+    if(saved.kind==='other'&&!/\.(pdf|docx|xlsx|pptx|zip)$/i.test(saved.name))toast(t('{name} is attached, but DAKZO cannot read this format. It reads text, images, PDF, Word, Excel, PowerPoint and ZIP files.',{name:saved.name}),'info');
    }
    setUploading(n=>n-1);
   }
@@ -50,6 +51,7 @@ export const Composer=React.forwardRef<ComposerHandle,{draftKey:string;run:Run|n
   <div className="dz-composer-bar">
    <input ref={picker} type="file" multiple hidden onChange={e=>{if(e.target.files)void add(e.target.files);e.target.value=''}}/>
    <Button kind="ghost" icon="clip" label={p.run?t('Files can be attached to your next message'):t('Attach files')} disabled={!!p.run} onClick={()=>picker.current?.click()}/>
+   <Button kind="ghost" icon="bookmark" label={t('Saved prompts')} onClick={()=>setPrompts(true)}/>
    <Button kind="ghost" icon="mic" label={t('Voice input')} onClick={()=>{area.current?.focus();toast(navigator.userAgent.includes('Windows')?t('Press Windows key + H to dictate here. Windows handles speech; DAKZO does not record audio.'):t('Use your system dictation. DAKZO does not record audio.'))}}/>
    <Menu label={t('Mode')} text={label(p.mode)} items={MODES.map(m=>({label:`${label(m)} — ${modeHint(m)}`,checked:p.mode===m,run:()=>p.setMode(m)}))}/>
    <Menu label={t('AI model')} text={<bdi>{p.model||t('Automatic model')}</bdi>} items={[{label:t('Automatic model'),checked:!p.model,run:()=>p.setModel('')},...(p.models??[]).map(m=>({label:`${m.name} · ${bytes(m.size)}`,checked:p.model===m.name,run:()=>p.setModel(m.name)})),null,{label:p.modelError||t('Manage AI models'),icon:p.modelError?'alert' as const:'gear' as const,run:()=>go({view:'connections'})}]}/>
@@ -58,6 +60,7 @@ export const Composer=React.forwardRef<ComposerHandle,{draftKey:string;run:Run|n
    {p.run&&<Button disabled={!ready} title={t('Stops the current answer and continues with this instruction (Ctrl+Enter)')} onClick={()=>void submit(true)}>{t('Redirect now')}</Button>}
    <Button kind="primary" className="dz-send" icon="send" disabled={!ready} label={p.run?t('Add instruction'):t('Send')} onClick={()=>void submit()}/>
   </div>
+  {prompts&&<Prompts close={()=>setPrompts(false)} use={v=>change(text.trim()?`${text.trimEnd()}\n\n${v}`:v)}/>}
   {p.mode==='execute'&&!p.canAct&&<p className="dz-hint">{t('Connect a project to this chat so DAKZO can change files.')}</p>}
  </div>;
 });

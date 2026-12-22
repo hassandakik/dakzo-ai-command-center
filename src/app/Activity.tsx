@@ -38,7 +38,7 @@ export function ApprovalCard({a,compact}:{a:Approval;compact?:boolean}){
  const [note,setNote]=useState(''),[all,setAll]=useState(false),[busy,setBusy]=useState(false);
  const decide=async(approve:boolean)=>{setBusy(true);await act(()=>call('decide',{approval_id:a.id,approve,note,allow_edits:approve&&all}));setBusy(false);void reload()};
  const files=Array.isArray(a.detail?.files)?a.detail.files as string[]:[],commits=text(a.detail,'commits');
- const rows=[['Project','project'],['File','path'],['Branch','branch'],['Remote','remote'],['Commit','head'],['Commit message','message'],['Goal','objective'],['Model','model']].filter(([,k])=>text(a.detail,k)&&!(a.kind==='isolated'&&k==='path'));
+ const rows=[['Project','project'],['File','path'],['Address','address'],['Branch','branch'],['Remote','remote'],['Commit','head'],['Commit message','message'],['Goal','objective'],['Model','model']].filter(([,k])=>text(a.detail,k)&&!(a.kind==='isolated'&&k==='path'));
  return <section className={`dz-approval is-${a.status}`} aria-label={t('Approval needed')}>
   <header><Icon name="shield"/><div><strong>{title(a.title)}</strong><p>{title(a.risk)}</p></div>{a.status!=='pending'&&<span className="dz-tag">{label(a.status)}</span>}</header>
   {!compact&&<><dl>{rows.map(([name,key])=><React.Fragment key={key}><dt>{t(name)}</dt><dd dir="auto">{text(a.detail,key)}</dd></React.Fragment>)}</dl>

@@ -25,6 +25,22 @@ CREATE TABLE schedules(id TEXT PRIMARY KEY, name TEXT NOT NULL, prompt TEXT NOT 
 CREATE TABLE notifications(id INTEGER PRIMARY KEY AUTOINCREMENT, severity TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, conversation_id TEXT, read INTEGER NOT NULL DEFAULT 0, created_ms INTEGER NOT NULL) STRICT;
 CREATE TABLE settings(key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT;
 PRAGMA user_version=1;";
+/// Each later version is one added script; released scripts never change.
+const UPGRADES: &[&str] = &["
+CREATE TABLE prompts(id TEXT PRIMARY KEY, name TEXT NOT NULL, content TEXT NOT NULL, updated_ms INTEGER NOT NULL) STRICT;
+CREATE TABLE goals(id TEXT PRIMARY KEY, project_id TEXT REFERENCES projects(id), title TEXT NOT NULL, objective TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN('draft','running','paused','blocked','done')), created_ms INTEGER NOT NULL, updated_ms INTEGER NOT NULL) STRICT;
+CREATE TABLE goal_steps(id TEXT PRIMARY KEY, goal_id TEXT NOT NULL REFERENCES goals(id) ON DELETE CASCADE, position INTEGER NOT NULL, title TEXT NOT NULL, prompt TEXT NOT NULL, mode TEXT NOT NULL CHECK(mode IN('ask','plan','execute','review')), depends TEXT NOT NULL DEFAULT '[]', status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN('pending','running','done','failed')), conversation_id TEXT, run_id TEXT, error TEXT, UNIQUE(goal_id,position)) STRICT;
+PRAGMA user_version=2;"];
+pub(crate) const VERSION: i64 = 1 + UPGRADES.len() as i64;
+
+/// The schema of an empty current database, used to vet a backup.
+pub(crate) fn shape(db: &Connection) -> R<Vec<Value>> { rows(db, "SELECT type,name,sql FROM sqlite_schema WHERE name NOT LIKE 'sqlite\\_%' ESCAPE '\\' AND name<>'bundle' ORDER BY type,name", &[]) }
+pub(crate) fn blank() -> R<Connection> {
+    let db = Connection::open_in_memory().map_err(db_err)?;
+    db.execute_batch(SCHEMA).map_err(db_err)?;
+    for script in UPGRADES { db.execute_batch(script).map_err(db_err)? }
+    Ok(db)
+}
 
 pub(crate) fn now_ms() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis().min(i64::MAX as u128) as i64).unwrap_or(0)
@@ -37,17 +53,20 @@ pub(crate) fn open(path: &Path) -> R<Connection> {
     db.busy_timeout(Duration::from_secs(5)).map_err(db_err)?;
     db.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON;").map_err(db_err)?;
     let version: i64 = db.query_row("PRAGMA user_version", [], |r| r.get(0)).map_err(db_err)?;
-    match version {
-        0 => {
-            let t = db.transaction().map_err(db_err)?;
-            t.execute_batch(SCHEMA).map_err(db_err)?;
-            t.commit().map_err(db_err)?;
-        }
-        1 => {}
-        _ => return Err("ASSISTANT_STORE_NEWER_VERSION"),
-    }
+    if version > VERSION { return Err("ASSISTANT_STORE_NEWER_VERSION") }
     let check: String = db.query_row("PRAGMA quick_check", [], |r| r.get(0)).map_err(db_err)?;
     if check != "ok" { return Err("ASSISTANT_STORE_DAMAGED") }
+    if version < VERSION {
+        if version > 0 {
+            // Keep the data as the previous version wrote it.
+            let old = path.with_extension(format!("v{version}.sqlite"));
+            if !old.exists() { db.execute("VACUUM INTO ?1", [old.to_string_lossy()]).map_err(db_err)?; }
+        }
+        let t = db.transaction().map_err(db_err)?;
+        if version == 0 { t.execute_batch(SCHEMA).map_err(db_err)? }
+        for script in &UPGRADES[version.max(1) as usize - 1..] { t.execute_batch(script).map_err(db_err)? }
+        t.commit().map_err(db_err)?;
+    }
     recover(&mut db)?;
     Ok(db)
 }
@@ -61,6 +80,8 @@ fn recover(db: &mut Connection) -> R<()> {
     t.execute("UPDATE activities SET status='interrupted',ended_ms=?1 WHERE status IN('running','waiting')", [now]).map_err(db_err)?;
     t.execute("UPDATE approvals SET status='expired',decided_ms=?1 WHERE status='pending'", [now]).map_err(db_err)?;
     let n = t.execute("UPDATE runs SET status='interrupted',error='INTERRUPTED',ended_ms=?1 WHERE ended_ms IS NULL", [now]).map_err(db_err)?;
+    // A step whose run was never recorded cannot be known to have started.
+    t.execute("UPDATE goal_steps SET status='failed',error='INTERRUPTED' WHERE status='running' AND run_id IS NULL", []).map_err(db_err)?;
     if n > 0 {
         t.execute("INSERT INTO notifications(severity,title,body,created_ms) VALUES('warning','Interrupted work',?1,?2)",
             params![format!("{n} task(s) were still running when DAKZO closed. Their recorded activity is kept; use Regenerate to run them again."), now]).map_err(db_err)?;
@@ -195,8 +216,7 @@ pub(crate) fn next_run(db: &Connection, kind: &str, at: Option<i64>, minutes: i6
 pub(crate) mod tests {
     use super::*;
     pub(crate) fn memory() -> Connection {
-        let mut db = Connection::open_in_memory().unwrap();
-        db.execute_batch(SCHEMA).unwrap();
+        let mut db = blank().unwrap();
         recover(&mut db).unwrap();
         db
     }
@@ -247,6 +267,24 @@ pub(crate) mod tests {
         assert_eq!(rows(&db, "SELECT * FROM notifications", &[]).unwrap().len(), 1);
         drop(db);
         for s in ["", "-wal", "-shm"] { let _ = std::fs::remove_file(format!("{}{s}", path.display())); }
+    }
+    #[test]
+    fn an_older_store_is_upgraded_and_its_original_kept() {
+        let dir = std::env::temp_dir().join(format!("dakzo-upgrade-{}", id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("assistant.sqlite");
+        {
+            let old = Connection::open(&path).unwrap();
+            old.execute_batch(SCHEMA).unwrap();
+            new_conversation(&old, None, "ask", "").unwrap();
+        }
+        let db = open(&path).unwrap();
+        assert_eq!(shape(&db).unwrap(), shape(&blank().unwrap()).unwrap());
+        assert_eq!(conversations(&db, "").unwrap().len(), 1);
+        assert_eq!(conversations(&Connection::open(dir.join("assistant.v1.sqlite")).unwrap(), "").unwrap().len(), 1);
+        drop(db);
+        assert!(open(&path).is_ok());
+        std::fs::remove_dir_all(dir).unwrap();
     }
     #[test]
     fn schedules_move_strictly_forward() {

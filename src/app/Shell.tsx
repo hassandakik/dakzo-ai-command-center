@@ -5,6 +5,7 @@ import {groupByDay,isActive} from './logic';
 import {explain,setLanguage,t,title} from './i18n';
 import {Chat} from './Chat';
 import {ChatRow,Connections,Dashboard,Files,History,MemoryView,Notifications,Projects,Schedules,Tasks} from './Views';
+import {Roadmaps} from './Roadmaps';
 import {Onboarding,SettingsView,Shortcuts} from './Settings';
 import {emergencyStop,type StopReport} from './stop';
 import {AppContext,Button,Dialog,Icon,Mark,type AppState,type IconName,type Route} from './ui';
@@ -69,8 +70,8 @@ export function Shell(){
   const poll=async()=>{
    try{
     const s=await call<Status>('status');if(!live)return;
-    setStatus(old=>old.blocked===s.blocked&&old.unread===s.unread&&old.active.join()===s.active.join()?old:s);
-    if(unread.current>=0&&s.unread>unread.current&&!quiet.current){
+    setStatus(old=>old.blocked===s.blocked&&old.unread===s.unread&&old.active.join()===s.active.join()&&old.waiting===s.waiting?old:s);
+    if(unread.current>=0&&s.unread>unread.current&&!quiet.current&&!s.quiet){
      const news=(await call<Notice[]>('notifications')).slice(0,s.unread-unread.current).filter(n=>!n.read);
      for(const n of news.reverse()){
       const here=current.current;
@@ -105,7 +106,7 @@ export function Shell(){
  },[]);
  const app=useMemo<AppState>(()=>({settings,setSetting,conversations:ready?.conversations??[],projects:ready?.projects??[],status,reload,go,toast,confirm,version}),[ready,status,version]);
 
- const nav:[Route['view'],IconName,string,number?][]=[['history','history',t('History')],['projects','folder',t('Projects')],['tasks','pulse',t('Active tasks'),status.active.length],['schedules','clock',t('Scheduled tasks')],['files','file',t('Files & artifacts')],['connections','plug',t('Connected applications')],['memory','brain',t('Memory')],['notifications','bell',t('Notifications'),status.unread],['dashboard','grid',t('Dashboard')]];
+ const nav:[Route['view'],IconName,string,number?][]=[['history','history',t('History')],['projects','folder',t('Projects')],['tasks','pulse',t('Active tasks'),status.active.length],['roadmaps','map',t('Roadmaps')],['schedules','clock',t('Scheduled tasks')],['files','file',t('Files & artifacts')],['connections','plug',t('Connected applications')],['memory','brain',t('Memory')],['notifications','bell',t('Notifications'),status.unread],['dashboard','grid',t('Dashboard')]];
  if(settings.advanced==='1'||route.view==='engine')nav.push(['engine','engine',t('Engine room')]);
  const commands=[{name:t('New chat'),icon:'plus' as IconName,run:()=>go({view:'chat',id:null})},{name:t('Add a project'),icon:'folder' as IconName,run:()=>go({view:'projects',id:'new'})},...nav.map(([view,icon,name])=>({name,icon,run:()=>go({view} as Route)})),{name:t('Settings'),icon:'gear' as IconName,run:()=>go({view:'settings'})},{name:t('Keyboard shortcuts'),icon:'terminal' as IconName,run:()=>setKeys(true)}];
  if(!ready)return <div className="dz-boot">{fatal?<><Icon name="alert" size={30}/><h1>{t('DAKZO could not open its saved data')}</h1><p>{fatal}</p><p className="dz-muted">{t('Nothing was deleted. Close other DAKZO windows, then try again.')}</p><Button kind="primary" onClick={()=>void reload()}>{t('Try again')}</Button></>:<Mark size={44}/>}</div>;
@@ -115,7 +116,7 @@ export function Shell(){
  const chatId=route.view==='chat'?route.id:null;
  const view=()=>{switch(route.view){
   case 'chat':return <Chat id={route.id} project={route.project} openMenu={openMenu}/>;
-  case 'history':return <History/>;case 'projects':return <Projects id={route.id}/>;case 'tasks':return <Tasks/>;case 'schedules':return <Schedules/>;
+  case 'history':return <History/>;case 'projects':return <Projects id={route.id}/>;case 'tasks':return <Tasks/>;case 'roadmaps':return <Roadmaps/>;case 'schedules':return <Schedules/>;
   case 'files':return <Files id={route.id}/>;case 'connections':return <Connections/>;case 'memory':return <MemoryView/>;case 'notifications':return <Notifications/>;
   case 'settings':return <SettingsView/>;case 'dashboard':return <Dashboard/>;
   case 'engine':return <Suspense fallback={<p className="dz-page dz-muted">{t('Loading…')}</p>}><div className="engine-room" dir="ltr" lang="en"><EngineRoom/></div></Suspense>;

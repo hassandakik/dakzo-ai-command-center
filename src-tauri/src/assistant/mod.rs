@@ -2,12 +2,16 @@
 //! The WebView sends one validated request type. Every run needs a currently
 //! verified controller journal and no emergency stop, checked continuously.
 mod chat_http;
+mod documents;
 mod engine;
 mod files;
+mod goals;
 mod redact;
 mod store;
 #[cfg(test)]
 mod tests;
+mod upkeep;
+mod web;
 
 use base64::Engine as _;
 use rusqlite::{Connection, OptionalExtension};
@@ -48,6 +52,8 @@ pub(crate) struct Inner {
     coder: Option<Arc<dyn Coder>>,
     endpoint: SocketAddrV4,
     slots: Mutex<usize>,
+    /// One roadmap pass at a time, so a step can never be started twice.
+    advancing: Mutex<()>,
     active: Mutex<HashMap<String, Arc<RunControl>>>,
 }
 pub(crate) struct Db<'a>(MutexGuard<'a, Result<Connection, &'static str>>);
@@ -125,7 +131,7 @@ fn auto_title(text: &str) -> String {
     format!("{}…", cut.rsplit_once(' ').map_or(cut.as_str(), |(head, _)| head))
 }
 
-const SETTINGS: &[(&str, usize)] = &[("theme", 10), ("accent", 10), ("language", 4), ("home", 20), ("default_model", 64), ("default_mode", 10), ("max_parallel", 1), ("context_tokens", 6), ("close_to_tray", 1), ("spoken", 1), ("onboarded", 1), ("instructions", 8000), ("quiet", 1), ("advanced", 1), ("dashboard", 200)];
+const SETTINGS: &[(&str, usize)] = &[("theme", 10), ("accent", 10), ("language", 4), ("home", 20), ("default_model", 64), ("default_mode", 10), ("max_parallel", 1), ("context_tokens", 6), ("close_to_tray", 1), ("web", 1), ("auto_backup", 1), ("battery_floor", 3), ("quiet_from", 5), ("quiet_to", 5), ("spoken", 1), ("onboarded", 1), ("instructions", 8000), ("quiet", 1), ("advanced", 1), ("dashboard", 200)];
 
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
@@ -172,6 +178,21 @@ pub(crate) enum Request {
     ReadNotifications {},
     SaveSetting { key: String, value: String },
     Usage {},
+    Prompts {},
+    SavePrompt { id: Option<String>, name: String, content: String },
+    DeletePrompt { id: String },
+    Goals {},
+    SaveGoal { id: Option<String>, project_id: Option<String>, title: String, objective: String, steps: Vec<goals::Step> },
+    GoalAction { id: String, action: String },
+    RetryStep { id: String },
+    DeleteGoal { id: String },
+    Backups {},
+    CreateBackup {},
+    ExportBackup { name: String },
+    DeleteBackup { name: String },
+    RestoreBackup { place: String, name: String },
+    SupportReport {},
+    Autostart { on: bool },
     Health {},
 }
 #[derive(Deserialize, Clone, Copy)]
@@ -188,7 +209,7 @@ impl Assistant {
         let opened = if dir.as_os_str().is_empty() { Err("ASSISTANT_STORE_FAILED") } else {
             std::fs::create_dir_all(&dir).map_err(|_| "ASSISTANT_STORE_FAILED").and_then(|_| store::open(&dir.join("assistant.sqlite")))
         };
-        Self { inner: Arc::new(Inner { dir, store: Mutex::new(opened), fence, emit, coder, endpoint, slots: Mutex::new(0), active: Mutex::default() }) }
+        Self { inner: Arc::new(Inner { dir, store: Mutex::new(opened), fence, emit, coder, endpoint, slots: Mutex::new(0), advancing: Mutex::new(()), active: Mutex::default() }) }
     }
     /// Emergency and shutdown path: no database, filesystem or IPC work.
     pub(crate) fn cancel_all(&self) -> usize {
@@ -199,18 +220,27 @@ impl Assistant {
     pub(crate) fn close_to_tray(&self) -> bool { self.inner.db().ok().and_then(|db| store::setting(&db, "close_to_tray")).as_deref() == Some("1") }
     pub(crate) fn start_scheduler(&self) {
         let weak = Arc::downgrade(&self.inner);
-        let _ = std::thread::Builder::new().name("dakzo-scheduler".into()).spawn(move || loop {
-            std::thread::sleep(Duration::from_secs(5));
+        let _ = std::thread::Builder::new().name("dakzo-scheduler".into()).spawn(move || for second in 1u64.. {
+            std::thread::sleep(Duration::from_secs(1));
             let Some(inner) = weak.upgrade() else { return };
-            let _ = Assistant { inner }.tick(store::now_ms());
+            let a = Assistant { inner };
+            if second % 5 == 0 { let _ = a.tick(store::now_ms()); }
+            else if (a.inner.fence)().is_ok() { let _ = a.defer_background().and_then(|wait| a.advance_goals(wait.is_none())); }
         });
     }
     /// Starts due schedules. A schedule is advanced before its run starts, so a
     /// crash can miss a run but can never start the same occurrence twice.
     fn tick(&self, now: i64) -> R<usize> {
+        if let Err(code) = self.backup_if_due(now) {
+            let db = self.inner.db()?;
+            // One reminder a day, not one per tick.
+            if !db.query_row("SELECT EXISTS(SELECT 1 FROM notifications WHERE title='Automatic backup failed' AND created_ms>?1)", [now - 86_400_000], |r| r.get(0)).map_err(store::db_err)? { store::notify(&db, "error", "Automatic backup failed", code, None)? }
+        }
         if (self.inner.fence)().is_err() { return Ok(0) }
+        let waiting = self.defer_background()?.is_some();
+        let mut started = self.advance_goals(!waiting)?;
+        if waiting { return Ok(started) }
         let due = store::rows(&*self.inner.db()?, "SELECT * FROM schedules WHERE enabled=1 AND next_ms<=?1 ORDER BY next_ms LIMIT 10", &[&now])?;
-        let mut started = 0;
         for s in due {
             let id = s["id"].as_str().unwrap_or("").to_owned();
             let kind = s["kind"].as_str().unwrap_or("").to_owned();
@@ -322,7 +352,7 @@ impl Assistant {
             }
             Q::Status {} => {
                 let active: Vec<String> = inner.active.lock().unwrap_or_else(|e| e.into_inner()).values().map(|r| r.conversation.clone()).collect();
-                Ok(json!({"blocked":(inner.fence)().err(),"active":active,"unread":unread(&*inner.db()?)?}))
+                Ok(json!({"blocked":(inner.fence)().err(),"active":active,"unread":unread(&*inner.db()?)?,"quiet":upkeep::quiet(&*inner.db()?),"waiting":self.defer_background()?}))
             }
             Q::Conversations { query } => Ok(store::conversations(&*inner.db()?, &query)?.into()),
             Q::Conversation { id } => {
@@ -518,19 +548,7 @@ impl Assistant {
                 let row = store::row(&*inner.db()?, "SELECT * FROM artifacts WHERE id=?1", &[&id])?;
                 let bytes = std::fs::read(inner.dir.join("artifacts").join(uuid(&id)?)).map_err(|_| "ARTIFACT_UNAVAILABLE")?;
                 if row["sha256"].as_str() != Some(files::sha(&bytes).as_str()) { return Err("ARTIFACT_UNAVAILABLE") }
-                let downloads = home().map(|h| h.join("Downloads")).ok_or("DOWNLOADS_UNAVAILABLE")?;
-                std::fs::create_dir_all(&downloads).map_err(|_| "DOWNLOADS_UNAVAILABLE")?;
-                let name = file_name(row["name"].as_str().unwrap_or(""))?;
-                let (stem, extension) = name.rsplit_once('.').map_or((name.as_str(), String::new()), |(s, e)| (s, format!(".{e}")));
-                for n in 0..1000 {
-                    let target = downloads.join(if n == 0 { name.clone() } else { format!("{stem} ({n}){extension}") });
-                    match std::fs::OpenOptions::new().create_new(true).write(true).open(&target) {
-                        Ok(mut f) => { use std::io::Write; f.write_all(&bytes).map_err(|_| "DOWNLOAD_FAILED")?; return Ok(json!({"path":plain(&target)})) }
-                        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
-                        Err(_) => return Err("DOWNLOAD_FAILED"),
-                    }
-                }
-                Err("DOWNLOAD_FAILED")
+                upkeep::to_downloads(row["name"].as_str().unwrap_or(""), |mut f| std::io::Write::write_all(&mut f, &bytes))
             }
             Q::DeleteArtifact { id } => { store::one(&*inner.db()?, "DELETE FROM artifacts WHERE id=?1", &[&id])?; let _ = std::fs::remove_file(inner.dir.join("artifacts").join(uuid(&id)?)); Ok(Value::Null) }
             Q::Memories {} => Ok(store::rows(&*inner.db()?, "SELECT m.*,p.name AS project FROM memories m LEFT JOIN projects p ON p.id=m.project_id ORDER BY m.status DESC,m.updated_ms DESC", &[])?.into()),
@@ -566,6 +584,35 @@ impl Assistant {
                 Ok(Value::Null)
             }
             Q::Usage {} => Ok(store::rows(&*inner.db()?, "SELECT model,mode,COUNT(*) AS runs,SUM(status='completed') AS completed,SUM(status='failed') AS failed,SUM(input_tokens) AS input_tokens,SUM(output_tokens) AS output_tokens,SUM(feedback) AS feedback,SUM(COALESCE(ended_ms-started_ms,0)) AS busy_ms FROM runs WHERE model<>'' GROUP BY model,mode ORDER BY runs DESC", &[])?.into()),
+            Q::Prompts {} => Ok(store::rows(&*inner.db()?, "SELECT * FROM prompts ORDER BY name COLLATE NOCASE", &[])?.into()),
+            Q::SavePrompt { id, name, content } => {
+                if name.trim().is_empty() || name.len() > 200 || content.trim().is_empty() || content.len() > 20_000 { return Err("PROMPT_REJECTED") }
+                let id = id.unwrap_or_else(store::id);
+                store::exec(&*inner.db()?, "INSERT INTO prompts VALUES(?1,?2,?3,?4) ON CONFLICT(id) DO UPDATE SET name=?2,content=?3,updated_ms=?4", &[&id, &name.trim(), &content.trim(), &store::now_ms()])?;
+                Ok(json!({"id":id}))
+            }
+            Q::DeletePrompt { id } => { store::one(&*inner.db()?, "DELETE FROM prompts WHERE id=?1", &[&id])?; Ok(Value::Null) }
+            Q::Goals {} => goals::list(&*inner.db()?),
+            Q::SaveGoal { id, project_id, title, objective, steps } => Ok(json!({"id":goals::save(&*inner.db()?, id, project_id.as_deref(), &title, &objective, &steps)?})),
+            Q::GoalAction { id, action } => {
+                if action == "start" { (inner.fence)()? }
+                goals::set_status(&*inner.db()?, &id, &action)?;
+                if action == "start" && self.defer_background()?.is_none() { self.advance_goals(true)?; }
+                Ok(Value::Null)
+            }
+            Q::RetryStep { id } => { (inner.fence)()?; goals::retry(&*inner.db()?, &id)?; Ok(Value::Null) }
+            Q::DeleteGoal { id } => {
+                // Its chats stay in History; a running roadmap is paused first.
+                store::one(&*inner.db()?, "DELETE FROM goals WHERE id=?1 AND status<>'running'", &[&id]).map_err(|_| "ROADMAP_RUNNING")?;
+                Ok(Value::Null)
+            }
+            Q::Backups {} => Ok(self.backups()?.into()),
+            Q::CreateBackup {} => self.backup("manual"),
+            Q::ExportBackup { name } => self.export_backup(&name),
+            Q::DeleteBackup { name } => self.delete_backup(&name),
+            Q::RestoreBackup { place, name } => self.restore(&place, &name),
+            Q::SupportReport {} => self.report(),
+            Q::Autostart { on } => upkeep::set_autostart(on),
             Q::Health {} => {
                 let models = inner.models();
                 let git = files::git(&std::env::temp_dir(), &["--version"], false, &|| false);
@@ -578,6 +625,7 @@ impl Assistant {
                     "sandbox": inner.coder.as_ref().map(|c| c.status()).map(|v| json!({"status":v["status"],"phase":v["phase"],"error":v["error"]})),
                     "active": inner.active.lock().unwrap_or_else(|e| e.into_inner()).len(),
                     "version": env!("CARGO_PKG_VERSION"), "platform": std::env::consts::OS,
+                    "machine": upkeep::machine_json(), "autostart": upkeep::autostart(),
                 }))
             }
         }
@@ -595,6 +643,7 @@ fn preview(mut row: Value, path: &Path) -> R<Value> {
     match sniff(&bytes) {
         ("image", Some(kind)) => row["data_url"] = format!("data:{kind};base64,{}", base64::engine::general_purpose::STANDARD.encode(&bytes)).into(),
         ("text", _) => row["text"] = files::clip(&String::from_utf8_lossy(&bytes), 200_000).into(),
+        _ if documents::readable(row["name"].as_str().unwrap_or("")) => if let Ok(text) = documents::text(row["name"].as_str().unwrap_or(""), bytes) { row["text"] = files::clip(&text, 200_000).into() },
         _ => {}
     }
     Ok(row)

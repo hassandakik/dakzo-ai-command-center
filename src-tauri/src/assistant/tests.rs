@@ -289,7 +289,7 @@ fn attachments_are_sniffed_and_unreadable_ones_are_reported() {
     let v = lab.done(&sent);
     assert_eq!(run(&v)["status"], "completed");
     let prompt = lab.server.seen.lock().unwrap()[0]["messages"].to_string();
-    assert!(prompt.contains("alpha beta") && prompt.contains("was not read"));
+    assert!(prompt.contains("alpha beta") && prompt.contains("has no readable text"));
     assert!(run(&v)["activities"].as_array().unwrap().iter().any(|a| a["status"] == "failed" && a["title"].as_str().unwrap().contains("a.docx")));
 }
 #[test]
@@ -298,4 +298,153 @@ fn automatic_mode_covers_three_languages() {
         assert_eq!(engine::detect_mode(text, project).0, mode, "{text}");
     }
     assert!(engine::protected("Main") && engine::protected("release/1") && !engine::protected("dakzo/x"));
+}
+
+fn project_steps(lab: &Lab, steps: Value) -> (String, String) {
+    let p = lab.project();
+    let id = lab.call(json!({"op":"save_goal","id":null,"project_id":p,"title":"Ship it","objective":"Release","steps":steps})).unwrap()["id"].as_str().unwrap().to_owned();
+    (p, id)
+}
+fn goal(lab: &Lab) -> Value { lab.call(json!({"op":"goals"})).unwrap()[0].clone() }
+fn drive(lab: &Lab, done: impl Fn(&Value) -> bool) -> Value {
+    let start = Instant::now();
+    loop {
+        lab.a.advance_goals(true).unwrap();
+        let g = goal(lab);
+        if done(&g) { return g }
+        assert!(start.elapsed() < Duration::from_secs(20), "timed out: {g:#}");
+        std::thread::sleep(Duration::from_millis(30));
+    }
+}
+#[test]
+fn roadmap_runs_steps_in_order_and_passes_results_on() {
+    let lab = Lab::new(true, 0, |_, r| {
+        let asked = r["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap().to_owned();
+        vec![say(if asked.contains("Step 1 of") { "ALPHA-RESULT" } else { "ok" })]
+    });
+    let (_, id) = project_steps(&lab, json!([{"title":"Look","prompt":"Read it","mode":"ask","depends":[]},{"title":"Check","prompt":"Check it","mode":"review","depends":[1]}]));
+    assert_eq!(lab.a.advance_goals(true).unwrap(), 0, "a draft never starts by itself");
+    lab.call(json!({"op":"goal_action","id":id,"action":"start"})).unwrap();
+    assert_eq!(goal(&lab)["steps"][1]["status"], "pending");
+    let g = drive(&lab, |g| g["status"] == "done");
+    assert!(g["steps"].as_array().unwrap().iter().all(|s| s["status"] == "done"));
+    let seen = lab.server.seen.lock().unwrap();
+    assert_eq!(seen.len(), 2);
+    assert!(seen[1]["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap().contains("Result of step 1 (Look):\nALPHA-RESULT"));
+}
+#[test]
+fn simultaneous_passes_never_start_a_step_twice() {
+    let lab = Lab::new(true, 20, |_, _| vec![say("ok")]);
+    let (_, id) = project_steps(&lab, json!([{"title":"A","prompt":"a","mode":"ask","depends":[]}]));
+    goals::set_status(&lab.a.inner.db().unwrap(), &id, "start").unwrap();
+    let total: usize = std::thread::scope(|s| { let all: Vec<_> = (0..8).map(|_| s.spawn(|| lab.a.advance_goals(true).unwrap())).collect(); all.into_iter().map(|h| h.join().unwrap()).sum() });
+    assert_eq!(total, 1);
+    drive(&lab, |g| g["status"] == "done");
+    assert_eq!(lab.server.seen.lock().unwrap().len(), 1);
+}
+#[test]
+fn failed_step_blocks_only_its_dependents_until_retried() {
+    let fail = Arc::new(AtomicBool::new(true));
+    let flag = fail.clone();
+    let lab = Lab::new(true, 0, move |_, r| {
+        let asked = r["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap().to_owned();
+        if asked.contains("Step 1 of") && flag.load(Ordering::SeqCst) { vec![] } else { vec![say("ok")] }
+    });
+    let (_, id) = project_steps(&lab, json!([{"title":"A","prompt":"a","mode":"ask","depends":[]},{"title":"B","prompt":"b","mode":"ask","depends":[1]},{"title":"C","prompt":"c","mode":"ask","depends":[]}]));
+    lab.call(json!({"op":"goal_action","id":id,"action":"start"})).unwrap();
+    let g = drive(&lab, |g| g["status"] == "blocked");
+    assert_eq!([&g["steps"][0]["status"], &g["steps"][1]["status"], &g["steps"][2]["status"]], ["failed", "pending", "done"]);
+    assert_eq!(g["steps"][0]["error"], "EMPTY_RESPONSE");
+    fail.store(false, Ordering::SeqCst);
+    lab.call(json!({"op":"retry_step","id":g["steps"][0]["id"]})).unwrap();
+    drive(&lab, |g| g["status"] == "done");
+}
+#[test]
+fn roadmaps_reject_impossible_order_and_stop_with_the_emergency_stop() {
+    let lab = Lab::new(true, 0, |_, _| vec![say("ok")]);
+    let save = |steps: Value| lab.call(json!({"op":"save_goal","id":null,"project_id":null,"title":"T","objective":"","steps":steps}));
+    assert_eq!(save(json!([{"title":"A","prompt":"a","mode":"ask","depends":[1]}])), Err("ROADMAP_ORDER_REJECTED"));
+    assert_eq!(save(json!([{"title":"A","prompt":"a","mode":"execute","depends":[]}])), Err("ROADMAP_NEEDS_PROJECT"));
+    let id = save(json!([{"title":"A","prompt":"a","mode":"ask","depends":[]}])).unwrap()["id"].clone();
+    lab.stop.store(true, Ordering::SeqCst);
+    assert_eq!(lab.call(json!({"op":"goal_action","id":id,"action":"start"})), Err("EMERGENCY_STOP_LATCHED"));
+    assert_eq!(lab.a.tick(store::now_ms()).unwrap(), 0);
+    assert_eq!(goal(&lab)["status"], "draft");
+}
+#[test]
+fn planner_saves_a_roadmap_without_starting_it() {
+    let lab = Lab::new(true, 0, |turn, _| if turn == 0 { vec![call("propose_roadmap", json!({"title":"Launch","objective":"Go","steps":[{"title":"One","instructions":"Do one","mode":"ask"},{"title":"Two","instructions":"Do two","mode":"review","depends_on":[1]}]}))] } else { vec![say("Saved.")] });
+    lab.done(&lab.send(None, None, "plan", "Plan the launch").unwrap());
+    let g = goal(&lab);
+    assert_eq!((g["status"].clone(), g["steps"][1]["depends"].clone()), (json!("draft"), json!([1])));
+}
+#[test]
+fn backup_restores_chats_files_and_leaves_automation_off() {
+    let lab = Lab::new(true, 0, |_, _| vec![say("Answer")]);
+    let file = lab.call(json!({"op":"upload","name":"note.txt","data":base64::engine::general_purpose::STANDARD.encode("inside")})).unwrap();
+    let sent = lab.call(json!({"op":"send","conversation_id":null,"project_id":null,"text":"Keep me","mode":"ask","model":"","attachments":[file["id"]],"edit_of":null})).unwrap();
+    lab.done(&sent);
+    lab.call(json!({"op":"save_schedule","id":null,"name":"n","prompt":"p","mode":"ask","project_id":null,"kind":"daily","at_ms":null,"minutes":0,"weekday":0,"catch_up":true,"enabled":true})).unwrap();
+    let start = Instant::now();
+    let name = loop { match lab.call(json!({"op":"create_backup"})) { Ok(v) => break v["name"].clone(), Err(e) => assert!(start.elapsed() < Duration::from_secs(5), "{e}") } };
+    lab.call(json!({"op":"delete_conversation","id":sent["conversation_id"]})).unwrap();
+    assert_eq!(lab.call(json!({"op":"attachment","id":file["id"]})), Err("NOT_FOUND"));
+    let restored = lab.call(json!({"op":"restore_backup","place":"dakzo","name":name})).unwrap();
+    assert!(restored["safety"].as_str().unwrap().contains("before-restore"));
+    assert_eq!(lab.view(&sent)["messages"][1]["content"], "Answer");
+    assert_eq!(lab.call(json!({"op":"attachment","id":file["id"]})).unwrap()["text"], "inside");
+    assert_eq!(lab.call(json!({"op":"schedules"})).unwrap()[0]["enabled"], 0);
+}
+#[test]
+fn changed_or_foreign_backups_are_refused_and_nothing_is_lost() {
+    let lab = Lab::new(true, 0, |_, _| vec![say("Answer")]);
+    let sent = lab.send(None, None, "ask", "Stay").unwrap();
+    lab.done(&sent);
+    let name = lab.call(json!({"op":"create_backup"})).unwrap()["name"].as_str().unwrap().to_owned();
+    let saves = lab.dir.join("data/saves");
+    let restore = |n: &str| lab.call(json!({"op":"restore_backup","place":"dakzo","name":n}));
+    std::fs::copy(saves.join(&name), saves.join("dakzo-trigger.dakzo")).unwrap();
+    Connection::open(saves.join("dakzo-trigger.dakzo")).unwrap().execute_batch("CREATE TRIGGER t AFTER INSERT ON messages BEGIN DELETE FROM runs; END").unwrap();
+    assert_eq!(restore("dakzo-trigger.dakzo"), Err("BACKUP_DAMAGED"));
+    std::fs::copy(saves.join(&name), saves.join("dakzo-blob.dakzo")).unwrap();
+    Connection::open(saves.join("dakzo-blob.dakzo")).unwrap().execute("INSERT INTO bundle VALUES('attachments','../../evil','x',x'00')", []).unwrap();
+    assert_eq!(restore("dakzo-blob.dakzo"), Err("BACKUP_DAMAGED"));
+    std::fs::write(saves.join("dakzo-text.dakzo"), "not a database at all").unwrap();
+    assert_eq!(restore("dakzo-text.dakzo"), Err("BACKUP_DAMAGED"));
+    assert_eq!(restore("../assistant.sqlite"), Err("NOT_FOUND"));
+    assert_eq!(lab.view(&sent)["messages"][1]["content"], "Answer");
+}
+#[test]
+fn restore_waits_for_running_tasks() {
+    let lab = Lab::new(true, 50, |_, _| (0..100).map(|_| say("x")).collect());
+    let name = lab.call(json!({"op":"create_backup"})).unwrap()["name"].clone();
+    let sent = lab.send(None, None, "ask", "Long").unwrap();
+    assert_eq!(lab.call(json!({"op":"restore_backup","place":"dakzo","name":name})), Err("TASKS_RUNNING"));
+    lab.a.cancel_all();
+    lab.done(&sent);
+}
+#[test]
+fn web_pages_are_off_by_default_and_need_the_exact_address_approved() {
+    let lab = Lab::new(true, 0, |turn, _| match turn % 2 { 0 => vec![call("open_web_page", json!({"url": if turn == 4 { "https://127.0.0.1/admin" } else { "https://example.com/a#b" }}))], _ => vec![say("Done.")] });
+    let offered = |n: usize| lab.server.seen.lock().unwrap()[n]["tools"].to_string().contains("open_web_page");
+    let v = lab.done(&lab.send(None, None, "ask", "Open it").unwrap());
+    assert!(!offered(0) && run(&v)["approvals"] == json!([]));
+    lab.call(json!({"op":"save_setting","key":"web","value":"1"})).unwrap();
+    let sent = lab.send(None, None, "ask", "Open it").unwrap();
+    let a = lab.approve(&sent, false);
+    assert_eq!((a["kind"].clone(), a["detail"]["address"].clone()), (json!("web"), json!("https://example.com/a")));
+    let v = lab.done(&sent);
+    assert!(offered(2) && !run(&v)["activities"].to_string().contains("Reading a web page"));
+    let v = lab.done(&lab.send(None, None, "ask", "Open it").unwrap());
+    assert!(run(&v)["approvals"] == json!([]) && run(&v)["activities"].to_string().contains("WEB_ADDRESS_REJECTED"));
+}
+#[test]
+fn support_report_holds_no_private_text() {
+    let lab = Lab::new(true, 0, |_, _| vec![say("SECRET-ANSWER")]);
+    lab.done(&lab.send(None, None, "ask", "PRIVATE-QUESTION").unwrap());
+    lab.call(json!({"op":"save_setting","key":"instructions","value":"PRIVATE-RULE"})).unwrap();
+    let path = lab.call(json!({"op":"support_report"})).unwrap()["path"].as_str().unwrap().to_owned();
+    let text = std::fs::read_to_string(&path).unwrap();
+    std::fs::remove_file(&path).unwrap();
+    assert!(text.contains("\"runs\": 1") && !text.contains("PRIVATE") && !text.contains("SECRET"), "{text}");
 }
