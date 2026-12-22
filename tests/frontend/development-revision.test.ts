@@ -55,3 +55,25 @@ test('stop invalidates an in-flight development poll even after stop settles',as
  d.resolve('pre-stop');await poll;assert.deepEqual(applied,[]);
  await runStatusPoll(s,async()=> 'post-stop',v=>applied.push(v),()=>assert.fail());assert.deepEqual(applied,['post-stop']);
 });
+
+test('status freshness is anchored to dispatch rather than delayed receipt',async()=>{
+ const s=state(),d=deferred<string>();let now=1000;const observations:unknown[]=[];
+ const poll=runStatusPoll(s,()=>d.promise,(value,observedAt)=>observations.push([value,observedAt]),()=>observations.push('unavailable'),()=>now);
+ now=3999;d.resolve('status');await poll;
+ assert.deepEqual(observations,[['status',1000]]);
+});
+for(const [label,end] of [['overdue',4001],['backwards clock',999],['invalid clock',NaN]] as const){
+ test(label+' status reply cannot restore availability',async()=>{
+  const s=state(),d=deferred<string>();let now=1000;const observations:string[]=[];
+  const poll=runStatusPoll(s,()=>d.promise,value=>observations.push(value),()=>observations.push('unavailable'),()=>now);
+  now=end;d.resolve('status');await poll;
+  assert.deepEqual(observations,['unavailable']);assert.equal(s.refreshing.current,false);
+  now=5000;await runStatusPoll(s,async()=> 'fresh',value=>observations.push(value),()=>assert.fail(),()=>now);
+  assert.deepEqual(observations,['unavailable','fresh']);
+ });
+}
+test('an overdue reply from an invalidated revision does not clear newer state',async()=>{
+ const s=state(),d=deferred<string>();let now=1000;const observations:string[]=[];
+ const poll=runStatusPoll(s,()=>d.promise,value=>observations.push(value),()=>observations.push('unavailable'),()=>now);
+ ++s.revision.current;now=9000;d.resolve('stale');await poll;assert.deepEqual(observations,[]);
+});

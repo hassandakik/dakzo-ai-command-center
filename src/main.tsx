@@ -312,8 +312,8 @@ function App(){
  const health=connectionHealth({controllerAvailable:!!status,lastSuccessAt:lastStatusAt,controllerError:statusError.length>0,now});
  const connected=health.current;
  async function readDashboard(){
-  await runStatusPoll({pending,stopPending,refreshing,revision},()=>invoke<DashboardSnapshot>('dashboard_snapshot'),v=>{
-   const observedAt=Date.now();setStatus(v.supervisor);setLastStatusAt(observedAt);setNow(observedAt);setStatusError('');
+  await runStatusPoll({pending,stopPending,refreshing,revision},()=>invoke<DashboardSnapshot>('dashboard_snapshot'),(v,observedAt)=>{
+   setStatus(v.supervisor);setLastStatusAt(observedAt);setNow(Date.now());setStatusError('');
    setDash(v.dashboard_available?v.dashboard:null);setDashError(v.dashboard_available?'':'Dashboard lab status unavailable; no confirmed worker state.');
    setModel(v.model);setModelError('');
    setRepository(v.repository);setRepositoryError('');
@@ -350,8 +350,8 @@ function App(){
  }
  function recordDevelopmentObservation(at:number|null){devObservation.current=at;setDevObservedAt(at);}
  async function refreshDevelopment(){
-  await runStatusPoll({pending:developmentPending,stopPending,refreshing:developmentRefreshing,revision:developmentRevision},async()=>requireDevelopmentStatusObservation(await invoke<DevelopmentView>('development_status')),v=>{
-   const observedAt=Date.now();recordDevelopmentObservation(observedAt);setNow(observedAt);setDevelopment(v);setDevError(current=>developmentPollError(current,true))
+  await runStatusPoll({pending:developmentPending,stopPending,refreshing:developmentRefreshing,revision:developmentRevision},async()=>requireDevelopmentStatusObservation(await invoke<DevelopmentView>('development_status')),(v,observedAt)=>{
+   recordDevelopmentObservation(observedAt);setNow(Date.now());setDevelopment(v);setDevError(current=>developmentPollError(current,true))
   },()=>{recordDevelopmentObservation(null);setDevAuthorized(false);setDevPreparation(null);setDevError(current=>developmentPollError(current,false))});
  }
  async function refreshDevelopmentModels(){

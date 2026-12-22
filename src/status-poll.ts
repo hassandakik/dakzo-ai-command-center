@@ -1,15 +1,21 @@
 // Read-only polling coordinator. Does not authorize any effect or retry a mutation.
 type Ref<T> = {current:T};
 export type PollState = {pending:Ref<boolean>,stopPending:Ref<boolean>,refreshing:Ref<boolean>,revision:Ref<number>};
-export async function runStatusPoll<T>(state:PollState,load:()=>Promise<T>,apply:(value:T)=>void,unavailable:()=>void):Promise<void>{
+export async function runStatusPoll<T>(state:PollState,load:()=>Promise<T>,apply:(value:T,observedAt:number)=>void,unavailable:()=>void,clock:()=>number=Date.now):Promise<void>{
  if(state.refreshing.current||state.pending.current||state.stopPending.current)return;
  state.refreshing.current=true;
  const revision=state.revision.current;
  const current=()=>revision===state.revision.current&&!state.pending.current&&!state.stopPending.current;
  try{
+  // A queued IPC reply is not a new observation at receipt time.
+  const observedAt=clock();
+  if(!Number.isFinite(observedAt)){if(current())unavailable();return;}
   let value:T;
   try{value=await load()}catch{if(current())unavailable();return;}
-  if(current())apply(value);
+  if(!current())return;
+  const age=clock()-observedAt;
+  if(!Number.isFinite(age)||age<0||age>3_000){unavailable();return;}
+  apply(value,observedAt);
  }finally{state.refreshing.current=false;}
 }
 
