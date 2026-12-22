@@ -9,6 +9,7 @@ import uuid
 ROOT = "/home/dakzo/.local/share/dakzo/executions"
 DIRECTORY = os.O_DIRECTORY | os.O_NOFOLLOW | os.O_RDONLY
 OWNER = ".dakzo-owner"
+MAX_STAGES = 4096
 
 
 def valid(value):
@@ -17,6 +18,50 @@ def valid(value):
         return parsed.version == 4 and str(parsed) == value
     except ValueError:
         return False
+
+
+def bounded_inventory(fd):
+    names = []
+    with os.scandir(fd) as entries:
+        for entry in entries:
+            if len(names) == MAX_STAGES:
+                raise RuntimeError("staging inventory oversized")
+            names.append(entry.name)
+    return names
+
+
+def remove_verified(fd, name, before, owner_info):
+    # Keep the ownership record until all source and tools are removed. A
+    # partial deletion must not turn a known stage into an unowned orphan.
+    directory = os.open(name, DIRECTORY, dir_fd=fd)
+    try:
+        if not os.path.samestat(before, os.fstat(directory)):
+            raise RuntimeError("staging identity changed")
+        if not os.path.samestat(owner_info, os.stat(OWNER, dir_fd=directory, follow_symlinks=False)):
+            raise RuntimeError("staging owner changed")
+        with os.scandir(directory) as entries:
+            for entry in entries:
+                if entry.name == OWNER:
+                    continue
+                if entry.is_dir(follow_symlinks=False):
+                    shutil.rmtree(entry.name, dir_fd=directory)
+                else:
+                    os.unlink(entry.name, dir_fd=directory)
+        # Confirm the directory is empty except for its original owner record.
+        with os.scandir(directory) as entries:
+            if any(entry.name != OWNER for entry in entries):
+                raise RuntimeError("staging contents remain")
+        if not os.path.samestat(before, os.stat(name, dir_fd=fd, follow_symlinks=False)):
+            raise RuntimeError("staging identity changed")
+        if not os.path.samestat(owner_info, os.stat(OWNER, dir_fd=directory, follow_symlinks=False)):
+            raise RuntimeError("staging owner changed")
+        os.fsync(directory)
+        os.unlink(OWNER, dir_fd=directory)
+        os.fsync(directory)
+        os.rmdir(name, dir_fd=fd)
+        os.fsync(fd)
+    finally:
+        os.close(directory)
 
 
 def operate(root, mode, install, ident="", run=""):
@@ -58,9 +103,7 @@ def operate(root, mode, install, ident="", run=""):
         if not shutil.rmtree.avoids_symlink_attacks:
             raise RuntimeError("unsafe removal unavailable")
         skipped = []
-        names = os.listdir(fd) if mode == "recover" else [ident]
-        if len(names) > 4096:
-            raise RuntimeError("staging inventory oversized")
+        names = bounded_inventory(fd) if mode == "recover" else [ident]
         for name in names:
             if not re.fullmatch("[0-9a-f]{32}", name):
                 skipped.append("invalid-name")
@@ -86,9 +129,7 @@ def operate(root, mode, install, ident="", run=""):
                     raise
                 skipped.append(name)
                 continue
-            if not os.path.samestat(before, os.stat(name, dir_fd=fd, follow_symlinks=False)):
-                raise RuntimeError("staging identity changed")
-            shutil.rmtree(name, dir_fd=fd)
+            remove_verified(fd, name, before, info)
             try:
                 os.stat(name, dir_fd=fd, follow_symlinks=False)
             except FileNotFoundError:

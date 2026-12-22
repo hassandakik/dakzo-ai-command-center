@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 import uuid
 
 spec = importlib.util.spec_from_file_location("staging", Path(__file__).resolve().parents[2] / "src-tauri/src/development/staging.py")
@@ -67,6 +68,36 @@ class Recovery(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.call("remove")
         self.assertTrue(owner.exists())
+
+    def test_failed_cleanup_preserves_owner_for_restart(self):
+        owner = self.folder / module.OWNER
+        (self.folder / "project").mkdir()
+        (self.folder / "project" / "private.txt").write_text("fixture")
+        real_remove = module.shutil.rmtree
+
+        def fail_after_partial_removal(name, *, dir_fd):
+            # Model a recursive remover that removes the owner first, then fails
+            # while deleting the project. The new code must not give it that scope.
+            if name == self.name:
+                owner.unlink()
+            raise PermissionError("injected removal failure")
+
+        with patch.object(module.shutil, "rmtree", side_effect=fail_after_partial_removal) as remover:
+            remover.avoids_symlink_attacks = real_remove.avoids_symlink_attacks
+            with self.assertRaises(PermissionError):
+                self.call("recover")
+        self.assertTrue(owner.is_file())
+        self.assertEqual(self.call("recover"), [])
+        self.assertFalse(self.folder.exists())
+
+    def test_oversized_inventory_refuses_before_removal(self):
+        # Count the actual fixture plus 4096 additional entries.
+        for i in range(4096):
+            (self.root / f"extra-{i}").touch()
+        with patch.object(module.os, "listdir", side_effect=AssertionError("unbounded listing")):
+            with self.assertRaisesRegex(RuntimeError, "staging inventory oversized"):
+                self.call("recover")
+        self.assertTrue((self.folder / module.OWNER).is_file())
 
 if __name__ == "__main__":
     unittest.main()
