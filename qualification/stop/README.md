@@ -5,6 +5,7 @@ access, real work, persistent admission, unlock or qualification. The desktop
 application does not start this fixture. It cannot be used to authorize AI work.
 
 Run the portable checks with `python -I -S -B qualification/stop/test_guard.py`.
+Also run `python -I -S -B qualification/stop/test_observer.py`.
 On an authorized ordinary x64 Windows test session only, run
 `python -I -S -B qualification/stop/matrix.py --disposable-matrix`. This creates,
 suspends and terminates only its disposable test processes. No target arguments
@@ -20,8 +21,11 @@ also closes its job handle. Native kill is attempted before any reporting.
 
 The observer checks Windows Job accounting and process identifiers against
 the live tree before fault injection, then requires matching readbacks twice,
-100 ms apart. During watchdog suspension the suspended watchdog alone remains
-until observer cleanup. Observer cleanup cannot turn a failed observation into
+100 ms apart. Before starting the supervisor, the observer records
+the watchdog and its existing launch helpers. Startup requires distinct
+supervisor, worker and leaf IDs in addition to this baseline. Only watchdog
+suspension permits that exact baseline to remain until cleanup. All other
+cases require the entire job to be empty. Observer cleanup cannot turn a failed observation into
 a pass. The provisional two-second budget runs from injection request to the
 first verified empty workload. Twenty repetitions cover direct stop and crash
 or suspension of each role. Keep raw results private.

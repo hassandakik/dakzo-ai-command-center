@@ -13,7 +13,7 @@ sys.path[:0] = [str(HERE), str(HERE.parent / 'f00')]
 from guard import supervise, ROLES
 from windows_job import WindowsJobProcess, Accounting, ProcessIds, checked
 
-SLOTS = ROLES + ('stop', 'arm', 'work', 'leaf', 'fault', 'ack', 'expired', 'failure')
+SLOTS = ROLES + ('stop', 'arm', 'work', 'leaf', 'fault', 'ack', 'expired', 'failure', 'watch_pid', 'super_pid', 'proceed')
 LIMIT_MS = 2000
 CLOCK = time.monotonic_ns
 
@@ -89,21 +89,44 @@ def role_main(ch, role):
         while CLOCK() < deadline and child.poll() is None:
             time.sleep(.01)
         return
+    if role == 'watchdog':
+        ch.set('watch_pid', os.getpid())
+        while not ch.read('proceed'):
+            if ch.read('stop') or CLOCK() >= deadline:
+                return
+            ch.pulse(role)
+            time.sleep(.01)
+    else:
+        ch.set('super_pid', os.getpid())
     child_role = 'supervisor' if role == 'watchdog' else 'worker'
     supervise(role, ch, lambda: ch.pulse(role), lambda: ch.spawn(child_role),
               lambda: ch.set('arm', 1), lambda: ch.set('expired', CLOCK()),
               dispose, deadline)
 
 
-def members(owner):
+def established(live, initial, watch, supervisor, worker, leaf):
+    payload = {supervisor, worker, leaf}
+    return bool(live and watch in initial and initial <= live and
+                len(payload) == 3 and min(payload) > 0 and
+                payload <= live - initial)
+
+
+def snapshot(active, assigned, listed):
+    if active != assigned or active != len(listed) or active > 8:
+        return None
+    result = set(listed)
+    return result if 0 not in result and len(result) == active else None
+
+
+def members(owner, report=False):
     a, ids = Accounting(), ProcessIds()
     for cls, value in ((1, a), (3, ids)):
         checked(owner.k.QueryInformationJobObject(owner.job, cls, C.byref(value),
                                                    C.sizeof(value), None), 'observer')
-    if a.ActiveProcesses != ids.count or ids.count != ids.assigned or ids.count > 8:
-        return None
-    found = set(ids.ids[:ids.count])
-    return found if len(found) == ids.count else None
+    if report:
+        print('JOB active', a.ActiveProcesses, 'assigned', ids.assigned,
+              'listed', ids.count, 'total', a.TotalProcesses, flush=True)
+    return snapshot(a.ActiveProcesses, ids.assigned, list(ids.ids[:ids.count]))
 
 
 def trial(mode):
@@ -118,14 +141,25 @@ def trial(mode):
                 if p.poll() is not None or CLOCK() >= deadline:
                     raise RuntimeError('startup ' + role)
                 time.sleep(.01)
+        # Capture only the watchdog and any launch helpers before allowing
+        # supervisor creation. Nothing admitted later may survive a freeze.
+        initial = members(p)
+        watch = ch.read('watch_pid')
+        if not initial or not {p.pid, watch} <= initial:
+            raise RuntimeError('watchdog identity absent')
+        time.sleep(.05)
+        if members(p) != initial:
+            raise RuntimeError('unstable watchdog baseline')
+        ch.set('proceed', 1)
         while True:
             live = members(p)
-            payload = {ch.read('work'), ch.read('leaf')}
-            if live and len(live) == 4 and len(payload) == 2 and 0 not in payload and payload <= live:
+            if established(live, initial, watch, ch.read('super_pid'),
+                           ch.read('work'), ch.read('leaf')):
                 break
             if p.poll() is not None or CLOCK() >= deadline:
                 raise RuntimeError('worker tree not established')
             time.sleep(.01)
+        print('TREE baseline', len(initial), 'loaded', len(live), flush=True)
         time.sleep(.1)
         if members(p) != live or ch.read('expired'):
             raise RuntimeError('premature shutdown')
@@ -133,7 +167,7 @@ def trial(mode):
         ch.set('stop' if mode == 'stop' else 'fault', start)
         # The observer never intervenes until the measurement ends. A frozen
         # watchdog may remain alone. Its supervisor and both workers must exit.
-        expected = {p.pid} if mode == 'freeze-watchdog' else set()
+        expected = initial if mode == 'freeze-watchdog' else set()
         while CLOCK() - start < LIMIT_MS * 1_000_000:
             if members(p) == expected and (mode == 'stop' or ch.read('ack') >= start):
                 if expected and not ch.read('expired'):
@@ -154,6 +188,14 @@ def trial(mode):
             time.sleep(.005)
         raise RuntimeError('STOP_UNCONFIRMED')
     except BaseException:
+        if len(jobs) == 3:
+            observed = members(jobs[2], report=True)
+            for slot in ('watch_pid', 'super_pid', 'work', 'leaf'):
+                value = ch.read(slot)
+                print(slot, 'registered', bool(value), 'member',
+                      observed is not None and value in observed, flush=True)
+            print('armed', ch.read('arm'), 'guard exited', bool(ch.read('expired')),
+                  'ack', bool(ch.read('ack')), 'failure', bool(ch.read('failure')), flush=True)
         for proc in jobs:
             if proc.poll() is not None:
                 print('exit', proc.returncode, flush=True)
