@@ -220,61 +220,111 @@ fn controller_error() -> Error {
     }
 }
 
+// Reserve before scheduling. Dropping the caller does not free a slot
+// while its blocking work is still running.
+struct CommandSlot(&'static std::sync::atomic::AtomicBool);
+impl CommandSlot {
+    fn take(flag:&'static std::sync::atomic::AtomicBool)->Option<Self>{
+        use std::sync::atomic::Ordering;
+        flag.compare_exchange(false,true,Ordering::AcqRel,Ordering::Acquire).ok().map(|_|Self(flag))
+    }
+}
+impl Drop for CommandSlot {
+    fn drop(&mut self){self.0.store(false,std::sync::atomic::Ordering::Release);}
+}
+static DEV_MUTATION:std::sync::atomic::AtomicBool=std::sync::atomic::AtomicBool::new(false);
 #[tauri::command]
 fn controller_startup_status(state: tauri::State<'_, Controller>) -> StartupStatus {
     state.startup.clone()
 }
 
 #[tauri::command]
-fn dashboard_snapshot(state: tauri::State<'_, Controller>) -> Result<controller::Snapshot, Error> {
-    match state.call(Request::DashboardSnapshot {})? {
-        Reply::Snapshot { snapshot } => Ok(snapshot),
-        _ => Err(error()),
-    }
+async fn dashboard_snapshot(app:tauri::AppHandle) -> Result<controller::Snapshot, Error> {
+    static ACTIVE:std::sync::atomic::AtomicBool=std::sync::atomic::AtomicBool::new(false);
+    let permit=CommandSlot::take(&ACTIVE).ok_or_else(||controller_error())?;
+    tauri::async_runtime::spawn_blocking(move||{
+        let _permit=permit;
+        let state=app.state::<Controller>();
+        match state.call(Request::DashboardSnapshot {})? {
+            Reply::Snapshot { snapshot } => Ok(snapshot),
+            _ => Err(error()),
+        }
+    }).await.map_err(|_|controller_error())?
 }
 
 #[tauri::command]
-fn task_list(state: tauri::State<'_, Controller>) -> Result<Vec<Task>, Error> {
-    match state.call(Request::List {})? {
-        Reply::Tasks { tasks } => Ok(tasks),
-        _ => Err(error()),
-    }
+async fn task_list(app:tauri::AppHandle) -> Result<Vec<Task>, Error> {
+    static ACTIVE:std::sync::atomic::AtomicBool=std::sync::atomic::AtomicBool::new(false);
+    let permit=CommandSlot::take(&ACTIVE).ok_or_else(||controller_error())?;
+    tauri::async_runtime::spawn_blocking(move||{
+        let _permit=permit;
+        let state=app.state::<Controller>();
+        match state.call(Request::List {})? {
+            Reply::Tasks { tasks } => Ok(tasks),
+            _ => Err(error()),
+        }
+    }).await.map_err(|_|controller_error())?
 }
 #[tauri::command]
-fn task_submit(
-    state: tauri::State<'_, Controller>,
-    request: SubmitRequest,
-) -> Result<String, Error> {
-    if request.api_version != 1 {
-        return Err(error());
-    }
-    match state.call(Request::Submit {
-        key: request.idempotency_key,
-    })? {
-        Reply::Submitted { id } => Ok(id),
-        _ => Err(error()),
-    }
+async fn task_submit(app:tauri::AppHandle, request: SubmitRequest) -> Result<String, Error> {
+    static ACTIVE:std::sync::atomic::AtomicBool=std::sync::atomic::AtomicBool::new(false);
+    let permit=CommandSlot::take(&ACTIVE).ok_or_else(||controller_error())?;
+    tauri::async_runtime::spawn_blocking(move||{
+        let _permit=permit;
+        let state=app.state::<Controller>();
+        if request.api_version != 1 {
+            return Err(error());
+        }
+        match state.call(Request::Submit {
+            key: request.idempotency_key,
+        })? {
+            Reply::Submitted { id } => Ok(id),
+            _ => Err(error()),
+        }
+    }).await.map_err(|_|controller_error())?
 }
 
 #[tauri::command]
-fn supervisor_status(state: tauri::State<'_, Controller>) -> Result<supervisor::Status, Error> {
-    match state.call(Request::Status {})? {
-        Reply::Supervisor { status } => Ok(status),
-        _ => Err(error()),
-    }
+async fn supervisor_status(app:tauri::AppHandle) -> Result<supervisor::Status, Error> {
+    static ACTIVE:std::sync::atomic::AtomicBool=std::sync::atomic::AtomicBool::new(false);
+    let permit=CommandSlot::take(&ACTIVE).ok_or_else(||controller_error())?;
+    tauri::async_runtime::spawn_blocking(move||{
+        let _permit=permit;
+        let state=app.state::<Controller>();
+        match state.call(Request::Status {})? {
+            Reply::Supervisor { status } => Ok(status),
+            _ => Err(error()),
+        }
+    }).await.map_err(|_|controller_error())?
 }
 #[tauri::command]
-async fn supervisor_stop(
-    state: tauri::State<'_, Controller>,
-    development: tauri::State<'_, development::DevelopmentController>,
-) -> Result<supervisor::Status, Error> {
-    stop_native(&state, &development)
+async fn supervisor_stop(app:tauri::AppHandle)->Result<supervisor::Status,Error> {
+    app.state::<development::DevelopmentController>().emergency_signal();
+    static STOP:std::sync::atomic::AtomicBool=std::sync::atomic::AtomicBool::new(false);
+    let permit=CommandSlot::take(&STOP).ok_or_else(controller_error)?;
+    // Dedicated thread: neither the Tokio workers nor their blocking queue
+    // are needed for the marker write and controller request.
+    let (tx,mut rx)=tauri::async_runtime::channel(1);
+    std::thread::Builder::new().name("dakzo-stop".into()).spawn(move||{
+        let _permit=permit;
+        let result=stop_native(&app.state::<Controller>(),&app.state::<development::DevelopmentController>());
+        let _=tx.try_send(result);
+    }).map_err(|_|controller_error())?;
+    rx.recv().await.ok_or_else(controller_error)?
 }
 fn stop_native(state: &Controller, development: &development::DevelopmentController) -> Result<supervisor::Status, Error> {
     development.emergency_signal();
     let incident=Uuid::new_v4().to_string();
     let persisted = development.persist_incident(&incident);
-    let mut client = state.client.try_lock().map_err(|_| controller_error())?;
+    let deadline=std::time::Instant::now()+std::time::Duration::from_millis(850);
+    let mut client=loop {
+        match state.client.try_lock() {
+            Ok(guard)=>break guard,
+            Err(std::sync::TryLockError::WouldBlock) if std::time::Instant::now()<deadline =>
+                std::thread::sleep(std::time::Duration::from_millis(5)),
+            _=>return Err(controller_error()),
+        }
+    };
     let reply = client.as_mut().ok_or_else(controller_error)?
         .call(Request::StopIncident{incident}).map_err(|_| controller_error())?;
     persisted.map_err(|_| controller_error())?;
@@ -285,13 +335,17 @@ fn stop_native(state: &Controller, development: &development::DevelopmentControl
 }
 
 #[tauri::command]
-fn integration_history(
-    state: tauri::State<'_, Controller>,
-) -> Result<Vec<integration::LabResult>, Error> {
-    match state.call(Request::IntegrationHistory {})? {
-        Reply::IntegrationHistory { runs } => Ok(runs),
-        _ => Err(error()),
-    }
+async fn integration_history(app:tauri::AppHandle) -> Result<Vec<integration::LabResult>, Error> {
+    static ACTIVE:std::sync::atomic::AtomicBool=std::sync::atomic::AtomicBool::new(false);
+    let permit=CommandSlot::take(&ACTIVE).ok_or_else(||controller_error())?;
+    tauri::async_runtime::spawn_blocking(move||{
+        let _permit=permit;
+        let state=app.state::<Controller>();
+        match state.call(Request::IntegrationHistory {})? {
+            Reply::IntegrationHistory { runs } => Ok(runs),
+            _ => Err(error()),
+        }
+    }).await.map_err(|_|controller_error())?
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -301,27 +355,36 @@ struct DashboardRequest {
     generation: i64,
 }
 #[tauri::command]
-fn dashboard_status(state: tauri::State<'_, Controller>) -> Result<Option<dashboard::View>, Error> {
-    match state.call(Request::DashboardStatus {})? {
-        Reply::Dashboard { view } => Ok(view),
-        _ => Err(error()),
-    }
+async fn dashboard_status(app:tauri::AppHandle) -> Result<Option<dashboard::View>, Error> {
+    static ACTIVE:std::sync::atomic::AtomicBool=std::sync::atomic::AtomicBool::new(false);
+    let permit=CommandSlot::take(&ACTIVE).ok_or_else(||controller_error())?;
+    tauri::async_runtime::spawn_blocking(move||{
+        let _permit=permit;
+        let state=app.state::<Controller>();
+        match state.call(Request::DashboardStatus {})? {
+            Reply::Dashboard { view } => Ok(view),
+            _ => Err(error()),
+        }
+    }).await.map_err(|_|controller_error())?
 }
 #[tauri::command]
-fn dashboard_start(
-    state: tauri::State<'_, Controller>,
-    request: DashboardRequest,
-) -> Result<dashboard::View, Error> {
-    if request.api_version != 1 {
-        return Err(error());
-    }
-    match state.call(Request::DashboardStart {
-        run_id: request.run_id,
-        generation: request.generation,
-    })? {
-        Reply::Dashboard { view: Some(view) } => Ok(view),
-        _ => Err(error()),
-    }
+async fn dashboard_start(app:tauri::AppHandle, request: DashboardRequest) -> Result<dashboard::View, Error> {
+    static ACTIVE:std::sync::atomic::AtomicBool=std::sync::atomic::AtomicBool::new(false);
+    let permit=CommandSlot::take(&ACTIVE).ok_or_else(||controller_error())?;
+    tauri::async_runtime::spawn_blocking(move||{
+        let _permit=permit;
+        let state=app.state::<Controller>();
+        if request.api_version != 1 {
+            return Err(error());
+        }
+        match state.call(Request::DashboardStart {
+            run_id: request.run_id,
+            generation: request.generation,
+        })? {
+            Reply::Dashboard { view: Some(view) } => Ok(view),
+            _ => Err(error()),
+        }
+    }).await.map_err(|_|controller_error())?
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -331,70 +394,94 @@ struct ModelRequest {
     generation: i64,
 }
 #[tauri::command]
-fn model_status(state: tauri::State<'_, Controller>) -> Result<Option<model_lab::View>, Error> {
-    match state.call(Request::ModelStatus {})? {
-        Reply::Model { view } => Ok(view),
-        _ => Err(error()),
-    }
+async fn model_status(app:tauri::AppHandle) -> Result<Option<model_lab::View>, Error> {
+    static ACTIVE:std::sync::atomic::AtomicBool=std::sync::atomic::AtomicBool::new(false);
+    let permit=CommandSlot::take(&ACTIVE).ok_or_else(||controller_error())?;
+    tauri::async_runtime::spawn_blocking(move||{
+        let _permit=permit;
+        let state=app.state::<Controller>();
+        match state.call(Request::ModelStatus {})? {
+            Reply::Model { view } => Ok(view),
+            _ => Err(error()),
+        }
+    }).await.map_err(|_|controller_error())?
 }
 #[tauri::command]
-fn model_start(
-    state: tauri::State<'_, Controller>,
-    request: ModelRequest,
-) -> Result<model_lab::View, Error> {
-    if request.api_version != 1 {
-        return Err(error());
-    }
-    match state.call(Request::ModelStart {
-        run_id: request.run_id,
-        generation: request.generation,
-    })? {
-        Reply::Model { view: Some(view) } => Ok(view),
-        _ => Err(error()),
-    }
+async fn model_start(app:tauri::AppHandle, request: ModelRequest) -> Result<model_lab::View, Error> {
+    static ACTIVE:std::sync::atomic::AtomicBool=std::sync::atomic::AtomicBool::new(false);
+    let permit=CommandSlot::take(&ACTIVE).ok_or_else(||controller_error())?;
+    tauri::async_runtime::spawn_blocking(move||{
+        let _permit=permit;
+        let state=app.state::<Controller>();
+        if request.api_version != 1 {
+            return Err(error());
+        }
+        match state.call(Request::ModelStart {
+            run_id: request.run_id,
+            generation: request.generation,
+        })? {
+            Reply::Model { view: Some(view) } => Ok(view),
+            _ => Err(error()),
+        }
+    }).await.map_err(|_|controller_error())?
 }
 #[tauri::command]
-fn repository_status(
-    state: tauri::State<'_, Controller>,
-) -> Result<Option<repository_review::View>, Error> {
-    match state.call(Request::RepositoryStatus {})? {
-        Reply::Repository { view } => Ok(view),
-        _ => Err(error()),
-    }
+async fn repository_status(app:tauri::AppHandle) -> Result<Option<repository_review::View>, Error> {
+    static ACTIVE:std::sync::atomic::AtomicBool=std::sync::atomic::AtomicBool::new(false);
+    let permit=CommandSlot::take(&ACTIVE).ok_or_else(||controller_error())?;
+    tauri::async_runtime::spawn_blocking(move||{
+        let _permit=permit;
+        let state=app.state::<Controller>();
+        match state.call(Request::RepositoryStatus {})? {
+            Reply::Repository { view } => Ok(view),
+            _ => Err(error()),
+        }
+    }).await.map_err(|_|controller_error())?
 }
 #[tauri::command]
-fn repository_live_status(
-    state: tauri::State<'_, Controller>,
-) -> Result<Option<repository_live::View>, Error> {
-    match state.call(Request::RepositoryLiveStatus {})? {
-        Reply::RepositoryLive { view } => Ok(view),
-        _ => Err(error()),
-    }
+async fn repository_live_status(app:tauri::AppHandle) -> Result<Option<repository_live::View>, Error> {
+    static ACTIVE:std::sync::atomic::AtomicBool=std::sync::atomic::AtomicBool::new(false);
+    let permit=CommandSlot::take(&ACTIVE).ok_or_else(||controller_error())?;
+    tauri::async_runtime::spawn_blocking(move||{
+        let _permit=permit;
+        let state=app.state::<Controller>();
+        match state.call(Request::RepositoryLiveStatus {})? {
+            Reply::RepositoryLive { view } => Ok(view),
+            _ => Err(error()),
+        }
+    }).await.map_err(|_|controller_error())?
 }
 #[tauri::command]
-fn repository_live_start(
-    state: tauri::State<'_, Controller>,
-    request: ModelRequest,
-) -> Result<repository_live::View, Error> {
-    if request.api_version != 1 {
-        return Err(error());
-    }
-    match state.call(Request::RepositoryLiveStart {
-        run_id: request.run_id,
-        generation: request.generation,
-    })? {
-        Reply::RepositoryLive { view: Some(view) } => Ok(view),
-        _ => Err(error()),
-    }
+async fn repository_live_start(app:tauri::AppHandle, request: ModelRequest) -> Result<repository_live::View, Error> {
+    static ACTIVE:std::sync::atomic::AtomicBool=std::sync::atomic::AtomicBool::new(false);
+    let permit=CommandSlot::take(&ACTIVE).ok_or_else(||controller_error())?;
+    tauri::async_runtime::spawn_blocking(move||{
+        let _permit=permit;
+        let state=app.state::<Controller>();
+        if request.api_version != 1 {
+            return Err(error());
+        }
+        match state.call(Request::RepositoryLiveStart {
+            run_id: request.run_id,
+            generation: request.generation,
+        })? {
+            Reply::RepositoryLive { view: Some(view) } => Ok(view),
+            _ => Err(error()),
+        }
+    }).await.map_err(|_|controller_error())?
 }
 #[tauri::command]
-fn real_source_status(
-    state: tauri::State<'_, Controller>,
-) -> Result<Option<real_source_review::View>, Error> {
-    match state.call(Request::RealSourceStatus {})? {
-        Reply::RealSource { view } => Ok(view),
-        _ => Err(error()),
-    }
+async fn real_source_status(app:tauri::AppHandle) -> Result<Option<real_source_review::View>, Error> {
+    static ACTIVE:std::sync::atomic::AtomicBool=std::sync::atomic::AtomicBool::new(false);
+    let permit=CommandSlot::take(&ACTIVE).ok_or_else(||controller_error())?;
+    tauri::async_runtime::spawn_blocking(move||{
+        let _permit=permit;
+        let state=app.state::<Controller>();
+        match state.call(Request::RealSourceStatus {})? {
+            Reply::RealSource { view } => Ok(view),
+            _ => Err(error()),
+        }
+    }).await.map_err(|_|controller_error())?
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -406,31 +493,38 @@ struct PatchRequest {
     action: patch_dashboard::Action,
 }
 #[tauri::command]
-fn patch_status(
-    state: tauri::State<'_, Controller>,
-) -> Result<Option<patch_dashboard::View>, Error> {
-    match state.call(Request::PatchStatus {})? {
-        Reply::Patch { view } => Ok(view),
-        _ => Err(error()),
-    }
+async fn patch_status(app:tauri::AppHandle) -> Result<Option<patch_dashboard::View>, Error> {
+    static ACTIVE:std::sync::atomic::AtomicBool=std::sync::atomic::AtomicBool::new(false);
+    let permit=CommandSlot::take(&ACTIVE).ok_or_else(||controller_error())?;
+    tauri::async_runtime::spawn_blocking(move||{
+        let _permit=permit;
+        let state=app.state::<Controller>();
+        match state.call(Request::PatchStatus {})? {
+            Reply::Patch { view } => Ok(view),
+            _ => Err(error()),
+        }
+    }).await.map_err(|_|controller_error())?
 }
 #[tauri::command]
-fn patch_action(
-    state: tauri::State<'_, Controller>,
-    request: PatchRequest,
-) -> Result<patch_dashboard::View, Error> {
-    if request.api_version != 1 {
-        return Err(error());
-    }
-    match state.call(Request::PatchAction {
-        run_id: request.run_id,
-        approval_sha256: request.approval_sha256,
-        generation: request.generation,
-        action: request.action,
-    })? {
-        Reply::Patch { view: Some(view) } => Ok(view),
-        _ => Err(error()),
-    }
+async fn patch_action(app:tauri::AppHandle, request: PatchRequest) -> Result<patch_dashboard::View, Error> {
+    static ACTIVE:std::sync::atomic::AtomicBool=std::sync::atomic::AtomicBool::new(false);
+    let permit=CommandSlot::take(&ACTIVE).ok_or_else(||controller_error())?;
+    tauri::async_runtime::spawn_blocking(move||{
+        let _permit=permit;
+        let state=app.state::<Controller>();
+        if request.api_version != 1 {
+            return Err(error());
+        }
+        match state.call(Request::PatchAction {
+            run_id: request.run_id,
+            approval_sha256: request.approval_sha256,
+            generation: request.generation,
+            action: request.action,
+        })? {
+            Reply::Patch { view: Some(view) } => Ok(view),
+            _ => Err(error()),
+        }
+    }).await.map_err(|_|controller_error())?
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -439,69 +533,94 @@ struct DevelopmentPrepareRequest {
     project_path: String,
 }
 #[tauri::command]
-fn development_prepare(
-    controller:tauri::State<'_,Controller>,
-    state: tauri::State<'_, development::DevelopmentController>,
-    request: DevelopmentPrepareRequest,
-) -> Result<development::Preparation, development::DevelopmentError> {
-    controller.verify(&state);
-    if request.api_version != 1 {
-        return Err(development::DevelopmentError {
-            code: "DEVELOPMENT_REQUEST_REJECTED",
-            diagnostic: None,
-        });
-    }
-    state.prepare(request.project_path)
+async fn development_prepare(app:tauri::AppHandle, request: DevelopmentPrepareRequest) -> Result<development::Preparation, development::DevelopmentError> {
+    let permit=CommandSlot::take(&DEV_MUTATION).ok_or_else(||development::DevelopmentError {code:"DEVELOPMENT_BUSY",diagnostic:None})?;
+    tauri::async_runtime::spawn_blocking(move||{
+        let _permit=permit;
+        let controller=app.state::<Controller>();
+        let state=app.state::<development::DevelopmentController>();
+        controller.verify(&state);
+        if request.api_version != 1 {
+            return Err(development::DevelopmentError {
+                code: "DEVELOPMENT_REQUEST_REJECTED",
+                diagnostic: None,
+            });
+        }
+        state.prepare(request.project_path)
+    }).await.map_err(|_|development::DevelopmentError {code:"DEVELOPMENT_BUSY",diagnostic:None})?
 }
 #[tauri::command]
-fn development_status(
-    state: tauri::State<'_, development::DevelopmentController>,
-) -> development::DevelopmentView {
-    state.status()
+async fn development_status(app:tauri::AppHandle) -> Result<development::DevelopmentView, Error> {
+    static ACTIVE:std::sync::atomic::AtomicBool=std::sync::atomic::AtomicBool::new(false);
+    let permit=CommandSlot::take(&ACTIVE).ok_or_else(||controller_error())?;
+    tauri::async_runtime::spawn_blocking(move||{
+        let _permit=permit;
+        let state=app.state::<development::DevelopmentController>();
+        Ok(state.status())
+    }).await.map_err(|_|controller_error())?
 }
 #[tauri::command]
-fn development_models(
-    state: tauri::State<'_, development::DevelopmentController>,
-) -> Result<Vec<development::InstalledModel>, development::DevelopmentError> {
-    state.models()
+async fn development_models(app:tauri::AppHandle) -> Result<Vec<development::InstalledModel>, development::DevelopmentError> {
+    static ACTIVE:std::sync::atomic::AtomicBool=std::sync::atomic::AtomicBool::new(false);
+    let permit=CommandSlot::take(&ACTIVE).ok_or_else(||development::DevelopmentError {code:"DEVELOPMENT_BUSY",diagnostic:None})?;
+    tauri::async_runtime::spawn_blocking(move||{
+        let _permit=permit;
+        let state=app.state::<development::DevelopmentController>();
+        state.models()
+    }).await.map_err(|_|development::DevelopmentError {code:"DEVELOPMENT_BUSY",diagnostic:None})?
 }
 #[tauri::command]
-fn development_start(
-    controller:tauri::State<'_,Controller>,
-    state: tauri::State<'_, development::DevelopmentController>,
-    request: development::StartRequest,
-) -> Result<development::DevelopmentView, development::DevelopmentError> {
-    controller.verify(&state);
-    state.start(request)
+async fn development_start(app:tauri::AppHandle, request: development::StartRequest) -> Result<development::DevelopmentView, development::DevelopmentError> {
+    let permit=CommandSlot::take(&DEV_MUTATION).ok_or_else(||development::DevelopmentError {code:"DEVELOPMENT_BUSY",diagnostic:None})?;
+    tauri::async_runtime::spawn_blocking(move||{
+        let _permit=permit;
+        let controller=app.state::<Controller>();
+        let state=app.state::<development::DevelopmentController>();
+        controller.verify(&state);
+        state.start(request)
+    }).await.map_err(|_|development::DevelopmentError {code:"DEVELOPMENT_BUSY",diagnostic:None})?
 }
 #[tauri::command]
-fn development_recover(
-    controller:tauri::State<'_,Controller>,
-    state: tauri::State<'_, development::DevelopmentController>,
-    request: development::StartRequest,
-) -> Result<development::DevelopmentView, development::DevelopmentError> {
-    controller.verify(&state);
-    state.recover(request)
+async fn development_recover(app:tauri::AppHandle, request: development::StartRequest) -> Result<development::DevelopmentView, development::DevelopmentError> {
+    let permit=CommandSlot::take(&DEV_MUTATION).ok_or_else(||development::DevelopmentError {code:"DEVELOPMENT_BUSY",diagnostic:None})?;
+    tauri::async_runtime::spawn_blocking(move||{
+        let _permit=permit;
+        let controller=app.state::<Controller>();
+        let state=app.state::<development::DevelopmentController>();
+        controller.verify(&state);
+        state.recover(request)
+    }).await.map_err(|_|development::DevelopmentError {code:"DEVELOPMENT_BUSY",diagnostic:None})?
 }
 #[tauri::command]
-async fn development_cancel(
-    state: tauri::State<'_, development::DevelopmentController>,
-) -> Result<development::DevelopmentView, Error> {
-    Ok(state.cancel())
+async fn development_cancel(app:tauri::AppHandle) -> Result<development::DevelopmentView, Error> {
+    static ACTIVE:std::sync::atomic::AtomicBool=std::sync::atomic::AtomicBool::new(false);
+    let permit=CommandSlot::take(&ACTIVE).ok_or_else(||controller_error())?;
+    tauri::async_runtime::spawn_blocking(move||{
+        let _permit=permit;
+        let state=app.state::<development::DevelopmentController>();
+        Ok(state.cancel())
+    }).await.map_err(|_|controller_error())?
 }
 #[tauri::command]
-fn development_pause(
-    state: tauri::State<'_, development::DevelopmentController>,
-) -> Result<development::DevelopmentView, development::DevelopmentError> {
-    state.pause()
+async fn development_pause(app:tauri::AppHandle) -> Result<development::DevelopmentView, development::DevelopmentError> {
+    static ACTIVE:std::sync::atomic::AtomicBool=std::sync::atomic::AtomicBool::new(false);
+    let permit=CommandSlot::take(&ACTIVE).ok_or_else(||development::DevelopmentError {code:"DEVELOPMENT_BUSY",diagnostic:None})?;
+    tauri::async_runtime::spawn_blocking(move||{
+        let _permit=permit;
+        let state=app.state::<development::DevelopmentController>();
+        state.pause()
+    }).await.map_err(|_|development::DevelopmentError {code:"DEVELOPMENT_BUSY",diagnostic:None})?
 }
 #[tauri::command]
-fn development_resume(
-    controller:tauri::State<'_,Controller>,
-    state: tauri::State<'_, development::DevelopmentController>,
-) -> Result<development::DevelopmentView, development::DevelopmentError> {
-    controller.verify(&state);
-    state.resume()
+async fn development_resume(app:tauri::AppHandle) -> Result<development::DevelopmentView, development::DevelopmentError> {
+    let permit=CommandSlot::take(&DEV_MUTATION).ok_or_else(||development::DevelopmentError {code:"DEVELOPMENT_BUSY",diagnostic:None})?;
+    tauri::async_runtime::spawn_blocking(move||{
+        let _permit=permit;
+        let controller=app.state::<Controller>();
+        let state=app.state::<development::DevelopmentController>();
+        controller.verify(&state);
+        state.resume()
+    }).await.map_err(|_|development::DevelopmentError {code:"DEVELOPMENT_BUSY",diagnostic:None})?
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -510,19 +629,21 @@ struct DevelopmentRollbackRequest {
     run_id: String,
 }
 #[tauri::command]
-fn development_rollback(
-    controller:tauri::State<'_,Controller>,
-    state: tauri::State<'_, development::DevelopmentController>,
-    request: DevelopmentRollbackRequest,
-) -> Result<development::DevelopmentView, development::DevelopmentError> {
-    controller.verify(&state);
-    if request.api_version != 1 {
-        return Err(development::DevelopmentError {
-            code: "DEVELOPMENT_REQUEST_REJECTED",
-            diagnostic: None,
-        });
-    }
-    state.rollback(request.run_id)
+async fn development_rollback(app:tauri::AppHandle, request: DevelopmentRollbackRequest) -> Result<development::DevelopmentView, development::DevelopmentError> {
+    let permit=CommandSlot::take(&DEV_MUTATION).ok_or_else(||development::DevelopmentError {code:"DEVELOPMENT_BUSY",diagnostic:None})?;
+    tauri::async_runtime::spawn_blocking(move||{
+        let _permit=permit;
+        let controller=app.state::<Controller>();
+        let state=app.state::<development::DevelopmentController>();
+        controller.verify(&state);
+        if request.api_version != 1 {
+            return Err(development::DevelopmentError {
+                code: "DEVELOPMENT_REQUEST_REJECTED",
+                diagnostic: None,
+            });
+        }
+        state.rollback(request.run_id)
+    }).await.map_err(|_|development::DevelopmentError {code:"DEVELOPMENT_BUSY",diagnostic:None})?
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -531,19 +652,21 @@ struct DevelopmentApprovalRequest {
     run_id: String,
 }
 #[tauri::command]
-fn development_approve(
-    controller:tauri::State<'_,Controller>,
-    state: tauri::State<'_, development::DevelopmentController>,
-    request: DevelopmentApprovalRequest,
-) -> Result<development::DevelopmentView, development::DevelopmentError> {
-    controller.verify(&state);
-    if request.api_version != 1 {
-        return Err(development::DevelopmentError {
-            code: "DEVELOPMENT_REQUEST_REJECTED",
-            diagnostic: None,
-        });
-    }
-    state.approve(&request.run_id)
+async fn development_approve(app:tauri::AppHandle, request: DevelopmentApprovalRequest) -> Result<development::DevelopmentView, development::DevelopmentError> {
+    let permit=CommandSlot::take(&DEV_MUTATION).ok_or_else(||development::DevelopmentError {code:"DEVELOPMENT_BUSY",diagnostic:None})?;
+    tauri::async_runtime::spawn_blocking(move||{
+        let _permit=permit;
+        let controller=app.state::<Controller>();
+        let state=app.state::<development::DevelopmentController>();
+        controller.verify(&state);
+        if request.api_version != 1 {
+            return Err(development::DevelopmentError {
+                code: "DEVELOPMENT_REQUEST_REJECTED",
+                diagnostic: None,
+            });
+        }
+        state.approve(&request.run_id)
+    }).await.map_err(|_|development::DevelopmentError {code:"DEVELOPMENT_BUSY",diagnostic:None})?
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -553,27 +676,32 @@ struct DevelopmentExportRequest {
     destination: String,
 }
 #[tauri::command]
-fn development_export(
-    controller:tauri::State<'_,Controller>,
-    state: tauri::State<'_, development::DevelopmentController>,
-    request: DevelopmentExportRequest,
-) -> Result<development::DevelopmentView, development::DevelopmentError> {
-    controller.verify(&state);
-    if request.api_version != 1 {
-        return Err(development::DevelopmentError {
-            code: "DEVELOPMENT_REQUEST_REJECTED",
-            diagnostic: None,
-        });
-    }
-    state.export(&request.run_id, request.destination)
+async fn development_export(app:tauri::AppHandle, request: DevelopmentExportRequest) -> Result<development::DevelopmentView, development::DevelopmentError> {
+    let permit=CommandSlot::take(&DEV_MUTATION).ok_or_else(||development::DevelopmentError {code:"DEVELOPMENT_BUSY",diagnostic:None})?;
+    tauri::async_runtime::spawn_blocking(move||{
+        let _permit=permit;
+        let controller=app.state::<Controller>();
+        let state=app.state::<development::DevelopmentController>();
+        controller.verify(&state);
+        if request.api_version != 1 {
+            return Err(development::DevelopmentError {
+                code: "DEVELOPMENT_REQUEST_REJECTED",
+                diagnostic: None,
+            });
+        }
+        state.export(&request.run_id, request.destination)
+    }).await.map_err(|_|development::DevelopmentError {code:"DEVELOPMENT_BUSY",diagnostic:None})?
 }
 #[tauri::command]
-fn development_create_demo(
-    controller:tauri::State<'_,Controller>,
-    state: tauri::State<'_, development::DevelopmentController>,
-) -> Result<String, development::DevelopmentError> {
-    controller.verify(&state);
-    state.create_demo()
+async fn development_create_demo(app:tauri::AppHandle) -> Result<String, development::DevelopmentError> {
+    let permit=CommandSlot::take(&DEV_MUTATION).ok_or_else(||development::DevelopmentError {code:"DEVELOPMENT_BUSY",diagnostic:None})?;
+    tauri::async_runtime::spawn_blocking(move||{
+        let _permit=permit;
+        let controller=app.state::<Controller>();
+        let state=app.state::<development::DevelopmentController>();
+        controller.verify(&state);
+        state.create_demo()
+    }).await.map_err(|_|development::DevelopmentError {code:"DEVELOPMENT_BUSY",diagnostic:None})?
 }
 fn main() {
     let args: Vec<_> = std::env::args_os().collect();
@@ -679,6 +807,14 @@ fn main() {
 }
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn polls_do_not_queue_and_drop_releases_slot(){
+        static POLL:std::sync::atomic::AtomicBool=std::sync::atomic::AtomicBool::new(false);
+        let first=CommandSlot::take(&POLL).unwrap();
+        assert!(CommandSlot::take(&POLL).is_none());
+        drop(first);
+        assert!(CommandSlot::take(&POLL).is_some());
+    }
     use super::*;
     #[test]
     fn independent_stop_persists_even_when_client_is_busy() {
