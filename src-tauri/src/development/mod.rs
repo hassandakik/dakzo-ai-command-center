@@ -430,7 +430,7 @@ impl DevelopmentController {
         let result=isolation::recover_owned(&self.base_dir);
         if let Ok(ids)=&result {
             if let Ok(mut state)=self.state.lock(){
-                for id in ids {state.view.logs.push(format!("Unlabelled container left untouched: {id}"));}
+                for id in ids {state.view.logs.push(id.clone());}
             }
         }
         if let Err(e)=&result {
@@ -5908,6 +5908,48 @@ where
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn stop_persists_while_32_controller_calls_are_blocked(){
+        let t=Temp::new();
+        let root=t.path().join("runs");
+        let dev=Arc::new(DevelopmentController::new(root.clone()));
+        let cancel=Arc::new(AtomicBool::new(false));
+        dev.register_stop(&cancel).unwrap();
+        let controller=Arc::new(crate::Controller{
+            client:std::sync::Mutex::new(None),startup:crate::StartupStatus::ready()
+        });
+        let held=controller.client.lock().unwrap();
+        let (tx,rx)=std::sync::mpsc::channel();
+        let mut workers=Vec::new();
+        for _ in 0..32 {
+            let c=controller.clone();
+            let ready=tx.clone();
+            workers.push(std::thread::spawn(move||{
+                assert!(c.client.try_lock().is_err());
+                ready.send(()).unwrap();
+                let _=c.call(crate::Request::Status{});
+            }));
+        }
+        for _ in 0..32 {rx.recv_timeout(Duration::from_secs(10)).unwrap();}
+        let c=controller.clone();
+        let run=dev.clone();
+        let id=Uuid::new_v4().to_string();
+        let expected=id.clone();
+        let start=Instant::now();
+        let writer=std::thread::Builder::new().name("dakzo-stop".into()).spawn(move||{
+            crate::attempt_stop(&c,&run,&id).0
+        }).unwrap();
+        while (!cancel.load(Ordering::Acquire)||super::marker_id(&root)!=expected)
+            && start.elapsed()<Duration::from_secs(3){
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        let observed=cancel.load(Ordering::Acquire)&&super::marker_id(&root)==expected;
+        drop(held);
+        assert!(writer.join().unwrap());
+        for worker in workers {worker.join().unwrap();}
+        assert!(observed);
+    }
+
     #[test]
     fn lost_controller_cancels_without_emergency_and_requires_restart(){
         let t=Temp::new();

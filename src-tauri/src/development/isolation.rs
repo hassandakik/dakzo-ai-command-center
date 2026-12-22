@@ -1009,6 +1009,10 @@ fn stage_snapshot(
 ) -> Result<LinuxStage, WorkspaceError> {
     let id = Uuid::new_v4().simple().to_string();
     let root = format!("{LINUX_ROOT}/{id}");
+        let install=installation(run_root.parent().ok_or_else(||err("INSTALLATION_UNKNOWN"))?,false)?;
+        let run=run_root.file_name().and_then(|s|s.to_str()).filter(|s|valid_uuid(s))
+            .ok_or_else(||err("INSTALLATION_UNKNOWN"))?.to_owned();
+    staging_op("create",&install,&id,&run)?;
     let project = format!("{root}/project");
     let tools = format!("{root}/tools");
     let result = (|| {
@@ -1073,11 +1077,8 @@ fn stage_snapshot(
             RUNTIME_PREFLIGHT.as_bytes(),
         )?;
         verify_linux_build_inputs(&project, &build_inputs)?;
-        let install=installation(run_root.parent().ok_or_else(||err("INSTALLATION_UNKNOWN"))?,false)?;
-        let run=run_root.file_name().and_then(|s|s.to_str()).filter(|s|valid_uuid(s))
-            .ok_or_else(||err("INSTALLATION_UNKNOWN"))?.to_owned();
         Ok(LinuxStage {
-            install,run,
+            install:install.clone(),run,
             root: root.clone(),
             project,
             tools,
@@ -1085,12 +1086,18 @@ fn stage_snapshot(
         })
     })();
     if result.is_err() {
-        let _ = cleanup_linux_root(&root);
+        let _ = cleanup_linux_root(&root,&install);
     }
     result
 }
 
-fn cleanup_linux_root(root: &str) -> Result<(), WorkspaceError> {
+fn staging_op(mode:&str,install:&str,id:&str,run:&str)->Result<String,WorkspaceError>{
+    if !valid_uuid(install){return Err(err("INSTALLATION_UNKNOWN"))}
+    checked_output("/usr/bin/python3",&["-I".into(),"-S".into(),"-B".into(),"-c".into(),
+        include_str!("staging.py").into(),mode.into(),install.into(),id.into(),run.into()],
+        "ISOLATION_STAGE_RECOVERY_FAILED")
+}
+fn cleanup_linux_root(root: &str,install:&str) -> Result<(), WorkspaceError> {
     if !root.starts_with(&format!("{LINUX_ROOT}/"))
         || root.len() != LINUX_ROOT.len() + 1 + 32
         || !root[LINUX_ROOT.len() + 1..]
@@ -1099,14 +1106,8 @@ fn cleanup_linux_root(root: &str) -> Result<(), WorkspaceError> {
     {
         return Err(err("ISOLATION_CLEANUP_REJECTED"));
     }
-    let removed = wsl_capture("/usr/bin/rm", &["-rf".into(), "--".into(), root.into()])?;
-    if !removed.status.success() {
-        return Err(err("ISOLATION_CLEANUP_FAILED"));
-    }
-    let absent = wsl_capture("/usr/bin/test", &["!".into(), "-e".into(), root.into()])?;
-    if !absent.status.success() {
-        return Err(err("ISOLATION_CLEANUP_FAILED"));
-    }
+    if !owned_ids(install)?.is_empty(){refuse_jobs();return Err(err("CONTAINER_CLEANUP_FAILED"))}
+    staging_op("remove",install,&root[LINUX_ROOT.len()+1..],"").map_err(|e|{refuse_jobs();e})?;
     Ok(())
 }
 
@@ -1936,13 +1937,25 @@ pub(super) fn recover_owned(base:&Path)->Result<Vec<String>,WorkspaceError>{
     let failed=sweep(&ids,|id|remove_owned(id,&install,None).is_ok());
     if !failed.is_empty(){return Err(diagnostic("CONTAINER_CLEANUP_FAILED",&failed.join(", ")))}
     if installation(base,false)?!=install || !owned_ids(&install)?.is_empty(){return Err(err("CONTAINER_CLEANUP_FAILED"))}
+    let mut notices=staging_op("recover",&install,"","")?.lines()
+        .map(|id|format!("Unverified staging folder retained: {id}")).collect::<Vec<_>>();
+    let labelled=podman_output(&["ps".into(),"--all".into(),"--no-trunc".into(),
+        "--filter=label=io.dakzo.owner=development".into(),"--format=json".into()],"RECOVERY_LIST_FAILED")?;
+    let labelled:Vec<serde_json::Value>=serde_json::from_str(&labelled).map_err(|_|err("RECOVERY_LIST_FAILED"))?;
+    for row in labelled {
+        let id=row["Id"].as_str().filter(|s|full_id(s)).ok_or_else(||err("RECOVERY_LIST_FAILED"))?;
+        if row["Labels"]["io.dakzo.install"].as_str()==Some(install.as_str()){return Err(err("CONTAINER_CLEANUP_FAILED"))}
+        notices.push(format!("Other or unknown installation retained: {id}"));
+    }
     // Name alone is never authority to remove a pre-label container.
     let raw=podman_output(&["ps".into(),"--all".into(),"--no-trunc".into(),
         "--filter=name=^dakzo-test-".into(),"--format=json".into()],"RECOVERY_LIST_FAILED")?;
     let rows:Vec<serde_json::Value>=serde_json::from_str(&raw).map_err(|_|err("RECOVERY_LIST_FAILED"))?;
-    rows.iter().filter(|r|r["Labels"]["io.dakzo.owner"].is_null()).map(|r|
+    let legacy:Vec<String>=rows.iter().filter(|r|r["Labels"]["io.dakzo.owner"].is_null()).map(|r|
         r["Id"].as_str().filter(|s|full_id(s)).map(str::to_owned)
-            .ok_or_else(||err("RECOVERY_LIST_FAILED"))).collect()
+            .ok_or_else(||err("RECOVERY_LIST_FAILED"))).collect::<Result<_,_>>()?;
+    notices.extend(legacy.into_iter().map(|id|format!("Unlabelled container retained: {id}")));
+    Ok(notices)
 }
 
 fn cleanup_container(name: &str) -> Result<(), WorkspaceError> {
@@ -2587,7 +2600,7 @@ pub(crate) fn run_profile_test(
         )?);
         Ok(())
     })();
-    let cleanup = cleanup_linux_root(&linux.root);
+    let cleanup = cleanup_linux_root(&linux.root,&linux.install);
     if let Err(error) = cleanup {
         return Err(error);
     }
@@ -2700,7 +2713,7 @@ pub(crate) fn run_node_test(
             None,
         )
     })();
-    cleanup_linux_root(&linux.root)?;
+    cleanup_linux_root(&linux.root,&linux.install)?;
     let execution = result?;
     let (preflight, test_output) = execution
         .stdout
