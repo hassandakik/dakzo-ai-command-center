@@ -1,6 +1,6 @@
 // Offline bootstrap candidate. No HTTP exposure, real enrollment, gate admission
 // or protected-storage claim. Cloudflare/OS boundary qualification remains required.
-import { createHash, createPublicKey, sign, verify } from 'node:crypto';
+import { createHash, createPublicKey, randomBytes, sign, verify } from 'node:crypto';
 import { canonical, parseStrict } from '../g02/authority.mjs';
 
 const ZERO = '0'.repeat(64);
@@ -423,4 +423,60 @@ export function verifyCheckpoint(proof, challenge, anchor, config, publicKey) {
   // Caller must durably retain this in independent protected custody BEFORE use.
   // Returning it does not establish that custody or authorize any operation.
   return { deployment: b.deployment, epoch: b.epoch, sequence: b.sequence, record_hash: b.record_hash };
+}
+
+// Offline comparison only. The caller must obtain independently enrolled pins
+// and a live custodian whose register survives loss of both other copies.
+// Matching statements do not prove key custody, quiescence or authorization.
+const HOST_STOP = Buffer.from('DAKZO/STOP-COMPARISON/HOST/v1\0');
+const CUSTODY_STOP = Buffer.from('DAKZO/STOP-COMPARISON/CUSTODIAN/v1\0');
+
+export function beginStopComparison(config, pins) {
+  config = parseStrict(canonical(config));
+  pins = parseStrict(canonical(pins));
+  configCheck(config);
+  fields(pins, ['witness','host','custodian','host_epoch','custodian_epoch']);
+  ensure([pins.host_epoch,pins.custodian_epoch].every(n => integer(n) && n > 0), 'pin epoch');
+  const keys = [config.owner.key,config.reviewer.key,pins.witness,pins.host,pins.custodian];
+  ensure(new Set(keys.map(keyId)).size === keys.length, 'distinct stop comparison keys');
+  const challenge = randomBytes(32).toString('hex');
+  const start = performance.now();
+  const wall = Date.now();
+  let spent = false;
+
+  function checkTime() {
+    const elapsed = performance.now() - start;
+    const age = Date.now() - wall;
+    ensure(elapsed >= 0 && elapsed < 30000 && age >= 0 && age < 30000, 'comparison expired');
+  }
+  function compare(proof, host, retained) {
+    ensure(!spent, 'comparison spent');
+    spent = true;
+    checkTime();
+    const [w, local, external] = parseStrict(canonical([proof,host,retained]));
+    for (const [entry, pub, domain] of [
+      [local,pins.host,HOST_STOP], [external,pins.custodian,CUSTODY_STOP]
+    ]) {
+      fields(entry,['body','signature']);
+      fields(entry.body,['version','deployment','epoch','key_epoch','config_hash','sequence',
+        'record_hash','challenge','host_epoch','custodian_epoch','stop_generation','incident',
+        'journal_head','stopped','authorizes_execution']);
+      checkSignature(entry.body,entry.signature,pub,domain);
+    }
+    ensure(canonical(local.body).equals(canonical(external.body)), 'stop history divergence');
+    const b = external.body;
+    ensure(b.version === 1 && b.challenge === challenge && b.stopped === true &&
+      b.authorizes_execution === false && b.host_epoch === pins.host_epoch &&
+      b.custodian_epoch === pins.custodian_epoch && b.key_epoch === config.key_epoch &&
+      b.config_hash === configurationHash(config,pins.witness) &&
+      integer(b.stop_generation) && b.stop_generation > 0 && id(b.incident) &&
+      digest(b.journal_head) && b.journal_head !== ZERO &&
+      integer(b.sequence) && b.sequence > 0 && b.record_hash !== ZERO, 'stop statement');
+    const {deployment,epoch,sequence,record_hash} = b;
+    const tip = verifyCheckpoint(w,challenge,{deployment,epoch,sequence,record_hash},config,pins.witness);
+    ensure(tip.sequence === sequence && tip.record_hash === record_hash, 'witness divergence');
+    checkTime();
+    return Object.freeze({matched:true,authorizes_execution:false});
+  }
+  return Object.freeze({challenge,compare});
 }

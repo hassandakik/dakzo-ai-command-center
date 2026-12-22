@@ -49,8 +49,8 @@
     },
     {
       "path": "docs/G02-TARGETED-CORRECTIONS.md",
-      "bytes": 18965,
-      "sha256": "1085932c500136d2307309941e8bf88d60f8fe1924c370728edf7781247ddfde"
+      "bytes": 21166,
+      "sha256": "5f84afc7e7ab05bae80963d1f53c7cd35c6b8aa4a3fd918708b713de1013ef42"
     },
     {
       "path": "qualification/cloudflare-witness/.gitattributes",
@@ -64,13 +64,13 @@
     },
     {
       "path": "qualification/cloudflare-witness/ledger.mjs",
-      "bytes": 30875,
-      "sha256": "473e5e17aaffb2bb72a24b4123e463c5d27d9dfbda58423365247b6415202db0"
+      "bytes": 33858,
+      "sha256": "343e5e0ef96e4a5eab526039402562ab74303d216a1619b9bff60a42576236bc"
     },
     {
       "path": "qualification/cloudflare-witness/ledger.test.mjs",
-      "bytes": 57846,
-      "sha256": "dcd2d307e94c88a70df7e721ec152637d3eafa23841f1c34f4707a9e6bf8d63b"
+      "bytes": 62848,
+      "sha256": "a2620425ed06438d2e9da73033e440f5a7cf652442988cb79f30dd7a53152b49"
     },
     {
       "path": "qualification/cloudflare-witness/worker.mjs",
@@ -775,5 +775,18 @@
     "test_log_sha256": "bc762022e8275fb1227370b302dc7908440eff6242686fb9251e07d36a15ce30",
     "tested_ledger_sha256": "473e5e17aaffb2bb72a24b4123e463c5d27d9dfbda58423365247b6415202db0",
     "new_test_block_sha256": "a9baaa19b3d57efc981b939b011e4ffcaf8d5a4ca729918605bbe2f7944662b0"
+  },
+  "current_stop_comparison_verification": {
+    "base_commit": "f5c1da6f557cb7c82e77447c7b2084914c075773",
+    "command": "node --test ledger.test.mjs",
+    "working_directory": "qualification/cloudflare-witness",
+    "runtime": "Node v24.24.0",
+    "executed": 85,
+    "passed": 85,
+    "failed": 0,
+    "skipped": 0,
+    "new_comparison_cases": 6,
+    "scope": "Offline developer verification only. No independent register, service identity, key enrollment, deployment, execution or restart authority. Counts overlap prior ledger runs.",
+    "authorizes_execution": false
   }
 }

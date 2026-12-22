@@ -96,7 +96,7 @@ No upload is performed by Codex. Full local paths:
 
 1. `C:\Users\firas.HASSAN\DAKZO-AUTONOMOUS\evidence\g02-cloudflare-review-20261209\DAKZO-G02-Cloudflare-Review-20261209.zip`
 2. `C:\Users\firas.HASSAN\Downloads\DAKZO AI COMMAND CENTER\DAKZO-Phase12-Owner-Approved-Review-Packet.zip`
-3. Current committed source: use GitHub `Hassan-Merhi/dakzo-ai-command-center` at
+3. Current committed source: use GitHub `hassandakik/dakzo-ai-command-center` at
    the **full synchronized commit supplied with this handoff**, not the moving
    branch. Read `docs/G02-TARGETED-CORRECTIONS.json` and its indexed paths, plus
    `qualification/cloudflare-witness/CONTINUATION-MANIFEST.json`. No source ZIP is
@@ -165,7 +165,7 @@ prerequisites. Resolve the initial-record ceremony before any real account,
 enrollment or F00 operation. Preserve the existing
 primary Windows account. There is no request to repeat Python or Cloudflare setup.
 
-**One remaining owner action now:** open the proposed fresh non-authoring ChatGPT
+**Independent review.** Arrange a qualified non-authoring ChatGPT
 review session with the inputs and prompt above, then return its REVIEW.md/json.
 P12-OD-B permits this alternative but does not establish its eligibility: require
 attribution, no relevant authorship, competence, actual exact-byte inspection and
@@ -235,3 +235,38 @@ Raw logs remain private. The following hashes identify the unmodified inputs.
 
 - DAKZO-NATIVE-RESULT-20261222-110640.txt dcde088de6fd1893d0678ec5c144b052f6d57dab93357c5fca781e278fcfdb12
 - DAKZO-RECOVERY-RESULT-20261222-114040.txt 64e3b68ddc2c7504b3125878adee270429828b763e52cc29b34e15c233be37f5
+
+## Independent custody and Windows identities, 2026-12-22
+
+This update supersedes the earlier next-action wording. The earlier review
+covered a7a795c and required revisions. Record reviewer eligibility separately
+and obtain independent re-verification of the corrected bytes. Never use the
+author of this implementation to certify its independence.
+
+The owner must identify an actual non-authoring custodian and a protected
+append-only register controlled separately from both the PC and the Cloudflare
+administration account. Establish that the custodian can recover and freshly
+attest the latest retained record after both other copies are restored.
+Determine the disposition of the proposed initial ceremony amendment under the
+accepted contracts. No amendment has been accepted by this update. If there
+is no independent record, remain blocked. Never initialize a new history to
+resolve a missing one.
+
+The offline beginStopComparison check uses a single-use random challenge
+limited to 30 seconds. The host and custodian must independently read their
+own records and sign under their respective domains. The custodian must never
+echo a caller-supplied state. The two statements must agree on the deployment,
+configuration, epochs, stop generation, incident, journal head and witness
+checkpoint. A fresh signed witness reply must match that exact checkpoint.
+Failure, timeout or disagreement cannot authorize recovery. Agreement also
+grants no execution authority. A new comparison is required after any change.
+This check does not provide key enrollment, protected storage, a remote signer,
+atomicity with later operations or a way to distinguish three rolled-back copies.
+
+The reviewed setup order is still on hold. Preserve the primary Windows account.
+After independent review and protected recording, seek separate exact approval
+for the corrected disabled DAKZO-Owner procedure and then for disabled DAKZO-Run.
+Neither is a service identity. Do not execute historical account commands.
+No service registration, access policy edits, operational witness trial or
+restart is requested. Real workload termination, service identity isolation,
+independent custody and one-time protected rearm remain unqualified.

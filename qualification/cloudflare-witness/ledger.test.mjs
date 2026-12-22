@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { createHash, generateKeyPairSync, sign, verify } from 'node:crypto';
 import { canonical } from '../g02/authority.mjs';
-import { Ledger, verifyCheckpoint, initializeLedger } from './ledger.mjs';
+import { Ledger, verifyCheckpoint, initializeLedger, beginStopComparison } from './ledger.mjs';
 
 const zero = '0'.repeat(64), h = 'a'.repeat(64), now = 1800000000000;
 const owner = generateKeyPairSync('ed25519'), reviewer = generateKeyPairSync('ed25519');
@@ -945,4 +945,105 @@ test('real byte exhaustion retains one maximum-sized record for each safety kind
   await append(pad(reserveRevoke(f,patch()),max));
   assert.equal(f.ledger.integrity().verified_bytes,cap);
   await assert.rejects(append(f.make('ENROLL',{id:'reader',public_key:pem(generateKeyPairSync('ed25519')),role:'reader',key_epoch:1,expires_ms:now+3600000,eligibility_sha256:h},[['owner',owner],['reviewer',reviewer]],patch())), /verification byte budget/);
+});
+
+const hostSigner = generateKeyPairSync('ed25519');
+const keeper = generateKeyPairSync('ed25519');
+function custodyRequest(f, options = {}) {
+  return beginStopComparison(f.config, {
+    witness: pem(witness), host: pem(hostSigner), custodian: pem(keeper),
+    host_epoch: 2, custodian_epoch: 3, ...options
+  });
+}
+function statement(role, proof, changes = {}, signer = role === 'HOST' ? hostSigner : keeper) {
+  const {deployment, epoch, key_epoch, config_hash, sequence, record_hash, challenge} = proof.body;
+  const body = {version:1, deployment, epoch, key_epoch, config_hash, sequence, record_hash,
+    challenge, host_epoch:2, custodian_epoch:3, stop_generation:7,
+    incident:'trial-stop', journal_head:'b'.repeat(64), stopped:true,
+    authorizes_execution:false, ...changes};
+  const domain = Buffer.from('DAKZO/STOP-COMPARISON/' + role + '/v1\0');
+  return {body, signature:sign(null, Buffer.concat([domain, canonical(body)]), signer.privateKey).toString('base64')};
+}
+
+test('stop comparison requires two independent fresh statements and never grants execution', async t => {
+  const f = setup(t); await f.enroll();
+  const q = custodyRequest(f);
+  const proof = await f.ledger.checkpoint(q.challenge, f.anchor());
+  const args = [proof,statement('HOST',proof),statement('CUSTODIAN',proof)];
+  assert.deepEqual(q.compare(...args), {matched:true,authorizes_execution:false});
+  assert.throws(()=>q.compare(...args), /spent/);
+  assert.throws(()=>custodyRequest(f).compare(...args));
+});
+
+test('stop comparison blocks paired host and witness rollback against a surviving custodian', async t => {
+  const f = setup(t); await f.enroll();
+  const q = custodyRequest(f);
+  const old = await f.ledger.checkpoint(q.challenge, f.anchor());
+  await f.submit(f.event());
+  const current = await f.ledger.checkpoint(q.challenge, f.anchor());
+  assert.throws(()=>q.compare(old, statement('HOST',old), statement('CUSTODIAN',current)), /divergence/);
+  assert.throws(()=>q.compare(old, statement('HOST',old), statement('CUSTODIAN',old)), /spent/);
+});
+
+test('stop comparison rejects fork, changed epochs, stale generations and missing evidence', async t => {
+  const f = setup(t); await f.enroll();
+  for (const patch of [{stop_generation:6},{journal_head:h},{incident:'other'},{sequence:0},
+    {record_hash:h},{host_epoch:3},{custodian_epoch:4},{stopped:false},{authorizes_execution:true},
+    {config_hash:h},{deployment:'other'},{epoch:2},{key_epoch:2},{extra:true}]) {
+    const q = custodyRequest(f);
+    const proof = await f.ledger.checkpoint(q.challenge,f.anchor());
+    assert.throws(()=>q.compare(proof,statement('HOST',proof),statement('CUSTODIAN',proof,patch)));
+  }
+  for (const i of [0,1,2]) {
+    const q = custodyRequest(f);
+    const proof = await f.ledger.checkpoint(q.challenge,f.anchor());
+    const args = [proof,statement('HOST',proof),statement('CUSTODIAN',proof)];
+    args[i] = null;
+    assert.throws(()=>q.compare(...args));
+  }
+});
+
+test('stop comparison rejects alias keys, substituted signatures and role confusion', async t => {
+  const f = setup(t); await f.enroll();
+  for (const pair of [owner,reviewer,witness,hostSigner]) {
+    assert.throws(()=>custodyRequest(f,{custodian:pem(pair).replaceAll('\n','\r\n')}), /distinct/);
+  }
+  for (const role of ['HOST','CUSTODIAN']) {
+    const q = custodyRequest(f);
+    const proof = await f.ledger.checkpoint(q.challenge,f.anchor());
+    assert.throws(()=>q.compare(proof,statement('HOST',proof),
+      statement(role,proof,{},role==='HOST'?keeper:writer)), /signature/);
+  }
+});
+
+test('stop comparison rejects even matching copies when the witness advanced or both are invalid', async t => {
+  const f = setup(t); await f.enroll();
+  const old = f.anchor();
+  await f.submit(f.event());
+  const q = custodyRequest(f);
+  const ahead = await f.ledger.checkpoint(q.challenge,old);
+  assert.throws(()=>q.compare(ahead,statement('HOST',ahead,old),
+    statement('CUSTODIAN',ahead,old)), /witness divergence/);
+  for (const change of [{stop_generation:0},{host_epoch:1},{custodian_epoch:4},
+    {authorizes_execution:true},{stopped:false},{journal_head:zero},{challenge:'old'}]) {
+    const probe = custodyRequest(f);
+    const proof = await f.ledger.checkpoint(probe.challenge,f.anchor());
+    assert.throws(()=>probe.compare(proof,statement('HOST',proof,change),
+      statement('CUSTODIAN',proof,change)), /stop statement/);
+  }
+});
+
+test('stop comparison consumes failed challenges and rejects expiration and clock rollback', async t => {
+  const f = setup(t); await f.enroll();
+  let clock = now;
+  t.mock.method(Date,'now',()=>clock);
+  for (const delta of [-1,30000]) {
+    const q = custodyRequest(f);
+    const proof = await f.ledger.checkpoint(q.challenge,f.anchor());
+    const args = [proof,statement('HOST',proof),statement('CUSTODIAN',proof)];
+    clock += delta;
+    assert.throws(()=>q.compare(...args), /expired/);
+    clock -= delta;
+    assert.throws(()=>q.compare(...args), /spent/);
+  }
 });
