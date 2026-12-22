@@ -99,8 +99,8 @@
     },
     {
       "path": "qualification/windows-authority/ACCOUNT-CORRECTION.md",
-      "bytes": 10605,
-      "sha256": "e959d795462f9e8116cced52030c2a5d5b4e288e018d34f050ba2f800d61225f"
+      "bytes": 12153,
+      "sha256": "75952723e972fd276f4fb12e0909a42cedc0944af507af1c9fe981478504e152"
     },
     {
       "path": "qualification/windows-authority/account-readback.ps1",
@@ -221,6 +221,21 @@
       "path": "qualification/cloudflare-witness/b2-readback.test.mjs",
       "bytes": 2846,
       "sha256": "3728f66d4a31217d9671c184a18967ee14187f1605204afaaf9ac472cff0c493"
+    },
+    {
+      "path": "qualification/windows-authority/account-preflight.ps1",
+      "bytes": 1949,
+      "sha256": "953d136d924c94ed679c59f9609a9a04d2791398bacd7bc441f699fe898df69f"
+    },
+    {
+      "path": "qualification/windows-authority/account-preflight.tests.ps1",
+      "bytes": 1268,
+      "sha256": "55df835ea62f0b7ce7a8cafde9b2ad62c4bd152932925d1d3993e3b2dfaf5d9a"
+    },
+    {
+      "path": "qualification/cloudflare-witness/archive-model.test.mjs",
+      "bytes": 4619,
+      "sha256": "f3099baa6cc98e8f820590475fc0f5ac7f0828c6551226f07a1b475419581a44"
     }
   ],
   "verification": [
@@ -815,6 +830,13 @@
     "passed": 6,
     "failed": 0,
     "scope": "Synthetic version and retention checks only. No cloud access or custody established.",
+    "authorizes_execution": false
+  },
+  "offline_infrastructure_followup": {
+    "base_commit": "3c5a6e1f1048ea20079d966c06c21e7959830731",
+    "archive_model": "5 passed against disposable synthetic inputs only. No provider calls or live retention.",
+    "windows": "Static proposal checks only. Four synthetic cases prepared but not run. Prior approval does not transfer.",
+    "review_required": "Independent review of corrected setup and separate protected recording before real use. Public witness quorum is unqualified. Keep full replay.",
     "authorizes_execution": false
   }
 }

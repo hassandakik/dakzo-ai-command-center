@@ -36,6 +36,24 @@ account-writing commands. Its optional readers exist to replace only OS reads in
 synthetic tests. The owner procedures use its built-in module-qualified OS readers;
 do not supply alternate readers during owner readback.
 
+## 2026-12-22 revision, still on hold
+
+This revision requires fresh review and exact approval. The historical 27
+tests covered the readback helper only. The new synthetic preparation tests
+are separate and have not been executed on Windows.
+
+Use one owner-protected, read-only, non-reparse staging directory inaccessible
+for writes by the development identity. If protection cannot be established,
+stop. Verify this document, the unchanged readback helper and the new
+account-preflight.ps1 (SHA-256 `953d136d924c94ed679c59f9609a9a04d2791398bacd7bc441f699fe898df69f`) against independently held approved
+digests. Keep the same protected copies throughout inspection and execution.
+Never switch back to a working checkout. Inspect and paste the full reviewed
+preflight function from that directory as well. Do not override either
+function's readers. Each password is confirmed privately. Comparison uses
+temporary unmanaged buffers that are zeroed on exit. Use normal Windows
+password expiry policy and never request a non-expiring password. Recheck
+expiry before any separately approved activation.
+
 Once every hold above is cleared, use the existing maintenance account's private
 64-bit Windows PowerShell administrator console. Do not elevate Codex. Independently
 verify this document's newly approved hash and the source hash with `Get-FileHash
@@ -62,9 +80,14 @@ $principal = [Security.Principal.WindowsPrincipal]::new([Security.Principal.Wind
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Owner administrator console required.' }
 if (Microsoft.PowerShell.LocalAccounts\Get-LocalUser -ErrorAction Stop | Where-Object Name -eq 'DAKZO-Owner') { throw 'DAKZO-Owner already exists; stop for review.' }
 if (-not (Get-Command Assert-DakzoAccountReadback -CommandType Function -ErrorAction Stop)) { throw 'Reviewed readback function required.' }
-$ownerPassword = Read-Host 'New DAKZO-Owner password (local private entry only)' -AsSecureString
+$description = 'DAKZO owner custody preparation; not qualified'
+$ownerPassword = Read-Host 'New DAKZO-Owner password' -AsSecureString
 try {
-    $created = @(Microsoft.PowerShell.LocalAccounts\New-LocalUser -Name 'DAKZO-Owner' -Password $ownerPassword -Disabled -Description 'DAKZO owner custody preparation; not qualified' -ErrorAction Stop)
+    $confirm = Read-Host 'Repeat new password' -AsSecureString
+    try {
+        Assert-DakzoPreparation -Description $description -First $ownerPassword -Second $confirm
+    } finally { if ($null -ne $confirm) { $confirm.Dispose() } }
+    $created = @(Microsoft.PowerShell.LocalAccounts\New-LocalUser -Name 'DAKZO-Owner' -Password $ownerPassword -Disabled -Description $description -ErrorAction Stop)
     if ($created.Count -ne 1 -or $created[0].Name -cne 'DAKZO-Owner' -or $created[0].SID -isnot [Security.Principal.SecurityIdentifier]) { throw 'Invalid creation identity; stop for review.' }
     $createdSid = $created[0].SID.Value
     $usersGroup = Microsoft.PowerShell.LocalAccounts\Get-LocalGroup -SID 'S-1-5-32-545' -ErrorAction Stop
@@ -84,9 +107,14 @@ $principal = [Security.Principal.WindowsPrincipal]::new([Security.Principal.Wind
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Owner administrator console required.' }
 if (Microsoft.PowerShell.LocalAccounts\Get-LocalUser -ErrorAction Stop | Where-Object Name -eq 'DAKZO-Run') { throw 'DAKZO-Run already exists; stop for review.' }
 if (-not (Get-Command Assert-DakzoAccountReadback -CommandType Function -ErrorAction Stop)) { throw 'Reviewed readback function required.' }
-$runPassword = Read-Host 'New DAKZO-Run password (local private entry only)' -AsSecureString
+$description = 'DAKZO restricted run preparation'
+$runPassword = Read-Host 'New DAKZO-Run password' -AsSecureString
 try {
-    $created = @(Microsoft.PowerShell.LocalAccounts\New-LocalUser -Name 'DAKZO-Run' -Password $runPassword -Disabled -Description 'DAKZO restricted execution preparation; not qualified' -ErrorAction Stop)
+    $confirm = Read-Host 'Repeat new password' -AsSecureString
+    try {
+        Assert-DakzoPreparation -Description $description -First $runPassword -Second $confirm
+    } finally { if ($null -ne $confirm) { $confirm.Dispose() } }
+    $created = @(Microsoft.PowerShell.LocalAccounts\New-LocalUser -Name 'DAKZO-Run' -Password $runPassword -Disabled -Description $description -ErrorAction Stop)
     if ($created.Count -ne 1 -or $created[0].Name -cne 'DAKZO-Run' -or $created[0].SID -isnot [Security.Principal.SecurityIdentifier]) { throw 'Invalid creation identity; stop for review.' }
     $createdSid = $created[0].SID.Value
     $usersGroup = Microsoft.PowerShell.LocalAccounts\Get-LocalGroup -SID 'S-1-5-32-545' -ErrorAction Stop
