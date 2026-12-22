@@ -277,12 +277,20 @@ test('missing stop targets are never acknowledged',async()=>{
 });
 
 import {controllerStopConfirmed} from '../../src/development.ts';
-test('only a latched controller with dispatch denied confirms stop',()=>{
- for(const stop_latched of [true,false]){
-  for(const dispatch_allowed of [true,false]){
-   assert.equal(controllerStopConfirmed({stop_latched,dispatch_allowed}),stop_latched&&!dispatch_allowed);
+test('only an emergency-stopped controller with latch set and dispatch denied confirms stop',()=>{
+ for(const stop_state of ['EMERGENCY_STOPPED','STARTUP_DENY','RECOVERY_BLOCKED','UNKNOWN',undefined]){
+  for(const stop_latched of [true,false]){
+   for(const dispatch_allowed of [true,false]){
+    assert.equal(controllerStopConfirmed({stop_state,stop_latched,dispatch_allowed}),stop_state==='EMERGENCY_STOPPED'&&stop_latched&&!dispatch_allowed);
+   }
   }
  }
+});
+test('a startup denial cannot acknowledge an emergency request even if local cancellation succeeds',async()=>{
+ const result=await requestEmergencyStops(async()=>{
+  if(!controllerStopConfirmed({stop_state:'STARTUP_DENY',stop_latched:true,dispatch_allowed:false}))throw Error('Stop state unconfirmed');
+ },async()=>{});
+ assert.deepEqual(result,{controller:'unknown',development:'acknowledged'});
 });
 test('pending startup keeps cancellation available even with stale idle status',()=>{
  assert.equal(emergencyStopEnabled(false,'IDLE',true),true);

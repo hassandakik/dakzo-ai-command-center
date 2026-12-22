@@ -149,6 +149,8 @@ export async function requestEmergencyStops(controllerStop:StopRequest,developme
  return {controller,development};
 }
 
-export function controllerStopConfirmed(status:{stop_latched:boolean;dispatch_allowed:boolean}):boolean{
- return status.stop_latched===true&&status.dispatch_allowed===false;
+// An ordinary startup denial also sets the latch; it is not evidence of an emergency.
+// This confirms the controller's reported stop only, not worker termination.
+export function controllerStopConfirmed(status:{stop_state?:string;stop_latched:boolean;dispatch_allowed:boolean}):boolean{
+ return status.stop_state==='EMERGENCY_STOPPED'&&status.stop_latched===true&&status.dispatch_allowed===false;
 }
