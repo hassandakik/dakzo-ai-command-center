@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test ./test/process.test.mjs ./test/runner.test.mjs ./test/worker.test.mjs ./test/verification.test.mjs ./test/git.test.mjs ./test/checkpoint-tree.test.mjs ./test/runner-lock.test.mjs",
+    "test": "node --test ./test/process.test.mjs ./test/runner.test.mjs ./test/worker.test.mjs ./test/verification.test.mjs ./test/verification-deadline.test.mjs ./test/git.test.mjs ./test/checkpoint-tree.test.mjs ./test/runner-lock.test.mjs",
     "test:e2e": "node ./test/e2e-authenticated.mjs",
     "start": "node ./bin/dakzo-autonomous.mjs"
   },

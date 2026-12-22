@@ -127,21 +127,32 @@ async function invocation(spec, cwd) {
 export async function runVerification(specs, options) {
   const normalized = validateVerificationSpecs(specs);
   const results = [];
-  for (const [index, spec] of normalized.entries()) {
+  const checkWindow = () => {
     const remaining = options.deadlineMs ? options.deadlineMs - Date.now() : options.timeoutMs;
     if (remaining !== undefined && remaining <= 0) throw new Error('run time limit exceeded during verification');
+    if (options.signal?.aborted) throw new Error('verification stopped');
+    return remaining;
+  };
+  for (const [index, spec] of normalized.entries()) {
+    checkWindow();
     const call = await invocation(spec, options.cwd);
+    // Path inspection can consume the remaining run budget. Recheck before
+    // requesting a log or spawning a child, then use the fresh remaining time.
+    checkWindow();
+    const logFile = options.logFileFor?.(index, spec);
+    const env = verificationEnvironment(options.env);
+    const remaining = checkWindow();
     const result = await runProcess(call.command, call.args, {
       cwd: options.cwd,
       timeoutMs: Math.max(1, Math.min(options.timeoutMs || Number.MAX_SAFE_INTEGER, remaining ?? Number.MAX_SAFE_INTEGER)),
-      logFile: options.logFileFor?.(index, spec),
+      logFile,
       signal: options.signal,
-      env: verificationEnvironment(options.env)
+      env
     });
+    // Child exit is not the end of verification: output and log flushing can
+    // finish after the deadline or a stop request. Never accept that evidence.
+    checkWindow();
     if (result.timedOut) throw new Error(`verification timed out: ${spec.kind}`);
-    if (result.stopped && options.deadlineMs && Date.now() >= options.deadlineMs) {
-      throw new Error(`run time limit exceeded during verification: ${spec.kind}`);
-    }
     if (result.stopped) throw new Error(`verification stopped: ${spec.kind}`);
     if (result.code !== 0) throw new Error(`verification failed (${spec.kind}), exit ${result.code}: ${(result.stderr || result.stdout).slice(-1200)}`);
     const output = `${result.stdout}\n${result.stderr}`;
@@ -149,5 +160,6 @@ export async function runVerification(specs, options) {
     results.push({ kind: spec.kind, ...evidence });
   }
   const digest = crypto.createHash('sha256').update(JSON.stringify(results)).digest('hex');
+  checkWindow();
   return { results, digest };
 }
