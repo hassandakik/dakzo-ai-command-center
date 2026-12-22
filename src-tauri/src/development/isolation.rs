@@ -1900,6 +1900,10 @@ fn owned_ids(install:&str)->Result<Vec<String>,WorkspaceError>{
 }
 // Only run under the single controller startup reservation, before jobs.
 pub(super) fn recover_owned(base:&Path)->Result<Vec<String>,WorkspaceError>{
+    if checked_output("/usr/bin/id",&["-un".into()],"ROOTLESS_PODMAN_NOT_VERIFIED")?.trim()!=WSL_USER
+        || podman_output(&["--version".into()],"PODMAN_UNAVAILABLE")?.trim()!=PODMAN_VERSION {
+        return Err(err("ROOTLESS_PODMAN_NOT_VERIFIED"));
+    }
     let install=installation(base,true)?;
     verify_rootless_info(&podman_output(&["info".into(),"--format=json".into()],"PODMAN_UNAVAILABLE")?)?;
     let ids=owned_ids(&install)?;
@@ -1907,9 +1911,13 @@ pub(super) fn recover_owned(base:&Path)->Result<Vec<String>,WorkspaceError>{
         let raw=podman_output(&["container".into(),"inspect".into(),id.clone()],"RECOVERY_INSPECT_FAILED")?;
         let rows:Vec<serde_json::Value>=serde_json::from_str(&raw).map_err(|_|err("RECOVERY_INSPECT_FAILED"))?;
         if rows.len()!=1 || !matches_owner(&rows[0],id,&install) {return Err(err("RECOVERY_OWNER_MISMATCH"))}
+        let run=rows[0]["Config"]["Labels"]["io.dakzo.run"].as_str().ok_or_else(||err("RECOVERY_OWNER_MISMATCH"))?;
+        if !fs::symlink_metadata(base.join(run)).is_ok_and(|m|m.is_dir()) {
+            return Err(err("RECOVERY_OWNER_MISMATCH"));
+        }
         cleanup_container(id)?;
     }
-    if !owned_ids(&install)?.is_empty(){return Err(err("CONTAINER_CLEANUP_FAILED"))}
+    if installation(base,false)?!=install || !owned_ids(&install)?.is_empty(){return Err(err("CONTAINER_CLEANUP_FAILED"))}
     // Name alone is never authority to remove a pre-label container.
     let raw=podman_output(&["ps".into(),"--all".into(),"--no-trunc".into(),
         "--filter=name=^dakzo-test-".into(),"--format=json".into()],"RECOVERY_LIST_FAILED")?;

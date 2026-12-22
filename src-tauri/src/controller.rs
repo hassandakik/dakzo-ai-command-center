@@ -272,7 +272,7 @@ fn dispatch(path:&Path,db:&mut Connection,request:Request,lab:&mut Option<dashbo
         Request::PatchStatus{}=>Reply::Patch{view:patch.as_ref().map(|p|p.view())},
         Request::PatchAction{run_id,approval_sha256,generation,action}=>{
             if real_source.is_some()||repository.is_some()||lab.is_some()||model.is_some()||live.is_some()||
-                !supervisor::status(db).map(|s|s.stop_latched&&!s.dispatch_allowed&&s.stop_generation==generation).unwrap_or(false){
+                !supervisor::status(db).map(|s|s.stop_state=="STARTUP_DENY"&&s.stop_latched&&!s.dispatch_allowed&&s.stop_generation==generation).unwrap_or(false){
                 return Reply::Rejected{}
             }
             match patch.as_mut(){
@@ -283,7 +283,7 @@ fn dispatch(path:&Path,db:&mut Connection,request:Request,lab:&mut Option<dashbo
         Request::RepositoryLiveStatus{}=>Reply::RepositoryLive{view:live.as_ref().map(|l|l.view())},
         Request::RepositoryLiveStart{run_id,generation}=>{
             if patch.is_some()||real_source.is_some()||repository.is_some()||lab.is_some()||model.is_some()||
-                !supervisor::status(db).map(|s|s.stop_latched&&!s.dispatch_allowed&&s.stop_generation==generation).unwrap_or(false){
+                !supervisor::status(db).map(|s|s.stop_state=="STARTUP_DENY"&&s.stop_latched&&!s.dispatch_allowed&&s.stop_generation==generation).unwrap_or(false){
                 return Reply::Rejected{}
             }
             match live.as_mut(){
@@ -295,7 +295,7 @@ fn dispatch(path:&Path,db:&mut Connection,request:Request,lab:&mut Option<dashbo
         Request::ModelStart{run_id,generation}=>{
             // Stop latch remains SET: inference is a separate, inert synthetic
             // evaluation. No model result can authorize any worker execution.
-            if patch.is_some()||real_source.is_some()||live.is_some()||repository.is_some()||lab.is_some()||!supervisor::status(db).map(|s|s.stop_latched&&!s.dispatch_allowed&&s.stop_generation==generation).unwrap_or(false){return Reply::Rejected{}}
+            if patch.is_some()||real_source.is_some()||live.is_some()||repository.is_some()||lab.is_some()||!supervisor::status(db).map(|s|s.stop_state=="STARTUP_DENY"&&s.stop_latched&&!s.dispatch_allowed&&s.stop_generation==generation).unwrap_or(false){return Reply::Rejected{}}
             match model.as_mut(){
                 Some(m)=>match m.start(&run_id){Ok(())=>Reply::Model{view:Some(m.view())},Err(_)=>Reply::Rejected{}},
                 None=>Reply::Rejected{}
@@ -304,7 +304,7 @@ fn dispatch(path:&Path,db:&mut Connection,request:Request,lab:&mut Option<dashbo
         Request::DashboardStart{run_id,generation}=>{
             // Main dispatch stays locked. Only a separately armed debug lab
             // can consume this request; no user path, executable, args or mode.
-            if patch.is_some()||real_source.is_some()||live.is_some()||repository.is_some()||model.is_some()||!supervisor::status(db).map(|s|s.stop_latched&&!s.dispatch_allowed).unwrap_or(false){return Reply::Rejected{}}
+            if patch.is_some()||real_source.is_some()||live.is_some()||repository.is_some()||model.is_some()||!supervisor::status(db).map(|s|s.stop_state=="STARTUP_DENY"&&s.stop_latched&&!s.dispatch_allowed).unwrap_or(false){return Reply::Rejected{}}
             match lab.as_mut(){
                 Some(l)=>match l.start(&run_id,generation){
                     Ok(())=>l.view().map(|view|Reply::Dashboard{view:Some(view)}).unwrap_or(Reply::Rejected{}),

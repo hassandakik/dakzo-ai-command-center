@@ -767,12 +767,13 @@ fn main() {
                 startup,
             });
             let dev=development::DevelopmentController::pending(development_dir);
-            app.state::<Controller>().verify(&dev);
             app.manage(dev);
             if app.state::<Controller>().startup.available {
                 let handle=app.handle().clone();
                 tauri::async_runtime::spawn_blocking(move||{
-                    handle.state::<development::DevelopmentController>().recover_containers();
+                    let dev=handle.state::<development::DevelopmentController>();
+                    handle.state::<Controller>().verify(&dev);
+                    dev.recover_containers();
                 });
             }
             Ok(())

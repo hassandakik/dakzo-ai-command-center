@@ -395,7 +395,7 @@ impl DevelopmentController {
         Self {
             recovery: std::sync::atomic::AtomicU8::new(0),
             verified: AtomicBool::new(false),
-            gate: Arc::new(CommitGate(std::sync::atomic::AtomicU8::new(u8::from(base_dir.as_os_str().is_empty() || stop_marker_present(&base_dir))))),
+            gate: Arc::new(CommitGate(std::sync::atomic::AtomicU8::new(u8::from(!base_dir.as_os_str().is_empty() && stop_marker_present(&base_dir))))),
             stop_slot: Mutex::new(None),
             base_dir,
             state: Arc::new(Mutex::new(State {
@@ -421,11 +421,11 @@ impl DevelopmentController {
         self.recovery.store(if result.is_ok(){1}else{2},Ordering::Release);
     }
     fn check_stop(&self) -> Result<(), DevelopmentError> {
-        if self.gate.stopped() || stop_marker_present(&self.base_dir) {
+        if self.gate.stopped() || (!self.base_dir.as_os_str().is_empty() && stop_marker_present(&self.base_dir)) {
             self.emergency_signal();
             return Err(DevelopmentError::new("EMERGENCY_STOP_LATCHED"));
         }
-        if !self.verified.load(Ordering::Acquire) {
+        if self.base_dir.as_os_str().is_empty() || !self.verified.load(Ordering::Acquire) {
             return Err(DevelopmentError::new("RECOVERY_BLOCKED"));
         }
         match self.recovery.load(Ordering::Acquire) {
@@ -5827,6 +5827,34 @@ where
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn malformed_or_empty_marker_survives_replay() {
+        for bytes in [b"".as_slice(),b"{broken".as_slice()] {
+            let t=Temp::new();
+            let marker=t.path().join("emergency-stop.latch");
+            fs::write(&marker,bytes).unwrap();
+            let mut db=rusqlite::Connection::open_in_memory().unwrap();
+            crate::init(&mut db).unwrap();
+            for _ in 0..10 {
+                let dev=DevelopmentController::new(t.path().to_owned());
+                assert!(dev.check_stop().is_err());
+                dev.persist_stop().unwrap();
+                assert_eq!(fs::read(&marker).unwrap(),bytes);
+                assert_eq!(crate::supervisor::stop_incident(&mut db,&super::marker_id(t.path())).unwrap().stop_generation,1);
+            }
+        }
+    }
+    #[test]
+    fn missing_controller_never_grants_development() {
+        let t=Temp::new();
+        let dev=DevelopmentController::pending(t.path().to_owned());
+        dev.observe_journal(None);
+        assert_eq!(dev.status().error.as_deref(),Some("RECOVERY_BLOCKED"));
+        assert_eq!(dev.prepare("unused".into()).unwrap_err().code,"RECOVERY_BLOCKED");
+        fs::write(t.path().join("emergency-stop.latch"),b"").unwrap();
+        assert_eq!(dev.status().error.as_deref(),Some("EMERGENCY_STOP_LATCHED"));
+    }
+
     #[test]
     fn journal_restores_lost_or_unwritten_marker() {
         for lost in [true,false] {
