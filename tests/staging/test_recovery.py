@@ -217,5 +217,45 @@ class Recovery(unittest.TestCase):
         self.assertEqual((self.folder / "keep.txt").read_text(), "fixture")
         self.assertTrue(owner.is_file())
 
+    def test_root_moved_during_inventory_refuses_cleanup(self):
+        (self.folder / "keep.txt").write_text("fixture")
+        moved = self.base / "moved"
+        original = module.bounded_inventory
+
+        def move_root(fd):
+            names = original(fd)
+            self.root.rename(moved)
+            self.root.mkdir()
+            return names
+
+        with patch.object(module, "bounded_inventory", side_effect=move_root):
+            with self.assertRaisesRegex(RuntimeError, "staging root identity changed"):
+                self.call("recover")
+        self.assertEqual((moved / self.name / "keep.txt").read_text(), "fixture")
+        self.assertTrue((moved / self.name / module.OWNER).is_file())
+
+    def test_detached_parent_cannot_prove_missing_root(self):
+        parent = self.base / "parent"
+        parent.mkdir()
+        moved = self.base / "moved-parent"
+        original = module.os.open
+        changed = False
+
+        def move_parent(path, *args, **kwargs):
+            nonlocal changed
+            fd = original(path, *args, **kwargs)
+            if path == parent.name and not changed:
+                changed = True
+                parent.rename(moved)
+                parent.mkdir()
+                (parent / "runs").mkdir()
+                (parent / "runs" / "sentinel").write_text("fixture")
+            return fd
+
+        with patch.object(module.os, "open", side_effect=move_parent):
+            with self.assertRaisesRegex(RuntimeError, "staging root identity changed"):
+                module.operate(str(parent / "runs"), "recover", self.install)
+        self.assertEqual((parent / "runs" / "sentinel").read_text(), "fixture")
+
 if __name__ == "__main__":
     unittest.main()

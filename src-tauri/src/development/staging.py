@@ -48,12 +48,13 @@ def read_owner(directory, expected):
     return data
 
 
-def remove_verified(fd, name, before, owner_info, owner_bytes):
+def remove_verified(fd, name, before, owner_info, owner_bytes, verify_root):
     # Keep the ownership record until all source and tools are removed. A
     # partial deletion must not turn a known stage into an unowned orphan.
     directory = os.open(name, DIRECTORY, dir_fd=fd)
     try:
         def revalidate():
+            verify_root()
             if (not os.path.samestat(before, os.fstat(directory))
                     or not os.path.samestat(before, os.stat(name, dir_fd=fd, follow_symlinks=False))):
                 raise RuntimeError("staging identity changed")
@@ -83,6 +84,9 @@ def remove_verified(fd, name, before, owner_info, owner_bytes):
         revalidate()
         os.unlink(OWNER, dir_fd=directory)
         os.fsync(directory)
+        verify_root()
+        if not os.path.samestat(before, os.stat(name, dir_fd=fd, follow_symlinks=False)):
+            raise RuntimeError("staging identity changed")
         os.rmdir(name, dir_fd=fd)
         os.fsync(fd)
     finally:
@@ -97,19 +101,41 @@ def operate(root, mode, install, ident="", run=""):
     if mode == "create" and not valid(run):
         raise ValueError("invalid run")
     fd = os.open("/", DIRECTORY)
+    opened = [fd]
+    chain = []
+
+    def verify_root():
+        # An fd remains usable after any ancestor is renamed. Verify every
+        # retained link from / before trusting absence or mutating a stage.
+        for parent, part, child in chain:
+            try:
+                current = os.stat(part, dir_fd=parent, follow_symlinks=False)
+            except FileNotFoundError as error:
+                raise RuntimeError("staging root identity changed") from error
+            if not os.path.samestat(current, os.fstat(child)):
+                raise RuntimeError("staging root identity changed")
+
     try:
         for part in root.strip("/").split("/"):
             try:
                 child = os.open(part, DIRECTORY, dir_fd=fd)
             except FileNotFoundError:
                 if mode == "recover":
-                    return []
+                    verify_root()
+                    try:
+                        os.stat(part, dir_fd=fd, follow_symlinks=False)
+                    except FileNotFoundError:
+                        return []
+                    raise RuntimeError("staging root identity changed")
                 if mode != "create":
                     raise
+                verify_root()
                 os.mkdir(part, 0o700, dir_fd=fd)
                 child = os.open(part, DIRECTORY, dir_fd=fd)
-            os.close(fd)
+            opened.append(child)
+            chain.append((fd, part, child))
             fd = child
+        verify_root()
         if mode == "create":
             os.mkdir(ident, 0o700, dir_fd=fd)
             directory = os.open(ident, DIRECTORY, dir_fd=fd)
@@ -124,12 +150,14 @@ def operate(root, mode, install, ident="", run=""):
                 os.fsync(fd)
             finally:
                 os.close(directory)
+            verify_root()
             return []
         if not shutil.rmtree.avoids_symlink_attacks:
             raise RuntimeError("unsafe removal unavailable")
         skipped = []
         names = bounded_inventory(fd) if mode == "recover" else [ident]
         for name in names:
+            verify_root()
             if not re.fullmatch("[0-9a-f]{32}", name):
                 skipped.append("invalid-name")
                 continue
@@ -164,15 +192,17 @@ def operate(root, mode, install, ident="", run=""):
                 continue
             finally:
                 os.close(directory)
-            remove_verified(fd, name, before, info, owner_bytes)
+            remove_verified(fd, name, before, info, owner_bytes, verify_root)
             try:
                 os.stat(name, dir_fd=fd, follow_symlinks=False)
             except FileNotFoundError:
                 continue
             raise RuntimeError("staging removal unconfirmed")
+        verify_root()
         return skipped
     finally:
-        os.close(fd)
+        for directory_fd in reversed(opened):
+            os.close(directory_fd)
 
 
 if __name__ == "__main__":
