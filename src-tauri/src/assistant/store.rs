@@ -128,7 +128,7 @@ pub(crate) fn conversations(db: &Connection, query: &str) -> R<Vec<Value>> {
         return rows(db, &format!("{COLUMNS} WHERE c.archived=0 ORDER BY c.pinned DESC,c.updated_ms DESC LIMIT 1000"), &[]);
     }
     let like = format!("%{}%", query.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_"));
-    rows(db, &format!("{COLUMNS} WHERE c.title LIKE ?1 ESCAPE '\\' OR EXISTS(SELECT 1 FROM messages m WHERE m.conversation_id=c.id AND m.content LIKE ?1 ESCAPE '\\') ORDER BY c.updated_ms DESC LIMIT 200"), &[&like])
+    rows(db, &format!("{COLUMNS} WHERE c.title LIKE ?1 ESCAPE '\\' OR EXISTS(SELECT 1 FROM messages m WHERE m.conversation_id=c.id AND m.content LIKE ?1 ESCAPE '\\') ORDER BY c.title LIKE ?1 ESCAPE '\\' DESC,c.updated_ms DESC LIMIT 200"), &[&like])
 }
 
 pub(crate) fn new_conversation(db: &Connection, project: Option<&str>, mode: &str, model: &str) -> R<String> {

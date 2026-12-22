@@ -448,3 +448,13 @@ fn support_report_holds_no_private_text() {
     std::fs::remove_file(&path).unwrap();
     assert!(text.contains("\"runs\": 1") && !text.contains("PRIVATE") && !text.contains("SECRET"), "{text}");
 }
+
+#[test]
+fn search_lists_title_matches_before_text_matches() {
+    let lab = Lab::new(true, 0, |_, _| vec![say("the discount is explained here")]);
+    lab.done(&lab.send(None, None, "ask", "Discount rules").unwrap());
+    lab.done(&lab.send(None, None, "ask", "Something newer").unwrap());
+    let found = store::conversations(&lab.a.inner.db().unwrap(), "discount").unwrap();
+    let titles: Vec<_> = found.iter().map(|c| c["title"].as_str().unwrap()).collect();
+    assert_eq!(titles, ["Discount rules", "Something newer"]);
+}

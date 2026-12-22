@@ -823,7 +823,8 @@ fn main() {
     }
     let builder=tauri::Builder::default();
     // A second start shows the running window instead of competing for its data.
-    #[cfg(windows)]
+    // Isolated builds have their own data and must not hand over to the installed app.
+    #[cfg(all(windows, not(debug_assertions)))]
     let builder=builder.plugin(tauri_plugin_single_instance::init(|app,_,_|show_main(app)));
     builder
         .setup(|app| {

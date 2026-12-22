@@ -1,4 +1,5 @@
-// Drives the real desktop binary through WebDriver (Linux: tauri-driver + WebKitWebDriver).
+// Drives the real desktop binary through WebDriver (tauri-driver with WebKitWebDriver on Linux,
+// or with the Edge driver named by EDGEDRIVER on Windows).
 // The model is a scripted test double; files, Git, approvals, the database, the
 // safety controller and the emergency stop are the real ones in a temporary home.
 // Usage: node tests/e2e/app.mjs <path-to-dakzo-foundation> [screenshot-directory]
@@ -6,15 +7,17 @@ import assert from 'node:assert/strict';
 import {execFileSync,spawn} from 'node:child_process';
 import {chmodSync,copyFileSync,existsSync,mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
-import {join,resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {dirname,join,resolve} from 'node:path';
 
 const built=resolve(process.argv[2]??''),shots=process.argv[3]&&resolve(process.argv[3]);
 assert.ok(existsSync(built),'Pass the path of the built application');
 if(shots)mkdirSync(shots,{recursive:true});
 const home=mkdtempSync(join(tmpdir(),'dakzo-e2e-')),project=join(home,'work','shop');
 // Debug builds keep their data beside the executable, so run a private copy.
-const binary=join(home,'dakzo-foundation');copyFileSync(built,binary);chmodSync(binary,0o755);
-const env={...process.env,HOME:home,XDG_DATA_HOME:join(home,'data'),XDG_CONFIG_HOME:join(home,'config'),XDG_CACHE_HOME:join(home,'cache'),LANG:'en_US.UTF-8',GIT_CONFIG_NOSYSTEM:'1',NO_AT_BRIDGE:'1'};
+const win=process.platform==='win32',binary=join(home,win?'dakzo-foundation.exe':'dakzo-foundation');copyFileSync(built,binary);
+if(win)for(const f of ['WebView2Loader.dll'])existsSync(join(dirname(built),f))&&copyFileSync(join(dirname(built),f),join(home,f));else chmodSync(binary,0o755);
+const env={...process.env,HOME:home,USERPROFILE:home,XDG_DATA_HOME:join(home,'data'),XDG_CONFIG_HOME:join(home,'config'),XDG_CACHE_HOME:join(home,'cache'),LANG:'en_US.UTF-8',GIT_CONFIG_NOSYSTEM:'1',NO_AT_BRIDGE:'1'};
 mkdirSync(join(project,'src'),{recursive:true});
 const git=(...a)=>execFileSync('git',['-C',project,...a],{env,encoding:'utf8'}).trim();
 writeFileSync(join(project,'src/cart.js'),'export function total(items, rate = 0) {\n  const sum = items.reduce((s, i) => s + i.price, 0);\n  return sum;\n}\n');
@@ -22,9 +25,9 @@ writeFileSync(join(project,'package.json'),'{"name":"shop","version":"1.0.0"}\n'
 git('init','-q','-b','main');git('config','user.name','E2E');git('config','user.email','e2e@example.invalid');git('add','.');git('commit','-qm','Start');
 
 const children=[];
-const start=(cmd,args,options={})=>{const c=spawn(cmd,args,{env,stdio:'ignore',detached:true,...options});children.push(c);return c};
-start(process.execPath,[new URL('./ollama-test-double.mjs',import.meta.url).pathname]);
-start('tauri-driver',['--port','4444','--native-port','4445'],{});
+const start=(cmd,args,options={})=>{const c=spawn(cmd,args,{env,stdio:'ignore',detached:!win,...options});children.push(c);return c};
+start(process.execPath,[new URL('./ollama-test-double.mjs',import.meta.url)].map(u=>fileURLToPath(u)));
+start('tauri-driver',['--port','4444','--native-port','4445',...(win?['--native-driver',process.env.EDGEDRIVER]:[])]);
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 let session='';
 async function wd(method,path,body){
@@ -138,7 +141,7 @@ try{
 finally{
  await close().catch(()=>{});
  // The driver starts its own child; stop each process group so nothing outlives the run.
- for(const c of children)try{process.kill(-c.pid,'SIGTERM')}catch{}
- if(process.env.DAKZO_E2E_KEEP)console.log(`kept ${home}`);else rmSync(home,{recursive:true,force:true,maxRetries:5,retryDelay:200});
+ for(const c of children)try{win?execFileSync('taskkill',['/PID',String(c.pid),'/T','/F'],{stdio:'ignore'}):process.kill(-c.pid,'SIGTERM')}catch{}
+ if(process.env.E2E_KEEP)console.log(`kept ${home}`);else rmSync(home,{recursive:true,force:true,maxRetries:5,retryDelay:200});
 }
 process.exit(failed?1:0);

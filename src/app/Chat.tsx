@@ -64,6 +64,7 @@ export function Chat({id,project,openMenu}:{id:string|null;project?:string|null;
  const composer=useRef<ComposerHandle>(null),scroller=useRef<HTMLDivElement>(null),stick=useRef(true),latest=useRef<Conversation|null>(null),spoken=useRef('');
  latest.current=chat;
 
+ // Replaced whenever another chat opens, so a late answer for the previous chat is dropped.
  const fetching=useRef<{busy:boolean;again:boolean;last:number}>({busy:false,again:false,last:0});
  const load=useCallback(async()=>{
   if(!id)return;
@@ -73,15 +74,17 @@ export function Chat({id,project,openMenu}:{id:string|null;project?:string|null;
   try{do{
    f.again=false;
    const wait=120-(Date.now()-f.last);if(wait>0)await new Promise(r=>setTimeout(r,wait));
+   if(fetching.current!==f)return;
    f.last=Date.now();
    const next=await call<Conversation>('conversation',{id});
+   if(fetching.current!==f)return;
    setChat(old=>mergeConversation(old,next));setError('');
   }while(f.again)}
-  catch(e){setError(explain(errorCode(e)))}
+  catch(e){if(fetching.current===f)setError(explain(errorCode(e)))}
   finally{f.busy=false}
  },[id]);
  useEffect(()=>{
-  setChat(null);setError('');stick.current=true;setRenaming(null);
+  fetching.current={busy:false,again:false,last:0};setChat(null);setError('');stick.current=true;setRenaming(null);
   if(!id){setMode((settings.default_mode as Mode)||'auto');setModel(settings.default_model??'');setProjectId(project??'');return}
   let live=true;let gapTimer=0;
   void call<Conversation>('conversation',{id}).then(c=>{if(live){setChat(old=>mergeConversation(old,c));setMode(c.mode);setModel(c.model);setProjectId(c.project_id??'')}},e=>{if(live)setError(explain(errorCode(e)))});

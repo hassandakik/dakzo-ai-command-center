@@ -1,0 +1,53 @@
+// Checks the final-test program end to end: page protection, isolated start, crash recovery and results file.
+// Usage: node tests/e2e/final-test.mjs <dakzo-final-test> <isolated dakzo-foundation build> [screenshot-directory]
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {spawn,execFileSync} from 'node:child_process';
+import {copyFileSync,chmodSync,existsSync,mkdirSync,mkdtempSync,readdirSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {basename,dirname,join,resolve} from 'node:path';
+const [tool,app]=process.argv.slice(2,4).map(p=>resolve(p)),win=process.platform==='win32',shots=process.argv[4];
+const dir=mkdtempSync(join(tmpdir(),'dakzo-final-')),exe=win?'dakzo-foundation.exe':'dakzo-foundation',program=join(dir,basename(tool));
+mkdirSync(join(dir,'app'));copyFileSync(tool,program);copyFileSync(app,join(dir,'app',exe));
+if(win)copyFileSync(join(dirname(app),'WebView2Loader.dll'),join(dir,'app','WebView2Loader.dll'));else{chmodSync(program,0o755);chmodSync(join(dir,'app',exe),0o755)}
+writeFileSync(join(dir,'BUILD.txt'),'test build');
+const sums=()=>writeFileSync(join(dir,'SHA256SUMS'),readdirSync(join(dir,'app')).map(f=>`${createHash('sha256').update(readFileSync(join(dir,'app',f))).digest('hex')}  app/${f}\n`).join(''));sums();
+const child=spawn(program,[],{env:{...process.env,FINAL_TEST_NO_BROWSER:'1',GIT_CONFIG_NOSYSTEM:'1'},stdio:['ignore','pipe','inherit']});
+let failed=false;
+const post=body=>fetch(url+'do',{method:'POST',body:JSON.stringify(body)}).then(r=>r.json());
+let url='';
+try{
+ url=await new Promise((ok,no)=>{let t='';child.stdout.on('data',d=>{t+=d;const m=t.match(/http:\/\/\S+/);if(m)ok(m[0])});child.on('exit',()=>no(Error('program ended')));setTimeout(()=>no(Error('no address')),10_000)});
+ assert.equal((await fetch(url.replace(/[0-9a-f]{48}/,'0'.repeat(48))+'state')).status,403);
+ assert.equal((await fetch(url.replace('127.0.0.1','localhost')+'state').catch(()=>({status:403}))).status,403);
+ console.log('ok  other pages are refused');
+ let v=await post({op:'check',id:'package'});assert.equal(v.answers.package.measured,'pass',v.answers.package.evidence);
+ v=await post({op:'check',id:'computer'});console.log('    ',v.answers.computer.measured,v.answers.computer.evidence);
+ v=await post({op:'action',name:'crash'});assert.match(v.error,/not running/);
+ v=await post({op:'action',name:'open'});assert.equal(v.error,undefined);v=await post({op:'check',id:'start'});assert.equal(v.answers.start.measured,'pass',v.answers.start.evidence);
+ assert.ok(existsSync(join(dir,'DAKZO test data','test-project','.git')));console.log('ok  the isolated copy starts beside its own data');
+ v=await post({op:'action',name:'crash'});assert.equal(v.error,undefined);v=await post({op:'check',id:'start'});assert.equal(v.answers.start.measured,'pass',v.answers.start.evidence);
+ console.log('ok  it restarts after being ended abruptly');
+ if(win){v=await post({op:'check',id:'network'});assert.equal(v.answers.network.measured,'pass',v.answers.network.evidence);console.log('ok  no port is open to other computers')}
+ v=await post({op:'check',id:'edit'});assert.equal(v.answers.edit.measured,'fail');
+ const user=process.env.USERNAME??process.env.USER??'root';
+ await post({op:'answer',id:'edit',answer:'pass',note:`by a@b.example, key ghp_abcdefghij, in ${process.env.USERPROFILE??process.env.HOME}`});
+ v=await post({op:'action',name:'results'});assert.equal(v.error,undefined);
+ const file=join(dir,'DAKZO test data',v.answers.results.file);
+ const out=win?execFileSync('tar',['-xOf',file,'results.json'],{encoding:'utf8',cwd:dirname(file)}):execFileSync('unzip',['-p',file,'results.json'],{encoding:'utf8'});
+ const edit=JSON.parse(out).results.find(r=>r.id==='edit');assert.equal(edit.outcome,'failed');assert.equal(edit.note.includes('ghp_')||edit.note.includes('b.example')||(user.length>3&&edit.note.includes(user)),false,edit.note);
+ console.log('ok  results are sanitized and a measured failure stays a failure');
+ if(shots){
+  const {chromium}=await import('playwright').catch(()=>import(join(execFileSync('npm',['root','-g'],{encoding:'utf8'}).trim(),'playwright/index.mjs')));
+  const b=await chromium.launch(),p=await b.newPage({viewport:{width:1100,height:760}});
+  for(const [i,name] of [[2,'start'],[6,'edit'],[15,'results']]){await p.goto(url);await p.locator('nav button').nth(i).click();await p.waitForTimeout(300);await p.screenshot({path:join(shots,`final-${name}.png`)})}
+  await b.close();
+ }
+}catch(e){failed=true;console.error(`FAILED  ${e.stack}`)}
+finally{
+ // The isolated copy is a child of the test program; end both.
+ if(win)try{execFileSync('taskkill',['/PID',String(child.pid),'/T','/F'],{stdio:'ignore'})}catch{}
+ else{try{execFileSync('pkill',['-9','-f',join(dir,'DAKZO test data')])}catch{}child.kill()}
+ await new Promise(r=>setTimeout(r,800));rmSync(dir,{recursive:true,force:true,maxRetries:10,retryDelay:300});
+}
+process.exit(failed?1:0);
