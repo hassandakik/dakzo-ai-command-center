@@ -2668,6 +2668,53 @@ mod tests {
     use super::*;
 
     #[test]
+    #[ignore = "requires local Windows WSL2 rootless Podman fixture"]
+    fn live_rootless_worker_removed_before_attachment_returns() {
+        let cancel = AtomicBool::new(false);
+        let root = std::env::current_dir().unwrap().join("stop-probe");
+        std::fs::create_dir(&root).unwrap();
+        let staged = stage(&root, &cancel).unwrap_or_else(|e| panic!("{}", e.code()));
+        let raw = podman_output(&[
+            "create".into(), "--pull=never".into(), "--rm".into(), "--timeout=45".into(),
+            "--network=none".into(), "--no-hosts".into(), "--read-only".into(),
+            "--read-only-tmpfs=false".into(), "--cap-drop=ALL".into(),
+            "--security-opt=no-new-privileges".into(), format!("--memory={MEMORY_LIMIT}"),
+            "--cpus=1".into(), format!("--pids-limit={PIDS_LIMIT}"), "--user=1000:1000".into(),
+            "--entrypoint=/usr/local/bin/node".into(), staged.runtime.image.id.clone(),
+            "-e".into(), "process.on('SIGTERM',()=>{});setInterval(()=>{},1000)".into(),
+        ], "CONTAINER_CREATE_FAILED").unwrap_or_else(|e| panic!("{}",e.code()));
+        let id = raw.trim();
+        assert!(id.len()==64 && id.bytes().all(|b| b.is_ascii_hexdigit()));
+        struct Cleanup<'a>(&'a str);
+        impl Drop for Cleanup<'_> {
+            fn drop(&mut self) { let _ = cleanup_container(self.0); }
+        }
+        let _cleanup = Cleanup(id);
+        let _ = podman_output(&["start".into(),id.into()], "CONTAINER_EXECUTION_FAILED")
+            .unwrap_or_else(|e| panic!("{}",e.code()));
+        let running = podman_output(&["container".into(),"inspect".into(),"--format".into(),
+            "{{.State.Running}}".into(),id.into()], "CONTAINER_EXECUTION_FAILED")
+            .unwrap_or_else(|e| panic!("{}",e.code()));
+        assert_eq!(running.trim(),"true");
+        let (tx,rx) = std::sync::mpsc::channel();
+        let result = guarded_attachment(id,&cancel,Duration::from_secs(20), || {
+            let now = Instant::now();
+            cancel.store(true,Ordering::Release);
+            rx.recv_timeout(Duration::from_secs(12)).expect("removal not confirmed");
+            let status = wsl_capture("/usr/bin/podman",&["container".into(),"exists".into(),id.into()])?;
+            assert_eq!(status.status.code(),Some(1));
+            assert!(now.elapsed()<Duration::from_secs(15));
+            eprintln!("running then absent before attachment returned in {:?}",now.elapsed());
+            Ok(())
+        }, move |target| {
+            cleanup_container(target)?;
+            let _ = tx.send(());
+            Ok(())
+        });
+        assert_eq!(result.unwrap_err().code(),"ISOLATED_PROCESS_CANCELLED");
+    }
+
+    #[test]
     fn guard_removes_exact_worker_while_attach_is_stuck() {
         let cancel = AtomicBool::new(false);
         let id = "f".repeat(64);
