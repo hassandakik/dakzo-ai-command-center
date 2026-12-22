@@ -57,3 +57,17 @@ export async function requestDevelopmentCancellation<T>(request:()=>Promise<T>):
  }
  return view;
 }
+
+// Freshness alone is not safety readiness. The preview starts with dispatch
+// denied; only its exact normal supervisor state may permit ordinary UI actions.
+// Native admission remains authoritative. Inconsistent or unavailable status
+// must not be interpreted as permission, and a controller loss is not a stop.
+export function controllerMutationAllowed(supervisor:unknown,development:unknown):boolean{
+ if(typeof supervisor!=='object'||supervisor===null||!('stop_state' in supervisor)||
+  !('stop_latched' in supervisor)||!('dispatch_allowed' in supervisor)||
+  supervisor.stop_state!=='STARTUP_DENY'||supervisor.stop_latched!==true||supervisor.dispatch_allowed!==false)return false;
+ if(typeof development!=='object'||development===null||!('error' in development))return false;
+ const error=development.error;
+ return error===null||(typeof error==='string'&&!['CONTROLLER_LOST','RECOVERY_BLOCKED',
+  'EMERGENCY_STOP_LATCHED','DEVELOPMENT_STATE_UNAVAILABLE'].includes(error));
+}

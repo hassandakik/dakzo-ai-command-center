@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {controllerActionCurrent,type ControllerObservation} from '../../src/command-center.ts';
+import {controllerActionCurrent,controllerMutationAllowed,type ControllerObservation} from '../../src/command-center.ts';
 import {beginStatusMutation,currentStatusMutation,runStatusPoll} from '../../src/status-poll.ts';
 const state=()=>({pending:{current:false},stopPending:{current:false},refreshing:{current:false},revision:{current:0}});
 function deferred<T>(){let resolve!:(value:T)=>void,reject!:(error:Error)=>void;const promise=new Promise<T>((a,b)=>{resolve=a;reject=b});return {promise,resolve,reject}}
@@ -89,4 +89,31 @@ test('a newer development poll at the same timestamp cannot authorize a stale re
  assert.equal(controllerActionCurrent(observation,replacement,1000,1001),true);
  observation=null;
  assert.equal(controllerActionCurrent(observation,replacement,1000,1001),false);
+});
+
+const ready={stop_state:'STARTUP_DENY',stop_latched:true,dispatch_allowed:false};
+const dev={error:null};
+test('fresh emergency and inconsistent supervisor views cannot authorize ordinary actions',()=>{
+ for(const state of [{...ready,stop_state:'EMERGENCY_STOPPED'},{...ready,stop_latched:false},{...ready,dispatch_allowed:true},{...ready,stop_latched:1},{...ready,dispatch_allowed:0},{...ready,stop_state:'UNKNOWN'},null,{},undefined]){
+  assert.equal(controllerActionCurrent({value:state,observedAt:1000},state,1000,1001),state!==null);
+  assert.equal(controllerMutationAllowed(state,dev),false);
+ }
+ assert.equal(controllerMutationAllowed(ready,dev),true);
+});
+test('a current blocked development view cannot restore admission after controller loss or journal uncertainty',()=>{
+ for(const error of ['CONTROLLER_LOST','RECOVERY_BLOCKED','EMERGENCY_STOP_LATCHED','DEVELOPMENT_STATE_UNAVAILABLE',undefined,42,false])assert.equal(controllerMutationAllowed(ready,{error}),false);
+ for(const view of [null,undefined,{}])assert.equal(controllerMutationAllowed(ready,view),false);
+ assert.equal(controllerMutationAllowed(ready,{error:'MODEL_RECOVERY_EXHAUSTED'}),true);
+});
+test('observed stop invalidates older actions and polls without disabling a later read',async()=>{
+ const state=()=>({pending:{current:false},stopPending:{current:false},refreshing:{current:false},revision:{current:0}});
+ const dashboard=state(),development=state();
+ const rev=beginStatusMutation(development)!;
+ let deliver!:(v:typeof ready)=>void;
+ const pending=new Promise<typeof ready>(r=>deliver=r),seen:string[]=[];
+ const poll=runStatusPoll(dashboard,()=>pending,()=>seen.push('stale'),()=>assert.fail());
+ ++dashboard.revision.current;++development.revision.current;
+ deliver(ready);await poll;
+ assert.deepEqual(seen,[]);assert.equal(currentStatusMutation(development,rev),false);
+ await runStatusPoll(dashboard,async()=>({...ready,stop_state:'EMERGENCY_STOPPED'}),v=>assert.equal(controllerMutationAllowed(v,dev),false),()=>assert.fail());
 });
