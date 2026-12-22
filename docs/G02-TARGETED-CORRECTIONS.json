@@ -64,13 +64,13 @@
     },
     {
       "path": "qualification/cloudflare-witness/ledger.mjs",
-      "bytes": 34663,
-      "sha256": "a304eae14bf617ee6750677ae9e65660d62c8dca4a48ba105eb27802388a762c"
+      "bytes": 35481,
+      "sha256": "b1eedbcc7332b059ac9df5fa35b9f05c25b91e00d747f5f15da5aba57492d95b"
     },
     {
       "path": "qualification/cloudflare-witness/ledger.test.mjs",
-      "bytes": 63607,
-      "sha256": "bd362fcf08d536639b1fce473214178250949eb42952820fede46fa60f550bbc"
+      "bytes": 66206,
+      "sha256": "9161283164a792bc1e6caf2802f698198a496336e661b5e7f4877324442b3b86"
     },
     {
       "path": "qualification/cloudflare-witness/worker.mjs",

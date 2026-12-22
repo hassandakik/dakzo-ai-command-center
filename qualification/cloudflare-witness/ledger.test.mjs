@@ -51,7 +51,7 @@ function setup(t, overrides = {}) {
   async function submit(bytes) { const r = await ledger.append(bytes, () => now); seq = r.body.sequence; head = r.body.record_hash; return r; }
   const enroll = () => submit(make('ENROLL', { id: 'writer', public_key: pem(writer), role: 'writer',
     key_epoch: 1, expires_ms: now + 3600000, eligibility_sha256: h }));
-  const event = (patch = {}) => make('EVENT', { event_kind: 'PREPARED', intent_sha256: h,
+  const event = (patch = {}, intent = next===1 ? h : createHash('sha256').update(String(next)).digest('hex')) => make('EVENT', { event_kind: 'PREPARED', intent_sha256: intent,
     evidence_sha256: h, approval_id: 'approval-' + next }, [['writer', writer]], patch);
   return { db, storage, config, ledger, ceremony, make, submit, enroll, event,
     anchor: () => ({ deployment: config.deployment, epoch: 1, sequence: seq, record_hash: head }) };
@@ -876,7 +876,7 @@ for (const table of ['state', 'registry', 'consumptions']) {
 }
 
 // L-02: only authenticated safety records may use the finite reserve. The
-// existing fixture remains an offline ledger, not a stop state machine.
+// fixture is offline and supplies no production stop authority.
 const reserveEvent = (f, event_kind, patch = {}) => f.make('EVENT', {
   event_kind, intent_sha256:h, evidence_sha256:h, approval_id:null
 }, [['writer',writer]], patch);
@@ -926,11 +926,12 @@ test('real byte exhaustion retains one maximum-sized record for each safety kind
   // verifies each seeded record, registry, hash and bound before any new write.
   f.storage.transactionSync(()=>{
     while (used<ordinary) {
-      const raw=reserveEvent(f,'SENT',{expected_seq:sequence,expected_hash:head});
+      const raw=f.event({expected_seq:sequence,expected_hash:head});
       const bytes=pad(raw,Math.min(max,ordinary-used));
       const b=JSON.parse(raw).body, text=bytes.toString('utf8');
       const record=sha(canonical({sequence:sequence+1,previous_hash:head,envelope:text}));
       f.db.prepare('INSERT INTO entries VALUES (?,?,?,?,?,?,?,?)').run(++sequence,b.request_id,b.issuer,b.nonce,sha(bytes),head,record,text);
+      f.db.prepare('INSERT INTO consumptions VALUES (?,?)').run(b.payload.approval_id,sequence);
       head=record;used+=bytes.length;
     }
     f.db.prepare('UPDATE state SET sequence=?,head=? WHERE singleton=1').run(sequence,head);
@@ -1061,4 +1062,51 @@ test('stop comparison excludes enrolled identities and stale witness tips', asyn
   const stale = await f.ledger.checkpoint(probe.challenge,f.anchor());
   await f.submit(f.event());
   assert.throws(()=>probe.compare(stale,statement('HOST',stale),statement('CUSTODIAN',stale)), /advanced/);
+});
+
+test('STOP blocks new work across reopen while safety evidence remains writable', async t=>{
+  const f=setup(t); await f.enroll();
+  await f.submit(f.event());
+  await f.submit(reserveEvent(f,'STOP'));
+  const reopened=new Ledger(f.storage,f.config,witness.privateKey);
+  for(const request of [f.event(),reserveEvent(f,'SENT'),reserveEvent(f,'CONFIRMED')])
+    await assert.rejects(reopened.append(request,()=>now),/stop latched/);
+  assert.equal(reopened.integrity().sequence,3);
+  await f.submit(reserveEvent(f,'UNKNOWN'));
+  await f.submit(reserveRevoke(f));
+});
+
+test('intent requires ordered preparation, send and confirmation exactly once',async t=>{
+  const f=setup(t); await f.enroll();
+  const submit=kind=>f.submit(reserveEvent(f,kind));
+  for(const kind of ['SENT','CONFIRMED']) await assert.rejects(submit(kind),/intent order/);
+  await f.submit(f.event({},h));
+  await assert.rejects(submit('CONFIRMED'),/intent order/);
+  await submit('SENT');
+  await assert.rejects(submit('SENT'),/intent order/);
+  await submit('CONFIRMED');
+  await assert.rejects(submit('CONFIRMED'),/intent order/);
+  assert.equal(new Ledger(f.storage,f.config,witness.privateKey).integrity().sequence,4);
+});
+
+test('rejected duplicate preparation leaves its approval available for a distinct intent',async t=>{
+  const f=setup(t); await f.enroll(); await f.submit(f.event({},h));
+  const duplicate=f.event({},h);
+  await assert.rejects(f.submit(duplicate),/intent order/);
+  const body=JSON.parse(duplicate).body;
+  body.payload.intent_sha256='c'.repeat(64);
+  await f.submit(envelope(body,[['writer',writer]]));
+  await f.submit(reserveEvent(f,'UNKNOWN'));
+  await assert.rejects(f.submit(reserveEvent(f,'SENT')),/intent order/);
+  assert.equal(f.ledger.integrity().sequence,4);
+});
+
+test('authenticated historical send without preparation blocks recovery',async t=>{
+  const f=setup(t); await f.enroll();
+  const bytes=reserveEvent(f,'SENT'), b=JSON.parse(bytes).body;
+  const sha=value=>createHash('sha256').update(value).digest('hex');
+  const record=sha(canonical({sequence:2,previous_hash:b.expected_hash,envelope:bytes.toString()}));
+  f.db.prepare('INSERT INTO entries VALUES (?,?,?,?,?,?,?,?)').run(2,b.request_id,b.issuer,b.nonce,sha(bytes),b.expected_hash,record,bytes.toString());
+  f.db.prepare('UPDATE state SET sequence=2,head=?').run(record);
+  assert.throws(()=>new Ledger(f.storage,f.config,witness.privateKey),/intent order/);
 });

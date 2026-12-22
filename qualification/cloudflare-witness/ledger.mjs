@@ -110,6 +110,22 @@ export function initializeLedger(storage, config, signer, ceremony) {
   });
 }
 
+// Reconstruct from verified envelopes only. No persisted cache or implicit rearm.
+const flows = new WeakMap();
+function transition(flow, body) {
+  if (body.kind !== 'EVENT') return;
+  const {event_kind:kind, intent_sha256:intent} = body.payload;
+  if (kind === 'STOP') { flow.stopped = true; return; }
+  if (kind !== 'UNKNOWN') {
+    ensure(!flow.stopped, 'stop latched');
+    const previous = flow.intents.get(intent);
+    ensure(kind === 'PREPARED' ? previous === undefined :
+      kind === 'SENT' ? previous === 'PREPARED' :
+      kind === 'CONFIRMED' && previous === 'SENT', 'intent order');
+  }
+  flow.intents.set(intent, kind);
+}
+
 export class Ledger {
   constructor(storage, config, signer) {
     const publicKey = receiptKey(config, signer);
@@ -247,6 +263,7 @@ export class Ledger {
       const sequence = s.sequence + 1, envelope = bytes.toString('utf8');
       const recordHash = hash(canonical({ sequence, previous_hash: s.head, envelope }));
       this.mutate(b, b.issued_ms, sequence);
+      transition(flows.get(verified), b);
       this.rows('INSERT INTO entries VALUES (?, ?, ?, ?, ?, ?, ?, ?)', sequence, b.request_id, b.issuer, b.nonce, requestHash, s.head, recordHash, envelope);
       this.rows('UPDATE state SET sequence=?, head=? WHERE singleton=1 AND sequence=? AND head=?', sequence, recordHash, s.sequence, s.head);
       return this.rows(`SELECT ${ENTRY_COLUMNS} FROM entries WHERE sequence=?`, sequence)[0];
@@ -297,6 +314,7 @@ export class Ledger {
     // Existing histories are still verified under the original hard ceilings;
     // no retroactive denial, truncation or reset is permitted.
     const reservedSafety = new Set();
+    const flow = {stopped:false, intents:new Map()};
     let sequence = 0, previous = ZERO, replayedBytes = 0;
     while (sequence < snapshot.sequence) {
       const page = this.rows(`SELECT ${ENTRY_COLUMNS} FROM entries WHERE sequence>? ORDER BY sequence LIMIT ?`, sequence, PAGE);
@@ -311,6 +329,7 @@ export class Ledger {
           !requests.has(b.request_id) && !nonces.has(b.issuer + ':' + b.nonce), 'ledger integrity');
         this.authorize(e, b.issued_ms, derived);
         this.mutate(b, b.issued_ms, row.sequence, derived);
+        transition(flow, b);
         replayedBytes += raw.length;
         const kind = safetyKind(b);
         if (kind && reserveRequired(row.sequence, replayedBytes, this.config.max_records)) reservedSafety.add(kind);
@@ -329,7 +348,9 @@ export class Ledger {
     for (const row of this.rows(`SELECT ${CONSUMPTION_COLUMNS} FROM consumptions ORDER BY approval_id`)) {
       ensure(derived.consumptions.get(row.approval_id) === row.sequence, 'derived state');
     }
-    return {...snapshot, verified_bytes:sizes.bytes, reserved_safety:[...reservedSafety].sort()};
+    const result = {...snapshot, verified_bytes:sizes.bytes, reserved_safety:[...reservedSafety].sort()};
+    flows.set(result, flow);
+    return result;
   }
   beginStopComparison(pins) {
     return beginStopComparison(this.config, pins, (tip, keys) => {
