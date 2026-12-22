@@ -702,7 +702,7 @@ pub(crate) fn verify_test_files(root: &Path, expected: &[TestFile]) -> R<bool> {
     Ok(true)
 }
 
-fn ignored_dir(name: &str) -> bool {
+pub(crate) fn ignored_dir(name: &str) -> bool {
     matches!(
         name.to_ascii_lowercase().as_str(),
         ".git"

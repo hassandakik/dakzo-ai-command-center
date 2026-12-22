@@ -1,0 +1,26 @@
+// TEST DOUBLE for the local Ollama HTTP API. It is not a model; replies are scripted.
+import http from 'node:http';
+const log=[];
+const send=(res,parts,ms)=>{res.writeHead(200,{'Content-Type':'application/x-ndjson'});let i=0;const next=()=>{if(res.destroyed)return;if(i<parts.length){res.write(JSON.stringify(parts[i++])+'\n');setTimeout(next,ms)}else{res.end(JSON.stringify({message:{role:'assistant',content:''},done:true,done_reason:'stop',prompt_eval_count:321,eval_count:parts.length})+'\n')}};next()};
+const words=t=>t.match(/\S+\s*|\s+/g).map(w=>({message:{role:'assistant',content:w},done:false}));
+const tool=(name,args)=>[{message:{role:'assistant',content:'',tool_calls:[{function:{name,arguments:args}}]},done:false}];
+const RICH='[TEST DOUBLE] Here is a **short overview**.\n\n### Structure\n\n- `src/cart.js` computes totals\n- `test/` holds the checks\n  1. run `npm test`\n  2. read the result\n\n| File | Role |\n|---|---:|\n| cart.js | logic |\n| cart.test.js | 3 tests |\n\n```js\n// total with discount\nexport function total(items, rate = 0.1) {\n  return items.reduce((s, i) => s + i.price, 0) * (1 - rate);\n}\n```\n\n> Check https://example.com/docs for details.\n';
+http.createServer((req,res)=>{let b='';req.on('data',d=>b+=d);req.on('end',()=>{
+ const json=v=>{const t=JSON.stringify(v);res.writeHead(200,{'Content-Type':'application/json','Content-Length':Buffer.byteLength(t),Connection:'close'});res.end(t)};
+ if(req.url==='/log')return json(log);
+ if(req.url==='/api/version')return json({version:'0.12.0'});
+ if(req.url==='/api/tags')return json({models:[{name:'test-double:7b',model:'test-double:7b',size:4683087332,modified_at:'2026-01-01T00:00:00Z',digest:'a'.repeat(64),details:{family:'qwen2',parameter_size:'7B',quantization_level:'Q4_K_M'}}]});
+ if(req.url==='/api/show')return json({capabilities:['completion','tools'],details:{family:'qwen2'},model_info:{'general.architecture':'qwen2','qwen2.context_length':32768}});
+ if(req.url==='/api/ps')return json({models:[]});
+ if(req.url==='/api/chat'){
+  const q=JSON.parse(b);log.push(q);const last=q.messages.at(-1),users=q.messages.filter(m=>m.role==='user'),u=users.at(-1).content,after=q.messages.slice(q.messages.lastIndexOf(users.at(-1))+1).filter(m=>m.role==='tool').length;
+  if(/discount/i.test(u)&&q.tools?.some(t=>t.function.name==='edit_file')){
+   const steps=[()=>tool('read_file',{path:'src/cart.js'}),()=>tool('edit_file',{path:'src/cart.js',find:'return sum;',replace:'return sum * (1 - rate);'}),()=>tool('commit_changes',{message:'Apply discount rate'})];
+   return after<steps.length?send(res,steps[after](),20):send(res,words('[TEST DOUBLE] The discount is applied and committed.'),30);
+  }
+  if(/long/i.test(u))return send(res,words(Array.from({length:400},(_,i)=>`word${i} `).join('')),60);
+  if(/[\u0600-\u06ff]/.test(u))return send(res,words('[TEST DOUBLE] مرحبًا! هذا **رد تجريبي** باللغة العربية مع `code`.\n\n- أولًا\n- ثانيًا'),30);
+  return send(res,words(RICH),12);
+ }
+ res.writeHead(404,{'Content-Type':'application/json'});res.end('{"error":"not found"}');
+})}).listen(11434,'127.0.0.1');

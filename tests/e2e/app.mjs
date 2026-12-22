@@ -1,0 +1,130 @@
+// Drives the real desktop binary through WebDriver (Linux: tauri-driver + WebKitWebDriver).
+// The model is a scripted test double; files, Git, approvals, the database, the
+// safety controller and the emergency stop are the real ones in a temporary home.
+// Usage: node tests/e2e/app.mjs <path-to-dakzo-foundation> [screenshot-directory]
+import assert from 'node:assert/strict';
+import {execFileSync,spawn} from 'node:child_process';
+import {chmodSync,copyFileSync,existsSync,mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join,resolve} from 'node:path';
+
+const built=resolve(process.argv[2]??''),shots=process.argv[3]&&resolve(process.argv[3]);
+assert.ok(existsSync(built),'Pass the path of the built application');
+if(shots)mkdirSync(shots,{recursive:true});
+const home=mkdtempSync(join(tmpdir(),'dakzo-e2e-')),project=join(home,'work','shop');
+// Debug builds keep their data beside the executable, so run a private copy.
+const binary=join(home,'dakzo-foundation');copyFileSync(built,binary);chmodSync(binary,0o755);
+const env={...process.env,HOME:home,XDG_DATA_HOME:join(home,'data'),XDG_CONFIG_HOME:join(home,'config'),XDG_CACHE_HOME:join(home,'cache'),LANG:'en_US.UTF-8',GIT_CONFIG_NOSYSTEM:'1',NO_AT_BRIDGE:'1'};
+mkdirSync(join(project,'src'),{recursive:true});
+const git=(...a)=>execFileSync('git',['-C',project,...a],{env,encoding:'utf8'}).trim();
+writeFileSync(join(project,'src/cart.js'),'export function total(items, rate = 0) {\n  const sum = items.reduce((s, i) => s + i.price, 0);\n  return sum;\n}\n');
+writeFileSync(join(project,'package.json'),'{"name":"shop","version":"1.0.0"}\n');
+git('init','-q','-b','main');git('config','user.name','E2E');git('config','user.email','e2e@example.invalid');git('add','.');git('commit','-qm','Start');
+
+const children=[];
+const start=(cmd,args,options={})=>{const c=spawn(cmd,args,{env,stdio:'ignore',detached:true,...options});children.push(c);return c};
+start(process.execPath,[new URL('./ollama-test-double.mjs',import.meta.url).pathname]);
+start('tauri-driver',['--port','4444','--native-port','4445'],{});
+const pause=ms=>new Promise(r=>setTimeout(r,ms));
+let session='';
+async function wd(method,path,body){
+ const r=await fetch(`http://127.0.0.1:4444${path}`,{method,body:body&&JSON.stringify(body)}),v=(await r.json()).value;
+ if(!r.ok)throw Error(`${method} ${path}: ${v?.message??r.status}`);
+ return v;
+}
+async function open(){
+ for(let i=0;;i++){try{session=(await wd('POST','/session',{capabilities:{alwaysMatch:{browserName:'wry','tauri:options':{application:binary}}}})).sessionId;break}catch(e){if(i>40)throw e;await pause(250)}}
+}
+const close=()=>wd('DELETE',`/session/${session}`);
+const js=(script,...args)=>wd('POST',`/session/${session}/execute/sync`,{script,args});
+const until=async(what,script,...args)=>{const from=Date.now();for(;;){const v=await js(script,...args);if(v)return v;if(Date.now()-from>20_000){await shot('failure');throw Error(`Timed out: ${what}\n${await js('return document.body.innerText.slice(0,3000)')}`)}await pause(80)}};
+const text=(value,selector='body')=>until(`text “${value}”`,'const e=[...document.querySelectorAll(arguments[1])].find(e=>e.innerText.includes(arguments[0]));return !!e',value,selector);
+const click=(name,root='body')=>until(`button “${name}”`,`const r=[...document.querySelectorAll(arguments[1])].at(-1);const b=r&&[...r.querySelectorAll('button,summary,label')].find(b=>!b.disabled&&(b.getAttribute('aria-label')===arguments[0]||b.innerText.trim().split('\\n')[0]===arguments[0]));if(!b)return false;b.scrollIntoView({block:'nearest'});b.click();return true`,name,root);
+const fill=async(selector,value)=>{await until(selector,'return !!document.querySelector(arguments[0])',selector);await js(`const e=document.querySelector(arguments[0]),p=e.tagName==='TEXTAREA'?HTMLTextAreaElement:e.tagName==='SELECT'?HTMLSelectElement:HTMLInputElement;Object.getOwnPropertyDescriptor(p.prototype,'value').set.call(e,arguments[1]);e.dispatchEvent(new Event(e.tagName==='SELECT'?'change':'input',{bubbles:true}))`,selector,value)};
+const key=(k,more={})=>js(`(document.activeElement??document.body).dispatchEvent(new KeyboardEvent('keydown',{key:arguments[0],bubbles:true,cancelable:true,...arguments[1]}))`,k,more);
+const shot=async name=>{if(shots)writeFileSync(join(shots,`${name}.png`),Buffer.from(await wd('GET',`/session/${session}/screenshot`),'base64'))};
+const size=(width,height)=>wd('POST',`/session/${session}/window/rect`,{width,height});
+const mode=async name=>{await click('Mode','.dz-composer');await until(name,`const b=[...document.querySelectorAll('.dz-composer [role=menuitemradio]')].find(b=>b.innerText.startsWith(arguments[0]));if(b)b.click();return !!b`,name)};
+const ask=async value=>{await fill('.dz-composer textarea',value);await click('Send','.dz-composer')};
+const step=async(name,run)=>{const from=Date.now();await run();console.log(`ok  ${name} (${Date.now()-from} ms)`)};
+
+let failed=false;
+try{
+ await open();await size(1180,820);
+ await step('introduction reports the real AI connection',async()=>{
+  await text('Welcome to DAKZO');await shot('01-welcome');await click('Next','dialog');await text('Installed models: 1','dialog');await click('Next','dialog');await click('Next','dialog');await text('Every file edit','dialog');await click('Start chatting','dialog');await until('dialog closed',`return !document.querySelector('dialog')`);await shot('02-home');
+ });
+ await step('chat streams, renders Markdown and records activity',async()=>{
+  await ask('Give me an overview of the shop');
+  await until('streaming',`return document.querySelector('[aria-busy=true] .dz-md')?.innerText.length>5`);
+  await text('Emergency stop','.dz-side');
+  await until('finished',`return !document.querySelector('[aria-busy=true]')&&!!document.querySelector('.dz-code .tk-k')&&!!document.querySelector('.dz-table td')`);
+  assert.equal(await js(`return document.querySelector('.dz-chat-head h1').innerText`),'Give me an overview of the shop');
+  await js(`document.querySelector('.dz-rail-head').click()`);await text('Selecting the AI model','.dz-rail');await text('321 in','.dz-usage');await shot('03-chat');
+ });
+ await step('editing a message keeps both versions',async()=>{
+  await click('Edit message','.dz-turn.is-user');await fill('.dz-edit textarea','Give me a shorter overview');await click('Send','.dz-edit');
+  await until('second version',`return !document.querySelector('[aria-busy=true]')&&document.querySelector('.is-user .dz-switcher')?.innerText.includes('2/2')`);
+  await click('Previous version','.dz-turn.is-user');await until('first version',`return document.querySelector('.dz-bubble').innerText==='Give me an overview of the shop'`);
+ });
+ await step('a project is added through the folder browser',async()=>{
+  await click('Projects','.dz-side');await click('Add a project','.dz-page');await fill('dialog input[dir=ltr]',project);await click('Open','dialog');await text('Git repository found','dialog');await shot('04-folder');await click('Use this folder','dialog');
+  await text('Latest commit');await text('src/cart.js');await shot('05-project');
+ });
+ await step('an edit and a commit wait for approval and really happen',async()=>{
+  await click('New chat in this project');await mode('Execute');await ask('Apply the discount in the cart');
+  await text('Edit src/cart.js','.dz-approval');await shot('06-approval');
+  assert.match(readFileSync(join(project,'src/cart.js'),'utf8'),/return sum;/);
+  await click('Approve','.dz-approval.is-pending');await text('Commit 1 file(s)','.dz-approval');
+  assert.match(readFileSync(join(project,'src/cart.js'),'utf8'),/sum \* \(1 - rate\)/);
+  await click('Approve','.dz-approval.is-pending');await text('applied and committed','.dz-md');await shot('07-done');
+  assert.match(git('branch','--show-current'),/^dakzo\//);assert.equal(git('log','-1','--format=%s'),'Apply discount rate');assert.equal(git('log','-1','--format=%s','main'),'Start');
+ });
+ await step('tasks keep running in the background and can be cancelled',async()=>{
+  await click('New chat','.dz-side');await ask('Write a long text');await text('word5','.dz-md');
+  await click('New chat','.dz-side');await ask('Another long text');await text('word3','.dz-md');
+  await click('Active tasks','.dz-side');await until('two running',`return [...document.querySelectorAll('.dz-task')].filter(e=>e.innerText.includes('Running')).length===2`);await pause(300);await shot('08-tasks');
+  await click('Cancel','.dz-page > .dz-task');await until('one left',`return [...document.querySelectorAll('.dz-task')].filter(e=>e.innerText.includes('Running')).length===1`);
+ });
+ await step('closing the app during a task reports it as interrupted and keeps its text',async()=>{
+  await close();await open();await size(1180,820);await text('What should we work on?');
+  await until('row',`const b=[...document.querySelectorAll('.dz-side .dz-chat-row button')].find(b=>/long text/i.test(b.innerText));if(b)b.click();return !!b`);
+  await text('word3','.dz-md');
+  await click('Active tasks','.dz-side');await text('Interrupted','.dz-task');
+ });
+ await step('every page opens',async()=>{
+  for(const [name,expected] of [['History','Search titles'],['Scheduled tasks','No scheduled tasks'],['Files & artifacts','No files yet'],['Connected applications','127.0.0.1:11434'],['Memory','Nothing remembered yet'],['Notifications','Interrupted work'],['Dashboard','Recent chats'],['Settings','Accent colour']]){await click(name,'.dz-side');await text(expected,'.dz-page');await pause(150);await shot(`09-${name.toLowerCase().replace(/\W+/g,'-')}`)}
+ });
+ await step('a schedule and a memory are saved',async()=>{
+  await click('Scheduled tasks','.dz-side');await click('New schedule','.dz-page');await fill('dialog input[maxlength]','Evening review');await fill('dialog textarea','Review my changes');await click('Save','dialog');await text('Every day at 09:00');
+  await click('Memory','.dz-side');await click('Add memory','.dz-page');await fill('dialog textarea','I prefer short answers');await click('Save','dialog');await text('I prefer short answers');
+ });
+ await step('Arabic is right to left, French and dark theme apply',async()=>{
+  await click('Settings','.dz-side');await click('العربية','.dz-page');await until('rtl',`return document.documentElement.dir==='rtl'`);await click('داكن','.dz-page');
+  await click('محادثة جديدة','.dz-side');await fill('.dz-composer textarea','مرحبا كيف حالك؟');await click('إرسال','.dz-composer');await text('رد تجريبي','.dz-md');await pause(500);await shot('10-arabic-dark');
+  await click('الإعدادات','.dz-side');await click('Français','.dz-page');await text('Réglages','.dz-page');await click('English','.dz-page');await click('Light','.dz-page');
+ });
+ await step('search, shortcuts and narrow layout',async()=>{
+  await key('k',{ctrlKey:true});await until('search field focused',`return document.activeElement?.getAttribute('role')==='combobox'`);await fill('dialog input','discount');await text('Apply the discount','.dz-results');await shot('11-palette');await key('Enter');await text('applied and committed','.dz-md');
+  await size(430,800);await key('b',{ctrlKey:true});await until('drawer closed',`return !document.querySelector('.dz-side')`);await pause(300);await shot('12-narrow');
+  assert.equal(await js('return document.documentElement.scrollWidth<=window.innerWidth'),true);await size(1180,820);await key('b',{ctrlKey:true});
+ });
+ await step('the original dashboard still works as the Engine room',async()=>{
+  await click('Settings','.dz-side');await click('Open Engine room','.dz-page');await text('v0.2.0 · controlled development','.engine-room');await text('Connected','.engine-room');await pause(400);assert.equal(await js(`return getComputedStyle(document.querySelector('.development-panel input')).backgroundColor`),'rgb(15, 25, 40)');await shot('13-engine');
+ });
+ await step('emergency stop ends running work, blocks new work and survives a restart',async()=>{
+  await click('New chat','.dz-side');await ask('One more long text');await text('word3','.dz-md');
+  await click('Emergency stop','.dz-side');await text('Emergency stop is on','dialog');await text('The stop is saved','dialog');await shot('14-stop');await click('Close','dialog footer');
+  await text('AI work is blocked','.dz-banner');await until('stream ended',`return !document.querySelector('[aria-busy=true]')`);
+  const before=await js(`return document.querySelector('.dz-scroll').innerText`);await pause(700);assert.equal(await js(`return document.querySelector('.dz-scroll').innerText`),before);
+  await close();await open();await text('AI work is blocked','.dz-banner');await fill('.dz-composer textarea','hello');
+  assert.equal(await js(`return document.querySelector('.dz-send').disabled`),true);await shot('15-stop-after-restart');
+ });
+}catch(error){failed=true;console.error(`FAILED  ${error.stack}`)}
+finally{
+ await close().catch(()=>{});
+ // The driver starts its own child; stop each process group so nothing outlives the run.
+ for(const c of children)try{process.kill(-c.pid,'SIGTERM')}catch{}
+ if(process.env.DAKZO_E2E_KEEP)console.log(`kept ${home}`);else rmSync(home,{recursive:true,force:true,maxRetries:5,retryDelay:200});
+}
+process.exit(failed?1:0);

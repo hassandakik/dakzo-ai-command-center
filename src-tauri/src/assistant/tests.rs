@@ -1,0 +1,301 @@
+//! Whole-run tests against a scripted loopback server that stands in for the
+//! model only. Files, Git, the database and approvals are real.
+use super::*;
+use std::{io::{Read, Write}, net::{Ipv4Addr, TcpListener}, sync::{atomic::AtomicUsize, mpsc}, time::Instant};
+
+type Script = Arc<dyn Fn(usize, &Value) -> Vec<Value> + Send + Sync>;
+struct Server { at: SocketAddrV4, seen: Arc<Mutex<Vec<Value>>> }
+fn server(tools: bool, script: Script, delay: u64) -> Server {
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+    let at = SocketAddrV4::new(Ipv4Addr::LOCALHOST, listener.local_addr().unwrap().port());
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let (log, turn) = (seen.clone(), Arc::new(AtomicUsize::new(0)));
+    std::thread::spawn(move || for stream in listener.incoming() {
+        let (mut s, script, log, turn) = (stream.unwrap(), script.clone(), log.clone(), turn.clone());
+        std::thread::spawn(move || {
+            let mut raw = Vec::new();
+            let mut b = [0u8; 65536];
+            let (head, body) = loop {
+                let n = s.read(&mut b).unwrap_or(0);
+                if n == 0 { return }
+                raw.extend_from_slice(&b[..n]);
+                if let Some(i) = raw.windows(4).position(|w| w == b"\r\n\r\n") {
+                    let head = String::from_utf8_lossy(&raw[..i]).into_owned();
+                    let len: usize = head.lines().find_map(|l| l.strip_prefix("Content-Length: ")).unwrap().parse().unwrap();
+                    while raw.len() < i + 4 + len { let n = s.read(&mut b).unwrap(); raw.extend_from_slice(&b[..n]) }
+                    break (head, raw[i + 4..].to_vec());
+                }
+            };
+            let json = |s: &mut std::net::TcpStream, v: Value| { let t = v.to_string(); let _ = s.write_all(format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{t}", t.len()).as_bytes()); };
+            if head.starts_with("GET /api/tags") {
+                json(&mut s, json!({"models":[{"name":"small:1b","model":"small:1b","size":1u64<<30,"modified_at":"x"},{"name":"coder:7b","model":"coder:7b","size":4u64<<30,"modified_at":"x"}]}));
+            } else if head.starts_with("POST /api/show") {
+                json(&mut s, json!({"capabilities": if tools { vec!["completion","tools"] } else { vec!["completion"] },"model_info":{"x.context_length":32768}}));
+            } else {
+                let request: Value = serde_json::from_slice(&body).unwrap();
+                log.lock().unwrap().push(request.clone());
+                let parts = script(turn.fetch_add(1, Ordering::SeqCst), &request);
+                let _ = s.write_all(b"HTTP/1.1 200 OK\r\n\r\n");
+                for part in parts { if s.write_all(format!("{part}\n").as_bytes()).is_err() { return } std::thread::sleep(Duration::from_millis(delay)); }
+                let _ = s.write_all(b"{\"message\":{\"content\":\"\"},\"done\":true,\"done_reason\":\"stop\",\"prompt_eval_count\":5,\"eval_count\":7}\n");
+            }
+        });
+    });
+    Server { at, seen }
+}
+fn say(t: &str) -> Value { json!({"message":{"content":t},"done":false}) }
+fn call(name: &str, args: Value) -> Value { json!({"message":{"content":"","tool_calls":[{"function":{"name":name,"arguments":args}}]},"done":false}) }
+
+struct Lab { a: Assistant, dir: PathBuf, stop: Arc<AtomicBool>, server: Server, events: Mutex<mpsc::Receiver<Value>> }
+impl Lab {
+    fn new(tools: bool, delay: u64, script: impl Fn(usize, &Value) -> Vec<Value> + Send + Sync + 'static) -> Self {
+        let dir = std::fs::canonicalize(std::env::temp_dir()).unwrap().join(format!("dakzo-lab-{}", store::id()));
+        std::fs::create_dir_all(dir.join("project/src")).unwrap();
+        let server = server(tools, Arc::new(script), delay);
+        let stop = Arc::new(AtomicBool::new(false));
+        let flag = stop.clone();
+        let (tx, rx) = mpsc::channel();
+        let tx = Mutex::new(tx);
+        let a = Assistant::at(dir.join("data"), Box::new(move || if flag.load(Ordering::SeqCst) { Err("EMERGENCY_STOP_LATCHED") } else { Ok(()) }), Box::new(move |v| { let _ = tx.lock().unwrap().send(v); }), None, server.at);
+        Self { a, dir, stop, server, events: Mutex::new(rx) }
+    }
+    fn call(&self, v: Value) -> R<Value> { self.a.call(serde_json::from_value(v).unwrap()) }
+    fn project(&self) -> String { self.call(json!({"op":"add_project","path":self.dir.join("project"),"name":"P"})).unwrap()["id"].as_str().unwrap().into() }
+    fn send(&self, c: Option<&str>, p: Option<&str>, mode: &str, text: &str) -> R<Value> { self.call(json!({"op":"send","conversation_id":c,"project_id":p,"text":text,"mode":mode,"model":"","attachments":[],"edit_of":null})) }
+    fn view(&self, sent: &Value) -> Value { self.call(json!({"op":"conversation","id":sent["conversation_id"]})).unwrap() }
+    fn until(&self, sent: &Value, f: impl Fn(&Value) -> bool) -> Value {
+        let start = Instant::now();
+        loop {
+            let v = self.view(sent);
+            if f(&v["runs"].as_array().unwrap().last().unwrap()) { return v }
+            assert!(start.elapsed() < Duration::from_secs(20), "timed out: {v:#}");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+    fn done(&self, sent: &Value) -> Value { self.until(sent, |r| !r["ended_ms"].is_null()) }
+    fn approve(&self, sent: &Value, approve: bool) -> Value {
+        let v = self.until(sent, |r| r["status"] == "waiting_approval" && r["approvals"].as_array().unwrap().iter().any(|a| a["status"] == "pending"));
+        let a = v["runs"].as_array().unwrap().last().unwrap()["approvals"].as_array().unwrap().iter().find(|a| a["status"] == "pending").unwrap().clone();
+        self.call(json!({"op":"decide","approval_id":a["id"],"approve":approve,"note":"","allow_edits":false})).unwrap();
+        a
+    }
+}
+impl Drop for Lab { fn drop(&mut self) { self.a.cancel_all(); std::thread::sleep(Duration::from_millis(150)); let _ = std::fs::remove_dir_all(&self.dir); } }
+fn run(v: &Value) -> Value { v["runs"].as_array().unwrap().last().unwrap().clone() }
+fn git(dir: &Path, args: &[&str]) -> String {
+    let o = std::process::Command::new("git").current_dir(dir).args(["-c", "user.name=t", "-c", "user.email=t@example.invalid"]).args(args).output().unwrap();
+    assert!(o.status.success(), "{args:?} {}", String::from_utf8_lossy(&o.stderr));
+    String::from_utf8_lossy(&o.stdout).trim().into()
+}
+
+#[test]
+fn streams_answer_records_real_activity_and_titles_conversation() {
+    let lab = Lab::new(true, 5, |_, _| vec![say("Hel"), say("lo **you**")]);
+    let sent = lab.send(None, None, "auto", "What is DAKZO?\nmore").unwrap();
+    let v = lab.done(&sent);
+    assert_eq!(v["title"], "What is DAKZO?");
+    assert_eq!(v["messages"][1]["content"], "Hello **you**");
+    let r = run(&v);
+    assert_eq!((r["status"].clone(), r["mode"].clone(), r["output_tokens"].clone(), r["model"].clone()), (json!("completed"), json!("ask"), json!(7), json!("coder:7b")));
+    for a in r["activities"].as_array().unwrap() { assert_eq!(a["status"], "done"); assert!(a["ended_ms"].as_i64() >= a["started_ms"].as_i64()) }
+    let text: String = lab.events.lock().unwrap().try_iter().filter(|e| e["type"] == "delta").map(|e| e["text"].as_str().unwrap().to_owned()).collect();
+    assert_eq!(text, "Hello **you**");
+}
+
+#[test]
+fn edit_waits_for_exact_approval_then_applies_and_undoes() {
+    let lab = Lab::new(true, 0, |turn, _| match turn {
+        0 => vec![call("read_file", json!({"path":"src/a.txt"}))],
+        1 => vec![call("edit_file", json!({"path":"src/a.txt","find":"two","replace":"TWO"}))],
+        _ => vec![say("Changed.")],
+    });
+    let file = lab.dir.join("project/src/a.txt");
+    std::fs::write(&file, "one\r\ntwo\r\n").unwrap();
+    let p = lab.project();
+    let sent = lab.send(None, Some(&p), "execute", "change two").unwrap();
+    lab.until(&sent, |r| r["status"] == "waiting_approval");
+    assert_eq!(std::fs::read(&file).unwrap(), b"one\r\ntwo\r\n");
+    assert_eq!(lab.send(Some(sent["conversation_id"].as_str().unwrap()), None, "ask", "x"), Err("CONVERSATION_BUSY"));
+    let approval = lab.approve(&sent, true);
+    assert!(approval["detail"]["diff"].as_str().unwrap().contains("+TWO"));
+    let v = lab.done(&sent);
+    assert_eq!(run(&v)["status"], "completed");
+    assert_eq!(std::fs::read(&file).unwrap(), b"one\r\nTWO\r\n");
+    let edit = run(&v)["edits"][0]["id"].clone();
+    lab.call(json!({"op":"undo_edit","edit_id":edit})).unwrap();
+    assert_eq!(std::fs::read(&file).unwrap(), b"one\r\ntwo\r\n");
+    assert_eq!(lab.call(json!({"op":"undo_edit","edit_id":edit})), Err("NOT_FOUND"));
+}
+
+#[test]
+fn rejected_or_stale_edits_never_reach_the_file() {
+    let lab = Lab::new(true, 0, |turn, _| if turn < 2 { vec![call("edit_file", json!({"path":"src/a.txt","find":"one","replace":"X"}))] } else { vec![say("ok")] });
+    let file = lab.dir.join("project/src/a.txt");
+    std::fs::write(&file, "one").unwrap();
+    let p = lab.project();
+    let sent = lab.send(None, Some(&p), "execute", "go").unwrap();
+    lab.approve(&sent, false);
+    let first = run(&lab.view(&sent))["approvals"][0]["id"].clone();
+    lab.until(&sent, |r| r["approvals"].as_array().unwrap().len() == 2 && r["status"] == "waiting_approval");
+    std::fs::write(&file, "one, edited by the owner").unwrap();
+    lab.approve(&sent, true);
+    let v = lab.done(&sent);
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "one, edited by the owner");
+    assert_eq!(run(&v)["edits"][0]["state"], "failed");
+    assert!(run(&v)["activities"].as_array().unwrap().iter().any(|a| a["error"] == "FILE_CHANGED_SINCE_APPROVAL"));
+    assert!(lab.call(json!({"op":"decide","approval_id":first,"approve":true,"note":"","allow_edits":false})).is_err());
+}
+
+#[test]
+fn emergency_stop_ends_streaming_and_pending_approval_and_blocks_new_work() {
+    let lab = Lab::new(true, 50, |_, r| if r["messages"].to_string().contains("edit") { vec![call("create_file", json!({"path":"n.txt","content":"x"}))] } else { (0..200).map(|_| say("word ")).collect() });
+    let p = lab.project();
+    let a = lab.send(None, None, "ask", "talk").unwrap();
+    let b = lab.send(None, Some(&p), "execute", "edit").unwrap();
+    lab.until(&b, |r| r["status"] == "waiting_approval");
+    lab.until(&a, |r| r["status"] == "running");
+    std::thread::sleep(Duration::from_millis(300));
+    lab.stop.store(true, Ordering::SeqCst);
+    let start = Instant::now();
+    let (va, vb) = (lab.done(&a), lab.done(&b));
+    assert!(start.elapsed() < Duration::from_secs(1));
+    assert_eq!(run(&va)["error"], "EMERGENCY_STOP_LATCHED");
+    assert!(va["messages"][1]["content"].as_str().unwrap().contains("word"), "partial text is retained");
+    assert_eq!(run(&vb)["approvals"][0]["status"], "expired");
+    assert!(!lab.dir.join("project/n.txt").exists());
+    assert_eq!(lab.send(None, None, "ask", "again"), Err("EMERGENCY_STOP_LATCHED"));
+}
+
+#[test]
+fn pause_resume_instructions_and_redirect_reach_the_model() {
+    let lab = Lab::new(true, 30, |turn, _| if turn == 0 { (0..100).map(|_| say("a")).collect() } else { vec![say(&format!("turn{turn}"))] });
+    let sent = lab.send(None, None, "ask", "start").unwrap();
+    let id = sent["run_id"].clone();
+    lab.until(&sent, |r| r["status"] == "running" && r["activities"].as_array().unwrap().iter().any(|a| a["kind"] == "generate"));
+    lab.call(json!({"op":"control","run_id":id,"action":"pause"})).unwrap();
+    lab.call(json!({"op":"instruct","run_id":id,"text":"focus on X","redirect":true})).unwrap();
+    lab.until(&sent, |r| r["status"] == "paused");
+    lab.call(json!({"op":"control","run_id":id,"action":"resume"})).unwrap();
+    let v = lab.done(&sent);
+    assert_eq!(run(&v)["status"], "completed");
+    assert_eq!(v["messages"][0]["steering"], json!(["focus on X"]));
+    let seen = lab.server.seen.lock().unwrap();
+    assert_eq!(seen[1]["messages"].as_array().unwrap().last().unwrap()["content"], "focus on X");
+}
+
+#[test]
+fn conversations_run_in_parallel_up_to_the_limit_and_cancel_independently() {
+    let lab = Lab::new(true, 40, |_, _| (0..100).map(|_| say("x")).collect());
+    lab.call(json!({"op":"save_setting","key":"max_parallel","value":"2"})).unwrap();
+    let runs: Vec<_> = (0..3).map(|i| lab.send(None, None, "ask", &format!("q{i}")).unwrap()).collect();
+    let start = Instant::now();
+    loop {
+        let states: Vec<_> = runs.iter().map(|r| run(&lab.view(r))["status"].as_str().unwrap().to_owned()).collect();
+        if states.iter().filter(|s| *s == "running").count() == 2 && states.iter().filter(|s| *s == "queued").count() == 1 { break }
+        assert!(start.elapsed() < Duration::from_secs(5), "{states:?}");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    lab.call(json!({"op":"control","run_id":runs[0]["run_id"],"action":"cancel"})).unwrap();
+    assert_eq!(run(&lab.done(&runs[0]))["status"], "cancelled");
+    assert!(run(&lab.view(&runs[1]))["ended_ms"].is_null());
+}
+
+#[test]
+fn commit_uses_a_development_branch_and_push_is_verified_on_the_remote() {
+    let lab = Lab::new(true, 0, |turn, _| match turn {
+        0 => vec![call("create_file", json!({"path":"src/new.txt","content":"hello\n"}))],
+        1 => vec![call("commit_changes", json!({"message":"Add greeting"}))],
+        2 => vec![call("push_branch", json!({}))],
+        _ => vec![say("done")],
+    });
+    let (project, remote) = (lab.dir.join("project"), lab.dir.join("remote.git"));
+    git(&lab.dir, &["init", "-q", "--bare", "remote.git"]);
+    git(&project, &["init", "-q", "-b", "main"]);
+    for (k, v) in [("user.name", "Owner"), ("user.email", "owner@example.invalid"), ("core.autocrlf", "false")] { git(&project, &["config", k, v]); }
+    std::fs::write(project.join("keep.txt"), "base\n").unwrap();
+    git(&project, &["add", "."]);
+    git(&project, &["commit", "-qm", "base"]);
+    git(&project, &["remote", "add", "origin", remote.to_str().unwrap()]);
+    let base = git(&project, &["rev-parse", "main"]);
+    std::fs::write(project.join("keep.txt"), "owner's unfinished work\n").unwrap();
+    // A repository hook must never run.
+    std::fs::write(project.join(".git/hooks/pre-commit"), "#!/bin/sh\ntouch hook-ran\n").unwrap();
+    #[cfg(unix)] { use std::os::unix::fs::PermissionsExt; std::fs::set_permissions(project.join(".git/hooks/pre-commit"), std::fs::Permissions::from_mode(0o755)).unwrap(); }
+    let p = lab.project();
+    let sent = lab.send(None, Some(&p), "execute", "greet").unwrap();
+    for _ in 0..3 { lab.approve(&sent, true); }
+    let v = lab.done(&sent);
+    assert_eq!(run(&v)["status"], "completed", "{v:#}");
+    let branch = git(&project, &["branch", "--show-current"]);
+    assert!(branch.starts_with("dakzo/"));
+    assert_eq!(git(&project, &["rev-parse", "main"]), base);
+    assert_eq!(git(&project, &["show", "--name-only", "--format=", "HEAD"]), "src/new.txt");
+    assert_eq!(git(&remote, &["rev-parse", &branch]), git(&project, &["rev-parse", "HEAD"]));
+    assert_eq!(git(&project, &["status", "--short", "--", "keep.txt"]), "M keep.txt");
+    assert!(!project.join("hook-ran").exists());
+}
+
+#[test]
+fn tools_are_limited_by_mode_and_models_without_tools_get_search_excerpts() {
+    let lab = Lab::new(true, 0, |turn, _| if turn == 0 { vec![call("create_file", json!({"path":"x","content":"y"}))] } else { vec![say("no")] });
+    let p = lab.project();
+    let v = lab.done(&lab.send(None, Some(&p), "review", "review this").unwrap());
+    assert!(!lab.dir.join("project/x").exists());
+    assert!(run(&v)["approvals"].as_array().unwrap().is_empty());
+    let plain = Lab::new(false, 0, |_, _| vec![say("ok")]);
+    std::fs::write(plain.dir.join("project/src/a.rs"), "fn calculate_discount() {}\nlet password = \"hunter2hunter2\"; // calculate_discount").unwrap();
+    let p = plain.project();
+    plain.done(&plain.send(None, Some(&p), "ask", "How does calculate_discount work?").unwrap());
+    let seen = plain.server.seen.lock().unwrap();
+    assert!(seen[0].get("tools").is_none());
+    let prompt = seen[0]["messages"][0]["content"].as_str().unwrap();
+    assert!(prompt.contains("src/a.rs:1: fn calculate_discount"));
+    assert!(!prompt.contains("hunter2"));
+}
+
+#[test]
+fn memory_needs_approval_schedules_run_once_and_fork_copies_the_branch() {
+    let lab = Lab::new(true, 0, |turn, _| if turn == 0 { vec![call("remember", json!({"kind":"preference","content":"Likes tables"}))] } else { vec![say("ok")] });
+    let v = lab.done(&lab.send(None, None, "ask", "hi").unwrap());
+    let m = lab.call(json!({"op":"memories"})).unwrap()[0].clone();
+    assert_eq!(m["status"], "proposed");
+    lab.done(&lab.send(None, None, "ask", "again").unwrap());
+    assert!(!lab.server.seen.lock().unwrap().last().unwrap().to_string().contains("Likes tables"));
+    lab.call(json!({"op":"save_memory","id":m["id"],"project_id":null,"kind":"preference","content":"Likes tables"})).unwrap();
+    lab.done(&lab.send(None, None, "ask", "third").unwrap());
+    assert!(lab.server.seen.lock().unwrap().last().unwrap().to_string().contains("Likes tables"));
+
+    lab.call(json!({"op":"save_schedule","id":null,"name":"Daily","prompt":"report","mode":"ask","project_id":null,"kind":"interval","at_ms":null,"minutes":15,"weekday":0,"catch_up":true,"enabled":true})).unwrap();
+    let due = store::now_ms() + 16 * 60_000;
+    assert_eq!(lab.a.tick(store::now_ms()), Ok(0));
+    assert_eq!(lab.a.tick(due), Ok(1));
+    assert_eq!(lab.a.tick(due), Ok(0));
+
+    let fork = lab.call(json!({"op":"fork_conversation","id":v["id"],"message_id":v["messages"][1]["id"]})).unwrap();
+    let copy = lab.view(&fork);
+    assert_eq!(copy["messages"].as_array().unwrap().len(), 2);
+    assert_ne!(copy["messages"][0]["id"], v["messages"][0]["id"]);
+    lab.call(json!({"op":"delete_conversation","id":fork["conversation_id"]})).unwrap();
+    assert_eq!(lab.view(&json!({"conversation_id":v["id"]}))["messages"].as_array().unwrap().len(), 2);
+}
+
+#[test]
+fn attachments_are_sniffed_and_unreadable_ones_are_reported() {
+    let lab = Lab::new(true, 0, |_, _| vec![say("ok")]);
+    let up = |name: &str, bytes: &[u8]| lab.call(json!({"op":"upload","name":name,"data":base64::engine::general_purpose::STANDARD.encode(bytes)})).unwrap();
+    let (t, z) = (up("../../note.txt", b"alpha beta"), up("a.docx", b"PK\x03\x04\0\0"));
+    assert_eq!((t["name"].clone(), t["kind"].clone(), z["kind"].clone()), (json!("note.txt"), json!("text"), json!("other")));
+    let sent = lab.call(json!({"op":"send","conversation_id":null,"project_id":null,"text":"read","mode":"ask","model":"small:1b","attachments":[t["id"],z["id"]],"edit_of":null})).unwrap();
+    let v = lab.done(&sent);
+    assert_eq!(run(&v)["status"], "completed");
+    let prompt = lab.server.seen.lock().unwrap()[0]["messages"].to_string();
+    assert!(prompt.contains("alpha beta") && prompt.contains("was not read"));
+    assert!(run(&v)["activities"].as_array().unwrap().iter().any(|a| a["status"] == "failed" && a["title"].as_str().unwrap().contains("a.docx")));
+}
+#[test]
+fn automatic_mode_covers_three_languages() {
+    for (text, project, mode) in [("Fix the login bug", true, "execute"), ("Fix the login bug", false, "ask"), ("How do I add a button?", true, "ask"), ("راجع هذا الكود", true, "review"), ("Planifie la migration", false, "plan"), ("أضف زر", true, "execute"), ("Hello", true, "ask")] {
+        assert_eq!(engine::detect_mode(text, project).0, mode, "{text}");
+    }
+    assert!(engine::protected("Main") && engine::protected("release/1") && !engine::protected("dakzo/x"));
+}

@@ -115,6 +115,25 @@ fn restricted_git(root: &Path) -> Result<(Command, PathBuf), WorkspaceError> {
         .env("GIT_PAGER", "cat");
     Ok((command, current))
 }
+/// Same executable resolution as checkpoints, for the owner's own repository.
+/// The owner's identity, credential helper and SSH agent stay available.
+pub(crate) fn owner_git(root: &Path) -> Result<Command, WorkspaceError> {
+    #[cfg(windows)]
+    let executable =
+        checkpoint_executable_in(&std::env::var_os("PATH").ok_or_else(|| err("GIT_UNAVAILABLE"))?)?;
+    #[cfg(not(windows))]
+    let executable = git_executable();
+    let mut command = crate::background_command(executable);
+    command.current_dir(git_path(root));
+    // Inherited GIT_* variables could redirect the repository, index or config.
+    for (key, _) in std::env::vars_os() {
+        if key.to_string_lossy().to_ascii_uppercase().starts_with("GIT_") {
+            command.env_remove(key);
+        }
+    }
+    command.env("GIT_TERMINAL_PROMPT", "0").env("GCM_INTERACTIVE", "never").env("GIT_PAGER", "cat").env("LC_ALL", "C");
+    Ok(command)
+}
 #[cfg(windows)]
 fn checkpoint_executable_in(path: &std::ffi::OsStr) -> Result<PathBuf, WorkspaceError> {
     // Resolve only absolute PATH entries, never the generated workspace/CWD.

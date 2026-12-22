@@ -143,6 +143,7 @@ fn submit(c: &mut Connection, key: &str) -> rusqlite::Result<String> {
     t.commit()?;
     Ok(id)
 }
+mod assistant;
 mod controller;
 mod dashboard;
 mod development;
@@ -308,6 +309,7 @@ struct StopReceipt { saved:&'static str, status:Option<supervisor::Status> }
 #[tauri::command]
 async fn supervisor_stop(app:tauri::AppHandle)->Result<StopReceipt,Error> {
     app.state::<development::DevelopmentController>().emergency_signal();
+    app.state::<assistant::Assistant>().cancel_all();
     static STOP:std::sync::atomic::AtomicBool=std::sync::atomic::AtomicBool::new(false);
     static PENDING:Mutex<Option<String>>=Mutex::new(None);
     let permit=CommandSlot::take(&STOP).ok_or_else(controller_error)?;
@@ -734,6 +736,72 @@ async fn development_create_demo(app:tauri::AppHandle) -> Result<String, develop
         state.create_demo()
     }).await.map_err(|_|development::DevelopmentError {code:"DEVELOPMENT_BUSY",diagnostic:None})?
 }
+#[tauri::command]
+async fn assistant(app:tauri::AppHandle, request: assistant::Request) -> Result<serde_json::Value, Error> {
+    // The assistant serializes its own store and has a separate thread per run.
+    let state=app.state::<assistant::Assistant>().inner().clone();
+    tauri::async_runtime::spawn_blocking(move||state.call(request).map_err(|code|Error{code}))
+        .await.map_err(|_|error())?
+}
+/// Lets a chat task use the isolated engine through its public admission path.
+struct EngineBridge(tauri::AppHandle);
+impl EngineBridge {
+    fn dev(&self)->tauri::State<'_,development::DevelopmentController>{self.0.state()}
+    fn value(view:&impl Serialize)->serde_json::Value{serde_json::to_value(view).unwrap_or_default()}
+    fn text(e:development::DevelopmentError)->String{e.diagnostic.map(|d|format!("{}: {d}",e.code)).unwrap_or_else(||e.code.into())}
+}
+impl assistant::Coder for EngineBridge {
+    fn prepare(&self,root:&std::path::Path)->Result<serde_json::Value,String>{
+        let _permit=CommandSlot::take(&DEV_MUTATION).ok_or("DEVELOPMENT_BUSY")?;
+        self.0.state::<Controller>().verify(&self.dev());
+        self.dev().prepare(root.to_string_lossy().into_owned()).map(|v|Self::value(&v)).map_err(Self::text)
+    }
+    fn start(&self,token:&str,objective:&str,model:&str)->Result<serde_json::Value,String>{
+        let _permit=CommandSlot::take(&DEV_MUTATION).ok_or("DEVELOPMENT_BUSY")?;
+        self.0.state::<Controller>().verify(&self.dev());
+        self.dev().start(development::StartRequest{api_version:1,authorization_token:token.into(),objective:objective.into(),
+            model:model.into(),fallback_models:Vec::new(),allow_model_escalation:false,project_budget_seconds:None,recovery_run_id:None})
+            .map(|v|Self::value(&v)).map_err(Self::text)
+    }
+    fn status(&self)->serde_json::Value{Self::value(&self.dev().status())}
+    fn cancel(&self){self.dev().cancel();}
+    fn pause(&self){let _=self.dev().pause();}
+    fn resume(&self){let _=self.dev().resume();}
+}
+struct TrayReady;
+/// Taskbar and tray signals for work the owner is not currently looking at.
+fn background_signal(app:&tauri::AppHandle,event:&serde_json::Value){
+    match event["type"].as_str() {
+        Some("attention")=>if let Some(w)=app.get_webview_window("main"){
+            if !w.is_focused().unwrap_or(true){let _=w.request_user_attention(Some(tauri::UserAttentionType::Informational));}
+        },
+        Some("activity")=>if let Some(tray)=app.tray_by_id("dakzo"){
+            let _=tray.set_tooltip(Some(match event["active"].as_u64(){Some(n) if n>0=>format!("DAKZO · {n} running"),_=>"DAKZO".into()}));
+        },
+        _=>{}
+    }
+}
+fn show_main(app:&tauri::AppHandle){
+    if let Some(w)=app.get_webview_window("main"){let _=w.show();let _=w.unminimize();let _=w.set_focus();}
+}
+fn build_tray(app:&tauri::App)->tauri::Result<()> {
+    use tauri::{menu::{MenuBuilder,MenuItemBuilder},tray::{MouseButton,MouseButtonState,TrayIconBuilder,TrayIconEvent}};
+    let open=MenuItemBuilder::with_id("open","Open DAKZO").build(app)?;
+    let cancel=MenuItemBuilder::with_id("cancel","Cancel running tasks").build(app)?;
+    let quit=MenuItemBuilder::with_id("quit","Quit DAKZO").build(app)?;
+    let menu=MenuBuilder::new(app).items(&[&open,&cancel]).separator().item(&quit).build()?;
+    let mut tray=TrayIconBuilder::with_id("dakzo").tooltip("DAKZO").menu(&menu).show_menu_on_left_click(false)
+        .on_menu_event(|app,event|match event.id().as_ref(){
+            "open"=>show_main(app),
+            "cancel"=>{app.state::<assistant::Assistant>().cancel_all();app.state::<development::DevelopmentController>().cancel();},
+            "quit"=>app.exit(0),
+            _=>{}
+        })
+        .on_tray_icon_event(|tray,event|if let TrayIconEvent::Click{button:MouseButton::Left,button_state:MouseButtonState::Up,..}=event{show_main(tray.app_handle())});
+    if let Some(icon)=app.default_window_icon(){tray=tray.icon(icon.clone());}
+    tray.build(app)?;
+    Ok(())
+}
 fn main() {
     let args: Vec<_> = std::env::args_os().collect();
     if args.get(1).map(|a| a == "--synthetic-controller") == Some(true) {
@@ -797,8 +865,26 @@ fn main() {
                 client: Mutex::new(client),
                 startup,
             });
+            let assistant_dir = app
+                .path()
+                .app_local_data_dir()
+                .map(|path| path.join("assistant"))
+                .unwrap_or_default();
             let dev=development::DevelopmentController::pending(development_dir);
             app.manage(dev);
+            let (fence,events)=(app.handle().clone(),app.handle().clone());
+            let assistant=assistant::Assistant::new(assistant_dir,
+                Box::new(move||fence.state::<development::DevelopmentController>().ai_admitted()),
+                Box::new(move|event|{use tauri::Emitter;background_signal(&events,&event);let _=events.emit("assistant",event);}),
+                Some(std::sync::Arc::new(EngineBridge(app.handle().clone()))));
+            assistant.start_scheduler();
+            app.manage(assistant);
+            // A missing tray must not stop the application from starting; the
+            // window then closes normally instead of hiding.
+            match build_tray(app) {
+                Ok(())=>{app.manage(TrayReady);},
+                Err(error)=>eprintln!("DAKZO tray unavailable: {error}"),
+            }
             if app.state::<Controller>().startup.available {
                 let handle=app.handle().clone();
                 std::thread::Builder::new().name("dakzo-controller-monitor".into()).spawn(move||{
@@ -834,7 +920,17 @@ fn main() {
             }
             Ok(())
         })
+        .on_window_event(|window,event|{
+            // Only hide when the tray exists, so the window can be reopened.
+            if let tauri::WindowEvent::CloseRequested{api,..}=event {
+                if window.try_state::<TrayReady>().is_some() && window.state::<assistant::Assistant>().close_to_tray() {
+                    api.prevent_close();
+                    let _=window.hide();
+                }
+            }
+        })
         .invoke_handler(tauri::generate_handler![
+            assistant,
             controller_startup_status,
             dashboard_snapshot,
             task_list,
@@ -902,7 +998,7 @@ mod tests {
     }
     #[test]
     fn windows_background_process_flag_is_create_no_window() {
-        assert_eq!(background_process_creation_flags(), 0x08000000);
+        assert_eq!(background_process_creation_flags(), if cfg!(windows) {0x08000000} else {0});
     }
     #[test]
     fn duplicate_and_blocked() {

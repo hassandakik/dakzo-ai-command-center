@@ -9,6 +9,24 @@ mod profile;
 mod provider;
 mod sequential;
 mod workspace;
+/// Narrow shared helpers for the assistant, so both paths apply one denylist.
+pub(crate) mod project_access {
+    use std::path::Path;
+    pub(crate) use super::{
+        intelligence::secret_name,
+        path_security::is_redirect,
+        provider::{local_origin, parse_models},
+        workspace::ignored_dir,
+    };
+    /// Fixed Git executable resolution, but with the owner's own Git identity
+    /// and credential helper. Callers disable hooks, pagers and monitors.
+    pub(crate) fn git_command(root: &Path) -> Result<std::process::Command, &'static str> {
+        super::checkpoint::owner_git(root).map_err(|error| error.code())
+    }
+    pub(crate) fn summary(root: &Path) -> Result<super::intelligence::RepositorySummary, &'static str> {
+        super::intelligence::scan(root).map(|index| index.summary()).map_err(|error| error.code())
+    }
+}
 pub(crate) use provider::InstalledModel;
 
 use serde::{Deserialize, Serialize};
@@ -464,6 +482,19 @@ impl DevelopmentController {
         self.recovery.store(if result.is_ok(){1}else{2},Ordering::Release);
     }
     fn check_stop(&self) -> Result<(), DevelopmentError> {
+        self.check_journal()?;
+        match self.recovery.load(Ordering::Acquire) {
+            1=>Ok(()),
+            0=>Err(DevelopmentError::new("CONTAINER_RECOVERY_PENDING")),
+            _=>Err(DevelopmentError::new("CONTAINER_RECOVERY_FAILED")),
+        }
+    }
+    /// Stop latch and verified controller journal, required by every AI run.
+    /// Container recovery additionally gates work that can start a container.
+    pub(crate) fn ai_admitted(&self) -> Result<(), &'static str> {
+        self.check_journal().map_err(|error| error.code)
+    }
+    fn check_journal(&self) -> Result<(), DevelopmentError> {
         if self.gate.stopped() || (!self.base_dir.as_os_str().is_empty() && stop_marker_present(&self.base_dir)) {
             self.emergency_signal();
             return Err(DevelopmentError::new("EMERGENCY_STOP_LATCHED"));
@@ -472,11 +503,7 @@ impl DevelopmentController {
         if self.base_dir.as_os_str().is_empty() || !self.verified.load(Ordering::Acquire) {
             return Err(DevelopmentError::new("RECOVERY_BLOCKED"));
         }
-        match self.recovery.load(Ordering::Acquire) {
-            1=>Ok(()),
-            0=>Err(DevelopmentError::new("CONTAINER_RECOVERY_PENDING")),
-            _=>Err(DevelopmentError::new("CONTAINER_RECOVERY_FAILED")),
-        }
+        Ok(())
     }
     fn register_stop(&self, cancel: &Arc<AtomicBool>) -> Result<(), DevelopmentError> {
         let mut slot = self.stop_slot.lock().unwrap_or_else(|e| e.into_inner());

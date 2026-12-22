@@ -1,0 +1,626 @@
+//! Chat-first assistant: the everyday interface to DAKZO.
+//! The WebView sends one validated request type. Every run needs a currently
+//! verified controller journal and no emergency stop, checked continuously.
+mod chat_http;
+mod engine;
+mod files;
+mod redact;
+mod store;
+#[cfg(test)]
+mod tests;
+
+use base64::Engine as _;
+use rusqlite::{Connection, OptionalExtension};
+use serde::Deserialize;
+use serde_json::{json, Value};
+use std::{collections::HashMap, net::SocketAddrV4, path::{Path, PathBuf}, sync::{atomic::{AtomicBool, Ordering}, Arc, Mutex, MutexGuard}, time::Duration};
+use store::R;
+
+const MAX_ATTACHMENT: usize = 20 * 1024 * 1024;
+
+/// The existing isolated development engine, seen from a chat task.
+pub(crate) trait Coder: Send + Sync {
+    fn prepare(&self, root: &Path) -> Result<Value, String>;
+    fn start(&self, token: &str, objective: &str, model: &str) -> Result<Value, String>;
+    fn status(&self) -> Value;
+    fn cancel(&self);
+    fn pause(&self);
+    fn resume(&self);
+}
+
+#[derive(Default)]
+pub(crate) struct RunControl {
+    /// Text streamed so far; the database copy may be a second older.
+    pub live: Mutex<String>,
+    conversation: String,
+    cancel: AtomicBool,
+    pause: AtomicBool,
+    redirect: AtomicBool,
+    allow_edits: AtomicBool,
+    queued: Mutex<Vec<String>>,
+}
+type Fence = Box<dyn Fn() -> Result<(), &'static str> + Send + Sync>;
+pub(crate) struct Inner {
+    dir: PathBuf,
+    store: Mutex<Result<Connection, &'static str>>,
+    fence: Fence,
+    emit: Box<dyn Fn(Value) + Send + Sync>,
+    coder: Option<Arc<dyn Coder>>,
+    endpoint: SocketAddrV4,
+    slots: Mutex<usize>,
+    active: Mutex<HashMap<String, Arc<RunControl>>>,
+}
+pub(crate) struct Db<'a>(MutexGuard<'a, Result<Connection, &'static str>>);
+impl std::ops::Deref for Db<'_> {
+    type Target = Connection;
+    // Construction in `Inner::db` guarantees an open store.
+    fn deref(&self) -> &Connection { self.0.as_ref().expect("open store") }
+}
+impl Inner {
+    fn db(&self) -> R<Db<'_>> {
+        let guard = self.store.lock().unwrap_or_else(|e| e.into_inner());
+        if let Err(code) = &*guard { return Err(code) }
+        Ok(Db(guard))
+    }
+    fn finish_run(&self, id: &str) {
+        let left = { let mut a = self.active.lock().unwrap_or_else(|e| e.into_inner()); a.remove(id); a.len() };
+        (self.emit)(json!({"type":"activity","active":left}));
+    }
+    fn save_artifact(&self, conversation: &str, run: Option<&str>, name: &str, bytes: &[u8]) -> R<Value> {
+        let name = file_name(name)?;
+        if bytes.len() > MAX_ATTACHMENT { return Err("FILE_TOO_LARGE") }
+        let id = store::id();
+        let dir = self.dir.join("artifacts");
+        std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(dir.join(&id), bytes)).map_err(|_| "ARTIFACT_WRITE_FAILED")?;
+        let db = self.db()?;
+        let version: i64 = db.query_row("SELECT COALESCE(MAX(version),0)+1 FROM artifacts WHERE conversation_id=?1 AND name=?2", [conversation, &name], |r| r.get(0)).map_err(store::db_err)?;
+        store::exec(&db, "INSERT INTO artifacts(id,conversation_id,project_id,run_id,name,version,mime,size,sha256,created_ms) SELECT ?1,?2,(SELECT project_id FROM conversations WHERE id=?2),?3,?4,?5,?6,?7,?8,?9",
+            &[&id, &conversation, &run, &name, &version, &mime(&name), &(bytes.len() as i64), &files::sha(bytes), &store::now_ms()])?;
+        store::row(&db, "SELECT * FROM artifacts WHERE id=?1", &[&id])
+    }
+    fn add_memory(&self, db: &Connection, project: Option<&str>, kind: &str, content: &str, source: &str, status: &str) -> R<String> {
+        let content = redact::redact(content.trim());
+        if content.is_empty() || content.len() > 2000 { return Err("MEMORY_REJECTED") }
+        let kind = if kind.is_empty() { "fact" } else { kind };
+        if !["preference", "fact", "rule", "lesson", "solution"].contains(&kind) { return Err("MEMORY_REJECTED") }
+        if let Some(old) = db.query_row("SELECT id FROM memories WHERE project_id IS ?1 AND content=?2", rusqlite::params![project, content], |r| r.get::<_, String>(0)).optional().map_err(store::db_err)? { return Ok(old) }
+        let id = store::id();
+        store::exec(db, "INSERT INTO memories(id,project_id,kind,content,source,status,created_ms,updated_ms) VALUES(?1,?2,?3,?4,?5,?6,?7,?7)", &[&id, &project, &kind, &content, &source, &status, &store::now_ms()])?;
+        Ok(id)
+    }
+}
+
+fn file_name(name: &str) -> R<String> {
+    let name: String = name.rsplit(['/', '\\']).next().unwrap_or("").chars().filter(|c| !c.is_control() && !"<>:\"|?*".contains(*c)).take(120).collect();
+    let name = name.trim().trim_end_matches(['.', ' ']).to_owned();
+    let stem = name.split('.').next().unwrap_or("").to_ascii_uppercase();
+    let device = matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL") || stem.len() == 4 && (stem.starts_with("COM") || stem.starts_with("LPT"));
+    if name.is_empty() || device { Err("FILE_NAME_REJECTED") } else { Ok(name) }
+}
+fn mime(name: &str) -> &'static str {
+    match name.rsplit('.').next().unwrap_or("").to_ascii_lowercase().as_str() {
+        "md" => "text/markdown", "html" => "text/html", "csv" => "text/csv", "json" => "application/json", "svg" => "image/svg+xml",
+        "png" => "image/png", "jpg" | "jpeg" => "image/jpeg", "gif" => "image/gif", "webp" => "image/webp", "pdf" => "application/pdf",
+        _ => "text/plain",
+    }
+}
+fn sniff(bytes: &[u8]) -> (&'static str, Option<&'static str>) {
+    if bytes.starts_with(b"\x89PNG\r\n\x1a\n") { ("image", Some("image/png")) }
+    else if bytes.starts_with(b"\xff\xd8\xff") { ("image", Some("image/jpeg")) }
+    else if bytes.starts_with(b"GIF8") { ("image", Some("image/gif")) }
+    else if bytes.len() > 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP" { ("image", Some("image/webp")) }
+    else if !bytes.contains(&0) && std::str::from_utf8(bytes).is_ok() { ("text", None) }
+    else { ("other", None) }
+}
+/// Show ordinary drive paths instead of Windows verbatim (`\\?\C:\`) paths.
+fn plain(path: &Path) -> String {
+    let text = path.to_string_lossy();
+    match text.strip_prefix(r"\\?\") { Some(rest) if rest.as_bytes().get(1) == Some(&b':') => rest.into(), _ => text.into_owned() }
+}
+fn auto_title(text: &str) -> String {
+    let line = text.lines().map(|l| l.trim().trim_start_matches(['#', '-', '*', '>', ' '])).find(|l| !l.is_empty()).unwrap_or("New chat");
+    let line = redact::redact(line);
+    if line.chars().count() <= 60 { return line }
+    let cut: String = line.chars().take(60).collect();
+    format!("{}…", cut.rsplit_once(' ').map_or(cut.as_str(), |(head, _)| head))
+}
+
+const SETTINGS: &[(&str, usize)] = &[("theme", 10), ("accent", 10), ("language", 4), ("home", 20), ("default_model", 64), ("default_mode", 10), ("max_parallel", 1), ("context_tokens", 6), ("close_to_tray", 1), ("spoken", 1), ("onboarded", 1), ("instructions", 8000), ("quiet", 1), ("advanced", 1), ("dashboard", 200)];
+
+#[derive(Deserialize)]
+#[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
+pub(crate) enum Request {
+    Bootstrap {},
+    Status {},
+    Conversations { query: String },
+    Conversation { id: String },
+    UpdateConversation { id: String, title: Option<String>, pinned: Option<bool>, archived: Option<bool>, project_id: Option<String> },
+    DeleteConversation { id: String },
+    ForkConversation { id: String, message_id: String },
+    SelectBranch { conversation_id: String, message_id: String },
+    ExportConversation { id: String },
+    Send { conversation_id: Option<String>, project_id: Option<String>, text: String, mode: String, model: String, attachments: Vec<String>, edit_of: Option<String> },
+    Retry { message_id: String, mode: String, model: String },
+    Instruct { run_id: String, text: String, redirect: bool },
+    Control { run_id: String, action: Action },
+    CancelAll {},
+    Decide { approval_id: String, approve: bool, note: String, allow_edits: bool },
+    UndoEdit { edit_id: String },
+    Feedback { run_id: String, value: i64 },
+    Upload { name: String, data: String },
+    Attachment { id: String },
+    Projects {},
+    AddProject { path: String, name: Option<String> },
+    UpdateProject { id: String, name: Option<String>, instructions: Option<String>, archived: Option<bool> },
+    ProjectInfo { id: String },
+    ProjectFiles { id: String, path: String },
+    ProjectFile { id: String, path: String },
+    Browse { path: Option<String> },
+    OpenLink { url: String },
+    Tasks {},
+    Artifacts {},
+    Artifact { id: String },
+    ExportArtifact { id: String },
+    DeleteArtifact { id: String },
+    Memories {},
+    SaveMemory { id: Option<String>, project_id: Option<String>, kind: String, content: String },
+    DeleteMemory { id: String },
+    Schedules {},
+    SaveSchedule { id: Option<String>, name: String, prompt: String, mode: String, project_id: Option<String>, kind: String, at_ms: Option<i64>, minutes: i64, weekday: i64, catch_up: bool, enabled: bool },
+    DeleteSchedule { id: String },
+    Notifications {},
+    ReadNotifications {},
+    SaveSetting { key: String, value: String },
+    Usage {},
+    Health {},
+}
+#[derive(Deserialize, Clone, Copy)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Action { Pause, Resume, Cancel }
+
+#[derive(Clone)]
+pub(crate) struct Assistant { inner: Arc<Inner> }
+impl Assistant {
+    pub(crate) fn new(dir: PathBuf, fence: Fence, emit: Box<dyn Fn(Value) + Send + Sync>, coder: Option<Arc<dyn Coder>>) -> Self {
+        Self::at(dir, fence, emit, coder, chat_http::ENDPOINT)
+    }
+    fn at(dir: PathBuf, fence: Fence, emit: Box<dyn Fn(Value) + Send + Sync>, coder: Option<Arc<dyn Coder>>, endpoint: SocketAddrV4) -> Self {
+        let opened = if dir.as_os_str().is_empty() { Err("ASSISTANT_STORE_FAILED") } else {
+            std::fs::create_dir_all(&dir).map_err(|_| "ASSISTANT_STORE_FAILED").and_then(|_| store::open(&dir.join("assistant.sqlite")))
+        };
+        Self { inner: Arc::new(Inner { dir, store: Mutex::new(opened), fence, emit, coder, endpoint, slots: Mutex::new(0), active: Mutex::default() }) }
+    }
+    /// Emergency and shutdown path: no database, filesystem or IPC work.
+    pub(crate) fn cancel_all(&self) -> usize {
+        let active = self.inner.active.lock().unwrap_or_else(|e| e.into_inner());
+        for run in active.values() { run.cancel.store(true, Ordering::Release) }
+        active.len()
+    }
+    pub(crate) fn close_to_tray(&self) -> bool { self.inner.db().ok().and_then(|db| store::setting(&db, "close_to_tray")).as_deref() == Some("1") }
+    pub(crate) fn start_scheduler(&self) {
+        let weak = Arc::downgrade(&self.inner);
+        let _ = std::thread::Builder::new().name("dakzo-scheduler".into()).spawn(move || loop {
+            std::thread::sleep(Duration::from_secs(5));
+            let Some(inner) = weak.upgrade() else { return };
+            let _ = Assistant { inner }.tick(store::now_ms());
+        });
+    }
+    /// Starts due schedules. A schedule is advanced before its run starts, so a
+    /// crash can miss a run but can never start the same occurrence twice.
+    fn tick(&self, now: i64) -> R<usize> {
+        if (self.inner.fence)().is_err() { return Ok(0) }
+        let due = store::rows(&*self.inner.db()?, "SELECT * FROM schedules WHERE enabled=1 AND next_ms<=?1 ORDER BY next_ms LIMIT 10", &[&now])?;
+        let mut started = 0;
+        for s in due {
+            let id = s["id"].as_str().unwrap_or("").to_owned();
+            let kind = s["kind"].as_str().unwrap_or("").to_owned();
+            let late = now - s["next_ms"].as_i64().unwrap_or(now) > 10 * 60_000;
+            let next = store::next_run(&*self.inner.db()?, &kind, None, s["minutes"].as_i64().unwrap_or(0), s["weekday"].as_i64().unwrap_or(0), now)?;
+            store::one(&*self.inner.db()?, "UPDATE schedules SET next_ms=?2,last_ms=?3,enabled=CASE WHEN ?2 IS NULL THEN 0 ELSE enabled END WHERE id=?1", &[&id, &next, &now])?;
+            let name = s["name"].as_str().unwrap_or("Schedule").to_owned();
+            if late && s["catch_up"] == 0 {
+                store::notify(&*self.inner.db()?, "warning", "Scheduled task skipped", &format!("{name} was due while DAKZO was closed."), None)?;
+                continue;
+            }
+            let text = |k: &str| s[k].as_str().map(str::to_owned);
+            let mode = text("mode").unwrap_or_default();
+            let conversation = match text("conversation_id") {
+                Some(c) => c,
+                None => {
+                    let db = self.inner.db()?;
+                    let c = store::new_conversation(&db, text("project_id").as_deref(), &mode, "")?;
+                    store::exec(&db, "UPDATE conversations SET title=?2,title_auto=0 WHERE id=?1", &[&c, &name])?;
+                    store::exec(&db, "UPDATE schedules SET conversation_id=?2 WHERE id=?1", &[&id, &c])?;
+                    c
+                }
+            };
+            match self.send(Some(conversation.clone()), None, &text("prompt").unwrap_or_default(), &mode, "", &[], None) {
+                Ok(_) => started += 1,
+                Err(code) => store::notify(&*self.inner.db()?, "error", "Scheduled task did not start", &format!("{name}: {code}"), Some(&conversation))?,
+            }
+        }
+        Ok(started)
+    }
+
+    fn launch(&self, conversation: &str, parent: &str, mode: &str, model: &str, active: &mut HashMap<String, Arc<RunControl>>) -> R<Value> {
+        let (message, run) = (store::id(), store::id());
+        let now = store::now_ms();
+        {
+            let db = self.inner.db()?;
+            let t = db.unchecked_transaction().map_err(store::db_err)?;
+            store::exec(&t, "INSERT INTO messages(id,conversation_id,parent_id,role,content,status,created_ms) VALUES(?1,?2,?3,'assistant','','streaming',?4)", &[&message, &conversation, &parent, &now])?;
+            store::exec(&t, "INSERT INTO runs(id,conversation_id,message_id,mode,model,status,created_ms) VALUES(?1,?2,?3,?4,?5,'queued',?6)", &[&run, &conversation, &message, &mode, &model, &now])?;
+            store::exec(&t, "UPDATE conversations SET leaf_id=?2,updated_ms=?3,mode=?4,model=?5 WHERE id=?1", &[&conversation, &message, &now, &mode, &model])?;
+            t.commit().map_err(store::db_err)?;
+        }
+        let control = Arc::new(RunControl { conversation: conversation.into(), ..Default::default() });
+        active.insert(run.clone(), control.clone());
+        let work = engine::Run::new(self.inner.clone(), control, run.clone(), conversation.into(), message.clone());
+        if std::thread::Builder::new().name("dakzo-assistant".into()).spawn(move || work.execute()).is_err() {
+            active.remove(&run);
+            let db = self.inner.db()?;
+            store::exec(&db, "UPDATE messages SET status='failed',error='WORKER_START_FAILED' WHERE id=?1", &[&message])?;
+            store::exec(&db, "UPDATE runs SET status='failed',error='WORKER_START_FAILED',ended_ms=?2 WHERE id=?1", &[&run, &now])?;
+            return Err("WORKER_START_FAILED");
+        }
+        Ok(json!({"conversation_id":conversation,"run_id":run,"message_id":message}))
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn send(&self, conversation: Option<String>, project: Option<String>, text: &str, mode: &str, model: &str, attachments: &[String], edit_of: Option<String>) -> R<Value> {
+        (self.inner.fence)()?;
+        valid_mode(mode)?;
+        let text = text.trim();
+        if text.is_empty() && attachments.is_empty() { return Err("MESSAGE_EMPTY") }
+        if text.len() > 200_000 || attachments.len() > 10 || model.len() > 64 { return Err("MESSAGE_TOO_LARGE") }
+        let mut active = self.inner.active.lock().unwrap_or_else(|e| e.into_inner());
+        if conversation.as_ref().is_some_and(|c| active.values().any(|r| &r.conversation == c)) { return Err("CONVERSATION_BUSY") }
+        let (conversation, message) = {
+            let db = self.inner.db()?;
+            let t = db.unchecked_transaction().map_err(store::db_err)?;
+            let conversation = match conversation { Some(c) => c, None => store::new_conversation(&t, project.as_deref(), mode, model)? };
+            let (leaf, untitled): (Option<String>, bool) = t.query_row("SELECT leaf_id,title_auto=1 AND leaf_id IS NULL FROM conversations WHERE id=?1", [&conversation], |r| Ok((r.get(0)?, r.get(1)?))).optional().map_err(store::db_err)?.ok_or("NOT_FOUND")?;
+            let parent = match &edit_of {
+                Some(m) => t.query_row("SELECT parent_id FROM messages WHERE id=?1 AND conversation_id=?2 AND role='user'", [m, &conversation], |r| r.get(0)).optional().map_err(store::db_err)?.ok_or("NOT_FOUND")?,
+                None => leaf,
+            };
+            let message = store::id();
+            store::exec(&t, "INSERT INTO messages(id,conversation_id,parent_id,role,content,status,created_ms) VALUES(?1,?2,?3,'user',?4,'done',?5)", &[&message, &conversation, &parent, &text, &store::now_ms()])?;
+            for a in attachments { store::one(&t, "UPDATE attachments SET message_id=?2,conversation_id=?3 WHERE id=?1 AND message_id IS NULL", &[a, &message, &conversation])? }
+            if let Some(old) = &edit_of {
+                for a in store::rows(&t, "SELECT id FROM attachments WHERE message_id=?1", &[old])? {
+                    let (from, to) = (a["id"].as_str().unwrap_or("").to_owned(), store::id());
+                    let dir = self.inner.dir.join("attachments");
+                    std::fs::copy(dir.join(&from), dir.join(&to)).map_err(|_| "ATTACHMENT_UNAVAILABLE")?;
+                    store::exec(&t, "INSERT INTO attachments SELECT ?2,conversation_id,?3,name,mime,kind,size,sha256,created_ms FROM attachments WHERE id=?1", &[&from, &to, &message])?;
+                }
+            }
+            if untitled { store::exec(&t, "UPDATE conversations SET title=?2 WHERE id=?1", &[&conversation, &auto_title(if text.is_empty() { "Attachment" } else { text })])?; }
+            t.commit().map_err(store::db_err)?;
+            (conversation, message)
+        };
+        self.launch(&conversation, &message, mode, model, &mut active)
+    }
+
+    fn project_root(&self, id: &str) -> R<PathBuf> {
+        let path: String = self.inner.db()?.query_row("SELECT path FROM projects WHERE id=?1", [id], |r| r.get(0)).optional().map_err(store::db_err)?.ok_or("NOT_FOUND")?;
+        files::root(&path)
+    }
+    fn control(&self, run: &str) -> R<Arc<RunControl>> { self.inner.active.lock().unwrap_or_else(|e| e.into_inner()).get(run).cloned().ok_or("TASK_NOT_RUNNING") }
+    fn idle(&self, conversation: &str) -> R<()> {
+        if self.inner.active.lock().unwrap_or_else(|e| e.into_inner()).values().any(|r| r.conversation == conversation) { Err("CONVERSATION_BUSY") } else { Ok(()) }
+    }
+
+    pub(crate) fn call(&self, request: Request) -> R<Value> {
+        use Request as Q;
+        let inner = &self.inner;
+        match request {
+            Q::Bootstrap {} => {
+                let db = inner.db()?;
+                let settings: serde_json::Map<_, _> = store::rows(&db, "SELECT key,value FROM settings", &[])?.into_iter().filter_map(|r| Some((r["key"].as_str()?.to_owned(), r["value"].clone()))).collect();
+                Ok(json!({"settings":settings,"conversations":store::conversations(&db, "")?,"projects":projects(&db)?,"unread":unread(&db)?,"blocked":(inner.fence)().err()}))
+            }
+            Q::Status {} => {
+                let active: Vec<String> = inner.active.lock().unwrap_or_else(|e| e.into_inner()).values().map(|r| r.conversation.clone()).collect();
+                Ok(json!({"blocked":(inner.fence)().err(),"active":active,"unread":unread(&*inner.db()?)?}))
+            }
+            Q::Conversations { query } => Ok(store::conversations(&*inner.db()?, &query)?.into()),
+            Q::Conversation { id } => {
+                let db = inner.db()?;
+                let mut c = store::row(&db, "SELECT * FROM conversations WHERE id=?1", &[&id])?;
+                let mut messages = store::branch(&db, &id, None)?;
+                c["runs"] = store::runs(&db, &id)?.into();
+                drop(db);
+                let live = inner.active.lock().unwrap_or_else(|e| e.into_inner()).values().find(|r| r.conversation == id).cloned();
+                if let (Some(run), Some(m)) = (live, messages.last_mut().filter(|m| m["status"] == "streaming")) {
+                    let text = run.live.lock().unwrap_or_else(|e| e.into_inner()).clone();
+                    if text.len() > m["content"].as_str().map_or(0, str::len) { m["content"] = text.into() }
+                }
+                c["messages"] = messages.into();
+                Ok(c)
+            }
+            Q::UpdateConversation { id, title, pinned, archived, project_id } => {
+                let db = inner.db()?;
+                if let Some(t) = title {
+                    let t = t.trim();
+                    if t.is_empty() || t.len() > 400 { return Err("TITLE_REJECTED") }
+                    store::one(&db, "UPDATE conversations SET title=?2,title_auto=0 WHERE id=?1", &[&id, &t])?;
+                }
+                if let Some(v) = pinned { store::one(&db, "UPDATE conversations SET pinned=?2 WHERE id=?1", &[&id, &v])? }
+                if let Some(v) = archived { store::one(&db, "UPDATE conversations SET archived=?2 WHERE id=?1", &[&id, &v])? }
+                if let Some(v) = project_id { store::one(&db, "UPDATE conversations SET project_id=?2 WHERE id=?1", &[&id, &(!v.is_empty()).then_some(v)])? }
+                Ok(Value::Null)
+            }
+            Q::DeleteConversation { id } => {
+                self.idle(&id)?;
+                let db = inner.db()?;
+                let stored = store::rows(&db, "SELECT id FROM attachments WHERE conversation_id=?1", &[&id])?;
+                store::one(&db, "DELETE FROM conversations WHERE id=?1", &[&id])?;
+                for a in stored { let _ = std::fs::remove_file(inner.dir.join("attachments").join(a["id"].as_str().unwrap_or("-"))); }
+                Ok(Value::Null)
+            }
+            Q::ForkConversation { id, message_id } => {
+                let db = inner.db()?;
+                let path = store::branch(&db, &id, Some(&message_id))?;
+                if path.is_empty() { return Err("NOT_FOUND") }
+                let t = db.unchecked_transaction().map_err(store::db_err)?;
+                let new = store::id();
+                store::exec(&t, "INSERT INTO conversations(id,project_id,title,title_auto,mode,model,created_ms,updated_ms) SELECT ?2,project_id,title||' (branch)',0,mode,model,?3,?3 FROM conversations WHERE id=?1", &[&id, &new, &store::now_ms()])?;
+                let mut parent: Option<String> = None;
+                for m in path {
+                    let (old, next) = (m["id"].as_str().unwrap_or("").to_owned(), store::id());
+                    store::exec(&t, "INSERT INTO messages SELECT ?2,?3,?4,role,content,CASE status WHEN 'streaming' THEN 'interrupted' ELSE status END,error,steering,created_ms FROM messages WHERE id=?1", &[&old, &next, &new, &parent])?;
+                    for a in m["attachments"].as_array().into_iter().flatten() {
+                        let (from, to) = (a["id"].as_str().unwrap_or("").to_owned(), store::id());
+                        let dir = inner.dir.join("attachments");
+                        std::fs::copy(dir.join(&from), dir.join(&to)).map_err(|_| "ATTACHMENT_UNAVAILABLE")?;
+                        store::exec(&t, "INSERT INTO attachments SELECT ?2,?3,?4,name,mime,kind,size,sha256,created_ms FROM attachments WHERE id=?1", &[&from, &to, &new, &next])?;
+                    }
+                    parent = Some(next);
+                }
+                store::exec(&t, "UPDATE conversations SET leaf_id=?2 WHERE id=?1", &[&new, &parent])?;
+                t.commit().map_err(store::db_err)?;
+                Ok(json!({"conversation_id":new}))
+            }
+            Q::SelectBranch { conversation_id, message_id } => {
+                self.idle(&conversation_id)?;
+                let db = inner.db()?;
+                let leaf = store::deepest(&db, &message_id)?;
+                store::one(&db, "UPDATE conversations SET leaf_id=?2 WHERE id=?1 AND EXISTS(SELECT 1 FROM messages WHERE id=?2 AND conversation_id=?1)", &[&conversation_id, &leaf])?;
+                Ok(Value::Null)
+            }
+            Q::ExportConversation { id } => {
+                let (title, text) = {
+                    let db = inner.db()?;
+                    let title: String = db.query_row("SELECT title FROM conversations WHERE id=?1", [&id], |r| r.get(0)).optional().map_err(store::db_err)?.ok_or("NOT_FOUND")?;
+                    let mut text = format!("# {title}\n");
+                    for m in store::branch(&db, &id, None)? { text.push_str(&format!("\n## {}\n\n{}\n", if m["role"] == "user" { "You" } else { "DAKZO" }, m["content"].as_str().unwrap_or(""))) }
+                    (title, text)
+                };
+                inner.save_artifact(&id, None, &format!("{}.md", title.replace(['/', '\\'], "-")), text.as_bytes())
+            }
+            Q::Send { conversation_id, project_id, text, mode, model, attachments, edit_of } => self.send(conversation_id, project_id, &text, &mode, &model, &attachments, edit_of),
+            Q::Retry { message_id, mode, model } => {
+                (inner.fence)()?;
+                valid_mode(&mode)?;
+                let mut active = inner.active.lock().unwrap_or_else(|e| e.into_inner());
+                let (conversation, parent): (String, String) = inner.db()?.query_row("SELECT conversation_id,parent_id FROM messages WHERE id=?1 AND role='assistant'", [&message_id], |r| Ok((r.get(0)?, r.get(1)?))).optional().map_err(store::db_err)?.ok_or("NOT_FOUND")?;
+                if active.values().any(|r| r.conversation == conversation) { return Err("CONVERSATION_BUSY") }
+                self.launch(&conversation, &parent, &mode, &model, &mut active)
+            }
+            Q::Instruct { run_id, text, redirect } => {
+                let text = text.trim();
+                if text.is_empty() || text.len() > 20_000 { return Err("MESSAGE_EMPTY") }
+                let control = self.control(&run_id)?;
+                {
+                    let db = inner.db()?;
+                    let user: String = db.query_row("SELECT m.parent_id FROM runs r JOIN messages m ON m.id=r.message_id WHERE r.id=?1", [&run_id], |r| r.get(0)).map_err(store::db_err)?;
+                    store::one(&db, "UPDATE messages SET steering=json_insert(steering,'$[#]',?2) WHERE id=?1", &[&user, &text])?;
+                }
+                control.queued.lock().unwrap_or_else(|e| e.into_inner()).push(text.into());
+                if redirect { control.redirect.store(true, Ordering::Release) }
+                (inner.emit)(json!({"type":"changed","conversation_id":control.conversation}));
+                Ok(Value::Null)
+            }
+            Q::Control { run_id, action } => {
+                let control = self.control(&run_id)?;
+                match action {
+                    Action::Cancel => control.cancel.store(true, Ordering::Release),
+                    Action::Resume => control.pause.store(false, Ordering::Release),
+                    Action::Pause => {
+                        control.pause.store(true, Ordering::Release);
+                        store::exec(&*inner.db()?, "UPDATE runs SET status='pausing' WHERE id=?1 AND status='running'", &[&run_id])?;
+                    }
+                }
+                if matches!(action, Action::Resume) { store::exec(&*inner.db()?, "UPDATE runs SET status='running' WHERE id=?1 AND status='pausing'", &[&run_id])?; }
+                (inner.emit)(json!({"type":"changed","conversation_id":control.conversation}));
+                Ok(Value::Null)
+            }
+            Q::CancelAll {} => Ok(json!({"requested":self.cancel_all()})),
+            Q::Decide { approval_id, approve, note, allow_edits } => {
+                if approve { (inner.fence)()? }
+                if note.len() > 2000 { return Err("MESSAGE_TOO_LARGE") }
+                let db = inner.db()?;
+                let (run, kind): (String, String) = db.query_row("SELECT run_id,kind FROM approvals WHERE id=?1", [&approval_id], |r| Ok((r.get(0)?, r.get(1)?))).optional().map_err(store::db_err)?.ok_or("NOT_FOUND")?;
+                let control = self.control(&run)?;
+                if approve && allow_edits && kind == "edit" { control.allow_edits.store(true, Ordering::Release) }
+                store::one(&db, "UPDATE approvals SET status=?2,note=?3,decided_ms=?4 WHERE id=?1 AND status='pending'", &[&approval_id, &if approve { "approved" } else { "rejected" }, &note.trim(), &store::now_ms()]).map_err(|_| "APPROVAL_NOT_PENDING")?;
+                Ok(Value::Null)
+            }
+            Q::UndoEdit { edit_id } => {
+                (inner.fence)()?;
+                let db = inner.db()?;
+                let e = store::row(&db, "SELECT e.*,p.path AS root,r.conversation_id FROM edits e JOIN projects p ON p.id=e.project_id JOIN runs r ON r.id=e.run_id WHERE e.id=?1 AND e.state='applied'", &[&edit_id])?;
+                let get = |k: &str| e[k].as_str().unwrap_or("").to_owned();
+                let root = files::root(&get("root"))?;
+                let path = get("path");
+                if e["before_sha256"].is_null() {
+                    if files::sha(&files::read_bytes(&root, &path)?) != get("after_sha256") { return Err("FILE_CHANGED_SINCE_EDIT") }
+                    std::fs::remove_file(files::resolve(&root, &path)?).map_err(|_| "FILE_WRITE_FAILED")?;
+                } else {
+                    let bytes = std::fs::read(inner.dir.join("backups").join(&edit_id)).map_err(|_| "BACKUP_UNAVAILABLE")?;
+                    if files::sha(&bytes) != get("before_sha256") { return Err("BACKUP_UNAVAILABLE") }
+                    files::write_checked(&root, &path, Some(&get("after_sha256")), &bytes).map_err(|c| if c == "FILE_CHANGED_SINCE_APPROVAL" { "FILE_CHANGED_SINCE_EDIT" } else { c })?;
+                }
+                store::one(&db, "UPDATE edits SET state='undone' WHERE id=?1", &[&edit_id])?;
+                Ok(Value::Null)
+            }
+            Q::Feedback { run_id, value } => { store::one(&*inner.db()?, "UPDATE runs SET feedback=?2 WHERE id=?1", &[&run_id, &value.clamp(-1, 1)])?; Ok(Value::Null) }
+            Q::Upload { name, data } => {
+                let name = file_name(&name)?;
+                if data.len() > MAX_ATTACHMENT / 3 * 4 + 8 { return Err("FILE_TOO_LARGE") }
+                let bytes = base64::engine::general_purpose::STANDARD.decode(data).map_err(|_| "ATTACHMENT_REJECTED")?;
+                if bytes.is_empty() { return Err("ATTACHMENT_EMPTY") }
+                let (kind, found) = sniff(&bytes);
+                let id = store::id();
+                let dir = inner.dir.join("attachments");
+                std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(dir.join(&id), &bytes)).map_err(|_| "ATTACHMENT_WRITE_FAILED")?;
+                let db = inner.db()?;
+                store::exec(&db, "INSERT INTO attachments(id,name,mime,kind,size,sha256,created_ms) VALUES(?1,?2,?3,?4,?5,?6,?7)", &[&id, &name, &found.unwrap_or(if kind == "text" { "text/plain" } else { "application/octet-stream" }), &kind, &(bytes.len() as i64), &files::sha(&bytes), &store::now_ms()])?;
+                store::row(&db, "SELECT id,name,mime,kind,size FROM attachments WHERE id=?1", &[&id])
+            }
+            Q::Attachment { id } => { let row = store::row(&*inner.db()?, "SELECT * FROM attachments WHERE id=?1", &[&id])?; preview(row, &inner.dir.join("attachments").join(uuid(&id)?)) }
+            Q::Projects {} => Ok(projects(&*inner.db()?)?.into()),
+            Q::AddProject { path, name } => {
+                let root = files::root(&path)?;
+                if root.starts_with(&inner.dir) || std::fs::canonicalize(&inner.dir).is_ok_and(|d| root.starts_with(&d) || d.starts_with(&root)) { return Err("PROJECT_PATH_REJECTED") }
+                let shown = plain(&root);
+                let name = name.filter(|n| !n.trim().is_empty()).unwrap_or_else(|| root.file_name().map_or(shown.clone(), |n| n.to_string_lossy().into_owned()));
+                let db = inner.db()?;
+                store::exec(&db, "INSERT INTO projects(id,name,path,created_ms) VALUES(?1,?2,?3,?4) ON CONFLICT(path) DO UPDATE SET archived=0", &[&store::id(), &name.trim(), &shown, &store::now_ms()])?;
+                store::row(&db, "SELECT * FROM projects WHERE path=?1", &[&shown])
+            }
+            Q::UpdateProject { id, name, instructions, archived } => {
+                let db = inner.db()?;
+                if let Some(v) = name { if v.trim().is_empty() || v.len() > 200 { return Err("TITLE_REJECTED") } store::one(&db, "UPDATE projects SET name=?2 WHERE id=?1", &[&id, &v.trim()])? }
+                if let Some(v) = instructions { if v.len() > 8000 { return Err("MESSAGE_TOO_LARGE") } store::one(&db, "UPDATE projects SET instructions=?2 WHERE id=?1", &[&id, &v])? }
+                if let Some(v) = archived { store::one(&db, "UPDATE projects SET archived=?2 WHERE id=?1", &[&id, &v])? }
+                Ok(Value::Null)
+            }
+            Q::ProjectFiles { id, path } => {
+                let (files, more) = files::list(&self.project_root(&id)?, &path, &|| false)?;
+                Ok(json!({"files":files,"more":more}))
+            }
+            Q::ProjectFile { id, path } => Ok(json!({"path":path,"text":redact::redact(&files::read_text(&self.project_root(&id)?, &path)?)})),
+            Q::ProjectInfo { id } => {
+                let root = self.project_root(&id)?;
+                let profile = crate::development::project_access::summary(&root);
+                let git = |args: &[&str]| files::git(&root, args, false, &|| false).ok().filter(|o| o.ok).map(|o| o.text);
+                let is_git = root.join(".git").exists();
+                Ok(json!({"profile":profile.as_ref().ok(),"profile_error":profile.as_ref().err(),"git":is_git.then(|| json!({"branch":git(&["branch","--show-current"]),"head":git(&["log","-1","--format=%h %s"]),"remote":git(&["remote","get-url","origin"]),"changes":git(&["status","--short"]).map(|t| t.lines().count())}))}))
+            }
+            Q::OpenLink { url } => open_link(&url),
+            Q::Browse { path } => browse(path.as_deref()),
+            Q::Tasks {} => Ok(store::rows(&*inner.db()?, "SELECT r.*,c.title,(SELECT title FROM activities a WHERE a.run_id=r.id ORDER BY id DESC LIMIT 1) AS latest FROM runs r JOIN conversations c ON c.id=r.conversation_id ORDER BY r.ended_ms IS NOT NULL,r.created_ms DESC LIMIT 100", &[])?.into()),
+            Q::Artifacts {} => Ok(store::rows(&*inner.db()?, "SELECT a.*,c.title AS conversation,p.name AS project FROM artifacts a LEFT JOIN conversations c ON c.id=a.conversation_id LEFT JOIN projects p ON p.id=a.project_id ORDER BY a.created_ms DESC LIMIT 500", &[])?.into()),
+            Q::Artifact { id } => { let row = store::row(&*inner.db()?, "SELECT * FROM artifacts WHERE id=?1", &[&id])?; preview(row, &inner.dir.join("artifacts").join(uuid(&id)?)) }
+            Q::ExportArtifact { id } => {
+                let row = store::row(&*inner.db()?, "SELECT * FROM artifacts WHERE id=?1", &[&id])?;
+                let bytes = std::fs::read(inner.dir.join("artifacts").join(uuid(&id)?)).map_err(|_| "ARTIFACT_UNAVAILABLE")?;
+                if row["sha256"].as_str() != Some(files::sha(&bytes).as_str()) { return Err("ARTIFACT_UNAVAILABLE") }
+                let downloads = home().map(|h| h.join("Downloads")).ok_or("DOWNLOADS_UNAVAILABLE")?;
+                std::fs::create_dir_all(&downloads).map_err(|_| "DOWNLOADS_UNAVAILABLE")?;
+                let name = file_name(row["name"].as_str().unwrap_or(""))?;
+                let (stem, extension) = name.rsplit_once('.').map_or((name.as_str(), String::new()), |(s, e)| (s, format!(".{e}")));
+                for n in 0..1000 {
+                    let target = downloads.join(if n == 0 { name.clone() } else { format!("{stem} ({n}){extension}") });
+                    match std::fs::OpenOptions::new().create_new(true).write(true).open(&target) {
+                        Ok(mut f) => { use std::io::Write; f.write_all(&bytes).map_err(|_| "DOWNLOAD_FAILED")?; return Ok(json!({"path":plain(&target)})) }
+                        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+                        Err(_) => return Err("DOWNLOAD_FAILED"),
+                    }
+                }
+                Err("DOWNLOAD_FAILED")
+            }
+            Q::DeleteArtifact { id } => { store::one(&*inner.db()?, "DELETE FROM artifacts WHERE id=?1", &[&id])?; let _ = std::fs::remove_file(inner.dir.join("artifacts").join(uuid(&id)?)); Ok(Value::Null) }
+            Q::Memories {} => Ok(store::rows(&*inner.db()?, "SELECT m.*,p.name AS project FROM memories m LEFT JOIN projects p ON p.id=m.project_id ORDER BY m.status DESC,m.updated_ms DESC", &[])?.into()),
+            Q::SaveMemory { id, project_id, kind, content } => {
+                let db = inner.db()?;
+                let Some(id) = id else { return Ok(json!({"id":inner.add_memory(&db, project_id.as_deref(), &kind, &content, "Added by you", "approved")?})) };
+                let content = redact::redact(content.trim());
+                if content.is_empty() || content.len() > 2000 || !["preference", "fact", "rule", "lesson", "solution"].contains(&kind.as_str()) { return Err("MEMORY_REJECTED") }
+                store::one(&db, "UPDATE memories SET project_id=?2,kind=?3,content=?4,status='approved',updated_ms=?5 WHERE id=?1", &[&id, &project_id, &kind, &content, &store::now_ms()])?;
+                Ok(json!({"id":id}))
+            }
+            Q::DeleteMemory { id } => { store::one(&*inner.db()?, "DELETE FROM memories WHERE id=?1", &[&id])?; Ok(Value::Null) }
+            Q::Schedules {} => Ok(store::rows(&*inner.db()?, "SELECT s.*,p.name AS project FROM schedules s LEFT JOIN projects p ON p.id=s.project_id ORDER BY s.enabled DESC,s.next_ms", &[])?.into()),
+            Q::SaveSchedule { id, name, prompt, mode, project_id, kind, at_ms, minutes, weekday, catch_up, enabled } => {
+                if name.trim().is_empty() || name.len() > 200 || prompt.trim().is_empty() || prompt.len() > 20_000 || !["ask", "plan", "review"].contains(&mode.as_str()) { return Err("SCHEDULE_REJECTED") }
+                let db = inner.db()?;
+                let now = store::now_ms();
+                let next = store::next_run(&db, &kind, at_ms, minutes, weekday, now)?;
+                if enabled && next.is_none() { return Err("SCHEDULE_IN_PAST") }
+                let next = next.filter(|_| enabled);
+                let id = id.unwrap_or_else(store::id);
+                store::exec(&db, "INSERT INTO schedules(id,name,prompt,mode,project_id,kind,at_ms,minutes,weekday,catch_up,enabled,next_ms,created_ms) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13)
+                    ON CONFLICT(id) DO UPDATE SET name=?2,prompt=?3,mode=?4,project_id=?5,kind=?6,at_ms=?7,minutes=?8,weekday=?9,catch_up=?10,enabled=?11,next_ms=?12", &[&id, &name.trim(), &prompt.trim(), &mode, &project_id, &kind, &at_ms, &minutes, &weekday, &catch_up, &enabled, &next, &now])?;
+                Ok(json!({"id":id,"next_ms":next}))
+            }
+            Q::DeleteSchedule { id } => { store::one(&*inner.db()?, "DELETE FROM schedules WHERE id=?1", &[&id])?; Ok(Value::Null) }
+            Q::Notifications {} => Ok(store::rows(&*inner.db()?, "SELECT * FROM notifications ORDER BY id DESC LIMIT 200", &[])?.into()),
+            Q::ReadNotifications {} => { store::exec(&*inner.db()?, "UPDATE notifications SET read=1 WHERE read=0", &[])?; Ok(Value::Null) }
+            Q::SaveSetting { key, value } => {
+                let (_, max) = SETTINGS.iter().find(|(k, _)| *k == key).ok_or("SETTING_REJECTED")?;
+                if value.len() > *max { return Err("SETTING_REJECTED") }
+                store::exec(&*inner.db()?, "INSERT INTO settings VALUES(?1,?2) ON CONFLICT(key) DO UPDATE SET value=?2", &[&key, &value])?;
+                Ok(Value::Null)
+            }
+            Q::Usage {} => Ok(store::rows(&*inner.db()?, "SELECT model,mode,COUNT(*) AS runs,SUM(status='completed') AS completed,SUM(status='failed') AS failed,SUM(input_tokens) AS input_tokens,SUM(output_tokens) AS output_tokens,SUM(feedback) AS feedback,SUM(COALESCE(ended_ms-started_ms,0)) AS busy_ms FROM runs WHERE model<>'' GROUP BY model,mode ORDER BY runs DESC", &[])?.into()),
+            Q::Health {} => {
+                let models = inner.models();
+                let git = files::git(&std::env::temp_dir(), &["--version"], false, &|| false);
+                Ok(json!({
+                    "execution": (inner.fence)().err(),
+                    "ollama": models.as_ref().err(),
+                    "models": models.unwrap_or_default(),
+                    "git": git.ok().filter(|o| o.ok).map(|o| o.text),
+                    "store": inner.db().err(),
+                    "sandbox": inner.coder.as_ref().map(|c| c.status()).map(|v| json!({"status":v["status"],"phase":v["phase"],"error":v["error"]})),
+                    "active": inner.active.lock().unwrap_or_else(|e| e.into_inner()).len(),
+                    "version": env!("CARGO_PKG_VERSION"), "platform": std::env::consts::OS,
+                }))
+            }
+        }
+    }
+}
+
+fn valid_mode(mode: &str) -> R<()> { if ["auto", "ask", "plan", "execute", "review"].contains(&mode) { Ok(()) } else { Err("MODE_REJECTED") } }
+fn uuid(id: &str) -> R<String> { uuid::Uuid::parse_str(id).map(|u| u.to_string()).map_err(|_| "NOT_FOUND") }
+fn projects(db: &Connection) -> R<Vec<Value>> { store::rows(db, "SELECT * FROM projects WHERE archived=0 ORDER BY name COLLATE NOCASE", &[]) }
+fn unread(db: &Connection) -> R<i64> { db.query_row("SELECT count(*) FROM notifications WHERE read=0", [], |r| r.get(0)).map_err(store::db_err) }
+fn home() -> Option<PathBuf> { std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from).filter(|p| p.is_absolute()) }
+fn preview(mut row: Value, path: &Path) -> R<Value> {
+    let bytes = std::fs::read(path).map_err(|_| "ATTACHMENT_UNAVAILABLE")?;
+    if row["sha256"].as_str() != Some(files::sha(&bytes).as_str()) { return Err("ATTACHMENT_UNAVAILABLE") }
+    match sniff(&bytes) {
+        ("image", Some(kind)) => row["data_url"] = format!("data:{kind};base64,{}", base64::engine::general_purpose::STANDARD.encode(&bytes)).into(),
+        ("text", _) => row["text"] = files::clip(&String::from_utf8_lossy(&bytes), 200_000).into(),
+        _ => {}
+    }
+    Ok(row)
+}
+/// Opens a link the owner clicked and confirmed. The address is one process
+/// argument, never a shell command line.
+fn open_link(url: &str) -> R<Value> {
+    let parsed = tauri::Url::parse(url).map_err(|_| "LINK_REJECTED")?;
+    if !matches!(parsed.scheme(), "https" | "http") || !parsed.username().is_empty() || parsed.password().is_some() || url.len() > 2000 { return Err("LINK_REJECTED") }
+    let opener = if cfg!(windows) { "explorer.exe" } else if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
+    std::process::Command::new(opener).arg(parsed.as_str()).spawn().map_err(|_| "LINK_OPEN_FAILED")?;
+    Ok(Value::Null)
+}
+fn browse(path: Option<&str>) -> R<Value> {
+    let mut roots: Vec<String> = Vec::new();
+    #[cfg(windows)]
+    for letter in b'A'..=b'Z' { let drive = format!("{}:\\", letter as char); if Path::new(&drive).exists() { roots.push(drive) } }
+    #[cfg(not(windows))]
+    roots.push("/".into());
+    if let Some(h) = home() { roots.insert(0, plain(&h)) }
+    let start = match path { Some(p) => PathBuf::from(p), None => home().ok_or("FOLDER_UNAVAILABLE")? };
+    if !start.is_absolute() { return Err("FOLDER_UNAVAILABLE") }
+    let here = std::fs::canonicalize(start).map_err(|_| "FOLDER_UNAVAILABLE")?;
+    let mut dirs: Vec<Value> = std::fs::read_dir(&here).map_err(|_| "FOLDER_UNAVAILABLE")?.flatten()
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()) && !e.file_name().to_string_lossy().starts_with(['.', '$']))
+        .take(2000).map(|e| json!({"name":e.file_name().to_string_lossy(),"path":plain(&e.path()),"git":e.path().join(".git").exists()})).collect();
+    dirs.sort_by_key(|d| (d["git"] != true, d["name"].as_str().unwrap_or("").to_lowercase()));
+    Ok(json!({"path":plain(&here),"parent":here.parent().map(plain),"git":here.join(".git").exists(),"dirs":dirs,"roots":roots}))
+}

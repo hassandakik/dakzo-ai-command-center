@@ -1,0 +1,33 @@
+import {invoke} from '@tauri-apps/api/core';
+
+export type Json=Record<string,unknown>;
+export type RunStatus='queued'|'running'|'pausing'|'paused'|'waiting_approval'|'completed'|'failed'|'cancelled'|'interrupted';
+export type Mode='auto'|'ask'|'plan'|'execute'|'review';
+export type Attachment={id:string;name:string;mime:string;kind:'text'|'image'|'other';size:number;data_url?:string;text?:string};
+export type Message={id:string;parent_id:string|null;role:'user'|'assistant';content:string;status:'done'|'streaming'|'stopped'|'failed'|'interrupted';error:string|null;steering:string[];siblings:string[];attachments:Attachment[];created_ms:number};
+export type Activity={id:number;kind:string;tool:string;title:string;status:'running'|'done'|'failed'|'waiting'|'cancelled'|'interrupted';detail:string;result:string;error:string|null;started_ms:number;ended_ms:number|null};
+export type Approval={id:string;kind:string;title:string;risk:string;detail:Json|null;action_sha256:string;status:'pending'|'approved'|'rejected'|'expired';note:string;created_ms:number;decided_ms:number|null};
+export type Edit={id:string;path:string;diff:string;state:'intent'|'applied'|'undone'|'failed';created_ms:number};
+export type Artifact={id:string;name:string;version:number;mime:string;size:number;created_ms:number;conversation_id:string|null;conversation:string|null;project:string|null;text?:string;data_url?:string};
+export type Run={id:string;conversation_id:string;message_id:string;mode:string;model:string;status:RunStatus;error:string|null;input_tokens:number;output_tokens:number;feedback:number;created_ms:number;started_ms:number|null;ended_ms:number|null;activities:Activity[];approvals:Approval[];edits:Edit[];artifacts:Artifact[]};
+export type Summary={id:string;project_id:string|null;title:string;pinned:number;archived:number;mode:Mode;model:string;updated_ms:number;run_status:RunStatus|null};
+export type Conversation=Summary&{messages:Message[];runs:Run[]};
+export type Project={id:string;name:string;path:string;instructions:string};
+export type Status={blocked:string|null;active:string[];unread:number};
+export type Model={name:string;size:number;modified_at:string};
+export type Health={execution:string|null;ollama:string|null;models:Model[];git:string|null;store:string|null;sandbox:{status:string;phase:string;error:string|null}|null;active:number;version:string;platform:string};
+export type Settings=Record<string,string>;
+export type Notice={id:number;severity:string;title:string;body:string;conversation_id:string|null;read:number;created_ms:number};
+export type Memory={id:string;project_id:string|null;project:string|null;kind:string;content:string;source:string;status:'proposed'|'approved';updated_ms:number};
+export type Schedule={id:string;name:string;prompt:string;mode:Mode;project_id:string|null;project:string|null;kind:'once'|'interval'|'daily'|'weekly';at_ms:number|null;minutes:number;weekday:number;catch_up:number;enabled:number;next_ms:number|null;last_ms:number|null;conversation_id:string|null};
+
+export class AppError extends Error{code:string;constructor(code:string){super(code);this.code=code}}
+export function errorCode(error:unknown):string{
+ if(error instanceof AppError)return error.code;
+ if(typeof error==='object'&&error!==null&&typeof (error as {code?:unknown}).code==='string')return (error as {code:string}).code;
+ return 'UNEXPECTED_ERROR';
+}
+export async function call<T=null>(op:string,args:Json={}):Promise<T>{
+ try{return await invoke<T>('assistant',{request:{op,...args}})}
+ catch(error){throw new AppError(errorCode(error))}
+}

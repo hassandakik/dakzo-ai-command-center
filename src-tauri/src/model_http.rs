@@ -87,7 +87,7 @@ fn decode(raw:&[u8])->R<Value>{
 pub(crate) fn request(route:Route,body:Option<&Value>,cancel:&AtomicBool,deadline:Instant,on_sent:Option<&dyn Fn()>)->R<Value>{
  request_at(ENDPOINT,route,body,cancel,deadline,on_sent)
 }
-fn request_at(endpoint:SocketAddrV4,route:Route,body:Option<&Value>,cancel:&AtomicBool,deadline:Instant,on_sent:Option<&dyn Fn()>)->R<Value>{
+pub(crate) fn request_at(endpoint:SocketAddrV4,route:Route,body:Option<&Value>,cancel:&AtomicBool,deadline:Instant,on_sent:Option<&dyn Fn()>)->R<Value>{
  check(cancel,deadline)?;
  if !endpoint.ip().is_loopback(){return Err(Fault::Protocol)}
  if matches!(route,Route::Generate|Route::Show)!=body.is_some(){return Err(Fault::Protocol)}

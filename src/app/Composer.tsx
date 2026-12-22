@@ -1,0 +1,63 @@
+import React,{useEffect,useImperativeHandle,useRef,useState} from 'react';
+import {call,type Attachment,type Mode,type Model,type Run} from './api';
+import {bytes} from './logic';
+import {label,t} from './i18n';
+import {Button,Icon,Menu,useAct,useApp} from './ui';
+
+export const MODES:Mode[]=['auto','ask','plan','execute','review'];
+export const modeHint=(m:Mode)=>({auto:t('Chooses the mode from your request'),ask:t('Answers questions; changes nothing'),plan:t('Writes a plan; changes nothing'),execute:t('Makes changes after your approval'),review:t('Checks work; changes nothing')})[m];
+export type ComposerHandle={focus:()=>void;add:(files:FileList|File[])=>void;fill:(text:string)=>void};
+const drafts=new Map<string,string>();
+
+const encode=(file:File)=>new Promise<string>((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]??'');r.onerror=()=>reject(r.error);r.readAsDataURL(file)});
+
+export const Composer=React.forwardRef<ComposerHandle,{draftKey:string;run:Run|null;mode:Mode;setMode:(m:Mode)=>void;model:string;setModel:(m:string)=>void;models:Model[]|null;modelError:string;canAct:boolean;send:(text:string,attachments:string[])=>Promise<boolean>;instruct:(text:string,redirect:boolean)=>Promise<boolean>}>(function Composer(p,ref){
+ const {status,toast,go}=useApp(),act=useAct();
+ const [text,setText]=useState(drafts.get(p.draftKey)??''),[files,setFiles]=useState<Attachment[]>([]),[uploading,setUploading]=useState(0),[busy,setBusy]=useState(false);
+ const area=useRef<HTMLTextAreaElement>(null),picker=useRef<HTMLInputElement>(null);
+ const change=(v:string)=>{setText(v);if(v)drafts.set(p.draftKey,v);else drafts.delete(p.draftKey)};
+ useEffect(()=>{setText(drafts.get(p.draftKey)??'');setFiles([]);area.current?.focus()},[p.draftKey]);
+ useEffect(()=>{const el=area.current;if(!el)return;el.style.height='auto';el.style.height=`${Math.min(el.scrollHeight,260)}px`},[text]);
+ const add=async(list:FileList|File[])=>{
+  const chosen=[...list].slice(0,Math.max(0,10-files.length));
+  if(chosen.length<list.length)toast(t('You can attach up to 10 files to a message.'),'error');
+  setUploading(n=>n+chosen.length);
+  for(const file of chosen){
+   const saved=file.size>10*1024*1024?(toast(t('{name} is larger than 10 MB.',{name:file.name}),'error'),undefined):await act(async()=>call<Attachment>('upload',{name:file.name||'pasted.png',data:await encode(file)}));
+   if(saved){
+    setFiles(f=>[...f,saved]);
+    if(saved.kind==='other')toast(t('{name} is attached, but DAKZO cannot read this format yet. Text and image files can be read.',{name:saved.name}),'info');
+   }
+   setUploading(n=>n-1);
+  }
+ };
+ useImperativeHandle(ref,()=>({focus:()=>area.current?.focus(),add:list=>void add(list),fill:v=>{change(v);area.current?.focus()}}));
+ const blocked=status.blocked;
+ const ready=!busy&&!uploading&&!blocked&&(!!text.trim()||(!p.run&&files.length>0));
+ const submit=async(redirect=false)=>{
+  if(!ready)return;
+  setBusy(true);
+  const ok=p.run?await p.instruct(text,redirect):await p.send(text,files.map(f=>f.id));
+  setBusy(false);
+  if(ok){change('');setFiles([])}
+  area.current?.focus();
+ };
+ return <div className="dz-composer">
+  {files.length>0&&<div className="dz-chips">{files.map(f=><span key={f.id} className="dz-chip"><Icon name={f.kind==='image'?'image':'file'} size={15}/><bdi>{f.name}</bdi><small>{bytes(f.size)}</small><button type="button" aria-label={t('Remove {name}',{name:f.name})} onClick={()=>setFiles(files.filter(x=>x.id!==f.id))}><Icon name="x" size={13}/></button></span>)}</div>}
+  <textarea ref={area} dir="auto" rows={1} value={text} aria-label={t('Message')} placeholder={blocked?t('Execution is blocked. You can still read your history.'):p.run?t('Add an instruction while DAKZO works…'):t('Message DAKZO')} onChange={e=>change(e.target.value)}
+   onPaste={e=>{if(e.clipboardData.files.length&&!p.run){e.preventDefault();void add(e.clipboardData.files)}}}
+   onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();void submit(e.ctrlKey&&!!p.run)}}}/>
+  <div className="dz-composer-bar">
+   <input ref={picker} type="file" multiple hidden onChange={e=>{if(e.target.files)void add(e.target.files);e.target.value=''}}/>
+   <Button kind="ghost" icon="clip" label={p.run?t('Files can be attached to your next message'):t('Attach files')} disabled={!!p.run} onClick={()=>picker.current?.click()}/>
+   <Button kind="ghost" icon="mic" label={t('Voice input')} onClick={()=>{area.current?.focus();toast(navigator.userAgent.includes('Windows')?t('Press Windows key + H to dictate here. Windows handles speech; DAKZO does not record audio.'):t('Use your system dictation. DAKZO does not record audio.'))}}/>
+   <Menu label={t('Mode')} text={label(p.mode)} items={MODES.map(m=>({label:`${label(m)} — ${modeHint(m)}`,checked:p.mode===m,run:()=>p.setMode(m)}))}/>
+   <Menu label={t('AI model')} text={<bdi>{p.model||t('Automatic model')}</bdi>} items={[{label:t('Automatic model'),checked:!p.model,run:()=>p.setModel('')},...(p.models??[]).map(m=>({label:`${m.name} · ${bytes(m.size)}`,checked:p.model===m.name,run:()=>p.setModel(m.name)})),null,{label:p.modelError||t('Manage AI models'),icon:p.modelError?'alert' as const:'gear' as const,run:()=>go({view:'connections'})}]}/>
+   <span className="dz-grow"/>
+   {uploading>0&&<span className="dz-muted" role="status">{t('Attaching…')}</span>}
+   {p.run&&<Button disabled={!ready} title={t('Stops the current answer and continues with this instruction (Ctrl+Enter)')} onClick={()=>void submit(true)}>{t('Redirect now')}</Button>}
+   <Button kind="primary" className="dz-send" icon="send" disabled={!ready} label={p.run?t('Add instruction'):t('Send')} onClick={()=>void submit()}/>
+  </div>
+  {p.mode==='execute'&&!p.canAct&&<p className="dz-hint">{t('Connect a project to this chat so DAKZO can change files.')}</p>}
+ </div>;
+});

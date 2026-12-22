@@ -1,0 +1,164 @@
+import React,{memo,useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react';
+import {call,errorCode,type Attachment,type Conversation,type Message,type Mode,type Model,type Run} from './api';
+import {subscribe} from './bus';
+import {applyDelta,isActive,mergeConversation,runFor,speakable,speechLanguage} from './logic';
+import {clock,explain,language,t} from './i18n';
+import {Composer,type ComposerHandle} from './Composer';
+import {Markdown} from './Rich';
+import {Timeline} from './Activity';
+import {Button,CopyButton,Dialog,Failed,Icon,Mark,Menu,useAct,useApp} from './ui';
+
+function speak(text:string,done:()=>void):boolean{
+ const say=speakable(text),lang=speechLanguage(say,language());
+ // Only voices that run on this computer: the text must not leave it.
+ const voice=speechSynthesis.getVoices().find(v=>v.localService&&v.lang.toLowerCase().startsWith(lang));
+ if(!voice||!say)return false;
+ speechSynthesis.cancel();
+ const u=new SpeechSynthesisUtterance(say);u.voice=voice;u.lang=voice.lang;u.onend=u.onerror=done;
+ speechSynthesis.speak(u);
+ return true;
+}
+const canSpeak=()=>'speechSynthesis' in window;
+function AttachmentView({a}:{a:Attachment}){
+ const [data,setData]=useState<Attachment|null>(null),[open,setOpen]=useState(false),act=useAct();
+ useEffect(()=>{if(a.kind==='image')void call<Attachment>('attachment',{id:a.id}).then(setData,()=>{})},[a.id]);
+ return <><button type="button" className={data?.data_url?'dz-thumb':'dz-chip'} disabled={a.kind==='other'} title={a.kind==='other'?t('This format cannot be previewed'):a.name} onClick={()=>void act(async()=>{setData(await call<Attachment>('attachment',{id:a.id}));setOpen(true)})}>{data?.data_url?<img src={data.data_url} alt={a.name}/>:<><Icon name={a.kind==='image'?'image':'file'} size={15}/><bdi>{a.name}</bdi></>}</button>
+ {open&&data&&<Dialog wide title={a.name} onClose={()=>setOpen(false)}>{data.data_url?<img className="dz-preview" src={data.data_url} alt={a.name}/>:<pre className="dz-text-preview" dir="auto">{data.text}</pre>}</Dialog>}</>;
+}
+type Actions={edit:(m:Message,text:string)=>Promise<boolean>;retry:(m:Message,run?:Run)=>void;branch:(m:Message)=>void;select:(id:string)=>void;rate:(run:Run,value:number)=>void;busy:boolean};
+const Turn=memo(function Turn({m,run,actions}:{m:Message;run?:Run;actions:Actions}){
+ const [editing,setEditing]=useState<string|null>(null),[speaking,setSpeaking]=useState(false);
+ const {toast}=useApp();
+ useEffect(()=>()=>{if(speaking)speechSynthesis.cancel()},[speaking]);
+ const at=m.siblings.indexOf(m.id);
+ const switcher=m.siblings.length>1&&<span className="dz-switcher"><Button kind="ghost" icon="chevron" className="dz-back" label={t('Previous version')} disabled={at<=0||actions.busy} onClick={()=>actions.select(m.siblings[at-1])}/>{at+1}/{m.siblings.length}<Button kind="ghost" icon="chevron" label={t('Next version')} disabled={at>=m.siblings.length-1||actions.busy} onClick={()=>actions.select(m.siblings[at+1])}/></span>;
+ if(m.role==='user')return <article className="dz-turn is-user" aria-label={t('You')}>
+  {m.attachments.length>0&&<div className="dz-chips">{m.attachments.map(a=><AttachmentView key={a.id} a={a}/>)}</div>}
+  {editing===null?m.content&&<div className="dz-bubble" dir="auto">{m.content}</div>:<form className="dz-edit" onSubmit={e=>{e.preventDefault();void actions.edit(m,editing).then(ok=>{if(ok)setEditing(null)})}}><textarea autoFocus dir="auto" rows={Math.min(12,editing.split('\n').length+1)} value={editing} aria-label={t('Edit message')} onChange={e=>setEditing(e.target.value)} onKeyDown={e=>{if(e.key==='Escape')setEditing(null)}}/><div className="dz-row"><small>{t('Your earlier version and its answer are kept.')}</small><Button onClick={()=>setEditing(null)}>{t('Cancel')}</Button><Button kind="primary" type="submit" disabled={!editing.trim()||actions.busy}>{t('Send')}</Button></div></form>}
+  {m.steering.map((s,i)=><div key={i} className="dz-bubble is-steer" dir="auto"><small>{t('Added while working')}</small>{s}</div>)}
+  <footer>{switcher}<time>{clock(m.created_ms)}</time><CopyButton text={m.content}/><Button kind="ghost" icon="edit" label={actions.busy?t('Wait for the current task or cancel it'):t('Edit message')} disabled={actions.busy} onClick={()=>setEditing(m.content)}/></footer>
+ </article>;
+ const live=m.status==='streaming';
+ return <article className="dz-turn is-assistant" aria-label="DAKZO" aria-busy={live}>
+  <div className="dz-avatar"><Mark size={20}/></div>
+  <div className="dz-answer">
+   {run&&<Timeline run={run}/>}
+   {m.content&&<Markdown text={m.content}/>}
+   {live&&m.content&&<i className="dz-cursor" aria-hidden="true"/>}
+   {m.error&&!live&&<div className={m.status==='stopped'?'dz-stopped':'dz-failed'} role={m.status==='failed'?'alert':undefined}><Icon name={m.status==='stopped'?'stop':'alert'}/><span>{explain(m.error)}</span></div>}
+   {!live&&<footer>{switcher}<CopyButton text={m.content}/>
+    <Button kind="ghost" icon="retry" label={t('Regenerate')} disabled={actions.busy} onClick={()=>actions.retry(m,run)}/>
+    <Button kind="ghost" icon="branch" label={t('Continue in a new chat from here')} onClick={()=>actions.branch(m)}/>
+    {canSpeak()&&<Button kind="ghost" icon={speaking?'stop':'speaker'} label={speaking?t('Stop reading'):t('Read aloud')} onClick={()=>{if(speaking){speechSynthesis.cancel();setSpeaking(false)}else if(speak(m.content,()=>setSpeaking(false)))setSpeaking(true);else toast(t('No voice for this language is installed on this computer. Add one in Windows Settings › Time & language › Speech.'),'error')}}/>}
+    {run&&<><Button kind="ghost" icon="up" aria-pressed={run.feedback===1} label={t('Good answer')} onClick={()=>actions.rate(run,run.feedback===1?0:1)}/><Button kind="ghost" icon="down" aria-pressed={run.feedback===-1} label={t('Poor answer')} onClick={()=>actions.rate(run,run.feedback===-1?0:-1)}/></>}
+    <time>{clock(m.created_ms)}</time></footer>}
+  </div>
+ </article>;
+});
+
+export function Chat({id,project,openMenu}:{id:string|null;project?:string|null;openMenu:React.ReactNode}){
+ const {settings,projects,status,reload,go,toast,confirm}=useApp(),act=useAct();
+ const [chat,setChat]=useState<Conversation|null>(null),[error,setError]=useState(''),[models,setModels]=useState<Model[]|null>(null),[modelError,setModelError]=useState('');
+ const [mode,setMode]=useState<Mode>((settings.default_mode as Mode)||'auto'),[model,setModel]=useState(settings.default_model??''),[projectId,setProjectId]=useState<string>(project??'');
+ const [drop,setDrop]=useState(false),[away,setAway]=useState(false),[renaming,setRenaming]=useState<string|null>(null);
+ const composer=useRef<ComposerHandle>(null),scroller=useRef<HTMLDivElement>(null),stick=useRef(true),latest=useRef<Conversation|null>(null),spoken=useRef('');
+ latest.current=chat;
+
+ const fetching=useRef<{busy:boolean;again:boolean;last:number}>({busy:false,again:false,last:0});
+ const load=useCallback(async()=>{
+  if(!id)return;
+  const f=fetching.current;
+  if(f.busy){f.again=true;return}
+  f.busy=true;
+  try{do{
+   f.again=false;
+   const wait=120-(Date.now()-f.last);if(wait>0)await new Promise(r=>setTimeout(r,wait));
+   f.last=Date.now();
+   const next=await call<Conversation>('conversation',{id});
+   setChat(old=>mergeConversation(old,next));setError('');
+  }while(f.again)}
+  catch(e){setError(explain(errorCode(e)))}
+  finally{f.busy=false}
+ },[id]);
+ useEffect(()=>{
+  setChat(null);setError('');stick.current=true;setRenaming(null);
+  if(!id){setMode((settings.default_mode as Mode)||'auto');setModel(settings.default_model??'');setProjectId(project??'');return}
+  let live=true;let gapTimer=0;
+  void call<Conversation>('conversation',{id}).then(c=>{if(live){setChat(old=>mergeConversation(old,c));setMode(c.mode);setModel(c.model);setProjectId(c.project_id??'')}},e=>{if(live)setError(explain(errorCode(e)))});
+  const off=subscribe(e=>{
+   if(!('conversation_id' in e)||e.conversation_id!==id)return;
+   if(e.type==='changed'){void load();return}
+   setChat(old=>{
+    if(!old)return old;
+    const next=applyDelta(old,e);
+    if(next.gap&&!gapTimer)gapTimer=window.setTimeout(()=>{gapTimer=0;void load()},60);
+    return next.conversation;
+   });
+  });
+  return()=>{live=false;off();clearTimeout(gapTimer)};
+ },[id,project]);
+ const readModels=useCallback(()=>{void call<{models:Model[];ollama:string|null}>('health').then(h=>{setModels(h.models);setModelError(h.ollama?explain(h.ollama):h.models.length?'':explain('NO_LOCAL_MODELS'))},()=>{})},[]);
+ useEffect(readModels,[id]);
+
+ const run=chat?.runs.find(r=>isActive(r.status))??null;
+ useLayoutEffect(()=>{const el=scroller.current;if(el&&stick.current)el.scrollTop=el.scrollHeight},[chat]);
+ useEffect(()=>{
+  // Optional spoken replies: only for an answer that finished while open.
+  const last=chat?.messages[chat.messages.length-1];
+  if(!last||last.role!=='assistant')return;
+  if(last.status==='streaming'){spoken.current=last.id;return}
+  if(spoken.current===last.id){spoken.current='';if(settings.spoken==='1'&&last.status==='done'&&canSpeak())speak(last.content,()=>{})}
+ },[chat]);
+
+ const send=useCallback(async(text:string,attachments:string[],editOf:string|null=null)=>{
+  stick.current=true;
+  const sent=await act(()=>call<{conversation_id:string}>('send',{conversation_id:id,project_id:id?null:projectId||null,text,mode,model,attachments,edit_of:editOf}));
+  if(!sent)return false;
+  void reload();
+  if(sent.conversation_id!==id)go({view:'chat',id:sent.conversation_id});else void load();
+  return true;
+ },[id,projectId,mode,model,load]);
+ const instruct=async(text:string,redirect:boolean)=>{
+  const target=run;if(!target)return false;
+  return await act(async()=>{await call('instruct',{run_id:target.id,text,redirect});toast(redirect?t('Redirected'):t('Instruction added. It applies at the next step.'),'success');return true})??false;
+ };
+ const busy=!!run||!!status.blocked;
+ const actions=useRef<Actions>(null as unknown as Actions);
+ const stable=React.useMemo<Actions>(()=>({busy,
+  edit:(m,text)=>actions.current.edit(m,text),retry:(m,r)=>actions.current.retry(m,r),branch:m=>actions.current.branch(m),select:i=>actions.current.select(i),rate:(r,v)=>actions.current.rate(r,v)}),[busy]);
+ actions.current={busy,
+  edit:(m,text)=>send(text,[],m.id),
+  retry:m=>{stick.current=true;void act(async()=>{await call('retry',{message_id:m.id,mode,model});await load();void reload()})},
+  branch:m=>void act(async()=>{const r=await call<{conversation_id:string}>('fork_conversation',{id,message_id:m.id});await reload();go({view:'chat',id:r.conversation_id});toast(t('Created a separate chat from this point'),'success')}),
+  select:message=>void act(async()=>{await call('select_branch',{conversation_id:id,message_id:message});await load()}),
+  rate:(r,value)=>void act(async()=>{await call('feedback',{run_id:r.id,value});await load()}),
+ };
+ const update=(change:object)=>act(async()=>{await call('update_conversation',{id,...change});await Promise.all([load(),reload()])});
+ const connected=projects.find(p=>p.id===projectId);
+ const chooseProject=(p:string)=>{setProjectId(p);if(id)void update({project_id:p})};
+ const suggestions:[string,string,Mode][]=[[t('Explain a project'),t('Give me a clear overview of this project: what it does, how it is organised, and where to start.'),'ask'],[t('Plan a change'),t('Plan the next improvement for this project. List the steps, the files involved and how to check the result.'),'plan'],[t('Review my changes'),t('Review my uncommitted changes. Point out bugs, risks and missing tests.'),'review'],[t('Write something'),t('Help me write a short, clear message about '),'ask']];
+ const composerNode=<Composer ref={composer} draftKey={id??'new'} run={run} mode={mode} setMode={setMode} model={model} setModel={setModel} models={models} modelError={modelError} canAct={!!projectId} send={send} instruct={instruct}/>;
+ const projectMenu=<Menu label={t('Project')} text={<><Icon name="folder" size={15}/><bdi>{connected?.name??t('No project')}</bdi></>} items={[{label:t('No project'),checked:!projectId,disabled:!!run,run:()=>chooseProject('')},...projects.map(p=>({label:p.name,checked:p.id===projectId,disabled:!!run,run:()=>chooseProject(p.id)})),null,{label:t('Add a project'),icon:'plus' as const,run:()=>go({view:'projects',id:'new'})}]}/>;
+ return <div className={drop?'dz-chat is-drop':'dz-chat'}
+  onDragOver={e=>{if(e.dataTransfer.types.includes('Files')){e.preventDefault();setDrop(!run)}}} onDragLeave={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node))setDrop(false)}}
+  onDrop={e=>{e.preventDefault();setDrop(false);if(run)toast(t('Files can be attached to your next message'),'error');else composer.current?.add(e.dataTransfer.files)}}>
+  <header className="dz-chat-head">{openMenu}
+   {id&&chat?renaming!==null?<form onSubmit={e=>{e.preventDefault();void update({title:renaming}).then(()=>setRenaming(null))}}><input autoFocus className="dz-input" value={renaming} maxLength={200} aria-label={t('Chat title')} onChange={e=>setRenaming(e.target.value)} onBlur={()=>setRenaming(null)} onKeyDown={e=>{if(e.key==='Escape')setRenaming(null)}}/></form>:<h1 dir="auto" title={t('Double-click to rename')} onDoubleClick={()=>setRenaming(chat.title)}>{chat.title}</h1>:<span className="dz-grow"/>}
+   {projectMenu}
+   {id&&chat&&<Menu label={t('Chat options')} items={[
+    {label:t('Rename'),icon:'edit',run:()=>setRenaming(chat.title)},
+    {label:chat.pinned?t('Unpin'):t('Pin'),icon:'pin',run:()=>void update({pinned:!chat.pinned})},
+    {label:t('Save chat as Markdown'),icon:'download',run:()=>void act(async()=>{const a=await call<{id:string}>('export_conversation',{id});const r=await call<{path:string}>('export_artifact',{id:a.id});toast(t('Saved to {path}',{path:r.path}),'success')})},
+    {label:chat.archived?t('Restore from archive'):t('Archive'),icon:'archive',run:()=>void update({archived:!chat.archived})},null,
+    {label:t('Delete chat'),icon:'trash',danger:true,disabled:!!run,run:()=>void confirm({title:t('Delete this chat?'),body:t('Its messages, activity and attachments are removed from this computer. Saved files stay in Files.'),action:t('Delete chat'),danger:true}).then(ok=>{if(ok)void act(async()=>{await call('delete_conversation',{id});await reload();go({view:'chat',id:null})})})},
+   ]}/>}
+  </header>
+  {!id?<div className="dz-welcome"><Mark size={44}/><h1>{t('What should we work on?')}</h1>{composerNode}<div className="dz-suggestions">{suggestions.map(([name,text,m])=><button type="button" key={name} onClick={()=>{setMode(m);composer.current?.fill(text)}}>{name}</button>)}</div><p className="dz-muted">{t('Runs on this computer with your own AI models. Check important answers.')}</p></div>
+  :<><div className="dz-scroll" ref={scroller} onScroll={e=>{const el=e.currentTarget;stick.current=el.scrollHeight-el.scrollTop-el.clientHeight<60;setAway(!stick.current)}}>
+   <div className="dz-thread" role="log" aria-label={t('Conversation')}>
+    {error?<Failed text={error} retry={()=>void load()}/>:!chat?<p className="dz-muted" role="status">{t('Loading…')}</p>:chat.messages.map(m=><Turn key={m.id} m={m} run={m.role==='assistant'?runFor(chat,m):undefined} actions={stable}/>)}
+   </div></div>
+   <div className="dz-dock">{away&&<Button className="dz-jump" icon="chevron" label={t('Jump to the latest message')} onClick={()=>{stick.current=true;scroller.current?.scrollTo({top:scroller.current.scrollHeight,behavior:'smooth'})}}/>}{composerNode}</div></>}
+  {drop&&<div className="dz-drop" aria-hidden="true"><Icon name="clip" size={30}/>{t('Drop files to attach them')}</div>}
+ </div>;
+}

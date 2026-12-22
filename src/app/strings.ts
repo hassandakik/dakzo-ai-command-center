@@ -1,0 +1,502 @@
+/** English text | Arabic | French. tests/frontend/app-strings.test.ts checks completeness. */
+export const STRINGS:[string,string,string][]=`
+AI and models|الذكاء الاصطناعي والنماذج|IA et modèles
+AI execution|تنفيذ الذكاء الاصطناعي|Exécution de l’IA
+AI model|نموذج الذكاء الاصطناعي|Modèle d’IA
+AI usage|استخدام الذكاء الاصطناعي|Utilisation de l’IA
+AI work is blocked in this window, but the controller did not confirm the stop. Use Emergency stop again.|عمل الذكاء الاصطناعي محظور في هذه النافذة، لكن وحدة التحكم لم تؤكد الإيقاف. استخدم الإيقاف الطارئ مرة أخرى.|Le travail de l’IA est bloqué dans cette fenêtre, mais le contrôleur n’a pas confirmé l’arrêt. Utilisez à nouveau l’arrêt d’urgence.
+AI work is blocked.|عمل الذكاء الاصطناعي محظور.|Le travail de l’IA est bloqué.
+Accent colour|لون التمييز|Couleur d’accent
+Account|الحساب|Compte
+Active tasks|المهام النشطة|Tâches actives
+Activity|النشاط|Activité
+Add a folder to start. Nothing in it is changed.|أضف مجلدًا للبدء. لن يتغير أي شيء فيه.|Ajoutez un dossier pour commencer. Rien n’y est modifié.
+Add a project|إضافة مشروع|Ajouter un projet
+Add a project whose Git remote is on GitHub. DAKZO uses the sign-in already saved in Git and never asks for your password.|أضف مشروعًا مستودعه البعيد على GitHub. يستخدم DAKZO تسجيل الدخول المحفوظ في Git ولا يطلب كلمة مرورك أبدًا.|Ajoutez un projet dont le dépôt distant est sur GitHub. DAKZO utilise la connexion déjà enregistrée dans Git et ne demande jamais votre mot de passe.
+Add an instruction while DAKZO works…|أضف تعليمات أثناء عمل DAKZO…|Ajoutez une instruction pendant que DAKZO travaille…
+Add instruction|إضافة تعليمات|Ajouter une instruction
+Add memory|إضافة إلى الذاكرة|Ajouter à la mémoire
+Add preferences or facts you do not want to repeat.|أضف تفضيلات أو معلومات لا تريد تكرارها.|Ajoutez des préférences ou des faits que vous ne voulez pas répéter.
+Added while working|أضيفت أثناء العمل|Ajouté pendant le travail
+Advanced|متقدم|Avancé
+All cards are hidden|جميع البطاقات مخفية|Toutes les cartes sont masquées
+All chats|كل المحادثات|Toutes les discussions
+All projects|كل المشاريع|Tous les projets
+Allow all file edits in this task|السماح بجميع تعديلات الملفات في هذه المهمة|Autoriser toutes les modifications de fichiers dans cette tâche
+Allowed|مسموح|Autorisée
+Answers questions; changes nothing|يجيب عن الأسئلة ولا يغير شيئًا|Répond aux questions ; ne modifie rien
+Appearance|المظهر|Apparence
+Approval needed|الموافقة مطلوبة|Approbation requise
+Approve|موافقة|Approuver
+Archive|أرشفة|Archiver
+Ask DAKZO to save a document, table or code file.|اطلب من DAKZO حفظ مستند أو جدول أو ملف برمجي.|Demandez à DAKZO d’enregistrer un document, un tableau ou un fichier de code.
+Attach files|إرفاق ملفات|Joindre des fichiers
+Attaching…|جارٍ الإرفاق…|Ajout en cours…
+Automatic model|نموذج تلقائي|Modèle automatique
+Automatic picks an installed model for each request.|يختار الوضع التلقائي نموذجًا مثبتًا لكل طلب.|Le mode automatique choisit un modèle installé pour chaque demande.
+Back|رجوع|Retour
+Behaviour|السلوك|Comportement
+Branch|الفرع|Branche
+Cancel|إلغاء|Annuler
+Cancel all|إلغاء الكل|Tout annuler
+Cancel all running tasks?|إلغاء جميع المهام الجارية؟|Annuler toutes les tâches en cours ?
+Cancel stops one task. Emergency stop blocks all AI work and stays on, even after a restart.|يوقف الإلغاء مهمة واحدة. أما الإيقاف الطارئ فيحظر كل عمل الذكاء الاصطناعي ويبقى مفعّلًا حتى بعد إعادة التشغيل.|Annuler arrête une tâche. L’arrêt d’urgence bloque tout le travail de l’IA et reste actif, même après un redémarrage.
+Cancellation requested for {n} task(s)|طُلب إلغاء {n} من المهام|Annulation demandée pour {n} tâche(s)
+Cancelling…|جارٍ الإلغاء…|Annulation…
+Change undone|تم التراجع عن التغيير|Modification annulée
+Changed files|الملفات المتغيرة|Fichiers modifiés
+Chat options|خيارات المحادثة|Options de la discussion
+Chat title|عنوان المحادثة|Titre de la discussion
+Chats|المحادثات|Discussions
+Check again|تحقق مرة أخرى|Vérifier à nouveau
+Checking…|جارٍ التحقق…|Vérification…
+Checks and environment|الفحوصات والبيئة|Vérifications et environnement
+Checks work; changes nothing|يفحص العمل ولا يغير شيئًا|Vérifie le travail ; ne modifie rien
+Choose a folder on this computer. DAKZO reads it only when you chat about it, and never changes a file without your approval.|اختر مجلدًا على هذا الحاسوب. يقرأه DAKZO فقط عندما تتحدث عنه، ولا يغير أي ملف دون موافقتك.|Choisissez un dossier sur cet ordinateur. DAKZO ne le lit que lorsque vous en parlez et ne modifie aucun fichier sans votre approbation.
+Chooses the mode from your request|يختار الوضع حسب طلبك|Choisit le mode selon votre demande
+Close|إغلاق|Fermer
+Connect a folder so DAKZO can read, search, review and change its files with you.|اربط مجلدًا ليتمكن DAKZO من قراءة ملفاته والبحث فيها ومراجعتها وتغييرها معك.|Connectez un dossier pour que DAKZO puisse lire, rechercher, réviser et modifier ses fichiers avec vous.
+Connect a project|ربط مشروع|Connecter un projet
+Connect a project to this chat so DAKZO can change files.|اربط مشروعًا بهذه المحادثة ليتمكن DAKZO من تغيير الملفات.|Connectez un projet à cette discussion pour que DAKZO puisse modifier des fichiers.
+Connect your AI|ربط الذكاء الاصطناعي|Connecter votre IA
+Connected|متصل|Connecté
+Connected applications|التطبيقات المتصلة|Applications connectées
+Context size (tokens)|حجم السياق (رموز)|Taille du contexte (jetons)
+Continue in a new chat from here|المتابعة من هنا في محادثة جديدة|Continuer d’ici dans une nouvelle discussion
+Conversation|المحادثة|Conversation
+Copied|تم النسخ|Copié
+Copy|نسخ|Copier
+Copy code|نسخ الكود|Copier le code
+Copy failed|فشل النسخ|Échec de la copie
+Created a separate chat from this point|تم إنشاء محادثة منفصلة من هذه النقطة|Discussion distincte créée à partir de ce point
+Customise|تخصيص|Personnaliser
+DAKZO accepts no connections from other devices. Remote access needs a separate security approval first.|لا يقبل DAKZO أي اتصال من أجهزة أخرى. يحتاج الوصول عن بُعد إلى موافقة أمنية منفصلة أولًا.|DAKZO n’accepte aucune connexion d’autres appareils. L’accès à distance nécessite d’abord une approbation de sécurité distincte.
+DAKZO could not open its saved data|تعذر على DAKZO فتح بياناته المحفوظة|DAKZO n’a pas pu ouvrir ses données enregistrées
+DAKZO does not use cloud AI. A ChatGPT or Claude subscription does not include API access, API use costs money, and the project’s spending and account approvals are still pending. No key can be entered yet.|لا يستخدم DAKZO الذكاء الاصطناعي السحابي. لا يشمل اشتراك ChatGPT أو Claude الوصول إلى API، واستخدام API مكلف، وما زالت موافقات الإنفاق والحسابات معلقة. لا يمكن إدخال أي مفتاح بعد.|DAKZO n’utilise pas d’IA dans le cloud. Un abonnement ChatGPT ou Claude n’inclut pas l’accès à l’API, l’API est payante, et les approbations de dépenses et de comptes sont encore en attente. Aucune clé ne peut être saisie pour l’instant.
+DAKZO has no online account. Chats, files, memory and settings stay on this computer.|لا يوجد حساب عبر الإنترنت في DAKZO. تبقى المحادثات والملفات والذاكرة والإعدادات على هذا الحاسوب.|DAKZO n’a pas de compte en ligne. Les discussions, fichiers, la mémoire et les réglages restent sur cet ordinateur.
+DAKZO picks one for each request.|يختار DAKZO واحدًا لكل طلب.|DAKZO en choisit un pour chaque demande.
+Dark|داكن|Sombre
+Dashboard|لوحة المعلومات|Tableau de bord
+Date and time|التاريخ والوقت|Date et heure
+Day|اليوم|Jour
+Default mode|الوضع الافتراضي|Mode par défaut
+Default model|النموذج الافتراضي|Modèle par défaut
+Delete|حذف|Supprimer
+Delete chat|حذف المحادثة|Supprimer la discussion
+Delete this chat?|حذف هذه المحادثة؟|Supprimer cette discussion ?
+Delete this file?|حذف هذا الملف؟|Supprimer ce fichier ?
+Delete this schedule?|حذف هذا الجدول؟|Supprimer cette planification ?
+Detached|غير مرتبط بفرع|Détachée
+Dismiss|تجاهل|Ignorer
+Do not store passwords or keys.|لا تحفظ كلمات مرور أو مفاتيح.|N’enregistrez ni mots de passe ni clés.
+Documents and code that DAKZO created for you. Each save keeps the earlier versions.|مستندات وأكواد أنشأها DAKZO لك. يحتفظ كل حفظ بالإصدارات السابقة.|Documents et code créés par DAKZO pour vous. Chaque enregistrement conserve les versions précédentes.
+Done|تم|Terminé
+Double-click to rename|انقر مرتين لإعادة التسمية|Double-cliquez pour renommer
+Drop files to attach them|أفلت الملفات لإرفاقها|Déposez les fichiers pour les joindre
+Edit|تعديل|Modifier
+Edit memory|تعديل الذاكرة|Modifier la mémoire
+Edit message|تعديل الرسالة|Modifier le message
+Edit schedule|تعديل الجدول|Modifier la planification
+Emergency stop|إيقاف طارئ|Arrêt d’urgence
+Emergency stop is not confirmed|لم يتم تأكيد الإيقاف الطارئ|L’arrêt d’urgence n’est pas confirmé
+Emergency stop is on|الإيقاف الطارئ مفعّل|L’arrêt d’urgence est actif
+Enabled|مفعّل|Activé
+Engine room|غرفة المحرك|Salle des machines
+Error|خطأ|Erreur
+Every day at {time}|كل يوم في {time}|Tous les jours à {time}
+Every file edit, commit and push waits for your approval and shows the exact change.|ينتظر كل تعديل ملف أو إيداع أو دفع موافقتك ويعرض التغيير بدقة.|Chaque modification, commit et push attend votre approbation et montre le changement exact.
+Every {day} at {time}|كل {day} في {time}|Chaque {day} à {time}
+Every {n} minutes|كل {n} دقيقة|Toutes les {n} minutes
+Example: review uncommitted changes every weekday evening.|مثال: مراجعة التغييرات غير المودعة كل مساء.|Exemple : réviser les modifications non validées chaque soir.
+Execution is blocked. You can still read your history.|التنفيذ محظور. ما زال بإمكانك قراءة السجل.|L’exécution est bloquée. Vous pouvez toujours lire votre historique.
+Explain a project|شرح مشروع|Expliquer un projet
+Files|الملفات|Fichiers
+Files & artifacts|الملفات والمخرجات|Fichiers et créations
+Files can be attached to your next message|يمكن إرفاق الملفات برسالتك التالية|Les fichiers peuvent être joints à votre prochain message
+Files created|الملفات المنشأة|Fichiers créés
+Filter files|تصفية الملفات|Filtrer les fichiers
+Finished|انتهى|Fin
+Folder path|مسار المجلد|Chemin du dossier
+Forget|نسيان|Oublier
+Forget this?|نسيان هذا؟|Oublier ceci ?
+Free and private: models run on this computer at 127.0.0.1:11434.|مجاني وخاص: تعمل النماذج على هذا الحاسوب عبر 127.0.0.1:11434.|Gratuit et privé : les modèles s’exécutent sur cet ordinateur à l’adresse 127.0.0.1:11434.
+Git repository found|تم العثور على مستودع Git|Dépôt Git trouvé
+Give me a clear overview of this project: what it does, how it is organised, and where to start.|أعطني نظرة واضحة على هذا المشروع: ماذا يفعل، وكيف هو منظم، ومن أين أبدأ.|Donne-moi un aperçu clair de ce projet : ce qu’il fait, comment il est organisé et par où commencer.
+Good answer|إجابة جيدة|Bonne réponse
+Help me write a short, clear message about |ساعدني في كتابة رسالة قصيرة وواضحة عن |Aide-moi à écrire un message court et clair sur 
+Hide sidebar|إخفاء الشريط الجانبي|Masquer la barre latérale
+History|السجل|Historique
+In the Ollama app, choose a model that fits your computer and download it.|في تطبيق Ollama، اختر نموذجًا يناسب حاسوبك ونزّله.|Dans l’application Ollama, choisissez un modèle adapté à votre ordinateur et téléchargez-le.
+Input|المدخلات|Entrée
+Install Git for Windows to use history, commits and branches.|ثبّت Git for Windows لاستخدام السجل والإيداعات والفروع.|Installez Git pour Windows afin d’utiliser l’historique, les commits et les branches.
+Install Ollama from ollama.com and start it.|ثبّت Ollama من ollama.com وشغّله.|Installez Ollama depuis ollama.com et démarrez-le.
+Instruction added. It applies at the next step.|أضيفت التعليمات. ستطبق في الخطوة التالية.|Instruction ajoutée. Elle s’applique à la prochaine étape.
+Instructions for every chat|تعليمات لكل محادثة|Instructions pour toutes les discussions
+Instructions for this project|تعليمات لهذا المشروع|Instructions pour ce projet
+Isolated test sandbox|بيئة اختبار معزولة|Bac à sable de test isolé
+It is not known whether the stop was saved. Do not close DAKZO.|من غير المعروف ما إذا كان الإيقاف قد حُفظ. لا تغلق DAKZO.|On ne sait pas si l’arrêt a été enregistré. Ne fermez pas DAKZO.
+Its messages, activity and attachments are removed from this computer. Saved files stay in Files.|تُحذف رسائلها ونشاطها ومرفقاتها من هذا الحاسوب. تبقى الملفات المحفوظة في الملفات.|Ses messages, son activité et ses pièces jointes sont supprimés de cet ordinateur. Les fichiers enregistrés restent dans Fichiers.
+Jump to the latest message|الانتقال إلى أحدث رسالة|Aller au dernier message
+Keep running in the tray when the window closes|الاستمرار في علبة النظام عند إغلاق النافذة|Continuer dans la zone de notification à la fermeture de la fenêtre
+Keyboard shortcuts|اختصارات لوحة المفاتيح|Raccourcis clavier
+Language|اللغة|Langue
+Languages|اللغات|Langages
+Larger values remember more of a chat but need more memory and are slower.|القيم الأكبر تتذكر المزيد من المحادثة لكنها تحتاج ذاكرة أكبر وأبطأ.|Des valeurs plus grandes retiennent davantage la discussion, mais demandent plus de mémoire et sont plus lentes.
+Last: {time}|الأخير: {time}|Dernière : {time}
+Latest commit|آخر إيداع|Dernier commit
+Light|فاتح|Clair
+Loading…|جارٍ التحميل…|Chargement…
+Local AI (Ollama)|ذكاء اصطناعي محلي (Ollama)|IA locale (Ollama)
+Main navigation|التنقل الرئيسي|Navigation principale
+Makes changes after your approval|ينفذ التغييرات بعد موافقتك|Effectue des modifications après votre approbation
+Manage AI models|إدارة نماذج الذكاء الاصطناعي|Gérer les modèles d’IA
+Memory|الذاكرة|Mémoire
+Message|الرسالة|Message
+Message DAKZO|راسل DAKZO|Écrire à DAKZO
+Minutes between runs|الدقائق بين مرات التشغيل|Minutes entre les exécutions
+Mode|الوضع|Mode
+More tasks share the same processor and memory.|تتشارك المهام الإضافية المعالج والذاكرة نفسيهما.|Plusieurs tâches partagent le même processeur et la même mémoire.
+Move {name} down|نقل {name} إلى الأسفل|Descendre {name}
+Move {name} up|نقل {name} إلى الأعلى|Monter {name}
+Name|الاسم|Nom
+New chat|محادثة جديدة|Nouvelle discussion
+New chat in this project|محادثة جديدة في هذا المشروع|Nouvelle discussion dans ce projet
+New schedule|جدول جديد|Nouvelle planification
+Next|التالي|Suivant
+Next scheduled|المجدول التالي|Prochaines planifications
+Next version|الإصدار التالي|Version suivante
+Next: {time}|التالي: {time}|Prochaine : {time}
+No approvals are waiting|لا توجد موافقات معلقة|Aucune approbation en attente
+No chats in this project yet|لا توجد محادثات في هذا المشروع بعد|Aucune discussion dans ce projet pour l’instant
+No chats match your search|لا توجد محادثات تطابق بحثك|Aucune discussion ne correspond à votre recherche
+No chats yet|لا توجد محادثات بعد|Aucune discussion pour l’instant
+No cost: runs on this computer|بلا تكلفة: يعمل على هذا الحاسوب|Gratuit : s’exécute sur cet ordinateur
+No files yet|لا توجد ملفات بعد|Aucun fichier pour l’instant
+No models|لا توجد نماذج|Aucun modèle
+No notifications|لا توجد إشعارات|Aucune notification
+No project|بلا مشروع|Aucun projet
+No projects yet|لا توجد مشاريع بعد|Aucun projet pour l’instant
+No remote|لا يوجد مستودع بعيد|Aucun dépôt distant
+No scheduled tasks|لا توجد مهام مجدولة|Aucune tâche planifiée
+No subfolders here|لا توجد مجلدات فرعية هنا|Aucun sous-dossier ici
+No usage recorded yet|لم يُسجل أي استخدام بعد|Aucune utilisation enregistrée
+No voice for this language is installed on this computer. Add one in Windows Settings › Time & language › Speech.|لا يوجد صوت مثبت لهذه اللغة على هذا الحاسوب. أضف صوتًا من إعدادات Windows › الوقت واللغة › الكلام.|Aucune voix pour cette langue n’est installée sur cet ordinateur. Ajoutez-en une dans Paramètres Windows › Heure et langue › Voix.
+None detected|لم يُكتشف شيء|Aucun détecté
+Not available|غير متاح|Non disponible
+Not connected|غير متصل|Non connecté
+Not done|لم يتم|Non terminé
+Not found|غير موجود|Introuvable
+Not reachable|تعذر الوصول|Injoignable
+Not started|لم يبدأ|Non démarrée
+Nothing found|لم يُعثر على شيء|Aucun résultat
+Nothing is running|لا يوجد شيء قيد التشغيل|Rien n’est en cours
+Nothing remembered yet|لا يوجد شيء في الذاكرة بعد|Rien en mémoire pour l’instant
+Nothing was deleted. Close other DAKZO windows, then try again.|لم يُحذف أي شيء. أغلق نوافذ DAKZO الأخرى ثم حاول مرة أخرى.|Rien n’a été supprimé. Fermez les autres fenêtres DAKZO, puis réessayez.
+Notifications|الإشعارات|Notifications
+Off|متوقف|Désactivée
+Only approved memories are used in chats. They stay on this computer.|تُستخدم الذكريات الموافق عليها فقط في المحادثات، وتبقى على هذا الحاسوب.|Seuls les souvenirs approuvés sont utilisés dans les discussions. Ils restent sur cet ordinateur.
+Only running work can be paused|يمكن إيقاف العمل الجاري فقط مؤقتًا|Seul un travail en cours peut être mis en pause
+Only the first files are listed. Use the filter or ask DAKZO to search.|تُعرض الملفات الأولى فقط. استخدم التصفية أو اطلب من DAKZO البحث.|Seuls les premiers fichiers sont affichés. Utilisez le filtre ou demandez à DAKZO de chercher.
+Open|فتح|Ouvrir
+Open DAKZO on|افتح DAKZO على|Ouvrir DAKZO sur
+Open Engine room|فتح غرفة المحرك|Ouvrir la salle des machines
+Open link|فتح الرابط|Ouvrir le lien
+Open results|فتح النتائج|Ouvrir les résultats
+Open the chat|فتح المحادثة|Ouvrir la discussion
+Open this link in your browser?|هل تريد فتح هذا الرابط في المتصفح؟|Ouvrir ce lien dans votre navigateur ?
+Options|الخيارات|Options
+Parent folder|المجلد الأصل|Dossier parent
+Pause|إيقاف مؤقت|Pause
+Pauses after the current step|يتوقف مؤقتًا بعد الخطوة الحالية|Met en pause après l’étape en cours
+Pin|تثبيت|Épingler
+Pinned|المثبتة|Épinglées
+Plan a change|التخطيط لتغيير|Planifier un changement
+Plan the next improvement for this project. List the steps, the files involved and how to check the result.|خطط للتحسين التالي لهذا المشروع. اذكر الخطوات والملفات المعنية وكيفية التحقق من النتيجة.|Planifie la prochaine amélioration de ce projet. Liste les étapes, les fichiers concernés et comment vérifier le résultat.
+Poor answer|إجابة ضعيفة|Mauvaise réponse
+Press Windows key + H to dictate here. Windows handles speech; DAKZO does not record audio.|اضغط مفتاح Windows + H للإملاء هنا. يتولى Windows الكلام؛ ولا يسجل DAKZO الصوت.|Appuyez sur la touche Windows + H pour dicter ici. Windows gère la voix ; DAKZO n’enregistre pas le son.
+Previous version|الإصدار السابق|Version précédente
+Project|المشروع|Projet
+Project name (optional)|اسم المشروع (اختياري)|Nom du projet (facultatif)
+Project settings|إعدادات المشروع|Réglages du projet
+Projects|المشاريع|Projets
+Pushes use the sign-in already saved in Git on this computer, and each push needs your approval.|يستخدم الدفع تسجيل الدخول المحفوظ في Git على هذا الحاسوب، ويحتاج كل دفع إلى موافقتك.|Les pushs utilisent la connexion déjà enregistrée dans Git sur cet ordinateur, et chacun nécessite votre approbation.
+Read aloud|قراءة بصوت عالٍ|Lire à voix haute
+Read answers aloud when they finish|قراءة الإجابات بصوت عالٍ عند انتهائها|Lire les réponses à voix haute une fois terminées
+Ready|جاهز|Prêt
+Reason or guidance (optional)|السبب أو التوجيه (اختياري)|Raison ou conseil (facultatif)
+Recent|الأخيرة|Récentes
+Recent chats|المحادثات الأخيرة|Discussions récentes
+Redirect now|إعادة التوجيه الآن|Rediriger maintenant
+Redirected|تمت إعادة التوجيه|Redirigé
+Regenerate|إعادة الإنشاء|Régénérer
+Reject|رفض|Refuser
+Remember|تذكّر|Mémoriser
+Remote|المستودع البعيد|Dépôt distant
+Remote found|تم العثور على مستودع بعيد|Dépôt distant trouvé
+Remove project|إزالة المشروع|Retirer le projet
+Remove this project from DAKZO?|إزالة هذا المشروع من DAKZO؟|Retirer ce projet de DAKZO ?
+Remove {name}|إزالة {name}|Retirer {name}
+Rename|إعادة تسمية|Renommer
+Repeat|التكرار|Répétition
+Restore from archive|استعادة من الأرشيف|Restaurer depuis les archives
+Result|النتيجة|Résultat
+Resume|استئناف|Reprendre
+Return here and select Check again.|عد إلى هنا واختر تحقق مرة أخرى.|Revenez ici et sélectionnez Vérifier à nouveau.
+Review my changes|مراجعة تغييراتي|Réviser mes modifications
+Review my uncommitted changes. Point out bugs, risks and missing tests.|راجع تغييراتي غير المودعة. أشر إلى الأخطاء والمخاطر والاختبارات الناقصة.|Révise mes modifications non validées. Signale les bugs, les risques et les tests manquants.
+Review the exact change|مراجعة التغيير بدقة|Examiner le changement exact
+Run late if DAKZO was closed|التشغيل متأخرًا إذا كان DAKZO مغلقًا|Exécuter en retard si DAKZO était fermé
+Runs on this computer with your own AI models. Check important answers.|يعمل على هذا الحاسوب بنماذجك الخاصة. تحقق من الإجابات المهمة.|S’exécute sur cet ordinateur avec vos propres modèles d’IA. Vérifiez les réponses importantes.
+Runs your project’s tests in a container without network access.|يشغّل اختبارات مشروعك في حاوية دون اتصال بالشبكة.|Exécute les tests de votre projet dans un conteneur sans accès réseau.
+Same as Windows|مثل Windows|Comme Windows
+Save|حفظ|Enregistrer
+Save chat as Markdown|حفظ المحادثة بصيغة Markdown|Enregistrer la discussion en Markdown
+Save to Downloads|حفظ في التنزيلات|Enregistrer dans Téléchargements
+Saved|تم الحفظ|Enregistré
+Saved to {path}|حُفظ في {path}|Enregistré dans {path}
+Scheduled tasks|المهام المجدولة|Tâches planifiées
+Scheduled tasks run while DAKZO is open or in the tray. They can read and report, but never change files.|تعمل المهام المجدولة أثناء فتح DAKZO أو وجوده في علبة النظام. يمكنها القراءة وإعداد التقارير، لكنها لا تغير الملفات أبدًا.|Les tâches planifiées s’exécutent lorsque DAKZO est ouvert ou dans la zone de notification. Elles peuvent lire et rendre compte, mais ne modifient jamais de fichiers.
+Search|بحث|Rechercher
+Search and commands|البحث والأوامر|Recherche et commandes
+Search chats|البحث في المحادثات|Rechercher dans les discussions
+Search chats or type a command|ابحث في المحادثات أو اكتب أمرًا|Recherchez une discussion ou tapez une commande
+Search titles and message text. Archived chats appear in search results.|ابحث في العناوين ونص الرسائل. تظهر المحادثات المؤرشفة في نتائج البحث.|Recherchez dans les titres et les messages. Les discussions archivées apparaissent dans les résultats.
+Select Customise to show some.|اختر تخصيص لإظهار بعضها.|Sélectionnez Personnaliser pour en afficher.
+Send|إرسال|Envoyer
+Sent with every chat in this project.|تُرسل مع كل محادثة في هذا المشروع.|Envoyées avec chaque discussion de ce projet.
+Settings|الإعدادات|Réglages
+Show Engine room in the sidebar|إظهار غرفة المحرك في الشريط الجانبي|Afficher la salle des machines dans la barre latérale
+Show pop-up messages for finished tasks and approvals|إظهار رسائل منبثقة للمهام المنتهية والموافقات|Afficher des messages pour les tâches terminées et les approbations
+Show sidebar|إظهار الشريط الجانبي|Afficher la barre latérale
+Show the introduction again|عرض المقدمة مرة أخرى|Revoir l’introduction
+Skip to content|التخطي إلى المحتوى|Aller au contenu
+Start chatting|ابدأ المحادثة|Commencer à discuter
+Started|بدأ|Début
+Stop reading|إيقاف القراءة|Arrêter la lecture
+Stopping…|جارٍ الإيقاف…|Arrêt…
+Stops all AI work now and keeps it blocked, even after a restart. To stop one task, use Cancel in its chat.|يوقف كل عمل الذكاء الاصطناعي الآن ويبقيه محظورًا حتى بعد إعادة التشغيل. لإيقاف مهمة واحدة، استخدم إلغاء في محادثتها.|Arrête tout le travail de l’IA maintenant et le garde bloqué, même après un redémarrage. Pour arrêter une seule tâche, utilisez Annuler dans sa discussion.
+Stops the current answer and continues with this instruction (Ctrl+Enter)|يوقف الإجابة الحالية ويتابع بهذه التعليمات (Ctrl+Enter)|Arrête la réponse en cours et continue avec cette instruction (Ctrl+Entrée)
+Suggested by DAKZO|اقترحها DAKZO|Suggérés par DAKZO
+System|النظام|Système
+THE STOP WAS NOT SAVED. Do not close DAKZO.|لم يُحفظ الإيقاف. لا تغلق DAKZO.|L’ARRÊT N’A PAS ÉTÉ ENREGISTRÉ. Ne fermez pas DAKZO.
+Tasks and schedules continue. Quit from the tray icon.|تستمر المهام والجداول. قم بالإنهاء من أيقونة علبة النظام.|Les tâches et planifications continuent. Quittez depuis l’icône de la zone de notification.
+Tasks that can run at the same time|المهام التي يمكن تشغيلها في الوقت نفسه|Tâches pouvant s’exécuter en même temps
+Tasks you start in a chat appear here.|تظهر هنا المهام التي تبدأها في محادثة.|Les tâches lancées dans une discussion apparaissent ici.
+Text|نص|Texte
+The activity rail shows only operations that really happened.|يعرض مسار النشاط العمليات التي حدثت فعلًا فقط.|Le fil d’activité ne montre que les opérations réellement effectuées.
+The controller confirmed the stop. All AI work is blocked.|أكدت وحدة التحكم الإيقاف. كل عمل الذكاء الاصطناعي محظور.|Le contrôleur a confirmé l’arrêt. Tout le travail de l’IA est bloqué.
+The folder and its files are not touched. Chats are kept. You can add the folder again later.|لا يُمس المجلد وملفاته. تُحفظ المحادثات. يمكنك إضافة المجلد مرة أخرى لاحقًا.|Le dossier et ses fichiers ne sont pas touchés. Les discussions sont conservées. Vous pourrez rajouter le dossier plus tard.
+The original control panel: isolated development, supervisor, recovery and diagnostics.|لوحة التحكم الأصلية: التطوير المعزول والمشرف والاستعادة والتشخيص.|Le panneau de contrôle d’origine : développement isolé, superviseur, récupération et diagnostics.
+The stop is saved and stays on after a restart.|تم حفظ الإيقاف ويبقى مفعّلًا بعد إعادة التشغيل.|L’arrêt est enregistré et reste actif après un redémarrage.
+Their activity and partial answers are kept.|يُحتفظ بنشاطها وإجاباتها الجزئية.|Leur activité et leurs réponses partielles sont conservées.
+Theme|السمة|Thème
+This folder is not a Git repository|هذا المجلد ليس مستودع Git|Ce dossier n’est pas un dépôt Git
+This format cannot be previewed|لا يمكن معاينة هذا التنسيق|Ce format ne peut pas être prévisualisé
+This screen stopped working. Your data is safe.|توقفت هذه الشاشة عن العمل. بياناتك آمنة.|Cet écran a cessé de fonctionner. Vos données sont intactes.
+Time|الوقت|Heure
+Tool|الأداة|Outil
+Try again|حاول مرة أخرى|Réessayer
+Turning AI work back on needs the protected recovery process. DAKZO never does this by itself.|تحتاج إعادة تشغيل عمل الذكاء الاصطناعي إلى عملية الاستعادة المحمية. لا يفعل DAKZO ذلك بنفسه أبدًا.|Réactiver le travail de l’IA nécessite la procédure de récupération protégée. DAKZO ne le fait jamais de lui-même.
+Type|النوع|Type
+Uncommitted files|ملفات غير مودعة|Fichiers non validés
+Undo this change|التراجع عن هذا التغيير|Annuler cette modification
+Unpin|إلغاء التثبيت|Désépingler
+Use in|الاستخدام في|Utiliser dans
+Use this folder|استخدام هذا المجلد|Utiliser ce dossier
+Use your system dictation. DAKZO does not record audio.|استخدم الإملاء في نظامك. لا يسجل DAKZO الصوت.|Utilisez la dictée de votre système. DAKZO n’enregistre pas le son.
+Uses only voices installed on this computer.|يستخدم فقط الأصوات المثبتة على هذا الحاسوب.|Utilise uniquement les voix installées sur cet ordinateur.
+Version|الإصدار|Version
+Voice input|الإدخال الصوتي|Saisie vocale
+Wait for the current task or cancel it|انتظر المهمة الحالية أو ألغها|Attendez la tâche en cours ou annulez-la
+Waiting for you|بانتظارك|En attente de votre part
+Welcome to DAKZO|مرحبًا بك في DAKZO|Bienvenue dans DAKZO
+What DAKZO can reach right now. Each status is checked when you open this page.|ما يمكن لـ DAKZO الوصول إليه الآن. يتم التحقق من كل حالة عند فتح هذه الصفحة.|Ce que DAKZO peut atteindre maintenant. Chaque état est vérifié à l’ouverture de cette page.
+What should DAKZO do?|ماذا يجب أن يفعل DAKZO؟|Que doit faire DAKZO ?
+What should DAKZO remember?|ماذا يجب أن يتذكر DAKZO؟|Que doit retenir DAKZO ?
+What should we work on?|على ماذا سنعمل؟|Sur quoi travaillons-nous ?
+Work continues while you use other chats. Closing DAKZO completely interrupts it.|يستمر العمل أثناء استخدامك محادثات أخرى. إغلاق DAKZO بالكامل يقاطعه.|Le travail continue pendant que vous utilisez d’autres discussions. Fermer complètement DAKZO l’interrompt.
+Wrap|التفاف|Retour à la ligne
+Write something|كتابة شيء|Écrire quelque chose
+Writes a plan; changes nothing|يكتب خطة ولا يغير شيئًا|Rédige un plan ; ne modifie rien
+You|أنت|Vous
+You can attach up to 10 files to a message.|يمكنك إرفاق ما يصل إلى 10 ملفات بالرسالة.|Vous pouvez joindre jusqu’à 10 fichiers à un message.
+You can skip this and add one later.|يمكنك تخطي هذا وإضافة مشروع لاحقًا.|Vous pouvez passer cette étape et en ajouter un plus tard.
+You stay in control|أنت المتحكم دائمًا|Vous gardez le contrôle
+Your earlier version and its answer are kept.|يُحتفظ بنسختك السابقة وإجابتها.|Votre version précédente et sa réponse sont conservées.
+Your private AI workspace. Chat, plan, review and change projects on this computer.|مساحة عمل خاصة بالذكاء الاصطناعي. تحدث وخطط وراجع وغيّر المشاريع على هذا الحاسوب.|Votre espace de travail IA privé. Discutez, planifiez, révisez et modifiez des projets sur cet ordinateur.
+iPhone and remote access|iPhone والوصول عن بُعد|iPhone et accès à distance
+{a} in / {b} out tokens|{a} رموز داخلة / {b} خارجة|{a} jetons en entrée / {b} en sortie
+{name} is attached, but DAKZO cannot read this format yet. Text and image files can be read.|تم إرفاق {name}، لكن لا يمكن لـ DAKZO قراءة هذا التنسيق بعد. يمكن قراءة الملفات النصية والصور.|{name} est joint, mais DAKZO ne peut pas encore lire ce format. Les fichiers texte et les images peuvent être lus.
+{name} is larger than 10 MB.|{name} أكبر من 10 ميغابايت.|{name} dépasse 10 Mo.
+{n} failed|فشل {n}|{n} en échec
+Installed models: {n}|النماذج المثبتة: {n}|Modèles installés : {n}
+Connected projects: {n}|المشاريع المرتبطة: {n}|Projets connectés : {n}
+{n} step|خطوة {n}|{n} étape
+{n} steps|{n} خطوات|{n} étapes
+Today|اليوم|Aujourd’hui
+Yesterday|أمس|Hier
+Previous 7 days|آخر 7 أيام|7 derniers jours
+Previous 30 days|آخر 30 يومًا|30 derniers jours
+Older|أقدم|Plus ancien
+Search and commands|البحث والأوامر|Recherche et commandes
+Show or hide the sidebar|إظهار الشريط الجانبي أو إخفاؤه|Afficher ou masquer la barre latérale
+Send message or add instruction|إرسال رسالة أو إضافة تعليمات|Envoyer le message ou ajouter une instruction
+New line|سطر جديد|Nouvelle ligne
+Redirect the running task|إعادة توجيه المهمة الجارية|Rediriger la tâche en cours
+Close a window or menu|إغلاق نافذة أو قائمة|Fermer une fenêtre ou un menu
+File|الملف|Fichier
+Commit|الإيداع|Commit
+Commit message|رسالة الإيداع|Message de commit
+Goal|الهدف|Objectif
+Model|النموذج|Modèle
+Tasks|المهام|Tâches
+Completed|مكتملة|Terminées
+Failed|فاشلة|Échouées
+Input tokens|الرموز الداخلة|Jetons d’entrée
+Output tokens|الرموز الخارجة|Jetons de sortie
+Rating|التقييم|Évaluation
+`.split('\n').filter(l=>l).map(l=>l.split('|') as [string,string,string]);
+
+/** Stored status and option codes. */
+export const LABELS:Record<string,[string,string,string]>={
+ queued:['Queued','في الانتظار','En attente'],running:['Running','قيد التشغيل','En cours'],pausing:['Pausing after this step','سيتوقف مؤقتًا بعد هذه الخطوة','Pause après cette étape'],paused:['Paused','متوقف مؤقتًا','En pause'],waiting_approval:['Waiting for your approval','بانتظار موافقتك','En attente de votre approbation'],completed:['Completed','مكتمل','Terminé'],failed:['Failed','فشل','Échec'],cancelled:['Cancelled','ملغى','Annulé'],interrupted:['Interrupted','انقطع','Interrompu'],
+ done:['Done','تم','Terminé'],waiting:['Waiting for you','بانتظارك','En attente de vous'],pending:['Waiting','معلّق','En attente'],approved:['Approved','تمت الموافقة','Approuvé'],rejected:['Rejected','مرفوض','Refusé'],expired:['Expired','منتهي الصلاحية','Expiré'],undone:['Undone','تم التراجع','Annulé'],
+ auto:['Automatic','تلقائي','Automatique'],ask:['Ask','سؤال','Demander'],plan:['Plan','تخطيط','Planifier'],execute:['Execute','تنفيذ','Exécuter'],review:['Review','مراجعة','Réviser'],
+ once:['Once','مرة واحدة','Une fois'],interval:['At an interval','على فترات','À intervalle régulier'],daily:['Every day','يوميًا','Tous les jours'],weekly:['Every week','أسبوعيًا','Toutes les semaines'],
+ preference:['Preference','تفضيل','Préférence'],fact:['Fact','معلومة','Fait'],rule:['Rule','قاعدة','Règle'],lesson:['Lesson','درس','Leçon'],solution:['Solution','حل','Solution'],
+ jade:['Jade','يشم','Jade'],cobalt:['Cobalt','كوبالت','Cobalt'],ember:['Ember','جمر','Braise'],plum:['Plum','برقوق','Prune'],
+ IDLE:['Idle','خامل','Inactif'],READY:['Ready','جاهز','Prêt'],BLOCKED:['Blocked','محظور','Bloqué'],COMPLETED:['Completed','مكتمل','Terminé'],FAILED:['Failed','فشل','Échec'],CANCELLED:['Cancelled','ملغى','Annulé'],
+};
+
+/** Codes returned by the application. Each explains what happened and what to do. */
+export const ERRORS:Record<string,[string,string,string]>={
+ EMERGENCY_STOP_LATCHED:['Emergency stop is on. AI work stays blocked until the protected recovery process is completed.','الإيقاف الطارئ مفعّل. يبقى عمل الذكاء الاصطناعي محظورًا حتى تكتمل عملية الاستعادة المحمية.','L’arrêt d’urgence est actif. Le travail de l’IA reste bloqué jusqu’à la fin de la procédure de récupération protégée.'],
+ CONTROLLER_LOST:['The safety controller is not running, so AI work is blocked. Close DAKZO and open it again.','وحدة التحكم بالأمان لا تعمل، لذلك عمل الذكاء الاصطناعي محظور. أغلق DAKZO وافتحه مرة أخرى.','Le contrôleur de sécurité ne fonctionne pas, le travail de l’IA est donc bloqué. Fermez puis rouvrez DAKZO.'],
+ RECOVERY_BLOCKED:['The safety journal could not be verified, so AI work is blocked. Open Engine room for details.','تعذر التحقق من سجل الأمان، لذلك عمل الذكاء الاصطناعي محظور. افتح غرفة المحرك للتفاصيل.','Le journal de sécurité n’a pas pu être vérifié, le travail de l’IA est donc bloqué. Ouvrez la salle des machines pour plus de détails.'],
+ DEVELOPMENT_STATE_UNAVAILABLE:['The safety state could not be read, so AI work is blocked. Close DAKZO and open it again.','تعذرت قراءة حالة الأمان، لذلك عمل الذكاء الاصطناعي محظور. أغلق DAKZO وافتحه مرة أخرى.','L’état de sécurité n’a pas pu être lu, le travail de l’IA est donc bloqué. Fermez puis rouvrez DAKZO.'],
+ CONTAINER_RECOVERY_PENDING:['DAKZO is checking for test containers left by an earlier run.','يتحقق DAKZO من حاويات اختبار متبقية من تشغيل سابق.','DAKZO vérifie s’il reste des conteneurs de test d’une exécution précédente.'],
+ CONTAINER_RECOVERY_FAILED:['The test sandbox could not be checked. Install or start WSL 2 with Podman, then open DAKZO again. Chat and file edits still work.','تعذر التحقق من بيئة الاختبار. ثبّت أو شغّل WSL 2 مع Podman ثم افتح DAKZO مرة أخرى. ما زالت المحادثة وتعديلات الملفات تعمل.','Le bac à sable de test n’a pas pu être vérifié. Installez ou démarrez WSL 2 avec Podman, puis rouvrez DAKZO. Les discussions et modifications de fichiers fonctionnent toujours.'],
+ STATUS_UNAVAILABLE:['DAKZO cannot confirm its safety status.','لا يستطيع DAKZO تأكيد حالة الأمان.','DAKZO ne peut pas confirmer son état de sécurité.'],
+ CANCELLED:['Cancelled. The partial result is kept.','تم الإلغاء. احتُفظ بالنتيجة الجزئية.','Annulé. Le résultat partiel est conservé.'],
+ REDIRECTED:['Stopped to follow your new instruction.','توقف لاتباع تعليماتك الجديدة.','Arrêté pour suivre votre nouvelle instruction.'],
+ INTERRUPTED:['DAKZO closed before this finished. Use Regenerate to run it again.','أُغلق DAKZO قبل أن ينتهي هذا. استخدم إعادة الإنشاء لتشغيله مرة أخرى.','DAKZO s’est fermé avant la fin. Utilisez Régénérer pour relancer.'],
+ LOCAL_SERVER_UNAVAILABLE:['Ollama is not running on this computer. Start Ollama, then try again.','لا يعمل Ollama على هذا الحاسوب. شغّل Ollama ثم حاول مرة أخرى.','Ollama ne fonctionne pas sur cet ordinateur. Démarrez Ollama, puis réessayez.'],
+ NO_LOCAL_MODELS:['No AI model is installed. Download a model in the Ollama app, then try again.','لا يوجد نموذج مثبت. نزّل نموذجًا في تطبيق Ollama ثم حاول مرة أخرى.','Aucun modèle d’IA n’est installé. Téléchargez-en un dans l’application Ollama, puis réessayez.'],
+ NO_VISION_MODEL:['None of your installed models can read images. Install a vision model in Ollama or remove the image.','لا يستطيع أي من نماذجك المثبتة قراءة الصور. ثبّت نموذجًا للرؤية في Ollama أو أزل الصورة.','Aucun de vos modèles installés ne peut lire les images. Installez un modèle de vision dans Ollama ou retirez l’image.'],
+ MODEL_UNAVAILABLE:['The selected model is not installed. Choose another model.','النموذج المحدد غير مثبت. اختر نموذجًا آخر.','Le modèle sélectionné n’est pas installé. Choisissez-en un autre.'],
+ MODEL_OUT_OF_MEMORY:['This model needs more memory than is free. Choose a smaller model or close other apps.','يحتاج هذا النموذج إلى ذاكرة أكبر من المتاحة. اختر نموذجًا أصغر أو أغلق تطبيقات أخرى.','Ce modèle demande plus de mémoire que disponible. Choisissez un modèle plus petit ou fermez d’autres applications.'],
+ MODEL_TOOLS_UNSUPPORTED:['This model cannot use tools. Choose another model for project work.','لا يستطيع هذا النموذج استخدام الأدوات. اختر نموذجًا آخر للعمل على المشاريع.','Ce modèle ne peut pas utiliser d’outils. Choisissez-en un autre pour travailler sur un projet.'],
+ MODEL_CAPABILITY_REJECTED:['This model cannot chat. Choose a chat model.','لا يستطيع هذا النموذج المحادثة. اختر نموذج محادثة.','Ce modèle ne peut pas discuter. Choisissez un modèle de discussion.'],
+ CLOUD_MODEL_NOT_AUTHORIZED:['This model runs in the cloud, which is not allowed. Choose a model stored on this computer.','يعمل هذا النموذج في السحابة وهذا غير مسموح. اختر نموذجًا مخزنًا على هذا الحاسوب.','Ce modèle s’exécute dans le cloud, ce qui n’est pas autorisé. Choisissez un modèle stocké sur cet ordinateur.'],
+ MODEL_LIST_REJECTED:['Ollama returned a model list DAKZO could not read. Update Ollama, then try again.','أعاد Ollama قائمة نماذج تعذرت قراءتها. حدّث Ollama ثم حاول مرة أخرى.','Ollama a renvoyé une liste de modèles illisible. Mettez Ollama à jour, puis réessayez.'],
+ MODEL_METADATA_REJECTED:['Ollama did not describe this model fully. Update Ollama or choose another model.','لم يصف Ollama هذا النموذج بالكامل. حدّث Ollama أو اختر نموذجًا آخر.','Ollama n’a pas entièrement décrit ce modèle. Mettez Ollama à jour ou choisissez un autre modèle.'],
+ SERVER_REJECTED:['Ollama refused the request. Try again or choose another model.','رفض Ollama الطلب. حاول مرة أخرى أو اختر نموذجًا آخر.','Ollama a refusé la demande. Réessayez ou choisissez un autre modèle.'],
+ TIMEOUT:['The model took too long to answer. Try a smaller model or a shorter request.','استغرق النموذج وقتًا طويلًا للرد. جرّب نموذجًا أصغر أو طلبًا أقصر.','Le modèle a mis trop de temps à répondre. Essayez un modèle plus petit ou une demande plus courte.'],
+ TRANSPORT_ERROR:['The connection to Ollama was lost. Check that Ollama is running, then try again.','انقطع الاتصال بـ Ollama. تأكد من أنه يعمل ثم حاول مرة أخرى.','La connexion à Ollama a été perdue. Vérifiez qu’il fonctionne, puis réessayez.'],
+ HTTP_PROTOCOL_REJECTED:['The local AI server sent an unexpected reply. Update Ollama, then try again.','أرسل خادم الذكاء الاصطناعي المحلي ردًا غير متوقع. حدّث Ollama ثم حاول مرة أخرى.','Le serveur d’IA local a envoyé une réponse inattendue. Mettez Ollama à jour, puis réessayez.'],
+ INVALID_JSON:['The local AI server sent an unreadable reply. Try again.','أرسل خادم الذكاء الاصطناعي المحلي ردًا غير مقروء. حاول مرة أخرى.','Le serveur d’IA local a envoyé une réponse illisible. Réessayez.'],
+ RESPONSE_INCOMPLETE:['The answer stopped before it was complete. Use Regenerate to try again.','توقفت الإجابة قبل اكتمالها. استخدم إعادة الإنشاء للمحاولة مرة أخرى.','La réponse s’est arrêtée avant la fin. Utilisez Régénérer pour réessayer.'],
+ RESPONSE_LIMIT:['The answer was too large and was stopped.','كانت الإجابة كبيرة جدًا فتم إيقافها.','La réponse était trop volumineuse et a été arrêtée.'],
+ REQUEST_TOO_LARGE:['This request is too large. Attach fewer or smaller files.','هذا الطلب كبير جدًا. أرفق ملفات أقل أو أصغر.','Cette demande est trop volumineuse. Joignez moins de fichiers ou des fichiers plus petits.'],
+ EMPTY_RESPONSE:['The model returned an empty answer. Try again or choose another model.','أعاد النموذج إجابة فارغة. حاول مرة أخرى أو اختر نموذجًا آخر.','Le modèle a renvoyé une réponse vide. Réessayez ou choisissez un autre modèle.'],
+ STEP_LIMIT_REACHED:['This task used all of its steps. Send a follow-up message to continue.','استخدمت هذه المهمة كل خطواتها. أرسل رسالة متابعة للاستمرار.','Cette tâche a utilisé toutes ses étapes. Envoyez un message pour continuer.'],
+ REJECTED_BY_OWNER:['You rejected the change, so the task stopped.','رفضت التغيير، لذلك توقفت المهمة.','Vous avez refusé le changement, la tâche s’est donc arrêtée.'],
+ ISOLATED_RUN_FAILED:['The isolated run did not finish. The answer above has the reason.','لم يكتمل التشغيل المعزول. السبب موضح في الإجابة أعلاه.','L’exécution isolée ne s’est pas terminée. La réponse ci-dessus en donne la raison.'],
+ CONVERSATION_BUSY:['This chat is still working. Wait for it or cancel it first.','ما زالت هذه المحادثة تعمل. انتظرها أو ألغها أولًا.','Cette discussion travaille encore. Attendez ou annulez-la d’abord.'],
+ TASK_NOT_RUNNING:['This task has already finished.','انتهت هذه المهمة بالفعل.','Cette tâche est déjà terminée.'],
+ APPROVAL_NOT_PENDING:['This approval was already decided or has expired.','تم البت في هذه الموافقة أو انتهت صلاحيتها.','Cette approbation a déjà été traitée ou a expiré.'],
+ MESSAGE_EMPTY:['Write a message first.','اكتب رسالة أولًا.','Écrivez d’abord un message.'],
+ MESSAGE_TOO_LARGE:['This text is too long. Shorten it or attach it as a file.','هذا النص طويل جدًا. اختصره أو أرفقه كملف.','Ce texte est trop long. Raccourcissez-le ou joignez-le en fichier.'],
+ TITLE_REJECTED:['Enter a shorter name that is not empty.','أدخل اسمًا أقصر وغير فارغ.','Saisissez un nom plus court et non vide.'],
+ FILE_TOO_LARGE:['This file is too large.','هذا الملف كبير جدًا.','Ce fichier est trop volumineux.'],
+ FILE_NAME_REJECTED:['This file name is not allowed on Windows.','اسم الملف هذا غير مسموح في Windows.','Ce nom de fichier n’est pas autorisé sous Windows.'],
+ ATTACHMENT_EMPTY:['This file is empty.','هذا الملف فارغ.','Ce fichier est vide.'],ATTACHMENT_REJECTED:['This file could not be attached.','تعذر إرفاق هذا الملف.','Ce fichier n’a pas pu être joint.'],
+ ATTACHMENT_UNAVAILABLE:['This saved file is missing or was changed outside DAKZO.','هذا الملف المحفوظ مفقود أو تغير خارج DAKZO.','Ce fichier enregistré est manquant ou a été modifié en dehors de DAKZO.'],
+ ATTACHMENT_WRITE_FAILED:['The file could not be saved. Check free disk space.','تعذر حفظ الملف. تحقق من مساحة القرص المتاحة.','Le fichier n’a pas pu être enregistré. Vérifiez l’espace disque.'],
+ ARTIFACT_WRITE_FAILED:['The file could not be saved. Check free disk space.','تعذر حفظ الملف. تحقق من مساحة القرص المتاحة.','Le fichier n’a pas pu être enregistré. Vérifiez l’espace disque.'],
+ ARTIFACT_UNAVAILABLE:['This saved file is missing or was changed outside DAKZO.','هذا الملف المحفوظ مفقود أو تغير خارج DAKZO.','Ce fichier enregistré est manquant ou a été modifié en dehors de DAKZO.'],
+ DOWNLOADS_UNAVAILABLE:['Your Downloads folder could not be opened.','تعذر فتح مجلد التنزيلات.','Votre dossier Téléchargements n’a pas pu être ouvert.'],DOWNLOAD_FAILED:['The file could not be saved to Downloads.','تعذر حفظ الملف في التنزيلات.','Le fichier n’a pas pu être enregistré dans Téléchargements.'],
+ PROJECT_UNAVAILABLE:['This project folder cannot be opened. It may have moved or its drive is disconnected.','تعذر فتح مجلد المشروع. ربما نُقل أو فُصل القرص.','Ce dossier de projet ne peut pas être ouvert. Il a peut-être été déplacé ou son disque est déconnecté.'],
+ PROJECT_PATH_REJECTED:['This folder cannot be used as a project. Choose an ordinary folder on this computer.','لا يمكن استخدام هذا المجلد كمشروع. اختر مجلدًا عاديًا على هذا الحاسوب.','Ce dossier ne peut pas servir de projet. Choisissez un dossier ordinaire sur cet ordinateur.'],
+ PROJECT_ROOT_TOO_BROAD:['This folder is too broad. Choose the project folder itself, not a drive or your whole user folder.','هذا المجلد واسع جدًا. اختر مجلد المشروع نفسه، لا قرصًا أو مجلد المستخدم بالكامل.','Ce dossier est trop large. Choisissez le dossier du projet, pas un disque ni tout votre dossier utilisateur.'],
+ FOLDER_UNAVAILABLE:['This folder cannot be opened.','تعذر فتح هذا المجلد.','Ce dossier ne peut pas être ouvert.'],
+ PATH_REJECTED:['This path is outside the project or is not allowed.','هذا المسار خارج المشروع أو غير مسموح.','Ce chemin est en dehors du projet ou n’est pas autorisé.'],PATH_REDIRECT_REFUSED:['This path is a link to another place, so it was not opened.','هذا المسار رابط إلى مكان آخر، لذلك لم يُفتح.','Ce chemin est un lien vers un autre emplacement ; il n’a pas été ouvert.'],
+ SECRET_FILE_REFUSED:['This file may hold passwords or keys, so DAKZO does not open it.','قد يحتوي هذا الملف على كلمات مرور أو مفاتيح، لذلك لا يفتحه DAKZO.','Ce fichier peut contenir des mots de passe ou des clés ; DAKZO ne l’ouvre pas.'],
+ FILE_NOT_FOUND:['The file does not exist.','الملف غير موجود.','Le fichier n’existe pas.'],FILE_READ_FAILED:['The file could not be read.','تعذرت قراءة الملف.','Le fichier n’a pas pu être lu.'],NOT_TEXT:['This is not a text file.','هذا ليس ملفًا نصيًا.','Ce n’est pas un fichier texte.'],NOT_A_FILE:['This is not a file.','هذا ليس ملفًا.','Ce n’est pas un fichier.'],NOT_A_DIRECTORY:['This is not a folder.','هذا ليس مجلدًا.','Ce n’est pas un dossier.'],
+ FILE_ALREADY_EXISTS:['The file already exists.','الملف موجود بالفعل.','Le fichier existe déjà.'],FILE_WRITE_FAILED:['The file could not be changed. It may be open in another program or read-only.','تعذر تغيير الملف. ربما يكون مفتوحًا في برنامج آخر أو للقراءة فقط.','Le fichier n’a pas pu être modifié. Il est peut-être ouvert dans un autre programme ou en lecture seule.'],
+ FILE_CHANGED_SINCE_APPROVAL:['The file changed after you approved this edit, so nothing was written.','تغير الملف بعد موافقتك على هذا التعديل، لذلك لم يُكتب شيء.','Le fichier a changé après votre approbation ; rien n’a été écrit.'],FILE_CHANGED_SINCE_EDIT:['The file changed after this edit, so it was not undone.','تغير الملف بعد هذا التعديل، لذلك لم يتم التراجع.','Le fichier a changé après cette modification ; elle n’a pas été annulée.'],
+ BACKUP_FAILED:['A backup could not be saved, so the file was not changed.','تعذر حفظ نسخة احتياطية، لذلك لم يتغير الملف.','Aucune sauvegarde n’a pu être enregistrée ; le fichier n’a pas été modifié.'],BACKUP_UNAVAILABLE:['The backup for this change is missing, so it cannot be undone here.','النسخة الاحتياطية لهذا التغيير مفقودة، لذلك لا يمكن التراجع عنه هنا.','La sauvegarde de cette modification est manquante ; elle ne peut pas être annulée ici.'],
+ FIND_TEXT_EMPTY:['The model did not say which text to replace.','لم يحدد النموذج النص المراد استبداله.','Le modèle n’a pas indiqué le texte à remplacer.'],FIND_TEXT_NOT_FOUND:['The text to replace was not found in the file.','لم يُعثر على النص المراد استبداله في الملف.','Le texte à remplacer est introuvable dans le fichier.'],FIND_TEXT_NOT_UNIQUE:['The text to replace appears more than once in the file.','يظهر النص المراد استبداله أكثر من مرة في الملف.','Le texte à remplacer apparaît plusieurs fois dans le fichier.'],EDIT_CHANGES_NOTHING:['The edit would change nothing.','لن يغير التعديل شيئًا.','La modification ne changerait rien.'],LINE_RANGE_OUTSIDE_FILE:['The requested lines are outside the file.','الأسطر المطلوبة خارج الملف.','Les lignes demandées sont en dehors du fichier.'],
+ SEARCH_QUERY_REJECTED:['Enter at least two characters to search.','أدخل حرفين على الأقل للبحث.','Saisissez au moins deux caractères pour rechercher.'],
+ GIT_UNAVAILABLE:['Git is not installed or could not start.','Git غير مثبت أو تعذر تشغيله.','Git n’est pas installé ou n’a pas pu démarrer.'],GIT_TIMEOUT:['Git took too long and was stopped. Check your connection and Git sign-in.','استغرق Git وقتًا طويلًا وتم إيقافه. تحقق من الاتصال وتسجيل الدخول في Git.','Git a mis trop de temps et a été arrêté. Vérifiez votre connexion et votre identification Git.'],
+ MEMORY_REJECTED:['Enter a memory of up to 2,000 characters.','أدخل ذكرى لا تتجاوز 2000 حرف.','Saisissez un souvenir de 2 000 caractères maximum.'],
+ SCHEDULE_REJECTED:['Check the schedule name, request and time. Intervals must be at least 15 minutes.','تحقق من اسم الجدول والطلب والوقت. يجب ألا تقل الفترات عن 15 دقيقة.','Vérifiez le nom, la demande et l’heure. Les intervalles doivent être d’au moins 15 minutes.'],SCHEDULE_IN_PAST:['Choose a time in the future.','اختر وقتًا في المستقبل.','Choisissez une heure future.'],
+ MODE_REJECTED:['This mode is not available.','هذا الوضع غير متاح.','Ce mode n’est pas disponible.'],SETTING_REJECTED:['This setting could not be saved.','تعذر حفظ هذا الإعداد.','Ce réglage n’a pas pu être enregistré.'],
+ LINK_REJECTED:['This link is not a safe web address.','هذا الرابط ليس عنوان ويب آمنًا.','Ce lien n’est pas une adresse web sûre.'],LINK_OPEN_FAILED:['The browser could not be opened.','تعذر فتح المتصفح.','Le navigateur n’a pas pu être ouvert.'],
+ NOT_FOUND:['This item no longer exists.','لم يعد هذا العنصر موجودًا.','Cet élément n’existe plus.'],
+ ASSISTANT_STORE_FAILED:['Saved data could not be read or written. Check free disk space.','تعذرت قراءة البيانات المحفوظة أو كتابتها. تحقق من مساحة القرص المتاحة.','Les données enregistrées n’ont pas pu être lues ou écrites. Vérifiez l’espace disque.'],
+ ASSISTANT_STORE_DAMAGED:['The saved chat file is damaged. It was left unchanged so that it can be recovered.','ملف المحادثات المحفوظ تالف. تُرك دون تغيير ليمكن استرداده.','Le fichier des discussions est endommagé. Il n’a pas été modifié afin de pouvoir être récupéré.'],
+ ASSISTANT_STORE_NEWER_VERSION:['These chats were saved by a newer version of DAKZO. Install the newer version.','حُفظت هذه المحادثات بإصدار أحدث من DAKZO. ثبّت الإصدار الأحدث.','Ces discussions ont été enregistrées par une version plus récente de DAKZO. Installez cette version.'],
+ WORKER_START_FAILED:['The task could not start. Close other apps and try again.','تعذر بدء المهمة. أغلق تطبيقات أخرى وحاول مرة أخرى.','La tâche n’a pas pu démarrer. Fermez d’autres applications et réessayez.'],
+ UNEXPECTED_ERROR:['Something unexpected went wrong. Try again.','حدث خطأ غير متوقع. حاول مرة أخرى.','Une erreur inattendue s’est produite. Réessayez.'],
+};
+
+/** Activity and approval text written by the engine, translated for display. `*` keeps the original value. */
+export const TITLES:[string,string,string][]=`
+Waiting for one of * parallel task slots|بانتظار أحد * خانات المهام المتوازية|En attente de l’un des * emplacements de tâches
+Paused by you|أوقفته مؤقتًا|Mis en pause par vous
+Opening the connected project|فتح المشروع المرتبط|Ouverture du projet connecté
+Automatic mode chose Ask|اختار الوضع التلقائي: سؤال|Le mode automatique a choisi Demander
+Automatic mode chose Plan|اختار الوضع التلقائي: تخطيط|Le mode automatique a choisi Planifier
+Automatic mode chose Execute|اختار الوضع التلقائي: تنفيذ|Le mode automatique a choisi Exécuter
+Automatic mode chose Review|اختار الوضع التلقائي: مراجعة|Le mode automatique a choisi Réviser
+This model has no tool support|هذا النموذج لا يدعم الأدوات|Ce modèle ne prend pas en charge les outils
+Reading uncommitted changes|قراءة التغييرات غير المودعة|Lecture des modifications non validées
+Reading recent commits|قراءة الإيداعات الأخيرة|Lecture des commits récents
+Asking the local model|سؤال النموذج المحلي|Interrogation du modèle local
+Continuing with the results|المتابعة بالنتائج|Poursuite avec les résultats
+Selecting the AI model|اختيار نموذج الذكاء الاصطناعي|Choix du modèle d’IA
+Using * saved memory|استخدام ذكرى محفوظة: *|Utilisation de * souvenir enregistré
+Using * saved memories|استخدام * ذكريات محفوظة|Utilisation de * souvenirs enregistrés
+Searching for “*”|البحث عن “*”|Recherche de « * »
+Reading attachment *|قراءة المرفق *|Lecture de la pièce jointe *
+Reading image *|قراءة الصورة *|Lecture de l’image *
+Reading *|قراءة *|Lecture de *
+Left out * older message(s)|استُبعدت * من الرسائل الأقدم|* anciens messages omis
+Added instruction|تعليمات مضافة|Instruction ajoutée
+Unavailable tool “*”|أداة غير متاحة “*”|Outil indisponible « * »
+Saving *|حفظ *|Enregistrement de *
+Suggesting something to remember|اقتراح شيء لتذكره|Suggestion d’un élément à mémoriser
+Listing project files|عرض ملفات المشروع|Liste des fichiers du projet
+Listing *|عرض *|Liste de *
+Preparing new file *|تجهيز ملف جديد *|Préparation du nouveau fichier *
+Preparing edit to *|تجهيز تعديل على *|Préparation de la modification de *
+Creating *|إنشاء *|Création de *
+Editing *|تعديل *|Modification de *
+Create *|إنشاء *|Créer *
+Edit *|تعديل *|Modifier *
+Preparing a commit|تجهيز إيداع|Préparation d’un commit
+Committing to *|الإيداع في *|Commit dans *
+Commit * file(s) to *|إيداع * من الملفات في *|Commit de * fichier(s) dans *
+Pushing *|دفع *|Push de *
+Push * to origin|دفع * إلى المستودع البعيد|Push de * vers origin
+Checking the project for an isolated run|فحص المشروع للتشغيل المعزول|Vérification du projet pour une exécution isolée
+Run an isolated coding task|تشغيل مهمة برمجية معزولة|Exécuter une tâche de code isolée
+Changes one file in your project. You can undo it.|يغير ملفًا واحدًا في مشروعك. يمكنك التراجع عنه.|Modifie un fichier de votre projet. Vous pouvez l’annuler.
+Creates a local commit. Nothing is uploaded.|ينشئ إيداعًا محليًا. لا يُرفع أي شيء.|Crée un commit local. Rien n’est envoyé.
+Uploads these commits to the remote repository. It cannot be undone from DAKZO.|يرفع هذه الإيداعات إلى المستودع البعيد. لا يمكن التراجع عن ذلك من DAKZO.|Envoie ces commits vers le dépôt distant. Cela ne peut pas être annulé depuis DAKZO.
+Works on a disposable copy without network access. Your project files are not changed.|يعمل على نسخة مؤقتة دون اتصال بالشبكة. لا تتغير ملفات مشروعك.|Travaille sur une copie jetable sans accès réseau. Les fichiers de votre projet ne sont pas modifiés.
+Covered by your permission for all edits in this task|مشمول بإذنك لجميع التعديلات في هذه المهمة|Couvert par votre autorisation pour toutes les modifications de cette tâche
+Approval needed|الموافقة مطلوبة|Approbation requise
+Task failed|فشلت المهمة|Échec de la tâche
+Task finished|انتهت المهمة|Tâche terminée
+Interrupted work|عمل متقطع|Travail interrompu
+Scheduled task skipped|تم تخطي مهمة مجدولة|Tâche planifiée ignorée
+Scheduled task did not start|لم تبدأ المهمة المجدولة|La tâche planifiée n’a pas démarré
+* was due while DAKZO was closed.|حان موعد * أثناء إغلاق DAKZO.|* devait s’exécuter pendant que DAKZO était fermé.
+* task(s) were still running when DAKZO closed. Their recorded activity is kept; use Regenerate to run them again.|كانت * من المهام قيد التشغيل عند إغلاق DAKZO. احتُفظ بنشاطها المسجل؛ استخدم إعادة الإنشاء لتشغيلها مرة أخرى.|* tâche(s) étaient en cours à la fermeture de DAKZO. Leur activité est conservée ; utilisez Régénérer pour les relancer.
+Suggested by the assistant|اقترحها المساعد|Suggéré par l’assistant
+Added by you|أضفتها أنت|Ajouté par vous
+Rejected by you|رفضته أنت|Refusé par vous
+Rejected by you: *|رفضته أنت: *|Refusé par vous : *
+`.split('\n').filter(l=>l).map(l=>l.split('|') as [string,string,string]);

@@ -171,7 +171,7 @@ fn fixed_ignored_dir(name: &str) -> bool {
             | ".dakzo-test-temp"
     )
 }
-fn secret_name(name: &str) -> bool {
+pub(crate) fn secret_name(name: &str) -> bool {
     let lower = name.to_ascii_lowercase();
     lower == ".env"
         || lower.starts_with(".env.")

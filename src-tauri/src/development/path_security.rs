@@ -3,7 +3,7 @@
 //! against a same-user process racing path replacement between system calls.
 use std::{fs, io, path::Path};
 
-pub(super) fn is_redirect(metadata: &fs::Metadata) -> bool {
+pub(crate) fn is_redirect(metadata: &fs::Metadata) -> bool {
     #[cfg(windows)]
     {
         use std::os::windows::fs::MetadataExt;

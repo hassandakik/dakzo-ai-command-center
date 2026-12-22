@@ -367,7 +367,7 @@ fn cloud_tag(model: &str) -> bool {
     let lower = model.to_ascii_lowercase();
     lower.ends_with("-cloud") || lower.contains(":cloud")
 }
-fn local_origin(value: &serde_json::Value) -> bool {
+pub(crate) fn local_origin(value: &serde_json::Value) -> bool {
     // Missing/empty fields are the documented local response. Malformed remote
     // metadata is not evidence of locality. Never log its contents.
     ["remote_host", "remote_model"].iter().all(|key| match value.get(*key) {
