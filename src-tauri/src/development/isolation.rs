@@ -1106,7 +1106,10 @@ fn cleanup_linux_root(root: &str,install:&str) -> Result<(), WorkspaceError> {
     {
         return Err(err("ISOLATION_CLEANUP_REJECTED"));
     }
-    if !owned_ids(install)?.is_empty(){refuse_jobs();return Err(err("CONTAINER_CLEANUP_FAILED"))}
+    if !owned_ids(install).map_err(|e| { refuse_jobs(); e })?.is_empty() {
+        refuse_jobs();
+        return Err(err("CONTAINER_CLEANUP_FAILED"));
+    }
     staging_op("remove",install,&root[LINUX_ROOT.len()+1..],"").map_err(|e|{refuse_jobs();e})?;
     Ok(())
 }
@@ -1779,6 +1782,9 @@ fn guarded_attachment<T>(
     let deadline = Instant::now().checked_add(timeout).ok_or_else(|| err("ISOLATED_PROCESS_TIMEOUT"))?;
     thread::scope(|scope| {
         let (done, rx) = std::sync::mpsc::channel::<()>();
+        // A scoped thread does not inherit the worker's thread-local recovery
+        // binding. Publish uncertainty here even if attach never returns.
+        let recovery = RECOVERY.with(|cell| cell.borrow().clone());
         let guard = thread::Builder::new().name("dakzo-container-stop".into()).spawn_scoped(scope, move || {
             loop {
                 let reason = if cancel.load(Ordering::Acquire) {
@@ -1792,7 +1798,13 @@ fn guarded_attachment<T>(
                         Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => "CONTAINER_EXECUTION_FAILED",
                     }
                 };
-                remove(id)?;
+                if let Err(failure) = remove(id) {
+                    if let Some(flag) = recovery.as_ref() {
+                        flag.store(2, Ordering::Release);
+                    }
+                    cancel.store(true, Ordering::Release);
+                    return Err(failure);
+                }
                 return Err(err(reason));
             }
         }).map_err(|_| err("CONTAINER_EXECUTION_FAILED"))?;
@@ -1802,7 +1814,11 @@ fn guarded_attachment<T>(
             Err(err("ISOLATED_PROCESS_TIMEOUT"))
         } else { attach() };
         let _ = done.send(());
-        guard.join().map_err(|_| err("CONTAINER_CLEANUP_FAILED"))??;
+        guard.join().map_err(|_| {
+            refuse_jobs();
+            cancel.store(true, Ordering::Release);
+            err("CONTAINER_CLEANUP_FAILED")
+        })??;
         if cancel.load(Ordering::Acquire) { return Err(err("ISOLATED_PROCESS_CANCELLED")); }
         if Instant::now() >= deadline { return Err(err("ISOLATED_PROCESS_TIMEOUT")); }
         result
@@ -2020,12 +2036,17 @@ fn execute_container(
     spec: Option<&TestSpec>,
 ) -> Result<ContainerExecution, WorkspaceError> {
     if cancel.load(Ordering::Acquire) { return Err(err("ISOLATED_PROCESS_CANCELLED")); }
+    if RECOVERY.with(|cell| cell.borrow().as_ref().is_some_and(|flag| flag.load(Ordering::Acquire) != 1)) {
+        return Err(err("CONTAINER_RECOVERY_FAILED"));
+    }
     if !matches!(owned_ids(&staged.install),Ok(ids) if ids.is_empty()){
         refuse_jobs();
         return Err(err("CONTAINER_RECOVERY_FAILED"));
     }
     let exec=create_args.iter().find_map(|a|a.strip_prefix("--label=io.dakzo.exec="))
         .filter(|v|valid_uuid(v)).ok_or_else(||err("CONTAINER_CREATE_FAILED"))?;
+    // The ownership query may block long enough for a concurrent stop.
+    if cancel.load(Ordering::Acquire) { return Err(err("ISOLATED_PROCESS_CANCELLED")); }
     let created=match podman_output(&create_args,"CONTAINER_CREATE_FAILED"){
         Ok(value) if full_id(value.trim())=>value,
         _=>{
@@ -2894,6 +2915,24 @@ mod tests {
         }, move |target| { tx.send(target.to_owned()).unwrap(); Ok(()) });
         assert_eq!(result.unwrap_err().code(),"ISOLATED_PROCESS_CANCELLED");
     }
+    #[test]
+    fn failed_guard_cleanup_blocks_recovery_before_attach_returns() {
+        let flag = Arc::new(std::sync::atomic::AtomicU8::new(1));
+        bind_recovery(flag.clone());
+        let cancel = AtomicBool::new(false);
+        let result = guarded_attachment(&"d".repeat(64), &cancel, Duration::from_secs(5), || {
+            cancel.store(true, Ordering::Release);
+            let until = Instant::now() + Duration::from_secs(3);
+            while flag.load(Ordering::Acquire) == 1 && Instant::now() < until {
+                thread::sleep(Duration::from_millis(5));
+            }
+            assert_eq!(flag.load(Ordering::Acquire), 2);
+            Ok(())
+        }, |_| Err(err("CONTAINER_CLEANUP_FAILED")));
+        assert_eq!(result.unwrap_err().code(), "CONTAINER_CLEANUP_FAILED");
+        assert_eq!(flag.load(Ordering::Acquire), 2);
+    }
+
     #[test]
     fn guard_timeout_cleanup_failure_cannot_report_success() {
         let (tx,rx) = std::sync::mpsc::channel();

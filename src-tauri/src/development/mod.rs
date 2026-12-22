@@ -320,18 +320,27 @@ impl Drop for Admission<'_> {
 }
 impl CommitGate {
     fn stop(&self)->u8 { self.0.fetch_or(1,Ordering::AcqRel) }
+    // The controller-loss bit shares the publication CAS. It cannot turn a
+    // lost heartbeat into an emergency incident, or be cleared by a late poll.
+    fn disconnect(&self) { self.0.fetch_or(4, Ordering::AcqRel); }
+    fn disconnected(&self)->bool { self.0.load(Ordering::Acquire) & 4 != 0 }
     fn stopped(&self)->bool { self.0.load(Ordering::Acquire)&1!=0 }
     fn admit(&self,base:&Path)->Result<Admission<'_>,DevelopmentError> {
         if stop_marker_present(base) { self.stop(); }
         self.0.compare_exchange(0,2,Ordering::AcqRel,Ordering::Acquire)
             .map(|_|Admission(self)).map_err(|bits|DevelopmentError::new(
-                if bits&1!=0 {"EMERGENCY_STOP_LATCHED"}else{"COMMIT_IN_PROGRESS"}))
+                if bits&1!=0 {"EMERGENCY_STOP_LATCHED"}else if bits&4!=0 {"CONTROLLER_LOST"}else{"COMMIT_IN_PROGRESS"}))
     }
     fn failure(&self,code:&'static str)->DevelopmentError {
-        DevelopmentError::new(if self.stopped() {"ADMITTED_BEFORE_STOP_OUTCOME_UNCERTAIN"}else{code})
+        DevelopmentError::new(if self.stopped() {"ADMITTED_BEFORE_STOP_OUTCOME_UNCERTAIN"}
+            else if self.disconnected() {"ADMITTED_BEFORE_CONTROLLER_LOSS_OUTCOME_UNCERTAIN"}
+            else {code})
     }
     fn report(&self,view:&mut DevelopmentView) {
         if self.stopped() { view.logs.push("Operation admitted before emergency stop. Verify its recorded outcome.".into()); }
+        else if self.disconnected() {
+            view.logs.push("Controller lost after admission. Verify the recorded outcome.".into());
+        }
     }
 }
 
@@ -361,7 +370,7 @@ impl Drop for MarkerWatch {
 
 pub(crate) struct DevelopmentController {
     recovery: Arc<std::sync::atomic::AtomicU8>,
-    lost: AtomicBool,
+    generation: std::sync::atomic::AtomicI64,
     verified: AtomicBool,
     gate: Arc<CommitGate>,
     // No workflow, filesystem or controller IPC runs while this slot is held.
@@ -388,14 +397,28 @@ impl DevelopmentController {
                 }
             }
         }
-        let ready=status.is_some_and(|s|s.stop_state=="STARTUP_DENY"&&s.stop_latched&&!s.dispatch_allowed&&s.active_leases==0&&s.unresolved_operations==0);
-        self.verified.store(ready,Ordering::Release);
+        let ready = status.is_some_and(|s| {
+            s.stop_state == "STARTUP_DENY" && s.incident.is_none() && s.stop_latched
+                && !s.dispatch_allowed && s.active_leases == 0 && s.unresolved_operations == 0
+                && s.stop_generation >= 0
+                && self.generation.fetch_max(s.stop_generation, Ordering::AcqRel) <= s.stop_generation
+        });
+        if !ready {
+            // Pending startup without proof stays blocked. Losing proof after
+            // verification also revokes publication and cancels the current job.
+            if self.verified.load(Ordering::Acquire) && !self.gate.stopped() {
+                self.controller_lost();
+            }
+            self.verified.store(false, Ordering::Release);
+        } else if !self.gate.disconnected() && !self.gate.stopped() {
+            self.verified.store(true, Ordering::Release);
+        }
     }
     pub(crate) fn pending(base_dir: PathBuf) -> Self {
         let view = reconcile_persisted(&base_dir).unwrap_or_default();
         Self {
             recovery: Arc::new(std::sync::atomic::AtomicU8::new(0)),
-            lost: AtomicBool::new(false),
+            generation: std::sync::atomic::AtomicI64::new(-1),
             verified: AtomicBool::new(false),
             gate: Arc::new(CommitGate(std::sync::atomic::AtomicU8::new(u8::from(!base_dir.as_os_str().is_empty() && stop_marker_present(&base_dir))))),
             stop_slot: Mutex::new(None),
@@ -418,7 +441,7 @@ impl DevelopmentController {
         crate::supervisor::acquire(&self.base_dir.join("development-lock.sqlite")).ok()
     }
     pub(crate) fn controller_lost(&self){
-        self.lost.store(true,Ordering::Release);
+        self.gate.disconnect();
         self.verified.store(false,Ordering::Release);
         let slot=self.stop_slot.lock().unwrap_or_else(|e|e.into_inner());
         if let Some(cancel)=slot.as_ref().and_then(std::sync::Weak::upgrade){
@@ -445,7 +468,7 @@ impl DevelopmentController {
             self.emergency_signal();
             return Err(DevelopmentError::new("EMERGENCY_STOP_LATCHED"));
         }
-        if self.lost.load(Ordering::Acquire){return Err(DevelopmentError::new("CONTROLLER_LOST"))}
+        if self.gate.disconnected(){return Err(DevelopmentError::new("CONTROLLER_LOST"))}
         if self.base_dir.as_os_str().is_empty() || !self.verified.load(Ordering::Acquire) {
             return Err(DevelopmentError::new("RECOVERY_BLOCKED"));
         }
@@ -459,6 +482,9 @@ impl DevelopmentController {
         let mut slot = self.stop_slot.lock().unwrap_or_else(|e| e.into_inner());
         if self.gate.stopped() {
             return Err(DevelopmentError::new("EMERGENCY_STOP_LATCHED"));
+        }
+        if self.gate.disconnected() {
+            return Err(DevelopmentError::new("CONTROLLER_LOST"));
         }
         *slot = Some(Arc::downgrade(cancel));
         Ok(())
@@ -5948,6 +5974,49 @@ mod tests {
         assert!(writer.join().unwrap());
         for worker in workers {worker.join().unwrap();}
         assert!(observed);
+    }
+
+    #[test]
+    fn controller_loss_fences_admission_and_preserves_stop_priority() {
+        let t = Temp::new();
+        let dev = DevelopmentController::new(t.path().to_owned());
+        let permit = dev.gate.admit(t.path()).unwrap();
+        dev.controller_lost();
+        assert_eq!(dev.gate.failure("FAILED").code, "ADMITTED_BEFORE_CONTROLLER_LOSS_OUTCOME_UNCERTAIN");
+        drop(permit);
+        assert_eq!(dev.gate.admit(t.path()).err().unwrap().code, "CONTROLLER_LOST");
+        assert!(dev.register_stop(&Arc::new(AtomicBool::new(false))).is_err());
+        assert!(!super::stop_marker_present(t.path()));
+        dev.emergency_signal();
+        assert_eq!(dev.gate.admit(t.path()).err().unwrap().code, "EMERGENCY_STOP_LATCHED");
+    }
+
+    #[test]
+    fn stale_journal_cancels_and_late_poll_cannot_restore_admission() {
+        for case in 0..4 {
+            let t = Temp::new();
+            let dev = DevelopmentController::new(t.path().to_owned());
+            let mut db = rusqlite::Connection::open_in_memory().unwrap();
+            crate::init(&mut db).unwrap();
+            let mut good = crate::supervisor::status(&db).unwrap();
+            good.stop_generation = 7;
+            dev.observe_journal(Some(&good));
+            let cancel = Arc::new(AtomicBool::new(false));
+            dev.register_stop(&cancel).unwrap();
+            let mut bad = crate::supervisor::status(&db).unwrap();
+            bad.stop_generation = 7;
+            match case {
+                0 => bad.stop_generation = 6,
+                1 => bad.unresolved_operations = 1,
+                2 => bad.dispatch_allowed = true,
+                _ => {}
+            }
+            dev.observe_journal(if case == 3 { None } else { Some(&bad) });
+            dev.observe_journal(Some(&good));
+            assert!(cancel.load(Ordering::Acquire));
+            assert_eq!(dev.check_stop().unwrap_err().code, "CONTROLLER_LOST");
+            assert!(dev.gate.admit(t.path()).is_err());
+        }
     }
 
     #[test]
