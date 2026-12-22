@@ -70,6 +70,11 @@ export function developmentStatusObservationCurrent(observedAt:number|null,now:n
  return Number.isFinite(age)&&age>=0&&age<=3_000;
 }
 
+// No ordinary UI observation or acknowledgement can release a requested stop.
+export function emergencyStopLatched(previous:boolean,error:string|null,requested=false):boolean{
+ return previous||requested||error==='EMERGENCY_STOP_LATCHED';
+}
+
 export function emergencyStopEnabled(controllerAvailable:boolean,developmentStatus:string,starting=false,statusCurrent=true):boolean{
  return controllerAvailable||!statusCurrent||starting||ACTIVE.has(developmentStatus as DevelopmentStatus);
 }
@@ -95,6 +100,7 @@ export function developmentErrorMessage(error:unknown):string{
  const code=typeof error==='object'&&error!==null&&'code' in error&&typeof (error as {code?:unknown}).code==='string'?(error as {code:string}).code:'';
  const diagnostic=typeof error==='object'&&error!==null&&'diagnostic' in error&&typeof (error as {diagnostic?:unknown}).diagnostic==='string'?(error as {diagnostic:string}).diagnostic:'';
  const messages:Record<string,string>={
+  EMERGENCY_STOP_LATCHED:'Emergency stop is latched. Preserve recovery evidence; restart requires protected authorization.',
   AUTHORIZATION_REQUIRED:'Inspect the project again and explicitly authorize a fresh run. No current preparation authorization is available.',
   AUTHORIZATION_REJECTED:'The project authorization expired, was consumed, or was revoked. Inspect the project again and explicitly authorize a fresh run.',
   PROJECT_STORE_UNAVAILABLE:'Recovery storage is unavailable or contains a filesystem redirect. Preserve the run evidence and inspect the project storage before retrying.',
