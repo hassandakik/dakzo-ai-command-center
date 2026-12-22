@@ -745,10 +745,16 @@
       "passed": 133,
       "failed": 0
     },
-    "native_suite": "NOT_RUN",
+    "native_suite": {
+      "passed": 478,
+      "failed": 0,
+      "ignored": 79,
+      "source": "DAKZO-NATIVE-RESULT-20261222-110640.txt"
+    },
     "webview2_timing": "NOT_RUN",
     "podman_crash_matrix": "NOT_RUN",
     "authorizes_execution": false,
-    "protected_restart": false
+    "protected_restart": false,
+    "frontend_build": "PASS"
   }
 }

@@ -211,9 +211,10 @@ Controller loss or an unreadable journal must deny new development.
 Offline review tests passed 133/133 with
 `node --test qualification/cloudflare-witness/*.test.mjs qualification/g02/*.test.mjs`.
 No existing assertions were removed. The reviewer's native baseline probes are
-external evidence. The native candidate, frontend production build and Windows
-trials are unverified here. Run the non-ignored Cargo suite on a disposable
-checkout. No installed application or owner data may be used for crash trials.
+external evidence. The Windows frontend build passed. The offline locked Rust suite passed
+467 unit tests and 11 additional tests with zero failures and 79 ignored.
+All nine indexed and worktree hashes matched the tested patch before this
+documentation update. No installed application or owner data may be used for crash trials.
 
 Pending separate authorized Windows trials with an isolated app identity and
 fresh data per trial, measure 20 each under controller suspension, export,
