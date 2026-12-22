@@ -1,3 +1,4 @@
+import errno
 import importlib.util
 import os
 from pathlib import Path
@@ -89,6 +90,37 @@ class Recovery(unittest.TestCase):
         self.assertTrue(owner.is_file())
         self.assertEqual(self.call("recover"), [])
         self.assertFalse(self.folder.exists())
+
+    def test_unreadable_owner_refuses_recovery(self):
+        owner = self.folder / module.OWNER
+        real_open = module.os.open
+        for error in (PermissionError(errno.EACCES, "injected denial"),
+                      OSError(errno.EIO, "injected IO failure"),
+                      FileNotFoundError(errno.ENOENT, "owner disappeared after stat")):
+            def fail_owner(path, *args, **kwargs):
+                if path == module.OWNER:
+                    raise error
+                return real_open(path, *args, **kwargs)
+
+            with patch.object(module.os, "open", side_effect=fail_owner):
+                with self.assertRaises(OSError):
+                    self.call("recover")
+            self.assertTrue(owner.is_file())
+        self.assertEqual(self.call("recover"), [])
+
+    def test_unreadable_directory_refuses_recovery(self):
+        real_open = module.os.open
+
+        def fail_stage(path, *args, **kwargs):
+            if path == self.name:
+                raise PermissionError(errno.EACCES, "injected denial")
+            return real_open(path, *args, **kwargs)
+
+        with patch.object(module.os, "open", side_effect=fail_stage):
+            with self.assertRaises(PermissionError):
+                self.call("recover")
+        self.assertTrue((self.folder / module.OWNER).is_file())
+        self.assertEqual(self.call("recover"), [])
 
     def test_oversized_inventory_refuses_before_removal(self):
         # Count the actual fixture plus 4096 additional entries.

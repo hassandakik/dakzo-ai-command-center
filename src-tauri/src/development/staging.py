@@ -108,27 +108,40 @@ def operate(root, mode, install, ident="", run=""):
             if not re.fullmatch("[0-9a-f]{32}", name):
                 skipped.append("invalid-name")
                 continue
+            # Only known non-directory or missing entries may be skipped.
+            # Permission and IO failures mean ownership could not be checked.
             try:
                 directory = os.open(name, DIRECTORY, dir_fd=fd)
-                try:
-                    before = os.fstat(directory)
-                    info = os.stat(OWNER, dir_fd=directory, follow_symlinks=False)
-                    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size != 109:
-                        raise ValueError()
-                    owner = os.open(OWNER, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
-                    with os.fdopen(owner, "rb") as src:
-                        if not os.path.samestat(info, os.fstat(src.fileno())):
-                            raise ValueError()
-                        version, key, job, tag = src.read(110).decode("ascii").split(" ")
-                    if (version, key, tag) != ("v1", install, name) or not valid(job):
-                        raise ValueError()
-                finally:
-                    os.close(directory)
-            except (OSError, ValueError):
+            except (FileNotFoundError, NotADirectoryError):
                 if mode == "remove":
                     raise
                 skipped.append(name)
                 continue
+            try:
+                before = os.fstat(directory)
+                try:
+                    info = os.stat(OWNER, dir_fd=directory, follow_symlinks=False)
+                except FileNotFoundError:
+                    if mode == "remove":
+                        raise
+                    skipped.append(name)
+                    continue
+                if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size != 109:
+                    raise ValueError()
+                owner = os.open(OWNER, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
+                with os.fdopen(owner, "rb") as src:
+                    if not os.path.samestat(info, os.fstat(src.fileno())):
+                        raise RuntimeError("staging owner changed")
+                    version, key, job, tag = src.read(110).decode("ascii").split(" ")
+                if (version, key, tag) != ("v1", install, name) or not valid(job):
+                    raise ValueError()
+            except ValueError:
+                if mode == "remove":
+                    raise
+                skipped.append(name)
+                continue
+            finally:
+                os.close(directory)
             remove_verified(fd, name, before, info)
             try:
                 os.stat(name, dir_fd=fd, follow_symlinks=False)
