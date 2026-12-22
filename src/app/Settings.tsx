@@ -35,7 +35,7 @@ export function SettingsView(){
   <Background health={health.data} refresh={health.reload}/><Backups/>
   <section className="dz-settings"><h2>{t('Account')}</h2><p>{t('DAKZO has no online account. Chats, files, memory and settings stay on this computer.')}</p></section>
   <section className="dz-settings"><h2>{t('Keyboard shortcuts')}</h2><Shortcuts/></section>
-  <section className="dz-settings"><h2>{t('Advanced')}</h2><Switch label={t('Show Engine room in the sidebar')} hint={t('The original control panel: isolated development, supervisor, recovery and diagnostics.')} on={settings.advanced==='1'} change={on=>set('advanced',on?'1':'0')}/><div className="dz-row"><Button icon="engine" onClick={()=>go({view:'engine'})}>{t('Open Engine room')}</Button><Button onClick={()=>set('onboarded','0')}>{t('Show the introduction again')}</Button><Support/></div><p className="dz-muted">DAKZO {health.data?.version??''} · {health.data?.platform??''}</p></section>
+  <section className="dz-settings"><h2>{t('Advanced')}</h2><Switch label={t('Show Engine room in the sidebar')} hint={t('The original control panel: isolated development, supervisor, recovery and diagnostics.')} on={settings.advanced==='1'} change={on=>set('advanced',on?'1':'0')}/><div className="dz-row"><Button icon="engine" onClick={()=>go({view:'engine'})}>{t('Open Engine room')}</Button><Button onClick={()=>set('onboarded','0')}>{t('Show the introduction again')}</Button><Support/><Button onClick={()=>go({view:'quality'})}>{t('Requirement status')}</Button></div><p className="dz-muted">DAKZO {health.data?.version??''} · {health.data?.platform??''}</p></section>
  </Page>;
 }
 export function Onboarding(){

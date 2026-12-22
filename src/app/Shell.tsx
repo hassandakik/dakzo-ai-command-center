@@ -10,6 +10,7 @@ import {Onboarding,SettingsView,Shortcuts} from './Settings';
 import {emergencyStop,type StopReport} from './stop';
 import {AppContext,Button,Dialog,Icon,Mark,type AppState,type IconName,type Route} from './ui';
 
+const Quality=lazy(()=>import('./Quality'));
 const EngineRoom=lazy(()=>import('../main'));
 type Toast={id:number;text:string;kind:'info'|'error'|'success';action?:{label:string;run:()=>void}};
 type Question=Parameters<AppState['confirm']>[0]&{answer:(ok:boolean)=>void};
@@ -76,6 +77,8 @@ export function Shell(){
      for(const n of news.reverse()){
       const here=current.current;
       if(here.view==='chat'&&here.id===n.conversation_id&&document.hasFocus())continue;
+      // Only the kind of event: Windows may show it on the lock screen.
+      void call('notice',{text:title(n.title)}).catch(()=>{});
       toast(`${title(n.title)}: ${title(n.body)}`,n.severity==='error'?'error':'info',n.conversation_id?{label:t('Open'),run:()=>go({view:'chat',id:n.conversation_id})}:undefined);
      }
     }
@@ -119,6 +122,7 @@ export function Shell(){
   case 'history':return <History/>;case 'projects':return <Projects id={route.id}/>;case 'tasks':return <Tasks/>;case 'roadmaps':return <Roadmaps/>;case 'schedules':return <Schedules/>;
   case 'files':return <Files id={route.id}/>;case 'connections':return <Connections/>;case 'memory':return <MemoryView/>;case 'notifications':return <Notifications/>;
   case 'settings':return <SettingsView/>;case 'dashboard':return <Dashboard/>;
+  case 'quality':return <Suspense fallback={<p className="dz-page dz-muted">{t('Loading…')}</p>}><Quality/></Suspense>;
   case 'engine':return <Suspense fallback={<p className="dz-page dz-muted">{t('Loading…')}</p>}><div className="engine-room" dir="ltr" lang="en"><EngineRoom/></div></Suspense>;
  }};
  const running=recent.concat(pinned).some(c=>isActive(c.run_status))||status.active.length>0;

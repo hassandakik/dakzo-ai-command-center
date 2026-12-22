@@ -163,6 +163,7 @@ pub(crate) enum Request {
     ProjectFile { id: String, path: String },
     Browse { path: Option<String> },
     OpenLink { url: String },
+    Notice { text: String },
     Tasks {},
     Artifacts {},
     Artifact { id: String },
@@ -540,6 +541,7 @@ impl Assistant {
                 Ok(json!({"profile":profile.as_ref().ok(),"profile_error":profile.as_ref().err(),"git":is_git.then(|| json!({"branch":git(&["branch","--show-current"]),"head":git(&["log","-1","--format=%h %s"]),"remote":git(&["remote","get-url","origin"]),"changes":git(&["status","--short"]).map(|t| t.lines().count())}))}))
             }
             Q::OpenLink { url } => open_link(&url),
+            Q::Notice { text } => { (inner.emit)(json!({"type":"notice","text":text.chars().take(200).collect::<String>()})); Ok(Value::Null) }
             Q::Browse { path } => browse(path.as_deref()),
             Q::Tasks {} => Ok(store::rows(&*inner.db()?, "SELECT r.*,c.title,(SELECT title FROM activities a WHERE a.run_id=r.id ORDER BY id DESC LIMIT 1) AS latest FROM runs r JOIN conversations c ON c.id=r.conversation_id ORDER BY r.ended_ms IS NOT NULL,r.created_ms DESC LIMIT 100", &[])?.into()),
             Q::Artifacts {} => Ok(store::rows(&*inner.db()?, "SELECT a.*,c.title AS conversation,p.name AS project FROM artifacts a LEFT JOIN conversations c ON c.id=a.conversation_id LEFT JOIN projects p ON p.id=a.project_id ORDER BY a.created_ms DESC LIMIT 500", &[])?.into()),

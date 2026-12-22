@@ -1,0 +1,43 @@
+# Using DAKZO
+
+## Before you start
+
+- **Git** and **WebView2** must be installed. Windows 11 already has WebView2.
+- **Ollama** provides the AI. Start it and download at least one model that supports tools. DAKZO finds it by itself.
+- Running a project's tests in a sandbox also needs WSL 2 with Podman. Everything else works without them.
+
+DAKZO uses only AI on your own computer. A ChatGPT or Claude subscription does not include the access DAKZO would need, so those appear as unavailable.
+
+## Working with DAKZO
+
+| Mode | What it may do |
+| --- | --- |
+| Ask | Answer and read project files |
+| Plan | Also save a roadmap for you to review |
+| Execute | Also propose file edits, commits and pushes. Each one waits for your approval |
+| Review | Read changes and comment on them |
+| Automatic | Chooses one of these from your message |
+
+- **Projects:** add a folder, then start a chat in it.
+- **Roadmaps:** split a larger goal into steps. Each step is its own chat. If a step fails, only the steps that wait for it stop.
+- **Activity:** open any line under an answer to see what really ran, how long it took and its result.
+- **Pull requests:** after a push to GitHub, the activity shows a button that opens GitHub's page for a new pull request.
+- **Web pages:** off by default. Turn it on in Connected applications. You approve each address. There is no web search.
+- **Backups:** made daily and kept in DAKZO's data folder. They are not encrypted. Copy one to another disk now and then.
+
+## Emergency stop
+
+The red button ends all AI work at once and stays in force after a restart. DAKZO has no button to clear it: releasing the stop needs the separate procedure in `qualification/g02/REARM-RECOVERY.md`, which is not in operation yet. Use it only when you mean it.
+
+## If something does not work
+
+Open Connected applications to see what is missing. Settings has **Save support report**, which holds versions and error codes but no chats or file names.
+
+## Final Windows test
+
+1. Extract the whole package to a normal folder.
+2. Start **DAKZO-Final-Test.exe**. It is not signed, so Windows may warn that the publisher is unknown.
+3. Follow the page that opens. It takes you through 15 steps in a separate copy with its own data. You can stop and continue later.
+4. On the last page, choose **Save results file**.
+
+The test changes no Windows settings and needs no administrator rights. Only the optional last step installs anything.

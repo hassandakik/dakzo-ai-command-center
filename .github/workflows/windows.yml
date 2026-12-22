@@ -16,6 +16,9 @@ defaults:
     shell: bash
 jobs:
   windows:
+    # GitHub refused to start jobs on 22 December 2026 because of the account's billing state.
+    # Set the repository variable CI_ENABLED to true once that is settled; until then nothing runs.
+    if: vars.CI_ENABLED == 'true'
     runs-on: windows-2025
     timeout-minutes: 60
     env:

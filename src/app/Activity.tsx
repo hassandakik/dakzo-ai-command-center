@@ -12,7 +12,8 @@ export function useNow(active:boolean){
 }
 const ICONS:Record<string,IconName>={queue:'clock',pause:'pause',project:'folder',understand:'spark',git:'git',generate:'spark',route:'brain',memory:'brain',search:'search',read:'file',files:'folder',edit:'edit',artifact:'file',approval:'shield',instruction:'edit',isolate:'terminal',context:'archive',tool:'gear'};
 function Step({a,now}:{a:Activity;now:number}){
- const [open,setOpen]=useState(false);
+ const [open,setOpen]=useState(false),act=useAct();
+ const pull=a.kind==='git'&&a.status==='done'?/https:\/\/github\.com\/\S+\/pull\/new\/\S+/.exec(a.result)?.[0]:undefined;
  const more=!!(a.detail||a.result||a.error);
  const diff=/^(@@|diff --git)/m.test(a.result);
  return <li className={`dz-step is-${a.status}`}>
@@ -23,6 +24,7 @@ function Step({a,now}:{a:Activity;now:number}){
    <time>{duration((a.ended_ms??now)-a.started_ms)}</time>
    {more&&<Icon name="chevron" size={14}/>}
   </button>
+  {pull&&<div className="dz-row dz-step-link"><Button icon="branch" title={pull} onClick={()=>void act(()=>call('open_link',{url:pull}))}>{t('Open a pull request on GitHub')}</Button></div>}
   {a.error&&!open&&<p className="dz-step-error">{explain(a.error)}</p>}
   {open&&<div className="dz-step-more">
    <dl><dt>{t('Tool')}</dt><dd>{a.tool}</dd><dt>{t('Started')}</dt><dd>{clock(a.started_ms,true)}</dd>{a.ended_ms&&<><dt>{t('Finished')}</dt><dd>{clock(a.ended_ms,true)}</dd></>}</dl>

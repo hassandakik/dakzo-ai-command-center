@@ -775,6 +775,12 @@ fn background_signal(app:&tauri::AppHandle,event:&serde_json::Value){
         Some("attention")=>if let Some(w)=app.get_webview_window("main"){
             if !w.is_focused().unwrap_or(true)&&!app.state::<assistant::Assistant>().quiet_now(){let _=w.request_user_attention(Some(tauri::UserAttentionType::Informational));}
         },
+        // Windows shows these under the installed app's name; a failure only loses the pop-up.
+        #[cfg(windows)]
+        Some("notice")=>if let Some(w)=app.get_webview_window("main"){
+            use tauri_plugin_notification::NotificationExt;
+            if !w.is_focused().unwrap_or(true)&&!app.state::<assistant::Assistant>().quiet_now(){let _=app.notification().builder().title("DAKZO").body(event["text"].as_str().unwrap_or_default()).show();}
+        },
         Some("activity")=>if let Some(tray)=app.tray_by_id("dakzo"){
             let _=tray.set_tooltip(Some(match event["active"].as_u64(){Some(n) if n>0=>format!("DAKZO · {n} running"),_=>"DAKZO".into()}));
         },
@@ -826,6 +832,8 @@ fn main() {
     // Isolated builds have their own data and must not hand over to the installed app.
     #[cfg(all(windows, not(debug_assertions)))]
     let builder=builder.plugin(tauri_plugin_single_instance::init(|app,_,_|show_main(app)));
+    #[cfg(windows)]
+    let builder=builder.plugin(tauri_plugin_notification::init());
     builder
         .setup(|app| {
             let started = (|| -> Result<Client, StartupFailure> {

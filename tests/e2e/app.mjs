@@ -126,6 +126,9 @@ try{
   await size(430,800);await key('b',{ctrlKey:true});await until('drawer closed',`return !document.querySelector('.dz-side')`);await pause(300);await shot('12-narrow');
   assert.equal(await js('return document.documentElement.scrollWidth<=window.innerWidth'),true);await size(1180,820);await key('b',{ctrlKey:true});
  });
+ await step('requirement status lists all 235',async()=>{
+  await click('Settings','.dz-side');await click('Requirement status','.dz-page');await until('rows',`return document.querySelectorAll('.dz-req').length===235`);await fill('.dz-page input[type=search]','R06-04');await until('one row',`return document.querySelectorAll('.dz-req').length===1`);await js(`document.querySelector('.dz-req').open=true`);await shot('19-quality');
+ });
  await step('the original dashboard still works as the Engine room',async()=>{
   await click('Settings','.dz-side');await click('Open Engine room','.dz-page');await text('v0.2.0 · controlled development','.engine-room');await text('Connected','.engine-room');await pause(400);assert.equal(await js(`return getComputedStyle(document.querySelector('.development-panel input')).backgroundColor`),'rgb(15, 25, 40)');await shot('13-engine');
  });

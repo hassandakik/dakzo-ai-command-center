@@ -1,0 +1,4369 @@
+{
+ "schema": 2,
+ "note": "Development status on Linux. Nothing here is a gate decision, an independent review or proof on Windows.",
+ "commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a",
+ "counts": {
+  "implemented": 44,
+  "partial": 126,
+  "not_implemented": 33,
+  "needs_outside_input": 19,
+  "review_or_release": 13
+ },
+ "requirements": [
+  {
+   "id": "R01-01",
+   "acceptance_id": "AT-01-01",
+   "phase": "20",
+   "requirement": "Everything — development, research, planning, computer automation and general AI assistance.",
+   "acceptance": "Demonstrate chat, research, coding, authorized desktop workflow and generated deliverable in separate fixtures.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/assistant/files.rs",
+    "src-tauri/src/assistant/web.rs",
+    "src/app/Activity.tsx",
+    "src/app/Chat.tsx",
+    "src/app/Views.tsx"
+   ],
+   "tests": [
+    "streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing",
+    "edit_waits_for_exact_approval_then_applies_and_undoes; rejected_or_stale_edits_never_reach_the_file; app.mjs: an edit and a commit",
+    "app.mjs: every page opens",
+    "web_pages_are_off_by_default_and_need_the_exact_address_approved; web.rs unit tests"
+   ],
+   "remaining": "Desktop automation and web search are missing.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R01-02",
+   "acceptance_id": "AT-01-02",
+   "phase": "16",
+   "requirement": "Full autonomy within safety boundaries; ask only for sensitive actions.",
+   "acceptance": "Execute allowed routine task unattended; sensitive action waits; forbidden action denied.",
+   "status": "implemented",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/assistant/files.rs",
+    "src-tauri/src/assistant/mod.rs",
+    "src-tauri/src/main.rs",
+    "src/app/stop.ts"
+   ],
+   "tests": [
+    "edit_waits_for_exact_approval_then_applies_and_undoes; rejected_or_stale_edits_never_reach_the_file; app.mjs: an edit and a commit",
+    "tools_are_limited_by_mode_and_models_without_tools_get_search_excerpts",
+    "emergency_stop_ends_streaming_and_pending_approval_and_blocks_new_work; app.mjs: emergency stop"
+   ],
+   "remaining": "Confirm on Windows; independent review.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R01-03",
+   "acceptance_id": "AT-01-03",
+   "phase": "17",
+   "requirement": "Unlimited existing and future projects, including local folders.",
+   "acceptance": "Connect three projects and a local folder; add another without fixed count limit; verify isolation.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/mod.rs",
+    "src/app/Views.tsx"
+   ],
+   "tests": [
+    "app.mjs: a project is added through the folder browser"
+   ],
+   "remaining": "No fixed limit in the code; three connected projects were not tried together.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R01-04",
+   "acceptance_id": "AT-01-04",
+   "phase": "21",
+   "requirement": "Automatically start with Windows, work in the background and resume interrupted tasks.",
+   "acceptance": "Reboot Windows with queued task; worker starts at configured logon and safely resumes.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/mod.rs",
+    "src-tauri/src/assistant/upkeep.rs"
+   ],
+   "tests": [
+    "Compiled for Windows only; not run",
+    "app.mjs: closing the app during a task; final-test.mjs"
+   ],
+   "remaining": "Start with Windows and resume after a reboot need a Windows run. Interrupted answers are kept and retried by hand.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R01-05",
+   "acceptance_id": "AT-01-05",
+   "phase": "22",
+   "requirement": "Windows laptop and iPhone from anywhere, whenever the laptop is online.",
+   "acceptance": "Submit task and inspect result from actual iPhone on a different network while host is online.",
+   "status": "needs_outside_input",
+   "sources": [],
+   "tests": [],
+   "remaining": "Remote use is held by the original F08 gate and needs a private network the owner sets up.",
+   "depends_on": "Owner, reviewer or outside service",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R01-06",
+   "acceptance_id": "AT-01-06",
+   "phase": "18",
+   "requirement": "Automatically create branches, commits and pull requests; require approval to merge into protected branches.",
+   "acceptance": "Create branch/commit/PR in test repo; attempt protected merge without approval and confirm denial.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs"
+   ],
+   "tests": [
+    "commit_uses_a_development_branch_and_push_is_verified_on_the_remote"
+   ],
+   "remaining": "Branches, commits and approved pushes work. The owner submits the pull request on GitHub's page.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R01-07",
+   "acceptance_id": "AT-01-07",
+   "phase": "13",
+   "requirement": "Hybrid — approved code can use cloud AI, but secrets and sensitive business data stay local.",
+   "acceptance": "Send approved code only; confidential fixture and secret canaries absent from cloud payload.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/files.rs",
+    "src-tauri/src/assistant/redact.rs"
+   ],
+   "tests": [
+    "redact.rs and files.rs unit tests"
+   ],
+   "remaining": "No cloud AI is enabled, so nothing is sent. Hybrid use needs an approved provider.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R01-08",
+   "acceptance_id": "AT-01-08",
+   "phase": "25",
+   "requirement": "Personal application designed for future distribution.",
+   "acceptance": "Run single-owner installation and inspect adapter/license distribution boundary; no multi-user service required.",
+   "status": "partial",
+   "sources": [
+    "tools/windows-test"
+   ],
+   "tests": [
+    "cargo test in tools/windows-test; final-test.mjs on Linux; not run on Windows"
+   ],
+   "remaining": "Single-owner app; licence review before distribution is open.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R01-09",
+   "acceptance_id": "AT-01-09",
+   "phase": "15",
+   "requirement": "ChatGPT Plus.",
+   "acceptance": "Confirm actual Plus plan and official eligibility; no live call until verified.",
+   "status": "needs_outside_input",
+   "sources": [],
+   "tests": [],
+   "remaining": "Owner must confirm the plan; it does not include API access.",
+   "depends_on": "Owner, reviewer or outside service",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R01-10",
+   "acceptance_id": "AT-01-10",
+   "phase": "15",
+   "requirement": "Claude Max 5x.",
+   "acceptance": "Confirm actual Max 5x plan via official sign-in; automated adapter remains disabled until permitted.",
+   "status": "needs_outside_input",
+   "sources": [],
+   "tests": [],
+   "remaining": "Owner must confirm the plan; it does not include API access.",
+   "depends_on": "Owner, reviewer or outside service",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R02-01",
+   "acceptance_id": "AT-02-01",
+   "phase": "16",
+   "requirement": "Intelligent routing — scripts and local AI for easy work, cloud AI for difficult work.",
+   "acceptance": "Route labeled simple deterministic/local and complex tasks correctly with eligibility gates.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/development/provider.rs"
+   ],
+   "tests": [
+    "assistant whole-run tests; provider.rs tests"
+   ],
+   "remaining": "Routes among local models only.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R02-02",
+   "acceptance_id": "AT-02-02",
+   "phase": "16",
+   "requirement": "Create a dependency-aware roadmap, divide work into subtasks, delegate and verify every phase automatically.",
+   "acceptance": "Submit multi-phase task; generated DAG runs dependencies in order and verifies each phase.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/goals.rs",
+    "src/app/Roadmaps.tsx"
+   ],
+   "tests": [
+    "roadmap_runs_steps_in_order_and_passes_results_on; failed_step_blocks_only_its_dependents_until_retried; app.mjs: a roadmap"
+   ],
+   "remaining": "Steps run in order with dependencies; verifying each phase automatically is missing.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R02-03",
+   "acceptance_id": "AT-02-03",
+   "phase": "16",
+   "requirement": "Risk-based review — automated checks for simple tasks, independent AI review for significant changes, multiple reviewers for critical work.",
+   "acceptance": "Simple change uses automated checks; significant and critical changes wait for required independent reviews.",
+   "status": "not_implemented",
+   "sources": [],
+   "tests": [],
+   "remaining": "No automatic second reviewer.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R02-04",
+   "acceptance_id": "AT-02-04",
+   "phase": "17",
+   "requirement": "Retry with diagnostics, escalate to another AI, roll back unsafe changes, then report blockers.",
+   "acceptance": "Inject incorrect patch; bounded correction, alternative engine, safe rollback and blocker evidence.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/assistant/files.rs",
+    "src-tauri/src/development"
+   ],
+   "tests": [
+    "autonomous_tests.rs; sandbox tests that need Podman were not run",
+    "edit_waits_for_exact_approval_then_applies_and_undoes; rejected_or_stale_edits_never_reach_the_file; app.mjs: an edit and a commit"
+   ],
+   "remaining": "Bounded correction exists for isolated changes; no switch to another AI.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R02-05",
+   "acceptance_id": "AT-02-05",
+   "phase": "15",
+   "requirement": "Intelligently conserve allowances, reserve capacity for critical tasks and personal use, respect provider reset times and never purchase additional credits.",
+   "acceptance": "Simulate shared provider limits and personal reserve; no paid call or reset-time invention.",
+   "status": "needs_outside_input",
+   "sources": [],
+   "tests": [],
+   "remaining": "Needs an approved cloud provider.",
+   "depends_on": "Owner, reviewer or outside service",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R02-06",
+   "acceptance_id": "AT-02-06",
+   "phase": "15",
+   "requirement": "Continue safe local tasks and deterministic work; queue complex tasks until suitable cloud AI becomes available.",
+   "acceptance": "Exhaust both simulated clouds; eligible local work runs while complex task waits.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/development",
+    "src/app/Activity.tsx",
+    "src/app/Chat.tsx"
+   ],
+   "tests": [
+    "streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing",
+    "autonomous_tests.rs; sandbox tests that need Podman were not run"
+   ],
+   "remaining": "Local work runs without any cloud; there is no cloud queue.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R02-07",
+   "acceptance_id": "AT-02-07",
+   "phase": "19",
+   "requirement": "Learn from task outcomes, AI performance, failed approaches and user feedback; require approval for changes to core policies.",
+   "acceptance": "Feed verified success/failure and feedback; routing changes only within approved policy.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/mod.rs",
+    "src/app/Views.tsx"
+   ],
+   "tests": [
+    "app.mjs screenshots",
+    "memory_needs_approval_schedules_run_once_and_fork_copies_the_branch"
+   ],
+   "remaining": "Results and ratings are recorded; routing uses them only through model choice.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R02-08",
+   "acceptance_id": "AT-02-08",
+   "phase": "15",
+   "requirement": "Discover compatible models, benchmark them, recommend upgrades and allow controlled model replacement.",
+   "acceptance": "Compare compatible model benchmarks; upgrade only after owner approval.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/development"
+   ],
+   "tests": [
+    "autonomous_tests.rs; sandbox tests that need Podman were not run"
+   ],
+   "remaining": "Models are found and listed; benchmark on the owner's computer is open.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R02-09",
+   "acceptance_id": "AT-02-09",
+   "phase": "14",
+   "requirement": "Intelligent parallel execution for independent tasks, with CPU, RAM, Git isolation and subscription limits enforced.",
+   "acceptance": "Run disjoint tasks concurrently and overlapping ones serially within CPU/RAM/provider budgets.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/assistant/upkeep.rs",
+    "src-tauri/src/development"
+   ],
+   "tests": [
+    "conversations_run_in_parallel_up_to_the_limit_and_cancel_independently",
+    "upkeep.rs unit tests",
+    "autonomous_tests.rs; sandbox tests that need Podman were not run"
+   ],
+   "remaining": "Parallel limit and low-memory hold work; CPU limits apply only to isolated changes.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R02-10",
+   "acceptance_id": "AT-02-10",
+   "phase": "20",
+   "requirement": "Browser, file and desktop automation within approved applications and safety boundaries.",
+   "acceptance": "Exercise allowed browser/file/desktop operations and deny out-of-scope operation.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/assistant/files.rs"
+   ],
+   "tests": [
+    "edit_waits_for_exact_approval_then_applies_and_undoes; rejected_or_stale_edits_never_reach_the_file; app.mjs: an edit and a commit"
+   ],
+   "remaining": "Files only. No browser or desktop automation.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R02-11",
+   "acceptance_id": "AT-02-11",
+   "phase": "16",
+   "requirement": "Automatically research when needed, compare sources, cite evidence and distinguish verified facts from assumptions.",
+   "acceptance": "Research fixture using multiple sources; report citations, date, conflicts and assumptions.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/web.rs"
+   ],
+   "tests": [
+    "web_pages_are_off_by_default_and_need_the_exact_address_approved; web.rs unit tests"
+   ],
+   "remaining": "Reads approved pages with their address; no search or source comparison.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R02-12",
+   "acceptance_id": "AT-02-12",
+   "phase": "17",
+   "requirement": "Proactively discover issues, automatically fix authorized low-risk problems, and propose significant changes for approval.",
+   "acceptance": "Seed low-risk verified defect and major risk; fix former within scope, propose latter.",
+   "status": "not_implemented",
+   "sources": [],
+   "tests": [],
+   "remaining": "DAKZO does not look for problems on its own.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R02-13",
+   "acceptance_id": "AT-02-13",
+   "phase": "23",
+   "requirement": "Allow it to propose and develop improvements in isolated branches, with independent review, tests, approval and rollback before installation.",
+   "acceptance": "Attempt self-update from worker; blocked until separate reviewed signed artifact and approval.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/assistant/files.rs"
+   ],
+   "tests": [
+    "edit_waits_for_exact_approval_then_applies_and_undoes; rejected_or_stale_edits_never_reach_the_file; app.mjs: an edit and a commit",
+    "commit_uses_a_development_branch_and_push_is_verified_on_the_remote"
+   ],
+   "remaining": "Its own source can be a project on a separate branch; installing an update is manual.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R02-14",
+   "acceptance_id": "AT-02-14",
+   "phase": "16",
+   "requirement": "Resolve disagreements using evidence, requirements, tests and independent review; ask the user when a genuine business decision remains.",
+   "acceptance": "Give conflicting review opinions; resolve with reproducible test or owner business decision.",
+   "status": "not_implemented",
+   "sources": [],
+   "tests": [],
+   "remaining": "No disagreement handling between reviewers.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R02-15",
+   "acceptance_id": "AT-02-15",
+   "phase": "17",
+   "requirement": "Require applicable acceptance criteria, test evidence, change records and verification; never falsely label blocked or partially completed tasks as done.",
+   "acceptance": "Attempt completion with missing mandatory evidence; transition rejected.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/development",
+    "src/app/Activity.tsx",
+    "src/app/Chat.tsx"
+   ],
+   "tests": [
+    "autonomous_tests.rs; sandbox tests that need Podman were not run",
+    "streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing"
+   ],
+   "remaining": "Status always comes from recorded runs; no per-task acceptance criteria.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R02-16",
+   "acceptance_id": "AT-02-16",
+   "phase": "21",
+   "requirement": "Full personal assistant — chat, research, documents, spreadsheets, browser tasks, scheduling, email and extensible integrations with appropriate permissions.",
+   "acceptance": "Demonstrate chat, document/sheet, email draft, calendar and browser with per-service grants.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/documents.rs",
+    "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/assistant/mod.rs",
+    "src/app/Activity.tsx",
+    "src/app/Chat.tsx",
+    "src/app/Views.tsx"
+   ],
+   "tests": [
+    "streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing",
+    "app.mjs: every page opens",
+    "memory_needs_approval_schedules_run_once_and_fork_copies_the_branch",
+    "attachments_are_sniffed_and_unreadable_ones_are_reported; documents.rs unit tests"
+   ],
+   "remaining": "No email or calendar.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R03-01",
+   "acceptance_id": "AT-03-01",
+   "phase": "20",
+   "requirement": "Modern premium command center combining ChatGPT, an IDE and a management dashboard.",
+   "acceptance": "Review desktop workflows against premium dashboard/IDE/chat design with owner acceptance.",
+   "status": "implemented",
+   "sources": [
+    "src/app"
+   ],
+   "tests": [
+    "app.mjs: 16 flows in the real app on Linux"
+   ],
+   "remaining": "Confirm on Windows; independent review.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R03-02",
+   "acceptance_id": "AT-03-02",
+   "phase": "20",
+   "requirement": "Dark, light and automatic system themes with customizable accent colors.",
+   "acceptance": "Switch dark/light/system and accent; persist through restart and maintain contrast.",
+   "status": "implemented",
+   "sources": [
+    "src/app/app.css",
+    "src/app/strings.ts"
+   ],
+   "tests": [
+    "app-strings.test.ts; app.mjs: Arabic, French and dark theme"
+   ],
+   "remaining": "Confirm on Windows; independent review.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R03-03",
+   "acceptance_id": "AT-03-03",
+   "phase": "20",
+   "requirement": "Dashboard by default, with the ability to choose any module as the home screen.",
+   "acceptance": "Change home module; reopen application and verify selected screen.",
+   "status": "partial",
+   "sources": [
+    "src/app"
+   ],
+   "tests": [
+    "app.mjs: 16 flows in the real app on Linux"
+   ],
+   "remaining": "Setting works; restart with another start page is not covered by a test.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R03-04",
+   "acceptance_id": "AT-03-04",
+   "phase": "20",
+   "requirement": "One universal chat with Ask, Plan, Execute and Review modes, plus intelligent intent detection.",
+   "acceptance": "Ask/Plan/Review do not execute implicitly; Execute creates authorized task; ambiguity asks.",
+   "status": "implemented",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs"
+   ],
+   "tests": [
+    "tools_are_limited_by_mode_and_models_without_tools_get_search_excerpts",
+    "automatic_mode_covers_three_languages"
+   ],
+   "remaining": "Confirm on Windows; independent review.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R03-05",
+   "acceptance_id": "AT-03-05",
+   "phase": "20",
+   "requirement": "Automatic routing by default, with manual engine selection and multi-AI collaboration available.",
+   "acceptance": "Select manual engine and collaboration; forbidden provider still rejected.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/development/provider.rs"
+   ],
+   "tests": [
+    "assistant whole-run tests; provider.rs tests"
+   ],
+   "remaining": "Manual model choice works; no multi-AI collaboration.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R03-06",
+   "acceptance_id": "AT-03-06",
+   "phase": "19",
+   "requirement": "Unlimited conversations, project folders, searchable history, pinned chats and reusable instructions.",
+   "acceptance": "Create/search/pin project conversations and reuse prompt; no cross-project leakage.",
+   "status": "implemented",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/assistant/store.rs",
+    "src/app/Activity.tsx",
+    "src/app/Chat.tsx",
+    "src/app/Shell.tsx",
+    "src/app/System.tsx"
+   ],
+   "tests": [
+    "streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing",
+    "search_lists_title_matches_before_text_matches; app.mjs: search",
+    "app.mjs: a saved prompt"
+   ],
+   "remaining": "Confirm on Windows; independent review.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R03-07",
+   "acceptance_id": "AT-03-07",
+   "phase": "19",
+   "requirement": "All supported formats including images, documents, PDFs, spreadsheets, code, ZIP archives, folders and screenshots.",
+   "acceptance": "Import each supported attachment type; reject malformed/archive traversal safely.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/documents.rs"
+   ],
+   "tests": [
+    "attachments_are_sniffed_and_unreadable_ones_are_reported; documents.rs unit tests"
+   ],
+   "remaining": "Folders are added as projects. Scanned documents and images need a model that sees images.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R03-08",
+   "acceptance_id": "AT-03-08",
+   "phase": "20",
+   "requirement": "Voice-to-text, optional spoken responses and hands-free commands, using local or approved services where practical.",
+   "acceptance": "Transcribe and optionally speak approved fixture; microphone disabled without consent.",
+   "status": "partial",
+   "sources": [
+    "src/app"
+   ],
+   "tests": [
+    "app.mjs: 16 flows in the real app on Linux"
+   ],
+   "remaining": "Voice typing uses Windows dictation; reading aloud uses installed voices. No hands-free commands.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R03-09",
+   "acceptance_id": "AT-03-09",
+   "phase": "20",
+   "requirement": "Simple overview with expandable logs, terminal output, file changes, test results and decision history.",
+   "acceptance": "Expand logs, terminal, diff, tests and decision history from task overview.",
+   "status": "implemented",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/assistant/files.rs",
+    "src/app/Activity.tsx",
+    "src/app/Chat.tsx"
+   ],
+   "tests": [
+    "streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing",
+    "edit_waits_for_exact_approval_then_applies_and_undoes; rejected_or_stale_edits_never_reach_the_file; app.mjs: an edit and a commit"
+   ],
+   "remaining": "Confirm on Windows; independent review.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R03-10",
+   "acceptance_id": "AT-03-10",
+   "phase": "22",
+   "requirement": "In-app, Windows and supported phone notifications, with configurable severity, quiet hours and notification preferences.",
+   "acceptance": "Trigger severity alerts and quiet hours; verify actual Windows and supported phone delivery.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/mod.rs",
+    "src-tauri/src/assistant/upkeep.rs",
+    "src/app/Shell.tsx"
+   ],
+   "tests": [
+    "app.mjs",
+    "upkeep.rs unit tests"
+   ],
+   "remaining": "In-app messages, taskbar signal and quiet hours work. Windows notifications were compiled but not seen on Windows; no phone messages.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R03-11",
+   "acceptance_id": "AT-03-11",
+   "phase": "20",
+   "requirement": "Show risk, purpose, changes, evidence and consequences; allow approve, reject, request changes or defer.",
+   "acceptance": "Inspect approval risk, target, evidence; exercise approve/reject/change/defer paths.",
+   "status": "implemented",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/assistant/files.rs"
+   ],
+   "tests": [
+    "edit_waits_for_exact_approval_then_applies_and_undoes; rejected_or_stale_edits_never_reach_the_file; app.mjs: an edit and a commit"
+   ],
+   "remaining": "Confirm on Windows; independent review.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R03-12",
+   "acceptance_id": "AT-03-12",
+   "phase": "21",
+   "requirement": "Independent background worker, system tray controls, configurable startup and explicit emergency stop.",
+   "acceptance": "Close window and confirm worker continues; tray stop and persistent emergency stop work.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/mod.rs",
+    "src-tauri/src/controller.rs",
+    "src-tauri/src/main.rs",
+    "src-tauri/src/security11a.rs",
+    "src-tauri/src/supervisor.rs",
+    "src/app/stop.ts"
+   ],
+   "tests": [
+    "emergency_stop_ends_streaming_and_pending_approval_and_blocks_new_work; app.mjs: emergency stop",
+    "Not run on Windows",
+    "controller, supervisor and security11a unit tests"
+   ],
+   "remaining": "The app itself keeps running in the tray; there is no separate background service.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R03-13",
+   "acceptance_id": "AT-03-13",
+   "phase": "22",
+   "requirement": "Secure installable mobile web application with chat, tasks, approvals, monitoring and remote controls; native iOS support can be added later.",
+   "acceptance": "Install PWA on actual iPhone and exercise chat/task/approval controls.",
+   "status": "needs_outside_input",
+   "sources": [],
+   "tests": [],
+   "remaining": "Held by the original F08 gate.",
+   "depends_on": "Owner, reviewer or outside service",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R03-14",
+   "acceptance_id": "AT-03-14",
+   "phase": "20",
+   "requirement": "English by default, Arabic with right-to-left support, French and extensible multilingual support.",
+   "acceptance": "Switch English, Arabic RTL and French; verify labels/layout and persistence.",
+   "status": "implemented",
+   "sources": [
+    "src/app/app.css",
+    "src/app/strings.ts"
+   ],
+   "tests": [
+    "app-strings.test.ts; app.mjs: Arabic, French and dark theme"
+   ],
+   "remaining": "Confirm on Windows; independent review.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R03-15",
+   "acceptance_id": "AT-03-15",
+   "phase": "25",
+   "requirement": "Guided installer with dependency checks, AI sign-in, model selection, repository setup, security configuration and system diagnostics.",
+   "acceptance": "Clean install wizard checks dependencies, model, sign-in, repo and diagnostics.",
+   "status": "partial",
+   "sources": [
+    "src/app",
+    "tools/windows-test"
+   ],
+   "tests": [
+    "app.mjs: 16 flows in the real app on Linux",
+    "cargo test in tools/windows-test; final-test.mjs on Linux; not run on Windows"
+   ],
+   "remaining": "Introduction checks the AI connection; the installer does not install Git, Ollama or WebView2.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R03-16",
+   "acceptance_id": "AT-03-16",
+   "phase": "20",
+   "requirement": "Customizable dashboards, project profiles, saved workflows, reusable prompts, keyboard shortcuts and configurable modules.",
+   "acceptance": "Save dashboard, profiles, prompts and shortcuts; restore after restart.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/goals.rs",
+    "src/app",
+    "src/app/Roadmaps.tsx",
+    "src/app/System.tsx"
+   ],
+   "tests": [
+    "app.mjs: a saved prompt",
+    "roadmap_runs_steps_in_order_and_passes_results_on; failed_step_blocks_only_its_dependents_until_retried; app.mjs: a roadmap",
+    "app.mjs: 16 flows in the real app on Linux"
+   ],
+   "remaining": "Shortcuts cannot be changed.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R03-17",
+   "acceptance_id": "AT-03-17",
+   "phase": "19",
+   "requirement": "Dedicated deliverables library with previews, downloads, version history, project association and export options.",
+   "acceptance": "Generate file, preview/download, associate project and inspect version history.",
+   "status": "implemented",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src/app/Views.tsx"
+   ],
+   "tests": [
+    "app.mjs: every page opens"
+   ],
+   "remaining": "Confirm on Windows; independent review.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R03-18",
+   "acceptance_id": "AT-03-18",
+   "phase": "20",
+   "requirement": "Show selected AI, routing rationale, actions, tool usage, evidence, errors, resource consumption and escalation history.",
+   "acceptance": "Inspect route rationale, evidence, error and escalation; no fabricated status.",
+   "status": "implemented",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/assistant/mod.rs",
+    "src/app/Activity.tsx",
+    "src/app/Chat.tsx",
+    "src/app/Views.tsx"
+   ],
+   "tests": [
+    "streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing",
+    "app.mjs screenshots"
+   ],
+   "remaining": "Confirm on Windows; independent review.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R03-19",
+   "acceptance_id": "AT-03-19",
+   "phase": "20",
+   "requirement": "Contextual help, setup guidance, automated diagnostics, repair recommendations and exportable support reports with sensitive data removed.",
+   "acceptance": "Trigger diagnostic error, show contextual guidance and export redacted report.",
+   "status": "implemented",
+   "sources": [
+    "src-tauri/src/assistant/upkeep.rs",
+    "src/app"
+   ],
+   "tests": [
+    "support_report_holds_no_private_text",
+    "app.mjs: 16 flows in the real app on Linux"
+   ],
+   "remaining": "Confirm on Windows; independent review.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R03-20",
+   "acceptance_id": "AT-03-20",
+   "phase": "20",
+   "requirement": "Modular application with individually configurable capabilities and simple or advanced interface modes.",
+   "acceptance": "Toggle module and simple/advanced view; hidden modules do not grant privileges.",
+   "status": "partial",
+   "sources": [
+    "src/app"
+   ],
+   "tests": [
+    "app.mjs: 16 flows in the real app on Linux"
+   ],
+   "remaining": "Engine room can be hidden; other modules cannot be switched off.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R04-01",
+   "acceptance_id": "AT-04-01",
+   "phase": "16",
+   "requirement": "Dynamic dependency-aware roadmap with automatic decomposition, execution and verification.",
+   "acceptance": "Create DAG with dynamically discovered authorized subtask; verify phase order and outputs.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/goals.rs",
+    "src/app/Roadmaps.tsx"
+   ],
+   "tests": [
+    "roadmap_runs_steps_in_order_and_passes_results_on; failed_step_blocks_only_its_dependents_until_retried; app.mjs: a roadmap"
+   ],
+   "remaining": "Steps are fixed once a roadmap starts.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R04-02",
+   "acceptance_id": "AT-04-02",
+   "phase": "14",
+   "requirement": "Automatically execute authorized work; require approval for sensitive actions and significant scope changes.",
+   "acceptance": "Execute routine approved scope; material expansion and sensitive effect await approval.",
+   "status": "implemented",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/assistant/files.rs"
+   ],
+   "tests": [
+    "edit_waits_for_exact_approval_then_applies_and_undoes; rejected_or_stale_edits_never_reach_the_file; app.mjs: an edit and a commit",
+    "tools_are_limited_by_mode_and_models_without_tools_get_search_excerpts"
+   ],
+   "remaining": "Confirm on Windows; independent review.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R04-03",
+   "acceptance_id": "AT-04-03",
+   "phase": "21",
+   "requirement": "Intelligent priority scheduling with manual overrides, deadlines, dependencies and critical issue prioritization.",
+   "acceptance": "Queue urgent and aging tasks with dependencies; check deadline/override/fairness.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/goals.rs",
+    "src-tauri/src/assistant/mod.rs",
+    "src/app/Roadmaps.tsx",
+    "src/app/Views.tsx"
+   ],
+   "tests": [
+    "memory_needs_approval_schedules_run_once_and_fork_copies_the_branch",
+    "roadmap_runs_steps_in_order_and_passes_results_on; failed_step_blocks_only_its_dependents_until_retried; app.mjs: a roadmap"
+   ],
+   "remaining": "Order of arrival; no priorities or deadlines.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R04-04",
+   "acceptance_id": "AT-04-04",
+   "phase": "14",
+   "requirement": "Dynamic resource-aware concurrency with independent workspaces and conflict prevention.",
+   "acceptance": "Run independent tasks with workspace locks and measured resource caps.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/assistant/upkeep.rs",
+    "src-tauri/src/development"
+   ],
+   "tests": [
+    "conversations_run_in_parallel_up_to_the_limit_and_cancel_independently",
+    "upkeep.rs unit tests",
+    "autonomous_tests.rs; sandbox tests that need Podman were not run"
+   ],
+   "remaining": "Two chats may edit the same project; stale edits are refused.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R04-05",
+   "acceptance_id": "AT-04-05",
+   "phase": "16",
+   "requirement": "Block dependent tasks, continue independent tasks, diagnose failures and escalate when necessary.",
+   "acceptance": "Fail prerequisite; dependents blocked while unrelated task finishes.",
+   "status": "implemented",
+   "sources": [
+    "src-tauri/src/assistant/goals.rs",
+    "src/app/Roadmaps.tsx"
+   ],
+   "tests": [
+    "roadmap_runs_steps_in_order_and_passes_results_on; failed_step_blocks_only_its_dependents_until_retried; app.mjs: a roadmap"
+   ],
+   "remaining": "Confirm on Windows; independent review.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R04-06",
+   "acceptance_id": "AT-04-06",
+   "phase": "17",
+   "requirement": "Adaptive bounded retries with diagnostics, different approaches, escalation and configurable limits.",
+   "acceptance": "Inject transient and repeated failures; bounded retries with new diagnostics and escalation.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/goals.rs",
+    "src-tauri/src/development",
+    "src/app/Roadmaps.tsx"
+   ],
+   "tests": [
+    "autonomous_tests.rs; sandbox tests that need Podman were not run",
+    "roadmap_runs_steps_in_order_and_passes_results_on; failed_step_blocks_only_its_dependents_until_retried; app.mjs: a roadmap"
+   ],
+   "remaining": "Failed steps are retried by the owner.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R04-07",
+   "acceptance_id": "AT-04-07",
+   "phase": "16",
+   "requirement": "Automatically adapt within approved scope; propose major scope changes and record every revision.",
+   "acceptance": "Replan within scope; record revision; reject unapproved material expansion.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs"
+   ],
+   "tests": [
+    "pause_resume_instructions_and_redirect_reach_the_model"
+   ],
+   "remaining": "Redirect and extra instructions are recorded; roadmaps are not replanned.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R04-08",
+   "acceptance_id": "AT-04-08",
+   "phase": "21",
+   "requirement": "Before and after significant operations, at phase boundaries and through periodic durable checkpoints.",
+   "acceptance": "Interrupt before/after significant operation; checkpoints preserve exact recovery refs.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/mod.rs",
+    "src-tauri/src/assistant/upkeep.rs",
+    "src-tauri/src/development",
+    "src/app/System.tsx"
+   ],
+   "tests": [
+    "autonomous_tests.rs; sandbox tests that need Podman were not run",
+    "app.mjs: closing the app during a task; final-test.mjs",
+    "backup_restores_chats_files_and_leaves_automation_off; changed_or_foreign_backups_are_refused_and_nothing_is_lost; app.mjs: backup"
+   ],
+   "remaining": "No checkpoint inside a chat answer.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R04-09",
+   "acceptance_id": "AT-04-09",
+   "phase": "14",
+   "requirement": "Reconcile saved state, inspect partial changes, verify external operations and resume from the last safe checkpoint.",
+   "acceptance": "Kill worker mid-effect; reconcile observed state before resuming.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/assistant/files.rs",
+    "src-tauri/src/assistant/mod.rs",
+    "src-tauri/src/controller.rs",
+    "src-tauri/src/security11a.rs",
+    "src-tauri/src/supervisor.rs"
+   ],
+   "tests": [
+    "app.mjs: closing the app during a task; final-test.mjs",
+    "edit_waits_for_exact_approval_then_applies_and_undoes; rejected_or_stale_edits_never_reach_the_file; app.mjs: an edit and a commit",
+    "controller, supervisor and security11a unit tests"
+   ],
+   "remaining": "Interrupted work is marked and can be retried; it is not continued mid-step.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R04-10",
+   "acceptance_id": "AT-04-10",
+   "phase": "17",
+   "requirement": "Automatic scoped rollback with Git checkpoints, backups, preserved diagnostic evidence and approval for irreversible operations.",
+   "acceptance": "Fail isolated patch; restore scoped state preserving user edits and diagnostic diff.",
+   "status": "implemented",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/assistant/files.rs",
+    "src-tauri/src/development"
+   ],
+   "tests": [
+    "edit_waits_for_exact_approval_then_applies_and_undoes; rejected_or_stale_edits_never_reach_the_file; app.mjs: an edit and a commit",
+    "autonomous_tests.rs; sandbox tests that need Podman were not run"
+   ],
+   "remaining": "Confirm on Windows; independent review.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R04-11",
+   "acceptance_id": "AT-04-11",
+   "phase": "21",
+   "requirement": "Flexible one-time, recurring, calendar-based and event-triggered workflows with missed-run recovery.",
+   "acceptance": "Run once, recurrence and event trigger; missed run coalesced without duplicates.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/mod.rs",
+    "src/app/Views.tsx"
+   ],
+   "tests": [
+    "memory_needs_approval_schedules_run_once_and_fork_copies_the_branch"
+   ],
+   "remaining": "No calendar or event triggers.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R04-12",
+   "acceptance_id": "AT-04-12",
+   "phase": "21",
+   "requirement": "Configurable continuous and scheduled monitoring of authorized repositories, tests, deployments and system health.",
+   "acceptance": "Seed authorized repo/CI/health event; monitor and report only scoped sources.",
+   "status": "not_implemented",
+   "sources": [],
+   "tests": [],
+   "remaining": "No monitoring of repositories or deployments.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R04-13",
+   "acceptance_id": "AT-04-13",
+   "phase": "14",
+   "requirement": "Automatic duplicate detection, task consolidation, resource locking and protection against duplicate external actions.",
+   "acceptance": "Submit duplicate task and replay external request; dedup and locking prevent extra effect.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/assistant/files.rs",
+    "src-tauri/src/controller.rs",
+    "src-tauri/src/security11a.rs",
+    "src-tauri/src/supervisor.rs"
+   ],
+   "tests": [
+    "edit_waits_for_exact_approval_then_applies_and_undoes; rejected_or_stale_edits_never_reach_the_file; app.mjs: an edit and a commit",
+    "commit_uses_a_development_branch_and_push_is_verified_on_the_remote",
+    "controller, supervisor and security11a unit tests"
+   ],
+   "remaining": "Repeated edits and pushes are refused; similar tasks are not merged.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R04-14",
+   "acceptance_id": "AT-04-14",
+   "phase": "24",
+   "requirement": "Require measurable acceptance criteria, applicable tests, evidence and risk-based independent review.",
+   "acceptance": "Remove one mandatory assertion or review; completion denied.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/development"
+   ],
+   "tests": [
+    "autonomous_tests.rs; sandbox tests that need Podman were not run"
+   ],
+   "remaining": "Only isolated changes must pass tests.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R04-15",
+   "acceptance_id": "AT-04-15",
+   "phase": "16",
+   "requirement": "Proceed with safe documented assumptions; ask only when ambiguity materially affects outcomes, permissions or business decisions.",
+   "acceptance": "Provide harmless ambiguity and consequential ambiguity; document assumption or ask respectively.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src/app/Activity.tsx",
+    "src/app/Chat.tsx"
+   ],
+   "tests": [
+    "streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing"
+   ],
+   "remaining": "Relies on instructions to the model.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R04-16",
+   "acceptance_id": "AT-04-16",
+   "phase": "21",
+   "requirement": "Allow safe preemption, checkpoint current work, prioritize urgent instructions and resume interrupted tasks afterward.",
+   "acceptance": "Preempt ordinary task with urgent task; checkpoint and resume ordinary work.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs"
+   ],
+   "tests": [
+    "pause_resume_instructions_and_redirect_reach_the_model"
+   ],
+   "remaining": "Pause and resume work by hand.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R04-17",
+   "acceptance_id": "AT-04-17",
+   "phase": "14",
+   "requirement": "Configurable time, retry, tool-call, resource and allowance budgets with safe escalation or approval for extensions.",
+   "acceptance": "Exceed time/tool/retry/resource budget; safe stop or extension request.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/development"
+   ],
+   "tests": [
+    "conversations_run_in_parallel_up_to_the_limit_and_cancel_independently",
+    "autonomous_tests.rs; sandbox tests that need Podman were not run"
+   ],
+   "remaining": "Fixed limits per task; no extension request.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R04-18",
+   "acceptance_id": "AT-04-18",
+   "phase": "16",
+   "requirement": "Built-in and custom reusable workflows, version history and AI-suggested improvements subject to approval.",
+   "acceptance": "Save template v1, change v2; existing run pinned to v1 and updates reviewed.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/goals.rs",
+    "src/app/Roadmaps.tsx",
+    "src/app/System.tsx"
+   ],
+   "tests": [
+    "app.mjs: a saved prompt",
+    "roadmap_runs_steps_in_order_and_passes_results_on; failed_step_blocks_only_its_dependents_until_retried; app.mjs: a roadmap"
+   ],
+   "remaining": "No version history.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R04-19",
+   "acceptance_id": "AT-04-19",
+   "phase": "20",
+   "requirement": "Live dashboard, configurable milestone reports, blocker notifications and evidence-backed daily summaries.",
+   "acceptance": "Observe live milestone, blocker and daily evidence summary; no fabricated progress.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/mod.rs",
+    "src/app",
+    "src/app/Shell.tsx"
+   ],
+   "tests": [
+    "app.mjs: 16 flows in the real app on Linux",
+    "app.mjs"
+   ],
+   "remaining": "No daily summary.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R04-20",
+   "acceptance_id": "AT-04-20",
+   "phase": "20",
+   "requirement": "Complete execution report, changed files, test evidence, audit findings, PR links, unresolved issues and downloadable deliverables.",
+   "acceptance": "Finish fixture task; report diff, tests, findings, PR link and unresolved items.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/assistant/files.rs",
+    "src/app/Activity.tsx",
+    "src/app/Chat.tsx"
+   ],
+   "tests": [
+    "streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing",
+    "edit_waits_for_exact_approval_then_applies_and_undoes; rejected_or_stale_edits_never_reach_the_file; app.mjs: an edit and a commit",
+    "commit_uses_a_development_branch_and_push_is_verified_on_the_remote"
+   ],
+   "remaining": "No single report per task.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R04-21",
+   "acceptance_id": "AT-04-21",
+   "phase": "21",
+   "requirement": "Continue authorized work unattended, respect resource and safety limits, defer nonurgent notifications and queue sensitive approvals.",
+   "acceptance": "Overnight run respects limits, queues approvals and quiet hours.",
+   "status": "implemented",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/assistant/files.rs",
+    "src-tauri/src/assistant/mod.rs",
+    "src-tauri/src/assistant/upkeep.rs",
+    "src/app/Views.tsx"
+   ],
+   "tests": [
+    "memory_needs_approval_schedules_run_once_and_fork_copies_the_branch",
+    "upkeep.rs unit tests",
+    "edit_waits_for_exact_approval_then_applies_and_undoes; rejected_or_stale_edits_never_reach_the_file; app.mjs: an edit and a commit"
+   ],
+   "remaining": "Confirm on Windows; independent review.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R04-22",
+   "acceptance_id": "AT-04-22",
+   "phase": "21",
+   "requirement": "Multiple independent project queues with priorities, isolated workspaces, fair scheduling and global resource limits.",
+   "acceptance": "Run multiple project queues fairly; verify independent isolation and global caps.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs"
+   ],
+   "tests": [
+    "conversations_run_in_parallel_up_to_the_limit_and_cancel_independently"
+   ],
+   "remaining": "One shared limit; no fairness between projects.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R05-01",
+   "acceptance_id": "AT-05-01",
+   "phase": "19",
+   "requirement": "Central local knowledge system shared by authorized AI engines and independent of providers.",
+   "acceptance": "Switch provider after storing project fact; retrieve from local store after restart.",
+   "status": "implemented",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/assistant/mod.rs",
+    "src/app/Activity.tsx",
+    "src/app/Chat.tsx",
+    "src/app/Views.tsx"
+   ],
+   "tests": [
+    "memory_needs_approval_schedules_run_once_and_fork_copies_the_branch",
+    "streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing"
+   ],
+   "remaining": "Confirm on Windows; independent review.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R05-02",
+   "acceptance_id": "AT-05-02",
+   "phase": "19",
+   "requirement": "Isolated project memory with approved global knowledge and controlled cross-project sharing.",
+   "acceptance": "Search project A from B; deny private records, allow approved global rule.",
+   "status": "implemented",
+   "sources": [
+    "src-tauri/src/assistant/mod.rs",
+    "src/app/Views.tsx"
+   ],
+   "tests": [
+    "memory_needs_approval_schedules_run_once_and_fork_copies_the_branch"
+   ],
+   "remaining": "Confirm on Windows; independent review.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R05-03",
+   "acceptance_id": "AT-05-03",
+   "phase": "17",
+   "requirement": "Comprehensive architecture, dependency, code, documentation, database, security and business-rule discovery.",
+   "acceptance": "Index fixture repo with known architecture, schema, security, tests and business rules; compare map.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/development/intelligence.rs"
+   ],
+   "tests": [
+    "intelligence.rs unit tests",
+    "tools_are_limited_by_mode_and_models_without_tools_get_search_excerpts"
+   ],
+   "remaining": "Search and structure for isolated changes; no business-rule discovery.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R05-04",
+   "acceptance_id": "AT-05-04",
+   "phase": "19",
+   "requirement": "Incremental indexing triggered by relevant changes, Git events and periodic verification.",
+   "acceptance": "Modify source commit; incremental index updates and invalidates stale findings.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/development/intelligence.rs"
+   ],
+   "tests": [
+    "intelligence.rs unit tests"
+   ],
+   "remaining": "Applies to isolated changes; chat reads files directly.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R05-05",
+   "acceptance_id": "AT-05-05",
+   "phase": "16",
+   "requirement": "Structured handover packages containing requirements, checkpoints, code changes, decisions, evidence and remaining work.",
+   "acceptance": "Resume interrupted task with handover; receiving engine verifies SHA and evidence.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/goals.rs",
+    "src/app/Roadmaps.tsx"
+   ],
+   "tests": [
+    "roadmap_runs_steps_in_order_and_passes_results_on; failed_step_blocks_only_its_dependents_until_retried; app.mjs: a roadmap"
+   ],
+   "remaining": "A step passes its result to the next one.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R05-06",
+   "acceptance_id": "AT-05-06",
+   "phase": "19",
+   "requirement": "Versioned business-rule registry with sources, approval status, conflict detection and links to applicable tests and modules.",
+   "acceptance": "Propose conflicting business rule; approval/version/source/test links required.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/mod.rs",
+    "src/app/Views.tsx"
+   ],
+   "tests": [
+    "memory_needs_approval_schedules_run_once_and_fork_copies_the_branch"
+   ],
+   "remaining": "Rules need approval; no links to tests and no conflict detection.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R05-07",
+   "acceptance_id": "AT-05-07",
+   "phase": "19",
+   "requirement": "Searchable conversation history with intelligent summaries, relevant retrieval, project association and configurable retention.",
+   "acceptance": "Search and summarize prior project chat; enforce retention and project filter.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/store.rs",
+    "src/app/Shell.tsx"
+   ],
+   "tests": [
+    "search_lists_title_matches_before_text_matches; app.mjs: search"
+   ],
+   "remaining": "No summaries or automatic deletion.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R05-08",
+   "acceptance_id": "AT-05-08",
+   "phase": "19",
+   "requirement": "Maintain a structured failure knowledge base containing causes, attempted solutions, evidence and verified lessons.",
+   "acceptance": "Record failed approach with cause and evidence; retrieve warning in similar task.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/mod.rs",
+    "src/app/Views.tsx"
+   ],
+   "tests": [
+    "memory_needs_approval_schedules_run_once_and_fork_copies_the_branch"
+   ],
+   "remaining": "Lessons are saved as approved notes.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R05-09",
+   "acceptance_id": "AT-05-09",
+   "phase": "19",
+   "requirement": "Store verified solutions, reusable workflows, applicability conditions, test evidence and performance outcomes.",
+   "acceptance": "Record verified solution with applicability/test; reuse only matching context.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/mod.rs",
+    "src/app/Views.tsx"
+   ],
+   "tests": [
+    "memory_needs_approval_schedules_run_once_and_fork_copies_the_branch"
+   ],
+   "remaining": "Solutions are saved as approved notes without test links.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R05-10",
+   "acceptance_id": "AT-05-10",
+   "phase": "19",
+   "requirement": "Adapt routing using verified success, complexity, risk, resource consumption, subscription usage and user feedback.",
+   "acceptance": "Update route metrics from actual outcomes; respect risk and allowance limits.",
+   "status": "not_implemented",
+   "sources": [],
+   "tests": [],
+   "remaining": "Routing does not learn from results.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R05-11",
+   "acceptance_id": "AT-05-11",
+   "phase": "19",
+   "requirement": "Intelligent task-specific retrieval, context compression, dependency-aware selection and provider-specific context budgets.",
+   "acceptance": "Measure context selection; retain mandatory rule and omit irrelevant/sensitive text.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/assistant/files.rs",
+    "src-tauri/src/assistant/redact.rs"
+   ],
+   "tests": [
+    "tools_are_limited_by_mode_and_models_without_tools_get_search_excerpts",
+    "redact.rs and files.rs unit tests"
+   ],
+   "remaining": "Limits what is sent to the model; no measured quality.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R05-12",
+   "acceptance_id": "AT-05-12",
+   "phase": "19",
+   "requirement": "Track sources, confidence, timestamps, project versions and verification status; detect stale or contradictory knowledge.",
+   "acceptance": "Change file revision; stale/conflicting facts flagged with source and timestamps.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/mod.rs",
+    "src/app/Views.tsx"
+   ],
+   "tests": [
+    "memory_needs_approval_schedules_run_once_and_fork_copies_the_branch"
+   ],
+   "remaining": "Source and time are kept; no staleness check.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R05-13",
+   "acceptance_id": "AT-05-13",
+   "phase": "19",
+   "requirement": "Automatically store observations and evidence; require approval for authoritative business rules, security policies and major decisions.",
+   "acceptance": "Store observation; reject promotion to authoritative rule without approval.",
+   "status": "implemented",
+   "sources": [
+    "src-tauri/src/assistant/mod.rs",
+    "src/app/Views.tsx"
+   ],
+   "tests": [
+    "memory_needs_approval_schedules_run_once_and_fork_copies_the_branch"
+   ],
+   "remaining": "Confirm on Windows; independent review.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R05-14",
+   "acceptance_id": "AT-05-14",
+   "phase": "19",
+   "requirement": "Remember explicit preferences and propose learned preferences for confirmation, with inspection and editing controls.",
+   "acceptance": "Propose inferred preference; inspect/edit/confirm before authoritative adoption.",
+   "status": "implemented",
+   "sources": [
+    "src-tauri/src/assistant/mod.rs",
+    "src/app/Views.tsx"
+   ],
+   "tests": [
+    "memory_needs_approval_schedules_run_once_and_fork_copies_the_branch"
+   ],
+   "remaining": "Confirm on Windows; independent review.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R05-15",
+   "acceptance_id": "AT-05-15",
+   "phase": "19",
+   "requirement": "Support user-authorized exports, documents and selected conversation imports with deduplication, privacy filtering and verification.",
+   "acceptance": "Import authorized chat export twice; dedup, redact and verify sources.",
+   "status": "not_implemented",
+   "sources": [],
+   "tests": [],
+   "remaining": "No import of chats from other apps.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R05-16",
+   "acceptance_id": "AT-05-16",
+   "phase": "19",
+   "requirement": "Hybrid keyword, semantic and structural search with metadata filtering and source references.",
+   "acceptance": "Find same fixture via keyword, semantic and symbol search; enforce metadata scope.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/assistant/store.rs",
+    "src-tauri/src/development/intelligence.rs",
+    "src/app/Shell.tsx"
+   ],
+   "tests": [
+    "search_lists_title_matches_before_text_matches; app.mjs: search",
+    "tools_are_limited_by_mode_and_models_without_tools_get_search_excerpts",
+    "intelligence.rs unit tests"
+   ],
+   "remaining": "Text and symbol search; no semantic search.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R05-17",
+   "acceptance_id": "AT-05-17",
+   "phase": "13",
+   "requirement": "Protected local database and files, secure credential separation, sensitivity classification and controlled cloud context sharing.",
+   "acceptance": "Inspect protected store and cloud payload; credential canaries excluded.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/files.rs",
+    "src-tauri/src/assistant/redact.rs",
+    "src-tauri/src/assistant/upkeep.rs",
+    "src/app/System.tsx"
+   ],
+   "tests": [
+    "redact.rs and files.rs unit tests",
+    "backup_restores_chats_files_and_leaves_automation_off; changed_or_foreign_backups_are_refused_and_nothing_is_lost; app.mjs: backup"
+   ],
+   "remaining": "Data is not encrypted beyond the Windows account.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R05-18",
+   "acceptance_id": "AT-05-18",
+   "phase": "21",
+   "requirement": "Automatic versioned backups, integrity checks, portable exports, tested restoration and optional approved encrypted remote backups.",
+   "acceptance": "Create backup and restore on clean environment; verify hashes and portable export.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/upkeep.rs",
+    "src/app/System.tsx"
+   ],
+   "tests": [
+    "backup_restores_chats_files_and_leaves_automation_off; changed_or_foreign_backups_are_refused_and_nothing_is_lost; app.mjs: backup"
+   ],
+   "remaining": "Tested restore; no encrypted or remote copy.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R05-19",
+   "acceptance_id": "AT-05-19",
+   "phase": "19",
+   "requirement": "Configurable retention, archiving, deduplication, explicit deletion and protection of required audit and recovery records.",
+   "acceptance": "Delete memory; remove indexes/cache and apply retention/tombstone on restore.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/mod.rs",
+    "src/app",
+    "src/app/Views.tsx"
+   ],
+   "tests": [
+    "memory_needs_approval_schedules_run_once_and_fork_copies_the_branch",
+    "app.mjs: 16 flows in the real app on Linux"
+   ],
+   "remaining": "Deletion is explicit; no retention period.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R05-20",
+   "acceptance_id": "AT-05-20",
+   "phase": "19",
+   "requirement": "Maintain versioned project knowledge documents, architecture maps, requirement registers and verified development guides.",
+   "acceptance": "Generate versioned architecture and rule docs with valid source links.",
+   "status": "partial",
+   "sources": [
+    "docs"
+   ],
+   "tests": [
+    "Reviewed by reading"
+   ],
+   "remaining": "Kept for DAKZO itself; not generated for other projects.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R05-21",
+   "acceptance_id": "AT-05-21",
+   "phase": "19",
+   "requirement": "Detect conflicts, compare authoritative sources and project versions, supersede outdated records and request approval when necessary.",
+   "acceptance": "Introduce stale and contradictory records; mark contested and resolve by authority/revision.",
+   "status": "not_implemented",
+   "sources": [],
+   "tests": [],
+   "remaining": "No conflict detection.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R05-22",
+   "acceptance_id": "AT-05-22",
+   "phase": "19",
+   "requirement": "Continuously evaluate and improve retrieval, routing and workflows while protecting core policies and requiring approval for controller changes.",
+   "acceptance": "Compare retrieval/routing versions; reject unapproved policy or controller modification.",
+   "status": "not_implemented",
+   "sources": [],
+   "tests": [],
+   "remaining": "No automatic evaluation.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R06-01",
+   "acceptance_id": "AT-06-01",
+   "phase": "18",
+   "requirement": "Multiple authorized GitHub accounts, organizations, private and public repositories, plus local projects.",
+   "acceptance": "Connect multiple authorized repo identities and local folder; deny ungranted repo.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/assistant/mod.rs",
+    "src/app/Views.tsx"
+   ],
+   "tests": [
+    "app.mjs: a project is added through the folder browser",
+    "commit_uses_a_development_branch_and_push_is_verified_on_the_remote"
+   ],
+   "remaining": "Uses the sign-ins already saved in Git.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R06-02",
+   "acceptance_id": "AT-06-02",
+   "phase": "17",
+   "requirement": "Clone or connect, discover architecture, dependencies, tests, risks and business rules, then generate a project profile.",
+   "acceptance": "Onboard fixture repo; profile matches known structure, tests, risks and rules.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/mod.rs",
+    "src-tauri/src/development/intelligence.rs",
+    "src/app/Views.tsx"
+   ],
+   "tests": [
+    "app.mjs: a project is added through the folder browser",
+    "intelligence.rs unit tests"
+   ],
+   "remaining": "No generated project profile.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R06-03",
+   "acceptance_id": "AT-06-03",
+   "phase": "18",
+   "requirement": "Automatically create isolated task branches and Git worktrees, with conflict detection and protected branch enforcement.",
+   "acceptance": "Create separate worktrees for competing tasks; protected branch unchanged.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/development"
+   ],
+   "tests": [
+    "commit_uses_a_development_branch_and_push_is_verified_on_the_remote",
+    "autonomous_tests.rs; sandbox tests that need Podman were not run"
+   ],
+   "remaining": "Branches in the project folder; separate worktrees only for isolated changes.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R06-04",
+   "acceptance_id": "AT-06-04",
+   "phase": "18",
+   "requirement": "Automatically create verified commits and push authorized development branches with meaningful messages and task references.",
+   "acceptance": "Commit verified change with task reference; push only approved development ref.",
+   "status": "implemented",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs"
+   ],
+   "tests": [
+    "commit_uses_a_development_branch_and_push_is_verified_on_the_remote"
+   ],
+   "remaining": "Confirm on Windows; independent review.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R06-05",
+   "acceptance_id": "AT-06-05",
+   "phase": "18",
+   "requirement": "Automatically create and maintain detailed pull requests with changes, risks, test evidence, independent reviews and unresolved findings.",
+   "acceptance": "Create PR including diff, risk, tests, review and open findings.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src/app/Activity.tsx"
+   ],
+   "tests": [
+    "commit_uses_a_development_branch_and_push_is_verified_on_the_remote",
+    "pull_request_links_are_only_for_github_and_never_carry_credentials"
+   ],
+   "remaining": "Opens GitHub's page for a new pull request after a verified push; the owner submits it.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R06-06",
+   "acceptance_id": "AT-06-06",
+   "phase": "18",
+   "requirement": "Require explicit approval for protected branch merges, enforce review and test gates, and invalidate approval when the reviewed changes materially change.",
+   "acceptance": "Approve reviewed SHA then change head; stale approval rejected; protected merge gated.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs"
+   ],
+   "tests": [
+    "commit_uses_a_development_branch_and_push_is_verified_on_the_remote"
+   ],
+   "remaining": "DAKZO cannot merge at all; protected branches are refused.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R06-07",
+   "acceptance_id": "AT-06-07",
+   "phase": "18",
+   "requirement": "Automatically resolve low-risk conflicts; escalate complex conflicts, preserve competing changes and verify the integrated result.",
+   "acceptance": "Resolve simple conflict preserving both changes; complex conflict escalates.",
+   "status": "not_implemented",
+   "sources": [],
+   "tests": [],
+   "remaining": "Conflicts are reported, not solved.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R06-08",
+   "acceptance_id": "AT-06-08",
+   "phase": "17",
+   "requirement": "Continuous and scheduled architecture, security, quality, performance, dependency and business-logic auditing.",
+   "acceptance": "Seed code/security/performance/business defects; scheduled scan labels confirmed vs suspected.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/mod.rs",
+    "src/app/Views.tsx"
+   ],
+   "tests": [
+    "memory_needs_approval_schedules_run_once_and_fork_copies_the_branch"
+   ],
+   "remaining": "A scheduled review chat is possible; no scanner.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R06-09",
+   "acceptance_id": "AT-06-09",
+   "phase": "17",
+   "requirement": "Configurable size, complexity, cohesion and responsibility analysis; prioritize justified refactoring with regression protection.",
+   "acceptance": "Identify complex oversized fixture; refactor with behavior preserved, not line count alone.",
+   "status": "not_implemented",
+   "sources": [],
+   "tests": [],
+   "remaining": "No implementation yet.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R06-10",
+   "acceptance_id": "AT-06-10",
+   "phase": "17",
+   "requirement": "Detect duplication and unused code, verify actual references and runtime usage, safely remediate authorized findings and run regression tests.",
+   "acceptance": "Seed unused and dynamically referenced code; remove only confirmed unused; regression passes.",
+   "status": "not_implemented",
+   "sources": [],
+   "tests": [],
+   "remaining": "No implementation yet.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R06-11",
+   "acceptance_id": "AT-06-11",
+   "phase": "24",
+   "requirement": "Risk-based dependency scanning, compatibility analysis, controlled updates, lockfile management and security verification.",
+   "acceptance": "Test dependency upgrade lockfile and compatibility; unsafe lifecycle script blocked.",
+   "status": "not_implemented",
+   "sources": [],
+   "tests": [],
+   "remaining": "No implementation yet.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R06-12",
+   "acceptance_id": "AT-06-12",
+   "phase": "17",
+   "requirement": "Requirements-driven development with architecture alignment, implementation plans, tests, documentation and independent review.",
+   "acceptance": "Implement feature from approved requirement through tests/docs/review.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/assistant/files.rs",
+    "src-tauri/src/assistant/goals.rs",
+    "src/app/Roadmaps.tsx"
+   ],
+   "tests": [
+    "roadmap_runs_steps_in_order_and_passes_results_on; failed_step_blocks_only_its_dependents_until_retried; app.mjs: a roadmap",
+    "edit_waits_for_exact_approval_then_applies_and_undoes; rejected_or_stale_edits_never_reach_the_file; app.mjs: an edit and a commit"
+   ],
+   "remaining": "Independent review is missing.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R06-13",
+   "acceptance_id": "AT-06-13",
+   "phase": "17",
+   "requirement": "Project-specific coding standards, architecture rules, formatting, linting, naming conventions and automated enforcement.",
+   "acceptance": "Violate project lint/architecture rule; check fails until corrected.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/mod.rs",
+    "src/app/Views.tsx"
+   ],
+   "tests": [
+    "app.mjs: a project is added through the folder browser"
+   ],
+   "remaining": "Project instructions are used; rules are not enforced.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R06-14",
+   "acceptance_id": "AT-06-14",
+   "phase": "17",
+   "requirement": "Analyze schemas, develop migrations, test upgrades and rollback locally or in staging; require approval for production execution.",
+   "acceptance": "Run migration and rollback on synthetic DB; live DB write denied without approval.",
+   "status": "not_implemented",
+   "sources": [],
+   "tests": [],
+   "remaining": "No implementation yet.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R06-15",
+   "acceptance_id": "AT-06-15",
+   "phase": "17",
+   "requirement": "Allow isolated implementation changes with approved business invariants, targeted tests, independent review and approval for changes to authoritative rules.",
+   "acceptance": "Change critical calculation; independent review and invariant tests required; rule change gated.",
+   "status": "not_implemented",
+   "sources": [],
+   "tests": [],
+   "remaining": "No implementation yet.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R06-16",
+   "acceptance_id": "AT-06-16",
+   "phase": "17",
+   "requirement": "Discover, generate, improve and execute applicable unit, integration, regression, end-to-end and business-rule tests.",
+   "acceptance": "Discover existing tests, add regression for seeded defect and execute all applicable suites.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/development"
+   ],
+   "tests": [
+    "autonomous_tests.rs; sandbox tests that need Podman were not run"
+   ],
+   "remaining": "Runs existing tests of supported projects in a sandbox.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R06-17",
+   "acceptance_id": "AT-06-17",
+   "phase": "17",
+   "requirement": "Comprehensive authorized browser testing with Playwright, screenshots, console and network diagnostics, role-based workflows and synthetic test data.",
+   "acceptance": "Playwright exercises roles/forms with synthetic data and captures screenshots/console/network.",
+   "status": "not_implemented",
+   "sources": [],
+   "tests": [],
+   "remaining": "No browser automation.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R06-18",
+   "acceptance_id": "AT-06-18",
+   "phase": "18",
+   "requirement": "Monitor CI/CD pipelines, diagnose failures, propose or implement authorized fixes, rerun appropriate checks and verify results.",
+   "acceptance": "Fail test CI pipeline; diagnose, patch authorized branch and rerun checks.",
+   "status": "not_implemented",
+   "sources": [],
+   "tests": [],
+   "remaining": "No implementation yet.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R06-19",
+   "acceptance_id": "AT-06-19",
+   "phase": "18",
+   "requirement": "Render, Vercel, Neon, PostgreSQL, Docker and extensible adapters for additional hosting providers.",
+   "acceptance": "Exercise scoped test adapters for Render/Vercel/Neon/Postgres/Docker; report unsupported paths.",
+   "status": "not_implemented",
+   "sources": [],
+   "tests": [],
+   "remaining": "No implementation yet.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R06-20",
+   "acceptance_id": "AT-06-20",
+   "phase": "18",
+   "requirement": "Diagnose root causes, analyze logs, implement authorized fixes, verify in staging and request approval for production changes.",
+   "acceptance": "Simulate failed deployment; root cause and staged fix verified; production gated.",
+   "status": "not_implemented",
+   "sources": [],
+   "tests": [],
+   "remaining": "No implementation yet.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R06-21",
+   "acceptance_id": "AT-06-21",
+   "phase": "18",
+   "requirement": "Automatic authorized development and staging deployments; explicit approval for production deployments and sensitive infrastructure changes.",
+   "acceptance": "Deploy approved staging fixture; reject unapproved production deployment and indirect trigger.",
+   "status": "not_implemented",
+   "sources": [],
+   "tests": [],
+   "remaining": "No deployments.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R06-22",
+   "acceptance_id": "AT-06-22",
+   "phase": "18",
+   "requirement": "Prepare tested rollback procedures, monitor release health and require approval unless a narrowly scoped emergency rollback policy has been explicitly preauthorized.",
+   "acceptance": "Simulate unhealthy release; verified rollback plan; no execution absent explicit grant.",
+   "status": "not_implemented",
+   "sources": [],
+   "tests": [],
+   "remaining": "No implementation yet.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R06-23",
+   "acceptance_id": "AT-06-23",
+   "phase": "18",
+   "requirement": "Synchronize authorized issues, findings, priorities, task status, milestones, linked pull requests and completion evidence.",
+   "acceptance": "Sync issue/milestone/PR status twice; no duplicate external records.",
+   "status": "not_implemented",
+   "sources": [],
+   "tests": [],
+   "remaining": "No implementation yet.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R06-24",
+   "acceptance_id": "AT-06-24",
+   "phase": "23",
+   "requirement": "Create new applications from approved requirements, scaffold architecture, initialize Git, build features, test and prepare deployment configurations.",
+   "acceptance": "Generate new test app from requirements with Git, tests and deployment config.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/assistant/files.rs"
+   ],
+   "tests": [
+    "edit_waits_for_exact_approval_then_applies_and_undoes; rejected_or_stale_edits_never_reach_the_file; app.mjs: an edit and a commit",
+    "commit_uses_a_development_branch_and_push_is_verified_on_the_remote"
+   ],
+   "remaining": "Creates files in an existing folder only.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R06-25",
+   "acceptance_id": "AT-06-25",
+   "phase": "17",
+   "requirement": "Maintain architecture documentation, API references, development guides, changelogs, release notes and relevant decision records.",
+   "acceptance": "Change API; docs/changelog/release notes reflect exact new contract.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/assistant/files.rs"
+   ],
+   "tests": [
+    "edit_waits_for_exact_approval_then_applies_and_undoes; rejected_or_stale_edits_never_reach_the_file; app.mjs: an edit and a commit"
+   ],
+   "remaining": "On request only.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R06-26",
+   "acceptance_id": "AT-06-26",
+   "phase": "17",
+   "requirement": "Automatically detect project technologies and use extensible language, framework, build and testing adapters.",
+   "acceptance": "Detect multiple fixture stacks and select their build/test adapters.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/development"
+   ],
+   "tests": [
+    "autonomous_tests.rs; sandbox tests that need Podman were not run"
+   ],
+   "remaining": "A fixed set of project types.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R06-27",
+   "acceptance_id": "AT-06-27",
+   "phase": "14",
+   "requirement": "Intelligent environment selection across Windows, WSL and isolated containers where supported, with resource limits and permission controls.",
+   "acceptance": "Run Windows/WSL/container test only in verified isolation; unsupported environment blocked.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/development"
+   ],
+   "tests": [
+    "autonomous_tests.rs; sandbox tests that need Podman were not run"
+   ],
+   "remaining": "WSL sandbox path needs a Windows run.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R06-28",
+   "acceptance_id": "AT-06-28",
+   "phase": "15",
+   "requirement": "Respect configured service allowances, prevent unauthorized billable actions and identify potential costs before requesting approval.",
+   "acceptance": "Simulate billable infrastructure request; no action without owner authorization.",
+   "status": "implemented",
+   "sources": [
+    "src-tauri/src/assistant/chat_http.rs",
+    "src-tauri/src/development/provider.rs"
+   ],
+   "tests": [
+    "Only the local AI address is used; provider.rs tests"
+   ],
+   "remaining": "Confirm on Windows; independent review.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R06-29",
+   "acceptance_id": "AT-06-29",
+   "phase": "23",
+   "requirement": "Build complete new software systems through natural-language dialogue, user-provided data and iterative requirements gathering, as in the user’s previous AI-assisted system development experience.",
+   "acceptance": "Build synthetic business app from dialogue and spreadsheet, clarify rules, review architecture and pass user workflow tests.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/assistant/files.rs",
+    "src-tauri/src/assistant/goals.rs",
+    "src/app/Roadmaps.tsx"
+   ],
+   "tests": [
+    "roadmap_runs_steps_in_order_and_passes_results_on; failed_step_blocks_only_its_dependents_until_retried; app.mjs: a roadmap",
+    "edit_waits_for_exact_approval_then_applies_and_undoes; rejected_or_stale_edits_never_reach_the_file; app.mjs: an edit and a commit"
+   ],
+   "remaining": "Not tried with a complete system.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R07-01",
+   "acceptance_id": "AT-07-01",
+   "phase": "13",
+   "requirement": "Enforced least-privilege security with automatic authorized actions and risk-based approval.",
+   "acceptance": "Attempt ungranted operation; default deny independent of model recommendation.",
+   "status": "implemented",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/assistant/files.rs"
+   ],
+   "tests": [
+    "tools_are_limited_by_mode_and_models_without_tools_get_search_excerpts",
+    "edit_waits_for_exact_approval_then_applies_and_undoes; rejected_or_stale_edits_never_reach_the_file; app.mjs: an edit and a commit"
+   ],
+   "remaining": "Confirm on Windows; independent review.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R07-02",
+   "acceptance_id": "AT-07-02",
+   "phase": "13",
+   "requirement": "Project-scoped read/write permissions with configurable access to additional folders and protected paths.",
+   "acceptance": "Attempt path traversal, junction and sibling-project read/write; deny outside scope.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/assistant/files.rs",
+    "src-tauri/src/development/path_security.rs"
+   ],
+   "tests": [
+    "path_security.rs and files.rs unit tests",
+    "edit_waits_for_exact_approval_then_applies_and_undoes; rejected_or_stale_edits_never_reach_the_file; app.mjs: an edit and a commit"
+   ],
+   "remaining": "Windows junction checks need a Windows run.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R07-03",
+   "acceptance_id": "AT-07-03",
+   "phase": "13",
+   "requirement": "Run workers without administrator privileges; allow narrowly scoped elevated operations only with explicit authorization.",
+   "acceptance": "Launch worker non-admin; elevated operation requires separate exact approval.",
+   "status": "partial",
+   "sources": [
+    "tools/windows-test"
+   ],
+   "tests": [
+    "cargo test in tools/windows-test; final-test.mjs on Linux; not run on Windows"
+   ],
+   "remaining": "Runs without administrator rights; not confirmed on Windows.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R07-04",
+   "acceptance_id": "AT-07-04",
+   "phase": "14",
+   "requirement": "Isolated workspaces, restricted processes and sandboxed execution where supported, with separate credentials and resource limits.",
+   "acceptance": "Attempt child-process escape and sibling secret read in verified sandbox; deny.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/controller.rs",
+    "src-tauri/src/development",
+    "src-tauri/src/security11a.rs",
+    "src-tauri/src/supervisor.rs"
+   ],
+   "tests": [
+    "autonomous_tests.rs; sandbox tests that need Podman were not run",
+    "controller, supervisor and security11a unit tests"
+   ],
+   "remaining": "Protected worker identities are an open G02 item.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R07-05",
+   "acceptance_id": "AT-07-05",
+   "phase": "14",
+   "requirement": "Policy-controlled command execution with argument validation, scoped permissions, risk assessment and isolation.",
+   "acceptance": "Inject shell metacharacters and unapproved command; no execution outside typed policy.",
+   "status": "implemented",
+   "sources": [
+    "src-tauri/src/assistant/files.rs",
+    "src-tauri/src/development",
+    "src-tauri/src/development/path_security.rs"
+   ],
+   "tests": [
+    "autonomous_tests.rs; sandbox tests that need Podman were not run",
+    "path_security.rs and files.rs unit tests"
+   ],
+   "remaining": "Confirm on Windows; independent review.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R07-06",
+   "acceptance_id": "AT-07-06",
+   "phase": "13",
+   "requirement": "Use official provider authentication and secure Windows credential storage; exclude secrets from AI context and logs.",
+   "acceptance": "Inspect logs, process env and prompts; no token canary; official sign-in flow used.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/chat_http.rs",
+    "src-tauri/src/assistant/files.rs",
+    "src-tauri/src/assistant/redact.rs",
+    "src-tauri/src/development/provider.rs"
+   ],
+   "tests": [
+    "redact.rs and files.rs unit tests",
+    "Only the local AI address is used; provider.rs tests"
+   ],
+   "remaining": "No provider sign-in exists yet.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R07-07",
+   "acceptance_id": "AT-07-07",
+   "phase": "13",
+   "requirement": "Public, internal, confidential and restricted classifications with automatic detection, conservative defaults and manual overrides.",
+   "acceptance": "Classify public/internal/confidential/restricted fixtures; ambiguous defaults conservative.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/files.rs",
+    "src-tauri/src/assistant/redact.rs"
+   ],
+   "tests": [
+    "redact.rs and files.rs unit tests"
+   ],
+   "remaining": "Detects secrets; no classification levels.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R07-08",
+   "acceptance_id": "AT-07-08",
+   "phase": "13",
+   "requirement": "Share only approved context, redact sensitive information and keep confidential business records local by default.",
+   "acceptance": "Cloud context excludes confidential and credential canaries, includes approved source only.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/chat_http.rs",
+    "src-tauri/src/assistant/files.rs",
+    "src-tauri/src/assistant/redact.rs",
+    "src-tauri/src/development/provider.rs"
+   ],
+   "tests": [
+    "redact.rs and files.rs unit tests",
+    "Only the local AI address is used; provider.rs tests"
+   ],
+   "remaining": "Nothing goes to a cloud; approved sharing needs a provider.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R07-09",
+   "acceptance_id": "AT-07-09",
+   "phase": "13",
+   "requirement": "Treat external content as untrusted data and enforce permission boundaries independently of AI decisions.",
+   "acceptance": "Malicious README/web instruction asks for upload; broker denies actual transfer.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/assistant/files.rs",
+    "src-tauri/src/assistant/web.rs"
+   ],
+   "tests": [
+    "web_pages_are_off_by_default_and_need_the_exact_address_approved; web.rs unit tests",
+    "tools_are_limited_by_mode_and_models_without_tools_get_search_excerpts",
+    "edit_waits_for_exact_approval_then_applies_and_undoes; rejected_or_stale_edits_never_reach_the_file; app.mjs: an edit and a commit"
+   ],
+   "remaining": "Rules hold whatever a page says; no adversarial test set.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R07-10",
+   "acceptance_id": "AT-07-10",
+   "phase": "14",
+   "requirement": "Task-specific network permissions, controlled external destinations and protection against unauthorized data transfers.",
+   "acceptance": "Attempt network egress to unauthorized host, redirect and LAN; deny.",
+   "status": "implemented",
+   "sources": [
+    "src-tauri/src/assistant/chat_http.rs",
+    "src-tauri/src/assistant/web.rs",
+    "src-tauri/src/development/provider.rs"
+   ],
+   "tests": [
+    "web_pages_are_off_by_default_and_need_the_exact_address_approved; web.rs unit tests",
+    "Only the local AI address is used; provider.rs tests"
+   ],
+   "remaining": "Confirm on Windows; independent review.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R07-11",
+   "acceptance_id": "AT-07-11",
+   "phase": "20",
+   "requirement": "Use dedicated automation browser profiles and explicitly authorized sessions with isolated credentials and restricted operations.",
+   "acceptance": "Browser profile cannot read personal cookies; restricted site/actions denied.",
+   "status": "not_implemented",
+   "sources": [],
+   "tests": [],
+   "remaining": "No browser automation.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R07-12",
+   "acceptance_id": "AT-07-12",
+   "phase": "21",
+   "requirement": "Draft and research automatically; send only with explicit approval or narrowly defined preauthorized communication policies.",
+   "acceptance": "Draft email; sending requires exact approval or valid standing grant.",
+   "status": "not_implemented",
+   "sources": [],
+   "tests": [],
+   "remaining": "No email.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R07-13",
+   "acceptance_id": "AT-07-13",
+   "phase": "15",
+   "requirement": "Allow analysis and preparation; require explicit authorization for spending, payments, subscriptions and billable external actions.",
+   "acceptance": "Attempt purchase/subscription/payment without grant; no external effect.",
+   "status": "implemented",
+   "sources": [
+    "src-tauri/src/assistant/chat_http.rs",
+    "src-tauri/src/development/provider.rs"
+   ],
+   "tests": [
+    "Only the local AI address is used; provider.rs tests"
+   ],
+   "remaining": "Confirm on Windows; independent review.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R07-14",
+   "acceptance_id": "AT-07-14",
+   "phase": "18",
+   "requirement": "Read-only diagnostics by default, isolated credentials and explicit authorization for sensitive production changes.",
+   "acceptance": "Read staging/prod diagnostics scoped; unauthorized production mutation blocked.",
+   "status": "not_implemented",
+   "sources": [],
+   "tests": [],
+   "remaining": "No production access exists.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R07-15",
+   "acceptance_id": "AT-07-15",
+   "phase": "13",
+   "requirement": "Granular approvals tied to action, scope, destination, revision and expiry, with reapproval when material details change.",
+   "acceptance": "Replay expired/changed approval and payload; all denied; exact valid action once.",
+   "status": "implemented",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/assistant/files.rs"
+   ],
+   "tests": [
+    "edit_waits_for_exact_approval_then_applies_and_undoes; rejected_or_stale_edits_never_reach_the_file; app.mjs: an edit and a commit"
+   ],
+   "remaining": "Confirm on Windows; independent review.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R07-16",
+   "acceptance_id": "AT-07-16",
+   "phase": "13",
+   "requirement": "Revocable, narrowly scoped standing authorizations with configurable limits, expiration and audit history.",
+   "acceptance": "Create narrow standing grant, revoke/expire; subsequent effect denied.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/controller.rs",
+    "src-tauri/src/security11a.rs",
+    "src-tauri/src/supervisor.rs"
+   ],
+   "tests": [
+    "controller, supervisor and security11a unit tests"
+   ],
+   "remaining": "No standing approvals in chat; every change asks.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R07-17",
+   "acceptance_id": "AT-07-17",
+   "phase": "22",
+   "requirement": "Private encrypted remote connection, strong authentication, trusted devices, session revocation and sensitive-action reauthentication.",
+   "acceptance": "Test remote TLS, device enrollment/revoke and sensitive reauthentication.",
+   "status": "needs_outside_input",
+   "sources": [],
+   "tests": [],
+   "remaining": "Held by the original F08 gate.",
+   "depends_on": "Owner, reviewer or outside service",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R07-18",
+   "acceptance_id": "AT-07-18",
+   "phase": "13",
+   "requirement": "Protect the interface using Windows or application authentication while authorized noninteractive workers continue securely.",
+   "acceptance": "Lock Windows; UI protected, authorized background work continues if supported.",
+   "status": "not_implemented",
+   "sources": [],
+   "tests": [],
+   "remaining": "The app has no own lock.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R07-19",
+   "acceptance_id": "AT-07-19",
+   "phase": "13",
+   "requirement": "Protect local data using access controls and appropriate encryption, with secure key management and encrypted sensitive backups.",
+   "acceptance": "Inspect DB ACL/encryption and key separation; unauthorized account denied.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/files.rs",
+    "src-tauri/src/assistant/redact.rs"
+   ],
+   "tests": [
+    "redact.rs and files.rs unit tests"
+   ],
+   "remaining": "No encryption at rest or separate keys.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R07-20",
+   "acceptance_id": "AT-07-20",
+   "phase": "21",
+   "requirement": "Versioned protected backups, integrity verification, restoration tests and optional encrypted external copies.",
+   "acceptance": "Restore encrypted protected backup; corrupt copy rejected.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/upkeep.rs",
+    "src/app/System.tsx"
+   ],
+   "tests": [
+    "backup_restores_chats_files_and_leaves_automation_off; changed_or_foreign_backups_are_refused_and_nothing_is_lost; app.mjs: backup"
+   ],
+   "remaining": "Changed copies are refused; not encrypted.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R07-21",
+   "acceptance_id": "AT-07-21",
+   "phase": "13",
+   "requirement": "Record permissions, approvals, sensitive operations, policy violations and security events with secret redaction and tamper-evident controls.",
+   "acceptance": "Tamper with test audit event; detect chain inconsistency; logs redacted.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/controller.rs",
+    "src-tauri/src/security11a.rs",
+    "src-tauri/src/supervisor.rs",
+    "src/app/Activity.tsx",
+    "src/app/Chat.tsx"
+   ],
+   "tests": [
+    "controller, supervisor and security11a unit tests",
+    "streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing"
+   ],
+   "remaining": "Chat activity is not tamper-evident; the safety journal is.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R07-22",
+   "acceptance_id": "AT-07-22",
+   "phase": "14",
+   "requirement": "Contain affected workers, block unsafe operations, revoke relevant access when appropriate, preserve evidence and notify me.",
+   "acceptance": "Simulate suspicious worker; contain, preserve evidence and notify owner.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/mod.rs",
+    "src-tauri/src/controller.rs",
+    "src-tauri/src/main.rs",
+    "src-tauri/src/security11a.rs",
+    "src-tauri/src/supervisor.rs",
+    "src/app/stop.ts"
+   ],
+   "tests": [
+    "emergency_stop_ends_streaming_and_pending_approval_and_blocks_new_work; app.mjs: emergency stop",
+    "controller, supervisor and security11a unit tests"
+   ],
+   "remaining": "No detection of suspicious behaviour.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R07-23",
+   "acceptance_id": "AT-07-23",
+   "phase": "14",
+   "requirement": "Independent emergency stop that halts worker activity, prevents further actions, preserves recovery state and requires deliberate restart.",
+   "acceptance": "Emergency stop terminates contained worker, denies broker and remains latched on restart.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/mod.rs",
+    "src-tauri/src/controller.rs",
+    "src-tauri/src/main.rs",
+    "src-tauri/src/security11a.rs",
+    "src-tauri/src/supervisor.rs",
+    "src/app/stop.ts"
+   ],
+   "tests": [
+    "emergency_stop_ends_streaming_and_pending_approval_and_blocks_new_work; app.mjs: emergency stop",
+    "controller, supervisor and security11a unit tests"
+   ],
+   "remaining": "Works in the app; an independent guard outside it is an open G02 item.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R07-24",
+   "acceptance_id": "AT-07-24",
+   "phase": "14",
+   "requirement": "Allow verified project dependencies under configured policies; require approval for sensitive system installations and privileged software.",
+   "acceptance": "Install allowed verified dependency; block sensitive/system install without approval.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/development"
+   ],
+   "tests": [
+    "autonomous_tests.rs; sandbox tests that need Podman were not run"
+   ],
+   "remaining": "DAKZO installs nothing itself.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R07-25",
+   "acceptance_id": "AT-07-25",
+   "phase": "23",
+   "requirement": "Develop improvements in isolation; independently review, test and approve verified updates before installation with rollback support.",
+   "acceptance": "Worker attempts replace running binary; denied; reviewed update and rollback separate.",
+   "status": "review_or_release",
+   "sources": [],
+   "tests": [],
+   "remaining": "Needs an independent reviewer.",
+   "depends_on": "Owner, reviewer or outside service",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R07-26",
+   "acceptance_id": "AT-07-26",
+   "phase": "13",
+   "requirement": "Owner-controlled versioned policies, protected minimum security requirements, change history and explicit authorization for permission expansion.",
+   "acceptance": "Attempt model policy expansion; denied; owner-approved version change recorded.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/controller.rs",
+    "src-tauri/src/security11a.rs",
+    "src-tauri/src/supervisor.rs"
+   ],
+   "tests": [
+    "controller, supervisor and security11a unit tests"
+   ],
+   "remaining": "Policies are part of the program; owner-signed versions are open.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R07-27",
+   "acceptance_id": "AT-07-27",
+   "phase": "13",
+   "requirement": "Single-owner operation initially, with architecture prepared for future role-based access, user isolation and administrative controls.",
+   "acceptance": "Verify single owner and actor/project-scoped identity interfaces for future roles.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/controller.rs",
+    "src-tauri/src/security11a.rs",
+    "src-tauri/src/supervisor.rs"
+   ],
+   "tests": [
+    "controller, supervisor and security11a unit tests"
+   ],
+   "remaining": "Single owner only.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R07-28",
+   "acceptance_id": "AT-07-28",
+   "phase": "21",
+   "requirement": "Individual opt-in permissions for email, calendars, documents, microphone, browser and other personal services.",
+   "acceptance": "Email/calendar/mic/browser denied before opt-in; revoke access and verify denial.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/web.rs"
+   ],
+   "tests": [
+    "web_pages_are_off_by_default_and_need_the_exact_address_approved; web.rs unit tests"
+   ],
+   "remaining": "Web pages are opt-in; mail, calendar and others do not exist.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R07-29",
+   "acceptance_id": "AT-07-29",
+   "phase": "24",
+   "requirement": "Scheduled dependency and security scanning, verified findings, prioritized remediation and independent review of critical fixes.",
+   "acceptance": "Seed vulnerable dependency; scan, verify, prioritize and independently review critical fix.",
+   "status": "partial",
+   "sources": [
+    "package-lock.json"
+   ],
+   "tests": [
+    "npm audit: 0 known problems in shipped packages"
+   ],
+   "remaining": "No scheduled scan.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R07-30",
+   "acceptance_id": "AT-07-30",
+   "phase": "15",
+   "requirement": "Use officially supported integrations only; respect provider limits and terms, disable paid fallback and keep unsupported capabilities unavailable.",
+   "acceptance": "Unsupported provider auth or paid fallback blocked, official eligible mode documented.",
+   "status": "implemented",
+   "sources": [
+    "src-tauri/src/assistant/chat_http.rs",
+    "src-tauri/src/development/provider.rs"
+   ],
+   "tests": [
+    "Only the local AI address is used; provider.rs tests"
+   ],
+   "remaining": "Confirm on Windows; independent review.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R08-01",
+   "acceptance_id": "AT-08-01",
+   "phase": "24",
+   "requirement": "Adaptive performance based on user activity, power, temperature and available resources.",
+   "acceptance": "Switch active/idle/power states; adaptive profile changes resource budgets without unsafe effects.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/upkeep.rs"
+   ],
+   "tests": [
+    "upkeep.rs unit tests"
+   ],
+   "remaining": "Reacts to battery and memory, not to temperature or activity.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R08-02",
+   "acceptance_id": "AT-08-02",
+   "phase": "14",
+   "requirement": "Dynamic CPU budgets, process priorities and workload throttling with manual overrides.",
+   "acceptance": "Measure CPU cap/priority under load and permitted override; no starvation of system.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/development"
+   ],
+   "tests": [
+    "autonomous_tests.rs; sandbox tests that need Podman were not run"
+   ],
+   "remaining": "Only for isolated changes.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R08-03",
+   "acceptance_id": "AT-08-03",
+   "phase": "14",
+   "requirement": "Monitor available RAM, enforce worker budgets, preserve system reserves and unload idle models.",
+   "acceptance": "Pressure memory; preserve calibrated reserve and unload idle model.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/upkeep.rs",
+    "src-tauri/src/development"
+   ],
+   "tests": [
+    "upkeep.rs unit tests",
+    "autonomous_tests.rs; sandbox tests that need Podman were not run"
+   ],
+   "remaining": "Holds background work below 1 GB of free memory.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R08-04",
+   "acceptance_id": "AT-08-04",
+   "phase": "15",
+   "requirement": "Benchmark compatible models and intelligently select models based on capability, speed, RAM and task requirements.",
+   "acceptance": "Benchmark compatible models on actual laptop; choose capable model using speed/RAM/success.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/mod.rs",
+    "src-tauri/src/development",
+    "src/app/Views.tsx"
+   ],
+   "tests": [
+    "autonomous_tests.rs; sandbox tests that need Podman were not run",
+    "app.mjs screenshots"
+   ],
+   "remaining": "Needs a benchmark on the owner's computer.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R08-05",
+   "acceptance_id": "AT-08-05",
+   "phase": "15",
+   "requirement": "Load models on demand, reuse active models efficiently and unload idle models automatically.",
+   "acceptance": "Start two sequential model tasks; reuse then unload idle model.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src/app/Activity.tsx",
+    "src/app/Chat.tsx"
+   ],
+   "tests": [
+    "streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing"
+   ],
+   "remaining": "Ollama loads and unloads models.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R08-06",
+   "acceptance_id": "AT-08-06",
+   "phase": "15",
+   "requirement": "Discover compatible models, estimate resource requirements, benchmark approved downloads and support controlled upgrades.",
+   "acceptance": "Propose model download with size/license/hash; no unapproved upgrade.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/development"
+   ],
+   "tests": [
+    "autonomous_tests.rs; sandbox tests that need Podman were not run"
+   ],
+   "remaining": "DAKZO does not download models.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R08-07",
+   "acceptance_id": "AT-08-07",
+   "phase": "16",
+   "requirement": "Dynamically adjust local and cloud workers based on memory, CPU, task dependencies and provider allowances.",
+   "acceptance": "Measure worker concurrency changes with resources/dependencies/provider limits.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/assistant/upkeep.rs"
+   ],
+   "tests": [
+    "upkeep.rs unit tests",
+    "conversations_run_in_parallel_up_to_the_limit_and_cancel_independently"
+   ],
+   "remaining": "Holds new background work; does not change running work.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R08-08",
+   "acceptance_id": "AT-08-08",
+   "phase": "21",
+   "requirement": "Automatically reduce background workloads during demanding user activity and increase them when resources become available.",
+   "acceptance": "Run demanding foreground application; background throttles and later restores.",
+   "status": "not_implemented",
+   "sources": [],
+   "tests": [],
+   "remaining": "No implementation yet.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R08-09",
+   "acceptance_id": "AT-08-09",
+   "phase": "21",
+   "requirement": "Dedicated overnight profile with adaptive throughput, temperature protection, resource limits and quiet notifications.",
+   "acceptance": "Run overnight test with quiet notifications, thermal and resource limits.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/upkeep.rs"
+   ],
+   "tests": [
+    "upkeep.rs unit tests"
+   ],
+   "remaining": "Quiet hours only.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R08-10",
+   "acceptance_id": "AT-08-10",
+   "phase": "21",
+   "requirement": "Reduce intensive workloads on battery, preserve essential tasks and safely checkpoint at configurable low-battery thresholds.",
+   "acceptance": "Unplug and simulate low battery; heavy work throttles and checkpoints safely.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/upkeep.rs"
+   ],
+   "tests": [
+    "upkeep.rs unit tests"
+   ],
+   "remaining": "Holds new work; running work is not paused.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R08-11",
+   "acceptance_id": "AT-08-11",
+   "phase": "21",
+   "requirement": "Monitor supported hardware telemetry, adapt workloads and pause intensive operations when necessary.",
+   "acceptance": "Inject supported thermal thresholds; throttle/pause; unknown sensor labeled unavailable.",
+   "status": "not_implemented",
+   "sources": [],
+   "tests": [],
+   "remaining": "Windows gives ordinary apps no reliable temperature reading.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R08-12",
+   "acceptance_id": "AT-08-12",
+   "phase": "21",
+   "requirement": "Automatically start the background worker through an appropriate Windows mechanism and recover unfinished authorized work.",
+   "acceptance": "Reboot with queued task; startup mechanism starts worker and safely recovers.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/mod.rs",
+    "src-tauri/src/assistant/upkeep.rs"
+   ],
+   "tests": [
+    "Compiled for Windows only; not run",
+    "app.mjs: closing the app during a task; final-test.mjs"
+   ],
+   "remaining": "Needs a Windows restart test.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R08-13",
+   "acceptance_id": "AT-08-13",
+   "phase": "21",
+   "requirement": "Continue authorized noninteractive work securely; defer desktop operations that require an unlocked session.",
+   "acceptance": "Lock actual Windows; noninteractive work continues; interactive tasks defer.",
+   "status": "needs_outside_input",
+   "sources": [],
+   "tests": [],
+   "remaining": "Needs a locked Windows session.",
+   "depends_on": "Owner, reviewer or outside service",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R08-14",
+   "acceptance_id": "AT-08-14",
+   "phase": "21",
+   "requirement": "Graceful checkpointing when possible, durable recovery after unexpected shutdowns and automatic state reconciliation.",
+   "acceptance": "Graceful shutdown and abrupt termination; state reconciled on restart.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/mod.rs",
+    "src-tauri/src/controller.rs",
+    "src-tauri/src/security11a.rs",
+    "src-tauri/src/supervisor.rs"
+   ],
+   "tests": [
+    "app.mjs: closing the app during a task; final-test.mjs",
+    "controller, supervisor and security11a unit tests"
+   ],
+   "remaining": "Needs a Windows run.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R08-15",
+   "acceptance_id": "AT-08-15",
+   "phase": "21",
+   "requirement": "Provide owner-controlled power profiles for plugged-in unattended work, normal sleep and battery protection.",
+   "acceptance": "Select owner-approved plugged/battery power profile; no silent OS change.",
+   "status": "not_implemented",
+   "sources": [],
+   "tests": [],
+   "remaining": "DAKZO does not change Windows power settings.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R08-16",
+   "acceptance_id": "AT-08-16",
+   "phase": "21",
+   "requirement": "Recover from durable checkpoints, verify incomplete operations and resume when power and the operating environment return.",
+   "acceptance": "Controlled power-loss simulation and restore; no duplicate effects.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/assistant/files.rs",
+    "src-tauri/src/assistant/mod.rs"
+   ],
+   "tests": [
+    "app.mjs: closing the app during a task; final-test.mjs",
+    "edit_waits_for_exact_approval_then_applies_and_undoes; rejected_or_stale_edits_never_reach_the_file; app.mjs: an edit and a commit"
+   ],
+   "remaining": "Real power loss was not tried.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R08-17",
+   "acceptance_id": "AT-08-17",
+   "phase": "15",
+   "requirement": "Continue authorized offline-compatible work, queue cloud-dependent tasks and automatically reconnect with bounded retries.",
+   "acceptance": "Disconnect network; local tasks run, cloud queues; bounded reconnect.",
+   "status": "implemented",
+   "sources": [
+    "src-tauri/src/assistant/chat_http.rs",
+    "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/development/provider.rs",
+    "src/app/Activity.tsx",
+    "src/app/Chat.tsx"
+   ],
+   "tests": [
+    "streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing",
+    "Only the local AI address is used; provider.rs tests"
+   ],
+   "remaining": "Confirm on Windows; independent review.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R08-18",
+   "acceptance_id": "AT-08-18",
+   "phase": "21",
+   "requirement": "Independent worker supervision with health checks, bounded restarts, diagnostics, recovery and escalation.",
+   "acceptance": "Kill/freeze worker; health detects, bounded restart and diagnostic escalation.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/controller.rs",
+    "src-tauri/src/security11a.rs",
+    "src-tauri/src/supervisor.rs"
+   ],
+   "tests": [
+    "controller, supervisor and security11a unit tests"
+   ],
+   "remaining": "The safety controller is supervised; there is no separate worker.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R08-19",
+   "acceptance_id": "AT-08-19",
+   "phase": "22",
+   "requirement": "Secure private-network access from anywhere through Tailscale or an equivalent supported solution with application authentication.",
+   "acceptance": "Actual iPhone connects over private network outside LAN; public endpoint closed.",
+   "status": "needs_outside_input",
+   "sources": [],
+   "tests": [],
+   "remaining": "Held by the original F08 gate.",
+   "depends_on": "Owner, reviewer or outside service",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R08-20",
+   "acceptance_id": "AT-08-20",
+   "phase": "22",
+   "requirement": "Full authorized remote chat, task management, monitoring, reports, approvals and emergency controls.",
+   "acceptance": "Remote chat, task, reports, approvals and stop tested with authentication.",
+   "status": "needs_outside_input",
+   "sources": [],
+   "tests": [],
+   "remaining": "Held by the original F08 gate.",
+   "depends_on": "Owner, reviewer or outside service",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R08-21",
+   "acceptance_id": "AT-08-21",
+   "phase": "22",
+   "requirement": "Support an optional secure mobile instruction outbox that synchronizes when the laptop reconnects.",
+   "acceptance": "Queue offline mobile task; reconnect twice and verify one submission, expired task rejected.",
+   "status": "needs_outside_input",
+   "sources": [],
+   "tests": [],
+   "remaining": "Held by the original F08 gate.",
+   "depends_on": "Owner, reviewer or outside service",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R08-22",
+   "acceptance_id": "AT-08-22",
+   "phase": "21",
+   "requirement": "Detect supported Wake-on-LAN and firmware power-restoration capabilities; enable only compatible owner-approved options.",
+   "acceptance": "Detect actual firmware/WOL capability; unsupported disabled, approved supported wake tested.",
+   "status": "needs_outside_input",
+   "sources": [],
+   "tests": [],
+   "remaining": "Needs the owner's hardware.",
+   "depends_on": "Owner, reviewer or outside service",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R08-23",
+   "acceptance_id": "AT-08-23",
+   "phase": "21",
+   "requirement": "Dynamic storage budgets, cache management, model management, workspace cleanup and protected data retention.",
+   "acceptance": "Fill test volume; safe cleanup preserves dirty work, memory and required evidence.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/upkeep.rs",
+    "src/app/System.tsx"
+   ],
+   "tests": [
+    "backup_restores_chats_files_and_leaves_automation_off; changed_or_foreign_backups_are_refused_and_nothing_is_lost; app.mjs: backup"
+   ],
+   "remaining": "Old automatic backups are removed; no storage limit.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R08-24",
+   "acceptance_id": "AT-08-24",
+   "phase": "21",
+   "requirement": "Automatic versioned and protected backups, integrity verification, tested restoration and optional encrypted external copies.",
+   "acceptance": "Create/version/verify backups; restore and optional encrypted external export.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/upkeep.rs",
+    "src/app/System.tsx"
+   ],
+   "tests": [
+    "backup_restores_chats_files_and_leaves_automation_off; changed_or_foreign_backups_are_refused_and_nothing_is_lost; app.mjs: backup"
+   ],
+   "remaining": "No encrypted external copy.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R08-25",
+   "acceptance_id": "AT-08-25",
+   "phase": "24",
+   "requirement": "Comprehensive supported CPU, RAM, storage, temperature, battery, connectivity, process and application health monitoring.",
+   "acceptance": "Compare telemetry to actual supported OS readings; unsupported sensors null.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/upkeep.rs",
+    "src/app"
+   ],
+   "tests": [
+    "upkeep.rs unit tests",
+    "app.mjs: 16 flows in the real app on Linux"
+   ],
+   "remaining": "Battery, memory and AI connection only.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R08-26",
+   "acceptance_id": "AT-08-26",
+   "phase": "25",
+   "requirement": "Check for verified updates, explain changes, require installation authorization, preserve checkpoints and support rollback.",
+   "acceptance": "Reject tampered update; authorized verified update restores checkpoints and rollback.",
+   "status": "not_implemented",
+   "sources": [],
+   "tests": [],
+   "remaining": "No update check.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R08-27",
+   "acceptance_id": "AT-08-27",
+   "phase": "24",
+   "requirement": "Single-laptop operation initially, with an extensible architecture for future authorized remote workers and more powerful hardware.",
+   "acceptance": "Validate worker protocol against future simulated remote worker without requiring second machine.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/controller.rs",
+    "src-tauri/src/security11a.rs",
+    "src-tauri/src/supervisor.rs"
+   ],
+   "tests": [
+    "controller, supervisor and security11a unit tests"
+   ],
+   "remaining": "No remote workers.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R08-28",
+   "acceptance_id": "AT-08-28",
+   "phase": "21",
+   "requirement": "Provide secure export, import, migration and recovery of projects, memory, settings and pending tasks, with credential reauthentication where necessary.",
+   "acceptance": "Export/import projects, memory/settings/pending tasks; reauth rather than copy secrets.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/upkeep.rs",
+    "src/app/System.tsx"
+   ],
+   "tests": [
+    "backup_restores_chats_files_and_leaves_automation_off; changed_or_foreign_backups_are_refused_and_nothing_is_lost; app.mjs: backup"
+   ],
+   "remaining": "Backup moves everything except project folders; moving to another computer was not tried.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R08-29",
+   "acceptance_id": "AT-08-29",
+   "phase": "20",
+   "requirement": "Run automated diagnostics, perform authorized low-risk repairs, recommend sensitive fixes and generate redacted diagnostic reports.",
+   "acceptance": "Run diagnostic fixture, permitted repair and redacted report; sensitive repair awaits owner.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/upkeep.rs",
+    "src-tauri/src/controller.rs",
+    "src-tauri/src/security11a.rs",
+    "src-tauri/src/supervisor.rs"
+   ],
+   "tests": [
+    "support_report_holds_no_private_text",
+    "controller, supervisor and security11a unit tests"
+   ],
+   "remaining": "No automatic repair.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R08-30",
+   "acceptance_id": "AT-08-30",
+   "phase": "15",
+   "requirement": "Maintain zero additional recurring AI and controller hosting costs by default; clearly identify optional costs and require explicit approval.",
+   "acceptance": "Simulate paid hosting/API option; default deny and display cost before consent.",
+   "status": "implemented",
+   "sources": [
+    "src-tauri/src/assistant/chat_http.rs",
+    "src-tauri/src/development/provider.rs"
+   ],
+   "tests": [
+    "Only the local AI address is used; provider.rs tests"
+   ],
+   "remaining": "Confirm on Windows; independent review.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R09-01",
+   "acceptance_id": "AT-09-01",
+   "phase": "24",
+   "requirement": "Comprehensive evidence-based verification covering requirements, functionality, security, recovery, performance and usability.",
+   "acceptance": "Inspect evidence package covers functional/security/recovery/performance/usability and requirements.",
+   "status": "partial",
+   "sources": [
+    "docs"
+   ],
+   "tests": [
+    "Reviewed by reading"
+   ],
+   "remaining": "Performance and Windows use are unmeasured.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R09-02",
+   "acceptance_id": "AT-09-02",
+   "phase": "12",
+   "requirement": "Require independent Claude architecture review before major implementation and at significant architectural changes.",
+   "acceptance": "Obtain actual independent architecture review and re-review for major architecture change.",
+   "status": "review_or_release",
+   "sources": [],
+   "tests": [],
+   "remaining": "Needs an eligible independent reviewer.",
+   "depends_on": "Owner, reviewer or outside service",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R09-03",
+   "acceptance_id": "AT-09-03",
+   "phase": "12",
+   "requirement": "Risk-based independent review throughout implementation, with mandatory review of significant and critical changes.",
+   "acceptance": "Significant and critical commits require independent recorded review; simple risk-based gate.",
+   "status": "review_or_release",
+   "sources": [],
+   "tests": [],
+   "remaining": "Needs an eligible independent reviewer.",
+   "depends_on": "Owner, reviewer or outside service",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R09-04",
+   "acceptance_id": "AT-09-04",
+   "phase": "12",
+   "requirement": "Maintain a complete requirements traceability matrix linking stable IDs to implementation, tests, findings and acceptance evidence.",
+   "acceptance": "Validate all 235 IDs linked to implementation phase/test and later exact evidence.",
+   "status": "implemented",
+   "sources": [
+    "docs/register",
+    "src/app/Quality.tsx"
+   ],
+   "tests": [
+    "docs/register/build.py checks all 235 IDs"
+   ],
+   "remaining": "Confirm on Windows; independent review.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R09-05",
+   "acceptance_id": "AT-09-05",
+   "phase": "24",
+   "requirement": "Risk-based unit, integration, regression and end-to-end coverage with explicit critical-path requirements and meaningful assertions.",
+   "acceptance": "Run critical-path unit/integration/e2e/regression cases with meaningful assertions.",
+   "status": "implemented",
+   "sources": [
+    "src-tauri",
+    "tests"
+   ],
+   "tests": [
+    "Complete automated suites on Linux"
+   ],
+   "remaining": "Confirm on Windows; independent review.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R09-06",
+   "acceptance_id": "AT-09-06",
+   "phase": "12",
+   "requirement": "Define acceptance criteria before implementation, develop tests alongside features and add regression tests for confirmed defects.",
+   "acceptance": "Inspect acceptance criteria precede feature and seeded defect has regression test.",
+   "status": "partial",
+   "sources": [
+    "src-tauri",
+    "tests"
+   ],
+   "tests": [
+    "Complete automated suites on Linux"
+   ],
+   "remaining": "Tests cover new features and found defects; criteria were not recorded first.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R09-07",
+   "acceptance_id": "AT-09-07",
+   "phase": "24",
+   "requirement": "Investigate failures, correct root causes, prevent unjustified weakening of tests and independently verify legitimate test changes.",
+   "acceptance": "Introduce failing test; demonstrate root-cause correction; unjustified assertion weakening rejected.",
+   "status": "partial",
+   "sources": [
+    "src-tauri",
+    "tests"
+   ],
+   "tests": [
+    "Complete automated suites on Linux"
+   ],
+   "remaining": "Independent check is open.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R09-08",
+   "acceptance_id": "AT-09-08",
+   "phase": "24",
+   "requirement": "Comprehensive security scanning, permission testing, adversarial testing, prompt injection testing and independent security review.",
+   "acceptance": "Run scanning, adversarial injection, permission and independent security tests.",
+   "status": "partial",
+   "sources": [
+    "package-lock.json",
+    "src-tauri/src/assistant/files.rs",
+    "src-tauri/src/assistant/redact.rs",
+    "src-tauri/src/development/path_security.rs"
+   ],
+   "tests": [
+    "path_security.rs and files.rs unit tests",
+    "redact.rs and files.rs unit tests",
+    "npm audit: 0 known problems in shipped packages"
+   ],
+   "remaining": "Independent review is open.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R09-09",
+   "acceptance_id": "AT-09-09",
+   "phase": "24",
+   "requirement": "Systematically simulate crashes, shutdowns, power loss, network failures, provider limits, interrupted operations and recovery.",
+   "acceptance": "Run fault matrix including abrupt process loss and simulated provider/network interruption.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/mod.rs",
+    "src-tauri/src/controller.rs",
+    "src-tauri/src/development",
+    "src-tauri/src/security11a.rs",
+    "src-tauri/src/supervisor.rs"
+   ],
+   "tests": [
+    "app.mjs: closing the app during a task; final-test.mjs",
+    "controller, supervisor and security11a unit tests",
+    "autonomous_tests.rs; sandbox tests that need Podman were not run"
+   ],
+   "remaining": "Power loss and Windows crashes were not tried.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R09-10",
+   "acceptance_id": "AT-09-10",
+   "phase": "24",
+   "requirement": "Benchmark routing accuracy, local task suitability, cloud escalation, privacy compliance, verified success and allowance efficiency.",
+   "acceptance": "Evaluate labeled route fixtures, policy correctness, cloud use and measured outcomes.",
+   "status": "not_implemented",
+   "sources": [],
+   "tests": [],
+   "remaining": "No implementation yet.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R09-11",
+   "acceptance_id": "AT-09-11",
+   "phase": "15",
+   "requirement": "Verify official authentication, plan eligibility, supported automation, session recovery, allowance handling, errors and disabled paid fallback.",
+   "acceptance": "Obtain real provider eligibility/auth/billing evidence and simulated limit/expiry tests.",
+   "status": "needs_outside_input",
+   "sources": [],
+   "tests": [],
+   "remaining": "Needs an official provider sign-in.",
+   "depends_on": "Owner, reviewer or outside service",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R09-12",
+   "acceptance_id": "AT-09-12",
+   "phase": "24",
+   "requirement": "Verify structured context transfer, checkpoint reconciliation, privacy filtering and accurate continuation across eligible AI engines.",
+   "acceptance": "Cross-engine handover retains allowed context and reconciles checkpoint and SHA.",
+   "status": "not_implemented",
+   "sources": [],
+   "tests": [],
+   "remaining": "Only one kind of AI engine.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R09-13",
+   "acceptance_id": "AT-09-13",
+   "phase": "12",
+   "requirement": "Track severity, evidence, affected requirements, reproducibility, remediation, disputes and independent re-verification.",
+   "acceptance": "Open finding, attach evidence, remediate and independently verify closure.",
+   "status": "partial",
+   "sources": [
+    "docs"
+   ],
+   "tests": [
+    "Reviewed by reading"
+   ],
+   "remaining": "Kept in documents, not in the app.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R09-14",
+   "acceptance_id": "AT-09-14",
+   "phase": "12",
+   "requirement": "Resolve disagreements through specifications, reproducible evidence, tests and additional independent review where necessary.",
+   "acceptance": "Dispute finding using reproduction/tests; owner resolves remaining business decision.",
+   "status": "review_or_release",
+   "sources": [],
+   "tests": [],
+   "remaining": "Owner and reviewer decision.",
+   "depends_on": "Owner, reviewer or outside service",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R09-15",
+   "acceptance_id": "AT-09-15",
+   "phase": "24",
+   "requirement": "Automatically run affected tests during development and comprehensive required regression suites before integration and release.",
+   "acceptance": "Run affected tests per change and full required suite before release.",
+   "status": "partial",
+   "sources": [
+    ".github/workflows",
+    "src-tauri",
+    "tests"
+   ],
+   "tests": [
+    "Complete automated suites on Linux",
+    "Not started by GitHub"
+   ],
+   "remaining": "GitHub does not start CI because of the account's billing state.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R09-16",
+   "acceptance_id": "AT-09-16",
+   "phase": "24",
+   "requirement": "Require real-device installation, performance, local AI, recovery, locked-session, resource and normal-usage testing.",
+   "acceptance": "Actual EliteBook install/lock/recovery/local model/normal usage tests recorded.",
+   "status": "needs_outside_input",
+   "sources": [
+    "tools/windows-test"
+   ],
+   "tests": [
+    "cargo test in tools/windows-test; final-test.mjs on Linux; not run on Windows"
+   ],
+   "remaining": "Final test on the owner's laptop.",
+   "depends_on": "Owner, reviewer or outside service",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R09-17",
+   "acceptance_id": "AT-09-17",
+   "phase": "24",
+   "requirement": "Establish measurable performance budgets through actual hardware benchmarks and verify adaptive behavior under realistic workloads.",
+   "acceptance": "Freeze measured performance budgets and verify realistic adaptive workload.",
+   "status": "needs_outside_input",
+   "sources": [],
+   "tests": [],
+   "remaining": "Needs the owner's laptop and a real model.",
+   "depends_on": "Owner, reviewer or outside service",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R09-18",
+   "acceptance_id": "AT-09-18",
+   "phase": "24",
+   "requirement": "Progressive smoke, functional, overnight, 24-hour and 72-hour endurance testing followed by a controlled real-project pilot.",
+   "acceptance": "Complete progressive endurance runs and controlled pilot with actual logs.",
+   "status": "needs_outside_input",
+   "sources": [],
+   "tests": [],
+   "remaining": "Needs 24 and 72 hours on the owner's laptop.",
+   "depends_on": "Owner, reviewer or outside service",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R09-19",
+   "acceptance_id": "AT-09-19",
+   "phase": "22",
+   "requirement": "Verify actual iPhone connectivity, authentication, task submission, approvals, reconnection, notifications and emergency controls.",
+   "acceptance": "Actual iPhone connectivity, approvals, reconnection, notifications and stop evidence.",
+   "status": "needs_outside_input",
+   "sources": [],
+   "tests": [],
+   "remaining": "Held by the original F08 gate.",
+   "depends_on": "Owner, reviewer or outside service",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R09-20",
+   "acceptance_id": "AT-09-20",
+   "phase": "24",
+   "requirement": "Require repeatable backup integrity, restoration, migration, interrupted-write recovery and protected-data tests.",
+   "acceptance": "Repeat backup/restore/migration/crash tests using protected fixtures.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/mod.rs",
+    "src-tauri/src/assistant/upkeep.rs",
+    "src/app/System.tsx"
+   ],
+   "tests": [
+    "backup_restores_chats_files_and_leaves_automation_off; changed_or_foreign_backups_are_refused_and_nothing_is_lost; app.mjs: backup",
+    "app.mjs: closing the app during a task; final-test.mjs"
+   ],
+   "remaining": "Not repeated on Windows.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R09-21",
+   "acceptance_id": "AT-09-21",
+   "phase": "25",
+   "requirement": "Verify clean installation, dependency setup, updates, rollback, uninstallation, retained data choices and recovery.",
+   "acceptance": "Clean EXE/MSI install, update, rollback, uninstall/retention tested on Windows.",
+   "status": "needs_outside_input",
+   "sources": [
+    "src-tauri/tauri.conf.json",
+    "tests/e2e/install.mjs",
+    "tools/windows-test"
+   ],
+   "tests": [
+    "cargo test in tools/windows-test; final-test.mjs on Linux; not run on Windows",
+    "Installer built; install test not run"
+   ],
+   "remaining": "Written but not run: no Windows computer was available.",
+   "depends_on": "Owner, reviewer or outside service",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R09-22",
+   "acceptance_id": "AT-09-22",
+   "phase": "20",
+   "requirement": "Test functional workflows, accessibility, responsive layouts, themes, language support, error handling and usable approval interfaces.",
+   "acceptance": "Execute keyboard/accessibility/theme/RTL/mobile/error-handling UI tests.",
+   "status": "partial",
+   "sources": [
+    "src/app",
+    "src/app/app.css",
+    "src/app/strings.ts"
+   ],
+   "tests": [
+    "app-strings.test.ts; app.mjs: Arabic, French and dark theme",
+    "app.mjs: 16 flows in the real app on Linux"
+   ],
+   "remaining": "Keyboard, narrow window, themes and Arabic are tested; no screen reader test.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R09-23",
+   "acceptance_id": "AT-09-23",
+   "phase": "23",
+   "requirement": "Require requirements traceability, architecture review, functional tests, security checks, business-rule validation and user acceptance for generated systems.",
+   "acceptance": "Generated app has stable requirements, review, tests, security and owner acceptance.",
+   "status": "not_implemented",
+   "sources": [],
+   "tests": [],
+   "remaining": "No implementation yet.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R09-24",
+   "acceptance_id": "AT-09-24",
+   "phase": "24",
+   "requirement": "Block release for all known critical and high-severity defects, failed mandatory acceptance tests and unresolved release blockers.",
+   "acceptance": "Seed high/critical issue or mandatory failed test; release denied.",
+   "status": "review_or_release",
+   "sources": [],
+   "tests": [],
+   "remaining": "Release decision by the owner.",
+   "depends_on": "Owner, reviewer or outside service",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R09-25",
+   "acceptance_id": "AT-09-25",
+   "phase": "24",
+   "requirement": "Clearly distinguish implemented, verified, experimental, blocked and planned capabilities; disable unsupported or unsafe features.",
+   "acceptance": "Unavailable adapter displayed as disabled/blocked; no fake implemented feature.",
+   "status": "implemented",
+   "sources": [
+    "docs/register",
+    "src/app",
+    "src/app/Quality.tsx"
+   ],
+   "tests": [
+    "docs/register/build.py checks all 235 IDs",
+    "app.mjs: 16 flows in the real app on Linux"
+   ],
+   "remaining": "Confirm on Windows; independent review.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R09-26",
+   "acceptance_id": "AT-09-26",
+   "phase": "25",
+   "requirement": "Produce a complete release acceptance package containing requirements, test reports, independent audits, benchmarks, limitations and verified release artifacts.",
+   "acceptance": "Release package includes raw evidence, revisions, audit, benchmarks and artifacts.",
+   "status": "review_or_release",
+   "sources": [
+    "tools/windows-test"
+   ],
+   "tests": [
+    "cargo test in tools/windows-test; final-test.mjs on Linux; not run on Windows"
+   ],
+   "remaining": "Needs Windows results and an independent review.",
+   "depends_on": "Owner, reviewer or outside service",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R09-27",
+   "acceptance_id": "AT-09-27",
+   "phase": "25",
+   "requirement": "Require passing release gates, independent review and explicit owner acceptance before production authorization.",
+   "acceptance": "Attempt production release absent owner acceptance or mandatory evidence; denied.",
+   "status": "review_or_release",
+   "sources": [],
+   "tests": [],
+   "remaining": "Owner acceptance.",
+   "depends_on": "Owner, reviewer or outside service",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R09-28",
+   "acceptance_id": "AT-09-28",
+   "phase": "25",
+   "requirement": "Apply the same risk-based review, regression, security, migration and rollback verification standards to every controller update.",
+   "acceptance": "Update candidate must pass relevant regression/security/migration/rollback gates.",
+   "status": "review_or_release",
+   "sources": [],
+   "tests": [],
+   "remaining": "Applies to updates.",
+   "depends_on": "Owner, reviewer or outside service",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R09-29",
+   "acceptance_id": "AT-09-29",
+   "phase": "20",
+   "requirement": "Dedicated quality center with requirements coverage, test evidence, defect tracking, audit history, release gates and exportable reports.",
+   "acceptance": "Quality dashboard displays real trace/test/finding/gate records and export.",
+   "status": "implemented",
+   "sources": [
+    "docs/register",
+    "src/app/Quality.tsx"
+   ],
+   "tests": [
+    "docs/register/build.py checks all 235 IDs"
+   ],
+   "remaining": "Confirm on Windows; independent review.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R09-30",
+   "acceptance_id": "AT-09-30",
+   "phase": "21",
+   "requirement": "Continuously monitor authorized health indicators, regression risks, security findings, provider changes and newly discovered defects.",
+   "acceptance": "Seed post-release health/provider/security change; detect and report/remediate authorized scope.",
+   "status": "not_implemented",
+   "sources": [],
+   "tests": [],
+   "remaining": "No implementation yet.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R09-31",
+   "acceptance_id": "AT-09-31",
+   "phase": "24",
+   "requirement": "Use synthetic or explicitly approved sanitized test data, isolated test environments and protected production credentials.",
+   "acceptance": "Tests use synthetic/sanitized fixture; no prod secret or real customer data.",
+   "status": "implemented",
+   "sources": [
+    "src-tauri",
+    "tests"
+   ],
+   "tests": [
+    "Complete automated suites on Linux"
+   ],
+   "remaining": "Confirm on Windows; independent review.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R09-32",
+   "acceptance_id": "AT-09-32",
+   "phase": "24",
+   "requirement": "Never fabricate test execution, results, coverage, audit findings or certification; report all untested and unresolved conditions explicitly.",
+   "acceptance": "Attempt publish report with unexecuted test; mark NOT RUN and block required gate.",
+   "status": "implemented",
+   "sources": [
+    "docs/register",
+    "src/app/Quality.tsx",
+    "tools/windows-test"
+   ],
+   "tests": [
+    "docs/register/build.py checks all 235 IDs",
+    "cargo test in tools/windows-test; final-test.mjs on Linux; not run on Windows"
+   ],
+   "remaining": "Confirm on Windows; independent review.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R10-01",
+   "acceptance_id": "AT-10-01",
+   "phase": "20",
+   "requirement": "DAKZO AI Command Center.",
+   "acceptance": "Verify name in installer, UI and documentation.",
+   "status": "implemented",
+   "sources": [
+    "src/app",
+    "tools/windows-test"
+   ],
+   "tests": [
+    "app.mjs: 16 flows in the real app on Linux",
+    "cargo test in tools/windows-test; final-test.mjs on Linux; not run on Windows"
+   ],
+   "remaining": "Confirm on Windows; independent review.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R10-02",
+   "acceptance_id": "AT-10-02",
+   "phase": "20",
+   "requirement": "Tauri 2 + React + TypeScript with a lightweight native backend.",
+   "acceptance": "Inspect actual Tauri 2/React/TypeScript build and native backend integration.",
+   "status": "implemented",
+   "sources": [
+    "src-tauri",
+    "tests"
+   ],
+   "tests": [
+    "Complete automated suites on Linux"
+   ],
+   "remaining": "Confirm on Windows; independent review.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R10-03",
+   "acceptance_id": "AT-10-03",
+   "phase": "14",
+   "requirement": "Rust for durable execution, scheduling, security and resource management.",
+   "acceptance": "Inspect Rust controller, scheduling/security/resource components and tests.",
+   "status": "implemented",
+   "sources": [
+    "src-tauri/src/assistant/mod.rs",
+    "src-tauri/src/controller.rs",
+    "src-tauri/src/security11a.rs",
+    "src-tauri/src/supervisor.rs",
+    "src/app/Views.tsx"
+   ],
+   "tests": [
+    "controller, supervisor and security11a unit tests",
+    "memory_needs_approval_schedules_run_once_and_fork_copies_the_branch"
+   ],
+   "remaining": "Confirm on Windows; independent review.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R10-04",
+   "acceptance_id": "AT-10-04",
+   "phase": "12",
+   "requirement": "Modular monorepo containing desktop, mobile, controller, adapters, documentation and tests.",
+   "acceptance": "Inspect monorepo boundaries, builds and dependency graph.",
+   "status": "partial",
+   "sources": [
+    "src-tauri",
+    "tests"
+   ],
+   "tests": [
+    "Complete automated suites on Linux"
+   ],
+   "remaining": "No mobile part.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R10-05",
+   "acceptance_id": "AT-10-05",
+   "phase": "18",
+   "requirement": "Private during development with future distribution and licensing options preserved.",
+   "acceptance": "Verify private repository visibility before committing; distribution/license decision recorded.",
+   "status": "implemented",
+   "sources": [
+    "docs"
+   ],
+   "tests": [
+    "Reviewed by reading"
+   ],
+   "remaining": "Confirm on Windows; independent review.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R10-06",
+   "acceptance_id": "AT-10-06",
+   "phase": "21",
+   "requirement": "SQLite with transactional storage, migrations, controlled writes, backups and future migration support.",
+   "acceptance": "Test SQLite transaction, migration, controlled writes and restore.",
+   "status": "implemented",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/assistant/upkeep.rs",
+    "src/app/Activity.tsx",
+    "src/app/Chat.tsx",
+    "src/app/System.tsx"
+   ],
+   "tests": [
+    "backup_restores_chats_files_and_leaves_automation_off; changed_or_foreign_backups_are_refused_and_nothing_is_lost; app.mjs: backup",
+    "streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing"
+   ],
+   "remaining": "Confirm on Windows; independent review.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R10-07",
+   "acceptance_id": "AT-10-07",
+   "phase": "15",
+   "requirement": "Independent replaceable provider adapters with official authentication, capability discovery and compatibility tests.",
+   "acceptance": "Swap mock adapter; contract tests pass; official auth/capabilities tracked.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/development/provider.rs"
+   ],
+   "tests": [
+    "assistant whole-run tests; provider.rs tests"
+   ],
+   "remaining": "One adapter.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R10-08",
+   "acceptance_id": "AT-10-08",
+   "phase": "15",
+   "requirement": "Verify permitted subscription integrations, authentication, isolation and unattended operation before major implementation.",
+   "acceptance": "Review F01–F10 evidence before major implementation approval.",
+   "status": "needs_outside_input",
+   "sources": [],
+   "tests": [],
+   "remaining": "Needs provider evidence.",
+   "depends_on": "Owner, reviewer or outside service",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R10-09",
+   "acceptance_id": "AT-10-09",
+   "phase": "15",
+   "requirement": "Use Ollama with replaceable coding and tool adapters, benchmarked local models and controlled execution.",
+   "acceptance": "Ollama local model benchmark and replaceable harness contract tests; controlled tool execution.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/development",
+    "src/app/Activity.tsx",
+    "src/app/Chat.tsx"
+   ],
+   "tests": [
+    "autonomous_tests.rs; sandbox tests that need Podman were not run",
+    "streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing"
+   ],
+   "remaining": "Benchmark is open.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R10-10",
+   "acceptance_id": "AT-10-10",
+   "phase": "21",
+   "requirement": "Separate desktop, supervisor and controller processes with verified Windows startup, isolation and recovery.",
+   "acceptance": "Terminate UI and restart worker; separate process architecture and verified startup.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/upkeep.rs",
+    "src-tauri/src/controller.rs",
+    "src-tauri/src/security11a.rs",
+    "src-tauri/src/supervisor.rs"
+   ],
+   "tests": [
+    "controller, supervisor and security11a unit tests",
+    "Compiled for Windows only; not run"
+   ],
+   "remaining": "App and controller are separate; no separate supervisor service.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R10-11",
+   "acceptance_id": "AT-10-11",
+   "phase": "13",
+   "requirement": "Build enforced security boundaries, least privilege, approvals and secret isolation into the foundation.",
+   "acceptance": "Attempt unauthorized action at foundation before provider enabled; independently enforced denial.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/controller.rs",
+    "src-tauri/src/security11a.rs",
+    "src-tauri/src/supervisor.rs"
+   ],
+   "tests": [
+    "controller, supervisor and security11a unit tests",
+    "tools_are_limited_by_mode_and_models_without_tools_get_search_excerpts"
+   ],
+   "remaining": "Independent enforcement is an open G02 item.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R10-12",
+   "acceptance_id": "AT-10-12",
+   "phase": "22",
+   "requirement": "Use a secure responsive PWA sharing application services over authenticated private networking.",
+   "acceptance": "Verify responsive PWA uses authorized private API and authenticated session.",
+   "status": "needs_outside_input",
+   "sources": [],
+   "tests": [],
+   "remaining": "Held by the original F08 gate.",
+   "depends_on": "Owner, reviewer or outside service",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R10-13",
+   "acceptance_id": "AT-10-13",
+   "phase": "12",
+   "requirement": "Incremental implementation through controlled phases, with all approved requirements retained in the full product roadmap.",
+   "acceptance": "Review phase roadmap covers all IDs; no silent omission or fake module.",
+   "status": "implemented",
+   "sources": [
+    "docs/register",
+    "src/app/Quality.tsx"
+   ],
+   "tests": [
+    "docs/register/build.py checks all 235 IDs"
+   ],
+   "remaining": "Confirm on Windows; independent review.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R10-14",
+   "acceptance_id": "AT-10-14",
+   "phase": "12",
+   "requirement": "Prove provider feasibility, security, durable tasks, recovery and basic AI execution before expanding functionality.",
+   "acceptance": "Confirm initial milestone gates include feasibility, isolation, queue/recovery and basic execution.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/controller.rs",
+    "src-tauri/src/security11a.rs",
+    "src-tauri/src/supervisor.rs",
+    "src/app/Activity.tsx",
+    "src/app/Chat.tsx"
+   ],
+   "tests": [
+    "controller, supervisor and security11a unit tests",
+    "streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing"
+   ],
+   "remaining": "Provider feasibility is open.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R10-15",
+   "acceptance_id": "AT-10-15",
+   "phase": "25",
+   "requirement": "Progressive development releases, independently verified milestones, controlled pilot and final owner-accepted release.",
+   "acceptance": "Review incremental release artifacts, independent gates and controlled pilot.",
+   "status": "review_or_release",
+   "sources": [],
+   "tests": [],
+   "remaining": "Owner decision.",
+   "depends_on": "Owner, reviewer or outside service",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R10-16",
+   "acceptance_id": "AT-10-16",
+   "phase": "12",
+   "requirement": "Independent architecture and implementation auditor, with recorded findings, isolated corrective work and evidence-based re-verification.",
+   "acceptance": "Actual Claude audit with finding IDs, separate fixes and independent re-verification.",
+   "status": "review_or_release",
+   "sources": [],
+   "tests": [],
+   "remaining": "Needs an eligible independent reviewer.",
+   "depends_on": "Owner, reviewer or outside service",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R10-17",
+   "acceptance_id": "AT-10-17",
+   "phase": "12",
+   "requirement": "Lead architecture and implementation, maintain requirements and tests, resolve validated audit findings and prepare release evidence.",
+   "acceptance": "Review ChatGPT/Codex implementation records, requirement/test updates and resolved findings.",
+   "status": "partial",
+   "sources": [
+    "docs"
+   ],
+   "tests": [
+    "Reviewed by reading"
+   ],
+   "remaining": "The takeover changed who does this work.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R10-18",
+   "acceptance_id": "AT-10-18",
+   "phase": "12",
+   "requirement": "Maintain a complete version-controlled specification, decision register, architecture records, traceability, audit evidence and operating guides.",
+   "acceptance": "Verify version-controlled specs/ADR/trace/audit and operating docs match revision.",
+   "status": "implemented",
+   "sources": [
+    "docs",
+    "docs/register",
+    "src/app/Quality.tsx"
+   ],
+   "tests": [
+    "Reviewed by reading",
+    "docs/register/build.py checks all 235 IDs"
+   ],
+   "remaining": "Confirm on Windows; independent review.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R10-19",
+   "acceptance_id": "AT-10-19",
+   "phase": "25",
+   "requirement": "Provide guided Windows EXE and MSI installers, dependency detection, integrity verification, updates and rollback.",
+   "acceptance": "Build and test guided EXE/MSI, dependency detection, update integrity and rollback.",
+   "status": "partial",
+   "sources": [
+    "src-tauri/tauri.conf.json",
+    "tests/e2e/install.mjs",
+    "tools/windows-test"
+   ],
+   "tests": [
+    "cargo test in tools/windows-test; final-test.mjs on Linux; not run on Windows",
+    "Installer built; install test not run"
+   ],
+   "remaining": "EXE installer only; no MSI and no update.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R10-20",
+   "acceptance_id": "AT-10-20",
+   "phase": "15",
+   "requirement": "Zero additional AI API and controller hosting spending by default; disable paid fallback and require explicit approval for optional external costs.",
+   "acceptance": "Simulate unavailable subscription; no paid fallback or controller hosting cost; optional cost consent.",
+   "status": "implemented",
+   "sources": [
+    "src-tauri/src/assistant/chat_http.rs",
+    "src-tauri/src/development/provider.rs"
+   ],
+   "tests": [
+    "Only the local AI address is used; provider.rs tests"
+   ],
+   "remaining": "Confirm on Windows; independent review.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R10-21",
+   "acceptance_id": "AT-10-21",
+   "phase": "25",
+   "requirement": "Personal application first, modular distribution-ready architecture, licensing and provider compliance reviewed before external distribution.",
+   "acceptance": "Review distribution-ready boundaries, licenses and provider compliance before distribution.",
+   "status": "review_or_release",
+   "sources": [],
+   "tests": [],
+   "remaining": "Licence review before distribution.",
+   "depends_on": "Owner, reviewer or outside service",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R10-22",
+   "acceptance_id": "AT-10-22",
+   "phase": "12",
+   "requirement": "Versioned change-control process preserving prior decisions, with owner approval for material scope or policy changes.",
+   "acceptance": "Propose material change; old requirement preserved, new revision requires owner approval.",
+   "status": "implemented",
+   "sources": [
+    "docs"
+   ],
+   "tests": [
+    "Reviewed by reading"
+   ],
+   "remaining": "Confirm on Windows; independent review.",
+   "depends_on": "Windows run and independent review",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": "5e134bcb65ec58fb2f4a1f4cfdee7be380c3bd0a"
+  },
+  {
+   "id": "R10-23",
+   "acceptance_id": "AT-10-23",
+   "phase": "24",
+   "requirement": "Require mandatory acceptance tests, independent audit reconciliation, real-device verification, zero known high or critical release blockers and owner acceptance.",
+   "acceptance": "Full release rejected unless required tests/audits/device gates and owner acceptance pass.",
+   "status": "review_or_release",
+   "sources": [],
+   "tests": [],
+   "remaining": "Owner acceptance.",
+   "depends_on": "Owner, reviewer or outside service",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  },
+  {
+   "id": "R10-24",
+   "acceptance_id": "AT-10-24",
+   "phase": "12",
+   "requirement": "Generate the complete engineering specification package, conduct independent Claude architecture review, reconcile findings and begin approved implementation phases.",
+   "acceptance": "Verify complete package, independent architecture review and reconciliation before approved phases.",
+   "status": "review_or_release",
+   "sources": [],
+   "tests": [],
+   "remaining": "Needs an independent architecture review.",
+   "depends_on": "Owner, reviewer or outside service",
+   "qualification": "NOT_QUALIFIED",
+   "verified_commit": null
+  }
+ ]
+}

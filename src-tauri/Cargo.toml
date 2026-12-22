@@ -22,3 +22,4 @@ pdf-extract = "0.12"
 ureq = { version = "3.6", default-features = false, features = ["rustls"] }
 [target."cfg(windows)".dependencies]
 tauri-plugin-single-instance = "2.5"
+tauri-plugin-notification = "2"

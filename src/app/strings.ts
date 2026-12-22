@@ -383,6 +383,19 @@ No pop-ups or taskbar signals. Notifications are still saved.|لا رسائل م
 From|من|De
 Until|حتى|Jusqu’à
 Versions, settings, counts and error codes. No chats, memory, file names or paths.|الإصدارات والإعدادات والأعداد ورموز الأخطاء. بلا محادثات أو ذاكرة أو أسماء ملفات أو مسارات.|Versions, réglages, compteurs et codes d’erreur. Aucune discussion, mémoire, nom de fichier ni chemin.
+Open a pull request on GitHub|فتح طلب سحب على GitHub|Ouvrir une pull request sur GitHub
+What this version covers, taken from the project’s register. It is not an approval or an independent review.|ما تغطيه هذه النسخة حسب سجل المشروع. ليس اعتمادًا ولا مراجعة مستقلة.|Ce que couvre cette version, d’après le registre du projet. Ce n’est ni une approbation ni une revue indépendante.
+Copy this list|نسخ هذه القائمة|Copier cette liste
+List|القائمة|Liste
+Original requirements ({n})|المتطلبات الأصلية ({n})|Exigences d’origine ({n})
+Interface requirements ({n})|متطلبات الواجهة ({n})|Exigences d’interface ({n})
+Status|الحالة|État
+All|الكل|Tous
+Acceptance check|اختبار القبول|Critère d’acceptation
+Still missing|ما زال ناقصًا|Encore manquant
+Tests|الاختبارات|Tests
+Source|المصدر|Source
+Requirement status|حالة المتطلبات|État des exigences
 Save support report|حفظ تقرير الدعم|Enregistrer le rapport d’assistance
 Web pages|صفحات الويب|Pages web
 On|مفعّل|Activé
@@ -421,6 +434,7 @@ Rating|التقييم|Évaluation
 
 /** Stored status and option codes. */
 export const LABELS:Record<string,[string,string,string]>={
+ req_implemented:['Implemented','منفّذ','Réalisé'],req_partial:['Partly','جزئي','En partie'],req_not_implemented:['Not yet','ليس بعد','Pas encore'],req_needs_outside_input:['Needs outside input','يحتاج إلى جهة خارجية','Dépend de l’extérieur'],req_review_or_release:['Review or release','مراجعة أو إصدار','Revue ou publication'],
  goal_draft:['Not started','لم تبدأ','Non démarrée'],goal_running:['Running','قيد التشغيل','En cours'],goal_paused:['Paused','متوقفة مؤقتًا','En pause'],goal_blocked:['Needs you','تحتاج إليك','Action requise'],goal_done:['Finished','انتهت','Terminée'],
  queued:['Queued','في الانتظار','En attente'],running:['Running','قيد التشغيل','En cours'],pausing:['Pausing after this step','سيتوقف مؤقتًا بعد هذه الخطوة','Pause après cette étape'],paused:['Paused','متوقف مؤقتًا','En pause'],waiting_approval:['Waiting for your approval','بانتظار موافقتك','En attente de votre approbation'],completed:['Completed','مكتمل','Terminé'],failed:['Failed','فشل','Échec'],cancelled:['Cancelled','ملغى','Annulé'],interrupted:['Interrupted','انقطع','Interrompu'],
  done:['Done','تم','Terminé'],waiting:['Waiting for you','بانتظارك','En attente de vous'],pending:['Waiting','معلّق','En attente'],approved:['Approved','تمت الموافقة','Approuvé'],rejected:['Rejected','مرفوض','Refusé'],expired:['Expired','منتهي الصلاحية','Expiré'],undone:['Undone','تم التراجع','Annulé'],
