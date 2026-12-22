@@ -1,7 +1,23 @@
 // Read-only polling coordinator. Does not authorize any effect or retry a mutation.
 type Ref<T> = {current:T};
 export type PollState = {pending:Ref<boolean>,stopPending:Ref<boolean>,refreshing:Ref<boolean>,revision:Ref<number>};
-export async function runStatusPoll<T>(state:PollState,load:()=>Promise<T>,apply:(value:T,observedAt:number)=>void,unavailable:()=>void,clock:()=>number=Date.now):Promise<void>{
+// Elapsed observation time must not become younger after a wall-clock correction.
+// Use the larger elapsed delta so sleep is conservative even when one clock pauses.
+// Invalid or regressing monotonic time requires a fresh UI session, never reuse.
+export function createObservationClock(wall=()=>Date.now(),monotonic=()=>performance.now()):()=>number{
+ let last:{wall:number;mono:number}|undefined,elapsed=0,invalid=false;
+ return ()=>{
+  if(invalid)return NaN;
+  const w=wall(),m=monotonic();
+  if(!Number.isFinite(w)||!Number.isFinite(m)||m<0||(last&&m<last.mono)){invalid=true;return NaN}
+  if(last)elapsed+=Math.max(0,w-last.wall,m-last.mono);
+  if(!Number.isFinite(elapsed)){invalid=true;return NaN}
+  last={wall:w,mono:m};return elapsed;
+ };
+}
+export const observationNow=createObservationClock();
+
+export async function runStatusPoll<T>(state:PollState,load:()=>Promise<T>,apply:(value:T,observedAt:number)=>void,unavailable:()=>void,clock:()=>number=observationNow):Promise<void>{
  if(state.refreshing.current||state.pending.current||state.stopPending.current)return;
  state.refreshing.current=true;
  const revision=state.revision.current;

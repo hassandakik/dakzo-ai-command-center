@@ -3,7 +3,7 @@ import {createRoot} from 'react-dom/client';
 import {invoke} from '@tauri-apps/api/core';
 import './style.css';
 import './development.css';
-import {beginStatusMutation,currentStatusMutation,coordinateReads,runStatusPoll,type ControllerReads} from './status-poll';
+import {beginStatusMutation,currentStatusMutation,coordinateReads,runStatusPoll,observationNow,type ControllerReads} from './status-poll';
 import {connectionHealth,controllerActionCurrent,controllerMutationAllowed,requestDevelopmentCancellation,type ControllerObservation} from './command-center';
 import {controllerStopConfirmed,requestEmergencyStops,requireDevelopmentStatusObservation,developmentStatusObservationCurrent,boundedDevelopmentLogs,changeFallbackModel,developmentArtifactControls,developmentControls,developmentErrorMessage,developmentPollError,developmentRunFailureMessage,emergencyStopEnabled,emergencyStopLatched,fallbackAuthorizationMessage,selectDevelopmentModel,developmentModelRequest,type InstalledDevelopmentModel} from './development';
 type Task={id:string,state:string,blocker:string|null,version:number};
@@ -299,7 +299,7 @@ function App(){
  const key=useRef(crypto.randomUUID()),pending=useRef(false),stopPending=useRef(false),refreshing=useRef(false),revision=useRef(0),reads=useRef<ControllerReads>({});
  const dashboardObservation=useRef<ControllerObservation<Supervisor>|null>(null);
  const [lastStatusAt,setLastStatusAt]=useState<number|null>(null),[statusError,setStatusError]=useState('');
- const [now,setNow]=useState(()=>Date.now()),[manualRefreshing,setManualRefreshing]=useState(false);
+ const [now,setNow]=useState(()=>observationNow()),[manualRefreshing,setManualRefreshing]=useState(false);
  const [controllerStartup,setControllerStartup]=useState<ControllerStartup|null>(null);
  const [development,setDevelopment]=useState<DevelopmentView>({status:'IDLE',phase:'Awaiting project authorization',progress:0,project_path:null,run_id:null,recovery_of:null,workspace_path:null,objective:null,model:null,plan:null,changed_files:[],test_attempts:0,logs:[],report:null,error:null,baseline_checkpoint:null,candidate_checkpoint:null,rollback_available:false,diff:null,evidence:null,repository:null,context:null,current_task:null,task_index:0,task_total:0,current_role:null,task_queue:[],batch_index:0,batch_total:0,inference:[],blockers:[],budget:null,selected_model:null,completed_task_count:0,approved:false,approval_sha256:null,export_path:null});
  const developmentPending=useRef(false),developmentRefreshing=useRef(false),developmentRevision=useRef(0);
@@ -320,13 +320,13 @@ function App(){
   setConsent(false);setModelConsent(false);setLiveConsent(false);setPatchConsent(null);
   setDevAuthorized(false);setDevAllowEscalation(false);setDevPreparation(null);
  }
- function dashboardActionCurrent(){const observedNow=Date.now();return !stopLatch.current&&!stopUncertain.current&&controllerMutationAllowed(status,devObservation.current?.value??null)&&developmentStatusObservationCurrent(devObservation.current?.observedAt??null,observedNow)&&controllerActionCurrent(dashboardObservation.current,status,lastStatusAt,observedNow)}
+ function dashboardActionCurrent(){const observedNow=observationNow();return !stopLatch.current&&!stopUncertain.current&&controllerMutationAllowed(status,devObservation.current?.value??null)&&developmentStatusObservationCurrent(devObservation.current?.observedAt??null,observedNow)&&controllerActionCurrent(dashboardObservation.current,status,lastStatusAt,observedNow)}
  function invalidateDashboardObservation(){dashboardObservation.current=null;setLastStatusAt(null)}
  async function readDashboard(){
   await runStatusPoll({pending,stopPending,refreshing,revision},()=>invoke<DashboardSnapshot>('dashboard_snapshot'),(v,observedAt)=>{
    if(v.supervisor&&controllerStopConfirmed(v.supervisor))recordEmergencyLatch('EMERGENCY_STOP_LATCHED');
    dashboardObservation.current={value:v.supervisor,observedAt};
-   setStatus(v.supervisor);setLastStatusAt(observedAt);setNow(Date.now());setStatusError('');
+   setStatus(v.supervisor);setLastStatusAt(observedAt);setNow(observationNow());setStatusError('');
    setDash(v.dashboard_available?v.dashboard:null);setDashError(v.dashboard_available?'':'Dashboard lab status unavailable; no confirmed worker state.');
    setModel(v.model);setModelError('');
    setRepository(v.repository);setRepositoryError('');
@@ -363,10 +363,10 @@ function App(){
   ]);
  }
  function recordDevelopmentObservation(observation:ControllerObservation<DevelopmentView>|null){devObservation.current=observation;setDevObservedAt(observation?.observedAt??null);}
- function developmentActionCurrent(){return controllerActionCurrent(devObservation.current,development,devObservedAt,Date.now())}
+ function developmentActionCurrent(){return controllerActionCurrent(devObservation.current,development,devObservedAt,observationNow())}
  async function refreshDevelopment(){
   await runStatusPoll({pending:developmentPending,stopPending,refreshing:developmentRefreshing,revision:developmentRevision},async()=>requireDevelopmentStatusObservation(await invoke<DevelopmentView>('development_status')),(v,observedAt)=>{
-   recordEmergencyLatch(v.error);recordDevelopmentObservation({value:v,observedAt});setNow(Date.now());setDevelopment(v);setDevError(current=>developmentPollError(current,true))
+   recordEmergencyLatch(v.error);recordDevelopmentObservation({value:v,observedAt});setNow(observationNow());setDevelopment(v);setDevError(current=>developmentPollError(current,true))
   },()=>{recordDevelopmentObservation(null);setDevAuthorized(false);setDevPreparation(null);setDevError(current=>developmentPollError(current,false))});
  }
  async function refreshDevelopmentModels(){
@@ -386,7 +386,7 @@ function App(){
   void refresh();
   void refreshDevelopmentModels();
   const pollTimer=window.setInterval(()=>{void refreshDashboard();void refreshDevelopment()},350);
-  const clockTimer=window.setInterval(()=>setNow(Date.now()),1_000);
+  const clockTimer=window.setInterval(()=>setNow(observationNow()),1_000);
   return()=>{window.clearInterval(pollTimer);window.clearInterval(clockTimer)};
  },[]);
  function beginDevelopmentAction(allowUnavailable=false){
@@ -555,7 +555,7 @@ function App(){
  <div className="notice">The locked preview and historical safety labs remain unchanged. AI Development is a separate owner-authorized Rust workflow: local Ollama proposes bounded targeted source edits, immutable original tests execute only in rootless Podman inside WSL 2, and completion requires source-manifest readback plus local Git evidence. It never invokes the nested Codex runner, mounts a Windows drive, or writes the selected source project.</div>
  <div className="metrics"><article className={`connection-card connection-${health.state}`}><small>Controller</small><strong aria-live="polite">{health.label}</strong><small>{status?'Last observed PID '+status.controller_pid:'Waiting for a current observation'}</small></article><article><small>AI development</small><strong>{devCurrent?development.status:'Unconfirmed'}</strong><small>{devCurrent?development.phase:'Awaiting current development status'}</small></article><article><small>Locked preview dispatch</small><strong>Locked</strong><small>Existing controls preserved</small></article></div>
  <DevelopmentPanel view={development} preparation={devPreparation} path={devPath} setPath={setDevPath} objective={devObjective} setObjective={setDevObjective} model={devModel} setModel={setDevModel} fallbackModel={devFallbackModel} setFallbackModel={setDevFallbackModel} allowEscalation={devAllowEscalation} setAllowEscalation={setDevAllowEscalation} models={devModels} modelsError={devModelsError} refreshModels={()=>void refreshDevelopmentModels()} authorized={devAuthorized} setAuthorized={setDevAuthorized} busy={devBusy||stopping||stopFailed||nativeStopLatched||modelRefreshing||!connected} error={devError||(!connected&&!devBusy&&!stopping&&!nativeStopLatched?'Controller or development safety status is not ready. Ordinary development actions are blocked.':'')} prepare={()=>void prepareDevelopment()} createDemo={()=>void createDevelopmentDemo()} start={()=>void runDevelopment(false)} cancel={()=>void cancelDevelopment()} pause={()=>void pauseDevelopment()} resume={()=>void resumeDevelopment()} recover={()=>void runDevelopment(true)} rollback={()=>void rollbackDevelopment()} approve={()=>void approveDevelopment()} exportPath={devExportPath} setExportPath={setDevExportPath} exportProject={()=>void exportDevelopment()}/>
- <section id="supervisor"><div className="sectionhead"><div><h2>Supervisor</h2>{controllerStartup?.available===false&&<p className="error" role="alert">Controller unavailable ({controllerStartup.code??'startup_failed'}): {controllerStartup.message} No execution is permitted.</p>}{statusError&&<p className="error" role="alert">{statusError}</p>}{health.state==='stale'&&<p className="error" role="alert">Controller status is stale. Start and mutation controls are disabled until a current observation succeeds.</p>}<p className="small">Last successful status observation: {lastStatusAt===null?'Not yet available':new Date(lastStatusAt).toLocaleTimeString()} · observation only, not a liveness guarantee.</p><p>Recovery state: {status?.stop_state??(controllerStartup?.available===false?"RECOVERY_BLOCKED":"Awaiting verification")}</p><p>Main stop latch: {status?(status.stop_latched?'SET':'UNEXPECTED — dispatch prohibited'):'Unconfirmed'} · Generation: {status?.stop_generation??'—'}</p><p>Active leases: {status?.active_leases??'—'} · Unresolved operations: {status?.unresolved_operations??'—'}</p></div></div><p>Use the persistent Emergency stop control at the top of the window. Stop attempts native lab termination, cancels local inference transport, latches the supervisor and quarantines unresolved work. A durable latch alone is not confirmation of worker exit. Resume is not available.</p></section>
+ <section id="supervisor"><div className="sectionhead"><div><h2>Supervisor</h2>{controllerStartup?.available===false&&<p className="error" role="alert">Controller unavailable ({controllerStartup.code??'startup_failed'}): {controllerStartup.message} No execution is permitted.</p>}{statusError&&<p className="error" role="alert">{statusError}</p>}{health.state==='stale'&&<p className="error" role="alert">Controller status is stale. Start and mutation controls are disabled until a current observation succeeds.</p>}<p className="small">Last successful status observation: {lastStatusAt===null?'Not yet available':health.ageMs===null?'Unconfirmed':Math.floor(health.ageMs/1000)+'s ago'} · observation only, not a liveness guarantee.</p><p>Recovery state: {status?.stop_state??(controllerStartup?.available===false?"RECOVERY_BLOCKED":"Awaiting verification")}</p><p>Main stop latch: {status?(status.stop_latched?'SET':'UNEXPECTED — dispatch prohibited'):'Unconfirmed'} · Generation: {status?.stop_generation??'—'}</p><p>Active leases: {status?.active_leases??'—'} · Unresolved operations: {status?.unresolved_operations??'—'}</p></div></div><p>Use the persistent Emergency stop control at the top of the window. Stop attempts native lab termination, cancels local inference transport, latches the supervisor and quarantines unresolved work. A durable latch alone is not confirmation of worker exit. Resume is not available.</p></section>
  <section className="dashboard-lab"><div className="sectionhead"><div><h2>Dashboard execution lab · 6E</h2><p>{dash?dash.review_only?'Recovery / evidence review only':'One-shot owner-prepared synthetic execution':'Not enabled in this session. Normal execution remains locked.'}</p></div><span className="pill">{dash?.review_only?'Review only':dash?.can_start?'Awaiting consent':dash?'Authorization closed':'Locked'}</span></div>
  {dashError&&<p className="error" role="alert">{dashError}</p>}
  {dash&&<><p className="mono">Run: {dash.run_id}</p><p>Fixed action: {dash.mode==='count'?'Read-only synthetic file count (3 files)':'Bounded synthetic hold for emergency stop'}</p>
