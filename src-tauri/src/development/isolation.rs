@@ -1750,6 +1750,49 @@ fn failed_exit_status() -> ExitStatus {
     }
 }
 
+// The attach process and its pipe readers can hang independently of Podman.
+// Only the immutable ID returned by this invocation may be targeted.
+fn guarded_attachment<T>(
+    id: &str, cancel: &AtomicBool, timeout: Duration,
+    attach: impl FnOnce() -> Result<T, WorkspaceError>,
+    remove: impl FnOnce(&str) -> Result<(), WorkspaceError> + Send,
+) -> Result<T, WorkspaceError> {
+    if id.len() != 64 || !id.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(err("CONTAINER_CREATE_FAILED"));
+    }
+    let deadline = Instant::now().checked_add(timeout).ok_or_else(|| err("ISOLATED_PROCESS_TIMEOUT"))?;
+    thread::scope(|scope| {
+        let (done, rx) = std::sync::mpsc::channel::<()>();
+        let guard = thread::Builder::new().name("dakzo-container-stop".into()).spawn_scoped(scope, move || {
+            loop {
+                let reason = if cancel.load(Ordering::Acquire) {
+                    "ISOLATED_PROCESS_CANCELLED"
+                } else if Instant::now() >= deadline {
+                    "ISOLATED_PROCESS_TIMEOUT"
+                } else {
+                    match rx.recv_timeout(Duration::from_millis(20)) {
+                        Ok(()) => return Ok(()),
+                        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => continue,
+                        Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => "CONTAINER_EXECUTION_FAILED",
+                    }
+                };
+                remove(id)?;
+                return Err(err(reason));
+            }
+        }).map_err(|_| err("CONTAINER_EXECUTION_FAILED"))?;
+        let result = if cancel.load(Ordering::Acquire) {
+            Err(err("ISOLATED_PROCESS_CANCELLED"))
+        } else if Instant::now() >= deadline {
+            Err(err("ISOLATED_PROCESS_TIMEOUT"))
+        } else { attach() };
+        let _ = done.send(());
+        guard.join().map_err(|_| err("CONTAINER_CLEANUP_FAILED"))??;
+        if cancel.load(Ordering::Acquire) { return Err(err("ISOLATED_PROCESS_CANCELLED")); }
+        if Instant::now() >= deadline { return Err(err("ISOLATED_PROCESS_TIMEOUT")); }
+        result
+    })
+}
+
 fn run_attached(
     name: &str,
     cancel: &Arc<AtomicBool>,
@@ -1857,6 +1900,7 @@ fn execute_container(
     timeout: Duration,
     spec: Option<&TestSpec>,
 ) -> Result<ContainerExecution, WorkspaceError> {
+    if cancel.load(Ordering::Acquire) { return Err(err("ISOLATED_PROCESS_CANCELLED")); }
     let created = match podman_output(&create_args, "CONTAINER_CREATE_FAILED") {
         Ok(value) => value,
         Err(error) => {
@@ -1868,14 +1912,15 @@ fn execute_container(
         .trim()
         .bytes()
         .all(|value| value.is_ascii_hexdigit())
-        || created.trim().len() < 12
+        || created.trim().len() != 64
     {
         cleanup_container(name)?;
         return Err(err("CONTAINER_CREATE_FAILED"));
     }
+    let id = created.trim();
     let result = (|| {
         let inspection = podman_output(
-            &["container".into(), "inspect".into(), name.into()],
+            &["container".into(), "inspect".into(), id.into()],
             "CONTAINMENT_NOT_VERIFIED",
         )?;
         write_new(inspection_evidence, inspection.as_bytes())?;
@@ -1890,14 +1935,14 @@ fn execute_container(
         } else {
             verify_container_inspection(&inspection, &image.id, &staged.project, &staged.tools)?
         }
-        run_attached(name, cancel, timeout)
+        guarded_attachment(id, cancel, timeout, || run_attached(id, cancel, timeout), cleanup_container)
     })();
     let evidence_result = match &result {
         Ok((captured, _, _)) => write_new(stdout_evidence, &captured.stdout)
             .and_then(|_| write_new(stderr_evidence, &captured.stderr)),
         Err(_) => Ok(()),
     };
-    cleanup_container(name)?;
+    cleanup_container(id)?;
     evidence_result?;
     let (captured, was_cancelled, timed_out) = result?;
     if was_cancelled {
@@ -2621,6 +2666,35 @@ pub(crate) fn run_node_test(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn guard_removes_exact_worker_while_attach_is_stuck() {
+        let cancel = AtomicBool::new(false);
+        let id = "f".repeat(64);
+        let (tx,rx) = std::sync::mpsc::channel();
+        let result = guarded_attachment(&id, &cancel, Duration::from_secs(5), || {
+            cancel.store(true,Ordering::Release);
+            assert_eq!(rx.recv_timeout(Duration::from_secs(2)).unwrap(),id);
+            Ok(())
+        }, move |target| { tx.send(target.to_owned()).unwrap(); Ok(()) });
+        assert_eq!(result.unwrap_err().code(),"ISOLATED_PROCESS_CANCELLED");
+    }
+    #[test]
+    fn guard_timeout_cleanup_failure_cannot_report_success() {
+        let (tx,rx) = std::sync::mpsc::channel();
+        let result = guarded_attachment(&"b".repeat(64), &AtomicBool::new(false), Duration::from_millis(200), || {
+            rx.recv_timeout(Duration::from_secs(3)).unwrap();
+            Ok(())
+        }, move |_| { tx.send(()).unwrap(); Err(err("CONTAINER_CLEANUP_FAILED")) });
+        assert_eq!(result.unwrap_err().code(),"CONTAINER_CLEANUP_FAILED");
+    }
+    #[test]
+    fn guard_rejects_short_id_and_preserves_normal_completion() {
+        let flag = AtomicBool::new(false);
+        assert!(guarded_attachment::<()>("123456789abc",&flag,Duration::from_secs(2),||panic!(),|_|panic!()).is_err());
+        assert_eq!(guarded_attachment(&"a".repeat(64),&flag,Duration::from_secs(2),||Ok(42),|_|panic!()).unwrap(),42);
+    }
+
     use crate::development::{profile, workspace};
     fn event(kind: &str, name: &str) -> String {
         serde_json::json!({"type":kind,"data":{"name":name,"details":{"type":"test"},"file":"/workspace/test.js","line":1}}).to_string()

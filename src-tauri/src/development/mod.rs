@@ -325,14 +325,17 @@ impl DevelopmentController {
         }
     }
     fn check_stop(&self) -> Result<(), DevelopmentError> {
-        if self.halted.load(Ordering::Acquire) {
+        if self.halted.load(Ordering::Acquire) || stop_marker_present(&self.base_dir) {
+            self.halted.store(true, Ordering::Release);
             return Err(DevelopmentError::new("EMERGENCY_STOP_LATCHED"));
         }
         Ok(())
     }
     fn register_stop(&self, cancel: &Arc<AtomicBool>) -> Result<(), DevelopmentError> {
         let mut slot = self.stop_slot.lock().unwrap_or_else(|e| e.into_inner());
-        self.check_stop()?;
+        if self.halted.load(Ordering::Acquire) {
+            return Err(DevelopmentError::new("EMERGENCY_STOP_LATCHED"));
+        }
         *slot = Some(Arc::downgrade(cancel));
         Ok(())
     }
@@ -450,10 +453,18 @@ impl DevelopmentController {
         Ok(prepared)
     }
     pub(crate) fn status(&self) -> DevelopmentView {
+        let stopped = self.check_stop().is_err();
         self.state
             .lock()
             .map(|state| {
                 let mut view = state.view.clone();
+                if stopped && state.active_cancel.is_none() {
+                    // Overlay the lock without replacing retained terminal evidence.
+                    view.status = "BLOCKED".into();
+                    view.phase = "Emergency stop latched. Restart requires protected authorization.".into();
+                    view.error = Some("EMERGENCY_STOP_LATCHED".into());
+                    view.rollback_available = false;
+                }
                 if let (Some(started), Some(budget)) = (state.active_started, view.budget.as_mut())
                 {
                     budget.elapsed_ms = budget
@@ -724,6 +735,7 @@ impl DevelopmentController {
             state.authorization = None;
             return Err(DevelopmentError::new("AUTHORIZATION_REJECTED"));
         }
+        self.check_stop()?;
         self.register_stop(&cancel)?;
         let run_root = self.base_dir.join(&run_id);
         if interrupted_continuation {
@@ -7781,6 +7793,25 @@ mod tests {
         assert!(result.cancelled);
         assert!(!result.passed);
         assert!(started.elapsed() < Duration::from_secs(5));
+    }
+
+    #[test]
+    fn restart_denies_stale_controller_and_preserves_recovery_evidence() {
+        let t = Temp::new();
+        let root = t.path().join("runs");
+        let stale = DevelopmentController::new(root.clone());
+        let owner = DevelopmentController::new(root.clone());
+        owner.emergency_signal();
+        owner.persist_stop().unwrap();
+        let evidence = root.join("retained-test-evidence");
+        fs::write(&evidence,b"unchanged").unwrap();
+        for controller in [stale, DevelopmentController::new(root)] {
+            assert_eq!(controller.status().status, "BLOCKED");
+            assert_eq!(controller.resume().unwrap_err().code,"EMERGENCY_STOP_LATCHED");
+            assert_eq!(controller.create_demo().unwrap_err().code,"EMERGENCY_STOP_LATCHED");
+            assert_eq!(controller.prepare("ignored".into()).unwrap_err().code,"EMERGENCY_STOP_LATCHED");
+            assert_eq!(fs::read(&evidence).unwrap(),b"unchanged");
+        }
     }
 
     #[test]
