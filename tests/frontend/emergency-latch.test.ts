@@ -21,3 +21,9 @@ test('an ordinary blocked or unavailable run is not evidence of a persisted stop
 test('the stop error explains protected restart without encouraging a bypass',()=>{
  assert.match(development.developmentErrorMessage({code:'EMERGENCY_STOP_LATCHED'}),/protected authorization/i);
 });
+
+import { readFileSync } from 'node:fs';
+test('emergency button only disables during transmission even without controller', () => {
+  const source = readFileSync(new URL('../../src/main.tsx', import.meta.url),'utf8');
+  assert.match(source,/className="stop-button" disabled=\{stopping\} onClick=\{stop\}/);
+});
