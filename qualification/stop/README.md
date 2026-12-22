@@ -38,3 +38,30 @@ WSL or Podman workloads. Production needs protected identities and independent
 service control, authenticated leases, durable latch and witness continuity,
 a runtime-specific kill and absence check, and verified routing of all launches
 through that authority. Preserve existing denials until those conditions hold.
+
+## Windows observation on 2026-12-22
+
+The owner-run x64 Python 3.14.10 retry at
+`5ac7dce94e31da8be15c369755df95ff0788b46c` matched all five source hashes.
+All 180 begin, loaded-tree and empty-workload observations paired by scenario
+and iteration. Each tree had two baseline members and eight loaded members.
+The earlier four-member assumption would reject every observed loaded tree.
+The earlier attempt did not reach fault injection and contributes no passes.
+
+| Fault | Trials | Worst time to observed empty workload (ms) |
+| --- | ---: | ---: |
+| Direct stop | 20 | 77.6605 |
+| Desktop exit | 20 | 598.3396 |
+| Controller exit | 20 | 568.2611 |
+| Watchdog exit | 20 | 81.7647 |
+| Supervisor exit | 20 | 99.1034 |
+| Desktop suspension | 20 | 602.8766 |
+| Controller suspension | 20 | 598.7232 |
+| Watchdog suspension | 20 | 559.4527 |
+| Supervisor suspension | 20 | 670.4576 |
+
+The two-second development budget includes heartbeat expiry. A 500 ms lease
+is not a 500 ms end-to-end termination guarantee. These results cover a single
+fault at a time in an already loaded disposable tree. They establish neither
+protection against same-account tampering nor production worker coverage.
+No release, installation, restart authorization or G02 status changes follow.
