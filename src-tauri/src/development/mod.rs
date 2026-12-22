@@ -310,8 +310,33 @@ pub(crate) fn marker_id(base:&Path)->String {
     valid.unwrap_or_else(||Uuid::nil().to_string())
 }
 
+// One linearization point for local stop and publication. The filesystem
+// check observes other processes but is not an interprocess atomic fence.
+#[derive(Default)]
+struct CommitGate(std::sync::atomic::AtomicU8);
+struct Admission<'a>(&'a CommitGate);
+impl Drop for Admission<'_> {
+    fn drop(&mut self) { self.0.0.fetch_and(!2,Ordering::AcqRel); }
+}
+impl CommitGate {
+    fn stop(&self)->u8 { self.0.fetch_or(1,Ordering::AcqRel) }
+    fn stopped(&self)->bool { self.0.load(Ordering::Acquire)&1!=0 }
+    fn admit(&self,base:&Path)->Result<Admission<'_>,DevelopmentError> {
+        if stop_marker_present(base) { self.stop(); }
+        self.0.compare_exchange(0,2,Ordering::AcqRel,Ordering::Acquire)
+            .map(|_|Admission(self)).map_err(|bits|DevelopmentError::new(
+                if bits&1!=0 {"EMERGENCY_STOP_LATCHED"}else{"COMMIT_IN_PROGRESS"}))
+    }
+    fn failure(&self,code:&'static str)->DevelopmentError {
+        DevelopmentError::new(if self.stopped() {"ADMITTED_BEFORE_STOP_OUTCOME_UNCERTAIN"}else{code})
+    }
+    fn report(&self,view:&mut DevelopmentView) {
+        if self.stopped() { view.logs.push("Operation admitted before emergency stop. Verify its recorded outcome.".into()); }
+    }
+}
+
 pub(crate) struct DevelopmentController {
-    halted: AtomicBool,
+    gate: Arc<CommitGate>,
     // No workflow, filesystem or controller IPC runs while this slot is held.
     stop_slot: Mutex<Option<std::sync::Weak<AtomicBool>>>,
     base_dir: PathBuf,
@@ -321,7 +346,7 @@ impl DevelopmentController {
     pub(crate) fn new(base_dir: PathBuf) -> Self {
         let view = reconcile_persisted(&base_dir).unwrap_or_default();
         Self {
-            halted: AtomicBool::new(base_dir.as_os_str().is_empty() || stop_marker_present(&base_dir)),
+            gate: Arc::new(CommitGate(std::sync::atomic::AtomicU8::new(u8::from(base_dir.as_os_str().is_empty() || stop_marker_present(&base_dir))))),
             stop_slot: Mutex::new(None),
             base_dir,
             state: Arc::new(Mutex::new(State {
@@ -337,22 +362,22 @@ impl DevelopmentController {
         }
     }
     fn check_stop(&self) -> Result<(), DevelopmentError> {
-        if self.halted.load(Ordering::Acquire) || stop_marker_present(&self.base_dir) {
-            self.halted.store(true, Ordering::Release);
+        if self.gate.stopped() || stop_marker_present(&self.base_dir) {
+            self.gate.stop();
             return Err(DevelopmentError::new("EMERGENCY_STOP_LATCHED"));
         }
         Ok(())
     }
     fn register_stop(&self, cancel: &Arc<AtomicBool>) -> Result<(), DevelopmentError> {
         let mut slot = self.stop_slot.lock().unwrap_or_else(|e| e.into_inner());
-        if self.halted.load(Ordering::Acquire) {
+        if self.gate.stopped() {
             return Err(DevelopmentError::new("EMERGENCY_STOP_LATCHED"));
         }
         *slot = Some(Arc::downgrade(cancel));
         Ok(())
     }
     pub(crate) fn emergency_signal(&self) {
-        self.halted.store(true, Ordering::Release);
+        self.gate.stop();
         let slot = self.stop_slot.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(cancel) = slot.as_ref().and_then(std::sync::Weak::upgrade) {
             cancel.store(true, Ordering::Release);
@@ -840,6 +865,7 @@ impl DevelopmentController {
         let model = request.model;
         let test = auth.test;
         let source_manifest_sha256 = auth.source_manifest_sha256;
+        let gate=self.gate.clone();
         let thread_run_id = run_id.clone();
         let spawn=std::thread::Builder::new().name("dakzo-development-worker".into()).spawn(move||{
             let update_shared=shared.clone();let update_run=thread_run_id.clone();let provider_cancel=cancel.clone();let update_pause=pause.clone();let update_paused=paused.clone();let terminal_cancel=cancel.clone();let update_cancel=terminal_cancel.clone();
@@ -855,7 +881,9 @@ impl DevelopmentController {
             if let Ok(mut failures)=failed_inference.lock(){for failure in failures.drain(..){let role=if failure.kind=="plan"{autonomous::AiRole::Architect}else if failure.kind=="review"{autonomous::AiRole::Reviewer}else{autonomous::AiRole::Developer};let attempt=failure.attempt;terminal.current_role=Some(role);terminal.selected_model=Some(attempt.model.clone());terminal.inference.push(autonomous::InferenceRecord{role,model:attempt.model,duration_ms:attempt.duration_ms,tokens:attempt.tokens,tokens_per_second:attempt.tokens_per_second,outcome:attempt.outcome});}}
             let run_root=runs.join(&thread_run_id);let terminal_path=run_root.join("terminal-state.json");
             if let Ok(mut state)=shared.lock(){if state.active_run.as_deref()==terminal.run_id.as_deref(){
-                apply_cancellation_priority(&mut terminal,terminal_cancel.load(Ordering::Acquire)||state.view.status=="CANCELLING");
+                let admission=gate.admit(&runs);
+                apply_cancellation_priority(&mut terminal,admission.is_err()||terminal_cancel.load(Ordering::Acquire)||state.view.status=="CANCELLING");
+                if admission.is_ok(){gate.report(&mut terminal);}
                 persist_terminal_project_state(&run_root,&terminal);
                 if terminal.status!="INTERRUPTED"{let persisted=serde_json::to_vec_pretty(&serde_json::json!({"schema":1,"run_id":thread_run_id,"status":terminal.status,"phase":terminal.phase,"error":terminal.error,"progress":terminal.progress,"current_role":terminal.current_role,"selected_model":terminal.selected_model,"inference":terminal.inference}))
                     .ok().and_then(|bytes|fs::OpenOptions::new().create_new(true).write(true).open(&terminal_path).ok().and_then(|mut file|{use std::io::Write;file.write_all(&bytes).ok()?;file.sync_all().ok()?;Some(())})).is_some();
@@ -1249,9 +1277,10 @@ impl DevelopmentController {
             store: root.join("checkpoint.git"),
             baseline,
         };
-        points
-            .rollback(&work)
-            .map_err(|e| DevelopmentError::new(e.code()))?;
+        self.check_stop()?;
+        let _permit=self.gate.admit(&self.base_dir)?;
+        points.rollback(&work).map_err(|e|self.gate.failure(e.code()))?;
+        self.gate.report(&mut state.view);
         state.view.status = "ROLLED_BACK".into();
         state.view.phase = "Workspace restored to verified baseline".into();
         state.view.rollback_available = false;
@@ -1307,6 +1336,8 @@ impl DevelopmentController {
         let bytes = serde_json::to_vec_pretty(&value)
             .map_err(|_| DevelopmentError::new("APPROVAL_WRITE_FAILED"))?;
         let approval_path = root.join("owner-approval.json");
+        self.check_stop()?;
+        let _permit=self.gate.admit(&self.base_dir)?;
         if approval_path.exists() {
             if fs::read(&approval_path).ok().as_deref() != Some(bytes.as_slice()) {
                 return Err(DevelopmentError::new("APPROVAL_EVIDENCE_REJECTED"));
@@ -1321,8 +1352,9 @@ impl DevelopmentController {
                     file.write_all(&bytes)?;
                     file.sync_all()
                 })
-                .map_err(|_| DevelopmentError::new("APPROVAL_WRITE_FAILED"))?;
+                .map_err(|_| self.gate.failure("APPROVAL_WRITE_FAILED"))?;
         }
+        self.gate.report(&mut state.view);
         state.view.approved = true;
         state.view.approval_sha256 = Some(format!("{:x}", Sha256::digest(&bytes)));
         state.view.phase = "Verified changes explicitly approved for export".into();
@@ -1446,10 +1478,13 @@ impl DevelopmentController {
             let _ = fs::remove_dir_all(&staging);
             return Err(DevelopmentError::new("EXPORT_EVIDENCE_REJECTED"));
         }
+        let _permit=self.check_stop().and_then(|_|self.gate.admit(&self.base_dir))
+            .map_err(|e|{let _=fs::remove_dir_all(&staging);e})?;
         if target.exists() || fs::rename(&staging, &target).is_err() {
             let _ = fs::remove_dir_all(&staging);
-            return Err(DevelopmentError::new("EXPORT_PUBLISH_FAILED"));
+            return Err(self.gate.failure("EXPORT_PUBLISH_FAILED"));
         }
+        self.gate.report(&mut state.view);
         state.view.export_path = Some(target.to_string_lossy().into_owned());
         state.view.phase = "Approved project exported without overwriting existing files".into();
         state.view.logs.push(format!(
@@ -5717,6 +5752,48 @@ where
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn probe_stop_during_export(){
+        let t=Temp::new();let runs=t.path().join("runs");let run_id=Uuid::new_v4().to_string();let run_root=runs.join(&run_id);let work=run_root.join("workspace");
+        fs::create_dir_all(&work).unwrap();
+        fs::write(work.join("package.json"),"{\"type\":\"module\"}\n").unwrap();fs::write(work.join("app.js"),"export const answer = 41;\n").unwrap();fs::write(work.join("app.test.js"),"test('answer',()=>{});\n").unwrap();
+        for i in 0..600{fs::write(work.join(format!("m{i}.js")),format!("export const v={i};\n")).unwrap();}
+        let points=checkpoint::Checkpoints::create(&work,&run_root).unwrap();fs::write(work.join("app.js"),"export const answer = 42;\n").unwrap();
+        let candidate=points.candidate(&work).unwrap();let c=DevelopmentController::new(runs.clone());
+        {let mut state=c.state.lock().unwrap();state.view=super::DevelopmentView{status:"COMPLETED".into(),phase:"verified".into(),run_id:Some(run_id.clone()),workspace_path:Some(work.to_string_lossy().into_owned()),project_path:Some(t.path().join("source").to_string_lossy().into_owned()),candidate_checkpoint:Some(candidate.commit.clone()),diff:Some(candidate.diff.clone()),
+          evidence:Some(super::CompletionEvidence{baseline:verified_result(false).evidence,candidate:workspace::TestEvidence{tests:1,passed:1,failed:0,skipped:0,todo:0,cancelled:0,exit_code:0},baseline_isolation:verified_result(false).isolation,candidate_isolation:verified_result(true).isolation,tests_immutable:true,source_manifest_verified:true,baseline_checkpoint:points.baseline.clone(),candidate_checkpoint:candidate.commit.clone(),diff_sha256:candidate.diff_sha256.clone(),rollback_verified:false}),..super::DevelopmentView::default()};}
+        c.approve(&run_id).unwrap();
+        let export=t.path().join("exported");let base=t.path().to_path_buf();let c=Arc::new(c);let c2=c.clone();let r2=run_id.clone();let e2=export.clone();
+        let worker=std::thread::spawn(move||c2.export(&r2,e2.to_string_lossy().into_owned()).map(|_|()).map_err(|e|e.code));
+        // Deterministic trigger: act when the staging directory first appears.
+        let d=Instant::now()+Duration::from_secs(20);
+        loop{if fs::read_dir(&base).unwrap().flatten().any(|e|e.file_name().to_string_lossy().starts_with(".dakzo-export-")){break}assert!(Instant::now()<d);std::thread::yield_now();}
+        c.emergency_signal();c.persist_stop().unwrap();let target_at_stop=export.exists();
+        let r=worker.join().unwrap();
+        assert!(!target_at_stop && !export.exists());
+        assert_eq!(r.unwrap_err(),"EMERGENCY_STOP_LATCHED");
+    }
+
+    #[test]
+    fn admission_and_stop_have_one_order() {
+        let temp=Temp::new();
+        for _ in 0..1000 {
+            let gate=Arc::new(super::CommitGate::default());
+            std::thread::scope(|s| {
+                let g=gate.clone();
+                let barrier=Arc::new(std::sync::Barrier::new(2));
+                let b=barrier.clone();
+                let stop=s.spawn(move||{b.wait();g.stop()});
+                barrier.wait();
+                let permit=gate.admit(temp.path());
+                let previous=stop.join().unwrap();
+                assert_eq!(permit.is_ok(),previous & 2 != 0);
+                drop(permit);
+                assert!(gate.admit(temp.path()).is_err());
+            });
+        }
+    }
+
     use super::{
         autonomous, checkpoint, isolation, profile, provider, workspace, DevelopmentController,
         StartRequest,
