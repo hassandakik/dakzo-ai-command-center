@@ -117,6 +117,50 @@ Only to|إلى هؤلاء فقط|Uniquement à
 Only if the subject begins with|فقط إذا بدأ الموضوع بـ|Uniquement si l’objet commence par
 At least 5 characters, for example “Weekly report”.|5 أحرف على الأقل، مثل «Weekly report».|Au moins 5 caractères, par exemple « Weekly report ».
 May be sent without asking: to {names}, subject beginning “{text}”, {n} more, until {time}.|يمكن الإرسال دون سؤال: إلى {names}، بموضوع يبدأ بـ«{text}»، {n} مرات أخرى، حتى {time}.|Envoi possible sans demander : à {names}, objet commençant par « {text} », encore {n}, jusqu’au {time}.
+Acceptance|القبول|Réception
+For systems built with DAKZO. Each requirement keeps its number for good. Everything below belongs to one commit. Once there are requirements, only the commit you accepted can go to production.|للأنظمة المبنية باستخدام DAKZO. يحتفظ كل متطلب برقمه دائمًا. كل ما يلي يخص إيداعًا واحدًا. ومتى وُجدت متطلبات، لا يصل إلى الإنتاج إلا الإيداع الذي قبلته.|Pour les systèmes créés avec DAKZO. Chaque exigence garde son numéro pour toujours. Tout ce qui suit concerne un seul commit. Dès qu’il y a des exigences, seul le commit que vous avez accepté peut aller en production.
+business rule|قاعدة عمل|règle métier
+No test names it yet|لا يذكره أي اختبار بعد|Aucun test ne la nomme encore
+Retire|إيقاف|Retirer
+Retire this requirement?|إيقاف هذا المتطلب؟|Retirer cette exigence ?
+Its number stays taken and is never used again.|يبقى رقمه محجوزًا ولا يُستخدم مرة أخرى.|Son numéro reste pris et ne sera jamais réutilisé.
+Retired: {n}|متوقفة: {n}|Retirées : {n}
+Add a requirement|إضافة متطلب|Ajouter une exigence
+Build them in a chat|بناؤها في محادثة|Les réaliser dans une discussion
+Build these requirements in this project. Write at least one automated test for each, with its number in the test name, for example REQ-001. For every business rule also test the forbidden case and name that test like REQ-001-REFUSED. Let the tests write a JUnit XML report.|نفّذ هذه المتطلبات في هذا المشروع. اكتب اختبارًا آليًا واحدًا على الأقل لكل منها، ورقمه في اسم الاختبار، مثل REQ-001. ولكل قاعدة عمل اختبر أيضًا الحالة الممنوعة وسمِّ الاختبار مثل REQ-001-REFUSED. اجعل الاختبارات تكتب تقرير JUnit XML.|Réalise ces exigences dans ce projet. Écris au moins un test automatisé pour chacune, avec son numéro dans le nom du test, par exemple REQ-001. Pour chaque règle métier, teste aussi le cas interdit et nomme ce test comme REQ-001-REFUSED. Fais écrire aux tests un rapport JUnit XML.
+This system has no business rules|لا يحتوي هذا النظام على قواعد عمل|Ce système n’a pas de règles métier
+This is a business rule|هذه قاعدة عمل|C’est une règle métier
+Rules decide what is allowed, for example who may see or change something.|تحدد القواعد ما هو مسموح، مثل من يمكنه رؤية شيء أو تغييره.|Les règles décident de ce qui est permis, par exemple qui peut voir ou modifier quelque chose.
+Belongs to an earlier commit or requirement. Do it again.|يخص إيداعًا أو متطلبًا سابقًا. أعد تنفيذه.|Concerne un commit ou une exigence antérieurs. À refaire.
+Tests name unknown requirements: {names}|تذكر الاختبارات متطلبات غير معروفة: {names}|Des tests nomment des exigences inconnues : {names}
+Read a test report first.|اقرأ تقرير اختبار أولًا.|Lisez d’abord un rapport de tests.
+Write down at least one requirement.|اكتب متطلبًا واحدًا على الأقل.|Notez au moins une exigence.
+Every requirement needs a passing test with its number in the name.|يحتاج كل متطلب إلى اختبار ناجح يحمل رقمه في اسمه.|Chaque exigence doit avoir un test réussi portant son numéro.
+Not reviewed yet.|لم تُراجع بعد.|Pas encore examinée.
+The review found problems.|وجدت المراجعة مشكلات.|L’examen a trouvé des problèmes.
+Tests failed, or none passed.|فشلت اختبارات، أو لم ينجح أي منها.|Des tests ont échoué, ou aucun n’a réussi.
+Not checked yet.|لم يُفحص بعد.|Pas encore vérifié.
+The project check found important problems or could not finish. See above.|وجد فحص المشروع مشكلات مهمة أو تعذر إكماله. انظر أعلاه.|La vérification du projet a trouvé des problèmes importants ou n’a pas pu se terminer. Voir plus haut.
+Mark the business rules, or state that there are none, and read a test report.|حدد قواعد العمل أو صرّح بعدم وجودها، ثم اقرأ تقرير اختبار.|Marquez les règles métier, ou indiquez qu’il n’y en a pas, puis lisez un rapport de tests.
+Every business rule needs two passing tests: one for the allowed case and one named {text} for the forbidden case.|تحتاج كل قاعدة عمل إلى اختبارين ناجحين: واحد للحالة المسموحة وآخر باسم {text} للحالة الممنوعة.|Chaque règle métier exige deux tests réussis : un pour le cas permis et un nommé {text} pour le cas interdit.
+{n} passed, {f} failed, {k} skipped, read {time}|نجح {n}، فشل {f}، تُخطي {k}، قُرئ {time}|{n} réussis, {f} échoués, {k} ignorés, lu le {time}
+Test report (JUnit XML) in this project|تقرير الاختبار (JUnit XML) في هذا المشروع|Rapport de tests (JUnit XML) dans ce projet
+Read test report|قراءة تقرير الاختبار|Lire le rapport de tests
+DAKZO reads the report your test tool wrote and does not run the tests here. It must be newer than the code.|يقرأ DAKZO التقرير الذي كتبته أداة الاختبار ولا يشغّل الاختبارات هنا. يجب أن يكون أحدث من الشيفرة.|DAKZO lit le rapport écrit par votre outil de test et ne lance pas les tests ici. Il doit être plus récent que le code.
+You accepted commit {id} on {time}.|قبلت الإيداع {id} في {time}.|Vous avez accepté le commit {id} le {time}.
+Your acceptance of {id} no longer covers the current state.|قبولك للإيداع {id} لم يعد يشمل الحالة الحالية.|Votre réception de {id} ne couvre plus l’état actuel.
+Accept|قبول|Accepter
+Accept this system?|قبول هذا النظام؟|Accepter ce système ?
+You confirm that you tried commit {id} and that it does what the {n} requirements say.|تؤكد أنك جرّبت الإيداع {id} وأنه يفعل ما تنص عليه المتطلبات ({n}).|Vous confirmez avoir essayé le commit {id} et qu’il fait ce que disent les {n} exigences.
+Review the architecture of this project. Do not change anything. Answer in four short parts: structure; data and who may see it; what happens on failures; outside services and packages. Name real problems with file and reason.|راجع بنية هذا المشروع دون تغيير أي شيء. أجب في أربعة أجزاء قصيرة: البنية؛ البيانات ومن يمكنه رؤيتها؛ ما يحدث عند الأعطال؛ الخدمات والحزم الخارجية. اذكر المشكلات الحقيقية مع الملف والسبب.|Examine l’architecture de ce projet sans rien modifier. Réponds en quatre parties courtes : structure ; données et qui peut les voir ; comportement en cas de panne ; services et paquets externes. Nomme les vrais problèmes avec le fichier et la raison.
+What must be true|ما الذي يجب أن يتحقق|Ce qui doit être vrai
+One sentence that a test can prove.|جملة واحدة يستطيع اختبار إثباتها.|Une phrase qu’un test peut prouver.
+Review|مراجعة|Examiner
+Architecture review|مراجعة البنية|Examen de l’architecture
+Your own conclusion about commit {id}. A chat can prepare it, but it does not count as a review by someone independent.|استنتاجك أنت حول الإيداع {id}. تستطيع محادثة تحضيره، لكنه لا يُعد مراجعة من جهة مستقلة.|Votre propre conclusion sur le commit {id}. Une discussion peut la préparer, mais elle ne vaut pas un examen indépendant.
+Prepare it in a chat|تحضيرها في محادثة|La préparer dans une discussion
+It has problems|فيها مشكلات|Elle a des problèmes
+It is sound|البنية سليمة|Elle est solide
 No log lines|لا توجد أسطر في السجل|Aucune ligne de journal
 `);
 export const SERVICE_LABELS:Record<string,[string,string,string]>={
@@ -128,6 +172,10 @@ export const SERVICE_LABELS:Record<string,[string,string,string]>={
  health_healthy:['answers correctly','يستجيب بشكل صحيح','répond correctement'],health_unhealthy:['does not answer correctly','لا يستجيب بشكل صحيح','ne répond pas correctement'],
  fault_missing_setting:['Missing setting','إعداد مفقود','Réglage absent'],fault_wrong_port:['Wrong port','منفذ خاطئ','Mauvais port'],fault_out_of_memory:['Out of memory','نفاد الذاكرة','Mémoire insuffisante'],fault_missing_module:['Missing package','حزمة مفقودة','Paquet absent'],fault_failed_migration:['Failed migration','ترحيل فاشل','Migration échouée'],fault_broken_now:['Live release stops answering','توقف الإصدار الحالي عن الاستجابة','La version en ligne ne répond plus'],fault_unhealthy:['App answers with errors','التطبيق يجيب بأخطاء','L’application répond par des erreurs'],
  release_building:['Building','قيد البناء','En construction'],release_live:['Live','يعمل الآن','En ligne'],release_failed:['Failed','فشل','Échec'],release_replaced:['Replaced','استُبدل','Remplacée'],release_rolled_back:['Rolled back','تم التراجع عنه','Annulée'],
+ gate_requirements:['Requirements proven by tests','متطلبات مثبتة بالاختبارات','Exigences prouvées par des tests'],gate_architecture:['Architecture review','مراجعة البنية','Examen de l’architecture'],gate_tests:['Functional tests','الاختبارات الوظيفية','Tests fonctionnels'],gate_security:['Security check','فحص الأمان','Contrôle de sécurité'],gate_rules:['Business rules','قواعد العمل','Règles métier'],
+ gate_ok:['Done','تم','Fait'],gate_missing:['Open','مفتوح','À faire'],gate_stale:['Outdated','قديم','Périmé'],gate_failed:['Not passed','لم ينجح','Non réussi'],
+ proof_passed:['proven','مثبت','prouvée'],proof_failed:['test failed','فشل الاختبار','test échoué'],proof_untested:['not proven','غير مثبت','non prouvée'],
+ review_structure:['Structure: are the parts and their tasks clear?','البنية: هل الأجزاء ومهامها واضحة؟','Structure : les parties et leurs rôles sont-ils clairs ?'],review_data:['Data: what is stored, and who may see it?','البيانات: ما الذي يُخزَّن ومن يمكنه رؤيته؟','Données : que conserve-t-on et qui peut le voir ?'],review_failures:['Failures: what happens when something breaks?','الأعطال: ماذا يحدث عند تعطل شيء؟','Pannes : que se passe-t-il quand quelque chose casse ?'],review_services:['Outside services and packages: are they needed and safe?','الخدمات والحزم الخارجية: هل هي ضرورية وآمنة؟','Services et paquets externes : sont-ils nécessaires et sûrs ?'],
  field_issue:['linked issue','التذكرة المرتبطة','ticket lié'],
 };
 export const SERVICE_ERRORS:Record<string,[string,string,string]>={
@@ -157,6 +205,16 @@ export const SERVICE_ERRORS:Record<string,[string,string,string]>={
  EMAIL_TEXT_REJECTED:['The subject must be one line of at most 200 characters, and neither subject nor text may be empty or contain invisible characters.','يجب أن يكون الموضوع سطرًا واحدًا لا يتجاوز 200 حرف، وألا يكون الموضوع أو النص فارغًا أو محتويًا على أحرف غير مرئية.','L’objet doit tenir sur une ligne de 200 caractères au plus ; ni l’objet ni le texte ne peuvent être vides ou contenir des caractères invisibles.'],
  EMAIL_ALREADY_SENT:['This email was already sent or no longer exists.','أُرسلت هذه الرسالة من قبل أو لم تعد موجودة.','Cet e-mail a déjà été envoyé ou n’existe plus.'],
  EMAIL_GRANT_REJECTED:['Name how the subject begins with at least 5 characters, 1 to 20 uses and 1 to 30 days.','حدد بداية الموضوع بخمسة أحرف على الأقل، ومن 1 إلى 20 مرة، ومن 1 إلى 30 يومًا.','Indiquez un début d’objet d’au moins 5 caractères, 1 à 20 utilisations et 1 à 30 jours.'],
+ DELIVERY_NEEDS_GIT:['Acceptance needs a Git project with at least one commit, so that everything belongs to one exact state.','يحتاج القبول إلى مشروع Git فيه إيداع واحد على الأقل، ليخص كل شيء حالة محددة واحدة.','La réception exige un projet Git avec au moins un commit, pour que tout concerne un état précis.'],
+ DELIVERY_UNCOMMITTED:['Commit the changed files first. Only committed work can be reviewed and accepted.','أودع الملفات المتغيرة أولًا. لا يمكن مراجعة وقبول إلا العمل المودَع.','Validez d’abord les fichiers modifiés. Seul un travail validé peut être examiné et accepté.'],
+ DELIVERY_TEXT_REJECTED:['Write between 5 and 2000 characters. A project can hold 500 requirements.','اكتب ما بين 5 و2000 حرف. يتسع المشروع لـ500 متطلب.','Écrivez entre 5 et 2000 caractères. Un projet peut contenir 500 exigences.'],
+ DELIVERY_HAS_RULES:['Some requirements are marked as business rules.','بعض المتطلبات محددة كقواعد عمل.','Certaines exigences sont marquées comme règles métier.'],
+ DELIVERY_REVIEW_INCOMPLETE:['Write at least 10 characters for each of the four points.','اكتب 10 أحرف على الأقل لكل من النقاط الأربع.','Écrivez au moins 10 caractères pour chacun des quatre points.'],
+ DELIVERY_REPORT_UNREADABLE:['This is not a complete JUnit XML report.','هذا ليس تقرير JUnit XML مكتملًا.','Ce n’est pas un rapport JUnit XML complet.'],
+ DELIVERY_REPORT_OLD:['Code was changed after this report was written. Run the tests again.','تغيرت الشيفرة بعد كتابة هذا التقرير. شغّل الاختبارات من جديد.','Du code a changé après l’écriture de ce rapport. Relancez les tests.'],
+ DELIVERY_NOT_READY:['Not every point above is done.','لم تكتمل كل النقاط أعلاه.','Tous les points ci-dessus ne sont pas faits.'],
+ DELIVERY_CHANGED:['Something changed since you looked. Look again before accepting.','تغير شيء منذ أن نظرت. انظر مرة أخرى قبل القبول.','Quelque chose a changé depuis. Regardez à nouveau avant d’accepter.'],
+ DELIVERY_NOT_ACCEPTED:['This project has requirements, so production takes only the commit you accepted. Open the project and finish “Acceptance” first.','لهذا المشروع متطلبات، لذلك لا يقبل الإنتاج إلا الإيداع الذي قبلته. افتح المشروع وأكمل «القبول» أولًا.','Ce projet a des exigences : la production ne prend que le commit que vous avez accepté. Ouvrez le projet et terminez d’abord la « Réception ».'],
  SERVICE_UNSUPPORTED:['This service does not offer that.','هذه الخدمة لا توفر ذلك.','Ce service ne propose pas cela.'],
 };
 export const SERVICE_TITLES=table(`

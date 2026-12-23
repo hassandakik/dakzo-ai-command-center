@@ -74,6 +74,7 @@ impl Assistant {
         if settings.len() > 20 || settings.iter().any(|(k, v)| !setting_name(k) || v.as_str().is_none_or(|v| v.is_empty() || v.len() > 4000)) { return Err("RELEASE_SETTINGS_REJECTED") }
         let revision = revision(self, &t.project, wanted)?;
         let shown = public(&settings);
+        if t.environment == "production" { self.delivered(&t.project, &revision)? }
         let db = self.inner.db()?;
         let proof = if t.environment == "production" { Some(proven(&db, &t.project, &revision, &shown)?.ok_or("RELEASE_NEEDS_STAGING")?) } else { None };
         let detail = json!({"target_id":t.id,"name":t.name,"provider":t.provider,"resource":t.resource,"environment":t.environment,"revision":revision,"settings":shown,"proof":proof});
@@ -146,6 +147,10 @@ impl Assistant {
         let settings = self.inner.held.lock().unwrap_or_else(|e| e.into_inner()).remove(action).unwrap_or_default();
         let wanted = detail["settings"].as_object().cloned().unwrap_or_default();
         if public(&settings) != wanted { return Err("RELEASE_VALUES_GONE") }
+        if detail["environment"] == "production" {
+            let t = place(&*self.inner.db()?, detail)?;
+            self.delivered(&t.project, &text(detail, "revision"))?;
+        }
         let db = self.inner.db()?;
         let t = place(&db, detail)?;
         let revision = text(detail, "revision");

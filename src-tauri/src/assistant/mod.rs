@@ -4,6 +4,7 @@
 mod browser;
 mod chat_http;
 mod checks;
+mod delivery;
 mod digest;
 mod documents;
 mod engine;
