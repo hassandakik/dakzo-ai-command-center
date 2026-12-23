@@ -2,7 +2,7 @@
 
 Development status on Linux. Nothing here is a gate decision, an independent review or proof on Windows.
 
-Commit `d1fd96d6f89dc5e67aebd749cb4772de5ce5519d`. implemented: 28, partial: 9, not implemented: 0, needs outside input: 2, review or release: 0.
+Commit `5d99595a8f0cd90467c02bff8040ffe9049dba91`. implemented: 28, partial: 9, not implemented: 0, needs outside input: 2, review or release: 0.
 
 | ID | Requirement | Status | Tests | Still missing |
 | --- | --- | --- | --- | --- |
@@ -27,7 +27,7 @@ Commit `d1fd96d6f89dc5e67aebd749cb4772de5ce5519d`. implemented: 28, partial: 9, 
 | UI-19 | Terminal output, changed files, diffs, tests, generated files | partial | edit_waits_for_exact_approval_then_applies_and_undoes; rejected_or_stale_edits_never_reach_the_file; app.mjs: an edit and a commit; autonomous_tests.rs; sandbox tests that need Podman were not run | Tests run only in the sandbox, which needs Podman. |
 | UI-20 | Browser activity | partial | web_pages_are_off_by_default_and_need_the_exact_address_approved; web.rs unit tests | Shows approved page reads; no browser automation. |
 | UI-21 | GitHub links | implemented | commit_uses_a_development_branch_and_push_is_verified_on_the_remote; pull_request_links_are_only_for_github_and_never_carry_credentials |  |
-| UI-22 | Pending approvals and remaining work | implemented | edit_waits_for_exact_approval_then_applies_and_undoes; rejected_or_stale_edits_never_reach_the_file; app.mjs: an edit and a commit; roadmap_runs_steps_in_order_and_passes_results_on; failed_step_blocks_only_its_dependents_until_retried; app.mjs: a roadmap |  |
+| UI-22 | Pending approvals and remaining work | implemented | edit_waits_for_exact_approval_then_applies_and_undoes; rejected_or_stale_edits_never_reach_the_file; app.mjs: an edit and a commit; roadmap_runs_steps_in_order_and_passes_results_on; failed_step_blocks_only_its_dependents_until_retried; a_step_counts_only_after_its_check_and_a_retry_knows_what_was_missing; a_paused_roadmap_can_change_except_for_what_is_done; a_step_adds_reading_by_itself_and_asks_before_adding_changes; urgent_roadmaps_go_first_projects_take_turns_and_waiting_counts; app.mjs: a roadmap |  |
 | UI-23 | Model usage; costs | implemented | app.mjs screenshots | Local models cost nothing per use. |
 | UI-24 | Pause, resume, cancel, retry, redirect, add instructions | implemented | pause_resume_instructions_and_redirect_reach_the_model |  |
 | UI-25 | Emergency stop on every page, kept after restart | implemented | emergency_stop_ends_streaming_and_pending_approval_and_blocks_new_work; app.mjs: emergency stop |  |
@@ -42,6 +42,6 @@ Commit `d1fd96d6f89dc5e67aebd749cb4772de5ce5519d`. implemented: 28, partial: 9, 
 | UI-34 | Phone use | needs outside input |  | Held by the original F08 gate. Narrow layout exists. |
 | UI-35 | Every button works or explains why not | implemented | app.mjs: 20 flows in the real app on Linux |  |
 | UI-36 | Settings are kept | implemented | app.mjs: 20 flows in the real app on Linux |  |
-| UI-37 | Roadmaps, saved prompts, backups, quiet hours, battery limit | implemented | roadmap_runs_steps_in_order_and_passes_results_on; failed_step_blocks_only_its_dependents_until_retried; app.mjs: a roadmap; app.mjs: a saved prompt; backup_restores_chats_files_and_leaves_automation_off; changed_or_foreign_backups_are_refused_and_nothing_is_lost; app.mjs: backup; upkeep.rs unit tests |  |
+| UI-37 | Roadmaps, saved prompts, backups, quiet hours, battery limit | implemented | roadmap_runs_steps_in_order_and_passes_results_on; failed_step_blocks_only_its_dependents_until_retried; a_step_counts_only_after_its_check_and_a_retry_knows_what_was_missing; a_paused_roadmap_can_change_except_for_what_is_done; a_step_adds_reading_by_itself_and_asks_before_adding_changes; urgent_roadmaps_go_first_projects_take_turns_and_waiting_counts; app.mjs: a roadmap; an_earlier_wording_of_a_saved_prompt_is_kept; app.mjs: a saved prompt; backup_restores_chats_files_and_leaves_automation_off; changed_or_foreign_backups_are_refused_and_nothing_is_lost; app.mjs: backup; upkeep.rs unit tests |  |
 | UI-39 | Requirement status inside the app | implemented | docs/register/build.py checks all 235 IDs |  |
 | UI-38 | One guided final Windows test with one results file | partial | cargo test in tools/windows-test; final-test.mjs on Linux; not run on Windows | Not yet run on Windows. |
