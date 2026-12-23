@@ -44,6 +44,11 @@ pub(crate) enum Request {
     Diagnose { id: String, release: String },
     PracticeFault { id: String, fault: String },
     PracticeIssue { project_id: String, id: String, state: String },
+    Databases { project_id: String },
+    AddDatabase { project_id: String, name: String, environment: String, schema: Vec<String>, sample: String },
+    RemoveDatabase { id: String },
+    PlanMigration { id: String, up: String, down: String },
+    PlanWayBack { id: String, how: String },
 }
 
 /// Proof that an allowed change to one place is being carried out right now.
@@ -55,11 +60,15 @@ impl Permit {
     #[cfg(test)] pub(super) fn for_test(target: &str) -> Self { Self(target.into()) }
 }
 
+/// Changes to running systems; going back stays possible under every policy.
+const RELEASES: &[&str] = &["deploy", "change", "migrate"];
+pub(super) const NO_RELEASES: &str = "UPDATE service_actions SET status='expired' WHERE status='pending' AND kind IN('deploy','change','migrate')";
 /// Records a change that waits for the owner. A newer version of the same
 /// change replaces the older one, so only the latest can be approved.
 pub(super) fn propose(db: &Connection, project: Option<&str>, kind: &str, subject: &str, title: &str, detail: &Value) -> R<String> {
     // Free text goes to people outside; settings of a place are shown hidden.
     if ["email", "sync"].contains(&kind) && classify::value(detail) == classify::Level::Restricted { return Err("CLASS_RESTRICTED") }
+    if RELEASES.contains(&kind) { super::policy::need(db, "releases")? }
     let (id, text, now) = (store::id(), detail.to_string(), store::now_ms());
     let t = db.unchecked_transaction().map_err(store::db_err)?;
     store::exec(&t, "UPDATE service_actions SET status='expired',decided_ms=?3 WHERE kind=?1 AND subject=?2 AND status='pending'", &[&kind, &subject, &now])?;
@@ -91,6 +100,11 @@ impl Assistant {
                 expire(&db)?;
                 Ok(store::rows(&db, "SELECT * FROM service_actions WHERE project_id=?1 ORDER BY status<>'pending',created_ms DESC,rowid DESC LIMIT 50", &[&project_id])?.into_iter().map(shown).collect())
             }
+            Q::Databases { project_id } => self.databases(&project_id),
+            Q::AddDatabase { project_id, name, environment, schema, sample } => self.add_database(&project_id, &name, &environment, &schema, &sample),
+            Q::RemoveDatabase { id } => self.remove_database(&id),
+            Q::PlanMigration { id, up, down } => self.plan_migration(&id, &up, &down),
+            Q::PlanWayBack { id, how } => self.plan_way_back(&id, &how),
             Q::Decide { id, approve } => self.decide_action(&id, approve),
             Q::Tracker { project_id } => issues::state(&*self.inner.db()?, &project_id),
             Q::SyncPlan { project_id, roadmaps, findings, overwrite } => issues::plan(&*self.inner.db()?, &project_id, roadmaps, findings, &overwrite),
@@ -164,6 +178,8 @@ impl Assistant {
                 Some("change") => self.change(&action["detail"], &permit),
                 Some("rollback") => self.roll_back(id, &action["detail"], &permit),
                 Some("rehearsal") => self.rehearse(id, &action["detail"], &permit),
+                Some("migrate") => self.migrate_database(false, &action["detail"], &permit),
+                Some("migrate_back") => self.migrate_database(true, &action["detail"], &permit),
                 Some("deploy") => self.release(id, &action["detail"], &permit),
                 _ => Err("SERVICE_UNSUPPORTED"),
             }

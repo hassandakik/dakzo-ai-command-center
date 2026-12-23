@@ -221,4 +221,66 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
   await click('Approve exactly this text','dialog');await text('Waiting for a provider','.dz-tool');await text('The limit of this provider is reached','.dz-tool');
   await set('completions','ready');await text('Simulated answer of Simulated provider B','.dz-tool');
  });
+ await step('models for this computer are listed, and nothing is downloaded without a yes',async()=>{
+  await click('Settings','.dz-side');await text('Models for this computer');await text('switched off','.dz-downloads');await click('Show all known models','.dz-downloads');await text('qwen3:4b','.dz-downloads');await until('buttons',`const b=[...document.querySelectorAll('.dz-downloads [data-model] button')];return b.length>5&&b.every(x=>x.disabled)`);await js(`document.querySelector('.dz-downloads').scrollIntoView({block:'start'})`);await shot('85-models');
+ });
+ await step('a saved prompt shows what its uses led to before it is reworded',async()=>{
+  await click('New chat','.dz-side');await click('Saved prompts','.dz-composer');await until('menu',`const b=document.querySelector('dialog .dz-list-row [aria-haspopup]');b?.click();return !!b`);await click('Improve from results');await text('Used 0 times','.dz-better');await text('not enough to learn from','.dz-better');await until('not possible yet',`return [...document.querySelectorAll('.dz-better button')].some(b=>b.innerText.includes('Write a draft')&&b.disabled)`);await shot('86-better');await click('Close','dialog');
+ });
+ await step('a leaked file for secrets stands above all other tasks',async()=>{
+  writeFileSync(join(project,'.env'),'TOKEN=none\n');git('add','-f','.env');
+  await openProject();await click('Check now','.dz-page');await text('A file for secrets is stored in Git');await click('Active tasks','.dz-side');await text('A file for secrets is stored in Git','.dz-urgent');await click('Let other work go on','.dz-urgent');await text('other work goes on','.dz-urgent');await shot('87-urgent');
+  git('rm','-q','-f','--cached','.env');rmSync(join(project,'.env'));await openProject();await click('Check now','.dz-page');await click('Active tasks','.dz-side');await until('the problem is gone',`return !document.querySelector('.dz-urgent')`);
+ });
+ await step('a request like a running task can join it',async()=>{
+  await click('New chat','.dz-side');await ask('Tell me one long fable about the fox');await text('word3 ','.dz-chat');await click('New chat','.dz-side');await ask('Please tell me a long fable about a fox');
+  await text('There is a similar open task');await text('Noticed by its words','dialog');await shot('88-similar');await click('Join them','dialog');await text('Added to the running task');await text('word3 ','.dz-chat');await click('Cancel','.dz-chat');await text('Continue','.dz-stopped');
+ });
+ await step('a harmless choice is written down, one about money is asked',async()=>{
+  await openProject();await click('New chat in this project','.dz-page');await mode('Execute');await ask('Set up the seat plan');
+  await text('Is the price with tax?','.dz-approval');await text('It is about money','.dz-approval');await click('without tax','.dz-approval');await shot('89-question');await click('Go on with this','.dz-approval');
+  await text('The seat plan follows your answer','.dz-chat');await text('without tax','.dz-assumed');await text('seats','.dz-assumed');await until('change',`const b=[...document.querySelectorAll('.dz-assumed button')].find(b=>b.innerText==='Change this');b?.click();return !!b`);await until('composer',`return document.querySelector('.dz-composer textarea').value.includes('Name of the plan')`);await shot('90-assumed');await fill('.dz-composer textarea','');
+ });
+ await step('a task keeps to its scope, and its versions can be read',async()=>{
+  await openProject();await click('New chat in this project','.dz-page');await mode('Execute');await ask('Set up the seat plan');await click('Go on with this','.dz-approval');await text('The seat plan follows your answer','.dz-chat');
+  const open=async()=>{await click('Chat options','.dz-chat-head');await click('What may this task change?')};await open();await fill('dialog [name=scope-goal]','Only the seat plan');await fill('dialog [name=scope-paths]','docs');await click('Save','dialog');await until('saved and closed',`return !document.querySelector('dialog')`);
+  await open();await text('Versions: 1','dialog');await click('Versions: 1','dialog');await text('docs/**','dialog .dz-revisions');await shot('91-scope');await click('Cancel','dialog');
+ });
+ await step('a migration runs on a simulated staging database only after approval, and goes back',async()=>{
+  mkdirSync(join(project,'db'),{recursive:true});writeFileSync(join(project,'db/schema.sql'),'CREATE TABLE seats(id INTEGER PRIMARY KEY, row TEXT NOT NULL);\n');writeFileSync(join(project,'db/up.sql'),"ALTER TABLE seats ADD COLUMN price INTEGER NOT NULL DEFAULT 0;\n");writeFileSync(join(project,'db/down.sql'),'ALTER TABLE seats DROP COLUMN price;\n');
+  await click('Online services','.dz-side');await click('Add a simulated database','.dz-staging');await fill('dialog [name=base-name]','Trial');await fill('dialog [name=base-schema]','db/schema.sql');await fill('dialog [name=base-sample]',"INSERT INTO seats VALUES(1,'A'),(2,'B');");await click('Add','dialog');await text('seats (2)','.dz-staging');
+  await click('Try a migration','.dz-staging');await fill('dialog [name=up]','db/up.sql');await fill('dialog [name=down]','db/down.sql');await click('Rehearse on a copy','dialog');await text('Change a database','.dz-approval');await text('ADD COLUMN price','.dz-approval');await shot('92-staging');await click('Approve','.dz-approval');
+  await text('Applied: db/up.sql','.dz-staging');await click('Go back by script','.dz-staging');await text('Take a database change back','.dz-approval');await click('Approve','.dz-approval');await until('taken back',`return !document.querySelector('.dz-staging').innerText.includes('Applied:')`);rmSync(join(project,'db'),{recursive:true});
+ });
+ await step('the policy is versioned, and loosening it needs agreement to each point',async()=>{
+  const press=l=>js(`[...document.querySelectorAll('.dz-policy .dz-perm')].find(x=>x.innerText.includes(${JSON.stringify(l)})).querySelector('[role=switch],input[type=checkbox]').click()`);
+  await click('Security','.dz-side');await click('Show and change the policy','.dz-policy');await press('Tasks may ask to upload commits');await fill('.dz-policy [name=policy-why]','No uploads this week');await click('Save as a new version','.dz-policy');await text('Version 1','.dz-policy');
+  await click('Show and change the policy','.dz-policy');await press('Tasks may ask to upload commits');await fill('.dz-policy [name=policy-why]','Uploads again');await click('Save as a new version','.dz-policy');await text('Allow more than before?','dialog');await text('Tasks may ask to upload commits','dialog');await click('Allow these points','dialog');await text('Version 2','.dz-policy');
+  await click('Show and change the policy','.dz-policy');await text('Looser: Tasks may ask to upload commits','.dz-policy');await shot('93-policy');
+ });
+ await step('one owner uses DAKZO, and other roles are only prepared',async()=>{
+  await click('Security','.dz-side');await text('You are the owner.','.dz-roles');await click('Roles prepared for later, not in use','.dz-roles');await text('viewer: see · only in projects given to them','.dz-roles');await shot('94-roles');
+ });
+ await step('DAKZO improves its own source only in a branch of its own',async()=>{
+  const own=join(project,'../dakzo-source');mkdirSync(join(own,'src-tauri'),{recursive:true});writeFileSync(join(own,'src-tauri/tauri.conf.json'),'{"identifier":"com.dakzo.autonomous"}');const g=(...a)=>{const r=spawnSync('git',['-c','user.name=T','-c','user.email=t@example.com','-c','commit.gpgsign=false',...a],{cwd:own,encoding:'utf8'});assert.equal(r.status,0,r.stderr);return r.stdout};g('init','-q','-b','main');g('add','-A');g('commit','-q','-m','start');
+  await click('Projects','.dz-side');await click('Add a project','.dz-page');await fill('dialog input[dir=ltr]',own);await click('Open','dialog');await text('Git repository found','dialog');await click('Use this folder','dialog');await text('Latest commit');
+  await until('its own tab',`document.querySelector('[data-tool=improve]')?.click();return !!document.querySelector('[data-open=improve]')`);await js(`document.querySelector('.dz-tools').scrollIntoView({block:'start'})`);
+  await fill('.dz-tool [name=improve-name]','Clearer start');await fill('.dz-tool [name=improve-text]','Say in one line what DAKZO is doing at the start.');await fill('.dz-tool [name=improve-points]','The line is there');await click('Add this idea','.dz-tool');await text('Idea, nothing has been changed','.dz-improvement');
+  await click('Start in its own branch','.dz-improvement');await click('Start','dialog');await text('Next: Plan','.dz-improvement');await shot('95-improve');assert.match(g('branch'),/dakzo\/clearer-start/);
+  await click('Give up','.dz-improvement');await click('Give up','dialog');await text('Given up','.dz-improvement');
+  await click('Remove project','.dz-page');await click('Remove project','dialog');await text('Connect a folder so DAKZO','.dz-page');
+ });
+ await step('a small application is built by dialogue, from the first question to the tested result',async()=>{
+  const place=join(project,'../built');mkdirSync(place,{recursive:true});
+  await click('Projects','.dz-side');await click('Build by dialogue','.dz-page');await fill('dialog [name=build-idea]','A page where guests book seats for the show');await fill('dialog [name=build-table]','Guest;Seats\nAnna;2\nBen;4');await click('Begin the dialogue','dialog');
+  await text('How many seats may one guest book?','dialog');await text('Is there anything the application must never allow?','dialog');await click('4','dialog');await shot('96-build-questions');await click('Draft the design','dialog');
+  await text('Nobody said this, the model decided it:','dialog');await fill('dialog [name=design-into]',place);await shot('97-build-design');await click('Show the files','dialog');await text('test/requirements.test.js','dialog');await click('Approve and create','dialog');await text('There is no test report from after the start yet.','dialog');
+  // The test does the work of the roadmap here: real code, really tested by the application's own command.
+  const at=join(place,'seat-book'),put=(f,t)=>writeFileSync(join(at,f),t);
+  put('src/app.js',"export function answer(method, path) {\n  if (method === 'GET' && path === '/health') return {status: 200, body: {ok: true}};\n  const seats = method === 'POST' ? Number(/^\\/book\\/(\\d+)$/.exec(path)?.[1]) : NaN;\n  if (seats >= 1) return seats <= 4 ? {status: 201, body: {seats}} : {status: 409, body: {error: 'at most 4'}};\n  return {status: 404, body: {error: 'not found'}};\n}\n");
+  put('test/requirements.test.js',"import assert from 'node:assert/strict';\nimport {test} from 'node:test';\nimport {answer} from '../src/app.js';\ntest('REQ-001 books up to 4 seats', () => assert.equal(answer('POST', '/book/4').status, 201));\ntest('REQ-002 refuses a fifth seat', () => assert.equal(answer('POST', '/book/5').status, 409));\n");
+  const go=(c,...a)=>{const r=spawnSync(c,a,{cwd:at,encoding:'utf8',shell:process.platform==='win32'});assert.equal(r.status,0,r.stdout+r.stderr)};go('git','-c','user.name=T','-c','user.email=t@example.com','-c','commit.gpgsign=false','commit','-qam','Book seats');go('npm','test');
+  await click('Check the proof again','.dz-built');await text('REQ-002 More than 4 seats are refused · Test passed','.dz-built');await text('Not finished: something below has no proof yet.','.dz-built');await fill('.dz-built [name=walk-0]','Two seats are booked');await click('It works','.dz-built');await text('Built: every requirement has a passed test','.dz-built');await shot('98-built');await click('Close','dialog');
+  await js(`window.away=0;const call=r=>window.__TAURI_INTERNALS__.invoke('assistant',{request:r});call({op:'projects'}).then(async l=>{for(const p of l.filter(p=>p.name==='Seat book'))await call({op:'update_project',id:p.id,name:null,instructions:null,archived:true});for(const g of (await call({op:'goals'})).filter(g=>g.title==='Build Seat book'))await call({op:'delete_goal',id:g.id});window.away=1},e=>window.away=String(e.code))`);assert.equal(await until('put away','return window.away'),1);
+ });
 }

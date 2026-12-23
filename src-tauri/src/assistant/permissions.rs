@@ -7,7 +7,7 @@ use rusqlite::Connection;
 use serde_json::{json, Value};
 
 /// Personal services, each with the setting that holds the owner's word.
-const PERSONAL: &[(&str, &str)] = &[("web", "web"), ("email", "perm_email"), ("calendar", "perm_calendar"), ("office", "perm_office"), ("browser", "perm_browser"), ("cloud", "perm_cloud")];
+const PERSONAL: &[(&str, &str)] = &[("web", "web"), ("email", "perm_email"), ("calendar", "perm_calendar"), ("office", "perm_office"), ("browser", "perm_browser"), ("cloud", "perm_cloud"), ("models", "perm_models")];
 fn setting(key: &str) -> R<&'static str> { PERSONAL.iter().find(|p| p.0 == key).map(|p| p.1).ok_or("NOT_FOUND") }
 pub(super) fn on(db: &Connection, key: &str) -> bool { setting(key).is_ok_and(|s| store::setting(db, s).as_deref() == Some("1")) }
 pub(super) fn need(db: &Connection, key: &str) -> R<()> { if on(db, key) { Ok(()) } else { Err("PERMISSION_OFF") } }
@@ -16,6 +16,8 @@ fn uses(db: &Connection, key: &str) -> (Option<i64>, i64) {
     let v = store::setting(db, &format!("used_{key}")).unwrap_or_default();
     v.split_once(' ').and_then(|(ms, n)| Some((Some(ms.parse().ok()?), n.parse().ok()?))).unwrap_or((None, 0))
 }
+/// Switches one off; a key that is no personal service is left alone.
+pub(super) fn end(db: &Connection, key: &str) -> R<()> { setting(key).map_or(Ok(()), |s| put(db, s, "0")) }
 /// Notes one use. It is refused when the owner has not allowed it.
 pub(super) fn used(db: &Connection, key: &str) -> R<()> { need(db, key)?; let n = uses(db, key).1 + 1; put(db, &format!("used_{key}"), &format!("{} {n}", store::now_ms())) }
 
@@ -42,7 +44,7 @@ impl Assistant {
             // Allowing this for a project happens where the project says what is sent.
             ("checks", Some(p)) if !allow => { store::one(&db, "UPDATE checks SET online=0 WHERE project_id=?1 AND online=1", &[&p])? }
             ("updates", Some(p)) if !allow => { store::one(&db, "UPDATE project_data SET data=json_set(data,'$.online',json('false')) WHERE project_id=?1 AND kind='updates'", &[&p])? }
-            (_, None) => { let s = setting(key)?; if on(&db, key) == allow { return Ok(Value::Null) } put(&db, s, if allow { "1" } else { "0" })? }
+            (_, None) => { let s = setting(key)?; if allow { super::policy::need(&db, key)? } if on(&db, key) == allow { return Ok(Value::Null) } put(&db, s, if allow { "1" } else { "0" })? }
             _ => return Err("NOT_FOUND"),
         }
         ledger::add(&self.inner, &db, "permission", if allow { "Switched a permission on" } else { "Switched a permission off" }, &project.map_or(key.to_owned(), |p| format!("{key}\nproject {p}")))?;

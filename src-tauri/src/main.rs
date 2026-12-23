@@ -740,7 +740,7 @@ async fn development_create_demo(app:tauri::AppHandle) -> Result<String, develop
 async fn assistant(app:tauri::AppHandle, request: assistant::Request) -> Result<serde_json::Value, Error> {
     // The assistant serializes its own store and has a separate thread per run.
     let state=app.state::<assistant::Assistant>().inner().clone();
-    tauri::async_runtime::spawn_blocking(move||state.request(request).map_err(|code|Error{code}))
+    tauri::async_runtime::spawn_blocking(move||state.request_as(&assistant::roles::Actor::owner(),request).map_err(|code|Error{code}))
         .await.map_err(|_|error())?
 }
 /// While the owner's lock is on, only status and stopping reach native code.

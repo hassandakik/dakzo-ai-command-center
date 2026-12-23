@@ -117,4 +117,15 @@
 "TURNS":["src-tauri/src/assistant/turns.rs","two_chats_change_one_folder_in_turn_unless_the_owner_says_otherwise"],
 "WINTEST":["tools/windows-test","Owner's test on Windows, build d6232aa, 15 of 15 checks passed (start, chat, edit with approval, parallel tasks, crash recovery, backup, emergency stop, installation)"],
 "GOON":["src-tauri/src/assistant/resume.rs","interrupted_tasks_go_on_after_a_restart_only_if_wanted_once_and_never_after_a_stop; app.mjs: an interrupted task goes on by itself once the owner chose that"],
-"MOVE":["src-tauri/src/assistant/moving.rs","a_project_moves_as_one_sealed_file_and_keeps_its_chats; names_of_packed_projects_never_leave_the_folder; app.mjs: storage names models and a project moves to another place as one sealed file"]}
+"MOVE":["src-tauri/src/assistant/moving.rs","a_project_moves_as_one_sealed_file_and_keeps_its_chats; names_of_packed_projects_never_leave_the_folder; app.mjs: storage names models and a project moves to another place as one sealed file"],
+"DOWNLOAD":["src-tauri/src/assistant/downloads.rs src/app/Downloads.tsx","a_model_is_downloaded_only_in_the_version_that_was_approved_and_can_be_taken_back; the_fit_leaves_room_for_other_programs_and_odd_names_are_refused"],
+"BETTER":["src-tauri/src/assistant/better.rs src/app/Better.tsx","a_saved_prompt_learns_from_its_results_only_after_a_yes"],
+"URGENT":["src-tauri/src/assistant/urgent.rs src/app/Urgent.tsx","a_serious_security_problem_goes_ahead_of_other_work; a_repair_goes_first_and_long_waiting_moves_up"],
+"SIMILAR":["src-tauri/src/assistant/similar.rs src/app/Similar.tsx","a_request_like_an_open_task_is_noticed_and_can_join_it; similar_wording_is_told_from_a_different_wish"],
+"ASSUME":["src-tauri/src/assistant/assume.rs src/app/Question.tsx","a_harmless_choice_is_written_down_and_a_weighty_one_is_asked"],
+"SCOPE":["src-tauri/src/assistant/scope.rs src/app/Scope.tsx","a_task_adapts_inside_its_scope_and_only_proposes_more"],
+"STAGING":["src-tauri/src/assistant/staging.rs src/app/Staging.tsx","a_migration_runs_on_staging_after_approval_and_can_go_back_twice"],
+"POLICY":["src-tauri/src/assistant/policy.rs src/app/Policy.tsx","a_policy_is_loosened_only_point_by_point_and_every_version_stays; a_model_cannot_widen_the_policy_and_is_bound_by_it; restoring_a_backup_never_loosens_the_policy"],
+"ROLES":["src-tauri/src/assistant/roles.rs src/app/Roles.tsx","the_owner_may_everything_and_prepared_roles_only_their_own_projects"],
+"IMPROVE":["src-tauri/src/assistant/improve.rs src/app/Improve.tsx","dakzo_improves_itself_only_in_a_branch_and_never_installs_anything"],
+"BUILDER":["src-tauri/src/assistant/builder.rs src/app/Builder.tsx","an_application_grows_from_a_dialogue_and_counts_only_when_tested_and_walked"]}

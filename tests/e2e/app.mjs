@@ -35,7 +35,8 @@ start('tauri-driver',['--port','4444','--native-port','4445',...(win?['--native-
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 let session='';
 async function wd(method,path,body){
- const r=await fetch(`http://127.0.0.1:4444${path}`,{method,body:body&&JSON.stringify(body)}),v=(await r.json()).value;
+ // A window that stops answering ends the test here, with the question it did not answer.
+ const r=await fetch(`http://127.0.0.1:4444${path}`,{method,body:body&&JSON.stringify(body),signal:AbortSignal.timeout(120_000)}).catch(e=>{throw e.name==='TimeoutError'?Error(`The window does not answer: ${method} ${path} ${JSON.stringify(body)?.slice(0,400)}`):e}),v=(await r.json()).value;
  if(!r.ok)throw Error(`${method} ${path}: ${v?.message??r.status}`);
  return v;
 }
@@ -46,7 +47,9 @@ const close=()=>wd('DELETE',`/session/${session}`);
 const js=(script,...args)=>wd('POST',`/session/${session}/execute/sync`,{script,args});
 // The last clicks and inputs, printed only when a wait fails: which view and box really received them.
 const trace=`window.__trace??=(()=>{const log=[],add=e=>{log.push([Math.round(performance.now()),e.type,document.querySelector('.dz-chat-head h1')?.innerText??'new',e.target.tagName,String(e.target.value??'').slice(0,40)]);if(log.length>12)log.shift()};for(const k of ['click','input'])document.addEventListener(k,add,true);return log})();`;
-const until=async(what,script,...args)=>{const from=Date.now();for(;;){const v=await js(trace+script,...args);if(v)return v;if(Date.now()-from>20_000){await shot('failure');console.error('Trace',JSON.stringify(await js('return [Math.round(performance.now()),window.__trace]')));throw Error(`Timed out: ${what}\n${await js('return document.body.innerText.slice(0,3000)')}`)}await pause(80)}};
+// Whether the program behind the window still answers, and what it has really saved.
+const probe=async()=>{await js(`window.__probe='no answer';window.__TAURI_INTERNALS__.invoke('assistant',{request:{op:'bootstrap'}}).then(b=>window.__probe=b.settings,e=>window.__probe=e)`).catch(()=>{});await pause(3000);console.error('Saved settings',JSON.stringify(await js('return window.__probe').catch(e=>String(e))))};
+const until=async(what,script,...args)=>{const from=Date.now();for(;;){const v=await js(trace+script,...args);if(v)return v;if(Date.now()-from>20_000){await shot('failure');console.error('Trace',JSON.stringify(await js('return [Math.round(performance.now()),window.__trace]')));await probe();throw Error(`Timed out: ${what}\n${await js('return document.body.innerText.slice(0,3000)')}\n[…]\n${await js(`return (document.querySelector('.dz-record')??document.querySelector('.dz-page'))?.innerText.slice(-1500)??''`)}`)}await pause(80)}};
 const text=(value,selector='body')=>until(`text “${value}”`,'const e=[...document.querySelectorAll(arguments[1])].find(e=>e.innerText.includes(arguments[0]));return !!e',value,selector);
 const click=(name,root='body')=>until(`button “${name}”`,`const r=[...document.querySelectorAll(arguments[1])].at(-1);const b=r&&[...r.querySelectorAll('button,summary,label')].find(b=>!b.disabled&&(b.getAttribute('aria-label')===arguments[0]||b.innerText.trim().split('\\n')[0]===arguments[0]));if(!b)return false;b.scrollIntoView({block:'nearest'});b.click();return true`,name,root);
 // Text is entered in a task of its own, as a browser does for real typing. A driver script can start while React still
@@ -349,7 +352,7 @@ try{
   await fill('.dz-lock input','wrong one');await click('Unlock','.dz-lock');await text('That passcode is not right','.dz-lock');
   await fill('.dz-lock input','open sesame');await click('Unlock','.dz-lock');await until('unlocked with the draft',`return !document.querySelector('.dz-lock')&&document.querySelector('.dz-composer textarea')?.value==='my unsent draft'`);await fill('.dz-composer textarea','');
   // A chat that was updated behind the lock is read again and can be used at once.
-  await ask('Write a long text behind the lock');await text('word3','.dz-md');await js(`window.dispatchEvent(new KeyboardEvent('keydown',{key:'l',ctrlKey:true,bubbles:true}))`);await text('DAKZO is locked','.dz-lock');await pause(300);
+  await ask('Write a long text behind the lock');await click('Start a task of its own','dialog');await text('word3','.dz-md');await js(`window.dispatchEvent(new KeyboardEvent('keydown',{key:'l',ctrlKey:true,bubbles:true}))`);await text('DAKZO is locked','.dz-lock');await pause(300);
   const hidden=await js(`return document.querySelector('.dz-md')?.textContent??''`);await pause(1200);assert.equal(await js(`return document.querySelector('.dz-md')?.textContent??''`),hidden);
   await fill('.dz-lock input','open sesame');await click('Unlock','.dz-lock');await until('more text after unlocking',`return !document.querySelector('.dz-lock')&&Number(document.querySelector('.dz-md')?.innerText.match(/word(\\d+)\\s*$/)?.[1])>12`);
   await click('Cancel','.dz-chat');await until('chat is usable',`return !document.querySelector('[aria-busy=true]')&&!document.querySelector('.dz-chat .dz-error')`);await ask('And a short answer');await until('second answer',`return document.querySelectorAll('.dz-turn.is-user').length===2&&!document.querySelector('[aria-busy=true]')`);
@@ -358,7 +361,7 @@ try{
  });
  await step('emergency stop ends running work, blocks new work and survives a restart',async()=>{
   await click('New chat','.dz-side');await ask('One more long text');await text('word3','.dz-md');
-  await click('Emergency stop','.dz-side');await text('Emergency stop is on','dialog');await text('The stop receipt reports saved storage','dialog');await shot('14-stop');await click('Close','dialog footer');
+  await click('Emergency stop','.dz-side');await text('Emergency stop is on','dialog');await text('The stop receipt reports saved storage.','dialog');await text('Development cancellation was acknowledged.','dialog');await shot('14-stop');await click('Close','dialog footer');
   await text('AI work is blocked','.dz-banner');await until('stream ended',`return !document.querySelector('[aria-busy=true]')`);
   const before=await js(`return document.querySelector('.dz-scroll').innerText`);await pause(700);assert.equal(await js(`return document.querySelector('.dz-scroll').innerText`),before);
   await close();await open();await text('AI work is blocked','.dz-banner');await fill('.dz-composer textarea','hello');

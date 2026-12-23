@@ -239,6 +239,7 @@ impl Assistant {
                 settle(&staged)?;
                 let new = store::open(&staged).map_err(|_| "RESTORE_FAILED")?;
                 super::lock::carry(held.as_ref().map_err(|e| *e)?, &new).map_err(|_| "RESTORE_FAILED")?;
+                super::policy::carry(held.as_ref().map_err(|e| *e)?, &new).map_err(|_| "RESTORE_FAILED")?;
                 new.close().map_err(|_| "RESTORE_FAILED")?;
             }
             vault::fit(&inner.dir, &staged).map_err(|_| "RESTORE_FAILED")?;

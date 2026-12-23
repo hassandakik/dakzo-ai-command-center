@@ -723,6 +723,192 @@ Files: {n}. Size: {size}. The search for private data can miss something, so ple
 The exact text|النص الدقيق|Le texte exact
 Before it stands this instruction:|تسبقه هذه التعليمة:|Cette consigne le précède :
 Approve exactly this text|الموافقة على هذا النص تحديدًا|Approuver exactement ce texte
+Models for this computer|نماذج لهذا الحاسوب|Modèles pour cet ordinateur
+This computer has {memory} of memory and {free} free on the disk with DAKZO’s data. A model should leave room for your other programs.|لهذا الحاسوب {memory} من الذاكرة و{free} حرة على قرص بيانات DAKZO. يجب أن يترك النموذج مكانًا لبرامجك الأخرى.|Cet ordinateur a {memory} de mémoire et {free} libres sur le disque des données de DAKZO. Un modèle doit laisser de la place à vos autres programmes.
+The speed is estimated from your measured models.|السرعة مقدّرة من نماذجك المقيسة.|La vitesse est estimée d’après vos modèles mesurés.
+Measure a model above, then the speed of others can be estimated.|قِس نموذجًا أعلاه، وعندها يمكن تقدير سرعة غيره.|Mesurez un modèle ci-dessus, puis la vitesse des autres pourra être estimée.
+Downloading {name}: {a} of {b}|تنزيل {name}: {a} من {b}|Téléchargement de {name} : {a} sur {b}
+Downloaded, and its fingerprint is the one you approved. Measure it above before you rely on it.|نُزّل، وبصمته هي التي وافقت عليها. قِسه أعلاه قبل أن تعتمد عليه.|Téléchargé, et son empreinte est celle que vous avez approuvée. Mesurez-le ci-dessus avant de vous y fier.
+Looking up and downloading models is switched off.|البحث عن النماذج وتنزيلها متوقف.|La recherche et le téléchargement de modèles sont désactivés.
+Suggested: {what}|مقترح: {what}|Conseillé : {what}
+Search by meaning|بحث بالمعنى|Recherche par le sens
+{size} to download, about {memory} in memory|{size} للتنزيل، نحو {memory} في الذاكرة|{size} à télécharger, environ {memory} en mémoire
+about {n} tokens a second|نحو {n} رمزًا في الثانية|environ {n} jetons par seconde
+cannot use tools|لا يستخدم الأدوات|n’utilise pas d’outils
+not enough free space|مساحة حرة غير كافية|pas assez d’espace libre
+Look for a new version|البحث عن إصدار جديد|Chercher une nouvelle version
+Look at it|الاطلاع عليه|Le regarder
+No model fits well, or the fitting ones are already here.|لا نموذج مناسب، أو المناسبة موجودة هنا.|Aucun modèle ne convient bien, ou ceux qui conviennent sont déjà là.
+Show only suitable models|عرض المناسبة فقط|Montrer seulement les modèles adaptés
+Show all known models|عرض كل النماذج المعروفة|Montrer tous les modèles connus
+The earlier version of {name} is kept.|الإصدار السابق من {name} محفوظ.|La version précédente de {name} est gardée.
+Use the earlier version again?|استخدام الإصدار السابق مجددًا؟|Reprendre la version précédente ?
+Download {name}?|تنزيل {name}؟|Télécharger {name} ?
+Free space|المساحة الحرة|Espace libre
+Memory while working|الذاكرة أثناء العمل|Mémoire pendant le travail
+Fingerprint|البصمة|Empreinte
+Licence|الترخيص|Licence
+No licence text was found. Look it up before you use it for work.|لم يُعثر على نص ترخيص. ابحث عنه قبل الاستخدام المهني.|Aucun texte de licence trouvé. Cherchez-le avant un usage professionnel.
+Exactly this version is already installed.|هذا الإصدار بالضبط مثبت.|Exactement cette version est déjà installée.
+Another version is installed. It is kept, so you can go back.|إصدار آخر مثبت. يُحفظ لتتمكن من الرجوع.|Une autre version est installée. Elle est gardée, vous pourrez revenir.
+Ollama downloads it from its own registry. It costs nothing, but uses your internet connection.|ينزّله Ollama من سجله الخاص. مجاني، لكنه يستخدم اتصالك بالإنترنت.|Ollama le télécharge de son propre registre. C’est gratuit, mais utilise votre connexion Internet.
+Download this version|تنزيل هذا الإصدار|Télécharger cette version
+Better wording for {name}|صياغة أفضل لـ{name}|Meilleure formulation pour {name}
+Used {n} times: {good} rated good, {bad} rated bad, {open} not finished, {tests} with a failed test, {next} followed by another message from you.|استُخدم {n} مرة: {good} بتقييم جيد، {bad} بتقييم سيئ، {open} لم تكتمل، {tests} مع اختبار فاشل، {next} تلتها رسالة أخرى منك.|Utilisée {n} fois : {good} jugées bonnes, {bad} jugées mauvaises, {open} non terminées, {tests} avec un test échoué, {next} suivies d’un autre message de vous.
+There is not enough to learn from yet. Send this prompt at least {n} times; after a refused draft, DAKZO waits for new results.|لا يوجد ما يكفي للتعلم بعد. أرسل هذا النص {n} مرات على الأقل؛ بعد رفض مسودة ينتظر DAKZO نتائج جديدة.|Il n’y a pas encore assez de résultats. Envoyez cette invite au moins {n} fois ; après un brouillon refusé, DAKZO attend de nouveaux résultats.
+A local model is writing a draft…|نموذج محلي يكتب مسودة…|Un modèle local écrit un brouillon…
+Written by {model}. Whether it is better shows only in use.|كتبها {model}. لا يظهر إن كانت أفضل إلا بالاستخدام.|Écrit par {model}. Seul l’usage montrera si c’est mieux.
+Keep the old wording|الإبقاء على الصياغة القديمة|Garder l’ancienne formulation
+Use the new wording|استخدام الصياغة الجديدة|Utiliser la nouvelle formulation
+The new wording is in use. The old one is under Earlier versions.|الصياغة الجديدة مستخدمة. القديمة ضمن الإصدارات السابقة.|La nouvelle formulation est utilisée. L’ancienne est dans les versions précédentes.
+Write a draft|كتابة مسودة|Écrire un brouillon
+Improve from results|التحسين من النتائج|Améliorer d’après les résultats
+Draft|مسودة|Brouillon
+Now|الآن|Maintenant
+Security first|الأمان أولًا|La sécurité d’abord
+A repair takes the next free place. Tasks that would change the project by themselves wait until you decide. Your own chats go on.|يأخذ الإصلاح المكان الحر التالي. المهام التي ستغير المشروع من تلقاء نفسها تنتظر قرارك. محادثاتك تستمر.|Une réparation prend la prochaine place libre. Les tâches qui changeraient le projet d’elles-mêmes attendent votre décision. Vos propres discussions continuent.
+Repair this security problem first. Never repeat the secret itself.|أصلح هذه المشكلة الأمنية أولًا. لا تكرر السر نفسه أبدًا.|Répare d’abord ce problème de sécurité. Ne répète jamais le secret lui-même.
+other work goes on|العمل الآخر مستمر|l’autre travail continue
+Open the repair|فتح الإصلاح|Ouvrir la réparation
+Repair again|الإصلاح مجددًا|Réparer à nouveau
+Repair first|الإصلاح أولًا|Réparer d’abord
+Hold other work again|إيقاف العمل الآخر مجددًا|Retenir à nouveau l’autre travail
+Let other work go on|دع العمل الآخر يستمر|Laisser l’autre travail continuer
+There is a similar open task|توجد مهمة مفتوحة مشابهة|Une tâche ouverte semblable existe
+It is running now. Your text can be added there and applies at its next step.|تعمل الآن. يمكن إضافة نصك إليها ويسري في خطوتها التالية.|Elle est en cours. Votre texte peut y être ajouté et s’applique à sa prochaine étape.
+It ended without being done. Your text can go on there, with everything it already knows.|انتهت دون إنجاز. يمكن لنصك المتابعة هناك مع كل ما تعرفه.|Elle s’est terminée sans être faite. Votre texte peut y continuer, avec tout ce qu’elle sait déjà.
+Open task|المهمة المفتوحة|Tâche ouverte
+Your new text|نصك الجديد|Votre nouveau texte
+Noticed by its words.|لوحظت من كلماتها.|Remarquée par ses mots.
+Noticed by its meaning.|لوحظت من معناها.|Remarquée par son sens.
+Nothing is joined unless you say so.|لا يُضم شيء إلا بقولك.|Rien n’est réuni sans votre accord.
+Start a task of its own|بدء مهمة مستقلة|Commencer une tâche à part
+Join them|ضمّهما|Les réunir
+Added to the running task|أضيف إلى المهمة الجارية|Ajouté à la tâche en cours
+A question for you|سؤال لك|Une question pour vous
+Your choice|اختيارك|Votre choix
+suggested|مقترح|conseillé
+Or in your own words|أو بكلماتك|Ou avec vos mots
+Leave it open|تركه مفتوحًا|Laisser ouvert
+Go on with this|المتابعة بهذا|Continuer avec cela
+Taken for granted|ما اعتُبر مسلّمًا|Tenu pour acquis
+Left open|متروك مفتوحًا|Laissé ouvert
+Please change this: {what}|يرجى تغيير هذا: {what}|Veuillez changer ceci : {what}
+Change this|تغيير هذا|Changer cela
+Suggested answer|الإجابة المقترحة|Réponse conseillée
+What may this task change?|ما الذي يجوز لهذه المهمة تغييره؟|Que peut changer cette tâche ?
+Inside this scope the task adapts by itself. For anything more it has to give you a reason and wait. Without files, there is no limit beyond your approvals.|ضمن هذا النطاق تتكيف المهمة من تلقاء نفسها. لأي شيء أكثر عليها ذكر سبب والانتظار. دون ملفات لا يوجد حد سوى موافقاتك.|Dans ce périmètre, la tâche s’adapte d’elle-même. Pour davantage, elle doit donner une raison et attendre. Sans fichiers, il n’y a pas d’autre limite que vos accords.
+Files and folders, one per line|الملفات والمجلدات، واحد في كل سطر|Fichiers et dossiers, un par ligne
+A folder includes everything in it. * stands for any name.|المجلد يشمل كل ما فيه. * تعني أي اسم.|Un dossier comprend tout son contenu. * remplace n’importe quel nom.
+Reason for this version (optional)|سبب هذا الإصدار (اختياري)|Raison de cette version (facultatif)
+For every step of the roadmap|لكل خطوات خارطة الطريق|Pour toutes les étapes de la feuille de route
+Versions: {n}|الإصدارات: {n}|Versions : {n}
+Databases for migrations|قواعد بيانات للترحيل|Bases de données pour les migrations
+Simulated: DAKZO builds them in memory from your scripts with SQLite. No server is contacted. A change for production must first have gone forward and back on staging.|محاكاة: يبنيها DAKZO في الذاكرة من نصوصك باستخدام SQLite. لا يتم الاتصال بأي خادم. أي تغيير للإنتاج يجب أن يُطبق ويُلغى أولًا على البيئة التجريبية.|Simulées : DAKZO les construit en mémoire à partir de vos scripts avec SQLite. Aucun serveur n’est contacté. Un changement pour la production doit d’abord avoir été appliqué puis annulé en préproduction.
+Database|قاعدة البيانات|Base de données
+The state from before this change comes back. Everything written since then is lost.|تعود الحالة السابقة لهذا التغيير. يُفقد كل ما كُتب بعدها.|L’état d’avant ce changement revient. Tout ce qui a été écrit depuis est perdu.
+SQL that will run|نص SQL الذي سيُنفذ|SQL qui sera exécuté
+The way back|طريق الرجوع|Le retour en arrière
+Result of the rehearsal|نتيجة التجربة|Résultat de la répétition
+Tables with rows, now and afterwards|الجداول وصفوفها، الآن وبعد ذلك|Tables et lignes, maintenant et après
+Applied: {names}|المطبق: {names}|Appliquées : {names}
+Try a migration|تجربة ترحيل|Essayer une migration
+No migration has been applied yet.|لم يُطبق أي ترحيل بعد.|Aucune migration n’a encore été appliquée.
+Go back by script|الرجوع بالنص|Revenir par le script
+Restore the state before|استعادة الحالة السابقة|Rétablir l’état d’avant
+Remove this simulated database?|إزالة قاعدة البيانات المحاكاة هذه؟|Retirer cette base simulée ?
+Add a simulated database|إضافة قاعدة بيانات محاكاة|Ajouter une base simulée
+SQL files with the current tables, one per line|ملفات SQL بالجداول الحالية، واحد في كل سطر|Fichiers SQL avec les tables actuelles, un par ligne
+Invented rows as SQL (no real data)|صفوف مخترعة بصيغة SQL (بلا بيانات حقيقية)|Lignes inventées en SQL (pas de vraies données)
+Try a migration on {name}|تجربة ترحيل على {name}|Essayer une migration sur {name}
+Migration file|ملف الترحيل|Fichier de migration
+File with the way back|ملف طريق الرجوع|Fichier du retour en arrière
+Leave empty if both are in one file.|اتركه فارغًا إن كانا في ملف واحد.|Laissez vide si les deux sont dans un seul fichier.
+The rehearsal on a copy found problems. Nothing was changed.|وجدت التجربة على نسخة مشكلات. لم يتغير شيء.|La répétition sur une copie a trouvé des problèmes. Rien n’a été changé.
+Rehearse on a copy|التجربة على نسخة|Répéter sur une copie
+Policy|السياسة|Politique
+The widest that permissions can ever be. Stricter counts at once and ends what was given. Looser needs your agreement to each point. Nothing here switches a permission on, and no task can change it.|أوسع ما يمكن أن تبلغه الأذونات. التشديد يسري فورًا وينهي ما مُنح. التخفيف يحتاج موافقتك على كل نقطة. لا شيء هنا يشغّل إذنًا، ولا تستطيع أي مهمة تغييره.|Le maximum que les autorisations peuvent atteindre. Plus strict vaut aussitôt et met fin à ce qui était accordé. Plus large demande votre accord point par point. Rien ici n’active une autorisation et aucune tâche ne peut le changer.
+Allow more than before?|السماح بأكثر من قبل؟|Autoriser plus qu’avant ?
+Allow these points|السماح بهذه النقاط|Autoriser ces points
+Back to version {n}|العودة إلى الإصدار {n}|Retour à la version {n}
+Version {n}|الإصدار {n}|Version {n}
+Built-in version|الإصدار المدمج|Version intégrée
+Close the policy|إغلاق السياسة|Fermer la politique
+Show and change the policy|عرض السياسة وتغييرها|Afficher et modifier la politique
+Always in force, whatever the version: approval of every change, the emergency stop, no changes to protected branches, no secrets in requests.|سارٍ دائمًا مهما كان الإصدار: الموافقة على كل تغيير، والإيقاف الطارئ، وعدم تغيير الفروع المحمية، وعدم وجود أسرار في الطلبات.|Toujours en vigueur, quelle que soit la version : accord pour chaque changement, arrêt d’urgence, aucune modification des branches protégées, aucun secret dans les requêtes.
+Why are you changing it?|لماذا تغيّرها؟|Pourquoi la changez-vous ?
+Nothing has been changed yet.|لم يتغير شيء بعد.|Rien n’a encore été changé.
+Save as a new version|حفظ كإصدار جديد|Enregistrer comme nouvelle version
+Looser: {names}|أوسع: {names}|Plus large : {names}
+Stricter: {names}|أشد: {names}|Plus strict : {names}
+Use this version again|استخدام هذا الإصدار مجددًا|Reprendre cette version
+People|الأشخاص|Personnes
+You are the {role}. DAKZO has one user, and nobody else can be added.|أنت {role}. لدى DAKZO مستخدم واحد ولا يمكن إضافة غيره.|Vous êtes {role}. DAKZO a un seul utilisateur et personne d’autre ne peut être ajouté.
+Roles prepared for later, not in use|أدوار مُعدّة لوقت لاحق وغير مستخدمة|Rôles préparés pour plus tard, non utilisés
+only in projects given to them|فقط في المشاريع الممنوحة لهم|seulement dans les projets qui leur sont confiés
+Each improvement gets its own folder and branch, a plan, tests and reviews. DAKZO never installs itself: the program you are using changes only when you merge, have a package built and checked, and install it yourself.|يحصل كل تحسين على مجلد وفرع خاصين وخطة واختبارات ومراجعات. لا يثبّت DAKZO نفسه أبدًا: لا يتغير البرنامج الذي تستخدمه إلا عندما تدمج وتبني حزمة وتفحصها وتثبتها بنفسك.|Chaque amélioration reçoit son dossier et sa branche, un plan, des tests et des relectures. DAKZO ne s’installe jamais lui-même : le programme utilisé ne change que si vous fusionnez, faites construire et vérifier un paquet, puis l’installez vous-même.
+What failed more than once in the last month|ما فشل أكثر من مرة خلال الشهر الماضي|Ce qui a échoué plusieurs fois le mois dernier
+A local model is looking for ideas…|نموذج محلي يبحث عن أفكار…|Un modèle local cherche des idées…
+Suggest improvements|اقتراح تحسينات|Proposer des améliorations
+suggested by the model because of: {why}|اقترحه النموذج بسبب: {why}|proposé par le modèle à cause de : {why}
+Next: {stage}|التالي: {stage}|Ensuite : {stage}
+Work on this in a branch of its own?|العمل على هذا في فرع خاص؟|Travailler dessus dans une branche à part ?
+Start in its own branch|البدء في فرع خاص|Commencer dans sa branche
+Open its workspace|فتح مساحة عمله|Ouvrir son espace de travail
+Ready. Bring it in with "Merge" or "Pull request".|جاهز. أدخله عبر «الدمج» أو «طلب السحب».|Prêt. Intégrez-le avec « Fusion » ou « Pull request ».
+Open the branch that undoes it|فتح الفرع الذي يلغيه|Ouvrir la branche qui l’annule
+Prepare a branch that undoes it|تحضير فرع يلغيه|Préparer une branche qui l’annule
+Give up this improvement?|التخلي عن هذا التحسين؟|Abandonner cette amélioration ?
+Its folder is removed. The branch with its commits stays in Git.|يُحذف مجلده. يبقى الفرع مع إيداعاته في Git.|Son dossier est supprimé. La branche et ses commits restent dans Git.
+Your own idea|فكرتك أنت|Votre propre idée
+What should be better?|ما الذي ينبغي أن يكون أفضل؟|Qu’est-ce qui doit être mieux ?
+Add this idea|إضافة هذه الفكرة|Ajouter cette idée
+Improve DAKZO|تحسين DAKZO|Améliorer DAKZO
+Build an application by dialogue|بناء تطبيق بالحوار|Construire une application par dialogue
+Build by dialogue|البناء بالحوار|Construire par dialogue
+Open dialogues|الحوارات المفتوحة|Dialogues ouverts
+Built and tested|بُني واختُبر|Construite et testée
+Being built|قيد البناء|En construction
+In dialogue|في الحوار|En dialogue
+Forget this dialogue|نسيان هذا الحوار|Oublier ce dialogue
+Forget this dialogue?|نسيان هذا الحوار؟|Oublier ce dialogue ?
+An application that was made stays with its files.|يبقى التطبيق المُنشأ مع ملفاته.|Une application déjà créée reste avec ses fichiers.
+All dialogues|كل الحوارات|Tous les dialogues
+Say what you need. A model on this computer asks what is unclear, then you correct its design, see every file before it is created, and follow the building step by step.|قل ما تحتاجه. يسأل نموذج على هذا الحاسوب عما هو غير واضح، ثم تصحح تصميمه وترى كل ملف قبل إنشائه وتتابع البناء خطوة بخطوة.|Dites ce qu’il vous faut. Un modèle sur cet ordinateur demande ce qui n’est pas clair, puis vous corrigez son projet, voyez chaque fichier avant sa création et suivez la construction pas à pas.
+What should the application do, and for whom?|ماذا يجب أن يفعل التطبيق ولمن؟|Que doit faire l’application, et pour qui ?
+A table from your work (optional)|جدول من عملك (اختياري)|Un tableau de votre travail (facultatif)
+Paste it, or choose an .xlsx or .csv file. Only the column names and three rows are used.|الصقه أو اختر ملف ‎.xlsx أو ‎.csv. تُستخدم أسماء الأعمدة وثلاثة صفوف فقط.|Collez-le ou choisissez un fichier .xlsx ou .csv. Seuls les noms de colonnes et trois lignes sont utilisés.
+Or a file|أو ملف|Ou un fichier
+Begin the dialogue|بدء الحوار|Commencer le dialogue
+Your wish|طلبك|Votre souhait
+Table with {n} rows: {names}|جدول فيه {n} صفوف: {names}|Tableau de {n} lignes : {names}
+The model is thinking about what to ask. This can take minutes on a slow computer.|يفكر النموذج فيما سيسأل. قد يستغرق ذلك دقائق على حاسوب بطيء.|Le modèle réfléchit à ses questions. Cela peut prendre des minutes sur un ordinateur lent.
+The model is drafting the design. This can take minutes on a slow computer.|يضع النموذج مسودة التصميم. قد يستغرق ذلك دقائق على حاسوب بطيء.|Le modèle prépare le projet. Cela peut prendre des minutes sur un ordinateur lent.
+Is there anything the application must never allow?|هل يوجد ما يجب ألا يسمح به التطبيق أبدًا؟|Y a-t-il quelque chose que l’application ne doit jamais permettre ?
+Your answer|إجابتك|Votre réponse
+Your answer, or leave it to the model|إجابتك، أو اترك القرار للنموذج|Votre réponse, ou laissez le modèle décider
+Draft the design|وضع مسودة التصميم|Préparer le projet
+Then a roadmap with one step per requirement is prepared. It starts only when you start it, and every change still asks you.|ثم تُحضّر خارطة طريق بخطوة لكل متطلب. لا تبدأ إلا عندما تبدؤها، ويظل كل تغيير يسألك.|Ensuite, une feuille de route avec une étape par exigence est préparée. Elle ne démarre que si vous la lancez, et chaque changement vous est toujours demandé.
+The design|التصميم|Le projet
+Nobody said this, the model decided it:|لم يقل أحد هذا، بل قرره النموذج:|Personne ne l’a dit, le modèle l’a décidé :
+Rules that always hold, one per line|قواعد سارية دائمًا، واحدة في كل سطر|Règles toujours valables, une par ligne
+What a user does, one step per line|ما يفعله المستخدم، خطوة في كل سطر|Ce que fait un utilisateur, une étape par ligne
+Architecture|البنية|Architecture
+Draft it again|إعادة المسودة|Refaire le projet
+Built: every requirement has a passed test, and you walked the whole path on this commit.|مبني: لكل متطلب اختبار ناجح، وقد جربت المسار كله على هذا الإيداع.|Construite : chaque exigence a un test réussi et vous avez suivi tout le parcours sur ce commit.
+There are changes that are not committed yet.|توجد تغييرات لم تودع بعد.|Des changements ne sont pas encore dans un commit.
+Not finished: something below has no proof yet.|غير مكتمل: شيء أدناه لا دليل له بعد.|Pas terminé : un point ci-dessous n’a pas encore de preuve.
+Open the roadmap|فتح خارطة الطريق|Ouvrir la feuille de route
+Open the project|فتح المشروع|Ouvrir le projet
+Run the tests yourself in the project folder:|شغّل الاختبارات بنفسك في مجلد المشروع:|Lancez vous-même les tests dans le dossier du projet :
+No test result yet|لا نتيجة اختبار بعد|Pas encore de résultat
+Path of a user|مسار المستخدم|Parcours d’un utilisateur
+Start the application yourself and do each step. After a change of the code it has to be walked again.|شغّل التطبيق بنفسك ونفذ كل خطوة. بعد تغيير الكود يجب إعادة ذلك.|Démarrez vous-même l’application et faites chaque étape. Après un changement du code, il faut recommencer.
+before the last change|قبل آخر تغيير|avant le dernier changement
+What happened?|ماذا حدث؟|Que s’est-il passé ?
+It works|يعمل|Cela fonctionne
+Requirements|المتطلبات|Exigences
+Check the proof again|تحقق من الدليل مجددًا|Vérifier à nouveau la preuve
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -829,6 +1015,26 @@ No longer allows a website for the browser|لم يعد الموقع مسموحً
 Approved a text for a cloud AI|تمت الموافقة على نص لذكاء سحابي|Texte approuvé pour une IA en ligne
 Gave approved text to a simulated cloud AI|أُعطي نص موافق عليه لذكاء سحابي محاكى|Texte approuvé remis à une IA en ligne simulée
 A waiting question has an answer|لسؤال منتظر إجابة|Une question en attente a une réponse
+Approved a model download|تمت الموافقة على تنزيل نموذج|Téléchargement d’un modèle approuvé
+A model was downloaded|نُزّل نموذج|Un modèle a été téléchargé
+Went back to the earlier version of a model|رجوع إلى الإصدار السابق من نموذج|Retour à la version précédente d’un modèle
+Approved a better wording for a saved prompt|تمت الموافقة على صياغة أفضل لنص محفوظ|Meilleure formulation d’une invite enregistrée approuvée
+A serious security problem comes first|مشكلة أمنية خطيرة لها الأولوية|Un grave problème de sécurité passe d’abord
+Paused until a serious security problem is dealt with|متوقف حتى معالجة مشكلة أمنية خطيرة|En pause jusqu’au traitement d’un grave problème de sécurité
+Let other work go on despite a security problem|السماح باستمرار العمل رغم مشكلة أمنية|Autre travail autorisé malgré un problème de sécurité
+Assumed|افتُرض|Supposé
+Decided by you|قررته أنت|Décidé par vous
+Left open by you|تركته مفتوحًا|Laissé ouvert par vous
+Decide an open point|حسم نقطة مفتوحة|Trancher un point ouvert
+The answer changes the result, so DAKZO does not guess.|الإجابة تغير النتيجة، لذلك لا يخمّن DAKZO.|La réponse change le résultat, donc DAKZO ne devine pas.
+Change what this task may do|تغيير ما يجوز لهذه المهمة|Changer ce que cette tâche peut faire
+The task wants more than you agreed on. Nothing outside has been touched.|تريد المهمة أكثر مما اتفقتم عليه. لم يُمس شيء خارجه.|La tâche veut plus que ce que vous avez convenu. Rien en dehors n’a été touché.
+Gave up a part of its scope|تخلت عن جزء من نطاقها|A abandonné une partie de son périmètre
+Change a database|تغيير قاعدة بيانات|Modifier une base de données
+Take a database change back|التراجع عن تغيير في قاعدة بيانات|Annuler une modification de base de données
+Made the policy stricter|شدّد السياسة|Politique rendue plus stricte
+Loosened the policy|خفّف السياسة|Politique assouplie
+Refused a request of another person|رُفض طلب من شخص آخر|Demande d’une autre personne refusée
 `);
 export const WORK_LABELS:Record<string,[string,string,string]>={
  std_file_names:['File names','أسماء الملفات','Noms de fichiers'],std_function_names:['Function names','أسماء الدوال','Noms de fonctions'],std_forbidden:['Forbidden text','نص ممنوع','Texte interdit'],std_boundary:['Border between folders','حد بين المجلدات','Frontière entre dossiers'],std_max_lines:['Most lines per file','أقصى عدد أسطر للملف','Lignes maximum par fichier'],std_max_width:['Longest line','أطول سطر','Ligne la plus longue'],std_indent:['Indentation','المسافة البادئة','Indentation'],std_clean_ends:['No spaces at line ends, one final line break','لا مسافات في نهاية الأسطر مع سطر أخير واحد','Pas d’espace en fin de ligne, un saut de ligne final'],
@@ -1141,6 +1347,57 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  cloud_s_limit:['Limit reached','بُلغ الحد','Limite atteinte'],
  cloud_s_down:['Not reachable','غير متاح','Injoignable'],
  cloud_s_key:['Refuses the key','يرفض المفتاح','Refuse la clé'],
+ perm_models:['Look up and download local models','البحث عن نماذج محلية وتنزيلها','Chercher et télécharger des modèles locaux'],
+ perm_models_why:['DAKZO asks Ollama’s public list for the size and licence of a model you choose. A download starts only after you approve it.','يسأل DAKZO قائمة Ollama العامة عن حجم وترخيص نموذج تختاره. لا يبدأ التنزيل إلا بعد موافقتك.','DAKZO demande à la liste publique d’Ollama la taille et la licence d’un modèle que vous choisissez. Un téléchargement ne commence qu’après votre accord.'],
+ offer_code:['coding','البرمجة','programmation'],
+ offer_general:['general work','عمل عام','travail général'],
+ offer_search:['search by meaning','البحث بالمعنى','recherche par le sens'],
+ fit_good:['fits well','مناسب','convient bien'],
+ fit_tight:['tight, close other programs first','ضيق، أغلق برامج أخرى أولًا','juste, fermez d’abord d’autres programmes'],
+ fit_big:['too large for this computer','كبير جدًا لهذا الحاسوب','trop grand pour cet ordinateur'],
+ fit_unknown:['memory unknown','الذاكرة غير معروفة','mémoire inconnue'],
+ matters_lasting:['It could not easily be undone.','لا يمكن التراجع عنه بسهولة.','Ce serait difficile à annuler.'],
+ matters_money:['It is about money.','يتعلق بالمال.','Il s’agit d’argent.'],
+ matters_people:['It is about personal data.','يتعلق ببيانات شخصية.','Il s’agit de données personnelles.'],
+ matters_access:['It is about access or security.','يتعلق بالوصول أو الأمان.','Il s’agit d’accès ou de sécurité.'],
+ matters_outside:['It could reach other people.','قد يصل إلى أشخاص آخرين.','Cela pourrait atteindre d’autres personnes.'],
+ matters_law:['It is about law or contracts.','يتعلق بالقانون أو العقود.','Il s’agit de droit ou de contrats.'],
+ matters_said:['A wrong choice would cost work.','الاختيار الخاطئ يكلف عملًا.','Un mauvais choix coûterait du travail.'],
+ scope_by_owner:['Set by you','حددته أنت','Défini par vous'],
+ scope_by_agreed:['Proposed by the task, accepted by you','اقترحته المهمة وقبلته أنت','Proposé par la tâche, accepté par vous'],
+ scope_by_task:['Given up by the task','تخلت عنه المهمة','Abandonné par la tâche'],
+ staging_made:['created','أُنشئت','créée'],
+ staging_applied:['migration applied','طُبق الترحيل','migration appliquée'],
+ staging_back:['taken back by its script','أُلغي بنصه','annulée par son script'],
+ staging_restored:['state before restored','استُعيدت الحالة السابقة','état d’avant rétabli'],
+ policy_web:['Reading web pages may be switched on','يمكن تشغيل قراءة صفحات الويب','La lecture de pages web peut être activée'],
+ policy_email:['Email may be switched on','يمكن تشغيل البريد','Le courriel peut être activé'],
+ policy_calendar:['The calendar may be switched on','يمكن تشغيل التقويم','Le calendrier peut être activé'],
+ policy_office:['Spreadsheets and documents may be switched on','يمكن تشغيل الجداول والمستندات','Les tableurs et documents peuvent être activés'],
+ policy_browser:['Browser tasks may be switched on','يمكن تشغيل مهام المتصفح','Les tâches du navigateur peuvent être activées'],
+ policy_cloud:['Cloud AI may be switched on','يمكن تشغيل الذكاء السحابي','L’IA en ligne peut être activée'],
+ policy_models:['Model downloads may be switched on','يمكن تشغيل تنزيل النماذج','Le téléchargement de modèles peut être activé'],
+ policy_edit_all:['One answer may allow all edits of a task','يمكن لإجابة واحدة السماح بكل تعديلات المهمة','Une réponse peut autoriser toutes les modifications d’une tâche'],
+ policy_standing:['Standing permissions for small edits','أذونات دائمة للتعديلات الصغيرة','Autorisations durables pour de petites modifications'],
+ policy_advance:['Permissions in advance for online services','أذونات مسبقة للخدمات عبر الإنترنت','Autorisations à l’avance pour les services en ligne'],
+ policy_push:['Tasks may ask to upload commits','يمكن للمهام طلب رفع الإيداعات','Les tâches peuvent demander à envoyer des commits'],
+ policy_releases:['Releases and changes to online systems','الإصدارات والتغييرات على الأنظمة','Publications et changements des systèmes en ligne'],
+ policy_most_uses:['Most uses of one permission','أقصى عدد استخدامات لإذن واحد','Nombre maximal d’utilisations d’une autorisation'],
+ policy_most_days:['Most days a permission lasts','أقصى مدة للإذن بالأيام','Durée maximale d’une autorisation en jours'],
+ role_owner:['owner','المالك','propriétaire'],
+ role_maintainer:['maintainer','المشرف','responsable'],
+ role_member:['member','عضو','membre'],
+ role_viewer:['viewer','مشاهد','lecteur'],
+ right_see:['see','الاطلاع','voir'],
+ right_work:['start and steer work','بدء العمل وتوجيهه','lancer et guider le travail'],
+ right_decide:['approve or reject','الموافقة أو الرفض','approuver ou refuser'],
+ right_manage:['settings, permissions and policy','الإعدادات والأذونات والسياسة','réglages, autorisations et politique'],
+ improve_idea:['Idea, nothing has been changed','فكرة، لم يتغير شيء','Idée, rien n’a été changé'],
+ improve_started:['In work','قيد العمل','En cours'],
+ improve_ready:['Every stage has its evidence','لكل مرحلة دليلها','Chaque étape a sa preuve'],
+ improve_in:['Merged into the source; not installed','مدمج في المصدر، غير مثبت','Fusionnée dans le code ; non installée'],
+ improve_undone:['Undone in the source','أُلغي في المصدر','Annulée dans le code'],
+ improve_dropped:['Given up','تم التخلي عنه','Abandonnée'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],
@@ -1323,4 +1580,37 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  CLOUD_ANSWER_UNREADABLE:['The provider gave no usable answer.','لم يعطِ المزود إجابة صالحة.','Le fournisseur n’a pas donné de réponse utilisable.'],
  CLOUD_TOO_LARGE:['The text is too long for this provider.','النص طويل جدًا لهذا المزود.','Le texte est trop long pour ce fournisseur.'],
  CLOUD_UNSURE:['DAKZO was closed while sending. It may have arrived, so it is not sent again by itself.','أُغلق DAKZO أثناء الإرسال. ربما وصل، لذا لا يُرسل مجددًا تلقائيًا.','DAKZO a été fermé pendant l’envoi. C’est peut-être arrivé, donc ce n’est pas renvoyé tout seul.'],
+ MODEL_NAME_REJECTED:['This is not a valid model name.','هذا ليس اسم نموذج صالحًا.','Ce n’est pas un nom de modèle valide.'],
+ MODEL_LIST_UNREACHABLE:['Ollama’s public model list cannot be reached. Check the internet connection.','تعذر الوصول إلى قائمة Ollama العامة. تحقق من الاتصال بالإنترنت.','La liste publique d’Ollama est injoignable. Vérifiez la connexion Internet.'],
+ MODEL_NOT_OFFERED:['Ollama’s public list has no such model.','لا يوجد نموذج كهذا في قائمة Ollama العامة.','La liste publique d’Ollama n’a pas ce modèle.'],
+ MODEL_CHANGED:['The model is not the version you looked at. Look at it again.','النموذج ليس الإصدار الذي اطلعت عليه. اطلع عليه مجددًا.','Le modèle n’est pas la version que vous avez regardée. Regardez-le à nouveau.'],
+ MODEL_ALREADY_HERE:['This version is already installed.','هذا الإصدار مثبت.','Cette version est déjà installée.'],
+ MODEL_NO_ROOM:['There is not enough free space. At least 5 GB should stay free after the download.','لا توجد مساحة كافية. يجب أن تبقى 5 غيغابايت على الأقل بعد التنزيل.','Il n’y a pas assez d’espace. Au moins 5 Go devraient rester libres après le téléchargement.'],
+ BETTER_TOO_FEW_RESULTS:['There are not enough new results to learn from.','لا توجد نتائج جديدة كافية للتعلم.','Il n’y a pas assez de nouveaux résultats.'],
+ BETTER_NOTHING_FOUND:['The model found no reason to change the wording.','لم يجد النموذج سببًا لتغيير الصياغة.','Le modèle n’a trouvé aucune raison de changer la formulation.'],
+ BETTER_UNUSABLE:['The draft lost a place to fill in or grew far too long, so it was thrown away. Try again.','فقدت المسودة خانة للملء أو طالت كثيرًا، فحُذفت. أعد المحاولة.','Le brouillon a perdu un champ à remplir ou est devenu bien trop long ; il a été jeté. Réessayez.'],
+ BETTER_MOVED_ON:['The prompt or the draft has changed. Compare them again.','تغير النص أو المسودة. قارنهما مجددًا.','L’invite ou le brouillon a changé. Comparez-les à nouveau.'],
+ SECURITY_FIRST:['A serious security problem in this project comes first. You decide under Active tasks.','مشكلة أمنية خطيرة في هذا المشروع لها الأولوية. القرار لك في المهام النشطة.','Un grave problème de sécurité de ce projet passe d’abord. Vous décidez dans Tâches actives.'],
+ SCOPE_REJECTED:['Give paths inside the project, such as src/cart or docs/*.md.','أدخل مسارات داخل المشروع مثل src/cart أو docs/*.md.','Indiquez des chemins du projet, comme src/cart ou docs/*.md.'],
+ SCOPE_EXCEEDED:['This file is outside the scope you agreed on, so it was not touched.','هذا الملف خارج النطاق المتفق عليه، فلم يُمس.','Ce fichier est hors du périmètre convenu ; il n’a pas été touché.'],
+ STAGING_REJECTED:['Give a name, what it is used for and at least one SQL file.','أدخل اسمًا والاستخدام وملف SQL واحدًا على الأقل.','Indiquez un nom, l’usage et au moins un fichier SQL.'],
+ STAGING_SCRIPT_FAILED:['A script failed, so the database was left as it was. The simulation uses SQLite; SQL for another database can fail here.','فشل نص، فبقيت القاعدة كما كانت. تستخدم المحاكاة SQLite؛ قد يفشل هنا SQL لقاعدة أخرى.','Un script a échoué ; la base est restée telle quelle. La simulation utilise SQLite ; du SQL pour une autre base peut échouer ici.'],
+ STAGING_NO_WAY_BACK:['There is nothing to go back to.','لا يوجد ما يمكن الرجوع إليه.','Il n’y a rien vers quoi revenir.'],
+ STAGING_FIRST:['Apply exactly these scripts on a staging database first, and take them back there by script.','طبّق هذه النصوص نفسها على قاعدة تجريبية أولًا، ثم ألغها هناك بالنص.','Appliquez d’abord exactement ces scripts en préproduction, puis annulez-les là-bas par script.'],
+ STAGING_MOVED_ON:['The database has changed since you were asked. Plan it again.','تغيرت القاعدة منذ سؤالك. خطط من جديد.','La base a changé depuis la demande. Refaites le plan.'],
+ POLICY_FORBIDS:['Your policy does not allow this. You can change it under Security.','سياستك لا تسمح بهذا. يمكنك تغييرها ضمن الأمان.','Votre politique ne le permet pas. Vous pouvez la modifier dans Sécurité.'],
+ POLICY_REJECTED:['Give a reason and only values the policy knows.','أدخل سببًا وقيمًا تعرفها السياسة فقط.','Indiquez une raison et seulement des valeurs connues de la politique.'],
+ POLICY_MOVED_ON:['The policy has a newer version. Look at it first.','للسياسة إصدار أحدث. راجعه أولًا.','La politique a une version plus récente. Consultez-la d’abord.'],
+ ROLE_NOT_ALLOWED:['This role may not do that here.','لا يجوز لهذا الدور فعل ذلك هنا.','Ce rôle ne peut pas faire cela ici.'],
+ IMPROVE_NOT_OWN:['This project is not DAKZO’s own source.','هذا المشروع ليس مصدر DAKZO نفسه.','Ce projet n’est pas le code de DAKZO.'],
+ IMPROVE_INCOMPLETE:['Give a short name, what should be better and at least one point to check, without secrets.','أدخل اسمًا قصيرًا وما ينبغي تحسينه ونقطة فحص واحدة على الأقل، بلا أسرار.','Indiquez un nom court, ce qui doit être mieux et au moins un point à vérifier, sans secrets.'],
+ IMPROVE_NOTHING_RECORDED:['Nothing failed more than once in the last month, so there is nothing to learn from.','لم يفشل شيء أكثر من مرة خلال الشهر الماضي، فلا يوجد ما يُتعلم منه.','Rien n’a échoué plusieurs fois le mois dernier ; il n’y a rien à en tirer.'],
+ IMPROVE_NOT_OPEN:['This is not possible in the present state of the improvement.','هذا غير ممكن في حالة التحسين الحالية.','Ce n’est pas possible dans l’état actuel de l’amélioration.'],
+ IMPROVE_UNDO_FAILED:['The opposite commits do not fit any more, so nothing was changed. Ask for the undoing in a chat.','لم تعد الإيداعات المعاكسة ملائمة، فلم يتغير شيء. اطلب الإلغاء في محادثة.','Les commits inverses ne s’appliquent plus ; rien n’a été changé. Demandez l’annulation dans une conversation.'],
+ BUILD_IDEA_REJECTED:['Say in at least ten characters what the application is for.','اذكر في عشرة أحرف على الأقل الغرض من التطبيق.','Dites en au moins dix caractères à quoi sert l’application.'],
+ BUILD_TABLE_UNREADABLE:['This is not a table with column names in its first row.','هذا ليس جدولًا بأسماء أعمدة في صفه الأول.','Ce n’est pas un tableau avec des noms de colonnes en première ligne.'],
+ BUILD_NOT_NOW:['The dialogue is at another stage. Look at it again.','الحوار في مرحلة أخرى. انظر إليه مجددًا.','Le dialogue est à une autre étape. Regardez-le à nouveau.'],
+ BUILD_DESIGN_INCOMPLETE:['The design needs at least one requirement and one step of a user.','يحتاج التصميم إلى متطلب واحد وخطوة مستخدم واحدة على الأقل.','Le projet a besoin d’au moins une exigence et une étape d’utilisateur.'],
+ BUILD_NO_REPORT:['There is no test report from after the start yet.','لا يوجد تقرير اختبار بعد البدء حتى الآن.','Il n’y a pas encore de rapport de tests postérieur au début.'],
+ BUILD_NOTE_MISSING:['Say in a few words what happened.','اذكر في كلمات قليلة ما حدث.','Dites en quelques mots ce qui s’est passé.'],
 };

@@ -1,4 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react';
+import {Urgent} from './Urgent';
 import {call,type Artifact,type Day,type Health,type Memory,type Mode,type Notice,type Project,type Run,type Schedule,type Summary} from './api';
 import {bytes,duration,groupByDay,isActive} from './logic';
 import {clock,date,dayName,explain,label,relative,t,title,weekday} from './i18n';
@@ -7,6 +8,7 @@ import {RunControls,useNow} from './Activity';
 import {ImportChats} from './Import';
 import {ProjectCheck} from './Check';
 import {CloneDialog} from './Profile';
+import {Builder} from './Builder';
 import {NewApp} from './NewApp';
 import {ProjectTools} from './ProjectTools';
 import {Delivery} from './Delivery';
@@ -86,12 +88,13 @@ function ProjectView({p,close}:{p:Project;close:()=>void}){
  </Page>;
 }
 export function Projects({id}:{id?:string|null}){
- const {projects,go,reload}=useApp(),[clone,setClone]=useState(false),[create,setCreate]=useState(false);
+ const {projects,go,reload}=useApp(),[clone,setClone]=useState(false),[create,setCreate]=useState(false),[talk,setTalk]=useState(false);
  const project=projects.find(p=>p.id===id);
  if(project)return <ProjectView key={project.id} p={project} close={()=>go({view:'projects'})}/>;
- return <Page title={t('Projects')} intro={t('Connect a folder so DAKZO can read, search, review and change its files with you.')} actions={<><Button onClick={()=>setCreate(true)}>{t('Create a new application')}</Button><Button onClick={()=>setClone(true)}>{t('Clone a repository')}</Button><Button kind="primary" icon="plus" onClick={()=>go({view:'projects',id:'new'})}>{t('Add a project')}</Button></>}>
+ return <Page title={t('Projects')} intro={t('Connect a folder so DAKZO can read, search, review and change its files with you.')} actions={<><Button onClick={()=>setTalk(true)}>{t('Build by dialogue')}</Button><Button onClick={()=>setCreate(true)}>{t('Create a new application')}</Button><Button onClick={()=>setClone(true)}>{t('Clone a repository')}</Button><Button kind="primary" icon="plus" onClick={()=>go({view:'projects',id:'new'})}>{t('Add a project')}</Button></>}>
   {!projects.length&&<Empty icon="folder" title={t('No projects yet')}><p>{t('Add a folder to start. Nothing in it is changed.')}</p></Empty>}
   <div className="dz-list">{projects.map(p=><button type="button" className="dz-list-row" key={p.id} onClick={()=>go({view:'projects',id:p.id})}><Icon name="folder"/><span><strong>{p.name}</strong><small dir="ltr">{p.path}</small></span><Icon name="chevron"/></button>)}</div>
+  {talk&&<Builder close={()=>setTalk(false)}/>}
   {create&&<NewApp close={()=>setCreate(false)} done={p=>{setCreate(false);void reload().then(()=>go({view:'projects',id:p.id}))}}/>}
   {clone&&<CloneDialog close={()=>setClone(false)} done={p=>{setClone(false);void reload().then(()=>go({view:'projects',id:p.id}))}}/>}
   {id==='new'&&<FolderPicker close={()=>go({view:'projects'})} done={p=>{void reload().then(()=>go({view:'projects',id:p.id}))}}/>}
@@ -106,6 +109,7 @@ export function Tasks(){
  const row=(r:Task)=><div className="dz-task" key={r.id}><button type="button" className="dz-list-row" onClick={()=>go({view:'chat',id:r.conversation_id})}><i className={`dz-dot is-${r.status}`}/><span><strong dir="auto">{r.title}</strong><small>{label(r.status==='completed'&&r.verdict&&r.verdict!=='done'?`verdict_${r.verdict}`:r.status)}{r.latest&&<> · {title(r.latest)}</>}{r.error&&<> · {explain(r.error)}</>}</small></span><small className="dz-task-meta">{label(r.mode)} · {r.started_ms?duration((r.ended_ms??now)-r.started_ms):t('Not started')}<br/>{date(r.created_ms)}</small></button>{isActive(r.status)&&<RunControls run={r}/>}</div>;
  return <Page title={t('Active tasks')} intro={t('Work continues while you use other chats. Closing DAKZO completely interrupts it.')} actions={active.length>0&&<Button icon="stop" onClick={()=>void confirm({title:t('Cancel all running tasks?'),body:t('Their activity and partial answers are kept.'),action:t('Cancel all')}).then(ok=>{if(ok)void act(async()=>{const r=await call<{requested:number}>('cancel_all');toast(t('Cancellation requested for {n} task(s)',{n:r.requested}))})})}>{t('Cancel all')}</Button>}>
   {status.waiting&&<p className="dz-warn"><Icon name="alert"/>{explain(status.waiting)}</p>}
+  <Urgent/>
   {tasks.error&&<Failed text={tasks.error} retry={tasks.reload}/>}
   {active.length?active.map(row):!tasks.loading&&<Empty icon="pulse" title={t('Nothing is running')}><p>{t('Tasks you start in a chat appear here.')}</p></Empty>}
   {past.length>0&&<section><h2>{t('Recent')}</h2>{past.map(row)}</section>}

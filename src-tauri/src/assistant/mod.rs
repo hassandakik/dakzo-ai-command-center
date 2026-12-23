@@ -57,6 +57,17 @@ mod office;
 mod browsing;
 mod sharing;
 mod cloud;
+mod downloads;
+mod better;
+mod urgent;
+mod similar;
+mod assume;
+mod scope;
+mod staging;
+mod policy;
+pub(crate) mod roles;
+mod improve;
+mod builder;
 mod standards;
 mod work;
 mod digest;
@@ -145,6 +156,7 @@ pub(crate) struct Inner {
     coder: Option<Arc<dyn Coder>>,
     endpoint: SocketAddrV4,
     slots: Mutex<usize>,
+    line: Mutex<Vec<urgent::Waiting>>,
     /// One roadmap pass at a time, so a step can never be started twice.
     advancing: Mutex<()>,
     /// Held while a project is being checked.
@@ -173,6 +185,8 @@ pub(crate) struct Inner {
     bench: Mutex<Option<bench::Progress>>,
     /// How public pages are read; tests put their own pages here.
     reader: Mutex<web::Reader>,
+    /// How the list of public models is read; tests put their own answers here.
+    registry: Mutex<fn(&str) -> R<Vec<u8>>>,
     active: Mutex<HashMap<String, Arc<RunControl>>>,
 }
 pub(crate) struct Db<'a>(MutexGuard<'a, Result<Connection, &'static str>>);
@@ -401,7 +415,7 @@ impl Assistant {
         };
         // Left over only if DAKZO was ended during a browser test.
         if !dir.as_os_str().is_empty() { let _ = std::fs::remove_dir_all(dir.join("browser")); }
-        let a = Self { inner: Arc::new(Inner { dir, store: Mutex::new(opened), fence, emit, coder, endpoint, slots: Mutex::new(0), advancing: Mutex::new(()), checking: Mutex::new(()), locked: Default::default(), reading: Default::default(), disk: Default::default(), cut_off: Mutex::default(), summing: Default::default(), warming: Default::default(), unsummed: Default::default(), awake: Default::default(), load: Mutex::default(), heat: Mutex::default(), held: Mutex::default(), turns: Mutex::default(), browsing: Default::default(), bench: Mutex::default(), reader: Mutex::new(web::read), active: Mutex::default() }) };
+        let a = Self { inner: Arc::new(Inner { dir, store: Mutex::new(opened), fence, emit, coder, endpoint, slots: Mutex::new(0), line: Default::default(), advancing: Mutex::new(()), checking: Mutex::new(()), locked: Default::default(), reading: Default::default(), disk: Default::default(), cut_off: Mutex::default(), summing: Default::default(), warming: Default::default(), unsummed: Default::default(), awake: Default::default(), load: Mutex::default(), heat: Mutex::default(), held: Mutex::default(), turns: Mutex::default(), browsing: Default::default(), bench: Mutex::default(), reader: Mutex::new(web::read), registry: Mutex::new(web::registry), active: Mutex::default() }) };
         a.lock_at_start();
         a.note_cut_off();
         a.sweep();
@@ -570,6 +584,8 @@ impl Assistant {
     fn usable_root(&self, path: &str) -> R<PathBuf> {
         let (root, dir) = (files::root(path)?, &self.inner.dir);
         if root.starts_with(dir) || std::fs::canonicalize(dir).is_ok_and(|d| root.starts_with(&d) || d.starts_with(&root)) { return Err("PROJECT_PATH_REJECTED") }
+        // The folder that holds the running program is not a project; folders in it may be.
+        if std::env::current_exe().ok().and_then(|e| std::fs::canonicalize(e.parent()?).ok()).is_some_and(|d| root == d) { return Err("PROJECT_PATH_REJECTED") }
         Ok(root)
     }
     fn project_root(&self, id: &str) -> R<PathBuf> {
@@ -906,6 +922,7 @@ impl Assistant {
                 let db = inner.db()?;
                 store::one(&db, "DELETE FROM prompts WHERE id=?1", &[&id])?;
                 store::exec(&db, "DELETE FROM settings WHERE key=?1", &[&format!("prompt:{id}")])?;
+                store::exec(&db, "DELETE FROM records WHERE id=?1", &[&format!("better-{id}")])?;
                 Ok(Value::Null)
             }
             Q::PromptVersions { id } => Ok(keeping::versions(&*inner.db()?, &format!("prompt:{id}")).into()),

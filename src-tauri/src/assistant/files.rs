@@ -284,7 +284,7 @@ pub(crate) fn git(root: &Path, args: &[&str], network: bool, stop: &dyn Fn() -> 
         if cfg!(windows) { "core.hooksPath=NUL" } else { "core.hooksPath=/dev/null" }]);
     // Git refuses to commit or merge until it knows a name. Where the owner never
     // set one, the change is signed as DAKZO, in this command only.
-    if args.iter().any(|a| ["commit", "merge"].contains(a)) && !args.contains(&"--abort") && !git(root, &["var", "GIT_COMMITTER_IDENT"], false, stop)?.ok { command.args(["-c", "user.name=DAKZO", "-c", "user.email=dakzo@localhost.invalid"]); }
+    if args.iter().any(|a| ["commit", "merge", "revert"].contains(a)) && !args.contains(&"--abort") && !git(root, &["var", "GIT_COMMITTER_IDENT"], false, stop)?.ok { command.args(["-c", "user.name=DAKZO", "-c", "user.email=dakzo@localhost.invalid"]); }
     command.args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     let mut child = command.spawn().map_err(|_| "GIT_UNAVAILABLE")?;
     let read = |stream: Option<Box<dyn Read + Send>>| std::thread::spawn(move || {

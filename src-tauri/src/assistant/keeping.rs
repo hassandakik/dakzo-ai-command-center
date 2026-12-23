@@ -8,7 +8,7 @@ use serde_json::{json, Value};
 const DAY: i64 = 86_400_000;
 const DELETED: &str = "deleted";
 /// Settings that belong to one feature and are never shown or reported as settings.
-pub(super) const INTERNAL: &str = "key NOT LIKE 'rules:%' AND key NOT LIKE 'tuning%' AND key NOT LIKE 'goal:%' AND key NOT LIKE 'prompt:%' AND key NOT LIKE 'memory:%' AND key NOT LIKE 'summary:%' AND key NOT LIKE 'careful:%' AND key NOT LIKE 'meaning:%' AND key NOT LIKE 'speed:%' AND key NOT LIKE 'space:%' AND key<>'deleted' AND key<>'monitor_seen'";
+pub(super) const INTERNAL: &str = "key NOT LIKE 'rules:%' AND key NOT LIKE 'tuning%' AND key NOT LIKE 'goal:%' AND key NOT LIKE 'prompt:%' AND key NOT LIKE 'memory:%' AND key NOT LIKE 'summary:%' AND key NOT LIKE 'careful:%' AND key NOT LIKE 'meaning:%' AND key NOT LIKE 'speed:%' AND key NOT LIKE 'space:%' AND key<>'model_download' AND key<>'deleted' AND key<>'monitor_seen'";
 
 fn put(db: &Connection, key: &str, value: &Value) -> R<()> { store::exec(db, "INSERT INTO settings(key,value) VALUES(?1,?2) ON CONFLICT(key) DO UPDATE SET value=?2", &[&key, &value.to_string()]).map(|_| ()) }
 /// Earlier wordings, newest first.

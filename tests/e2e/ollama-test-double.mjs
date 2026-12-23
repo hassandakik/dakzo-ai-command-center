@@ -17,7 +17,11 @@ http.createServer((req,res)=>{let b='';req.on('data',d=>b+=d);req.on('end',()=>{
  if(req.url==='/api/version')return json({version:'0.12.0'});
  if(req.url==='/api/tags')return json({models:[{name:'embed-double:latest',model:'embed-double:latest',size:274302450,modified_at:'2026-01-01T00:00:00Z',digest:'b'.repeat(64),details:{family:'bert',parameter_size:'137M',quantization_level:'F16'}},{name:'test-double:7b',model:'test-double:7b',size:4683087332,modified_at:'2026-01-01T00:00:00Z',digest:'a'.repeat(64),details:{family:'qwen2',parameter_size:'7B',quantization_level:'Q4_K_M'}},...(second?[{name:'test-double:1b',model:'test-double:1b',size:1383087332,modified_at:'2026-01-01T00:00:00Z',digest:'c'.repeat(64),details:{family:'qwen2',parameter_size:'1B',quantization_level:'Q4_K_M'}}]:[])]});
  if(req.url==='/api/show'&&/embed-double/.test(b))return json({capabilities:['embedding'],details:{family:'bert'},model_info:{'general.architecture':'bert','bert.context_length':2048}});
- if(req.url==='/api/embed')return json({model:'embed-double:latest',embeddings:[].concat(JSON.parse(b).input).map(x=>[/lisbon|portugal/i.test(x)?1:0,0.05])});
+ if(req.url==='/api/embed')return json({model:'embed-double:latest',embeddings:[].concat(JSON.parse(b).input).map(x=>{
+  // One subject has a meaning of its own; any other text is as close as the words it shares.
+  const v=Array(66).fill(0);v[0]=/lisbon|portugal/i.test(x)?1:0;v[1]=0.02;
+  const w=[...new Set(x.toLowerCase().match(/[\p{L}\d]+/gu)??[])];for(const one of w){let h=7;for(const c of one)h=(h*31+c.codePointAt(0))%64;v[2+h]+=0.3/Math.sqrt(w.length)}
+  return v})});
  if(req.url==='/api/show')return json({capabilities:['completion','tools'],details:{family:'qwen2'},model_info:{'general.architecture':'qwen2','qwen2.context_length':32768}});
  if(req.url==='/api/ps')return json({models:[]});
  if(req.url==='/api/chat'){
@@ -27,6 +31,8 @@ http.createServer((req,res)=>{let b='';req.on('data',d=>b+=d);req.on('end',()=>{
   if(/^When was the pier built/.test(u))return send(res,words(q.model==='test-double:1b'?'The pier was built in 1896.':'The pier was built in 1899.'),20);
   if(q.format?.properties?.joint)return send(res,[{message:{role:'assistant',content:JSON.stringify({agree:['It is an old pier.'],differ:['A says 1899, B says 1896.'],joint:'Before 1900; the year is unsure.'})},done:false}],5);
   if(q.format?.properties?.answer)return send(res,[{message:{role:'assistant',content:JSON.stringify({answer:/أسبوعين/.test(u)?'14':'?'})},done:false}],5);
+  if(q.format?.properties?.questions)return send(res,[{message:{role:'assistant',content:JSON.stringify({questions:[{question:'How many seats may one guest book?',options:['4','8']}]})},done:false}],5);
+  if(q.format?.properties?.requirements)return send(res,[{message:{role:'assistant',content:JSON.stringify({name:'Seat book',rules:['A guest books at most 4 seats'],requirements:['A guest books up to 4 seats','More than 4 seats are refused'],architecture:'src/app.js decides, src/server.js speaks HTTP.',path:['Book two seats'],assumed:['Bookings are kept in memory']})},done:false}],5);
   if(q.format?.properties?.steps)return send(res,[{message:{role:'assistant',content:JSON.stringify({steps:['Add a function for the gift price'],files:['src/gift.mjs'],tests:['REQ-001 wraps a gift'],architecture:'A pure function next to the cart.',risks:['Rounding']})},done:false}],5);
   if(q.format?.properties?.code)return send(res,[{message:{role:'assistant',content:JSON.stringify({code:"import {test} from 'node:test';\nimport assert from 'node:assert/strict';\nimport {shipping} from './shipping.mjs';\ntest('shipping is free from fifty', () => {\n  assert.equal(shipping(50), 0);\n  assert.equal(shipping(49), 5);\n});"})},done:false}],5);
   if(q.format)return send(res,[JSON.stringify({verdict:'problems',problems:[{file:'src/login.js',problem:'Any password is accepted.'}]})].map(content=>({message:{role:'assistant',content},done:false})),20);
@@ -53,6 +59,10 @@ http.createServer((req,res)=>{let b='';req.on('data',d=>b+=d);req.on('end',()=>{
   if(/^Research the bridge/.test(u)&&q.tools?.some(t=>t.function.name==='research')){
    const steps=[()=>tool('research',{question:'How long is the bridge?',urls:['https://one.invalid/a','https://two.invalid/b']}),()=>tool('report_findings',{question:'How long is the bridge?',findings:[{claim:'The bridge is 2277 metres long',kind:'fact',supports:[{source:1,quote:'the bridge is 2277 metres long'}]},{claim:'It is still open',kind:'assumption'}]})];
    return send(res,after<steps.length?steps[after]():words('[TEST DOUBLE] No page could be read, so this is unproven.'),20);
+  }
+  if(/^Set up the seat plan/.test(u)&&q.tools?.some(t=>t.function.name==='decide_open_point')){
+   const steps=[()=>tool('decide_open_point',{open:'Name of the plan',options:['seats','rows'],choice:'seats'}),()=>tool('decide_open_point',{open:'Is the price with tax?',options:['with tax','without tax'],choice:'with tax'})];
+   return send(res,after<steps.length?steps[after]():words('The seat plan follows your answer.'),20);
   }
   if(/discount/i.test(u)&&q.tools?.some(t=>t.function.name==='edit_file')){
    const steps=[()=>tool('read_file',{path:'src/cart.js'}),()=>tool('edit_file',{path:'src/cart.js',find:'return sum;',replace:'return sum * (1 - rate);'}),()=>tool('commit_changes',{message:'Apply discount rate'})];

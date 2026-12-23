@@ -57,6 +57,7 @@ impl Assistant {
         // Held, so no task can start with it meanwhile.
         let active = self.inner.active.lock().unwrap_or_else(|e| e.into_inner());
         if !active.is_empty() { return Err("TASKS_RUNNING") }
+        if super::downloads::busy() || self.inner.bench.lock().unwrap_or_else(|e| e.into_inner()).is_some() { return Err("TASKS_RUNNING") }
         if !self.inner.models()?.iter().any(|m| m.name == name) { return Err("MODEL_UNAVAILABLE") }
         chat_http::remove(self.inner.endpoint, name)?;
         if self.inner.models()?.iter().any(|m| m.name == name) { return Err("MODEL_NOT_REMOVED") }

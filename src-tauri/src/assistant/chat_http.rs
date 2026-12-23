@@ -74,6 +74,19 @@ pub(crate) fn remove(endpoint: SocketAddrV4, model: &str) -> Result<(), &'static
     while !head.ends_with(b"\r\n") && head.len() < 200 { match socket.read(&mut byte) { Ok(1) => head.push(byte[0]), _ => return Err("TRANSPORT_ERROR") } }
     match String::from_utf8_lossy(&head).split(' ').nth(1) { Some("200") => Ok(()), Some("404") => Err("MODEL_UNAVAILABLE"), _ => Err("MODEL_NOT_REMOVED") }
 }
+/// Lets Ollama download one model from its own registry.
+pub(crate) fn pull(endpoint: SocketAddrV4, model: &str, stop: &dyn Fn() -> Option<&'static str>, on: &mut dyn FnMut(&Value)) -> Result<(), &'static str> { exchange(endpoint, "/api/pull", &serde_json::json!({"model":model,"stream":true}), stop, on).map(|_| ()) }
+/// A second name for an installed model. Ollama answers without any text.
+pub(crate) fn copy_model(endpoint: SocketAddrV4, from: &str, to: &str) -> Result<(), &'static str> {
+    if !endpoint.ip().is_loopback() { return Err("HTTP_PROTOCOL_REJECTED") }
+    let body = serde_json::json!({"source":from,"destination":to}).to_string();
+    let mut s = TcpStream::connect_timeout(&endpoint.into(), Duration::from_secs(2)).map_err(|_| "LOCAL_SERVER_UNAVAILABLE")?;
+    s.set_read_timeout(Some(Duration::from_secs(30))).map_err(|_| "TRANSPORT_ERROR")?;
+    s.write_all(format!("POST /api/copy HTTP/1.1\r\nHost: 127.0.0.1:11434\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}", body.len()).as_bytes()).map_err(|_| "TRANSPORT_ERROR")?;
+    let mut first = [0; 12];
+    s.read_exact(&mut first).map_err(|_| "TRANSPORT_ERROR")?;
+    if first.starts_with(b"HTTP/1.") && first.ends_with(b"200") { Ok(()) } else { Err("MODEL_UNAVAILABLE") }
+}
 fn exchange(endpoint: SocketAddrV4, path: &str, body: &Value, stop: &dyn Fn() -> Option<&'static str>, on: &mut dyn FnMut(&Value)) -> Result<Value, &'static str> {
     if !endpoint.ip().is_loopback() { return Err("HTTP_PROTOCOL_REJECTED") }
     if let Some(code) = stop() { return Err(code) }
@@ -154,7 +167,7 @@ fn exchange(endpoint: SocketAddrV4, path: &str, body: &Value, stop: &dyn Fn() ->
     }
     Err("RESPONSE_INCOMPLETE")
 }
-fn finished(value: &Value) -> bool { value["done"] == true || value["embeddings"].is_array() }
+fn finished(value: &Value) -> bool { value["done"] == true || value["embeddings"].is_array() || value["status"] == "success" }
 fn server_error(value: &Value) -> &'static str {
     let text = value["error"].as_str().unwrap_or("").to_ascii_lowercase();
     if text.contains("not found") { "MODEL_UNAVAILABLE" }

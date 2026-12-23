@@ -74,6 +74,7 @@ impl Assistant {
         let paths: Vec<String> = paths.iter().map(|p| p.trim().replace('\\', "/")).filter(|p| !p.is_empty()).collect();
         if paths.is_empty() || paths.len() > 10 || !paths.iter().all(|p| if what == "package" { super::packages::named(p) } else { narrow(p) }) { return Err("STANDING_TOO_WIDE") }
         if !(1..=100).contains(&most_lines) || !(1..=20).contains(&uses) || !(1..=14).contains(&days) { return Err("STANDING_LIMITS") }
+        super::policy::advance(&*self.inner.db()?, "standing", uses, days)?;
         let branch = branch.trim();
         match what { "edit" | "package" if branch.is_empty() => {} "commit" if !branch.is_empty() && branch.len() < 200 && !super::engine::protected(branch) => {} "commit" => return Err("STANDING_BRANCH"), _ => return Err("STANDING_TOO_WIDE") }
         let now = store::now_ms();

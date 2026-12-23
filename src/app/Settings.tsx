@@ -1,5 +1,6 @@
 import {Moving} from './Moving';
 import {Benchmarks} from './Benchmarks';
+import {Downloads} from './Downloads';
 import {Learning} from './Learning';
 import {HomeChoice,PartsSettings,ShortcutEditor} from './Parts';
 import {RouteQuality} from './RouteQuality';
@@ -35,7 +36,7 @@ export function SettingsView(){
    <Field label={t('Tasks that can run at the same time')} hint={t('More tasks share the same processor and memory.')}><select className="dz-input" value={settings.max_parallel||'2'} onChange={e=>set('max_parallel',e.target.value)}><option value="0">{t('Automatic, by what this computer has left')}</option>{['1','2','3','4'].map(n=><option key={n}>{n}</option>)}</select></Field>
    <Limits/>
    <Field label={t('Instructions for every chat')}><textarea className="dz-input" rows={4} dir="auto" maxLength={2000} value={instructions} onChange={e=>setInstructions(e.target.value)}/></Field><div className="dz-actions"><Button kind="primary" disabled={instructions===(settings.instructions??'')} onClick={()=>void setSetting('instructions',instructions).then(()=>toast(t('Saved'),'success'),()=>{})}>{t('Save')}</Button><Button icon="bookmark" onClick={()=>setPrompts(true)}>{t('Saved prompts')}</Button></div>{prompts&&<Prompts close={()=>setPrompts(false)}/>}
-   {settings.view!=='simple'&&<><Benchmarks/><RouteQuality/></>}
+   {settings.view!=='simple'&&<><Benchmarks/><Downloads/><RouteQuality/></>}
    <h3>{t('AI usage')}</h3><UsageTable/></section>
   <section className="dz-settings"><h2>{t('Behaviour')}</h2>
    <Switch label={t('Second review before larger commits')} hint={t('Another installed model looks at significant changes, two reviews at critical ones such as sign-in or payments. This takes extra time.')} on={settings.second_review!=='0'} change={on=>set('second_review',on?'1':'0')}/>
