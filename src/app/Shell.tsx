@@ -8,6 +8,7 @@ import {ChatRow,Connections,Dashboard,Files,History,MemoryView,Notifications,Pro
 import {Roadmaps} from './Roadmaps';
 import {Onboarding,SettingsView,Shortcuts} from './Settings';
 import {emergencyStop,type StopReport} from './stop';
+import {shellBlocked,shellStatusPoll,type LocalStop} from './shell-status';
 import {AppContext,Button,Dialog,Icon,Mark,type AppState,type IconName,type Route} from './ui';
 
 const Quality=lazy(()=>import('./Quality'));
@@ -39,7 +40,10 @@ function Palette({close,commands}:{close:()=>void;commands:{name:string;icon:Ico
 
 export function Shell(){
  const [ready,setReady]=useState<{settings:Settings;conversations:Summary[];projects:Project[]}|null>(null),[fatal,setFatal]=useState('');
- const [status,setStatus]=useState<Status>({blocked:null,active:[],unread:0}),[version,setVersion]=useState(0);
+ const [observed,setObserved]=useState<Status>({blocked:'STATUS_UNAVAILABLE',active:[],unread:0}),[version,setVersion]=useState(0);
+ const [localStop,setLocalStop]=useState<LocalStop>(null);
+ const status=useMemo(()=>({...observed,blocked:shellBlocked(observed.blocked,localStop)}),[observed,localStop]);
+ const pollStatus=useRef<()=>void>(()=>{}),firstBootstrap=useRef(true),stoppingNow=useRef(false);
  const [route,setRoute]=useState<Route>({view:'chat',id:null});
  const [toasts,setToasts]=useState<Toast[]>([]),[question,setQuestion]=useState<Question|null>(null);
  const [sidebar,setSidebar]=useState(()=>window.innerWidth>820),[palette,setPalette]=useState(false),[keys,setKeys]=useState(false);
@@ -54,42 +58,38 @@ export function Shell(){
   setTimeout(()=>setToasts(list=>list.filter(x=>x.id!==id)),kind==='error'||action?9000:4500);
  },[]);
  const reload=useCallback(async()=>{
+  pollStatus.current();
   try{
    const b=await call<{settings:Settings;conversations:Summary[];projects:Project[];unread:number;blocked:string|null}>('bootstrap');
-   setReady(b);setFatal('');setStatus(s=>({...s,blocked:b.blocked,unread:b.unread}));setVersion(v=>v+1);
+   if(firstBootstrap.current){firstBootstrap.current=false;if(b.settings.home==='dashboard')setRoute({view:'dashboard'})}
+   setReady(b);setFatal('');setVersion(v=>v+1);
   }catch(e){setFatal(explain(errorCode(e)))}
  },[]);
  const go=useCallback((next:Route)=>{setRoute(next);if(window.innerWidth<=820)setSidebar(false)},[]);
  const confirm=useCallback<AppState['confirm']>(options=>new Promise(answer=>setQuestion({...options,answer})),[]);
+ useEffect(()=>{void reload()},[reload]);
+ // Status and notification reads share one bounded queue; bootstrap cannot
+ // overwrite the controller observation or clear a local stop request.
  useEffect(()=>{
-  void call<{settings:Settings}>('bootstrap').then(b=>{if(b.settings.home==='dashboard')setRoute({view:'dashboard'})},()=>{}).then(reload);
- },[]);
- // One light status poll. It also notices a stop made in the Engine room.
- const unread=useRef(-1);
- useEffect(()=>{
-  let timer=0,live=true,queued=0;
-  const poll=async()=>{
-   try{
-    const s=await call<Status>('status');if(!live)return;
-    setStatus(old=>old.blocked===s.blocked&&old.unread===s.unread&&old.active.join()===s.active.join()&&old.waiting===s.waiting?old:s);
-    if(unread.current>=0&&s.unread>unread.current&&!quiet.current&&!s.quiet){
-     const news=(await call<Notice[]>('notifications')).slice(0,s.unread-unread.current).filter(n=>!n.read);
-     for(const n of news.reverse()){
-      const here=current.current;
-      if(here.view==='chat'&&here.id===n.conversation_id&&document.hasFocus())continue;
-      // Only the kind of event: Windows may show it on the lock screen.
-      void call('notice',{text:title(n.title)}).catch(()=>{});
-      toast(`${title(n.title)}: ${title(n.body)}`,n.severity==='error'?'error':'info',n.conversation_id?{label:t('Open'),run:()=>go({view:'chat',id:n.conversation_id})}:undefined);
-     }
-    }
-    unread.current=s.unread;
-   }catch{if(live)setStatus(s=>({...s,blocked:s.blocked??'STATUS_UNAVAILABLE'}))}
-   if(live)timer=window.setTimeout(()=>void poll(),2000);
-  };
-  void poll();
-  const off=subscribe(e=>{if(e.type==='changed'||e.type==='activity'){if(!queued)queued=window.setTimeout(()=>{queued=0;void reload();clearTimeout(timer);void poll()},400)}});
-  return()=>{live=false;clearTimeout(timer);clearTimeout(queued);off()};
- },[]);
+  let queued=0;
+  const controller=shellStatusPoll(
+   ()=>call<Status>('status'),()=>call<Notice[]>('notifications'),
+   s=>setObserved(old=>old.blocked===s.blocked&&old.unread===s.unread&&old.active.join()===s.active.join()&&old.waiting===s.waiting&&old.quiet===s.quiet?old:s),
+   ()=>setObserved(s=>({...s,blocked:s.blocked??'STATUS_UNAVAILABLE'})),
+   ()=>quiet.current,
+   n=>{
+    const here=current.current;
+    if(here.view==='chat'&&here.id===n.conversation_id&&document.hasFocus())return;
+    // Only the kind of event: Windows may show it on the lock screen.
+    void call('notice',{text:title(n.title)}).catch(()=>{});
+    toast(`${title(n.title)}: ${title(n.body)}`,n.severity==='error'?'error':'info',n.conversation_id?{label:t('Open'),run:()=>go({view:'chat',id:n.conversation_id})}:undefined);
+   });
+  const poll=()=>{void controller.poll()};
+  pollStatus.current=poll;poll();
+  const timer=window.setInterval(poll,2000);
+  const off=subscribe(e=>{if(e.type==='changed'||e.type==='activity'){if(!queued)queued=window.setTimeout(()=>{queued=0;void reload()},400)}});
+  return()=>{controller.close();pollStatus.current=()=>{};clearInterval(timer);clearTimeout(queued);off()};
+ },[go,reload,toast]);
  const setSetting=useCallback(async(key:string,value:string)=>{
   try{await call('save_setting',{key,value});setReady(r=>r&&{...r,settings:{...r.settings,[key]:value}})}
   catch(e){toast(explain(errorCode(e)),'error');throw e}
@@ -97,7 +97,13 @@ export function Shell(){
  const dark=useDark(settings.theme||'system');
  useEffect(()=>{const r=document.documentElement;r.lang=lang;r.dir=lang==='ar'?'rtl':'ltr';r.dataset.theme=dark?'dark':'light';r.dataset.accent=settings.accent||'jade'},[lang,dark,settings.accent]);
 
- const stop=async()=>{setStopping(true);setReport(null);try{setReport(await emergencyStop())}finally{setStopping(false);void reload()}};
+ const stop=async()=>{
+  if(stoppingNow.current)return;
+  stoppingNow.current=true;setStopping(true);setReport(null);setLocalStop(old=>old??'pending');
+  try{const result=await emergencyStop();if(result.confirmed)setLocalStop('confirmed');setReport(result)}
+  catch{setReport({confirmed:false,saved:'unknown',development:'unknown'})}
+  finally{stoppingNow.current=false;setStopping(false);void reload()}
+ };
  useEffect(()=>{
   const keydown=(e:KeyboardEvent)=>{
    if(!(e.ctrlKey||e.metaKey)||e.altKey||e.shiftKey)return;
