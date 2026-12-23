@@ -1,8 +1,9 @@
 // Steps of the project tools, run by app.mjs inside the same application window.
 import assert from 'node:assert/strict';
 import {existsSync,mkdirSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
+import {createServer} from 'node:http';
 import {join} from 'node:path';
-export async function workSteps({step,click,text,until,js,fill,shot,pause,project,git,home}){
+export async function workSteps({step,click,text,until,js,fill,shot,pause,project,git,home,key,ask,mode,open,close}){
  const openProject=async()=>{await click('Projects','.dz-side');await until('project',`const b=[...document.querySelectorAll('.dz-page button')].find(b=>b.innerText.includes('shop'));if(b)b.click();return !!b`);await text('Project tools','.dz-page')};
  const tool=async id=>{await openProject();await until(id,`const b=document.querySelector('[data-tool='+arguments[0]+']');b?.click();return !!document.querySelector('[data-open='+arguments[0]+']')`,id);await js(`document.querySelector('.dz-tools').scrollIntoView({block:'start'})`)};
  const seen=value=>text(value,'.dz-tool');
@@ -16,5 +17,15 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
   const into=join(home,'copies');mkdirSync(into,{recursive:true});await click('Projects','.dz-side');await click('Clone a repository','.dz-page');await fill('.dz-dialog [name=from]',project);await fill('.dz-dialog [name=into]',into);await click('Clone','.dz-dialog');
   await text('Suspected business rules','.dz-tool');await text('Only staff may change','.dz-suspected');await click('Real rule','.dz-suspected');await seen('Business rules you confirmed');await js(`document.querySelector('.dz-tools').scrollIntoView({block:'start'})`);await shot('46-profile');
   await click('Remove project','.dz-page');await click('Remove project','.dz-dialog');await text('Add a project','.dz-page');
+ });
+ await step('saved browser tests run as different roles with made-up data',async()=>{
+  const page='<title>Till</title><main id=m><label>Email <input id=e></label><button onclick="const s=location.pathname===\'/staff\';document.getElementById(\'m\').innerText=\'Hello \'+document.getElementById(\'e\').value+(s?\' Close the till\':\'\')">Sign in</button></main>';
+  const app=createServer((_,r)=>{r.setHeader('content-type','text/html');r.end(page)});await new Promise(r=>app.listen(0,'127.0.0.1',r));
+  try{
+   await tool('browser');await click('New browser tests','.dz-tool');await fill('.dz-dialog [name=name]','Till');await fill('.dz-dialog [name=url]',`http://127.0.0.1:${app.address().port}`);
+   await click('Add a role','.dz-dialog');await fill('.dz-dialog [name=role0]','Guest');await fill('.dz-dialog [name=role_steps0]','fill Email = {{email}}\nclick Sign in');
+   await fill('.dz-dialog [name=case0]','Guests cannot close');await fill('.dz-dialog [name=case_role0]','Guest');await fill('.dz-dialog [name=case_steps0]','expect @example.invalid\nabsent Close the till');await shot('47-suite');await click('Save','.dz-dialog');
+   await click('Run tests','.dz-tool');await until('result',`return /Passed|Failed/.test(document.querySelector('.dz-tool').innerText)`);await seen('Passed');await until('open result',`const b=[...document.querySelectorAll('.dz-tool .dz-target button.dz-list-row')][0];b?.click();return !!b`);await text('PASS 1.','.dz-dialog');await until('picture',`return document.querySelector('.dz-page-shot')?.naturalWidth>0`);await shot('48-suite-result');await key('Escape');await js(`document.querySelector('dialog')?.dispatchEvent(new Event('cancel',{cancelable:true}))`);
+  }finally{app.close()}
  });
 }

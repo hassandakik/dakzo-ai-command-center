@@ -3,6 +3,7 @@ import {call,type Json,type Project} from './api';
 import {drafts} from './Composer';
 import {draftScope} from './composer-state';
 import {t} from './i18n';
+import {BrowserTests} from './BrowserTests';
 import {Profile} from './Profile';
 import {Standards} from './Standards';
 import {useApp} from './ui';
@@ -20,6 +21,7 @@ export function ProjectTools({p}:Tool){
  const tools:[string,string,(props:Tool)=>React.JSX.Element][]=[
   ['profile',t('Profile'),Profile],
   ['standards',t('Standards'),Standards],
+  ['browser',t('Browser tests'),BrowserTests],
  ];
  const [open,setOpen]=useState('profile'),Shown=(tools.find(x=>x[0]===open)??tools[0])[2];
  return <section className="dz-tools"><h2>{t('Project tools')}</h2>

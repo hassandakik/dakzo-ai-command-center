@@ -56,9 +56,31 @@ An https address, or the folder of a repository on this computer.|عنوان htt
 Create the new folder in|إنشاء المجلد الجديد داخل|Créer le nouveau dossier dans
 Cloning…|جارٍ الاستنساخ…|Clonage…
 Clone|استنساخ|Cloner
+Browser tests|اختبارات المتصفح|Tests de navigateur
+Steps, one per line|الخطوات، واحدة في كل سطر|Étapes, une par ligne
+Address on this computer|عنوان على هذا الجهاز|Adresse sur cet ordinateur
+Steps begin with fill, click, expect or absent. Made-up values:|تبدأ الخطوات بإحدى الكلمات fill أو click أو expect أو absent. القيم المختلقة:|Les étapes commencent par fill, click, expect ou absent. Valeurs inventées :
+Roles and how they sign in|الأدوار وكيف تسجّل الدخول|Rôles et leur connexion
+Role|الدور|Rôle
+Add a role|إضافة دور|Ajouter un rôle
+Cases|الحالات|Cas
+What is tested|ما الذي يُختبر|Ce qui est testé
+Without signing in|بدون تسجيل الدخول|Sans connexion
+Page|الصفحة|Page
+Add a case|إضافة حالة|Ajouter un cas
+Tests an app that already runs on this computer in an empty browser, as each role and with made-up data. Other websites cannot be reached.|يختبر تطبيقًا يعمل بالفعل على هذا الجهاز في متصفح فارغ، بكل دور وببيانات مختلقة. لا يمكن الوصول إلى مواقع أخرى.|Teste une application déjà lancée sur cet ordinateur dans un navigateur vide, pour chaque rôle et avec des données inventées. Aucun autre site n’est accessible.
+Edge or Chrome was not found, so tests cannot run.|لم يُعثر على Edge أو Chrome، لذا لا يمكن تشغيل الاختبارات.|Edge ou Chrome est introuvable, les tests ne peuvent donc pas être lancés.
+New browser tests|اختبارات متصفح جديدة|Nouveaux tests de navigateur
+Testing…|جارٍ الاختبار…|Test en cours…
+Run tests|تشغيل الاختبارات|Lancer les tests
+Delete these browser tests?|هل تريد حذف اختبارات المتصفح هذه؟|Supprimer ces tests de navigateur ?
+Passed|نجح|Réussi
+The page at the end of this test|الصفحة في نهاية هذا الاختبار|La page à la fin de ce test
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
+Run saved browser tests|تشغيل اختبارات المتصفح المحفوظة|Lancer les tests de navigateur enregistrés
+Running saved browser tests|تشغيل اختبارات المتصفح المحفوظة|Lancement des tests de navigateur enregistrés
 `);
 export const WORK_LABELS:Record<string,[string,string,string]>={
  std_file_names:['File names','أسماء الملفات','Noms de fichiers'],std_function_names:['Function names','أسماء الدوال','Noms de fonctions'],std_forbidden:['Forbidden text','نص ممنوع','Texte interdit'],std_boundary:['Border between folders','حد بين المجلدات','Frontière entre dossiers'],std_max_lines:['Most lines per file','أقصى عدد أسطر للملف','Lignes maximum par fichier'],std_max_width:['Longest line','أطول سطر','Ligne la plus longue'],std_indent:['Indentation','المسافة البادئة','Indentation'],std_clean_ends:['No spaces at line ends, one final line break','لا مسافات في نهاية الأسطر مع سطر أخير واحد','Pas d’espace en fin de ligne, un saut de ligne final'],
@@ -79,4 +101,8 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  CLONE_ADDRESS_REJECTED:['Use a public https address without a password, or the folder of a Git repository on this computer.','استخدم عنوان https عامًا بدون كلمة مرور، أو مجلد مستودع Git على هذا الجهاز.','Utilisez une adresse https publique sans mot de passe, ou le dossier d’un dépôt Git sur cet ordinateur.'],
  CLONE_FOLDER_EXISTS:['A folder with this name already exists there. Nothing was changed.','يوجد مجلد بهذا الاسم هناك بالفعل. لم يتغير شيء.','Un dossier de ce nom existe déjà à cet endroit. Rien n’a été modifié.'],
  CLONE_FAILED:['The repository could not be copied. Check the address and your Git sign-in. The new folder was removed again.','تعذر نسخ المستودع. تحقق من العنوان ومن تسجيل دخولك في Git. أُزيل المجلد الجديد.','Le dépôt n’a pas pu être copié. Vérifiez l’adresse et votre connexion Git. Le nouveau dossier a été supprimé.'],
+ SUITE_STEP_REJECTED:['A step could not be understood. Write for example “fill Email = Sam”, “click Send”, “expect Hello” or “absent Delete”, at most 20 steps.','تعذر فهم إحدى الخطوات. اكتب مثلًا “fill Email = Sam” أو “click Send” أو “expect Hello” أو “absent Delete”، بحد أقصى 20 خطوة.','Une étape n’a pas été comprise. Écrivez par exemple « fill Email = Sam », « click Send », « expect Hello » ou « absent Delete », 20 étapes au maximum.'],
+ SUITE_REJECTED:['Every role and case needs a name, and there can be at most 10 roles and 30 cases.','يحتاج كل دور وكل حالة إلى اسم، بحد أقصى 10 أدوار و30 حالة.','Chaque rôle et chaque cas a besoin d’un nom, avec au maximum 10 rôles et 30 cas.'],
+ SUITE_HAS_SECRET:['A step contains what looks like a real password or key. Use made-up values such as {{password}}.','تحتوي إحدى الخطوات على ما يبدو أنه كلمة مرور أو مفتاح حقيقي. استخدم قيمًا مختلقة مثل {{password}}.','Une étape contient ce qui ressemble à un vrai mot de passe ou une vraie clé. Utilisez des valeurs inventées comme {{password}}.'],
+ SUITE_NAME_TAKEN:['Browser tests with this name already exist in this project.','توجد اختبارات متصفح بهذا الاسم في هذا المشروع بالفعل.','Des tests de navigateur portent déjà ce nom dans ce projet.'],
 };
