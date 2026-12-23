@@ -130,7 +130,9 @@ impl Assistant {
             for end in ["-wal", "-shm"] { if beside(&live, end).exists() { let _ = std::fs::rename(beside(&live, end), beside(&kept, end)); } }
             let opened = std::fs::rename(&staged, &live).map_err(|_| FAILED).and_then(|_| store::open(&live));
             match opened {
-                Ok(db) => { self.lock_for(&db); *held = Ok(db); Ok(whole) }
+                Ok(db) => {
+                    if super::ledger::after_rescue(inner, &db, how).is_err() { let _ = store::notify(&db, "error", "The security record could not be written", "Rescued damaged data", None); }
+                    self.lock_for(&db); *held = Ok(db); Ok(whole) }
                 Err(_) => {
                     let _ = std::fs::rename(&kept, &live);
                     for end in ["-wal", "-shm"] { if beside(&kept, end).exists() { let _ = std::fs::rename(beside(&kept, end), beside(&live, end)); } }
@@ -197,6 +199,7 @@ mod tests {
         hurt(&dir, "messages", 1);
         let a = open(&dir);
         assert_eq!(ask(&a, json!({"op":"rescue","how":"repair"})), Ok(json!({"whole":false})));
+        assert_eq!(ask(&a, json!({"op":"work","request":{"do":"audit","kind":""}})).unwrap()["state"]["ok"], true, "a repaired record fits");
         let left = count(&a, "messages");
         assert!((190..200).contains(&left), "{left}");
         assert_eq!((count(&a, "conversations"), kept(&dir)), (200, 2));
@@ -234,6 +237,9 @@ mod tests {
         let a = open(&dir);
         ask(&a, json!({"op":"rescue","how":"empty"})).unwrap();
         assert_eq!((count(&a, "messages"), kept(&dir)), (0, 2));
+        let record = ask(&a, json!({"op":"work","request":{"do":"audit","kind":""}})).unwrap();
+        assert_eq!((record["state"]["ok"].clone(), record["entries"][0]["subject"].clone()), (json!(true), json!("Rescued damaged data")), "{record:#}");
+        assert!(record["entries"][0]["detail"].as_str().unwrap().contains("record before: entry "));
         assert!(!dir.join("rescue.partial").exists() && !dir.join("restore.partial").exists());
         drop(a);
         std::fs::remove_dir_all(dir).unwrap();

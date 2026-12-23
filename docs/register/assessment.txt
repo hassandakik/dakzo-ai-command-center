@@ -74,19 +74,19 @@ R05-03|P|INDEX TOOLS|Search and structure for isolated changes; no business-rule
 R05-04|P|INDEX|Applies to isolated changes; chat reads files directly.
 R05-05|P|MAP HANDOVER|Passed on by hand; resuming an interrupted task does not use it by itself.
 R05-06|P|MEM KNOW|Conflicts are found by wording only.
-R05-07|P|SEARCH|Summaries are written on request by a local model, not automatically; tried only with scripted answers. Earlier chats are found by words and, with an embedding model installed, by meaning; the quality of real embedding models was not measured.
+R05-07|P|SEARCH AUTOSUM|A local model summarises chats on request or, if turned on, by itself; tried only with scripted answers. Earlier chats are found by words and, with an embedding model installed, by meaning; the quality of real embedding models was not measured.
 R05-08|P|MEM|Lessons are saved as approved notes.
 R05-09|P|MEM|Solutions are saved as approved notes without test links.
 R05-10|P|ROUTE2|Automatic choice uses ratings, results, undone edits and measured speed. Risk is not weighed, and there is only local AI, so no allowance applies.
 R05-11|P|TOOLS SECRET|Limits what is sent to the model; no measured quality.
-R05-12|P|MEM KNOW|No confidence value. Only linked files are checked; conflicts are found by wording only.
+R05-12|P|MEM KNOW TRUST|Each memory shows how reliable it is and why. Only linked files are checked, and conflicts are found by wording only.
 R05-13|I|MEM|
 R05-14|I|MEM|
 R05-15|P|IMPORT DOC|Tested with constructed ChatGPT and Claude exports, not with a real one. Files inside exports are not imported.
 R05-16|P|SEARCH TOOLS INDEX|Text, symbol and meaning search. Meaning search needs an embedding model in Ollama, covers up to 3000 parts per project and was tested only with a stand-in model.
 R05-17|P|SECRET SAVE|Data is not encrypted beyond the Windows account.
 R05-18|P|SAVE|Restore and password-protected copies are tested. The owner moves a copy elsewhere by hand.
-R05-19|P|MEM UI|Retention covers chats, not memories or files. Protected-copy restore can leave out what was deleted since.
+R05-19|P|MEM UI TRUST|Retention covers chats, not files. Repeated memories are found by wording and joined by the owner. Protected-copy restore can leave out what was deleted since.
 R05-20|P|DOCS|Kept for DAKZO itself; not generated for other projects.
 R05-21|P|KNOW|Conflicts are found by wording, so differently phrased ones are missed. The owner decides each one.
 R05-22|P|TUNING ROUTING|Learns the mode for single first words and compares two ways of searching. Search is judged on files as they are now, not as they were. Workflows are not evaluated.
@@ -127,7 +127,7 @@ R07-05|I|DEV PATHS|
 R07-06|P|SECRET COST|No provider sign-in exists yet.
 R07-07|P|SECRET CLASS|Four data levels, and restricted content is refused by services and chats. Detection knows patterns, not meaning; Git differences and handovers are redacted but not checked for levels.
 R07-08|P|SECRET COST|Nothing goes to a cloud; approved sharing needs a provider.
-R07-09|P|WEB TOOLS EDIT|Rules hold whatever a page says; no adversarial test set.
+R07-09|P|WEB TOOLS EDIT BROKER|Outside text is marked as data and ends standing permissions in its chat, copies of it and later roadmap steps. The attack set was written by the developers. Text found again through chat search or a summary is only checked for known phrases.
 R07-10|I|WEB COST|
 R07-11|P|BROWSER|Every test uses an empty throw-away profile and reaches only this computer. Signed-in sessions on other sites are not offered.
 R07-12|P|MAIL|The outbox is simulated; no email account is connected.
@@ -139,15 +139,15 @@ R07-17|X|-|Held by the original F08 gate.
 R07-18|I|LOCK|
 R07-19|P|SECRET|Copies can be encrypted with a password. The live database and the backups beside it are not encrypted.
 R07-20|P|SAVE|Changed copies are refused, also protected ones. Daily backups on this computer are not encrypted.
-R07-21|P|CTL CHAT|Chat activity is not tamper-evident; the safety journal is.
-R07-22|P|STOP CTL|No detection of suspicious behaviour.
+R07-21|P|CTL LEDGER|Decisions, permissions and refusals are chained and checked daily. Whoever can rewrite both the database and the file beside it could hide a change.
+R07-22|P|CTL WATCH|A task that tries several forbidden things is ended, its chat held and permissions withdrawn. It sees what a task tries, with fixed limits.
 R07-23|P|STOP CTL|Works in the app; an independent guard outside it is an open G02 item.
 R07-24|P|DEV|DAKZO installs nothing itself.
 R07-25|R|-|Needs an independent reviewer.
 R07-26|P|CTL|Policies are part of the program; owner-signed versions are open.
 R07-27|P|CTL|Single owner only.
 R07-28|P|WEB|Web pages are opt-in; mail, calendar and others do not exist.
-R07-29|P|AUDIT|No scheduled scan.
+R07-29|P|AUDIT TRIAGE|Scheduled checks are compared with the full public record, and critical repairs need other local reviewers. Repairs are prepared for npm only; tests use simulated answers.
 R07-30|I|COST|
 R08-01|P|PWR|Reacts to battery and memory, not to temperature or activity.
 R08-02|P|DEV|Only for isolated changes.
@@ -173,7 +173,7 @@ R08-21|X|-|Held by the original F08 gate.
 R08-22|X|-|Needs the owner's hardware.
 R08-23|P|SAVE|Automatic backups stay below a chosen limit. No limit for models or project folders; free space is shown on Windows only and was not tried there.
 R08-24|P|SAVE|Password-protected copies are made on request and moved by the owner; not tried on Windows.
-R08-25|P|PWR UI|Battery, memory and AI connection only.
+R08-25|P|PWR UI DISK|Battery, memory, processor, disk space, temperature where reported, and the AI connection. Single processes are not watched. Not tried on Windows.
 R08-26|X|-|Verified updates need a signing key that only the owner can create, and a published release.
 R08-27|P|CTL|No remote workers.
 R08-28|P|SAVE|Backup moves everything except project folders; moving to another computer was not tried.

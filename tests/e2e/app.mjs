@@ -178,7 +178,8 @@ try{
   await click('Memory','.dz-side');await add('VAT is 19 percent');await add('VAT is 21 percent','package.json');await text('These may contradict each other','.dz-page');await pause(250);await shot('20-memory-conflict');
   await js(`[...document.querySelectorAll('.dz-conflict .dz-list-row')].find(r=>r.innerText.includes('21 percent')).querySelector('button').click()`);await text('Replaced (1)','.dz-page');
   const before=readFileSync(join(project,'package.json'));writeFileSync(join(project,'package.json'),'{"name":"shop","version":"2.0.0"}\n');
-  await click('History','.dz-side');await click('Memory','.dz-side');await text('May be outdated. Changed since saving: package.json','.dz-page');await pause(250);await shot('21-memory-stale');await click('Still right','.dz-page');
+  await click('History','.dz-side');await click('Memory','.dz-side');await text('May be outdated. Changed since saving: package.json','.dz-page');await pause(250);await shot('21-memory-stale');await click('Still right','.dz-page');await text('Reliable: its files are unchanged','.dz-page');
+  await add('In Python always use tabs');await add('Use tabs in Python');await text('These say the same','.dz-page');await shot('29-memory-twins');await click('Keep this one','.dz-page');await until('joined',`return !document.querySelector('.dz-page').innerText.includes('These say the same')`);
   await until('flag cleared',`return !document.querySelector('.dz-page').innerText.includes('May be outdated')`);writeFileSync(join(project,'package.json'),before);
  });
  await step('a project check finds a seeded problem and hands it to a chat',async()=>{
@@ -214,7 +215,7 @@ try{
  await step('a saved prompt is inserted and a backup restores a deleted chat',async()=>{
   await click('New chat','.dz-side');await click('Saved prompts','.dz-composer');await click('New prompt','dialog');await fill('dialog input','Greeting');await fill('dialog textarea','Prompt text here');await click('Save','dialog');await click('Insert','dialog');
   await until('inserted',`return document.querySelector('.dz-composer textarea').value==='Prompt text here'`);await fill('.dz-composer textarea','');
-  await click('Settings','.dz-side');await click('Back up now','.dz-page');await text('Made by you','.dz-page');await js(`[...document.querySelectorAll('.dz-settings h2')].find(h=>h.innerText==='Startup and background work').scrollIntoView()`);await shot('18-system');
+  await click('Settings','.dz-side');await click('Back up now','.dz-page');await text('Made by you','.dz-page');await text('free on this disk','.dz-page');await js(`[...document.querySelectorAll('.dz-settings h2')].find(h=>h.innerText==='Startup and background work').scrollIntoView()`);await shot('18-system');
   await until('copy menu',`const r=[...document.querySelectorAll('.dz-list-row')].find(r=>r.innerText.includes('Made by you'));const b=r?.querySelector('[aria-haspopup]');b?.click();return !!b`);await click('Copy to Downloads','.dz-page [role=menu]');
   await fill('dialog .dz-password','correct horse');await shot('24-protect');await fill('dialog .dz-again','correct horse');await click('Copy','dialog footer');await text('Protected by a password','.dz-page');
   await click('Memory','.dz-side');await until('memory menu',`const r=[...document.querySelectorAll('.dz-list-row')].find(r=>r.innerText.includes('I prefer short answers'));const b=r?.querySelector('[aria-haspopup]');b?.click();return !!b`);await click('Forget','.dz-page [role=menu]');await click('Forget','dialog footer');

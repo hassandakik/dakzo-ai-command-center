@@ -319,6 +319,7 @@ Took an edit back|التراجع عن تعديل|Modification annulée
 Deleted a chat|حذف محادثة|Discussion supprimée
 Deleted a backup|حذف نسخة احتياطية|Sauvegarde supprimée
 Exported a backup|تصدير نسخة احتياطية|Sauvegarde exportée
+Rescued damaged data|أُنقذت بيانات تالفة|Données endommagées sauvées
 Restored a backup|استعادة نسخة احتياطية|Sauvegarde restaurée
 The record before a restored backup was kept|حُفظ السجل السابق للاستعادة|Le registre précédant la restauration a été conservé
 Set the app lock|تعيين قفل التطبيق|Verrou de l’application défini

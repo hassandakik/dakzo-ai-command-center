@@ -50,6 +50,20 @@ fn contradict(a: &Claim, b: &Claim) -> bool {
     !a.negative && matches!((&a.stated, &b.stated), (Some((s, v)), Some((t, w))) if s == t && v != w)
 }
 
+/// The same thing said twice, in other order or with other small words.
+fn same(a: &Claim, b: &Claim) -> bool { !a.words.is_empty() && a.negative == b.negative && a.words == b.words && a.numbers == b.numbers }
+/// How far a memory can be relied on, from what is known about it. No model
+/// guesses a number here; each level has a reason the owner can check.
+fn trust(m: &Value, now: i64) -> (&'static str, &'static str) {
+    const HALF_YEAR: i64 = 182 * 86_400_000;
+    if m["status"] != "approved" { return ("low", "suggested") }
+    if m["conflicts"].as_array().is_some_and(|c| !c.is_empty()) { return ("low", "contradicted") }
+    if m["stale"].as_array().is_some_and(|s| !s.is_empty()) { return ("low", "changed") }
+    if m["files"].as_array().is_some_and(|f| !f.is_empty()) { return ("high", "files") }
+    // Wishes and rules hold until the owner says otherwise; facts age.
+    if ["fact", "solution"].contains(&m["kind"].as_str().unwrap_or("")) && now - m["updated_ms"].as_i64().unwrap_or(now) > HALF_YEAR { return ("medium", "old") }
+    if m["source"] == "Added by you" { ("high", "owner") } else { ("medium", "approved") }
+}
 fn meet(a: &Value, b: &Value) -> bool { a["project_id"].is_null() || b["project_id"].is_null() || a["project_id"] == b["project_id"] }
 /// Which of two contradicting memories to suggest: approved, still matching its
 /// files, specific to the project, written by the owner, then the newer one.
@@ -81,20 +95,24 @@ pub(super) fn review(inner: &Inner, only: Option<Option<&str>>) -> R<Vec<Value>>
         m["files"] = linked.iter().map(|f| f["path"].clone()).collect();
         m["stale"] = stale.into();
         m["conflicts"] = json!([]);
+        m["twins"] = json!([]);
     }
     let claims: Vec<Claim> = all.iter().map(|m| claim(m["content"].as_str().unwrap_or(""))).collect();
     for i in 0..all.len() {
         for j in i + 1..all.len() {
-            if !meet(&all[i], &all[j]) || !contradict(&claims[i], &claims[j]) { continue }
+            if !meet(&all[i], &all[j]) { continue }
+            let list = if contradict(&claims[i], &claims[j]) { "conflicts" } else if same(&claims[i], &claims[j]) { "twins" } else { continue };
             let id = |n: usize| all[n]["id"].as_str().unwrap_or("").to_owned();
             if settled.contains(&pair(&id(i), &id(j))) { continue }
             let first = weight(&all[i]) >= weight(&all[j]);
             for (m, other, preferred) in [(i, j, first), (j, i, !first)] {
                 let entry = json!({"id":all[other]["id"],"status":all[other]["status"],"preferred":preferred});
-                if let Some(list) = all[m]["conflicts"].as_array_mut() { list.push(entry) }
+                if let Some(list) = all[m][list].as_array_mut() { list.push(entry) }
             }
         }
     }
+    let now = store::now_ms();
+    for m in &mut all { let (level, why) = trust(m, now); m["trust"] = json!({"level":level,"why":why}) }
     Ok(all)
 }
 fn pair(a: &str, b: &str) -> (String, String) { if a < b { (a.into(), b.into()) } else { (b.into(), a.into()) } }
@@ -113,6 +131,19 @@ pub(super) fn resolve(db: &Connection, keep: &str, other: &str, both: bool) -> R
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn repeated_memories_are_seen_and_trust_has_a_reason() {
+        let twin = |a: &str, b: &str| same(&claim(a), &claim(b));
+        assert!(twin("The default branch is main", "Default branch is main.") && twin("Always use tabs in Python", "In Python use tabs"));
+        assert!(!twin("VAT is 21 percent", "VAT is 19 percent") && !twin("Use tabs", "Never use tabs") && !twin("Use tabs", "Use tabs in Python") && !twin("the", "a"));
+        let m = |kind: &str, status: &str, source: &str, files: Value, stale: Value, age: i64| trust(&json!({"kind":kind,"status":status,"source":source,"files":files,"stale":stale,"conflicts":[],"updated_ms":1_000_000_000_000i64 - age * 86_400_000}), 1_000_000_000_000);
+        assert_eq!(m("fact", "approved", "Added by you", json!([]), json!([]), 10), ("high", "owner"));
+        assert_eq!(m("fact", "approved", "Added by you", json!([]), json!([]), 200), ("medium", "old"));
+        assert_eq!(m("preference", "approved", "Added by you", json!([]), json!([]), 900), ("high", "owner"));
+        assert_eq!(m("fact", "approved", "x", json!(["a"]), json!([]), 200), ("high", "files"));
+        assert_eq!(m("fact", "approved", "x", json!(["a"]), json!([{"path":"a"}]), 1), ("low", "changed"));
+        assert_eq!((m("fact", "approved", "Chat", json!([]), json!([]), 1), m("fact", "proposed", "Chat", json!([]), json!([]), 1)), (("medium", "approved"), ("low", "suggested")));
+    }
     #[test]
     fn contradictions_are_found_and_compatible_facts_are_left_alone() {
         let clash = |a: &str, b: &str| contradict(&claim(a), &claim(b)) && contradict(&claim(b), &claim(a));

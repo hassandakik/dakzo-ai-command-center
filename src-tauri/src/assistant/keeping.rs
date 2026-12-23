@@ -8,7 +8,7 @@ use serde_json::{json, Value};
 const DAY: i64 = 86_400_000;
 const DELETED: &str = "deleted";
 /// Settings that belong to one feature and are never shown or reported as settings.
-pub(super) const INTERNAL: &str = "key NOT LIKE 'rules:%' AND key NOT LIKE 'tuning%' AND key NOT LIKE 'goal:%' AND key NOT LIKE 'prompt:%' AND key NOT LIKE 'memory:%' AND key NOT LIKE 'summary:%' AND key NOT LIKE 'meaning:%' AND key<>'deleted'";
+pub(super) const INTERNAL: &str = "key NOT LIKE 'rules:%' AND key NOT LIKE 'tuning%' AND key NOT LIKE 'goal:%' AND key NOT LIKE 'prompt:%' AND key NOT LIKE 'memory:%' AND key NOT LIKE 'summary:%' AND key NOT LIKE 'careful:%' AND key NOT LIKE 'meaning:%' AND key<>'deleted'";
 
 fn put(db: &Connection, key: &str, value: &Value) -> R<()> { store::exec(db, "INSERT INTO settings(key,value) VALUES(?1,?2) ON CONFLICT(key) DO UPDATE SET value=?2", &[&key, &value.to_string()]).map(|_| ()) }
 /// Earlier wordings, newest first.
@@ -35,6 +35,7 @@ pub(super) fn after_restore(now: &Connection, restored: &Connection, again: bool
         for id in notes.iter().filter_map(Value::as_str) {
             store::exec(restored, "DELETE FROM conversations WHERE id=?1", &[&id])?;
             store::exec(restored, "DELETE FROM settings WHERE key=?1", &[&super::recall::key(id)])?;
+            store::exec(restored, "DELETE FROM settings WHERE key=?1", &[&super::broker::key(id)])?;
             forget(restored, id)?;
         }
         store::exec(restored, "DELETE FROM bundle WHERE kind='attachments' AND id NOT IN(SELECT id FROM attachments)", &[])?;
@@ -70,6 +71,7 @@ impl Assistant {
         let t = db.unchecked_transaction().map_err(store::db_err)?;
         store::one(&t, "DELETE FROM conversations WHERE id=?1", &[&id])?;
         store::exec(&t, "DELETE FROM settings WHERE key=?1", &[&super::recall::key(id)])?;
+        store::exec(&t, "DELETE FROM settings WHERE key=?1", &[&super::broker::key(id)])?;
         deleted(&t, id)?;
         t.commit().map_err(store::db_err)?;
         self.inner.forget_meaning("chat", Some(id));
@@ -119,4 +121,39 @@ fn free_space(dir: &std::path::Path) -> Option<u64> {
     (unsafe { GetDiskFreeSpaceExW(wide.as_ptr(), &mut free, std::ptr::null_mut(), std::ptr::null_mut()) } != 0).then_some(free)
 }
 #[cfg(not(windows))]
-fn free_space(_: &std::path::Path) -> Option<u64> { None }
+fn free_space(dir: &std::path::Path) -> Option<u64> {
+    let o = std::process::Command::new("df").arg("-Pk").arg(dir).output().ok().filter(|o| o.status.success())?;
+    String::from_utf8(o.stdout).ok()?.lines().nth(1)?.split_whitespace().nth(3)?.parse::<u64>().ok().map(|k| k * 1024)
+}
+/// Free space on the disk with DAKZO's data. A full disk cannot save chats,
+/// so background work waits early and starts again with some room to spare.
+#[derive(Default)]
+pub(crate) struct Disk { pub free: Option<u64>, pub short: bool }
+impl Disk {
+    /// Whether it just became short.
+    fn add(&mut self, free: Option<u64>) -> bool {
+        let was = self.short;
+        self.free = free;
+        self.short = free.is_some_and(|f| f < if was { 2 << 30 } else { 1 << 30 });
+        self.short && !was
+    }
+}
+impl Assistant {
+    pub(super) fn watch_disk(&self) {
+        let free = free_space(&self.inner.dir);
+        let new = self.inner.disk.lock().unwrap_or_else(|e| e.into_inner()).add(free);
+        if new { if let Ok(db) = self.inner.db() { let _ = store::notify(&db, "warning", "Little disk space is left", "Schedules and roadmaps wait until more is free.", None); } }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn a_short_disk_is_told_once_and_needs_room_to_recover() {
+        let mut d = Disk::default();
+        let gb = |n: u64| Some(n << 30);
+        assert_eq!([gb(5), Some(900 << 20), Some(1500 << 20), gb(3), None].map(|f| (d.add(f), d.short)), [(false, false), (true, true), (false, true), (false, false), (false, false)]);
+        assert!(free_space(&std::env::temp_dir()).is_some_and(|f| f > 0));
+    }
+}
