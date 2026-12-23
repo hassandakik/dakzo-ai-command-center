@@ -33,7 +33,7 @@ pub(super) fn propose(inner: &Inner, project: &str, kind: &str, title: &str, why
     let (db, now, id) = (inner.db()?, store::now_ms(), store::id());
     // Only the newest version of the same idea can be approved.
     store::exec(&db, "UPDATE records SET state='replaced',updated_ms=?4 WHERE project_id=?1 AND kind='proposal' AND name=?2 AND state='open' AND json_extract(data,'$.kind')=?3", &[&project, &title, &kind, &now])?;
-    store::exec(&db, "INSERT INTO records VALUES(?1,?2,NULL,'proposal',?3,'open',?4,?5,?5)", &[&id, &project, &title, &json!({"kind":kind,"why":why,"changes":all}).to_string(), &now])?;
+    store::exec(&db, "INSERT INTO records VALUES(?1,?2,NULL,'proposal',?3,'open',?4,?5,?5)", &[&id, &project, &title, &json!({"kind":kind,"why":why,"level":super::gate::risk(&all),"changes":all}).to_string(), &now])?;
     drop(db);
     (inner.emit)(json!({"type":"changed","conversation_id":null}));
     Ok(id)
@@ -101,7 +101,7 @@ impl Assistant {
         if approve {
             let (was, _, mut data, _) = load(&self.inner, id)?;
             let (level, review) = (data["level"].as_str().unwrap_or("").to_owned(), data["review"].clone());
-            if was == "open" && !super::gate::passed(&level, &review) {
+            if was == "open" && !super::gate::open(&*self.inner.db()?, id, &level, &review)? {
                 if !without_review { return Err("PROPOSAL_NEEDS_REVIEW") }
                 // The owner's decision to go on without it stays on record.
                 data["without_review"] = store::now_ms().into();

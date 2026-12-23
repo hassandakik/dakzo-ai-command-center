@@ -25,6 +25,7 @@ mod ledger;
 mod watchdog;
 mod standing;
 mod packages;
+mod fixer;
 mod standards;
 mod work;
 mod digest;
@@ -235,7 +236,7 @@ pub(crate) enum Request {
     Instruct { run_id: String, text: String, redirect: bool },
     Control { run_id: String, action: Action },
     CancelAll {},
-    Decide { approval_id: String, approve: bool, note: String, allow_edits: bool },
+    Decide { approval_id: String, approve: bool, note: String, allow_edits: bool, #[serde(default)] without_review: bool },
     UndoEdit { edit_id: String },
     Feedback { run_id: String, value: i64 },
     Upload { name: String, data: String },
@@ -618,11 +619,12 @@ impl Assistant {
                 Ok(Value::Null)
             }
             Q::CancelAll {} => Ok(json!({"requested":self.cancel_all()})),
-            Q::Decide { approval_id, approve, note, allow_edits } => {
+            Q::Decide { approval_id, approve, note, allow_edits, without_review } => {
                 if approve { (inner.fence)()? }
                 if note.len() > 2000 { return Err("MESSAGE_TOO_LARGE") }
                 let db = inner.db()?;
                 let (run, kind): (String, String) = db.query_row("SELECT run_id,kind FROM approvals WHERE id=?1", [&approval_id], |r| Ok((r.get(0)?, r.get(1)?))).optional().map_err(store::db_err)?.ok_or("NOT_FOUND")?;
+                if approve && kind == "commit" { gate::commit(&db, &approval_id, without_review)? }
                 let control = self.control(&run)?;
                 if approve && allow_edits && kind == "edit" { control.allow_edits.store(true, Ordering::Release) }
                 store::one(&db, "UPDATE approvals SET status=?2,note=?3,decided_ms=?4 WHERE id=?1 AND status='pending'", &[&approval_id, &if approve { "approved" } else { "rejected" }, &note.trim(), &store::now_ms()]).map_err(|_| "APPROVAL_NOT_PENDING")?;

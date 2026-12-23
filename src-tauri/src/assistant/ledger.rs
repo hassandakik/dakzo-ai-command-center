@@ -84,7 +84,7 @@ fn describe(db: &Connection, request: &Request) -> Option<Entry> {
     let project = |id: &str| named("projects", id);
     let limits = |uses: &i64, days: &i64| format!("{uses} times, {days} days");
     Some(match request {
-        Q::Decide { approval_id, approve, allow_edits, .. } => ("approval", if *approve { "Approved in a chat" } else { "Rejected in a chat" }, format!("{}{}", named("approvals", approval_id), if *approve && *allow_edits { " + all edits of this task" } else { "" })),
+        Q::Decide { approval_id, approve, allow_edits, without_review, .. } => ("approval", if *approve { "Approved in a chat" } else { "Rejected in a chat" }, format!("{}{}{}", named("approvals", approval_id), if *approve && *allow_edits { " + all edits of this task" } else { "" }, if *approve && *without_review { " (without the required review)" } else { "" })),
         Q::Work { request } => match request {
             work::Request::DecideProposal { id, approve, without_review } => ("approval", if *approve { "Approved a prepared change" } else { "Rejected a prepared change" }, format!("{}{}", named("records", id), if *without_review == Some(true) { " (without the required review)" } else { "" })),
             work::Request::UndoProposal { id } => ("sensitive", "Undid a prepared change", named("records", id)),
@@ -92,6 +92,8 @@ fn describe(db: &Connection, request: &Request) -> Option<Entry> {
             work::Request::GrantStanding { project_id, what, paths, uses, days, .. } => ("permission", "Gave a standing work permission", format!("{}: {what} {} ({})", project(project_id), paths.join(", "), limits(uses, days))),
             work::Request::RevokeStanding { id } => ("permission", "Withdrew a standing permission", named("records", id)),
             work::Request::DecideSoftware { id, state } => ("approval", "Answered a software request", format!("{}: {state}", named("records", id))),
+            work::Request::SettleReview { test, answer, .. } => ("approval", "Settled a disagreement", if test.is_empty() { answer.clone() } else { format!("test {test}") }),
+            work::Request::SaveMending { project_id, on } => ("permission", if *on { "Switched automatic fixing on" } else { "Switched automatic fixing off" }, project(project_id)),
             work::Request::ReleaseIncident { id } => ("security", "Released a contained chat", named("records", id)),
             _ => return None,
         },

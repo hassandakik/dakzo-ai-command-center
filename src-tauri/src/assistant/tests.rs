@@ -1430,6 +1430,72 @@ fn a_chat_can_only_ask_for_system_software() {
     assert_eq!((s[0]["name"].clone(), s[0]["state"].clone()), (json!("Docker Desktop"), json!("open")));
 }
 #[test]
+fn a_critical_commit_waits_for_reviews_and_a_test_settles_a_disagreement() {
+    let lab = Lab::new(true, 0, move |_, q| {
+        if q["format"].is_object() { return vec![say(if q["model"] == "small:1b" { r#"{"verdict":"problems","problems":[{"file":"src/auth.js","problem":"Guests get in"}]}"# } else { r#"{"verdict":"ok","problems":[]}"# })] }
+        match q["messages"].as_array().unwrap().iter().filter(|m| m["role"] == "tool").count() { 0 => vec![call("create_file", json!({"path":"src/auth.js","content":"export const open = name => name === 'owner';\n"}))], 1 => vec![call("commit_changes", json!({"message":"Add auth"}))], _ => vec![say("Done.")] }
+    });
+    let (p, root) = (lab.project(), lab.dir.join("project"));
+    std::fs::create_dir_all(root.join("test")).unwrap();
+    std::fs::write(root.join("test/auth.test.js"), "test('guests stay out', () => {});\n").unwrap();
+    git(&root, &["init", "-q", "-b", "dev"]);
+    git(&root, &["add", "-A"]);
+    git(&root, &["commit", "-qm", "s"]);
+    git(&root, &["config", "user.name", "t"]);
+    git(&root, &["config", "user.email", "t@example.invalid"]);
+    let report = |name: &str, bad: bool| std::fs::write(root.join("report.xml"), format!("<testsuite><testcase classname=\"auth\" name=\"{name}\">{}</testcase></testsuite>", if bad { "<failure/>" } else { "" })).unwrap();
+    report("guests stay out", false);
+    std::thread::sleep(Duration::from_millis(30));
+    let sent = lab.send(None, Some(&p), "execute", "Protect the page").unwrap();
+    assert_eq!(lab.approve(&sent, true)["kind"], "edit");
+    let v = lab.until(&sent, |r| r["approvals"].as_array().unwrap().iter().any(|a| a["kind"] == "commit" && a["status"] == "pending"));
+    let id = run(&v)["approvals"].as_array().unwrap().iter().find(|a| a["kind"] == "commit").unwrap()["id"].as_str().unwrap().to_owned();
+    let approve = |without: bool| lab.call(json!({"op":"decide","approval_id":id,"approve":true,"note":"","allow_edits":false,"without_review":without}));
+    assert_eq!(approve(false), Err("COMMIT_NEEDS_REVIEW"));
+    let settle = |test: &str, answer: &str| lab.call(json!({"op":"work","request":{"do":"settle_review","id":id,"test":test,"report":"report.xml","answer":answer}}));
+    assert_eq!(settle("guests stay out", ""), Err("PROPOSAL_REPORT_OLD"), "written before the change");
+    report("invented", false);
+    assert_eq!(settle("invented", ""), Err("REVIEW_TEST_UNKNOWN"), "nobody could repeat it");
+    assert_eq!(settle("guests stay out", ""), Err("REVIEW_TEST_MISSING"));
+    report("guests stay out", true);
+    assert_eq!(settle("guests stay out", "").unwrap()["result"], "failed");
+    assert_eq!(approve(false), Err("COMMIT_NEEDS_REVIEW"), "the test proves the problem");
+    report("guests stay out", false);
+    assert_eq!(settle("guests stay out", "").unwrap()["result"], "passed");
+    // Two independent reviews are needed for critical work; this computer has one other model.
+    assert_eq!(approve(false), Err("COMMIT_NEEDS_REVIEW"), "a settled doubt does not replace a missing review");
+    assert_eq!(settle("", "no"), Err("REVIEW_ANSWER_MISSING"));
+    approve(true).unwrap();
+    lab.done(&sent);
+    assert_eq!(git(&root, &["log", "-1", "--format=%s"]), "Add auth");
+    let audit = lab.call(json!({"op":"work","request":{"do":"audit","kind":"approval"}})).unwrap().to_string();
+    assert!(audit.contains("without the required review") && audit.contains("Settled a disagreement"));
+}
+#[test]
+fn a_significant_change_is_open_after_one_good_review_or_a_settled_doubt() {
+    for good in [true, false] {
+        let lab = Lab::new(true, 0, move |_, q| {
+            if q["format"].is_object() { return vec![say(if good { r#"{"verdict":"ok","problems":[]}"# } else { r#"{"verdict":"problems","problems":[{"file":"a.js","problem":"Too long"}]}"# })] }
+            match q["messages"].as_array().unwrap().iter().filter(|m| m["role"] == "tool").count() { 0 => vec![call("create_file", json!({"path":"src/list.js","content":"x\n".repeat(30)}))], 1 => vec![call("commit_changes", json!({"message":"Add list"}))], _ => vec![say("Done.")] }
+        });
+        let (p, root) = (lab.project(), lab.dir.join("project"));
+        std::fs::write(root.join("x.txt"), "x").unwrap();
+        for a in [&["init", "-q", "-b", "dev"][..], &["add", "-A"], &["commit", "-qm", "s"], &["config", "user.name", "t"], &["config", "user.email", "t@example.invalid"]] { git(&root, a); }
+        let sent = lab.send(None, Some(&p), "execute", "Add a list").unwrap();
+        lab.approve(&sent, true);
+        let v = lab.until(&sent, |r| r["approvals"].as_array().unwrap().iter().any(|a| a["kind"] == "commit" && a["status"] == "pending"));
+        let id = run(&v)["approvals"].as_array().unwrap().iter().find(|a| a["kind"] == "commit").unwrap()["id"].clone();
+        let approve = || lab.call(json!({"op":"decide","approval_id":id,"approve":true,"note":"","allow_edits":false}));
+        if !good {
+            assert_eq!(approve(), Err("COMMIT_NEEDS_REVIEW"));
+            lab.call(json!({"op":"work","request":{"do":"settle_review","id":id,"test":"","report":"","answer":"The length is wanted for the shop"}})).unwrap();
+        }
+        approve().unwrap();
+        lab.done(&sent);
+        assert_eq!(git(&root, &["log", "-1", "--format=%s"]), "Add list");
+    }
+}
+#[test]
 fn a_change_that_breaks_a_standard_is_refused_until_it_is_corrected() {
     let lab = Lab::new(true, 0, |turn, _| match turn {
         0 => vec![call("create_file", json!({"path":"src/ui/list.js","content":"import db from '../data/db.js';\n"}))],

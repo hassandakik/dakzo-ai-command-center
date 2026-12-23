@@ -105,6 +105,13 @@ pub(super) fn tested(root: &Path, path: &str, since: i64) -> R<(usize, Vec<Strin
     if written < since { return Err("PROPOSAL_REPORT_OLD") }
     Ok((cases.iter().filter(|c| c.outcome == "passed").count(), cases.into_iter().filter(|c| c.outcome == "failed").map(|c| c.name).collect()))
 }
+/// Whether one named test passed in a report written after `since`.
+pub(super) fn outcome(root: &Path, path: &str, since: i64, test: &str) -> R<Option<bool>> {
+    tested(root, path, since)?;
+    let all: Vec<_> = junit(&files::read_text(root, path)?)?.into_iter().filter(|c| c.name == test || c.name.ends_with(&format!(" {test}"))).map(|c| c.outcome).collect();
+    if all.is_empty() || all.iter().any(|o| *o != "passed" && *o != "failed") { return Ok(None) }
+    Ok(Some(all.iter().all(|o| *o == "passed")))
+}
 /// True if no tracked file was changed after the report was written.
 fn fresh(root: &Path, path: &str) -> R<bool> {
     let time = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).unwrap_or(SystemTime::UNIX_EPOCH);

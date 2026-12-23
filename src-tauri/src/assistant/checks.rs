@@ -241,6 +241,7 @@ impl Assistant {
             s.findings.extend(super::audit::scan(&root, &rules, &adapters, &stop)?);
             // A document DAKZO cannot read is no reason to stop the whole check.
             if let Ok(Some(what)) = super::docs::outdated(&root, &adapters, &stop) { s.findings.push(finding("docs_outdated", "medium", "docs/API.md", None, &what, None)) }
+            for b in super::fixer::broken(&root, &stop)? { s.findings.push(finding("docs_link", "medium", &b.path, Some(b.line), &b.to, None)) }
             for v in super::standards::check(&root, &standards, &stop)?.0.into_iter().take(100) { s.findings.push(finding("standard", "medium", &v.path, (v.line > 0).then_some(v.line), &format!("{}: {}", v.rule, v.note), None)) }
             if s.cut { online_error = online_error.or(Some("CHECK_TOO_MANY_FILES")) }
             // Says for every finding whether the files prove it or a person must look.
@@ -267,6 +268,8 @@ impl Assistant {
             }
         }
         drop(db);
+        // Only what the owner switched on for this project; a failure is kept in its result.
+        if background && self.mending(project)?["on"] == true { self.mend(project, fetch)?; }
         (self.inner.emit)(json!({"type":"changed","conversation_id":null}));
         Ok(Value::Null)
     }

@@ -163,6 +163,13 @@ pub(super) fn outdated(root: &Path, adapters: &[stacks::Stack], stop: &dyn Fn() 
     Ok((!c.is_empty()).then(|| c.removed.iter().chain(c.changed.iter().map(|(_, b)| b)).chain(&c.added).take(5).cloned().collect::<Vec<_>>().join(", ")))
 }
 
+/// The reference with its own part brought up to date, if it fell behind.
+pub(super) fn refreshed(root: &Path, adapters: &[stacks::Stack], stop: &dyn Fn() -> bool) -> R<Option<(String, String)>> {
+    if outdated(root, adapters, stop)?.is_none() { return Ok(None) }
+    let text = place(old(root, API)?.as_deref(), "Interface", "api", &reference(&contract(root, adapters, stop)?))?;
+    Ok(Some((API.into(), text)))
+}
+
 impl Assistant {
     pub(super) fn docs(&self, project: &str) -> R<Value> {
         let root = self.project_root(project)?;
