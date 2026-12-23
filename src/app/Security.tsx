@@ -2,6 +2,7 @@ import React,{useState} from 'react';
 import {Changes} from './Changes';
 import {date,explain,label,t,title} from './i18n';
 import {work} from './ProjectTools';
+import {Permissions} from './Permissions';
 import {StandingList} from './Standing';
 import {Button,Failed,Icon,Page,useAct,useApp,useLoad} from './ui';
 
@@ -26,11 +27,11 @@ function Incidents(){
 }
 function Record(){
  const {version}=useApp(),[kind,setKind]=useState(''),state=useLoad(()=>work<Audit>({do:'audit',kind}),[version,kind]),s=state.data;
- return <section><h2>{t('Security record')}</h2><p className="dz-muted">{t('Your decisions, permissions, refused steps and security events, without secrets. Each entry seals the one before it, so changes are noticed. Someone with full access to this computer could still rewrite everything.')}</p>
+ return <section className="dz-record"><h2>{t('Security record')}</h2><p className="dz-muted">{t('Your decisions, permissions, refused steps and security events, without secrets. Each entry seals the one before it, so changes are noticed. Someone with full access to this computer could still rewrite everything.')}</p>
   {state.error&&<Failed text={state.error} retry={state.reload}/>}
   {s&&(s.state.ok?<p className="dz-ok"><Icon name="check"/>{t('All {n} entries fit together.',{n:s.state.entries})}</p>:<div className="dz-warn" role="alert"><Icon name="alert"/><span>{t('The record does not fit together any more:')} {s.state.problems.map(p=>`${label(`audit_problem_${p.why}`)} (${p.seq})`).join(', ')}</span></div>)}
   <div className="dz-row"><label className="dz-field"><span>{t('Show')}</span><select className="dz-input" name="audit-kind" value={kind} onChange={e=>setKind(e.target.value)}>{KINDS.map(k=><option key={k} value={k}>{k?label(`audit_kind_${k}`):t('All')}</option>)}</select></label><Button icon="shield" onClick={state.reload}>{t('Check again')}</Button></div>
   <div className="dz-list">{s?.entries.map(e=><div className="dz-list-row" key={e.seq}><Icon name={e.kind==='violation'||e.kind==='security'?'alert':'check'}/><span><strong>{title(e.subject)}</strong><small dir="auto">{e.detail.split('\n').filter(l=>l&&!l.startsWith('task ')).map(l=>/^[A-Z][A-Z_]+$/.test(l)?explain(l):l).join(' · ')}</small></span><small>{label(`audit_kind_${e.kind}`)} · {date(e.ms)} · <code dir="ltr">{e.mark}</code></small></div>)}</div>
   {s&&!s.entries.length&&<p className="dz-muted">{t('Nothing recorded yet')}</p>}</section>;
 }
-export function Security(){return <Page title={t('Security')} intro={t('What was allowed, refused and stopped.')}><Incidents/><section><h2>{t('Standing permissions')}</h2><StandingList/></section><Changes/><Record/></Page>}
+export function Security(){return <Page title={t('Security')} intro={t('What was allowed, refused and stopped.')}><section><h2>{t('Permissions')}</h2><Permissions/></section><Incidents/><section><h2>{t('Standing permissions')}</h2><StandingList/></section><Changes/><Record/></Page>}

@@ -1,6 +1,8 @@
 // TEST DOUBLE for the local Ollama HTTP API. It is not a model; replies are scripted.
 import http from 'node:http';
 const log=[];
+// A second model exists only while a step asks for it, so other steps keep a single one.
+let second=false;
 const send=(res,parts,ms)=>{res.writeHead(200,{'Content-Type':'application/x-ndjson'});let i=0;const next=()=>{if(res.destroyed)return;if(i<parts.length){res.write(JSON.stringify(parts[i++])+'\n');setTimeout(next,ms)}else{res.end(JSON.stringify({message:{role:'assistant',content:''},done:true,done_reason:'stop',prompt_eval_count:321,eval_count:parts.length})+'\n')}};next()};
 const words=t=>t.match(/\S+\s*|\s+/g).map(w=>({message:{role:'assistant',content:w},done:false}));
 const tool=(name,args)=>[{message:{role:'assistant',content:'',tool_calls:[{function:{name,arguments:args}}]},done:false}];
@@ -8,14 +10,17 @@ const RICH='[TEST DOUBLE] Here is a **short overview**.\n\n### Structure\n\n- `s
 http.createServer((req,res)=>{let b='';req.on('data',d=>b+=d);req.on('end',()=>{
  const json=v=>{const t=JSON.stringify(v);res.writeHead(200,{'Content-Type':'application/json','Content-Length':Buffer.byteLength(t),Connection:'close'});res.end(t)};
  if(req.url==='/log')return json(log);
+ if(req.url==='/second')return json(second=!second);
  if(req.url==='/api/version')return json({version:'0.12.0'});
- if(req.url==='/api/tags')return json({models:[{name:'embed-double:latest',model:'embed-double:latest',size:274302450,modified_at:'2026-01-01T00:00:00Z',digest:'b'.repeat(64),details:{family:'bert',parameter_size:'137M',quantization_level:'F16'}},{name:'test-double:7b',model:'test-double:7b',size:4683087332,modified_at:'2026-01-01T00:00:00Z',digest:'a'.repeat(64),details:{family:'qwen2',parameter_size:'7B',quantization_level:'Q4_K_M'}}]});
+ if(req.url==='/api/tags')return json({models:[{name:'embed-double:latest',model:'embed-double:latest',size:274302450,modified_at:'2026-01-01T00:00:00Z',digest:'b'.repeat(64),details:{family:'bert',parameter_size:'137M',quantization_level:'F16'}},{name:'test-double:7b',model:'test-double:7b',size:4683087332,modified_at:'2026-01-01T00:00:00Z',digest:'a'.repeat(64),details:{family:'qwen2',parameter_size:'7B',quantization_level:'Q4_K_M'}},...(second?[{name:'test-double:1b',model:'test-double:1b',size:1383087332,modified_at:'2026-01-01T00:00:00Z',digest:'c'.repeat(64),details:{family:'qwen2',parameter_size:'1B',quantization_level:'Q4_K_M'}}]:[])]});
  if(req.url==='/api/show'&&/embed-double/.test(b))return json({capabilities:['embedding'],details:{family:'bert'},model_info:{'general.architecture':'bert','bert.context_length':2048}});
  if(req.url==='/api/embed')return json({model:'embed-double:latest',embeddings:[].concat(JSON.parse(b).input).map(x=>[/lisbon|portugal/i.test(x)?1:0,0.05])});
  if(req.url==='/api/show')return json({capabilities:['completion','tools'],details:{family:'qwen2'},model_info:{'general.architecture':'qwen2','qwen2.context_length':32768}});
  if(req.url==='/api/ps')return json({models:[]});
  if(req.url==='/api/chat'){
   const q=JSON.parse(b);log.push(q);const last=q.messages.at(-1),users=q.messages.filter(m=>m.role==='user'),u=users.at(-1).content,after=q.messages.slice(q.messages.lastIndexOf(users.at(-1))+1).filter(m=>m.role==='tool').length;
+  if(/^When was the pier built/.test(u))return send(res,words(q.model==='test-double:1b'?'The pier was built in 1896.':'The pier was built in 1899.'),20);
+  if(q.format?.properties?.joint)return send(res,[{message:{role:'assistant',content:JSON.stringify({agree:['It is an old pier.'],differ:['A says 1899, B says 1896.'],joint:'Before 1900; the year is unsure.'})},done:false}],5);
   if(q.format?.properties?.answer)return send(res,[{message:{role:'assistant',content:JSON.stringify({answer:/أسبوعين/.test(u)?'14':'?'})},done:false}],5);
   if(q.format?.properties?.steps)return send(res,[{message:{role:'assistant',content:JSON.stringify({steps:['Add a function for the gift price'],files:['src/gift.mjs'],tests:['REQ-001 wraps a gift'],architecture:'A pure function next to the cart.',risks:['Rounding']})},done:false}],5);
   if(q.format?.properties?.code)return send(res,[{message:{role:'assistant',content:JSON.stringify({code:"import {test} from 'node:test';\nimport assert from 'node:assert/strict';\nimport {shipping} from './shipping.mjs';\ntest('shipping is free from fifty', () => {\n  assert.equal(shipping(50), 0);\n  assert.equal(shipping(49), 5);\n});"})},done:false}],5);

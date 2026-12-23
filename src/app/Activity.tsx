@@ -65,7 +65,7 @@ export function ApprovalCard({a,compact}:{a:Approval;compact?:boolean}){
   {!compact&&<><dl>{rows.map(([name,key])=><React.Fragment key={key}><dt>{t(name)}</dt><dd dir="auto">{text(a.detail,key)}</dd></React.Fragment>)}</dl>
   {a.kind==='commit'&&!!a.detail?.review&&<Review r={a.detail.review as ReviewResult}/>}
   {a.status==='pending'&&doubted(review)&&<Settle id={a.id} test state={settled}/>}
-  {files.length>0&&<ul className={a.kind==='browser'?'dz-files is-steps':'dz-files'}>{files.map(f=><li key={f} dir={a.kind==='criteria'?'auto':'ltr'}>{f}</li>)}</ul>}
+  {files.length>0&&<ul className={a.kind==='browser'?'dz-files is-steps':'dz-files'}>{files.map(f=><li key={f} dir={a.kind==='criteria'||a.kind==='event'?'auto':'ltr'}>{f}</li>)}</ul>}
   {commits&&<pre dir="ltr">{commits}</pre>}
   {text(a.detail,'diff')&&<details open={a.status==='pending'}><summary>{t('Review the exact change')}</summary><Diff text={text(a.detail,'diff')}/></details>}
   {a.kind==='isolated'&&<details><summary>{t('Checks and environment')}</summary><pre dir="ltr">{JSON.stringify({checks:a.detail?.checks,image:a.detail?.image},null,2)}</pre></details>}</>}

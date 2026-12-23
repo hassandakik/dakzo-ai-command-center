@@ -56,6 +56,12 @@ export async function serviceSteps({step,click,text,until,js,fill,shot,pause,pro
   await card('Shop live','Practice a failure');await card('Shop live','Live release stops answering');await card('Shop live','Check health now');
   await text('Go back to the previous release','.dz-approval.is-pending');await inCard('Shop live','does not answer correctly');await shot('39-rollback');await approve();await inCard('Shop live','Rolled back');await inCard('Shop live','Live · answers correctly');
  });
+ await step('every permission is on one page, and email is off until it is switched on',async()=>{
+  const email=`[...document.querySelectorAll('.dz-perms .dz-perm')].find(r=>r.innerText.includes('The outbox is simulated'))`;
+  await click('Security','.dz-side');await until('email is off',`return ${email}?.querySelector('[role=switch]')?.getAttribute('aria-checked')==='false'&&${email}.innerText.includes('Never used')`);
+  await js(`${email}.querySelector('[role=switch]').click()`);await click('Switch on','.dz-dialog');await until('email is on',`return ${email}?.querySelector('[role=switch]')?.getAttribute('aria-checked')==='true'`);await js(`document.querySelector('.dz-perms').scrollIntoView({block:'center'})`);await shot('81-permissions');
+  await click('Online services','.dz-side');
+ });
  await step('an email is a draft until its exact text is approved or a narrow permission covers it',async()=>{
   const write=async(to,subject,body)=>{await click('New draft','.dz-mail');await fill('.dz-dialog [name=to]',to);await fill('.dz-dialog [name=subject]',subject);await fill('.dz-dialog [name=body]',body);await click('Save draft','.dz-dialog');await text(subject,'.dz-mail')};
   await write('ann@example.com','Shop is ready','The new shop is ready.\nPlease have a look.');assert.equal(await js(`return document.querySelector('.dz-mail').innerText.includes('Simulated outbox')`),false);

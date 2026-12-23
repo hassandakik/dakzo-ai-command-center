@@ -45,6 +45,7 @@ pub(super) fn state(db: &Connection, project: &str) -> R<Value> {
 }
 /// Writes or changes a draft. A changed draft needs a new approval.
 pub(super) fn save(db: &Connection, project: &str, conversation: Option<&str>, id: Option<&str>, to: &[String], subject: &str, body: &str) -> R<String> {
+    super::permissions::used(db, "email")?;
     let (to, subject, now) = (json!(addresses(to)?).to_string(), line(subject)?, store::now_ms());
     if body.trim().is_empty() || body.len() > 50_000 || body.chars().any(|c| (c.is_control() && c != '\n' && c != '\t') || hidden(c)) { return Err("EMAIL_TEXT_REJECTED") }
     if let Some(id) = id {
@@ -63,6 +64,7 @@ pub(super) fn delete(db: &Connection, id: &str) -> R<()> {
 }
 /// A standing permission names every address and how the subject begins.
 pub(super) fn grant(db: &Connection, project: &str, to: &[String], subject: &str, uses: i64, days: i64) -> R<()> {
+    super::permissions::need(db, "email")?;
     let (to, subject) = (addresses(to)?, line(subject)?);
     if subject.chars().count() < 5 || !(1..=20).contains(&uses) || !(1..=30).contains(&days) { return Err("EMAIL_GRANT_REJECTED") }
     let now = store::now_ms();
@@ -87,6 +89,7 @@ impl Assistant {
         (self.inner.fence)()?;
         let (action, grant) = {
             let db = self.inner.db()?;
+            super::permissions::need(&db, "email")?;
             let e = email(&db, id)?;
             if e["status"] != "draft" { return Err("EMAIL_ALREADY_SENT") }
             let to: Vec<&str> = e["recipients"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
@@ -110,6 +113,8 @@ impl Assistant {
     /// key there, so it can never be in it twice.
     pub(super) fn deliver(&self, d: &Value) -> R<Value> {
         let db = self.inner.db()?;
+        // Also an approval given earlier ends with the permission.
+        super::permissions::used(&db, "email")?;
         let id = d["email_id"].as_str().unwrap_or("");
         let e = email(&db, id)?;
         if e["status"] != "draft" { return Err("EMAIL_ALREADY_SENT") }

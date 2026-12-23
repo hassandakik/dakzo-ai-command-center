@@ -584,6 +584,97 @@ Numbers such as REQ-001, from Requirements and acceptance.|أرقام مثل REQ
 Closed ({n})|مغلقة ({n})|Fermés ({n})
 First write a test whose name starts with {id} and that fails because of this problem. Change nothing else yet:|اكتب أولاً اختبارًا يبدأ اسمه بـ {id} ويفشل بسبب هذه المشكلة. لا تغيّر أي شيء آخر بعد:|Écris d’abord un test dont le nom commence par {id} et qui échoue à cause de ce problème. Ne change rien d’autre pour l’instant :
 Now repair the problem of {id} so that its test passes. Do not change the test:|أصلح الآن مشكلة {id} بحيث ينجح اختبارها. لا تغيّر الاختبار:|Répare maintenant le problème de {id} pour que son test réussisse. Ne modifie pas le test :
+No test report was read.|لم يُقرأ أي تقرير اختبار.|Aucun rapport de tests n’a été lu.
+Files changed after the test report was written.|تغيّرت ملفات بعد كتابة تقرير الاختبار.|Des fichiers ont changé après l’écriture du rapport.
+No independent review: {what}|لا مراجعة مستقلة: {what}|Pas de revue indépendante : {what}
+Changes|التغييرات|Modifications
+and {n} more files|و{n} ملفات أخرى|et {n} autres fichiers
+Risk|المخاطر|Risque
+{n} passed, {m} failed|نجح {n} وفشل {m}|{n} réussis, {m} échoués
+Reviews|المراجعات|Revues
+{commit}: local model {by}, no person|{commit}: النموذج المحلي {by}، وليس شخصًا|{commit} : modèle local {by}, aucune personne
+None is recorded.|لا شيء مسجل.|Aucune n’est enregistrée.
+Nothing is recorded as open.|لا شيء مسجل كمفتوح.|Rien n’est enregistré comme ouvert.
+Approve with open points?|الموافقة مع وجود نقاط مفتوحة؟|Approuver avec des points ouverts ?
+Approve anyway|الموافقة رغم ذلك|Approuver quand même
+Writes the pull request from what is recorded: changes, risk, tests, reviews and open points. You approve one exact state. DAKZO has no GitHub sign-in; you submit and merge on GitHub.|يكتب طلب السحب مما هو مسجل: التغييرات والمخاطر والاختبارات والمراجعات والنقاط المفتوحة. توافق على حالة واحدة محددة. لا يملك DAKZO تسجيل دخول إلى GitHub؛ أنت ترسل وتدمج هناك.|Rédige la pull request à partir de ce qui est enregistré : modifications, risque, tests, revues et points ouverts. Vous approuvez un état précis. DAKZO n’a pas de connexion GitHub ; vous envoyez et fusionnez là-bas.
+Goes into the branch|يُدمج في الفرع|Va dans la branche
+Read again|قراءة مجددًا|Relire
+{n} commits, {m} files|{n} commit و{m} ملفات|{n} commits, {m} fichiers
+You approved exactly this state.|وافقت على هذه الحالة تحديدًا.|Vous avez approuvé exactement cet état.
+With open points.|مع نقاط مفتوحة.|Avec des points ouverts.
+Your approval from {time} no longer counts: the change, its tests or its open points are different now.|لم تعد موافقتك من {time} سارية: تغيّر التعديل أو اختباراته أو نقاطه المفتوحة.|Votre accord du {time} ne compte plus : la modification, ses tests ou ses points ouverts ont changé.
+Everyone who can see the repository will read this.|سيقرأ هذا كل من يستطيع رؤية المستودع.|Toute personne ayant accès au dépôt lira ceci.
+Copy the text|نسخ النص|Copier le texte
+Open on GitHub with this text|فتح في GitHub بهذا النص|Ouvrir sur GitHub avec ce texte
+Approve this state|الموافقة على هذه الحالة|Approuver cet état
+Long texts do not fit into the address. Then copy the text and paste it on GitHub.|النصوص الطويلة لا تتسع في العنوان. انسخ النص حينها والصقه في GitHub.|Les longs textes ne tiennent pas dans l’adresse. Copiez alors le texte et collez-le sur GitHub.
+Ask several models…|اسأل عدة نماذج…|Interroger plusieurs modèles…
+Ask several models|اسأل عدة نماذج|Interroger plusieurs modèles
+{model} compares the answers…|{model} يقارن الإجابات…|{model} compare les réponses…
+{model} is answering ({n} of {m})…|{model} يجيب ({n} من {m})…|{model} répond ({n} sur {m})…
+The answers were not compared|لم تُقارن الإجابات|Les réponses n’ont pas été comparées
+Comparison by {model}|مقارنة أجراها {model}|Comparaison par {model}
+They agree|يتفقون على|Ils sont d’accord
+They differ|يختلفون في|Ils diffèrent
+The model named no difference.|لم يذكر النموذج أي اختلاف.|Le modèle n’a nommé aucune différence.
+Numbers that are not in every answer: {list}|أرقام ليست في كل الإجابات: {list}|Nombres absents d’au moins une réponse : {list}
+Long answers were shortened for the comparison.|اختُصرت الإجابات الطويلة للمقارنة.|Les longues réponses ont été raccourcies pour la comparaison.
+Joint answer|الإجابة المشتركة|Réponse commune
+This is the opinion of one model. Agreement is no proof.|هذا رأي نموذج واحد. الاتفاق ليس دليلاً.|C’est l’avis d’un seul modèle. Un accord n’est pas une preuve.
+Several local models answered. Their joint answer, not checked:|أجابت عدة نماذج محلية. إجابتها المشتركة، غير متحقق منها:|Plusieurs modèles locaux ont répondu. Leur réponse commune, non vérifiée :
+Continue with it in the chat|المتابعة بها في المحادثة|Continuer avec elle dans la discussion
+{n} seconds|{n} ثانية|{n} secondes
+Best for you|الأفضل لك|La meilleure pour vous
+This one is best|هذه هي الأفضل|Celle-ci est la meilleure
+Another question|سؤال آخر|Autre question
+Each model answers alone and sees only this question, not the chat or your files. Then the largest one compares. Everything stays on this computer. Each model takes as long as a normal answer.|يجيب كل نموذج وحده ولا يرى سوى هذا السؤال، لا المحادثة ولا ملفاتك. ثم يقارن أكبرها. يبقى كل شيء على هذا الحاسوب. يستغرق كل نموذج وقت إجابة عادية.|Chaque modèle répond seul et ne voit que cette question, ni la discussion ni vos fichiers. Puis le plus grand compare. Tout reste sur cet ordinateur. Chaque modèle prend le temps d’une réponse normale.
+This needs two installed models that can answer. There is {n}.|يتطلب هذا نموذجين مثبتين قادرين على الإجابة. يوجد {n}.|Il faut deux modèles installés capables de répondre. Il y en a {n}.
+Question|السؤال|Question
+Models (2 to 4)|النماذج (2 إلى 4)|Modèles (2 à 4)
+Ask them|اسألها|Les interroger
+Earlier questions|أسئلة سابقة|Questions précédentes
+Stop|إيقاف|Arrêter
+Permissions|الأذونات|Autorisations
+Last used {time}|آخر استخدام {time}|Dernière utilisation : {time}
+Never used|لم يُستخدم قط|Jamais utilisé
+Personal services start switched off. Switched on, sending and changing still ask you each time. Switching off works at once, also for approvals already given.|تبدأ الخدمات الشخصية متوقفة. حتى بعد تشغيلها يسألك الإرسال والتغيير كل مرة. الإيقاف يسري فورًا، حتى على الموافقات السابقة.|Les services personnels sont désactivés au départ. Même activés, envoyer et modifier vous demandent chaque fois. La désactivation agit aussitôt, même pour les accords déjà donnés.
+{n} times|{n} مرة|{n} fois
+Projects that may look something up online|مشاريع يمكنها البحث عبر الإنترنت|Projets autorisés à consulter Internet
+Connected services|الخدمات المتصلة|Services connectés
+simulated|محاكاة|simulé
+Allowed in advance for online services|مسموح مسبقًا للخدمات عبر الإنترنت|Autorisé d’avance pour les services en ligne
+Change this event|تعديل هذا الموعد|Modifier cet événement
+New event|موعد جديد|Nouvel événement
+Whole day|يوم كامل|Toute la journée
+Begins|يبدأ|Début
+Ends|ينتهي|Fin
+Place|المكان|Lieu
+Repeats|يتكرر|Se répète
+Remind me|ذكّرني|Me rappeler
+{n} minutes before|قبل {n} دقيقة|{n} minutes avant
+When it begins|عند بدئه|Quand il commence
+This event has further rules from its file. They stay unless you choose another repeat.|لهذا الموعد قواعد أخرى من ملفه. تبقى ما لم تختر تكرارًا آخر.|Cet événement a d’autres règles venant de son fichier. Elles restent sauf si vous choisissez une autre répétition.
+Note|ملاحظة|Note
+Delete this event?|حذف هذا الموعد؟|Supprimer cet événement ?
+All its repeats are deleted as well.|تُحذف كل تكراراته أيضًا.|Toutes ses répétitions sont aussi supprimées.
+{n} events added, {m} updated.|أُضيف {n} موعدًا وحُدّث {m}.|{n} événements ajoutés, {m} mis à jour.
+The calendar is switched off.|التقويم متوقف.|Le calendrier est désactivé.
+Open the permissions|فتح الأذونات|Ouvrir les autorisations
+Stored only on this computer. No calendar account is connected; other calendars exchange .ics files with it.|محفوظ على هذا الحاسوب فقط. لا حساب تقويم متصل؛ التبادل مع تقاويم أخرى يتم بملفات .ics.|Enregistré seulement sur cet ordinateur. Aucun compte de calendrier n’est connecté ; les autres calendriers échangent des fichiers .ics avec lui.
+Week before|الأسبوع السابق|Semaine précédente
+This week|هذا الأسبوع|Cette semaine
+Week after|الأسبوع التالي|Semaine suivante
+No events in this week.|لا مواعيد في هذا الأسبوع.|Aucun événement cette semaine.
+Read an .ics file|قراءة ملف .ics|Lire un fichier .ics
+Save as an .ics file|حفظ كملف .ics|Enregistrer en fichier .ics
+There is no event to save.|لا يوجد موعد لحفظه.|Aucun événement à enregistrer.
+Add these events?|إضافة هذه المواعيد؟|Ajouter ces événements ?
+{n} events were read.|قُرئ {n} موعدًا.|{n} événements lus.
+{n} entries are cancelled or have no readable time and are left out.|{n} إدخالات ملغاة أو بلا وقت مقروء وتُستبعد.|{n} entrées annulées ou sans heure lisible sont laissées de côté.
+{n} events repeat in a way DAKZO cannot follow. Only their first date is added.|{n} مواعيد تتكرر بطريقة لا يدعمها DAKZO. يُضاف تاريخها الأول فقط.|{n} événements se répètent d’une façon que DAKZO ne suit pas. Seule leur première date est ajoutée.
+Unknown time zones: {list}. Their times are read as times of this computer.|مناطق زمنية غير معروفة: {list}. تُقرأ أوقاتها كأوقات هذا الحاسوب.|Fuseaux inconnus : {list}. Leurs heures sont lues comme celles de cet ordinateur.
+Add them|إضافتها|Les ajouter
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -672,6 +763,13 @@ Switch * off for one test run|تعطيل * لتشغيل اختبار واحد|D�
 Simplify *|تبسيط *|Simplifier *
 Agree on when this task is done|الاتفاق على متى تُعد هذه المهمة منجزة|Convenir de ce qui termine cette tâche
 Nothing is changed before you agree. You can still edit the points in the chat.|لا يتغير شيء قبل موافقتك. يمكنك تعديل النقاط لاحقًا في المحادثة.|Rien ne change avant votre accord. Vous pourrez encore modifier les points dans la discussion.
+Switched a permission on|تم تشغيل إذن|Autorisation activée
+Switched a permission off|تم إيقاف إذن|Autorisation désactivée
+Looking at the calendar|الاطلاع على التقويم|Consultation du calendrier
+Adding an event|إضافة موعد|Ajout d’un événement
+Add an event to the calendar|إضافة موعد إلى التقويم|Ajouter un événement au calendrier
+It stays on this computer. Nobody is invited.|يبقى على هذا الحاسوب. لا يُدعى أحد.|Il reste sur cet ordinateur. Personne n’est invité.
+An event starts soon|يبدأ موعد قريبًا|Un événement commence bientôt
 `);
 export const WORK_LABELS:Record<string,[string,string,string]>={
  std_file_names:['File names','أسماء الملفات','Noms de fichiers'],std_function_names:['Function names','أسماء الدوال','Noms de fonctions'],std_forbidden:['Forbidden text','نص ممنوع','Texte interdit'],std_boundary:['Border between folders','حد بين المجلدات','Frontière entre dossiers'],std_max_lines:['Most lines per file','أقصى عدد أسطر للملف','Lignes maximum par fichier'],std_max_width:['Longest line','أطول سطر','Ligne la plus longue'],std_indent:['Indentation','المسافة البادئة','Indentation'],std_clean_ends:['No spaces at line ends, one final line break','لا مسافات في نهاية الأسطر مع سطر أخير واحد','Pas d’espace en fin de ligne, un saut de ligne final'],
@@ -941,6 +1039,29 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  did_recheck_ok:['Second look: repaired','الفحص الثاني: أُصلحت','Seconde vérification : réparé'],
  did_recheck_failed:['Second look: not repaired','الفحص الثاني: لم تُصلح','Seconde vérification : pas réparé'],
  did_came_back:['The project check found it again','وجدها فحص المشروع مجددًا','Le contrôle du projet l’a retrouvé'],
+ pull_simple:['Small change','تغيير صغير','Petite modification'],
+ pull_significant:['Significant change: one independent review','تغيير مهم: مراجعة مستقلة واحدة','Modification importante : une revue indépendante'],
+ pull_critical:['Critical change: two independent reviews','تغيير حرج: مراجعتان مستقلتان','Modification critique : deux revues indépendantes'],
+ council_running:['Running','قيد العمل','En cours'],
+ council_done:['Compared','تمت المقارنة','Comparé'],
+ council_failed:['Failed','فشل','Échec'],
+ council_stopped:['Stopped','متوقف','Arrêté'],
+ perm_web:['Read public web pages','قراءة صفحات الويب العامة','Lire des pages web publiques'],
+ perm_web_why:['A chat may ask to read one public page. You approve each address.','يمكن للمحادثة أن تطلب قراءة صفحة عامة. توافق على كل عنوان.','Une discussion peut demander à lire une page publique. Vous approuvez chaque adresse.'],
+ perm_email:['Email','البريد الإلكتروني','E-mail'],
+ perm_email_why:['Chats may write drafts, and you can send them. The outbox is simulated; no real account is connected.','يمكن للمحادثات كتابة مسودات ويمكنك إرسالها. صندوق الصادر محاكاة؛ لا حساب حقيقي متصل.','Les discussions peuvent rédiger des brouillons que vous envoyez. La boîte d’envoi est simulée ; aucun vrai compte n’est connecté.'],
+ perm_checks:['Online part of the project check','الجزء المتصل من فحص المشروع','Partie en ligne du contrôle du projet'],
+ perm_updates:['Looking up package updates','البحث عن تحديثات الحزم','Recherche de mises à jour de paquets'],
+ perm_grant_email:['Certain emails','رسائل معينة','Certains e-mails'],
+ perm_grant_rollback:['Taking a broken release back','التراجع عن إصدار معطل','Retour arrière d’une version défaillante'],
+ perm_calendar:['Calendar','التقويم','Calendrier'],
+ perm_calendar_why:['Chats may read your local calendar and suggest events. You approve each one. No account is connected.','يمكن للمحادثات قراءة تقويمك المحلي واقتراح مواعيد. توافق على كل موعد. لا حساب متصل.','Les discussions peuvent lire votre calendrier local et proposer des événements. Vous approuvez chacun. Aucun compte n’est connecté.'],
+ perm_office:['Write Word and Excel files','كتابة ملفات Word وExcel','Écrire des fichiers Word et Excel'],
+ perm_office_why:['Chats may save .docx and .xlsx files under Files. They never overwrite a file of yours.','يمكن للمحادثات حفظ ملفات ‎.docx و‎.xlsx ضمن الملفات. لا تستبدل ملفًا لك أبدًا.','Les discussions peuvent enregistrer des fichiers .docx et .xlsx dans Fichiers. Elles n’écrasent jamais un de vos fichiers.'],
+ repeat_day:['Every day','كل يوم','Chaque jour'],
+ repeat_week:['Every week','كل أسبوع','Chaque semaine'],
+ repeat_month:['Every month','كل شهر','Chaque mois'],
+ repeat_year:['Every year','كل سنة','Chaque année'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],
@@ -1087,4 +1208,23 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  FINDING_TEST_NEVER_FAILED:['The test passes, but it never failed. Run it before the repair, so it shows the problem.','ينجح الاختبار لكنه لم يفشل قط. شغّله قبل الإصلاح ليُظهر المشكلة.','Le test réussit, mais n’a jamais échoué. Lancez-le avant la réparation pour montrer le problème.'],
  FINDING_NOTHING_CHANGED:['The repair chat changed no file, so there is nothing to check.','لم تغيّر محادثة الإصلاح أي ملف، فلا شيء لفحصه.','La discussion de réparation n’a changé aucun fichier ; rien à vérifier.'],
  REVIEW_PART_ONLY:['The change is too long for the checking model to see whole.','التغيير أطول من أن يراه نموذج الفحص كاملاً.','La modification est trop longue pour être vue en entier par le modèle vérificateur.'],
+ PULL_NEEDS_GIT:['This project needs a Git repository with a branch.','يحتاج هذا المشروع إلى مستودع Git بفرع.','Ce projet a besoin d’un dépôt Git avec une branche.'],
+ PULL_NO_BASE:['The branch it should go into was not found.','لم يُعثر على الفرع الهدف.','La branche de destination est introuvable.'],
+ PULL_SAME_BRANCH:['You are on the branch it should go into. Work on a branch of its own first.','أنت على الفرع الهدف نفسه. اعمل أولاً على فرع مستقل.','Vous êtes sur la branche de destination. Travaillez d’abord sur une autre branche.'],
+ PULL_NOTHING_NEW:['This branch has no commits the other one lacks.','لا يحتوي هذا الفرع على commits جديدة.','Cette branche n’apporte aucun commit nouveau.'],
+ PULL_TEXT_REJECTED:['Give a title of one line and a text.','أدخل عنوانًا من سطر واحد ونصًا.','Donnez un titre d’une ligne et un texte.'],
+ PULL_CHANGED:['The change is different from what you approved. Look at it and approve again.','التغيير مختلف عما وافقت عليه. راجعه ووافق مجددًا.','La modification diffère de ce que vous avez approuvé. Relisez et approuvez de nouveau.'],
+ PULL_HAS_ALARM:['The change adds a secret or a merge marker. Remove it first.','يضيف التغيير سرًا أو علامة دمج. أزلها أولاً.','La modification ajoute un secret ou une marque de fusion. Retirez-la d’abord.'],
+ PULL_UNCOMMITTED:['Some changes are not committed yet, so they would be missing.','توجد تغييرات لم تُحفظ في commit بعد، وستكون ناقصة.','Des modifications ne sont pas encore dans un commit ; elles manqueraient.'],
+ PULL_HAS_GAPS:['Tests, reviews or important findings are still open.','ما زالت اختبارات أو مراجعات أو مشكلات مهمة مفتوحة.','Des tests, revues ou constats importants restent ouverts.'],
+ PULL_NOT_PUSHED:['Push the branch first, for example with “Push” in a chat.','ارفع الفرع أولاً، مثلاً بطلب الرفع في محادثة.','Envoyez d’abord la branche, par exemple en le demandant dans une discussion.'],
+ PULL_NOT_GITHUB:['The remote is not on GitHub. Copy the text and use the page of your provider.','المستودع البعيد ليس على GitHub. انسخ النص واستخدم صفحة مزودك.','Le dépôt distant n’est pas sur GitHub. Copiez le texte et utilisez la page de votre fournisseur.'],
+ COUNCIL_REJECTED:['Write a question of at most 8,000 characters.','اكتب سؤالاً لا يتجاوز 8000 حرف.','Écrivez une question de 8 000 caractères au plus.'],
+ COUNCIL_NEEDS_MODELS:['Choose two to four different models.','اختر من نموذجين إلى أربعة نماذج مختلفة.','Choisissez de deux à quatre modèles différents.'],
+ COUNCIL_TOO_FEW_ANSWERS:['Fewer than two models answered, so there is nothing to compare.','أجاب أقل من نموذجين، فلا شيء للمقارنة.','Moins de deux modèles ont répondu ; rien à comparer.'],
+ PERMISSION_OFF:['This is switched off. You can allow it under Security → Permissions.','هذا متوقف. يمكنك السماح به في الأمان ← الأذونات.','Ceci est désactivé. Vous pouvez l’autoriser dans Sécurité → Autorisations.'],
+ EVENT_REJECTED:['Check the title and times of this event.','راجع عنوان هذا الموعد وأوقاته.','Vérifiez le titre et les heures de cet événement.'],
+ EVENT_TIME_UNCLEAR:['The time of the event is not clear. It needs a date and a time.','وقت الموعد غير واضح. يلزم تاريخ ووقت.','L’heure de l’événement n’est pas claire. Il faut une date et une heure.'],
+ CALENDAR_FILE_REJECTED:['This is not a calendar file (.ics).','هذا ليس ملف تقويم (.ics).','Ce n’est pas un fichier de calendrier (.ics).'],
+ OFFICE_REJECTED:['This content cannot become a Word or Excel file.','لا يمكن تحويل هذا المحتوى إلى ملف Word أو Excel.','Ce contenu ne peut pas devenir un fichier Word ou Excel.'],
 };

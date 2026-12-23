@@ -1,0 +1,92 @@
+/** Reads and writes calendar files (.ics, RFC 5545). What cannot be kept is counted, not hidden. */
+export type Repeat={every:'day'|'week'|'month'|'year';interval:number;count:number|null;until_ms:number|null;days:number[]};
+export type CalendarEvent={uid:string|null;title:string;start_ms:number;end_ms:number;all_day:boolean;place:string;note:string;remind:number|null;repeat:Repeat|null;except:number[]};
+export type Read={events:CalendarEvent[];zones:string[];rules:number;skipped:number};
+type Line={name:string;params:Record<string,string>;value:string};
+const DAYS=['MO','TU','WE','TH','FR','SA','SU'];
+/** Names that Windows and Outlook use for time zones. */
+const WINDOWS:Record<string,string>={'UTC':'UTC','GMT Standard Time':'Europe/London','W. Europe Standard Time':'Europe/Berlin','Romance Standard Time':'Europe/Paris','Central Europe Standard Time':'Europe/Budapest','Central European Standard Time':'Europe/Warsaw','E. Europe Standard Time':'Europe/Chisinau','FLE Standard Time':'Europe/Helsinki','GTB Standard Time':'Europe/Bucharest','Turkey Standard Time':'Europe/Istanbul','Eastern Standard Time':'America/New_York','Central Standard Time':'America/Chicago','Mountain Standard Time':'America/Denver','Pacific Standard Time':'America/Los_Angeles','Arab Standard Time':'Asia/Riyadh','Arabian Standard Time':'Asia/Dubai','Middle East Standard Time':'Asia/Beirut','Jordan Standard Time':'Asia/Amman','Syria Standard Time':'Asia/Damascus','Egypt Standard Time':'Africa/Cairo','Morocco Standard Time':'Africa/Casablanca','W. Central Africa Standard Time':'Africa/Algiers','India Standard Time':'Asia/Kolkata'};
+export const here=()=>Intl.DateTimeFormat().resolvedOptions().timeZone;
+const formats=new Map<string,Intl.DateTimeFormat>();
+/** The wall clock in a zone at one moment, as if it were UTC. */
+function wall(ms:number,zone:string){
+ let f=formats.get(zone);if(!f){f=new Intl.DateTimeFormat('en-US',{timeZone:zone,hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',second:'numeric'});formats.set(zone,f)}
+ const p=Object.fromEntries(f.formatToParts(ms).map(x=>[x.type,Number(x.value)]));return Date.UTC(p.year,p.month-1,p.day,p.hour,p.minute,p.second);
+}
+/** The moment at which the clock of a zone shows this time. */
+export function moment(clock:number,zone:string){let ms=clock;for(let n=0;n<3;n++)ms+=clock-wall(ms,zone);return ms}
+const known=(name:string)=>{const zone=WINDOWS[name]??name.replace(/^\/[^/]+\/[^/]+\//,'');try{new Intl.DateTimeFormat('en',{timeZone:zone});return zone}catch{return null}};
+function lines(text:string):Line[]{
+ return text.replace(/\r?\n[ \t]/g,'').split(/\r?\n/).filter(Boolean).flatMap(l=>{
+  const m=/^([A-Za-z0-9-]+)((?:;[^=;:]+=(?:"[^"]*"|[^;:"]*)(?:,(?:"[^"]*"|[^;:",]*))*)*):(.*)$/s.exec(l);if(!m)return [];
+  return [{name:m[1].toUpperCase(),value:m[3],params:Object.fromEntries([...m[2].matchAll(/;([^=;:]+)=("[^"]*"|[^;:]*)/g)].map(x=>[x[1].toUpperCase(),x[2].replace(/^"|"$/g,'')]))}];
+ });
+}
+const plain=(v:string)=>v.replace(/\\([\\;,nN])/g,(_,c:string)=>c==='n'||c==='N'?'\n':c).trim();
+const oneLine=(v:string,most:number)=>plain(v).replace(/[\u0000-\u001f\u007f]+/g,' ').slice(0,most).trim();
+/** Milliseconds, whether it is a whole day, or null when it is no date. */
+function when(l:Line,zone:string,missing:Set<string>):{ms:number;day:boolean}|null{
+ const m=/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z?))?$/.exec(l.value.trim());if(!m)return null;
+ const clock=Date.UTC(+m[1],+m[2]-1,+m[3],+(m[4]??0),+(m[5]??0),+(m[6]??0));if(new Date(clock).getUTCDate()!==+m[3])return null;
+ if(!m[4])return {ms:moment(clock,zone),day:true};if(m[7])return {ms:clock,day:false};
+ let own=zone;if(l.params.TZID){const k=known(l.params.TZID);if(k)own=k;else missing.add(l.params.TZID)}
+ return {ms:moment(clock,own),day:false};
+}
+function length(v:string){const m=/^([+-]?)P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(v.trim());return m?(m[1]==='-'?-1:1)*((+(m[2]??0)*7+ +(m[3]??0))*86400+ +(m[4]??0)*3600+ +(m[5]??0)*60+ +(m[6]??0))*1000:null}
+/** A rule DAKZO can follow exactly, or null. */
+function rule(value:string,start:{ms:number},zone:string):Repeat|null{
+ const r=Object.fromEntries(value.split(';').filter(Boolean).map(p=>p.split('=') as [string,string])),every=({DAILY:'day',WEEKLY:'week',MONTHLY:'month',YEARLY:'year'} as const)[r.FREQ as 'DAILY'|'WEEKLY'|'MONTHLY'|'YEARLY'];
+ const days=(r.BYDAY??'').split(',').filter(Boolean),d=new Date(wall(start.ms,zone));
+ const same=(!r.BYMONTHDAY||+r.BYMONTHDAY===d.getUTCDate())&&(!r.BYMONTH||+r.BYMONTH===d.getUTCMonth()+1);
+ if(!every||Object.keys(r).some(k=>!['FREQ','INTERVAL','COUNT','UNTIL','BYDAY','WKST','BYMONTHDAY','BYMONTH'].includes(k))||!same||(r.BYMONTHDAY||r.BYMONTH)&&every!=='month'&&every!=='year'||r.BYMONTH&&every!=='year')return null;
+ if(days.length&&(every!=='week'||days.some(x=>!DAYS.includes(x)))||r.WKST&&r.WKST!=='MO'&&+(r.INTERVAL??1)>1&&days.length>1)return null;
+ const until=r.UNTIL?when({name:'UNTIL',params:{},value:r.UNTIL},zone,new Set()):null;if(r.UNTIL&&!until)return null;
+ const interval=+(r.INTERVAL??1),count=r.COUNT?+r.COUNT:null;if(!Number.isInteger(interval)||interval<1||interval>400||count!==null&&(!Number.isInteger(count)||count<1||count>10000))return null;
+ return {every,interval,count,until_ms:until?until.ms+(until.day?86_399_000:0):null,days:days.map(x=>DAYS.indexOf(x))};
+}
+export function readCalendar(text:string,zone=here()):Read{
+ const all=lines(text),missing=new Set<string>(),events:CalendarEvent[]=[],moved:{uid:string;at:number}[]=[];let rules=0,skipped=0;
+ if(!all.some(l=>l.name==='BEGIN'&&l.value.trim().toUpperCase()==='VCALENDAR'))throw Error('CALENDAR_FILE_REJECTED');
+ let mine:Line[]|null=null,inner='',trigger:string|null=null;
+ for(const l of all){
+  const what=l.value.trim().toUpperCase();
+  if(l.name==='BEGIN'){if(what==='VEVENT'){mine=[];trigger=null}else if(mine)inner=what;continue}
+  if(l.name==='END'&&inner){if(what===inner)inner='';continue}
+  if(mine&&inner==='VALARM'){if(l.name==='TRIGGER'&&!l.params.RELATED?.startsWith('END'))trigger??=l.value;continue}
+  if(l.name!=='END'||what!=='VEVENT'){if(mine&&!inner)mine.push(l);continue}
+  if(!mine)continue;
+  const got=mine;mine=null;const one=(n:string)=>got.find(x=>x.name===n);
+  const start=one('DTSTART')&&when(one('DTSTART')!,zone,missing);if(!start||one('STATUS')?.value.trim().toUpperCase()==='CANCELLED'){const r=one('RECURRENCE-ID'),at=r&&when(r,zone,missing);if(at&&one('UID'))moved.push({uid:one('UID')!.value.trim(),at:at.ms});skipped++;continue}
+  const end=one('DTEND')&&when(one('DTEND')!,zone,missing),long=one('DURATION')?length(one('DURATION')!.value):null;
+  let end_ms=end?end.ms:start.ms+(long??(start.day?86_400_000:0));if(end_ms<start.ms||end_ms-start.ms>366*86_400_000){skipped++;continue}
+  if(start.day&&end_ms===start.ms)end_ms+=86_400_000;
+  const uid=one('UID')?.value.trim().slice(0,400)||`${start.ms}-${oneLine(one('SUMMARY')?.value??'',80)}`,instead=one('RECURRENCE-ID')&&when(one('RECURRENCE-ID')!,zone,missing);
+  if(instead)moved.push({uid,at:instead.ms});
+  let repeat:Repeat|null=null;const r=one('RRULE');if(r&&!instead){repeat=rule(r.value,start,start.day?zone:known(one('DTSTART')!.params.TZID??'')??zone);if(!repeat)rules++}
+  if(got.some(x=>x.name==='RDATE'))rules++;
+  const early=trigger?length(trigger):null;
+  events.push({uid:instead?`${uid}#${instead.ms}`:uid,title:oneLine(one('SUMMARY')?.value??'',120)||'—',start_ms:start.ms,end_ms,all_day:start.day,place:oneLine(one('LOCATION')?.value??'',250),note:plain(one('DESCRIPTION')?.value??'').slice(0,5000),remind:early!==null&&early<=0?Math.min(40320,Math.round(-early/60000)):null,repeat,
+   except:got.filter(x=>x.name==='EXDATE').flatMap(x=>x.value.split(',').map(v=>when({...x,value:v},zone,missing)?.ms)).filter((x):x is number=>x!==undefined).slice(0,1000)});
+ }
+ for(const m of moved)for(const e of events)if(e.uid===m.uid&&e.repeat&&!e.except.includes(m.at)&&e.except.length<1000)e.except.push(m.at);
+ return {events,zones:[...missing],rules,skipped};
+}
+const two=(n:number)=>String(n).padStart(2,'0');
+const stamp=(ms:number,day=false)=>{const d=new Date(ms),s=`${d.getUTCFullYear()}${two(d.getUTCMonth()+1)}${two(d.getUTCDate())}`;return day?s:`${s}T${two(d.getUTCHours())}${two(d.getUTCMinutes())}${two(d.getUTCSeconds())}`};
+const safe=(v:string)=>v.replace(/\r/g,'').replace(/[\\;,]/g,c=>`\\${c}`).replace(/\n/g,'\\n');
+/** Lines of at most 75 bytes, without cutting a letter. */
+function fold(line:string){const out:string[]=[];let part='',size=0;for(const c of line){const n=new TextEncoder().encode(c).length;if(size+n>74){out.push(part);part=' ';size=1}part+=c;size+=n}out.push(part);return out.join('\r\n')}
+export function writeCalendar(events:CalendarEvent[],now=Date.now(),zone=here()){
+ const out=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//DAKZO//Local calendar//EN',`X-WR-TIMEZONE:${zone}`];
+ for(const e of events){
+  // Repeats need the local clock, or they would move when clocks change.
+  const at=(n:string,ms:number)=>e.all_day?`${n};VALUE=DATE:${stamp(wall(ms,zone),true)}`:e.repeat&&zone!=='UTC'?`${n};TZID=${zone}:${stamp(wall(ms,zone))}`:`${n}:${stamp(ms)}Z`;
+  out.push('BEGIN:VEVENT',`UID:${e.uid??''}`,`DTSTAMP:${stamp(now)}Z`,at('DTSTART',e.start_ms),at('DTEND',e.end_ms),`SUMMARY:${safe(e.title)}`);
+  if(e.place)out.push(`LOCATION:${safe(e.place)}`);if(e.note)out.push(`DESCRIPTION:${safe(e.note)}`);
+  if(e.repeat){const r=e.repeat;out.push(`RRULE:FREQ=${({day:'DAILY',week:'WEEKLY',month:'MONTHLY',year:'YEARLY'})[r.every]}${r.interval>1?`;INTERVAL=${r.interval}`:''}${r.count?`;COUNT=${r.count}`:''}${r.until_ms?`;UNTIL=${e.all_day?stamp(wall(r.until_ms,zone),true):`${stamp(r.until_ms)}Z`}`:''}${r.days.length?`;BYDAY=${r.days.map(d=>DAYS[d]).join(',')}`:''}`)}
+  for(const x of e.except)out.push(at('EXDATE',x));
+  if(e.remind!==null)out.push('BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:${safe(e.title)}`,`TRIGGER:-PT${e.remind}M`,'END:VALARM');
+  out.push('END:VEVENT');
+ }
+ return [...out,'END:VCALENDAR'].map(fold).join('\r\n')+'\r\n';
+}

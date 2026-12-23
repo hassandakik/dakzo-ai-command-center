@@ -2,6 +2,7 @@ import React,{useEffect,useImperativeHandle,useRef,useState,useSyncExternalStore
 import {call,type Attachment,type Mode,type Model,type Run} from './api';
 import {bytes} from './logic';
 import {label,t} from './i18n';
+import {Council} from './Council';
 import {Prompts} from './System';
 import {Button,Icon,Menu,useAct,useApp} from './ui';
 import {createDraftStore,createAttachmentQueue,uploadAttachmentBatch} from './composer-state';
@@ -18,7 +19,7 @@ export const Composer=React.forwardRef<ComposerHandle,{draftKey:string;pending?:
  const {text}=useSyncExternalStore(drafts.subscribe,()=>drafts.get(p.draftKey));
  const [queue]=useState(()=>createAttachmentQueue<Attachment>());
  const {files,pending:uploading}=useSyncExternalStore(queue.subscribe,queue.get);
- const [busy,setBusy]=useState(false),[prompts,setPrompts]=useState(false),submitting=useRef(false);
+ const [busy,setBusy]=useState(false),[prompts,setPrompts]=useState(false),[council,setCouncil]=useState(false),submitting=useRef(false);
  const area=useRef<HTMLTextAreaElement>(null),picker=useRef<HTMLInputElement>(null);
  const change=(v:string)=>drafts.write(p.draftKey,v);
  // Chat gives each draft its own composer. Setting state here would redraw it and erase text typed at that moment.
@@ -59,12 +60,13 @@ export const Composer=React.forwardRef<ComposerHandle,{draftKey:string;pending?:
    <Button kind="ghost" icon="bookmark" label={t('Saved prompts')} onClick={()=>setPrompts(true)}/>
    <Button kind="ghost" icon="mic" label={t('Voice input')} onClick={()=>{area.current?.focus();toast(navigator.userAgent.includes('Windows')?t('Press Windows key + H to dictate here. Windows handles speech; DAKZO does not record audio.'):t('Use your system dictation. DAKZO does not record audio.'))}}/>
    <Menu label={t('Mode')} text={label(p.mode)} items={MODES.map(m=>({label:`${label(m)} — ${modeHint(m)}`,checked:p.mode===m,run:()=>p.setMode(m)}))}/>
-   <Menu label={t('AI model')} text={<bdi>{p.model||t('Automatic model')}</bdi>} items={[{label:t('Automatic model'),checked:!p.model,run:()=>p.setModel('')},...(p.models??[]).map(m=>({label:`${m.name} · ${bytes(m.size)}`,checked:p.model===m.name,run:()=>p.setModel(m.name)})),null,{label:p.modelError||t('Manage AI models'),icon:p.modelError?'alert' as const:'gear' as const,run:()=>go({view:'connections'})}]}/>
+   <Menu label={t('AI model')} text={<bdi>{p.model||t('Automatic model')}</bdi>} items={[{label:t('Automatic model'),checked:!p.model,run:()=>p.setModel('')},...(p.models??[]).map(m=>({label:`${m.name} · ${bytes(m.size)}`,checked:p.model===m.name,run:()=>p.setModel(m.name)})),null,{label:t('Ask several models…'),icon:'spark' as const,run:()=>setCouncil(true)},{label:p.modelError||t('Manage AI models'),icon:p.modelError?'alert' as const:'gear' as const,run:()=>go({view:'connections'})}]}/>
    <span className="dz-grow"/>
    {uploading>0&&<span className="dz-muted" role="status">{t('Attaching…')}</span>}
    {p.run&&<Button disabled={!ready} title={t('Stops the current answer and continues with this instruction (Ctrl+Enter)')} onClick={()=>void submit(true)}>{t('Redirect now')}</Button>}
    <Button kind="primary" className="dz-send" icon="send" disabled={!ready} label={p.run?t('Add instruction'):t('Send')} onClick={()=>void submit()}/>
   </div>
+  {council&&<Council question={text} close={()=>setCouncil(false)} use={v=>change(text.trim()?`${text.trimEnd()}\n\n${v}`:v)}/>}
   {prompts&&<Prompts close={()=>setPrompts(false)} use={v=>change(text.trim()?`${text.trimEnd()}\n\n${v}`:v)}/>}
   {p.mode==='execute'&&!p.canAct&&<p className="dz-hint">{t('Connect a project to this chat so DAKZO can change files.')}</p>}
  </div>;

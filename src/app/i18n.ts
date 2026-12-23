@@ -30,7 +30,7 @@ export function title(text:string):string{
  for(const p of patterns){const m=p.match.exec(text);if(m){let n=1;return p[current].replace(/\*/g,()=>m[n++]??'')}}
  return text;
 }
-const format=(options:Intl.DateTimeFormatOptions)=>new Intl.DateTimeFormat(current,options);
+export const format=(options:Intl.DateTimeFormatOptions)=>new Intl.DateTimeFormat(current,options);
 export const clock=(ms:number,seconds=false)=>format({hour:'2-digit',minute:'2-digit',...(seconds?{second:'2-digit' as const}:{})}).format(ms);
 export const date=(ms:number)=>format({dateStyle:'medium',timeStyle:'short'}).format(ms);
 export const dayName=(day:string)=>format({dateStyle:'full',timeZone:'UTC'}).format(Date.parse(`${day}T00:00:00Z`));

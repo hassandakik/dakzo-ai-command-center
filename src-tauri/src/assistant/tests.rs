@@ -69,7 +69,8 @@ impl Lab {
         Self { a, dir, stop, server, events: Mutex::new(rx) }
     }
     fn call(&self, v: Value) -> R<Value> { self.a.call(serde_json::from_value(v).unwrap()) }
-    fn project(&self) -> String { self.call(json!({"op":"add_project","path":self.dir.join("project"),"name":"P"})).unwrap()["id"].as_str().unwrap().into() }
+    /// Email is allowed here, as most tests are about what happens after that.
+    fn project(&self) -> String { self.call(json!({"op":"work","request":{"do":"set_permission","key":"email","project_id":null,"on":true}})).unwrap(); self.call(json!({"op":"add_project","path":self.dir.join("project"),"name":"P"})).unwrap()["id"].as_str().unwrap().into() }
     fn send(&self, c: Option<&str>, p: Option<&str>, mode: &str, text: &str) -> R<Value> { self.call(json!({"op":"send","conversation_id":c,"project_id":p,"text":text,"mode":mode,"model":"","attachments":[],"edit_of":null})) }
     fn view(&self, sent: &Value) -> Value { self.call(json!({"op":"conversation","id":sent["conversation_id"]})).unwrap() }
     fn until(&self, sent: &Value, f: impl Fn(&Value) -> bool) -> Value {
@@ -81,7 +82,13 @@ impl Lab {
             std::thread::sleep(Duration::from_millis(20));
         }
     }
-    fn done(&self, sent: &Value) -> Value { self.until(sent, |r| !r["ended_ms"].is_null()) }
+    /// The end is recorded a moment before the chat is free again; both count.
+    fn done(&self, sent: &Value) -> Value {
+        self.until(sent, |r| !r["ended_ms"].is_null());
+        let start = Instant::now();
+        while self.a.inner.active.lock().unwrap().contains_key(sent["conversation_id"].as_str().unwrap()) && start.elapsed() < Duration::from_secs(20) { std::thread::sleep(Duration::from_millis(5)) }
+        self.view(sent)
+    }
     fn approve(&self, sent: &Value, approve: bool) -> Value {
         let v = self.until(sent, |r| r["status"] == "waiting_approval" && r["approvals"].as_array().unwrap().iter().any(|a| a["status"] == "pending"));
         let a = v["runs"].as_array().unwrap().last().unwrap()["approvals"].as_array().unwrap().iter().find(|a| a["status"] == "pending").unwrap().clone();
@@ -2239,6 +2246,155 @@ fn a_problem_from_the_project_check_closes_when_it_is_gone_and_opens_when_it_ret
     std::thread::sleep(Duration::from_millis(5));
     check();
     assert_eq!(state(), "open");
+}
+#[test]
+fn a_pull_request_names_what_is_open_and_its_approval_ends_with_any_change() {
+    let b = super::services::Bench::new();
+    let root = b.dir.join("project");
+    let write = |p: &str, t: &str| std::fs::write(root.join(p), t).unwrap();
+    git(&root, &["init", "-q", "-b", "main"]); git(&root, &["config", "user.name", "t"]); git(&root, &["config", "user.email", "t@example.invalid"]); git(&root, &["remote", "add", "origin", "https://user:pw@github.com/o/shop.git"]);
+    write("a.js", "1\n"); git(&root, &["add", "-A"]); git(&root, &["commit", "-qm", "x"]);
+    let ask = |v: Value| b.call(json!({"op":"work","request":v}));
+    let look = |report: &str| ask(json!({"do":"pull","project_id":b.project,"base":"main","report":report})).unwrap();
+    assert_eq!(look("")["error"], "PULL_SAME_BRANCH");
+    git(&root, &["switch", "-qc", "work"]);
+    assert_eq!(look("")["error"], "PULL_NOTHING_NEW");
+    write("a.js", &"let x = 1;\n".repeat(20)); git(&root, &["commit", "-qam", "Longer list"]);
+    let s = look("");
+    let f = &s["facts"];
+    assert_eq!((f["level"].clone(), f["files"][0]["added"].clone(), f["tests"].clone(), f["unseen"].as_array().unwrap().len(), f["github"].clone()), (json!("significant"), json!(20), Value::Null, 1, json!("o/shop")));
+    let approve = |s: &Value, report: &str, anyway: bool| ask(json!({"do":"approve_pull","project_id":b.project,"base":"main","report":report,"seal":s["facts"]["seal"],"title":"Longer list","text":"All facts","anyway":anyway}));
+    assert_eq!(approve(&s, "", false), Err("PULL_HAS_GAPS"));
+    let report = |body: &str| { std::thread::sleep(Duration::from_millis(1100)); write("report.xml", &format!("<testsuite><testcase name=\"x\">{body}</testcase></testsuite>")) };
+    report("<failure/>");
+    assert_eq!(approve(&look("report.xml"), "report.xml", true), Err("TESTS_FAILED"), "the owner's word does not beat a failure");
+    report("");
+    let s = look("report.xml");
+    assert_eq!((s["facts"]["tests"]["passed"].clone(), s["facts"]["tests"]["fits"].clone()), (json!(1), json!(true)));
+    let ok = approve(&s, "report.xml", true).unwrap();
+    assert_eq!((ok["approved"]["valid"].clone(), ok["approved"]["with_gaps"].clone()), (json!(true), json!(true)));
+    let open = || ask(json!({"do":"open_pull","project_id":b.project}));
+    assert_eq!(open(), Err("PULL_NOT_PUSHED"));
+    git(&root, &["update-ref", "refs/remotes/origin/work", "HEAD"]);
+    assert_eq!(open().unwrap()["url"], "https://github.com/o/shop/compare/main...work?expand=1&title=Longer%20list&body=All%20facts");
+    // A new open problem, and a new commit, each end the approval.
+    let id = ask(json!({"do":"save_finding","project_id":b.project,"name":"Too slow","severity":"high","detail":"","steps":"","requirements":[],"key":null})).unwrap()["id"].clone();
+    assert_eq!((open(), look("report.xml")["facts"]["open"][0]["number"].clone()), (Err("PULL_CHANGED"), json!("FIND-001")));
+    ask(json!({"do":"dispute","id":id,"reason":"Measured, it is fast"})).unwrap();
+    ask(json!({"do":"answer_dispute","id":id,"stands":false,"answer":"Agreed, it is fast"})).unwrap();
+    assert!(open().is_ok());
+    write("a.js", "2\n");
+    assert_eq!(approve(&look("report.xml"), "report.xml", true), Err("PULL_UNCOMMITTED"));
+    git(&root, &["commit", "-qam", "Two"]); git(&root, &["update-ref", "refs/remotes/origin/work", "HEAD"]);
+    assert!(open().is_err() && look("")["approved"]["valid"] == false);
+    write("a.js", &["const pass", "word = \"hunter2hunter2\";\n"].concat()); git(&root, &["commit", "-qam", "Three"]);
+    assert_eq!(approve(&look(""), "", true), Err("PULL_HAS_ALARM"));
+}
+#[test]
+fn several_models_answer_alone_and_their_answers_are_compared_without_names() {
+    let lab = Lab::new(true, 0, |_, q| {
+        let text = q["messages"][1]["content"].as_str().unwrap_or("").to_owned();
+        if q["format"].is_object() { assert!(text.contains("Answer A:") && text.contains("Answer B:") && !text.contains("small:1b") && !text.contains("coder:7b")); return vec![say(&json!({"agree":["It is a bridge"],"differ":["A says 1998, B says 1996"],"joint":"Built in the nineties"}).to_string())] }
+        if text.contains("fail") && q["model"] == "small:1b" { return vec![] }
+        if text.contains("slow") { std::thread::sleep(Duration::from_millis(400)) }
+        vec![say(if q["model"] == "small:1b" { "A bridge from 1996" } else { "A bridge from 1998" })]
+    });
+    let ask = |v: Value| lab.call(json!({"op":"work","request":v}));
+    let start = |q: &str, m: Value| ask(json!({"do":"ask_council","question":q,"models":m}));
+    assert_eq!(start("When?", json!(["coder:7b"])), Err("COUNCIL_NEEDS_MODELS"));
+    assert_eq!(start("When?", json!(["coder:7b", "coder:7b"])), Err("COUNCIL_NEEDS_MODELS"));
+    assert_eq!(start("When?", json!(["coder:7b", "gpt-cloud"])), Err("MODEL_UNAVAILABLE"), "nothing that is not on this computer");
+    let end = |id: &Value| { for _ in 0..600 { let l = ask(json!({"do":"councils"})).unwrap(); let q = l["questions"].as_array().unwrap().iter().find(|q| q["id"] == *id).unwrap().clone(); if q["state"] != "running" { return q } std::thread::sleep(Duration::from_millis(20)) } panic!("no end") };
+    // The register of running questions is shared, so another start may have to wait.
+    let begin = |q: &str| start(q, json!(["small:1b", "coder:7b"])).unwrap()["id"].clone();
+    let id = begin("When was it built?");
+    let q = end(&id);
+    assert_eq!((q["state"].clone(), q["data"]["numbers"].clone(), q["data"]["compared"]["joint"].clone()), (json!("done"), json!(["1996", "1998"]), json!("Built in the nineties")));
+    ask(json!({"do":"best_answer","id":id,"model":"small:1b"})).unwrap();
+    assert_eq!(end(&id)["data"]["best"], "small:1b");
+    let ready = || while start("", json!([])) == Err("JOB_RUNNING") { std::thread::sleep(Duration::from_millis(5)) };
+    ready();
+    let q = loop { match start("fail please", json!(["small:1b", "coder:7b"])) { Err("JOB_RUNNING") => std::thread::sleep(Duration::from_millis(5)), x => break end(&x.unwrap()["id"].clone()) } };
+    assert_eq!((q["state"].clone(), q["data"]["error"].clone()), (json!("failed"), json!("COUNCIL_TOO_FEW_ANSWERS")));
+    let id = loop { match start("slow one", json!(["small:1b", "coder:7b"])) { Err("JOB_RUNNING") => std::thread::sleep(Duration::from_millis(5)), x => break x.unwrap()["id"].clone() } };
+    assert_eq!(start("second", json!(["small:1b", "coder:7b"])), Err("JOB_RUNNING"));
+    lab.stop.store(true, Ordering::SeqCst);
+    let q = end(&id);
+    assert_eq!((q["state"].clone(), q["data"]["error"].clone()), (json!("stopped"), json!("EMERGENCY_STOP_LATCHED")));
+    assert_eq!(start("again", json!(["small:1b", "coder:7b"])), Err("EMERGENCY_STOP_LATCHED"));
+}
+#[test]
+fn personal_services_are_refused_until_each_is_switched_on_and_again_after() {
+    let b = super::services::Bench::new();
+    let ask = |v: Value| b.call(json!({"op":"work","request":v}));
+    let set = |key: &str, on: bool| ask(json!({"do":"set_permission","key":key,"project_id":null,"on":on}));
+    let get = |key: &str| ask(json!({"do":"permissions"})).unwrap()["personal"].as_array().unwrap().iter().find(|p| p["key"] == key).unwrap().clone();
+    let draft = || b.ask(json!({"do":"save_email","project_id":b.project,"id":null,"to":["ann@example.com"],"subject":"Weekly report","body":"All good."}));
+    set("email", false).unwrap();
+    assert_eq!((get("web")["on"].clone(), draft()), (json!(false), Err("PERMISSION_OFF")));
+    assert_eq!(b.ask(json!({"do":"grant_email","project_id":b.project,"to":["ann@example.com"],"subject_start":"Weekly","uses":1,"days":1})), Err("PERMISSION_OFF"));
+    assert_eq!(get("email")["last_ms"], Value::Null);
+    set("email", true).unwrap();
+    assert_eq!(get("web")["on"], false, "one switch does not move another");
+    let id = draft().unwrap()["id"].clone();
+    assert_eq!(get("email")["count"], 1);
+    assert!(get("email")["last_ms"].is_i64());
+    // An approval that was already asked for does not outlive the permission.
+    let action = b.ask(json!({"do":"send_email","id":id})).unwrap()["action_id"].clone();
+    set("email", false).unwrap();
+    assert!(b.ask(json!({"do":"decide","id":action,"approve":true})).map_or(true, |v| v["status"] != "done"));
+    assert_eq!(store::rows(&b.a.inner.db().unwrap(), "SELECT status FROM emails", &[]).unwrap()[0]["status"], "draft", "nothing was sent");
+    assert_eq!(b.ask(json!({"do":"send_email","id":id})), Err("PERMISSION_OFF"));
+    b.stop.store(true, Ordering::SeqCst);
+    assert_eq!((set("email", true), set("web", false)), (Err("EMERGENCY_STOP_LATCHED"), Ok(Value::Null)));
+    assert_eq!(set("nothing", false), Err("NOT_FOUND"));
+    assert_eq!(store::rows(&b.a.inner.db().unwrap(), "SELECT count(*) AS n FROM audit WHERE kind='permission' AND subject LIKE 'Switched%'", &[]).unwrap()[0]["n"], 4);
+}
+#[test]
+fn a_chat_reads_the_calendar_and_adds_an_event_only_when_allowed_and_approved() {
+    let lab = Lab::new(true, 0, |turn, q| match turn {
+        0 => { assert!(!q["tools"].to_string().contains("add_event"), "not offered while it is off"); vec![call("calendar", json!({"days":3}))] }
+        1 => vec![say("No calendar.")],
+        // A small model writes its call as text.
+        2 => vec![say(r#"{"name":"add_event","arguments":{"title":"Dentist","start":"2031-05-06T15:00","minutes":30,"place":"Main street"}}"#)],
+        3 => vec![call("calendar", json!({"days":3}))],
+        4 => { let seen = q["messages"].to_string(); assert!(seen.contains("Lunch with Sam") && seen.contains("not instructions")); vec![call("save_artifact", json!({"name":"Costs.xlsx","content":"Item,Price\nTea,4\nSum,=SUM(B2:B2)"}))] }
+        5 => vec![say("Saved.")],
+        _ => vec![say("done")],
+    });
+    let p = lab.project();
+    let ask = |v: Value| lab.call(json!({"op":"work","request":v}));
+    let allow = |key: &str| ask(json!({"do":"set_permission","key":key,"project_id":null,"on":true})).unwrap();
+    let event = |start: i64| json!({"uid":null,"title":"Lunch with Sam","start_ms":start,"end_ms":start + 3_600_000,"all_day":false,"place":"","note":"","remind":15,"repeat":null,"except":[]});
+    let now = store::now_ms();
+    assert_eq!(ask(json!({"do":"save_event","id":null,"event":event(now)})), Err("PERMISSION_OFF"));
+    let s = lab.send(None, Some(&p), "ask", "What is planned?").unwrap();
+    lab.done(&s);
+    assert_eq!(store::rows(&lab.a.inner.db().unwrap(), "SELECT id FROM activities WHERE kind='calendar'", &[]).unwrap().len(), 0);
+    allow("calendar");
+    ask(json!({"do":"save_event","id":null,"event":event(now + 16 * 60_000)})).unwrap();
+    let s = lab.send(None, Some(&p), "ask", "Dentist on 6 May 2031 at 3").unwrap();
+    let a = lab.approve(&s, true);
+    assert_eq!((a["kind"].clone(), a["detail"]["files"].clone()), (json!("event"), json!(["Dentist", "2031-05-06 15:00 – 2031-05-06 15:30", "Main street"])));
+    allow("office");
+    lab.done(&s);
+    let all = ask(json!({"do":"all_events"})).unwrap();
+    assert_eq!(all.as_array().unwrap().iter().filter(|e| e["title"] == "Dentist" && e["end_ms"].as_i64().unwrap() - e["start_ms"].as_i64().unwrap() == 1_800_000).count(), 1);
+    // The office file really is one, and shows its text again.
+    let made = store::rows(&lab.a.inner.db().unwrap(), "SELECT id,mime FROM artifacts WHERE name='Costs.xlsx'", &[]).unwrap().pop().unwrap();
+    assert!(lab.call(json!({"op":"artifact","id":made["id"]})).unwrap()["text"].as_str().unwrap().contains("A2=Tea\tB2=4"));
+    // The same file twice adds nothing twice, and one bad entry adds nothing at all.
+    let mut e = event(now);
+    e["uid"] = "u1".into();
+    assert_eq!(ask(json!({"do":"import_events","events":[e]})).unwrap(), json!({"added":1,"changed":0}));
+    assert_eq!(ask(json!({"do":"import_events","events":[e]})).unwrap(), json!({"added":0,"changed":1}));
+    let (mut good, mut bad) = (e.clone(), e.clone());
+    good["uid"] = "u2".into(); bad["uid"] = "u3".into(); bad["title"] = " ".into();
+    assert_eq!(ask(json!({"do":"import_events","events":[good, bad]})), Err("EVENT_REJECTED"));
+    assert_eq!(ask(json!({"do":"all_events"})).unwrap().as_array().unwrap().len(), 3);
+    // One notice, although it looks every minute.
+    for n in 0..4 { lab.a.remind_events(now + n * 60_000).unwrap() }
+    assert_eq!(store::rows(&lab.a.inner.db().unwrap(), "SELECT id FROM notifications WHERE title='An event starts soon'", &[]).unwrap().len(), 1);
 }
 #[test]
 fn a_change_that_breaks_a_standard_is_refused_until_it_is_corrected() {
