@@ -34,4 +34,10 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
   await tool('updates');await seen('left 1.0.0');await click('Look for updates','.dz-tool');await text('registry.npmjs.org','.dz-dialog');await shot('49-updates-consent');await click('Allow for this project','.dz-dialog');await seen('does not come from the public registry');await shot('50-updates');
   rmSync(join(project,'package.json'));rmSync(join(project,'package-lock.json'));
  });
+ await step('the project check tells proven mistakes from suspected ones',async()=>{
+  writeFileSync(join(project,'src/pay.js'),"import {a} from './circle.js';\ndb.query(\"DELETE FROM orders WHERE id=\" + req.query.id);\nexport const price = parseFloat(a);\n");writeFileSync(join(project,'src/circle.js'),"import {price} from './pay.js';\nexport const a = price;\n");
+  await openProject();await click('Check now','.dz-page');await text('Database command built from text','.dz-findings');await text('Files import each other in a circle','.dz-findings');
+  assert.ok(await js(`const row=n=>[...document.querySelectorAll('.dz-findings .dz-list-row')].find(e=>e.innerText.includes(n))?.querySelector('.dz-certainty')?.innerText;return row('Database command')==='confirmed'&&row('Money as')==='suspected'`));
+  await js(`document.querySelector('.dz-findings').scrollIntoView({block:'start'})`);await shot('51-audit');rmSync(join(project,'src/pay.js'));rmSync(join(project,'src/circle.js'));
+ });
 }

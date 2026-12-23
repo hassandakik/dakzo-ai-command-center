@@ -10,6 +10,7 @@ mod stacks;
 mod suites;
 mod proposals;
 mod updates;
+mod audit;
 mod standards;
 mod work;
 mod digest;

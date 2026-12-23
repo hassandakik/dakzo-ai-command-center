@@ -97,6 +97,9 @@ Preparing…|جارٍ التحضير…|Préparation…
 Update to {version}|التحديث إلى {version}|Mettre à jour vers {version}
 A new main version may need changes in your code.|قد يتطلب الإصدار الرئيسي الجديد تغييرات في كودك.|Une nouvelle version majeure peut exiger des changements dans votre code.
 New main version {version}|إصدار رئيسي جديد {version}|Nouvelle version majeure {version}
+Looks for leaked secrets, unsafe or slow code, doubtful business logic, circles between files, unfinished merges, risky packages and code that is hard to maintain. It reads files only: no AI, and no project code is run. “Confirmed” is proven by the text, “suspected” needs your look.|يبحث عن الأسرار المسرّبة والكود غير الآمن أو البطيء ومنطق العمل المشكوك فيه والحلقات بين الملفات والدمج غير المكتمل والحزم الخطرة والكود الصعب الصيانة. يقرأ الملفات فقط: بلا ذكاء اصطناعي ودون تشغيل كود المشروع. «مؤكد» يعني أن النص يثبته، و«محتمل» يحتاج إلى نظرك.|Cherche les secrets divulgués, le code dangereux ou lent, la logique métier douteuse, les boucles entre fichiers, les fusions inachevées, les paquets à risque et le code difficile à maintenir. Les fichiers sont seulement lus : aucune IA, aucun code du projet exécuté. « Confirmé » est prouvé par le texte, « supposé » demande votre regard.
+confirmed|مؤكد|confirmé
+suspected|محتمل|supposé
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -131,6 +134,44 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  proposal_undone:['Undone','تم التراجع عنه','Annulée'],
  proposal_failed:['Not done','لم يتم','Non effectuée'],
  proposal_expired:['Expired','انتهت صلاحيته','Expirée'],
+ audit_sql:['Database command built from text','أمر قاعدة بيانات مبني من نص','Commande de base de données construite par texte'],
+ audit_sql_why:['Someone could change the command. Pass values separately.','يمكن لأحد تغيير الأمر. مرر القيم منفصلة.','Quelqu’un pourrait modifier la commande. Passez les valeurs séparément.'],
+ audit_command:['System command built from text','أمر نظام مبني من نص','Commande système construite par texte'],
+ audit_command_why:['A value could start another program.','قد تشغّل قيمة ما برنامجًا آخر.','Une valeur pourrait lancer un autre programme.'],
+ audit_eval:['Text is run as code','نص يُشغَّل ككود','Du texte est exécuté comme code'],
+ audit_eval_why:['Whoever controls the text controls the program.','من يتحكم في النص يتحكم في البرنامج.','Qui contrôle le texte contrôle le programme.'],
+ audit_html:['Text is put into the page as HTML','نص يوضع في الصفحة كـ HTML','Du texte est inséré comme HTML'],
+ audit_html_why:['It could bring its own script along.','قد يجلب معه نصًا برمجيًا.','Il pourrait apporter son propre script.'],
+ audit_tls:['Certificate check is switched off','التحقق من الشهادة معطل','La vérification du certificat est désactivée'],
+ audit_tls_why:['Others on the network can read and change the traffic.','يمكن لآخرين على الشبكة قراءة البيانات وتغييرها.','D’autres sur le réseau peuvent lire et modifier les échanges.'],
+ audit_hash:['Weak protection for passwords','حماية ضعيفة لكلمات المرور','Protection faible des mots de passe'],
+ audit_hash_why:['MD5 and SHA-1 can be guessed quickly. Use Argon2 or bcrypt.','يمكن تخمين MD5 وSHA-1 بسرعة. استخدم Argon2 أو bcrypt.','MD5 et SHA-1 se devinent vite. Utilisez Argon2 ou bcrypt.'],
+ audit_random:['Predictable random value used as a secret','قيمة عشوائية يمكن توقعها تُستخدم كسر','Valeur aléatoire prévisible utilisée comme secret'],
+ audit_random_why:['Use the secure random source of the platform.','استخدم مصدر العشوائية الآمن في النظام.','Utilisez la source aléatoire sûre de la plateforme.'],
+ audit_unpack:['Untrusted data may create objects','بيانات غير موثوقة قد تنشئ كائنات','Des données non fiables peuvent créer des objets'],
+ audit_unpack_why:['Reading such data can run code.','قد تؤدي قراءة هذه البيانات إلى تشغيل كود.','Lire ces données peut exécuter du code.'],
+ audit_debug:['Debug mode is switched on','وضع التصحيح مفعّل','Le mode débogage est activé'],
+ audit_debug_why:['Visitors could see internals or run code.','قد يرى الزوار تفاصيل داخلية أو يشغّلون كودًا.','Les visiteurs pourraient voir l’intérieur ou exécuter du code.'],
+ audit_cors:['Every website may read the answers','يمكن لأي موقع قراءة الردود','Tout site peut lire les réponses'],
+ audit_cors_why:['Fine for public data only.','مناسب للبيانات العامة فقط.','Convient uniquement aux données publiques.'],
+ audit_access:['No permission check seen','لم يظهر تحقق من الصلاحية','Aucun contrôle d’autorisation visible'],
+ audit_access_why:['Deleting or managing should first ask who is there.','يجب أن يتحقق الحذف أو الإدارة أولًا من هوية المستخدم.','Supprimer ou administrer devrait d’abord vérifier qui est là.'],
+ audit_amount:['Amount from outside without limits','مبلغ من الخارج بلا حدود','Montant externe sans limites'],
+ audit_amount_why:['Negative or huge values may slip through.','قد تمر قيم سالبة أو ضخمة.','Des valeurs négatives ou énormes peuvent passer.'],
+ audit_money:['Money as a floating-point number','مال كعدد عشري عائم','Argent en nombre à virgule flottante'],
+ audit_money_why:['Sums can be off by a cent. Count in the smallest unit.','قد تختلف المجاميع بسنت. احسب بأصغر وحدة.','Les sommes peuvent différer d’un centime. Comptez dans la plus petite unité.'],
+ audit_query_loop:['A request for every item in a loop','طلب لكل عنصر داخل حلقة','Une requête par élément dans une boucle'],
+ audit_query_loop_why:['Many items mean many waits. Ask for all at once.','عناصر كثيرة تعني انتظارات كثيرة. اطلبها دفعة واحدة.','Beaucoup d’éléments, beaucoup d’attentes. Demandez tout d’un coup.'],
+ audit_sync:['The server waits for a file','الخادم ينتظر ملفًا','Le serveur attend un fichier'],
+ audit_sync_why:['Every other request waits too.','وتنتظر كل الطلبات الأخرى أيضًا.','Toutes les autres requêtes attendent aussi.'],
+ audit_select_all:['All columns are loaded','تُحمَّل كل الأعمدة','Toutes les colonnes sont chargées'],
+ audit_select_all_why:['Name only the needed ones.','اذكر الأعمدة المطلوبة فقط.','Nommez seulement celles nécessaires.'],
+ audit_swallowed:['An error is silently ignored','خطأ يُتجاهل بصمت','Une erreur est ignorée en silence'],
+ audit_swallowed_why:['Nobody learns that something failed.','لن يعلم أحد أن شيئًا ما فشل.','Personne n’apprend qu’il y a eu un échec.'],
+ audit_circle:['Files import each other in a circle','ملفات يستورد بعضها بعضًا في حلقة','Des fichiers s’importent en boucle'],
+ audit_circle_why:['Changes spread and loading order matters.','تنتشر التغييرات ويصبح ترتيب التحميل مهمًا.','Les changements se propagent et l’ordre de chargement compte.'],
+ audit_rule_gone:['A confirmed business rule is no longer in this file','قاعدة عمل مؤكدة لم تعد في هذا الملف','Une règle métier confirmée n’est plus dans ce fichier'],
+ audit_rule_gone_why:['Check that it still holds, or judge it again in the profile.','تحقق من أنها ما زالت سارية، أو احكم عليها من جديد في الملف التعريفي.','Vérifiez qu’elle tient toujours, ou réévaluez-la dans le profil.'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],
