@@ -12,6 +12,8 @@ pub(crate) enum Request {
     Standards { project_id: String },
     SaveStandards { project_id: String, rules: Vec<standards::Rule> },
     SuggestStandards { project_id: String },
+    Policy {},
+    SavePolicy { version: i64, policy: Value, why: String, agreed: Vec<String> },
     Scope { conversation_id: String },
     SaveScope { conversation_id: String, goal: String, paths: Vec<String>, why: String, shared: bool },
     Similar { project_id: Option<String>, text: String },
@@ -335,6 +337,8 @@ impl Assistant {
             Q::Similar { project_id, text } => self.similar(project_id.as_deref().filter(|p| !p.is_empty()), &text),
             Q::Scope { conversation_id } => self.scope(&conversation_id),
             Q::SaveScope { conversation_id, goal, paths, why, shared } => self.save_scope(&conversation_id, &goal, &paths, &why, shared),
+            Q::Policy {} => self.policy(),
+            Q::SavePolicy { version, policy, why, agreed } => self.save_policy(version, policy, &why, &agreed),
             Q::SuggestStandards { project_id } => standards::suggest(&self.project_root(&project_id)?),
         }
     }

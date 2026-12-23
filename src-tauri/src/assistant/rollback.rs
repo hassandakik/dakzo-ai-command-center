@@ -117,6 +117,7 @@ impl Assistant {
         let db = self.inner.db()?;
         let t = hosting::target(&db, id)?;
         if !(1..=3).contains(&uses) || !(1..=30).contains(&days) { return Err("GRANT_REJECTED") }
+        super::policy::advance(&db, "advance", uses, days)?;
         if rehearsed(&db, &t)?.is_none() { return Err("ROLLBACK_NOT_REHEARSED") }
         store::exec(&db, "UPDATE service_grants SET revoked=1 WHERE kind='rollback' AND json_extract(scope,'$.target_id')=?1", &[&t.id])?;
         let now = store::now_ms();

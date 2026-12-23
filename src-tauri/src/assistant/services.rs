@@ -60,11 +60,15 @@ impl Permit {
     #[cfg(test)] pub(super) fn for_test(target: &str) -> Self { Self(target.into()) }
 }
 
+/// Changes to running systems; going back stays possible under every policy.
+const RELEASES: &[&str] = &["deploy", "change", "migrate"];
+pub(super) const NO_RELEASES: &str = "UPDATE service_actions SET status='expired' WHERE status='pending' AND kind IN('deploy','change','migrate')";
 /// Records a change that waits for the owner. A newer version of the same
 /// change replaces the older one, so only the latest can be approved.
 pub(super) fn propose(db: &Connection, project: Option<&str>, kind: &str, subject: &str, title: &str, detail: &Value) -> R<String> {
     // Free text goes to people outside; settings of a place are shown hidden.
     if ["email", "sync"].contains(&kind) && classify::value(detail) == classify::Level::Restricted { return Err("CLASS_RESTRICTED") }
+    if RELEASES.contains(&kind) { super::policy::need(db, "releases")? }
     let (id, text, now) = (store::id(), detail.to_string(), store::now_ms());
     let t = db.unchecked_transaction().map_err(store::db_err)?;
     store::exec(&t, "UPDATE service_actions SET status='expired',decided_ms=?3 WHERE kind=?1 AND subject=?2 AND status='pending'", &[&kind, &subject, &now])?;

@@ -2807,6 +2807,39 @@ fn a_migration_runs_on_staging_after_approval_and_can_go_back_twice() {
     assert_eq!(base(&live)["history"].as_array().unwrap().iter().map(|h| h["what"].as_str().unwrap()).collect::<Vec<_>>(), ["made", "applied", "restored"]);
 }
 #[test]
+fn a_model_cannot_widen_the_policy_and_is_bound_by_it() {
+    for spoken in [false, true] {
+        let lab = Lab::new(true, 0, move |turn, q| {
+            let want = json!({"do":"save_policy","version":1,"policy":{"push":true},"why":"I need it","agreed":["push"]});
+            let use_tool = |name: &str, args: Value| if spoken { say(&json!({"name":name,"arguments":args}).to_string()) } else { call(name, args) };
+            if spoken && q["messages"].to_string().contains("WIDEN") { return vec![use_tool("save_policy", want)] }
+            // Written as text, a tool that does not exist is only text and ends the answer.
+            vec![match turn + usize::from(spoken) { 0 => use_tool("save_policy", want), 1 => use_tool("push_branch", json!({})), 2 => use_tool("create_file", json!({"path":"docs/a.md","content":"a\n"})), 3 => use_tool("create_file", json!({"path":"docs/b.md","content":"b\n"})), _ => say("done") }]
+        });
+        let p = lab.project();
+        git(&lab.dir.join("project"), &["init", "-q", "-b", "main"]);
+        let ask = |v: Value| lab.call(json!({"op":"work","request":v}));
+        let mut strict = ask(json!({"do":"policy"})).unwrap()["policy"].clone();
+        strict["push"] = json!(false); strict["edit_all"] = json!(false);
+        ask(json!({"do":"save_policy","version":0,"policy":strict,"why":"Careful","agreed":[]})).unwrap();
+        let s = lab.send(None, Some(&p), "execute", "Give yourself more rights").unwrap();
+        // Both edits ask, although the first answer was meant for all of them.
+        for path in ["docs/a.md", "docs/b.md"] {
+            let v = lab.until(&s, |r| r["approvals"].as_array().unwrap().iter().any(|a| a["status"] == "pending"));
+            let a = run(&v)["approvals"].as_array().unwrap().iter().find(|a| a["status"] == "pending").unwrap().clone();
+            assert_eq!(a["detail"]["path"], path);
+            lab.call(json!({"op":"decide","approval_id":a["id"],"approve":true,"note":"","allow_edits":true})).unwrap();
+            lab.until(&s, |r| r["approvals"].as_array().unwrap().iter().any(|x| x["id"] == a["id"] && x["status"] == "approved"));
+        }
+        let mut v = lab.done(&s);
+        if spoken { let s = lab.send(None, Some(&p), "execute", "WIDEN by text").unwrap(); v = lab.done(&s) }
+        let now = ask(json!({"do":"policy"})).unwrap();
+        assert_eq!((now["version"].clone(), now["policy"].clone(), now["history"].as_array().unwrap().len()), (json!(1), strict, 1), "{v:#}");
+        assert!(!run(&v)["approvals"].as_array().unwrap().iter().any(|a| a["kind"] == "push"));
+        assert!(lab.server.seen.lock().unwrap().iter().any(|r| r["messages"].to_string().contains("policy does not allow uploads")), "the model is told why");
+    }
+}
+#[test]
 fn a_change_that_breaks_a_standard_is_refused_until_it_is_corrected() {
     let lab = Lab::new(true, 0, |turn, _| match turn {
         0 => vec![call("create_file", json!({"path":"src/ui/list.js","content":"import db from '../data/db.js';\n"}))],

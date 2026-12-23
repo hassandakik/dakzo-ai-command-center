@@ -67,6 +67,7 @@ pub(super) fn grant(db: &Connection, project: &str, to: &[String], subject: &str
     super::permissions::need(db, "email")?;
     let (to, subject) = (addresses(to)?, line(subject)?);
     if subject.chars().count() < 5 || !(1..=20).contains(&uses) || !(1..=30).contains(&days) { return Err("EMAIL_GRANT_REJECTED") }
+    super::policy::advance(db, "advance", uses, days)?;
     let now = store::now_ms();
     store::exec(db, "INSERT INTO service_grants(id,project_id,kind,scope,uses,until_ms,created_ms) VALUES(?1,?2,'email',?3,?4,?5,?6)", &[&store::id(), &project, &json!({"to":to,"subject_start":subject}).to_string(), &uses, &(now + days * DAY), &now]).map(|_| ())
 }

@@ -826,6 +826,22 @@ File with the way back|ملف طريق الرجوع|Fichier du retour en arrièr
 Leave empty if both are in one file.|اتركه فارغًا إن كانا في ملف واحد.|Laissez vide si les deux sont dans un seul fichier.
 The rehearsal on a copy found problems. Nothing was changed.|وجدت التجربة على نسخة مشكلات. لم يتغير شيء.|La répétition sur une copie a trouvé des problèmes. Rien n’a été changé.
 Rehearse on a copy|التجربة على نسخة|Répéter sur une copie
+Policy|السياسة|Politique
+The widest that permissions can ever be. Stricter counts at once and ends what was given. Looser needs your agreement to each point. Nothing here switches a permission on, and no task can change it.|أوسع ما يمكن أن تبلغه الأذونات. التشديد يسري فورًا وينهي ما مُنح. التخفيف يحتاج موافقتك على كل نقطة. لا شيء هنا يشغّل إذنًا، ولا تستطيع أي مهمة تغييره.|Le maximum que les autorisations peuvent atteindre. Plus strict vaut aussitôt et met fin à ce qui était accordé. Plus large demande votre accord point par point. Rien ici n’active une autorisation et aucune tâche ne peut le changer.
+Allow more than before?|السماح بأكثر من قبل؟|Autoriser plus qu’avant ?
+Allow these points|السماح بهذه النقاط|Autoriser ces points
+Back to version {n}|العودة إلى الإصدار {n}|Retour à la version {n}
+Version {n}|الإصدار {n}|Version {n}
+Built-in version|الإصدار المدمج|Version intégrée
+Close the policy|إغلاق السياسة|Fermer la politique
+Show and change the policy|عرض السياسة وتغييرها|Afficher et modifier la politique
+Always in force, whatever the version: approval of every change, the emergency stop, no changes to protected branches, no secrets in requests.|سارٍ دائمًا مهما كان الإصدار: الموافقة على كل تغيير، والإيقاف الطارئ، وعدم تغيير الفروع المحمية، وعدم وجود أسرار في الطلبات.|Toujours en vigueur, quelle que soit la version : accord pour chaque changement, arrêt d’urgence, aucune modification des branches protégées, aucun secret dans les requêtes.
+Why are you changing it?|لماذا تغيّرها؟|Pourquoi la changez-vous ?
+Nothing has been changed yet.|لم يتغير شيء بعد.|Rien n’a encore été changé.
+Save as a new version|حفظ كإصدار جديد|Enregistrer comme nouvelle version
+Looser: {names}|أوسع: {names}|Plus large : {names}
+Stricter: {names}|أشد: {names}|Plus strict : {names}
+Use this version again|استخدام هذا الإصدار مجددًا|Reprendre cette version
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -949,6 +965,8 @@ The task wants more than you agreed on. Nothing outside has been touched.|تري
 Gave up a part of its scope|تخلت عن جزء من نطاقها|A abandonné une partie de son périmètre
 Change a database|تغيير قاعدة بيانات|Modifier une base de données
 Take a database change back|التراجع عن تغيير في قاعدة بيانات|Annuler une modification de base de données
+Made the policy stricter|شدّد السياسة|Politique rendue plus stricte
+Loosened the policy|خفّف السياسة|Politique assouplie
 `);
 export const WORK_LABELS:Record<string,[string,string,string]>={
  std_file_names:['File names','أسماء الملفات','Noms de fichiers'],std_function_names:['Function names','أسماء الدوال','Noms de fonctions'],std_forbidden:['Forbidden text','نص ممنوع','Texte interdit'],std_boundary:['Border between folders','حد بين المجلدات','Frontière entre dossiers'],std_max_lines:['Most lines per file','أقصى عدد أسطر للملف','Lignes maximum par fichier'],std_max_width:['Longest line','أطول سطر','Ligne la plus longue'],std_indent:['Indentation','المسافة البادئة','Indentation'],std_clean_ends:['No spaces at line ends, one final line break','لا مسافات في نهاية الأسطر مع سطر أخير واحد','Pas d’espace en fin de ligne, un saut de ligne final'],
@@ -1284,6 +1302,20 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  staging_applied:['migration applied','طُبق الترحيل','migration appliquée'],
  staging_back:['taken back by its script','أُلغي بنصه','annulée par son script'],
  staging_restored:['state before restored','استُعيدت الحالة السابقة','état d’avant rétabli'],
+ policy_web:['Reading web pages may be switched on','يمكن تشغيل قراءة صفحات الويب','La lecture de pages web peut être activée'],
+ policy_email:['Email may be switched on','يمكن تشغيل البريد','Le courriel peut être activé'],
+ policy_calendar:['The calendar may be switched on','يمكن تشغيل التقويم','Le calendrier peut être activé'],
+ policy_office:['Spreadsheets and documents may be switched on','يمكن تشغيل الجداول والمستندات','Les tableurs et documents peuvent être activés'],
+ policy_browser:['Browser tasks may be switched on','يمكن تشغيل مهام المتصفح','Les tâches du navigateur peuvent être activées'],
+ policy_cloud:['Cloud AI may be switched on','يمكن تشغيل الذكاء السحابي','L’IA en ligne peut être activée'],
+ policy_models:['Model downloads may be switched on','يمكن تشغيل تنزيل النماذج','Le téléchargement de modèles peut être activé'],
+ policy_edit_all:['One answer may allow all edits of a task','يمكن لإجابة واحدة السماح بكل تعديلات المهمة','Une réponse peut autoriser toutes les modifications d’une tâche'],
+ policy_standing:['Standing permissions for small edits','أذونات دائمة للتعديلات الصغيرة','Autorisations durables pour de petites modifications'],
+ policy_advance:['Permissions in advance for online services','أذونات مسبقة للخدمات عبر الإنترنت','Autorisations à l’avance pour les services en ligne'],
+ policy_push:['Tasks may ask to upload commits','يمكن للمهام طلب رفع الإيداعات','Les tâches peuvent demander à envoyer des commits'],
+ policy_releases:['Releases and changes to online systems','الإصدارات والتغييرات على الأنظمة','Publications et changements des systèmes en ligne'],
+ policy_most_uses:['Most uses of one permission','أقصى عدد استخدامات لإذن واحد','Nombre maximal d’utilisations d’une autorisation'],
+ policy_most_days:['Most days a permission lasts','أقصى مدة للإذن بالأيام','Durée maximale d’une autorisation en jours'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],
@@ -1484,4 +1516,7 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  STAGING_NO_WAY_BACK:['There is nothing to go back to.','لا يوجد ما يمكن الرجوع إليه.','Il n’y a rien vers quoi revenir.'],
  STAGING_FIRST:['Apply exactly these scripts on a staging database first, and take them back there by script.','طبّق هذه النصوص نفسها على قاعدة تجريبية أولًا، ثم ألغها هناك بالنص.','Appliquez d’abord exactement ces scripts en préproduction, puis annulez-les là-bas par script.'],
  STAGING_MOVED_ON:['The database has changed since you were asked. Plan it again.','تغيرت القاعدة منذ سؤالك. خطط من جديد.','La base a changé depuis la demande. Refaites le plan.'],
+ POLICY_FORBIDS:['Your policy does not allow this. You can change it under Security.','سياستك لا تسمح بهذا. يمكنك تغييرها ضمن الأمان.','Votre politique ne le permet pas. Vous pouvez la modifier dans Sécurité.'],
+ POLICY_REJECTED:['Give a reason and only values the policy knows.','أدخل سببًا وقيمًا تعرفها السياسة فقط.','Indiquez une raison et seulement des valeurs connues de la politique.'],
+ POLICY_MOVED_ON:['The policy has a newer version. Look at it first.','للسياسة إصدار أحدث. راجعه أولًا.','La politique a une version plus récente. Consultez-la d’abord.'],
 };

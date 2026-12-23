@@ -252,4 +252,10 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
   await click('Try a migration','.dz-staging');await fill('dialog [name=up]','db/up.sql');await fill('dialog [name=down]','db/down.sql');await click('Rehearse on a copy','dialog');await text('Change a database','.dz-approval');await text('ADD COLUMN price','.dz-approval');await shot('92-staging');await click('Approve','.dz-approval');
   await text('Applied: db/up.sql','.dz-staging');await click('Go back by script','.dz-staging');await text('Take a database change back','.dz-approval');await click('Approve','.dz-approval');await until('taken back',`return !document.querySelector('.dz-staging').innerText.includes('Applied:')`);rmSync(join(project,'db'),{recursive:true});
  });
+ await step('the policy is versioned, and loosening it needs agreement to each point',async()=>{
+  const press=l=>js(`[...document.querySelectorAll('.dz-policy .dz-perm')].find(x=>x.innerText.includes(${JSON.stringify(l)})).querySelector('[role=switch],input[type=checkbox]').click()`);
+  await click('Security','.dz-side');await click('Show and change the policy','.dz-policy');await press('Tasks may ask to upload commits');await fill('.dz-policy [name=policy-why]','No uploads this week');await click('Save as a new version','.dz-policy');await text('Version 1','.dz-policy');
+  await click('Show and change the policy','.dz-policy');await press('Tasks may ask to upload commits');await fill('.dz-policy [name=policy-why]','Uploads again');await click('Save as a new version','.dz-policy');await text('Allow more than before?','dialog');await text('Tasks may ask to upload commits','dialog');await click('Allow these points','dialog');await text('Version 2','.dz-policy');
+  await click('Show and change the policy','.dz-policy');await text('Looser: Tasks may ask to upload commits','.dz-policy');await shot('93-policy');
+ });
 }
