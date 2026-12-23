@@ -1,5 +1,6 @@
 // Checks the final-test program end to end: page protection, isolated start, crash recovery and results file.
 // Usage: node tests/e2e/final-test.mjs <dakzo-final-test> <isolated dakzo-foundation build> [screenshot-directory]
+// CHECKS=<test build of dakzo-foundation> also runs DAKZO's own checks through the page.
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {spawn,execFileSync} from 'node:child_process';
@@ -10,6 +11,7 @@ const [tool,app]=process.argv.slice(2,4).map(p=>resolve(p)),win=process.platform
 const dir=mkdtempSync(join(tmpdir(),'dakzo-final-')),exe=win?'dakzo-foundation.exe':'dakzo-foundation',program=join(dir,basename(tool));
 mkdirSync(join(dir,'app'));copyFileSync(tool,program);copyFileSync(app,join(dir,'app',exe));
 if(win)copyFileSync(join(dirname(app),'WebView2Loader.dll'),join(dir,'app','WebView2Loader.dll'));else{chmodSync(program,0o755);chmodSync(join(dir,'app',exe),0o755)}
+const checks=process.env.CHECKS;if(checks){mkdirSync(join(dir,'checks'));const to=join(dir,'checks',win?'dakzo-checks.exe':'dakzo-checks');copyFileSync(checks,to);chmodSync(to,0o755)}
 writeFileSync(join(dir,'BUILD.txt'),'test build');
 const sums=()=>writeFileSync(join(dir,'SHA256SUMS'),readdirSync(join(dir,'app')).map(f=>`${createHash('sha256').update(readFileSync(join(dir,'app',f))).digest('hex')}  app/${f}\n`).join(''));sums();
 const child=spawn(program,[],{env:{...process.env,FINAL_TEST_NO_BROWSER:'1',GIT_CONFIG_NOSYSTEM:'1'},stdio:['ignore','pipe','inherit']});
@@ -24,6 +26,8 @@ try{
  let v=await post({op:'check',id:'package'});assert.equal(v.answers.package.measured,'pass',v.answers.package.evidence);
  v=await post({op:'check',id:'computer'});console.log('    ',v.answers.computer.measured,v.answers.computer.evidence);
  v=await post({op:'action',name:'crash'});assert.match(v.error,/not running/);
+ if(checks){v=await post({op:'action',name:'inside'});assert.ok(v.working);const from=Date.now();while(v.working){assert.ok(Date.now()-from<600_000);await new Promise(r=>setTimeout(r,1000));v=await fetch(url+'state').then(r=>r.json())}
+  console.log('    ',v.answers.inside.evidence);assert.equal(v.answers.inside.measured,'pass');assert.equal(existsSync(join(dir,'DAKZO test data','t')),false);console.log('ok  the checks inside run beside the page and leave nothing')}
  v=await post({op:'action',name:'open'});assert.equal(v.error,undefined);v=await post({op:'check',id:'start'});assert.equal(v.answers.start.measured,'pass',v.answers.start.evidence);
  assert.ok(existsSync(join(dir,'DAKZO test data','test-project','.git')));console.log('ok  the isolated copy starts beside its own data');
  v=await post({op:'action',name:'crash'});assert.equal(v.error,undefined);v=await post({op:'check',id:'start'});assert.equal(v.answers.start.measured,'pass',v.answers.start.evidence);
@@ -42,7 +46,7 @@ try{
  if(shots){
   const {chromium}=await import('playwright').catch(()=>import(join(execFileSync('npm',['root','-g'],{encoding:'utf8'}).trim(),'playwright/index.mjs')));
   const b=await chromium.launch(),p=await b.newPage({viewport:{width:1100,height:760}});
-  for(const [i,name] of [[2,'start'],[6,'edit'],[15,'results']]){await p.goto(url);await p.locator('nav button').nth(i).click();await p.waitForTimeout(300);await p.screenshot({path:join(shots,`final-${name}.png`)})}
+  for(const [i,name] of [[2,'inside'],[7,'edit'],[18,'results']]){await p.goto(url);await p.locator('nav button').nth(i).click();await p.waitForTimeout(300);await p.screenshot({path:join(shots,`final-${name}.png`)})}
   await b.close();
  }
 }catch(e){failed=true;console.error(`FAILED  ${e.stack}`)}

@@ -589,7 +589,7 @@
  ],
  "REGISTRY": [
   "src-tauri/src/assistant/registries.rs",
-  "real_crates_give_a_lock_file_cargo_accepts_unchanged; real_npm_packages_give_a_lock_file_npm_accepts_unchanged; real_python_packages_give_a_list_pip_accepts_with_its_checksums (run by hand against the public registries, 2026-12-23)"
+  "real_crates_give_a_lock_file_cargo_accepts_unchanged; real_npm_packages_give_a_lock_file_npm_accepts_unchanged; real_python_packages_give_a_list_pip_accepts_with_its_checksums; real_weak_packages_are_found_repaired_and_gone_afterwards (run by hand against the public registries and osv.dev, 2026-12-23)"
  ],
  "FLOW": [
   "src-tauri/src/assistant/flow.rs src-tauri/src/assistant/audit.rs src-tauri/src/assistant/standards.rs src-tauri/src/assistant/links.rs",

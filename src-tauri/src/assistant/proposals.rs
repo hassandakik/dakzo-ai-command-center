@@ -54,6 +54,8 @@ fn state(inner: &Inner, id: &str, from: &str, to: &str, data: &Value) -> R<()> {
     store::one(&*inner.db()?, "UPDATE records SET state=?3,data=?4,updated_ms=?5 WHERE id=?1 AND state=?2", &[&id, &from, &to, &data.to_string(), &store::now_ms()]).map_err(|_| "PROPOSAL_DECIDED")
 }
 fn now(root: &Path, path: &str) -> R<Option<String>> { if files::resolve(root, path)?.exists() { Ok(Some(files::sha(&files::read_upto(root, path, LARGE)?))) } else { Ok(None) } }
+/// Whether another change came first, so that this one can no longer be made.
+pub(super) fn stale(root: &Path, data: &Value) -> bool { data["changes"].as_array().into_iter().flatten().any(|c| now(root, c["path"].as_str().unwrap_or("")).is_ok_and(|n| n.as_deref() != c["before"].as_str())) }
 /// Puts one file into a wanted state, only if it is exactly as expected.
 fn set(root: &Path, path: &str, expected: Option<&str>, to: Option<&[u8]>) -> R<()> {
     match to {
@@ -101,7 +103,8 @@ pub(super) fn apply(inner: &Inner, id: &str, allowed_by: &str) -> R<()> {
 impl Assistant {
     pub(super) fn proposals(&self, project: &str) -> R<Value> {
         let mut all = store::rows(&*self.inner.db()?, "SELECT id,name,state,data,created_ms,updated_ms FROM records WHERE project_id=?1 AND kind='proposal' AND state<>'replaced' ORDER BY state<>'open',updated_ms DESC,rowid DESC LIMIT 30", &[&project])?;
-        for p in &mut all { work::unpack(p, "data"); for c in p["data"]["changes"].as_array_mut().into_iter().flatten() { if let Some(o) = c.as_object_mut() { o.remove("text"); } } }
+        let root = self.project_root(project).ok();
+        for p in &mut all { work::unpack(p, "data"); if p["state"] == "open" { p["stale"] = root.as_deref().is_some_and(|r| stale(r, &p["data"])).into() } for c in p["data"]["changes"].as_array_mut().into_iter().flatten() { if let Some(o) = c.as_object_mut() { o.remove("text"); } } }
         Ok(all.into())
     }
     pub(super) fn decide_proposal(&self, id: &str, approve: bool, without_review: bool) -> R<Value> {

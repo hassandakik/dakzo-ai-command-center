@@ -174,7 +174,8 @@ mod tests {
         let look = || ask(json!({"do":"merge","project_id":b.project})).unwrap();
         let s = look();
         assert_eq!((state(&s, "list.js"), state(&s, "one.js")), ("whole".into(), "whole".into()));
-        assert_eq!(std::fs::read_to_string(root.join("one.js")).unwrap(), "import { a, b, c, d } from './x.js';\nexport const set = { size: 2, name: 'm' };\n");
+        // Git for Windows writes its own line endings, and they are kept.
+        assert_eq!(std::fs::read_to_string(root.join("one.js")).unwrap().replace("\r\n", "\n"), "import { a, b, c, d } from './x.js';\nexport const set = { size: 2, name: 'm' };\n");
         let finish = |doubts: bool, report: &str| { let seal = look()["merging"]["seal"].clone(); ask(json!({"do":"finish_merge","project_id":b.project,"seal":seal,"accept_doubts":doubts,"report":report})) };
         assert_eq!(finish(true, ""), Err("MERGE_OPEN"));
         // The owner takes our tax rate: their line is named as gone, never silently dropped.

@@ -809,6 +809,8 @@ Test for this rule|اختبار لهذه القاعدة|Test pour cette règle
 No test|بلا اختبار|Aucun test
 Function to test|الدالة المراد اختبارها|Fonction à tester
 Draft a test for this rule|إعداد مسودة اختبار لهذه القاعدة|Rédiger un test pour cette règle
+Another change to the same files came first, so this one can no longer be made as shown.|سبقه تغيير آخر للملفات نفسها، لذا لم يعد ممكنًا تنفيذه كما هو معروض.|Une autre modification des mêmes fichiers est passée avant ; celle-ci ne peut plus être faite telle quelle.
+Prepare it again|جهّزه من جديد|La préparer à nouveau
 Protected by a password|محمية بكلمة مرور|Protégée par un mot de passe
 Protect the copy with a password|حماية النسخة بكلمة مرور|Protéger la copie par un mot de passe
 Password|كلمة المرور|Mot de passe

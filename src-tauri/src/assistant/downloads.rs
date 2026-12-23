@@ -79,8 +79,12 @@ fn room(fallback: &std::path::Path) -> Option<u64> {
     super::keeping::free_space(there)
 }
 impl Assistant {
+    #[cfg(not(test))]
+    fn model_room(&self) -> Option<u64> { room(&self.inner.dir) }
+    #[cfg(test)]
+    fn model_room(&self) -> Option<u64> { Some(*self.inner.pretend_room.lock().unwrap()) }
     pub(super) fn offers(&self) -> R<Value> {
-        let (machine, free) = (upkeep::machine(), room(&self.inner.dir));
+        let (machine, free) = (upkeep::machine(), self.model_room());
         let installed = self.inner.digests();
         let have = installed.clone().unwrap_or_default();
         let sizes = self.inner.models().unwrap_or_default();
@@ -105,7 +109,7 @@ impl Assistant {
         permissions::used(&*self.inner.db()?, "models")?;
         let mut v = self.inner.looked(name)?;
         let have = self.inner.digests()?.into_iter().find(|h| v["name"] == h.0.as_str());
-        let (size, free) = (v["size"].as_u64().unwrap_or(0), room(&self.inner.dir));
+        let (size, free) = (v["size"].as_u64().unwrap_or(0), self.model_room());
         v["state"] = match have { None => "new", Some((_, d)) if v["digest"] == d.as_str() => "same", _ => "other" }.into();
         v["free"] = json!(free);
         v["room"] = json!(free.is_none_or(|f| f > size.saturating_add(SPARE)));

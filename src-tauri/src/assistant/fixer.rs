@@ -228,8 +228,17 @@ impl Assistant {
                 let title = format!("Update {name} to {to}");
                 // A package that came along may be repaired under another name.
                 let within = format!("{{\"fact\":\"update_within\",\"value\":\"{name} {now}\"}}");
-                if !store::rows(&*self.inner.db()?, "SELECT id FROM records WHERE project_id=?1 AND kind='proposal' AND (name=?2 OR instr(data,?3)>0) AND state IN('open','rejected')", &[&project, &title, &within])?.is_empty() { continue }
-                match self.repair(project, w["ecosystem"].as_str().unwrap_or("npm"), name, now, to, fetch) { Ok(v) => proposed.push(store::row(&*self.inner.db()?, "SELECT name FROM records WHERE id=?1", &[&v["id"].as_str()])?["name"].as_str().unwrap_or(&title).to_owned()), Err(code) => failed.push(format!("{title}: {code}")) }
+                let there = store::rows(&*self.inner.db()?, "SELECT id,state,data FROM records WHERE project_id=?1 AND kind='proposal' AND (name=?2 OR instr(data,?3)>0) AND state IN('open','rejected')", &[&project, &title, &within])?;
+                // One that another change overtook is prepared again for the files as they are now.
+                let (old, valid): (Vec<Value>, Vec<Value>) = there.into_iter().partition(|r| r["state"] == "open" && r["data"].as_str().and_then(|d| serde_json::from_str::<Value>(d).ok()).is_some_and(|d| proposals::stale(&root, &d)));
+                if !valid.is_empty() { continue }
+                match self.repair(project, w["ecosystem"].as_str().unwrap_or("npm"), name, now, to, fetch) { Ok(v) => {
+                    for o in &old { store::exec(&*self.inner.db()?, "UPDATE records SET state='replaced',updated_ms=?2 WHERE id=?1 AND state='open'", &[&o["id"].as_str(), &store::now_ms()])?; }
+                    proposed.push(store::row(&*self.inner.db()?, "SELECT name FROM records WHERE id=?1", &[&v["id"].as_str()])?["name"].as_str().unwrap_or(&title).to_owned())
+                }
+                // Another repair already took this version away.
+                Err("NOT_FOUND") => {}
+                Err(code) => failed.push(format!("{title}: {code}")) }
             }
         }
         let result = json!({"fixed":fixed,"proposed":proposed,"failed":failed,"ms":store::now_ms()});

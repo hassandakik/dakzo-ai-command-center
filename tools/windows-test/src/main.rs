@@ -2,6 +2,7 @@
 //! copy of DAKZO beside its own test data, and writes one sanitized results file.
 //! It never changes Windows settings, services, accounts or the installed DAKZO data.
 mod checks;
+mod inside;
 use checks::{when, App, Measured, FAKE_SECRET};
 use serde_json::{json, Map, Value};
 use std::{fs, io::{Read, Write}, net::{TcpListener, TcpStream}, path::{Path, PathBuf}, process::{Child, Command, Stdio}, sync::Mutex, time::{Duration, SystemTime, UNIX_EPOCH}};
@@ -10,7 +11,7 @@ const PAGE: &str = include_str!("page.html");
 const STEPS: &str = include_str!("steps.json");
 const EXE: &str = if cfg!(windows) { "dakzo-foundation.exe" } else { "dakzo-foundation" };
 
-struct Test { package: PathBuf, work: PathBuf, app: App, child: Mutex<Option<Child>>, state: Mutex<Map<String, Value>> }
+struct Test { package: PathBuf, work: PathBuf, app: App, child: Mutex<Option<Child>>, state: Mutex<Map<String, Value>>, working: Mutex<Option<String>> }
 
 fn now() -> u64 { SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) }
 fn run(program: &str, args: &[&str]) -> Option<String> {
@@ -84,8 +85,23 @@ impl Test {
     }
     /// Ends only the copy this program started, without warning, to imitate a crash.
     fn end(&self) { if let Some(mut c) = self.child.lock().unwrap().take() { let _ = c.kill(); let _ = c.wait(); } }
-    fn action(&self, name: &str) -> Result<(), String> {
+    /// The checks take minutes, so they run beside the page, which shows how far they are.
+    fn inside(self: &std::sync::Arc<Self>) -> Result<(), String> {
+        { let mut w = self.working.lock().unwrap(); if w.is_some() { return Ok(()) }
+          if let Measured::Fail(e) = checks::package(&self.package) { return Err(e) }
+          *w = Some("Starting…".into()); }
+        let t = self.clone();
+        std::thread::spawn(move || {
+            let (seen, error) = inside::run(&t.package, &t.work, &mut |s| if s.total > 1 { *t.working.lock().unwrap() = Some(format!("{} of {} checks done", s.passed + s.failed.len(), s.total)) });
+            t.note("inside", |e| { e.insert("details".into(), inside::record(&seen, &error)); });
+            t.check("inside");
+            *t.working.lock().unwrap() = None;
+        });
+        Ok(())
+    }
+    fn action(self: &std::sync::Arc<Self>, name: &str) -> Result<(), String> {
         match name {
+            "inside" => self.inside(),
             "open" => self.open(),
             "crash" => { if self.alive().is_none() { return Err("The test copy of DAKZO is not running. Open it first.".into()) } self.end(); self.open() }
             "restart" => { self.end(); self.open() }
@@ -110,6 +126,16 @@ impl Test {
                 (_, None) => Measured::Fail("The list of open ports could not be read.".into()),
                 (Some(pid), Some(list)) => { let open = checks::open_ports(&list, pid); when(open.is_empty(), "DAKZO accepts no connections from other computers.", format!("DAKZO is reachable from other computers at {}.", open.join(", "))) }
             },
+            "inside" => {
+                let d = self.state.lock().unwrap().get("inside").map(|e| e["details"].clone()).unwrap_or_default();
+                if d.is_null() { Measured::Fail("The checks have not run yet.".into()) }
+                else {
+                    let names: Vec<&str> = d["failed"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+                    let text = format!("{} of {} checks passed. {}.", d["passed"], d["total"], inside::words(&d["reading"]));
+                    let text = match d["error"].as_str() { Some(e) => format!("{e} {text}"), None => text };
+                    when(names.is_empty() && d["error"].is_null() && d["passed"].as_u64() > Some(0) && d["passed"] == d["total"], text.clone(), if names.is_empty() { text } else { format!("{text} Not passed: {}", names.join(", ")) })
+                }
+            }
             "install" => match registry(r"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\DAKZO Autonomous", "DisplayVersion") { Some(v) => Measured::Pass(format!("Windows lists DAKZO Autonomous {} as installed.", v.trim_matches('"'))), None => Measured::Fail("Windows does not list DAKZO Autonomous as installed.".into()) },
             _ => return None,
         })
@@ -125,7 +151,7 @@ impl Test {
     }
     fn view(&self) -> Value {
         let steps: Value = serde_json::from_str(&STEPS.replace("{project}", &self.app.project.to_string_lossy().replace('\\', "\\\\"))).expect("steps");
-        json!({"steps": steps, "answers": &*self.state.lock().unwrap(), "running": self.alive().is_some(), "folder": self.work.to_string_lossy()})
+        json!({"steps": steps, "answers": &*self.state.lock().unwrap(), "running": self.alive().is_some(), "working": *self.working.lock().unwrap(), "folder": self.work.to_string_lossy()})
     }
     fn export(&self) -> std::io::Result<PathBuf> {
         // A step that was answered but never checked is checked now.
@@ -149,7 +175,7 @@ impl Test {
             let outcome = outcome(&measured, &answer, s["confirm"].is_string(), checks_itself(s));
             counts[["passed", "failed", "skipped", "not finished"].iter().position(|o| *o == outcome).unwrap_or(3)] += 1;
             lines += &format!("[{}] {}\r\n    Checked by the test: {}\r\n    Your answer: {}{}\r\n", outcome.to_uppercase(), s["title"].as_str().unwrap_or(""), if measured.is_empty() { "-".into() } else { format!("{measured} - {}", text("evidence")) }, if answer.is_empty() { "-" } else { &answer }, if text("note").is_empty() { String::new() } else { format!("\r\n    Note: {}", text("note")) });
-            json!({"id": id, "title": s["title"], "outcome": outcome, "measured": measured, "evidence": text("evidence"), "answer": answer, "note": text("note"), "checked_at": a["checked_at"]})
+            json!({"id": id, "title": s["title"], "outcome": outcome, "measured": measured, "evidence": text("evidence"), "answer": answer, "note": text("note"), "details": a["details"], "checked_at": a["checked_at"]})
         }).collect();
         // The commit is long enough to look like a key, so it is shortened first.
         let build = clean(&fs::read_to_string(self.package.join("BUILD.txt")).unwrap_or_default().split_whitespace().map(|w| if w.len() == 40 && w.chars().all(|c| c.is_ascii_hexdigit()) { &w[..12] } else { w }).collect::<Vec<_>>().join(" "), &[]);
@@ -176,7 +202,7 @@ fn outcome(measured: &str, answer: &str, confirm: bool, auto: bool) -> &'static 
 fn reply(s: &mut TcpStream, code: &str, kind: &str, body: &str) {
     let _ = write!(s, "HTTP/1.1 {code}\r\nContent-Type: {kind}; charset=utf-8\r\nContent-Length: {}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'\r\nConnection: close\r\n\r\n{body}", body.len());
 }
-fn handle(t: &Test, mut s: TcpStream, port: u16, key: &str) {
+fn handle(t: &std::sync::Arc<Test>, mut s: TcpStream, port: u16, key: &str) {
     let _ = s.set_read_timeout(Some(Duration::from_secs(5)));
     let mut b = Vec::new(); let mut chunk = [0; 4096];
     let (head, mut body) = loop {
@@ -213,7 +239,7 @@ fn main() {
     let work = package.join("DAKZO test data");
     if fs::create_dir_all(&work).is_err() { println!("Extract the whole ZIP file to a normal folder first, then start this program again."); std::thread::sleep(Duration::from_secs(20)); return }
     let state = fs::read(work.join("progress.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
-    let test = std::sync::Arc::new(Test { app: App { dir: work.join("app"), project: work.join("test-project") }, package, work, child: Mutex::new(None), state: Mutex::new(state) });
+    let test = std::sync::Arc::new(Test { app: App { dir: work.join("app"), project: work.join("test-project") }, package, work, child: Mutex::new(None), state: Mutex::new(state), working: Mutex::new(None) });
     let listener = TcpListener::bind("127.0.0.1:0").expect("local port"); let port = listener.local_addr().expect("address").port();
     // RandomState is seeded by the operating system.
     use std::hash::{BuildHasher, Hasher};
@@ -241,7 +267,7 @@ mod tests {
     #[test]
     fn every_automatic_step_has_a_check() {
         let d = std::env::temp_dir().join(format!("dakzo-steps-{}", std::process::id()));
-        let t = Test { package: d.clone(), work: d.clone(), app: App { dir: d.clone(), project: d.clone() }, child: Mutex::new(None), state: Mutex::new(Map::new()) };
+        let t = Test { package: d.clone(), work: d.clone(), app: App { dir: d.clone(), project: d.clone() }, child: Mutex::new(None), working: Mutex::new(None), state: Mutex::new(Map::new()) };
         let steps = t.view()["steps"].as_array().unwrap().clone();
         assert!(steps.len() > 10);
         for s in steps { assert_eq!(t.measure(s["id"].as_str().unwrap()).is_some(), checks_itself(&s), "{s}"); }
