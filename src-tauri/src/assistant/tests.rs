@@ -1590,6 +1590,44 @@ fn a_significant_change_is_open_after_one_good_review_or_a_settled_doubt() {
     }
 }
 #[test]
+fn the_report_of_a_task_names_what_changed_what_was_tested_and_what_is_open() {
+    let lab = Lab::new(true, 0, move |_, q| {
+        if q["format"].is_object() { return vec![say(r#"{"verdict":"problems","problems":[{"file":"src/list.js","problem":"No limit"}]}"#)] }
+        match q["messages"].as_array().unwrap().iter().filter(|m| m["role"] == "tool").count() { 0 => vec![call("create_file", json!({"path":"src/list.js","content":"x\n".repeat(30)}))], 1 => vec![call("commit_changes", json!({"message":"Add list"}))], 2 => vec![call("push_branch", json!({}))], _ => vec![say("Done.")] }
+    });
+    let (p, root) = (lab.project(), lab.dir.join("project"));
+    let far = lab.dir.join("far.git");
+    std::fs::write(root.join("x.txt"), "x").unwrap();
+    git(&lab.dir, &["init", "-q", "--bare", "far.git"]);
+    for a in [&["init", "-q", "-b", "dev"][..], &["add", "-A"], &["commit", "-qm", "s"], &["config", "user.name", "t"], &["config", "user.email", "t@example.invalid"], &["remote", "add", "origin", "https://github.com/o/r.git"], &["remote", "set-url", "--push", "origin", far.to_str().unwrap()]] { git(&root, a); }
+    let sent = lab.send(None, Some(&p), "execute", "Add a list").unwrap();
+    let chat = sent["conversation_id"].as_str().unwrap().to_owned();
+    lab.approve(&sent, true);
+    let v = lab.until(&sent, |r| r["approvals"].as_array().unwrap().iter().any(|a| a["kind"] == "commit" && a["status"] == "pending"));
+    let id = run(&v)["approvals"].as_array().unwrap().iter().find(|a| a["kind"] == "commit").unwrap()["id"].clone();
+    let report = || lab.call(json!({"op":"work","request":{"do":"task_report","id":chat,"online":false}})).unwrap();
+    let has = |r: &Value, code: &str| r["open"].as_array().unwrap().iter().any(|o| o["code"] == code);
+    let early = report();
+    assert!(has(&early, "waiting") && has(&early, "uncommitted") && has(&early, "no_tests"), "{early}");
+    lab.call(json!({"op":"decide","approval_id":id,"approve":true,"note":"","allow_edits":false,"without_review":true})).unwrap();
+    let v = lab.until(&sent, |r| r["approvals"].as_array().unwrap().iter().any(|a| a["kind"] == "push" && a["status"] == "pending"));
+    let id = run(&v)["approvals"].as_array().unwrap().iter().find(|a| a["kind"] == "push").unwrap()["id"].clone();
+    lab.call(json!({"op":"decide","approval_id":id,"approve":false,"note":"","allow_edits":false})).unwrap();
+    lab.done(&sent);
+    std::thread::sleep(Duration::from_millis(30));
+    std::fs::write(root.join("report.xml"), "<testsuite><testcase name=\"a\"/><testcase name=\"b\"><failure/></testcase></testsuite>").unwrap();
+    lab.call(json!({"op":"work","request":{"do":"task_tests","id":chat,"path":"report.xml"}})).unwrap();
+    let r = report();
+    assert_eq!((r["changed"][0]["path"].as_str(), r["changed"].as_array().unwrap().len(), r["commits"].as_array().unwrap().len(), r["asked"][0].as_str()), (Some("src/list.js"), 1, 1, Some("Add a list")));
+    assert!(r["changed"][0]["diffs"][0].as_str().unwrap().contains("+x"));
+    assert!(r["findings"].as_array().unwrap().iter().any(|f| f["source"] == "review" && f["text"].as_str().unwrap().contains("No limit")));
+    for code in ["no_review", "unpushed", "rejected", "test_failed"] { assert!(has(&r, code), "{code}: {r}") }
+    assert!(!has(&r, "no_tests") && !has(&r, "uncommitted") && !has(&r, "waiting"));
+    let saved = lab.call(json!({"op":"work","request":{"do":"save_report","id":chat,"name":"Report: Add a list","text":"# Report"}})).unwrap();
+    assert_eq!(saved["name"], "Report  Add a list.md");
+    assert_eq!(report()["files"][0]["name"], saved["name"]);
+}
+#[test]
 fn a_change_that_breaks_a_standard_is_refused_until_it_is_corrected() {
     let lab = Lab::new(true, 0, |turn, _| match turn {
         0 => vec![call("create_file", json!({"path":"src/ui/list.js","content":"import db from '../data/db.js';\n"}))],

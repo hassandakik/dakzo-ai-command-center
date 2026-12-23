@@ -294,6 +294,27 @@ Fix small problems after an automatic check|إصلاح المشاكل الصغي
 Within your standing permissions; larger repairs are only proposed.|ضمن أذوناتك الدائمة؛ أما الإصلاحات الأكبر فتُقترح فقط.|Dans vos autorisations permanentes ; les réparations plus importantes sont seulement proposées.
 Look for fixes now|البحث عن إصلاحات الآن|Chercher des corrections maintenant
 fixed: {a}, waiting for you: {b}, not possible: {c}|أُصلح: {a}، بانتظارك: {b}، غير ممكن: {c}|corrigés : {a}, en attente de vous : {b}, impossibles : {c}
+Report of this task|تقرير هذه المهمة|Rapport de cette tâche
+Read from the records and from Git. No model writes this.|مقروء من السجلات ومن Git. لا يكتبه أي نموذج.|Lu dans les enregistrements et dans Git. Aucun modèle n’écrit ceci.
+Still open|ما زال مفتوحًا|Encore ouvert
+Nothing recorded is open.|لا شيء مفتوح في السجلات.|Rien d’enregistré n’est ouvert.
+What was asked|ما طُلب|Ce qui était demandé
+No file was changed.|لم يتغير أي ملف.|Aucun fichier n’a été modifié.
+Nothing was committed.|لم يُودَع شيء.|Rien n’a été validé.
+Pull request|طلب السحب|Pull request
+Not created yet|لم يُنشأ بعد|Pas encore créée
+Nothing was pushed to GitHub.|لم يُرفع شيء إلى GitHub.|Rien n’a été envoyé sur GitHub.
+GitHub shows no pull request for {branch}.|لا يعرض GitHub طلب سحب للفرع {branch}.|GitHub ne montre aucune pull request pour {branch}.
+Ask GitHub|سؤال GitHub|Demander à GitHub
+{a} passed, {b} failed|نجح {a}، فشل {b}|{a} réussis, {b} échoués
+No test result is recorded.|لا توجد نتيجة اختبار مسجلة.|Aucun résultat de test n’est enregistré.
+JUnit file written after the last change|ملف JUnit كُتب بعد آخر تغيير|Fichier JUnit écrit après la dernière modification
+Read test results|قراءة نتائج الاختبار|Lire les résultats des tests
+None recorded.|لا شيء مسجل.|Rien d’enregistré.
+Exact changes|التغييرات الدقيقة|Modifications exactes
+Save as a file|حفظ كملف|Enregistrer dans un fichier
+Reported problems|مشاكل مبلّغ عنها|Problèmes signalés
+Report|تقرير|Rapport
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -505,6 +526,23 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  docs_link_why:['The document names a file that is not there.','يشير المستند إلى ملف غير موجود.','Le document nomme un fichier qui n’existe pas.'],
  fact_fix_link:['Link that leads nowhere','رابط لا يؤدي إلى شيء','Lien sans destination'],
  fact_fix_docs:['The interface changed, the reference did not','تغيرت الواجهة ولم يتغير المرجع','L’interface a changé, pas la référence'],
+ open_run:['The task did not finish','لم تنتهِ المهمة','La tâche n’est pas terminée'],
+ open_no_tests:['Files changed, but no test result is recorded','تغيرت ملفات دون نتيجة اختبار مسجلة','Des fichiers ont changé, mais aucun résultat de test n’est enregistré'],
+ open_tests_old:['The tests ran before the last change','جرت الاختبارات قبل آخر تغيير','Les tests datent d’avant la dernière modification'],
+ open_test_failed:['A test failed','فشل اختبار','Un test a échoué'],
+ open_review_failed:['A review gave no result','مراجعة دون نتيجة','Une relecture sans résultat'],
+ open_no_review:['Committed without the required review','أُودع دون المراجعة المطلوبة','Validé sans la relecture requise'],
+ open_doubt:['A test confirms a reported problem','يؤكد اختبار مشكلة مبلّغًا عنها','Un test confirme un problème signalé'],
+ open_finding:['The project check reports a problem','يبلّغ فحص المشروع عن مشكلة','La vérification du projet signale un problème'],
+ open_waiting:['Waits for your approval','ينتظر موافقتك','Attend votre accord'],
+ open_rejected:['You refused','رفضتَ','Vous avez refusé'],
+ open_step:['A step failed','فشلت خطوة','Une étape a échoué'],
+ open_uncommitted:['Changed files are not committed','ملفات متغيرة غير مودعة','Des fichiers modifiés ne sont pas validés'],
+ open_unpushed:['Commits exist only on this computer','الإيداعات على هذا الكمبيوتر فقط','Des commits n’existent que sur cet ordinateur'],
+ open_no_request:['No pull request is known','لا يوجد طلب سحب معروف','Aucune pull request connue'],
+ test_report:['test report','تقرير اختبار','rapport de test'],
+ test_browser:['browser test','اختبار المتصفح','test du navigateur'],
+ test_database:['practice database','قاعدة بيانات تجريبية','base d’essai'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],
@@ -585,4 +623,7 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  REVIEW_TEST_LATER:['This change is not in the files yet, so no test can have checked it. Decide yourself, or test after approving.','هذا التغيير ليس في الملفات بعد، فلا يمكن لأي اختبار أن يكون قد فحصه. قرر بنفسك أو اختبر بعد الموافقة.','Cette modification n’est pas encore dans les fichiers ; aucun test n’a pu la vérifier. Décidez vous-même ou testez après l’approbation.'],
  REVIEW_TEST_MISSING:['The report does not contain this test, or it was skipped.','لا يحتوي التقرير على هذا الاختبار أو جرى تخطيه.','Le rapport ne contient pas ce test, ou il a été ignoré.'],
  REVIEW_TEST_UNKNOWN:['No file of the project contains this test, so nobody could repeat it.','لا يحتوي أي ملف في المشروع على هذا الاختبار، فلا يمكن لأحد تكراره.','Aucun fichier du projet ne contient ce test ; personne ne pourrait le refaire.'],
+ REPORT_NOTHING_DONE:['Nothing was done in this chat yet.','لم يُنجز شيء في هذه المحادثة بعد.','Rien n’a encore été fait dans cette discussion.'],
+ REPORT_REJECTED:['This report is empty or too large.','هذا التقرير فارغ أو كبير جدًا.','Ce rapport est vide ou trop grand.'],
+ CONNECT_A_PROJECT:['Connect a project to this chat first.','اربط مشروعًا بهذه المحادثة أولًا.','Reliez d’abord un projet à cette discussion.'],
 };

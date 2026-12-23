@@ -99,6 +99,12 @@ try{
   await click('Approve','.dz-approval.is-pending');await text('applied and committed','.dz-md');await shot('07-done');
   assert.match(git('branch','--show-current'),/^dakzo\//);assert.equal(git('log','-1','--format=%s'),'Apply discount rate');assert.equal(git('log','-1','--format=%s','main'),'Start');
  });
+ await step('the report of a task names its change, its commit and what is missing, and becomes a file',async()=>{
+  await js(`document.querySelector('.dz-chat-head button[aria-label="Chat options"]').click()`);await click('Report of this task','.dz-chat-head');
+  for(const x of ['src/cart.js','Apply discount rate','No test result is recorded','Files changed, but no test result is recorded','Commits exist only on this computer','Committed without the required review'])await text(x,'dialog');await shot('65-report');
+  writeFileSync(join(project,'report.xml'),'<testsuite><testcase name="discount applies"/></testsuite>');await click('Read test results','dialog');await text('1 passed, 0 failed','dialog');rmSync(join(project,'report.xml'));
+  await click('Save as a file','dialog');await text('Saved to','body');await click('Close','dialog');
+ });
  await step('a handover for another AI is checked against the project when it returns',async()=>{
   const open=async()=>{await js(`document.querySelector('.dz-chat-head button[aria-label="Chat options"]').click()`);await click('Hand over to another AI','.dz-chat-head')};
   await open();const given=await until('handover',`return document.querySelector('.dz-handover')?.value`);
