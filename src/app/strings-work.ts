@@ -174,6 +174,34 @@ These files are created in|تُنشأ هذه الملفات في|Ces fichiers so
 Nothing is downloaded, started or published. Work begins on the branch “development”.|لا يُنزَّل شيء ولا يُشغَّل ولا يُنشر. يبدأ العمل على الفرع «development».|Rien n’est téléchargé, lancé ni publié. Le travail commence sur la branche « development ».
 Approve and create|الموافقة والإنشاء|Approuver et créer
 Show the files|عرض الملفات|Afficher les fichiers
+Documents|المستندات|Documents
+The interface reference is read from the code. From the difference to the last version come the changelog and the release notes. Your own text in these files stays.|يُقرأ مرجع الواجهة من الكود. ومن الفرق عن آخر إصدار ينتج سجل التغييرات وملاحظات الإصدار. يبقى نصك الخاص في هذه الملفات.|La référence de l’interface est lue dans le code. La différence avec la dernière version donne le journal des modifications et les notes de version. Votre propre texte dans ces fichiers reste.
+Nothing is written down yet. {n} functions, values and addresses are open to others.|لم يُدوَّن شيء بعد. هناك {n} من الدوال والقيم والعناوين المتاحة للآخرين.|Rien n’est encore écrit. {n} fonctions, valeurs et adresses sont ouvertes aux autres.
+The reference no longer fits the code.|لم يعد المرجع مطابقًا للكود.|La référence ne correspond plus au code.
+The reference fits the code.|المرجع مطابق للكود.|La référence correspond au code.
+Write reference, changelog and release notes|كتابة المرجع وسجل التغييرات وملاحظات الإصدار|Écrire la référence, le journal et les notes de version
+{n} commits since the last changelog are listed as well.|تُذكر أيضًا {n} commits منذ آخر سجل تغييرات.|{n} commits depuis le dernier journal sont aussi listés.
+Decision records|سجلات القرارات|Décisions consignées
+No decision is recorded yet.|لم يُسجَّل أي قرار بعد.|Aucune décision n’est encore consignée.
+Record a decision|تسجيل قرار|Consigner une décision
+Title|العنوان|Titre
+What was the situation?|ما كان الوضع؟|Quelle était la situation ?
+What was decided?|ما الذي تقرر؟|Qu’a-t-on décidé ?
+What follows from it?|ما الذي يترتب على ذلك؟|Qu’en résulte-t-il ?
+Prepare the file|تحضير الملف|Préparer le fichier
+Technologies DAKZO recognises|التقنيات التي يتعرف عليها DAKZO|Technologies reconnues par DAKZO
+Add your own with the files that give it away and its commands. One with the name of a built-in technology replaces it. DAKZO shows these commands and does not run them.|أضف تقنيتك مع الملفات التي تدل عليها وأوامرها. ما يحمل اسم تقنية مدمجة يحل محلها. يعرض DAKZO هذه الأوامر ولا يشغّلها.|Ajoutez la vôtre avec les fichiers qui la révèlent et ses commandes. Une technologie portant le nom d’une technologie intégrée la remplace. DAKZO montre ces commandes et ne les exécute pas.
+Add a technology|إضافة تقنية|Ajouter une technologie
+Built in|مدمجة|Intégrées
+Files that give it away|الملفات التي تدل عليها|Fichiers qui la révèlent
+File names or endings such as *.csproj, separated by spaces.|أسماء ملفات أو نهايات مثل ‎*.csproj تفصل بينها مسافات.|Noms de fichiers ou terminaisons comme *.csproj, séparés par des espaces.
+Only with these packages|فقط مع هذه الحزم|Seulement avec ces paquets
+For frameworks: one of these must be named in the file. May stay empty.|لأطر العمل: يجب أن يُذكر أحدها في الملف. يمكن تركه فارغًا.|Pour les frameworks : l’un d’eux doit être nommé dans le fichier. Peut rester vide.
+Build command|أمر البناء|Commande de construction
+Test command|أمر الاختبار|Commande de test
+Start command|أمر التشغيل|Commande de démarrage
+Test files|ملفات الاختبار|Fichiers de test
+Patterns such as **/*_check.zig|أنماط مثل ‎**/*_check.zig|Motifs comme **/*_check.zig
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -186,6 +214,8 @@ Fix the failed checks|إصلاح الفحوص الفاشلة|Corriger les contr�
 The checks of a branch failed|فشلت فحوص أحد الفروع|Les contrôles d’une branche ont échoué
 The checks of a branch pass again|نجحت فحوص أحد الفروع من جديد|Les contrôles d’une branche réussissent à nouveau
 Reading the check results|قراءة نتائج الفحوص|Lecture des résultats des contrôles
+Documents for version *|مستندات الإصدار *|Documents de la version *
+A decision record|سجل قرار|Une décision consignée
 `);
 export const WORK_LABELS:Record<string,[string,string,string]>={
  std_file_names:['File names','أسماء الملفات','Noms de fichiers'],std_function_names:['Function names','أسماء الدوال','Noms de fonctions'],std_forbidden:['Forbidden text','نص ممنوع','Texte interdit'],std_boundary:['Border between folders','حد بين المجلدات','Frontière entre dossiers'],std_max_lines:['Most lines per file','أقصى عدد أسطر للملف','Lignes maximum par fichier'],std_max_width:['Longest line','أطول سطر','Ligne la plus longue'],std_indent:['Indentation','المسافة البادئة','Indentation'],std_clean_ends:['No spaces at line ends, one final line break','لا مسافات في نهاية الأسطر مع سطر أخير واحد','Pas d’espace en fin de ligne, un saut de ligne final'],
@@ -279,6 +309,11 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  ci_why_missing_module:['A package is missing','حزمة مفقودة','Un paquet manque'],
  fact_ci_run:['Failed run','الفحص الفاشل','Contrôle échoué'],
  fact_ci_log:['What the log says','ما يقوله السجل','Ce que dit le journal'],
+ docs_outdated:['The interface reference is out of date','مرجع الواجهة قديم','La référence de l’interface est périmée'],
+ docs_outdated_why:['The code offers something else than docs/API.md says.','يقدم الكود شيئًا مختلفًا عما يقوله docs/API.md.','Le code offre autre chose que ce que dit docs/API.md.'],
+ fact_docs_items:['Documented functions, values and addresses','الدوال والقيم والعناوين الموثقة','Fonctions, valeurs et adresses documentées'],
+ fact_docs_breaking:['Changes that can break others','تغييرات قد تعطل الآخرين','Changements qui peuvent casser le travail d’autrui'],
+ fact_docs_decision:['Decision','القرار','Décision'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],
@@ -333,4 +368,10 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  APP_REQUIREMENTS_REJECTED:['Write 1 to 100 requirements, each with at least five characters.','اكتب من متطلب واحد إلى 100 متطلب، كل منها من خمسة أحرف على الأقل.','Écrivez de 1 à 100 exigences d’au moins cinq caractères chacune.'],
  APP_CHANGED:['This is not what was shown. Look at the files again.','هذا ليس ما عُرض. انظر إلى الملفات من جديد.','Ce n’est pas ce qui a été montré. Regardez à nouveau les fichiers.'],
  APP_GIT_FAILED:['Git could not create the repository.','تعذر على Git إنشاء المستودع.','Git n’a pas pu créer le dépôt.'],
+ DOCS_TOO_LARGE:['This project has too many files to read its interface completely.','في هذا المشروع ملفات أكثر من أن تُقرأ واجهته كاملة.','Ce projet a trop de fichiers pour lire entièrement son interface.'],
+ DOCS_MARKS_DAMAGED:['The marks around DAKZO’s part in this document are damaged. Repair or remove them.','العلامات حول جزء DAKZO في هذا المستند تالفة. أصلحها أو أزلها.','Les marques autour de la partie de DAKZO dans ce document sont abîmées. Réparez-les ou retirez-les.'],
+ DOCS_VERSION_REJECTED:['Write a version such as 1.2.0.','اكتب إصدارًا مثل 1.2.0.','Écrivez une version comme 1.2.0.'],
+ DOCS_VERSION_EXISTS:['This version is already in the changelog.','هذا الإصدار موجود بالفعل في سجل التغييرات.','Cette version figure déjà dans le journal.'],
+ DOCS_DECISION_INCOMPLETE:['Give a title and at least ten characters for each part.','أدخل عنوانًا وعشرة أحرف على الأقل لكل جزء.','Donnez un titre et au moins dix caractères pour chaque partie.'],
+ ADAPTER_REJECTED:['Give each technology its own name, at least one plain file name, and commands of one line without passwords.','أعطِ كل تقنية اسمًا خاصًا واسم ملف بسيطًا واحدًا على الأقل وأوامر من سطر واحد بلا كلمات مرور.','Donnez à chaque technologie un nom propre, au moins un nom de fichier simple et des commandes d’une ligne sans mot de passe.'],
 };

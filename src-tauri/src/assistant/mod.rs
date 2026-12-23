@@ -16,6 +16,7 @@ mod cleanup;
 mod ci;
 mod workspaces;
 mod scaffold;
+mod docs;
 mod standards;
 mod work;
 mod digest;

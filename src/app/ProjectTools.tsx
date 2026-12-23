@@ -6,6 +6,7 @@ import {t} from './i18n';
 import {BrowserTests} from './BrowserTests';
 import {Checks} from './Checks';
 import {Cleanup} from './Cleanup';
+import {Docs} from './Docs';
 import {Merge} from './Merge';
 import {Profile} from './Profile';
 import {Proposals} from './Proposals';
@@ -27,6 +28,7 @@ export function ProjectTools({p}:Tool){
  const tools:[string,string,(props:Tool)=>React.JSX.Element][]=[
   ['profile',t('Profile'),Profile],
   ['standards',t('Standards'),Standards],
+  ['docs',t('Documents'),Docs],
   ['updates',t('Updates'),Updates],
   ['workspaces',t('Workspaces'),Workspaces],
   ['merge',t('Merge'),Merge],

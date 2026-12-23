@@ -27,7 +27,7 @@ function describe(f:Finding):[string,string]{
   case 'standard':{const at=f.note.indexOf(': ');return [t('Breaks a coding standard'),`${label(`std_${f.note.slice(0,at)}`)}: ${f.note.slice(at+2)}`]}
   case 'install_scripts':return [t('Packages that run code when installed: {n}',{n}),f.note];
   case 'other_source':return [t('Packages from outside the public registry: {n}',{n}),f.note];
-  default:if(f.kind.startsWith('audit_'))return [label(f.kind),`${label(`${f.kind}_why`)}${f.note?` — ${f.note}`:''}`];return [t('Lock file could not be read'),''];
+  default:if(f.kind.startsWith('audit_')||f.kind==='docs_outdated')return [label(f.kind),`${label(`${f.kind}_why`)}${f.note?` — ${f.note}`:''}`];return [t('Lock file could not be read'),''];
  }
 }
 export function ProjectCheck({p}:{p:Project}){
