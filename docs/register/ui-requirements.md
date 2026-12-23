@@ -2,7 +2,7 @@
 
 Development status on Linux. Nothing here is a gate decision, an independent review or proof on Windows.
 
-Commit `b5eaf5085d81ceb0afa60ac2c3a5e3984ec97e89`. implemented: 28, partial: 9, not implemented: 0, needs outside input: 2, review or release: 0.
+Commit `4dd73f524c6c7c993de16c34768fcbbda8e3fc18`. implemented: 28, partial: 9, not implemented: 0, needs outside input: 2, review or release: 0.
 
 | ID | Requirement | Status | Tests | Still missing |
 | --- | --- | --- | --- | --- |
@@ -15,7 +15,7 @@ Commit `b5eaf5085d81ceb0afa60ac2c3a5e3984ec97e89`. implemented: 28, partial: 9, 
 | UI-07 | Voice input | partial | app.mjs: 20 flows in the real app on Linux | Shows how to use Windows dictation; no built-in recording. |
 | UI-08 | Optional spoken answers | partial | app.mjs: 20 flows in the real app on Linux | Uses installed voices; not heard on Windows. |
 | UI-09 | Edit, regenerate, retry and branch | implemented | streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing; a_protected_copy_needs_its_password_and_deleted_things_can_stay_deleted; memory_needs_approval_schedules_run_once_and_fork_copies_the_branch |  |
-| UI-10 | Lasting history and automatic titles | implemented | streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing; app.mjs: closing the app during a task; final-test.mjs |  |
+| UI-10 | Lasting history and automatic titles | implemented | streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing; continuing_uses_the_recorded_steps_and_checks_changed_files; app.mjs: closing the app during a task; final-test.mjs |  |
 | UI-11 | Project conversations | implemented | app.mjs: a project is added through the folder browser |  |
 | UI-12 | English, Arabic right to left, French | implemented | app-strings.test.ts; app.mjs: Arabic, French and dark theme |  |
 | UI-13 | Dark, light and system themes; narrow windows | implemented | app-strings.test.ts; app.mjs: Arabic, French and dark theme |  |
@@ -29,10 +29,10 @@ Commit `b5eaf5085d81ceb0afa60ac2c3a5e3984ec97e89`. implemented: 28, partial: 9, 
 | UI-21 | GitHub links | implemented | commit_uses_a_development_branch_and_push_is_verified_on_the_remote; pull_request_links_are_only_for_github_and_never_carry_credentials |  |
 | UI-22 | Pending approvals and remaining work | implemented | edit_waits_for_exact_approval_then_applies_and_undoes; rejected_or_stale_edits_never_reach_the_file; app.mjs: an edit and a commit; roadmap_runs_steps_in_order_and_passes_results_on; failed_step_blocks_only_its_dependents_until_retried; a_step_counts_only_after_its_check_and_a_retry_knows_what_was_missing; a_paused_roadmap_can_change_except_for_what_is_done; a_step_adds_reading_by_itself_and_asks_before_adding_changes; urgent_roadmaps_go_first_projects_take_turns_and_waiting_counts; app.mjs: a roadmap |  |
 | UI-23 | Model usage; costs | implemented | app.mjs screenshots | Local models cost nothing per use. |
-| UI-24 | Pause, resume, cancel, retry, redirect, add instructions | implemented | pause_resume_instructions_and_redirect_reach_the_model |  |
+| UI-24 | Pause, resume, cancel, retry, redirect, add instructions | implemented | pause_resume_instructions_and_redirect_reach_the_model; a_task_asks_before_it_takes_more_steps |  |
 | UI-25 | Emergency stop on every page, kept after restart | implemented | emergency_stop_ends_streaming_and_pending_approval_and_blocks_new_work; app.mjs: emergency stop |  |
 | UI-26 | Keep chatting while tasks run; several at once | implemented | conversations_run_in_parallel_up_to_the_limit_and_cancel_independently |  |
-| UI-27 | Activity kept after a crash; reconnect on reopening | implemented | app.mjs: closing the app during a task; final-test.mjs |  |
+| UI-27 | Activity kept after a crash; reconnect on reopening | implemented | continuing_uses_the_recorded_steps_and_checks_changed_files; app.mjs: closing the app during a task; final-test.mjs |  |
 | UI-28 | No private model reasoning, no invented progress | implemented | streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing |  |
 | UI-29 | Introduction, AI connection and project setup | implemented | app.mjs: 20 flows in the real app on Linux |  |
 | UI-30 | Connection health with clear explanations | implemented | app.mjs: 20 flows in the real app on Linux |  |

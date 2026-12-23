@@ -29,7 +29,7 @@ function AttachmentView({a}:{a:Attachment}){
  return <><button type="button" className={data?.data_url?'dz-thumb':'dz-chip'} disabled={a.kind==='other'} title={a.kind==='other'?t('This format cannot be previewed'):a.name} onClick={()=>void act(async()=>{setData(await call<Attachment>('attachment',{id:a.id}));setOpen(true)})}>{data?.data_url?<img src={data.data_url} alt={a.name}/>:<><Icon name={a.kind==='image'?'image':'file'} size={15}/><bdi>{a.name}</bdi></>}</button>
  {open&&data&&<Dialog wide title={a.name} onClose={()=>setOpen(false)}>{data.data_url?<img className="dz-preview" src={data.data_url} alt={a.name}/>:<pre className="dz-text-preview" dir="auto">{data.text}</pre>}</Dialog>}</>;
 }
-type Actions={edit:(m:Message,text:string)=>Promise<boolean>;retry:(m:Message,run?:Run)=>void;branch:(m:Message)=>void;select:(id:string)=>void;rate:(run:Run,value:number)=>void;busy:boolean};
+type Actions={edit:(m:Message,text:string)=>Promise<boolean>;retry:(m:Message,run?:Run)=>void;resume:(run:Run)=>void;branch:(m:Message)=>void;select:(id:string)=>void;rate:(run:Run,value:number)=>void;busy:boolean};
 const Turn=memo(function Turn({m,run,actions}:{m:Message;run?:Run;actions:Actions}){
  const [editing,setEditing]=useState<string|null>(null),[speaking,setSpeaking]=useState(false);
  const {toast}=useApp();
@@ -49,7 +49,7 @@ const Turn=memo(function Turn({m,run,actions}:{m:Message;run?:Run;actions:Action
    {run&&<Timeline run={run}/>}
    {m.content&&<Markdown text={m.content}/>}
    {live&&m.content&&<i className="dz-cursor" aria-hidden="true"/>}
-   {m.error&&!live&&<div className={m.status==='stopped'?'dz-stopped':'dz-failed'} role={m.status==='failed'?'alert':undefined}><Icon name={m.status==='stopped'?'stop':'alert'}/><span>{explain(m.error)}</span></div>}
+   {m.error&&!live&&<div className={m.status==='stopped'?'dz-stopped':'dz-failed'} role={m.status==='failed'?'alert':undefined}><Icon name={m.status==='stopped'?'stop':'alert'}/><span>{explain(m.error)}</span>{run&&<Button icon="play" disabled={actions.busy} title={t('Goes on from the recorded steps instead of starting again')} onClick={()=>actions.resume(run)}>{t('Continue')}</Button>}</div>}
    {!live&&<footer>{switcher}<CopyButton text={m.content}/>
     <Button kind="ghost" icon="retry" label={t('Regenerate')} disabled={actions.busy} onClick={()=>actions.retry(m,run)}/>
     <Button kind="ghost" icon="branch" label={t('Continue in a new chat from here')} onClick={()=>actions.branch(m)}/>
@@ -138,10 +138,11 @@ export function Chat({id,project,openMenu}:{id:string|null;project?:string|null;
  const busy=!!run||!!status.blocked||mutationBusy||!!error;
  const actions=useRef<Actions>(null as unknown as Actions);
  const stable=React.useMemo<Actions>(()=>({busy,
-  edit:(m,text)=>actions.current.edit(m,text),retry:(m,r)=>actions.current.retry(m,r),branch:m=>actions.current.branch(m),select:i=>actions.current.select(i),rate:(r,v)=>actions.current.rate(r,v)}),[busy]);
+  edit:(m,text)=>actions.current.edit(m,text),retry:(m,r)=>actions.current.retry(m,r),resume:r=>actions.current.resume(r),branch:m=>actions.current.branch(m),select:i=>actions.current.select(i),rate:(r,v)=>actions.current.rate(r,v)}),[busy]);
  actions.current={busy,
   edit:(m,text)=>send(text,[],m.id),
   retry:m=>void assignment.run(async()=>{if(!active.current||!assignment.matches(projectId))return;stick.current=true;await act(async()=>{await call('retry',{message_id:m.id,mode,model});await load();void reload()})}),
+  resume:r=>void assignment.run(async()=>{if(!active.current||!assignment.matches(projectId))return;stick.current=true;await act(async()=>{await call('continue_run',{run_id:r.id});await load();void reload()})}),
   branch:m=>void assignment.run(async()=>{if(!active.current||!assignment.matches(projectId))return;await act(async()=>{const r=await call<{conversation_id:string}>('fork_conversation',{id,message_id:m.id});await reload();if(active.current)go({view:'chat',id:r.conversation_id});toast(t('Created a separate chat from this point'),'success')})}),
   select:message=>void act(async()=>{await call('select_branch',{conversation_id:id,message_id:message});await load()}),
   rate:(r,value)=>void act(async()=>{await call('feedback',{run_id:r.id,value});await load()}),

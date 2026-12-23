@@ -222,6 +222,9 @@ try{
   await click('Settings','.dz-side');await until('restore menu',`const r=[...document.querySelectorAll('.dz-list-row')].find(r=>r.innerText.includes('Protected by a password'));const b=r?.querySelector('[aria-haspopup]');b?.click();return !!b`);await click('Restore','.dz-page [role=menu]');await fill('dialog input[type=password]','wrong password');await click('Restore','dialog footer');await text('The password is wrong','.dz-toasts');await fill('dialog input[type=password]','correct horse');await click('Restore','dialog footer');await text('Backup restored','.dz-toasts');
   await click('Memory','.dz-side');await text('I prefer short answers','.dz-page');
  });
+ await step('a cancelled answer is continued from its records',async()=>{
+  await click('New chat','.dz-side');await ask('Tell me one long tale');await text('word5 ','.dz-chat');await click('Cancel','.dz-chat');await text('Continue','.dz-stopped');await pause(500);await shot('27-stopped');await click('Continue','.dz-stopped');await text('I went on from where it stopped.','.dz-chat');
+ });
  await step('a chat is summarised and found by its summary',async()=>{
   await click('New chat','.dz-side');await ask('Give me an overview once more');await until('answered',`return !document.querySelector('[aria-busy=true]')&&!!document.querySelector('.dz-code .tk-k')`);
   await click('Chat options','.dz-chat-head');await click('Summarise','.dz-chat-head');await text('You asked for an overview of the shop.','.dz-summary');await until('the summary is in view',`const r=document.querySelector('.dz-summary').getBoundingClientRect(),s=document.querySelector('.dz-scroll').getBoundingClientRect();return r.top>=s.top&&r.bottom<=s.bottom`);await shot('25-summary');

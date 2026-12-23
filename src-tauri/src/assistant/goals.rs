@@ -335,7 +335,7 @@ impl Assistant {
             c
         };
         match self.send(Some(conversation), None, &prompt, &text(s, "mode"), "", &[], None) {
-            Ok(v) => { store::exec(&*inner.db()?, "UPDATE goal_steps SET run_id=?2 WHERE id=?1", &[&id, &v["run_id"].as_str()])?; Ok(true) }
+            Ok(v) => { self.in_background(&v); store::exec(&*inner.db()?, "UPDATE goal_steps SET run_id=?2 WHERE id=?1", &[&id, &v["run_id"].as_str()])?; Ok(true) }
             Err(code) => { store::exec(&*inner.db()?, "UPDATE goal_steps SET status='failed',error=?2 WHERE id=?1", &[&id, &code])?; Ok(false) }
         }
     }
@@ -357,6 +357,7 @@ impl Assistant {
         let db = inner.db()?;
         match sent {
             Ok(v) => {
+                self.in_background(&v);
                 let mut p = plan(&db, &goal)?;
                 if let Some(c) = p.checks.get_mut(&id) { (c.run_id, c.conversation_id) = (v["run_id"].as_str().map(str::to_owned), Some(conversation)) }
                 keep(&db, &goal, &p)?;

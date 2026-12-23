@@ -432,6 +432,8 @@ Recent chats|المحادثات الأخيرة|Discussions récentes
 Redirect now|إعادة التوجيه الآن|Rediriger maintenant
 Redirected|تمت إعادة التوجيه|Redirigé
 Regenerate|إعادة الإنشاء|Régénérer
+Continue|متابعة|Continuer
+Goes on from the recorded steps instead of starting again|يكمل من الخطوات المسجلة بدل البدء من جديد|Reprend à partir des étapes enregistrées au lieu de recommencer
 Reject|رفض|Refuser
 Remember|تذكّر|Mémoriser
 Remote|المستودع البعيد|Dépôt distant
@@ -761,7 +763,7 @@ export const ERRORS:Record<string,[string,string,string]>={...SERVICE_ERRORS,...
  STATUS_UNAVAILABLE:['DAKZO cannot confirm its safety status.','لا يستطيع DAKZO تأكيد حالة الأمان.','DAKZO ne peut pas confirmer son état de sécurité.'],
  CANCELLED:['Cancelled. The partial result is kept.','تم الإلغاء. احتُفظ بالنتيجة الجزئية.','Annulé. Le résultat partiel est conservé.'],
  REDIRECTED:['Stopped to follow your new instruction.','توقف لاتباع تعليماتك الجديدة.','Arrêté pour suivre votre nouvelle instruction.'],
- INTERRUPTED:['DAKZO closed before this finished. Use Regenerate to run it again.','أُغلق DAKZO قبل أن ينتهي هذا. استخدم إعادة الإنشاء لتشغيله مرة أخرى.','DAKZO s’est fermé avant la fin. Utilisez Régénérer pour relancer.'],
+ INTERRUPTED:['DAKZO closed before this finished. Use Continue to go on from there.','أُغلق DAKZO قبل أن ينتهي هذا. استخدم «متابعة» للإكمال من حيث توقف.','DAKZO s’est fermé avant la fin. Utilisez Continuer pour reprendre.'],
  LOCAL_SERVER_UNAVAILABLE:['Ollama is not running on this computer. Start Ollama, then try again.','لا يعمل Ollama على هذا الحاسوب. شغّل Ollama ثم حاول مرة أخرى.','Ollama ne fonctionne pas sur cet ordinateur. Démarrez Ollama, puis réessayez.'],
  NO_LOCAL_MODELS:['No AI model is installed. Download a model in the Ollama app, then try again.','لا يوجد نموذج مثبت. نزّل نموذجًا في تطبيق Ollama ثم حاول مرة أخرى.','Aucun modèle d’IA n’est installé. Téléchargez-en un dans l’application Ollama, puis réessayez.'],
  NO_VISION_MODEL:['None of your installed models can read images. Install a vision model in Ollama or remove the image.','لا يستطيع أي من نماذجك المثبتة قراءة الصور. ثبّت نموذجًا للرؤية في Ollama أو أزل الصورة.','Aucun de vos modèles installés ne peut lire les images. Installez un modèle de vision dans Ollama ou retirez l’image.'],
@@ -781,7 +783,9 @@ export const ERRORS:Record<string,[string,string,string]>={...SERVICE_ERRORS,...
  RESPONSE_LIMIT:['The answer was too large and was stopped.','كانت الإجابة كبيرة جدًا فتم إيقافها.','La réponse était trop volumineuse et a été arrêtée.'],
  REQUEST_TOO_LARGE:['This request is too large. Attach fewer or smaller files.','هذا الطلب كبير جدًا. أرفق ملفات أقل أو أصغر.','Cette demande est trop volumineuse. Joignez moins de fichiers ou des fichiers plus petits.'],
  EMPTY_RESPONSE:['The model returned an empty answer. Try again or choose another model.','أعاد النموذج إجابة فارغة. حاول مرة أخرى أو اختر نموذجًا آخر.','Le modèle a renvoyé une réponse vide. Réessayez ou choisissez un autre modèle.'],
- STEP_LIMIT_REACHED:['This task used all of its steps. Send a follow-up message to continue.','استخدمت هذه المهمة كل خطواتها. أرسل رسالة متابعة للاستمرار.','Cette tâche a utilisé toutes ses étapes. Envoyez un message pour continuer.'],
+ STEP_LIMIT_REACHED:['This task used all of its steps. Use Continue to go on from there.','استخدمت هذه المهمة كل خطواتها. استخدم «متابعة» للإكمال من حيث توقفت.','Cette tâche a utilisé toutes ses étapes. Utilisez Continuer pour reprendre.'],
+ APPROVAL_EXPIRED:['Nobody answered in time.','لم يجب أحد في الوقت المحدد.','Personne n’a répondu à temps.'],
+ RUN_NOT_UNFINISHED:['This task already finished.','انتهت هذه المهمة بالفعل.','Cette tâche est déjà terminée.'],
  REJECTED_BY_OWNER:['You rejected the change, so the task stopped.','رفضت التغيير، لذلك توقفت المهمة.','Vous avez refusé le changement, la tâche s’est donc arrêtée.'],
  ISOLATED_RUN_FAILED:['The isolated run did not finish. The answer above has the reason.','لم يكتمل التشغيل المعزول. السبب موضح في الإجابة أعلاه.','L’exécution isolée ne s’est pas terminée. La réponse ci-dessus en donne la raison.'],
  CONVERSATION_BUSY:['This chat is still working. Wait for it or cancel it first.','ما زالت هذه المحادثة تعمل. انتظرها أو ألغها أولًا.','Cette discussion travaille encore. Attendez ou annulez-la d’abord.'],
@@ -852,6 +856,10 @@ export const ERRORS:Record<string,[string,string,string]>={...SERVICE_ERRORS,...
 /** Activity and approval text written by the engine, translated for display. `*` keeps the original value. */
 export const TITLES:[string,string,string][]=`
 Waiting for one of * parallel task slots|بانتظار أحد * خانات المهام المتوازية|En attente de l’un des * emplacements de tâches
+Continuing from the recorded steps|المتابعة من الخطوات المسجلة|Reprise à partir des étapes enregistrées
+Paused until the computer is free|متوقف مؤقتًا حتى يتفرغ الحاسوب|En pause jusqu’à ce que l’ordinateur soit libre
+Let this task take more steps|السماح لهذه المهمة بخطوات إضافية|Autoriser des étapes supplémentaires pour cette tâche
+It has used all its allowed steps. Its other permissions stay the same.|استخدمت كل خطواتها المسموح بها. تبقى أذوناتها الأخرى كما هي.|Elle a utilisé toutes ses étapes autorisées. Ses autres permissions ne changent pas.
 Paused by you|أوقفته مؤقتًا|Mis en pause par vous
 Opening the connected project|فتح المشروع المرتبط|Ouverture du projet connecté
 Automatic mode chose Ask|اختار الوضع التلقائي: سؤال|Le mode automatique a choisi Demander
@@ -902,7 +910,7 @@ Interrupted work|عمل متقطع|Travail interrompu
 Scheduled task skipped|تم تخطي مهمة مجدولة|Tâche planifiée ignorée
 Scheduled task did not start|لم تبدأ المهمة المجدولة|La tâche planifiée n’a pas démarré
 * was due while DAKZO was closed.|حان موعد * أثناء إغلاق DAKZO.|* devait s’exécuter pendant que DAKZO était fermé.
-* task(s) were still running when DAKZO closed. Their recorded activity is kept; use Regenerate to run them again.|كانت * من المهام قيد التشغيل عند إغلاق DAKZO. احتُفظ بنشاطها المسجل؛ استخدم إعادة الإنشاء لتشغيلها مرة أخرى.|* tâche(s) étaient en cours à la fermeture de DAKZO. Leur activité est conservée ; utilisez Régénérer pour les relancer.
+* task(s) were still running when DAKZO closed. Their recorded activity is kept; use Continue to go on from there.|كانت * من المهام قيد التشغيل عند إغلاق DAKZO. احتُفظ بنشاطها المسجل؛ استخدم «متابعة» للإكمال من حيث توقفت.|* tâche(s) étaient en cours à la fermeture de DAKZO. Leur activité est conservée ; utilisez Continuer pour les reprendre.
 Suggested by the assistant|اقترحها المساعد|Suggéré par l’assistant
 Checking the protected rules with *|فحص القواعد المحمية بواسطة *|Contrôle des règles protégées avec *
 Testing the migration *|اختبار الترحيل *|Test de la migration *

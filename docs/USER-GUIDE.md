@@ -19,6 +19,8 @@ DAKZO uses only AI on your own computer. A ChatGPT or Claude subscription does n
 | Automatic | Chooses one of these from your message |
 
 - **Projects:** add a folder, then start a chat in it.
+- **Continue:** a cancelled, failed or interrupted answer has a Continue button. It goes on from the recorded steps; Regenerate starts again. A task that has used all its steps asks before it takes more.
+- **Stepping aside:** scheduled tasks and roadmaps pause between steps while the battery or memory is low or a full-screen app is open. Resume makes one go on at once.
 - **Roadmaps:** split a larger goal into steps. Each step is its own chat. If a step fails, only the steps that wait for it stop. With “Done when”, a separate check decides whether a step counts. Pause a roadmap to edit its later steps; earlier versions are kept. A step may add up to three reading steps itself; steps that change files wait for you.
 - **Activity:** open any line under an answer to see what really ran, how long it took and its result.
 - **Second review:** before a larger commit, another installed model looks at the change, and critical ones such as sign-in or payments should get two reviews. The commit card shows what was found, and says when a review is missing. Reviewers can be wrong; you decide. You can turn this off in Settings.
