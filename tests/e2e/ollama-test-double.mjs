@@ -17,6 +17,8 @@ http.createServer((req,res)=>{let b='';req.on('data',d=>b+=d);req.on('end',()=>{
  if(req.url==='/api/chat'){
   const q=JSON.parse(b);log.push(q);const last=q.messages.at(-1),users=q.messages.filter(m=>m.role==='user'),u=users.at(-1).content,after=q.messages.slice(q.messages.lastIndexOf(users.at(-1))+1).filter(m=>m.role==='tool').length;
   if(q.format?.properties?.answer)return send(res,[{message:{role:'assistant',content:JSON.stringify({answer:/أسبوعين/.test(u)?'14':'?'})},done:false}],5);
+  if(q.format?.properties?.steps)return send(res,[{message:{role:'assistant',content:JSON.stringify({steps:['Add a function for the gift price'],files:['src/gift.mjs'],tests:['REQ-001 wraps a gift'],architecture:'A pure function next to the cart.',risks:['Rounding']})},done:false}],5);
+  if(q.format?.properties?.code)return send(res,[{message:{role:'assistant',content:JSON.stringify({code:"import {test} from 'node:test';\nimport assert from 'node:assert/strict';\nimport {shipping} from './shipping.mjs';\ntest('shipping is free from fifty', () => {\n  assert.equal(shipping(50), 0);\n  assert.equal(shipping(49), 5);\n});"})},done:false}],5);
   if(q.format)return send(res,[JSON.stringify({verdict:'problems',problems:[{file:'src/login.js',problem:'Any password is accepted.'}]})].map(content=>({message:{role:'assistant',content},done:false})),20);
   if(/^Summarise a chat/.test(q.messages[0].content))return send(res,words('You asked for an overview of the shop.'),20);
   if(/^Check whether a finished/.test(u))return send(res,words('CHECK: PASSED\nBoth parts are named.'),20);

@@ -458,6 +458,132 @@ Not on these dates (optional)|ليس في هذه التواريخ (اختيار�
 Next times|المواعيد التالية|Prochaines heures
 This never happens. Choose other days.|لا يحدث هذا أبدًا. اختر أيامًا أخرى.|Cela n’arrive jamais. Choisissez d’autres jours.
 Make up for it once if DAKZO was closed|التعويض مرة واحدة إذا كان DAKZO مغلقًا|Rattraper une fois si DAKZO était fermé
+When is this task done?|متى تُعدّ هذه المهمة منجزة؟|Quand cette tâche est-elle terminée ?
+The task counts as done only when every point is shown. DAKZO reads this from tests, files and reviews, not from the answer.|لا تُعدّ المهمة منجزة إلا عند إثبات كل نقطة. يقرأ DAKZO ذلك من الاختبارات والملفات والمراجعات، لا من الإجابة.|La tâche n’est terminée que lorsque chaque point est prouvé. DAKZO le lit dans les tests, fichiers et revues, pas dans la réponse.
+Point {n}|النقطة {n}|Point {n}
+Shown by|يُثبَت بـ|Prouvé par
+Remove point {n}|إزالة النقطة {n}|Retirer le point {n}
+Add a point|إضافة نقطة|Ajouter un point
+Is it done?|هل أُنجزت؟|Est-ce terminé ?
+The changes are tested|التغييرات مُختبَرة|Les modifications sont testées
+I checked it another way|تحققتُ منه بطريقة أخرى|Je l’ai vérifié autrement
+How did you check it?|كيف تحققت منه؟|Comment l’avez-vous vérifié ?
+These points were set or changed after the work had begun.|وُضعت هذه النقاط أو غُيّرت بعد بدء العمل.|Ces points ont été fixés ou modifiés après le début du travail.
+Done when {n} point(s) are shown|تُنجز عند إثبات {n} نقطة|Terminé quand {n} point(s) sont prouvés
+Say when this task is done|حدّد متى تُعدّ هذه المهمة منجزة|Dire quand cette tâche est terminée
+Confirm|تأكيد|Confirmer
+Limit|الحد|Limite
+Limits of one task|حدود المهمة الواحدة|Limites d’une tâche
+Working time before it asks|وقت العمل قبل أن تسأل|Temps de travail avant de demander
+Waiting for you, for a free place or during a pause does not count. You can extend it up to four times.|لا يُحتسب انتظارك أو انتظار مكان شاغر أو الإيقاف المؤقت. يمكنك التمديد حتى أربعة أضعاف.|L’attente de votre réponse, d’une place libre ou une pause ne compte pas. Vous pouvez aller jusqu’à quatre fois la limite.
+{n} minutes|{n} دقيقة|{n} minutes
+Tokens before it asks|الرموز قبل أن تسأل|Jetons avant de demander
+Counts what the model reads and writes in one task.|يحتسب ما يقرؤه النموذج ويكتبه في مهمة واحدة.|Compte ce que le modèle lit et écrit dans une tâche.
+New attempts after a failed answer|محاولات جديدة بعد إجابة فاشلة|Nouveaux essais après un échec
+DAKZO says why it failed, then tries once more, with less text or with another installed model. A model you chose yourself is never replaced.|يذكر DAKZO سبب الفشل ثم يحاول مجددًا، أو بنص أقصر، أو بنموذج مثبت آخر. لا يُستبدل نموذج اخترته بنفسك أبدًا.|DAKZO dit pourquoi, puis réessaie, avec moins de texte ou un autre modèle installé. Un modèle choisi par vous n’est jamais remplacé.
+Attempts|المحاولات|Essais
+Undo all changes of this task|التراجع عن كل تغييرات هذه المهمة|Annuler toutes les modifications de cette tâche
+All changes of this task are undone|تم التراجع عن كل تغييرات هذه المهمة|Toutes les modifications de cette tâche sont annulées
+{n} undone, {m} left|تم التراجع عن {n}، وبقي {m}|{n} annulée(s), {m} restante(s)
+Tests and structure|الاختبارات والبنية|Tests et structure
+Finds functions no test names and functions that are hard to change. A local model drafts the test or the simpler version. You approve it, and your test report decides whether it counts.|يبحث عن دوال لا يذكرها أي اختبار وعن دوال يصعب تغييرها. يكتب نموذج محلي مسودة الاختبار أو النسخة الأبسط. أنت توافق عليها، وتقرير اختباراتك يقرر هل تُحتسب.|Trouve les fonctions qu’aucun test ne nomme et celles difficiles à modifier. Un modèle local rédige le test ou la version plus simple. Vous l’approuvez, et votre rapport de tests décide si cela compte.
+{n} of {m} functions are named in a test.|{n} من {m} دالة مذكورة في اختبار.|{n} fonctions sur {m} sont nommées dans un test.
+Drafting: {what}. This can take minutes on a slow computer.|جارٍ إعداد المسودة: {what}. قد يستغرق ذلك دقائق على حاسوب بطيء.|Rédaction : {what}. Cela peut prendre des minutes sur un ordinateur lent.
+Test report|تقرير الاختبار|Rapport de tests
+Run your tests yourself, let them write a JUnit file, and name it here.|شغّل اختباراتك بنفسك واجعلها تكتب ملف JUnit، ثم اذكره هنا.|Lancez vos tests vous-même, faites-leur écrire un fichier JUnit, et indiquez-le ici.
+Drafts|المسودات|Brouillons
+Waits for your approval above.|ينتظر موافقتك أعلاه.|Attend votre accord ci-dessus.
+Run the tests now, then read the report.|شغّل الاختبارات الآن ثم اقرأ التقرير.|Lancez maintenant les tests, puis lisez le rapport.
+The same tests passed before and after.|نجحت الاختبارات نفسها قبل التغيير وبعده.|Les mêmes tests ont réussi avant et après.
+Proven: passes with the function, fails without it.|مُثبت: ينجح مع الدالة ويفشل بدونها.|Prouvé : réussit avec la fonction, échoue sans elle.
+Proves nothing yet. These still pass without the function: {names}|لا يثبت شيئًا بعد. ما زالت هذه تنجح بدون الدالة: {names}|Ne prouve encore rien. Réussissent sans la fonction : {names}
+The function is switched off. Run the tests again now; reading the report switches it on again.|الدالة معطلة. شغّل الاختبارات مجددًا الآن؛ قراءة التقرير تعيد تشغيلها.|La fonction est désactivée. Relancez les tests ; lire le rapport la réactive.
+Passed. Not yet shown that it fails without the function.|نجح. لم يثبت بعد أنه يفشل بدون الدالة.|Réussi. Pas encore montré qu’il échoue sans la fonction.
+Failed or missing: {names}|فشل أو مفقود: {names}|Échoués ou absents : {names}
+Read the report|قراءة التقرير|Lire le rapport
+Read the run without the function|قراءة نتيجة التشغيل بدون الدالة|Lire l’exécution sans la fonction
+Show that it fails without the function|إثبات أنه يفشل بدون الدالة|Montrer qu’il échoue sans la fonction
+Functions without a test|دوال بلا اختبار|Fonctions sans test
+Every function is named in a test.|كل دالة مذكورة في اختبار.|Chaque fonction est nommée dans un test.
+Draft a test|إعداد مسودة اختبار|Rédiger un test
+Hard to change|صعبة التغيير|Difficiles à modifier
+No function is over your limits.|لا توجد دالة تتجاوز حدودك.|Aucune fonction ne dépasse vos limites.
+Draft a simpler version|إعداد نسخة أبسط|Rédiger une version plus simple
+Files with unrelated parts ({n})|ملفات تضم أجزاء غير مترابطة ({n})|Fichiers aux parties sans lien ({n})
+{n} decisions|{n} تفرع|{n} décisions
+Your limits|حدودك|Vos limites
+Lines of a function|أسطر الدالة|Lignes d’une fonction
+Decisions in a function|التفرعات في الدالة|Décisions dans une fonction
+Build a feature|بناء ميزة|Créer une fonctionnalité
+Leads one requirement through plan, tests, code, documents and review. A stage counts only with its evidence, and the page shows what comes next.|يقود متطلبًا واحدًا عبر الخطة والاختبارات والكود والمستندات والمراجعة. لا تُحتسب المرحلة إلا بدليلها، وتعرض الصفحة الخطوة التالية.|Mène une exigence du plan aux tests, au code, aux documents et à la revue. Une étape ne compte qu’avec sa preuve, et la page montre la suite.
+New feature|ميزة جديدة|Nouvelle fonctionnalité
+Short name|اسم قصير|Nom court
+What must be possible afterwards?|ما الذي يجب أن يصبح ممكنًا بعد ذلك؟|Que doit-on pouvoir faire ensuite ?
+How will you see that it is right?|كيف ستعرف أنها صحيحة؟|Comment verrez-vous que c’est juste ?
+One point per line, up to eight. They are recorded before the work starts.|نقطة في كل سطر، حتى ثماني نقاط. تُسجَّل قبل بدء العمل.|Un point par ligne, huit au plus. Ils sont enregistrés avant le début du travail.
+Record and start|تسجيل وبدء|Enregistrer et commencer
+Plan|الخطة|Plan
+Change it as you like. The work follows the text you approve.|غيّرها كما تشاء. يتبع العمل النص الذي توافق عليه.|Modifiez-le librement. Le travail suit le texte que vous approuvez.
+Draft a plan|إعداد مسودة خطة|Rédiger un plan
+Approve this plan|الموافقة على هذه الخطة|Approuver ce plan
+Approved plan|الخطة الموافق عليها|Plan approuvé
+Record that the tests fail now|تسجيل أن الاختبارات تفشل الآن|Noter que les tests échouent maintenant
+failed before the code existed|فشلت قبل وجود الكود|échouaient avant l’existence du code
+Continue in the chat|المتابعة في المحادثة|Continuer dans la discussion
+Every stage and every point has its evidence.|لكل مرحلة وكل نقطة دليلها.|Chaque étape et chaque point a sa preuve.
+All stages are done. Confirm your points in the chat.|اكتملت كل المراحل. أكّد نقاطك في المحادثة.|Toutes les étapes sont faites. Confirmez vos points dans la discussion.
+Your points ({n} of {m} confirmed)|نقاطك (تم تأكيد {n} من {m})|Vos points ({n} sur {m} confirmés)
+Remove this path?|إزالة هذا المسار؟|Retirer ce parcours ?
+Remove this path|إزالة هذا المسار|Retirer ce parcours
+The chat, the files and the requirement stay.|تبقى المحادثة والملفات والمتطلب.|La discussion, les fichiers et l’exigence restent.
+Write only the tests for {id}, no other code yet. Each test name starts with {id}. Follow this approved plan:|اكتب اختبارات {id} فقط، دون أي كود آخر بعد. يبدأ اسم كل اختبار بـ {id}. اتبع هذه الخطة الموافق عليها:|Écris seulement les tests pour {id}, pas encore d’autre code. Chaque nom de test commence par {id}. Suis ce plan approuvé:
+Write the code for {id} so that its tests pass. Keep to the approved plan and the architecture. Do not change the tests:|اكتب كود {id} بحيث تنجح اختباراته. التزم بالخطة الموافق عليها وبالبنية. لا تغيّر الاختبارات:|Écris le code de {id} pour que ses tests réussissent. Respecte le plan approuvé et l’architecture. Ne modifie pas les tests:
+Describe {id} in the documents of the project and in the changelog. Name {id} there. Change no code.|صِف {id} في مستندات المشروع وفي سجل التغييرات واذكر {id} فيها. لا تغيّر أي كود.|Décris {id} dans les documents du projet et le journal des modifications, en nommant {id}. Ne change aucun code.
+Commit the finished work for {id}. Name {id} in the commit message.|احفظ العمل المنجز لـ {id} في commit واذكر {id} في رسالته.|Enregistre le travail terminé pour {id} dans un commit, en nommant {id} dans le message.
+Every task that changes files first agrees with me on when it is done|كل مهمة تغيّر الملفات تتفق معي أولاً على متى تُعد منجزة|Chaque tâche qui modifie des fichiers convient d’abord avec moi de ce qui la termine
+The AI suggests points and changes nothing before you agree. This costs one more answer per task.|يقترح الذكاء الاصطناعي نقاطًا ولا يغيّر شيئًا قبل موافقتك. يكلف ذلك إجابة إضافية لكل مهمة.|L’IA propose des points et ne change rien avant votre accord. Cela coûte une réponse de plus par tâche.
+Findings|المشكلات المسجلة|Constats
+Every problem keeps its number, evidence, disputes and repair. It closes only after a test failed before and passed after the repair, and someone other than the repairing model checked it.|تحتفظ كل مشكلة برقمها وأدلتها واعتراضاتها وإصلاحها. لا تُغلق إلا بعد أن يفشل اختبار قبل الإصلاح وينجح بعده، ويفحصها غير النموذج الذي أصلحها.|Chaque problème garde son numéro, ses preuves, ses contestations et sa réparation. Il se ferme seulement quand un test a échoué avant et réussi après, et qu’un autre que le modèle réparateur l’a vérifié.
+How to see it|كيف تظهر|Comment le voir
+Disputed|معترض عليها|Contesté
+Answer|الجواب|Réponse
+Reason|السبب|Raison
+A test showed the problem.|أظهر اختبار المشكلة.|Un test a montré le problème.
+A test with this number exists. Run it and read the report; it should fail now.|يوجد اختبار بهذا الرقم. شغّله واقرأ التقرير؛ يجب أن يفشل الآن.|Un test porte ce numéro. Lancez-le et lisez le rapport ; il doit échouer maintenant.
+There is no test with this number yet.|لا يوجد اختبار بهذا الرقم بعد.|Aucun test ne porte encore ce numéro.
+Repaired without a test|أُصلحت دون اختبار|Réparé sans test
+Checked again by the project check|أعاد فحص المشروع التحقق منها|Revérifié par le contrôle du projet
+Checked again by {model}|أعاد {model} التحقق منها|Revérifié par {model}
+repaired|أُصلحت|réparé
+not repaired|لم تُصلح|pas réparé
+Evidence ({n})|الأدلة ({n})|Preuves ({n})
+Dispute|اعتراض|Contester
+Repair in a chat|إصلاح في محادثة|Réparer dans une discussion
+It is no problem|ليست مشكلة|Ce n’est pas un problème
+It stays a problem|تبقى مشكلة|Cela reste un problème
+No test is possible|لا يمكن اختبارها|Aucun test possible
+Check the project again|فحص المشروع مجددًا|Contrôler à nouveau le projet
+Let another model check it|دع نموذجًا آخر يفحصها|Faire vérifier par un autre modèle
+Add evidence|إضافة دليل|Ajouter une preuve
+Why is this no problem?|لماذا ليست مشكلة؟|Pourquoi n’est-ce pas un problème ?
+Why can no test show it?|لماذا لا يمكن لاختبار إظهارها؟|Pourquoi aucun test ne peut-il le montrer ?
+Answer the dispute|الرد على الاعتراض|Répondre à la contestation
+This stays readable in the history.|يبقى هذا مقروءًا في السجل.|Cela reste lisible dans l’historique.
+What does it show?|ماذا يُظهر؟|Que montre-t-elle ?
+File in this project (optional)|ملف في هذا المشروع (اختياري)|Fichier de ce projet (facultatif)
+Checking the repair again…|جارٍ إعادة فحص الإصلاح…|Nouvelle vérification de la réparation…
+No open finding.|لا توجد مشكلة مفتوحة.|Aucun constat ouvert.
+From the project check ({n})|من فحص المشروع ({n})|Du contrôle du projet ({n})
+Track it|تسجيلها|Suivre
+Note a problem|تسجيل مشكلة|Noter un problème
+What is wrong?|ما الخطأ؟|Qu’est-ce qui ne va pas ?
+Severity|الخطورة|Gravité
+Details|التفاصيل|Détails
+Affected requirements (optional)|المتطلبات المتأثرة (اختياري)|Exigences concernées (facultatif)
+Numbers such as REQ-001, from Requirements and acceptance.|أرقام مثل REQ-001 من المتطلبات والقبول.|Des numéros comme REQ-001, dans Exigences et acceptation.
+Closed ({n})|مغلقة ({n})|Fermés ({n})
+First write a test whose name starts with {id} and that fails because of this problem. Change nothing else yet:|اكتب أولاً اختبارًا يبدأ اسمه بـ {id} ويفشل بسبب هذه المشكلة. لا تغيّر أي شيء آخر بعد:|Écris d’abord un test dont le nom commence par {id} et qui échoue à cause de ce problème. Ne change rien d’autre pour l’instant :
+Now repair the problem of {id} so that its test passes. Do not change the test:|أصلح الآن مشكلة {id} بحيث ينجح اختبارها. لا تغيّر الاختبار:|Répare maintenant le problème de {id} pour que son test réussisse. Ne modifie pas le test :
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -532,6 +658,20 @@ Searching Wikipedia for “*”|البحث في ويكيبيديا عن «*»|Re
 Read several web pages|قراءة عدة صفحات ويب|Lire plusieurs pages web
 Sends each address to its website. No cookies, files or chat text are sent.|يرسل كل عنوان إلى موقعه. لا تُرسل ملفات تعريف ارتباط أو ملفات أو نص المحادثة.|Envoie chaque adresse à son site. Aucun cookie, fichier ou texte de discussion n’est envoyé.
 Checking the statements against the pages|مقارنة العبارات بالصفحات|Vérification des affirmations avec les pages
+Task ended without its evidence|انتهت المهمة دون إثباتها|Tâche finie sans sa preuve
+Trying the same model once more|محاولة النموذج نفسه مرة أخرى|Nouvel essai avec le même modèle
+Trying again with less text|محاولة جديدة بنص أقصر|Nouvel essai avec moins de texte
+Trying another model|تجربة نموذج آخر|Essai d’un autre modèle
+No further attempt|لا محاولة أخرى|Pas d’autre essai
+Let this task work longer|السماح لهذه المهمة بالعمل مدة أطول|Laisser cette tâche travailler plus longtemps
+It has used its allowed working time. Waiting for you does not count. Its other permissions stay the same.|استخدمت وقت العمل المسموح به. لا يُحتسب انتظارك. تبقى أذوناتها الأخرى كما هي.|Elle a utilisé son temps de travail. L’attente de votre réponse ne compte pas. Ses autres permissions restent les mêmes.
+Let this task use more tokens|السماح لهذه المهمة باستخدام رموز أكثر|Laisser cette tâche utiliser plus de jetons
+It has used its allowed tokens. Its other permissions stay the same.|استخدمت الرموز المسموح بها. تبقى أذوناتها الأخرى كما هي.|Elle a utilisé ses jetons autorisés. Ses autres permissions restent les mêmes.
+Add tests for *|إضافة اختبارات لـ *|Ajouter des tests pour *
+Switch * off for one test run|تعطيل * لتشغيل اختبار واحد|Désactiver * pour une exécution de tests
+Simplify *|تبسيط *|Simplifier *
+Agree on when this task is done|الاتفاق على متى تُعد هذه المهمة منجزة|Convenir de ce qui termine cette tâche
+Nothing is changed before you agree. You can still edit the points in the chat.|لا يتغير شيء قبل موافقتك. يمكنك تعديل النقاط لاحقًا في المحادثة.|Rien ne change avant votre accord. Vous pourrez encore modifier les points dans la discussion.
 `);
 export const WORK_LABELS:Record<string,[string,string,string]>={
  std_file_names:['File names','أسماء الملفات','Noms de fichiers'],std_function_names:['Function names','أسماء الدوال','Noms de fonctions'],std_forbidden:['Forbidden text','نص ممنوع','Texte interdit'],std_boundary:['Border between folders','حد بين المجلدات','Frontière entre dossiers'],std_max_lines:['Most lines per file','أقصى عدد أسطر للملف','Lignes maximum par fichier'],std_max_width:['Longest line','أطول سطر','Ligne la plus longue'],std_indent:['Indentation','المسافة البادئة','Indentation'],std_clean_ends:['No spaces at line ends, one final line break','لا مسافات في نهاية الأسطر مع سطر أخير واحد','Pas d’espace en fin de ligne, un saut de ligne final'],
@@ -751,6 +891,56 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  on_task_done:['A task finishes','تنتهي مهمة','Une tâche se termine'],
  on_check_found:['A project check finds new problems','يجد فحص المشروع مشكلات جديدة','Une vérification trouve de nouveaux problèmes'],
  on_release_unhealthy:['A release does not answer','إصدار لا يستجيب','Une version ne répond pas'],
+ open_criterion:['A point of this task is not shown','نقطة من هذه المهمة غير مُثبتة','Un point de cette tâche n’est pas prouvé'],
+ by_owner:['My own check','تحققي بنفسي','Ma propre vérification'],
+ by_tests:['A test run by DAKZO','اختبار يشغّله DAKZO','Un test lancé par DAKZO'],
+ by_report:['A test report of my tool','تقرير اختبار من أداتي','Un rapport de test de mon outil'],
+ by_file:['A file that must exist','ملف يجب أن يوجد','Un fichier qui doit exister'],
+ by_review:['The review of the commit','مراجعة الإيداع','La revue du commit'],
+ verdict_done:['Done, with evidence','منجزة مع الإثبات','Terminée, avec preuve'],
+ verdict_open:['Not done: evidence is missing','غير منجزة: الإثبات ناقص','Pas terminée : preuve manquante'],
+ verdict_failed:['Not done: a test failed','غير منجزة: فشل اختبار','Pas terminée : un test a échoué'],
+ shown_tests:['The last test passed','نجح آخر اختبار','Le dernier test a réussi'],
+ shown_report:['The test report passed','نجح تقرير الاختبار','Le rapport de test est bon'],
+ shown_file:['The file is there','الملف موجود','Le fichier est là'],
+ shown_review:['The reviews are there','المراجعات موجودة','Les revues sont là'],
+ shown_owner:['You confirmed it','أكدتَه بنفسك','Vous l’avez confirmé'],
+ fact_test_for:['Tests this function','يختبر هذه الدالة','Teste cette fonction'],
+ fact_test_cases:['Test cases','حالات الاختبار','Cas de test'],
+ fact_written_by:['Written by the local model','كتبه النموذج المحلي','Écrit par le modèle local'],
+ fact_probe:['The inside of this function is replaced by an error. Reading the next test report, or Undo, puts it back','يُستبدل محتوى هذه الدالة بخطأ. تعيده قراءة تقرير الاختبار التالي أو التراجع','L’intérieur de cette fonction est remplacé par une erreur. Lire le prochain rapport, ou Annuler, le rétablit'],
+ fact_refactor_decisions:['Most decisions in one function','أكثر التفرعات في دالة واحدة','Plus grand nombre de décisions dans une fonction'],
+ fact_refactor_lines:['Lines of the function','أسطر الدالة','Lignes de la fonction'],
+ fact_refactor_tests:['Tests that passed before and must pass after','اختبارات نجحت من قبل ويجب أن تنجح بعد التغيير','Tests réussis avant et exigés après'],
+ fact_refactor_why:['What the model says about it','ما يقوله النموذج عنه','Ce qu’en dit le modèle'],
+ stage_requirement:['Requirement and points','المتطلب والنقاط','Exigence et points'],
+ stage_plan:['Plan','الخطة','Plan'],
+ stage_tests:['Tests first','الاختبارات أولاً','Tests d’abord'],
+ stage_code:['Code','الكود','Code'],
+ stage_documents:['Documents','المستندات','Documents'],
+ stage_review:['Commit and independent review','الحفظ والمراجعة المستقلة','Commit et revue indépendante'],
+ finding_critical:['Critical','حرجة','Critique'],
+ finding_high:['High','عالية','Élevée'],
+ finding_medium:['Medium','متوسطة','Moyenne'],
+ finding_low:['Low','منخفضة','Faible'],
+ case_open:['Open','مفتوحة','Ouvert'],
+ case_disputed:['Disputed','معترض عليها','Contesté'],
+ case_repairing:['Being repaired','قيد الإصلاح','En réparation'],
+ case_repaired:['Repaired, waits for the second look','أُصلحت وتنتظر الفحص الثاني','Réparé, attend la seconde vérification'],
+ case_closed:['Closed after a second look','أُغلقت بعد فحص ثانٍ','Fermé après une seconde vérification'],
+ case_dismissed:['No problem','ليست مشكلة','Pas un problème'],
+ did_noted:['Noted','سُجلت','Noté'],
+ did_evidence:['Evidence added','أُضيف دليل','Preuve ajoutée'],
+ did_disputed:['Disputed','اعتُرض عليها','Contesté'],
+ did_stands:['Stays a problem','تبقى مشكلة','Reste un problème'],
+ did_dismissed:['Dismissed','رُفضت','Écarté'],
+ did_repairing:['Repair started','بدأ الإصلاح','Réparation commencée'],
+ did_test_failed:['The test showed the problem','أظهر الاختبار المشكلة','Le test a montré le problème'],
+ did_test_passed:['The test passes after the repair','ينجح الاختبار بعد الإصلاح','Le test réussit après la réparation'],
+ did_no_test:['Repaired without a test','أُصلحت دون اختبار','Réparé sans test'],
+ did_recheck_ok:['Second look: repaired','الفحص الثاني: أُصلحت','Seconde vérification : réparé'],
+ did_recheck_failed:['Second look: not repaired','الفحص الثاني: لم تُصلح','Seconde vérification : pas réparé'],
+ did_came_back:['The project check found it again','وجدها فحص المشروع مجددًا','Le contrôle du projet l’a retrouvé'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],
@@ -849,4 +1039,52 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  TRIGGER_REJECTED:['This trigger is incomplete or its days do not exist. It can only ask, plan or review.','هذا المشغّل ناقص أو أيامه غير موجودة. يمكنه السؤال أو التخطيط أو المراجعة فقط.','Ce déclencheur est incomplet ou ses jours n’existent pas. Il peut seulement demander, planifier ou relire.'],
  TRIGGER_NEEDS_PROJECT:['Choose the project in which this happens.','اختر المشروع الذي يحدث فيه هذا.','Choisissez le projet concerné.'],
  TRIGGER_TOO_MANY:['Fifty triggers are the limit. Delete one first.','الحد الأقصى خمسون مشغّلًا. احذف واحدًا أولًا.','Cinquante déclencheurs au maximum. Supprimez-en un d’abord.'],
+ CRITERIA_REJECTED:['Each point needs a text, and a file if a report or file shows it. Twelve points are the limit.','تحتاج كل نقطة إلى نص، وإلى ملف إذا كان الإثبات تقريرًا أو ملفًا. الحد اثنتا عشرة نقطة.','Chaque point demande un texte, et un fichier si un rapport ou fichier le prouve. Douze points au maximum.'],
+ CRITERION_FAILED:['A test failed. Repair it and test again; a failed test cannot be confirmed away.','فشل اختبار. أصلحه واختبر مجددًا؛ لا يمكن تجاوز اختبار فاشل بالتأكيد.','Un test a échoué. Réparez et retestez ; un échec ne se confirme pas.'],
+ CRITERION_NEEDS_REASON:['Say how you checked it.','اذكر كيف تحققت منه.','Dites comment vous l’avez vérifié.'],
+ CRITERION_NOT_CONFIRMED:['Waits for your check','بانتظار تحققك','Attend votre vérification'],
+ CRITERION_NO_FILE:['The file is missing or empty','الملف مفقود أو فارغ','Le fichier manque ou est vide'],
+ CRITERION_NO_COMMIT:['No commit since the last change','لا إيداع منذ آخر تغيير','Aucun commit depuis la dernière modification'],
+ TESTS_FAILED:['The last test failed','فشل آخر اختبار','Le dernier test a échoué'],
+ TESTS_OLD:['Tested before the last change, not since','اختُبر قبل آخر تغيير لا بعده','Testé avant la dernière modification, pas depuis'],
+ TESTS_MISSING:['No test was run','لم يُجرَ أي اختبار','Aucun test lancé'],
+ TIME_LIMIT_REACHED:['This task used its allowed working time. Use Continue to go on from there.','استخدمت هذه المهمة وقت العمل المسموح به. استخدم «متابعة» للإكمال من حيث توقفت.','Cette tâche a utilisé son temps de travail. Utilisez Continuer pour reprendre.'],
+ TOKEN_LIMIT_REACHED:['This task used its allowed tokens. Use Continue to go on from there.','استخدمت هذه المهمة الرموز المسموح بها. استخدم «متابعة» للإكمال من حيث توقفت.','Cette tâche a utilisé ses jetons. Utilisez Continuer pour reprendre.'],
+ MODEL_USED_NO_TOOL:['The model only described the work and used no tool.','وصف النموذج العمل فقط ولم يستخدم أي أداة.','Le modèle a seulement décrit le travail, sans outil.'],
+ ANSWER_UNREADABLE:['The model’s answer could not be read. Try again or choose another model for code.','تعذرت قراءة إجابة النموذج. حاول مجددًا أو اختر نموذجًا آخر للبرمجة.','La réponse du modèle est illisible. Réessayez ou choisissez un autre modèle pour le code.'],
+ JOB_INTERRUPTED:['The draft was interrupted. Start it again.','انقطع إعداد المسودة. ابدأه من جديد.','La rédaction a été interrompue. Relancez-la.'],
+ JOB_RUNNING:['A draft is already being written.','توجد مسودة قيد الإعداد.','Une rédaction est déjà en cours.'],
+ JOB_TOO_SLOW:['The model took too long. Choose a smaller one or a shorter function.','استغرق النموذج وقتًا طويلاً. اختر نموذجًا أصغر أو دالة أقصر.','Le modèle a été trop lent. Choisissez-en un plus petit ou une fonction plus courte.'],
+ TEST_NOT_REACHABLE:['Not exported, so a test file cannot reach it.','غير مُصدَّرة، لذلك لا يصل إليها ملف اختبار.','Non exportée, donc hors de portée d’un fichier de test.'],
+ TEST_FILE_EXISTS:['A test file with this name already exists.','يوجد ملف اختبار بهذا الاسم.','Un fichier de test de ce nom existe déjà.'],
+ TEST_DRAFT_EMPTY:['The model wrote no real test for this function. Nothing was prepared.','لم يكتب النموذج اختبارًا حقيقيًا لهذه الدالة. لم يُجهَّز شيء.','Le modèle n’a pas écrit de vrai test. Rien n’a été préparé.'],
+ TEST_DRAFT_REACHES:['The drafted test would use files, programs or the network. Nothing was prepared.','الاختبار المقترح يستخدم ملفات أو برامج أو الشبكة. لم يُجهَّز شيء.','Le test rédigé utiliserait des fichiers, programmes ou le réseau. Rien n’a été préparé.'],
+ TEST_NOT_PASSED_YET:['First let the new test pass and read the report.','اجعل الاختبار الجديد ينجح أولاً واقرأ التقرير.','Faites d’abord réussir le nouveau test et lisez le rapport.'],
+ PROBE_WAITS:['This is already prepared. Approve it above.','هذا مُجهَّز بالفعل. وافق عليه أعلاه.','C’est déjà préparé. Approuvez-le ci-dessus.'],
+ PROBE_NOT_POSSIBLE:['This function is written in one line or unusually, so it cannot be switched off safely.','هذه الدالة مكتوبة في سطر واحد أو بشكل غير معتاد، فلا يمكن تعطيلها بأمان.','Cette fonction tient sur une ligne ou est écrite autrement ; impossible de la désactiver sûrement.'],
+ PROBE_MISSING:['The function is not switched off at the moment.','الدالة ليست معطلة حاليًا.','La fonction n’est pas désactivée actuellement.'],
+ PROBE_CASES_MISSING:['The report does not contain the new tests. The function stays switched off until you read another report or undo it.','لا يحتوي التقرير على الاختبارات الجديدة. تبقى الدالة معطلة حتى تقرأ تقريرًا آخر أو تتراجع.','Le rapport ne contient pas les nouveaux tests. La fonction reste désactivée jusqu’à un autre rapport ou l’annulation.'],
+ REFACTOR_NOT_JUSTIFIED:['This function is within your limits, so there is no reason to change it.','هذه الدالة ضمن حدودك، فلا سبب لتغييرها.','Cette fonction respecte vos limites ; rien ne justifie de la modifier.'],
+ REFACTOR_NEEDS_TEST:['No test protects it yet. Add one first.','لا يحميها أي اختبار بعد. أضف واحدًا أولاً.','Aucun test ne la protège. Ajoutez-en un d’abord.'],
+ REFACTOR_TESTS_FAILED:['All tests must pass before the change.','يجب أن تنجح كل الاختبارات قبل التغيير.','Tous les tests doivent réussir avant la modification.'],
+ REFACTOR_CHANGES_INTERFACE:['The draft changed how the function is called or lost another one. Nothing was prepared.','غيّرت المسودة طريقة استدعاء الدالة أو أضاعت دالة أخرى. لم يُجهَّز شيء.','Le brouillon change l’appel de la fonction ou en perd une autre. Rien n’a été préparé.'],
+ REFACTOR_NOT_SIMPLER:['The draft is not simpler. Nothing was prepared.','المسودة ليست أبسط. لم يُجهَّز شيء.','Le brouillon n’est pas plus simple. Rien n’a été préparé.'],
+ FEATURE_INCOMPLETE:['Give a name, the requirement, at least one point and the test report, and a plan of at least 20 characters.','أدخل الاسم والمتطلب ونقطة واحدة على الأقل وتقرير الاختبار، وخطة من 20 حرفًا على الأقل.','Indiquez un nom, l’exigence, au moins un point et le rapport de tests, et un plan d’au moins 20 caractères.'],
+ FEATURE_NO_PLAN:['There is no plan yet.','لا توجد خطة بعد.','Il n’y a pas encore de plan.'],
+ FEATURE_PLAN_WAITS:['The plan waits for your approval.','تنتظر الخطة موافقتك.','Le plan attend votre accord.'],
+ FEATURE_PLAN_APPROVED:['You approved a plan meanwhile, so the draft was dropped.','وافقتَ على خطة في هذه الأثناء، فأُهملت المسودة.','Vous avez approuvé un plan entre-temps ; le brouillon est abandonné.'],
+ FEATURE_NO_TESTS:['No test carries the number of this requirement yet.','لا يحمل أي اختبار رقم هذا المتطلب بعد.','Aucun test ne porte encore le numéro de cette exigence.'],
+ FEATURE_OTHER_TESTS:['The report does not show all tests of this requirement as passed.','لا يُظهر التقرير نجاح كل اختبارات هذا المتطلب.','Le rapport ne montre pas tous les tests de cette exigence comme réussis.'],
+ FEATURE_NO_DOCUMENT:['No document names this requirement yet.','لا يذكر أي مستند هذا المتطلب بعد.','Aucun document ne nomme encore cette exigence.'],
+ FEATURE_REFERENCE_OLD:['The interface reference no longer fits the code. Update it under Documents.','لم يعد مرجع الواجهات مطابقًا للكود. حدّثه ضمن المستندات.','La référence d’interface ne correspond plus au code. Mettez-la à jour sous Documents.'],
+ FEATURE_NOT_FAILING:['The newest report does not show all new tests as failed.','لا يُظهر أحدث تقرير فشل كل الاختبارات الجديدة.','Le dernier rapport ne montre pas tous les nouveaux tests en échec.'],
+ FINDING_REJECTED:['Give a short name; details may be at most 8,000 characters.','أدخل اسمًا قصيرًا؛ التفاصيل 8000 حرف على الأكثر.','Donnez un nom court ; détails de 8 000 caractères au plus.'],
+ FINDING_UNKNOWN_REQUIREMENT:['One of these requirements is not known in this project.','أحد هذه المتطلبات غير معروف في هذا المشروع.','L’une de ces exigences est inconnue dans ce projet.'],
+ FINDING_EXISTS:['This problem is already tracked.','هذه المشكلة مسجلة بالفعل.','Ce problème est déjà suivi.'],
+ FINDING_MOVED_ON:['This finding changed meanwhile. Look at its current state.','تغيّرت حالة هذه المشكلة. راجع حالتها الحالية.','Ce constat a changé entre-temps. Voyez son état actuel.'],
+ FINDING_NEEDS_REASON:['Write a short reason.','اكتب سببًا قصيرًا.','Écrivez une courte raison.'],
+ FINDING_NO_TEST:['The report has no test with the number of this finding.','لا يحتوي التقرير على اختبار برقم هذه المشكلة.','Le rapport ne contient aucun test portant ce numéro.'],
+ FINDING_TEST_NEVER_FAILED:['The test passes, but it never failed. Run it before the repair, so it shows the problem.','ينجح الاختبار لكنه لم يفشل قط. شغّله قبل الإصلاح ليُظهر المشكلة.','Le test réussit, mais n’a jamais échoué. Lancez-le avant la réparation pour montrer le problème.'],
+ FINDING_NOTHING_CHANGED:['The repair chat changed no file, so there is nothing to check.','لم تغيّر محادثة الإصلاح أي ملف، فلا شيء لفحصه.','La discussion de réparation n’a changé aucun fichier ; rien à vérifier.'],
+ REVIEW_PART_ONLY:['The change is too long for the checking model to see whole.','التغيير أطول من أن يراه نموذج الفحص كاملاً.','La modification est trop longue pour être vue en entier par le modèle vérificateur.'],
 };

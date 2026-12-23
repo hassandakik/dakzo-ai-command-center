@@ -7,11 +7,11 @@ import {draftScope} from './composer-state';
 import {work} from './ProjectTools';
 import {Button,Failed,Field,Icon,Menu,Switch,useAct,useApp,useLoad} from './ui';
 
-type Finding={key:string;kind:string;level:'high'|'medium'|'low';path:string;line:number|null;note:string;link:string|null;count?:number;area?:string;certainty?:'confirmed'|'suspected';severity?:string;fixed?:string|null;used?:boolean;dev?:boolean};
+export type Finding={key:string;kind:string;level:'high'|'medium'|'low';path:string;line:number|null;note:string;link:string|null;count?:number;area?:string;certainty?:'confirmed'|'suspected';severity?:string;fixed?:string|null;used?:boolean;dev?:boolean};
 type State={every:number;online:boolean;max_lines:number;checked_ms:number|null;files:number;findings:Finding[];ignored:string[];error:string|null;online_error:string|null;next_ms:number|null;running:boolean};
 
 /** What was found and what to do about it, in the interface language. */
-function describe(f:Finding):[string,string]{
+export function describe(f:Finding):[string,string]{
  const n=f.count??0;
  switch(f.kind){
   case 'secret':return [t('Possible password or key in a file'),t('Move it out of the code and replace it at the service, because older copies may keep it.')];

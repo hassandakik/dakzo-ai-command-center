@@ -18,7 +18,7 @@ fn place(from: &str, link: &str) -> Option<String> {
     for p in link.split('/') { match p { "" | "." => {} ".." => { parts.pop()?; } p => parts.push(p) } }
     Some(parts.join("/"))
 }
-fn relative(from: &str, to: &str) -> String {
+pub(super) fn relative(from: &str, to: &str) -> String {
     let (mut a, mut b): (Vec<&str>, Vec<&str>) = (from.split('/').collect(), to.split('/').collect());
     a.pop();
     while a.first().is_some() && a.first() == b.first() && b.len() > 1 { a.remove(0); b.remove(0); }

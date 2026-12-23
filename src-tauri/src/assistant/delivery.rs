@@ -42,7 +42,7 @@ fn wanted(d: &Delivery) -> String { files::sha(json!(active(d)).to_string().as_b
 
 /// The requirement a test proves: `REQ-012` or `req_012` in its name, and
 /// whether it shows the forbidden case: `REQ-012-REFUSED`.
-fn proves(name: &str) -> Vec<(String, bool)> {
+pub(super) fn proves(name: &str) -> Vec<(String, bool)> {
     let low = name.to_ascii_lowercase();
     low.match_indices("req").filter_map(|(at, _)| {
         if low[..at].chars().next_back().is_some_and(|c| c.is_ascii_alphanumeric()) { return None }
@@ -104,6 +104,17 @@ pub(super) fn tested(root: &Path, path: &str, since: i64) -> R<(usize, Vec<Strin
     let written = std::fs::metadata(files::resolve(root, path)?).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(SystemTime::UNIX_EPOCH).ok()).map_or(0, |d| d.as_millis() as i64);
     if written < since { return Err("PROPOSAL_REPORT_OLD") }
     Ok((cases.iter().filter(|c| c.outcome == "passed").count(), cases.into_iter().filter(|c| c.outcome == "failed").map(|c| c.name).collect()))
+}
+/// Every test of a newer report that ran, and whether it passed.
+pub(super) fn results(root: &Path, path: &str, since: i64) -> R<Vec<(String, bool)>> {
+    tested(root, path, since)?;
+    Ok(junit(&files::read_text(root, path)?)?.into_iter().filter(|c| c.outcome == "passed" || c.outcome == "failed").map(|c| (c.name, c.outcome == "passed")).collect())
+}
+/// Names of all passed tests of a newer report in which none failed.
+pub(super) fn names(root: &Path, path: &str, since: i64) -> R<Vec<String>> {
+    let (passed, failed) = tested(root, path, since)?;
+    if passed == 0 || !failed.is_empty() { return Err("REFACTOR_TESTS_FAILED") }
+    Ok(junit(&files::read_text(root, path)?)?.into_iter().filter(|c| c.outcome == "passed").map(|c| c.name).collect())
 }
 /// All requirements with the result of the last test report that was read.
 pub(super) fn register(db: &Connection, project: &str) -> R<Vec<Value>> { let d = load(db, project)?; Ok(judge(&d, "", &Value::Null).0) }

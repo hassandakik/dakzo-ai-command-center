@@ -161,4 +161,29 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
   await until('started by the change',`return /Last:/.test(document.querySelector('.dz-triggers').innerText)`);await click('Open results','.dz-triggers');await text('DAKZO started this because of: WATCH.md changed','.dz-page,.dz-chat');await until('finished',`return document.querySelectorAll('.dz-rail').length===1&&/is-completed/.test(document.querySelector('.dz-rail').className)`);await shot('74-triggered');
   await click('Scheduled tasks','.dz-side');await click('Delete “Watch the notes”','.dz-triggers');await click('Delete','dialog');await text('No triggers yet.','.dz-triggers');rmSync(join(project,'WATCH.md'));
  });
+ await step('a changed file is not a finished task until its evidence is there',async()=>{
+  await click('New chat','.dz-side');await until('project chosen',`const m=document.querySelector('.dz-chat-head .dz-menu-text');return m?.innerText.includes('shop')||(m?.click(),[...document.querySelectorAll('[role^=menuitem]')].find(b=>b.innerText.trim()==='shop')?.click(),false)`);
+  await click('Say when this task is done','.dz-welcome');await fill('.dz-dialog [name=criterion0]','The page looks right');await click('Save','.dz-dialog');await text('Done when 1 point(s) are shown','.dz-welcome');
+  await ask('Give me an overview for the check of points');await text('Not done: evidence is missing','.dz-verdict');await shot('75-unproven');await click('Confirm','.dz-verdict');await text('Done, with evidence','.dz-verdict');
+ });
+ await step('a missing test is drafted, approved, passes, and is shown to fail without the function',async()=>{
+  const file=join(project,'src/shipping.mjs'),before='export function shipping(total) {\n  if (total >= 50) {\n    return 0;\n  }\n  return 5;\n}\n',test=join(project,'src/shipping-shipping.test.mjs');writeFileSync(file,before);
+  const tests=()=>spawnSync(process.execPath,['--test','--test-reporter=junit','--test-reporter-destination=report.xml',existsSync(test)?test:file],{cwd:project,encoding:'utf8',env:{...process.env,NODE_TEST_CONTEXT:undefined}}).status;
+  await tool('structure');await seen('shipping');await js(`[...document.querySelectorAll('.dz-tool .dz-list-row')].find(e=>e.innerText.includes('src/shipping.mjs')).querySelector('button').click()`);
+  await text('Add tests for shipping','.dz-proposals');assert.ok(!existsSync(test));await click('Approve','.dz-proposals');await when('the test is written',()=>existsSync(test));
+  assert.equal(tests(),0);await click('Read the report','.dz-tool');await click('Show that it fails without the function','.dz-tool');await text('Switch shipping off for one test run','.dz-proposals');await click('Approve','.dz-proposals');await seen('The function is switched off.');
+  assert.equal(tests(),1);await js(`document.querySelector('.dz-tool').scrollIntoView({block:'start'})`);await click('Read the run without the function','.dz-tool');await seen('Proven: passes with the function, fails without it.');await shot('76-structure');assert.equal(readFileSync(file,'utf8'),before);
+ });
+ await step('one requirement is led from its points to a plan, and the chat opens with the next step',async()=>{
+  await tool('features');await fill('.dz-tool [name=feature-name]','Gift wrap');await fill('.dz-tool [name=feature-text]','A customer can have the order wrapped as a gift');await fill('.dz-tool [name=feature-points]','The price is shown before paying');await click('Record and start','.dz-tool');
+  await seen('There is no plan yet.');await click('Draft a plan','.dz-tool');await seen('The plan waits for your approval.');assert.ok((await js(`return document.querySelector('.dz-tool [name=plan]').value`)).includes('src/gift.mjs'));
+  await click('Approve this plan','.dz-tool');await seen('No test carries the number of this requirement yet.');await js(`document.querySelector('.dz-tool').scrollIntoView({block:'start'})`);await shot('77-feature');
+  await click('Continue in the chat','.dz-tool');await until('the request waits in the composer',`return document.querySelector('.dz-composer textarea')?.value.includes('Write only the tests for')`);
+ });
+ await step('a problem is noted, disputed, kept, and opens a chat for its repair',async()=>{
+  await tool('findings');await js(`[...document.querySelectorAll('.dz-tool details')].find(d=>d.innerText.includes('Note a problem')).open=true`);await fill('.dz-tool [name=finding-name]','The total is wrong for an empty cart');await fill('.dz-tool [name=finding-steps]','Open the cart without items');await click('Save','.dz-tool');
+  await seen('FIND-001');await click('Dispute','.dz-tool');await fill('.dz-dialog [name=reason]','Nobody opens an empty cart');await click('Save','.dz-dialog');await seen('Nobody opens an empty cart');
+  await click('It stays a problem','.dz-tool');await fill('.dz-dialog [name=reason]','Every new customer has an empty cart');await click('Save','.dz-dialog');await seen('Every new customer has an empty cart');await js(`document.querySelector('.dz-tool').scrollIntoView({block:'start'})`);await shot('78-findings');
+  await click('Repair in a chat','.dz-tool');await until('the first step waits in the composer',`return document.querySelector('.dz-composer textarea')?.value.includes('FIND-001')`);
+ });
 }

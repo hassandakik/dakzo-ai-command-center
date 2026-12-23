@@ -64,6 +64,8 @@ impl Assistant {
         for t in &tests { newest.insert(format!("{}{}{}{}", t["source"], t["path"], t["what"], if t["source"] == "report" && t["path"].is_string() { &Value::Null } else { &t["name"] }), t); }
         for t in newest.values() { for f in t["failed"].as_array().into_iter().flatten() { miss("test_failed", f.as_str().unwrap_or("").into()) } }
 
+        for c in self.inner.verdict(id)?["criteria"].as_array().into_iter().flatten().filter(|c| c["state"] != "met" && c["id"] != "tests") { miss("criterion", c["text"].as_str().unwrap_or("").into()) }
+
         // Reviews of the commits and what the project check says about these files.
         let mut findings: Vec<Value> = Vec::new();
         for a in approvals.iter().filter(|a| a["kind"] == "commit") {

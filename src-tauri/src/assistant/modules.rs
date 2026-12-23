@@ -49,6 +49,7 @@ pub(super) fn valid(key: &str, value: &str) -> R<()> {
     let good = match key {
         "modules_off" => value.is_empty() || value.split(',').all(|p| PARTS.contains(&p)),
         "home" => PARTS.iter().chain(PAGES).any(|p| *p == value),
+        "attempts" | "limit_minutes" | "limit_tokens" => super::attempts::valid(key, value),
         "view" => ["simple", "full"].contains(&value),
         "shortcuts" => serde_json::from_str::<BTreeMap<String, String>>(value).is_ok_and(|m| {
             let mut keys: Vec<&String> = m.values().filter(|k| !k.is_empty()).collect();

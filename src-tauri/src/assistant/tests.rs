@@ -1890,6 +1890,357 @@ fn calendar_and_event_triggers_start_once_however_much_was_missed() {
     assert_eq!(work(json!({"do":"save_trigger","id":null,"name":"x","prompt":"y","mode":"execute","project_id":p,"rule":{"when":"commit"},"catch_up":true,"enabled":true})), Err("TRIGGER_REJECTED"));
 }
 #[test]
+fn a_task_counts_as_done_only_with_its_evidence_and_a_later_change_takes_it_back() {
+    let lab = Lab::new(true, 0, |_, q| {
+        let user = q["messages"].as_array().unwrap().iter().rev().find(|m| m["role"] == "user").unwrap()["content"].as_str().unwrap().to_owned();
+        let after = q["messages"].as_array().unwrap().last().unwrap()["role"] == "tool";
+        if after || !user.starts_with("write ") { return vec![say("All done and fully tested.")] }
+        vec![call("create_file", json!({"path":&user[6..],"content":"x\n"}))]
+    });
+    let p = lab.project();
+    let work = |v: Value| lab.call(json!({"op":"work","request":v}));
+    let state = |v: &Value| run(v)["verdict"]["state"].clone();
+    // Nothing was asked for and nothing changed, so there is nothing to show.
+    let q = lab.send(None, Some(&p), "ask", "Hello there my friend").unwrap();
+    assert_eq!(run(&lab.done(&q))["verdict"], Value::Null);
+    // A change without a test is not done, whatever the answer claims.
+    let s = lab.send(None, Some(&p), "execute", "write one.txt").unwrap();
+    lab.approve(&s, true);
+    let v = lab.done(&s);
+    assert_eq!((run(&v)["status"].clone(), state(&v), run(&v)["verdict"]["criteria"][0]["why"].clone()), (json!("completed"), json!("open"), json!("TESTS_MISSING")));
+    assert_eq!(store::rows(&lab.a.inner.db().unwrap(), "SELECT id FROM notifications WHERE title='Task ended without its evidence'", &[]).unwrap().len(), 1);
+    let c = s["conversation_id"].clone();
+    let confirm = |id: &str, note: &str| work(json!({"do":"confirm_criterion","conversation_id":c,"id":id,"note":note}));
+    assert_eq!(confirm("tests", " "), Err("CRITERION_NEEDS_REASON"));
+    assert_eq!(confirm("tests", "Looked at the page").unwrap()["state"], "done");
+    // The owner's points replace that rule; all of them are needed.
+    let set = |v: Value| work(json!({"do":"save_criteria","conversation_id":c,"criteria":v}));
+    assert_eq!(set(json!([{"text":"x","proof":"file"}])).unwrap_err(), "CRITERIA_REJECTED");
+    let v = set(json!([{"id":"f","text":"The guide exists","proof":"file","path":"guide.txt"},{"id":"r","text":"Tests pass","proof":"report","path":"report.xml"},{"id":"v","text":"Reviewed","proof":"review"},{"id":"o","text":"It looks right","proof":"owner"}])).unwrap();
+    assert_eq!((v["state"].clone(), v["before"].clone(), v["criteria"].as_array().unwrap().iter().filter(|c| c["state"] == "open").count()), (json!("open"), json!(false), 4));
+    let dir = lab.dir.join("project");
+    std::fs::write(dir.join("guide.txt"), "words").unwrap();
+    std::fs::write(dir.join("report.xml"), "<testsuite><testcase name=\"x\"><failure/></testcase></testsuite>").unwrap();
+    confirm("o", "").unwrap();
+    assert_eq!(confirm("r", "It is fine"), Err("CRITERION_FAILED"));
+    std::fs::write(dir.join("report.xml"), "<testsuite><testcase name=\"x\"/></testsuite>").unwrap();
+    assert_eq!(confirm("f", "x").unwrap()["criteria"].as_array().unwrap().iter().map(|c| c["state"].as_str().unwrap().to_owned()).collect::<Vec<_>>(), ["met", "met", "open", "met"]);
+    assert_eq!(confirm("v", "A colleague read it").unwrap()["state"], "done");
+    let report = work(json!({"do":"task_report","id":c,"online":false})).unwrap();
+    assert!(!report["open"].to_string().contains("criterion"));
+    // One more change and the older evidence no longer counts.
+    std::thread::sleep(Duration::from_millis(20));
+    let again = lab.send(c.as_str(), None, "execute", "write two.txt").unwrap();
+    lab.approve(&again, true);
+    let v = lab.done(&again);
+    assert_eq!((state(&v), run(&v)["verdict"]["criteria"].as_array().unwrap().iter().filter(|c| c["state"] == "met").count()), (json!("open"), 1));
+    assert!(lab.server.seen.lock().unwrap().last().unwrap()["messages"][0]["content"].as_str().unwrap().contains("done only when:\n- The guide exists"));
+    assert_eq!(lab.call(json!({"op":"tasks"})).unwrap()[0]["verdict"], "open");
+    // Set before the first task, and gone with the chat.
+    let first = lab.call(json!({"op":"send","conversation_id":null,"project_id":p,"text":"Explain this please now","mode":"ask","model":"","attachments":[],"edit_of":null,"criteria":[{"text":"I understand it","proof":"owner"}]})).unwrap();
+    assert_eq!(run(&lab.done(&first))["verdict"]["before"], true);
+    let count = || lab.a.inner.db().unwrap().query_row("SELECT COUNT(*) FROM records WHERE kind='criteria'", [], |r| r.get::<_, i64>(0)).unwrap();
+    assert_eq!(count(), 2);
+    lab.call(json!({"op":"delete_conversation","id":first["conversation_id"]})).unwrap();
+    assert_eq!(count(), 1);
+}
+#[test]
+fn a_failed_answer_is_tried_in_other_ways_within_a_limit_and_says_why() {
+    // The first model reads, then fails twice; the other one finishes from there.
+    let lab = Lab::new(true, 0, |turn, q| if q["model"] == "small:1b" { vec![say("Finished by the other one.")] } else if turn == 0 { vec![call("read_file", json!({"path":"a.txt"}))] } else { vec![say("Half an ans"), json!({"error":"broken"})] });
+    std::fs::write(lab.dir.join("project/a.txt"), "the inside\n").unwrap();
+    let p = lab.project();
+    let v = lab.done(&lab.send(None, Some(&p), "ask", "What is in a.txt please").unwrap());
+    let titles = |v: &Value| run(v)["activities"].as_array().unwrap().iter().filter(|a| a["kind"] == "retry").map(|a| format!("{} {}", a["title"].as_str().unwrap(), a["detail"].as_str().unwrap().replace('\n', " "))).collect::<Vec<_>>();
+    assert_eq!(titles(&v), ["Trying the same model once more coder:7b SERVER_REJECTED", "Trying another model coder:7b SERVER_REJECTED"]);
+    assert_eq!((run(&v)["status"].clone(), run(&v)["model"].clone(), v["messages"][1]["content"].clone()), (json!("completed"), json!("small:1b"), json!("Finished by the other one.")));
+    let last = lab.server.seen.lock().unwrap().last().unwrap()["messages"][0]["content"].as_str().unwrap().to_owned();
+    assert!(last.contains("the inside") && last.contains("do not repeat finished steps"), "{last}");
+    // A chosen model is not replaced, and the limit holds.
+    let count = || lab.server.seen.lock().unwrap().len();
+    let before = count();
+    let own = lab.call(json!({"op":"send","conversation_id":null,"project_id":null,"text":"Tell me a story","mode":"ask","model":"coder:7b","attachments":[],"edit_of":null})).unwrap();
+    let v = lab.done(&own);
+    assert_eq!((run(&v)["status"].clone(), run(&v)["error"].clone(), count() - before), (json!("failed"), json!("SERVER_REJECTED"), 2));
+    assert_eq!(titles(&v).last().unwrap(), "No further attempt coder:7b SERVER_REJECTED");
+    lab.call(json!({"op":"save_setting","key":"attempts","value":"0"})).unwrap();
+    let v = lab.done(&lab.send(None, None, "ask", "Tell me another one").unwrap());
+    assert_eq!((run(&v)["error"].clone(), titles(&v).len(), count() - before), (json!("SERVER_REJECTED"), 0, 3));
+    assert_eq!(lab.call(json!({"op":"save_setting","key":"attempts","value":"9"})), Err("SETTING_REJECTED"));
+}
+#[test]
+fn a_model_that_uses_no_tool_hands_over_and_all_its_edits_can_be_taken_back() {
+    let lab = Lab::new(true, 0, |_, q| {
+        if q["model"] == "coder:7b" { return vec![say("I have already replaced it.")] }
+        match q["messages"].as_array().unwrap().iter().filter(|m| m["role"] == "tool").count() { 0 => vec![call("create_file", json!({"path":"b.txt","content":"one\n"}))], 1 => vec![call("edit_file", json!({"path":"b.txt","find":"one","replace":"two"}))], _ => vec![say("Written.")] }
+    });
+    let p = lab.project();
+    let s = lab.send(None, Some(&p), "execute", "Create the file b.txt").unwrap();
+    lab.approve(&s, true);
+    lab.approve(&s, true);
+    let v = lab.done(&s);
+    let file = lab.dir.join("project/b.txt");
+    assert_eq!((run(&v)["model"].clone(), v["messages"][1]["content"].clone(), std::fs::read_to_string(&file).unwrap()), (json!("small:1b"), json!("Written."), "two\n".into()));
+    assert_eq!(lab.call(json!({"op":"undo_run","run_id":run(&v)["id"]})).unwrap()["undone"], 2);
+    assert!(!file.exists());
+    assert_eq!(lab.call(json!({"op":"undo_run","run_id":run(&v)["id"]})), Err("NOT_FOUND"));
+}
+#[test]
+fn time_and_tokens_run_out_and_only_the_owner_extends_them() {
+    let lab = Lab::new(true, 60, |turn, _| if turn % 4 == 3 { vec![say("Fin"), say("ished.")] } else { vec![call("list_files", json!({}))] });
+    let p = lab.project();
+    let set = |k: &str, v: &str| lab.a.inner.db().unwrap().execute("INSERT INTO settings VALUES(?1,?2) ON CONFLICT(key) DO UPDATE SET value=?2", [k, v]).unwrap();
+    // Each answer of the scripted model counts twelve tokens.
+    set("limit_tokens", "20");
+    let s = lab.send(None, Some(&p), "ask", "List the files").unwrap();
+    let asked = lab.approve(&s, true);
+    assert_eq!((asked["title"].clone(), asked["detail"]["used"].clone(), asked["detail"]["limit"].clone()), (json!("Let this task use more tokens"), json!(24), json!("20 tokens")));
+    assert_eq!(run(&lab.done(&s))["status"], "completed");
+    let s = lab.send(None, Some(&p), "ask", "List the files again").unwrap();
+    lab.approve(&s, false);
+    let v = lab.done(&s);
+    assert_eq!((run(&v)["error"].clone(), run(&v)["status"].clone()), (json!("TOKEN_LIMIT_REACHED"), json!("failed")));
+    assert!(v["messages"][1]["content"].as_str().unwrap().contains("used its allowed tokens"));
+    // Waiting for the owner costs no working time.
+    set("limit_tokens", "0");
+    set("limit_minutes", "0.0008");
+    let s = lab.send(None, Some(&p), "ask", "List them once more").unwrap();
+    lab.until(&s, |r| r["status"] == "waiting_approval");
+    std::thread::sleep(Duration::from_millis(400));
+    let asked = lab.approve(&s, false);
+    assert_eq!((asked["title"].clone(), asked["detail"]["used"].clone()), (json!("Let this task work longer"), json!(0)));
+    assert_eq!(run(&lab.done(&s))["error"], "TIME_LIMIT_REACHED");
+}
+fn job_done(lab: &Lab, project: &str, ask: &str) -> Value {
+    for _ in 0..600 { let s = lab.call(json!({"op":"work","request":{"do":ask,"project_id":project}})).unwrap(); if !s["job"]["running"].is_i64() { return s } std::thread::sleep(Duration::from_millis(10)) }
+    panic!("the job never ended")
+}
+fn junit(lab: &Lab, cases: &[(&str, bool)]) {
+    std::thread::sleep(Duration::from_millis(20));
+    let all: String = cases.iter().map(|(n, ok)| format!("<testcase name=\"{n}\">{}</testcase>", if *ok { "" } else { "<failure/>" })).collect();
+    std::fs::write(lab.dir.join("project/report.xml"), format!("<testsuite>{all}</testsuite>")).unwrap();
+}
+#[test]
+fn a_missing_test_is_drafted_and_counts_only_when_it_fails_without_the_function() {
+    let draft = Arc::new(Mutex::new(String::from("import fs from 'node:fs';\ntest('adds tax', () => { fs.rmSync('x'); assert.equal(tax(1), 2) })")));
+    let said = draft.clone();
+    let lab = Lab::new(true, 0, move |_, _| vec![say(&json!({"code":*said.lock().unwrap()}).to_string())]);
+    let p = lab.project();
+    let source = "export function tax(a) {\n  return a + 1;\n}\nfunction hidden(a) {\n  return a;\n}\nhidden(1);\n";
+    std::fs::create_dir_all(lab.dir.join("project/src")).unwrap();
+    let at = lab.dir.join("project/src/tax.js");
+    std::fs::write(&at, source).unwrap();
+    let ask = |v: Value| lab.call(json!({"op":"work","request":v}));
+    let s = ask(json!({"do":"structure","project_id":p})).unwrap();
+    assert_eq!((s["functions"].clone(), s["tested"].clone(), s["missing"][0]["name"].clone(), s["missing"][1]["reachable"].clone()), (json!(2), json!(0), json!("tax"), json!(false)));
+    let write = || { ask(json!({"do":"draft_test","project_id":p,"path":"src/tax.js","name":"tax"})).unwrap(); job_done(&lab, &p, "structure") };
+    assert_eq!(write()["job"]["error"], "TEST_DRAFT_REACHES");
+    *draft.lock().unwrap() = "test('nothing', () => {})".into();
+    assert_eq!(write()["job"]["error"], "TEST_DRAFT_EMPTY");
+    *draft.lock().unwrap() = "import {test} from 'node:test';\nimport assert from 'node:assert/strict';\nimport {tax} from './tax.js';\ntest('adds tax', () => { assert.equal(tax(1), 2) });\ntest('is a function', () => { assert.ok(tax) });".into();
+    let s = write();
+    let id = s["drafts"][0]["id"].clone();
+    let file = lab.dir.join("project/src/tax-tax.test.js");
+    assert!(!file.exists() && s["drafts"][0]["state"] == "open", "{s}");
+    ask(json!({"do":"decide_proposal","id":id,"approve":true,"without_review":true})).unwrap();
+    assert!(file.exists());
+    assert_eq!(ask(json!({"do":"switch_off","id":id})), Err("TEST_NOT_PASSED_YET"));
+    let check = || ask(json!({"do":"check_proposal","id":id,"report":"report.xml"})).unwrap();
+    // A report without the new tests proves nothing about them.
+    junit(&lab, &[("another", true)]);
+    assert_eq!(check()["names"], json!(["? adds tax", "? is a function"]));
+    junit(&lab, &[("adds tax", true), ("is a function", true)]);
+    check();
+    let probe = || { let probe = ask(json!({"do":"switch_off","id":id})).unwrap()["id"].clone(); ask(json!({"do":"decide_proposal","id":probe,"approve":true,"without_review":true})).unwrap(); assert!(std::fs::read_to_string(&at).unwrap().contains("switched off by DAKZO")) };
+    let prove = || ask(json!({"do":"prove_test","id":id,"report":"report.xml"}));
+    assert_eq!(prove(), Err("PROBE_MISSING"));
+    probe();
+    assert_eq!(prove(), Err("PROPOSAL_REPORT_OLD"));
+    junit(&lab, &[("adds tax", false), ("is a function", true)]);
+    let r = prove().unwrap();
+    assert_eq!((r["proven"].clone(), r["weak"].clone(), std::fs::read_to_string(&at).unwrap()), (json!(false), json!(["is a function"]), source.to_owned()));
+    probe();
+    junit(&lab, &[("adds tax", false), ("is a function", false)]);
+    assert_eq!((prove().unwrap()["proven"].clone(), std::fs::read_to_string(&at).unwrap()), (json!(true), source.to_owned()));
+}
+#[test]
+fn a_function_is_simplified_only_with_a_reason_and_the_same_tests_before_and_after() {
+    let draft = Arc::new(Mutex::new(String::new()));
+    let said = draft.clone();
+    let lab = Lab::new(true, 0, move |_, _| vec![say(&json!({"code":*said.lock().unwrap(),"why":"Two helpers"}).to_string())]);
+    let p = lab.project();
+    let root = lab.dir.join("project");
+    let source = "export function fee(a, b) {\n  if (a) {\n    if (b) {\n      if (a > b) {\n        return 1;\n      }\n      return 2;\n    }\n    if (a > 5) {\n      return 3;\n    }\n  }\n  return 4;\n}\nexport function small(a) {\n  return a;\n}\n";
+    std::fs::write(root.join("fee.js"), source).unwrap();
+    let ask = |v: Value| lab.call(json!({"op":"work","request":v}));
+    ask(json!({"do":"save_structure","project_id":p,"limits":{"lines":60,"decisions":3}})).unwrap();
+    let go = |name: &str| ask(json!({"do":"refactor","project_id":p,"path":"fee.js","name":name,"report":"report.xml"}));
+    assert_eq!((go("small"), go("fee")), (Err("REFACTOR_NOT_JUSTIFIED"), Err("REFACTOR_NEEDS_TEST")));
+    std::fs::write(root.join("fee.test.js"), "test('fees', () => { fee(1, 2) })\n").unwrap();
+    junit(&lab, &[("fees", false)]);
+    assert_eq!(go("fee"), Err("REFACTOR_TESTS_FAILED"));
+    junit(&lab, &[("fees", true), ("other", true)]);
+    let attempt = |code: &str| { *draft.lock().unwrap() = code.into(); go("fee").unwrap(); job_done(&lab, &p, "structure") };
+    assert_eq!(attempt("export function fee(a) {\n  return a;\n}")["job"]["error"], "REFACTOR_CHANGES_INTERFACE");
+    assert_eq!(attempt(source.split("export function small").next().unwrap())["job"]["error"], "REFACTOR_NOT_SIMPLER");
+    let good = "function both(a, b) {\n  if (a > b) {\n    return 1;\n  }\n  return 2;\n}\nexport function fee(a, b) {\n  if (a && b) {\n    return both(a, b);\n  }\n  return a > 5 ? 3 : 4;\n}";
+    let s = attempt(good);
+    let id = s["drafts"][0]["id"].clone();
+    assert_eq!(std::fs::read_to_string(root.join("fee.js")).unwrap(), source);
+    ask(json!({"do":"decide_proposal","id":id,"approve":true,"without_review":true})).unwrap();
+    assert!(std::fs::read_to_string(root.join("fee.js")).unwrap().contains("both(a, b)"));
+    let check = || ask(json!({"do":"check_proposal","id":id,"report":"report.xml"})).unwrap();
+    junit(&lab, &[("fees", true)]);
+    assert_eq!(check()["names"], json!(["? other"]), "a test that vanished is not a passed one");
+    junit(&lab, &[("fees", true), ("other", true)]);
+    assert_eq!(check()["failed"], 0);
+    assert_eq!(ask(json!({"do":"structure","project_id":p})).unwrap()["drafts"][0]["state"], "verified");
+}
+#[test]
+fn a_feature_goes_from_requirement_to_review_and_no_stage_counts_without_evidence() {
+    let lab = Lab::new(true, 0, |_, q| {
+        if q["format"]["properties"].get("steps").is_some() { return vec![say(&json!({"steps":["Add total"],"files":["src/total.js"],"tests":["sums"],"architecture":"Pure function","risks":["none"]}).to_string())] }
+        if q["format"].is_object() { return vec![say(&json!({"verdict":"ok","problems":[]}).to_string())] }
+        let u = q["messages"].as_array().unwrap().iter().rev().find(|m| m["role"] == "user").unwrap()["content"].as_str().unwrap().to_owned();
+        let done = q["messages"].as_array().unwrap().iter().rev().take_while(|m| m["role"] != "user").filter(|m| m["role"] == "tool").count();
+        if done > 0 { return vec![say("Finished.")] }
+        vec![if u.starts_with("tests") { call("create_file", json!({"path":"src/total.test.js","content":"test('REQ-001 sums', () => { total([1]) })\n"})) } else if u.starts_with("code") { call("create_file", json!({"path":"src/total.js","content":"export const total = (a) => a.length;\n"})) } else if u.starts_with("docs") { call("create_file", json!({"path":"CHANGELOG.md","content":"- REQ-001 total\n"})) } else { call("commit_changes", json!({"message":"REQ-001 total"})) }]
+    });
+    let root = lab.dir.join("project");
+    git(&root, &["init", "-q", "-b", "main"]); git(&root, &["config", "user.name", "t"]); git(&root, &["config", "user.email", "t@example.invalid"]);
+    std::fs::write(root.join("README.md"), "# Shop\n").unwrap();
+    git(&root, &["add", "-A"]); git(&root, &["commit", "-qm", "x"]);
+    let p = lab.project();
+    let ask = |v: Value| lab.call(json!({"op":"work","request":v}));
+    assert_eq!(ask(json!({"do":"start_feature","project_id":p,"name":"Total","text":"The cart shows its total","points":[],"report":"report.xml"})), Err("FEATURE_INCOMPLETE"));
+    let f = ask(json!({"do":"start_feature","project_id":p,"name":"Total","text":"The cart shows its total","points":["Empty cart shows zero"],"report":"report.xml"})).unwrap();
+    let (id, chat) = (f["id"].clone(), f["conversation_id"].clone());
+    let look = || ask(json!({"do":"features","project_id":p})).unwrap()["features"][0].clone();
+    assert_eq!((f["number"].clone(), f["next"].clone()), (json!("REQ-001"), json!("plan")));
+    ask(json!({"do":"draft_plan","id":id})).unwrap();
+    job_done(&lab, &p, "features");
+    let f = look();
+    assert!(f["plan"].as_str().unwrap().contains("src/total.js") && f["next"] == "plan" && f["stages"][1]["why"] == "FEATURE_PLAN_WAITS");
+    ask(json!({"do":"approve_plan","id":id,"text":f["plan"]})).unwrap();
+    assert_eq!(look()["next"], "tests");
+    let step = |text: &str| { let s = lab.call(json!({"op":"send","conversation_id":chat,"project_id":null,"text":format!("{text} write it"),"mode":"execute","model":"","attachments":[],"edit_of":null})).unwrap(); lab.approve(&s, true); assert_eq!(run(&lab.done(&s))["status"], "completed") };
+    step("tests");
+    assert_eq!(look()["next"], "code");
+    junit(&lab, &[("REQ-001 sums", true)]);
+    assert_eq!(ask(json!({"do":"tests_failed_first","id":id})), Err("FEATURE_NOT_FAILING"));
+    junit(&lab, &[("REQ-001 sums", false)]);
+    assert_eq!(ask(json!({"do":"tests_failed_first","id":id})).unwrap()["failed_first"]["tests"], json!(["REQ-001 sums"]));
+    step("code");
+    // An older report, or one without this requirement's tests, is not enough.
+    assert_eq!(look()["next"], "code");
+    junit(&lab, &[("other", true)]);
+    assert_eq!(look()["stages"][3]["why"], "FEATURE_OTHER_TESTS");
+    step("docs");
+    junit(&lab, &[("REQ-001 sums", true)]);
+    assert_eq!(look()["next"], "review", "{:#}", look());
+    step("commit");
+    let f = look();
+    assert_eq!((f["next"].clone(), f["done"].clone()), (Value::Null, json!(false)), "the owner's own point is still open: {f:#}");
+    ask(json!({"do":"confirm_criterion","conversation_id":chat,"id":"point-0","note":"Tried it"})).unwrap();
+    assert_eq!(look()["done"], true);
+    // A newer failure takes the evidence back.
+    junit(&lab, &[("REQ-001 sums", false)]);
+    assert_eq!(look()["done"], false);
+}
+#[test]
+fn work_starts_only_after_the_owner_agreed_on_its_points() {
+    for native in [true, false] {
+        let as_text = move |name: &str, args: Value| if native { call(name, args) } else { say(&format!("```json\n{}\n```", json!({"name":name,"arguments":args}))) };
+        let lab = Lab::new(native, 0, move |turn, _| vec![match turn { 0 => as_text("create_file", json!({"path":"early.txt","content":"x"})), 1 => as_text("set_criteria", json!({"points":["The note says hello"]})), 2 => as_text("create_file", json!({"path":"note.txt","content":"hello\n"})), _ => say("Written.") }]);
+        let p = lab.project();
+        lab.call(json!({"op":"work","request":{"do":"save_points_first","project_id":p,"on":true}})).unwrap();
+        let s = lab.send(None, Some(&p), "execute", "Create a note that says hello").unwrap();
+        let agreed = lab.approve(&s, true);
+        assert_eq!((agreed["kind"].clone(), agreed["detail"]["files"].clone()), (json!("criteria"), json!(["The note says hello","The changed files have passed a test"])));
+        assert_eq!(lab.approve(&s, true)["kind"], "edit");
+        let v = lab.done(&s);
+        assert!(lab.dir.join("project/note.txt").exists() && !lab.dir.join("project/early.txt").exists());
+        assert_eq!((v["criteria"].as_array().unwrap().len(), run(&v)["verdict"]["state"].clone()), (2, json!("open")));
+        let seen = lab.server.seen.lock().unwrap();
+        let can = |n: usize, tool: &str| if native { seen[n]["tools"].as_array().unwrap().iter().any(|t| t["function"]["name"] == tool) } else { seen[n]["messages"][0]["content"].as_str().unwrap().contains(&format!("- {tool}:")) };
+        assert!(can(0, "set_criteria") && !can(0, "create_file") && !can(2, "set_criteria") && can(2, "create_file"));
+    }
+}
+#[test]
+fn a_finding_closes_only_after_its_test_failed_and_passed_and_another_model_looked() {
+    let bad = Arc::new(AtomicBool::new(true));
+    let answer = bad.clone();
+    let count = std::sync::atomic::AtomicUsize::new(0);
+    let lab = Lab::new(true, 0, move |_, q| {
+        if q["format"].is_object() { assert_eq!(q["model"], "small:1b", "not the model that repaired it"); return vec![say(&if answer.load(Ordering::SeqCst) { json!({"verdict":"problems","problems":[{"file":"src/a.js","problem":"Zero is still wrong"}]}) } else { json!({"verdict":"ok","problems":[]}) }.to_string())] }
+        if q["messages"].as_array().unwrap().iter().rev().take_while(|m| m["role"] != "user").any(|m| m["role"] == "tool") { return vec![say("Repaired.")] }
+        vec![call("create_file", json!({"path":format!("src/fix{}.js", count.fetch_add(1, Ordering::SeqCst)),"content":"export const a = 1;\n"}))]
+    });
+    let p = lab.project();
+    let ask = |v: Value| lab.call(json!({"op":"work","request":v}));
+    let note = |needs: Value| ask(json!({"do":"save_finding","project_id":p,"name":"Wrong total","severity":"high","detail":"Zero items give NaN","steps":"Open an empty cart","requirements":needs,"key":null}));
+    assert_eq!(note(json!(["REQ-009"])), Err("FINDING_UNKNOWN_REQUIREMENT"));
+    let id = note(json!([])).unwrap()["id"].clone();
+    let get = || ask(json!({"do":"findings","project_id":p})).unwrap()["findings"][0].clone();
+    // A dispute needs reasons on both sides and hides nothing.
+    assert_eq!(ask(json!({"do":"dispute","id":id,"reason":"no"})), Err("FINDING_NEEDS_REASON"));
+    ask(json!({"do":"dispute","id":id,"reason":"Nobody has an empty cart"})).unwrap();
+    assert_eq!(ask(json!({"do":"repair_finding","id":id,"report":"report.xml"})), Err("FINDING_MOVED_ON"));
+    ask(json!({"do":"answer_dispute","id":id,"stands":true,"answer":"Every cart starts empty"})).unwrap();
+    let repair = || {
+        let chat = ask(json!({"do":"repair_finding","id":id,"report":"report.xml"})).unwrap()["conversation_id"].as_str().unwrap().to_owned();
+        let read = || ask(json!({"do":"finding_tests","id":id}));
+        junit(&lab, &[("other", true)]);
+        assert_eq!(read(), Err("FINDING_NO_TEST"));
+        junit(&lab, &[("FIND-001 empty cart", true)]);
+        assert_eq!(read(), Err("FINDING_TEST_NEVER_FAILED"));
+        junit(&lab, &[("FIND-001 empty cart", false)]);
+        assert_eq!(read().unwrap()["passed"], false);
+        let s = lab.send(Some(&chat), None, "execute", "Repair the total and write the file").unwrap();
+        lab.approve(&s, true);
+        lab.done(&s);
+        assert_eq!(read(), Err("PROPOSAL_REPORT_OLD"));
+        junit(&lab, &[("FIND-001 empty cart", true)]);
+        assert_eq!(read().unwrap()["passed"], true);
+        assert_eq!(get()["state"], "repaired");
+        ask(json!({"do":"recheck_finding","id":id})).unwrap();
+        job_done(&lab, &p, "findings");
+        get()
+    };
+    let f = repair();
+    assert_eq!((f["state"].clone(), f["data"]["recheck"]["text"].clone()), (json!("open"), json!("src/a.js: Zero is still wrong")));
+    bad.store(false, Ordering::SeqCst);
+    let f = repair();
+    assert_eq!((f["state"].clone(), f["data"]["recheck"]["by"].clone()), (json!("closed"), json!("small:1b")));
+    let did: Vec<&str> = f["data"]["history"].as_array().unwrap().iter().map(|h| h["what"].as_str().unwrap()).collect();
+    assert_eq!(did, ["noted", "disputed", "stands", "repairing", "test_failed", "test_passed", "recheck_failed", "repairing", "test_failed", "test_passed", "recheck_ok"]);
+    assert_eq!(note(json!([])).unwrap()["number"], "FIND-002");
+}
+#[test]
+fn a_problem_from_the_project_check_closes_when_it_is_gone_and_opens_when_it_returns() {
+    let lab = Lab::new(true, 0, |_, _| vec![say("-")]);
+    let p = lab.project();
+    let doc = lab.dir.join("project/README.md");
+    std::fs::write(&doc, "[a](gone.md)\n").unwrap();
+    let ask = |v: Value| lab.call(json!({"op":"work","request":v}));
+    let check = || lab.a.check(&p, false, &|_, _| Err("OFFLINE")).unwrap();
+    check();
+    let s = ask(json!({"do":"findings","project_id":p})).unwrap();
+    let f = &s["from_check"][0];
+    let save = || ask(json!({"do":"save_finding","project_id":p,"name":"Broken link","severity":f["level"],"detail":"","steps":"","requirements":[],"key":f["key"]}));
+    let id = save().unwrap()["id"].clone();
+    assert_eq!(save(), Err("FINDING_EXISTS"));
+    let state = || ask(json!({"do":"findings","project_id":p})).unwrap()["findings"][0]["state"].clone();
+    let recheck = || { ask(json!({"do":"repair_finding","id":id,"report":"r.xml"})).unwrap(); ask(json!({"do":"repaired_without_test","id":id,"reason":"A link has no test of its own"})).unwrap(); ask(json!({"do":"recheck_finding","id":id})).unwrap(); job_done(&lab, &p, "findings"); state() };
+    assert_eq!(recheck(), "open", "the link is still broken");
+    std::fs::write(&doc, "[a](README.md)\n").unwrap();
+    assert_eq!(recheck(), "closed");
+    std::fs::write(&doc, "[a](gone.md)\n").unwrap();
+    std::thread::sleep(Duration::from_millis(5));
+    check();
+    assert_eq!(state(), "open");
+}
+#[test]
 fn a_change_that_breaks_a_standard_is_refused_until_it_is_corrected() {
     let lab = Lab::new(true, 0, |turn, _| match turn {
         0 => vec![call("create_file", json!({"path":"src/ui/list.js","content":"import db from '../data/db.js';\n"}))],
@@ -2079,6 +2430,8 @@ fn a_model_that_writes_its_calls_as_text_edits_and_commits_after_approval() {
 fn a_model_that_only_talks_is_reminded_once_and_the_answer_says_that_nothing_changed() {
     let lab = Lab::new(true, 0, |_, _| vec![say("I replaced the word and committed it.")]);
     let p = lab.project();
+    // Other models are tried in a test of their own.
+    lab.call(json!({"op":"save_setting","key":"attempts","value":"0"})).unwrap();
     let v = lab.done(&lab.send(None, Some(&p), "execute", "Replace the word Hello in greeting.txt").unwrap());
     assert_eq!(lab.server.seen.lock().unwrap().len(), 2);
     assert!(v["messages"][1]["content"].as_str().unwrap().ends_with("Choose another model and send the request again.*"));

@@ -36,7 +36,7 @@ fn covered<'a>(all: &'a HashMap<String, HashMap<usize, u64>>, path: &str) -> Opt
 
 /// First and last line (1-based) of a whole definition with its own comment,
 /// or nothing when its end is not certain.
-fn extent(lines: &[&str], at: usize, ext: &str) -> Option<(usize, usize)> {
+pub(super) fn extent(lines: &[&str], at: usize, ext: &str) -> Option<(usize, usize)> {
     let indent = |l: &str| l.len() - l.trim_start().len();
     let (first, depth) = (lines[at - 1], indent(lines[at - 1]));
     let last = if ext == "py" {

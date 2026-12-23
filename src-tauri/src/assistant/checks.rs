@@ -158,7 +158,7 @@ pub(super) fn scan(root: &Path, max_lines: usize, stop: &dyn Fn() -> bool) -> R<
     }
     Ok(Scan { findings: found, files: read, packages: locked.public, cut })
 }
-fn branches(line: &str) -> usize {
+pub(super) fn branches(line: &str) -> usize {
     let line = line.trim();
     if line.starts_with("//") || line.starts_with('#') || line.starts_with('*') { return 0 }
     line.split(|c: char| !(c.is_alphanumeric() || c == '_')).filter(|w| matches!(*w, "if" | "elif" | "for" | "while" | "case" | "catch" | "except" | "match" | "switch")).count() + line.matches("&&").count() + line.matches("||").count()

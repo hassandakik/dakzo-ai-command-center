@@ -13,7 +13,7 @@ pub(super) struct Names { seen: HashMap<u64, u8>, defined: Vec<Definition> }
 
 fn word(c: char) -> bool { c.is_alphanumeric() || c == '_' || c == '$' }
 fn key(name: &str) -> u64 { let mut h = std::collections::hash_map::DefaultHasher::new(); name.hash(&mut h); h.finish() }
-fn tested(path: &str) -> bool {
+pub(super) fn tested(path: &str) -> bool {
     let p = path.to_ascii_lowercase();
     p.split('/').any(|d| matches!(d, "test" | "tests" | "__tests__" | "spec" | "e2e" | "stories" | "fixtures" | "examples")) || [".test.", ".spec.", ".stories.", ".config.", ".d.ts", "_test.", "conftest"].iter().any(|m| p.contains(m)) || p.rsplit('/').next().is_some_and(|n| n.starts_with("test_"))
 }
