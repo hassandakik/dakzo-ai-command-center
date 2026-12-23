@@ -139,8 +139,8 @@ R07-17|X|-|Held by the original F08 gate.
 R07-18|I|LOCK|
 R07-19|P|SECRET|Copies can be encrypted with a password. The live database and the backups beside it are not encrypted.
 R07-20|P|SAVE|Changed copies are refused, also protected ones. Daily backups on this computer are not encrypted.
-R07-21|P|CTL CHAT|Chat activity is not tamper-evident; the safety journal is.
-R07-22|P|STOP CTL|No detection of suspicious behaviour.
+R07-21|P|CTL LEDGER|Decisions, permissions and refusals are chained and checked daily. Whoever can rewrite both the database and the file beside it could hide a change.
+R07-22|P|CTL WATCH|A task that tries several forbidden things is ended, its chat held and permissions withdrawn. It sees what a task tries, with fixed limits.
 R07-23|P|STOP CTL|Works in the app; an independent guard outside it is an open G02 item.
 R07-24|P|DEV|DAKZO installs nothing itself.
 R07-25|R|-|Needs an independent reviewer.

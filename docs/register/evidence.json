@@ -44,6 +44,8 @@
 "AUTOSUM":["src-tauri/src/assistant/recall.rs","quiet_chats_are_summarised_only_when_wanted_and_give_way_to_the_owner"],
 "BROKER":["src-tauri/src/assistant/broker.rs","a_model_that_obeys_hostile_text_still_cannot_do_harm; hostile_text_ends_the_permission_for_all_edits; copies_and_later_steps_of_a_chat_with_outside_text_stay_careful; work-steps.mjs"],
 "TRIAGE":["src-tauri/src/assistant/triage.rs src-tauri/src/assistant/gate.rs src/app/Reviewed.tsx","a_critical_weakness_is_verified_repaired_and_reviewed_before_approval; findings_are_verified_and_the_worst_used_one_comes_first"],
+"LEDGER":["src-tauri/src/assistant/ledger.rs src/app/Security.tsx","every_kind_of_tampering_is_noticed_and_stays_noticed; decisions_are_recorded_without_secrets_and_failures_are_named; work-steps.mjs"],
+"WATCH":["src-tauri/src/assistant/watchdog.rs src/app/Security.tsx","a_suspicious_task_is_contained_with_evidence_and_waits_for_the_owner; an_address_that_carries_a_secret_ends_the_task_at_once; work-steps.mjs"],
 "REPORT":["src-tauri/src/assistant/upkeep.rs","support_report_holds_no_private_text"],
 "WEB":["src-tauri/src/assistant/web.rs","web_pages_are_off_by_default_and_need_the_exact_address_approved; web.rs unit tests"],
 "DOC":["src-tauri/src/assistant/documents.rs","attachments_are_sniffed_and_unreadable_ones_are_reported; documents.rs unit tests"],
