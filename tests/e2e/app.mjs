@@ -90,7 +90,15 @@ try{
  });
  await step('a protected rule stops direct changes until the owner removes it',async()=>{
   await fill('.dz-page input[placeholder="src/price.js"]','src/cart.js');await fill('.dz-page input[maxlength="500"]','The total is never negative');
-  await click('Add rule','.dz-page');await text('The total is never negative','.dz-page');await shot('05-rule');
+  await click('Add rule','.dz-page');await text('The total is never negative','.dz-page');
+  // A test in the project can be chosen for the rule, and is missed once it is gone.
+  await text('No test is chosen','.dz-rule-test');await text('Draft a test for this rule','.dz-rule-test');
+  const guard=join(project,'src/cart.test.js');writeFileSync(guard,"import {total} from './cart.js';\ntest('never below zero', () => {\n  total([]);\n});\n");
+  const again=async()=>{await click('Projects','.dz-side');await click('shop','.dz-page')};
+  await again();await until('test offered',`const e=document.querySelector('.dz-rule-test select[aria-label="Test for this rule"]');if(!e)return false;e.value=[...e.options].at(-1).value;e.dispatchEvent(new Event('change',{bubbles:true}));return true`);
+  await text('A test guards this rule','.dz-rule-test');await pause(900);await js(`document.querySelector('.dz-rule-test').scrollIntoView({block:'center'})`);await shot('05-rule');
+  rmSync(guard);await again();await text('The chosen test is gone','.dz-rule-test');
+  await until('no test',`const e=document.querySelector('.dz-rule-test select[aria-label="Test for this rule"]');if(!e)return false;e.value='';e.dispatchEvent(new Event('change',{bubbles:true}));return true`);await text('No test is chosen','.dz-rule-test');
   await click('New chat in this project');await mode('Execute');await ask('Apply the discount in the cart');
   await text('Your rules protect this file');await until('the refused task has ended',`const r=[...document.querySelectorAll('.dz-rail')].at(-1);return !!r&&/is-(completed|failed)/.test(r.className)`);assert.match(readFileSync(join(project,'src/cart.js'),'utf8'),/return sum;/);
   await click('Projects','.dz-side');await click('shop','.dz-page');await until('rule listed',`const b=document.querySelector('.dz-page button[aria-label="Remove rule"]');if(b)b.click();return !!b`);await click('Remove rule','dialog');

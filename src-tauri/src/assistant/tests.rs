@@ -1226,11 +1226,11 @@ fn a_migration_is_tried_on_invented_rows_and_problems_are_shown() {
 }
 /// Stands in for the isolated engine: reports one finished change to `src/price.js`.
 #[derive(Default)]
-struct Finished { asked: Mutex<Vec<String>>, withdrawn: Mutex<Vec<String>>, passed: std::sync::atomic::AtomicU64 }
+struct Finished { shown: Mutex<Option<(String, Vec<String>)>>, asked: Mutex<Vec<String>>, withdrawn: Mutex<Vec<String>>, passed: std::sync::atomic::AtomicU64 }
 impl Coder for Finished {
     fn prepare(&self, _: &std::path::Path) -> Result<Value, String> { Ok(json!({"test_label":"npm test","authorization_token":"t"})) }
     fn start(&self, _: &str, objective: &str, _: &str) -> Result<Value, String> { self.asked.lock().unwrap().push(objective.into()); Ok(self.status()) }
-    fn status(&self) -> Value { json!({"run_id":"r1","status":"COMPLETED","phase":"Done","logs":[],"diff":"-return a*2;\n+return a*3;\n","changed_files":["src/price.js"],"evidence":{"candidate":{"tests":4,"passed":self.passed.load(Ordering::SeqCst)}}}) }
+    fn status(&self) -> Value { json!({"run_id":"r1","status":"COMPLETED","phase":"Done","logs":[],"diff":self.shown.lock().unwrap().as_ref().map_or("-return a*2;\n+return a*3;\n".to_owned(), |s| s.0.clone()),"changed_files":self.shown.lock().unwrap().as_ref().map_or(vec!["src/price.js".to_owned()], |s| s.1.clone()),"evidence":{"candidate":{"tests":4,"passed":self.passed.load(Ordering::SeqCst)}}}) }
     fn cancel(&self) {}
     fn pause(&self) {}
     fn resume(&self) {}
@@ -1278,6 +1278,26 @@ fn protected_rules_need_the_sandbox_passing_tests_and_another_models_review() {
     assert_eq!(std::fs::read_to_string(&file).unwrap(), "return a*2;\n");
     let seen = lab.server.seen.lock().unwrap().clone();
     assert!(seen.iter().filter(|q| q["format"].is_object()).all(|q| q["model"] != "coder:7b" && q.to_string().contains("The price is always double")));
+    // A test chosen for the rule must stay as it is, and must still exist.
+    let check = lab.dir.join("project/src/price.test.js");
+    std::fs::write(&file, "export function price(a) {\n  return a*2;\n}\n").unwrap();
+    std::fs::write(&check, "import {price} from './price.js';\ntest('doubles', () => {\n  assert.equal(price(2), 4);\n});\n").unwrap();
+    let rule = |name: &str| save(json!([{"path":"src/price.js","text":"The price is always double","test":{"path":"src/price.test.js","name":name}}]));
+    let seen = || lab.call(json!({"op":"work","request":{"do":"rule_tests","project_id":p}})).unwrap()[0].clone();
+    assert_eq!((seen()["state"].clone(), seen()["tests"].clone(), seen()["functions"].clone()), (json!("none"), json!([{"path":"src/price.test.js","name":"doubles"}]), json!([{"path":"src/price.js","name":"price"}])));
+    assert_eq!(rule("halves"), Err("RULE_TEST_UNCLEAR"));
+    rule("doubles").unwrap();
+    assert_eq!(seen()["state"], "there");
+    let diff = |hunk: &str| *engine.shown.lock().unwrap() = Some((format!("diff --git a/src/price.test.js b/src/price.test.js\n--- a/src/price.test.js\n+++ b/src/price.test.js\n{hunk}"), vec!["src/price.js".into(), "src/price.test.js".into()]));
+    diff("@@ -3 +3 @@\n-  assert.equal(price(2), 4);\n+  assert.ok(price(2));\n");
+    let told = go(4, true);
+    assert!(told.contains("changes the test \\\"doubles\\\"") || told.contains("changes the test \"doubles\""), "{told}");
+    assert_eq!(gone(), 3);
+    diff("@@ -4,0 +5 @@\n+test('more', () => {});\n");
+    assert!(go(4, true).contains("found no problem") && gone() == 3);
+    std::fs::write(&check, "test('other', () => {});\n").unwrap();
+    assert_eq!(seen()["state"], "gone");
+    assert!(go(4, true).contains("no longer in") && gone() == 4);
     // Rules that cannot be read stop the change instead of vanishing.
     store::exec(&lab.a.inner.db().unwrap(), "UPDATE settings SET value='broken' WHERE key LIKE 'rules:%'", &[]).unwrap();
     let sent = lab.send(None, Some(&p), "execute", "Raise the price").unwrap();
@@ -2080,6 +2100,14 @@ fn a_missing_test_is_drafted_and_counts_only_when_it_fails_without_the_function(
     *draft.lock().unwrap() = "test('nothing', () => {})".into();
     assert_eq!(write()["job"]["error"], "TEST_DRAFT_EMPTY");
     *draft.lock().unwrap() = "import {test} from 'node:test';\nimport assert from 'node:assert/strict';\nimport {tax} from './tax.js';\ntest('adds tax', () => { assert.equal(tax(1), 2) });\ntest('is a function', () => { assert.ok(tax) });".into();
+    // For a rule the model is told the rule, and the draft has a file of its own.
+    ask(json!({"do":"draft_test","project_id":p,"path":"src/tax.js","name":"tax","rule":"Tax is always one more"})).unwrap();
+    let s = job_done(&lab, &p, "structure");
+    let first = s["drafts"][0]["id"].clone();
+    assert!(lab.server.seen.lock().unwrap().last().unwrap()["messages"].to_string().contains("Tax is always one more"));
+    let shown = lab.a.inner.db().map(|db| store::rows(&db, "SELECT data FROM records WHERE id=?1", &[&first.as_str().unwrap()]).unwrap()).unwrap();
+    assert!(shown[0].to_string().contains("tax-tax-rule.test.js"), "{shown:?}");
+    ask(json!({"do":"decide_proposal","id":first,"approve":false,"without_review":true})).unwrap();
     let s = write();
     let id = s["drafts"][0]["id"].clone();
     let file = lab.dir.join("project/src/tax-tax.test.js");

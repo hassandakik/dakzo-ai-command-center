@@ -32,6 +32,12 @@ fn reached(p: &Project, changed: &[String]) -> BTreeSet<String> {
     while let Some(f) = open.pop() { if all.insert(f.clone()) { open.extend(back.get(f.as_str()).into_iter().flatten().map(|b| (*b).to_owned())) } }
     all
 }
+/// The test cases in files that build on any of these files.
+pub(super) fn reaching(root: &Path, adapters: &[stacks::Stack], of: &dyn Fn(&str) -> bool) -> R<Vec<(String, String)>> {
+    let p = read(root, adapters)?;
+    let hit = reached(&p, &p.imports.keys().filter(|f| of(f)).cloned().collect::<Vec<_>>());
+    Ok(p.tests.iter().filter(|(t, _)| hit.contains(*t)).flat_map(|(path, text)| structure::cases(text, ext(path)).into_iter().map(|c| (path.clone(), c))).collect())
+}
 fn kind(path: &str) -> &'static str {
     let p = path.to_lowercase();
     let has = |w: &[&str]| p.split(['/', '.', '_', '-']).any(|x| w.contains(&x));

@@ -154,7 +154,7 @@ impl Assistant {
         Ok((code, u, text))
     }
     /// With `other`, a function of another file it calls, both are tested together.
-    pub(super) fn draft_test(&self, project: &str, path: &str, name: &str, other: Option<(String, String)>) -> R<Value> {
+    pub(super) fn draft_test(&self, project: &str, path: &str, name: &str, other: Option<(String, String)>, rule: Option<String>) -> R<Value> {
         let root = self.project_root(project)?;
         let (code, u, text) = Self::unit(&root, path, name)?;
         if !u.reachable { return Err("TEST_NOT_REACHABLE") }
@@ -164,11 +164,16 @@ impl Assistant {
             Some((p, n)) => {
                 let v = code.units.iter().find(|v| v.path == *p && v.name == *n).cloned().ok_or("NOT_FOUND")?;
                 let label = format!("{}{}{n}", u.name, if family(&u.ext) == "js" { "-with-" } else { "_with_" });
-                if u.ext != "rs" { target = target.replacen(&if u.ext == "go" { u.name.to_lowercase() } else { u.name.clone() }, &label, 1); how = how.replacen("Use pytest.", "Use pytest, no mocks.", 1); }
+                if u.ext != "rs" { let old = if u.ext == "go" { u.name.to_lowercase() } else { u.name.clone() }; if let Some(at) = target.rfind(&old) { target.replace_range(at..at + old.len(), &label); } how = how.replacen("Use pytest.", "Use pytest, no mocks.", 1); }
                 how.push_str(&format!("\n\nTest {} together with the real {n} it calls. Never replace {n} by a stand-in. Choose values where the result of {n} changes the result of {}.\nIn {p}:\n{}", u.name, u.name, cut(&files::read_text(&root, p)?, &v)));
                 Some((v, label))
             }
         };
+        if let Some(r) = rule.as_deref().map(str::trim).filter(|r| !r.is_empty()) {
+            let (end, own) = match family(&u.ext) { "js" => (".test.", "-rule.test."), "py" => (".py", "_rule.py"), _ => ("_test.go", "_rule_test.go") };
+            if let Some(at) = target.rfind(end).filter(|_| u.ext != "rs") { target.replace_range(at..at + end.len(), own); }
+            how.push_str(&format!("\n\nThe owner protects this rule. Every case must prove it, at its limits too, and must fail if the function breaks it. If the function already breaks the rule, write what the rule demands, not what the function does:\n{}", files::clip(r, 500)));
+        }
         if u.ext != "rs" && files::resolve(&root, &target)?.exists() { return Err("TEST_FILE_EXISTS") }
         let (p, what) = (project.to_owned(), format!("{name}{} · {path}", mate.as_ref().map_or(String::new(), |m| format!(" + {}", m.0.name))));
         self.draft_later(project, "structure", &what, move |me, stop| {

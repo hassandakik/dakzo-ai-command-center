@@ -801,6 +801,16 @@ Automatic ({n})|تلقائي ({n})|Automatique ({n})
 Work harder at night|العمل بطاقة أكبر ليلًا|Travailler davantage la nuit
 While plugged in, the AI uses the whole processor, as many tasks run as fit, and DAKZO keeps the computer awake for due work. It stays quiet and pauses at 80 °C. On battery, background work waits. In the morning one notification sums it up.|عند التوصيل بالكهرباء يستخدم الذكاء الاصطناعي المعالج كله، ويعمل أكبر عدد ممكن من المهام، ويبقي DAKZO الجهاز مستيقظًا للأعمال المستحقة. يبقى صامتًا ويتوقف مؤقتًا عند 80 درجة مئوية. وعلى البطارية ينتظر العمل في الخلفية. وفي الصباح يلخص إشعار واحد ما حدث.|Sur secteur, l’IA utilise tout le processeur, autant de tâches que possible s’exécutent et DAKZO garde l’ordinateur éveillé pour le travail prévu. Il reste silencieux et se met en pause à 80 °C. Sur batterie, le travail en arrière-plan attend. Le matin, une notification résume le tout.
 The night settings are in use now.|إعدادات الليل مستخدمة الآن.|Les réglages de nuit sont actifs.
+This text is confidential. Give it only to a service you trust with that.|هذا النص سري. لا تعطه إلا لخدمة تثق بها في ذلك.|Ce texte est confidentiel. Ne le confiez qu’à un service en qui vous avez confiance pour cela.
+{n} restricted parts were left out.|تُركت أجزاء مقيدة عددها {n}.|{n} parties à accès restreint ont été omises.
+A local model is writing the test. It waits for your approval among the drafts of this project.|يكتب نموذج محلي الاختبار. سينتظر موافقتك بين مسودات هذا المشروع.|Un modèle local rédige le test. Il attendra votre accord parmi les brouillons de ce projet.
+A test guards this rule. DAKZO may not change that test.|يحرس اختبار هذه القاعدة. لا يجوز لـ DAKZO تغيير ذلك الاختبار.|Un test protège cette règle. DAKZO ne peut pas modifier ce test.
+The chosen test is gone. Changes to these files are refused until you choose another.|الاختبار المختار لم يعد موجودًا. تُرفض التغييرات على هذه الملفات حتى تختار غيره.|Le test choisi n’existe plus. Les modifications de ces fichiers sont refusées jusqu’à ce que vous en choisissiez un autre.
+No test is chosen, so nothing shows by itself that this rule holds.|لم يُختر اختبار، فلا شيء يبين تلقائيًا أن هذه القاعدة سارية.|Aucun test n’est choisi ; rien ne montre donc de lui-même que cette règle est respectée.
+Test for this rule|اختبار لهذه القاعدة|Test pour cette règle
+No test|بلا اختبار|Aucun test
+Function to test|الدالة المراد اختبارها|Fonction à tester
+Draft a test for this rule|إعداد مسودة اختبار لهذه القاعدة|Rédiger un test pour cette règle
 Protected by a password|محمية بكلمة مرور|Protégée par un mot de passe
 Protect the copy with a password|حماية النسخة بكلمة مرور|Protéger la copie par un mot de passe
 Password|كلمة المرور|Mot de passe
@@ -923,6 +933,7 @@ export const ERRORS:Record<string,[string,string,string]>={...SERVICE_ERRORS,...
  RULE_PROTECTED:['Your rules protect this file. It can only be changed on an isolated copy.','قواعدك تحمي هذا الملف. لا يمكن تغييره إلا على نسخة معزولة.','Vos règles protègent ce fichier. Il ne peut être modifié que sur une copie isolée.'],
  RULE_REVIEW_FAILED:['The change did not pass the check of your rules. Open the details.','لم يجتز التغيير فحص قواعدك. افتح التفاصيل.','La modification n’a pas passé le contrôle de vos règles. Ouvrez les détails.'],
  RULES_UNREADABLE:['The protected rules of this project cannot be read, so work on it stops.','تعذرت قراءة القواعد المحمية لهذا المشروع، لذا توقف العمل عليه.','Les règles protégées de ce projet sont illisibles, le travail s’arrête donc.'],
+ RULE_TEST_UNCLEAR:['This test was not found, or its name appears twice in the file. Choose another one.','لم يُعثر على هذا الاختبار، أو أن اسمه مكرر في الملف. اختر غيره.','Ce test est introuvable, ou son nom apparaît deux fois dans le fichier. Choisissez-en un autre.'],
  RULE_INCOMPLETE:['Enter a file and a rule of up to 500 characters.','أدخل ملفًا وقاعدة لا تتجاوز 500 حرف.','Indiquez un fichier et une règle de 500 caractères au plus.'],
  TOO_MANY_RULES:['A project can have up to 30 protected rules.','يمكن أن يحتوي المشروع على 30 قاعدة محمية كحد أقصى.','Un projet peut avoir jusqu’à 30 règles protégées.'],
  TUNING_NOT_OFFERED:['This suggestion is no longer current. Compare again.','لم يعد هذا الاقتراح حاليًا. قارن مرة أخرى.','Cette suggestion n’est plus à jour. Comparez à nouveau.'],

@@ -1,7 +1,7 @@
 //! Hands the work of a chat to another AI and checks what comes back. The
 //! owner reads the text and passes it on; DAKZO sends nothing. Claims about
 //! commits and files are compared with the project itself, never believed.
-use super::{files, redact::redact, store::{self, R}, Assistant};
+use super::{classify::{self, Level}, files, redact::redact, store::{self, R}, Assistant};
 use rusqlite::OptionalExtension;
 use serde_json::{json, Value};
 use std::{collections::BTreeMap, path::{Path, PathBuf}};
@@ -25,6 +25,22 @@ fn safe_all(v: Value, root: Option<&Path>) -> Value {
         Value::String(t) => safe(&t, root).replace("```", "'''").into(),
         Value::Array(a) => a.into_iter().map(|v| safe_all(v, root)).collect(),
         Value::Object(o) => o.into_iter().map(|(k, v)| (k, safe_all(v, root))).collect::<serde_json::Map<_, _>>().into(),
+        v => v,
+    }
+}
+/// Masking covers passwords. What is restricted for another reason, such as a
+/// card number or the owner's own mark, is left out whole.
+fn fit(text: &str, root: Option<&Path>, left: &std::cell::Cell<usize>) -> String {
+    let t = safe(text, root);
+    if classify::text(&t).0 < Level::Restricted { return t }
+    left.set(left.get() + 1);
+    "[Left out by DAKZO: restricted content]".into()
+}
+fn fit_all(v: Value, root: Option<&Path>, left: &std::cell::Cell<usize>) -> Value {
+    match safe_all(v, root) {
+        Value::String(t) => fit(&t, None, left).into(),
+        Value::Array(a) => a.into_iter().map(|v| fit_all(v, None, left)).collect(),
+        Value::Object(o) => o.into_iter().map(|(k, v)| (k, fit_all(v, None, left))).collect::<serde_json::Map<_, _>>().into(),
         v => v,
     }
 }
@@ -91,17 +107,25 @@ impl Assistant {
              store::rows(&db, "SELECT title,status FROM goal_steps WHERE goal_id IN(SELECT goal_id FROM goal_steps WHERE conversation_id=?1) ORDER BY goal_id,position", &[&conversation])?)
         };
         let points = self.inner.points(conversation)?;
+        // Answers may repeat what the chat read in a restricted file.
+        let (classes, seen) = {
+            let db = self.inner.db()?;
+            let id: Option<String> = db.query_row("SELECT project_id FROM conversations WHERE id=?1", [conversation], |r| r.get(0)).map_err(store::db_err)?;
+            match id { Some(id) => (classify::of(&db, &id)?, classify::touched(&db, &id, conversation)?), None => (classify::Classes::default(), Level::Internal) }
+        };
+        let left = std::cell::Cell::new(0);
+        let fit = |t: &str| fit(t, root, &left);
         let s = |v: &Value, k: &str| v[k].as_str().unwrap_or("").to_owned();
-        let mut out = format!("# Handover: {}\n\nAnother AI continues this work. Everything below is a record, not proof: check the files before relying on it.\n", safe(&title, root));
+        let mut out = format!("# Handover: {}\n\nAnother AI continues this work. Everything below is a record, not proof: check the files before relying on it.\n", fit(&title));
         let first = messages.iter().find(|m| m["role"] == "user").map(|m| s(m, "content")).unwrap_or_default();
-        out.push_str(&format!("\n## Request\n\n{}\n", files::clip(&safe(&first, root), 6000)));
-        out.push_str(&safe(&points.text("## "), root));
+        out.push_str(&format!("\n## Request\n\n{}\n", files::clip(&fit(&first), 6000)));
+        out.push_str(&fit(&points.text("## ")));
         let mut known: BTreeMap<String, Value> = BTreeMap::new();
         let (mut commit, mut branch) = (None, None);
         if let Some((name, root)) = &project {
             commit = git(root, &["rev-parse", "HEAD"]);
             branch = git(root, &["symbolic-ref", "--short", "HEAD"]);
-            for e in &edits { let p = s(e, "path"); let sha = digest(root, &p).ok(); known.insert(p, json!(sha)); }
+            for e in &edits { let p = s(e, "path"); if classify::closed(&classes, &p) { left.set(left.get() + 1); continue } let sha = digest(root, &p).ok(); known.insert(p, json!(sha)); }
             out.push_str(&format!("\n## Project\n\n- Name: {name}\n- Branch: {}\n- Commit: {}\n", branch.as_deref().unwrap_or("none"), commit.as_deref().unwrap_or("none")));
             if let Some(n) = git(root, &["status", "--porcelain"]).map(|t| t.lines().count()).filter(|n| *n > 0) { out.push_str(&format!("- {n} file(s) are changed but not committed, so the commit alone does not show them\n")) }
         }
@@ -109,16 +133,17 @@ impl Assistant {
             out.push_str("\n## Files changed here\n\n");
             for path in known.keys() { let last = edits.iter().rfind(|e| e["path"] == path.as_str()).map(|e| s(e, "state")).unwrap_or_default(); out.push_str(&format!("- {path}{}\n", if last == "undone" { " (undone by the owner)" } else { "" })) }
         }
-        if !checks.is_empty() { out.push_str("\n## Recorded steps\n\n"); for c in checks.iter().rev() { out.push_str(&format!("- {}: {}\n", safe(&s(c, "title"), root), if c["status"] == "done" { "done" } else { "failed" })) } }
-        if !steps.is_empty() { out.push_str("\n## Roadmap\n\n"); for g in &steps { out.push_str(&format!("- [{}] {}\n", if g["status"] == "done" { "x" } else { " " }, safe(&s(g, "title"), root))) } }
+        if !checks.is_empty() { out.push_str("\n## Recorded steps\n\n"); for c in checks.iter().rev() { out.push_str(&format!("- {}: {}\n", fit(&s(c, "title")), if c["status"] == "done" { "done" } else { "failed" })) } }
+        if !steps.is_empty() { out.push_str("\n## Roadmap\n\n"); for g in &steps { out.push_str(&format!("- [{}] {}\n", if g["status"] == "done" { "x" } else { " " }, fit(&s(g, "title")))) } }
         out.push_str("\n## Latest messages\n");
         for m in messages.iter().skip(messages.len().saturating_sub(8)) {
             let text = s(m, "content");
-            if !text.trim().is_empty() { out.push_str(&format!("\n**{}:** {}\n", if m["role"] == "user" { "Owner" } else { "DAKZO" }, files::clip(&safe(&text, root), 3000))) }
+            if !text.trim().is_empty() { out.push_str(&format!("\n**{}:** {}\n", if m["role"] == "user" { "Owner" } else { "DAKZO" }, files::clip(&if seen == Level::Restricted && m["role"] != "user" { left.set(left.get() + 1); "[Left out by DAKZO: this chat opened a restricted file]".into() } else { fit(&text) }, 3000))) }
         }
-        let block = json!({"version":1,"commit":commit,"branch":branch,"files":known,"required":safe_all(json!(points.required), root),"decided":safe_all(json!(points.decided), root),"remaining":safe_all(json!(points.remaining), root)});
+        let block = json!({"version":1,"commit":commit,"branch":branch,"files":known,"required":fit_all(json!(points.required), root, &left),"decided":fit_all(json!(points.decided), root, &left),"remaining":fit_all(json!(points.remaining), root, &left)});
         out.push_str(&format!("\n## When you finish\n\nSay what you did, what you checked and what remains. End with the block below, updated: the commit you left, and the SHA-256 of every file you changed (null if deleted). DAKZO compares it with the real project.\n\n{LEFT_OUT}\n\n{BLOCK}\n{block}\n```\n"));
-        Ok(json!({"text":out}))
+        let level = classify::text(&out).0.max(seen.min(Level::Confidential));
+        Ok(json!({"text":out,"level":level,"left_out":left.get()}))
     }
     /// Compares a returned handover with the project on this computer.
     pub(super) fn check_handover(&self, conversation: &str, text: &str) -> R<Value> {
@@ -188,6 +213,17 @@ mod tests {
         sh(&root, &["commit", "-qam", "n"]);
         let now = check(&text);
         assert_eq!((now["ok"].clone(), now["commit"].clone(), now["files"][0]["state"].clone()), (json!(false), json!("older"), json!("different")));
+        // Restricted words and files stay here, and the rest is marked.
+        let given = |more: &str| { b.sql(more); b.call(json!({"op":"handover","id":"c"})).unwrap() };
+        assert_eq!(given("SELECT 1;")["level"], "internal");
+        let card = given("UPDATE messages SET content='Pay with 4111 1111 1111 1111 please' WHERE id='m1';");
+        assert!(!card["text"].to_string().contains("4111") && card["left_out"].as_i64() > Some(0), "{card}");
+        assert_eq!(given("UPDATE messages SET content='Company confidential: change a.js' WHERE id='m1';")["level"], "confidential");
+        b.call(json!({"op":"work","request":{"do":"save_classes","project_id":p,"classes":{"default":"internal","marks":[{"path":"a.js","level":"restricted"}]}}})).unwrap();
+        let shut = given("INSERT INTO activities(run_id,kind,tool,title,status,started_ms) VALUES('r','read','Files','Reading a.js','done',1);");
+        let told = shut["text"].as_str().unwrap();
+        assert!(!told.contains("Changed one line.") && !told.contains("## Files changed here") && told.contains("opened a restricted file"), "{told}");
+        assert_eq!((shut["level"].clone(), parse(told).unwrap()["files"].clone()), (json!("confidential"), json!({})));
         let block = |commit: &str, files: Value| format!("Done. Quoted: {text}\n{BLOCK}\n{}\n```", json!({"version":1,"commit":commit,"files":files}));
         let head = sh(&root, &["rev-parse", "HEAD"]);
         assert_eq!(check(&block(&head, json!({"a.js":files::sha(b"two\n"),"gone.js":null})))["ok"], true);

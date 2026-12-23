@@ -104,8 +104,8 @@ R06-11|P|CHECK UPDATE|Prepares one npm update at a time with its lock file for a
 R06-12|I|MAP EDIT FEATURE CRITERIA|One path leads a requirement through points, plan, tests, code, documents and review, each with evidence. The reviewer is another local model; no feature was built with a real model yet.
 R06-13|P|PROJ WORK|Standards set by the owner block edits and commits in chats. The check is by text, not by full language analysis.
 R06-14|I|MIGRATE STAGING|Rehearsed, approved, executed and taken back on simulated staging and production databases with SQLite. There is no connection to a real database server.
-R06-15|P|RULES DEV|Tested with a stand-in for the sandbox. The reviewer is another local model, not a person. Rules are text; whether a test covers them is not checked.
-R06-16|P|DEV STRUCTURE JOINT|Lists the tests a project has, names those a change reaches, and drafts unit, integration and browser tests. The owner still runs unit and integration tests; business-rule tests are not written by themselves.
+R06-15|P|RULES DEV GUARD|Each rule can name the test that guards it; a change to that test, or a missing test, stops the work. The test is chosen by the owner, and whether it covers the whole rule stays their judgement. Tested with a stand-in for the sandbox; the reviewer is another local model, not a person.
+R06-16|P|DEV STRUCTURE JOINT GUARD|Lists the tests a project has, names those a change reaches, and drafts unit, integration, browser and rule tests. The owner still runs unit and integration tests, and no draft of a real model was tried.
 R06-17|P|BROWSER|Tests apps on this computer with steps, screenshot, console and network results. Tests can be saved with named roles and made-up data. Not tried with Edge on Windows.
 R06-18|P|CHECK CI|Follows, explains, fixes and reruns checks with a simulated service only. A real one such as GitHub Actions needs the owner's account.
 R06-19|P|HOSTING|Simulated providers only; the request forms were never tried on a real account.
@@ -125,7 +125,7 @@ R07-03|P|KIT|Runs without administrator rights; not confirmed on Windows.
 R07-04|P|DEV CTL|Protected worker identities are an open G02 item.
 R07-05|I|DEV PATHS|
 R07-06|P|SECRET COST|No provider sign-in exists yet.
-R07-07|P|SECRET CLASS RESTRICT|Four data levels, and restricted content is refused by services, chats and Git differences. Detection knows patterns, not meaning; handovers are redacted but not checked for levels.
+R07-07|P|SECRET CLASS RESTRICT LEVELS|Four data levels; restricted content is refused by services, chats and Git differences and left out of handovers. Detection knows patterns, not meaning.
 R07-08|I|SECRET COST CLOUD|Only a text the owner read and approved may go; credentials, addresses and account numbers are taken out, and business records and private folders stay. Names are not recognised. The providers are simulated.
 R07-09|P|WEB TOOLS EDIT BROKER|Outside text is marked as data and ends standing permissions in its chat, in copies, later roadmap steps and chats that find it again by search. The attack set was written by the developers, not by an independent tester.
 R07-10|I|WEB COST|
