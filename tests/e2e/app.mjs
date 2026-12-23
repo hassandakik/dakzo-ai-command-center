@@ -155,9 +155,14 @@ try{
   await click('Memory','.dz-side');await click('Add memory','.dz-page');await fill('dialog textarea','I prefer short answers');await click('Save','dialog');await text('I prefer short answers');
  });
  await step('a roadmap runs its steps in order',async()=>{
-  await click('Roadmaps','.dz-side');await click('New roadmap','.dz-page');await fill('dialog input[maxlength]','Release check');await click('Add step','dialog');
+  await click('Roadmaps','.dz-side');await click('New roadmap','.dz-page');await fill('dialog input[maxlength]','Release check');await click('Add step','dialog');await fill('dialog fieldset .dz-step-check','The parts are named');
   for(const [n,name,work] of [[0,'Look','Give me an overview'],[1,'Summarise','Give me a summary']]){await fill(`dialog fieldset:nth-of-type(${n+1}) input[maxlength]`,name);await fill(`dialog fieldset:nth-of-type(${n+1}) textarea`,work)}
   await shot('16-roadmap-edit');await click('Save','dialog footer');await text('Not started','.dz-goal');await click('Start','.dz-goal');await text('2 of 2 steps done','.dz-goal');await shot('17-roadmap');
+  const first='.dz-goal:not(.dz-goal ~ .dz-goal)';await click('Open check','.dz-goal');await text('Check whether a finished piece of work','.dz-thread');await click('Roadmaps','.dz-side');
+  await click('Options','.dz-goal');await click('Use again','.dz-goal');await fill('dialog input[maxlength]','Next release');await click('Save','dialog footer');await text('Next release','.dz-goal');
+  await click('Options',first);await click('Priority and deadline',first);await fill('dialog select','1');await fill('dialog input[type=datetime-local]','2020-01-02T10:00');await shot('17-urgency');await click('Save','dialog footer');await text('High','.dz-goal');await text('due','.dz-goal');
+  await click('Options',first);await click('Edit',first);await fill('dialog input[maxlength]','Second release');await click('Save','dialog footer');await text('Second release','.dz-goal');
+  await click('Options',first);await click('Earlier versions',first);await text('Next release','dialog');await shot('17-versions');await click('Use this version','dialog');await until('the earlier name in the editor',`return document.querySelector('dialog input[maxlength]')?.value==='Next release'`);await click('Cancel','dialog footer');await shot('17-roadmaps');
  });
  await step('chats are imported once, with secrets hidden',async()=>{
   mkdirSync(join(home,'Downloads'),{recursive:true});

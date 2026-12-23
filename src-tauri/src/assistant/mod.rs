@@ -232,11 +232,14 @@ pub(crate) enum Request {
     Prompts {},
     SavePrompt { id: Option<String>, name: String, content: String },
     DeletePrompt { id: String },
+    PromptVersions { id: String },
     Goals {},
     SaveGoal { id: Option<String>, project_id: Option<String>, title: String, objective: String, steps: Vec<goals::Step> },
     GoalAction { id: String, action: String },
     RetryStep { id: String },
     DeleteGoal { id: String },
+    GoalUrgency { id: String, priority: i64, due_ms: Option<i64> },
+    GoalProposal { id: String, proposal: String, accept: bool },
     Backups {},
     CreateBackup {},
     ExportBackup { name: String },
@@ -273,6 +276,8 @@ pub(crate) enum Action { Pause, Resume, Cancel }
 
 #[derive(Clone)]
 pub(crate) struct Assistant { inner: Arc<Inner> }
+/// Earlier wordings of a saved prompt, newest first.
+fn prompt_versions(db: &rusqlite::Connection, id: &str) -> Vec<Value> { store::setting(db, &format!("prompt:{id}")).and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default() }
 impl Assistant {
     pub(crate) fn new(dir: PathBuf, fence: Fence, emit: Box<dyn Fn(Value) + Send + Sync>, coder: Option<Arc<dyn Coder>>) -> Self {
         Self::at(dir, fence, emit, coder, chat_http::ENDPOINT)
@@ -429,7 +434,7 @@ impl Assistant {
         match request {
             Q::Bootstrap {} => {
                 let db = inner.db()?;
-                let settings: serde_json::Map<_, _> = store::rows(&db, "SELECT key,value FROM settings WHERE key NOT LIKE 'rules:%' AND key NOT LIKE 'tuning%'", &[])?.into_iter().filter_map(|r| Some((r["key"].as_str()?.to_owned(), r["value"].clone()))).collect();
+                let settings: serde_json::Map<_, _> = store::rows(&db, "SELECT key,value FROM settings WHERE key NOT LIKE 'rules:%' AND key NOT LIKE 'tuning%' AND key NOT LIKE 'goal:%' AND key NOT LIKE 'prompt:%'", &[])?.into_iter().filter_map(|r| Some((r["key"].as_str()?.to_owned(), r["value"].clone()))).collect();
                 Ok(json!({"settings":settings,"conversations":store::conversations(&db, "")?,"projects":projects(&db)?,"unread":unread(&db)?,"blocked":(inner.fence)().err()}))
             }
             Q::Status {} => {
@@ -683,24 +688,39 @@ impl Assistant {
             Q::SavePrompt { id, name, content } => {
                 if name.trim().is_empty() || name.len() > 200 || content.trim().is_empty() || content.len() > 20_000 { return Err("PROMPT_REJECTED") }
                 let id = id.unwrap_or_else(store::id);
-                store::exec(&*inner.db()?, "INSERT INTO prompts VALUES(?1,?2,?3,?4) ON CONFLICT(id) DO UPDATE SET name=?2,content=?3,updated_ms=?4", &[&id, &name.trim(), &content.trim(), &store::now_ms()])?;
+                let db = inner.db()?;
+                if let Some(old) = store::rows(&db, "SELECT name,content,updated_ms FROM prompts WHERE id=?1", &[&id])?.pop().filter(|o| o["name"] != name.trim() || o["content"] != content.trim()) {
+                    let mut all = prompt_versions(&db, &id);
+                    all.insert(0, old);
+                    all.truncate(20);
+                    store::exec(&db, "INSERT INTO settings(key,value) VALUES(?1,?2) ON CONFLICT(key) DO UPDATE SET value=?2", &[&format!("prompt:{id}"), &json!(all).to_string()])?;
+                }
+                store::exec(&db, "INSERT INTO prompts VALUES(?1,?2,?3,?4) ON CONFLICT(id) DO UPDATE SET name=?2,content=?3,updated_ms=?4", &[&id, &name.trim(), &content.trim(), &store::now_ms()])?;
                 Ok(json!({"id":id}))
             }
-            Q::DeletePrompt { id } => { store::one(&*inner.db()?, "DELETE FROM prompts WHERE id=?1", &[&id])?; Ok(Value::Null) }
+            Q::DeletePrompt { id } => {
+                let db = inner.db()?;
+                store::one(&db, "DELETE FROM prompts WHERE id=?1", &[&id])?;
+                store::exec(&db, "DELETE FROM settings WHERE key=?1", &[&format!("prompt:{id}")])?;
+                Ok(Value::Null)
+            }
+            Q::PromptVersions { id } => Ok(prompt_versions(&*inner.db()?, &id).into()),
             Q::Goals {} => goals::list(&*inner.db()?),
-            Q::SaveGoal { id, project_id, title, objective, steps } => Ok(json!({"id":goals::save(&*inner.db()?, id, project_id.as_deref(), &title, &objective, &steps)?})),
+            Q::SaveGoal { id, project_id, title, objective, steps } => Ok(json!({"id":inner.with_roadmaps(|db| goals::save(db, id, project_id.as_deref(), &title, &objective, &steps))?})),
             Q::GoalAction { id, action } => {
                 if action == "start" { (inner.fence)()? }
                 goals::set_status(&*inner.db()?, &id, &action)?;
                 if action == "start" && self.defer_background()?.is_none() { self.advance_goals(true)?; }
                 Ok(Value::Null)
             }
-            Q::RetryStep { id } => { (inner.fence)()?; goals::retry(&*inner.db()?, &id)?; Ok(Value::Null) }
+            Q::RetryStep { id } => { (inner.fence)()?; inner.with_roadmaps(|db| goals::retry(db, &id))?; Ok(Value::Null) }
             Q::DeleteGoal { id } => {
                 // Its chats stay in History; a running roadmap is paused first.
-                store::one(&*inner.db()?, "DELETE FROM goals WHERE id=?1 AND status<>'running'", &[&id]).map_err(|_| "ROADMAP_RUNNING")?;
+                inner.with_roadmaps(|db| goals::delete(db, &id))?;
                 Ok(Value::Null)
             }
+            Q::GoalUrgency { id, priority, due_ms } => { inner.with_roadmaps(|db| goals::urgency(db, &id, priority, due_ms))?; Ok(Value::Null) }
+            Q::GoalProposal { id, proposal, accept } => { inner.with_roadmaps(|db| goals::decide(db, &id, &proposal, accept))?; Ok(Value::Null) }
             Q::Backups {} => Ok(self.backups()?.into()),
             Q::CreateBackup {} => self.backup("manual"),
             Q::ExportBackup { name } => self.export_backup(&name),

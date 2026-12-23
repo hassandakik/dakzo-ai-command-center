@@ -54,14 +54,16 @@ fn verdict(text: &str) -> R<(bool, Vec<String>)> {
     }
 }
 
-impl Run {
+impl super::Inner {
     /// Other installed models first, coding models before general ones.
     pub(super) fn reviewers(&self, author: &str) -> R<Vec<(String, usize)>> {
-        let mut models = self.inner.models()?;
+        let mut models = self.models()?;
         models.retain(|m| m.name != author && !m.name.to_ascii_lowercase().contains("embed") && m.size <= 10 << 30);
         models.sort_by_key(|m| std::cmp::Reverse((m.name.to_ascii_lowercase().contains("cod"), m.size)));
-        Ok(models.iter().take(6).filter_map(|m| self.inner.capabilities(&m.name).ok().filter(|(c, _)| c.iter().any(|c| c == "completion")).map(|(_, max)| (m.name.clone(), max))).take(2).collect())
+        Ok(models.iter().take(6).filter_map(|m| self.capabilities(&m.name).ok().filter(|(c, _)| c.iter().any(|c| c == "completion")).map(|(_, max)| (m.name.clone(), max))).take(2).collect())
     }
+}
+impl Run {
     pub(super) fn second_review(&mut self, author: &str, paths: &[String], diff: &str) -> R<Value> {
         let (level, found) = (level(paths, diff), checks(diff));
         let a = self.begin("review", "DAKZO", "Checking the change for obvious mistakes", &paths.join("\n"))?;
@@ -70,7 +72,7 @@ impl Run {
         let off = store::setting(&*self.inner.db()?, "second_review").as_deref() == Some("0");
         if off { out["off"] = true.into() }
         if off || level == "simple" { return Ok(out) }
-        let mut chosen: Vec<(String, usize, bool)> = self.reviewers(author)?.into_iter().map(|(m, c)| (m, c, true)).collect();
+        let mut chosen: Vec<(String, usize, bool)> = self.inner.reviewers(author)?.into_iter().map(|(m, c)| (m, c, true)).collect();
         // With no other model, a fresh conversation is still better than none, but it is named for what it is.
         let wanted = if level == "critical" { 2 } else { 1 };
         chosen.truncate(wanted);

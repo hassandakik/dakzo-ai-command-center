@@ -536,6 +536,28 @@ No roadmaps|لا توجد خرائط طريق|Aucune feuille de route
 Step {n}|الخطوة {n}|Étape {n}
 Starts after|تبدأ بعد|Commence après
 after step {list}|بعد الخطوة {list}|après l’étape {list}
+Done when|تكتمل عندما|Terminée quand
+Optional. Another check reads the result and the files, and the next step waits until it agrees.|اختياري. يقرأ فحص آخر النتيجة والملفات، وتنتظر الخطوة التالية حتى يوافق.|Facultatif. Un autre contrôle lit le résultat et les fichiers, et l’étape suivante attend son accord.
+cannot change any more|لم يعد يمكن تغييرها|ne peut plus changer
+Checking the result|جارٍ فحص النتيجة|Contrôle du résultat
+Open check|فتح الفحص|Ouvrir le contrôle
+Priority and deadline|الأولوية والموعد النهائي|Priorité et échéance
+Priority|الأولوية|Priorité
+Deadline|الموعد النهائي|Échéance
+Decides which roadmap gets the next free place. Among equals, projects take turns, and waiting raises the rank.|يحدد أي خارطة طريق تحصل على المكان الشاغر التالي. عند التساوي تتناوب المشاريع، والانتظار يرفع الترتيب.|Détermine quelle feuille de route obtient la prochaine place libre. À égalité, les projets alternent, et l’attente fait monter le rang.
+Optional. It moves ahead in the last three days, and again on the last day.|اختياري. تتقدم في الأيام الثلاثة الأخيرة، ثم مرة أخرى في اليوم الأخير.|Facultatif. Elle avance pendant les trois derniers jours, puis encore le dernier jour.
+due {time}|الموعد {time}|échéance {time}
+Earlier versions|الإصدارات السابقة|Versions précédentes
+Using a version opens it in the editor. Nothing changes until you save.|يفتح استخدام إصدار ما في المحرر. لا يتغير شيء حتى تحفظ.|Utiliser une version l’ouvre dans l’éditeur. Rien ne change avant l’enregistrement.
+Pause the roadmap to use an earlier version.|أوقف خارطة الطريق مؤقتًا لاستخدام إصدار سابق.|Mettez la feuille de route en pause pour utiliser une version précédente.
+Until {time}|حتى {time}|Jusqu’au {time}
+Then a task added a step|ثم أضافت مهمة خطوة|Puis une tâche a ajouté une étape
+Then you changed it|ثم غيّرتها أنت|Puis vous l’avez modifiée
+Use this version|استخدام هذا الإصدار|Utiliser cette version
+Use again|استخدام مرة أخرى|Réutiliser
+Pause to edit|أوقفها مؤقتًا للتعديل|Mettre en pause pour modifier
+Add this step?|إضافة هذه الخطوة؟|Ajouter cette étape ?
+This prompt has not been changed yet.|لم تتغير هذه المطالبة بعد.|Cette invite n’a pas encore été modifiée.
 Remove step|إزالة الخطوة|Retirer l’étape
 Add step|إضافة خطوة|Ajouter une étape
 Steps that change files need a project.|تحتاج الخطوات التي تغيّر الملفات إلى مشروع.|Les étapes qui modifient des fichiers nécessitent un projet.
@@ -637,6 +659,7 @@ Rating|التقييم|Évaluation
 /** Stored status and option codes. */
 export const LABELS:Record<string,[string,string,string]>={...SERVICE_LABELS,
  req_implemented:['Implemented','منفّذ','Réalisé'],req_partial:['Partly','جزئي','En partie'],req_not_implemented:['Not yet','ليس بعد','Pas encore'],req_needs_outside_input:['Needs outside input','يحتاج إلى جهة خارجية','Dépend de l’extérieur'],req_review_or_release:['Review or release','مراجعة أو إصدار','Revue ou publication'],
+ priority_1:['High','عالية','Haute'],'priority_0':['Normal','عادية','Normale'],'priority_-1':['Low','منخفضة','Basse'],
  goal_draft:['Not started','لم تبدأ','Non démarrée'],goal_running:['Running','قيد التشغيل','En cours'],goal_paused:['Paused','متوقفة مؤقتًا','En pause'],goal_blocked:['Needs you','تحتاج إليك','Action requise'],goal_done:['Finished','انتهت','Terminée'],
  queued:['Queued','في الانتظار','En attente'],running:['Running','قيد التشغيل','En cours'],pausing:['Pausing after this step','سيتوقف مؤقتًا بعد هذه الخطوة','Pause après cette étape'],paused:['Paused','متوقف مؤقتًا','En pause'],waiting_approval:['Waiting for your approval','بانتظار موافقتك','En attente de votre approbation'],completed:['Completed','مكتمل','Terminé'],failed:['Failed','فشل','Échec'],cancelled:['Cancelled','ملغى','Annulé'],interrupted:['Interrupted','انقطع','Interrompu'],
  done:['Done','تم','Terminé'],waiting:['Waiting for you','بانتظارك','En attente de vous'],pending:['Waiting','معلّق','En attente'],approved:['Approved','تمت الموافقة','Approuvé'],rejected:['Rejected','مرفوض','Refusé'],expired:['Expired','منتهي الصلاحية','Expiré'],undone:['Undone','تم التراجع','Annulé'],
@@ -681,7 +704,12 @@ export const ERRORS:Record<string,[string,string,string]>={...SERVICE_ERRORS,
  ROADMAP_REJECTED:['Every roadmap needs a name and 1 to 30 steps, each with a name and instructions.','تحتاج كل خارطة طريق إلى اسم ومن 1 إلى 30 خطوة، ولكل خطوة اسم وتعليمات.','Une feuille de route a besoin d’un nom et de 1 à 30 étapes, chacune avec un nom et des instructions.'],
  ROADMAP_ORDER_REJECTED:['A step can only wait for steps before it.','لا يمكن للخطوة أن تنتظر إلا خطوات قبلها.','Une étape ne peut attendre que des étapes précédentes.'],
  ROADMAP_NEEDS_PROJECT:['Steps in Execute mode change files, so choose a project first.','خطوات وضع التنفيذ تغيّر الملفات، لذا اختر مشروعًا أولًا.','Les étapes en mode Exécuter modifient des fichiers : choisissez d’abord un projet.'],
- ROADMAP_ALREADY_STARTED:['This roadmap has already started and can no longer be edited.','بدأت خارطة الطريق هذه ولا يمكن تعديلها.','Cette feuille de route a déjà démarré et ne peut plus être modifiée.'],
+ ROADMAP_ALREADY_STARTED:['Pause this roadmap before editing it. A finished one can be used again as a new one.','أوقف خارطة الطريق مؤقتًا قبل تعديلها. يمكن استخدام المكتملة مجددًا كخارطة جديدة.','Mettez cette feuille de route en pause avant de la modifier. Une fois terminée, elle peut être réutilisée comme nouvelle.'],
+ ROADMAP_STEP_FIXED:['Finished and running steps, and the project they used, cannot change. Edit only later steps.','لا يمكن تغيير الخطوات المكتملة والجارية ولا المشروع الذي استخدمته. عدّل الخطوات اللاحقة فقط.','Les étapes terminées ou en cours, et leur projet, ne peuvent pas changer. Modifiez seulement les étapes suivantes.'],
+ ROADMAP_NOT_RUNNING:['This task does not belong to a running roadmap step.','لا تنتمي هذه المهمة إلى خطوة جارية في خارطة طريق.','Cette tâche n’appartient pas à une étape en cours.'],
+ ROADMAP_UNREADABLE:['The saved details of this roadmap cannot be read. Restore a backup, or delete it.','تعذرت قراءة تفاصيل خارطة الطريق هذه. استعد نسخة احتياطية أو احذفها.','Les détails de cette feuille de route sont illisibles. Restaurez une sauvegarde ou supprimez-la.'],
+ STEP_NOT_CONFIRMED:['The check found that this step did not reach its aim. Open the check to see why.','وجد الفحص أن هذه الخطوة لم تبلغ هدفها. افتح الفحص لمعرفة السبب.','Le contrôle a trouvé que cette étape n’a pas atteint son but. Ouvrez le contrôle pour savoir pourquoi.'],
+ STEP_CHECK_UNCLEAR:['The check gave no clear answer, so the step does not count as done.','لم يعطِ الفحص إجابة واضحة، لذا لا تُعد الخطوة مكتملة.','Le contrôle n’a pas donné de réponse claire ; l’étape ne compte pas comme terminée.'],
  ROADMAP_RUNNING:['Pause this roadmap before deleting it.','أوقف خارطة الطريق مؤقتًا قبل حذفها.','Mettez cette feuille de route en pause avant de la supprimer.'],
  CHAT_DELETED:['The chat for this step was deleted.','حُذفت محادثة هذه الخطوة.','La discussion de cette étape a été supprimée.'],
  PROMPT_REJECTED:['Enter a name and text for the prompt.','أدخل اسمًا ونصًا للمطالبة.','Saisissez un nom et un texte pour l’invite.'],
@@ -860,6 +888,8 @@ Reading a web page|قراءة صفحة ويب|Lecture d’une page web
 Refusing a web address|رفض عنوان ويب|Refus d’une adresse web
 Sends this address to that website. No cookies, files or chat text are sent.|يرسل هذا العنوان إلى ذلك الموقع. لا تُرسل ملفات تعريف ارتباط أو ملفات أو نص محادثة.|Envoie cette adresse au site. Aucun cookie, fichier ou texte de discussion n’est envoyé.
 Saving roadmap “*”|حفظ خارطة الطريق «*»|Enregistrement de la feuille de route « * »
+Suggesting a further step: *|اقتراح خطوة إضافية: *|Suggestion d’une étape supplémentaire : *
+A roadmap step was suggested|اقتُرحت خطوة لخارطة الطريق|Une étape de feuille de route a été suggérée
 Roadmap finished|انتهت خارطة الطريق|Feuille de route terminée
 Roadmap needs you|خارطة الطريق تحتاج إليك|La feuille de route a besoin de vous
 Automatic backup failed|فشل النسخ الاحتياطي التلقائي|Échec de la sauvegarde automatique

@@ -379,6 +379,121 @@ fn planner_saves_a_roadmap_without_starting_it() {
     let g = goal(&lab);
     assert_eq!((g["status"].clone(), g["steps"][1]["depends"].clone()), (json!("draft"), json!([1])));
 }
+fn asked(r: &Value) -> String { r["messages"].as_array().unwrap().iter().rev().find(|m| m["role"] == "user").unwrap()["content"].as_str().unwrap().to_owned() }
+#[test]
+fn a_step_counts_only_after_its_check_and_a_retry_knows_what_was_missing() {
+    let right = Arc::new(AtomicBool::new(false));
+    let flag = right.clone();
+    let lab = Lab::new(true, 0, move |_, r| {
+        let a = asked(r);
+        vec![say(if !a.starts_with("Check whether") { "Done. CHECK: PASSED" } else if flag.load(Ordering::SeqCst) { "**CHECK: PASSED**\nfine" } else { "CHECK: FAILED\nThe total is missing" })]
+    });
+    let (_, id) = project_steps(&lab, json!([{"title":"Count","prompt":"count","mode":"ask","depends":[],"check":"A total is given"},{"title":"Use","prompt":"use","mode":"ask","depends":[1]}]));
+    lab.call(json!({"op":"goal_action","id":id,"action":"start"})).unwrap();
+    let g = drive(&lab, |g| g["status"] == "blocked");
+    assert_eq!((g["steps"][0]["error"].clone(), g["steps"][1]["status"].clone()), (json!("STEP_NOT_CONFIRMED"), json!("pending")));
+    let checked = lab.call(json!({"op":"conversation","id":g["steps"][0]["check_conversation"]})).unwrap();
+    assert_eq!(checked["runs"][0]["mode"], "review");
+    right.store(true, Ordering::SeqCst);
+    lab.call(json!({"op":"retry_step","id":g["steps"][0]["id"]})).unwrap();
+    drive(&lab, |g| g["status"] == "done");
+    let seen = lab.server.seen.lock().unwrap();
+    let again = seen.iter().map(asked).filter(|a| a.contains("Step 1 of")).last().unwrap();
+    assert!(again.contains("This step is done when: A total is given") && again.contains("The total is missing"));
+}
+#[test]
+fn a_check_without_a_clear_first_line_is_not_a_pass() {
+    let lab = Lab::new(true, 0, |_, r| vec![say(if asked(r).starts_with("Check whether") { "It looks good. CHECK: PASSED" } else { "ok" })]);
+    let (_, id) = project_steps(&lab, json!([{"title":"A","prompt":"a","mode":"ask","depends":[],"check":"Something"}]));
+    lab.call(json!({"op":"goal_action","id":id,"action":"start"})).unwrap();
+    assert_eq!(drive(&lab, |g| g["status"] == "blocked")["steps"][0]["error"], "STEP_CHECK_UNCLEAR");
+}
+#[test]
+fn a_paused_roadmap_can_change_except_for_what_is_done() {
+    let lab = Lab::new(true, 0, |_, r| if asked(r).contains("Step 2 of") { vec![] } else { vec![say("ok")] });
+    let (p, id) = project_steps(&lab, json!([{"title":"A","prompt":"a","mode":"ask","depends":[]},{"title":"B","prompt":"b","mode":"ask","depends":[1]}]));
+    lab.call(json!({"op":"goal_action","id":id,"action":"start"})).unwrap();
+    let save = |project: &Value, steps: &Value| lab.call(json!({"op":"save_goal","id":id,"project_id":project,"title":"Ship it","objective":"Release","steps":steps}));
+    let own = |g: &Value| json!(g["steps"].as_array().unwrap().iter().map(|s| json!({"id":s["id"],"title":s["title"],"prompt":s["prompt"],"mode":s["mode"],"depends":s["depends"],"check":s["check"]})).collect::<Vec<_>>());
+    assert_eq!(save(&json!(p), &own(&goal(&lab))), Err("ROADMAP_ALREADY_STARTED"));
+    let g = drive(&lab, |g| g["status"] == "blocked");
+    let good = own(&g);
+    let mut bad = good.clone();
+    bad[0]["prompt"] = json!("other");
+    assert_eq!(save(&json!(p), &bad), Err("ROADMAP_STEP_FIXED"));
+    assert_eq!(save(&json!(p), &json!([good[1]])), Err("ROADMAP_ORDER_REJECTED"));
+    assert_eq!(save(&Value::Null, &good), Err("ROADMAP_STEP_FIXED"));
+    let mut better = good.clone();
+    better[1]["title"] = json!("B2");
+    better.as_array_mut().unwrap().push(json!({"title":"C","prompt":"c","mode":"ask","depends":[1]}));
+    save(&json!(p), &better).unwrap();
+    let g = goal(&lab);
+    assert_eq!((g["status"].clone(), g["steps"][0]["status"].clone(), g["steps"][1]["status"].clone(), g["steps"][1]["error"].clone()), (json!("paused"), json!("done"), json!("pending"), Value::Null));
+    assert_eq!((g["steps"][0]["id"].clone(), g["versions"][0]["steps"].as_array().unwrap().len(), g["versions"][0]["steps"][1]["title"].clone()), (good[0]["id"].clone(), 2, json!("B")));
+    save(&json!(p), &own(&g)).unwrap();
+    assert_eq!(goal(&lab)["versions"].as_array().unwrap().len(), 1, "saving without a change is no version");
+    assert!(!lab.call(json!({"op":"bootstrap"})).unwrap()["settings"].to_string().contains("goal:"));
+    lab.call(json!({"op":"delete_goal","id":id})).unwrap();
+    assert!(store::setting(&lab.a.inner.db().unwrap(), &format!("goal:{id}")).is_none());
+}
+#[test]
+fn a_step_adds_reading_by_itself_and_asks_before_adding_changes() {
+    let lab = Lab::new(true, 0, |_, r| {
+        let a = asked(r);
+        let last = r["messages"].as_array().unwrap().last().unwrap()["role"] == "user";
+        let more = |mode: &str| call("add_roadmap_step", json!({"title":format!("More {mode}"),"instructions":"x","mode":mode,"reason":"It was missing"}));
+        if last && a.contains("Look around") { vec![more("ask"), more("execute")] } else { vec![say("ok")] }
+    });
+    let (_, id) = project_steps(&lab, json!([{"title":"A","prompt":"Look around","mode":"ask","depends":[]}]));
+    lab.call(json!({"op":"goal_action","id":id,"action":"start"})).unwrap();
+    let g = drive(&lab, |g| g["status"] == "done");
+    let steps = g["steps"].as_array().unwrap();
+    assert_eq!((steps.len(), steps[1]["title"].clone(), steps[1]["depends"].clone(), g["versions"][0]["by"].clone()), (2, json!("More ask"), json!([1]), json!("assistant")));
+    assert_eq!((g["proposed"].as_array().unwrap().len(), g["proposed"][0]["step"]["mode"].clone()), (1, json!("execute")));
+    let decide = |accept: bool| lab.call(json!({"op":"goal_proposal","id":id,"proposal":g["proposed"][0]["id"],"accept":accept}));
+    decide(true).unwrap();
+    assert_eq!(decide(true), Err("NOT_FOUND"));
+    let g = goal(&lab);
+    assert_eq!((g["status"].clone(), g["steps"][2]["mode"].clone(), g["steps"][2]["status"].clone()), (json!("paused"), json!("execute"), json!("pending")));
+    // Outside a roadmap the tool does not exist, and only three steps add themselves.
+    let db = lab.a.inner.db().unwrap();
+    let step = || goals::Step { id: None, title: "S".into(), prompt: "s".into(), mode: "ask".into(), depends: vec![], check: String::new() };
+    assert_eq!(goals::discovered(&db, "none", step(), ""), Err("ROADMAP_NOT_RUNNING"));
+    let c = g["steps"][0]["conversation_id"].as_str().unwrap();
+    store::exec(&db, "UPDATE goal_steps SET status='running' WHERE conversation_id=?1", &[&c]).unwrap();
+    assert_eq!([0; 3].map(|_| goals::discovered(&db, c, step(), "").unwrap()), [true, true, false]);
+}
+#[test]
+fn urgent_roadmaps_go_first_projects_take_turns_and_waiting_counts() {
+    let lab = Lab::new(true, 400, |_, _| vec![say("ok")]);
+    let q = lab.dir.join("second");
+    std::fs::create_dir_all(&q).unwrap();
+    let (p, q) = (lab.project(), lab.call(json!({"op":"add_project","path":q,"name":"Q"})).unwrap()["id"].clone());
+    let ask = |t: &str| json!({"title":t,"prompt":"x","mode":"ask","depends":[]});
+    let make = |project: Value, title: &str, n: usize| {
+        let id = lab.call(json!({"op":"save_goal","id":null,"project_id":project,"title":title,"objective":"","steps":(0..n).map(|i| ask(&format!("{title}{i}"))).collect::<Vec<_>>()})).unwrap()["id"].as_str().unwrap().to_owned();
+        goals::set_status(&lab.a.inner.db().unwrap(), &id, "start").unwrap();
+        id
+    };
+    let (many, _other, urgent) = (make(json!(p), "many", 6), make(q, "other", 1), make(json!(p), "urgent", 1));
+    let set = |id: &str, priority: i64, due: Option<i64>| lab.call(json!({"op":"goal_urgency","id":id,"priority":priority,"due_ms":due}));
+    assert_eq!(set(&many, 2, None), Err("ROADMAP_REJECTED"));
+    set(&urgent, 0, Some(store::now_ms() + 3_600_000)).unwrap();
+    assert_eq!(lab.a.advance_goals(true).unwrap(), 4, "the common limit holds");
+    let first: Vec<String> = store::rows(&lab.a.inner.db().unwrap(), "SELECT c.title FROM runs r JOIN conversations c ON c.id=r.conversation_id ORDER BY r.rowid", &[]).unwrap().iter().map(|r| r["title"].as_str().unwrap()[3..].to_owned()).collect();
+    assert_eq!(first, ["urgent0", "other0", "many0", "many1"]);
+}
+#[test]
+fn an_earlier_wording_of_a_saved_prompt_is_kept() {
+    let lab = Lab::new(true, 0, |_, _| vec![]);
+    let save = |id: Value, text: &str| lab.call(json!({"op":"save_prompt","id":id,"name":"N","content":text})).unwrap()["id"].clone();
+    let id = save(Value::Null, "one");
+    for t in ["one", "two", "three"] { save(id.clone(), t); }
+    let old = || lab.call(json!({"op":"prompt_versions","id":id})).unwrap();
+    assert_eq!((old().as_array().unwrap().len(), old()[0]["content"].clone(), old()[1]["content"].clone()), (2, json!("two"), json!("one")));
+    lab.call(json!({"op":"delete_prompt","id":id})).unwrap();
+    assert_eq!(old(), json!([]));
+}
 #[test]
 fn backup_restores_chats_files_and_leaves_automation_off() {
     let lab = Lab::new(true, 0, |_, _| vec![say("Answer")]);

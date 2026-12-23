@@ -64,7 +64,7 @@ impl Run {
         if hit.is_empty() { return Ok(None) }
         let t = &view["evidence"]["candidate"];
         if t["tests"].as_u64().unwrap_or(0) == 0 || t["tests"] != t["passed"] { return Err("Not every project test passed.".into()) }
-        let Some((model, max)) = self.reviewers(author)?.into_iter().next() else { return Err("A change to protected files needs a review by another model, and no other local model is installed.".into()) };
+        let Some((model, max)) = self.inner.reviewers(author)?.into_iter().next() else { return Err("A change to protected files needs a review by another model, and no other local model is installed.".into()) };
         let a = self.begin("review", "Ollama", &format!("Checking the protected rules with {model}"), &listed(&hit))?;
         let request = format!("{objective}\n\nThese rules must still hold after the change. Report every way it breaks one, and any test that was weakened:\n{}", listed(&hit));
         let (result, part) = self.ask_reviewer(&model, max, &request, view["diff"].as_str().unwrap_or(""));

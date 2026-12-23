@@ -111,7 +111,7 @@ export function Tasks(){
 
 const blank:Omit<Schedule,'id'|'project'|'next_ms'|'last_ms'|'conversation_id'>={name:'',prompt:'',mode:'ask',project_id:null,kind:'daily',at_ms:null,minutes:540,weekday:1,catch_up:1,enabled:1};
 const pad=(n:number)=>String(n).padStart(2,'0');
-const local=(ms:number)=>{const d=new Date(ms);return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`};
+export const local=(ms:number)=>{const d=new Date(ms);return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`};
 function when(s:Schedule):string{
  const time=`${pad(Math.floor(s.minutes/60))}:${pad(s.minutes%60)}`;
  return s.kind==='once'?s.at_ms?date(s.at_ms):'':s.kind==='interval'?t('Every {n} minutes',{n:s.minutes}):s.kind==='daily'?t('Every day at {time}',{time}):t('Every {day} at {time}',{day:weekday(s.weekday),time});

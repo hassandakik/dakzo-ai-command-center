@@ -15,6 +15,7 @@ http.createServer((req,res)=>{let b='';req.on('data',d=>b+=d);req.on('end',()=>{
  if(req.url==='/api/chat'){
   const q=JSON.parse(b);log.push(q);const last=q.messages.at(-1),users=q.messages.filter(m=>m.role==='user'),u=users.at(-1).content,after=q.messages.slice(q.messages.lastIndexOf(users.at(-1))+1).filter(m=>m.role==='tool').length;
   if(q.format)return send(res,[JSON.stringify({verdict:'problems',problems:[{file:'src/login.js',problem:'Any password is accepted.'}]})].map(content=>({message:{role:'assistant',content},done:false})),20);
+  if(/^Check whether a finished/.test(u))return send(res,words('CHECK: PASSED\nBoth parts are named.'),20);
   if(/Add a login check/.test(u)&&q.tools?.some(t=>t.function.name==='create_file')){
    const steps=[()=>tool('create_file',{path:'src/login.js',content:'export const login = () => true;\n'}),()=>tool('commit_changes',{message:'Add login'})];
    return send(res,after<steps.length?steps[after]():words('I will correct it.'),20);

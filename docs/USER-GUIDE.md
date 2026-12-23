@@ -19,7 +19,7 @@ DAKZO uses only AI on your own computer. A ChatGPT or Claude subscription does n
 | Automatic | Chooses one of these from your message |
 
 - **Projects:** add a folder, then start a chat in it.
-- **Roadmaps:** split a larger goal into steps. Each step is its own chat. If a step fails, only the steps that wait for it stop.
+- **Roadmaps:** split a larger goal into steps. Each step is its own chat. If a step fails, only the steps that wait for it stop. With “Done when”, a separate check decides whether a step counts. Pause a roadmap to edit its later steps; earlier versions are kept. A step may add up to three reading steps itself; steps that change files wait for you.
 - **Activity:** open any line under an answer to see what really ran, how long it took and its result.
 - **Second review:** before a larger commit, another installed model looks at the change, and critical ones such as sign-in or payments should get two reviews. The commit card shows what was found, and says when a review is missing. Reviewers can be wrong; you decide. You can turn this off in Settings.
 - **Handing work to another AI:** choose **Hand over to another AI** in a chat's menu. Read the text and copy it into the other AI; DAKZO sends nothing itself. Paste the answer back, and DAKZO compares the commit and files it names with your project before you continue here.

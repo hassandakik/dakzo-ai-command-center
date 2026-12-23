@@ -11,7 +11,7 @@ R01-08|P|KIT|Single-owner app; licence review before distribution is open.
 R01-09|X|-|Owner must confirm the plan; it does not include API access.
 R01-10|X|-|Owner must confirm the plan; it does not include API access.
 R02-01|P|ROUTE|Routes among local models only.
-R02-02|P|MAP|Steps run in order with dependencies; verifying each phase automatically is missing.
+R02-02|P|MAP|Steps run in order and those with an aim are checked before the next starts. The check is another local model, or the same one if only one is installed. Not tried with a real model.
 R02-03|P|REVIEW|Commits are graded by risk and get automatic checks, one or two reviews by other local models. The review advises and does not block; tests are not run by it.
 R02-04|P|DEV EDIT|Bounded correction exists for isolated changes; no switch to another AI.
 R02-05|X|-|Needs an approved cloud provider.
@@ -46,13 +46,13 @@ R03-17|I|ART|
 R03-18|I|CHAT USAGE|
 R03-19|I|REPORT UI|
 R03-20|P|UI|Engine room can be hidden; other modules cannot be switched off.
-R04-01|P|MAP|Steps are fixed once a roadmap starts.
+R04-01|P|MAP|A running step can add up to three reading steps; steps that change files wait for the owner. Not tried with a real model.
 R04-02|I|EDIT TOOLS|
-R04-03|P|SCHED MAP|Order of arrival; no priorities or deadlines.
+R04-03|P|SCHED MAP|Priority, deadline and waiting time order roadmap steps. Schedules start when due, and security findings are not moved ahead.
 R04-04|P|PAR PWR DEV|Two chats may edit the same project; stale edits are refused.
 R04-05|I|MAP|
 R04-06|P|DEV MAP|Failed steps are retried by the owner.
-R04-07|P|CTRL|Redirect and extra instructions are recorded; roadmaps are not replanned.
+R04-07|P|CTRL|Redirect and extra instructions are recorded; roadmaps adapt only by adding steps, and the owner edits the rest while paused.
 R04-08|P|DEV CRASH SAVE|No checkpoint inside a chat answer.
 R04-09|P|CRASH EDIT CTL|Interrupted work is marked and can be retried; it is not continued mid-step.
 R04-10|I|EDIT DEV|
@@ -63,11 +63,11 @@ R04-14|P|DEV|Only isolated changes must pass tests.
 R04-15|P|CHAT|Relies on instructions to the model.
 R04-16|P|CTRL|Pause and resume work by hand.
 R04-17|P|PAR DEV|Fixed limits per task; no extension request.
-R04-18|P|PROMPT MAP|No version history.
+R04-18|P|PROMPT MAP|Earlier versions of roadmaps and prompts are kept. The AI suggests further steps but no better templates.
 R04-19|P|UI NOTE DAY|Milestone reports cannot be configured.
 R04-20|P|CHAT EDIT GIT|No single report per task.
 R04-21|I|SCHED PWR EDIT|
-R04-22|P|PAR|One shared limit; no fairness between projects.
+R04-22|P|PAR MAP|Projects take turns for roadmap steps under one shared limit; workspaces are separate only for isolated changes.
 R05-01|I|MEM CHAT|
 R05-02|I|MEM|
 R05-03|P|INDEX TOOLS|Search and structure for isolated changes; no business-rule discovery.
