@@ -2958,6 +2958,92 @@ fn an_application_grows_from_a_dialogue_and_counts_only_when_tested_and_walked()
     let r = look()["result"].clone();
     assert_eq!((r["done"].clone(), r["path"][0]["old"].clone(), r["requirements"][1]["passed"].clone()), (json!(false), json!(true), json!(true)), "another commit has to be walked again");
 }
+/// A small Git server that wants a sign-in: Anna's works for /acme, Ben's for /club.
+fn guarded_git() -> (u16, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
+    use std::io::{BufRead, BufReader, Write};
+    let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let (port, seen) = (server.local_addr().unwrap().port(), std::sync::Arc::new(std::sync::Mutex::new(Vec::new())));
+    let log = seen.clone();
+    std::thread::spawn(move || for mut c in server.incoming().flatten() {
+        let mut lines = BufReader::new(c.try_clone().unwrap()).lines().map_while(Result::ok);
+        let path = lines.next().unwrap_or_default();
+        let auth = lines.take_while(|l| !l.is_empty()).find_map(|l| l.split_once("Basic ").map(|(_, b)| String::from_utf8(base64::engine::general_purpose::STANDARD.decode(b.trim()).unwrap()).unwrap()));
+        let good = matches!((auth.as_deref(), path.contains("/acme/")), (Some("anna:key-anna"), true) | (Some("ben:key-ben"), false));
+        log.lock().unwrap().push(format!("{} {path}", auth.unwrap_or_default()));
+        let body = if path.contains("info/refs") { format!("{}\trefs/heads/main\n", "a".repeat(40)) } else { "ref: refs/heads/main\n".into() };
+        let _ = if good { write!(c, "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()) } else { write!(c, "HTTP/1.1 401 No\r\nWWW-Authenticate: Basic realm=\"git\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n") };
+    });
+    (port, seen)
+}
+#[test]
+fn a_project_uses_several_git_sign_ins_and_refuses_what_was_not_allowed() {
+    for spoken in [false, true] {
+        let lab = Lab::new(true, 0, move |turn, q| {
+            let use_tool = |name: &str, args: Value| if spoken { say(&json!({"name":name,"arguments":args}).to_string()) } else { call(name, args) };
+            if q["messages"].to_string().contains("just look") { return vec![say("ok")] }
+            vec![match turn - 1 { 0 => use_tool("create_file", json!({"path":"a.txt","content":"a\n"})), 1 => use_tool("commit_changes", json!({"message":"Add a"})), 2 => use_tool("push_branch", json!({"remote":"secret"})), 3 => use_tool("push_branch", json!({"remote":"copy"})), _ => say("done") }]
+        });
+        let root = lab.dir.join("project");
+        for name in ["one.git", "copy.git", "secret.git"] { git(&lab.dir, &["init", "-q", "--bare", name]); }
+        git(&root, &["init", "-q", "-b", "work"]);
+        for (k, v) in [("user.name", "Owner"), ("user.email", "owner@example.invalid"), ("http.proxy", "")] { git(&root, &["config", k, v]); }
+        std::fs::write(root.join("keep.txt"), "x\n").unwrap();
+        git(&root, &["add", "keep.txt"]); git(&root, &["commit", "-qm", "base"]);
+        for (n, at) in [("origin", "one.git"), ("copy", "copy.git"), ("secret", "secret.git")] { git(&root, &["remote", "add", n, &plain(&lab.dir.join(at))]); }
+        let p = lab.project();
+        let ask = |v: Value| lab.call(json!({"op":"work","request":v}));
+        let allow = |remote: &str, user: Value, on: bool| ask(json!({"do":"allow_repository","project_id":p,"remote":remote,"user":user,"allow":on}));
+        let push_tool = || lab.server.seen.lock().unwrap().last().unwrap()["tools"].as_array().unwrap().iter().find(|t| t["function"]["name"] == "push_branch").cloned();
+        // Before the owner chooses: origin only, as always. Another one is refused.
+        assert_eq!(ask(json!({"do":"check_repository","project_id":p,"remote":"copy"})), Err("REPOSITORY_NOT_ALLOWED"));
+        lab.done(&lab.send(None, Some(&p), "execute", "just look").unwrap());
+        assert_eq!(push_tool().unwrap()["function"]["parameters"]["properties"], json!({}));
+        assert_eq!((allow("copy", json!("anna"), true), allow("nowhere", Value::Null, true)), (Err("ACCOUNT_BY_ADDRESS"), Err("REMOTE_UNKNOWN")));
+        allow("origin", Value::Null, true).unwrap();
+        allow("copy", Value::Null, true).unwrap();
+        ask(json!({"do":"save_author","project_id":p,"name":"Anna Work","email":"anna@example.com"})).unwrap();
+        assert_eq!(ask(json!({"do":"save_author","project_id":p,"name":"A <x>","email":"a@b"})), Err("AUTHOR_REJECTED"));
+        let sent = lab.send(None, Some(&p), "execute", "add a").unwrap();
+        for _ in 0..3 { lab.approve(&sent, true); }
+        let v = lab.done(&sent);
+        assert_eq!(run(&v)["status"], "completed", "{v:#}");
+        assert_eq!(push_tool().unwrap()["function"]["parameters"]["properties"]["remote"]["enum"], json!(["copy", "origin"]));
+        let branch = git(&root, &["branch", "--show-current"]);
+        assert_eq!(git(&lab.dir.join("copy.git"), &["log", "-1", "--format=%an %ae %cn", &branch]), "Anna Work anna@example.com Anna Work");
+        assert!(git(&lab.dir.join("one.git"), &["branch"]).is_empty() && git(&lab.dir.join("secret.git"), &["branch"]).is_empty());
+        let card = run(&v)["approvals"].as_array().unwrap().iter().find(|a| a["kind"] == "push").unwrap().to_string();
+        assert!(card.contains("copy") && lab.server.seen.lock().unwrap().iter().any(|q| q["messages"].to_string().contains("did not allow uploads to “secret”")));
+        // An allowed name that later points elsewhere is refused, also in a second folder of the repository.
+        git(&root, &["remote", "set-url", "copy", &plain(&lab.dir.join("secret.git"))]);
+        let space = ask(json!({"do":"new_workspace","project_id":p,"task":"side"})).unwrap();
+        for id in [p.as_str(), space["project_id"].as_str().unwrap()] { assert_eq!(ask(json!({"do":"check_repository","project_id":id,"remote":"copy"})), Err("REPOSITORY_MOVED")); assert_eq!(ask(json!({"do":"check_repository","project_id":id,"remote":"secret"})), Err("REPOSITORY_NOT_ALLOWED")); }
+        if spoken { continue }
+        // Two accounts on one site: each repository gets its own sign-in from Git's store.
+        let (port, seen) = guarded_git();
+        git(&root, &["config", "credential.helper", "!f() { u=$(sed -n s/^username=//p); echo username=$u; echo password=key-$u; }; f"]);
+        git(&root, &["config", "--add", &format!("credential.http://127.0.0.1:{port}.username"), "ben"]);
+        for (n, at) in [("firm", "acme/shop.git"), ("club", "club/site.git")] { git(&root, &["remote", "add", n, &format!("http://127.0.0.1:{port}/{at}")]); }
+        allow("firm", json!("anna"), true).unwrap();
+        allow("club", json!("ben"), true).unwrap();
+        let check = |r: &str| ask(json!({"do":"check_repository","project_id":p,"remote":r}));
+        assert_eq!((check("firm").unwrap()["ok"].clone(), check("club").unwrap()["ok"].clone()), (json!(true), json!(true)), "{:#?}", seen.lock().unwrap());
+        assert!(seen.lock().unwrap().iter().filter(|l| l.contains("/acme/")).all(|l| !l.starts_with("ben")));
+        allow("firm", json!("ben"), true).unwrap();
+        assert_eq!((check("firm"), allow("firm", json!("a b"), true)), (Err("REPOSITORY_NOT_REACHED"), Err("ACCOUNT_NAME_REJECTED")));
+        let view = ask(json!({"do":"accounts","project_id":p})).unwrap();
+        assert_eq!(view["known"][format!("http://127.0.0.1:{port}")], json!(["ben"]));
+        assert!(!view.to_string().contains("key-"));
+        let stored = lab.a.inner.db().unwrap().query_row("SELECT data FROM project_data WHERE kind='accounts'", [], |r| r.get::<_, String>(0)).unwrap();
+        assert!(!stored.contains("key-") && !stored.contains("127.0.0.1"), "neither keys nor addresses are kept");
+        // Taking everything back leaves nothing allowed, and the tool is not offered.
+        for r in ["origin", "copy", "firm", "club"] { allow(r, Value::Null, false).unwrap(); }
+        lab.done(&lab.send(None, Some(&p), "execute", "just look again").unwrap());
+        assert!(push_tool().is_none());
+        assert_eq!(ask(json!({"do":"add_remote","project_id":p,"name":"new","url":"https://me:pw@example.com/a/b"})), Err("CLONE_ADDRESS_REJECTED"));
+        ask(json!({"do":"add_remote","project_id":p,"name":"new","url":"https://example.com/a/b.git"})).unwrap();
+        assert_eq!((ask(json!({"do":"add_remote","project_id":p,"name":"new","url":"git@example.com:a/b.git"})), check("new")), (Err("REMOTE_NAME_TAKEN"), Err("REPOSITORY_NOT_ALLOWED")));
+    }
+}
 #[test]
 fn a_change_that_breaks_a_standard_is_refused_until_it_is_corrected() {
     let lab = Lab::new(true, 0, |turn, _| match turn {

@@ -187,7 +187,8 @@ impl Assistant {
         if state["fix"]["id"] != id { return Err("NOT_FOUND") }
         let mut row = store::row(&*self.inner.db()?, "SELECT data FROM records WHERE id=?1 AND project_id=?2", &[&id, &project])?;
         work::unpack(&mut row, "data");
-        let mut args = vec!["commit".to_owned(), "--quiet".into(), "--no-verify".into(), "-m".into(), "Fix the failed checks".into(), "--only".into(), "--".into()];
+        let mut args = self.inner.author(&root)?;
+        args.extend(["commit".to_owned(), "--quiet".into(), "--no-verify".into(), "-m".into(), "Fix the failed checks".into(), "--only".into(), "--".into()]);
         for c in row["data"]["changes"].as_array().into_iter().flatten() {
             let path = c["path"].as_str().unwrap_or("");
             if Some(files::sha(&files::read_bytes(&root, path)?).as_str()) != c["after"].as_str() { return Err("FILE_CHANGED_SINCE_EDIT") }

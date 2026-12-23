@@ -909,6 +909,31 @@ What happened?|ماذا حدث؟|Que s’est-il passé ?
 It works|يعمل|Cela fonctionne
 Requirements|المتطلبات|Exigences
 Check the proof again|تحقق من الدليل مجددًا|Vérifier à nouveau la preuve
+Git accounts|حسابات Git|Comptes Git
+Git account|حساب Git|Compte Git
+Git account (optional)|حساب Git (اختياري)|Compte Git (facultatif)
+The user name of a sign-in Git already saved for this site. Never a password or key.|اسم المستخدم لتسجيل دخول حفظه Git لهذا الموقع. لا تكتب كلمة مرور أو مفتاحًا أبدًا.|Le nom d’utilisateur d’une connexion déjà enregistrée par Git pour ce site. Jamais un mot de passe ni une clé.
+This folder is not a Git repository yet.|هذا المجلد ليس مستودع Git بعد.|Ce dossier n’est pas encore un dépôt Git.
+DAKZO keeps no password and no key. It tells Git which of its saved sign-ins to use. To add an account, sign in once with Git itself.|لا يحفظ DAKZO كلمة مرور ولا مفتاحًا. يخبر Git أي تسجيل دخول محفوظ يستخدم. لإضافة حساب، سجّل الدخول مرة واحدة عبر Git نفسه.|DAKZO ne garde ni mot de passe ni clé. Il indique à Git laquelle de ses connexions enregistrées utiliser. Pour ajouter un compte, connectez-vous une fois avec Git lui-même.
+Nothing is chosen yet: only “origin” can be used, with your approval each time. Once you allow one repository, every other one is refused.|لم يُختر شيء بعد: يمكن استخدام “origin” فقط، بموافقتك كل مرة. بمجرد السماح بمستودع واحد، يُرفض كل ما عداه.|Rien n’est encore choisi : seul « origin » est utilisable, avec votre accord à chaque fois. Dès que vous autorisez un dépôt, tous les autres sont refusés.
+This project has no online repository yet.|ليس لهذا المشروع مستودع على الإنترنت بعد.|Ce projet n’a pas encore de dépôt en ligne.
+Add another repository|إضافة مستودع آخر|Ajouter un autre dépôt
+https or SSH, without a password in it.|‏https أو SSH، من دون كلمة مرور فيه.|https ou SSH, sans mot de passe.
+Its address changed since you allowed it. It is refused until you allow the new one.|تغير عنوانه منذ أن سمحت به. يُرفض حتى تسمح بالعنوان الجديد.|Son adresse a changé depuis votre autorisation. Il est refusé jusqu’à ce que vous autorisiez la nouvelle.
+Allowed. Every upload still asks you.|مسموح. يظل كل رفع يسألك.|Autorisé. Chaque envoi vous est toujours demandé.
+Not allowed|غير مسموح|Non autorisé
+Reached with this sign-in {time}|تم الوصول بهذا الدخول {time}|Atteint avec cette connexion {time}
+Not reached with this sign-in {time}|تعذر الوصول بهذا الدخول {time}|Non atteint avec cette connexion {time}
+The address itself names the account {name}.|العنوان نفسه يحدد الحساب {name}.|L’adresse elle-même nomme le compte {name}.
+Saved in Git: {names}|محفوظ في Git: {names}|Enregistrés dans Git : {names}
+Empty means the one Git chooses itself.|فارغ يعني الحساب الذي يختاره Git.|Vide : celui que Git choisit lui-même.
+With SSH or a folder, the address decides the account.|مع SSH أو مجلد، يحدد العنوان الحساب.|Avec SSH ou un dossier, l’adresse décide du compte.
+Try the sign-in|تجربة الدخول|Essayer la connexion
+Use this account|استخدام هذا الحساب|Utiliser ce compte
+Take back|سحب|Retirer
+Name on commits|الاسم على الإيداعات|Nom sur les commits
+Empty means what Git uses here: {name}|فارغ يعني ما يستخدمه Git هنا: {name}|Vide : ce que Git utilise ici : {name}
+Git has no name here yet. Then commits carry the name DAKZO.|لا يعرف Git اسمًا هنا بعد. تحمل الإيداعات عندئذ اسم DAKZO.|Git n’a pas encore de nom ici. Les commits portent alors le nom DAKZO.
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -1035,6 +1060,8 @@ Take a database change back|التراجع عن تغيير في قاعدة بي�
 Made the policy stricter|شدّد السياسة|Politique rendue plus stricte
 Loosened the policy|خفّف السياسة|Politique assouplie
 Refused a request of another person|رُفض طلب من شخص آخر|Demande d’une autre personne refusée
+Allowed a repository|سُمح بمستودع|Dépôt autorisé
+Took back a repository|سُحب الإذن من مستودع|Dépôt retiré
 `);
 export const WORK_LABELS:Record<string,[string,string,string]>={
  std_file_names:['File names','أسماء الملفات','Noms de fichiers'],std_function_names:['Function names','أسماء الدوال','Noms de fonctions'],std_forbidden:['Forbidden text','نص ممنوع','Texte interdit'],std_boundary:['Border between folders','حد بين المجلدات','Frontière entre dossiers'],std_max_lines:['Most lines per file','أقصى عدد أسطر للملف','Lignes maximum par fichier'],std_max_width:['Longest line','أطول سطر','Ligne la plus longue'],std_indent:['Indentation','المسافة البادئة','Indentation'],std_clean_ends:['No spaces at line ends, one final line break','لا مسافات في نهاية الأسطر مع سطر أخير واحد','Pas d’espace en fin de ligne, un saut de ligne final'],
@@ -1613,4 +1640,15 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  BUILD_DESIGN_INCOMPLETE:['The design needs at least one requirement and one step of a user.','يحتاج التصميم إلى متطلب واحد وخطوة مستخدم واحدة على الأقل.','Le projet a besoin d’au moins une exigence et une étape d’utilisateur.'],
  BUILD_NO_REPORT:['There is no test report from after the start yet.','لا يوجد تقرير اختبار بعد البدء حتى الآن.','Il n’y a pas encore de rapport de tests postérieur au début.'],
  BUILD_NOTE_MISSING:['Say in a few words what happened.','اذكر في كلمات قليلة ما حدث.','Dites en quelques mots ce qui s’est passé.'],
+ REMOTE_UNKNOWN:['Git knows no repository with this name here.','لا يعرف Git مستودعًا بهذا الاسم هنا.','Git ne connaît aucun dépôt de ce nom ici.'],
+ REPOSITORY_NOT_ALLOWED:['You did not allow this repository for the project.','لم تسمح بهذا المستودع للمشروع.','Vous n’avez pas autorisé ce dépôt pour le projet.'],
+ REPOSITORY_MOVED:['This name now points to another address. Allow it again if that is right.','يشير هذا الاسم الآن إلى عنوان آخر. اسمح به مجددًا إن كان صحيحًا.','Ce nom pointe maintenant vers une autre adresse. Autorisez-la à nouveau si c’est correct.'],
+ REPOSITORY_NOT_REACHED:['The repository did not answer with this sign-in. Check the account name, or sign in again with Git.','لم يستجب المستودع بهذا الدخول. تحقق من اسم الحساب أو سجّل الدخول مجددًا عبر Git.','Le dépôt n’a pas répondu avec cette connexion. Vérifiez le nom du compte ou reconnectez-vous avec Git.'],
+ REMOTE_NAME_REJECTED:['Use a short name of letters, digits, - and _.','استخدم اسمًا قصيرًا من أحرف وأرقام و- و_.','Utilisez un nom court : lettres, chiffres, - et _.'],
+ REMOTE_NAME_TAKEN:['Git already uses this name here.','يستخدم Git هذا الاسم هنا بالفعل.','Git utilise déjà ce nom ici.'],
+ ACCOUNT_NAME_REJECTED:['This is not a user name. Never enter a password or key here.','هذا ليس اسم مستخدم. لا تكتب كلمة مرور أو مفتاحًا هنا أبدًا.','Ce n’est pas un nom d’utilisateur. N’entrez jamais de mot de passe ni de clé ici.'],
+ ACCOUNT_BY_ADDRESS:['For SSH or a folder the address decides the account. Leave the name empty.','مع SSH أو مجلد يحدد العنوان الحساب. اترك الاسم فارغًا.','Avec SSH ou un dossier, l’adresse décide du compte. Laissez le nom vide.'],
+ ACCOUNT_IN_ADDRESS:['The address already names another account. Correct the address in Git first.','يحدد العنوان حسابًا آخر بالفعل. صحح العنوان في Git أولًا.','L’adresse nomme déjà un autre compte. Corrigez d’abord l’adresse dans Git.'],
+ AUTHOR_REJECTED:['Enter a name and an email address, or leave both empty.','أدخل اسمًا وعنوان بريد، أو اترك كليهما فارغين.','Entrez un nom et une adresse e-mail, ou laissez les deux vides.'],
+ NOT_A_GIT_REPOSITORY:['This folder is not a Git repository yet.','هذا المجلد ليس مستودع Git بعد.','Ce dossier n’est pas encore un dépôt Git.'],
 };
