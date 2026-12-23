@@ -1,5 +1,6 @@
 import {Benchmarks} from './Benchmarks';
 import {Learning} from './Learning';
+import {HomeChoice,PartsSettings,ShortcutEditor} from './Parts';
 import {RouteQuality} from './RouteQuality';
 import {LockSettings} from './Lock';
 import React,{useState} from 'react';
@@ -13,8 +14,6 @@ import {Button,Dialog,Field,Icon,Mark,Page,Switch,useApp,useLoad} from './ui';
 
 export const ACCENTS=['jade','cobalt','ember','plum'];
 const Choice=({name,value,options,change}:{name:string;value:string;options:[string,string][];change:(v:string)=>void})=><fieldset className="dz-choice"><legend>{name}</legend>{options.map(([v,text])=><label key={v}><input type="radio" name={name} checked={value===v} onChange={()=>change(v)}/><span>{text}</span></label>)}</fieldset>;
-export const SHORTCUTS:[string,string][]=[['Ctrl+N','New chat'],['Ctrl+K','Search and commands'],['Ctrl+B','Show or hide the sidebar'],['Ctrl+,','Settings'],['Ctrl+/','Keyboard shortcuts'],['Ctrl+L','Lock DAKZO, if a passcode is set'],['Enter','Send message or add instruction'],['Shift+Enter','New line'],['Ctrl+Enter','Redirect the running task'],['Esc','Close a window or menu']];
-export const Shortcuts=()=><dl className="dz-keys">{SHORTCUTS.map(([k,name])=><React.Fragment key={k}><dt><kbd dir="ltr">{k}</kbd></dt><dd>{t(name)}</dd></React.Fragment>)}</dl>;
 function Look({settings,set}:{settings:Values;set:(k:string,v:string)=>void}){
  return <><Choice name={t('Language')} value={settings.language||'en'} options={LANGUAGES} change={v=>set('language',v)}/><Choice name={t('Theme')} value={settings.theme||'system'} options={[['system',t('Same as Windows')],['light',t('Light')],['dark',t('Dark')]]} change={v=>set('theme',v)}/></>;
 }
@@ -24,14 +23,15 @@ export function SettingsView(){
  const [instructions,setInstructions]=useState(settings.instructions??'');
  const health=useLoad(()=>call<Health>('health'),[]),[prompts,setPrompts]=useState(false);
  return <Page title={t('Settings')}>
-  <section className="dz-settings"><h2>{t('Appearance')}</h2><Look settings={settings} set={set}/><Choice name={t('Accent colour')} value={settings.accent||'jade'} options={ACCENTS.map(a=>[a,label(a)])} change={v=>set('accent',v)}/><Choice name={t('Open DAKZO on')} value={settings.home||'chat'} options={[['chat',t('New chat')],['dashboard',t('Dashboard')]]} change={v=>set('home',v)}/></section>
+  <section className="dz-settings"><h2>{t('Appearance')}</h2><Look settings={settings} set={set}/><Choice name={t('Accent colour')} value={settings.accent||'jade'} options={ACCENTS.map(a=>[a,label(a)])} change={v=>set('accent',v)}/><HomeChoice/></section>
+  <PartsSettings/>
   <section className="dz-settings"><h2>{t('AI and models')}</h2>
    <Field label={t('Default mode')} hint={modeHint((settings.default_mode as Mode)||'auto')}><select className="dz-input" value={settings.default_mode||'auto'} onChange={e=>set('default_mode',e.target.value)}>{MODES.map(m=><option key={m} value={m}>{label(m)}</option>)}</select></Field>
    <Field label={t('Default model')} hint={health.data?.ollama?explain(health.data.ollama):t('Automatic picks an installed model for each request.')}><select className="dz-input" value={settings.default_model??''} onChange={e=>set('default_model',e.target.value)}><option value="">{t('Automatic model')}</option>{settings.default_model&&!health.data?.models.some(m=>m.name===settings.default_model)&&<option value={settings.default_model}>{settings.default_model}</option>}{health.data?.models.map(m=><option key={m.name} value={m.name}>{m.name} · {bytes(m.size)}</option>)}</select></Field>
    <Field label={t('Context size (tokens)')} hint={t('Larger values remember more of a chat but need more memory and are slower.')}><select className="dz-input" value={settings.context_tokens||'8192'} onChange={e=>set('context_tokens',e.target.value)}>{['4096','8192','16384','32768','65536'].map(n=><option key={n} value={n}>{Number(n).toLocaleString()}</option>)}</select></Field>
    <Field label={t('Tasks that can run at the same time')} hint={t('More tasks share the same processor and memory.')}><select className="dz-input" value={settings.max_parallel||'2'} onChange={e=>set('max_parallel',e.target.value)}><option value="0">{t('Automatic, by what this computer has left')}</option>{['1','2','3','4'].map(n=><option key={n}>{n}</option>)}</select></Field>
    <Field label={t('Instructions for every chat')}><textarea className="dz-input" rows={4} dir="auto" maxLength={2000} value={instructions} onChange={e=>setInstructions(e.target.value)}/></Field><div className="dz-actions"><Button kind="primary" disabled={instructions===(settings.instructions??'')} onClick={()=>void setSetting('instructions',instructions).then(()=>toast(t('Saved'),'success'),()=>{})}>{t('Save')}</Button><Button icon="bookmark" onClick={()=>setPrompts(true)}>{t('Saved prompts')}</Button></div>{prompts&&<Prompts close={()=>setPrompts(false)}/>}
-   <Benchmarks/><RouteQuality/>
+   {settings.view!=='simple'&&<><Benchmarks/><RouteQuality/></>}
    <h3>{t('AI usage')}</h3><UsageTable/></section>
   <section className="dz-settings"><h2>{t('Behaviour')}</h2>
    <Switch label={t('Second review before larger commits')} hint={t('Another installed model looks at significant changes, two reviews at critical ones such as sign-in or payments. This takes extra time.')} on={settings.second_review!=='0'} change={on=>set('second_review',on?'1':'0')}/>
@@ -40,7 +40,7 @@ export function SettingsView(){
    <Switch label={t('Read answers aloud when they finish')} hint={t('Uses only voices installed on this computer.')} on={settings.spoken==='1'} change={on=>set('spoken',on?'1':'0')}/></section>
   <Background health={health.data} refresh={health.reload}/><Learning/><Backups/><LockSettings/>
   <section className="dz-settings"><h2>{t('Account')}</h2><p>{t('DAKZO has no online account. Chats, files, memory and settings stay on this computer.')}</p></section>
-  <section className="dz-settings"><h2>{t('Keyboard shortcuts')}</h2><Shortcuts/></section>
+  <section className="dz-settings"><h2>{t('Keyboard shortcuts')}</h2><ShortcutEditor/></section>
   <section className="dz-settings"><h2>{t('Advanced')}</h2><Switch label={t('Show Engine room in the sidebar')} hint={t('The original control panel: isolated development, supervisor, recovery and diagnostics.')} on={settings.advanced==='1'} change={on=>set('advanced',on?'1':'0')}/><div className="dz-row"><Button icon="engine" onClick={()=>go({view:'engine'})}>{t('Open Engine room')}</Button><Button onClick={()=>set('onboarded','0')}>{t('Show the introduction again')}</Button><Support/><Button onClick={()=>go({view:'quality'})}>{t('Requirement status')}</Button></div><p className="dz-muted">DAKZO {health.data?.version??''} · {health.data?.platform??''}</p></section>
  </Page>;
 }

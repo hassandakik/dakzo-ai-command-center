@@ -1734,6 +1734,44 @@ fn research_compares_approved_pages_and_shows_what_is_only_assumed() {
     assert!(steps.iter().any(|a| a["title"] == "Outside text tries to give orders"));
 }
 #[test]
+fn a_part_that_is_off_does_nothing_and_hiding_allows_nothing() {
+    let lab = Lab::new(true, 0, |turn, _| vec![match turn % 2 { 0 => call("save_artifact", json!({"name":"a.txt","content":"x"})), _ => say("Done.") }]);
+    let set = |k: &str, v: &str| lab.call(json!({"op":"save_setting","key":k,"value":v}));
+    let p = lab.project();
+    let schedule = json!({"op":"save_schedule","id":null,"name":"Morning","prompt":"Look","mode":"ask","project_id":null,"kind":"interval","at_ms":null,"minutes":60,"weekday":0,"catch_up":true,"enabled":true});
+    lab.call(schedule.clone()).unwrap();
+    lab.call(json!({"op":"save_memory","id":null,"project_id":null,"kind":"fact","content":"MEMORY-LINE"})).unwrap();
+    assert_eq!(set("modules_off", "security"), Err("SETTING_REJECTED"));
+    set("modules_off", "files,memory,schedules,services,roadmaps").unwrap();
+    // Neither offered to a model nor accepted when it calls it anyway.
+    let v = lab.done(&lab.send(None, None, "ask", "Save it").unwrap());
+    let seen = lab.server.seen.lock().unwrap()[0].to_string();
+    assert!(!seen.contains("save_artifact") && !seen.contains("MEMORY-LINE") && run(&v)["activities"].to_string().contains("Unavailable tool"));
+    for q in [schedule, json!({"op":"save_memory","id":null,"project_id":null,"kind":"fact","content":"x"}), json!({"op":"services","request":{"do":"save_email","project_id":p,"id":null,"to":["a@example.com"],"subject":"x","body":"y"}})] { assert_eq!(lab.call(q.clone()), Err("MODULE_OFF"), "{q}") }
+    let later = store::now_ms() + 5 * 3_600_000;
+    assert_eq!(lab.a.tick(later), Ok(0));
+    // On again: the missed hours are made up for once.
+    set("modules_off", "").unwrap();
+    assert_eq!((lab.a.tick(later), lab.a.tick(later)), (Ok(1), Ok(0)));
+    // The simple view only hides: the same approval is still asked for.
+    set("view", "simple").unwrap();
+    let sent = json!({"op":"services","request":{"do":"targets","project_id":p}});
+    assert!(lab.call(sent).is_ok());
+}
+#[test]
+fn a_change_still_waits_for_approval_in_every_view() {
+    for (view, off) in [("simple", ""), ("full", "history,roadmaps,services,schedules,files,connections,memory,dashboard")] {
+        let lab = Lab::new(true, 0, |turn, _| vec![match turn { 0 => call("create_file", json!({"path":"new.txt","content":"x"})), _ => say("Done.") }]);
+        let p = lab.project();
+        lab.call(json!({"op":"save_setting","key":"view","value":view})).unwrap();
+        lab.call(json!({"op":"save_setting","key":"modules_off","value":off})).unwrap();
+        let sent = lab.send(None, Some(&p), "execute", "Create it").unwrap();
+        assert_eq!(lab.approve(&sent, false)["kind"], "edit");
+        lab.done(&sent);
+        assert!(!lab.dir.join("project/new.txt").exists());
+    }
+}
+#[test]
 fn a_change_that_breaks_a_standard_is_refused_until_it_is_corrected() {
     let lab = Lab::new(true, 0, |turn, _| match turn {
         0 => vec![call("create_file", json!({"path":"src/ui/list.js","content":"import db from '../data/db.js';\n"}))],

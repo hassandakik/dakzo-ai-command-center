@@ -10,6 +10,8 @@ import {CloneDialog} from './Profile';
 import {NewApp} from './NewApp';
 import {ProjectTools} from './ProjectTools';
 import {Delivery} from './Delivery';
+import {BoardChoice} from './Parts';
+import {boardsOf} from './modules';
 import {Milestones} from './Milestones';
 import {ProjectRules} from './Rules';
 
@@ -257,10 +259,11 @@ type Card=typeof CARDS[number];
 export function Dashboard(){
  const {settings,setSetting,conversations,go,version,status}=useApp();
  const [arrange,setArrange]=useState(false);
- const saved=settings.dashboard===undefined?[...CARDS]:settings.dashboard.split(',').filter((c):c is Card=>(CARDS as readonly string[]).includes(c));
+ const boards=boardsOf(settings),stored=boards.active?boards.list[boards.active]:settings.dashboard;
+ const saved=stored===undefined?[...CARDS]:stored.split(',').filter((c):c is Card=>(CARDS as readonly string[]).includes(c));
  const tasks=useLoad(()=>call<Task[]>('tasks'),[version]),schedules=useLoad(()=>call<Schedule[]>('schedules'),[version]),health=useLoad(()=>call<Health>('health'),[]);
  const names:Record<Card,string>={day:t('Daily summary'),milestones:t('Milestone reports'),tasks:t('Active tasks'),approvals:t('Waiting for you'),recent:t('Recent chats'),schedules:t('Next scheduled'),health:t('System'),usage:t('AI usage')};
- const write=(cards:Card[])=>void setSetting('dashboard',cards.join(','));
+ const write=(cards:Card[])=>void(boards.active?setSetting('dashboards',JSON.stringify({...boards,list:{...boards.list,[boards.active]:cards.join(',')}})):setSetting('dashboard',cards.join(',')));
  const active=(tasks.data??[]).filter(r=>isActive(r.status)),waiting=active.filter(r=>r.status==='waiting_approval');
  const line=(key:string,text:React.ReactNode,meta:React.ReactNode,run?:()=>void)=><button type="button" className="dz-list-row" key={key} disabled={!run} onClick={run}><span><strong dir="auto">{text}</strong><small>{meta}</small></span></button>;
  const none=(text:string)=><p className="dz-muted">{text}</p>;
@@ -275,6 +278,7 @@ export function Dashboard(){
   usage:()=><UsageTable/>,
  };
  return <Page title={t('Dashboard')} actions={<Button icon="grid" aria-pressed={arrange} onClick={()=>setArrange(!arrange)}>{arrange?t('Done'):t('Customise')}</Button>}>
+  {arrange&&<BoardChoice cards={saved}/>}
   {arrange&&<div className="dz-arrange">{[...saved,...CARDS.filter(c=>!saved.includes(c))].map(c=>{const at=saved.indexOf(c),on=at>=0;return <div key={c}><label className="dz-inline"><input type="checkbox" checked={on} onChange={()=>write(on?saved.filter(x=>x!==c):[...saved,c])}/>{names[c]}</label><Button kind="ghost" icon="chevron" className="dz-to-up" label={t('Move {name} up',{name:names[c]})} disabled={at<=0} onClick={()=>{const n=[...saved];[n[at-1],n[at]]=[n[at],n[at-1]];write(n)}}/><Button kind="ghost" icon="chevron" className="dz-to-down" label={t('Move {name} down',{name:names[c]})} disabled={!on||at===saved.length-1} onClick={()=>{const n=[...saved];[n[at+1],n[at]]=[n[at],n[at+1]];write(n)}}/></div>})}</div>}
   <div className="dz-cards">{saved.map(c=><section key={c} className={c==='usage'||c==='day'||c==='milestones'?'dz-span':''}><h2>{names[c]}</h2>{body[c]()}</section>)}</div>
   {!saved.length&&<Empty icon="grid" title={t('All cards are hidden')}><p>{t('Select Customise to show some.')}</p></Empty>}

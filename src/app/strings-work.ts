@@ -401,6 +401,34 @@ Read {date}|قُرئت {date}|Lue le {date}
 Read but not used|قُرئت ولم تُستخدم|Lue mais non utilisée
 No page could be read, so nothing here is proven.|تعذرت قراءة أي صفحة، لذا لا شيء هنا مُثبت.|Aucune page n’a pu être lue, donc rien ici n’est prouvé.
 Sources|المصادر|Sources
+Hold Ctrl and press one letter, digit or sign.|اضغط Ctrl مع حرف أو رقم أو علامة واحدة.|Maintenez Ctrl et appuyez sur une lettre, un chiffre ou un signe.
+{keys} is needed for editing text or zooming.|{keys} ضروري لتحرير النص أو التكبير.|{keys} sert à modifier du texte ou à zoomer.
+{keys} already belongs to “{name}”.|{keys} مستخدم بالفعل لـ «{name}».|{keys} est déjà utilisé pour « {name} ».
+Press the new keys, or Esc to keep the old ones.|اضغط المفاتيح الجديدة أو Esc للإبقاء على القديمة.|Appuyez sur les nouvelles touches, ou Échap pour garder les anciennes.
+No keys|بلا مفاتيح|Aucune touche
+Change the keys for “{name}”|تغيير مفاتيح «{name}»|Changer les touches de « {name} »
+Remove the keys for “{name}”|إزالة مفاتيح «{name}»|Retirer les touches de « {name} »
+These four stay as they are.|تبقى هذه الأربعة كما هي.|Ces quatre-là ne changent pas.
+Use the usual keys again|استخدام المفاتيح المعتادة مجددًا|Reprendre les touches habituelles
+switched off|متوقف|désactivé
+Switch off “{name}”?|إيقاف «{name}»؟|Désactiver « {name} » ?
+Switch off|إيقاف|Désactiver
+Parts of DAKZO|أجزاء DAKZO|Parties de DAKZO
+View|العرض|Affichage
+Simple|بسيط|Simple
+The simple view only hides pages. Everything keeps working and still asks you first.|العرض البسيط يخفي الصفحات فقط. يستمر كل شيء في العمل ولا يزال يسألك أولًا.|L’affichage simple masque seulement des pages. Tout continue de fonctionner et vous demande toujours d’abord.
+Chat, projects, active tasks, notifications, security, settings and the emergency stop cannot be switched off: you need them to stay in control. Your data is kept when a part is off.|لا يمكن إيقاف المحادثة والمشاريع والمهام النشطة والإشعارات والأمان والإعدادات والإيقاف الطارئ: تحتاجها لتبقى متحكمًا. تُحفظ بياناتك عند إيقاف أي جزء.|La discussion, les projets, les tâches actives, les notifications, la sécurité, les réglages et l’arrêt d’urgence ne peuvent pas être désactivés : ils vous gardent aux commandes. Vos données sont conservées quand une partie est désactivée.
+This part is switched off. Its data is kept.|هذا الجزء متوقف. بياناته محفوظة.|Cette partie est désactivée. Ses données sont conservées.
+Switch it on|تشغيله|L’activer
+Dashboard profile|ملف لوحة المعلومات|Profil du tableau de bord
+Standard|قياسي|Standard
+New profile|ملف جديد|Nouveau profil
+Twelve profiles are the limit|الحد الأقصى اثنا عشر ملفًا|Douze profils au maximum
+This name exists already|هذا الاسم موجود بالفعل|Ce nom existe déjà
+Enter a name first|أدخل اسمًا أولًا|Saisissez d’abord un nom
+Save as profile|حفظ كملف|Enregistrer comme profil
+Delete profile {name}|حذف الملف {name}|Supprimer le profil {name}
+Only this arrangement of cards is deleted.|يُحذف ترتيب البطاقات هذا فقط.|Seule cette disposition de cartes est supprimée.
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -675,6 +703,14 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  found_disputed:['Sources disagree','المصادر متعارضة','Les sources se contredisent'],
  found_unfounded:['Not on the page','غير موجود في الصفحة','Absent de la page'],
  found_assumption:['Assumption','افتراض','Supposition'],
+ part_history:['The page disappears and the AI cannot look into earlier chats.','تختفي الصفحة ولا يمكن للذكاء الاصطناعي النظر في المحادثات السابقة.','La page disparaît et l’IA ne peut plus consulter les anciennes discussions.'],
+ part_roadmaps:['No roadmap starts a new step. Running tasks finish.','لا تبدأ أي خارطة طريق خطوة جديدة. تكتمل المهام الجارية.','Aucune feuille de route ne démarre d’étape. Les tâches en cours se terminent.'],
+ part_services:['No deployment, email or change at a service. Health checks and the way back to an earlier release keep working.','لا نشر ولا بريد ولا تغيير في أي خدمة. تستمر فحوص السلامة والعودة إلى إصدار سابق.','Aucun déploiement, e-mail ni changement sur un service. Les contrôles et le retour à une version précédente continuent.'],
+ part_schedules:['No scheduled task starts. What was missed is made up for once when you switch it on, if the task says so.','لا تبدأ أي مهمة مجدولة. يُعوَّض ما فات مرة واحدة عند التشغيل إذا كانت المهمة تنص على ذلك.','Aucune tâche planifiée ne démarre. Ce qui a été manqué est rattrapé une fois à la réactivation, si la tâche le prévoit.'],
+ part_files:['The page disappears and the AI cannot save files to the library.','تختفي الصفحة ولا يمكن للذكاء الاصطناعي حفظ ملفات في المكتبة.','La page disparaît et l’IA ne peut plus enregistrer de fichiers dans la bibliothèque.'],
+ part_connections:['The page disappears and the AI cannot ask to open web pages.','تختفي الصفحة ولا يمكن للذكاء الاصطناعي طلب فتح صفحات الويب.','La page disparaît et l’IA ne peut plus demander à ouvrir des pages web.'],
+ part_memory:['Saved memories are not used and no new ones are suggested.','لا تُستخدم الذكريات المحفوظة ولا تُقترح ذكريات جديدة.','Les souvenirs enregistrés ne sont pas utilisés et aucun nouveau n’est proposé.'],
+ part_dashboard:['Only the page disappears.','تختفي الصفحة فقط.','Seule la page disparaît.'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],
@@ -769,4 +805,5 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  CLOUD_NOT_CONNECTED:['No cloud model is connected. Nothing was sent.','لا يوجد نموذج سحابي متصل. لم يُرسل شيء.','Aucun modèle cloud n’est relié. Rien n’a été envoyé.'],
  RESEARCH_REJECTED:['The research request was incomplete: a question, two to six addresses, and statements with their quotes are needed.','كان طلب البحث ناقصًا: يلزم سؤال وعنوانان إلى ستة عناوين وعبارات مع اقتباساتها.','La demande de recherche était incomplète : il faut une question, deux à six adresses et des affirmations avec leurs citations.'],
  RESEARCH_WORDS_REJECTED:['Search with a few words, up to 120 characters.','ابحث ببضع كلمات، حتى 120 حرفًا.','Cherchez avec quelques mots, 120 caractères au plus.'],
+ MODULE_OFF:['This part of DAKZO is switched off. Switch it on under Settings, Parts of DAKZO.','هذا الجزء من DAKZO متوقف. شغّله من الإعدادات، أجزاء DAKZO.','Cette partie de DAKZO est désactivée. Activez-la dans Réglages, Parties de DAKZO.'],
 };

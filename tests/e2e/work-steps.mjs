@@ -133,4 +133,22 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
   await click('New chat','.dz-side');await ask('Research the bridge');await text('Read several web pages','.dz-approval');await text('https://two.invalid/b','.dz-approval');await click('Approve','.dz-approval');
   await text('No page could be read, so nothing here is proven.','.dz-research');await text('Not on the page','.dz-research');await text('Assumption','.dz-research');await shot('69-research');
  });
+ await step('home page, shortcuts, dashboard profile and parts survive a restart',async()=>{
+  const press=(key,ctrlKey)=>js(`(document.activeElement??document.body).dispatchEvent(new KeyboardEvent('keydown',{key:arguments[0],ctrlKey:arguments[1],bubbles:true,cancelable:true}))`,key,ctrlKey);
+  const flip=name=>js(`[...document.querySelectorAll('.dz-parts [role=switch]')].find(s=>s.getAttribute('aria-label')===arguments[0]).click()`,name);
+  await click('Dashboard','.dz-side');await click('Customise','.dz-page');await fill('.dz-boards input','Mornings');await click('Save as profile','.dz-boards');await until('profile in use',`return document.querySelector('.dz-boards select').value==='Mornings'`);
+  await js(`[...document.querySelectorAll('.dz-arrange label')].find(l=>l.innerText==='System').querySelector('input').click()`);await until('card gone',`return ![...document.querySelectorAll('.dz-cards h2')].some(h=>h.innerText==='System')`);
+  await click('Settings','.dz-side');await text('Parts of DAKZO','.dz-page');
+  await js(`document.querySelector('.dz-shortcuts button[aria-label="Change the keys for “New chat”"]').click()`);await until('waiting for keys',`return !!document.querySelector('.dz-shortcuts [role=status]')`);
+  await press('k',true);await text('Ctrl+K already belongs to “Search and commands”.','.dz-shortcuts');assert.equal(await js(`return !!document.querySelector('dialog[open]')`),false);await press('c',true);await text('Ctrl+C is needed for editing text or zooming.','.dz-shortcuts');await press('j',true);await until('new keys shown',`return /Ctrl J/.test(document.querySelector('.dz-new').innerText)`);
+  await flip('Memory');await click('Switch off','dialog');await until('memory gone',`return ![...document.querySelectorAll('.dz-side button')].some(b=>b.innerText==='Memory')`);
+  await js(`const s=[...document.querySelectorAll('.dz-page label.dz-field')].find(l=>/^Open DAKZO on/.test(l.innerText)).querySelector('select');Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,'tasks');s.dispatchEvent(new Event('change',{bubbles:true}))`);await pause(400);await js(`document.querySelector('.dz-parts').scrollIntoView()`);await shot('70-parts');
+  await close();await pause(500);await open();
+  await until('starts with active tasks',`return document.querySelector('.dz-side [aria-current=page]')?.innerText.startsWith('Active tasks')`);assert.equal(await js(`return [...document.querySelectorAll('.dz-side button')].some(b=>b.innerText==='Memory')`),false);
+  await press('j',true);await until('own shortcut works',`return !!document.querySelector('.dz-composer')&&!document.querySelector('.dz-side [aria-current=page]')`);
+  await click('Dashboard','.dz-side');assert.equal(await js(`return [...document.querySelectorAll('.dz-cards h2')].some(h=>h.innerText==='System')`),false);
+  await click('Settings','.dz-side');await click('Simple','.dz-parts');await until('simple view',`return ![...document.querySelectorAll('.dz-side button')].some(b=>b.innerText==='Online services')`);await shot('71-simple');
+  await click('Advanced','.dz-parts');await flip('Memory');await until('everything is back',`const n=[...document.querySelectorAll('.dz-side button')].map(b=>b.innerText);return n.includes('Memory')&&n.includes('Online services')`);await click('Use the usual keys again','.dz-shortcuts');await until('usual keys',`return /Ctrl N/.test(document.querySelector('.dz-new').innerText)`);
+  await js(`const s=[...document.querySelectorAll('.dz-page label.dz-field')].find(l=>/^Open DAKZO on/.test(l.innerText)).querySelector('select');Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,'chat');s.dispatchEvent(new Event('change',{bubbles:true}))`);await pause(300);
+ });
 }

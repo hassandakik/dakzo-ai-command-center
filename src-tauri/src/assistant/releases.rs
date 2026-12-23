@@ -181,6 +181,7 @@ pub(super) fn place(db: &Connection, detail: &Value) -> R<Target> {
 /// Whether a change may happen without a question: never in production, only
 /// where the owner switched it on, and never with a secret setting.
 pub(super) fn alone(db: &Connection, detail: &Value) -> R<()> {
+    super::modules::on(db, "services")?;
     let t = place(db, detail)?;
     let secret = detail["settings"].as_object().is_some_and(|s| s.values().any(|v| v == HIDDEN));
     if t.environment == "production" || !t.automatic || secret { Err("RELEASE_NOT_AUTOMATIC") } else { Ok(()) }

@@ -9,7 +9,10 @@ import {Chat} from './Chat';
 import {ChatRow,Connections,Dashboard,Files,History,MemoryView,Notifications,Projects,Schedules,Tasks} from './Views';
 import {Roadmaps} from './Roadmaps';
 import {Services} from './Services';
-import {Onboarding,SettingsView,Shortcuts} from './Settings';
+import {Onboarding,SettingsView} from './Settings';
+import {PartOff,Shortcuts} from './Parts';
+import {homeOf,isHidden,isOff} from './modules';
+import {actionFor,keysOf,shown,type Action} from './shortcuts';
 import {emergencyStop,type StopReport} from './stop';
 import {LockScreen,useLock} from './Lock';
 import {shellBlocked,shellStatusPoll,type LocalStop} from './shell-status';
@@ -51,6 +54,7 @@ export function Shell(){
  const [route,setRoute]=useState<Route>({view:'chat',id:null});
  const [toasts,setToasts]=useState<Toast[]>([]),[question,setQuestion]=useState<Question|null>(null);
  const [sidebar,setSidebar]=useState(()=>window.innerWidth>820),[palette,setPalette]=useState(false),[keys,setKeys]=useState(false);
+ const shortcuts=useRef(keysOf(undefined));
  const [stopping,setStopping]=useState(false),[report,setReport]=useState<StopReport|null>(null);
  const current=useRef(route);current.current=route;
  const {lock,refresh:refreshLock,lockNow}=useLock(),locked=useRef(false);locked.current=!!lock?.locked;
@@ -66,7 +70,7 @@ export function Shell(){
   pollStatus.current();
   try{
    const b=await call<{settings:Settings;conversations:Summary[];projects:Project[];unread:number;blocked:string|null}>('bootstrap');
-   if(firstBootstrap.current){firstBootstrap.current=false;if(b.settings.home==='dashboard')setRoute({view:'dashboard'})}
+   if(firstBootstrap.current){firstBootstrap.current=false;const home=homeOf(b.settings);if(home!=='chat')setRoute({view:home})}
    setReady(b);setFatal('');setVersion(v=>v+1);
   }catch(e){if(errorCode(e)==='APP_LOCKED')void refreshLock();else setFatal(explain(errorCode(e)))}
  },[refreshLock]);
@@ -111,19 +115,19 @@ export function Shell(){
  };
  useEffect(()=>{
   const keydown=(e:KeyboardEvent)=>{
-   if(!(e.ctrlKey||e.metaKey)||e.altKey||e.shiftKey)return;
-   const run:Record<string,()=>void>={n:()=>go({view:'chat',id:null}),k:()=>setPalette(p=>!p),b:()=>setSidebar(s=>!s),',':()=>go({view:'settings'}),'/':()=>setKeys(k=>!k)};
+   const run:Record<Action,()=>void>={new:()=>go({view:'chat',id:null}),search:()=>setPalette(p=>!p),sidebar:()=>setSidebar(s=>!s),settings:()=>go({view:'settings'}),keys:()=>setKeys(k=>!k),lock:()=>void lockNow().catch(x=>toast(explain(errorCode(x)))),tasks:()=>go({view:'tasks'}),projects:()=>go({view:'projects'}),dashboard:()=>go({view:'dashboard'})};
    if(locked.current)return;
-   if(e.key.toLowerCase()==='l'){e.preventDefault();void lockNow().catch(x=>toast(explain(errorCode(x))));return}
-   const action=run[e.key.toLowerCase()];if(!action)return;
-   e.preventDefault();if(document.querySelector('dialog[open]')&&!['k','/'].includes(e.key))return;action();
+   const action=actionFor(shortcuts.current,e);if(!action)return;
+   e.preventDefault();if(document.querySelector('dialog[open]')&&!['search','keys','lock'].includes(action))return;run[action]();
   };
   window.addEventListener('keydown',keydown);return()=>window.removeEventListener('keydown',keydown);
  },[]);
+ const keyNames=keysOf(settings.shortcuts);shortcuts.current=keyNames;
  const app=useMemo<AppState>(()=>({settings,setSetting,conversations:ready?.conversations??[],projects:ready?.projects??[],status,reload,go,toast,confirm,version,lock,refreshLock,lockNow}),[ready,status,version,lock]);
 
- const nav:[Route['view'],IconName,string,number?][]=[['history','history',t('History')],['projects','folder',t('Projects')],['tasks','pulse',t('Active tasks'),status.active.length],['roadmaps','map',t('Roadmaps')],['services','globe',t('Online services')],['schedules','clock',t('Scheduled tasks')],['files','file',t('Files & artifacts')],['connections','plug',t('Connected applications')],['memory','brain',t('Memory')],['notifications','bell',t('Notifications'),status.unread],['security','shield',t('Security')],['dashboard','grid',t('Dashboard')]];
- if(settings.advanced==='1'||route.view==='engine')nav.push(['engine','engine',t('Engine room')]);
+ const every:[Route['view'],IconName,string,number?][]=[['history','history',t('History')],['projects','folder',t('Projects')],['tasks','pulse',t('Active tasks'),status.active.length],['roadmaps','map',t('Roadmaps')],['services','globe',t('Online services')],['schedules','clock',t('Scheduled tasks')],['files','file',t('Files & artifacts')],['connections','plug',t('Connected applications')],['memory','brain',t('Memory')],['notifications','bell',t('Notifications'),status.unread],['security','shield',t('Security')],['dashboard','grid',t('Dashboard')]];
+ const nav=every.filter(([v])=>!isHidden(settings,v)||v===route.view);
+ if(settings.advanced==='1'&&!isHidden(settings,'engine')||route.view==='engine')nav.push(['engine','engine',t('Engine room')]);
  const commands=[{name:t('New chat'),icon:'plus' as IconName,run:()=>go({view:'chat',id:null})},{name:t('Add a project'),icon:'folder' as IconName,run:()=>go({view:'projects',id:'new'})},...nav.map(([view,icon,name])=>({name,icon,run:()=>go({view} as Route)})),{name:t('Settings'),icon:'gear' as IconName,run:()=>go({view:'settings'})},...(lock?.enabled?[{name:t('Lock now'),icon:'shield' as IconName,run:()=>void lockNow().catch(x=>toast(explain(errorCode(x)),'error'))}]:[]),{name:t('Keyboard shortcuts'),icon:'terminal' as IconName,run:()=>setKeys(true)}];
  const curtain=lock?.locked&&<LockScreen state={lock} stop={()=>void stop()} stopping={stopping} report={report} done={()=>{void refreshLock();void reload()}}/>;
  if(!ready&&curtain)return curtain;
@@ -132,7 +136,7 @@ export function Shell(){
  const pinned=ready.conversations.filter(c=>c.pinned),recent=ready.conversations.filter(c=>!c.pinned).slice(0,60);
  const openMenu=!sidebar&&<Button kind="ghost" icon="menu" label={t('Show sidebar')} onClick={()=>setSidebar(true)}/>;
  const chatId=route.view==='chat'?route.id:null;
- const view=()=>{switch(route.view){
+ const view=()=>{if(isOff(settings,route.view))return <PartOff part={route.view}/>;switch(route.view){
   case 'chat':return <Chat key={JSON.stringify([route.id,route.project??null])} id={route.id} project={route.project} openMenu={openMenu}/>;
   case 'history':return <History/>;case 'projects':return <Projects id={route.id}/>;case 'tasks':return <Tasks/>;case 'roadmaps':return <Roadmaps/>;case 'services':return <Services/>;case 'schedules':return <Schedules/>;
   case 'files':return <Files id={route.id}/>;case 'connections':return <Connections/>;case 'memory':return <MemoryView/>;case 'notifications':return <Notifications/>;
@@ -145,8 +149,8 @@ export function Shell(){
   <a className="dz-skip" href="#dz-main" onClick={e=>{e.preventDefault();document.getElementById('dz-main')?.focus()}}>{t('Skip to content')}</a>
   {sidebar&&<><button type="button" className="dz-scrim" aria-label={t('Hide sidebar')} tabIndex={-1} onClick={()=>setSidebar(false)}/><nav className="dz-side" aria-label={t('Main navigation')}>
    <header><span className={running?'dz-brand is-live':'dz-brand'}><Mark/>DAKZO</span><Button kind="ghost" icon="menu" label={t('Hide sidebar')} onClick={()=>setSidebar(false)}/></header>
-   <button type="button" className="dz-nav dz-new" onClick={()=>go({view:'chat',id:null})}><Icon name="plus"/>{t('New chat')}<kbd dir="ltr">Ctrl N</kbd></button>
-   <button type="button" className="dz-nav" onClick={()=>setPalette(true)}><Icon name="search"/>{t('Search')}<kbd dir="ltr">Ctrl K</kbd></button>
+   <button type="button" className="dz-nav dz-new" onClick={()=>go({view:'chat',id:null})}><Icon name="plus"/>{t('New chat')}{keyNames.new&&<kbd dir="ltr">{shown(keyNames.new).replaceAll('+',' ')}</kbd>}</button>
+   <button type="button" className="dz-nav" onClick={()=>setPalette(true)}><Icon name="search"/>{t('Search')}{keyNames.search&&<kbd dir="ltr">{shown(keyNames.search).replaceAll('+',' ')}</kbd>}</button>
    <div className="dz-side-scroll">
     {nav.map(([v,icon,name,count])=><button type="button" key={v} className={route.view===v?'dz-nav is-on':'dz-nav'} aria-current={route.view===v?'page':undefined} onClick={()=>go({view:v} as Route)}><Icon name={icon}/>{name}{!!count&&<b>{count}</b>}</button>)}
     {pinned.length>0&&<section><h2>{t('Pinned')}</h2>{pinned.map(c=><ChatRow key={c.id} c={c} active={c.id===chatId}/>)}</section>}

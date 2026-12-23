@@ -34,6 +34,7 @@ mod monitor;
 mod bench;
 mod routes;
 mod research;
+mod modules;
 mod standards;
 mod work;
 mod digest;
@@ -230,7 +231,7 @@ fn auto_title(text: &str) -> String {
     format!("{}…", cut.rsplit_once(' ').map_or(cut.as_str(), |(head, _)| head))
 }
 
-const SETTINGS: &[(&str, usize)] = &[("theme", 10), ("accent", 10), ("language", 4), ("home", 20), ("default_model", 64), ("default_mode", 10), ("max_parallel", 1), ("context_tokens", 6), ("close_to_tray", 1), ("web", 1), ("second_review", 1), ("auto_backup", 1), ("chat_days", 3), ("backup_mb", 6), ("battery_floor", 3), ("power_profile", 10), ("step_aside", 1), ("meaning", 1), ("auto_summary", 1), ("heat_limit", 3), ("quiet_from", 5), ("quiet_to", 5), ("spoken", 1), ("onboarded", 1), ("daily_summary", 5), ("instructions", 8000), ("quiet", 1), ("advanced", 1), ("dashboard", 200)];
+const SETTINGS: &[(&str, usize)] = &[("theme", 10), ("accent", 10), ("language", 4), ("home", 20), ("default_model", 64), ("default_mode", 10), ("max_parallel", 1), ("context_tokens", 6), ("close_to_tray", 1), ("web", 1), ("second_review", 1), ("auto_backup", 1), ("chat_days", 3), ("backup_mb", 6), ("battery_floor", 3), ("power_profile", 10), ("step_aside", 1), ("meaning", 1), ("auto_summary", 1), ("heat_limit", 3), ("quiet_from", 5), ("quiet_to", 5), ("spoken", 1), ("onboarded", 1), ("daily_summary", 5), ("instructions", 8000), ("quiet", 1), ("advanced", 1), ("dashboard", 200), ("dashboards", 4000), ("modules_off", 200), ("view", 10), ("shortcuts", 1000)];
 
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
@@ -370,7 +371,7 @@ impl Assistant {
             if second % 60 == 30 { a.watch_meaning(second / 60) }
             if second % 60 == 45 { a.watch_summaries(store::now_ms()) }
             if second % 5 == 0 { let _ = a.tick(store::now_ms()); }
-            else if (a.inner.fence)().is_ok() { let _ = a.defer_background().and_then(|wait| a.advance_goals(wait.is_none())); }
+            else if (a.inner.fence)().is_ok() { let _ = a.defer_background().and_then(|wait| a.advance_goals(wait.is_none() && !modules::off(&*a.inner.db()?, "roadmaps"))); }
         });
     }
     /// Starts due schedules. A schedule is advanced before its run starts, so a
@@ -384,11 +385,13 @@ impl Assistant {
         let _ = self.summary_if_due(now);
         if (self.inner.fence)().is_err() { return Ok(0) }
         let waiting = self.defer_background()?.is_some();
-        let mut started = self.advance_goals(!waiting)?;
+        let mut started = self.advance_goals(!waiting && !modules::off(&*self.inner.db()?, "roadmaps"))?;
         if waiting { return Ok(started) }
         let _ = self.check_if_due(now);
         let _ = self.tune_if_due(now);
         let _ = self.tidy(now);
+        // What falls due while this part is off is made up for once or skipped later.
+        if modules::off(&*self.inner.db()?, "schedules") { return Ok(started) }
         let due = store::rows(&*self.inner.db()?, "SELECT * FROM schedules WHERE enabled=1 AND next_ms<=?1 ORDER BY next_ms LIMIT 10", &[&now])?;
         for s in due {
             let id = s["id"].as_str().unwrap_or("").to_owned();
@@ -518,6 +521,7 @@ impl Assistant {
     fn serve(&self, request: Request) -> R<Value> {
         use Request as Q;
         let inner = &self.inner;
+        modules::gate(self, &request)?;
         match request {
             Q::Bootstrap {} => {
                 let db = inner.db()?;
@@ -787,6 +791,7 @@ impl Assistant {
             Q::SaveSetting { key, value } => {
                 let (_, max) = SETTINGS.iter().find(|(k, _)| *k == key).ok_or("SETTING_REJECTED")?;
                 if value.len() > *max { return Err("SETTING_REJECTED") }
+                modules::valid(&key, &value)?;
                 store::exec(&*inner.db()?, "INSERT INTO settings VALUES(?1,?2) ON CONFLICT(key) DO UPDATE SET value=?2", &[&key, &value])?;
                 if key == "meaning" { if value == "0" { self.clear_meaning()? } else { self.start_meaning(true, true) } }
                 Ok(Value::Null)
