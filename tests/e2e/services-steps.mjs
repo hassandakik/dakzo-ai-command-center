@@ -12,4 +12,10 @@ export async function serviceSteps({step,click,text,until,js,fill,shot,pause,pro
   await click('Approve','.dz-approval.is-pending');const sent=await until('records',`return document.querySelectorAll('.dz-records .dz-list-row').length`);
   await until('approval gone',`return !document.querySelector('.dz-approval.is-pending')`);await click('Compare now','.dz-tracker');await text('Both sides match','.dz-tracker');assert.equal(await count('.dz-records .dz-list-row'),sent);await shot('31-sync-done');
  });
+ await step('a hosting resource is connected and read, and limits are named',async()=>{
+  const connect=async(provider,name,resource,environment,branch='')=>{await click('Connect a hosting resource','.dz-hosting');await fill('.dz-dialog [name=provider]',provider);for(const [k,v] of Object.entries({name,resource,environment,branch}))await fill(`.dz-dialog [name=${k}]`,v);await click('Connect','.dz-dialog');await text(name,'.dz-target')};
+  await click('Connect a hosting resource','.dz-hosting');await fill('.dz-dialog [name=provider]','docker');await text('Not available there: release list, deploy','.dz-dialog');await shot('32-connect');await click('Cancel','.dz-dialog');
+  await connect('render','Shop staging','tea-a/srv-staging','staging','develop');await connect('render','Shop live','tea-a/srv-live','production','main');await connect('postgres','Shop data','db.example.com:5432/shop','staging');
+  await until('three running',`return [...document.querySelectorAll('.dz-target')].filter(e=>e.innerText.includes('Running')).length===3`);await shot('33-hosting');
+ });
 }

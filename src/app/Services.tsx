@@ -1,6 +1,7 @@
 import React,{useState} from 'react';
 import {call,type Json,type Project} from './api';
 import {date,explain,label,t,title} from './i18n';
+import {Hosting} from './Hosting';
 import {Tracker} from './Tracker';
 import './services.css';
 import {Button,Empty,Failed,Icon,Page,useAct,useApp,useLoad} from './ui';
@@ -29,7 +30,7 @@ export function Services(){
  const {projects,go}=useApp(),[id,setId]=useState(''),[turn,setTurn]=useState(0);
  const p=projects.find(x=>x.id===id)??projects[0],again=()=>setTurn(n=>n+1);
  return <Page title={t('Online services')} intro={t('These services are simulated inside DAKZO. Nothing is sent to the internet, deployed or paid for.')} actions={projects.length>1&&<select className="dz-input" aria-label={t('Project')} value={p.id} onChange={e=>setId(e.target.value)}>{projects.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select>}>
-  {p?<React.Fragment key={p.id}><Actions p={p} turn={turn} done={again}/><Tracker p={p} turn={turn} changed={again}/></React.Fragment>
+  {p?<React.Fragment key={p.id}><Actions p={p} turn={turn} done={again}/><Hosting p={p} turn={turn} changed={again}/><Tracker p={p} turn={turn} changed={again}/></React.Fragment>
    :<Empty icon="folder" title={t('Add a project first')}><Button kind="primary" onClick={()=>go({view:'projects',id:'new'})}>{t('Add a project')}</Button></Empty>}
  </Page>;
 }

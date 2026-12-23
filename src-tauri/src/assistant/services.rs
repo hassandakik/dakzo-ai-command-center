@@ -2,7 +2,7 @@
 //! before it happens, is allowed by the owner for that content only, and can be
 //! carried out once. The services behind it are simulated: DAKZO keeps their
 //! records itself, so nothing here reaches the internet.
-use super::{files, issues, store::{self, R}, Assistant};
+use super::{files, hosting, issues, store::{self, R}, Assistant};
 use rusqlite::Connection;
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -19,6 +19,10 @@ pub(crate) enum Request {
     Decide { id: String, approve: bool },
     Tracker { project_id: String },
     SyncPlan { project_id: String, roadmaps: bool, findings: bool, #[serde(default)] overwrite: Vec<String> },
+    Targets { project_id: String },
+    Connect { project_id: String, provider: String, resource: String, name: String, environment: String, branch: String },
+    Disconnect { id: String },
+    Inspect { id: String, what: String, release: String },
     PracticeIssue { project_id: String, id: String, state: String },
 }
 
@@ -58,6 +62,10 @@ impl Assistant {
             Q::Decide { id, approve } => self.decide_action(&id, approve),
             Q::Tracker { project_id } => issues::state(&*self.inner.db()?, &project_id),
             Q::SyncPlan { project_id, roadmaps, findings, overwrite } => issues::plan(&*self.inner.db()?, &project_id, roadmaps, findings, &overwrite),
+            Q::Targets { project_id } => hosting::list(&*self.inner.db()?, &project_id),
+            Q::Connect { project_id, provider, resource, name, environment, branch } => hosting::connect(&*self.inner.db()?, &project_id, &provider, &resource, &name, &environment, &branch),
+            Q::Disconnect { id } => self.disconnect(&id),
+            Q::Inspect { id, what, release } => self.inspect(&id, &what, &release),
             Q::PracticeIssue { project_id, id, state } => issues::practice(&*self.inner.db()?, &project_id, &id, &state),
         }
     }
