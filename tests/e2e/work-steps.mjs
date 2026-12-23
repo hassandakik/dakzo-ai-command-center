@@ -258,4 +258,7 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
   await click('Show and change the policy','.dz-policy');await press('Tasks may ask to upload commits');await fill('.dz-policy [name=policy-why]','Uploads again');await click('Save as a new version','.dz-policy');await text('Allow more than before?','dialog');await text('Tasks may ask to upload commits','dialog');await click('Allow these points','dialog');await text('Version 2','.dz-policy');
   await click('Show and change the policy','.dz-policy');await text('Looser: Tasks may ask to upload commits','.dz-policy');await shot('93-policy');
  });
+ await step('one owner uses DAKZO, and other roles are only prepared',async()=>{
+  await click('Security','.dz-side');await text('You are the owner.','.dz-roles');await click('Roles prepared for later, not in use','.dz-roles');await text('viewer: see · only in projects given to them','.dz-roles');await shot('94-roles');
+ });
 }

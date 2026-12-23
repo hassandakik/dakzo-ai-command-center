@@ -842,6 +842,10 @@ Save as a new version|حفظ كإصدار جديد|Enregistrer comme nouvelle ve
 Looser: {names}|أوسع: {names}|Plus large : {names}
 Stricter: {names}|أشد: {names}|Plus strict : {names}
 Use this version again|استخدام هذا الإصدار مجددًا|Reprendre cette version
+People|الأشخاص|Personnes
+You are the {role}. DAKZO has one user, and nobody else can be added.|أنت {role}. لدى DAKZO مستخدم واحد ولا يمكن إضافة غيره.|Vous êtes {role}. DAKZO a un seul utilisateur et personne d’autre ne peut être ajouté.
+Roles prepared for later, not in use|أدوار مُعدّة لوقت لاحق وغير مستخدمة|Rôles préparés pour plus tard, non utilisés
+only in projects given to them|فقط في المشاريع الممنوحة لهم|seulement dans les projets qui leur sont confiés
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -967,6 +971,7 @@ Change a database|تغيير قاعدة بيانات|Modifier une base de donné
 Take a database change back|التراجع عن تغيير في قاعدة بيانات|Annuler une modification de base de données
 Made the policy stricter|شدّد السياسة|Politique rendue plus stricte
 Loosened the policy|خفّف السياسة|Politique assouplie
+Refused a request of another person|رُفض طلب من شخص آخر|Demande d’une autre personne refusée
 `);
 export const WORK_LABELS:Record<string,[string,string,string]>={
  std_file_names:['File names','أسماء الملفات','Noms de fichiers'],std_function_names:['Function names','أسماء الدوال','Noms de fonctions'],std_forbidden:['Forbidden text','نص ممنوع','Texte interdit'],std_boundary:['Border between folders','حد بين المجلدات','Frontière entre dossiers'],std_max_lines:['Most lines per file','أقصى عدد أسطر للملف','Lignes maximum par fichier'],std_max_width:['Longest line','أطول سطر','Ligne la plus longue'],std_indent:['Indentation','المسافة البادئة','Indentation'],std_clean_ends:['No spaces at line ends, one final line break','لا مسافات في نهاية الأسطر مع سطر أخير واحد','Pas d’espace en fin de ligne, un saut de ligne final'],
@@ -1316,6 +1321,14 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  policy_releases:['Releases and changes to online systems','الإصدارات والتغييرات على الأنظمة','Publications et changements des systèmes en ligne'],
  policy_most_uses:['Most uses of one permission','أقصى عدد استخدامات لإذن واحد','Nombre maximal d’utilisations d’une autorisation'],
  policy_most_days:['Most days a permission lasts','أقصى مدة للإذن بالأيام','Durée maximale d’une autorisation en jours'],
+ role_owner:['owner','المالك','propriétaire'],
+ role_maintainer:['maintainer','المشرف','responsable'],
+ role_member:['member','عضو','membre'],
+ role_viewer:['viewer','مشاهد','lecteur'],
+ right_see:['see','الاطلاع','voir'],
+ right_work:['start and steer work','بدء العمل وتوجيهه','lancer et guider le travail'],
+ right_decide:['approve or reject','الموافقة أو الرفض','approuver ou refuser'],
+ right_manage:['settings, permissions and policy','الإعدادات والأذونات والسياسة','réglages, autorisations et politique'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],
@@ -1519,4 +1532,5 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  POLICY_FORBIDS:['Your policy does not allow this. You can change it under Security.','سياستك لا تسمح بهذا. يمكنك تغييرها ضمن الأمان.','Votre politique ne le permet pas. Vous pouvez la modifier dans Sécurité.'],
  POLICY_REJECTED:['Give a reason and only values the policy knows.','أدخل سببًا وقيمًا تعرفها السياسة فقط.','Indiquez une raison et seulement des valeurs connues de la politique.'],
  POLICY_MOVED_ON:['The policy has a newer version. Look at it first.','للسياسة إصدار أحدث. راجعه أولًا.','La politique a une version plus récente. Consultez-la d’abord.'],
+ ROLE_NOT_ALLOWED:['This role may not do that here.','لا يجوز لهذا الدور فعل ذلك هنا.','Ce rôle ne peut pas faire cela ici.'],
 };

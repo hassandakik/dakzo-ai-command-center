@@ -61,6 +61,7 @@ mod assume;
 mod scope;
 mod staging;
 mod policy;
+pub(crate) mod roles;
 mod standards;
 mod work;
 mod digest;

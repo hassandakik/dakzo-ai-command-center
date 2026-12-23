@@ -12,6 +12,7 @@ pub(crate) enum Request {
     Standards { project_id: String },
     SaveStandards { project_id: String, rules: Vec<standards::Rule> },
     SuggestStandards { project_id: String },
+    Roles {},
     Policy {},
     SavePolicy { version: i64, policy: Value, why: String, agreed: Vec<String> },
     Scope { conversation_id: String },
@@ -339,6 +340,7 @@ impl Assistant {
             Q::SaveScope { conversation_id, goal, paths, why, shared } => self.save_scope(&conversation_id, &goal, &paths, &why, shared),
             Q::Policy {} => self.policy(),
             Q::SavePolicy { version, policy, why, agreed } => self.save_policy(version, policy, &why, &agreed),
+            Q::Roles {} => Ok(self.roles()),
             Q::SuggestStandards { project_id } => standards::suggest(&self.project_root(&project_id)?),
         }
     }
