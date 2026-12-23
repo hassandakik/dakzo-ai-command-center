@@ -65,6 +65,7 @@ mod staging;
 mod policy;
 pub(crate) mod roles;
 mod improve;
+mod builder;
 mod standards;
 mod work;
 mod digest;

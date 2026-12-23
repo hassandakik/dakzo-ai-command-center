@@ -345,7 +345,7 @@ try{
  });
  await step('emergency stop ends running work, blocks new work and survives a restart',async()=>{
   await click('New chat','.dz-side');await ask('One more long text');await text('word3','.dz-md');
-  await click('Emergency stop','.dz-side');await text('Emergency stop is on','dialog');await text('The stop receipt reports saved storage','dialog');await shot('14-stop');await click('Close','dialog footer');
+  await click('Emergency stop','.dz-side');await text('Emergency stop is on','dialog');await text('The stop receipt reports saved storage.','dialog');await text('Development cancellation was acknowledged.','dialog');await shot('14-stop');await click('Close','dialog footer');
   await text('AI work is blocked','.dz-banner');await until('stream ended',`return !document.querySelector('[aria-busy=true]')`);
   const before=await js(`return document.querySelector('.dz-scroll').innerText`);await pause(700);assert.equal(await js(`return document.querySelector('.dz-scroll').innerText`),before);
   await close();await open();await text('AI work is blocked','.dz-banner');await fill('.dz-composer textarea','hello');

@@ -270,4 +270,17 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
   await click('Give up','.dz-improvement');await click('Give up','dialog');await text('Given up','.dz-improvement');
   await click('Remove project','.dz-page');await click('Remove project','dialog');await text('Connect a folder so DAKZO','.dz-page');
  });
+ await step('a small application is built by dialogue, from the first question to the tested result',async()=>{
+  const place=join(project,'../built');mkdirSync(place,{recursive:true});
+  await click('Projects','.dz-side');await click('Build by dialogue','.dz-page');await fill('dialog [name=build-idea]','A page where guests book seats for the show');await fill('dialog [name=build-table]','Guest;Seats\nAnna;2\nBen;4');await click('Begin the dialogue','dialog');
+  await text('How many seats may one guest book?','dialog');await text('Is there anything the application must never allow?','dialog');await click('4','dialog');await shot('96-build-questions');await click('Draft the design','dialog');
+  await text('Nobody said this, the model decided it:','dialog');await fill('dialog [name=design-into]',place);await shot('97-build-design');await click('Show the files','dialog');await text('test/requirements.test.js','dialog');await click('Approve and create','dialog');await text('There is no test report from after the start yet.','dialog');
+  // The test does the work of the roadmap here: real code, really tested by the application's own command.
+  const at=join(place,'seat-book'),put=(f,t)=>writeFileSync(join(at,f),t);
+  put('src/app.js',"export function answer(method, path) {\n  if (method === 'GET' && path === '/health') return {status: 200, body: {ok: true}};\n  const seats = method === 'POST' ? Number(/^\\/book\\/(\\d+)$/.exec(path)?.[1]) : NaN;\n  if (seats >= 1) return seats <= 4 ? {status: 201, body: {seats}} : {status: 409, body: {error: 'at most 4'}};\n  return {status: 404, body: {error: 'not found'}};\n}\n");
+  put('test/requirements.test.js',"import assert from 'node:assert/strict';\nimport {test} from 'node:test';\nimport {answer} from '../src/app.js';\ntest('REQ-001 books up to 4 seats', () => assert.equal(answer('POST', '/book/4').status, 201));\ntest('REQ-002 refuses a fifth seat', () => assert.equal(answer('POST', '/book/5').status, 409));\n");
+  const go=(c,...a)=>{const r=spawnSync(c,a,{cwd:at,encoding:'utf8',shell:process.platform==='win32'});assert.equal(r.status,0,r.stdout+r.stderr)};go('git','-c','user.name=T','-c','user.email=t@example.com','commit','-qam','Book seats');go('npm','test');
+  await click('Check the proof again','.dz-built');await text('REQ-002 More than 4 seats are refused · Test passed','.dz-built');await text('Not finished: something below has no proof yet.','.dz-built');await fill('.dz-built [name=walk-0]','Two seats are booked');await click('It works','.dz-built');await text('Built: every requirement has a passed test','.dz-built');await shot('98-built');await click('Close','dialog');
+  await js(`window.away=0;const call=r=>window.__TAURI_INTERNALS__.invoke('assistant',{request:r});call({op:'projects'}).then(async l=>{for(const p of l.filter(p=>p.name==='Seat book'))await call({op:'update_project',id:p.id,name:null,instructions:null,archived:true});for(const g of (await call({op:'goals'})).filter(g=>g.title==='Build Seat book'))await call({op:'delete_goal',id:g.id});window.away=1},e=>window.away=String(e.code))`);assert.equal(await until('put away','return window.away'),1);
+ });
 }

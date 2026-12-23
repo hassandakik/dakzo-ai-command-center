@@ -864,6 +864,51 @@ Your own idea|فكرتك أنت|Votre propre idée
 What should be better?|ما الذي ينبغي أن يكون أفضل؟|Qu’est-ce qui doit être mieux ?
 Add this idea|إضافة هذه الفكرة|Ajouter cette idée
 Improve DAKZO|تحسين DAKZO|Améliorer DAKZO
+Build an application by dialogue|بناء تطبيق بالحوار|Construire une application par dialogue
+Build by dialogue|البناء بالحوار|Construire par dialogue
+Open dialogues|الحوارات المفتوحة|Dialogues ouverts
+Built and tested|بُني واختُبر|Construite et testée
+Being built|قيد البناء|En construction
+In dialogue|في الحوار|En dialogue
+Forget this dialogue|نسيان هذا الحوار|Oublier ce dialogue
+Forget this dialogue?|نسيان هذا الحوار؟|Oublier ce dialogue ?
+An application that was made stays with its files.|يبقى التطبيق المُنشأ مع ملفاته.|Une application déjà créée reste avec ses fichiers.
+All dialogues|كل الحوارات|Tous les dialogues
+Say what you need. A model on this computer asks what is unclear, then you correct its design, see every file before it is created, and follow the building step by step.|قل ما تحتاجه. يسأل نموذج على هذا الحاسوب عما هو غير واضح، ثم تصحح تصميمه وترى كل ملف قبل إنشائه وتتابع البناء خطوة بخطوة.|Dites ce qu’il vous faut. Un modèle sur cet ordinateur demande ce qui n’est pas clair, puis vous corrigez son projet, voyez chaque fichier avant sa création et suivez la construction pas à pas.
+What should the application do, and for whom?|ماذا يجب أن يفعل التطبيق ولمن؟|Que doit faire l’application, et pour qui ?
+A table from your work (optional)|جدول من عملك (اختياري)|Un tableau de votre travail (facultatif)
+Paste it, or choose an .xlsx or .csv file. Only the column names and three rows are used.|الصقه أو اختر ملف ‎.xlsx أو ‎.csv. تُستخدم أسماء الأعمدة وثلاثة صفوف فقط.|Collez-le ou choisissez un fichier .xlsx ou .csv. Seuls les noms de colonnes et trois lignes sont utilisés.
+Or a file|أو ملف|Ou un fichier
+Begin the dialogue|بدء الحوار|Commencer le dialogue
+Your wish|طلبك|Votre souhait
+Table with {n} rows: {names}|جدول فيه {n} صفوف: {names}|Tableau de {n} lignes : {names}
+The model is thinking about what to ask. This can take minutes on a slow computer.|يفكر النموذج فيما سيسأل. قد يستغرق ذلك دقائق على حاسوب بطيء.|Le modèle réfléchit à ses questions. Cela peut prendre des minutes sur un ordinateur lent.
+The model is drafting the design. This can take minutes on a slow computer.|يضع النموذج مسودة التصميم. قد يستغرق ذلك دقائق على حاسوب بطيء.|Le modèle prépare le projet. Cela peut prendre des minutes sur un ordinateur lent.
+Is there anything the application must never allow?|هل يوجد ما يجب ألا يسمح به التطبيق أبدًا؟|Y a-t-il quelque chose que l’application ne doit jamais permettre ?
+Your answer|إجابتك|Votre réponse
+Your answer, or leave it to the model|إجابتك، أو اترك القرار للنموذج|Votre réponse, ou laissez le modèle décider
+Draft the design|وضع مسودة التصميم|Préparer le projet
+Then a roadmap with one step per requirement is prepared. It starts only when you start it, and every change still asks you.|ثم تُحضّر خارطة طريق بخطوة لكل متطلب. لا تبدأ إلا عندما تبدؤها، ويظل كل تغيير يسألك.|Ensuite, une feuille de route avec une étape par exigence est préparée. Elle ne démarre que si vous la lancez, et chaque changement vous est toujours demandé.
+The design|التصميم|Le projet
+Nobody said this, the model decided it:|لم يقل أحد هذا، بل قرره النموذج:|Personne ne l’a dit, le modèle l’a décidé :
+Rules that always hold, one per line|قواعد سارية دائمًا، واحدة في كل سطر|Règles toujours valables, une par ligne
+What a user does, one step per line|ما يفعله المستخدم، خطوة في كل سطر|Ce que fait un utilisateur, une étape par ligne
+Architecture|البنية|Architecture
+Draft it again|إعادة المسودة|Refaire le projet
+Built: every requirement has a passed test, and you walked the whole path on this commit.|مبني: لكل متطلب اختبار ناجح، وقد جربت المسار كله على هذا الإيداع.|Construite : chaque exigence a un test réussi et vous avez suivi tout le parcours sur ce commit.
+There are changes that are not committed yet.|توجد تغييرات لم تودع بعد.|Des changements ne sont pas encore dans un commit.
+Not finished: something below has no proof yet.|غير مكتمل: شيء أدناه لا دليل له بعد.|Pas terminé : un point ci-dessous n’a pas encore de preuve.
+Open the roadmap|فتح خارطة الطريق|Ouvrir la feuille de route
+Open the project|فتح المشروع|Ouvrir le projet
+Run the tests yourself in the project folder:|شغّل الاختبارات بنفسك في مجلد المشروع:|Lancez vous-même les tests dans le dossier du projet :
+No test result yet|لا نتيجة اختبار بعد|Pas encore de résultat
+Path of a user|مسار المستخدم|Parcours d’un utilisateur
+Start the application yourself and do each step. After a change of the code it has to be walked again.|شغّل التطبيق بنفسك ونفذ كل خطوة. بعد تغيير الكود يجب إعادة ذلك.|Démarrez vous-même l’application et faites chaque étape. Après un changement du code, il faut recommencer.
+before the last change|قبل آخر تغيير|avant le dernier changement
+What happened?|ماذا حدث؟|Que s’est-il passé ?
+It works|يعمل|Cela fonctionne
+Requirements|المتطلبات|Exigences
+Check the proof again|تحقق من الدليل مجددًا|Vérifier à nouveau la preuve
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -1562,4 +1607,10 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  IMPROVE_NOTHING_RECORDED:['Nothing failed more than once in the last month, so there is nothing to learn from.','لم يفشل شيء أكثر من مرة خلال الشهر الماضي، فلا يوجد ما يُتعلم منه.','Rien n’a échoué plusieurs fois le mois dernier ; il n’y a rien à en tirer.'],
  IMPROVE_NOT_OPEN:['This is not possible in the present state of the improvement.','هذا غير ممكن في حالة التحسين الحالية.','Ce n’est pas possible dans l’état actuel de l’amélioration.'],
  IMPROVE_UNDO_FAILED:['The opposite commits do not fit any more, so nothing was changed. Ask for the undoing in a chat.','لم تعد الإيداعات المعاكسة ملائمة، فلم يتغير شيء. اطلب الإلغاء في محادثة.','Les commits inverses ne s’appliquent plus ; rien n’a été changé. Demandez l’annulation dans une conversation.'],
+ BUILD_IDEA_REJECTED:['Say in at least ten characters what the application is for.','اذكر في عشرة أحرف على الأقل الغرض من التطبيق.','Dites en au moins dix caractères à quoi sert l’application.'],
+ BUILD_TABLE_UNREADABLE:['This is not a table with column names in its first row.','هذا ليس جدولًا بأسماء أعمدة في صفه الأول.','Ce n’est pas un tableau avec des noms de colonnes en première ligne.'],
+ BUILD_NOT_NOW:['The dialogue is at another stage. Look at it again.','الحوار في مرحلة أخرى. انظر إليه مجددًا.','Le dialogue est à une autre étape. Regardez-le à nouveau.'],
+ BUILD_DESIGN_INCOMPLETE:['The design needs at least one requirement and one step of a user.','يحتاج التصميم إلى متطلب واحد وخطوة مستخدم واحدة على الأقل.','Le projet a besoin d’au moins une exigence et une étape d’utilisateur.'],
+ BUILD_NO_REPORT:['There is no test report from after the start yet.','لا يوجد تقرير اختبار بعد البدء حتى الآن.','Il n’y a pas encore de rapport de tests postérieur au début.'],
+ BUILD_NOTE_MISSING:['Say in a few words what happened.','اذكر في كلمات قليلة ما حدث.','Dites en quelques mots ce qui s’est passé.'],
 };

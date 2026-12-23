@@ -2900,6 +2900,65 @@ fn dakzo_improves_itself_only_in_a_branch_and_never_installs_anything() {
     assert_eq!((root.join("better.txt").exists(), look()["list"][0]["state"].clone()), (false, json!("undone")));
 }
 #[test]
+fn an_application_grows_from_a_dialogue_and_counts_only_when_tested_and_walked() {
+    let lab = Lab::new(true, 0, |_, q| vec![say(&if q["format"]["properties"]["questions"].is_object() {
+        json!({"questions":[{"question":"How many seats may one guest book?","options":["4","8"]},{"question":"Until when can a booking be changed?","options":[]}]})
+    } else if q["format"]["properties"]["requirements"].is_object() {
+        json!({"name":"Seat book","rules":["A guest books at most 4 seats"],"requirements":["A guest books seats","A fifth seat is refused"],"architecture":"Rules apart from HTTP.","path":["Open the page","Book two seats"],"assumed":["Changes are possible until noon"]})
+    } else { json!({}) }.to_string())]);
+    let ask = |v: Value| lab.call(json!({"op":"work","request":v}));
+    let look = || ask(json!({"do":"builds"})).unwrap()[0].clone();
+    let wait = |state: &str| { for _ in 0..400 { let b = look(); if b["state"] == state && b["working"] == false { return b } std::thread::sleep(std::time::Duration::from_millis(25)) } panic!("{:#}", look()) };
+    assert_eq!(ask(json!({"do":"start_build","idea":"An app","table":"","attachment":null})), Err("BUILD_IDEA_REJECTED"));
+    // The table comes as a real spreadsheet; only its shape and three rows are read.
+    let sheet = office::make("guests.xlsx", "Guest,Seats\nAnna,2\nBen,4\nCem,1\nPrivatename,3").unwrap();
+    let file = lab.call(json!({"op":"upload","name":"guests.xlsx","data":base64::engine::general_purpose::STANDARD.encode(sheet)})).unwrap();
+    let id = ask(json!({"do":"start_build","idea":"A page where guests book seats","table":"","attachment":file["id"]})).unwrap()["id"].clone();
+    let b = wait("questions");
+    assert_eq!((b["data"]["table"]["rows"].clone(), b["data"]["questions"].as_array().unwrap().len(), b["data"]["questions"][2]["question"].clone()), (json!(4), 3, Value::Null), "the forbidden case is always asked");
+    let asked = lab.server.seen.lock().unwrap().last().unwrap().to_string();
+    assert!(asked.contains("Guest, Seats") && !asked.contains("Privatename"));
+    assert_eq!(ask(json!({"do":"answer_build","id":id,"answers":["4"]})), Err("BUILD_IDEA_REJECTED"));
+    ask(json!({"do":"answer_build","id":id,"answers":["4","","More than four seats"]})).unwrap();
+    let b = wait("design");
+    assert!(lab.server.seen.lock().unwrap().last().unwrap().to_string().contains("(decide yourself and say so)"));
+    assert_eq!(b["data"]["design"]["assumed"], json!(["Changes are possible until noon"]));
+    // The owner corrects the draft and sees the files before anything exists.
+    let mut design = b["data"]["design"].clone();
+    design["requirements"] = json!(["A guest books up to four seats", "A fifth seat is refused"]);
+    let plan = |d: &Value| ask(json!({"do":"plan_build","id":id,"design":d,"kind":"node","into":lab.dir}));
+    let mut empty = design.clone();
+    empty["path"] = json!([]);
+    assert_eq!(plan(&empty), Err("BUILD_DESIGN_INCOMPLETE"));
+    let p = plan(&design).unwrap();
+    assert!(!lab.dir.join("seat-book").exists());
+    assert_eq!(ask(json!({"do":"make_build","id":id,"approved":"another"})), Err("APP_CHANGED"));
+    let project = ask(json!({"do":"make_build","id":id,"approved":p["seal"]})).unwrap()["project_id"].clone();
+    let root = lab.dir.join("seat-book");
+    assert!(std::fs::read_to_string(root.join("test/requirements.test.js")).unwrap().contains("REQ-002"));
+    let goals = lab.call(json!({"op":"goals"})).unwrap();
+    assert_eq!((goals[0]["project_id"].clone(), goals[0]["steps"].as_array().unwrap().len(), goals[0]["status"] == "running"), (project.clone(), 3, false), "it waits for the owner");
+    let info = lab.call(json!({"op":"projects"})).unwrap().to_string();
+    assert!(info.contains("A guest books at most 4 seats"));
+    // Nothing is proven by the start alone, by an old commit or by half a report.
+    assert_eq!((look()["result"]["done"].clone(), look()["result"]["why"].clone()), (json!(false), json!("BUILD_NO_REPORT")));
+    let report = |two: &str| { std::thread::sleep(std::time::Duration::from_millis(20)); std::fs::write(root.join("report.xml"), format!("<testsuites><testsuite><testcase name=\"REQ-001 books\"/><testcase name=\"REQ-002 refuses\">{two}</testcase></testsuite></testsuites>")).unwrap() };
+    report("<failure/>");
+    let walk = |n: i64, note: &str| ask(json!({"do":"walk_build","id":id,"step":n,"note":note}));
+    assert_eq!((walk(0, ""), walk(2, "fine")), (Err("BUILD_NOTE_MISSING"), Err("BUILD_NOT_NOW")));
+    walk(0, "It opened").unwrap();
+    walk(1, "Two seats are mine").unwrap();
+    assert_eq!((look()["result"]["done"].clone(), look()["result"]["requirements"][1]["passed"].clone()), (json!(false), json!(false)));
+    report("");
+    assert_eq!(look()["result"]["done"], true, "{:#}", look());
+    std::fs::write(root.join("src/app.js"), "export const answer = () => ({status: 200, body: {}});\n").unwrap();
+    assert_eq!((look()["result"]["done"].clone(), look()["result"]["why"].clone()), (json!(false), json!("DELIVERY_REPORT_OLD")));
+    git(&root, &["commit", "-qam", "change"]);
+    report("");
+    let r = look()["result"].clone();
+    assert_eq!((r["done"].clone(), r["path"][0]["old"].clone(), r["requirements"][1]["passed"].clone()), (json!(false), json!(true), json!(true)), "another commit has to be walked again");
+}
+#[test]
 fn a_change_that_breaks_a_standard_is_refused_until_it_is_corrected() {
     let lab = Lab::new(true, 0, |turn, _| match turn {
         0 => vec![call("create_file", json!({"path":"src/ui/list.js","content":"import db from '../data/db.js';\n"}))],
