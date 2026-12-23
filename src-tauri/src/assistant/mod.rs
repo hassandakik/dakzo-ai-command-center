@@ -17,6 +17,7 @@ mod conflicts;
 mod migrate;
 mod review;
 mod routing;
+mod rules;
 mod unused;
 mod redact;
 mod store;
@@ -42,6 +43,8 @@ pub(crate) trait Coder: Send + Sync {
     fn cancel(&self);
     fn pause(&self);
     fn resume(&self);
+    /// Takes back a finished result so that it can no longer be exported.
+    fn withdraw(&self, run_id: &str) -> Result<(), String>;
 }
 
 #[derive(Default)]
@@ -243,6 +246,8 @@ pub(crate) enum Request {
     RunCheck { id: String },
     SaveCheck { id: String, every: i64, online: bool, max_lines: i64 },
     IgnoreFinding { id: String, key: String, on: bool },
+    ProjectRules { id: String },
+    SaveRules { id: String, rules: Vec<rules::Rule> },
 }
 #[derive(Deserialize, Clone, Copy)]
 #[serde(rename_all = "snake_case")]
@@ -404,7 +409,7 @@ impl Assistant {
         match request {
             Q::Bootstrap {} => {
                 let db = inner.db()?;
-                let settings: serde_json::Map<_, _> = store::rows(&db, "SELECT key,value FROM settings", &[])?.into_iter().filter_map(|r| Some((r["key"].as_str()?.to_owned(), r["value"].clone()))).collect();
+                let settings: serde_json::Map<_, _> = store::rows(&db, "SELECT key,value FROM settings WHERE key NOT LIKE 'rules:%'", &[])?.into_iter().filter_map(|r| Some((r["key"].as_str()?.to_owned(), r["value"].clone()))).collect();
                 Ok(json!({"settings":settings,"conversations":store::conversations(&db, "")?,"projects":projects(&db)?,"unread":unread(&db)?,"blocked":(inner.fence)().err()}))
             }
             Q::Status {} => {
@@ -695,6 +700,8 @@ impl Assistant {
             Q::RunCheck { id } => self.check(&id, false, &web::service),
             Q::SaveCheck { id, every, online, max_lines } => self.save_check(&id, every, online, max_lines),
             Q::IgnoreFinding { id, key, on } => self.ignore_finding(&id, &key, on),
+            Q::ProjectRules { id } => Ok(json!(rules::of(&*inner.db()?, &id)?)),
+            Q::SaveRules { id, rules } => self.save_rules(&id, rules),
             Q::Autostart { on } => upkeep::set_autostart(on),
             Q::Health {} => {
                 let models = inner.models();

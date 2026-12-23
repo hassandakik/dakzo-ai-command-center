@@ -23,6 +23,15 @@ No Windows power setting is changed.|لا يُغيَّر أي إعداد طاق�
 Step aside while you use the computer heavily|إفساح المجال عند استخدامك المكثف للحاسوب|S’effacer quand vous utilisez l’ordinateur intensivement
 New background work waits while a full-screen app is open or other programs keep the processor busy.|ينتظر عمل الخلفية الجديد أثناء فتح تطبيق بملء الشاشة أو انشغال المعالج ببرامج أخرى.|Le nouveau travail en arrière-plan attend tant qu’une application est en plein écran ou que d’autres programmes occupent le processeur.
 Another installed model looks at significant changes, two reviews at critical ones such as sign-in or payments. This takes extra time.|يفحص نموذج مثبت آخر التغييرات المهمة، ومراجعتان للتغييرات الحرجة مثل تسجيل الدخول أو المدفوعات. يستغرق ذلك وقتًا إضافيًا.|Un autre modèle installé examine les changements importants, avec deux relectures pour les changements critiques comme la connexion ou les paiements. Cela prend plus de temps.
+Protected rules|القواعد المحمية|Règles protégées
+For files where a mistake is costly, such as prices or taxes. DAKZO can then change them only on an isolated copy, with passing tests and a check by another local model.|للملفات التي يكلّف الخطأ فيها كثيرًا، مثل الأسعار أو الضرائب. لا يستطيع DAKZO عندئذ تغييرها إلا على نسخة معزولة، مع نجاح الاختبارات وفحص من نموذج محلي آخر.|Pour les fichiers où une erreur coûte cher, comme les prix ou les taxes. DAKZO ne peut alors les modifier que sur une copie isolée, avec des tests réussis et un contrôle par un autre modèle local.
+Remove rule|إزالة القاعدة|Retirer la règle
+Remove this rule?|إزالة هذه القاعدة؟|Retirer cette règle ?
+DAKZO can then change these files after your normal approval.|يستطيع DAKZO عندئذ تغيير هذه الملفات بعد موافقتك المعتادة.|DAKZO pourra alors modifier ces fichiers après votre approbation habituelle.
+File or folder|ملف أو مجلد|Fichier ou dossier
+What must stay true|ما يجب أن يبقى صحيحًا|Ce qui doit rester vrai
+A discount never makes the total negative|لا يجعل الخصم المجموع سالبًا أبدًا|Une remise ne rend jamais le total négatif
+Add rule|إضافة قاعدة|Ajouter la règle
 No result.|لا نتيجة.|Aucun résultat.
 Independent reviews still missing: {n}. Install another model for that.|مراجعات مستقلة ناقصة: {n}. ثبّت نموذجًا آخر لذلك.|Relectures indépendantes manquantes : {n}. Installez un autre modèle pour cela.
 No problems found|لم يُعثر على مشكلات|Aucun problème trouvé
@@ -605,6 +614,11 @@ export const ERRORS:Record<string,[string,string,string]>={
  DEVELOPMENT_STATE_UNAVAILABLE:['The safety state could not be read, so AI work is blocked. Close DAKZO and open it again.','تعذرت قراءة حالة الأمان، لذلك عمل الذكاء الاصطناعي محظور. أغلق DAKZO وافتحه مرة أخرى.','L’état de sécurité n’a pas pu être lu, le travail de l’IA est donc bloqué. Fermez puis rouvrez DAKZO.'],
  CONTAINER_RECOVERY_PENDING:['DAKZO is checking for test containers left by an earlier run.','يتحقق DAKZO من حاويات اختبار متبقية من تشغيل سابق.','DAKZO vérifie s’il reste des conteneurs de test d’une exécution précédente.'],
  CONTAINER_RECOVERY_FAILED:['The test sandbox could not be checked. Install or start WSL 2 with Podman, then open DAKZO again. Chat and file edits still work.','تعذر التحقق من بيئة الاختبار. ثبّت أو شغّل WSL 2 مع Podman ثم افتح DAKZO مرة أخرى. ما زالت المحادثة وتعديلات الملفات تعمل.','Le bac à sable de test n’a pas pu être vérifié. Installez ou démarrez WSL 2 avec Podman, puis rouvrez DAKZO. Les discussions et modifications de fichiers fonctionnent toujours.'],
+ RULE_PROTECTED:['Your rules protect this file. It can only be changed on an isolated copy.','قواعدك تحمي هذا الملف. لا يمكن تغييره إلا على نسخة معزولة.','Vos règles protègent ce fichier. Il ne peut être modifié que sur une copie isolée.'],
+ RULE_REVIEW_FAILED:['The change did not pass the check of your rules. Open the details.','لم يجتز التغيير فحص قواعدك. افتح التفاصيل.','La modification n’a pas passé le contrôle de vos règles. Ouvrez les détails.'],
+ RULES_UNREADABLE:['The protected rules of this project cannot be read, so work on it stops.','تعذرت قراءة القواعد المحمية لهذا المشروع، لذا توقف العمل عليه.','Les règles protégées de ce projet sont illisibles, le travail s’arrête donc.'],
+ RULE_INCOMPLETE:['Enter a file and a rule of up to 500 characters.','أدخل ملفًا وقاعدة لا تتجاوز 500 حرف.','Indiquez un fichier et une règle de 500 caractères au plus.'],
+ TOO_MANY_RULES:['A project can have up to 30 protected rules.','يمكن أن يحتوي المشروع على 30 قاعدة محمية كحد أقصى.','Un projet peut avoir jusqu’à 30 règles protégées.'],
  MIGRATION_HAS_PROBLEMS:['The test found problems. Open the details.','وجد الاختبار مشكلات. افتح التفاصيل.','Le test a trouvé des problèmes. Ouvrez les détails.'],
  MIGRATION_TEST_FAILED:['The migration could not be tested.','تعذر اختبار الترحيل.','La migration n’a pas pu être testée.'],
  CONFLICT_NEEDS_OWNER:['The two changes contradict each other. You need to choose.','التغييران متعارضان. عليك أن تختار.','Les deux changements se contredisent. À vous de choisir.'],
@@ -784,6 +798,7 @@ Scheduled task did not start|لم تبدأ المهمة المجدولة|La tâc
 * was due while DAKZO was closed.|حان موعد * أثناء إغلاق DAKZO.|* devait s’exécuter pendant que DAKZO était fermé.
 * task(s) were still running when DAKZO closed. Their recorded activity is kept; use Regenerate to run them again.|كانت * من المهام قيد التشغيل عند إغلاق DAKZO. احتُفظ بنشاطها المسجل؛ استخدم إعادة الإنشاء لتشغيلها مرة أخرى.|* tâche(s) étaient en cours à la fermeture de DAKZO. Leur activité est conservée ; utilisez Régénérer pour les relancer.
 Suggested by the assistant|اقترحها المساعد|Suggéré par l’assistant
+Checking the protected rules with *|فحص القواعد المحمية بواسطة *|Contrôle des règles protégées avec *
 Testing the migration *|اختبار الترحيل *|Test de la migration *
 Solving conflicts in *|حل التعارضات في *|Résolution des conflits dans *
 Waiting for the computer to cool down|انتظار أن يبرد الحاسوب|En attente du refroidissement de l’ordinateur

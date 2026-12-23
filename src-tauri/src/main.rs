@@ -775,6 +775,10 @@ impl assistant::Coder for EngineBridge {
     fn cancel(&self){self.dev().cancel();}
     fn pause(&self){let _=self.dev().pause();}
     fn resume(&self){let _=self.dev().resume();}
+    fn withdraw(&self,run_id:&str)->Result<(),String>{
+        let _permit=CommandSlot::take(&DEV_MUTATION).ok_or("DEVELOPMENT_BUSY")?;
+        self.dev().rollback(run_id.into()).map(|_|()).map_err(Self::text)
+    }
 }
 struct TrayReady;
 /// Taskbar and tray signals for work the owner is not currently looking at.

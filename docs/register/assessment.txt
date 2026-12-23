@@ -104,7 +104,7 @@ R06-11|P|CHECK|Finds known vulnerabilities, missing lock files and install scrip
 R06-12|P|MAP EDIT|Independent review is missing.
 R06-13|P|PROJ|Project instructions are used; rules are not enforced.
 R06-14|P|MIGRATE|Tested on SQLite only; there is no connection to a real or staging database, so nothing can be executed there.
-R06-15|O|-|
+R06-15|P|RULES DEV|Tested with a stand-in for the sandbox. The reviewer is another local model, not a person. Rules are text; whether a test covers them is not checked.
 R06-16|P|DEV|Runs existing tests of supported projects in a sandbox.
 R06-17|P|BROWSER|Tests apps on this computer with steps, screenshot, console and network results. Saved test suites and named roles are missing. Not tried with Edge on Windows.
 R06-18|P|CHECK|Reports failed checks of public GitHub projects; it cannot read build logs or rerun them.
