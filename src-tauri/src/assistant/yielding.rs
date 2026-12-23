@@ -66,14 +66,16 @@ mod system {
     extern "system" {
         pub fn OpenProcess(access: u32, inherit: i32, id: u32) -> *mut c_void;
         pub fn GetPriorityClass(h: *mut c_void) -> u32;
+        pub fn GetExitCodeProcess(h: *mut c_void, code: *mut u32) -> i32;
         pub fn SetPriorityClass(h: *mut c_void, class: u32) -> i32;
         pub fn CloseHandle(h: *mut c_void) -> i32;
     }
 }
 #[cfg(windows)]
 fn lowered(id: u32) -> Option<bool> {
+    // Windows answers for a program that has ended as long as anything still holds it.
     // SAFETY: the handle may only be asked, is checked and closed once.
-    let class = unsafe { let h = system::OpenProcess(0x1000, 0, id); if h.is_null() { return None } let c = system::GetPriorityClass(h); system::CloseHandle(h); c };
+    let class = unsafe { let h = system::OpenProcess(0x1000, 0, id); if h.is_null() { return None } let mut code = 0; let runs = system::GetExitCodeProcess(h, &mut code) != 0 && code == 259; let c = if runs { system::GetPriorityClass(h) } else { 0 }; system::CloseHandle(h); c };
     match class { 0 => None, 0x40 | 0x4000 => Some(true), _ => Some(false) }
 }
 #[cfg(windows)]
@@ -109,9 +111,6 @@ mod tests {
         store::exec(&db, "INSERT OR REPLACE INTO settings VALUES('behind','0')", &[]).unwrap();
         assert!(!wanted(&db, false));
         for c in [&mut one, &mut other] { c.kill().unwrap(); c.wait().unwrap(); }
-        // Windows keeps a process that ended as long as someone holds it.
-        let id = one.id();
-        drop(one);
-        assert_eq!(lowered(id), None);
+        assert_eq!(lowered(one.id()), None);
     }
 }
