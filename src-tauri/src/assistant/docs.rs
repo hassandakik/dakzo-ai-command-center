@@ -84,7 +84,7 @@ fn contract(root: &Path, adapters: &[stacks::Stack], stop: &dyn Fn() -> bool) ->
 
 fn marks(name: &str) -> (String, String) { (format!("<!-- dakzo:{name} -->"), format!("<!-- /dakzo:{name} -->")) }
 /// Replaces the marked part, or adds it at the end; everything else stays.
-fn place(old: Option<&str>, title: &str, name: &str, part: &str) -> R<String> {
+pub(super) fn place(old: Option<&str>, title: &str, name: &str, part: &str) -> R<String> {
     let (from, to) = marks(name);
     let part = format!("{from}\n{part}{to}");
     let Some(old) = old else { return Ok(format!("# {title}\n\n{part}\n")) };
@@ -94,9 +94,9 @@ fn place(old: Option<&str>, title: &str, name: &str, part: &str) -> R<String> {
         _ => Err("DOCS_MARKS_DAMAGED"),
     }
 }
-fn marked<'a>(text: &'a str, name: &str) -> Option<&'a str> { let (a, b) = marks(name); let i = text.find(&a)? + a.len(); text[i..].find(&b).map(|e| &text[i..i + e]) }
+pub(super) fn marked<'a>(text: &'a str, name: &str) -> Option<&'a str> { let (a, b) = marks(name); let i = text.find(&a)? + a.len(); text[i..].find(&b).map(|e| &text[i..i + e]) }
 /// A link from a document in `docs/`, or deeper, to a line of code.
-fn link(from: &str, path: &str, line: usize) -> String { format!("[{path}:{line}]({}{}#L{line})", "../".repeat(from.matches('/').count()), path.replace(' ', "%20")) }
+pub(super) fn link(from: &str, path: &str, line: usize) -> String { format!("[{path}:{line}]({}{}#L{line})", "../".repeat(from.matches('/').count()), path.replace('%', "%25").replace(' ', "%20").replace('(', "%28").replace(')', "%29")) }
 
 fn reference(c: &Contract) -> String {
     let mut out = String::from("Read from the code by DAKZO. Changes here are replaced.\n");
@@ -153,7 +153,7 @@ fn commits(root: &Path) -> Vec<String> {
     let range = if last.is_empty() { "HEAD".to_owned() } else { format!("{last}..HEAD") };
     run(&["log", "--no-merges", "--max-count=100", "--format=%s", &range]).unwrap_or_default().lines().map(|l| redact::redact(l)).filter(|l| !l.is_empty()).collect()
 }
-fn old(root: &Path, path: &str) -> R<Option<String>> { if files::resolve(root, path)?.exists() { files::read_text(root, path).map(Some) } else { Ok(None) } }
+pub(super) fn old(root: &Path, path: &str) -> R<Option<String>> { if files::resolve(root, path)?.exists() { files::read_text(root, path).map(Some) } else { Ok(None) } }
 fn good_version(v: &str) -> bool { !v.is_empty() && v.len() <= 40 && v.starts_with(|c: char| c.is_ascii_alphanumeric()) && v.chars().all(|c| c.is_ascii_alphanumeric() || ".-+".contains(c)) && !v.contains("..") }
 
 /// The finding of the project check: the reference no longer fits the code.
@@ -213,6 +213,7 @@ impl Assistant {
         guide.push_str("\nThese are the usual commands of each technology; DAKZO did not run them.\n");
         let mut changes = vec![(API.into(), Some(place(api.as_deref(), "Interface", "api", &reference(&now))?)), ("CHANGELOG.md".into(), Some(log)), (format!("docs/releases/{version}.md"), Some(notes))];
         if !found.is_empty() { changes.push(("docs/DEVELOPMENT.md".into(), Some(place(old(&root, "docs/DEVELOPMENT.md")?.as_deref(), "Development", "commands", &guide)?))) }
+        for (path, text) in self.maps(project, &root, &adapters, version, &day)? { changes.push((path, Some(text))) }
         let id = proposals::propose(&self.inner, project, "docs", &format!("Documents for version {version}"), &json!([{"fact":"docs_items","value":now.len().to_string()},{"fact":"docs_breaking","value":(change.removed.len() + change.changed.len()).to_string(),"warn":!first && change.removed.len() + change.changed.len() > 0}]), changes)?;
         Ok(json!({"id":id}))
     }

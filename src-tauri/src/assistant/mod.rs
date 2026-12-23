@@ -27,6 +27,8 @@ mod watchdog;
 mod standing;
 mod packages;
 mod fixer;
+mod report;
+mod maps;
 mod standards;
 mod work;
 mod digest;

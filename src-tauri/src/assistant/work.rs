@@ -12,6 +12,9 @@ pub(crate) enum Request {
     Standards { project_id: String },
     SaveStandards { project_id: String, rules: Vec<standards::Rule> },
     SuggestStandards { project_id: String },
+    TaskReport { id: String, online: bool },
+    TaskTests { id: String, path: String },
+    SaveReport { id: String, name: String, text: String },
     Mending { project_id: String },
     SaveMending { project_id: String, on: bool },
     Mend { project_id: String },
@@ -161,6 +164,9 @@ impl Assistant {
             Q::Mending { project_id } => self.mending(&project_id),
             Q::SaveMending { project_id, on } => self.save_mending(&project_id, on),
             Q::Mend { project_id } => self.mend(&project_id, &super::web::service),
+            Q::TaskReport { id, online } => self.task_report(&id, if online { Some(&super::web::service) } else { None }),
+            Q::TaskTests { id, path } => self.task_tests(&id, &path),
+            Q::SaveReport { id, name, text } => self.save_report(&id, &name, &text),
             Q::SuggestStandards { project_id } => standards::suggest(&self.project_root(&project_id)?),
         }
     }
