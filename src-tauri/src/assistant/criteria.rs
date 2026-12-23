@@ -64,6 +64,19 @@ pub(super) fn prompt(db: &Connection, conversation: &str) -> R<String> {
     let all: Vec<&str> = data["criteria"].as_array().into_iter().flatten().filter_map(|c| c["text"].as_str()).collect();
     Ok(if all.is_empty() { String::new() } else { format!("The owner calls this task done only when:\n- {}\n", all.join("\n- ")) })
 }
+/// Whether this chat must name its points before it may change files.
+pub(super) fn first(db: &Connection, conversation: &str) -> bool {
+    let Ok(row) = store::row(db, "SELECT project_id FROM conversations WHERE id=?1", &[&conversation]) else { return false };
+    row["project_id"].as_str().is_some_and(|p| work::data(db, p, "points").is_ok_and(|d| d["first"] == true)) && load(db, conversation).is_ok_and(|d| d["criteria"] == json!([]))
+}
+/// Points a model suggests; the owner reads them before anything is changed.
+pub(super) fn suggested(args: &Value) -> R<Vec<Criterion>> {
+    let mut all: Vec<Criterion> = args["points"].as_array().into_iter().flatten().filter_map(Value::as_str).filter(|t| !t.trim().is_empty()).take(6).map(|t| Criterion { id: String::new(), text: files::clip(t.trim(), 300), proof: Proof::Owner, path: String::new() }).collect();
+    if all.is_empty() { return Err("CRITERIA_REJECTED") }
+    // What the model promises is looked at by the owner; its tests are run.
+    all.push(Criterion { id: "changed-files".into(), text: "The changed files have passed a test".into(), proof: Proof::Tests, path: String::new() });
+    Ok(all)
+}
 /// The points of a chat as the owner wrote them.
 pub(super) fn set(db: &Connection, conversation: &str) -> R<Value> { Ok(load(db, conversation)?["criteria"].take()) }
 impl Inner {
@@ -105,6 +118,8 @@ impl Inner {
     }
 }
 impl Assistant {
+    pub(super) fn points_first(&self, project: &str) -> R<Value> { Ok(json!({"on":work::data(&*self.inner.db()?, project, "points")?["first"] == true})) }
+    pub(super) fn save_points_first(&self, project: &str, on: bool) -> R<Value> { work::put(&*self.inner.db()?, project, "points", &json!({"first":on}))?; self.points_first(project) }
     /// A chat that knows its points before its first task starts.
     pub(super) fn chat_with(&self, conversation: Option<String>, project: Option<&str>, mode: &str, model: &str, text: &str, all: Vec<Criterion>) -> R<String> {
         (self.inner.fence)()?;

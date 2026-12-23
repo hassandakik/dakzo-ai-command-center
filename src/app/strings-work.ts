@@ -540,6 +540,8 @@ Write only the tests for {id}, no other code yet. Each test name starts with {id
 Write the code for {id} so that its tests pass. Keep to the approved plan and the architecture. Do not change the tests:|اكتب كود {id} بحيث تنجح اختباراته. التزم بالخطة الموافق عليها وبالبنية. لا تغيّر الاختبارات:|Écris le code de {id} pour que ses tests réussissent. Respecte le plan approuvé et l’architecture. Ne modifie pas les tests:
 Describe {id} in the documents of the project and in the changelog. Name {id} there. Change no code.|صِف {id} في مستندات المشروع وفي سجل التغييرات واذكر {id} فيها. لا تغيّر أي كود.|Décris {id} dans les documents du projet et le journal des modifications, en nommant {id}. Ne change aucun code.
 Commit the finished work for {id}. Name {id} in the commit message.|احفظ العمل المنجز لـ {id} في commit واذكر {id} في رسالته.|Enregistre le travail terminé pour {id} dans un commit, en nommant {id} dans le message.
+Every task that changes files first agrees with me on when it is done|كل مهمة تغيّر الملفات تتفق معي أولاً على متى تُعد منجزة|Chaque tâche qui modifie des fichiers convient d’abord avec moi de ce qui la termine
+The AI suggests points and changes nothing before you agree. This costs one more answer per task.|يقترح الذكاء الاصطناعي نقاطًا ولا يغيّر شيئًا قبل موافقتك. يكلف ذلك إجابة إضافية لكل مهمة.|L’IA propose des points et ne change rien avant votre accord. Cela coûte une réponse de plus par tâche.
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -626,6 +628,8 @@ It has used its allowed tokens. Its other permissions stay the same.|استخد�
 Add tests for *|إضافة اختبارات لـ *|Ajouter des tests pour *
 Switch * off for one test run|تعطيل * لتشغيل اختبار واحد|Désactiver * pour une exécution de tests
 Simplify *|تبسيط *|Simplifier *
+Agree on when this task is done|الاتفاق على متى تُعد هذه المهمة منجزة|Convenir de ce qui termine cette tâche
+Nothing is changed before you agree. You can still edit the points in the chat.|لا يتغير شيء قبل موافقتك. يمكنك تعديل النقاط لاحقًا في المحادثة.|Rien ne change avant votre accord. Vous pourrez encore modifier les points dans la discussion.
 `);
 export const WORK_LABELS:Record<string,[string,string,string]>={
  std_file_names:['File names','أسماء الملفات','Noms de fichiers'],std_function_names:['Function names','أسماء الدوال','Noms de fonctions'],std_forbidden:['Forbidden text','نص ممنوع','Texte interdit'],std_boundary:['Border between folders','حد بين المجلدات','Frontière entre dossiers'],std_max_lines:['Most lines per file','أقصى عدد أسطر للملف','Lignes maximum par fichier'],std_max_width:['Longest line','أطول سطر','Ligne la plus longue'],std_indent:['Indentation','المسافة البادئة','Indentation'],std_clean_ends:['No spaces at line ends, one final line break','لا مسافات في نهاية الأسطر مع سطر أخير واحد','Pas d’espace en fin de ligne, un saut de ligne final'],

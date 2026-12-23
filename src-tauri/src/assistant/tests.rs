@@ -2146,6 +2146,25 @@ fn a_feature_goes_from_requirement_to_review_and_no_stage_counts_without_evidenc
     assert_eq!(look()["done"], false);
 }
 #[test]
+fn work_starts_only_after_the_owner_agreed_on_its_points() {
+    for native in [true, false] {
+        let as_text = move |name: &str, args: Value| if native { call(name, args) } else { say(&format!("```json\n{}\n```", json!({"name":name,"arguments":args}))) };
+        let lab = Lab::new(native, 0, move |turn, _| vec![match turn { 0 => as_text("create_file", json!({"path":"early.txt","content":"x"})), 1 => as_text("set_criteria", json!({"points":["The note says hello"]})), 2 => as_text("create_file", json!({"path":"note.txt","content":"hello\n"})), _ => say("Written.") }]);
+        let p = lab.project();
+        lab.call(json!({"op":"work","request":{"do":"save_points_first","project_id":p,"on":true}})).unwrap();
+        let s = lab.send(None, Some(&p), "execute", "Create a note that says hello").unwrap();
+        let agreed = lab.approve(&s, true);
+        assert_eq!((agreed["kind"].clone(), agreed["detail"]["files"].clone()), (json!("criteria"), json!(["The note says hello","The changed files have passed a test"])));
+        assert_eq!(lab.approve(&s, true)["kind"], "edit");
+        let v = lab.done(&s);
+        assert!(lab.dir.join("project/note.txt").exists() && !lab.dir.join("project/early.txt").exists());
+        assert_eq!((v["criteria"].as_array().unwrap().len(), run(&v)["verdict"]["state"].clone()), (2, json!("open")));
+        let seen = lab.server.seen.lock().unwrap();
+        let can = |n: usize, tool: &str| if native { seen[n]["tools"].as_array().unwrap().iter().any(|t| t["function"]["name"] == tool) } else { seen[n]["messages"][0]["content"].as_str().unwrap().contains(&format!("- {tool}:")) };
+        assert!(can(0, "set_criteria") && !can(0, "create_file") && !can(2, "set_criteria") && can(2, "create_file"));
+    }
+}
+#[test]
 fn a_change_that_breaks_a_standard_is_refused_until_it_is_corrected() {
     let lab = Lab::new(true, 0, |turn, _| match turn {
         0 => vec![call("create_file", json!({"path":"src/ui/list.js","content":"import db from '../data/db.js';\n"}))],

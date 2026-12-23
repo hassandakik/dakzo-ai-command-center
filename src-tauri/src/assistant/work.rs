@@ -12,6 +12,8 @@ pub(crate) enum Request {
     Standards { project_id: String },
     SaveStandards { project_id: String, rules: Vec<standards::Rule> },
     SuggestStandards { project_id: String },
+    PointsFirst { project_id: String },
+    SavePointsFirst { project_id: String, on: bool },
     Features { project_id: String },
     StartFeature { project_id: String, name: String, text: String, points: Vec<String>, report: String },
     DraftPlan { id: String },
@@ -227,6 +229,8 @@ impl Assistant {
             Q::ApprovePlan { id, text } => self.approve_plan(&id, &text),
             Q::TestsFailedFirst { id } => self.tests_failed_first(&id),
             Q::CloseFeature { id } => self.close_feature(&id),
+            Q::PointsFirst { project_id } => self.points_first(&project_id),
+            Q::SavePointsFirst { project_id, on } => self.save_points_first(&project_id, on),
             Q::SuggestStandards { project_id } => standards::suggest(&self.project_root(&project_id)?),
         }
     }
