@@ -12,6 +12,10 @@ pub(crate) enum Request {
     Standards { project_id: String },
     SaveStandards { project_id: String, rules: Vec<standards::Rule> },
     SuggestStandards { project_id: String },
+    Benchmarks {},
+    Benchmark { models: Vec<String> },
+    StopBenchmark {},
+    ChooseModel { role: String, model: Option<String> },
     Monitor {},
     SaveMonitor { on: bool },
     LookAround {},
@@ -179,6 +183,10 @@ impl Assistant {
             Q::Monitor {} => self.monitor(),
             Q::SaveMonitor { on } => self.save_monitor(on),
             Q::LookAround {} => { self.look_around()?; self.monitor() }
+            Q::Benchmarks {} => self.benchmarks(),
+            Q::Benchmark { models } => self.benchmark(models),
+            Q::StopBenchmark {} => self.stop_benchmark(),
+            Q::ChooseModel { role, model } => self.choose_model(&role, model.as_deref()),
             Q::SuggestStandards { project_id } => standards::suggest(&self.project_root(&project_id)?),
         }
     }

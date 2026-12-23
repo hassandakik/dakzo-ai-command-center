@@ -353,6 +353,26 @@ Watch for changes|مراقبة التغييرات|Surveiller les changements
 Not compared yet.|لم تُجرَ مقارنة بعد.|Pas encore comparé.
 Look|عرض|Voir
 No change noticed.|لم يُلاحظ أي تغيير.|Aucun changement remarqué.
+Compare models|مقارنة النماذج|Comparer les modèles
+Each model gets the same {n} small tasks, graded by plain comparison. It shows differences between your models, not how good they are in general. It takes minutes and uses this computer fully.|يحصل كل نموذج على المهام الصغيرة نفسها وعددها {n}، وتُقيَّم بمقارنة بسيطة. يُظهر الفروق بين نماذجك لا جودتها عمومًا. يستغرق دقائق ويستخدم هذا الكمبيوتر بالكامل.|Chaque modèle reçoit les mêmes {n} petites tâches, notées par simple comparaison. Cela montre les différences entre vos modèles, pas leur qualité en général. Cela prend des minutes et utilise pleinement cet ordinateur.
+Use {name} for this work?|استخدام {name} لهذا العمل؟|Utiliser {name} pour ce travail ?
+New tasks of this kind use it from now on. You can go back at any time. A default model from the settings stays for the other kind of work.|تستخدمه المهام الجديدة من هذا النوع من الآن. يمكنك العودة في أي وقت. يبقى النموذج الافتراضي في الإعدادات للنوع الآخر من العمل.|Les nouvelles tâches de ce type l’utilisent désormais. Vous pouvez revenir en arrière à tout moment. Un modèle par défaut des réglages reste pour l’autre type de travail.
+Use this model|استخدام هذا النموذج|Utiliser ce modèle
+Measuring {name}: {a} of {b} tasks|قياس {name}: {a} من {b} مهام|Mesure de {name} : {a} tâches sur {b}
+Choose models in the list first|اختر النماذج من القائمة أولًا|Choisissez d’abord des modèles dans la liste
+Measure the chosen models|قياس النماذج المختارة|Mesurer les modèles choisis
+Coding|البرمجة|Code
+General|عام|Général
+Tokens a second|رموز في الثانية|Jetons par seconde
+Measured|تاريخ القياس|Mesuré
+Choose {name}|اختيار {name}|Choisir {name}
+The model or the tasks changed. Measure it again.|تغيّر النموذج أو المهام. أعد القياس.|Le modèle ou les tâches ont changé. Mesurez à nouveau.
+Not measured yet|لم يُقس بعد|Pas encore mesuré
+{name} did better here: {a} instead of {b} points, {c} instead of {d} tokens a second.|كان {name} أفضل هنا: {a} بدلًا من {b} نقطة، و{c} بدلًا من {d} رمزًا في الثانية.|{name} a fait mieux ici : {a} points au lieu de {b}, {c} jetons par seconde au lieu de {d}.
+No measured model is clearly better.|لا نموذج مُقاس أفضل بوضوح.|Aucun modèle mesuré n’est nettement meilleur.
+Measure this model and others to get a recommendation.|قِس هذا النموذج وغيره للحصول على توصية.|Mesurez ce modèle et d’autres pour obtenir une recommandation.
+Back to automatic|العودة إلى التلقائي|Revenir à l’automatique
+Size|الحجم|Taille
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -420,6 +440,7 @@ Switched automatic fixing on|تشغيل الإصلاح التلقائي|Correcti
 Switched automatic fixing off|إيقاف الإصلاح التلقائي|Correction automatique désactivée
 Milestone reached|بُلغت مرحلة|Étape atteinte
 Something DAKZO depends on changed|تغيّر شيء يعتمد عليه DAKZO|Quelque chose dont DAKZO dépend a changé
+Chose the model for a kind of work|اختيار نموذج لنوع من العمل|Modèle choisi pour un type de travail
 `);
 export const WORK_LABELS:Record<string,[string,string,string]>={
  std_file_names:['File names','أسماء الملفات','Noms de fichiers'],std_function_names:['Function names','أسماء الدوال','Noms de fonctions'],std_forbidden:['Forbidden text','نص ممنوع','Texte interdit'],std_boundary:['Border between folders','حد بين المجلدات','Frontière entre dossiers'],std_max_lines:['Most lines per file','أقصى عدد أسطر للملف','Lignes maximum par fichier'],std_max_width:['Longest line','أطول سطر','Ligne la plus longue'],std_indent:['Indentation','المسافة البادئة','Indentation'],std_clean_ends:['No spaces at line ends, one final line break','لا مسافات في نهاية الأسطر مع سطر أخير واحد','Pas d’espace en fin de ligne, un saut de ligne final'],
@@ -607,6 +628,14 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  answer_look_tests:['Look at the browser tests of the project.','راجع اختبارات المتصفح للمشروع.','À voir dans les tests du navigateur du projet.'],
  answer_proposal_waits:['A prepared change waits in the project.','تغيير جاهز ينتظر في المشروع.','Une modification préparée attend dans le projet.'],
  answer_choose_model:['Choose another model in Settings.','اختر نموذجًا آخر في الإعدادات.','Choisissez un autre modèle dans Réglages.'],
+ skill_code:['Code','الكود','Code'],
+ skill_reasoning:['Reasoning','الاستنتاج','Raisonnement'],
+ skill_language:['Languages','اللغات','Langues'],
+ skill_reading:['Long text','نص طويل','Texte long'],
+ skill_tools:['Tools','الأدوات','Outils'],
+ model_default:['Default model from the settings','النموذج الافتراضي من الإعدادات','Modèle par défaut des réglages'],
+ model_approved:['Approved by you','بموافقتك','Approuvé par vous'],
+ model_automatic:['Chosen automatically, used last','اختير تلقائيًا، آخر ما استُخدم','Choisi automatiquement, utilisé en dernier'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],
@@ -692,4 +721,10 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  CONNECT_A_PROJECT:['Connect a project to this chat first.','اربط مشروعًا بهذه المحادثة أولًا.','Reliez d’abord un projet à cette discussion.'],
  DOCS_LINK_BROKEN:['A link in the new documents leads nowhere, so nothing was prepared. Try again when no file is being changed.','رابط في المستندات الجديدة لا يؤدي إلى شيء، فلم يُحضَّر شيء. حاول مجددًا حين لا يتغير أي ملف.','Un lien des nouveaux documents ne mène nulle part, rien n’a été préparé. Réessayez quand aucun fichier ne change.'],
  MILESTONES_REJECTED:['Choose at least one part, and 0 to 50 steps.','اختر جزءًا واحدًا على الأقل و0 إلى 50 خطوة.','Choisissez au moins une partie, et de 0 à 50 étapes.'],
+ BENCH_BUSY:['Wait until the running tasks are finished, otherwise the measured speed would be wrong.','انتظر حتى تنتهي المهام الجارية، وإلا كانت السرعة المقاسة خاطئة.','Attendez la fin des tâches en cours, sinon la vitesse mesurée serait fausse.'],
+ BENCH_RUNNING:['A comparison is already running.','تجري مقارنة بالفعل.','Une comparaison est déjà en cours.'],
+ BENCH_TOO_SLOW:['This task took longer than three minutes.','استغرقت هذه المهمة أكثر من ثلاث دقائق.','Cette tâche a pris plus de trois minutes.'],
+ BENCH_NOT_MEASURED:['Measure this model first. It is new or was changed since.','قِس هذا النموذج أولًا. إنه جديد أو تغيّر منذ ذلك الحين.','Mesurez d’abord ce modèle. Il est nouveau ou a changé depuis.'],
+ BENCH_ROLE_REJECTED:['This kind of work does not exist.','هذا النوع من العمل غير موجود.','Ce type de travail n’existe pas.'],
+ MODEL_NO_TOOLS:['This model cannot use tools.','لا يستطيع هذا النموذج استخدام الأدوات.','Ce modèle ne sait pas utiliser les outils.'],
 };

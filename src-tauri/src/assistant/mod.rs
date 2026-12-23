@@ -31,6 +31,7 @@ mod report;
 mod maps;
 mod milestones;
 mod monitor;
+mod bench;
 mod standards;
 mod work;
 mod digest;
@@ -132,6 +133,8 @@ pub(crate) struct Inner {
     summing: std::sync::atomic::AtomicBool,
     unsummed: Mutex<std::collections::HashSet<String>>,
     held: releases::Held,
+    /// The comparison of models that is running, if any.
+    bench: Mutex<Option<bench::Progress>>,
     active: Mutex<HashMap<String, Arc<RunControl>>>,
 }
 pub(crate) struct Db<'a>(MutexGuard<'a, Result<Connection, &'static str>>);
@@ -339,7 +342,7 @@ impl Assistant {
         };
         // Left over only if DAKZO was ended during a browser test.
         if !dir.as_os_str().is_empty() { let _ = std::fs::remove_dir_all(dir.join("browser")); }
-        let a = Self { inner: Arc::new(Inner { dir, store: Mutex::new(opened), fence, emit, coder, endpoint, slots: Mutex::new(0), advancing: Mutex::new(()), checking: Mutex::new(()), locked: Default::default(), reading: Default::default(), disk: Default::default(), summing: Default::default(), unsummed: Default::default(), awake: Default::default(), load: Mutex::default(), heat: Mutex::default(), held: Mutex::default(), active: Mutex::default() }) };
+        let a = Self { inner: Arc::new(Inner { dir, store: Mutex::new(opened), fence, emit, coder, endpoint, slots: Mutex::new(0), advancing: Mutex::new(()), checking: Mutex::new(()), locked: Default::default(), reading: Default::default(), disk: Default::default(), summing: Default::default(), unsummed: Default::default(), awake: Default::default(), load: Mutex::default(), heat: Mutex::default(), held: Mutex::default(), bench: Mutex::default(), active: Mutex::default() }) };
         a.lock_at_start();
         a
     }

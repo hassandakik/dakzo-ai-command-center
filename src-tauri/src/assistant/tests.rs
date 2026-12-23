@@ -1658,6 +1658,42 @@ fn the_report_of_a_task_names_what_changed_what_was_tested_and_what_is_open() {
     assert_eq!(report()["files"][0]["name"], saved["name"]);
 }
 #[test]
+fn models_are_compared_with_fixed_tasks_and_replaced_only_after_approval() {
+    let lab = Lab::new(true, 0, |_, q| {
+        let text = q["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap_or("").to_owned();
+        if q["tools"].as_array().is_some_and(|t| t.len() == 2) { return vec![call("read_file", json!({"path":"src/cart.js"}))] }
+        if !q["format"]["properties"]["answer"].is_object() { return vec![say("Hello.")] }
+        // The small model knows everything here, the large one only half.
+        let all = [("filter", "10"), ("enumerate", "[3, 1, 2]"), ("total(items)", "3"), ("SQL", "B"), ("22:40", "02:15"), ("Ana", "Ana"), ("shirt", "100"), ("أسبوعين", "14"), ("contraire", "fermé"), ("كتاب", "book"), ("archive", "AMBER-42")];
+        let n = all.iter().position(|(k, _)| text.contains(k)).unwrap();
+        vec![say(&json!({"answer":if q["model"] == "small:1b" || n % 2 == 0 { all[n].1 } else { "no" }}).to_string())]
+    });
+    let work = |v: Value| lab.call(json!({"op":"work","request":v}));
+    let chosen = |lab: &Lab| { let s = lab.send(None, None, "ask", "Hello there").unwrap(); run(&lab.done(&s))["model"].clone() };
+    assert_eq!(chosen(&lab), "coder:7b");
+    assert_eq!(work(json!({"do":"choose_model","role":"general","model":"small:1b"})), Err("BENCH_NOT_MEASURED"));
+    assert_eq!(work(json!({"do":"benchmark","models":["gone:1b"]})), Err("MODEL_UNAVAILABLE"));
+    let started = work(json!({"do":"benchmark","models":["coder:7b","small:1b"]})).unwrap();
+    assert_eq!(started["running"]["total"], 24);
+    for _ in 0..400 { if !lab.a.benching() { break } std::thread::sleep(Duration::from_millis(20)) }
+    let b = work(json!({"do":"benchmarks"})).unwrap();
+    let of = |n: &str| b["models"].as_array().unwrap().iter().find(|m| m["name"] == n).cloned().unwrap();
+    assert_eq!((of("small:1b")["result"]["right"].clone(), of("small:1b")["general"].clone(), of("coder:7b")["result"]["right"].clone()), (json!(12), json!(100), json!(7)));
+    let role = |b: &Value| b["roles"][1].clone();
+    assert_eq!((role(&b)["now"].clone(), role(&b)["why"].clone(), role(&b)["better"]["model"].clone()), (json!("coder:7b"), json!("automatic"), json!("small:1b")));
+    assert_eq!(chosen(&lab), "coder:7b", "a recommendation changes nothing");
+    work(json!({"do":"choose_model","role":"general","model":"small:1b"})).unwrap();
+    assert_eq!(chosen(&lab), "small:1b");
+    let b = work(json!({"do":"choose_model","role":"general","model":null})).unwrap();
+    assert_eq!((chosen(&lab), role(&b)["why"].clone()), (json!("coder:7b"), json!("automatic")), "taken back");
+    // A default for everything makes room, but stays for the other work.
+    lab.call(json!({"op":"save_setting","key":"default_model","value":"coder:7b"})).unwrap();
+    let b = work(json!({"do":"choose_model","role":"general","model":"small:1b"})).unwrap();
+    assert_eq!((b["roles"][0]["now"].clone(), b["roles"][1]["now"].clone()), (json!("coder:7b"), json!("small:1b")));
+    lab.a.inner.db().unwrap().execute_batch("UPDATE records SET data=json_set(data,'$.mark','other') WHERE kind='benchmark'").unwrap();
+    assert_eq!(work(json!({"do":"choose_model","role":"code","model":"small:1b"})), Err("BENCH_NOT_MEASURED"), "a changed model must be measured again");
+}
+#[test]
 fn a_change_that_breaks_a_standard_is_refused_until_it_is_corrected() {
     let lab = Lab::new(true, 0, |turn, _| match turn {
         0 => vec![call("create_file", json!({"path":"src/ui/list.js","content":"import db from '../data/db.js';\n"}))],

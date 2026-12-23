@@ -386,7 +386,8 @@ impl Run {
                 // Prefer capable models that still fit an ordinary laptop.
                 s + if size <= COMFORT { (size >> 28) as i64 } else { -((size >> 30) as i64) }
             };
-            models.sort_by_key(|m| std::cmp::Reverse(score(&m.name, m.size)));
+            let approved = super::bench::approved(&*self.inner.db()?, code);
+            models.sort_by_key(|m| (approved.as_deref() != Some(m.name.as_str()), std::cmp::Reverse(score(&m.name, m.size))));
             let mut last = "MODEL_CAPABILITY_REJECTED";
             for m in models.iter().filter(|m| !super::meaning::reads_only(&m.name)).take(12) {
                 match self.inner.capabilities(&m.name) {
@@ -395,6 +396,7 @@ impl Run {
                         if !has("completion") { continue }
                         if images && !has("vision") { last = "NO_VISION_MODEL"; continue }
                         let votes = scores.iter().find(|r| r["model"] == m.name.as_str()).and_then(|r| r["votes"].as_i64()).unwrap_or(0);
+                        if approved.as_deref() == Some(m.name.as_str()) { return Ok((m.name.clone(), caps, configured.min(max), format!("Approved by you after the comparison, for {}. Local, no cost.", if code { "coding" } else { "general" }))) }
                         let mut learned = String::new();
                         if let (true, (kept, undone @ 1..)) = (code, edits(&m.name)) { learned.push_str(&format!(", {undone} of {} edits undone", kept + undone)) }
                         if let Some(r) = rate(&m.name) { learned.push_str(&format!(", about {r} tokens a second")) }
