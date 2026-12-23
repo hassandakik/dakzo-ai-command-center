@@ -989,8 +989,21 @@ No private text was shown.|لم يظهر أي نص خاص.|Aucun texte privé n�
 Chats imported: {n}, with {files} files|المحادثات المستوردة: {n}، مع {files} ملفات|Discussions importées : {n}, avec {files} fichiers
 Files that come along: {n}|ملفات تأتي معها: {n}|Fichiers importés avec : {n}
 Files that are not in the export: {n}|ملفات غير موجودة في التصدير: {n}|Fichiers absents de l’export : {n}
+What DAKZO uses of this computer|ما يستخدمه DAKZO من هذا الحاسوب|Ce que DAKZO utilise sur cet ordinateur
+Measuring…|جارٍ القياس…|Mesure en cours…
+This computer does not tell DAKZO about its processes: unavailable.|لا يخبر هذا الحاسوب DAKZO عن عملياته: غير متاح.|Cet ordinateur n’indique pas ses processus à DAKZO : indisponible.
+Part|الجزء|Élément
+Memory in use|الذاكرة المستخدمة|Mémoire utilisée
+Processor|المعالج|Processeur
+unavailable: it answers, but its process cannot be seen|غير متاح: يستجيب، لكن لا يمكن رؤية عمليته|indisponible : il répond, mais son processus n’est pas visible
+not running now|لا يعمل الآن|pas en cours d’exécution
+unavailable|غير متاح|indisponible
+Share of the whole computer over the last seconds. Memory that several parts share is counted for each.|حصة من الحاسوب كله خلال الثواني الأخيرة. الذاكرة المشتركة بين عدة أجزاء تُحسب لكل منها.|Part de tout l’ordinateur ces dernières secondes. La mémoire partagée est comptée pour chaque élément.
 `);
 export const WORK_TITLES=table(`
+The clock was set back|أُرجعت الساعة إلى الوراء|L’horloge a été reculée
+Permissions with an end were ended, because their end can no longer be told. Give them again if you still want them.|أُنهيت الأذونات ذات المدة لأن نهايتها لم تعد معروفة. امنحها من جديد إن كنت ما زلت تريدها.|Les autorisations limitées dans le temps ont été arrêtées, car leur fin n’est plus certaine. Redonnez-les si vous les voulez encore.
+Repeated work was planned again from the time shown now.|أُعيد تخطيط الأعمال المتكررة ابتداءً من الوقت الظاهر الآن.|Les tâches répétées ont été replanifiées à partir de l’heure affichée maintenant.
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
 Run saved browser tests|تشغيل اختبارات المتصفح المحفوظة|Lancer les tests de navigateur enregistrés
 Running saved browser tests|تشغيل اختبارات المتصفح المحفوظة|Lancement des tests de navigateur enregistrés
@@ -1120,6 +1133,9 @@ Allowed a repository|سُمح بمستودع|Dépôt autorisé
 Took back a repository|سُحب الإذن من مستودع|Dépôt retiré
 Join the copies of *|دمج نسخ *|Réunir les copies de *
 Dropped outdated text of changed files|أُزيل نص قديم لملفات تغيرت|Texte périmé de fichiers modifiés retiré
+Correct commands in *|تصحيح الأوامر في *|Corriger les commandes dans *
+Keep downloaded and built files out of Git|إبقاء الملفات المنزّلة والمبنية خارج Git|Garder les fichiers téléchargés et générés hors de Git
+Remove half-written files of DAKZO|حذف ملفات DAKZO غير المكتملة|Supprimer les fichiers inachevés de DAKZO
 `);
 export const WORK_LABELS:Record<string,[string,string,string]>={
  std_file_names:['File names','أسماء الملفات','Noms de fichiers'],std_function_names:['Function names','أسماء الدوال','Noms de fonctions'],std_forbidden:['Forbidden text','نص ممنوع','Texte interdit'],std_boundary:['Border between folders','حد بين المجلدات','Frontière entre dossiers'],std_max_lines:['Most lines per file','أقصى عدد أسطر للملف','Lignes maximum par fichier'],std_max_width:['Longest line','أطول سطر','Ligne la plus longue'],std_indent:['Indentation','المسافة البادئة','Indentation'],std_clean_ends:['No spaces at line ends, one final line break','لا مسافات في نهاية الأسطر مع سطر أخير واحد','Pas d’espace en fin de ligne, un saut de ligne final'],
@@ -1499,6 +1515,15 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  fact_twin_keep:['This one stays','تبقى هذه','Celle-ci reste'],
  fact_twin_copy:['This copy goes and uses the other','تُحذف هذه النسخة وتستخدم الأخرى','Cette copie disparaît et utilise l’autre'],
  import_files:['Already here; only its files are missing','موجودة هنا؛ تنقصها ملفاتها فقط','Déjà ici ; seuls ses fichiers manquent'],
+ fact_fix_command:['A script with this name does not exist','لا يوجد سكربت بهذا الاسم','Aucun script ne porte ce nom'],
+ fact_fix_ignore:['Git would take this folder along','سيأخذ Git هذا المجلد معه','Git prendrait ce dossier'],
+ fact_fix_leftover:['Left behind by a sudden end','بقي بعد توقف مفاجئ','Laissé par un arrêt brutal'],
+ process_app:['DAKZO','DAKZO','DAKZO'],
+ process_window:['Its window','نافذته','Sa fenêtre'],
+ process_controller:['Safety controller','وحدة التحكم بالأمان','Contrôleur de sécurité'],
+ process_ollama:['Ollama (AI models)','Ollama (نماذج الذكاء الاصطناعي)','Ollama (modèles d’IA)'],
+ process_git:['Git','Git','Git'],
+ process_tests:['Tests and other helpers','الاختبارات والأدوات المساعدة','Tests et autres outils'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],
@@ -1743,4 +1768,5 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  TWIN_NO_WAY:['DAKZO found no import that certainly works between these two files.','لم يجد DAKZO استيرادًا يعمل بالتأكيد بين هذين الملفين.','DAKZO n’a trouvé aucun import qui fonctionne à coup sûr entre ces deux fichiers.'],
  RESTRICTED_NOT_CHECKED:['The changed files could not be checked for restricted ones, so nothing was sent to the model. Restrict fewer files or commit some changes first.','تعذر فحص الملفات المتغيرة بحثًا عن المقيدة منها، لذلك لم يُرسل شيء إلى النموذج. قيّد ملفات أقل أو احفظ بعض التغييرات في Git أولًا.','Impossible de vérifier si des fichiers modifiés sont restreints ; rien n’a été envoyé au modèle. Restreignez moins de fichiers ou validez d’abord des modifications.'],
  IMPORT_CHAT_CHANGED:['This chat was changed here after it was imported, so its files could not be put in their places. Nothing was changed.','تغيّرت هذه المحادثة هنا بعد استيرادها، فتعذر وضع ملفاتها في أماكنها. لم يتغير شيء.','Cette discussion a été modifiée ici après son import ; ses fichiers n’ont pas pu être replacés. Rien n’a été modifié.'],
+ WORKSPACE_SUBMODULE_MISSING:['This project contains another repository (a Git submodule) that is not completely on this computer, so a workspace would be incomplete. Run “git submodule update --init --recursive” in the project folder first, then try again.','يحتوي هذا المشروع على مستودع آخر (وحدة فرعية في Git) غير موجود بالكامل على هذا الحاسوب، لذلك ستكون مساحة العمل ناقصة. شغّل أولًا “git submodule update --init --recursive” في مجلد المشروع ثم أعد المحاولة.','Ce projet contient un autre dépôt (un sous-module Git) qui n’est pas entièrement sur cet ordinateur ; un espace de travail serait incomplet. Lancez d’abord « git submodule update --init --recursive » dans le dossier du projet, puis réessayez.'],
 };

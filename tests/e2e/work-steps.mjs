@@ -113,9 +113,9 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
   await openProject();await tool('updates');await fill('.dz-tool [name=software]','git');await click('Note it','.dz-tool');await text('waits for you','.dz-tool');await click('Approve','.dz-tool');await text('winget install --id Git.Git --exact','.dz-tool');await text('Found on this computer','.dz-tool');await shot('63-software');await click('I installed it','.dz-tool');await seen('installed');
  });
  await step('a small defect is repaired within a permission and a wide change waits for reviews',async()=>{
-  mkdirSync(join(project,'manual/deep'),{recursive:true});writeFileSync(join(project,'manual/deep/target.md'),'# Target\n');writeFileSync(join(project,'manual/start.md'),'[there](target.md)\n');
-  await openProject();await click('Look for fixes now','.dz-page');await text('waiting for you: 1','.dz-page');await text('Repair links in manual/start.md','.dz-proposals');assert.equal(readFileSync(join(project,'manual/start.md'),'utf8'),'[there](target.md)\n');
-  await tool('standing');await click('Allow something in advance','.dz-tool');await fill('dialog [name=paths]','manual/');await click('Allow','dialog');await seen('manual/');await click('Look for fixes now','.dz-page');await text('fixed: 1','.dz-page');assert.equal(readFileSync(join(project,'manual/start.md'),'utf8'),'[there](deep/target.md)\n');await shot('64-mended');rmSync(join(project,'manual'),{recursive:true});
+  mkdirSync(join(project,'manual/deep'),{recursive:true});writeFileSync(join(project,'manual/deep/target.md'),'# Target\n');writeFileSync(join(project,'manual/start.md'),'[there](target.md) [part](deep/target.md#TARGET)\n');
+  await openProject();await click('Look for fixes now','.dz-page');await text('waiting for you: 1','.dz-page');await text('Repair links in manual/start.md','.dz-proposals');assert.equal(readFileSync(join(project,'manual/start.md'),'utf8'),'[there](target.md) [part](deep/target.md#TARGET)\n');
+  await tool('standing');await click('Allow something in advance','.dz-tool');await fill('dialog [name=paths]','manual/');await click('Allow','dialog');await seen('manual/');await click('Look for fixes now','.dz-page');await text('fixed: 1','.dz-page');assert.equal(readFileSync(join(project,'manual/start.md'),'utf8'),'[there](deep/target.md) [part](deep/target.md#target)\n');await shot('64-mended');rmSync(join(project,'manual'),{recursive:true});
  });
  await step('milestone reports are chosen and one shows only recorded evidence',async()=>{
   await click('Dashboard','.dz-side');await text('Milestone reports','.dz-page');await click('Choose the reports','.dz-page');await js(`document.querySelector('dialog [role=switch]').click()`);await fill('dialog [name=every]','2');await click('Save','dialog');await text('After every 2 finished steps','.dz-page');
@@ -336,5 +336,10 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
   mkdirSync(join(project,'db'),{recursive:true});writeFileSync(join(project,'db/1_start.sql'),'CREATE TABLE orders (id INT PRIMARY KEY, buyer INT REFERENCES buyers(id));\nCREATE TABLE buyers (id INT);\n');writeFileSync(join(project,'db/2_more.sql'),'ALTER TABLE orders ADD COLUMN note TEXT;\n');writeFileSync(join(project,'src/orders.js'),"function find(id) {\n  return db.query('SELECT note FROM orders WHERE id=?', [id]);\n}\nexport function show(id) {\n  return find(id);\n}\n");
   await tool('profile');await until('profile button',`const b=[...document.querySelectorAll('.dz-tool button')].find(b=>/^Make /.test(b.innerText.trim()));b?.click();return !!b`);await seen('Database tables');await until('the tables open',`const d=[...document.querySelectorAll('.dz-schema')].find(d=>d.innerText.includes('orders'));if(!d)return false;d.open=true;document.querySelector('.dz-calls').open=true;d.scrollIntoView({block:'start'});return d.innerText.includes('note TEXT')&&d.innerText.includes('src/orders.js')`);await seen('called by 1');await shot('107-tables');
   for(const f of ['db/1_start.sql','db/2_more.sql','src/orders.js'])rmSync(join(project,f));
+ });
+ await step('what DAKZO uses is measured and unknown values say so',async()=>{
+  await click('Settings','.dz-side');await until('the list opens',`const d=document.querySelector('.dz-processes');if(!d)return false;d.open=true;d.scrollIntoView({block:'center'});return !!d.querySelector('[data-kind=app]')`);
+  const row=k=>js(`return document.querySelector('.dz-processes [data-kind='+arguments[0]+']').innerText`,k);
+  assert.match(await row('app'),/\d+(\.\d+)? (MB|GB)/);assert.match(await row('controller'),/\d+(\.\d+)? (KB|MB|GB)/);assert.match(await row('ollama'),/unavailable/);await shot('109-processes');
  });
 }

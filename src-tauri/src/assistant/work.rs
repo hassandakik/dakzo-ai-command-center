@@ -12,6 +12,7 @@ pub(crate) enum Request {
     Standards { project_id: String },
     SaveStandards { project_id: String, rules: Vec<standards::Rule> },
     SuggestStandards { project_id: String },
+    Processes {},
     JoinTwins { project_id: String, path: String, name: String, report: String },
     Voice {},
     Understand { text: String },
@@ -393,6 +394,7 @@ impl Assistant {
             Q::Listen { language } => self.listen(&language),
             Q::StopListening {} => self.stop_listening(),
             Q::JoinTwins { project_id, path, name, report } => self.join_twins(&project_id, &path, &name, &report),
+            Q::Processes {} => Ok(self.processes()),
             Q::SuggestStandards { project_id } => standards::suggest(&self.project_root(&project_id)?),
         }
     }

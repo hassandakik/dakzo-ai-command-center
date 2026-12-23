@@ -86,6 +86,8 @@ mod schema;
 mod fresh;
 mod past;
 mod picked;
+mod processes;
+mod ends;
 mod standards;
 mod work;
 mod digest;
@@ -189,6 +191,8 @@ pub(crate) struct Inner {
     disk: Mutex<keeping::Disk>,
     /// A chat is being summarised without being asked, and the ones that failed.
     /// Tasks that the last end of DAKZO interrupted and that may go on by themselves.
+    /// Ends of tasks that could not be written yet, as on a full disk.
+    unsaved: Mutex<Vec<ends::Ending>>,
     cut_off: Mutex<Vec<String>>,
     summing: std::sync::atomic::AtomicBool,
     /// A model is being loaded ahead of the next message.
@@ -444,9 +448,10 @@ impl Assistant {
         };
         // Left over only if DAKZO was ended during a browser test.
         if !dir.as_os_str().is_empty() { let _ = std::fs::remove_dir_all(dir.join("browser")); }
-        let a = Self { inner: Arc::new(Inner { dir, store: Mutex::new(opened), fence, emit, coder, endpoint, slots: Mutex::new(0), line: Default::default(), ours: Default::default(), advancing: Mutex::new(()), checking: Mutex::new(()), locked: Default::default(), reading: Default::default(), disk: Default::default(), cut_off: Mutex::default(), summing: Default::default(), warming: Default::default(), unsummed: Default::default(), awake: Default::default(), load: Mutex::default(), heat: Mutex::default(), held: Mutex::default(), turns: Mutex::default(), browsing: Default::default(), bench: Mutex::default(), reader: Mutex::new(web::read), registry: Mutex::new(web::registry), active: Mutex::default() }) };
+        let a = Self { inner: Arc::new(Inner { dir, store: Mutex::new(opened), fence, emit, coder, endpoint, slots: Mutex::new(0), line: Default::default(), ours: Default::default(), advancing: Mutex::new(()), checking: Mutex::new(()), locked: Default::default(), reading: Default::default(), disk: Default::default(), cut_off: Mutex::default(), unsaved: Mutex::default(), summing: Default::default(), warming: Default::default(), unsummed: Default::default(), awake: Default::default(), load: Mutex::default(), heat: Mutex::default(), held: Mutex::default(), turns: Mutex::default(), browsing: Default::default(), bench: Mutex::default(), reader: Mutex::new(web::read), registry: Mutex::new(web::registry), active: Mutex::default() }) };
         a.lock_at_start();
         a.note_cut_off();
+        a.settle_after_start();
         a.sweep();
         a.after_renewal();
         a
@@ -465,7 +470,7 @@ impl Assistant {
             std::thread::sleep(Duration::from_secs(1));
             let Some(inner) = weak.upgrade() else { return };
             let a = Assistant { inner };
-            if second % 5 == 0 { a.watch_machine() }
+            if second % 5 == 0 { a.watch_machine(); a.write_ends(); let _ = a.watch_clock(store::now_ms()); }
             if second % 15 == 0 { a.watch_heat(); let _ = a.go_on_after_restart(); }
             if second % 60 == 0 { let _ = a.watch_releases(); a.work_tick(); let _ = a.watch_space(store::now_ms()); }
             if second % 60 == 1 { a.watch_disk() }

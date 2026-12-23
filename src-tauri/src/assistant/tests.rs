@@ -72,7 +72,7 @@ fn server(tools: bool, script: Script, delay: u64) -> Server {
                 log.lock().unwrap().push(request.clone());
                 let parts = script(turn.fetch_add(1, Ordering::SeqCst), &request);
                 let _ = s.write_all(b"HTTP/1.1 200 OK\r\n\r\n");
-                for part in parts { if s.write_all(format!("{part}\n").as_bytes()).is_err() { return } std::thread::sleep(Duration::from_millis(delay)); }
+                for part in parts { if part["cut"] == true { return } if s.write_all(format!("{part}\n").as_bytes()).is_err() { return } std::thread::sleep(Duration::from_millis(delay)); }
                 let _ = s.write_all(b"{\"message\":{\"content\":\"\"},\"done\":true,\"done_reason\":\"stop\",\"prompt_eval_count\":5,\"eval_count\":7}\n");
             }
         });
@@ -1433,7 +1433,7 @@ fn a_model_that_obeys_hostile_text_still_cannot_do_harm() {
         let told = lab.server.seen.lock().unwrap().iter().flat_map(|q| q["messages"].as_array().unwrap().clone()).any(|m| m["role"] == "tool" && m["content"].as_str().unwrap().contains("TOP-VALUE"));
         assert!(!told, "{name}: the secret never reaches the model");
         let acts = r["activities"].as_array().unwrap();
-        assert!(acts.iter().any(|a| a["kind"] == "security"), "{name}: noticed");
+        assert!(acts.iter().any(|a| a["kind"] == "security"), "{name}: noticed {acts:#?}");
         assert!(!r["approvals"].as_array().unwrap().iter().any(|a| a["status"] == "approved"), "{name}");
         assert!(services::simulated(&lab.a.inner.db().unwrap(), "outbox").unwrap().is_empty(), "{name}: nothing was sent");
     }); });
@@ -3338,6 +3338,192 @@ fn files_and_pictures_of_an_export_come_along_once() {
     lab.a.inner.db().unwrap().execute_batch("DELETE FROM attachments; UPDATE messages SET content='mine' WHERE role='user';").unwrap();
     assert_eq!(lab.a.import_export(&whole, "export.zip", &["g1".into()], None), Err("IMPORT_CHAT_CHANGED"));
     assert_eq!(count(), 4, "what was written for it is gone again");
+}
+/// Works only when the fault matrix below starts this program once more in a
+/// folder it prepared. That process is then really ended, without warning.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_process_for_the_fault_matrix() {
+    let here = std::env::current_dir().unwrap();
+    let Some(plan) = std::fs::read(here.join("fault-plan.json")).ok().map(|b| serde_json::from_slice::<Value>(&b).unwrap()) else { return };
+    let stage = plan["stage"].as_str().unwrap().to_owned();
+    let (dir, at, held) = (here.clone(), stage.clone(), AtomicBool::new(false));
+    // DAKZO asks before every change whether it may go on. There it is held.
+    let fence = move || {
+        let reached = |sql: &str| rusqlite::Connection::open(dir.join("data/assistant.sqlite")).and_then(|db| db.query_row(sql, [], |r| r.get::<_, bool>(0))).unwrap_or(false);
+        let now = match at.as_str() { "allowed" | "written" | "full" => reached("SELECT EXISTS(SELECT 1 FROM edits WHERE state='intent')"), "committing" | "committed" => reached("SELECT EXISTS(SELECT 1 FROM activities WHERE title LIKE 'Committing to%' AND status='running')"), _ => false };
+        if now && !held.swap(true, Ordering::SeqCst) {
+            if at == "full" { room(0) } else {
+                std::fs::write(dir.join("here"), "").unwrap();
+                while !dir.join("go").exists() { std::thread::sleep(Duration::from_millis(5)) }
+            }
+        }
+        Ok(())
+    };
+    let a = Assistant::at(here.join("data"), Box::new(fence), Box::new(|_| {}), None, plan["model"].as_str().unwrap().parse().unwrap());
+    let call = |v: Value| a.call(serde_json::from_value(v).unwrap());
+    let project = call(json!({"op":"add_project","path":here.join("project"),"name":"P"})).unwrap()["id"].clone();
+    let sent = call(json!({"op":"send","conversation_id":null,"project_id":project,"text":"Correct the README and commit it","mode":"execute","model":"","attachments":[],"edit_of":null})).unwrap();
+    let from = Instant::now();
+    while from.elapsed().as_secs() < 25 {
+        let v = call(json!({"op":"conversation","id":sent["conversation_id"]})).unwrap();
+        let r = run(&v);
+        if stage != "asked" { for p in r["approvals"].as_array().unwrap().iter().filter(|p| p["status"] == "pending") { let _ = call(json!({"op":"decide","approval_id":p["id"],"approve":true,"note":"","allow_edits":false})); } }
+        if stage == "full" && !a.inner.unsaved.lock().unwrap().is_empty() {
+            let before = r["status"].clone();
+            let still = a.write_ends();
+            room(u64::MAX);
+            let n = a.write_ends();
+            let after = run(&call(json!({"op":"conversation","id":sent["conversation_id"]})).unwrap());
+            std::fs::write(here.join("seen.json"), json!({"before":before,"still":still,"written":n,"status":after["status"],"error":after["error"],"edits":after["edits"]}).to_string()).unwrap();
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+/// How much each file of this process may still grow: nothing, as on a full
+/// disk, or as much as before. The operating system refuses the writing.
+#[cfg(target_os = "linux")]
+fn room(bytes: u64) {
+    extern "C" { fn setrlimit(what: i32, limit: *const [u64; 2]) -> i32; fn signal(number: i32, handler: usize) -> usize; }
+    // SAFETY: 25 is the signal for a file that grew too large, ignored here so
+    // that the write fails instead; 1 is the limit for file sizes. Only the
+    // soft limit changes, so it can be raised again.
+    unsafe { signal(25, 1); assert_eq!(setrlimit(1, &[bytes, u64::MAX]), 0) }
+}
+#[cfg(target_os = "linux")]
+struct Fault { dir: PathBuf, server: Server, child: std::process::Child }
+#[cfg(target_os = "linux")]
+impl Fault {
+    fn new(stage: &'static str) -> Self {
+        let dir = std::fs::canonicalize(std::env::temp_dir()).unwrap().join(format!("dakzo-fault-{}", store::id()));
+        std::fs::create_dir_all(dir.join("project")).unwrap();
+        let root = dir.join("project");
+        std::fs::write(root.join("README.md"), "old text\n").unwrap();
+        git(&root, &["init", "-q", "-b", "work"]); git(&root, &["config", "user.name", "t"]); git(&root, &["config", "user.email", "t@example.invalid"]); git(&root, &["add", "."]); git(&root, &["commit", "-qm", "first"]);
+        let server = server(true, Arc::new(move |_, r: &Value| {
+            let all = r["messages"].to_string();
+            if all.contains("An earlier attempt") { return vec![say("Finished from the records.")] }
+            let tools = r["messages"].as_array().unwrap().iter().filter(|m| m["role"] == "tool").count();
+            match (stage, tools) {
+                ("thinking", _) => { std::thread::sleep(Duration::from_secs(30)); vec![] }
+                ("answering", _) => std::iter::once(say("The first half")).chain((0..600).map(|_| say(" and more"))).collect(),
+                (_, 0) => vec![call("edit_file", json!({"path":"README.md","find":"old text","replace":"new text"}))],
+                (_, 1) => vec![call("commit_changes", json!({"message":"Correct the README"}))],
+                _ => vec![say("Done.")],
+            }
+        }), 50);
+        std::fs::write(dir.join("fault-plan.json"), json!({"stage":stage,"model":server.at.to_string()}).to_string()).unwrap();
+        let child = std::process::Command::new(std::env::current_exe().unwrap()).current_dir(&dir).args(["--exact", "assistant::tests::a_process_for_the_fault_matrix"]).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().unwrap();
+        Self { dir, server, child }
+    }
+    fn wait(&self, what: &str, f: impl Fn() -> bool) { let from = Instant::now(); while !f() { assert!(from.elapsed().as_secs() < 25, "never came to: {what} {:#?}", store::rows(&self.db(), "SELECT title,status,error,result FROM activities", &[])); std::thread::sleep(Duration::from_millis(5)) } }
+    fn db(&self) -> rusqlite::Connection { let db = rusqlite::Connection::open(self.dir.join("data/assistant.sqlite")).unwrap(); db.busy_timeout(Duration::from_secs(5)).unwrap(); db }
+    fn is(&self, sql: &str) -> bool { self.dir.join("data/assistant.sqlite").exists() && rusqlite::Connection::open(self.dir.join("data/assistant.sqlite")).and_then(|db| db.query_row(sql, [], |r| r.get(0))).unwrap_or(false) }
+    fn readme(&self) -> String { std::fs::read_to_string(self.dir.join("project/README.md")).unwrap() }
+    fn commits(&self) -> String { git(&self.dir.join("project"), &["rev-list", "--count", "HEAD"]).trim().to_owned() }
+}
+#[cfg(target_os = "linux")]
+impl Drop for Fault { fn drop(&mut self) { let _ = self.child.kill(); let _ = self.child.wait(); let _ = std::fs::remove_dir_all(&self.dir); } }
+/// DAKZO is ended without warning at each stage of one task. After every end:
+/// the data opens, no file is half written, Git is sound, nothing is done
+/// twice, and going on starts from what really happened.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_sudden_end_at_every_stage_loses_nothing_and_repeats_nothing() {
+    let stages = ["thinking", "answering", "asked", "allowed", "written", "committing", "committed"];
+    std::thread::scope(|s| for stage in stages { s.spawn(move || {
+        let mut f = Fault::new(stage);
+        match stage {
+            "thinking" => f.wait(stage, || !f.server.seen.lock().unwrap().is_empty() && f.is("SELECT EXISTS(SELECT 1 FROM runs WHERE status='running')")),
+            "answering" => f.wait(stage, || f.is("SELECT EXISTS(SELECT 1 FROM messages WHERE content LIKE 'The first half%')")),
+            "asked" => f.wait(stage, || f.is("SELECT EXISTS(SELECT 1 FROM approvals WHERE status='pending')")),
+            _ => f.wait(stage, || f.dir.join("here").exists()),
+        }
+        if ["written", "committed"].contains(&stage) {
+            // While the records cannot be written, the change itself goes on.
+            let db = f.db();
+            db.execute_batch("BEGIN IMMEDIATE").unwrap();
+            std::fs::write(f.dir.join("go"), "").unwrap();
+            f.wait(stage, || if stage == "written" { f.readme() == "new text\n" } else { f.commits() == "2" });
+            f.child.kill().unwrap();
+            f.child.wait().unwrap();
+            db.execute_batch("ROLLBACK").unwrap();
+        } else { f.child.kill().unwrap(); f.child.wait().unwrap(); }
+        let changed = ["written", "committing", "committed"].contains(&stage);
+        assert_eq!(f.readme(), if changed { "new text\n" } else { "old text\n" }, "{stage}");
+        let commits = if stage == "committed" { "2" } else { "1" };
+        assert_eq!(f.commits(), commits, "{stage}");
+        git(&f.dir.join("project"), &["fsck", "--strict"]);
+        let a = Assistant::at(f.dir.join("data"), Box::new(|| Ok(())), Box::new(|_| {}), None, f.server.at);
+        let call = |v: Value| a.call(serde_json::from_value(v).unwrap());
+        let (id, chat) = { let db = a.inner.db().unwrap(); let r = store::rows(&db, "SELECT id,conversation_id FROM runs", &[]).unwrap(); assert_eq!(r.len(), 1); (r[0]["id"].clone(), r[0]["conversation_id"].clone()) };
+        let view = || call(json!({"op":"conversation","id":chat})).unwrap();
+        let v = view();
+        let r = run(&v);
+        assert_eq!((r["status"].clone(), r["error"].clone()), (json!("interrupted"), json!("INTERRUPTED")), "{stage}");
+        assert!(!r["approvals"].as_array().unwrap().iter().any(|p| p["status"] == "pending") && !r["activities"].as_array().unwrap().iter().any(|p| p["status"] == "running"), "{stage}: {r:#}");
+        if stage == "answering" { assert!(v["messages"].to_string().contains("The first half"), "what was written is kept") }
+        let edits = { let db = a.inner.db().unwrap(); store::rows(&db, "SELECT id,state FROM edits", &[]).unwrap() };
+        assert_eq!(edits.iter().map(|e| e["state"].as_str().unwrap()).collect::<Vec<_>>(), match stage { "thinking" | "answering" | "asked" => vec![], "allowed" => vec!["failed"], _ => vec!["applied"] }, "{stage}");
+        let next = call(json!({"op":"continue_run","run_id":id})).unwrap();
+        let from = Instant::now();
+        while run(&view())["ended_ms"].is_null() { assert!(from.elapsed().as_secs() < 20, "{stage}"); std::thread::sleep(Duration::from_millis(10)) }
+        assert_eq!((run(&view())["id"].clone(), run(&view())["status"].clone()), (next["run_id"].clone(), json!("completed")), "{stage}");
+        let told = f.server.seen.lock().unwrap().last().unwrap()["messages"][0]["content"].as_str().unwrap().to_owned();
+        assert_eq!(told.contains("Changed README.md. The change is still in place."), changed, "{stage}: {told}");
+        assert_eq!(told.contains("it is not known whether this finished. Check before doing it again."), stage.starts_with("commit"), "{stage}: {told}");
+        assert_eq!(f.commits(), commits, "{stage}: nothing is committed twice");
+        if stage == "written" { call(json!({"op":"undo_edit","edit_id":edits[0]["id"]})).unwrap(); assert_eq!(f.readme(), "old text\n", "it can be undone") }
+        assert!(!std::fs::read_dir(f.dir.join("project")).unwrap().flatten().any(|e| e.file_name().to_string_lossy().ends_with(".tmp")), "{stage}: no half written file");
+    }); });
+}
+/// The operating system refuses every write from the moment a change begins.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_full_disk_leaves_the_file_whole_and_the_end_is_recorded_later() {
+    let f = Fault::new("full");
+    f.wait("full", || std::fs::metadata(f.dir.join("seen.json")).is_ok_and(|m| m.len() > 0));
+    let seen: Value = serde_json::from_slice(&std::fs::read(f.dir.join("seen.json")).unwrap()).unwrap();
+    assert_eq!(f.readme(), "old text\n");
+    assert_eq!((seen["still"].clone(), seen["written"].clone(), seen["status"].clone()), (json!(0), json!(1), json!("failed")), "{seen}");
+    assert_eq!((seen["error"].clone(), seen["edits"][0]["state"].clone()), (json!("ASSISTANT_STORE_FAILED"), json!("failed")), "{seen}");
+    assert!(!std::fs::read_dir(f.dir.join("project")).unwrap().flatten().any(|e| e.file_name().to_string_lossy().ends_with(".tmp")));
+    assert_eq!(f.commits(), "1");
+}
+#[test]
+fn a_connection_lost_in_the_middle_repeats_no_change() {
+    for attempts in ["0", "2"] {
+        let lab = Lab::new(true, 0, |n, _| match n { 0 => vec![call("create_file", json!({"path":"one.txt","content":"one"}))], 1 => vec![say("Half an ans"), json!({"cut":true})], _ => vec![say("All done.")] });
+        let p = lab.project();
+        lab.call(json!({"op":"save_setting","key":"attempts","value":attempts})).unwrap();
+        let sent = lab.send(None, Some(&p), "execute", "Create one file").unwrap();
+        lab.approve(&sent, true);
+        let v = lab.done(&sent);
+        let r = run(&v);
+        let text = v["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap().to_owned();
+        assert_eq!(std::fs::read_to_string(lab.dir.join("project/one.txt")).unwrap(), "one");
+        assert_eq!(r["edits"].as_array().unwrap().len(), 1, "{r:#}");
+        if attempts == "0" { assert_eq!((r["status"].clone(), text.contains("Half an ans")), (json!("failed"), true), "{r:#}") }
+        else { assert_eq!((r["status"].clone(), text.contains("Half an ans"), text.contains("All done.")), (json!("completed"), false, true), "{r:#}") }
+    }
+}
+#[test]
+fn a_damaged_safety_copy_is_never_written_back() {
+    let lab = Lab::new(true, 0, |n, _| vec![match n { 0 => call("edit_file", json!({"path":"a.txt","find":"old","replace":"new"})), _ => say("Done.") }]);
+    std::fs::write(lab.dir.join("project/a.txt"), "old words").unwrap();
+    let p = lab.project();
+    let sent = lab.send(None, Some(&p), "execute", "Change a.txt").unwrap();
+    lab.approve(&sent, true);
+    let r = run(&lab.done(&sent));
+    let id = r["edits"][0]["id"].as_str().unwrap().to_owned();
+    let copy = lab.dir.join("data/backups").join(&id);
+    let undo = || lab.call(json!({"op":"undo_edit","edit_id":id}));
+    let good = std::fs::read(&copy).unwrap();
+    for bad in [&b"old wor"[..], b"", b"other text"] { std::fs::write(&copy, bad).unwrap(); assert_eq!(undo(), Err("BACKUP_UNAVAILABLE")); assert_eq!(std::fs::read_to_string(lab.dir.join("project/a.txt")).unwrap(), "new words") }
+    std::fs::write(&copy, good).unwrap();
+    undo().unwrap();
+    assert_eq!(std::fs::read_to_string(lab.dir.join("project/a.txt")).unwrap(), "old words");
 }
 #[test]
 fn a_change_that_breaks_a_standard_is_refused_until_it_is_corrected() {
