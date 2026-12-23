@@ -28,10 +28,11 @@ pub(super) fn level(paths: &[String], diff: &str) -> &'static str {
     let docs = paths.iter().all(|p| p.rsplit_once('.').is_some_and(|(_, e)| TEXT.contains(&e.to_ascii_lowercase().as_str())));
     if docs || paths.len() <= 2 && lines <= 12 { "simple" } else { "significant" }
 }
-fn checks(diff: &str) -> Vec<&'static str> {
+pub(super) fn checks(diff: &str) -> Vec<&'static str> {
     let added: Vec<&str> = diff.lines().filter(|l| l.starts_with('+') && !l.starts_with("+++")).map(|l| &l[1..]).collect();
     let mut out = Vec::new();
-    if added.iter().any(|l| super::redact::redact(l) != *l) { out.push("REVIEW_SECRET") }
+    // Git output arrives with secrets already hidden, so the mark counts too.
+    if added.iter().any(|l| super::redact::redact(l) != *l || l.contains("[redacted")) { out.push("REVIEW_SECRET") }
     if added.iter().any(|l| l.starts_with("<<<<<<< ") || l.starts_with(">>>>>>> ")) { out.push("REVIEW_MERGE") }
     out
 }
@@ -137,6 +138,7 @@ mod tests {
         for path in ["src/auth/index.ts", "src/userTokens.ts", "db/migrations/001.sql", "PaymentService.java"] { assert_eq!(level(&p(&[path]), &lines(1)), "critical", "{path}") }
         for path in ["src/author.js", "src/tokenizer.rs", "src/taxonomy.js"] { assert_eq!(level(&p(&[path]), &lines(1)), "simple", "{path}") }
         assert_eq!(checks("+++ b/a\n+const password = \"hunter2hunter2\";\n+>>>>>>> x\n"), ["REVIEW_SECRET", "REVIEW_MERGE"]);
+        assert_eq!(checks(&super::super::redact::redact("+const password = \"hunter2hunter2\";\n")), ["REVIEW_SECRET"], "as Git output arrives");
         assert!(checks("-const password = \"hunter2hunter2\";\n+ok\n").is_empty());
     }
     #[test]

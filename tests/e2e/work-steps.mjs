@@ -186,4 +186,10 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
   await click('It stays a problem','.dz-tool');await fill('.dz-dialog [name=reason]','Every new customer has an empty cart');await click('Save','.dz-dialog');await seen('Every new customer has an empty cart');await js(`document.querySelector('.dz-tool').scrollIntoView({block:'start'})`);await shot('78-findings');
   await click('Repair in a chat','.dz-tool');await until('the first step waits in the composer',`return document.querySelector('.dz-composer textarea')?.value.includes('FIND-001')`);
  });
+ await step('a pull request text names its gaps, and its approval ends with the next commit',async()=>{
+  const from=git('branch','--show-current');git('checkout','-q','-b','pull-try');writeFileSync(join(project,'pull.txt'),'one\n');git('add','pull.txt');git('commit','-qm','Add the pull note');
+  await tool('pull');await fill('.dz-tool [name=pull-base]',from);await click('Read again','.dz-tool');await until('text',`return document.querySelector('.dz-tool [name=pull-text]')?.value.includes('Add the pull note')`);assert.ok((await js(`return document.querySelector('.dz-tool [name=pull-text]').value`)).includes('No test report was read.'));
+  await click('Approve this state','.dz-tool');await click('Approve anyway','.dz-dialog');await seen('You approved exactly this state.');await js(`document.querySelector('.dz-tool').scrollIntoView({block:'start'})`);await shot('79-pull');
+  writeFileSync(join(project,'pull.txt'),'two\n');git('commit','-qam','Change the pull note');await click('Read again','.dz-tool');await seen('no longer counts');git('checkout','-q',from);
+ });
 }

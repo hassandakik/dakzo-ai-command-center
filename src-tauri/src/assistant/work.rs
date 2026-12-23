@@ -12,6 +12,9 @@ pub(crate) enum Request {
     Standards { project_id: String },
     SaveStandards { project_id: String, rules: Vec<standards::Rule> },
     SuggestStandards { project_id: String },
+    Pull { project_id: String, base: Option<String>, report: Option<String> },
+    ApprovePull { project_id: String, base: String, report: String, seal: String, title: String, text: String, anyway: bool },
+    OpenPull { project_id: String },
     Findings { project_id: String },
     SaveFinding { project_id: String, name: String, severity: String, detail: String, steps: String, requirements: Vec<String>, key: Option<String> },
     AddEvidence { id: String, text: String, path: String },
@@ -249,6 +252,9 @@ impl Assistant {
             Q::FindingTests { id } => self.finding_tests(&id),
             Q::RepairedWithoutTest { id, reason } => self.repaired_without_test(&id, &reason),
             Q::RecheckFinding { id } => self.recheck_finding(&id),
+            Q::Pull { project_id, base, report } => self.pull(&project_id, base.as_deref(), report.as_deref()),
+            Q::ApprovePull { project_id, base, report, seal, title, text, anyway } => self.approve_pull(&project_id, &base, &report, &seal, &title, &text, anyway),
+            Q::OpenPull { project_id } => self.open_pull(&project_id),
             Q::SuggestStandards { project_id } => standards::suggest(&self.project_root(&project_id)?),
         }
     }

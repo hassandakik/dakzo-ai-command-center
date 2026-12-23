@@ -584,6 +584,31 @@ Numbers such as REQ-001, from Requirements and acceptance.|أرقام مثل REQ
 Closed ({n})|مغلقة ({n})|Fermés ({n})
 First write a test whose name starts with {id} and that fails because of this problem. Change nothing else yet:|اكتب أولاً اختبارًا يبدأ اسمه بـ {id} ويفشل بسبب هذه المشكلة. لا تغيّر أي شيء آخر بعد:|Écris d’abord un test dont le nom commence par {id} et qui échoue à cause de ce problème. Ne change rien d’autre pour l’instant :
 Now repair the problem of {id} so that its test passes. Do not change the test:|أصلح الآن مشكلة {id} بحيث ينجح اختبارها. لا تغيّر الاختبار:|Répare maintenant le problème de {id} pour que son test réussisse. Ne modifie pas le test :
+No test report was read.|لم يُقرأ أي تقرير اختبار.|Aucun rapport de tests n’a été lu.
+Files changed after the test report was written.|تغيّرت ملفات بعد كتابة تقرير الاختبار.|Des fichiers ont changé après l’écriture du rapport.
+No independent review: {what}|لا مراجعة مستقلة: {what}|Pas de revue indépendante : {what}
+Changes|التغييرات|Modifications
+and {n} more files|و{n} ملفات أخرى|et {n} autres fichiers
+Risk|المخاطر|Risque
+{n} passed, {m} failed|نجح {n} وفشل {m}|{n} réussis, {m} échoués
+Reviews|المراجعات|Revues
+{commit}: local model {by}, no person|{commit}: النموذج المحلي {by}، وليس شخصًا|{commit} : modèle local {by}, aucune personne
+None is recorded.|لا شيء مسجل.|Aucune n’est enregistrée.
+Nothing is recorded as open.|لا شيء مسجل كمفتوح.|Rien n’est enregistré comme ouvert.
+Approve with open points?|الموافقة مع وجود نقاط مفتوحة؟|Approuver avec des points ouverts ?
+Approve anyway|الموافقة رغم ذلك|Approuver quand même
+Writes the pull request from what is recorded: changes, risk, tests, reviews and open points. You approve one exact state. DAKZO has no GitHub sign-in; you submit and merge on GitHub.|يكتب طلب السحب مما هو مسجل: التغييرات والمخاطر والاختبارات والمراجعات والنقاط المفتوحة. توافق على حالة واحدة محددة. لا يملك DAKZO تسجيل دخول إلى GitHub؛ أنت ترسل وتدمج هناك.|Rédige la pull request à partir de ce qui est enregistré : modifications, risque, tests, revues et points ouverts. Vous approuvez un état précis. DAKZO n’a pas de connexion GitHub ; vous envoyez et fusionnez là-bas.
+Goes into the branch|يُدمج في الفرع|Va dans la branche
+Read again|قراءة مجددًا|Relire
+{n} commits, {m} files|{n} commit و{m} ملفات|{n} commits, {m} fichiers
+You approved exactly this state.|وافقت على هذه الحالة تحديدًا.|Vous avez approuvé exactement cet état.
+With open points.|مع نقاط مفتوحة.|Avec des points ouverts.
+Your approval from {time} no longer counts: the change, its tests or its open points are different now.|لم تعد موافقتك من {time} سارية: تغيّر التعديل أو اختباراته أو نقاطه المفتوحة.|Votre accord du {time} ne compte plus : la modification, ses tests ou ses points ouverts ont changé.
+Everyone who can see the repository will read this.|سيقرأ هذا كل من يستطيع رؤية المستودع.|Toute personne ayant accès au dépôt lira ceci.
+Copy the text|نسخ النص|Copier le texte
+Open on GitHub with this text|فتح في GitHub بهذا النص|Ouvrir sur GitHub avec ce texte
+Approve this state|الموافقة على هذه الحالة|Approuver cet état
+Long texts do not fit into the address. Then copy the text and paste it on GitHub.|النصوص الطويلة لا تتسع في العنوان. انسخ النص حينها والصقه في GitHub.|Les longs textes ne tiennent pas dans l’adresse. Copiez alors le texte et collez-le sur GitHub.
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -941,6 +966,9 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  did_recheck_ok:['Second look: repaired','الفحص الثاني: أُصلحت','Seconde vérification : réparé'],
  did_recheck_failed:['Second look: not repaired','الفحص الثاني: لم تُصلح','Seconde vérification : pas réparé'],
  did_came_back:['The project check found it again','وجدها فحص المشروع مجددًا','Le contrôle du projet l’a retrouvé'],
+ pull_simple:['Small change','تغيير صغير','Petite modification'],
+ pull_significant:['Significant change: one independent review','تغيير مهم: مراجعة مستقلة واحدة','Modification importante : une revue indépendante'],
+ pull_critical:['Critical change: two independent reviews','تغيير حرج: مراجعتان مستقلتان','Modification critique : deux revues indépendantes'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],
@@ -1087,4 +1115,15 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  FINDING_TEST_NEVER_FAILED:['The test passes, but it never failed. Run it before the repair, so it shows the problem.','ينجح الاختبار لكنه لم يفشل قط. شغّله قبل الإصلاح ليُظهر المشكلة.','Le test réussit, mais n’a jamais échoué. Lancez-le avant la réparation pour montrer le problème.'],
  FINDING_NOTHING_CHANGED:['The repair chat changed no file, so there is nothing to check.','لم تغيّر محادثة الإصلاح أي ملف، فلا شيء لفحصه.','La discussion de réparation n’a changé aucun fichier ; rien à vérifier.'],
  REVIEW_PART_ONLY:['The change is too long for the checking model to see whole.','التغيير أطول من أن يراه نموذج الفحص كاملاً.','La modification est trop longue pour être vue en entier par le modèle vérificateur.'],
+ PULL_NEEDS_GIT:['This project needs a Git repository with a branch.','يحتاج هذا المشروع إلى مستودع Git بفرع.','Ce projet a besoin d’un dépôt Git avec une branche.'],
+ PULL_NO_BASE:['The branch it should go into was not found.','لم يُعثر على الفرع الهدف.','La branche de destination est introuvable.'],
+ PULL_SAME_BRANCH:['You are on the branch it should go into. Work on a branch of its own first.','أنت على الفرع الهدف نفسه. اعمل أولاً على فرع مستقل.','Vous êtes sur la branche de destination. Travaillez d’abord sur une autre branche.'],
+ PULL_NOTHING_NEW:['This branch has no commits the other one lacks.','لا يحتوي هذا الفرع على commits جديدة.','Cette branche n’apporte aucun commit nouveau.'],
+ PULL_TEXT_REJECTED:['Give a title of one line and a text.','أدخل عنوانًا من سطر واحد ونصًا.','Donnez un titre d’une ligne et un texte.'],
+ PULL_CHANGED:['The change is different from what you approved. Look at it and approve again.','التغيير مختلف عما وافقت عليه. راجعه ووافق مجددًا.','La modification diffère de ce que vous avez approuvé. Relisez et approuvez de nouveau.'],
+ PULL_HAS_ALARM:['The change adds a secret or a merge marker. Remove it first.','يضيف التغيير سرًا أو علامة دمج. أزلها أولاً.','La modification ajoute un secret ou une marque de fusion. Retirez-la d’abord.'],
+ PULL_UNCOMMITTED:['Some changes are not committed yet, so they would be missing.','توجد تغييرات لم تُحفظ في commit بعد، وستكون ناقصة.','Des modifications ne sont pas encore dans un commit ; elles manqueraient.'],
+ PULL_HAS_GAPS:['Tests, reviews or important findings are still open.','ما زالت اختبارات أو مراجعات أو مشكلات مهمة مفتوحة.','Des tests, revues ou constats importants restent ouverts.'],
+ PULL_NOT_PUSHED:['Push the branch first, for example with “Push” in a chat.','ارفع الفرع أولاً، مثلاً بطلب الرفع في محادثة.','Envoyez d’abord la branche, par exemple en le demandant dans une discussion.'],
+ PULL_NOT_GITHUB:['The remote is not on GitHub. Copy the text and use the page of your provider.','المستودع البعيد ليس على GitHub. انسخ النص واستخدم صفحة مزودك.','Le dépôt distant n’est pas sur GitHub. Copiez le texte et utilisez la page de votre fournisseur.'],
 };

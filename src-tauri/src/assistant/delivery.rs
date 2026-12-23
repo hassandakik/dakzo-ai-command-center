@@ -126,7 +126,7 @@ pub(super) fn outcome(root: &Path, path: &str, since: i64, test: &str) -> R<Opti
     Ok(Some(all.iter().all(|o| *o == "passed")))
 }
 /// True if no tracked file was changed after the report was written.
-fn fresh(root: &Path, path: &str) -> R<bool> {
+pub(super) fn fresh(root: &Path, path: &str) -> R<bool> {
     let time = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).unwrap_or(SystemTime::UNIX_EPOCH);
     let (at, mut newer) = (time(&files::resolve(root, path)?), vec![]);
     let cut = files::walk(root, &|| false, &mut |name, full, _| { if name != path && time(full) > at { newer.push(name.to_owned()) } newer.len() < 200 })?;

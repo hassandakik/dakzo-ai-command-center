@@ -1908,7 +1908,8 @@ fn a_task_counts_as_done_only_with_its_evidence_and_a_later_change_takes_it_back
     assert_eq!((run(&v)["status"].clone(), state(&v), run(&v)["verdict"]["criteria"][0]["why"].clone()), (json!("completed"), json!("open"), json!("TESTS_MISSING")));
     assert_eq!(store::rows(&lab.a.inner.db().unwrap(), "SELECT id FROM notifications WHERE title='Task ended without its evidence'", &[]).unwrap().len(), 1);
     let c = s["conversation_id"].clone();
-    let confirm = |id: &str, note: &str| work(json!({"do":"confirm_criterion","conversation_id":c,"id":id,"note":note}));
+    // The end is recorded a moment before the chat is free again.
+    let confirm = |id: &str, note: &str| loop { match work(json!({"do":"confirm_criterion","conversation_id":c,"id":id,"note":note})) { Err("CONVERSATION_BUSY") => std::thread::sleep(Duration::from_millis(5)), other => break other } };
     assert_eq!(confirm("tests", " "), Err("CRITERION_NEEDS_REASON"));
     assert_eq!(confirm("tests", "Looked at the page").unwrap()["state"], "done");
     // The owner's points replace that rule; all of them are needed.
@@ -2237,6 +2238,49 @@ fn a_problem_from_the_project_check_closes_when_it_is_gone_and_opens_when_it_ret
     std::thread::sleep(Duration::from_millis(5));
     check();
     assert_eq!(state(), "open");
+}
+#[test]
+fn a_pull_request_names_what_is_open_and_its_approval_ends_with_any_change() {
+    let b = super::services::Bench::new();
+    let root = b.dir.join("project");
+    let write = |p: &str, t: &str| std::fs::write(root.join(p), t).unwrap();
+    git(&root, &["init", "-q", "-b", "main"]); git(&root, &["config", "user.name", "t"]); git(&root, &["config", "user.email", "t@example.invalid"]); git(&root, &["remote", "add", "origin", "https://user:pw@github.com/o/shop.git"]);
+    write("a.js", "1\n"); git(&root, &["add", "-A"]); git(&root, &["commit", "-qm", "x"]);
+    let ask = |v: Value| b.call(json!({"op":"work","request":v}));
+    let look = |report: &str| ask(json!({"do":"pull","project_id":b.project,"base":"main","report":report})).unwrap();
+    assert_eq!(look("")["error"], "PULL_SAME_BRANCH");
+    git(&root, &["switch", "-qc", "work"]);
+    assert_eq!(look("")["error"], "PULL_NOTHING_NEW");
+    write("a.js", &"let x = 1;\n".repeat(20)); git(&root, &["commit", "-qam", "Longer list"]);
+    let s = look("");
+    let f = &s["facts"];
+    assert_eq!((f["level"].clone(), f["files"][0]["added"].clone(), f["tests"].clone(), f["unseen"].as_array().unwrap().len(), f["github"].clone()), (json!("significant"), json!(20), Value::Null, 1, json!("o/shop")));
+    let approve = |s: &Value, report: &str, anyway: bool| ask(json!({"do":"approve_pull","project_id":b.project,"base":"main","report":report,"seal":s["facts"]["seal"],"title":"Longer list","text":"All facts","anyway":anyway}));
+    assert_eq!(approve(&s, "", false), Err("PULL_HAS_GAPS"));
+    let report = |body: &str| { std::thread::sleep(Duration::from_millis(1100)); write("report.xml", &format!("<testsuite><testcase name=\"x\">{body}</testcase></testsuite>")) };
+    report("<failure/>");
+    assert_eq!(approve(&look("report.xml"), "report.xml", true), Err("TESTS_FAILED"), "the owner's word does not beat a failure");
+    report("");
+    let s = look("report.xml");
+    assert_eq!((s["facts"]["tests"]["passed"].clone(), s["facts"]["tests"]["fits"].clone()), (json!(1), json!(true)));
+    let ok = approve(&s, "report.xml", true).unwrap();
+    assert_eq!((ok["approved"]["valid"].clone(), ok["approved"]["with_gaps"].clone()), (json!(true), json!(true)));
+    let open = || ask(json!({"do":"open_pull","project_id":b.project}));
+    assert_eq!(open(), Err("PULL_NOT_PUSHED"));
+    git(&root, &["update-ref", "refs/remotes/origin/work", "HEAD"]);
+    assert_eq!(open().unwrap()["url"], "https://github.com/o/shop/compare/main...work?expand=1&title=Longer%20list&body=All%20facts");
+    // A new open problem, and a new commit, each end the approval.
+    let id = ask(json!({"do":"save_finding","project_id":b.project,"name":"Too slow","severity":"high","detail":"","steps":"","requirements":[],"key":null})).unwrap()["id"].clone();
+    assert_eq!((open(), look("report.xml")["facts"]["open"][0]["number"].clone()), (Err("PULL_CHANGED"), json!("FIND-001")));
+    ask(json!({"do":"dispute","id":id,"reason":"Measured, it is fast"})).unwrap();
+    ask(json!({"do":"answer_dispute","id":id,"stands":false,"answer":"Agreed, it is fast"})).unwrap();
+    assert!(open().is_ok());
+    write("a.js", "2\n");
+    assert_eq!(approve(&look("report.xml"), "report.xml", true), Err("PULL_UNCOMMITTED"));
+    git(&root, &["commit", "-qam", "Two"]); git(&root, &["update-ref", "refs/remotes/origin/work", "HEAD"]);
+    assert!(open().is_err() && look("")["approved"]["valid"] == false);
+    write("a.js", &["const pass", "word = \"hunter2hunter2\";\n"].concat()); git(&root, &["commit", "-qam", "Three"]);
+    assert_eq!(approve(&look(""), "", true), Err("PULL_HAS_ALARM"));
 }
 #[test]
 fn a_change_that_breaks_a_standard_is_refused_until_it_is_corrected() {

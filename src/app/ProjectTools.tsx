@@ -10,6 +10,7 @@ import {Cleanup} from './Cleanup';
 import {Docs} from './Docs';
 import {Features} from './Features';
 import {Findings} from './Findings';
+import {Pull} from './Pull';
 import {Merge} from './Merge';
 import {Profile} from './Profile';
 import {Proposals} from './Proposals';
@@ -45,6 +46,7 @@ export function ProjectTools({p}:Tool){
   ['updates',t('Updates'),Updates],
   ['workspaces',t('Workspaces'),Workspaces],
   ['merge',t('Merge'),Merge],
+  ['pull',t('Pull request'),Pull],
   ['cleanup',t('Unused code'),Cleanup],
   ['structure',t('Tests and structure'),Structure],
   ['ci',t('Checks (practice)'),Checks],
