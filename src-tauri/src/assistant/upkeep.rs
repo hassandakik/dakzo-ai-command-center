@@ -334,6 +334,15 @@ impl Load {
         else { self.high = 0 }
     }
 }
+/// One task always; each further one needs four processor cores and 8 GB of
+/// memory in the computer, and that memory, processor and power allow it now.
+fn fits(m: &Machine, processor: Option<u64>, cores: usize) -> usize {
+    const GB: u64 = 1 << 30;
+    let (Some(total), Some(free)) = (m.memory_total, m.memory_free) else { return 1 };
+    if m.plugged == Some(false) || processor.is_some_and(|p| p >= 85) || free < (total / 8).max(3 * GB) { return 1 }
+    // A computer sold with 16 GB reports a little less.
+    (cores / 4).min(((total + GB) / (8 * GB)) as usize).clamp(1, 4)
+}
 pub(crate) const CAN_STAY_AWAKE: bool = cfg!(windows);
 #[cfg(windows)]
 fn keep_awake(on: bool) -> bool {
@@ -375,6 +384,12 @@ fn processor_times() -> Option<(u64, u64)> {
     Some((n.get(3)? + n.get(4)?, n.iter().sum()))
 }
 impl Assistant {
+    /// How many tasks fit at once. Running ones are never stopped for this; it
+    /// only decides whether another one may begin.
+    pub(super) fn room(&self) -> usize {
+        let used = self.inner.load.lock().unwrap_or_else(|e| e.into_inner()).used;
+        fits(&machine(), used, std::thread::available_parallelism().map_or(1, |n| n.get()))
+    }
     pub(super) fn vitals(&self) -> Value {
         let m = machine();
         let (used, free) = (self.inner.load.lock().unwrap_or_else(|e| e.into_inner()).used, self.inner.disk.lock().unwrap_or_else(|e| e.into_inner()).free);
@@ -480,6 +495,18 @@ mod tests {
         assert!(!run(&mut l, 100, 20, true), "own work");
         l.add(None, false);
         assert!(!l.busy && processor_times().is_some_and(|(idle, all)| idle <= all && all > 0));
+    }
+    #[test]
+    fn the_number_of_tasks_follows_the_computer() {
+        const GB: u64 = 1 << 30;
+        let m = |total: u64, free: u64, plugged| Machine { memory_total: Some(total * GB), memory_free: Some(free * GB), plugged, ..Default::default() };
+        assert_eq!(fits(&m(32, 20, None), Some(30), 16), 4);
+        assert_eq!(fits(&m(15, 9, Some(true)), None, 8), 2);
+        assert_eq!(fits(&m(64, 50, None), None, 2), 1, "few cores");
+        assert_eq!(fits(&m(32, 3, None), None, 16), 1, "little memory left");
+        assert_eq!(fits(&m(32, 20, Some(false)), None, 16), 1, "on battery");
+        assert_eq!(fits(&m(32, 20, None), Some(90), 16), 1, "processor busy");
+        assert_eq!(fits(&Machine::default(), None, 16), 1, "unknown");
     }
     #[test]
     fn quiet_hours_may_cross_midnight() {

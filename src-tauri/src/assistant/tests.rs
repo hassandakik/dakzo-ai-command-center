@@ -210,6 +210,24 @@ fn conversations_run_in_parallel_up_to_the_limit_and_cancel_independently() {
 }
 
 #[test]
+fn the_same_task_is_not_started_twice_by_accident() {
+    let lab = Lab::new(true, 40, |_, _| (0..100).map(|_| say("x")).collect());
+    let p = lab.project();
+    let ask = |conversation: Value, project: Value, text: &str, again: Value| lab.call(json!({"op":"send","conversation_id":conversation,"project_id":project,"text":text,"mode":"ask","model":"","attachments":[],"edit_of":null,"again":again}));
+    let first = ask(Value::Null, json!(p), "Explain the start file.", Value::Null).unwrap();
+    assert_eq!(ask(Value::Null, json!(p), "explain  the start FILE", Value::Null), Err("SAME_TASK_RUNNING"));
+    assert_eq!(store::rows(&lab.a.inner.db().unwrap(), "SELECT id FROM conversations", &[]).unwrap().len(), 1, "nothing is left behind");
+    let mut more = vec![first.clone()];
+    more.push(ask(Value::Null, Value::Null, "Explain the start file.", Value::Null).unwrap());
+    more.push(ask(Value::Null, json!(p), "Explain the end file.", Value::Null).unwrap());
+    more.push(ask(Value::Null, json!(p), "Explain the start file.", json!(true)).unwrap());
+    for r in &more { lab.call(json!({"op":"control","run_id":r["run_id"],"action":"cancel"})).unwrap(); lab.done(r); }
+    let after = ask(Value::Null, json!(p), "Explain the start file.", Value::Null).unwrap();
+    lab.call(json!({"op":"control","run_id":after["run_id"],"action":"cancel"})).unwrap();
+    lab.done(&after);
+}
+
+#[test]
 fn commit_uses_a_development_branch_and_push_is_verified_on_the_remote() {
     let lab = Lab::new(true, 0, |turn, _| match turn {
         0 => vec![call("create_file", json!({"path":"src/new.txt","content":"hello\n"}))],

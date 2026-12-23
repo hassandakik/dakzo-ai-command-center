@@ -78,14 +78,15 @@ impl Run {
 
     fn acquire(&mut self) -> R<()> {
         if self.holds_slot { return Ok(()) }
-        let limit = || self.inner.db().ok().and_then(|db| store::setting(&db, "max_parallel")).and_then(|v| v.parse().ok()).unwrap_or(2usize).clamp(1, 4);
+        let limit = || self.inner.db().ok().and_then(|db| store::setting(&db, "max_parallel")).and_then(|v| v.parse().ok()).unwrap_or(2usize).min(4);
         let mut waiting = None;
         loop {
             if let Err(code) = self.guard() {
                 if let Some(id) = waiting { self.end(id, Err(code))? }
                 return Err(code);
             }
-            let max = limit();
+            // 0 lets DAKZO decide by what the computer has left right now.
+            let max = match limit() { 0 => super::Assistant { inner: self.inner.clone() }.room(), n => n };
             let mut used = self.inner.slots.lock().unwrap_or_else(|e| e.into_inner());
             if *used < max {
                 *used += 1;

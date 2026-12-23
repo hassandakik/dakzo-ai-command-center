@@ -20,6 +20,8 @@ DAKZO uses only AI on your own computer. A ChatGPT or Claude subscription does n
 
 - **Projects:** add a folder, then start a chat in it.
 - **Continue:** a cancelled, failed or interrupted answer has a Continue button. It goes on from the recorded steps; Regenerate starts again. A task that has used all its steps asks before it takes more.
+- **Several tasks at once:** Settings, "Tasks that can run at the same time". With Automatic, DAKZO starts another one only while memory, processor and power allow it. Running tasks are not stopped for this.
+- **The same task twice:** if another chat of the project is working on the same request, DAKZO asks before starting it again. A scheduled one is skipped and you are told.
 - **Stepping aside:** scheduled tasks and roadmaps pause between steps while the battery or memory is low or a full-screen app is open. Resume makes one go on at once.
 - **Roadmaps:** split a larger goal into steps. Each step is its own chat. A failed step is tried once more by itself, knowing what went wrong; a roadmap's options set this from never to three times. Steps you cancelled or refused are not repeated. Only the steps that wait for a failed one stop. With “Done when”, a separate check decides whether a step counts. Pause a roadmap to edit its later steps; earlier versions are kept. A step may add up to three reading steps itself; steps that change files wait for you.
 - **Activity:** open any line under an answer to see what really ran, how long it took and its result.

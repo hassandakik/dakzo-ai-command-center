@@ -499,6 +499,10 @@ Suggested by DAKZO|اقترحها DAKZO|Suggérés par DAKZO
 System|النظام|Système
 THE STOP WAS NOT SAVED. Do not close DAKZO.|لم يُحفظ الإيقاف. لا تغلق DAKZO.|L’ARRÊT N’A PAS ÉTÉ ENREGISTRÉ. Ne fermez pas DAKZO.
 Tasks and schedules continue. Quit from the tray icon.|تستمر المهام والجداول. قم بالإنهاء من أيقونة علبة النظام.|Les tâches et planifications continuent. Quittez depuis l’icône de la zone de notification.
+Automatic, by what this computer has left|تلقائي، حسب الموارد المتاحة في هذا الحاسوب|Automatique, selon les ressources disponibles
+This task is already running|هذه المهمة قيد التشغيل بالفعل|Cette tâche est déjà en cours
+Another chat is working on the same request. You find it under Active tasks.|تعمل محادثة أخرى على الطلب نفسه. تجدها ضمن المهام النشطة.|Une autre discussion travaille sur la même demande. Vous la trouvez sous Tâches actives.
+Start it again|تشغيلها مرة أخرى|La relancer
 Tasks that can run at the same time|المهام التي يمكن تشغيلها في الوقت نفسه|Tâches pouvant s’exécuter en même temps
 Tasks you start in a chat appear here.|تظهر هنا المهام التي تبدأها في محادثة.|Les tâches lancées dans une discussion apparaissent ici.
 Text|نص|Texte
@@ -822,6 +826,7 @@ export const ERRORS:Record<string,[string,string,string]>={...SERVICE_ERRORS,...
  RUN_NOT_UNFINISHED:['This task already finished.','انتهت هذه المهمة بالفعل.','Cette tâche est déjà terminée.'],
  REJECTED_BY_OWNER:['You rejected the change, so the task stopped.','رفضت التغيير، لذلك توقفت المهمة.','Vous avez refusé le changement, la tâche s’est donc arrêtée.'],
  ISOLATED_RUN_FAILED:['The isolated run did not finish. The answer above has the reason.','لم يكتمل التشغيل المعزول. السبب موضح في الإجابة أعلاه.','L’exécution isolée ne s’est pas terminée. La réponse ci-dessus en donne la raison.'],
+ SAME_TASK_RUNNING:['The same task is already running in another chat.','المهمة نفسها قيد التشغيل في محادثة أخرى.','La même tâche est déjà en cours dans une autre discussion.'],
  CONVERSATION_BUSY:['This chat is still working. Wait for it or cancel it first.','ما زالت هذه المحادثة تعمل. انتظرها أو ألغها أولًا.','Cette discussion travaille encore. Attendez ou annulez-la d’abord.'],
  TASK_NOT_RUNNING:['This task has already finished.','انتهت هذه المهمة بالفعل.','Cette tâche est déjà terminée.'],
  APPROVAL_NOT_PENDING:['This approval was already decided or has expired.','تم البت في هذه الموافقة أو انتهت صلاحيتها.','Cette approbation a déjà été traitée ou a expiré.'],
@@ -951,6 +956,7 @@ Saved data was rescued|أُنقذت البيانات المحفوظة|Les donné
 Everything could be read.|أمكنت قراءة كل شيء.|Tout a pu être lu.
 Some data may be missing. The damaged file was kept.|قد تكون بعض البيانات مفقودة. احتُفظ بالملف التالف.|Des données peuvent manquer. Le fichier endommagé a été conservé.
 Scheduled task skipped|تم تخطي مهمة مجدولة|Tâche planifiée ignorée
+Scheduled task skipped, the same task is already running|تم تخطي المهمة المجدولة، المهمة نفسها قيد التشغيل|Tâche planifiée ignorée, la même est déjà en cours
 Scheduled task did not start|لم تبدأ المهمة المجدولة|La tâche planifiée n’a pas démarré
 * was due while DAKZO was closed.|حان موعد * أثناء إغلاق DAKZO.|* devait s’exécuter pendant que DAKZO était fermé.
 * task(s) were still running when DAKZO closed. Their recorded activity is kept; use Continue to go on from there.|كانت * من المهام قيد التشغيل عند إغلاق DAKZO. احتُفظ بنشاطها المسجل؛ استخدم «متابعة» للإكمال من حيث توقفت.|* tâche(s) étaient en cours à la fermeture de DAKZO. Leur activité est conservée ; utilisez Continuer pour les reprendre.

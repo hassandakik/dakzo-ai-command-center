@@ -120,7 +120,9 @@ try{
  });
  await step('tasks keep running in the background and can be cancelled',async()=>{
   await click('New chat','.dz-side');await ask('Write a long text');await text('word5','.dz-md');
-  await click('New chat','.dz-side');await ask('Another long text');await text('word3','.dz-md');
+  await click('New chat','.dz-side');await ask('write a long text');await text('This task is already running','dialog');await pause(300);await shot('08-same-task');await click('Cancel','dialog');
+  await until('text kept',`return document.querySelector('.dz-composer textarea').value==='write a long text'`);
+  await ask('Another long text');await text('word3','.dz-md');
   await click('Active tasks','.dz-side');await until('two running',`return [...document.querySelectorAll('.dz-task')].filter(e=>e.innerText.includes('Running')).length===2`);await pause(300);await shot('08-tasks');
   await click('Cancel','.dz-page > .dz-task');await until('one left',`return [...document.querySelectorAll('.dz-task')].filter(e=>e.innerText.includes('Running')).length===1`);
  });

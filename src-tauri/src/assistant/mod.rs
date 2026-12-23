@@ -231,7 +231,7 @@ pub(crate) enum Request {
     ForkConversation { id: String, message_id: String },
     SelectBranch { conversation_id: String, message_id: String },
     ExportConversation { id: String },
-    Send { conversation_id: Option<String>, project_id: Option<String>, text: String, mode: String, model: String, attachments: Vec<String>, edit_of: Option<String> },
+    Send { conversation_id: Option<String>, project_id: Option<String>, text: String, mode: String, model: String, attachments: Vec<String>, edit_of: Option<String>, again: Option<bool> },
     Retry { message_id: String, mode: String, model: String },
     ContinueRun { run_id: String },
     Instruct { run_id: String, text: String, redirect: bool },
@@ -398,6 +398,11 @@ impl Assistant {
                     c
                 }
             };
+            // The same work twice at once helps nobody; the next time it is due it runs again.
+            if self.not_running_yet(Some(&conversation), None, &text("prompt").unwrap_or_default()).is_err() {
+                store::notify(&*self.inner.db()?, "info", "Scheduled task skipped, the same task is already running", &name, Some(&conversation))?;
+                continue;
+            }
             match self.send(Some(conversation.clone()), None, &text("prompt").unwrap_or_default(), &mode, "", &[], None) {
                 Ok(v) => { self.in_background(&v); started += 1 }
                 Err(code) => store::notify(&*self.inner.db()?, "error", "Scheduled task did not start", &format!("{name}: {code}"), Some(&conversation))?,
@@ -431,6 +436,21 @@ impl Assistant {
         Ok(json!({"conversation_id":conversation,"run_id":run,"message_id":message}))
     }
 
+    /// Whether another chat of the same project already works on the same
+    /// request. The owner may still start it again.
+    fn not_running_yet(&self, conversation: Option<&str>, project: Option<&str>, text: &str) -> R<()> {
+        let plain = |t: &str| t.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_lowercase).collect::<Vec<_>>();
+        let wanted = plain(text);
+        // Short messages such as "go on" say nothing about the task.
+        if wanted.len() < 3 { return Ok(()) }
+        let db = self.inner.db()?;
+        let project: Option<String> = match conversation {
+            Some(c) => db.query_row("SELECT project_id FROM conversations WHERE id=?1", [c], |r| r.get(0)).optional().map_err(store::db_err)?.flatten(),
+            None => project.filter(|p| !p.is_empty()).map(str::to_owned),
+        };
+        let busy = store::rows(&db, "SELECT m.content FROM runs r JOIN conversations c ON c.id=r.conversation_id JOIN messages a ON a.id=r.message_id JOIN messages m ON m.id=a.parent_id WHERE r.ended_ms IS NULL AND c.project_id IS ?1 AND c.id IS NOT ?2", &[&project, &conversation])?;
+        if busy.iter().any(|m| m["content"].as_str().is_some_and(|t| plain(t) == wanted)) { Err("SAME_TASK_RUNNING") } else { Ok(()) }
+    }
     #[allow(clippy::too_many_arguments)]
     fn send(&self, conversation: Option<String>, project: Option<String>, text: &str, mode: &str, model: &str, attachments: &[String], edit_of: Option<String>) -> R<Value> {
         (self.inner.fence)()?;
@@ -569,7 +589,10 @@ impl Assistant {
                 };
                 inner.save_artifact(&id, None, &format!("{}.md", title.replace(['/', '\\'], "-")), text.as_bytes())
             }
-            Q::Send { conversation_id, project_id, text, mode, model, attachments, edit_of } => self.send(conversation_id, project_id, &text, &mode, &model, &attachments, edit_of),
+            Q::Send { conversation_id, project_id, text, mode, model, attachments, edit_of, again } => {
+                if again != Some(true) && attachments.is_empty() && edit_of.is_none() { self.not_running_yet(conversation_id.as_deref(), project_id.as_deref(), &text)? }
+                self.send(conversation_id, project_id, &text, &mode, &model, &attachments, edit_of)
+            }
             Q::Retry { message_id, mode, model } => {
                 (inner.fence)()?;
                 valid_mode(&mode)?;
