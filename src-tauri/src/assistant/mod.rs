@@ -544,6 +544,7 @@ impl Assistant {
                     parent = Some(next);
                 }
                 store::exec(&t, "UPDATE conversations SET leaf_id=?2 WHERE id=?1", &[&new, &parent])?;
+                if broker::careful(&t, &id)? { broker::mark(&t, &new)? }
                 t.commit().map_err(store::db_err)?;
                 Ok(json!({"conversation_id":new}))
             }

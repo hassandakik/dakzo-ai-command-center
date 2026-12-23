@@ -8,7 +8,7 @@ use serde_json::{json, Value};
 const DAY: i64 = 86_400_000;
 const DELETED: &str = "deleted";
 /// Settings that belong to one feature and are never shown or reported as settings.
-pub(super) const INTERNAL: &str = "key NOT LIKE 'rules:%' AND key NOT LIKE 'tuning%' AND key NOT LIKE 'goal:%' AND key NOT LIKE 'prompt:%' AND key NOT LIKE 'memory:%' AND key NOT LIKE 'summary:%' AND key NOT LIKE 'meaning:%' AND key<>'deleted'";
+pub(super) const INTERNAL: &str = "key NOT LIKE 'rules:%' AND key NOT LIKE 'tuning%' AND key NOT LIKE 'goal:%' AND key NOT LIKE 'prompt:%' AND key NOT LIKE 'memory:%' AND key NOT LIKE 'summary:%' AND key NOT LIKE 'careful:%' AND key NOT LIKE 'meaning:%' AND key<>'deleted'";
 
 fn put(db: &Connection, key: &str, value: &Value) -> R<()> { store::exec(db, "INSERT INTO settings(key,value) VALUES(?1,?2) ON CONFLICT(key) DO UPDATE SET value=?2", &[&key, &value.to_string()]).map(|_| ()) }
 /// Earlier wordings, newest first.
@@ -35,6 +35,7 @@ pub(super) fn after_restore(now: &Connection, restored: &Connection, again: bool
         for id in notes.iter().filter_map(Value::as_str) {
             store::exec(restored, "DELETE FROM conversations WHERE id=?1", &[&id])?;
             store::exec(restored, "DELETE FROM settings WHERE key=?1", &[&super::recall::key(id)])?;
+            store::exec(restored, "DELETE FROM settings WHERE key=?1", &[&super::broker::key(id)])?;
             forget(restored, id)?;
         }
         store::exec(restored, "DELETE FROM bundle WHERE kind='attachments' AND id NOT IN(SELECT id FROM attachments)", &[])?;
@@ -70,6 +71,7 @@ impl Assistant {
         let t = db.unchecked_transaction().map_err(store::db_err)?;
         store::one(&t, "DELETE FROM conversations WHERE id=?1", &[&id])?;
         store::exec(&t, "DELETE FROM settings WHERE key=?1", &[&super::recall::key(id)])?;
+        store::exec(&t, "DELETE FROM settings WHERE key=?1", &[&super::broker::key(id)])?;
         deleted(&t, id)?;
         t.commit().map_err(store::db_err)?;
         self.inner.forget_meaning("chat", Some(id));

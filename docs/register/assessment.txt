@@ -127,7 +127,7 @@ R07-05|I|DEV PATHS|
 R07-06|P|SECRET COST|No provider sign-in exists yet.
 R07-07|P|SECRET CLASS|Four data levels, and restricted content is refused by services and chats. Detection knows patterns, not meaning; Git differences and handovers are redacted but not checked for levels.
 R07-08|P|SECRET COST|Nothing goes to a cloud; approved sharing needs a provider.
-R07-09|P|WEB TOOLS EDIT|Rules hold whatever a page says; no adversarial test set.
+R07-09|P|WEB TOOLS EDIT BROKER|Outside text is marked as data and ends standing permissions in its chat, copies of it and later roadmap steps. The attack set was written by the developers. Text found again through chat search or a summary is only checked for known phrases.
 R07-10|I|WEB COST|
 R07-11|P|BROWSER|Every test uses an empty throw-away profile and reaches only this computer. Signed-in sessions on other sites are not offered.
 R07-12|P|MAIL|The outbox is simulated; no email account is connected.
@@ -147,7 +147,7 @@ R07-25|R|-|Needs an independent reviewer.
 R07-26|P|CTL|Policies are part of the program; owner-signed versions are open.
 R07-27|P|CTL|Single owner only.
 R07-28|P|WEB|Web pages are opt-in; mail, calendar and others do not exist.
-R07-29|P|AUDIT|No scheduled scan.
+R07-29|P|AUDIT TRIAGE|Scheduled checks are compared with the full public record, and critical repairs need other local reviewers. Repairs are prepared for npm only; tests use simulated answers.
 R07-30|I|COST|
 R08-01|P|PWR|Reacts to battery and memory, not to temperature or activity.
 R08-02|P|DEV|Only for isolated changes.

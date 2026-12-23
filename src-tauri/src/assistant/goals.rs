@@ -35,7 +35,7 @@ struct Version { ms: i64, by: String, title: String, objective: String, steps: V
 /// What a roadmap has beyond its table: urgency, checks, proposals, history.
 #[derive(Serialize, Deserialize, Clone, Default)]
 #[serde(default)]
-struct Plan { retries: Option<u32>, tries: BTreeMap<String, Try>, priority: i64, due_ms: Option<i64>, served_ms: i64, added: i64, checks: BTreeMap<String, Check>, proposed: Vec<Proposal>, versions: Vec<Version> }
+struct Plan { careful: bool, retries: Option<u32>, tries: BTreeMap<String, Try>, priority: i64, due_ms: Option<i64>, served_ms: i64, added: i64, checks: BTreeMap<String, Check>, proposed: Vec<Proposal>, versions: Vec<Version> }
 
 fn text(v: &Value, key: &str) -> String { v[key].as_str().unwrap_or("").to_owned() }
 fn key(goal: &str) -> String { format!("goal:{goal}") }
@@ -287,6 +287,8 @@ impl Assistant {
             let mut unchecked = vec![];
             for s in all.iter_mut().filter(|s| s["status"] == "running") {
                 let id = text(s, "id");
+                // Results and findings go on to later steps, and so does care.
+                if !p.careful && s["run_status"] != "running" { p.careful = super::broker::careful(&db, &text(s, "conversation_id"))? }
                 let mut stopped = false;
                 let (status, error) = match s["run_status"].as_str() {
                     Some("completed") => match p.checks.get_mut(&id) {
@@ -386,6 +388,7 @@ impl Assistant {
             }
             let c = store::new_conversation(&db, g["project_id"].as_str(), &text(s, "mode"), &other)?;
             store::exec(&db, "UPDATE conversations SET title=?2,title_auto=0 WHERE id=?1", &[&c, &format!("{}. {}", s["position"], text(s, "title"))])?;
+            if p.careful { super::broker::mark(&db, &c)? }
             p.served_ms = store::now_ms();
             keep(&db, &goal, &p)?;
             // Marked first: a crash can lose a start but never repeat one.

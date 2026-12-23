@@ -42,6 +42,8 @@
 "TRUST":["src-tauri/src/assistant/knowledge.rs","repeated_memories_are_seen_and_trust_has_a_reason; a_memory_said_twice_is_sent_once_and_can_be_joined"],
 "DISK":["src-tauri/src/assistant/keeping.rs","a_short_disk_is_told_once_and_needs_room_to_recover"],
 "AUTOSUM":["src-tauri/src/assistant/recall.rs","quiet_chats_are_summarised_only_when_wanted_and_give_way_to_the_owner"],
+"BROKER":["src-tauri/src/assistant/broker.rs","a_model_that_obeys_hostile_text_still_cannot_do_harm; hostile_text_ends_the_permission_for_all_edits; copies_and_later_steps_of_a_chat_with_outside_text_stay_careful; work-steps.mjs"],
+"TRIAGE":["src-tauri/src/assistant/triage.rs src-tauri/src/assistant/gate.rs src/app/Reviewed.tsx","a_critical_weakness_is_verified_repaired_and_reviewed_before_approval; findings_are_verified_and_the_worst_used_one_comes_first"],
 "REPORT":["src-tauri/src/assistant/upkeep.rs","support_report_holds_no_private_text"],
 "WEB":["src-tauri/src/assistant/web.rs","web_pages_are_off_by_default_and_need_the_exact_address_approved; web.rs unit tests"],
 "DOC":["src-tauri/src/assistant/documents.rs","attachments_are_sniffed_and_unreadable_ones_are_reported; documents.rs unit tests"],

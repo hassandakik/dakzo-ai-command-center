@@ -18,7 +18,20 @@ pub(super) fn orders(text: &str) -> bool {
 }
 /// Whether this chat has taken in text that may steer it.
 pub(super) fn tainted(db: &Connection, conversation: &str) -> R<bool> {
+    if store::setting(db, &key(conversation)).is_some() { return Ok(true) }
     Ok(!store::rows(db, "SELECT a.id FROM activities a JOIN runs r ON r.id=a.run_id WHERE r.conversation_id=?1 AND a.kind='security' AND a.title IN(?2,'Text from outside was read') LIMIT 1", &[&conversation, &TITLE])?.is_empty())
+}
+pub(super) fn key(conversation: &str) -> String { format!("careful:{conversation}") }
+/// Whether text of this chat must not reach another one unnoticed: it came
+/// from outside, or from confidential files.
+pub(super) fn careful(db: &Connection, conversation: &str) -> R<bool> {
+    if tainted(db, conversation)? { return Ok(true) }
+    let project = store::rows(db, "SELECT project_id FROM conversations WHERE id=?1", &[&conversation])?.first().and_then(|r| r["project_id"].as_str().map(str::to_owned));
+    match project { Some(p) => Ok(super::classify::touched(db, &p, conversation)? >= super::classify::Level::Confidential), None => Ok(false) }
+}
+/// A chat that starts with text of such a chat is asked one by one as well.
+pub(super) fn mark(db: &Connection, conversation: &str) -> R<()> {
+    store::exec(db, "INSERT OR IGNORE INTO settings(key,value) VALUES(?1,'1')", &[&key(conversation)]).map(|_| ())
 }
 impl Run {
     /// Called with every answer of a tool before the model sees it.
