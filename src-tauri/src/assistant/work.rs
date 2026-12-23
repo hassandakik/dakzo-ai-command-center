@@ -12,6 +12,7 @@ pub(crate) enum Request {
     Standards { project_id: String },
     SaveStandards { project_id: String, rules: Vec<standards::Rule> },
     SuggestStandards { project_id: String },
+    RouteQuality {},
     Benchmarks {},
     Benchmark { models: Vec<String> },
     StopBenchmark {},
@@ -187,6 +188,7 @@ impl Assistant {
             Q::Benchmark { models } => self.benchmark(models),
             Q::StopBenchmark {} => self.stop_benchmark(),
             Q::ChooseModel { role, model } => self.choose_model(&role, model.as_deref()),
+            Q::RouteQuality {} => self.route_quality(),
             Q::SuggestStandards { project_id } => standards::suggest(&self.project_root(&project_id)?),
         }
     }

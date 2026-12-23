@@ -1,5 +1,6 @@
 import {Benchmarks} from './Benchmarks';
 import {Learning} from './Learning';
+import {RouteQuality} from './RouteQuality';
 import {LockSettings} from './Lock';
 import React,{useState} from 'react';
 import {call,type Health,type Mode,type Settings as Values} from './api';
@@ -30,7 +31,7 @@ export function SettingsView(){
    <Field label={t('Context size (tokens)')} hint={t('Larger values remember more of a chat but need more memory and are slower.')}><select className="dz-input" value={settings.context_tokens||'8192'} onChange={e=>set('context_tokens',e.target.value)}>{['4096','8192','16384','32768','65536'].map(n=><option key={n} value={n}>{Number(n).toLocaleString()}</option>)}</select></Field>
    <Field label={t('Tasks that can run at the same time')} hint={t('More tasks share the same processor and memory.')}><select className="dz-input" value={settings.max_parallel||'2'} onChange={e=>set('max_parallel',e.target.value)}><option value="0">{t('Automatic, by what this computer has left')}</option>{['1','2','3','4'].map(n=><option key={n}>{n}</option>)}</select></Field>
    <Field label={t('Instructions for every chat')}><textarea className="dz-input" rows={4} dir="auto" maxLength={2000} value={instructions} onChange={e=>setInstructions(e.target.value)}/></Field><div className="dz-actions"><Button kind="primary" disabled={instructions===(settings.instructions??'')} onClick={()=>void setSetting('instructions',instructions).then(()=>toast(t('Saved'),'success'),()=>{})}>{t('Save')}</Button><Button icon="bookmark" onClick={()=>setPrompts(true)}>{t('Saved prompts')}</Button></div>{prompts&&<Prompts close={()=>setPrompts(false)}/>}
-   <Benchmarks/>
+   <Benchmarks/><RouteQuality/>
    <h3>{t('AI usage')}</h3><UsageTable/></section>
   <section className="dz-settings"><h2>{t('Behaviour')}</h2>
    <Switch label={t('Second review before larger commits')} hint={t('Another installed model looks at significant changes, two reviews at critical ones such as sign-in or payments. This takes extra time.')} on={settings.second_review!=='0'} change={on=>set('second_review',on?'1':'0')}/>

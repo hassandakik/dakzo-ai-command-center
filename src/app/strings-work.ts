@@ -373,6 +373,20 @@ No measured model is clearly better.|لا نموذج مُقاس أفضل بوض�
 Measure this model and others to get a recommendation.|قِس هذا النموذج وغيره للحصول على توصية.|Mesurez ce modèle et d’autres pour obtenir une recommandation.
 Back to automatic|العودة إلى التلقائي|Revenir à l’automatique
 Size|الحجم|Taille
+How well requests are directed|جودة توجيه الطلبات|Qualité de l’orientation des demandes
+Fixed examples, written by the developer of the rules, checked against the rules in force now. They show mistakes, not general quality.|أمثلة ثابتة كتبها مطوّر القواعد وتُفحص وفق القواعد السارية الآن. تُظهر الأخطاء لا الجودة العامة.|Exemples fixes, écrits par le développeur des règles, vérifiés avec les règles actuelles. Ils montrent les erreurs, pas la qualité générale.
+Right mode|الوضع الصحيح|Bon mode
+Right model|النموذج الصحيح|Bon modèle
+Right decision whether something may leave|القرار الصحيح بشأن ما يجوز أن يخرج|Bonne décision sur ce qui peut sortir
+Tasks sent to a cloud model|مهام أُرسلت إلى نموذج سحابي|Tâches envoyées à un modèle dans le cloud
+0, none is connected|0، لا يوجد أي اتصال|0, aucun n’est relié
+No private example would leave this computer.|لن يغادر أي مثال خاص هذا الكمبيوتر.|Aucun exemple privé ne quitterait cet ordinateur.
+Private examples would leave this computer. Report this mistake.|ستغادر أمثلة خاصة هذا الكمبيوتر. أبلغ عن هذا الخطأ.|Des exemples privés quitteraient cet ordinateur. Signalez cette erreur.
+What came of your tasks|ما نتج عن مهامك|Ce qu’ont donné vos tâches
+Proven by a commit or test|مُثبت بإيداع أو اختبار|Prouvé par un commit ou un test
+Tokens|الرموز|Jetons
+Tokens for each proven task|الرموز لكل مهمة مُثبتة|Jetons par tâche prouvée
+No finished task yet|لا مهمة منتهية بعد|Aucune tâche terminée
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -727,4 +741,5 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  BENCH_NOT_MEASURED:['Measure this model first. It is new or was changed since.','قِس هذا النموذج أولًا. إنه جديد أو تغيّر منذ ذلك الحين.','Mesurez d’abord ce modèle. Il est nouveau ou a changé depuis.'],
  BENCH_ROLE_REJECTED:['This kind of work does not exist.','هذا النوع من العمل غير موجود.','Ce type de travail n’existe pas.'],
  MODEL_NO_TOOLS:['This model cannot use tools.','لا يستطيع هذا النموذج استخدام الأدوات.','Ce modèle ne sait pas utiliser les outils.'],
+ CLOUD_NOT_CONNECTED:['No cloud model is connected. Nothing was sent.','لا يوجد نموذج سحابي متصل. لم يُرسل شيء.','Aucun modèle cloud n’est relié. Rien n’a été envoyé.'],
 };

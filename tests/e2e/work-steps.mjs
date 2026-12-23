@@ -126,5 +126,6 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
  await step('an installed model is measured with fixed tasks and nothing is replaced by itself',async()=>{
   await click('Settings','.dz-side');await text('Compare models','.dz-page');await js(`[...document.querySelectorAll('.dz-bench tbody input')].at(-1).click()`);await click('Measure the chosen models','.dz-bench');
   await until('the measured row',`return /33/.test(document.querySelector('.dz-bench tbody')?.innerText??'')&&!document.querySelector('.dz-bench progress')`);await shot('68-models');
+  await text('No private example would leave this computer.','.dz-routes');await text('0, none is connected','.dz-routes');
  });
 }

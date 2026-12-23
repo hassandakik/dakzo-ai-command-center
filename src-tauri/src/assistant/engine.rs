@@ -28,7 +28,7 @@ pub(crate) struct Run {
 #[derive(Clone)]
 pub(super) struct Project { pub(super) id: String, pub(super) name: String, pub(super) root: PathBuf, instructions: String, pub(super) git: bool, hosted: bool }
 
-fn is_code(text: &str, mode: &str, project: bool) -> bool {
+pub(super) fn is_code(text: &str, mode: &str, project: bool) -> bool {
     project && mode != "ask" || text.contains("```") || ["code", "function", "bug", "compile", "script", "rust", "python", "typescript", "javascript", "sql", "كود", "برنامج", "fonction"].iter().any(|w| text.to_lowercase().contains(w))
 }
 
@@ -236,6 +236,8 @@ impl Run {
             mode.to_owned()
         } else { requested_mode };
         let images = self.inner.db()?.query_row("SELECT EXISTS(SELECT 1 FROM attachments WHERE message_id=?1 AND kind='image')", [&leaf], |r| r.get::<_, bool>(0)).map_err(store::db_err)?;
+        // The one place where a request could leave this computer. Nothing is connected.
+        if super::routes::leaves(super::classify::text(&text).0, super::routes::Consent::No, true, super::routes::CONNECTED.as_ref(), 0).0 { return Err("CLOUD_NOT_CONNECTED") }
         let (model, capabilities, context) = self.route(&requested_model, &mode, is_code(&text, &mode, project.is_some()), images)?;
         store::exec(&*self.inner.db()?, "UPDATE runs SET mode=?2,model=?3 WHERE id=?1", &[&self.id, &mode, &model])?;
         self.changed();
@@ -373,21 +375,14 @@ impl Run {
             let speed: Vec<Value> = store::rows(&*self.inner.db()?, "SELECT r.model,SUM(r.output_tokens)*1000/MAX(1,SUM((SELECT SUM(a.ended_ms-a.started_ms) FROM activities a WHERE a.run_id=r.id AND a.kind='generate' AND a.status='done'))) AS rate FROM runs r WHERE r.status='completed' AND r.output_tokens>0 GROUP BY r.model HAVING COUNT(*)>=3 AND SUM(r.output_tokens)>=300", &[])?;
             let rate = |name: &str| speed.iter().find(|r| r["model"] == name).and_then(|r| r["rate"].as_i64());
             let edits = |name: &str| { let r = undone.iter().find(|r| r["model"] == name); let n = |k: &str| r.and_then(|r| r[k].as_i64()).unwrap_or(0); (n("kept"), n("undone")) };
-            const COMFORT: u64 = 10 << 30;
-            let score = |name: &str, size: u64| {
-                let lower = name.to_ascii_lowercase();
-                let past = scores.iter().find(|r| r["model"] == name);
-                let n = |k: &str| past.and_then(|r| r[k].as_i64()).unwrap_or(0);
-                let mut s = n("votes").clamp(-5, 5) * 30 + (n("ok") - 2 * n("bad")).clamp(-10, 10);
-                if code { let (kept, undone) = edits(name); s += (kept - 3 * undone).clamp(-30, 10) }
-                // Slower than reading speed is a real cost, however good the answer.
-                if rate(name).is_some_and(|r| r < 4) { s -= 25 }
-                if code && (lower.contains("cod") || lower.contains("devstral")) { s += 60 }
-                // Prefer capable models that still fit an ordinary laptop.
-                s + if size <= COMFORT { (size >> 28) as i64 } else { -((size >> 30) as i64) }
+            let past = |name: &str| {
+                let row = scores.iter().find(|r| r["model"] == name);
+                let n = |k: &str| row.and_then(|r| r[k].as_i64()).unwrap_or(0);
+                let (kept, undone) = edits(name);
+                super::routes::Past { votes: n("votes"), ok: n("ok"), bad: n("bad"), kept, undone, rate: rate(name) }
             };
             let approved = super::bench::approved(&*self.inner.db()?, code);
-            models.sort_by_key(|m| (approved.as_deref() != Some(m.name.as_str()), std::cmp::Reverse(score(&m.name, m.size))));
+            models.sort_by_key(|m| super::routes::before(&m.name, m.size, &past(&m.name), code, approved.as_deref()));
             let mut last = "MODEL_CAPABILITY_REJECTED";
             for m in models.iter().filter(|m| !super::meaning::reads_only(&m.name)).take(12) {
                 match self.inner.capabilities(&m.name) {

@@ -32,6 +32,7 @@ mod maps;
 mod milestones;
 mod monitor;
 mod bench;
+mod routes;
 mod standards;
 mod work;
 mod digest;
