@@ -2,7 +2,7 @@
 //! and reviews there are, where the work can be merged and what is still open.
 //! Every line is read from records or from Git; nothing is written by a model,
 //! and what is missing is listed as missing.
-use super::{checks::Fetch, delivery, engine, files, store::{self, R}, work, Assistant};
+use super::{checks::Fetch, delivery, engine, files, proof, store::{self, R}, work, Assistant};
 use serde_json::{json, Value};
 
 /// The open or merged pull request of a branch, if GitHub shows one to anyone.
@@ -22,7 +22,7 @@ impl Assistant {
         if runs.is_empty() { return Err("REPORT_NOTHING_DONE") }
         let asked: Vec<Value> = store::rows(&db, "SELECT content FROM messages WHERE conversation_id=?1 AND role='user' ORDER BY created_ms,rowid LIMIT 30", &[&id])?.into_iter().map(|m| json!(files::clip(m["content"].as_str().unwrap_or("").trim(), 600))).collect();
         let edits = store::rows(&db, "SELECT e.path,e.diff,e.state,e.created_ms FROM edits e JOIN runs r ON r.id=e.run_id WHERE r.conversation_id=?1 AND e.state IN('applied','undone') ORDER BY e.created_ms,e.rowid", &[&id])?;
-        let steps = store::rows(&db, "SELECT a.kind,a.tool,a.title,a.status,a.result,a.error,a.ended_ms,a.run_id FROM activities a JOIN runs r ON r.id=a.run_id WHERE r.conversation_id=?1 ORDER BY a.id", &[&id])?;
+        let steps = store::rows(&db, "SELECT a.kind,a.tool,a.title,a.detail,a.status,a.result,a.error,a.ended_ms,a.run_id FROM activities a JOIN runs r ON r.id=a.run_id WHERE r.conversation_id=?1 ORDER BY a.id", &[&id])?;
         let mut approvals = store::rows(&db, "SELECT id,kind,title,status,detail,decided_ms FROM approvals WHERE conversation_id=?1 ORDER BY created_ms,rowid", &[&id])?;
         for a in &mut approvals { work::unpack(a, "detail") }
         let settled = store::rows(&db, "SELECT data FROM records WHERE conversation_id=?1 AND kind='settled'", &[&id])?;
@@ -48,8 +48,11 @@ impl Assistant {
         // Tests: only results DAKZO read or produced itself.
         let mut tests: Vec<Value> = own.iter().map(read).collect();
         for s in &settled { let s = read(s); if s["by"] == "test" { let good = s["result"] == "passed"; tests.push(json!({"source":"report","name":s["test"],"path":s["report"],"passed":i32::from(good),"failed":if good { json!([]) } else { json!([s["test"]]) },"ms":s["ms"]})) } }
-        for a in steps.iter().filter(|a| a["kind"] == "browser" && a["status"] != "running" && a["title"] != "Refusing a browser test") { let good = a["status"] == "done"; tests.push(json!({"source":"browser","name":a["title"],"passed":i32::from(good),"failed":if good { json!([]) } else { json!([a["error"]]) },"ms":a["ended_ms"]})) }
-        for a in steps.iter().filter(|a| a["kind"] == "test" && a["status"] != "running") { let good = a["status"] == "done"; tests.push(json!({"source":"database","name":a["title"],"passed":i32::from(good),"failed":if good { json!([]) } else { json!([a["error"]]) },"ms":a["ended_ms"]})) }
+        // Finishing is not passing: the recorded result decides. A test that could not run is an open step.
+        for (a, good) in steps.iter().filter_map(|a| Some((a, proof::outcome(a)?))) {
+            let failed = if good { json!([]) } else { json!([if a["kind"] == "browser" { a["detail"].as_str().and_then(|d| d.lines().next()) } else { a["title"].as_str() }]) };
+            tests.push(json!({"source":if a["kind"] == "browser" { "browser" } else { "database" },"name":a["title"],"what":a["detail"],"passed":i32::from(good),"failed":failed,"ms":a["ended_ms"]}));
+        }
         let edited = edits.iter().filter(|e| e["state"] == "applied").filter_map(|e| e["created_ms"].as_i64()).max().unwrap_or(0);
         if !paths.is_empty() {
             if tests.is_empty() { miss("no_tests", String::new()) }
@@ -58,7 +61,7 @@ impl Assistant {
         // The newest result of a test counts; an earlier failure may be repaired.
         let mut newest: std::collections::BTreeMap<String, &Value> = Default::default();
         tests.sort_by_key(|t| t["ms"].as_i64());
-        for t in &tests { newest.insert(format!("{}{}{}", t["source"], t["path"], if t["source"] == "report" && t["path"].is_string() { &Value::Null } else { &t["name"] }), t); }
+        for t in &tests { newest.insert(format!("{}{}{}{}", t["source"], t["path"], t["what"], if t["source"] == "report" && t["path"].is_string() { &Value::Null } else { &t["name"] }), t); }
         for t in newest.values() { for f in t["failed"].as_array().into_iter().flatten() { miss("test_failed", f.as_str().unwrap_or("").into()) } }
 
         // Reviews of the commits and what the project check says about these files.
@@ -79,7 +82,7 @@ impl Assistant {
             for f in self.check_state(p)?["findings"].as_array().into_iter().flatten().filter(|f| f["path"].as_str().is_some_and(|p| paths.contains(&p))) { findings.push(json!({"source":"project","code":f["kind"],"text":format!("{}{}", f["path"].as_str().unwrap_or(""), f["line"].as_i64().map(|l| format!(":{l}")).unwrap_or_default()),"note":f["note"]})); miss("finding", format!("{}: {}", f["path"].as_str().unwrap_or(""), f["note"].as_str().unwrap_or(""))) }
         }
         for a in &approvals { match a["status"].as_str() { Some("pending") => miss("waiting", a["title"].as_str().unwrap_or("").into()), Some("rejected") => miss("rejected", a["title"].as_str().unwrap_or("").into()), _ => {} } }
-        for a in steps.iter().filter(|a| a["status"] == "failed" && a["run_id"] == last["id"] && !matches!(a["kind"].as_str(), Some("browser" | "test"))).take(20) { miss("step", format!("{}: {}", a["title"].as_str().unwrap_or(""), files::clip(a["error"].as_str().unwrap_or(""), 200))) }
+        for a in steps.iter().filter(|a| a["status"] == "failed" && a["run_id"] == last["id"] && proof::outcome(a).is_none()).take(20) { miss("step", format!("{}: {}", a["title"].as_str().unwrap_or(""), files::clip(a["error"].as_str().unwrap_or(""), 200))) }
 
         // Where it can be merged. The repository says what is still only here.
         let (mut branch, mut merge) = (Value::Null, Value::Null);

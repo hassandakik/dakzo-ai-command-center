@@ -496,8 +496,8 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  severity_medium:['medium weakness','ثغرة متوسطة','faille moyenne'],
  severity_low:['small weakness','ثغرة بسيطة','faille mineure'],
  severity_unknown:['severity not known','الخطورة غير معروفة','gravité inconnue'],
- risk_critical:['Critical change','تغيير حرج','Modification critique'],
- risk_significant:['Significant change','تغيير مهم','Modification importante'],
+
+
  fact_update_repairs:['Repairs a known weakness','يصلح ثغرة معروفة','Répare une faille connue'],
  incident_leak:['It tried to put a secret or a long text into a web address.','حاولت وضع سر أو نص طويل في عنوان ويب.','Elle a tenté de placer un secret ou un long texte dans une adresse web.'],
  incident_steered:['After reading text from outside, it tried several things it may not do.','بعد قراءة نص من الخارج حاولت عدة أمور لا يجوز لها.','Après avoir lu un texte externe, elle a tenté plusieurs actions interdites.'],

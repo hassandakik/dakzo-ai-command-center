@@ -1653,6 +1653,15 @@ fn the_report_of_a_task_names_what_changed_what_was_tested_and_what_is_open() {
     assert!(r["findings"].as_array().unwrap().iter().any(|f| f["source"] == "review" && f["text"].as_str().unwrap().contains("No limit")));
     for code in ["no_review", "unpushed", "rejected", "test_failed"] { assert!(has(&r, code), "{code}: {r}") }
     assert!(!has(&r, "no_tests") && !has(&r, "uncommitted") && !has(&r, "waiting"));
+    // A browser test that finished with a failed step is a failed test, also when another page passed later.
+    let add = |detail: &str, status: &str, result: &str| store::exec(&lab.a.inner.db().unwrap(), "INSERT INTO activities(run_id,kind,tool,title,status,detail,result,started_ms,ended_ms) VALUES(?1,'browser','Browser','Testing a page in the browser',?2,?3,?4,?5,?5)", &[&sent["run_id"].as_str(), &status, &detail, &result, &store::now_ms()]).unwrap();
+    add("http://localhost:1/a\nclick", "done", proof::FAILED);
+    add("http://localhost:1/b\nclick", "done", proof::PASSED);
+    add("http://localhost:1/c", "done", "RESULT: the page opened. No steps were given.");
+    let r = report();
+    let seen: Vec<_> = r["tests"].as_array().unwrap().iter().filter(|t| t["source"] == "browser").map(|t| t["passed"].as_i64().unwrap()).collect();
+    assert_eq!(seen, [0, 1], "{r}");
+    assert!(r["open"].as_array().unwrap().iter().any(|o| o["code"] == "test_failed" && o["text"] == "http://localhost:1/a"), "{r}");
     let saved = lab.call(json!({"op":"work","request":{"do":"save_report","id":chat,"name":"Report: Add a list","text":"# Report"}})).unwrap();
     assert_eq!(saved["name"], "Report  Add a list.md");
     assert_eq!(report()["files"][0]["name"], saved["name"]);

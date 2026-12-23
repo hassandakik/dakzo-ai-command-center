@@ -20,7 +20,17 @@ struct Space { id: String, project: String, parent: String, name: String, root: 
 /// The state of a workspace including uncommitted work, as a tree in Git's
 /// own store. Neither files nor the workspace's index change.
 fn snapshot(s: &Space) -> R<String> {
-    let made = git(&s.root, &["stash", "create"])?;
+    // Git locks the index for a moment, so two looks take turns. The owner's own
+    // Git may hold that lock too; it is waited for, never removed.
+    static TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
+    let mut tries = 0;
+    let made = loop {
+        match git(&s.root, &["stash", "create"]) {
+            Err("WORKSPACE_GIT_FAILED") if tries < 20 => { tries += 1; std::thread::sleep(std::time::Duration::from_millis(100)) }
+            other => break other?,
+        }
+    };
     if made.is_empty() { git(&s.root, &["rev-parse", "HEAD"]) } else { Ok(made) }
 }
 fn changed(s: &Space) -> R<Vec<String>> {
@@ -154,6 +164,22 @@ mod tests {
     use super::*;
     use super::super::services::Bench;
     fn g(root: &Path, args: &[&str]) -> String { let o = std::process::Command::new("git").current_dir(root).args(args).output().unwrap(); assert!(o.status.success(), "{args:?} {}", String::from_utf8_lossy(&o.stderr)); String::from_utf8_lossy(&o.stdout).trim().to_owned() }
+    #[test]
+    fn looking_at_workspaces_from_several_places_at_once_never_fails() {
+        let b = Bench::new();
+        let (root, p) = (b.dir.join("project"), b.project.clone());
+        g(&root, &["init", "-q", "-b", "main"]); g(&root, &["config", "user.name", "t"]); g(&root, &["config", "user.email", "t@example.invalid"]);
+        std::fs::write(root.join("a.txt"), "one\n").unwrap();
+        g(&root, &["add", "-A"]); g(&root, &["commit", "-qm", "x"]);
+        let v = b.a.new_workspace(&p, "Tax").unwrap();
+        let at = b.a.project_root(v["project_id"].as_str().unwrap()).unwrap();
+        std::fs::write(at.join("a.txt"), "two\n").unwrap();
+        std::thread::scope(|s| for _ in 0..6 { s.spawn(|| for _ in 0..8 { b.a.workspaces(&p).unwrap(); }); });
+        // The owner's own Git may hold the lock for a moment as well.
+        let lock = PathBuf::from(g(&at, &["rev-parse", "--absolute-git-dir"])).join("index.lock");
+        std::fs::write(&lock, "").unwrap();
+        std::thread::scope(|s| { s.spawn(|| { std::thread::sleep(std::time::Duration::from_millis(400)); std::fs::remove_file(&lock).unwrap(); }); b.a.workspaces(&p).unwrap(); });
+    }
     #[test]
     fn competing_tasks_get_their_own_folder_and_branch_and_clashes_are_seen_early() {
         let b = Bench::new();
