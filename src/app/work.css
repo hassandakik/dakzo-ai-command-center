@@ -9,3 +9,4 @@ summary{min-height:24px}
 .dz-bench td input[type=checkbox]{width:24px;height:24px;margin:0}
 label.dz-inline{min-height:24px}
 .dz-stages{list-style:none;margin:8px 0;padding:0;display:grid;gap:4px}.dz-stages li{display:flex;gap:9px;align-items:flex-start;padding:6px 10px;border-radius:10px;opacity:.72}.dz-stages li.is-next{border:1px solid var(--line);opacity:1}.dz-stages li.is-met{opacity:1}.dz-stages small{display:block}
+.dz-perm{padding:.6rem 0;border-bottom:1px solid var(--line)}

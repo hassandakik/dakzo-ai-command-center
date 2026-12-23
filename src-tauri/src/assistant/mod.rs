@@ -45,6 +45,7 @@ mod feature;
 mod findings;
 mod pulls;
 mod council;
+mod permissions;
 mod standards;
 mod work;
 mod digest;
@@ -829,6 +830,8 @@ impl Assistant {
                 let (_, max) = SETTINGS.iter().find(|(k, _)| *k == key).ok_or("SETTING_REJECTED")?;
                 if value.len() > *max { return Err("SETTING_REJECTED") }
                 modules::valid(&key, &value)?;
+                // The switch for web pages is a permission and is recorded as one.
+                if key == "web" { return self.set_permission("web", None, value == "1") }
                 store::exec(&*inner.db()?, "INSERT INTO settings VALUES(?1,?2) ON CONFLICT(key) DO UPDATE SET value=?2", &[&key, &value])?;
                 if key == "meaning" { if value == "0" { self.clear_meaning()? } else { self.start_meaning(true, true) } }
                 Ok(Value::Null)

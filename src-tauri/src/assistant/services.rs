@@ -193,6 +193,8 @@ impl Bench {
         let a = Assistant::new(dir.join("data"), Box::new(move || if flag.load(std::sync::atomic::Ordering::SeqCst) { Err("EMERGENCY_STOP_LATCHED") } else { Ok(()) }), Box::new(|_| {}), None);
         let mut bench = Self { a, dir, stop, project: String::new() };
         bench.project = bench.call(json!({"op":"add_project","path":bench.dir.join("project"),"name":"P"})).unwrap()["id"].as_str().unwrap().into();
+        // Email starts switched off; these tests are about what happens after the owner allowed it.
+        bench.call(json!({"op":"work","request":{"do":"set_permission","key":"email","project_id":null,"on":true}})).unwrap();
         bench
     }
     pub fn call(&self, v: Value) -> R<Value> { self.a.call(serde_json::from_value(v).unwrap()) }

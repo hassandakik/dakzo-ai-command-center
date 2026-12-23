@@ -12,6 +12,8 @@ pub(crate) enum Request {
     Standards { project_id: String },
     SaveStandards { project_id: String, rules: Vec<standards::Rule> },
     SuggestStandards { project_id: String },
+    Permissions,
+    SetPermission { key: String, project_id: Option<String>, on: bool },
     Councils,
     AskCouncil { question: String, models: Vec<String> },
     StopCouncil { id: String },
@@ -265,6 +267,8 @@ impl Assistant {
             Q::StopCouncil { id } => self.stop_council(&id),
             Q::BestAnswer { id, model } => self.best_answer(&id, &model),
             Q::ForgetCouncil { id } => self.forget_council(&id),
+            Q::Permissions => self.permissions(),
+            Q::SetPermission { key, project_id, on } => self.set_permission(&key, project_id.as_deref(), on),
             Q::SuggestStandards { project_id } => standards::suggest(&self.project_root(&project_id)?),
         }
     }

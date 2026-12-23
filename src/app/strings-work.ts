@@ -635,6 +635,15 @@ Models (2 to 4)|النماذج (2 إلى 4)|Modèles (2 à 4)
 Ask them|اسألها|Les interroger
 Earlier questions|أسئلة سابقة|Questions précédentes
 Stop|إيقاف|Arrêter
+Permissions|الأذونات|Autorisations
+Last used {time}|آخر استخدام {time}|Dernière utilisation : {time}
+Never used|لم يُستخدم قط|Jamais utilisé
+Personal services start switched off. Switched on, sending and changing still ask you each time. Switching off works at once, also for approvals already given.|تبدأ الخدمات الشخصية متوقفة. حتى بعد تشغيلها يسألك الإرسال والتغيير كل مرة. الإيقاف يسري فورًا، حتى على الموافقات السابقة.|Les services personnels sont désactivés au départ. Même activés, envoyer et modifier vous demandent chaque fois. La désactivation agit aussitôt, même pour les accords déjà donnés.
+{n} times|{n} مرة|{n} fois
+Projects that may look something up online|مشاريع يمكنها البحث عبر الإنترنت|Projets autorisés à consulter Internet
+Connected services|الخدمات المتصلة|Services connectés
+simulated|محاكاة|simulé
+Allowed in advance for online services|مسموح مسبقًا للخدمات عبر الإنترنت|Autorisé d’avance pour les services en ligne
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -723,6 +732,8 @@ Switch * off for one test run|تعطيل * لتشغيل اختبار واحد|D�
 Simplify *|تبسيط *|Simplifier *
 Agree on when this task is done|الاتفاق على متى تُعد هذه المهمة منجزة|Convenir de ce qui termine cette tâche
 Nothing is changed before you agree. You can still edit the points in the chat.|لا يتغير شيء قبل موافقتك. يمكنك تعديل النقاط لاحقًا في المحادثة.|Rien ne change avant votre accord. Vous pourrez encore modifier les points dans la discussion.
+Switched a permission on|تم تشغيل إذن|Autorisation activée
+Switched a permission off|تم إيقاف إذن|Autorisation désactivée
 `);
 export const WORK_LABELS:Record<string,[string,string,string]>={
  std_file_names:['File names','أسماء الملفات','Noms de fichiers'],std_function_names:['Function names','أسماء الدوال','Noms de fonctions'],std_forbidden:['Forbidden text','نص ممنوع','Texte interdit'],std_boundary:['Border between folders','حد بين المجلدات','Frontière entre dossiers'],std_max_lines:['Most lines per file','أقصى عدد أسطر للملف','Lignes maximum par fichier'],std_max_width:['Longest line','أطول سطر','Ligne la plus longue'],std_indent:['Indentation','المسافة البادئة','Indentation'],std_clean_ends:['No spaces at line ends, one final line break','لا مسافات في نهاية الأسطر مع سطر أخير واحد','Pas d’espace en fin de ligne, un saut de ligne final'],
@@ -999,6 +1010,14 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  council_done:['Compared','تمت المقارنة','Comparé'],
  council_failed:['Failed','فشل','Échec'],
  council_stopped:['Stopped','متوقف','Arrêté'],
+ perm_web:['Read public web pages','قراءة صفحات الويب العامة','Lire des pages web publiques'],
+ perm_web_why:['A chat may ask to read one public page. You approve each address.','يمكن للمحادثة أن تطلب قراءة صفحة عامة. توافق على كل عنوان.','Une discussion peut demander à lire une page publique. Vous approuvez chaque adresse.'],
+ perm_email:['Email','البريد الإلكتروني','E-mail'],
+ perm_email_why:['Chats may write drafts, and you can send them. The outbox is simulated; no real account is connected.','يمكن للمحادثات كتابة مسودات ويمكنك إرسالها. صندوق الصادر محاكاة؛ لا حساب حقيقي متصل.','Les discussions peuvent rédiger des brouillons que vous envoyez. La boîte d’envoi est simulée ; aucun vrai compte n’est connecté.'],
+ perm_checks:['Online part of the project check','الجزء المتصل من فحص المشروع','Partie en ligne du contrôle du projet'],
+ perm_updates:['Looking up package updates','البحث عن تحديثات الحزم','Recherche de mises à jour de paquets'],
+ perm_grant_email:['Certain emails','رسائل معينة','Certains e-mails'],
+ perm_grant_rollback:['Taking a broken release back','التراجع عن إصدار معطل','Retour arrière d’une version défaillante'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],
@@ -1159,4 +1178,5 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  COUNCIL_REJECTED:['Write a question of at most 8,000 characters.','اكتب سؤالاً لا يتجاوز 8000 حرف.','Écrivez une question de 8 000 caractères au plus.'],
  COUNCIL_NEEDS_MODELS:['Choose two to four different models.','اختر من نموذجين إلى أربعة نماذج مختلفة.','Choisissez de deux à quatre modèles différents.'],
  COUNCIL_TOO_FEW_ANSWERS:['Fewer than two models answered, so there is nothing to compare.','أجاب أقل من نموذجين، فلا شيء للمقارنة.','Moins de deux modèles ont répondu ; rien à comparer.'],
+ PERMISSION_OFF:['This is switched off. You can allow it under Security → Permissions.','هذا متوقف. يمكنك السماح به في الأمان ← الأذونات.','Ceci est désactivé. Vous pouvez l’autoriser dans Sécurité → Autorisations.'],
 };

@@ -69,7 +69,8 @@ impl Lab {
         Self { a, dir, stop, server, events: Mutex::new(rx) }
     }
     fn call(&self, v: Value) -> R<Value> { self.a.call(serde_json::from_value(v).unwrap()) }
-    fn project(&self) -> String { self.call(json!({"op":"add_project","path":self.dir.join("project"),"name":"P"})).unwrap()["id"].as_str().unwrap().into() }
+    /// Email is allowed here, as most tests are about what happens after that.
+    fn project(&self) -> String { self.call(json!({"op":"work","request":{"do":"set_permission","key":"email","project_id":null,"on":true}})).unwrap(); self.call(json!({"op":"add_project","path":self.dir.join("project"),"name":"P"})).unwrap()["id"].as_str().unwrap().into() }
     fn send(&self, c: Option<&str>, p: Option<&str>, mode: &str, text: &str) -> R<Value> { self.call(json!({"op":"send","conversation_id":c,"project_id":p,"text":text,"mode":mode,"model":"","attachments":[],"edit_of":null})) }
     fn view(&self, sent: &Value) -> Value { self.call(json!({"op":"conversation","id":sent["conversation_id"]})).unwrap() }
     fn until(&self, sent: &Value, f: impl Fn(&Value) -> bool) -> Value {
@@ -81,7 +82,13 @@ impl Lab {
             std::thread::sleep(Duration::from_millis(20));
         }
     }
-    fn done(&self, sent: &Value) -> Value { self.until(sent, |r| !r["ended_ms"].is_null()) }
+    /// The end is recorded a moment before the chat is free again; both count.
+    fn done(&self, sent: &Value) -> Value {
+        self.until(sent, |r| !r["ended_ms"].is_null());
+        let start = Instant::now();
+        while self.a.inner.active.lock().unwrap().contains_key(sent["conversation_id"].as_str().unwrap()) && start.elapsed() < Duration::from_secs(20) { std::thread::sleep(Duration::from_millis(5)) }
+        self.view(sent)
+    }
     fn approve(&self, sent: &Value, approve: bool) -> Value {
         let v = self.until(sent, |r| r["status"] == "waiting_approval" && r["approvals"].as_array().unwrap().iter().any(|a| a["status"] == "pending"));
         let a = v["runs"].as_array().unwrap().last().unwrap()["approvals"].as_array().unwrap().iter().find(|a| a["status"] == "pending").unwrap().clone();
@@ -1908,8 +1915,7 @@ fn a_task_counts_as_done_only_with_its_evidence_and_a_later_change_takes_it_back
     assert_eq!((run(&v)["status"].clone(), state(&v), run(&v)["verdict"]["criteria"][0]["why"].clone()), (json!("completed"), json!("open"), json!("TESTS_MISSING")));
     assert_eq!(store::rows(&lab.a.inner.db().unwrap(), "SELECT id FROM notifications WHERE title='Task ended without its evidence'", &[]).unwrap().len(), 1);
     let c = s["conversation_id"].clone();
-    // The end is recorded a moment before the chat is free again.
-    let confirm = |id: &str, note: &str| loop { match work(json!({"do":"confirm_criterion","conversation_id":c,"id":id,"note":note})) { Err("CONVERSATION_BUSY") => std::thread::sleep(Duration::from_millis(5)), other => break other } };
+    let confirm = |id: &str, note: &str| work(json!({"do":"confirm_criterion","conversation_id":c,"id":id,"note":note}));
     assert_eq!(confirm("tests", " "), Err("CRITERION_NEEDS_REASON"));
     assert_eq!(confirm("tests", "Looked at the page").unwrap()["state"], "done");
     // The owner's points replace that rule; all of them are needed.
@@ -2314,6 +2320,33 @@ fn several_models_answer_alone_and_their_answers_are_compared_without_names() {
     let q = end(&id);
     assert_eq!((q["state"].clone(), q["data"]["error"].clone()), (json!("stopped"), json!("EMERGENCY_STOP_LATCHED")));
     assert_eq!(start("again", json!(["small:1b", "coder:7b"])), Err("EMERGENCY_STOP_LATCHED"));
+}
+#[test]
+fn personal_services_are_refused_until_each_is_switched_on_and_again_after() {
+    let b = super::services::Bench::new();
+    let ask = |v: Value| b.call(json!({"op":"work","request":v}));
+    let set = |key: &str, on: bool| ask(json!({"do":"set_permission","key":key,"project_id":null,"on":on}));
+    let get = |key: &str| ask(json!({"do":"permissions"})).unwrap()["personal"].as_array().unwrap().iter().find(|p| p["key"] == key).unwrap().clone();
+    let draft = || b.ask(json!({"do":"save_email","project_id":b.project,"id":null,"to":["ann@example.com"],"subject":"Weekly report","body":"All good."}));
+    set("email", false).unwrap();
+    assert_eq!((get("web")["on"].clone(), draft()), (json!(false), Err("PERMISSION_OFF")));
+    assert_eq!(b.ask(json!({"do":"grant_email","project_id":b.project,"to":["ann@example.com"],"subject_start":"Weekly","uses":1,"days":1})), Err("PERMISSION_OFF"));
+    assert_eq!(get("email")["last_ms"], Value::Null);
+    set("email", true).unwrap();
+    assert_eq!(get("web")["on"], false, "one switch does not move another");
+    let id = draft().unwrap()["id"].clone();
+    assert_eq!(get("email")["count"], 1);
+    assert!(get("email")["last_ms"].is_i64());
+    // An approval that was already asked for does not outlive the permission.
+    let action = b.ask(json!({"do":"send_email","id":id})).unwrap()["action_id"].clone();
+    set("email", false).unwrap();
+    assert!(b.ask(json!({"do":"decide","id":action,"approve":true})).map_or(true, |v| v["status"] != "done"));
+    assert_eq!(store::rows(&b.a.inner.db().unwrap(), "SELECT status FROM emails", &[]).unwrap()[0]["status"], "draft", "nothing was sent");
+    assert_eq!(b.ask(json!({"do":"send_email","id":id})), Err("PERMISSION_OFF"));
+    b.stop.store(true, Ordering::SeqCst);
+    assert_eq!((set("email", true), set("web", false)), (Err("EMERGENCY_STOP_LATCHED"), Ok(Value::Null)));
+    assert_eq!(set("nothing", false), Err("NOT_FOUND"));
+    assert_eq!(store::rows(&b.a.inner.db().unwrap(), "SELECT count(*) AS n FROM audit WHERE kind='permission' AND subject LIKE 'Switched%'", &[]).unwrap()[0]["n"], 4);
 }
 #[test]
 fn a_change_that_breaks_a_standard_is_refused_until_it_is_corrected() {
