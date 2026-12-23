@@ -78,6 +78,24 @@ Deploy confirmed pushes without asking|نشر الدفعات المؤكدة دو
 Only here, only for {branch}. Secret settings are still asked for. Production always asks.|هنا فقط، وللفرع {branch} فقط. يُسأل دائمًا عن الإعدادات السرية. الإنتاج يسأل دائمًا.|Seulement ici et pour {branch}. Les réglages secrets restent soumis à approbation. La production demande toujours.
 Deployed without asking, as you chose for this place.|نُشر دون سؤال، كما اخترت لهذا المكان.|Déployé sans demander, comme vous l’avez choisi pour cet endroit.
 without asking, as you chose|دون سؤال، كما اخترت|sans demander, comme choisi
+From|من|De
+Back to|الرجوع إلى|Retour à
+Settings that go back too|إعدادات ترجع أيضًا|Réglages également rétablis
+Rehearsed in staging|جُرّب في البيئة التجريبية|Répété en préproduction
+Not yet|ليس بعد|Pas encore
+The earlier release answered correctly and the provider still has it. Changes to the database are not undone.|كان الإصدار السابق يستجيب بشكل صحيح ولا يزال المزوّد يحتفظ به. لا يتم التراجع عن تغييرات قاعدة البيانات.|La version précédente répondait correctement et le fournisseur l’a encore. Les modifications de la base ne sont pas annulées.
+Rehearsal passed|نجحت التجربة|Répétition réussie
+Check health now|فحص السلامة الآن|Vérifier l’état maintenant
+Go back|الرجوع للسابق|Revenir en arrière
+Rehearse going back|تجربة الرجوع|Répéter le retour en arrière
+Allow emergency rollback|السماح برجوع طارئ|Autoriser le retour d’urgence
+DAKZO may go back by itself if this release stops answering: {n} more, until {time}.|يمكن لـ DAKZO الرجوع من تلقاء نفسه إذا توقف هذا الإصدار عن الاستجابة: {n} متبقية، حتى {time}.|DAKZO peut revenir en arrière seul si cette version ne répond plus : encore {n}, jusqu’au {time}.
+Withdraw|سحب الإذن|Retirer
+Only for {name}, only back to the last release that answered correctly, and only while the current one does not. Everything else still asks you.|لـ {name} فقط، وإلى آخر إصدار استجاب بشكل صحيح فقط، وفقط ما دام الحالي لا يستجيب. كل ما عدا ذلك يسألك.|Seulement pour {name}, seulement vers la dernière version qui répondait correctement, et seulement tant que l’actuelle ne répond pas. Tout le reste vous est demandé.
+How often|كم مرة|Combien de fois
+For how many days|لكم يوم|Pendant combien de jours
+Allow|السماح|Autoriser
+with your advance permission|بإذنك المسبق|avec votre autorisation préalable
 No log lines|لا توجد أسطر في السجل|Aucune ligne de journal
 `);
 export const SERVICE_LABELS:Record<string,[string,string,string]>={
@@ -87,7 +105,7 @@ export const SERVICE_LABELS:Record<string,[string,string,string]>={
  env_development:['Development','تطوير','Développement'],env_staging:['Staging','بيئة تجريبية','Préproduction'],env_production:['Production','إنتاج','Production'],
  state_running:['Running','قيد التشغيل','En marche'],state_stopped:['Stopped','متوقف','Arrêté'],
  health_healthy:['answers correctly','يستجيب بشكل صحيح','répond correctement'],health_unhealthy:['does not answer correctly','لا يستجيب بشكل صحيح','ne répond pas correctement'],
- fault_missing_setting:['Missing setting','إعداد مفقود','Réglage absent'],fault_wrong_port:['Wrong port','منفذ خاطئ','Mauvais port'],fault_out_of_memory:['Out of memory','نفاد الذاكرة','Mémoire insuffisante'],fault_missing_module:['Missing package','حزمة مفقودة','Paquet absent'],fault_failed_migration:['Failed migration','ترحيل فاشل','Migration échouée'],fault_unhealthy:['App answers with errors','التطبيق يجيب بأخطاء','L’application répond par des erreurs'],
+ fault_missing_setting:['Missing setting','إعداد مفقود','Réglage absent'],fault_wrong_port:['Wrong port','منفذ خاطئ','Mauvais port'],fault_out_of_memory:['Out of memory','نفاد الذاكرة','Mémoire insuffisante'],fault_missing_module:['Missing package','حزمة مفقودة','Paquet absent'],fault_failed_migration:['Failed migration','ترحيل فاشل','Migration échouée'],fault_broken_now:['Live release stops answering','توقف الإصدار الحالي عن الاستجابة','La version en ligne ne répond plus'],fault_unhealthy:['App answers with errors','التطبيق يجيب بأخطاء','L’application répond par des erreurs'],
  release_building:['Building','قيد البناء','En construction'],release_live:['Live','يعمل الآن','En ligne'],release_failed:['Failed','فشل','Échec'],release_replaced:['Replaced','استُبدل','Remplacée'],release_rolled_back:['Rolled back','تم التراجع عنه','Annulée'],
  field_issue:['linked issue','التذكرة المرتبطة','ticket lié'],
 };
@@ -101,6 +119,13 @@ export const SERVICE_ERRORS:Record<string,[string,string,string]>={
  HOSTING_NOT_FOUND:['The provider does not know this resource or release.','لا يعرف المزوّد هذا المورد أو الإصدار.','Le fournisseur ne connaît pas cette ressource ou cette version.'],
  HOSTING_ANSWER_UNREADABLE:['The provider gave an answer DAKZO does not understand.','أعطى المزوّد إجابة لا يفهمها DAKZO.','Le fournisseur a donné une réponse que DAKZO ne comprend pas.'],
  RELEASE_NOT_AUTOMATIC:['This always needs your approval, or a branch to follow first. Nothing was changed.','يحتاج هذا دائمًا إلى موافقتك، أو إلى فرع يتبعه أولًا. لم يتغير شيء.','Cela exige toujours votre approbation, ou d’abord une branche à suivre. Rien n’a été modifié.'],
+ ROLLBACK_NOTHING_BEFORE:['There is no earlier release that answered correctly and that the provider still has.','لا يوجد إصدار سابق استجاب بشكل صحيح ولا يزال لدى المزوّد.','Aucune version antérieure n’a répondu correctement tout en étant encore chez le fournisseur.'],
+ ROLLBACK_CHANGED:['The releases changed since this plan was made. Nothing was done; make a new plan.','تغيرت الإصدارات منذ وضع هذه الخطة. لم يُنفذ شيء؛ ضع خطة جديدة.','Les versions ont changé depuis ce plan. Rien n’a été fait ; préparez un nouveau plan.'],
+ ROLLBACK_REHEARSE_ELSEWHERE:['Rehearse in staging, not in production.','جرّب في البيئة التجريبية وليس في الإنتاج.','Répétez en préproduction, pas en production.'],
+ ROLLBACK_REHEARSAL_FAILED:['The app did not answer correctly during the rehearsal.','لم يستجب التطبيق بشكل صحيح أثناء التجربة.','L’application n’a pas répondu correctement pendant la répétition.'],
+ ROLLBACK_NOT_REHEARSED:['First rehearse going back in staging at the same provider.','جرّب الرجوع أولًا في البيئة التجريبية لدى المزوّد نفسه.','Répétez d’abord le retour en arrière en préproduction chez le même fournisseur.'],
+ GRANT_REJECTED:['Choose 1 to 3 uses and 1 to 30 days.','اختر من 1 إلى 3 مرات ومن 1 إلى 30 يومًا.','Choisissez 1 à 3 utilisations et 1 à 30 jours.'],
+ GRANT_NOT_VALID:['The advance permission does not cover this. It waits for your approval.','الإذن المسبق لا يشمل هذا. بانتظار موافقتك.','L’autorisation préalable ne couvre pas cela. En attente de votre approbation.'],
  RELEASE_NEEDS_STAGING:['Production needs a release with the same commit and settings that ran healthy in staging first.','يحتاج الإنتاج أولًا إلى إصدار بالإيداع والإعدادات نفسها عمل بسلامة في البيئة التجريبية.','La production exige d’abord une version avec le même commit et les mêmes réglages, éprouvée en préproduction.'],
  RELEASE_REVISION_UNKNOWN:['This commit or branch does not exist in the project.','هذا الإيداع أو الفرع غير موجود في المشروع.','Ce commit ou cette branche n’existe pas dans le projet.'],
  RELEASE_SETTINGS_REJECTED:['Setting names use capital letters, digits and underscores, and every setting needs a value.','تُكتب أسماء الإعدادات بأحرف كبيرة وأرقام وشرطات سفلية، ويحتاج كل إعداد إلى قيمة.','Les noms de réglages utilisent des majuscules, des chiffres et des tirets bas, et chacun exige une valeur.'],
@@ -112,6 +137,11 @@ Update the issue tracker: * change(s)|تحديث متتبع المهام: * من
 Deploy * to *|نشر * إلى *|Déployer * sur *
 Restart *|إعادة تشغيل *|Redémarrer *
 Copy the database *|نسخ قاعدة البيانات *|Copier la base de données *
+Go back to the previous release of *|الرجوع إلى الإصدار السابق من *|Revenir à la version précédente de *
+Rehearse going back on *|تجربة الرجوع على *|Répéter le retour en arrière sur *
+Went back to the previous release|تم الرجوع إلى الإصدار السابق|Retour à la version précédente effectué
+Going back did not help|لم يفد الرجوع|Le retour en arrière n’a rien résolu
+Going back did not start|لم يبدأ الرجوع|Le retour en arrière n’a pas démarré
 Deployment failed|فشل النشر|Échec du déploiement
 A release does not answer correctly|إصدار لا يستجيب بشكل صحيح|Une version ne répond pas correctement
 `);

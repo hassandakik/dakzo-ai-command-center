@@ -106,7 +106,7 @@ impl Assistant {
     }
     /// Carries out a recorded change without a question where the owner chose
     /// that for this place; otherwise it stays a question.
-    fn at_once(&self, action: String) -> R<Value> {
+    pub(super) fn at_once(&self, action: String) -> R<Value> {
         let alone = { let db = self.inner.db()?; let a = store::row(&db, "SELECT kind,detail FROM service_actions WHERE id=?1", &[&action])?; alone(&db, &serde_json::from_str(a["detail"].as_str().unwrap_or("")).unwrap_or(Value::Null)).is_ok() };
         if !alone { return Ok(json!({"action_id":action})) }
         let result = self.carry_out(&action, "automatic")?;
@@ -153,7 +153,12 @@ impl Assistant {
         let (provider, service, key) = (adapter(&t.provider)?, practice::Providers(&db), Key { resource: t.resource.clone(), write: true });
         if !settings.is_empty() { run(provider, &service, &t, &key, &Operation::Settings { values: settings })?; }
         let made = run(provider, &service, &t, &key, &Operation::Deploy { revision: revision.clone() })?;
-        record(&db, &t, Some(action), &made, &wanted)
+        let mut all: Map<String, Value> = store::rows(&db, "SELECT settings FROM releases WHERE target_id=?1 AND status='live' ORDER BY created_ms DESC,rowid DESC LIMIT 1", &[&t.id])?.first().and_then(|r| serde_json::from_str(r["settings"].as_str()?).ok()).unwrap_or_default();
+        all.extend(wanted);
+        let done = note(&db, &t, Some(action), &made, &Value::Object(all).to_string())?;
+        drop(db);
+        if done["health"] == "unhealthy" { self.unhealthy(&t)? }
+        Ok(done)
     }
     pub(super) fn diagnose(&self, id: &str, release: &str) -> R<Value> {
         let log: Vec<String> = serde_json::from_value(self.inspect(id, "logs", release)?).map_err(|_| "HOSTING_ANSWER_UNREADABLE")?;
@@ -176,9 +181,7 @@ pub(super) fn alone(db: &Connection, detail: &Value) -> R<()> {
     if t.environment == "production" || !t.automatic || secret { Err("RELEASE_NOT_AUTOMATIC") } else { Ok(()) }
 }
 /// Notes a new release, the settings in force and whether it answers.
-pub(super) fn record(db: &Connection, t: &Target, action: Option<&str>, made: &Value, changed: &Map<String, Value>) -> R<Value> {
-    let mut settings: Map<String, Value> = store::rows(db, "SELECT settings FROM releases WHERE target_id=?1 AND status='live' ORDER BY created_ms DESC,rowid DESC LIMIT 1", &[&t.id])?.first().and_then(|r| serde_json::from_str(r["settings"].as_str()?).ok()).unwrap_or_default();
-    settings.extend(changed.clone());
+pub(super) fn note(db: &Connection, t: &Target, action: Option<&str>, made: &Value, settings: &str) -> R<Value> {
     let external = text(made, "id");
     let status = match made["status"].as_str() { Some("live") => "live", Some("failed") => "failed", _ => "building" };
     let health = match status { "live" => if healthy(db, t)? { "healthy" } else { "unhealthy" }, _ => "unknown" };
@@ -188,8 +191,8 @@ pub(super) fn record(db: &Connection, t: &Target, action: Option<&str>, made: &V
     } else { json!({}) };
     if status == "live" { store::exec(db, "UPDATE releases SET status='replaced' WHERE target_id=?1 AND status='live'", &[&t.id])?; }
     let id = store::id();
-    store::exec(db, "INSERT INTO releases(id,target_id,action_id,external_id,revision,settings,status,health,cause,created_ms) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)", &[&id, &t.id, &action, &external, &text(made, "revision"), &Value::Object(settings).to_string(), &status, &health, &why.to_string(), &store::now_ms()])?;
-    if status == "failed" || health == "unhealthy" { store::notify(db, "error", if status == "failed" { "Deployment failed" } else { "A release does not answer correctly" }, &t.name, None)? }
+    store::exec(db, "INSERT INTO releases(id,target_id,action_id,external_id,revision,settings,status,health,cause,created_ms) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)", &[&id, &t.id, &action, &external, &text(made, "revision"), &settings, &status, &health, &why.to_string(), &store::now_ms()])?;
+    if status == "failed" { store::notify(db, "error", "Deployment failed", &t.name, None)? }
     Ok(json!({"id":id,"status":status,"health":health,"cause":why}))
 }
 /// Three visits in a row must succeed.

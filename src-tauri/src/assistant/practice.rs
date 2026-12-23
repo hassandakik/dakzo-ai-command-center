@@ -18,9 +18,10 @@ pub(super) fn create(db: &Connection, provider: &str, resource: &str, environmen
 
 /// Problems the owner can switch on to see how DAKZO deals with them.
 pub(super) fn fault(db: &Connection, provider: &str, resource: &str, kind: &str) -> R<Value> {
-    if !["", "missing_setting", "wrong_port", "out_of_memory", "missing_module", "failed_migration", "unhealthy"].contains(&kind) { return Err("SERVICE_UNSUPPORTED") }
+    if !["", "missing_setting", "wrong_port", "out_of_memory", "missing_module", "failed_migration", "unhealthy", "broken_now"].contains(&kind) { return Err("SERVICE_UNSUPPORTED") }
     let mut s = load(db, provider, resource)?.ok_or("HOSTING_NOT_FOUND")?;
-    s["fault"] = if kind.is_empty() { Value::Null } else { json!({"kind":kind,"revision":null}) };
+    let live = s["releases"].as_array().into_iter().flatten().rev().find(|r| r["status"] == "live").map(|r| r["revision"].clone());
+    s["fault"] = if kind.is_empty() { Value::Null } else if kind == "broken_now" { json!({"kind":"unhealthy","revision":live.ok_or("HOSTING_NOT_FOUND")?}) } else { json!({"kind":kind,"revision":null}) };
     save(db, provider, resource, &s)?;
     Ok(Value::Null)
 }

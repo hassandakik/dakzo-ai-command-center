@@ -40,4 +40,14 @@ export async function serviceSteps({step,click,text,until,js,fill,shot,pause,pro
   await card('Shop live','Deploy');await click('Prepare deployment','.dz-dialog');await text('Production','.dz-approval.is-pending');await click('Reject','.dz-approval.is-pending');await until('decided',`return !document.querySelector('.dz-approval.is-pending')`);
   await card('Shop live','Provider: deploy every push');await inCard('Shop live','DAKZO refuses such pushes');await shot('37-automatic');await card('Shop live','Provider: stop deploying pushes');
  });
+ await step('a release that stops answering gets a rehearsed way back, taken only after approval',async()=>{
+  // A second commit, healthy in both places.
+  git('commit','-q','--allow-empty','-m','Second release');
+  await card('Shop staging','Deploy');await click('Prepare deployment','.dz-dialog');await until('second release',`return !document.querySelector('.dz-dialog')&&[...document.querySelectorAll('.dz-target')].find(e=>e.innerText.includes('Shop staging')).innerText.includes(arguments[0])`,git('rev-parse','HEAD').slice(0,12));
+  await card('Shop live','Deploy');await click('Prepare deployment','.dz-dialog');await text('Production','.dz-approval');await approve();
+  await card('Shop staging','Rehearse going back');await text('Rehearsal passed','.dz-toasts');
+  await card('Shop live','Allow emergency rollback');await shot('38-grant');await click('Cancel','.dz-dialog');
+  await card('Shop live','Practice a failure');await card('Shop live','Live release stops answering');await card('Shop live','Check health now');
+  await text('Go back to the previous release','.dz-approval.is-pending');await inCard('Shop live','does not answer correctly');await shot('39-rollback');await approve();await inCard('Shop live','Rolled back');await inCard('Shop live','Live · answers correctly');
+ });
 }

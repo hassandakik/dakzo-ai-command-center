@@ -3,12 +3,13 @@ import {date,label,t} from './i18n';
 import {drafts} from './Composer';
 import {draftScope} from './composer-state';
 import type {Target} from './Hosting';
+import {Rollback} from './Rollback';
 import {ask} from './Services';
 import {Button,Dialog,Field,Icon,Menu,Switch,useAct,useApp,useLoad} from './ui';
 
 type Cause={kind?:string;name?:string;needs?:string[];settings?:Record<string,string>;code?:boolean;evidence?:string[]};
 type Release={id:string;external_id:string;revision:string;settings:Record<string,string>;status:string;health:string;cause:Cause;created_ms:number};
-const FAULTS=['','missing_setting','wrong_port','out_of_memory','missing_module','failed_migration','unhealthy'];
+const FAULTS=['','missing_setting','wrong_port','out_of_memory','missing_module','failed_migration','unhealthy','broken_now'];
 
 function why(c:Cause):string{
  switch(c.kind){
@@ -47,6 +48,7 @@ export function Releases({x,turn,changed,logs,direct}:{x:Target;turn:number;chan
   <div className="dz-row"><Button onClick={()=>setStart({revision:'',settings:{}})}>{t('Deploy')}</Button><Menu label={t('Practice a failure')} text={t('Practice a failure')} items={FAULTS.map(f=>({label:f?label(`fault_${f}`):t('No failure'),run:()=>void act(async()=>{await ask({do:'practice_fault',id:x.id,fault:f});changed()})}))}/>{x.environment==='production'&&<Button kind="ghost" onClick={()=>void act(async()=>{await ask({do:'practice_auto',id:x.id,on:!direct});changed()})}>{direct?t('Provider: stop deploying pushes'):t('Provider: deploy every push')}</Button>}</div>
   {direct&&x.environment==='production'&&<p className="dz-warn"><Icon name="alert"/><span>{t('The provider itself deploys every push to this branch to production. DAKZO refuses such pushes, because they would skip your approval.')}</span></p>}
   {x.environment!=='production'&&x.branch&&<Switch label={t('Deploy confirmed pushes without asking')} hint={t('Only here, only for {branch}. Secret settings are still asked for. Production always asks.',{branch:x.branch})} on={!!x.automatic} change={on=>void act(async()=>{await ask({do:'automatic',id:x.id,on});changed()})}/>}
+  {all.length>0&&<Rollback x={x} turn={turn} changed={changed}/>}
   {start&&<Deploy x={x} start={start} close={()=>setStart(null)} done={changed}/>}
  </div>;
 }
