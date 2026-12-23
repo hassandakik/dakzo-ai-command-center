@@ -75,7 +75,7 @@ impl Assistant {
         let folder = self.inner.dir.parent().ok_or("PROJECT_PATH_REJECTED")?.join(format!("{}-workspaces", self.inner.dir.file_name().map(|n| n.to_string_lossy()).unwrap_or_default()));
         std::fs::create_dir_all(&folder).map_err(|_| "FILE_WRITE_FAILED")?;
         let at = folder.join(&short);
-        git(&root, &["worktree", "add", "--quiet", "-b", &branch, &at.to_string_lossy(), &base])?;
+        git(&root, &["worktree", "add", "--quiet", "-b", &branch, &super::plain(&at), &base])?;
         let made = (|| {
             let at = files::root(&at.to_string_lossy())?;
             let shown = super::plain(&at);
@@ -96,7 +96,7 @@ impl Assistant {
         match made {
             Ok(project) => { (self.inner.emit)(json!({"type":"changed","conversation_id":null})); Ok(json!({"id":id,"project_id":project,"branch":branch})) }
             // Nothing half made stays behind; the empty branch is harmless.
-            Err(code) => { let _ = git(&root, &["worktree", "remove", "--force", &at.to_string_lossy()]); Err(code) }
+            Err(code) => { let _ = git(&root, &["worktree", "remove", "--force", &super::plain(&at)]); Err(code) }
         }
     }
     pub(super) fn workspaces(&self, project: &str) -> R<Value> {
@@ -148,7 +148,7 @@ impl Assistant {
         let root = self.project_root(&s.parent)?;
         if s.root.join(".git").exists() {
             if !git(&s.root, &["status", "--porcelain"])?.is_empty() { return Err("WORKSPACE_UNCOMMITTED") }
-            git(&root, &["worktree", "remove", &s.root.to_string_lossy()])?;
+            git(&root, &["worktree", "remove", &super::plain(&s.root)])?;
         } else { let _ = git(&root, &["worktree", "prune"]); }
         let db = self.inner.db()?;
         store::one(&db, "UPDATE records SET state='closed',updated_ms=?2 WHERE id=?1", &[&id, &store::now_ms()])?;

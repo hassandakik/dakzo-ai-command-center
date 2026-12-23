@@ -30,15 +30,16 @@ pub(super) fn load(root: &Path, schema: &[String], up: &str, down: &str, sample:
     Ok(Plan { schema, up: section(&first, false).unwrap_or_default(), down: back, sample: sample.to_owned() })
 }
 
-fn guard(on: bool, c: &Connection) {
+#[must_use]
+fn guard(on: bool, c: &Connection) -> bool {
     // Files, other databases, extensions and safety settings stay out of reach.
-    if !on { c.authorizer(None::<fn(AuthContext<'_>) -> Authorization>); return }
+    if !on { return c.authorizer(None::<fn(AuthContext<'_>) -> Authorization>).is_ok() }
     c.authorizer(Some(|a: AuthContext<'_>| match a.action {
         AuthAction::Attach { .. } | AuthAction::Detach { .. } => Authorization::Deny,
         AuthAction::Pragma { pragma_name, .. } if !["foreign_keys", "defer_foreign_keys", "user_version", "legacy_alter_table", "foreign_key_check", "integrity_check", "table_info", "table_xinfo", "index_list", "index_info"].contains(&pragma_name.to_ascii_lowercase().as_str()) => Authorization::Deny,
         AuthAction::Function { function_name } if function_name.eq_ignore_ascii_case("load_extension") => Authorization::Deny,
         _ => Authorization::Allow,
-    }));
+    })).is_ok()
 }
 #[derive(PartialEq, Default, Clone)]
 struct Table { columns: BTreeMap<String, String>, rows: usize, values: BTreeMap<String, String> }
@@ -100,8 +101,8 @@ pub(super) fn rehearse(plan: &Plan, stop: impl Fn() -> bool + Send + 'static) ->
     let c = Connection::open_in_memory().map_err(|_| "MIGRATION_TEST_FAILED")?;
     let began = Instant::now();
     c.execute_batch("PRAGMA foreign_keys=ON; PRAGMA max_page_count=50000; PRAGMA temp_store=MEMORY").map_err(|_| "MIGRATION_TEST_FAILED")?;
-    c.progress_handler(10_000, Some(move || stop() || began.elapsed() > LONGEST));
-    let run = |sql: &str| { guard(true, &c); let r = c.execute_batch(sql); guard(false, &c); r.map_err(|e| files::clip(&e.to_string(), 400)) };
+    c.progress_handler(10_000, Some(move || stop() || began.elapsed() > LONGEST)).map_err(|_| "MIGRATION_TEST_FAILED")?;
+    let run = |sql: &str| { if !guard(true, &c) { return Err("The test could not be shielded.".to_owned()) } let r = c.execute_batch(sql); let _ = guard(false, &c); r.map_err(|e| files::clip(&e.to_string(), 400)) };
     let look = || state(&c).map_err(|_| "MIGRATION_TEST_FAILED");
     let done = |ok: bool, text: String| Ok(Report { ok, text });
     let dialect = "The test uses SQLite, so SQL written for another database can fail here without being wrong.";

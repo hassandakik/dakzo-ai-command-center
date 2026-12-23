@@ -111,7 +111,7 @@ impl Assistant {
     }
 }
 #[cfg(windows)]
-fn free_space(dir: &std::path::Path) -> Option<u64> {
+pub(super) fn free_space(dir: &std::path::Path) -> Option<u64> {
     use std::os::windows::ffi::OsStrExt;
     #[link(name = "kernel32")]
     extern "system" { fn GetDiskFreeSpaceExW(dir: *const u16, free: *mut u64, total: *mut u64, all: *mut u64) -> i32; }
@@ -121,7 +121,7 @@ fn free_space(dir: &std::path::Path) -> Option<u64> {
     (unsafe { GetDiskFreeSpaceExW(wide.as_ptr(), &mut free, std::ptr::null_mut(), std::ptr::null_mut()) } != 0).then_some(free)
 }
 #[cfg(not(windows))]
-fn free_space(dir: &std::path::Path) -> Option<u64> {
+pub(super) fn free_space(dir: &std::path::Path) -> Option<u64> {
     let o = std::process::Command::new("df").arg("-Pk").arg(dir).output().ok().filter(|o| o.status.success())?;
     String::from_utf8(o.stdout).ok()?.lines().nth(1)?.split_whitespace().nth(3)?.parse::<u64>().ok().map(|k| k * 1024)
 }

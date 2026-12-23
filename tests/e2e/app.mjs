@@ -273,6 +273,24 @@ try{
   const after=new DatabaseSync(file,{readOnly:true});assert.equal(after.prepare('SELECT COUNT(*) AS n FROM conversations').get().n,chats);after.close();
   await click('Notifications','.dz-side');await text('Saved data was rescued','.dz-page');
  });
+ await step('encryption hides the saved data, opens by itself and needs the code under another account',async()=>{
+  const {readdirSync,readFileSync,statSync,unlinkSync}=await import('node:fs'),{join,basename,dirname}=await import('node:path');
+  const all=readdirSync(home,{recursive:true}).map(f=>join(home,String(f))),data=dirname(all.find(f=>basename(f)==='assistant.sqlite'));
+  const plain=()=>readdirSync(data,{recursive:true}).map(f=>join(data,String(f))).filter(f=>statSync(f).isFile()&&/overview of the shop|SQLite format 3/.test(readFileSync(f,'latin1'))).map(f=>basename(f));
+  assert.ok(plain().includes('assistant.sqlite'));const chats=await js(`return document.querySelectorAll('.dz-side .dz-chat-row').length`);assert.ok(chats>0);
+  await click('Settings','.dz-side');await click('Turn on encryption','.dz-vault');await text('Write down the recovery code for your data','.dz-dialog');const code=await js(`return document.querySelector('.dz-code-once').innerText.trim()`);await shot('29-encryption-code');
+  await click('I have written it down','.dz-dialog');await fill('.dz-dialog input','AAAA-BBBB');await click('Encrypt now','.dz-dialog');await text('That is not the right recovery code','.dz-dialog');
+  await fill('.dz-dialog input',code.toLowerCase());await click('Encrypt now','.dz-dialog');await text('Encryption is on','.dz-vault');assert.deepEqual(plain(),[]);await js(`document.querySelector('.dz-vault').scrollIntoView()`);await shot('30-encryption-on');
+  await click('New chat','.dz-side');await ask('Say something new after encryption');await until('answered',`return !document.querySelector('.dz-rail.is-running')`);
+  await close();await pause(500);assert.deepEqual(plain(),[]);await open();await until('opens as usual',`return document.querySelectorAll('.dz-side .dz-chat-row').length>=${chats}`);
+  // Taking away the stand-in for the Windows account is a new computer.
+  await close();await pause(500);unlinkSync(join(data,"stand-in-account"));await open();await text('Windows does not recognise the account','.dz-boot');await text('I no longer have the code','.dz-boot');await pause(500);await shot('31-encryption-locked');
+  await click('I no longer have the code','.dz-boot');await text('moved aside and kept','.dz-boot');await click('Cancel','.dz-boot');
+  await fill('.dz-boot input','WRONG-CODE-1234');await click('Open my data','.dz-boot');await text('That is not the right recovery code','.dz-boot');
+  await fill('.dz-boot input',code);await click('Open my data','.dz-boot');await until('chats are back',`return document.querySelectorAll('.dz-side .dz-chat-row').length>=${chats}`);
+  await click('Settings','.dz-side');await click('Turn off encryption','.dz-vault');await click('Turn off encryption','dialog');await text('Turn on encryption','.dz-vault');assert.ok(plain().includes('assistant.sqlite'));
+  await until('chats stay',`return document.querySelectorAll('.dz-side .dz-chat-row').length>=${chats}`);
+ });
  await step('the lock hides everything, survives a restart and lets work continue',async()=>{
   await click('Settings','.dz-side');await click('Set a passcode','.dz-page');await fill('.dz-dialog .dz-field:nth-of-type(1) input','open sesame');await fill('.dz-dialog .dz-field:nth-of-type(2) input','open sesame');await click('Save','.dz-dialog');
   await text('Write down your recovery code','.dz-dialog');const code=await js(`return document.querySelector('.dz-code-once').innerText.trim()`);assert.match(code,/^([A-Z2-9]{4}-){5}[A-Z2-9]{4}$/);await click('I have written it down','.dz-dialog');

@@ -629,7 +629,40 @@ Replace your data with this backup?|استبدال بياناتك بهذه ال�
 Chats, files, memory and settings return to {time}. Your current data is backed up first. Schedules are turned off and roadmaps paused. The emergency stop is not changed.|تعود المحادثات والملفات والذاكرة والإعدادات إلى {time}. تُنسخ بياناتك الحالية احتياطيًا أولًا. تُوقف الجداول وتُعلّق خرائط الطريق. لا يتغير الإيقاف الطارئ.|Les discussions, fichiers, mémoire et réglages reviennent au {time}. Vos données actuelles sont d’abord sauvegardées. Les planifications sont désactivées et les feuilles de route mises en pause. L’arrêt d’urgence ne change pas.
 Restore|استعادة|Restaurer
 Backup restored|تمت استعادة النسخة|Sauvegarde restaurée
-A backup holds your chats, files, memory and settings, not your project folders. Those kept here are not encrypted; copies for another place can have a password.|تحتوي النسخة على محادثاتك وملفاتك وذاكرتك وإعداداتك، لا على مجلدات مشاريعك. النسخ المحفوظة هنا غير مشفرة، ويمكن حماية النسخ المنقولة إلى مكان آخر بكلمة مرور.|Une sauvegarde contient vos discussions, fichiers, mémoire et réglages, pas vos dossiers de projet. Celles gardées ici ne sont pas chiffrées ; les copies destinées à un autre endroit peuvent avoir un mot de passe.
+A backup holds your chats, files, memory and settings, not your project folders. Copies for another place can have a password.|تحتوي النسخة على محادثاتك وملفاتك وذاكرتك وإعداداتك، لا على مجلدات مشاريعك. يمكن حماية النسخ المخصصة لمكان آخر بكلمة مرور.|Une sauvegarde contient vos discussions, fichiers, mémoire et réglages, pas vos dossiers de projet. Les copies destinées à un autre endroit peuvent avoir un mot de passe.
+Encryption|التشفير|Chiffrement
+Encrypts chats, memory, settings, attachments, saved files and the backups kept here. DAKZO still opens by itself under your Windows account. Your project folders, copies in Downloads and the data of the Engine room are not included.|يشفّر المحادثات والذاكرة والإعدادات والمرفقات والملفات المحفوظة والنسخ الاحتياطية المحفوظة هنا. يظل DAKZO يفتح تلقائيًا تحت حسابك في Windows. لا يشمل ذلك مجلدات مشاريعك ولا النسخ في مجلد التنزيلات ولا بيانات غرفة المحرك.|Chiffre les discussions, la mémoire, les réglages, les pièces jointes, les fichiers enregistrés et les sauvegardes conservées ici. DAKZO s’ouvre toujours tout seul sous votre compte Windows. Vos dossiers de projet, les copies dans Téléchargements et les données de la salle des machines ne sont pas inclus.
+Encryption needs Windows.|يتطلب التشفير نظام Windows.|Le chiffrement nécessite Windows.
+Encryption is on|التشفير مفعّل|Le chiffrement est activé
+{n} files still have to be changed. Everything stays usable meanwhile.|ما زال يجب تحويل {n} من الملفات. يبقى كل شيء قابلًا للاستخدام في هذه الأثناء.|Il reste {n} fichiers à convertir. Tout reste utilisable entre-temps.
+All files are changed|حُوّلت كل الملفات|Tous les fichiers sont convertis
+Continue now|تابع الآن|Continuer maintenant
+Make a new recovery code|إنشاء رمز استرداد جديد|Créer un nouveau code de secours
+Turn on encryption|تفعيل التشفير|Activer le chiffrement
+Turn off encryption|إيقاف التشفير|Désactiver le chiffrement
+Turn off encryption?|إيقاف التشفير؟|Désactiver le chiffrement ?
+Everything is saved unencrypted again. Nothing is lost. The recovery code is then no longer needed.|يُحفظ كل شيء دون تشفير من جديد. لا يضيع شيء. ولن تحتاج بعدها إلى رمز الاسترداد.|Tout est de nouveau enregistré sans chiffrement. Rien n’est perdu. Le code de secours n’est alors plus nécessaire.
+Your data is encrypted|بياناتك مشفرة|Vos données sont chiffrées
+Your data is no longer encrypted|لم تعد بياناتك مشفرة|Vos données ne sont plus chiffrées
+The new recovery code is in force|رمز الاسترداد الجديد ساري المفعول|Le nouveau code de secours est en vigueur
+Write down the recovery code for your data|دوّن رمز الاسترداد لبياناتك|Notez le code de secours de vos données
+You need it if you reinstall Windows, change the computer or lose your Windows account. It is shown only now.|تحتاج إليه إذا أعدت تثبيت Windows أو غيّرت الحاسوب أو فقدت حسابك في Windows. لا يظهر إلا الآن.|Il vous le faut si vous réinstallez Windows, changez d’ordinateur ou perdez votre compte Windows. Il n’est affiché que maintenant.
+If you lose both your Windows account and this code, your chats are gone. Nobody can bring them back, not even DAKZO.|إذا فقدت حسابك في Windows وهذا الرمز معًا فستضيع محادثاتك. لا أحد يستطيع إعادتها، ولا حتى DAKZO.|Si vous perdez à la fois votre compte Windows et ce code, vos discussions sont perdues. Personne ne peut les récupérer, pas même DAKZO.
+Copies of the data folder you made earlier still open with the earlier code.|نسخ مجلد البيانات التي أنشأتها سابقًا تظل تُفتح بالرمز السابق.|Les copies du dossier de données faites auparavant s’ouvrent toujours avec l’ancien code.
+Type the recovery code|اكتب رمز الاسترداد|Saisissez le code de secours
+This makes sure that your note is right.|يضمن هذا أن ما دوّنته صحيح.|Cela garantit que votre note est juste.
+This makes sure that your note is right. DAKZO then makes a backup, checks it and encrypts your data. This can take a few minutes.|يضمن هذا أن ما دوّنته صحيح. ثم ينشئ DAKZO نسخة احتياطية ويتحقق منها ويشفّر بياناتك. قد يستغرق ذلك بضع دقائق.|Cela garantit que votre note est juste. DAKZO crée ensuite une sauvegarde, la vérifie et chiffre vos données. Cela peut prendre quelques minutes.
+Recovery code for your data|رمز الاسترداد لبياناتك|Code de secours de vos données
+Show the code again|إظهار الرمز مرة أخرى|Afficher de nouveau le code
+Use this code|استخدام هذا الرمز|Utiliser ce code
+Encrypt now|شفّر الآن|Chiffrer maintenant
+Made before encryption|أُنشئت قبل التشفير|Créée avant le chiffrement
+This happens after Windows was reinstalled, on another computer or under another account. Nothing was changed.|يحدث هذا بعد إعادة تثبيت Windows أو على حاسوب آخر أو تحت حساب آخر. لم يتغير شيء.|Cela arrive après une réinstallation de Windows, sur un autre ordinateur ou sous un autre compte. Rien n’a été modifié.
+Open my data|فتح بياناتي|Ouvrir mes données
+DAKZO opens again under this account.|يفتح DAKZO من جديد تحت هذا الحساب.|DAKZO s’ouvre de nouveau sous ce compte.
+I no longer have the code|لم يعد الرمز لدي|Je n’ai plus le code
+DAKZO starts with empty data. The encrypted data is moved aside and kept, in case you find the code later.|يبدأ DAKZO ببيانات فارغة. تُنقل البيانات المشفرة جانبًا وتبقى محفوظة تحسبًا لعثورك على الرمز لاحقًا.|DAKZO démarre avec des données vides. Les données chiffrées sont mises de côté et conservées, au cas où vous retrouveriez le code.
+DAKZO started with empty data.|بدأ DAKZO ببيانات فارغة.|DAKZO a démarré avec des données vides.
 Protected by a password|محمية بكلمة مرور|Protégée par un mot de passe
 Protect the copy with a password|حماية النسخة بكلمة مرور|Protéger la copie par un mot de passe
 Password|كلمة المرور|Mot de passe
@@ -891,6 +924,14 @@ export const ERRORS:Record<string,[string,string,string]>={...SERVICE_ERRORS,...
  ASSISTANT_STORE_DAMAGED:['The saved chat file is damaged. It was left unchanged so that it can be recovered.','ملف المحادثات المحفوظ تالف. تُرك دون تغيير ليمكن استرداده.','Le fichier des discussions est endommagé. Il n’a pas été modifié afin de pouvoir être récupéré.'],
  RESCUE_FAILED:['That did not work. Nothing was changed. Check free disk space or choose another way.','لم ينجح ذلك. لم يتغير شيء. تحقق من مساحة القرص الحرة أو اختر طريقة أخرى.','Cela n’a pas fonctionné. Rien n’a changé. Vérifiez l’espace libre ou choisissez une autre façon.'],
  RESCUE_NOTHING_READABLE:['Nothing in the file can be read any more. Choose a backup.','لم يعد يمكن قراءة أي شيء في الملف. اختر نسخة احتياطية.','Plus rien n’est lisible dans ce fichier. Choisissez une sauvegarde.'],
+ VAULT_LOCKED:['Your data is encrypted, and Windows does not recognise the account it belongs to.','بياناتك مشفرة، ولا يتعرف Windows على الحساب الذي تنتمي إليه.','Vos données sont chiffrées et Windows ne reconnaît pas le compte auquel elles appartiennent.'],
+ VAULT_CODE_WRONG:['That is not the right recovery code. Check each letter.','هذا ليس رمز الاسترداد الصحيح. تحقق من كل حرف.','Ce n’est pas le bon code de secours. Vérifiez chaque lettre.'],
+ VAULT_UNAVAILABLE:['Windows could not protect the key. Nothing was encrypted.','تعذر على Windows حماية المفتاح. لم يُشفَّر شيء.','Windows n’a pas pu protéger la clé. Rien n’a été chiffré.'],
+ VAULT_FAILED:['The change did not work. Your data stayed readable for DAKZO. Check free disk space and try again.','لم ينجح التحويل. ما زال DAKZO قادرًا على قراءة بياناتك. تحقق من مساحة القرص الحرة وحاول مرة أخرى.','La conversion n’a pas fonctionné. DAKZO peut toujours lire vos données. Vérifiez l’espace disque et réessayez.'],
+ VAULT_UNFINISHED:['Some files are still in use and were not changed yet. DAKZO continues at the next start.','ما زالت بعض الملفات قيد الاستخدام ولم تُحوَّل بعد. يتابع DAKZO عند التشغيل التالي.','Certains fichiers sont encore utilisés et n’ont pas été convertis. DAKZO continuera au prochain démarrage.'],
+ VAULT_CHANGING:['DAKZO is still turning encryption off. Finish that first.','ما زال DAKZO يوقف التشفير. أكمل ذلك أولًا.','DAKZO est encore en train de désactiver le chiffrement. Terminez d’abord.'],
+ VAULT_NO_ROOM:['There is not enough free disk space for a safe change. Nothing was changed.','لا توجد مساحة حرة كافية لتحويل آمن. لم يتغير شيء.','Il n’y a pas assez d’espace disque pour une conversion sûre. Rien n’a changé.'],
+ BACKUP_NEEDS_PASSWORD:['Your data is encrypted. Choose a password for this copy so that another computer can open it.','بياناتك مشفرة. اختر كلمة مرور لهذه النسخة كي يتمكن حاسوب آخر من فتحها.','Vos données sont chiffrées. Choisissez un mot de passe pour cette copie afin qu’un autre ordinateur puisse l’ouvrir.'],
  RESCUE_NOT_NEEDED:['The saved data opens normally.','تُفتح البيانات المحفوظة بشكل طبيعي.','Les données enregistrées s’ouvrent normalement.'],
  ASSISTANT_STORE_NEWER_VERSION:['These chats were saved by a newer version of DAKZO. Install the newer version.','حُفظت هذه المحادثات بإصدار أحدث من DAKZO. ثبّت الإصدار الأحدث.','Ces discussions ont été enregistrées par une version plus récente de DAKZO. Installez cette version.'],
  WORKER_START_FAILED:['The task could not start. Close other apps and try again.','تعذر بدء المهمة. أغلق تطبيقات أخرى وحاول مرة أخرى.','La tâche n’a pas pu démarrer. Fermez d’autres applications et réessayez.'],

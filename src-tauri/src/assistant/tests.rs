@@ -279,7 +279,7 @@ fn commit_uses_a_development_branch_and_push_is_verified_on_the_remote() {
     std::fs::write(project.join("keep.txt"), "base\n").unwrap();
     git(&project, &["add", "."]);
     git(&project, &["commit", "-qm", "base"]);
-    git(&project, &["remote", "add", "origin", remote.to_str().unwrap()]);
+    git(&project, &["remote", "add", "origin", &plain(&remote)]);
     let base = git(&project, &["rev-parse", "main"]);
     std::fs::write(project.join("keep.txt"), "owner's unfinished work\n").unwrap();
     // A repository hook must never run.
@@ -1160,11 +1160,13 @@ fn simple_conflicts_keep_both_changes_and_contradictions_go_to_the_owner() {
     assert!(!std::process::Command::new("git").arg("-C").arg(&root).args(["-c", "user.name=t", "-c", "user.email=t@t", "merge", "-q", "other"]).output().unwrap().status.success());
     let read = |f: &str| std::fs::read_to_string(root.join("src").join(f)).unwrap();
     let hard = read("hard.js");
+    // Git for Windows checks files out with Windows line ends.
+    let lf = |t: String| if cfg!(windows) { t.replace("\r\n", "\n") } else { t };
     std::fs::write(root.join("src/touched.js"), read("touched.js").replace("rate = 2", "rate = 4")).unwrap();
     let sent = lab.send(None, Some(&p), "execute", "Solve the conflicts").unwrap();
     assert_eq!(lab.approve(&sent, true)["kind"], "edit");
     lab.done(&sent);
-    assert_eq!(read("easy.js"), "import z from 'z';\nimport a from 'a';\nimport b from 'b';\n\nz();\n");
+    assert_eq!(lf(read("easy.js")), "import z from 'z';\nimport a from 'a';\nimport b from 'b';\n\nz();\n");
     assert_eq!(read("hard.js"), hard);
     let told = lab.server.seen.lock().unwrap().last().unwrap().to_string();
     assert!(told.contains("the owner must choose") && told.contains("rate = 2") && told.contains("rate = 3") && told.contains("CONFLICT_ALREADY_EDITED"));
@@ -1256,7 +1258,7 @@ fn a_confirmed_push_updates_staging_and_is_refused_when_it_would_reach_productio
         std::fs::write(root.join("a.txt"), "a\n").unwrap();
         git(&root, &["add", "."]);
         git(&root, &["commit", "-qm", "a"]);
-        git(&root, &["remote", "add", "origin", remote.to_str().unwrap()]);
+        git(&root, &["remote", "add", "origin", &plain(&remote)]);
         let head = git(&root, &["rev-parse", "HEAD"]);
         let p = lab.project();
         let services = |v: Value| lab.call(json!({"op":"services","request":v})).unwrap();
@@ -1297,8 +1299,8 @@ fn a_chat_reads_the_hosting_but_has_no_way_to_change_it() {
     assert!(seen[1].to_string().contains("live (production, render): running"));
     assert!(seen[2].to_string().contains("not available in this mode"));
     assert_eq!(store::rows(&lab.a.inner.db().unwrap(), "SELECT * FROM simulated", &[]).unwrap(), before);
-    let keys = std::fs::read_to_string(lab.dir.join("data/service-keys.json")).unwrap();
-    let keys: Value = serde_json::from_str(&keys).unwrap();
+    let keys = keys::Keys::at(&lab.dir.join("data")).all();
+    assert!(!keys.as_object().unwrap().is_empty());
     for pair in keys.as_object().unwrap().values() { for k in ["read", "write"] { assert!(!json!(seen).to_string().contains(pair[k].as_str().unwrap())) } }
 }
 #[test]

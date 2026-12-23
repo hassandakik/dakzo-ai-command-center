@@ -2,24 +2,36 @@
 //! one that can change things. The second is handed out only against a permit,
 //! which exists only while an allowed change is being carried out. Keys are kept
 //! in their own file: never in the database, a backup, a report, a chat or the
-//! window. They open simulated services only; keys of real accounts must first
-//! move to the protected store of the operating system.
-use super::{hosting::{Key, Target}, practice, services::Permit, store::{self, R}};
+//! window. On Windows the file can be read by this user account only; elsewhere
+//! it is a plain file. They open simulated services only so far.
+use super::{vault::guard, hosting::{Key, Target}, practice, services::Permit, store::{self, R}};
 use rusqlite::Connection;
 use serde_json::{json, Value};
 use std::{io::Write, path::{Path, PathBuf}};
 
 pub(super) struct Keys(PathBuf);
+const MAGIC: &[u8] = b"DAKZO-WIN-1";
 impl Keys {
     pub(super) fn at(dir: &Path) -> Self { Self(dir.join("service-keys.json")) }
-    fn all(&self) -> Value { std::fs::read(&self.0).ok().and_then(|b| serde_json::from_slice(&b).ok()).filter(Value::is_object).unwrap_or_else(|| json!({})) }
+    pub(super) fn all(&self) -> Value {
+        let parse = |b: &[u8]| serde_json::from_slice(b).ok().filter(Value::is_object);
+        let Ok(bytes) = std::fs::read(&self.0) else { return json!({}) };
+        // Under another account the keys are gone and are asked for again.
+        if let Some(sealed) = bytes.strip_prefix(MAGIC) { return self.0.parent().and_then(|d| guard::unprotect(d, sealed)).and_then(|b| parse(&b)).unwrap_or_else(|| json!({})) }
+        let all = parse(&bytes).unwrap_or_else(|| json!({}));
+        // Written by an earlier version.
+        if cfg!(windows) { let _ = self.save(&all); }
+        all
+    }
     fn save(&self, all: &Value) -> R<()> {
+        let mut bytes = all.to_string().into_bytes();
+        if cfg!(windows) { bytes = [MAGIC, &self.0.parent().and_then(|d| guard::protect(d, &bytes)).ok_or("HOSTING_KEY_NOT_SAVED")?].concat() }
         let next = self.0.with_extension("new");
         let _ = std::fs::remove_file(&next);
         let mut options = std::fs::OpenOptions::new();
         options.write(true).create_new(true);
         #[cfg(unix)] { use std::os::unix::fs::OpenOptionsExt; options.mode(0o600); }
-        options.open(&next).and_then(|mut f| { f.write_all(all.to_string().as_bytes())?; f.sync_all() }).and_then(|_| std::fs::rename(&next, &self.0)).map_err(|_| "HOSTING_KEY_NOT_SAVED")
+        options.open(&next).and_then(|mut f| { f.write_all(&bytes)?; f.sync_all() }).and_then(|_| std::fs::rename(&next, &self.0)).map_err(|_| "HOSTING_KEY_NOT_SAVED")
     }
     fn key(&self, t: &Target, right: &str) -> R<Key> {
         let all = self.all();
@@ -77,7 +89,12 @@ mod tests {
         let b = Bench::new();
         let id = b.target("tea-a/srv-p", "production");
         let file = b.dir.join("data/service-keys.json");
-        let all: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+        let all = Keys(file.clone()).all();
+        // An earlier plain file is taken over, on Windows protected.
+        std::fs::write(&file, all.to_string()).unwrap();
+        assert_eq!(Keys(file.clone()).all(), all);
+        assert_eq!(std::fs::read(&file).unwrap().starts_with(MAGIC), cfg!(windows));
+        assert_eq!(Keys(file.clone()).all(), all);
         let tokens = [all[&id]["read"].as_str().unwrap().to_owned(), all[&id]["write"].as_str().unwrap().to_owned()];
         #[cfg(unix)] { use std::os::unix::fs::PermissionsExt; assert_eq!(std::fs::metadata(&file).unwrap().permissions().mode() & 0o777, 0o600); }
         b.call(json!({"op":"create_backup"})).unwrap();
@@ -92,6 +109,6 @@ mod tests {
         b.ask(json!({"do":"renew_keys","id":id})).unwrap();
         assert!(b.ask(json!({"do":"inspect","id":id,"what":"status","release":""})).is_ok());
         b.ask(json!({"do":"disconnect","id":id})).unwrap();
-        assert!(!std::fs::read_to_string(&file).unwrap().contains(&id));
+        assert!(Keys(file.clone()).all()[&id].is_null());
     }
 }

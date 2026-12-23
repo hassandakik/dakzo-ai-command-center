@@ -10,6 +10,12 @@ pub(super) const LARGE: u64 = 16 << 20;
 /// A file and its new text; `None` removes it.
 pub(super) type Change = (String, Option<String>);
 
+/// Keeps Windows line ends in a file that has nothing else.
+fn same_ends(before: Option<&str>, after: String) -> String {
+    let windows = before.is_some_and(|b| b.contains("\r\n") && !b.replace("\r\n", "").contains('\n'));
+    if windows { after.replace("\r\n", "\n").replace('\n', "\r\n") } else { after }
+}
+
 /// Records a change for the owner. `why` is shown as facts, never as a claim.
 pub(super) fn propose(inner: &Inner, project: &str, kind: &str, title: &str, why: &Value, changes: Vec<Change>) -> R<String> {
     let path: String = store::row(&*inner.db()?, "SELECT path FROM projects WHERE id=?1", &[&project])?["path"].as_str().unwrap_or("").into();
@@ -19,6 +25,7 @@ pub(super) fn propose(inner: &Inner, project: &str, kind: &str, title: &str, why
     for (path, after) in changes {
         if !rules::covering(&root, &protected, &path)?.is_empty() { return Err("RULE_PROTECTED") }
         let before = if files::resolve(&root, &path)?.exists() { Some(String::from_utf8(files::read_upto(&root, &path, LARGE)?).map_err(|_| "NOT_TEXT")?) } else { None };
+        let after = after.map(|a| same_ends(before.as_deref(), a));
         if before == after { continue }
         if let Some(text) = &after {
             if text.len() as u64 > LARGE { return Err("FILE_TOO_LARGE") }
@@ -70,7 +77,7 @@ pub(super) fn apply(inner: &Inner, id: &str, allowed_by: &str) -> R<()> {
         if now(&root, path)?.as_deref() != c["before"].as_str() { return Err("FILE_CHANGED_SINCE_APPROVAL") }
         if c["text"].as_str().map(|t| files::sha(t.as_bytes())).as_deref() != c["after"].as_str() { return Err("ASSISTANT_STORE_DAMAGED") }
         let bytes = if c["before"].is_null() { None } else { Some(files::read_upto(&root, path, LARGE)?) };
-        if let Some(b) = &bytes { std::fs::write(dir.join(format!("{id}-{n}")), b).map_err(|_| "BACKUP_FAILED")? }
+        if let Some(b) = &bytes { super::vault::write(&dir.join(format!("{id}-{n}")), b).map_err(|_| "BACKUP_FAILED")? }
         old.push(bytes);
     }
     data["allowed_by"] = allowed_by.into();
@@ -125,7 +132,7 @@ impl Assistant {
             // After an interruption some files may still be untouched.
             if was == "applying" && at.as_deref() == c["before"].as_str() { continue }
             if at.as_deref() != c["after"].as_str() { return Err("FILE_CHANGED_SINCE_EDIT") }
-            let old = match c["before"].as_str() { None => None, Some(sha) => Some(std::fs::read(self.inner.dir.join("backups").join(format!("{id}-{n}"))).ok().filter(|b| files::sha(b) == sha).ok_or("BACKUP_UNAVAILABLE")?) };
+            let old = match c["before"].as_str() { None => None, Some(sha) => Some(super::vault::read(&self.inner.dir.join("backups").join(format!("{id}-{n}"))).ok().filter(|b| files::sha(b) == sha).ok_or("BACKUP_UNAVAILABLE")?) };
             back.push((path.to_owned(), at, old));
         }
         for (path, at, old) in back { set(&root, &path, at.as_deref(), old.as_deref())? }
@@ -152,6 +159,17 @@ impl Assistant {
 mod tests {
     use super::*;
     use super::super::services::Bench;
+    #[test]
+    fn a_file_with_windows_line_ends_keeps_them() {
+        let b = Bench::new();
+        let at = b.dir.join("project/a.txt");
+        for (before, wanted) in [("one\r\ntwo\r\n", "one\r\nTWO\r\nthree\r\n"), ("one\ntwo\r\n", "one\nTWO\r\nthree\n"), ("one\ntwo\n", "one\nTWO\r\nthree\n")] {
+            std::fs::write(&at, before).unwrap();
+            let id = propose(&b.a.inner, &b.project, "docs", "Try", &json!([]), vec![("a.txt".into(), Some("one\nTWO\r\nthree\n".into()))]).unwrap();
+            b.call(json!({"op":"work","request":{"do":"decide_proposal","id":id,"approve":true}})).unwrap();
+            assert_eq!(std::fs::read_to_string(&at).unwrap(), wanted);
+        }
+    }
     #[test]
     fn a_change_is_written_whole_after_approval_checked_by_a_newer_report_and_undone() {
         let b = Bench::new();

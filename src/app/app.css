@@ -193,3 +193,5 @@ summary{cursor:pointer;font-size:13px}
 dialog .dz-check{display:flex;margin:0 0 12px}dialog .dz-check input{margin:0;flex:none}
 .dz-summary{border-inline-start:3px solid var(--accent);padding:4px 14px;margin:0 0 18px}.dz-summary small{color:var(--soft)}.dz-summary p{margin:4px 0}.dz-row-summary{display:block;white-space:normal;color:var(--soft)}.dz-history-project{margin-top:10px;max-width:280px}
 .dz-trust.is-low{color:var(--amber)}.dz-trust.is-high{color:var(--green)}
+.dz-vault>*+*{margin-top:12px}
+.dz-vault-open{display:grid;gap:12px;width:min(420px,90vw);text-align:start}

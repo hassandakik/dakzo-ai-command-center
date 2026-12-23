@@ -22,7 +22,7 @@ pub(super) fn reads_only(name: &str) -> bool { let n = name.to_ascii_lowercase()
 pub(super) fn on(db: &Connection) -> bool { store::setting(db, "meaning").as_deref() != Some("0") }
 pub(super) fn ready(db: &Connection) -> bool { on(db) && store::setting(db, MODEL).is_some() }
 fn open(dir: &Path) -> R<Connection> {
-    let db = Connection::open(dir.join("meaning.sqlite")).map_err(store::db_err)?;
+    let db = super::vault::connect(&dir.join("meaning.sqlite"))?;
     db.busy_timeout(Duration::from_secs(5)).map_err(store::db_err)?;
     db.execute_batch("PRAGMA journal_mode=WAL; PRAGMA secure_delete=ON; CREATE TABLE IF NOT EXISTS pieces(scope TEXT NOT NULL,item TEXT NOT NULL,place TEXT NOT NULL,sha TEXT NOT NULL,vector BLOB NOT NULL,PRIMARY KEY(scope,item,place)) STRICT, WITHOUT ROWID;").map_err(store::db_err)?;
     Ok(db)

@@ -158,7 +158,7 @@ impl Assistant {
         let state = verify(&self.inner, &db)?;
         let text = json!({"state":state,"entries":all}).to_string();
         let name = format!("audit-{}.json", store::now_ms());
-        std::fs::write(self.inner.dir.join(&name), &text).map_err(|_| "ASSISTANT_STORE_FAILED")?;
+        super::vault::write(&self.inner.dir.join(&name), text.as_bytes()).map_err(|_| "ASSISTANT_STORE_FAILED")?;
         Ok(format!("{name} · {} entries · sha256 {}", all.len(), files::sha(text.as_bytes())))
     }
     pub(super) fn audit(&self, kind: &str) -> R<Value> {

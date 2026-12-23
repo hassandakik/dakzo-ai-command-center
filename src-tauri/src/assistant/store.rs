@@ -85,7 +85,7 @@ pub(crate) fn db_err(e: rusqlite::Error) -> &'static str {
 }
 
 pub(crate) fn open(path: &Path) -> R<Connection> {
-    let mut db = Connection::open(path).map_err(db_err)?;
+    let mut db = super::vault::connect(path)?;
     db.busy_timeout(Duration::from_secs(5)).map_err(db_err)?;
     db.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON;").map_err(db_err)?;
     let version: i64 = db.query_row("PRAGMA user_version", [], |r| r.get(0)).map_err(db_err)?;
