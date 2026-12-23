@@ -24,6 +24,7 @@ mod gate;
 mod ledger;
 mod watchdog;
 mod standing;
+mod packages;
 mod standards;
 mod work;
 mod digest;

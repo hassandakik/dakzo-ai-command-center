@@ -255,6 +255,26 @@ One per line: docs/ for a folder, src/*.md for files of one folder, or one file.
 Only on this branch|على هذا الفرع فقط|Seulement sur cette branche
 Lines at most, each time|أقصى عدد للأسطر كل مرة|Lignes au maximum, chaque fois
 Standing permissions|الأذونات الدائمة|Autorisations permanentes
+Added with your standing permission.|أُضيفت بإذنك الدائم.|Ajouté grâce à votre autorisation permanente.
+Add a package|إضافة حزمة|Ajouter un paquet
+Checked first: public registry, sealed file, no install script, no known weakness, common licence, also for everything it brings along. Packages you name under Standing permissions are added without asking.|يُفحص أولًا: السجل العام وملف مختوم ودون نص تثبيت ودون ثغرة معروفة وترخيص شائع، وكذلك كل ما تجلبه معها. الحزم التي تسميها في الأذونات الدائمة تُضاف دون سؤال.|Vérifié d’abord : registre public, fichier scellé, aucun script d’installation, aucune faille connue, licence courante, aussi pour tout ce qu’il entraîne. Les paquets nommés dans les autorisations permanentes sont ajoutés sans demander.
+Package name|اسم الحزمة|Nom du paquet
+Version (empty for the newest)|الإصدار (فارغ للأحدث)|Version (vide pour la plus récente)
+Only for development|للتطوير فقط|Seulement pour le développement
+Allow looking for updates first.|اسمح بالبحث عن التحديثات أولًا.|Autorisez d’abord la recherche de mises à jour.
+Check and prepare|الفحص والتحضير|Vérifier et préparer
+Software for this computer|برامج لهذا الحاسوب|Logiciels pour cet ordinateur
+Programs change the whole computer, so DAKZO never installs them. A task can ask; you decide and install.|تغيّر البرامج الحاسوب كله، لذا لا يثبّتها DAKZO أبدًا. يمكن للمهمة أن تطلب، وأنت تقرر وتثبّت.|Les programmes modifient tout l’ordinateur ; DAKZO ne les installe donc jamais. Une tâche peut demander ; vous décidez et installez.
+Found on this computer|موجود على هذا الحاسوب|Présent sur cet ordinateur
+Not found on this computer|غير موجود على هذا الحاسوب|Absent de cet ordinateur
+Run this yourself in a terminal:|شغّل هذا بنفسك في الطرفية:|Exécutez ceci vous-même dans un terminal :
+DAKZO does not know this program. Use only the publisher’s own page.|لا يعرف DAKZO هذا البرنامج. استخدم صفحة الناشر فقط.|DAKZO ne connaît pas ce programme. Utilisez seulement la page de l’éditeur.
+I installed it|ثبّتُّه|Je l’ai installé
+Program that is needed|البرنامج المطلوب|Programme nécessaire
+Note it|تدوينه|Le noter
+Only these packages|هذه الحزم فقط|Seulement ces paquets
+Exact names, one per line.|الأسماء بدقة، واحد في كل سطر.|Noms exacts, un par ligne.
+used {used} of {uses}, until {time}|استُخدم {used} من {uses}، حتى {time}|utilisée {used} fois sur {uses}, jusqu’au {time}
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -307,6 +327,11 @@ Unlocked the app|فتح قفل التطبيق|Application déverrouillée
 Allowed by your standing permission|مسموح بإذنك الدائم|Autorisé par votre autorisation permanente
 Covered by a standing permission|يغطيه إذن دائم|Couvert par une autorisation permanente
 Gave a standing work permission|منح إذن عمل دائم|Autorisation permanente de travail donnée
+Add the package *|إضافة الحزمة *|Ajouter le paquet *
+Verifying the package *|التحقق من الحزمة *|Vérification du paquet *
+Asking for software on this computer|طلب برنامج على هذا الحاسوب|Demande d’un logiciel sur cet ordinateur
+A task needs software on this computer|تحتاج مهمة إلى برنامج على هذا الحاسوب|Une tâche a besoin d’un logiciel sur cet ordinateur
+Answered a software request|الرد على طلب برنامج|Réponse à une demande de logiciel
 `);
 export const WORK_LABELS:Record<string,[string,string,string]>={
  std_file_names:['File names','أسماء الملفات','Noms de fichiers'],std_function_names:['Function names','أسماء الدوال','Noms de fonctions'],std_forbidden:['Forbidden text','نص ممنوع','Texte interdit'],std_boundary:['Border between folders','حد بين المجلدات','Frontière entre dossiers'],std_max_lines:['Most lines per file','أقصى عدد أسطر للملف','Lignes maximum par fichier'],std_max_width:['Longest line','أطول سطر','Ligne la plus longue'],std_indent:['Indentation','المسافة البادئة','Indentation'],std_clean_ends:['No spaces at line ends, one final line break','لا مسافات في نهاية الأسطر مع سطر أخير واحد','Pas d’espace en fin de ligne, un saut de ligne final'],
@@ -443,6 +468,12 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  standing_state_revoked:['withdrawn','مسحوب','retirée'],
  standing_state_expired:['over','انتهى','terminée'],
  standing_state_used_up:['used up','استُنفد','épuisée'],
+ standing_package:['Add verified packages','إضافة حزم متحقق منها','Ajouter des paquets vérifiés'],
+ software_open:['waits for you','بانتظارك','vous attend'],
+ software_approved:['approved','تمت الموافقة','approuvé'],
+ software_refused:['rejected','مرفوض','refusé'],
+ software_installed:['installed','مثبّت','installé'],
+ fact_update_licence:['Unusual or missing licence','ترخيص غير معتاد أو مفقود','Licence inhabituelle ou absente'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],
@@ -515,4 +546,6 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDING_TOO_WIDE:['Name up to 10 folders or files of the project, not everything, and no settings, scripts or sensitive files.','سمِّ حتى 10 مجلدات أو ملفات من المشروع، لا كل شيء، ودون إعدادات أو نصوص برمجية أو ملفات حساسة.','Nommez jusqu’à 10 dossiers ou fichiers du projet, pas tout, et sans réglages, scripts ni fichiers sensibles.'],
  STANDING_LIMITS:['At most 100 lines, 20 times and 14 days.','100 سطر و20 مرة و14 يومًا على الأكثر.','Au plus 100 lignes, 20 fois et 14 jours.'],
  STANDING_BRANCH:['Name a work branch. Main branches always ask.','سمِّ فرع عمل. الفروع الرئيسية تسأل دائمًا.','Nommez une branche de travail. Les branches principales demandent toujours.'],
+ PACKAGE_THERE:['This package is already in the project.','هذه الحزمة موجودة في المشروع بالفعل.','Ce paquet est déjà dans le projet.'],
+ SOFTWARE_NOT_FOUND:['DAKZO cannot find this program yet. If you just installed it, restart DAKZO.','لا يجد DAKZO هذا البرنامج بعد. إن ثبّته للتو فأعد تشغيل DAKZO.','DAKZO ne trouve pas encore ce programme. Si vous venez de l’installer, redémarrez DAKZO.'],
 };

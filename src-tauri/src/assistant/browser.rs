@@ -103,7 +103,7 @@ impl Session<'_> {
         match self.socket.read() {
             Ok(Message::Text(t)) => { let v: Value = serde_json::from_str(&t).map_err(|e| broke("message", &e))?; self.note(&v)?; Ok(Some(v)) }
             Ok(_) => Ok(None),
-            Err(tungstenite::Error::Io(e)) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => Ok(None),
+            Err(tungstenite::Error::Io(e)) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut | std::io::ErrorKind::Interrupted) => Ok(None),
             Err(e) => Err(broke("reading", &e)),
         }
     }

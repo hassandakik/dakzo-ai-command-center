@@ -1420,6 +1420,16 @@ fn a_standing_permission_answers_small_edits_until_it_is_withdrawn() {
     assert!(!root.join("docs/b.md").exists());
 }
 #[test]
+fn a_chat_can_only_ask_for_system_software() {
+    let lab = Lab::new(true, 0, |turn, _| vec![match turn { 0 => call("request_software", json!({"name":"docker","why":"To start the database"})), 1 => call("add_package", json!({"name":"dates"})), _ => say("Done.") }]);
+    let p = lab.project();
+    let r = run(&lab.done(&lab.send(None, Some(&p), "execute", "Set it up").unwrap()));
+    let text = r["activities"].to_string();
+    assert!(text.contains("Nothing was installed") && text.contains("UPDATE_NEEDS_CONSENT"), "{text}");
+    let s = lab.call(json!({"op":"work","request":{"do":"software","project_id":p}})).unwrap();
+    assert_eq!((s[0]["name"].clone(), s[0]["state"].clone()), (json!("Docker Desktop"), json!("open")));
+}
+#[test]
 fn a_change_that_breaks_a_standard_is_refused_until_it_is_corrected() {
     let lab = Lab::new(true, 0, |turn, _| match turn {
         0 => vec![call("create_file", json!({"path":"src/ui/list.js","content":"import db from '../data/db.js';\n"}))],

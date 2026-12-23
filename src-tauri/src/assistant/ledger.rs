@@ -91,6 +91,7 @@ fn describe(db: &Connection, request: &Request) -> Option<Entry> {
             work::Request::SaveClasses { project_id, .. } => ("permission", "Changed data levels", project(project_id)),
             work::Request::GrantStanding { project_id, what, paths, uses, days, .. } => ("permission", "Gave a standing work permission", format!("{}: {what} {} ({})", project(project_id), paths.join(", "), limits(uses, days))),
             work::Request::RevokeStanding { id } => ("permission", "Withdrew a standing permission", named("records", id)),
+            work::Request::DecideSoftware { id, state } => ("approval", "Answered a software request", format!("{}: {state}", named("records", id))),
             work::Request::ReleaseIncident { id } => ("security", "Released a contained chat", named("records", id)),
             _ => return None,
         },

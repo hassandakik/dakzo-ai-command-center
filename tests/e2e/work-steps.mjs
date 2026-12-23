@@ -102,10 +102,13 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
  await step('a standing permission covers small edits until it is withdrawn',async()=>{
   const follow=async file=>{await click('Projects','.dz-side');await until('project',`const b=[...document.querySelectorAll('.dz-page button')].find(b=>b.innerText.includes('shop'));if(b)b.click();return !!b`);await click('New chat in this project','.dz-page');await mode('Execute');await ask(`Follow the notes in ${file}`)};
   writeFileSync(join(project,'PLAN1.md'),'CALL {"tool":"create_file","args":{"path":"notes/one.md","content":"one\\n"}}\n');writeFileSync(join(project,'PLAN2.md'),'CALL {"tool":"create_file","args":{"path":"notes/two.md","content":"two\\n"}}\n');
-  await openProject();await tool('standing');await click('Allow something in advance','.dz-tool');await fill('dialog [name=paths]','*');await click('Allow','dialog');await seen('Name up to 10 folders');await fill('dialog [name=paths]','notes/');await click('Allow','dialog');await text('used 0 of 5','.dz-tool');await shot('62-standing');
+  await openProject();await tool('standing');await click('Allow something in advance','.dz-tool');await fill('dialog [name=paths]','*');await click('Allow','dialog');await text('Name up to 10 folders');await fill('dialog [name=paths]','notes/');await click('Allow','dialog');await text('used 0 of 5','.dz-tool');await shot('62-standing');
   await follow('PLAN1.md');await text('I did what the notes said.');assert.ok(existsSync(join(project,'notes/one.md')));
   await click('Security','.dz-side');await text('used 1 of 5','.dz-page');await text('Gave a standing work permission','.dz-page');await click('Withdraw','.dz-page');await text('withdrawn','.dz-page');
   await follow('PLAN2.md');await text('Create notes/two.md','.dz-approval');await click('Reject','.dz-approval');await text('I did what the notes said.');assert.ok(!existsSync(join(project,'notes/two.md')));
   for(const f of ['PLAN1.md','PLAN2.md','notes'])rmSync(join(project,f),{recursive:true});
+ });
+ await step('software for the computer is only asked for, never installed',async()=>{
+  await openProject();await tool('updates');await fill('.dz-tool [name=software]','git');await click('Note it','.dz-tool');await text('waits for you','.dz-tool');await click('Approve','.dz-tool');await text('winget install --id Git.Git --exact','.dz-tool');await text('Found on this computer','.dz-tool');await shot('63-software');await click('I installed it','.dz-tool');await seen('installed');
  });
 }

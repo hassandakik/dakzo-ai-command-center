@@ -31,7 +31,7 @@ fn lines(diff: &str) -> i64 { diff.lines().filter(|l| (l.starts_with('+') || l.s
 pub(super) fn cover(inner: &Inner, project: &str, conversation: Option<&str>, what: &str, paths: &[String], diff: &str, branch: Option<&str>) -> R<Option<String>> {
     (inner.fence)()?;
     let db = inner.db()?;
-    if paths.is_empty() || paths.iter().any(|p| sensitive(p)) || redact(diff) != diff { return Ok(None) }
+    if paths.is_empty() || what != "package" && paths.iter().any(|p| sensitive(p)) || redact(diff) != diff { return Ok(None) }
     if let Some(c) = conversation { if broker::tainted(&db, c)? { return Ok(None) } }
     for g in store::rows(&db, "SELECT id,data FROM records WHERE kind='standing' AND state='active' AND project_id=?1 ORDER BY created_ms", &[&project])? {
         let d: Value = g["data"].as_str().and_then(|t| serde_json::from_str(t).ok()).unwrap_or_default();
@@ -72,10 +72,10 @@ impl Assistant {
         (self.inner.fence)()?;
         self.project_root(project)?;
         let paths: Vec<String> = paths.iter().map(|p| p.trim().replace('\\', "/")).filter(|p| !p.is_empty()).collect();
-        if paths.is_empty() || paths.len() > 10 || !paths.iter().all(|p| narrow(p)) { return Err("STANDING_TOO_WIDE") }
+        if paths.is_empty() || paths.len() > 10 || !paths.iter().all(|p| if what == "package" { super::packages::named(p) } else { narrow(p) }) { return Err("STANDING_TOO_WIDE") }
         if !(1..=100).contains(&most_lines) || !(1..=20).contains(&uses) || !(1..=14).contains(&days) { return Err("STANDING_LIMITS") }
         let branch = branch.trim();
-        match what { "edit" if branch.is_empty() => {} "commit" if !branch.is_empty() && branch.len() < 200 && !super::engine::protected(branch) => {} "commit" => return Err("STANDING_BRANCH"), _ => return Err("STANDING_TOO_WIDE") }
+        match what { "edit" | "package" if branch.is_empty() => {} "commit" if !branch.is_empty() && branch.len() < 200 && !super::engine::protected(branch) => {} "commit" => return Err("STANDING_BRANCH"), _ => return Err("STANDING_TOO_WIDE") }
         let now = store::now_ms();
         let data = json!({"what":what,"paths":paths,"branch":branch,"most_lines":most_lines,"uses":uses,"used":0,"until_ms":now + days * 86_400_000});
         let id = store::id();
