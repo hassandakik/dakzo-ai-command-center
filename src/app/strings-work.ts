@@ -1031,6 +1031,10 @@ Tests that use it:|الاختبارات التي تستخدمه:|Tests qui l’u
 No test uses it yet. Changes to it are refused until one does.|لا يستخدمه أي اختبار بعد. تُرفض التغييرات عليه حتى يوجد واحد.|Aucun test ne l’utilise encore. Ses modifications sont refusées tant qu’il n’y en a pas.
 Protected rule:|قاعدة محمية:|Règle protégée :
 came along with another package|جاءت مع حزمة أخرى|venu avec un autre paquet
+Use the sandbox run of {time}: {passed} passed, {failed} failed|استخدم تشغيل البيئة المعزولة في {time}: نجح {passed} وفشل {failed}|Utiliser l’essai du bac à sable de {time} : {passed} réussis, {failed} échoués
+The sandbox run of {time} is used: {passed} passed, {failed} failed|يُستخدم تشغيل البيئة المعزولة في {time}: نجح {passed} وفشل {failed}|L’essai du bac à sable de {time} est utilisé : {passed} réussis, {failed} échoués
+{n} tests were read. This run can be used wherever a test report is asked for.|قُرئ {n} اختبارات. يمكن استخدام هذا التشغيل حيثما يُطلب تقرير اختبارات.|{n} tests ont été lus. Cet essai peut servir partout où un rapport de tests est demandé.
+The output names no single tests, so this run cannot be used as a test report. Some tools need a detailed output, such as --reporter=verbose.|لا يسمّي الناتج اختبارات منفردة، لذلك لا يمكن استخدام هذا التشغيل كتقرير. بعض الأدوات تحتاج إلى ناتج مفصّل مثل --reporter=verbose.|La sortie ne nomme aucun test, cet essai ne peut donc pas servir de rapport. Certains outils ont besoin d’une sortie détaillée, comme --reporter=verbose.
 `);
 export const WORK_TITLES=table(`
 The clock was set back|أُرجعت الساعة إلى الوراء|L’horloge a été reculée
@@ -1818,4 +1822,5 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  HANDOVER_RESTRICTED:['You marked this project as restricted, so nothing of it is handed over. Change its data level first if you want to.','حدّدت هذا المشروع كمقيّد، لذلك لا يُسلَّم منه شيء. غيّر مستوى بياناته أولًا إن أردت.','Vous avez marqué ce projet comme restreint : rien n’en est transmis. Changez d’abord son niveau de données si vous le souhaitez.'],
  UPDATE_STILL_THERE:['The weak version would still be in use after this update.','ستبقى النسخة الضعيفة مستخدمة بعد هذا التحديث.','La version vulnérable serait encore utilisée après cette mise à jour.'],
  UPDATE_DEEP_STUCK:['No published version of the packages that bring it along removes the weak version yet.','لا توجد بعد نسخة منشورة من الحزم التي تجلبها تزيل النسخة الضعيفة.','Aucune version publiée des paquets qui l’apportent ne retire encore la version vulnérable.'],
+ SANDBOX_NO_REPORT:['There is no test run from the sandbox yet that names its tests. Run the tests in the sandbox first.','لا يوجد بعد تشغيل اختبارات في البيئة المعزولة يسمّي اختباراته. شغّل الاختبارات فيها أولاً.','Aucun essai dans le bac à sable ne nomme encore ses tests. Lancez-y d’abord les tests.'],
 };

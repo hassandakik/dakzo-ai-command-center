@@ -27,7 +27,7 @@ fn word(c: char) -> bool { c.is_alphanumeric() || c == '_' }
 /// SQL written as one fixed text.
 fn sql(t: &str) -> Option<String> { let t = t.trim().trim_start_matches(['r', 'b']); let q = ["\"\"\"", "'''", "\"", "'", "`"].into_iter().find(|q| t.starts_with(q))?; Some(t[q.len()..].strip_suffix(q)?.replace(&format!("\\{q}"), q)) }
 /// The parts inside the bracket that opens the text, and its whole length.
-fn inside(t: &str) -> Option<(Vec<&str>, usize)> {
+pub(super) fn inside(t: &str) -> Option<(Vec<&str>, usize)> {
     let (mut deep, mut quote, mut skip, mut from, mut out) = (0i32, None, false, 1, Vec::new());
     for (i, c) in t.char_indices() {
         if skip { skip = false; continue }

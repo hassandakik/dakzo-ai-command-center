@@ -1,4 +1,5 @@
 import React,{useState} from 'react';
+import {SandboxReport} from './Sandbox';
 import {date,explain,label,t,title} from './i18n';
 import {work,type Tool} from './ProjectTools';
 import {Diff} from './Rich';
@@ -31,6 +32,6 @@ export function Proposals({p}:Tool){
      {x.data.tests&&<small>{t('Tests afterwards: {passed} passed, {failed} failed',{passed:x.data.tests.passed,failed:x.data.tests.failed})}{x.data.tests.names.length>0&&<> · <bdi>{x.data.tests.names.join(', ')}</bdi></>}</small>}</span>
      {['applied','verified'].includes(x.state)&&<Button kind="ghost" disabled={busy} onClick={()=>setCheck(x)}>{t('Read test report')}</Button>}{['applied','verified','applying'].includes(x.state)&&<Button kind="ghost" disabled={busy||!!status.blocked} onClick={()=>void run({do:'undo_proposal',id:x.id})}>{t('Undo')}</Button>}</div></div>)}</details>}
   {check&&<Dialog title={t('Read test report')} onClose={()=>setCheck(null)}><form onSubmit={e=>{e.preventDefault();void act(async()=>{const r=await work<{passed:number;failed:number}>({do:'check_proposal',id:check.id,report:path});toast(t('Tests afterwards: {passed} passed, {failed} failed',{passed:r.passed,failed:r.failed}),r.failed?'error':'success');setCheck(null);state.reload()})}}>
-   <p>{t('Run the tests of the project yourself, let them write a JUnit file, and name it here. It must be newer than the change.')}</p><Field label={t('File in this project')}><input className="dz-input" name="report" dir="ltr" required value={path} onChange={e=>setPath(e.target.value)}/></Field><footer className="dz-actions"><Button onClick={()=>setCheck(null)}>{t('Cancel')}</Button><Button kind="primary" type="submit">{t('Read test report')}</Button></footer></form></Dialog>}
+   <p>{t('Run the tests of the project yourself, let them write a JUnit file, and name it here. It must be newer than the change.')}</p><Field label={t('File in this project')}><input className="dz-input" name="report" dir="ltr" required value={path} onChange={e=>setPath(e.target.value)}/></Field><SandboxReport project={p.id} value={path} use={setPath}/><footer className="dz-actions"><Button onClick={()=>setCheck(null)}>{t('Cancel')}</Button><Button kind="primary" type="submit">{t('Read test report')}</Button></footer></form></Dialog>}
  </div>;
 }

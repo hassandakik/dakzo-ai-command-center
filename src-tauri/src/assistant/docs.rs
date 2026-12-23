@@ -3,7 +3,7 @@
 //! read from the code, never written by a model, and the old one is the base
 //! for saying what changed. Own text around the marked parts stays untouched,
 //! and every update is a change the owner approves.
-use super::{files, proposals, redact, stacks, store::{self, R}, unused, Assistant};
+use super::{answers::{self, Around}, files, proposals, redact, stacks, store::{self, R}, unused, Assistant};
 use serde_json::{json, Value};
 use std::{collections::BTreeMap, path::Path};
 
@@ -33,23 +33,6 @@ fn route(line: &str) -> Option<String> {
     }
     None
 }
-/// Names the code takes out of `what` (such as `req.body`) in these lines:
-/// `req.body.name`, `req.body["name"]`, `.get("name")` and `{ name, age = 1 } = req.body`.
-fn taken(body: &str, what: &str, out: &mut Vec<String>) {
-    let word = |s: &str| s.chars().take_while(|c| c.is_alphanumeric() || *c == '_' || *c == '$').collect::<String>();
-    let mut add = |n: String| if !n.is_empty() && !out.contains(&n) && out.len() < 30 { out.push(n) };
-    for (at, _) in body.match_indices(what) {
-        if body[..at].ends_with(|c: char| c.is_alphanumeric() || c == '_' || c == '$' || c == '.') { continue }
-        let rest = body[at + what.len()..].trim_start_matches('?');
-        if rest.starts_with(|c: char| c.is_alphanumeric() || c == '_' || c == '$') { continue }
-        let quoted = |s: &str| s.trim_start().strip_prefix(['"', '\'']).map(&word).unwrap_or_default();
-        if let Some(r) = rest.strip_prefix(".get(").or_else(|| rest.strip_prefix("[")).or_else(|| rest.strip_prefix(".[")) { add(quoted(r)) }
-        else if let Some(r) = rest.strip_prefix('.') { let n = word(r); if !r[n.len()..].starts_with('(') { add(n) } }
-        else if let Some(names) = body[..at].trim_end().strip_suffix("await").unwrap_or(&body[..at]).trim_end().strip_suffix('=').and_then(|b| b.trim_end().strip_suffix('}')).and_then(|b| b.rsplit_once('{')) {
-            for n in names.1.split(',') { let n = n.trim(); if !n.starts_with("...") { add(word(n)) } }
-        }
-    }
-}
 /// The lines of the function that answers the address at `at`: written in
 /// place, under the decorator, or named and defined in the same file.
 fn answering(lines: &[&str], at: usize, ext: &str) -> (usize, String) {
@@ -73,32 +56,6 @@ fn answering(lines: &[&str], at: usize, ext: &str) -> (usize, String) {
     let last = own.trim().trim_end_matches([';', ')']).rsplit(',').next().unwrap_or("").trim().to_owned();
     let named = |l: &&str| unused::definition(l, ext).is_some_and(|(n, _)| n == last);
     lines.iter().position(|l| named(&l)).map_or((at, own), |n| (n, block(n)))
-}
-/// ` body: name, price; query: page`, or nothing if the code does not show it.
-fn expects(lines: &[&str], at: usize, ext: &str) -> String {
-    let (from, text) = answering(lines, at, ext);
-    let (mut body, mut query) = (Vec::new(), Vec::new());
-    let mut words: Vec<(String, bool)> = Vec::new();
-    for who in ["req", "request", "ctx.request"] { words.push((format!("{who}.body"), true)); words.push((format!("{who}.query"), false)) }
-    if ext == "py" { for (w, b) in [("request.json", true), ("request.form", true), ("request.args", false), ("request.query_params", false)] { words.push((w.into(), b)) } }
-    // `data = request.get_json()` or `const input = req.body`: then its own name counts.
-    for l in text.lines() {
-        let Some((name, value)) = l.split_once(" = ") else { continue };
-        let name = name.trim().trim_start_matches("const ").trim_start_matches("let ").trim_start_matches("var ").trim();
-        let value = value.trim().trim_start_matches("await ").trim_end_matches(';').trim_end_matches(" || {}");
-        let whole = ["request.get_json()", "request.get_json(force=True)", "request.json", "request.json()", "request.form", "req.body", "request.body", "req.json()"].contains(&value);
-        if whole && !name.is_empty() && name.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '$') { words.push((name.into(), true)) }
-    }
-    for (w, b) in &words { taken(&text, w, if *b { &mut body } else { &mut query }) }
-    // A typed argument names the form of the whole body.
-    if ext == "py" && lines.get(from).is_some_and(|l| l.contains("def ")) {
-        let head = head(lines, from, ext);
-        let inside = head.split_once('(').and_then(|(_, r)| r.rsplit_once(')')).map_or("", |x| x.0);
-        for a in inside.split(',') { if let Some((_, kind)) = a.split_once(':') { let k = kind.split('=').next().unwrap_or("").trim(); if k.starts_with(|c: char| c.is_uppercase()) && k.chars().all(|c| c.is_alphanumeric() || c == '_') && !["Request", "Response", "Session", "BackgroundTasks", "Optional"].contains(&k) && !body.contains(&k.to_owned()) { body.push(k.into()) } } }
-    }
-    let part = |name: &str, list: &[String]| if list.is_empty() { None } else { Some(format!("{name}: {}", list.join(", "))) };
-    let all: Vec<String> = [part("body", &body), part("query", &query)].into_iter().flatten().collect();
-    if all.is_empty() { String::new() } else { format!(" {}", all.join("; ")) }
 }
 /// The whole head of a definition, also when it runs over several lines.
 pub(super) fn head(lines: &[&str], at: usize, ext: &str) -> String {
@@ -149,28 +106,35 @@ fn methods(lines: &[&str], at: usize, class: &str, ext: &str) -> Vec<(usize, Str
     out
 }
 fn contract(root: &Path, adapters: &[stacks::Stack], stop: &dyn Fn() -> bool) -> R<Contract> {
-    let mut out = Contract::new();
+    let (mut out, mut texts) = (Contract::new(), BTreeMap::new());
     let cut = files::walk(root, stop, &mut |path, full, size| {
         let ext = path.rsplit_once('.').map_or("", |(_, e)| e);
         if size > files::MAX_READ || !["js", "jsx", "ts", "tsx", "mjs", "cjs", "py", "rs", "go"].contains(&ext) || stacks::is_test(adapters, path) || path.contains(".min.") || path.split('/').any(|d| ["test", "tests", "e2e", "examples", "fixtures"].contains(&d)) || path.split('/').next_back().is_some_and(|f| f.contains(".config.")) { return true }
         let Some(text) = std::fs::read(full).ok().and_then(|b| String::from_utf8(b).ok()) else { return true };
+        texts.insert(path.to_owned(), text);
+        true
+    })?;
+    if cut { return Err("DOCS_TOO_LARGE") }
+    // Other files are followed only if the project answers web addresses.
+    let around = texts.values().any(|t| t.lines().any(|l| route(l).is_some())).then(|| Around::read(&texts));
+    for (path, text) in &texts {
+        if stop() { return Err("CANCELLED") }
+        let ext = path.rsplit_once('.').map_or("", |(_, e)| e);
         let lines: Vec<&str> = text.lines().collect();
         for (n, l) in lines.iter().enumerate() {
-            let shown = match route(l) { Some(r) => format!("{r}{}", expects(&lines, n, ext)), None => match unused::definition(l, ext) {
+            let shown = match route(l) { Some(r) => format!("{r}{}", around.as_ref().filter(|_| answers::reads(path)).map(|a| a.of(path, n, answering(&lines, n, ext))).unwrap_or_default()), None => match unused::definition(l, ext) {
                 // In Python everything without an underscore is open to others.
                 Some((_, shared)) if shared || ext == "py" => head(&lines, n, ext),
                 _ => continue,
             } };
             let about = n.checked_sub(1).and_then(|p| lines.get(p)).map(|p| p.trim().trim_start_matches(['/', '#', '*', '!']).trim_end_matches("*/").trim()).filter(|_| lines[n - 1].trim_start().starts_with(['/', '#', '*']) && !lines[n - 1].contains("#[")).unwrap_or("");
-            let item = Item { path: path.into(), line: n + 1, text: shown, about: redact::redact(&files::clip(about, 200)) };
+            let item = Item { path: path.clone(), line: n + 1, text: shown, about: redact::redact(&files::clip(about, 200)) };
             out.insert(format!("{path}\n{}", key(&item.text)), item);
             if let Some((name, shared)) = unused::definition(l, ext).filter(|_| l.contains("class ")) {
-                if shared || ext == "py" { for (at, text) in methods(&lines, n, name, ext) { let item = Item { path: path.into(), line: at + 1, text, about: String::new() }; out.entry(format!("{path}\n{}", key(&item.text))).or_insert(item); } }
+                if shared || ext == "py" { for (at, text) in methods(&lines, n, name, ext) { let item = Item { path: path.clone(), line: at + 1, text, about: String::new() }; out.entry(format!("{path}\n{}", key(&item.text))).or_insert(item); } }
             }
         }
-        true
-    })?;
-    if cut { return Err("DOCS_TOO_LARGE") }
+    }
     Ok(out)
 }
 
@@ -377,7 +341,7 @@ mod tests {
     }
     #[test]
     fn a_web_address_names_what_it_expects_in_the_request() {
-        let of = |t: &str, ext: &str| { let l: Vec<&str> = t.lines().collect(); l.iter().enumerate().filter_map(|(n, x)| route(x).map(|r| format!("{r}{}", expects(&l, n, ext)))).collect::<Vec<_>>() };
+        let of = |t: &str, ext: &str| { let f = format!("a.{ext}"); let a = Around::read(&BTreeMap::from([(f.clone(), t.to_owned())])); let l: Vec<&str> = t.lines().collect(); l.iter().enumerate().filter_map(|(n, x)| route(x).map(|r| format!("{r}{}", a.of(&f, n, answering(&l, n, ext))))).collect::<Vec<_>>() };
         let js = "app.post('/orders', async (req, res) => {\n  const { name, price = 1, tax: vat, ...rest } = req.body;\n  // req.body.old\n  save(req.body.count, req.query.page, req.body['note'], req.body.toString());\n});\napp.get('/orders', list);\nrouter.put('/orders/:id', check, change);\nfunction change(req, res) {\n  const input = req.body;\n  save(input.total);\n}\nfunction other(req) { req.body.hidden }\n";
         assert_eq!(of(js, "js"), ["HTTP POST /orders body: name, price, tax, count, note; query: page", "HTTP GET /orders", "HTTP PUT /orders/:id body: total"]);
         let py = "@app.route('/a', methods=['POST'])\ndef a():\n    data = request.get_json()\n    # data['old']\n    return save(data['name'], data.get('age'), request.args.get('page'))\n\ndef b():\n    return request.json['hidden']\n\n@app.post('/items')\nasync def make(item: Item, db: Session = None, n: int = 1):\n    return item\n";
@@ -407,5 +371,30 @@ mod tests {
         assert_eq!(h("def f(a: int = 1) -> str:", "py"), "def f(a: int = 1) -> str");
         assert_eq!(route("@app.route(\"/x\", methods=[\"POST\"])").as_deref(), Some("HTTP POST /x"));
         assert_eq!(place(Some("a <!-- dakzo:x -->"), "T", "x", "p"), Err("DOCS_MARKS_DAMAGED"));
+    }
+    #[test]
+    fn answers_and_fields_checked_in_other_files_are_named() {
+        let root = std::env::temp_dir().join(format!("dakzo-answers-{}", store::id()));
+        for d in ["src/web", "app"] { std::fs::create_dir_all(root.join(d)).unwrap() }
+        for (p, t) in [
+            ("src/web/routes.js", "import { create, show } from './orders.js';\nimport * as check from '../check.js';\nimport { Guest } from '../check.js';\napp.post('/orders', check.signed, create);\napp.get('/orders/:id', show);\napp.post('/guests', valid(Guest), (req, res) => {\n  const out = { id: 1, ...more };\n  res.status(201).json(out);\n});\napp.delete('/orders/:id', (req, res) => res.sendStatus(204));\napp.get('/feed', (req, res) => {\n  res.json(rows);\n});\n"),
+            ("src/web/orders.js", "import { price, Order } from '../check.js';\nexport async function create(req, res) {\n  const input = req.body;\n  if (!price(input)) return res.status(400).json({ error: 'price' });\n  const good = Order.parse(req.body);\n  save(good.note);\n  res.json({ id: 1, total: good.total });\n}\nexport const show = (req, res) => {\n  deny(res);\n  res.json({ id: 2 });\n};\nfunction deny(res) {\n  res.status(404).json({ error: 'gone', code: 7 });\n}\n"),
+            ("src/check.js", "export function price(order) {\n  return order.total > 0 && order.currency;\n}\nexport const Order = z.object({\n  total: z.number(),\n  lines: z.array(z.object({ sku: z.string() })),\n});\nexport const Guest = z.object({ mail: z.string() });\nexport function signed(req, res, next) {\n  if (!req.query.key) return res.status(401).end();\n  next();\n}\n"),
+            ("app/main.py", "from .forms import Item, Shown\n\n@app.post('/items', status_code=201, response_model=Shown)\nasync def make(item: Item):\n    if item.price < 0:\n        raise HTTPException(status_code=422, detail='x')\n    return item\n\n@app.route('/b')\ndef b():\n    if bad:\n        return jsonify(error='no'), 400\n    return {'id': 1, 'name': n}\n"),
+            ("app/forms.py", "class Item(BaseModel):\n    name: str\n    price: float = 0\n\n    def x(self):\n        y: int = 1\n\nclass Shown(BaseModel):\n    id: int\n"),
+        ] { std::fs::write(root.join(p), t).unwrap() }
+        let c = contract(&root, &stacks::built_in(), &|| false).unwrap();
+        let mut all: Vec<&str> = c.values().map(|i| i.text.as_str()).filter(|t| t.starts_with("HTTP")).collect();
+        all.sort();
+        assert_eq!(all, [
+            "HTTP DELETE /orders/:id -> 204",
+            "HTTP GET /b -> 200 {id, name}; 400 {error}",
+            "HTTP GET /feed -> 200",
+            "HTTP GET /orders/:id -> 200 {id}; 404 {error, code}",
+            "HTTP POST /guests body: mail -> 201 {id, …}",
+            "HTTP POST /items body: name, price -> 201 {id}; 422 {detail}",
+            "HTTP POST /orders body: note, total, currency, lines; query: key -> 200 {id, total}; 400 {error}; 401",
+        ]);
+        let _ = std::fs::remove_dir_all(root);
     }
 }

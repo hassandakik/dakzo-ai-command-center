@@ -1,4 +1,5 @@
 import React,{useState} from 'react';
+import {SandboxReport} from './Sandbox';
 import {explain,label,t} from './i18n';
 import {work,type Tool} from './ProjectTools';
 import {Button,Failed,Field,Icon,useAct,useApp,useLoad} from './ui';
@@ -29,6 +30,6 @@ export function Improve({p}:Tool){
    <Field label={t('Short name')}><input className="dz-input" name="improve-name" required maxLength={80} value={name} onChange={e=>setName(e.target.value)}/></Field>
    <Field label={t('What should be better?')}><textarea className="dz-input" name="improve-text" required minLength={10} maxLength={2000} rows={3} value={text} onChange={e=>setText(e.target.value)}/></Field>
    <Field label={t('How will you see that it is right?')}><textarea className="dz-input" name="improve-points" required rows={2} value={points} onChange={e=>setPoints(e.target.value)}/></Field>
-   <Field label={t('Test report')}><input className="dz-input" name="improve-report" dir="ltr" value={report} onChange={e=>setReport(e.target.value)}/></Field>
+   <Field label={t('Test report')}><input className="dz-input" name="improve-report" dir="ltr" value={report} onChange={e=>setReport(e.target.value)}/></Field><SandboxReport project={p.id} value={report} use={setReport}/>
    <Button type="submit" disabled={busy}>{t('Add this idea')}</Button></form></details></>;
 }

@@ -1,4 +1,5 @@
 import React,{useState} from 'react';
+import {SandboxReport} from './Sandbox';
 import {explain,label,t} from './i18n';
 import {useChatIn,work,type Tool} from './ProjectTools';
 import {Button,Failed,Field,Icon,Switch,useAct,useApp,useLoad} from './ui';
@@ -42,7 +43,7 @@ export function Features({p}:Tool){
    <Field label={t('Short name')}><input className="dz-input" name="feature-name" required maxLength={120} value={name} onChange={e=>setName(e.target.value)}/></Field>
    <Field label={t('What must be possible afterwards?')}><textarea className="dz-input" name="feature-text" required minLength={5} rows={3} value={text} onChange={e=>setText(e.target.value)}/></Field>
    <Field label={t('How will you see that it is right?')} hint={t('One point per line, up to eight. They are recorded before the work starts.')}><textarea className="dz-input" name="feature-points" required rows={3} value={points} onChange={e=>setPoints(e.target.value)}/></Field>
-   <Field label={t('Test report')} hint={t('Run your tests yourself, let them write a JUnit file, and name it here.')}><input className="dz-input" name="feature-report" dir="ltr" required value={report} onChange={e=>setReport(e.target.value)}/></Field>
+   <Field label={t('Test report')} hint={t('Run your tests yourself, let them write a JUnit file, and name it here.')}><input className="dz-input" name="feature-report" dir="ltr" required value={report} onChange={e=>setReport(e.target.value)}/></Field><SandboxReport project={p.id} value={report} use={setReport}/>
    <Button kind="primary" type="submit" disabled={busy}>{t('Record and start')}</Button></form></details>
  </>;
 }

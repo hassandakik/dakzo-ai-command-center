@@ -3,7 +3,7 @@
 //! results, a security check and proven business rules. Everything belongs to
 //! one commit; a later commit or a changed requirement makes it outdated.
 //! DAKZO reads test reports and never runs project code for this.
-use super::{files, store::{self, R}, web, Assistant};
+use super::{tryout, files, store::{self, R}, web, Assistant};
 use quick_xml::events::Event;
 use rusqlite::Connection;
 use serde::Deserialize;
@@ -53,9 +53,10 @@ pub(super) fn proves(name: &str) -> Vec<(String, bool)> {
         Some((format!("REQ-{number:03}"), rest[digits..].trim_start_matches(['-', '_', ' ']).starts_with("refused")))
     }).collect()
 }
-struct Case { name: String, outcome: &'static str }
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Case { pub name: String, pub outcome: &'static str }
 /// The JUnit form nearly every test tool can write.
-fn junit(text: &str) -> R<Vec<Case>> {
+pub(super) fn junit(text: &str) -> R<Vec<Case>> {
     const BAD: &str = "DELIVERY_REPORT_UNREADABLE";
     let mut reader = quick_xml::Reader::from_reader(text.as_bytes());
     let (mut cases, mut open, mut suite, mut depth) = (Vec::<Case>::new(), false, false, 0i32);
@@ -98,37 +99,46 @@ fn commit(root: &Path) -> R<String> {
     }
     Ok(head)
 }
+/// The tests of a report, when they ran, and a sum of what was read. `sandbox`
+/// means the last test run in the sandbox instead of a file.
+fn cases(root: &Path, path: &str) -> R<(Vec<Case>, i64, String)> {
+    if path == tryout::REPORT { return tryout::last(root).ok_or("SANDBOX_NO_REPORT") }
+    let text = files::read_text(root, path)?;
+    let all = junit(&text)?;
+    let ms = std::fs::metadata(files::resolve(root, path)?).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(SystemTime::UNIX_EPOCH).ok()).map_or(0, |d| d.as_millis() as i64);
+    Ok((all, ms, files::sha(text.as_bytes())))
+}
 /// Passed tests and names of failed ones from a report written after `since`.
 pub(super) fn tested(root: &Path, path: &str, since: i64) -> R<(usize, Vec<String>)> {
-    let cases = junit(&files::read_text(root, path)?)?;
-    let written = std::fs::metadata(files::resolve(root, path)?).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(SystemTime::UNIX_EPOCH).ok()).map_or(0, |d| d.as_millis() as i64);
+    let (cases, written, _) = cases(root, path)?;
     if written < since { return Err("PROPOSAL_REPORT_OLD") }
     Ok((cases.iter().filter(|c| c.outcome == "passed").count(), cases.into_iter().filter(|c| c.outcome == "failed").map(|c| c.name).collect()))
 }
 /// Every test of a newer report that ran, and whether it passed.
 pub(super) fn results(root: &Path, path: &str, since: i64) -> R<Vec<(String, bool)>> {
     tested(root, path, since)?;
-    Ok(junit(&files::read_text(root, path)?)?.into_iter().filter(|c| c.outcome == "passed" || c.outcome == "failed").map(|c| (c.name, c.outcome == "passed")).collect())
+    Ok(cases(root, path)?.0.into_iter().filter(|c| c.outcome == "passed" || c.outcome == "failed").map(|c| (c.name, c.outcome == "passed")).collect())
 }
 /// Names of all passed tests of a newer report in which none failed.
 pub(super) fn names(root: &Path, path: &str, since: i64) -> R<Vec<String>> {
     let (passed, failed) = tested(root, path, since)?;
     if passed == 0 || !failed.is_empty() { return Err("REFACTOR_TESTS_FAILED") }
-    Ok(junit(&files::read_text(root, path)?)?.into_iter().filter(|c| c.outcome == "passed").map(|c| c.name).collect())
+    Ok(cases(root, path)?.0.into_iter().filter(|c| c.outcome == "passed").map(|c| c.name).collect())
 }
 /// All requirements with the result of the last test report that was read.
 pub(super) fn register(db: &Connection, project: &str) -> R<Vec<Value>> { let d = load(db, project)?; Ok(judge(&d, "", &Value::Null).0) }
 /// Whether one named test passed in a report written after `since`.
 pub(super) fn outcome(root: &Path, path: &str, since: i64, test: &str) -> R<Option<bool>> {
     tested(root, path, since)?;
-    let all: Vec<_> = junit(&files::read_text(root, path)?)?.into_iter().filter(|c| c.name == test || c.name.ends_with(&format!(" {test}"))).map(|c| c.outcome).collect();
+    let all: Vec<_> = cases(root, path)?.0.into_iter().filter(|c| c.name == test || c.name.ends_with(&format!(" {test}"))).map(|c| c.outcome).collect();
     if all.is_empty() || all.iter().any(|o| *o != "passed" && *o != "failed") { return Ok(None) }
     Ok(Some(all.iter().all(|o| *o == "passed")))
 }
 /// True if no tracked file was changed after the report was written.
 pub(super) fn fresh(root: &Path, path: &str) -> R<bool> {
     let time = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).unwrap_or(SystemTime::UNIX_EPOCH);
-    let (at, mut newer) = (time(&files::resolve(root, path)?), vec![]);
+    let at = if path == tryout::REPORT { SystemTime::UNIX_EPOCH + std::time::Duration::from_millis(tryout::last(root).ok_or("SANDBOX_NO_REPORT")?.1.max(0) as u64) } else { time(&files::resolve(root, path)?) };
+    let mut newer = vec![];
     let cut = files::walk(root, &|| false, &mut |name, full, _| { if name != path && time(full) > at { newer.push(name.to_owned()) } newer.len() < 200 })?;
     if cut || newer.len() >= 200 { return Ok(false) }
     if newer.is_empty() { return Ok(true) }
@@ -206,13 +216,12 @@ impl Assistant {
             }
             Step::Report { path } => {
                 let path = path.trim().replace('\\', "/");
-                let text = files::read_text(&root, &path)?;
-                let cases = junit(&text)?;
+                let (cases, _, sum) = cases(&root, &path)?;
                 let at = commit(&root)?;
                 if !fresh(&root, &path)? { return Err("DELIVERY_REPORT_OLD") }
                 let count = |o: &str| cases.iter().filter(|c| c.outcome == o).count();
                 let kept: Vec<Value> = cases.iter().filter(|c| !proves(&c.name).is_empty() || c.outcome == "failed").take(3000).map(|c| json!({"name":c.name,"outcome":c.outcome})).collect();
-                change(&mut |d| { d.evidence["tests"] = json!({"commit":at,"requirements":wanted(d),"path":path,"sha256":files::sha(text.as_bytes()),"passed":count("passed"),"failed":count("failed"),"skipped":count("skipped"),"cases":kept,"ms":store::now_ms()}); Ok(()) })?
+                change(&mut |d| { d.evidence["tests"] = json!({"commit":at,"requirements":wanted(d),"path":path,"sha256":sum,"passed":count("passed"),"failed":count("failed"),"skipped":count("skipped"),"cases":kept,"ms":store::now_ms()}); Ok(()) })?
             }
             Step::Security {} => {
                 (self.inner.fence)()?;

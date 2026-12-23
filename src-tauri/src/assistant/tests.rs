@@ -3538,7 +3538,7 @@ fn a_damaged_safety_copy_is_never_written_back() {
 }
 /// Stands in for the sandbox: it notes what it was given and runs nothing.
 #[derive(Default)]
-struct Box1 { given: Mutex<Vec<(PathBuf, Vec<Vec<String>>)>>, there: AtomicBool }
+struct Box1 { given: Mutex<Vec<(PathBuf, Vec<Vec<String>>)>>, there: AtomicBool, says: Mutex<Option<(i64, String)>> }
 impl Coder for Box1 {
     fn prepare(&self, _: &std::path::Path) -> Result<Value, String> { Err("PODMAN_UNAVAILABLE".into()) }
     fn start(&self, _: &str, _: &str, _: &str) -> Result<Value, String> { Err("PODMAN_UNAVAILABLE".into()) }
@@ -3551,6 +3551,7 @@ impl Coder for Box1 {
         self.given.lock().unwrap().push((root.into(), commands.to_vec()));
         if !self.there.load(Ordering::SeqCst) { return Err("PODMAN_IMAGE_NOT_INSTALLED: not here".into()) }
         if commands[0].contains(&"wait".to_owned()) { while !cancel.load(Ordering::SeqCst) { std::thread::sleep(Duration::from_millis(5)) } return Err("ISOLATED_PROCESS_CANCELLED".into()) }
+        if let Some((code, text)) = self.says.lock().unwrap().clone() { return Ok(json!({"exit_code":code,"output":text,"commands":commands,"image":"fixed"})) }
         Ok(json!({"exit_code":1,"output":"1 failed\npassword=TOPSECRET99","commands":commands,"image":"fixed"}))
     }
 }
@@ -3626,6 +3627,46 @@ fn a_test_for_protected_code_is_asked_to_guard_the_owners_rule() {
         assert!(data.contains(fact) && data.contains("test_rule_none") != has, "{data}");
         ask(json!({"do":"decide_proposal","id":id,"approve":false}));
     }
+}
+#[test]
+fn a_test_run_in_the_sandbox_counts_like_a_report() {
+    let sandbox = Arc::new(Box1::default());
+    sandbox.there.store(true, Ordering::SeqCst);
+    let lab = Lab::with(true, 0, Some(sandbox.clone()), |_, _| vec![say("ok")]);
+    let (p, root) = (lab.project(), lab.dir.join("project"));
+    std::fs::write(root.join("package.json"), r#"{"scripts":{"test":"node --test"}}"#).unwrap();
+    let ask = |v: Value| lab.call(json!({"op":"work","request":v}));
+    let run = |code: i64, text: &str| {
+        *sandbox.says.lock().unwrap() = Some((code, text.into()));
+        ask(json!({"do":"sandbox_run","project_id":p,"folder":"","name":"Node.js","test":true})).unwrap();
+        let from = Instant::now();
+        loop { let s = ask(json!({"do":"sandbox_state","project_id":p})).unwrap(); if s["job"]["running"].is_null() { return s } assert!(from.elapsed().as_secs() < 10); std::thread::sleep(Duration::from_millis(10)) }
+    };
+    let change = |n: u8| {
+        std::thread::sleep(Duration::from_millis(15));
+        let id = super::proposals::propose(&lab.a.inner, &p, "feature", &format!("Change {n}"), &json!([]), vec![("a.txt".into(), Some(format!("new {n}\n")))]).unwrap();
+        lab.a.decide_proposal(&id, true, false).unwrap();
+        std::thread::sleep(Duration::from_millis(15));
+        id
+    };
+    let read = |id: &str| ask(json!({"do":"check_proposal","id":id,"report":"sandbox"}));
+    let first = change(1);
+    assert_eq!(read(&first), Err("SANDBOX_NO_REPORT"));
+    // Without names of tests there is nothing to count.
+    assert_eq!(run(0, "all good")["report"], Value::Null);
+    assert_eq!(read(&first), Err("SANDBOX_NO_REPORT"));
+    let s = run(1, "✔ adds (1ms)\n✖ takes (2ms)\n");
+    assert_eq!((s["report"]["passed"].clone(), s["report"]["failed"].clone(), s["job"]["result"]["tests"].clone()), (json!(1), json!(1), json!(2)));
+    let r = read(&first).unwrap();
+    assert!(r.to_string().contains("takes"), "{r}");
+    let state = |id: &str| store::row(&lab.a.inner.db().unwrap(), "SELECT state FROM records WHERE id=?1", &[&id]).unwrap()["state"].clone();
+    assert_ne!(state(&first), "verified");
+    run(0, "✔ adds (1ms)\n✔ takes (2ms)\n");
+    read(&first).unwrap();
+    assert_eq!(state(&first), "verified");
+    // A later change is not covered by the older run.
+    let second = change(2);
+    assert_eq!(read(&second), Err("PROPOSAL_REPORT_OLD"));
 }
 #[test]
 fn a_change_that_breaks_a_standard_is_refused_until_it_is_corrected() {

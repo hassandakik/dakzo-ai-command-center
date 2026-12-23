@@ -1,4 +1,5 @@
 import React,{useState} from 'react';
+import {SandboxReport} from './Sandbox';
 import {describe,type Finding as FromCheck} from './Check';
 import {date,explain,label,t} from './i18n';
 import {useChatIn,work,type Tool} from './ProjectTools';
@@ -28,7 +29,7 @@ function Case({p,f,busy,job,run}:Tool&{f:Finding;busy:boolean;job:boolean;run:(r
   {!!d.evidence.length&&<details><summary>{t('Evidence ({n})',{n:d.evidence.length})}</summary><ul>{d.evidence.map((e,i)=><li key={i}><span dir="auto">{e.text}</span> {e.path&&<bdi dir="ltr">{e.path}</bdi>} · {date(e.ms)}</li>)}</ul></details>}
   <details><summary>{t('History')}</summary><ol>{d.history.map((h,i)=><li key={i}>{date(h.ms)} · {label(`did_${h.what}`)}{h.note&&<> · <bdi>{h.note}</bdi></>}</li>)}</ol></details>
   <div className="dz-actions">
-   {f.state==='open'&&<><Button disabled={busy} onClick={()=>setAsk('dispute')}>{t('Dispute')}</Button><input className="dz-input" name="finding-report" dir="ltr" aria-label={t('Test report')} value={report} onChange={e=>setReport(e.target.value)}/><Button kind="primary" disabled={busy||!report} onClick={repair}>{t('Repair in a chat')}</Button></>}
+   {f.state==='open'&&<><Button disabled={busy} onClick={()=>setAsk('dispute')}>{t('Dispute')}</Button><input className="dz-input" name="finding-report" dir="ltr" aria-label={t('Test report')} value={report} onChange={e=>setReport(e.target.value)}/><SandboxReport project={p.id} value={report} use={setReport}/><Button kind="primary" disabled={busy||!report} onClick={repair}>{t('Repair in a chat')}</Button></>}
    {f.state==='disputed'&&<><Button disabled={busy} onClick={()=>setAsk('dismiss')}>{t('It is no problem')}</Button><Button kind="primary" disabled={busy} onClick={()=>setAsk('stands')}>{t('It stays a problem')}</Button></>}
    {f.state==='repairing'&&<><Button disabled={busy} onClick={()=>setAsk('no_test')}>{t('No test is possible')}</Button><Button disabled={busy} onClick={()=>void run({do:'finding_tests',id:f.id})}>{t('Read the report')}</Button>{f.conversation_id&&<Button kind="primary" onClick={()=>chat(f.conversation_id!,(d.failed_first?then:first)+what)}>{t('Continue in the chat')}</Button>}</>}
    {f.state==='repaired'&&<Button kind="primary" disabled={busy||job} onClick={()=>void run({do:'recheck_finding',id:f.id})}>{d.key?t('Check the project again'):t('Let another model check it')}</Button>}

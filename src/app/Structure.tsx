@@ -1,4 +1,5 @@
 import React,{useState} from 'react';
+import {SandboxReport} from './Sandbox';
 import {explain,label,t,title} from './i18n';
 import {work,type Tool} from './ProjectTools';
 import {Button,Failed,Field,Icon,useAct,useApp,useLoad} from './ui';
@@ -31,7 +32,7 @@ export function Structure({p}:Tool){
   <p>{t('{n} of {m} functions are named in a test.',{n:s.tested,m:s.functions})}</p>
   {s.job?.running&&<p role="status" className="dz-ok"><Icon name="retry"/><span>{t('Drafting: {what}. This can take minutes on a slow computer.',{what:s.job.what??''})}</span></p>}
   {s.job?.error&&<p className="dz-warn"><Icon name="alert"/><span><bdi>{s.job.what}</bdi>: {explain(s.job.error)}</span></p>}
-  <Field label={t('Test report')} hint={t('Run your tests yourself, let them write a JUnit file, and name it here.')}><input className="dz-input" name="structure-report" dir="ltr" value={report} onChange={e=>setReport(e.target.value)}/></Field>
+  <Field label={t('Test report')} hint={t('Run your tests yourself, let them write a JUnit file, and name it here.')}><input className="dz-input" name="structure-report" dir="ltr" value={report} onChange={e=>setReport(e.target.value)}/></Field><SandboxReport project={p.id} value={report} use={setReport}/>
   {suites.error&&<Failed text={suites.error} retry={suites.reload}/>}{c&&<Suites c={c}/>}
   {!!s.drafts.length&&<><h3>{t('Drafts')}</h3><div className="dz-list">{s.drafts.filter(d=>d.kind!=='probe').map(d=>{const probe=probing(d);return <div className="dz-list-row" key={d.id}><Icon name={d.kind==='test'?(d.about?.proven?'check':'alert'):d.state==='verified'?'check':'alert'}/><span><strong dir="auto">{title(d.name)}</strong>
     <small>{d.state==='open'?t('Waits for your approval above.'):d.state!=='verified'?t('Run the tests now, then read the report.'):d.kind==='refactor'?t('The same tests passed before and after.'):d.about?.proven?t('Proven: passes with the function, fails without it.'):d.about?.proven===false?t('Proves nothing yet. These still pass without the function: {names}',{names:(d.about.weak??[]).join(', ')}):probe?t('The function is switched off. Run the tests again now; reading the report switches it on again.'):t('Passed. Not yet shown that it fails without the function.')}</small>
