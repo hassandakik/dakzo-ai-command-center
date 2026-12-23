@@ -4,7 +4,8 @@ import {subscribe} from './bus';
 import {conversationLoader} from './conversation-load';
 import {applyDelta,isActive,mergeConversation,runFor,speakable,speechLanguage} from './logic';
 import {clock,date,explain,language,t} from './i18n';
-import {Composer,type ComposerHandle} from './Composer';
+import {Composer,drafts,type ComposerHandle} from './Composer';
+import {Handover} from './Handover';
 import {draftScope} from './composer-state';
 import {createProjectAssignment} from './project-assignment';
 import {Markdown} from './Rich';
@@ -66,7 +67,7 @@ export function Chat({id,project,openMenu}:{id:string|null;project?:string|null;
  const [assignment]=useState(createProjectAssignment);
  const mutationBusy=useSyncExternalStore(assignment.subscribe,assignment.getBusy);
  const projectId=id?chat?.project_id??'':newProjectId;
- const [drop,setDrop]=useState(false),[away,setAway]=useState(false),[renaming,setRenaming]=useState<string|null>(null);
+ const [drop,setDrop]=useState(false),[away,setAway]=useState(false),[renaming,setRenaming]=useState<string|null>(null),[handing,setHanding]=useState(false);
  const composer=useRef<ComposerHandle>(null),scroller=useRef<HTMLDivElement>(null),stick=useRef(true),latest=useRef<Conversation|null>(null),spoken=useRef('');
  latest.current=chat;
 
@@ -182,10 +183,12 @@ export function Chat({id,project,openMenu}:{id:string|null;project?:string|null;
     {label:t('Rename'),icon:'edit',run:()=>setRenaming(chat.title)},
     {label:chat.pinned?t('Unpin'):t('Pin'),icon:'pin',run:()=>void update({pinned:!chat.pinned})},
     {label:t('Save chat as Markdown'),icon:'download',run:()=>void act(async()=>{const a=await call<{id:string}>('export_conversation',{id});const r=await call<{path:string}>('export_artifact',{id:a.id});toast(t('Saved to {path}',{path:r.path}),'success')})},
+    {label:t('Hand over to another AI'),icon:'up' as const,run:()=>setHanding(true)},
     {label:chat.archived?t('Restore from archive'):t('Archive'),icon:'archive',run:()=>void update({archived:!chat.archived})},null,
     {label:t('Delete chat'),icon:'trash',danger:true,disabled:!!run,run:()=>void confirm({title:t('Delete this chat?'),body:t('Its messages, activity and attachments are removed from this computer. Saved files stay in Files.'),action:t('Delete chat'),danger:true}).then(ok=>{if(ok&&active.current)void act(async()=>{await call('delete_conversation',{id});await reload();if(active.current)go({view:'chat',id:null})})})},
    ]}/>}
   </header>
+  {handing&&id&&<Handover id={id} close={()=>setHanding(false)} use={answer=>{setHanding(false);const key=draftScope(id,projectId),old=drafts.get(key).text.trimEnd();composer.current?.fill(`${old&&`${old}\n\n`}${t('Another AI worked on this. Check its claims against the files, then continue:')}\n\n${answer}`)}}/>}
   {!id?<div className="dz-welcome"><Mark size={44}/><h1>{t('What should we work on?')}</h1>{composerNode}<div className="dz-suggestions">{suggestions.map(([name,text,m])=><button type="button" key={name} onClick={()=>{setMode(m);composer.current?.fill(text)}}>{name}</button>)}</div><p className="dz-muted">{t('Runs on this computer with your own AI models. Check important answers.')}</p></div>
   :<><div className="dz-scroll" ref={scroller} onScroll={e=>{const el=e.currentTarget;stick.current=el.scrollHeight-el.scrollTop-el.clientHeight<60;setAway(!stick.current)}}>
    <div className="dz-thread" role="log" aria-label={t('Conversation')}>

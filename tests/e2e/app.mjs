@@ -98,6 +98,14 @@ try{
   await click('Approve','.dz-approval.is-pending');await text('applied and committed','.dz-md');await shot('07-done');
   assert.match(git('branch','--show-current'),/^dakzo\//);assert.equal(git('log','-1','--format=%s'),'Apply discount rate');assert.equal(git('log','-1','--format=%s','main'),'Start');
  });
+ await step('a handover for another AI is checked against the project when it returns',async()=>{
+  const open=async()=>{await js(`document.querySelector('.dz-chat-head button[aria-label="Chat options"]').click()`);await click('Hand over to another AI','.dz-chat-head')};
+  await open();const given=await until('handover',`return document.querySelector('.dz-handover')?.value`);
+  assert.match(given,new RegExp(git('rev-parse','HEAD')));assert.match(given,/- src\/cart\.js/);assert.ok(!given.includes(project));
+  await fill('.dz-handover-back',given.replace(/"src\/cart\.js":"\w{64}"/,`"src/cart.js":"${'0'.repeat(64)}"`));await click('Compare with the project','dialog');await text('Different here','dialog');
+  await fill('.dz-handover-back',given);await click('Compare with the project','dialog');await text('What it names matches your project','dialog');await shot('07-handover');
+  await click('Continue here with this answer','dialog');await until('draft',`return document.querySelector('.dz-composer textarea').value.startsWith('Another AI worked on this')`);await fill('.dz-composer textarea','');
+ });
  await step('text and files typed first follow the chosen project, and stay with it',async()=>{
   const state=()=>js(`return [document.querySelector('.dz-composer textarea').value,document.querySelectorAll('.dz-composer .dz-chip').length]`);
   const pick=async name=>{await click('Project','.dz-chat');await until(name,`const b=[...document.querySelectorAll('.dz-chat [role=menuitemradio]')].find(b=>b.innerText.trim()===arguments[0]);if(b)b.click();return !!b`,name);await pause(200)};

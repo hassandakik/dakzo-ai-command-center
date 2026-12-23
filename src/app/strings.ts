@@ -33,6 +33,26 @@ File or folder|ملف أو مجلد|Fichier ou dossier
 What must stay true|ما يجب أن يبقى صحيحًا|Ce qui doit rester vrai
 A discount never makes the total negative|لا يجعل الخصم المجموع سالبًا أبدًا|Une remise ne rend jamais le total négatif
 Add rule|إضافة قاعدة|Ajouter la règle
+Hand over to another AI|تسليم إلى ذكاء اصطناعي آخر|Transmettre à une autre IA
+Read this text, then copy it into the other AI. DAKZO sends nothing itself. Passwords and keys it recognises are masked, but check for anything else private.|اقرأ هذا النص ثم انسخه إلى الذكاء الاصطناعي الآخر. لا يرسل DAKZO شيئًا بنفسه. تُخفى كلمات المرور والمفاتيح التي يتعرف عليها، لكن تحقق من عدم وجود أي شيء خاص آخر.|Lisez ce texte, puis copiez-le dans l’autre IA. DAKZO n’envoie rien lui-même. Les mots de passe et clés reconnus sont masqués, mais vérifiez qu’il ne reste rien d’autre de privé.
+Handover text|نص التسليم|Texte de transmission
+Answer from the other AI|إجابة الذكاء الاصطناعي الآخر|Réponse de l’autre IA
+Paste its whole answer. DAKZO compares the commit and files it names with your project.|الصق إجابته كاملة. يقارن DAKZO الإيداع والملفات التي يذكرها بمشروعك.|Collez sa réponse entière. DAKZO compare le commit et les fichiers cités avec votre projet.
+Compare with the project|المقارنة بالمشروع|Comparer au projet
+Compare it first|قارنها أولًا|Comparez-la d’abord
+Continue here with this answer|المتابعة هنا بهذه الإجابة|Continuer ici avec cette réponse
+Another AI worked on this. Check its claims against the files, then continue:|عمل ذكاء اصطناعي آخر على هذا. تحقق من أقواله بمقارنتها بالملفات ثم تابع:|Une autre IA y a travaillé. Vérifiez ses affirmations dans les fichiers, puis continuez :
+What it names matches your project. This does not prove that the work is right.|ما يذكره يطابق مشروعك. هذا لا يثبت أن العمل صحيح.|Ce qu’elle cite correspond à votre projet. Cela ne prouve pas que le travail est juste.
+Not everything matches your project.|ليس كل شيء مطابقًا لمشروعك.|Tout ne correspond pas à votre projet.
+The project is at the commit it names.|المشروع عند الإيداع الذي يذكره.|Le projet est au commit cité.
+The project has newer commits than the one it names.|يحتوي المشروع على إيداعات أحدث من الذي يذكره.|Le projet a des commits plus récents que celui cité.
+Its commit exists here, but on another branch.|الإيداع موجود هنا لكن على فرع آخر.|Son commit existe ici, mais sur une autre branche.
+Its commit is not on this computer. Get the latest changes first.|الإيداع غير موجود على هذا الحاسوب. اجلب أحدث التغييرات أولًا.|Son commit n’est pas sur cet ordinateur. Récupérez d’abord les derniers changements.
+It names no commit.|لا يذكر أي إيداع.|Elle ne cite aucun commit.
+Matches|مطابق|Identique
+Different here|مختلف هنا|Différent ici
+Not here|غير موجود هنا|Absent ici
+Could not be checked|تعذر التحقق منه|N’a pas pu être vérifié
 No result.|لا نتيجة.|Aucun résultat.
 Independent reviews still missing: {n}. Install another model for that.|مراجعات مستقلة ناقصة: {n}. ثبّت نموذجًا آخر لذلك.|Relectures indépendantes manquantes : {n}. Installez un autre modèle pour cela.
 No problems found|لم يُعثر على مشكلات|Aucun problème trouvé
@@ -620,6 +640,8 @@ export const ERRORS:Record<string,[string,string,string]>={...SERVICE_ERRORS,
  RULES_UNREADABLE:['The protected rules of this project cannot be read, so work on it stops.','تعذرت قراءة القواعد المحمية لهذا المشروع، لذا توقف العمل عليه.','Les règles protégées de ce projet sont illisibles, le travail s’arrête donc.'],
  RULE_INCOMPLETE:['Enter a file and a rule of up to 500 characters.','أدخل ملفًا وقاعدة لا تتجاوز 500 حرف.','Indiquez un fichier et une règle de 500 caractères au plus.'],
  TOO_MANY_RULES:['A project can have up to 30 protected rules.','يمكن أن يحتوي المشروع على 30 قاعدة محمية كحد أقصى.','Un projet peut avoir jusqu’à 30 règles protégées.'],
+ HANDOVER_NOT_FOUND:['The answer has no complete handover block. Ask the other AI to add it at the end.','لا تحتوي الإجابة على كتلة تسليم كاملة. اطلب من الذكاء الاصطناعي الآخر إضافتها في النهاية.','La réponse ne contient pas de bloc de transmission complet. Demandez à l’autre IA de l’ajouter à la fin.'],
+ HANDOVER_NEEDS_PROJECT:['This chat has no project to compare with.','لا يوجد مشروع مرتبط بهذه المحادثة للمقارنة.','Cette discussion n’a pas de projet à comparer.'],
  MIGRATION_HAS_PROBLEMS:['The test found problems. Open the details.','وجد الاختبار مشكلات. افتح التفاصيل.','Le test a trouvé des problèmes. Ouvrez les détails.'],
  MIGRATION_TEST_FAILED:['The migration could not be tested.','تعذر اختبار الترحيل.','La migration n’a pas pu être testée.'],
  CONFLICT_NEEDS_OWNER:['The two changes contradict each other. You need to choose.','التغييران متعارضان. عليك أن تختار.','Les deux changements se contredisent. À vous de choisir.'],

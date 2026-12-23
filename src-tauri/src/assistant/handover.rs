@@ -1,0 +1,155 @@
+//! Hands the work of a chat to another AI and checks what comes back. The
+//! owner reads the text and passes it on; DAKZO sends nothing. Claims about
+//! commits and files are compared with the project itself, never believed.
+use super::{files, redact::redact, store::{self, R}, Assistant};
+use rusqlite::OptionalExtension;
+use serde_json::{json, Value};
+use std::{collections::BTreeMap, path::{Path, PathBuf}};
+
+const BLOCK: &str = "```dakzo-handover";
+const LEFT_OUT: &str = "Left out on purpose: attached files, tool output, saved memories, standing instructions and anything that looks like a password or key.";
+
+/// Secrets masked, and folders of this computer replaced.
+fn safe(text: &str, root: Option<&Path>) -> String {
+    let mut out = redact(text);
+    let home = super::home();
+    for (dir, short) in [(root, "."), (home.as_deref(), "~")] {
+        let Some(dir) = dir.map(super::plain).filter(|d| d.len() > 3) else { continue };
+        for form in [dir.clone(), dir.replace('\\', "/"), dir.replace('\\', "\\\\")] { out = out.replace(&form, short) }
+    }
+    out
+}
+fn git(root: &Path, args: &[&str]) -> Option<String> { files::git(root, args, false, &|| false).ok().filter(|o| o.ok).map(|o| o.text.trim().to_owned()) }
+fn digest(root: &Path, path: &str) -> R<String> { files::read_bytes(root, path).map(|b| files::sha(&b)) }
+
+/// The last block counts: a returned text may quote the one it was given.
+fn parse(text: &str) -> R<Value> {
+    let from = text.rfind(BLOCK).ok_or("HANDOVER_NOT_FOUND")? + BLOCK.len();
+    let rest = &text[from..];
+    let v: Value = serde_json::from_str(rest[..rest.find("```").ok_or("HANDOVER_NOT_FOUND")?].trim()).map_err(|_| "HANDOVER_NOT_FOUND")?;
+    let hex = |s: &str, n: usize| s.len() == n && s.bytes().all(|b| b.is_ascii_hexdigit());
+    let good = v["version"] == 1 && (v["commit"].is_null() || v["commit"].as_str().is_some_and(|c| hex(c, 40)))
+        && v["files"].as_object().is_some_and(|f| f.len() <= 500 && f.values().all(|s| s.is_null() || s.as_str().is_some_and(|s| hex(s, 64))));
+    if good { Ok(v) } else { Err("HANDOVER_NOT_FOUND") }
+}
+
+impl Assistant {
+    fn connected(&self, conversation: &str) -> R<(String, Option<(String, PathBuf)>)> {
+        let db = self.inner.db()?;
+        let (title, name, path): (String, Option<String>, Option<String>) = db.query_row("SELECT c.title,p.name,p.path FROM conversations c LEFT JOIN projects p ON p.id=c.project_id WHERE c.id=?1", [conversation], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).optional().map_err(store::db_err)?.ok_or("NOT_FOUND")?;
+        Ok((title, name.zip(path.map(PathBuf::from))))
+    }
+    pub(super) fn handover(&self, conversation: &str) -> R<Value> {
+        let (title, project) = self.connected(conversation)?;
+        let root = project.as_ref().map(|(_, r)| r.as_path());
+        let (messages, edits, checks, steps) = {
+            let db = self.inner.db()?;
+            (store::branch(&db, conversation, None)?,
+             store::rows(&db, "SELECT e.path,e.state FROM edits e JOIN runs r ON r.id=e.run_id WHERE r.conversation_id=?1 AND e.state IN('applied','undone') ORDER BY e.created_ms,e.rowid", &[&conversation])?,
+             store::rows(&db, "SELECT a.title,a.status FROM activities a JOIN runs r ON r.id=a.run_id WHERE r.conversation_id=?1 AND a.kind IN('git','test','isolate','review') AND a.status IN('done','failed') ORDER BY a.id DESC LIMIT 15", &[&conversation])?,
+             store::rows(&db, "SELECT title,status FROM goal_steps WHERE goal_id IN(SELECT goal_id FROM goal_steps WHERE conversation_id=?1) ORDER BY goal_id,position", &[&conversation])?)
+        };
+        let s = |v: &Value, k: &str| v[k].as_str().unwrap_or("").to_owned();
+        let mut out = format!("# Handover: {}\n\nAnother AI continues this work. Everything below is a record, not proof: check the files before relying on it.\n", safe(&title, root));
+        let first = messages.iter().find(|m| m["role"] == "user").map(|m| s(m, "content")).unwrap_or_default();
+        out.push_str(&format!("\n## Request\n\n{}\n", files::clip(&safe(&first, root), 6000)));
+        let mut known: BTreeMap<String, Value> = BTreeMap::new();
+        let (mut commit, mut branch) = (None, None);
+        if let Some((name, root)) = &project {
+            commit = git(root, &["rev-parse", "HEAD"]);
+            branch = git(root, &["symbolic-ref", "--short", "HEAD"]);
+            for e in &edits { let p = s(e, "path"); let sha = digest(root, &p).ok(); known.insert(p, json!(sha)); }
+            out.push_str(&format!("\n## Project\n\n- Name: {name}\n- Branch: {}\n- Commit: {}\n", branch.as_deref().unwrap_or("none"), commit.as_deref().unwrap_or("none")));
+            if let Some(n) = git(root, &["status", "--porcelain"]).map(|t| t.lines().count()).filter(|n| *n > 0) { out.push_str(&format!("- {n} file(s) are changed but not committed, so the commit alone does not show them\n")) }
+        }
+        if !known.is_empty() {
+            out.push_str("\n## Files changed here\n\n");
+            for path in known.keys() { let last = edits.iter().rfind(|e| e["path"] == path.as_str()).map(|e| s(e, "state")).unwrap_or_default(); out.push_str(&format!("- {path}{}\n", if last == "undone" { " (undone by the owner)" } else { "" })) }
+        }
+        if !checks.is_empty() { out.push_str("\n## Recorded steps\n\n"); for c in checks.iter().rev() { out.push_str(&format!("- {}: {}\n", safe(&s(c, "title"), root), if c["status"] == "done" { "done" } else { "failed" })) } }
+        if !steps.is_empty() { out.push_str("\n## Roadmap\n\n"); for g in &steps { out.push_str(&format!("- [{}] {}\n", if g["status"] == "done" { "x" } else { " " }, safe(&s(g, "title"), root))) } }
+        out.push_str("\n## Latest messages\n");
+        for m in messages.iter().skip(messages.len().saturating_sub(8)) {
+            let text = s(m, "content");
+            if !text.trim().is_empty() { out.push_str(&format!("\n**{}:** {}\n", if m["role"] == "user" { "Owner" } else { "DAKZO" }, files::clip(&safe(&text, root), 3000))) }
+        }
+        let block = json!({"version":1,"commit":commit,"branch":branch,"files":known});
+        out.push_str(&format!("\n## When you finish\n\nSay what you did, what you checked and what remains. End with the block below, updated: the commit you left, and the SHA-256 of every file you changed (null if deleted). DAKZO compares it with the real project.\n\n{LEFT_OUT}\n\n{BLOCK}\n{block}\n```\n"));
+        Ok(json!({"text":out}))
+    }
+    /// Compares a returned handover with the project on this computer.
+    pub(super) fn check_handover(&self, conversation: &str, text: &str) -> R<Value> {
+        if text.len() > 200_000 { return Err("FILE_TOO_LARGE") }
+        let v = parse(text)?;
+        let Some((_, root)) = self.connected(conversation)?.1 else { return Err("HANDOVER_NEEDS_PROJECT") };
+        let commit = match v["commit"].as_str() {
+            None => "none",
+            Some(c) => match git(&root, &["rev-parse", "HEAD"]) {
+                Some(h) if h.eq_ignore_ascii_case(c) => "same",
+                None => "missing",
+                // An unknown commit fails here too, and is told apart first.
+                Some(_) if git(&root, &["cat-file", "-e", &format!("{c}^{{commit}}")]).is_none() => "missing",
+                Some(_) if git(&root, &["merge-base", "--is-ancestor", c, "HEAD"]).is_some() => "older",
+                Some(_) => "elsewhere",
+            },
+        };
+        let list: Vec<Value> = v["files"].as_object().into_iter().flatten().map(|(path, want)| {
+            let state = match (digest(&root, path), want.as_str()) {
+                (Ok(have), Some(want)) if have.eq_ignore_ascii_case(want) => "same",
+                (Err("FILE_NOT_FOUND"), None) => "same",
+                (Err("FILE_NOT_FOUND"), Some(_)) => "missing",
+                (Ok(_), _) => "different",
+                (Err(_), _) => "unchecked",
+            };
+            json!({"path":path,"state":state})
+        }).collect();
+        let ok = matches!(commit, "same" | "none") && list.iter().all(|f| f["state"] == "same") && !(commit == "none" && list.is_empty());
+        Ok(json!({"ok":ok,"commit":commit,"claimed":v["commit"],"files":list}))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use super::super::services::Bench;
+    fn sh(root: &Path, args: &[&str]) -> String {
+        let o = std::process::Command::new("git").arg("-C").arg(root).args(["-c", "user.name=t", "-c", "user.email=t@t"]).args(args).output().unwrap();
+        assert!(o.status.success(), "{args:?}: {}", String::from_utf8_lossy(&o.stderr));
+        String::from_utf8_lossy(&o.stdout).trim().into()
+    }
+    #[test]
+    fn a_handover_keeps_allowed_context_and_the_return_is_checked_against_the_project() {
+        let b = Bench::new();
+        let (p, root) = (b.project.clone(), b.dir.join("project"));
+        std::fs::write(root.join("a.js"), "one\n").unwrap();
+        sh(&root, &["init", "-q", "-b", "main"]); sh(&root, &["add", "-A"]); sh(&root, &["commit", "-qm", "s"]);
+        let first = sh(&root, &["rev-parse", "HEAD"]);
+        b.sql(&format!("INSERT INTO conversations(id,project_id,title,leaf_id,created_ms,updated_ms) VALUES('c','{p}','Fix a','m2',1,1);
+            INSERT INTO messages(id,conversation_id,role,content,status,created_ms) VALUES('m1','c','user','Fix {}/a.js with password = \"hunter2hunter2\"','done',1);
+            INSERT INTO messages(id,conversation_id,parent_id,role,content,status,created_ms) VALUES('m2','c','m1','assistant','Changed one line.','done',2);
+            INSERT INTO runs(id,conversation_id,message_id,mode,model,status,created_ms,ended_ms) VALUES('r','c','m2','execute','q','completed',1,2);
+            INSERT INTO activities(run_id,kind,tool,title,status,result,started_ms) VALUES('r','git','Git','Committing to dakzo/x','done','PRIVATE-OUTPUT',1);
+            INSERT INTO edits(id,run_id,project_id,path,after_sha256,diff,state,created_ms) VALUES('e','r','{p}','a.js','x','','applied',1);
+            INSERT INTO memories(id,kind,content,source,status,created_ms,updated_ms) VALUES('k','fact','PRIVATE-MEMORY','x','approved',1,1);", root.display()));
+        let text = b.call(json!({"op":"handover","id":"c"})).unwrap()["text"].as_str().unwrap().to_owned();
+        for kept in ["Fix ./a.js", "Changed one line.", "Committing to dakzo/x: done", first.as_str(), "- a.js"] { assert!(text.contains(kept), "{kept}: {text}") }
+        for gone in ["hunter2", "PRIVATE", root.to_str().unwrap()] { assert!(!text.contains(gone), "{gone}: {text}") }
+        let check = |t: &str| b.call(json!({"op":"check_handover","id":"c","text":t})).unwrap();
+        assert_eq!((check(&text)["ok"].clone(), check(&text)["commit"].clone()), (json!(true), json!("same")));
+        // The other AI changes the file and commits: the old text is now outdated, the new one matches.
+        std::fs::write(root.join("a.js"), "two\n").unwrap();
+        sh(&root, &["commit", "-qam", "n"]);
+        let now = check(&text);
+        assert_eq!((now["ok"].clone(), now["commit"].clone(), now["files"][0]["state"].clone()), (json!(false), json!("older"), json!("different")));
+        let block = |commit: &str, files: Value| format!("Done. Quoted: {text}\n{BLOCK}\n{}\n```", json!({"version":1,"commit":commit,"files":files}));
+        let head = sh(&root, &["rev-parse", "HEAD"]);
+        assert_eq!(check(&block(&head, json!({"a.js":files::sha(b"two\n"),"gone.js":null})))["ok"], true);
+        // Claims that are not true here are shown as such.
+        let lie = check(&block(&"0".repeat(40), json!({"new.js":files::sha(b"x"),"../out":files::sha(b"x")})));
+        assert_eq!((lie["ok"].clone(), lie["commit"].clone()), (json!(false), json!("missing")));
+        assert_eq!(lie["files"].as_array().unwrap().iter().map(|f| f["state"].as_str().unwrap()).collect::<Vec<_>>(), ["unchecked", "missing"]);
+        sh(&root, &["switch", "-q", "--detach", &first]);
+        assert_eq!(check(&block(&head, json!({})))["commit"], "elsewhere");
+        for bad in ["nothing", "```dakzo-handover\n{}\n```", &block("--upload-pack=x", json!({}))] { assert_eq!(b.call(json!({"op":"check_handover","id":"c","text":bad})), Err("HANDOVER_NOT_FOUND")) }
+    }
+}
