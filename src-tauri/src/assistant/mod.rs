@@ -14,6 +14,7 @@ mod knowledge;
 pub(crate) mod lock;
 mod heat;
 mod conflicts;
+mod handover;
 mod migrate;
 mod review;
 mod services;
@@ -249,6 +250,8 @@ pub(crate) enum Request {
     SaveCheck { id: String, every: i64, online: bool, max_lines: i64 },
     IgnoreFinding { id: String, key: String, on: bool },
     ProjectRules { id: String },
+    Handover { id: String },
+    CheckHandover { id: String, text: String },
     SaveRules { id: String, rules: Vec<rules::Rule> },
     Services { request: services::Request },
 }
@@ -704,6 +707,8 @@ impl Assistant {
             Q::SaveCheck { id, every, online, max_lines } => self.save_check(&id, every, online, max_lines),
             Q::IgnoreFinding { id, key, on } => self.ignore_finding(&id, &key, on),
             Q::ProjectRules { id } => Ok(json!(rules::of(&*inner.db()?, &id)?)),
+            Q::Handover { id } => self.handover(&id),
+            Q::CheckHandover { id, text } => self.check_handover(&id, &text),
             Q::SaveRules { id, rules } => self.save_rules(&id, rules),
             Q::Services { request } => self.services(request),
             Q::Autostart { on } => upkeep::set_autostart(on),

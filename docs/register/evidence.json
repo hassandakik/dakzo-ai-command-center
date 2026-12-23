@@ -18,6 +18,7 @@
 "POWERPROFILE":["src-tauri/src/assistant/upkeep.rs src/app/System.tsx","the_computer_stays_awake_only_when_chosen_plugged_in_and_with_work_to_do; battery_protection_waits_for_mains_power; app.mjs: a power profile is chosen"],
 "HEAT":["src-tauri/src/assistant/heat.rs src/app/System.tsx","heat_pauses_work_between_steps_and_holds_background_work; heat.rs unit tests"],
 "ROUTE2":["src-tauri/src/assistant/engine.rs","routing_learns_from_undone_edits_and_measured_speed"],
+"HANDOVER":["src-tauri/src/assistant/handover.rs src/app/Handover.tsx","a_handover_keeps_allowed_context_and_the_return_is_checked_against_the_project; app.mjs: a handover for another AI is checked"],
 "ISSUES":["src-tauri/src/assistant/issues.rs src-tauri/src/assistant/services.rs src/app/Tracker.tsx","a_second_sync_creates_no_second_record; a_run_cut_off_halfway_is_continued_without_duplicates; an_approval_covers_one_exact_change_once; services-steps.mjs: issues are sent once"],
 "RULES":["src-tauri/src/assistant/rules.rs src/app/Rules.tsx","protected_rules_need_the_sandbox_passing_tests_and_another_models_review; app.mjs: a protected rule stops direct changes"],
 "MIGRATE":["src-tauri/src/assistant/migrate.rs","a_migration_is_tried_on_invented_rows_and_problems_are_shown; migrate.rs unit tests"],

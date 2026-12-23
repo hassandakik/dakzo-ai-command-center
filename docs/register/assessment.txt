@@ -72,7 +72,7 @@ R05-01|I|MEM CHAT|
 R05-02|I|MEM|
 R05-03|P|INDEX TOOLS|Search and structure for isolated changes; no business-rule discovery.
 R05-04|P|INDEX|Applies to isolated changes; chat reads files directly.
-R05-05|P|MAP|A step passes its result to the next one.
+R05-05|P|MAP HANDOVER|Passed on by hand; resuming an interrupted task does not use it by itself.
 R05-06|P|MEM KNOW|Earlier wordings of a rule are not kept. Conflicts are found by wording only.
 R05-07|P|SEARCH|No summaries or automatic deletion.
 R05-08|P|MEM|Lessons are saved as approved notes.
@@ -190,7 +190,7 @@ R09-08|P|PATHS SECRET AUDIT|Independent review is open.
 R09-09|P|CRASH CTL DEV|Power loss and Windows crashes were not tried.
 R09-10|P|ROUTING|Mode choice only: 59 labelled requests written by the developer of the rules. Model choice, privacy and cloud use have no benchmark; no cloud is connected.
 R09-11|X|-|Needs an official provider sign-in.
-R09-12|O|-|Only one kind of AI engine.
+R09-12|P|HANDOVER|The owner copies the text by hand; no second AI engine is connected and none was tried. Masking finds recognisable secrets only.
 R09-13|P|DOCS|Kept in documents, not in the app.
 R09-14|R|-|Owner and reviewer decision.
 R09-15|P|ALL CI|GitHub does not start CI because of the account's billing state.
