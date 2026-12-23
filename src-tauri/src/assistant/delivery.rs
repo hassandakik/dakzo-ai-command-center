@@ -105,6 +105,12 @@ pub(super) fn tested(root: &Path, path: &str, since: i64) -> R<(usize, Vec<Strin
     if written < since { return Err("PROPOSAL_REPORT_OLD") }
     Ok((cases.iter().filter(|c| c.outcome == "passed").count(), cases.into_iter().filter(|c| c.outcome == "failed").map(|c| c.name).collect()))
 }
+/// Names of all passed tests of a newer report in which none failed.
+pub(super) fn names(root: &Path, path: &str, since: i64) -> R<Vec<String>> {
+    let (passed, failed) = tested(root, path, since)?;
+    if passed == 0 || !failed.is_empty() { return Err("REFACTOR_TESTS_FAILED") }
+    Ok(junit(&files::read_text(root, path)?)?.into_iter().filter(|c| c.outcome == "passed").map(|c| c.name).collect())
+}
 /// All requirements with the result of the last test report that was read.
 pub(super) fn register(db: &Connection, project: &str) -> R<Vec<Value>> { let d = load(db, project)?; Ok(judge(&d, "", &Value::Null).0) }
 /// Whether one named test passed in a report written after `since`.

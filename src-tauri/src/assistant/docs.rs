@@ -34,7 +34,7 @@ fn route(line: &str) -> Option<String> {
     None
 }
 /// The whole head of a definition, also when it runs over several lines.
-fn head(lines: &[&str], at: usize, ext: &str) -> String {
+pub(super) fn head(lines: &[&str], at: usize, ext: &str) -> String {
     let mut out = String::new();
     for l in lines.iter().skip(at).take(20) {
         if !out.is_empty() { out.push(' ') }

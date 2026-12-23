@@ -166,4 +166,12 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
   await click('Say when this task is done','.dz-welcome');await fill('.dz-dialog [name=criterion0]','The page looks right');await click('Save','.dz-dialog');await text('Done when 1 point(s) are shown','.dz-welcome');
   await ask('Give me an overview for the check of points');await text('Not done: evidence is missing','.dz-verdict');await shot('75-unproven');await click('Confirm','.dz-verdict');await text('Done, with evidence','.dz-verdict');
  });
+ await step('a missing test is drafted, approved, passes, and is shown to fail without the function',async()=>{
+  const file=join(project,'src/shipping.mjs'),before='export function shipping(total) {\n  if (total >= 50) {\n    return 0;\n  }\n  return 5;\n}\n',test=join(project,'src/shipping-shipping.test.mjs');writeFileSync(file,before);
+  const tests=()=>spawnSync(process.execPath,['--test','--test-reporter=junit','--test-reporter-destination=report.xml',existsSync(test)?test:file],{cwd:project,encoding:'utf8',env:{...process.env,NODE_TEST_CONTEXT:undefined}}).status;
+  await tool('structure');await seen('shipping');await js(`[...document.querySelectorAll('.dz-tool .dz-list-row')].find(e=>e.innerText.includes('src/shipping.mjs')).querySelector('button').click()`);
+  await text('Add tests for shipping','.dz-proposals');assert.ok(!existsSync(test));await click('Approve','.dz-proposals');await when('the test is written',()=>existsSync(test));
+  assert.equal(tests(),0);await click('Read the report','.dz-tool');await click('Show that it fails without the function','.dz-tool');await text('Switch shipping off for one test run','.dz-proposals');await click('Approve','.dz-proposals');await seen('The function is switched off.');
+  assert.equal(tests(),1);await js(`document.querySelector('.dz-tool').scrollIntoView({block:'start'})`);await click('Read the run without the function','.dz-tool');await seen('Proven: passes with the function, fails without it.');await shot('76-structure');assert.equal(readFileSync(file,'utf8'),before);
+ });
 }

@@ -11,6 +11,7 @@ import {Docs} from './Docs';
 import {Merge} from './Merge';
 import {Profile} from './Profile';
 import {Proposals} from './Proposals';
+import {Structure} from './Structure';
 import {Standing} from './Standing';
 import {Standards} from './Standards';
 import {Updates} from './Updates';
@@ -36,6 +37,7 @@ export function ProjectTools({p}:Tool){
   ['workspaces',t('Workspaces'),Workspaces],
   ['merge',t('Merge'),Merge],
   ['cleanup',t('Unused code'),Cleanup],
+  ['structure',t('Tests and structure'),Structure],
   ['ci',t('Checks (practice)'),Checks],
   ['browser',t('Browser tests'),BrowserTests],
  ];

@@ -138,7 +138,10 @@ impl Assistant {
         let (was, _, mut data, root) = load(&self.inner, id)?;
         if !["applied", "verified"].contains(&was.as_str()) { return Err("PROPOSAL_DECIDED") }
         let report = report.trim().replace('\\', "/");
-        let (passed, failed) = delivery::tested(&root, &report, data["applied_ms"].as_i64().unwrap_or(i64::MAX))?;
+        let since = data["applied_ms"].as_i64().unwrap_or(i64::MAX);
+        let (passed, mut failed) = delivery::tested(&root, &report, since)?;
+        // What has to pass now: the same tests as before, or the new ones.
+        for t in data["about"]["before"].as_array().or(data["about"]["cases"].as_array()).into_iter().flatten().filter_map(Value::as_str) { if delivery::outcome(&root, &report, since, t)?.is_none() { failed.push(format!("? {t}")) } }
         data["tests"] = json!({"report":report,"passed":passed,"failed":failed.len(),"names":failed.iter().take(20).collect::<Vec<_>>(),"ms":store::now_ms()});
         state(&self.inner, id, &was, if failed.is_empty() && passed > 0 { "verified" } else { "applied" }, &data)?;
         Ok(data["tests"].clone())

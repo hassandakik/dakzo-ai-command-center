@@ -39,6 +39,8 @@ mod modules;
 mod triggers;
 mod criteria;
 mod attempts;
+mod asking;
+mod structure;
 mod standards;
 mod work;
 mod digest;

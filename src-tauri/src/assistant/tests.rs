@@ -2009,6 +2009,91 @@ fn time_and_tokens_run_out_and_only_the_owner_extends_them() {
     assert_eq!((asked["title"].clone(), asked["detail"]["used"].clone()), (json!("Let this task work longer"), json!(0)));
     assert_eq!(run(&lab.done(&s))["error"], "TIME_LIMIT_REACHED");
 }
+fn job_done(lab: &Lab, project: &str, ask: &str) -> Value {
+    for _ in 0..600 { let s = lab.call(json!({"op":"work","request":{"do":ask,"project_id":project}})).unwrap(); if !s["job"]["running"].is_i64() { return s } std::thread::sleep(Duration::from_millis(10)) }
+    panic!("the job never ended")
+}
+fn junit(lab: &Lab, cases: &[(&str, bool)]) {
+    std::thread::sleep(Duration::from_millis(20));
+    let all: String = cases.iter().map(|(n, ok)| format!("<testcase name=\"{n}\">{}</testcase>", if *ok { "" } else { "<failure/>" })).collect();
+    std::fs::write(lab.dir.join("project/report.xml"), format!("<testsuite>{all}</testsuite>")).unwrap();
+}
+#[test]
+fn a_missing_test_is_drafted_and_counts_only_when_it_fails_without_the_function() {
+    let draft = Arc::new(Mutex::new(String::from("import fs from 'node:fs';\ntest('adds tax', () => { fs.rmSync('x'); assert.equal(tax(1), 2) })")));
+    let said = draft.clone();
+    let lab = Lab::new(true, 0, move |_, _| vec![say(&json!({"code":*said.lock().unwrap()}).to_string())]);
+    let p = lab.project();
+    let source = "export function tax(a) {\n  return a + 1;\n}\nfunction hidden(a) {\n  return a;\n}\nhidden(1);\n";
+    std::fs::create_dir_all(lab.dir.join("project/src")).unwrap();
+    let at = lab.dir.join("project/src/tax.js");
+    std::fs::write(&at, source).unwrap();
+    let ask = |v: Value| lab.call(json!({"op":"work","request":v}));
+    let s = ask(json!({"do":"structure","project_id":p})).unwrap();
+    assert_eq!((s["functions"].clone(), s["tested"].clone(), s["missing"][0]["name"].clone(), s["missing"][1]["reachable"].clone()), (json!(2), json!(0), json!("tax"), json!(false)));
+    let write = || { ask(json!({"do":"draft_test","project_id":p,"path":"src/tax.js","name":"tax"})).unwrap(); job_done(&lab, &p, "structure") };
+    assert_eq!(write()["job"]["error"], "TEST_DRAFT_REACHES");
+    *draft.lock().unwrap() = "test('nothing', () => {})".into();
+    assert_eq!(write()["job"]["error"], "TEST_DRAFT_EMPTY");
+    *draft.lock().unwrap() = "import {test} from 'node:test';\nimport assert from 'node:assert/strict';\nimport {tax} from './tax.js';\ntest('adds tax', () => { assert.equal(tax(1), 2) });\ntest('is a function', () => { assert.ok(tax) });".into();
+    let s = write();
+    let id = s["drafts"][0]["id"].clone();
+    let file = lab.dir.join("project/src/tax-tax.test.js");
+    assert!(!file.exists() && s["drafts"][0]["state"] == "open", "{s}");
+    ask(json!({"do":"decide_proposal","id":id,"approve":true,"without_review":true})).unwrap();
+    assert!(file.exists());
+    assert_eq!(ask(json!({"do":"switch_off","id":id})), Err("TEST_NOT_PASSED_YET"));
+    let check = || ask(json!({"do":"check_proposal","id":id,"report":"report.xml"})).unwrap();
+    // A report without the new tests proves nothing about them.
+    junit(&lab, &[("another", true)]);
+    assert_eq!(check()["names"], json!(["? adds tax", "? is a function"]));
+    junit(&lab, &[("adds tax", true), ("is a function", true)]);
+    check();
+    let probe = || { let probe = ask(json!({"do":"switch_off","id":id})).unwrap()["id"].clone(); ask(json!({"do":"decide_proposal","id":probe,"approve":true,"without_review":true})).unwrap(); assert!(std::fs::read_to_string(&at).unwrap().contains("switched off by DAKZO")) };
+    let prove = || ask(json!({"do":"prove_test","id":id,"report":"report.xml"}));
+    assert_eq!(prove(), Err("PROBE_MISSING"));
+    probe();
+    assert_eq!(prove(), Err("PROPOSAL_REPORT_OLD"));
+    junit(&lab, &[("adds tax", false), ("is a function", true)]);
+    let r = prove().unwrap();
+    assert_eq!((r["proven"].clone(), r["weak"].clone(), std::fs::read_to_string(&at).unwrap()), (json!(false), json!(["is a function"]), source.to_owned()));
+    probe();
+    junit(&lab, &[("adds tax", false), ("is a function", false)]);
+    assert_eq!((prove().unwrap()["proven"].clone(), std::fs::read_to_string(&at).unwrap()), (json!(true), source.to_owned()));
+}
+#[test]
+fn a_function_is_simplified_only_with_a_reason_and_the_same_tests_before_and_after() {
+    let draft = Arc::new(Mutex::new(String::new()));
+    let said = draft.clone();
+    let lab = Lab::new(true, 0, move |_, _| vec![say(&json!({"code":*said.lock().unwrap(),"why":"Two helpers"}).to_string())]);
+    let p = lab.project();
+    let root = lab.dir.join("project");
+    let source = "export function fee(a, b) {\n  if (a) {\n    if (b) {\n      if (a > b) {\n        return 1;\n      }\n      return 2;\n    }\n    if (a > 5) {\n      return 3;\n    }\n  }\n  return 4;\n}\nexport function small(a) {\n  return a;\n}\n";
+    std::fs::write(root.join("fee.js"), source).unwrap();
+    let ask = |v: Value| lab.call(json!({"op":"work","request":v}));
+    ask(json!({"do":"save_structure","project_id":p,"limits":{"lines":60,"decisions":3}})).unwrap();
+    let go = |name: &str| ask(json!({"do":"refactor","project_id":p,"path":"fee.js","name":name,"report":"report.xml"}));
+    assert_eq!((go("small"), go("fee")), (Err("REFACTOR_NOT_JUSTIFIED"), Err("REFACTOR_NEEDS_TEST")));
+    std::fs::write(root.join("fee.test.js"), "test('fees', () => { fee(1, 2) })\n").unwrap();
+    junit(&lab, &[("fees", false)]);
+    assert_eq!(go("fee"), Err("REFACTOR_TESTS_FAILED"));
+    junit(&lab, &[("fees", true), ("other", true)]);
+    let attempt = |code: &str| { *draft.lock().unwrap() = code.into(); go("fee").unwrap(); job_done(&lab, &p, "structure") };
+    assert_eq!(attempt("export function fee(a) {\n  return a;\n}")["job"]["error"], "REFACTOR_CHANGES_INTERFACE");
+    assert_eq!(attempt(source.split("export function small").next().unwrap())["job"]["error"], "REFACTOR_NOT_SIMPLER");
+    let good = "function both(a, b) {\n  if (a > b) {\n    return 1;\n  }\n  return 2;\n}\nexport function fee(a, b) {\n  if (a && b) {\n    return both(a, b);\n  }\n  return a > 5 ? 3 : 4;\n}";
+    let s = attempt(good);
+    let id = s["drafts"][0]["id"].clone();
+    assert_eq!(std::fs::read_to_string(root.join("fee.js")).unwrap(), source);
+    ask(json!({"do":"decide_proposal","id":id,"approve":true,"without_review":true})).unwrap();
+    assert!(std::fs::read_to_string(root.join("fee.js")).unwrap().contains("both(a, b)"));
+    let check = || ask(json!({"do":"check_proposal","id":id,"report":"report.xml"})).unwrap();
+    junit(&lab, &[("fees", true)]);
+    assert_eq!(check()["names"], json!(["? other"]), "a test that vanished is not a passed one");
+    junit(&lab, &[("fees", true), ("other", true)]);
+    assert_eq!(check()["failed"], 0);
+    assert_eq!(ask(json!({"do":"structure","project_id":p})).unwrap()["drafts"][0]["state"], "verified");
+}
 #[test]
 fn a_change_that_breaks_a_standard_is_refused_until_it_is_corrected() {
     let lab = Lab::new(true, 0, |turn, _| match turn {

@@ -485,6 +485,35 @@ Attempts|المحاولات|Essais
 Undo all changes of this task|التراجع عن كل تغييرات هذه المهمة|Annuler toutes les modifications de cette tâche
 All changes of this task are undone|تم التراجع عن كل تغييرات هذه المهمة|Toutes les modifications de cette tâche sont annulées
 {n} undone, {m} left|تم التراجع عن {n}، وبقي {m}|{n} annulée(s), {m} restante(s)
+Tests and structure|الاختبارات والبنية|Tests et structure
+Finds functions no test names and functions that are hard to change. A local model drafts the test or the simpler version. You approve it, and your test report decides whether it counts.|يبحث عن دوال لا يذكرها أي اختبار وعن دوال يصعب تغييرها. يكتب نموذج محلي مسودة الاختبار أو النسخة الأبسط. أنت توافق عليها، وتقرير اختباراتك يقرر هل تُحتسب.|Trouve les fonctions qu’aucun test ne nomme et celles difficiles à modifier. Un modèle local rédige le test ou la version plus simple. Vous l’approuvez, et votre rapport de tests décide si cela compte.
+{n} of {m} functions are named in a test.|{n} من {m} دالة مذكورة في اختبار.|{n} fonctions sur {m} sont nommées dans un test.
+Drafting: {what}. This can take minutes on a slow computer.|جارٍ إعداد المسودة: {what}. قد يستغرق ذلك دقائق على حاسوب بطيء.|Rédaction : {what}. Cela peut prendre des minutes sur un ordinateur lent.
+Test report|تقرير الاختبار|Rapport de tests
+Run your tests yourself, let them write a JUnit file, and name it here.|شغّل اختباراتك بنفسك واجعلها تكتب ملف JUnit، ثم اذكره هنا.|Lancez vos tests vous-même, faites-leur écrire un fichier JUnit, et indiquez-le ici.
+Drafts|المسودات|Brouillons
+Waits for your approval above.|ينتظر موافقتك أعلاه.|Attend votre accord ci-dessus.
+Run the tests now, then read the report.|شغّل الاختبارات الآن ثم اقرأ التقرير.|Lancez maintenant les tests, puis lisez le rapport.
+The same tests passed before and after.|نجحت الاختبارات نفسها قبل التغيير وبعده.|Les mêmes tests ont réussi avant et après.
+Proven: passes with the function, fails without it.|مُثبت: ينجح مع الدالة ويفشل بدونها.|Prouvé : réussit avec la fonction, échoue sans elle.
+Proves nothing yet. These still pass without the function: {names}|لا يثبت شيئًا بعد. ما زالت هذه تنجح بدون الدالة: {names}|Ne prouve encore rien. Réussissent sans la fonction : {names}
+The function is switched off. Run the tests again now; reading the report switches it on again.|الدالة معطلة. شغّل الاختبارات مجددًا الآن؛ قراءة التقرير تعيد تشغيلها.|La fonction est désactivée. Relancez les tests ; lire le rapport la réactive.
+Passed. Not yet shown that it fails without the function.|نجح. لم يثبت بعد أنه يفشل بدون الدالة.|Réussi. Pas encore montré qu’il échoue sans la fonction.
+Failed or missing: {names}|فشل أو مفقود: {names}|Échoués ou absents : {names}
+Read the report|قراءة التقرير|Lire le rapport
+Read the run without the function|قراءة نتيجة التشغيل بدون الدالة|Lire l’exécution sans la fonction
+Show that it fails without the function|إثبات أنه يفشل بدون الدالة|Montrer qu’il échoue sans la fonction
+Functions without a test|دوال بلا اختبار|Fonctions sans test
+Every function is named in a test.|كل دالة مذكورة في اختبار.|Chaque fonction est nommée dans un test.
+Draft a test|إعداد مسودة اختبار|Rédiger un test
+Hard to change|صعبة التغيير|Difficiles à modifier
+No function is over your limits.|لا توجد دالة تتجاوز حدودك.|Aucune fonction ne dépasse vos limites.
+Draft a simpler version|إعداد نسخة أبسط|Rédiger une version plus simple
+Files with unrelated parts ({n})|ملفات تضم أجزاء غير مترابطة ({n})|Fichiers aux parties sans lien ({n})
+{n} decisions|{n} تفرع|{n} décisions
+Your limits|حدودك|Vos limites
+Lines of a function|أسطر الدالة|Lignes d’une fonction
+Decisions in a function|التفرعات في الدالة|Décisions dans une fonction
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -568,6 +597,9 @@ Let this task work longer|السماح لهذه المهمة بالعمل مدة
 It has used its allowed working time. Waiting for you does not count. Its other permissions stay the same.|استخدمت وقت العمل المسموح به. لا يُحتسب انتظارك. تبقى أذوناتها الأخرى كما هي.|Elle a utilisé son temps de travail. L’attente de votre réponse ne compte pas. Ses autres permissions restent les mêmes.
 Let this task use more tokens|السماح لهذه المهمة باستخدام رموز أكثر|Laisser cette tâche utiliser plus de jetons
 It has used its allowed tokens. Its other permissions stay the same.|استخدمت الرموز المسموح بها. تبقى أذوناتها الأخرى كما هي.|Elle a utilisé ses jetons autorisés. Ses autres permissions restent les mêmes.
+Add tests for *|إضافة اختبارات لـ *|Ajouter des tests pour *
+Switch * off for one test run|تعطيل * لتشغيل اختبار واحد|Désactiver * pour une exécution de tests
+Simplify *|تبسيط *|Simplifier *
 `);
 export const WORK_LABELS:Record<string,[string,string,string]>={
  std_file_names:['File names','أسماء الملفات','Noms de fichiers'],std_function_names:['Function names','أسماء الدوال','Noms de fonctions'],std_forbidden:['Forbidden text','نص ممنوع','Texte interdit'],std_boundary:['Border between folders','حد بين المجلدات','Frontière entre dossiers'],std_max_lines:['Most lines per file','أقصى عدد أسطر للملف','Lignes maximum par fichier'],std_max_width:['Longest line','أطول سطر','Ligne la plus longue'],std_indent:['Indentation','المسافة البادئة','Indentation'],std_clean_ends:['No spaces at line ends, one final line break','لا مسافات في نهاية الأسطر مع سطر أخير واحد','Pas d’espace en fin de ligne, un saut de ligne final'],
@@ -801,6 +833,14 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  shown_file:['The file is there','الملف موجود','Le fichier est là'],
  shown_review:['The reviews are there','المراجعات موجودة','Les revues sont là'],
  shown_owner:['You confirmed it','أكدتَه بنفسك','Vous l’avez confirmé'],
+ fact_test_for:['Tests this function','يختبر هذه الدالة','Teste cette fonction'],
+ fact_test_cases:['Test cases','حالات الاختبار','Cas de test'],
+ fact_written_by:['Written by the local model','كتبه النموذج المحلي','Écrit par le modèle local'],
+ fact_probe:['The inside of this function is replaced by an error. Reading the next test report, or Undo, puts it back','يُستبدل محتوى هذه الدالة بخطأ. تعيده قراءة تقرير الاختبار التالي أو التراجع','L’intérieur de cette fonction est remplacé par une erreur. Lire le prochain rapport, ou Annuler, le rétablit'],
+ fact_refactor_decisions:['Most decisions in one function','أكثر التفرعات في دالة واحدة','Plus grand nombre de décisions dans une fonction'],
+ fact_refactor_lines:['Lines of the function','أسطر الدالة','Lignes de la fonction'],
+ fact_refactor_tests:['Tests that passed before and must pass after','اختبارات نجحت من قبل ويجب أن تنجح بعد التغيير','Tests réussis avant et exigés après'],
+ fact_refactor_why:['What the model says about it','ما يقوله النموذج عنه','Ce qu’en dit le modèle'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],
@@ -911,4 +951,22 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  TIME_LIMIT_REACHED:['This task used its allowed working time. Use Continue to go on from there.','استخدمت هذه المهمة وقت العمل المسموح به. استخدم «متابعة» للإكمال من حيث توقفت.','Cette tâche a utilisé son temps de travail. Utilisez Continuer pour reprendre.'],
  TOKEN_LIMIT_REACHED:['This task used its allowed tokens. Use Continue to go on from there.','استخدمت هذه المهمة الرموز المسموح بها. استخدم «متابعة» للإكمال من حيث توقفت.','Cette tâche a utilisé ses jetons. Utilisez Continuer pour reprendre.'],
  MODEL_USED_NO_TOOL:['The model only described the work and used no tool.','وصف النموذج العمل فقط ولم يستخدم أي أداة.','Le modèle a seulement décrit le travail, sans outil.'],
+ ANSWER_UNREADABLE:['The model’s answer could not be read. Try again or choose another model for code.','تعذرت قراءة إجابة النموذج. حاول مجددًا أو اختر نموذجًا آخر للبرمجة.','La réponse du modèle est illisible. Réessayez ou choisissez un autre modèle pour le code.'],
+ JOB_INTERRUPTED:['The draft was interrupted. Start it again.','انقطع إعداد المسودة. ابدأه من جديد.','La rédaction a été interrompue. Relancez-la.'],
+ JOB_RUNNING:['A draft is already being written.','توجد مسودة قيد الإعداد.','Une rédaction est déjà en cours.'],
+ JOB_TOO_SLOW:['The model took too long. Choose a smaller one or a shorter function.','استغرق النموذج وقتًا طويلاً. اختر نموذجًا أصغر أو دالة أقصر.','Le modèle a été trop lent. Choisissez-en un plus petit ou une fonction plus courte.'],
+ TEST_NOT_REACHABLE:['Not exported, so a test file cannot reach it.','غير مُصدَّرة، لذلك لا يصل إليها ملف اختبار.','Non exportée, donc hors de portée d’un fichier de test.'],
+ TEST_FILE_EXISTS:['A test file with this name already exists.','يوجد ملف اختبار بهذا الاسم.','Un fichier de test de ce nom existe déjà.'],
+ TEST_DRAFT_EMPTY:['The model wrote no real test for this function. Nothing was prepared.','لم يكتب النموذج اختبارًا حقيقيًا لهذه الدالة. لم يُجهَّز شيء.','Le modèle n’a pas écrit de vrai test. Rien n’a été préparé.'],
+ TEST_DRAFT_REACHES:['The drafted test would use files, programs or the network. Nothing was prepared.','الاختبار المقترح يستخدم ملفات أو برامج أو الشبكة. لم يُجهَّز شيء.','Le test rédigé utiliserait des fichiers, programmes ou le réseau. Rien n’a été préparé.'],
+ TEST_NOT_PASSED_YET:['First let the new test pass and read the report.','اجعل الاختبار الجديد ينجح أولاً واقرأ التقرير.','Faites d’abord réussir le nouveau test et lisez le rapport.'],
+ PROBE_WAITS:['This is already prepared. Approve it above.','هذا مُجهَّز بالفعل. وافق عليه أعلاه.','C’est déjà préparé. Approuvez-le ci-dessus.'],
+ PROBE_NOT_POSSIBLE:['This function is written in one line or unusually, so it cannot be switched off safely.','هذه الدالة مكتوبة في سطر واحد أو بشكل غير معتاد، فلا يمكن تعطيلها بأمان.','Cette fonction tient sur une ligne ou est écrite autrement ; impossible de la désactiver sûrement.'],
+ PROBE_MISSING:['The function is not switched off at the moment.','الدالة ليست معطلة حاليًا.','La fonction n’est pas désactivée actuellement.'],
+ PROBE_CASES_MISSING:['The report does not contain the new tests. The function stays switched off until you read another report or undo it.','لا يحتوي التقرير على الاختبارات الجديدة. تبقى الدالة معطلة حتى تقرأ تقريرًا آخر أو تتراجع.','Le rapport ne contient pas les nouveaux tests. La fonction reste désactivée jusqu’à un autre rapport ou l’annulation.'],
+ REFACTOR_NOT_JUSTIFIED:['This function is within your limits, so there is no reason to change it.','هذه الدالة ضمن حدودك، فلا سبب لتغييرها.','Cette fonction respecte vos limites ; rien ne justifie de la modifier.'],
+ REFACTOR_NEEDS_TEST:['No test protects it yet. Add one first.','لا يحميها أي اختبار بعد. أضف واحدًا أولاً.','Aucun test ne la protège. Ajoutez-en un d’abord.'],
+ REFACTOR_TESTS_FAILED:['All tests must pass before the change.','يجب أن تنجح كل الاختبارات قبل التغيير.','Tous les tests doivent réussir avant la modification.'],
+ REFACTOR_CHANGES_INTERFACE:['The draft changed how the function is called or lost another one. Nothing was prepared.','غيّرت المسودة طريقة استدعاء الدالة أو أضاعت دالة أخرى. لم يُجهَّز شيء.','Le brouillon change l’appel de la fonction ou en perd une autre. Rien n’a été préparé.'],
+ REFACTOR_NOT_SIMPLER:['The draft is not simpler. Nothing was prepared.','المسودة ليست أبسط. لم يُجهَّز شيء.','Le brouillon n’est pas plus simple. Rien n’a été préparé.'],
 };
