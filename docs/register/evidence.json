@@ -128,4 +128,9 @@
 "POLICY":["src-tauri/src/assistant/policy.rs src/app/Policy.tsx","a_policy_is_loosened_only_point_by_point_and_every_version_stays; a_model_cannot_widen_the_policy_and_is_bound_by_it; restoring_a_backup_never_loosens_the_policy"],
 "ROLES":["src-tauri/src/assistant/roles.rs src/app/Roles.tsx","the_owner_may_everything_and_prepared_roles_only_their_own_projects"],
 "IMPROVE":["src-tauri/src/assistant/improve.rs src/app/Improve.tsx","dakzo_improves_itself_only_in_a_branch_and_never_installs_anything"],
-"BUILDER":["src-tauri/src/assistant/builder.rs src/app/Builder.tsx","an_application_grows_from_a_dialogue_and_counts_only_when_tested_and_walked"]}
+"BUILDER":["src-tauri/src/assistant/builder.rs src/app/Builder.tsx","an_application_grows_from_a_dialogue_and_counts_only_when_tested_and_walked"],
+"ACCOUNTS":["src-tauri/src/assistant/accounts.rs src/app/Accounts.tsx","a_project_uses_several_git_sign_ins_and_refuses_what_was_not_allowed; an_address_shows_its_site_and_place_but_never_a_key"],
+"VOICE":["src-tauri/src/assistant/voice.rs src/app/Voice.tsx","Rust tests in voice.rs and the hands-free flow in tests/e2e/work-steps.mjs"],
+"RENEW":["src-tauri/src/assistant/renew.rs src/app/Renewal.tsx tools/update/sign.mjs","only_a_signed_file_updates_and_the_way_back_keeps_lock_and_policy; settings list only correctly signed update files"],
+"MSI":["packaging/dakzo.wxs packaging/build-msi.sh","Under Wine: refused without WebView2, installed, upgraded, went back, removed; data kept"],
+"RESTRICT":["src-tauri/src/assistant/engine.rs src-tauri/src/assistant/workspaces.rs","a_restricted_file_stays_out_of_the_difference_and_a_workspace_knows_its_project"]}

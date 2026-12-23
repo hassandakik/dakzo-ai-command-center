@@ -71,7 +71,7 @@ impl Assistant {
         let root = self.usable_root(path)?;
         let shown = super::plain(&root);
         let db = self.inner.db()?;
-        store::row(&db, "SELECT id FROM projects WHERE id=?1", &[&id])?;
+        let before = store::row(&db, "SELECT path FROM projects WHERE id=?1", &[&id])?["path"].as_str().unwrap_or("").to_owned();
         if !store::rows(&db, "SELECT id FROM records WHERE kind='workspace' AND json_extract(data,'$.project_id')=?1", &[&id])?.is_empty() { return Err("PROJECT_PATH_REJECTED") }
         if !store::rows(&db, "SELECT r.id FROM runs r JOIN conversations c ON c.id=r.conversation_id WHERE c.project_id=?1 AND r.ended_ms IS NULL LIMIT 1", &[&id])?.is_empty() { return Err("TASKS_RUNNING") }
         if !store::rows(&db, "SELECT id FROM projects WHERE path=?1 AND id<>?2", &[&shown, &id])?.is_empty() { return Err("PROJECT_PATH_USED") }
@@ -79,7 +79,9 @@ impl Assistant {
         let known = store::rows(&db, "SELECT path FROM edits WHERE project_id=?1 AND state='applied' GROUP BY path ORDER BY MAX(created_ms) DESC LIMIT 50", &[&id])?;
         if !sure && !known.is_empty() && !known.iter().any(|e| files::resolve(&root, e["path"].as_str().unwrap_or("")).is_ok_and(|p| p.is_file())) { return Err("PROJECT_OTHER_FOLDER") }
         store::one(&db, "UPDATE projects SET path=?2,archived=0 WHERE id=?1", &[&id, &shown])?;
-        drop((db, active));
+        drop(db);
+        self.accounts_moved(&before, &root)?;
+        drop(active);
         let _ = self.make_profile(id);
         (self.inner.emit)(json!({"type":"changed","conversation_id":null}));
         Ok(json!({"path":shown}))

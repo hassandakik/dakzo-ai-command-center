@@ -145,9 +145,10 @@ fn source(text: &str) -> R<(String, bool, String)> {
 }
 
 impl Assistant {
-    pub(super) fn clone_project(&self, from: &str, into: &str) -> R<Value> {
+    pub(super) fn clone_project(&self, from: &str, into: &str, user: Option<&str>) -> R<Value> {
         (self.inner.fence)()?;
         let (url, network, name) = source(from)?;
+        let sign_in = super::accounts::for_address(&url, user)?;
         let parent = files::root(into)?;
         if name.is_empty() || name.starts_with(['.', '-']) || name.len() > 100 || !name.chars().all(|c| c.is_alphanumeric() || "-_. ".contains(c)) { return Err("CLONE_ADDRESS_REJECTED") }
         let target: PathBuf = parent.join(&name);
@@ -155,10 +156,15 @@ impl Assistant {
         std::fs::create_dir(&target).map_err(|e| if e.kind() == std::io::ErrorKind::AlreadyExists { "CLONE_FOLDER_EXISTS" } else { "FOLDER_UNAVAILABLE" })?;
         let shown = super::plain(&target);
         let allow = if network { "protocol.https.allow=always" } else { "protocol.file.allow=always" };
-        let done = files::git(&parent, &["-c", "protocol.allow=never", "-c", allow, "-c", "core.symlinks=false", "clone", "--quiet", "--no-local", "--template=", "--no-recurse-submodules", "--", &url, &shown], network, &|| (self.inner.fence)().is_err());
+        let mut args = vec!["-c", "protocol.allow=never", "-c", allow, "-c", "core.symlinks=false"];
+        args.extend(sign_in.iter().map(String::as_str));
+        args.extend(["clone", "--quiet", "--no-local", "--template=", "--no-recurse-submodules", "--", &url, &shown]);
+        let done = files::git(&parent, &args, network, &|| (self.inner.fence)().is_err());
         if !done.as_ref().is_ok_and(|o| o.ok) { let _ = std::fs::remove_dir_all(&target); return Err(done.err().unwrap_or("CLONE_FAILED")) }
         let project = self.call(super::Request::AddProject { path: shown, name: Some(name) })?;
         self.make_profile(project["id"].as_str().unwrap_or(""))?;
+        // Later uploads use the same sign-in, unless the policy forbids uploads.
+        if !sign_in.is_empty() && super::policy::may(&*self.inner.db()?, "push") { self.allow_repository(project["id"].as_str().unwrap_or(""), "origin", user, true)?; }
         Ok(project)
     }
     pub(super) fn make_profile(&self, project: &str) -> R<Value> {

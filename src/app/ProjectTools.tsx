@@ -3,6 +3,7 @@ import {call,type Json,type Project} from './api';
 import {drafts} from './Composer';
 import {draftScope} from './composer-state';
 import {t} from './i18n';
+import {Accounts} from './Accounts';
 import {BrowserTests} from './BrowserTests';
 import {Checks} from './Checks';
 import {Classes} from './Classes';
@@ -51,6 +52,7 @@ export function ProjectTools({p}:Tool){
   ['workspaces',t('Workspaces'),Workspaces],
   ['merge',t('Merge'),Merge],
   ['pull',t('Pull request'),Pull],
+  ['accounts',t('Git accounts'),Accounts],
   ['cleanup',t('Unused code'),Cleanup],
   ['structure',t('Tests and structure'),Structure],
   ['ci',t('Checks (practice)'),Checks],

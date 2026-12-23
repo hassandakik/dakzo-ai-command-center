@@ -829,6 +829,7 @@ dependencies = [
  "chacha20poly1305",
  "pdf-extract",
  "quick-xml",
+ "ring",
  "rusqlite",
  "serde",
  "serde_json",

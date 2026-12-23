@@ -33,7 +33,7 @@ R03-04|I|TOOLS MODE|
 R03-05|I|ROUTE COUNCIL|A model is chosen automatically or by hand, and two to four local models can answer one question and be compared. Cloud models do not take part.
 R03-06|I|CHAT SEARCH PROMPT|
 R03-07|P|DOC|Folders are added as projects. Scanned documents and images need a model that sees images.
-R03-08|P|UI|Voice typing uses Windows dictation; reading aloud uses installed voices. No hands-free commands.
+R03-08|P|UI VOICE|Hands-free commands from a fixed list, off by default, and never for approvals. Listening with a microphone was not tried on Windows.
 R03-09|I|CHAT EDIT|
 R03-10|P|NOTE PWR|In-app messages, taskbar signal and quiet hours work. Windows notifications were compiled but not seen on Windows; no phone messages.
 R03-11|I|EDIT|
@@ -90,9 +90,9 @@ R05-19|P|MEM UI TRUST|Retention covers chats, not files. Repeated memories are f
 R05-20|P|DOCS MAPS|An architecture map, rules and a requirement register are written for each version, with checked links. Dependencies come from import lines, and the commands in the guide are not run.
 R05-21|I|KNOW LESSON|Clashes are found by subject and value where given, otherwise by wording. DAKZO suggests which one to keep; the owner decides, and the other is set aside, not lost.
 R05-22|P|TUNING ROUTING|Learns the mode for single first words and compares two ways of searching. Search is judged on files as they are now, not as they were. Workflows are not evaluated.
-R06-01|P|PROJ GIT|Uses the sign-ins already saved in Git.
+R06-01|I|PROJ GIT ACCOUNTS|Each repository is allowed separately with its own saved sign-in; others are refused, also after moving the folder. Tested with a local Git server, not real GitHub accounts.
 R06-02|P|PROJ INDEX WORK|Cloning and a project profile were added by the second session and tested with local repositories. Business rules are guessed from wording until the owner confirms them.
-R06-03|P|GIT DEV SPACE|Each task can have its own folder and branch, and clashes between them are shown early. Not tried with submodules or on Windows.
+R06-03|P|GIT DEV SPACE RESTRICT|Each task can have its own folder and branch, and clashes between them are shown early. Not tried with submodules or on Windows.
 R06-04|I|GIT|
 R06-05|I|GIT PULL PULLTEXT|The text is written from recorded facts, with everything that is still open. DAKZO opens GitHub’s page with it; the owner submits it there.
 R06-06|I|GIT PULLTEXT|An approval belongs to one exact state and ends with a new commit, report, finding or target. Failed tests and added secrets stop it. The merge itself is made by the owner on GitHub.
@@ -114,7 +114,7 @@ R06-21|P|RELEASES|Simulated providers only.No deployments.
 R06-22|P|ROLLBACK RELEASES|Simulated providers only; no real release was rolled back.
 R06-23|P|ISSUES|Works with a tracker simulated inside DAKZO only; no real tracker is connected.
 R06-24|P|EDIT GIT NEWAPP|Starts a Node.js or Python application from requirements, with Git, tests and deployment files. Features are then built in chats. Nothing was deployed.
-R06-25|P|EDIT WRITTEN|Reference, changelog, release notes and decision records are written after approval. Class methods and request bodies are not read.
+R06-25|P|EDIT WRITTEN|Reference with class methods, changelog, release notes and decision records are written after approval. Request bodies are not read.
 R06-26|P|DEV STACK|Built-in and own technology adapters. DAKZO shows their commands and does not run them; the isolated engine keeps its fixed presets.
 R06-27|P|DEV|WSL sandbox path needs a Windows run.
 R06-28|I|COST|
@@ -125,7 +125,7 @@ R07-03|P|KIT|Runs without administrator rights; not confirmed on Windows.
 R07-04|P|DEV CTL|Protected worker identities are an open G02 item.
 R07-05|I|DEV PATHS|
 R07-06|P|SECRET COST|No provider sign-in exists yet.
-R07-07|P|SECRET CLASS|Four data levels, and restricted content is refused by services and chats. Detection knows patterns, not meaning; Git differences and handovers are redacted but not checked for levels.
+R07-07|P|SECRET CLASS RESTRICT|Four data levels, and restricted content is refused by services, chats and Git differences. Detection knows patterns, not meaning; handovers are redacted but not checked for levels.
 R07-08|I|SECRET COST CLOUD|Only a text the owner read and approved may go; credentials, addresses and account numbers are taken out, and business records and private folders stay. Names are not recognised. The providers are simulated.
 R07-09|P|WEB TOOLS EDIT BROKER|Outside text is marked as data and ends standing permissions in its chat, in copies, later roadmap steps and chats that find it again by search. The attack set was written by the developers, not by an independent tester.
 R07-10|I|WEB COST|
@@ -174,7 +174,7 @@ R08-22|X|-|Needs the owner's hardware.
 R08-23|I|SAVE SPACE|Limits for automatic backups and for everything together, with a warning. Models are removed on request; finished workspaces are closed in one step, and uncommitted, unmerged or ignored files stay. Project folders themselves are not measured.
 R08-24|I|SAVE OUTSIDE VAULT|Automatic, checked and restored in tests, with sealed copies on a second disk. Not tried on real Windows.
 R08-25|P|PWR UI DISK|Battery, memory, processor, disk space, temperature where reported, and the AI connection. Single processes are not watched. Not tried on Windows.
-R08-26|X|-|Verified updates need a signing key that only the owner can create, and a published release.
+R08-26|P|RENEW|Tampered or unsigned updates are refused and there is a way back. Needs the owner’s signing key and a first real update on Windows.
 R08-27|P|CTL|No remote workers.
 R08-28|I|SAVE MOVE|Backups move chats, memory, settings and plans; projects move as sealed files with their Git history; restored work waits until the owner turns it on; logins are made anew. Tested between folders, not between two computers.
 R08-29|P|REPORT CTL RESCUE|Rescues a damaged chat file after the owner chooses how. Other faults are reported, not repaired.
@@ -199,7 +199,7 @@ R09-17|X|-|Needs the owner's laptop and a real model.
 R09-18|X|-|Needs 24 and 72 hours on the owner's laptop.
 R09-19|X|-|Held by the original F08 gate.
 R09-20|P|SAVE CRASH|Not repeated on Windows.
-R09-21|X|KIT INSTALL|Written but not run: no Windows computer was available.
+R09-21|P|KIT INSTALL WINTEST MSI RENEW|EXE installation passed on the owner’s Windows. MSI, update and rollback were not run there yet.
 R09-22|P|LANG UI A11Y|More than 100 page views are checked for names, contrast, size and keyboard use. Nobody has used it with a real screen reader yet.
 R09-23|P|DELIVERY|Reads the test report of the owner's own tool and cannot prove that the tests are honest. The architecture review is the owner's own.
 R09-24|R|-|Release decision by the owner.
@@ -229,7 +229,7 @@ R10-15|R|-|Owner decision.
 R10-16|R|-|Needs an eligible independent reviewer.
 R10-17|P|DOCS|The takeover changed who does this work.
 R10-18|I|DOCS TRACE|
-R10-19|P|KIT INSTALL|EXE installer only; no MSI and no update.
+R10-19|P|KIT INSTALL WINTEST RENEW MSI|The EXE installer passed on the owner’s Windows. MSI, signed update files and the way back exist; the MSI was tried under Wine only, and updates need the owner’s signing key.
 R10-20|I|COST|
 R10-21|R|-|Licence review before distribution.
 R10-22|I|DOCS|

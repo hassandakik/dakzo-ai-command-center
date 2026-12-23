@@ -130,7 +130,8 @@ impl Assistant {
         let space = self.new_workspace(&project, &format!("Undo {name}"))?;
         let there = self.project_root(space["project_id"].as_str().unwrap_or(""))?;
         let start = files::git(&there, &["rev-parse", "HEAD"], false, &|| false)?.text;
-        let mut args = vec!["revert", "--no-edit"];
+        let author = self.inner.author(&there)?;
+        let mut args: Vec<&str> = author.iter().map(String::as_str).chain(["revert", "--no-edit"]).collect();
         args.extend(&commits);
         if !files::git(&there, &args, true, &|| (self.inner.fence)().is_err())?.ok {
             let _ = files::git(&there, &["revert", "--abort"], false, &|| false);

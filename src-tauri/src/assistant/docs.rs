@@ -59,6 +59,28 @@ pub(super) fn head(lines: &[&str], at: usize, ext: &str) -> String {
     let out = out[..end].trim_end();
     files::clip(out.strip_suffix("=>").unwrap_or(out).trim_end_matches([';', ' ']), 400)
 }
+/// Public methods of the class that starts at `at`, as `method Class.name(…)`.
+fn methods(lines: &[&str], at: usize, class: &str, ext: &str) -> Vec<(usize, String)> {
+    let deep = |l: &str| l.len() - l.trim_start().len();
+    let (base, mut member, mut out) = (deep(lines[at]), None, Vec::new());
+    for (n, l) in lines.iter().enumerate().skip(at + 1).take(5000) {
+        if l.trim().is_empty() { continue }
+        // The head of the class itself may go over several lines.
+        if deep(l) <= base { if member.is_none() && !l.trim_start().starts_with('}') && ext != "py" { continue } break }
+        if deep(l) != *member.get_or_insert(deep(l)) { continue }
+        let mut rest = l.trim_start();
+        let mut hidden = false;
+        if ext == "py" { rest = rest.strip_prefix("async ").unwrap_or(rest); let Some(r) = rest.strip_prefix("def ") else { continue }; rest = r }
+        else { while let Some(p) = ["public ", "private ", "protected ", "static ", "async ", "override ", "abstract ", "readonly ", "get ", "set ", "*"].iter().find(|p| rest.starts_with(**p)) { hidden |= p.starts_with("pr"); rest = &rest[p.len()..] } }
+        let name = &rest[..rest.find(|c: char| !c.is_alphanumeric() && c != '_' && c != '$').unwrap_or(rest.len())];
+        if hidden || name.is_empty() || name.starts_with('_') && name != "__init__" || ["if", "for", "while", "switch", "catch", "return", "function", "new", "await", "super", "throw", "typeof", "do", "else", "try"].contains(&name) || !rest[name.len()..].starts_with(['(', '<']) { continue }
+        let whole = head(lines, n, ext);
+        // A call or a field with a call in it ends with `;` and has no body.
+        if ext != "py" && lines[n].trim_end().ends_with(';') && !lines[n].contains(": ") { continue }
+        if let Some(i) = whole.find(name) { out.push((n, format!("method {class}.{}", &whole[i..]))) }
+    }
+    out
+}
 fn contract(root: &Path, adapters: &[stacks::Stack], stop: &dyn Fn() -> bool) -> R<Contract> {
     let mut out = Contract::new();
     let cut = files::walk(root, stop, &mut |path, full, size| {
@@ -75,6 +97,9 @@ fn contract(root: &Path, adapters: &[stacks::Stack], stop: &dyn Fn() -> bool) ->
             let about = n.checked_sub(1).and_then(|p| lines.get(p)).map(|p| p.trim().trim_start_matches(['/', '#', '*', '!']).trim_end_matches("*/").trim()).filter(|_| lines[n - 1].trim_start().starts_with(['/', '#', '*']) && !lines[n - 1].contains("#[")).unwrap_or("");
             let item = Item { path: path.into(), line: n + 1, text: shown, about: redact::redact(&files::clip(about, 200)) };
             out.insert(format!("{path}\n{}", key(&item.text)), item);
+            if let Some((name, shared)) = unused::definition(l, ext).filter(|_| l.contains("class ")) {
+                if shared || ext == "py" { for (at, text) in methods(&lines, n, name, ext) { let item = Item { path: path.into(), line: at + 1, text, about: String::new() }; out.entry(format!("{path}\n{}", key(&item.text))).or_insert(item); } }
+            }
         }
         true
     })?;
@@ -263,6 +288,25 @@ mod tests {
         for t in [&log, &notes] { assert!(t.contains("`export function total(items)` is now `export function total(items, currency)`") && t.contains("Breaking: removed") && t.contains("`HTTP POST /orders`"), "{t}") }
         assert_eq!(outdated(&root, &stacks::built_in(), &|| false).unwrap(), None);
         assert_eq!(docs("../x"), Err("DOCS_VERSION_REJECTED"));
+    }
+    #[test]
+    fn public_methods_of_classes_belong_to_the_reference() {
+        let of = |t: &str, ext: &str| methods(&t.lines().collect::<Vec<_>>(), 0, "Cart", ext).into_iter().map(|m| m.1).collect::<Vec<_>>();
+        let ts = "export class Cart extends Base {\n  private items = make(1);\n  constructor(private db: Db) {\n    super(db);\n  }\n  static async total(items: Item[],\n    tax = 2): Promise<number> {\n    if (tax) { return 1 }\n  }\n  private secret() {}\n  #own() {}\n  _inner() {}\n  get size(): number { return 1 }\n}\nfunction after() {}\n";
+        assert_eq!(of(ts, "ts"), ["method Cart.constructor(private db: Db)", "method Cart.total(items: Item[], tax = 2): Promise<number>", "method Cart.size(): number"]);
+        let py = "class Cart:\n    LIMIT = 4\n\n    def __init__(self, db):\n        self.db = db\n    async def total(self, tax: int = 2) -> int:\n        def inner(): pass\n        return 1\n    def _own(self): pass\n\ndef after(): pass\n";
+        assert_eq!(of(py, "py"), ["method Cart.__init__(self, db)", "method Cart.total(self, tax: int = 2) -> int"]);
+        let b = Bench::new();
+        let root = b.dir.join("project");
+        std::fs::write(root.join("cart.ts"), "export class Cart {\n  total(a: number): number {\n    return a\n  }\n}\nclass Hidden {\n  no() {}\n}\n").unwrap();
+        let c = contract(&root, &stacks::built_in(), &|| false).unwrap();
+        let text = reference(&c);
+        assert!(text.contains("- `method Cart.total(a: number): number` ([cart.ts:2]") && !text.contains("no()"), "{text}");
+        // What was written is recognised again, so a changed method shows as changed.
+        let old = written(&place(None, "API", "api", &text).unwrap());
+        std::fs::write(root.join("cart.ts"), "export class Cart {\n  total(a: number, b: number): number {\n    return a\n  }\n}\n").unwrap();
+        let change = compare(&old, &contract(&root, &stacks::built_in(), &|| false).unwrap());
+        assert_eq!((change.added.len(), change.removed.len(), change.changed.len()), (0, 0, 1));
     }
     #[test]
     fn decisions_are_numbered_and_heads_are_read_exactly() {

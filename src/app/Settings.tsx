@@ -1,5 +1,7 @@
 import {Moving} from './Moving';
+import {Renewal} from './Renewal';
 import {Benchmarks} from './Benchmarks';
+import {VoiceSettings} from './Voice';
 import {Downloads} from './Downloads';
 import {Learning} from './Learning';
 import {HomeChoice,PartsSettings,ShortcutEditor} from './Parts';
@@ -43,7 +45,9 @@ export function SettingsView(){
    <Switch label={t('Keep running in the tray when the window closes')} hint={t('Tasks and schedules continue. Quit from the tray icon.')} on={settings.close_to_tray==='1'} change={on=>set('close_to_tray',on?'1':'0')}/>
    <Switch label={t('Show pop-up messages for finished tasks and approvals')} on={settings.quiet!=='1'} change={on=>set('quiet',on?'0':'1')}/>
    <Switch label={t('Read answers aloud when they finish')} hint={t('Uses only voices installed on this computer.')} on={settings.spoken==='1'} change={on=>set('spoken',on?'1':'0')}/></section>
+  <VoiceSettings/>
   <Background health={health.data} refresh={health.reload}/><Learning/><Backups/><Moving/><VaultSettings/><LockSettings/>
+  <Renewal/>
   <section className="dz-settings"><h2>{t('Account')}</h2><p>{t('DAKZO has no online account. Chats, files, memory and settings stay on this computer.')}</p></section>
   <section className="dz-settings"><h2>{t('Keyboard shortcuts')}</h2><ShortcutEditor/></section>
   <section className="dz-settings"><h2>{t('Advanced')}</h2><Switch label={t('Show Engine room in the sidebar')} hint={t('The original control panel: isolated development, supervisor, recovery and diagnostics.')} on={settings.advanced==='1'} change={on=>set('advanced',on?'1':'0')}/><div className="dz-row"><Button icon="engine" onClick={()=>go({view:'engine'})}>{t('Open Engine room')}</Button><Button onClick={()=>set('onboarded','0')}>{t('Show the introduction again')}</Button><Support/><Button onClick={()=>go({view:'quality'})}>{t('Requirement status')}</Button></div><p className="dz-muted">DAKZO {health.data?.version??''} · {health.data?.platform??''}</p></section>

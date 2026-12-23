@@ -37,12 +37,13 @@ export function Profile({p}:Tool){
  </>;
 }
 export function CloneDialog({close,done}:{close:()=>void;done:(p:Project)=>void}){
- const [from,setFrom]=useState(''),[into,setInto]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
- const run=async()=>{setBusy(true);setError('');try{done(await work<Project>({do:'clone',from,into}))}catch(e){setError(explain((e as {code?:string}).code??''));setBusy(false)}};
+ const [from,setFrom]=useState(''),[into,setInto]=useState(''),[user,setUser]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const run=async()=>{setBusy(true);setError('');try{done(await work<Project>({do:'clone',from,into,user:user.trim()||null}))}catch(e){setError(explain((e as {code?:string}).code??''));setBusy(false)}};
  return <Dialog title={t('Clone a repository')} onClose={()=>{if(!busy)close()}}><form onSubmit={e=>{e.preventDefault();void run()}}>
   <p>{t('Copies a repository into a new folder and makes a project profile. Your Git sign-in is used for private repositories. Hooks and submodules are left out, and no project code is run.')}</p>
   <Field label={t('Address')} hint={t('An https address, or the folder of a repository on this computer.')}><input className="dz-input" name="from" dir="ltr" required value={from} onChange={e=>setFrom(e.target.value)}/></Field>
   <Field label={t('Create the new folder in')}><input className="dz-input" name="into" dir="ltr" required value={into} onChange={e=>setInto(e.target.value)}/></Field>
+  {from.trim().startsWith('https://')&&<Field label={t('Git account (optional)')} hint={t('The user name of a sign-in Git already saved for this site. Never a password or key.')}><input className="dz-input" name="clone-user" dir="ltr" maxLength={100} value={user} onChange={e=>setUser(e.target.value)}/></Field>}
   {error&&<Failed text={error}/>}
   <footer className="dz-actions"><Button disabled={busy} onClick={close}>{t('Cancel')}</Button><Button kind="primary" type="submit" disabled={busy}>{busy?t('Cloning…'):t('Clone')}</Button></footer></form></Dialog>;
 }

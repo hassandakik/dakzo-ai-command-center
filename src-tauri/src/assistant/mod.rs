@@ -15,6 +15,7 @@ mod turns;
 mod lessons;
 mod outside;
 mod moving;
+mod renew;
 mod space;
 mod audit;
 mod merging;
@@ -68,6 +69,8 @@ mod policy;
 pub(crate) mod roles;
 mod improve;
 mod builder;
+mod accounts;
+mod voice;
 mod standards;
 mod work;
 mod digest;
@@ -368,6 +371,8 @@ pub(crate) enum Request {
     Space {},
     DeleteModel { name: String },
     CloseFinished {},
+    Renewals {},
+    Renew { place: String, name: String, sha256: String, back: bool },
     Moved {},
     Relocate { id: String, path: String, sure: bool },
     PackProject { id: String, password: String, anyway: bool },
@@ -419,6 +424,7 @@ impl Assistant {
         a.lock_at_start();
         a.note_cut_off();
         a.sweep();
+        a.after_renewal();
         a
     }
     /// Emergency and shutdown path: no database, filesystem or IPC work.
@@ -965,6 +971,8 @@ impl Assistant {
             Q::Space {} => self.space(),
             Q::DeleteModel { name } => self.delete_model(&name),
             Q::CloseFinished {} => self.close_finished(),
+            Q::Renewals {} => self.renewals(),
+            Q::Renew { place, name, sha256, back } => self.renew(&place, &name, &sha256, back),
             Q::Moved {} => self.moved(),
             Q::Relocate { id, path, sure } => self.relocate(&id, &path, sure),
             Q::PackProject { id, password, anyway } => self.pack_project(&id, &password, anyway),

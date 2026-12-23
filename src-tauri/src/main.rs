@@ -784,6 +784,8 @@ struct TrayReady;
 /// Taskbar and tray signals for work the owner is not currently looking at.
 fn background_signal(app:&tauri::AppHandle,event:&serde_json::Value){
     match event["type"].as_str() {
+        // The installer of a new version is running. The answer still reaches the window.
+        Some("leave")=>{let app=app.clone();std::thread::spawn(move||{std::thread::sleep(std::time::Duration::from_millis(1200));app.exit(0)});},
         Some("attention")=>if let Some(w)=app.get_webview_window("main"){
             if !w.is_focused().unwrap_or(true)&&!app.state::<assistant::Assistant>().quiet_now(){let _=w.request_user_attention(Some(tauri::UserAttentionType::Informational));}
         },

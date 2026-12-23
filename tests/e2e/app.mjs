@@ -22,6 +22,8 @@ const home=mkdtempSync(join(tmpdir(),'dakzo-e2e-')),project=join(home,'work','sh
 const win=process.platform==='win32',binary=join(home,win?'dakzo-foundation.exe':'dakzo-foundation');copyFileSync(built,binary);
 if(win)for(const f of ['WebView2Loader.dll'])existsSync(join(dirname(built),f))&&copyFileSync(join(dirname(built),f),join(home,f));else chmodSync(binary,0o755);
 const env={...process.env,HOME:home,USERPROFILE:home,XDG_DATA_HOME:join(home,'data'),XDG_CONFIG_HOME:join(home,'config'),XDG_CACHE_HOME:join(home,'cache'),LANG:'en_US.UTF-8',GIT_CONFIG_NOSYSTEM:'1',NO_AT_BRIDGE:'1'};
+// The safety controller refuses to start beside anything that looks like a key.
+delete env.DAKZO_UPDATE_TEST_KEY;
 mkdirSync(join(project,'src'),{recursive:true});
 const git=(...a)=>execFileSync('git',['-C',project,...a],{env,encoding:'utf8'}).trim();
 writeFileSync(join(project,'src/cart.js'),'export function total(items, rate = 0) {\n  const sum = items.reduce((s, i) => s + i.price, 0);\n  return sum;\n}\n');
@@ -49,7 +51,7 @@ const js=(script,...args)=>wd('POST',`/session/${session}/execute/sync`,{script,
 const trace=`window.__trace??=(()=>{const log=[],add=e=>{log.push([Math.round(performance.now()),e.type,document.querySelector('.dz-chat-head h1')?.innerText??'new',e.target.tagName,String(e.target.value??'').slice(0,40)]);if(log.length>12)log.shift()};for(const k of ['click','input'])document.addEventListener(k,add,true);return log})();`;
 // Whether the program behind the window still answers, and what it has really saved.
 const probe=async()=>{await js(`window.__probe='no answer';window.__TAURI_INTERNALS__.invoke('assistant',{request:{op:'bootstrap'}}).then(b=>window.__probe=b.settings,e=>window.__probe=e)`).catch(()=>{});await pause(3000);console.error('Saved settings',JSON.stringify(await js('return window.__probe').catch(e=>String(e))))};
-const until=async(what,script,...args)=>{const from=Date.now();for(;;){const v=await js(trace+script,...args);if(v)return v;if(Date.now()-from>20_000){await shot('failure');console.error('Trace',JSON.stringify(await js('return [Math.round(performance.now()),window.__trace]')));await probe();throw Error(`Timed out: ${what}\n${await js('return document.body.innerText.slice(0,3000)')}\n[…]\n${await js(`return (document.querySelector('.dz-record')??document.querySelector('.dz-page'))?.innerText.slice(-1500)??''`)}`)}await pause(80)}};
+const until=async(what,script,...args)=>{const from=Date.now();for(;;){const v=await js(trace+script,...args);if(v)return v;if(Date.now()-from>20_000){await shot('failure');console.error('Trace',JSON.stringify(await js('return [Math.round(performance.now()),window.__trace]')));await probe();throw Error(`Timed out: ${what}\n${await js('return document.body.innerText.slice(0,3000)')}\n[…]\n${await js(`const r=document.querySelector('.dz-record')??document.querySelector('.dz-page'),v=r?.innerText??'';return [...(r?.querySelectorAll('select')??[])].map(s=>s.name+'='+s.value).join(' ')+'\\n'+v.slice(0,700)+'\\n[…]\\n'+v.slice(-1200)`)}`)}await pause(80)}};
 const text=(value,selector='body')=>until(`text “${value}”`,'const e=[...document.querySelectorAll(arguments[1])].find(e=>e.innerText.includes(arguments[0]));return !!e',value,selector);
 const click=(name,root='body')=>until(`button “${name}”`,`const r=[...document.querySelectorAll(arguments[1])].at(-1);const b=r&&[...r.querySelectorAll('button,summary,label')].find(b=>!b.disabled&&(b.getAttribute('aria-label')===arguments[0]||b.innerText.trim().split('\\n')[0]===arguments[0]));if(!b)return false;b.scrollIntoView({block:'nearest'});b.click();return true`,name,root);
 // Text is entered in a task of its own, as a browser does for real typing. A driver script can start while React still
@@ -339,6 +341,17 @@ try{
   await fill('.dz-boot input',code);await click('Open my data','.dz-boot');await until('chats are back',`return document.querySelectorAll('.dz-side .dz-chat-row').length>=${chats}`);
   await click('Settings','.dz-side');await click('Turn off encryption','.dz-vault');await click('Turn off encryption','dialog');await text('Turn on encryption','.dz-vault');assert.ok(plain().includes('assistant.sqlite'));
   await until('chats stay',`return document.querySelectorAll('.dz-side .dz-chat-row').length>=${chats}`);
+ });
+ await step('settings list only correctly signed update files',async()=>{
+  const key=process.env.DAKZO_UPDATE_TEST_KEY,down=join(home,'Downloads');mkdirSync(down,{recursive:true});
+  if(!key){await click('Settings','.dz-side');await text('This build has no update key','.dz-renewal');return}
+  const setup=join(home,'setup.exe'),tool=fileURLToPath(new URL('../../tools/update/sign.mjs',import.meta.url));writeFileSync(setup,'setup');
+  execFileSync(process.execPath,[tool,'sign',key,setup,'9.1.0','Faster','start']);const good=readFileSync(join(home,'DAKZO-9.1.0.dakzo-update'));writeFileSync(join(down,'DAKZO-9.1.0.dakzo-update'),good);
+  const other=join(home,'other.pem');execFileSync(process.execPath,[tool,'key',other]);execFileSync(process.execPath,[tool,'sign',other,setup,'9.2.0']);copyFileSync(join(home,'DAKZO-9.2.0.dakzo-update'),join(down,'DAKZO-9.2.0.dakzo-update'));
+  assert.throws(()=>execFileSync(process.execPath,[tool,'key',fileURLToPath(new URL('./key.pem',import.meta.url))],{stdio:'ignore'}));
+  await click('Settings','.dz-side');await click('Look again','.dz-renewal');await text('Faster start','.dz-renewal');await text('This file is not signed with your update key.','.dz-renewal');
+  assert.equal(await js(`return [...document.querySelectorAll('.dz-renewal .dz-list button')].map(b=>b.innerText+b.disabled).join()`),win?'Updatefalse':'Updatetrue');await js(`document.querySelector('.dz-renewal').scrollIntoView()`);await shot('96-updates');
+  for(const v of ['9.1.0','9.2.0'])rmSync(join(down,`DAKZO-${v}.dakzo-update`));
  });
  await step('the lock hides everything, survives a restart and lets work continue',async()=>{
   await click('Settings','.dz-side');await click('Set a passcode','.dz-page');await fill('.dz-dialog .dz-field:nth-of-type(1) input','open sesame');await fill('.dz-dialog .dz-field:nth-of-type(2) input','open sesame');await click('Save','.dz-dialog');

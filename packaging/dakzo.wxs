@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The same program as the guided EXE installer, as an MSI for managed installation. Only for the
+     signed-in user, without administrator rights. Built by packaging/build-msi.sh. -->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="DAKZO Autonomous (MSI)" Language="1033" Version="$(var.Version)" Manufacturer="DAKZO" UpgradeCode="6B0E9C0B-6F0F-4B7E-9C57-2D1E5A7C41D8">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" Description="DAKZO Autonomous"/>
+    <Media Id="1" Cabinet="dakzo.cab" EmbedCab="yes"/>
+    <MajorUpgrade AllowDowngrades="yes"/>
+    <!-- Needed parts: without the WebView2 runtime the window cannot open. -->
+    <Property Id="WEBVIEW2">
+      <RegistrySearch Id="WebViewMachine" Root="HKLM" Key="SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" Name="pv" Type="raw" Win64="yes"/>
+      <RegistrySearch Id="WebViewUser" Root="HKCU" Key="Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" Name="pv" Type="raw"/>
+    </Property>
+    <!-- The condition that uses it is added by build-msi.sh, because wixl does not know that element. -->
+    <Property Id="ARPPRODUCTICON" Value="dakzo.ico"/>
+    <Property Id="ARPNOREPAIR" Value="1"/>
+    <Icon Id="dakzo.ico" SourceFile="$(var.Icon)"/>
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="LocalAppDataFolder">
+        <Directory Id="Programs" Name="Programs">
+          <Directory Id="INSTALLDIR" Name="DAKZO Autonomous">
+            <Component Id="Program" Guid="0E4F5A0A-6E5C-4C1B-8D40-1E5E0E5A9B01" Win64="yes">
+              <File Id="Exe" Name="dakzo-foundation.exe" Source="$(var.Files)/dakzo-foundation.exe"/>
+              <File Id="Loader" Name="WebView2Loader.dll" Source="$(var.Files)/WebView2Loader.dll"/>
+              <File Id="Notices" Name="THIRD-PARTY-NOTICES.txt" Source="$(var.Files)/THIRD-PARTY-NOTICES.txt"/>
+              <RegistryValue Root="HKCU" Key="Software\DAKZO\MSI" Name="Program" Type="integer" Value="1" KeyPath="yes"/>
+              <RemoveFolder Id="RemoveProgram" On="uninstall"/>
+            </Component>
+          </Directory>
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder">
+        <Component Id="Menu" Guid="0E4F5A0A-6E5C-4C1B-8D40-1E5E0E5A9B02" Win64="yes">
+          <Shortcut Id="Start" Name="DAKZO Autonomous" Target="[INSTALLDIR]dakzo-foundation.exe" WorkingDirectory="INSTALLDIR"/>
+          <RegistryValue Root="HKCU" Key="Software\DAKZO\MSI" Name="Menu" Type="integer" Value="1" KeyPath="yes"/>
+        </Component>
+      </Directory>
+    </Directory>
+    <Feature Id="Main" Level="1"><ComponentRef Id="Program"/><ComponentRef Id="Menu"/></Feature>
+  </Product>
+</Wix>

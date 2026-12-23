@@ -751,6 +751,17 @@ Project connected|تم ربط المشروع|Projet relié
 Some work is not committed|بعض العمل غير مودع|Du travail n’est pas validé
 The file holds only what is committed in Git. Changes that are not committed stay on this computer.|لا يحتوي الملف إلا على ما أُودع في Git. تبقى التغييرات غير المودعة على هذا الحاسوب.|Le fichier ne contient que ce qui est validé dans Git. Les modifications non validées restent sur cet ordinateur.
 Continue without them|المتابعة بدونها|Continuer sans elles
+Update to version {version}?|التحديث إلى الإصدار {version}؟|Passer à la version {version} ?
+Go back to version {version}?|الرجوع إلى الإصدار {version}؟|Revenir à la version {version} ?
+DAKZO makes a backup, closes, and opens again as the new version. Your data stays.|يُنشئ DAKZO نسخة احتياطية، ثم يُغلق ويُفتح من جديد بالإصدار الجديد. تبقى بياناتك.|DAKZO fait une sauvegarde, se ferme et se rouvre dans la nouvelle version. Vos données restent.
+DAKZO makes a backup, closes, and opens again as the older version. If that version cannot read today’s data, it shows its own last copy; the newer data stays in the backup.|يُنشئ DAKZO نسخة احتياطية، ثم يُغلق ويُفتح من جديد بالإصدار الأقدم. إن لم يستطع ذلك الإصدار قراءة بيانات اليوم فسيعرض آخر نسخة خاصة به؛ وتبقى البيانات الأحدث في النسخة الاحتياطية.|DAKZO fait une sauvegarde, se ferme et se rouvre dans l’ancienne version. Si elle ne peut pas lire les données d’aujourd’hui, elle montre sa propre dernière copie ; les données plus récentes restent dans la sauvegarde.
+The installer is running. DAKZO closes now.|يعمل المثبّت الآن. سيُغلق DAKZO.|Le programme d’installation est lancé. DAKZO se ferme.
+This is version {version}.|هذا هو الإصدار {version}.|Vous utilisez la version {version}.
+This build has no update key, so it accepts no update files. Install a newer version with its own installer; your data stays.|لا يحتوي هذا الإصدار على مفتاح تحديث، لذلك لا يقبل ملفات تحديث. ثبّت الإصدار الأحدث بمثبّته الخاص؛ تبقى بياناتك.|Cette version n’a pas de clé de mise à jour et n’accepte donc aucun fichier de mise à jour. Installez une version plus récente avec son propre programme d’installation ; vos données restent.
+Put an update file in your Downloads folder and look again. Only files signed with your update key are accepted, and DAKZO never downloads one by itself.|ضع ملف تحديث في مجلد التنزيلات وانظر من جديد. تُقبل فقط الملفات الموقّعة بمفتاح التحديث الخاص بك، ولا ينزّل DAKZO أي ملف بنفسه.|Placez un fichier de mise à jour dans le dossier Téléchargements et regardez à nouveau. Seuls les fichiers signés avec votre clé sont acceptés, et DAKZO n’en télécharge jamais lui-même.
+No update files were found.|لم يُعثر على ملفات تحديث.|Aucun fichier de mise à jour trouvé.
+Kept by DAKZO|محفوظ لدى DAKZO|Conservé par DAKZO
+In use|قيد الاستخدام|Utilisée
 Protected by a password|محمية بكلمة مرور|Protégée par un mot de passe
 Protect the copy with a password|حماية النسخة بكلمة مرور|Protéger la copie par un mot de passe
 Password|كلمة المرور|Mot de passe
@@ -1033,6 +1044,16 @@ export const ERRORS:Record<string,[string,string,string]>={...SERVICE_ERRORS,...
  PROJECT_PATH_USED:['Another project already uses this folder.','يستخدم مشروع آخر هذا المجلد بالفعل.','Un autre projet utilise déjà ce dossier.'],
  PROJECT_OTHER_FOLDER:['This folder does not look like that project. Nothing was changed.','لا يبدو أن هذا المجلد يخص ذلك المشروع. لم يتغير شيء.','Ce dossier ne semble pas être ce projet. Rien n’a été modifié.'],
  MODEL_NOT_REMOVED:['Ollama did not remove the model.','لم يُزل Ollama النموذج.','Ollama n’a pas retiré le modèle.'],
+ UPDATE_KEY_MISSING:['This build has no update key and accepts no update files.','لا يحتوي هذا الإصدار على مفتاح تحديث ولا يقبل ملفات تحديث.','Cette version n’a pas de clé de mise à jour et n’accepte aucun fichier de mise à jour.'],
+ UPDATE_NOT_SIGNED:['This file is not signed with your update key. Do not use it.','هذا الملف غير موقّع بمفتاح التحديث الخاص بك. لا تستخدمه.','Ce fichier n’est pas signé avec votre clé de mise à jour. Ne l’utilisez pas.'],
+ UPDATE_DAMAGED:['This update file is damaged or incomplete. Download it again.','ملف التحديث هذا تالف أو غير مكتمل. نزّله من جديد.','Ce fichier de mise à jour est abîmé ou incomplet. Téléchargez-le à nouveau.'],
+ UPDATE_CHANGED:['The update file changed since it was shown. Look again first.','تغيّر ملف التحديث منذ عرضه. انظر من جديد أولًا.','Le fichier de mise à jour a changé depuis son affichage. Regardez à nouveau d’abord.'],
+ UPDATE_NOT_NEWER:['This file does not hold the version you chose.','لا يحتوي هذا الملف على الإصدار الذي اخترته.','Ce fichier ne contient pas la version choisie.'],
+ UPDATE_NOT_PREPARED:['The update could not be prepared. Check the free space. Nothing was changed.','تعذّر تجهيز التحديث. تحقق من المساحة الفارغة. لم يتغير شيء.','La mise à jour n’a pas pu être préparée. Vérifiez l’espace libre. Rien n’a changé.'],
+ UPDATE_NOT_STARTED:['The installer did not start. This version and your data are unchanged.','لم يبدأ المثبّت. هذا الإصدار وبياناتك دون تغيير.','Le programme d’installation n’a pas démarré. Cette version et vos données sont inchangées.'],
+ UPDATE_ONLY_WINDOWS:['Updates from a file work on Windows only.','التحديث من ملف يعمل على Windows فقط.','La mise à jour depuis un fichier fonctionne seulement sous Windows.'],
+ UPDATE_NOT_INSTALLED:['This copy was not put here by the EXE installer, so it cannot be updated from a file. Use the new installer.','لم تُثبَّت هذه النسخة بمثبّت EXE، لذلك لا يمكن تحديثها من ملف. استخدم المثبّت الجديد.','Cette copie ne vient pas du programme d’installation EXE et ne peut pas être mise à jour depuis un fichier. Utilisez le nouveau programme d’installation.'],
+ UPDATE_DATA_TOO_NEW:['That older version cannot read your data, and no copy from its time was kept. Nothing was changed.','لا يستطيع ذلك الإصدار الأقدم قراءة بياناتك، ولم تُحفظ نسخة من وقته. لم يتغير شيء.','Cette ancienne version ne peut pas lire vos données et aucune copie de son époque n’a été gardée. Rien n’a changé.'],
  RESCUE_NOT_NEEDED:['The saved data opens normally.','تُفتح البيانات المحفوظة بشكل طبيعي.','Les données enregistrées s’ouvrent normalement.'],
  ASSISTANT_STORE_NEWER_VERSION:['These chats were saved by a newer version of DAKZO. Install the newer version.','حُفظت هذه المحادثات بإصدار أحدث من DAKZO. ثبّت الإصدار الأحدث.','Ces discussions ont été enregistrées par une version plus récente de DAKZO. Installez cette version.'],
  WORKER_START_FAILED:['The task could not start. Close other apps and try again.','تعذر بدء المهمة. أغلق تطبيقات أخرى وحاول مرة أخرى.','La tâche n’a pas pu démarrer. Fermez d’autres applications et réessayez.'],
@@ -1105,6 +1126,10 @@ Project folders are missing|مجلدات مشاريع مفقودة|Des dossiers 
 Open Settings, Moving to another computer, and choose where they are now.|افتح الإعدادات، الانتقال إلى حاسوب آخر، واختر مكانها الحالي.|Ouvrez Réglages, Changer d’ordinateur, et choisissez leur emplacement actuel.
 The storage limit is passed|تم تجاوز حد التخزين|La limite de stockage est dépassée
 Nothing was deleted. Settings, Backups, shows what can go.|لم يُحذف شيء. يعرض قسم النسخ الاحتياطية في الإعدادات ما يمكن الاستغناء عنه.|Rien n’a été supprimé. Dans Réglages, la partie Sauvegardes montre ce qui peut partir.
+DAKZO was updated|تم تحديث DAKZO|DAKZO a été mis à jour
+Your data is unchanged. A backup from before is under Settings.|بياناتك لم تتغير. توجد نسخة احتياطية سابقة في الإعدادات.|Vos données sont inchangées. Une sauvegarde d’avant se trouve dans les réglages.
+DAKZO was not updated|لم يُحدَّث DAKZO|DAKZO n’a pas été mis à jour
+The installer did not finish. This is still the version from before, with your data.|لم يكتمل المثبّت. هذا ما زال الإصدار السابق مع بياناتك.|L’installation n’est pas allée au bout. C’est toujours la version d’avant, avec vos données.
 Interrupted work|عمل متقطع|Travail interrompu
 Saved data was rescued|أُنقذت البيانات المحفوظة|Les données enregistrées ont été sauvées
 Everything could be read.|أمكنت قراءة كل شيء.|Tout a pu être lu.

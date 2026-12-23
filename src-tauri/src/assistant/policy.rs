@@ -8,7 +8,7 @@ use rusqlite::Connection;
 use serde_json::{json, Value};
 
 /// Yes or no, where yes allows more. The defaults are what DAKZO always did.
-const SWITCHES: &[&str] = &["web", "email", "calendar", "office", "browser", "cloud", "models", "edit_all", "standing", "advance", "push", "releases"];
+const SWITCHES: &[&str] = &["web", "email", "calendar", "office", "browser", "cloud", "models", "voice", "edit_all", "standing", "advance", "push", "releases"];
 /// Upper limits for permissions given in advance, with their widest value.
 const LIMITS: &[(&str, i64)] = &[("most_uses", 20), ("most_days", 30)];
 
@@ -17,7 +17,10 @@ fn current(db: &Connection) -> R<(i64, Value)> {
     let row = store::rows(db, "SELECT name,data FROM records WHERE kind='policy' AND state='active'", &[])?.pop();
     let Some(row) = row else { return Ok((0, first())) };
     let d: Value = row["data"].as_str().and_then(|t| serde_json::from_str(t).ok()).ok_or("ASSISTANT_STORE_FAILED")?;
-    Ok((row["name"].as_str().and_then(|n| n.parse().ok()).unwrap_or(0), d["policy"].clone()))
+    let mut p = d["policy"].clone();
+    // A switch that did not exist when this policy was written stays shut until the owner opens it.
+    if let Some(o) = p.as_object_mut() { for k in SWITCHES { o.entry(*k).or_insert(json!(false)); } }
+    Ok((row["name"].as_str().and_then(|n| n.parse().ok()).unwrap_or(0), p))
 }
 /// A policy that cannot be read allows nothing.
 pub(super) fn may(db: &Connection, key: &str) -> bool { current(db).is_ok_and(|(_, p)| p[key] == true) }

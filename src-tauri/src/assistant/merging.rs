@@ -130,7 +130,7 @@ impl Assistant {
             tests = json!({"report":report.trim(),"passed":passed});
         }
         for path in &m.both { git(&root, &["add", "--all", "--", &format!(":(top,literal){path}")])?; }
-        git(&root, &["commit", "--quiet", "--no-edit", "--no-verify"])?;
+        git(&root, &self.inner.author(&root)?.iter().map(String::as_str).chain(["commit", "--quiet", "--no-edit", "--no-verify"]).collect::<Vec<_>>())?;
         let made = git(&root, &["rev-parse", "HEAD", "HEAD^1", "HEAD^2"])?;
         let made = listed(&made);
         if made.get(1) != Some(&m.head) || made.get(2) != Some(&m.other) { return Err("MERGE_GIT_FAILED") }
