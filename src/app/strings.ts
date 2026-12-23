@@ -537,6 +537,7 @@ What DAKZO can reach right now. Each status is checked when you open this page.|
 What should DAKZO do?|ماذا يجب أن يفعل DAKZO؟|Que doit faire DAKZO ?
 What should DAKZO remember?|ماذا يجب أن يتذكر DAKZO؟|Que doit retenir DAKZO ?
 What should we work on?|على ماذا سنعمل؟|Sur quoi travaillons-nous ?
+No word yet. The model is being loaded or is reading. Without a suitable graphics card this can take minutes, above all for the first answer. A smaller model is faster.|لا كلمة بعد. النموذج قيد التحميل أو القراءة. دون بطاقة رسوميات مناسبة قد يستغرق ذلك دقائق، خصوصًا للإجابة الأولى. النموذج الأصغر أسرع.|Pas encore de réponse. Le modèle se charge ou lit. Sans carte graphique adaptée, cela peut prendre des minutes, surtout pour la première réponse. Un modèle plus petit est plus rapide.
 Work continues while you use other chats. Closing DAKZO completely interrupts it.|يستمر العمل أثناء استخدامك محادثات أخرى. إغلاق DAKZO بالكامل يقاطعه.|Le travail continue pendant que vous utilisez d’autres discussions. Fermer complètement DAKZO l’interrompt.
 Wrap|التفاف|Retour à la ligne
 Write something|كتابة شيء|Écrire quelque chose
@@ -913,6 +914,8 @@ Automatic mode chose Review|اختار الوضع التلقائي: مراجعة
 This model has no tool support|هذا النموذج لا يدعم الأدوات|Ce modèle ne prend pas en charge les outils
 Reading uncommitted changes|قراءة التغييرات غير المودعة|Lecture des modifications non validées
 Reading recent commits|قراءة الإيداعات الأخيرة|Lecture des commits récents
+The model is thinking|النموذج يفكر|Le modèle réfléchit
+The model described the work but used no tool|وصف النموذج العمل لكنه لم يستخدم أي أداة|Le modèle a décrit le travail sans utiliser d’outil
 Asking the local model|سؤال النموذج المحلي|Interrogation du modèle local
 Continuing with the results|المتابعة بالنتائج|Poursuite avec les résultats
 Selecting the AI model|اختيار نموذج الذكاء الاصطناعي|Choix du modèle d’IA

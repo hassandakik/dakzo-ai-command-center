@@ -47,7 +47,7 @@ const Turn=memo(function Turn({m,run,actions}:{m:Message;run?:Run;actions:Action
  return <article className="dz-turn is-assistant" aria-label="DAKZO" aria-busy={live}>
   <div className="dz-avatar"><Mark size={20}/></div>
   <div className="dz-answer">
-   {run&&<Timeline run={run}/>}
+   {run&&<Timeline run={run} spoken={!!m.content}/>}
    {m.content&&<Markdown text={m.content}/>}
    {live&&m.content&&<i className="dz-cursor" aria-hidden="true"/>}
    {m.error&&!live&&<div className={m.status==='stopped'?'dz-stopped':'dz-failed'} role={m.status==='failed'?'alert':undefined}><Icon name={m.status==='stopped'?'stop':'alert'}/><span>{explain(m.error)}</span>{run&&<Button icon="play" disabled={actions.busy} title={t('Goes on from the recorded steps instead of starting again')} onClick={()=>actions.resume(run)}>{t('Continue')}</Button>}</div>}

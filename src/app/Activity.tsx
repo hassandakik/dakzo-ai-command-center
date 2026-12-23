@@ -15,7 +15,7 @@ export function useNow(active:boolean){
  return now;
 }
 const ICONS:Record<string,IconName>={browser:'globe',hosting:'globe',mail:'edit',queue:'clock',research:'check',web:'globe',pause:'pause',project:'folder',understand:'spark',git:'git',generate:'spark',route:'brain',memory:'brain',search:'search',read:'file',files:'folder',edit:'edit',artifact:'file',approval:'shield',instruction:'edit',isolate:'terminal',context:'archive',tool:'gear'};
-function Step({a,now}:{a:Activity;now:number}){
+function Step({a,now,quiet}:{a:Activity;now:number;quiet?:boolean}){
  const [open,setOpen]=useState(false),act=useAct();
  const pull=a.kind==='git'&&a.status==='done'?/https:\/\/github\.com\/\S+\/pull\/new\/\S+/.exec(a.result)?.[0]:undefined;
  const more=!!(a.detail||a.result||a.error);
@@ -29,6 +29,7 @@ function Step({a,now}:{a:Activity;now:number}){
    {more&&<Icon name="chevron" size={14}/>}
   </button>
   {pull&&<div className="dz-row dz-step-link"><Button icon="branch" title={pull} onClick={()=>void act(()=>call('open_link',{url:pull}))}>{t('Open a pull request on GitHub')}</Button></div>}
+  {a.kind==='generate'&&a.status==='running'&&now-a.started_ms>8000&&!quiet&&<p className="dz-muted dz-step-wait">{t('No word yet. The model is being loaded or is reading. Without a suitable graphics card this can take minutes, above all for the first answer. A smaller model is faster.')}</p>}
   {a.error&&!open&&<p className="dz-step-error">{explain(a.error)}</p>}
   {open&&<div className="dz-step-more">
    <dl><dt>{t('Tool')}</dt><dd>{a.tool}</dd><dt>{t('Started')}</dt><dd>{clock(a.started_ms,true)}</dd>{a.ended_ms&&<><dt>{t('Finished')}</dt><dd>{clock(a.ended_ms,true)}</dd></>}</dl>
@@ -86,7 +87,7 @@ export function RunControls({run}:{run:Run}){
  </div>;
 }
 /** The signal rail: only recorded operations, with their real outcome and time. */
-export function Timeline({run,openFile}:{run:Run;openFile?:()=>void}){
+export function Timeline({run,openFile,spoken}:{run:Run;openFile?:()=>void;spoken?:boolean}){
  const active=isActive(run.status),now=useNow(active);
  const [open,setOpen]=useState<boolean|null>(null);
  const act=useAct(),{toast}=useApp();
@@ -102,7 +103,7 @@ export function Timeline({run,openFile}:{run:Run;openFile?:()=>void}){
    <span className="dz-muted">{t(run.activities.length===1?'{n} step':'{n} steps',{n:run.activities.length})}{failures>0&&<> · {t('{n} failed',{n:failures})}</>}{elapsed&&<> · {elapsed}</>}</span><Icon name="chevron" size={15}/>
   </button>
   {shown&&<>
-   <ol>{run.activities.map(a=><Step key={a.id} a={a} now={now}/>)}</ol>
+   <ol>{run.activities.map(a=><Step key={a.id} a={a} now={now} quiet={spoken}/>)}</ol>
    <p className="dz-usage">{label(run.mode)}{run.model&&<> · <bdi>{run.model}</bdi></>} · {t('{a} in / {b} out tokens',{a:run.input_tokens.toLocaleString(),b:run.output_tokens.toLocaleString()})} · {t('No cost: runs on this computer')}</p>
   </>}
   {active&&<RunControls run={run}/>}

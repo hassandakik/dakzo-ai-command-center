@@ -49,6 +49,23 @@ impl App {
     fn git(&self, args: &[&str]) -> String {
         Command::new("git").arg("-C").arg(&self.project).args(args).output().ok().filter(|o| o.status.success()).map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default()
     }
+    /// How each task went: model, mode, times and which kinds of steps it took.
+    /// No text of a chat, no file name and no address is read.
+    pub fn tasks(&self) -> Vec<serde_json::Value> {
+        let Ok(db) = self.db() else { return Vec::new() };
+        let text = |sql: &str| -> Vec<Vec<String>> {
+            let Ok(mut q) = db.prepare(sql) else { return Vec::new() };
+            let n = q.column_count();
+            let rows = q.query_map([], |r| (0..n).map(|i| r.get::<_, rusqlite::types::Value>(i).map(|v| match v { rusqlite::types::Value::Text(t) => t, rusqlite::types::Value::Integer(n) => n.to_string(), _ => String::new() })).collect::<Result<Vec<_>, _>>());
+            rows.map(|r| r.flatten().collect()).unwrap_or_default()
+        };
+        text("SELECT id,mode,model,status,error,(ended_ms-created_ms)/1000,input_tokens,output_tokens,conversation_id IN(SELECT id FROM conversations WHERE project_id IS NOT NULL) FROM runs ORDER BY created_ms DESC LIMIT 40").into_iter().map(|r| {
+            // Only titles that DAKZO writes itself, without names from the project.
+            let steps: Vec<String> = text(&format!("SELECT kind,status,(COALESCE(ended_ms,started_ms)-started_ms)/1000,error,CASE WHEN kind IN('understand','generate') THEN title ELSE '' END FROM activities WHERE run_id='{}' ORDER BY id LIMIT 60", r[0].replace('\'', ""))).into_iter()
+                .map(|a| format!("{} {} {}s{}{}", a[0], a[1], a[2], if a[4].is_empty() { String::new() } else { format!(" ({})", a[4]) }, if a[3].is_empty() || !a[3].chars().all(|c| c.is_ascii_uppercase() || c == '_') { String::new() } else { format!(" {}", a[3]) })).collect();
+            serde_json::json!({"mode":r[1],"model":r[2],"status":r[3],"error":r[4],"seconds":r[5],"tokens_in":r[6],"tokens_out":r[7],"project":r[8] == "1","steps":steps})
+        }).collect()
+    }
     pub fn edited(&self) -> Measured {
         let approved = match self.number("SELECT count(*) FROM approvals WHERE status='approved'") { Ok(n) => n, Err(e) => return Fail(e) };
         let applied = self.number("SELECT count(*) FROM edits WHERE state='applied'").unwrap_or(0);
@@ -167,5 +184,8 @@ mod tests {
         for (name, r) in [("started", app.started()), ("chat", app.chat()), ("added", app.added()), ("edited", app.edited()), ("together", app.together()), ("recovered", app.recovered()), ("backed_up", app.backed_up()), ("stopped", app.stopped())] {
             if let Fail(e) = r { panic!("{name}: {e}") }
         }
+        let tasks = app.tasks();
+        assert!(tasks.iter().any(|t| t["mode"] == "execute" && t["status"] == "completed" && t["steps"].as_array().is_some_and(|s| s.iter().any(|s| s.as_str().unwrap().starts_with("generate done"))) && t["tokens_in"].as_str().is_some_and(|n| n != "0")), "{tasks:#?}");
+        assert!(!format!("{tasks:?}").contains("cart.js"), "no file names");
     }
 }

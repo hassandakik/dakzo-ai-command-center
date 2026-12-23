@@ -46,6 +46,11 @@ pub(super) fn leading(text: &str) -> Option<String> { words(text).into_iter().fi
 /// Fixed examples understood, out of all.
 pub(super) fn fixed(learned: &Words) -> (usize, usize) { let all = || TUNED.iter().chain(HELD_BACK); (all().filter(|(t, p, want)| choose(t, *p, learned).0 == *want).count(), all().count()) }
 /// The mode and the reason shown to the owner. Changes to files still need approval.
+/// Only a greeting or thanks, in at most four words.
+pub(super) fn greeting(text: &str) -> bool {
+    let all = words(text);
+    (1..=4).contains(&all.len()) && all.iter().all(|w| ["hello", "hi", "hey", "good", "morning", "evening", "afternoon", "night", "thanks", "thank", "you", "there", "dakzo", "bye", "bonjour", "bonsoir", "salut", "merci", "مرحبا", "مرحبًا", "أهلا", "أهلًا", "السلام", "عليكم", "شكرا", "شكرًا", "صباح", "مساء", "الخير", "النور"].contains(&w.as_str()))
+}
 pub(super) fn choose(text: &str, has_project: bool, learned: &Words) -> (&'static str, &'static str) {
     let all = words(text);
     let is = |w: &str, list: &[&str]| list.contains(&w);
@@ -71,6 +76,11 @@ pub(super) fn choose(text: &str, has_project: bool, learned: &Words) -> (&'stati
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn greetings_are_told_from_short_requests() {
+        for t in ["hello", "Hi there!", "Good morning, DAKZO", "شكرًا", "Merci"] { assert!(greeting(t), "{t}") }
+        for t in ["", "save it", "Hello, fix the total", "good", "thanks, now commit it please"] { assert!(greeting(t) == (t == "good"), "{t}") }
+    }
     /// The first rules scored 26 of 35 and 14 of 24. A change to the words must not fall below today's result.
     #[test]
     fn routing_benchmark() {

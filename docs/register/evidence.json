@@ -60,6 +60,8 @@
 "WATCHED":["src-tauri/src/assistant/monitor.rs src/app/Changes.tsx","changed_health_provider_security_and_tests_are_noticed_once_and_answered_within_the_permission; a_missing_model_matters_only_where_it_is_used; work-steps.mjs"],
 "COMPARED":["src-tauri/src/assistant/research.rs src/app/Research.tsx","research_compares_approved_pages_and_shows_what_is_only_assumed; statements_are_only_as_good_as_the_quotes_that_were_found; private_words_are_not_searched_for; work-steps.mjs"],
 "ROUTED":["src-tauri/src/assistant/routes.rs src/app/RouteQuality.tsx","labelled_requests_reach_the_right_mode_model_and_place; private_content_stays_whatever_is_allowed_and_connected; a_failed_browser_test_proves_nothing; work-steps.mjs"],
+"PARTS":["src-tauri/src/assistant/modules.rs src/app/Parts.tsx src/app/shortcuts.ts","a_part_that_is_off_does_nothing_and_hiding_allows_nothing; a_change_still_waits_for_approval_in_every_view; saved_choices_keep_a_way_back; work-steps.mjs"],
+"A11Y":["tests/e2e/a11y.mjs","work-steps.mjs: accessibility of every page, mistakes put in on purpose, an approval with the keyboard alone"],
 "REPORT":["src-tauri/src/assistant/upkeep.rs","support_report_holds_no_private_text"],
 "WEB":["src-tauri/src/assistant/web.rs","web_pages_are_off_by_default_and_need_the_exact_address_approved; web.rs unit tests"],
 "DOC":["src-tauri/src/assistant/documents.rs","attachments_are_sniffed_and_unreadable_ones_are_reported; documents.rs unit tests"],

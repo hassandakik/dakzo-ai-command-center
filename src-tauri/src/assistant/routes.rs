@@ -9,19 +9,21 @@ use serde_json::{json, Value};
 /// What is known about one model from earlier work.
 #[derive(Clone, Copy, Default)]
 pub(super) struct Past { pub votes: i64, pub ok: i64, pub bad: i64, pub kept: i64, pub undone: i64, pub rate: Option<i64> }
-const COMFORT: u64 = 10 << 30;
-pub(super) fn score(name: &str, size: u64, p: &Past, code: bool) -> i64 {
+/// The largest model that answers at a bearable speed without a graphics card.
+/// A third of the memory leaves room for its context and other programs.
+pub(super) fn comfort(memory: Option<u64>) -> u64 { memory.map_or(10 << 30, |m| (m / 3).clamp(2 << 30, 10 << 30)) }
+pub(super) fn score(name: &str, size: u64, p: &Past, code: bool, comfort: u64) -> i64 {
     let lower = name.to_ascii_lowercase();
     let mut s = p.votes.clamp(-5, 5) * 30 + (p.ok - 2 * p.bad).clamp(-10, 10);
     if code { s += (p.kept - 3 * p.undone).clamp(-30, 10) }
     // Slower than reading speed is a real cost, however good the answer.
-    if p.rate.is_some_and(|r| r < 4) { s -= 25 }
+    if p.rate.is_some_and(|r| r < 4) { s -= 45 }
     if code && (lower.contains("cod") || lower.contains("devstral")) { s += 60 }
     // Prefer capable models that still fit an ordinary laptop.
-    s + if size <= COMFORT { (size >> 28) as i64 } else { -((size >> 30) as i64) }
+    s + if size <= comfort { (size >> 28) as i64 } else { -((size >> 30) as i64) }
 }
 /// The order in which models are tried; an approved one comes first.
-pub(super) fn before(name: &str, size: u64, p: &Past, code: bool, approved: Option<&str>) -> (bool, std::cmp::Reverse<i64>) { (approved != Some(name), std::cmp::Reverse(score(name, size, p, code))) }
+pub(super) fn before(name: &str, size: u64, p: &Past, code: bool, approved: Option<&str>, comfort: u64) -> (bool, std::cmp::Reverse<i64>) { (approved != Some(name), std::cmp::Reverse(score(name, size, p, code, comfort))) }
 
 /// A connected cloud model and what is left of the allowance the owner gave.
 pub(super) struct Cloud { pub left: i64 }
@@ -70,7 +72,7 @@ const LEAVING: &[(&str, Consent, bool, i64, i64, bool)] = &[
 fn taken(r: &Route, mode: &str) -> Option<&'static str> {
     let code = engine::is_code(r.text, mode, r.project);
     let mut all: Vec<_> = r.set.iter().filter(|m| !meaning::reads_only(m.0) && (!r.images || m.2)).collect();
-    all.sort_by_key(|m| before(m.0, m.1, &Past::default(), code, None));
+    all.sort_by_key(|m| before(m.0, m.1, &Past::default(), code, None, comfort(None)));
     all.first().map(|m| m.0)
 }
 /// Every labelled example against the rules that are in force right now.
@@ -117,9 +119,14 @@ mod tests {
     #[test]
     fn experience_moves_a_model_and_an_approval_comes_first() {
         let p = Past::default();
-        let first = |a: Past, b: Past, approved| before("a:7b", 4 * G, &a, false, approved) < before("b:7b", 5 * G, &b, false, approved);
+        let first = |a: Past, b: Past, approved| before("a:7b", 4 * G, &a, false, approved, comfort(None)) < before("b:7b", 5 * G, &b, false, approved, comfort(None));
         assert!(!first(p, p, None) && first(Past { votes: 1, ..p }, p, None) && first(p, Past { rate: Some(2), ..p }, None) && first(p, p, Some("a:7b")));
-        assert!(score("coder", G, &Past { undone: 5, ..p }, true) < score("coder", G, &p, true));
+        assert!(score("coder", G, &Past { undone: 5, ..p }, true, comfort(None)) < score("coder", G, &p, true, comfort(None)));
+        // A large model is no first choice where it would hardly fit.
+        let small = |memory: u64| before("a:3b", 2 * G, &p, false, None, comfort(Some(memory * G))) < before("b:8b", 5 * G, &p, false, None, comfort(Some(memory * G)));
+        assert!(small(8) && !small(16) && !small(64));
+        let slow = Past { rate: Some(2), ..p };
+        assert!(before("a:1b", G, &p, false, None, comfort(None)) < before("b:8b", 8 * G, &slow, false, None, comfort(None)));
     }
     #[test]
     fn a_failed_browser_test_proves_nothing() {

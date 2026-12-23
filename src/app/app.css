@@ -113,6 +113,7 @@ kbd{font:12px var(--mono);color:var(--soft);border:1px solid var(--line);border-
 .dz-step.is-done::after{background:var(--accent);border-color:var(--accent)}.dz-step.is-failed::after{background:var(--red);border-color:var(--red)}.dz-step.is-waiting::after{background:var(--amber);border-color:var(--amber)}.dz-step.is-running::after{border-color:var(--accent);animation:dz-beat 1.4s ease-in-out infinite}
 .dz-step>button{display:flex;align-items:center;gap:9px;width:100%;padding:4px 6px;border-radius:7px}.dz-step>button:disabled{opacity:1;cursor:default}.dz-step>button:hover:not(:disabled){background:var(--hover)}.dz-step>button>.dz-icon{color:var(--soft)}
 .dz-step-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dz-step-state,.dz-step time{font-size:12px;color:var(--soft);white-space:nowrap}.dz-step.is-failed .dz-step-state{color:var(--red)}.dz-step.is-waiting .dz-step-state{color:var(--amber)}.dz-step time{font-variant-numeric:tabular-nums;min-width:38px;text-align:end}
+.dz-step-wait{font-size:13px;margin:0;padding:0 6px 6px 30px}
 .dz-step-error{color:var(--red);font-size:13px;padding:0 6px 6px 30px}
 .dz-step-more{padding:4px 6px 12px}.dz-step-more h4,.dz-changes h4{display:flex;align-items:center;gap:4px;font-size:12px;font-weight:600;color:var(--soft);margin:8px 0 4px}
 .dz-step-more pre,.dz-approval pre,.dz-text-preview{margin:0;padding:10px 12px;border-radius:9px;background:var(--code);font:12.5px/1.55 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto}

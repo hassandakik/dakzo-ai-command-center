@@ -128,6 +128,14 @@ impl Test {
         json!({"steps": steps, "answers": &*self.state.lock().unwrap(), "running": self.alive().is_some(), "folder": self.work.to_string_lossy()})
     }
     fn export(&self) -> std::io::Result<PathBuf> {
+        // A step that was answered but never checked is checked now.
+        for s in serde_json::from_str::<Vec<Value>>(STEPS).expect("steps") {
+            let id = s["id"].as_str().unwrap_or("");
+            let open = { let state = self.state.lock().unwrap(); state.get(id).is_some_and(|a| a["measured"].as_str().unwrap_or("").is_empty() && a["answer"].as_str().is_some_and(|a| a != "skip" && !a.is_empty())) };
+            if open && checks_itself(&s) { self.check(id) }
+        }
+        let tasks: Vec<Value> = self.app.tasks();
+        let installed: Vec<Value> = ollama("/api/tags").and_then(|v| v["models"].as_array().cloned()).unwrap_or_default().iter().take(40).map(|m| json!({"name": m["name"], "size_gb": (m["size"].as_f64().unwrap_or(0.0) / 1e8).round() / 10.0})).collect();
         let var = |n: &str| std::env::var(n).unwrap_or_default();
         // Longer values first, so a folder is replaced before the name inside it.
         let private = vec![(self.work.to_string_lossy().into_owned(), "[test folder]"), (self.package.to_string_lossy().into_owned(), "[package]"), (var(if cfg!(windows) { "USERPROFILE" } else { "HOME" }), "[home]"), (var("COMPUTERNAME"), "[computer]"), (var("USERDOMAIN"), "[computer]"), (var("USERNAME"), "[user]")];
@@ -143,12 +151,13 @@ impl Test {
             lines += &format!("[{}] {}\r\n    Checked by the test: {}\r\n    Your answer: {}{}\r\n", outcome.to_uppercase(), s["title"].as_str().unwrap_or(""), if measured.is_empty() { "-".into() } else { format!("{measured} - {}", text("evidence")) }, if answer.is_empty() { "-" } else { &answer }, if text("note").is_empty() { String::new() } else { format!("\r\n    Note: {}", text("note")) });
             json!({"id": id, "title": s["title"], "outcome": outcome, "measured": measured, "evidence": text("evidence"), "answer": answer, "note": text("note"), "checked_at": a["checked_at"]})
         }).collect();
-        let build = clean(fs::read_to_string(self.package.join("BUILD.txt")).unwrap_or_default().trim(), &[]);
+        // The commit is long enough to look like a key, so it is shortened first.
+        let build = clean(&fs::read_to_string(self.package.join("BUILD.txt")).unwrap_or_default().split_whitespace().map(|w| if w.len() == 40 && w.chars().all(|c| c.is_ascii_hexdigit()) { &w[..12] } else { w }).collect::<Vec<_>>().join(" "), &[]);
         let head = format!("DAKZO final test\r\nBuild: {build}\r\n{} passed, {} failed, {} skipped, {} not finished\r\n\r\n", counts[0], counts[1], counts[2], counts[3]);
         let path = self.work.join(format!("DAKZO-test-results-{}.zip", now()));
         let mut z = zip::ZipWriter::new(fs::File::create(&path)?); let o = zip::write::SimpleFileOptions::default();
         z.start_file("summary.txt", o)?; z.write_all((head + &lines).as_bytes())?;
-        z.start_file("results.json", o)?; z.write_all(serde_json::to_string_pretty(&json!({"schema": 1, "build": build, "exported_at": now(), "counts": {"passed": counts[0], "failed": counts[1], "skipped": counts[2], "not_finished": counts[3]}, "qualification": "Owner acceptance test only. Not an independent review or gate decision.", "results": results}))?.as_bytes())?;
+        z.start_file("results.json", o)?; z.write_all(serde_json::to_string_pretty(&json!({"schema": 1, "build": build, "exported_at": now(), "counts": {"passed": counts[0], "failed": counts[1], "skipped": counts[2], "not_finished": counts[3]}, "qualification": "Owner acceptance test only. Not an independent review or gate decision.", "models": installed, "tasks": tasks, "results": results}))?.as_bytes())?;
         z.finish()?.sync_all()?;
         self.note("results", |e| { e.insert("file".into(), json!(path.file_name().map(|n| n.to_string_lossy().into_owned()))); });
         Ok(path)

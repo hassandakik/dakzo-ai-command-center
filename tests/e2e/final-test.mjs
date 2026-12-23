@@ -32,10 +32,12 @@ try{
  v=await post({op:'check',id:'edit'});assert.equal(v.answers.edit.measured,'fail');
  const user=process.env.USERNAME??process.env.USER??'root';
  await post({op:'answer',id:'edit',answer:'pass',note:`by a@b.example, key ghp_abcdefghij, in ${process.env.USERPROFILE??process.env.HOME}`});
- v=await post({op:'action',name:'results'});assert.equal(v.error,undefined);
+ await post({op:'answer',id:'stop',answer:'pass',note:''});
+ v=await post({op:'action',name:'results'});assert.equal(v.error,undefined);assert.equal(v.answers.stop.measured,'fail','an unchecked step is checked before saving');
  const file=join(dir,'DAKZO test data',v.answers.results.file);
  const out=win?execFileSync('tar',['-xOf',file,'results.json'],{encoding:'utf8',cwd:dirname(file)}):execFileSync('unzip',['-p',file,'results.json'],{encoding:'utf8'});
- const edit=JSON.parse(out).results.find(r=>r.id==='edit');assert.equal(edit.outcome,'failed');assert.equal(edit.note.includes('ghp_')||edit.note.includes('b.example')||(user.length>3&&edit.note.includes(user)),false,edit.note);
+ const all=JSON.parse(out);assert.ok(Array.isArray(all.tasks)&&Array.isArray(all.models));
+ const edit=all.results.find(r=>r.id==='edit');assert.equal(edit.outcome,'failed');assert.equal(edit.note.includes('ghp_')||edit.note.includes('b.example')||(user.length>3&&edit.note.includes(user)),false,edit.note);
  console.log('ok  results are sanitized and a measured failure stays a failure');
  if(shots){
   const {chromium}=await import('playwright').catch(()=>import(join(execFileSync('npm',['root','-g'],{encoding:'utf8'}).trim(),'playwright/index.mjs')));
