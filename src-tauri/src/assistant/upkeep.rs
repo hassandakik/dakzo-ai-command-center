@@ -146,51 +146,65 @@ impl Assistant {
             let db = self.inner.db()?;
             if store::setting(&db, "auto_backup").as_deref() == Some("0") || store::conversations(&db, "")?.is_empty() { return Ok(false) }
         }
-        let newest = self.backups()?.iter().filter(|b| b["place"] == "dakzo").filter_map(|b| b["modified_ms"].as_i64()).max();
+        let newest = self.backups_here()?.iter().filter_map(|b| b["modified_ms"].as_i64()).max();
         if newest.is_some_and(|t| now - t < DAY) { return Ok(false) }
         self.backup("auto").map(|_| true)
     }
     pub(super) fn backups(&self) -> R<Vec<Value>> {
+        let mut all = self.backups_here()?;
+        all.extend(Self::found(&[("downloads", super::home().map(|h| h.join("Downloads"))), ("outside", super::outside::folder(&self.inner))]));
+        all.sort_by_key(|b| std::cmp::Reverse(b["modified_ms"].as_i64()));
+        Ok(all)
+    }
+    /// Without the other places, which can be slow or away.
+    pub(super) fn backups_here(&self) -> R<Vec<Value>> {
+        let mut all = Self::found(&[("dakzo", Some(self.inner.dir.join("saves")))]);
+        all.sort_by_key(|b| std::cmp::Reverse(b["modified_ms"].as_i64()));
+        Ok(all)
+    }
+    fn found(places: &[(&str, Option<PathBuf>)]) -> Vec<Value> {
         let mut all = Vec::new();
-        for (place, dir) in [("dakzo", Some(self.inner.dir.join("saves"))), ("downloads", super::home().map(|h| h.join("Downloads")))] {
-            for e in dir.and_then(|d| std::fs::read_dir(d).ok()).into_iter().flatten().flatten() {
+        for (place, dir) in places {
+            for e in dir.as_ref().and_then(|d| std::fs::read_dir(d).ok()).into_iter().flatten().flatten() {
                 let name = e.file_name().to_string_lossy().into_owned();
                 let Some(meta) = e.metadata().ok().filter(|m| m.is_file() && backup_name(&name)) else { continue };
                 let modified = meta.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_millis() as i64);
                 all.push(json!({"name":name,"place":place,"size":meta.len(),"modified_ms":modified,"sealed":super::sealed::is(&e.path())}));
             }
         }
-        all.sort_by_key(|b| std::cmp::Reverse(b["modified_ms"].as_i64()));
-        Ok(all)
+        all
     }
     fn backup_path(&self, place: &str, name: &str) -> R<PathBuf> {
         if !backup_name(name) { return Err("NOT_FOUND") }
-        let path = match place { "dakzo" => self.inner.dir.join("saves"), "downloads" => downloads()?, _ => return Err("NOT_FOUND") }.join(name);
+        let path = match place { "dakzo" => self.inner.dir.join("saves"), "downloads" => downloads()?, "outside" => super::outside::folder(&self.inner).ok_or("NOT_FOUND")?, _ => return Err("NOT_FOUND") }.join(name);
         if std::fs::symlink_metadata(&path).is_ok_and(|m| m.is_file()) { Ok(path) } else { Err("NOT_FOUND") }
+    }
+    /// A checked copy under a password, still beside the data; the caller moves it on and deletes it.
+    pub(super) fn sealed_copy(&self, name: &str, password: &str) -> R<PathBuf> {
+        let beside = || self.inner.dir.join("saves").join(format!("{}.partial", store::id()));
+        let (source, partial, bare) = (self.backup_path("dakzo", name)?, beside(), beside());
+        let result = (|| {
+            // An encrypted backup opens only here, so its content is taken out of it first.
+            let here = vault::on(&self.inner.dir);
+            if here { vault::portable(&source, &bare)?; }
+            let from = std::fs::File::open(if here { &bare } else { &source }).map_err(|_| "BACKUP_FAILED")?;
+            let out = std::fs::File::create(&partial).map_err(|_| "BACKUP_FAILED")?;
+            super::sealed::seal(from, &out, password)?;
+            super::sealed::open(std::fs::File::open(&partial).map_err(|_| "BACKUP_FAILED")?, std::io::sink(), password)
+        })();
+        let _ = std::fs::remove_file(&bare);
+        if let Err(code) = result { let _ = std::fs::remove_file(&partial); return Err(code) }
+        Ok(partial)
     }
     /// A copy for another disk, normally protected by a password.
     pub(super) fn export_backup(&self, name: &str, password: Option<&str>) -> R<Value> {
         let mut from = std::fs::File::open(self.backup_path("dakzo", name)?).map_err(|_| "NOT_FOUND")?;
         // Encrypted backups open only here; a copy for elsewhere needs its own password.
-        let here = vault::on(&self.inner.dir);
-        if here && password.is_none() { return Err("BACKUP_NEEDS_PASSWORD") }
+        if vault::on(&self.inner.dir) && password.is_none() { return Err("BACKUP_NEEDS_PASSWORD") }
         if let Some(password) = password {
-            // Written beside the data first: Downloads never holds a half or unchecked copy.
-            let partial = self.inner.dir.join("saves").join(format!("{}.partial", store::id()));
-            let bare = self.inner.dir.join("saves").join(format!("{}.partial", store::id()));
-            let result = (|| {
-                if here {
-                    vault::portable(&self.backup_path("dakzo", name)?, &bare)?;
-                    from = std::fs::File::open(&bare).map_err(|_| "BACKUP_FAILED")?;
-                }
-                let out = std::fs::File::create(&partial).map_err(|_| "BACKUP_FAILED")?;
-                super::sealed::seal(&mut from, &out, password)?;
-                super::sealed::open(std::fs::File::open(&partial).map_err(|_| "BACKUP_FAILED")?, std::io::sink(), password)?;
-                let mut done = std::fs::File::open(&partial).map_err(|_| "BACKUP_FAILED")?;
-                to_downloads(&name.replace(".dakzo", "-protected.dakzo"), |mut f| std::io::copy(&mut done, &mut f).and_then(|_| f.sync_all()))
-            })();
-            drop(from);
-            for p in [&partial, &bare] { let _ = std::fs::remove_file(p); }
+            let partial = self.sealed_copy(name, password)?;
+            let result = std::fs::File::open(&partial).map_err(|_| "BACKUP_FAILED").and_then(|mut done| to_downloads(&name.replace(".dakzo", "-protected.dakzo"), |mut f| std::io::copy(&mut done, &mut f).and_then(|_| f.sync_all())));
+            let _ = std::fs::remove_file(&partial);
             return result;
         }
         to_downloads(name, |mut f| std::io::copy(&mut from, &mut f).and_then(|_| f.sync_all()))

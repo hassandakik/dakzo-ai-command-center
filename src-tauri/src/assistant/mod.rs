@@ -10,6 +10,7 @@ mod stacks;
 mod suites;
 mod proposals;
 mod updates;
+mod outside;
 mod audit;
 mod merging;
 mod cleanup;
@@ -329,6 +330,10 @@ pub(crate) enum Request {
     CreateBackup {},
     ExportBackup { name: String, #[serde(default)] password: Option<String> },
     DeleteBackup { name: String },
+    OutsideState {},
+    OutsideOn { dir: String, password: String },
+    OutsideOff {},
+    OutsideNow {},
     RescueState {},
     VaultState {},
     VaultCode {},
@@ -420,6 +425,7 @@ impl Assistant {
             // One reminder a day, not one per tick.
             if !db.query_row("SELECT EXISTS(SELECT 1 FROM notifications WHERE title='Automatic backup failed' AND created_ms>?1)", [now - 86_400_000], |r| r.get(0)).map_err(store::db_err)? { store::notify(&db, "error", "Automatic backup failed", code, None)? }
         }
+        self.outside_later(now);
         let _ = self.summary_if_due(now);
         let _ = self.remind_events(now);
         if (self.inner.fence)().is_err() { return Ok(0) }
@@ -903,6 +909,10 @@ impl Assistant {
             Q::CreateBackup {} => self.backup("manual"),
             Q::ExportBackup { name, password } => self.export_backup(&name, password.as_deref()),
             Q::DeleteBackup { name } => self.delete_backup(&name),
+            Q::OutsideState {} => self.outside_state(),
+            Q::OutsideOn { dir, password } => self.outside_on(&dir, &password),
+            Q::OutsideOff {} => self.outside_off(),
+            Q::OutsideNow {} => { self.outside_copy(store::now_ms(), true)?; self.outside_state() }
             Q::VaultState {} => self.vault_state(),
             Q::VaultCode {} => self.vault_code(),
             Q::VaultOn { code } => self.vault_on(&code),

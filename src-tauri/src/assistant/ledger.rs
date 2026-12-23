@@ -123,6 +123,8 @@ fn describe(db: &Connection, request: &Request) -> Option<Entry> {
         Q::AddProject { path, .. } => ("permission", "Gave access to a folder", path.clone()),
         Q::UndoEdit { edit_id } => ("sensitive", "Took an edit back", edit_id.clone()),
         Q::DeleteConversation { id } => ("sensitive", "Deleted a chat", id.clone()),
+        Q::OutsideOn { dir, .. } => ("permission", "Chose a second place for backups", dir.clone()),
+        Q::OutsideOff {} => ("permission", "Stopped copies to the second place for backups", String::new()),
         Q::DeleteBackup { name } => ("sensitive", "Deleted a backup", name.clone()),
         Q::ExportBackup { name, .. } => ("sensitive", "Exported a backup", name.clone()),
         Q::RestoreBackup { name, .. } => ("sensitive", "Restored a backup", name.clone()),

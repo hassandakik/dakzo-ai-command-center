@@ -85,7 +85,7 @@ R05-14|I|MEM|
 R05-15|P|IMPORT DOC|Tested with constructed ChatGPT and Claude exports, not with a real one. Files inside exports are not imported.
 R05-16|P|SEARCH TOOLS INDEX|Text, symbol and meaning search. Meaning search needs an embedding model in Ollama, covers up to 3000 parts per project and was tested only with a stand-in model.
 R05-17|P|SECRET SAVE VAULT|Chats, settings, files and local backups can be encrypted under the Windows account; off until the owner turns it on, not tried on real Windows, and without the data of the Engine room. Sensitivity is recognised by patterns only.
-R05-18|P|SAVE|Restore and password-protected copies are tested. The owner moves a copy elsewhere by hand.
+R05-18|I|SAVE OUTSIDE|Backups are automatic, checked and restored in tests. A folder the owner chooses, also one a cloud program uploads, gets a copy sealed with a password. DAKZO has no cloud storage of its own.
 R05-19|P|MEM UI TRUST|Retention covers chats, not files. Repeated memories are found by wording and joined by the owner. Protected-copy restore can leave out what was deleted since.
 R05-20|P|DOCS MAPS|An architecture map, rules and a requirement register are written for each version, with checked links. Dependencies come from import lines, and the commands in the guide are not run.
 R05-21|P|KNOW|Conflicts are found by wording, so differently phrased ones are missed. The owner decides each one.
@@ -172,7 +172,7 @@ R08-20|X|-|Held by the original F08 gate.
 R08-21|X|-|Held by the original F08 gate.
 R08-22|X|-|Needs the owner's hardware.
 R08-23|P|SAVE|Automatic backups stay below a chosen limit. No limit for models or project folders; free space is shown on Windows only and was not tried there.
-R08-24|P|SAVE|Password-protected copies are made on request and moved by the owner; not tried on Windows.
+R08-24|I|SAVE OUTSIDE VAULT|Automatic, checked and restored in tests, with sealed copies on a second disk. Not tried on real Windows.
 R08-25|P|PWR UI DISK|Battery, memory, processor, disk space, temperature where reported, and the AI connection. Single processes are not watched. Not tried on Windows.
 R08-26|X|-|Verified updates need a signing key that only the owner can create, and a published release.
 R08-27|P|CTL|No remote workers.

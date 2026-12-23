@@ -10,6 +10,11 @@ pub(crate) const MAX_READ: u64 = 512 * 1024;
 const MAX_OUTPUT: usize = 24 * 1024;
 const MAX_WALK: usize = 20_000;
 
+/// Of a file of any size, without holding it in memory.
+pub(crate) fn sha_file(path: &Path) -> Option<String> {
+    let (mut file, mut hash, mut buffer) = (fs::File::open(path).ok()?, Sha256::new(), vec![0; 1 << 16]);
+    loop { match file.read(&mut buffer).ok()? { 0 => return Some(format!("{:x}", hash.finalize())), n => hash.update(&buffer[..n]) } }
+}
 pub(crate) fn sha(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
 }

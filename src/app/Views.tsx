@@ -18,6 +18,7 @@ import {CalendarPart} from './Calendar';
 import {Milestones} from './Milestones';
 import {ProjectRules} from './Rules';
 
+import {Folders} from './Folders';
 import {Button,CopyButton,Dialog,Empty,Failed,Field,Icon,Menu,Page,Switch,useAct,useApp,useLoad,type IconName} from './ui';
 
 export function useChatActions(){
@@ -54,27 +55,10 @@ export function History(){
   {related.length>0&&<section className="dz-related"><h2 className="dz-group">{t('Similar in meaning')}</h2>{related.map(c=><ChatRow key={c.id} c={c} detail project={projects.find(p=>p.id===c.project_id)?.name}/>)}</section>}
  </Page>;
 }
-
-type Listing={path:string;parent:string|null;git:boolean;dirs:{name:string;path:string;git:boolean}[];roots:string[]};
 function FolderPicker({done,close}:{done:(p:Project)=>void;close:()=>void}){
- const [path,setPath]=useState<string|null>(null),[typed,setTyped]=useState(''),[name,setName]=useState(''),[busy,setBusy]=useState(false),act=useAct();
- const list=useLoad(()=>call<Listing>('browse',{path}),[path]);
- const shown=useRef('');
- // A listing that arrives late must not replace a path the owner is typing.
- useEffect(()=>{if(!list.data)return;const next=list.data.path,before=shown.current;shown.current=next;setTyped(old=>old===before||old===path?next:old)},[list.data]);
- return <Dialog wide title={t('Add a project')} onClose={close}>
-  <p>{t('Choose a folder on this computer. DAKZO reads it only when you chat about it, and never changes a file without your approval.')}</p>
-  <form className="dz-row" onSubmit={e=>{e.preventDefault();setPath(typed)}}><input className="dz-input dz-grow" dir="ltr" value={typed} onChange={e=>setTyped(e.target.value)} aria-label={t('Folder path')}/><Button type="submit">{t('Open')}</Button></form>
-  {list.error&&<Failed text={list.error}/>}
-  <div className="dz-browser" role="list">
-   {list.data?.roots.map(r=><button type="button" role="listitem" key={r} onClick={()=>setPath(r)}><Icon name="folder"/><bdi dir="ltr">{r}</bdi></button>)}
-   {list.data?.parent&&<button type="button" role="listitem" onClick={()=>setPath(list.data!.parent)}><Icon name="up"/>{t('Parent folder')}</button>}
-   {list.data?.dirs.map(d=><button type="button" role="listitem" key={d.path} onClick={()=>setPath(d.path)}><Icon name="folder"/><bdi>{d.name}</bdi>{d.git&&<span className="dz-tag">Git</span>}</button>)}
-   {list.data&&!list.data.dirs.length&&<p className="dz-muted">{t('No subfolders here')}</p>}
-  </div>
-  <Field label={t('Project name (optional)')}><input className="dz-input" value={name} onChange={e=>setName(e.target.value)}/></Field>
-  <footer className="dz-actions">{list.data?.git&&<span className="dz-muted">{t('Git repository found')}</span>}<Button onClick={close}>{t('Cancel')}</Button><Button kind="primary" disabled={!list.data||busy} onClick={()=>{setBusy(true);void act(async()=>done(await call<Project>('add_project',{path:list.data!.path,name:name||null}))).then(()=>setBusy(false))}}>{t('Use this folder')}</Button></footer>
- </Dialog>;
+ const [name,setName]=useState('');
+ return <Folders title={t('Add a project')} intro={t('Choose a folder on this computer. DAKZO reads it only when you chat about it, and never changes a file without your approval.')} git close={close} pick={async path=>done(await call<Project>('add_project',{path,name:name||null}))}>
+  <Field label={t('Project name (optional)')}><input className="dz-input" value={name} onChange={e=>setName(e.target.value)}/></Field></Folders>;
 }
 type Info={profile:{kind:string;total_files:number;total_bytes:number;languages:Record<string,number>}|null;profile_error:string|null;git:{branch:string|null;head:string|null;remote:string|null;changes:number|null}|null};
 function ProjectView({p,close}:{p:Project;close:()=>void}){
