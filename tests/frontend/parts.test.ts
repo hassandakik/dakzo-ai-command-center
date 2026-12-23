@@ -18,7 +18,7 @@ test('keys that are needed or taken are refused',()=>{
  assert.equal(refused(keys,'new','n'),undefined);assert.equal(refused(keys,'new','shift+c'),undefined);
 });
 test('home, hidden and switched off parts',()=>{
- assert.equal(homeOf({}),'chat');assert.equal(homeOf({home:'schedules'}),'schedules');assert.equal(homeOf({home:'schedules',modules_off:'memory,schedules'}),'chat');assert.equal(homeOf({home:'elsewhere'}),'chat');
+ assert.equal(homeOf({}),'dashboard');assert.equal(homeOf({home:'chat'}),'chat');assert.equal(homeOf({modules_off:'dashboard'}),'chat');assert.equal(homeOf({home:'schedules'}),'schedules');assert.equal(homeOf({home:'schedules',modules_off:'memory,schedules'}),'chat');assert.equal(homeOf({home:'elsewhere'}),'dashboard');
  assert.equal(isHidden({view:'simple'},'services'),true);assert.equal(isOff({view:'simple'},'services'),false);assert.equal(isHidden({view:'simple'},'security'),false);assert.equal(isHidden({modules_off:'history'},'history'),true);
  assert.deepEqual(boardsOf({dashboards:'{"active":"gone","list":{"Work":"day"}}'}),{active:'',list:{Work:'day'}});assert.deepEqual(boardsOf({dashboards:'x'}),{active:'',list:{}});
 });
