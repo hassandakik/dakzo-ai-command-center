@@ -27,6 +27,22 @@ All tables are created at once, so the later requirements need no further change
 After restoring a backup, advance permissions are revoked, automatic deployment is
 off and open approvals are expired.
 
+## Database layout, version 6
+
+Announced here before the change is made. It only adds four tables; no existing table
+changes. They are general on purpose, so that the second list of requirements needs no
+further version.
+
+| Table | For | Contents |
+| --- | --- | --- |
+| `project_data` | R06-02, R06-13, R06-17, R06-26, R07-07, R07-24, R05-20 | One JSON document per project and kind: profile, coding standards, adapters, classifications, package policy |
+| `records` | R06-03, R06-10, R06-11, R06-17, R06-18, R07-22, R02-08, R04-19, R09-30 | One saved thing with a kind, name and state: proposed change, test suite, workspace, incident, benchmark, report |
+| `audit` | R07-21 | One line per permission, approval, sensitive operation or security event, each with the SHA-256 of the line before. Triggers refuse changing or deleting a line |
+| `triggers` | R04-11 | Calendar and event workflows |
+
+After restoring a backup, `triggers` are switched off, open proposals expire and
+advance permissions are revoked, as in version 5.
+
 ## Finished requirements
 
 | ID | What works | Code | Tests | Still missing |
@@ -40,4 +56,9 @@ off and open approvals are expired.
 | R07-12 | The owner and the chat write email drafts freely. Sending shows recipients, subject and text and needs approval of exactly that; any change asks again. The owner can allow certain emails in advance: exact addresses, how the subject begins, 1 to 20 emails, at most 30 days, withdrawable. Texts that look like a password still ask, tasks in a reading mode never send, and the emergency stop overrides everything. Sent emails go to a simulated outbox, each at most once. | `mail.rs`, `Mail.tsx`, `services.rs`, `engine.rs` (tool `draft_email`) | `an_email_is_sent_once_and_only_in_the_words_the_owner_approved`, `a_standing_permission_covers_only_its_addresses_subject_number_and_time`, `hidden_recipients_and_characters_are_refused`, `a_chat_drafts_emails_and_sends_only_what_a_standing_permission_covers`; whole-app step "an email is a draft until" | No real email account and no attachments. Drafts belong to a project. Reading web pages for research still asks for each address |
 | R09-23 | The project page has an "Acceptance" part. Requirements get lasting numbers that are never reused. Tests prove a requirement by carrying its number in their name. Five gates belong to one exact commit: proven requirements, architecture review, functional tests, security check, business rules (allowed and forbidden case). Only when all are met can the owner accept, and any later change makes it outdated. A project with requirements reaches production only in the accepted commit. | `delivery.rs`, `Delivery.tsx`, `releases.rs` (production check) | `numbers_stay_and_every_gate_is_needed_before_acceptance`, `failing_missing_and_one_sided_tests_close_their_gates`, `evidence_belongs_to_one_commit_and_security_to_the_newest_check`, `production_takes_only_the_accepted_commit`, `test_names_point_at_requirements`; whole-app step "a system is accepted only when" | Test results are read from a JUnit report that the owner's test tool wrote; DAKZO checks its age and content but cannot prove that the tests are honest. The architecture review is the owner's own, not an independent one. Projects need Git |
 
-All eight requirements of this session are finished.
+The first eight requirements are finished.
+
+**Next step of the second list:** R06-13. Order after it: R06-02, R06-17, R06-11, R06-08,
+R06-07, R06-10, R06-18, R06-03, R06-24, R06-25, R06-26, R07-07, R07-09, R07-29, R07-22,
+R07-21, R07-16, R07-24, R02-03, R02-14, R02-12, R04-20, R05-20, R04-19, R09-30, R02-08,
+R09-10, R02-11, R03-16, R03-20, R03-03, R09-22, R04-11.
