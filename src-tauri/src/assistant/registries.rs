@@ -91,7 +91,7 @@ fn real_python_packages_give_a_list_pip_accepts_with_its_checksums() {
     let mut list = format!("idna==3.4 \\\n    {}\n", sums.join(" \\\n    "));
     for (n, v) in [("requests", "2.31.0"), ("requests", "2.32.3"), ("flask", "3.0.3"), ("idna", "3.10"), ("urllib3", "2.0.4"), ("urllib3 lifted", "2.2.2")] {
         let mut net = pypi::Net::new(&fetch, &|| false);
-        let p = match n.strip_suffix(" lifted") { Some(n) => pypi::lift(None, &list, n, v, Some(&python), &mut net), None => pypi::plan(None, &list, n, v, Some(&python), &mut net) }.unwrap();
+        let p = match n.strip_suffix(" lifted") { Some(n) => pypi::lift(None, &list, n, v, Some(&python), &mut net), None => pypi::plan(None, &list, &[(n.to_owned(), v.to_owned())], Some(&python), &mut net) }.unwrap();
         println!("{n} {v}: {} notes {:?} licences {:?}", p.changed.len(), p.notes, p.licences);
         assert!(p.sealed);
         std::fs::write(at.join("requirements.txt"), &p.pins).unwrap();

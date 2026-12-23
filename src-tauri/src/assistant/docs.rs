@@ -344,9 +344,9 @@ mod tests {
     fn a_web_address_names_what_it_expects_in_the_request() {
         let of = |t: &str, ext: &str| { let f = format!("a.{ext}"); let a = Around::read(&BTreeMap::from([(f.clone(), t.to_owned())])); let l: Vec<&str> = t.lines().collect(); l.iter().enumerate().filter_map(|(n, x)| route(x).map(|r| format!("{r}{}", a.of(&f, n, answering(&l, n, ext))))).collect::<Vec<_>>() };
         let js = "app.post('/orders', async (req, res) => {\n  const { name, price = 1, tax: vat, ...rest } = req.body;\n  // req.body.old\n  save(req.body.count, req.query.page, req.body['note'], req.body.toString());\n});\napp.get('/orders', list);\nrouter.put('/orders/:id', check, change);\nfunction change(req, res) {\n  const input = req.body;\n  save(input.total);\n}\nfunction other(req) { req.body.hidden }\n";
-        assert_eq!(of(js, "js"), ["HTTP POST /orders body: name, price, tax, count, note; query: page", "HTTP GET /orders", "HTTP PUT /orders/:id body: total"]);
+        assert_eq!(of(js, "js"), ["HTTP POST /orders body: name, price?: number, tax, count, note; query: page", "HTTP GET /orders", "HTTP PUT /orders/:id body: total"]);
         let py = "@app.route('/a', methods=['POST'])\ndef a():\n    data = request.get_json()\n    # data['old']\n    return save(data['name'], data.get('age'), request.args.get('page'))\n\ndef b():\n    return request.json['hidden']\n\n@app.post('/items')\nasync def make(item: Item, db: Session = None, n: int = 1):\n    return item\n";
-        assert_eq!(of(py, "py"), ["HTTP POST /a body: name, age; query: page", "HTTP POST /items body: Item"]);
+        assert_eq!(of(py, "py"), ["HTTP POST /a body: name, age; query: page", "HTTP POST /items body: Item; query: n?: int"]);
         // A new field changes the address, it does not remove it.
         let b = Bench::new();
         let root = b.dir.join("project");
@@ -356,6 +356,18 @@ mod tests {
         write(", req.body.price");
         let c = compare(&old, &contract(&root, &stacks::built_in(), &|| false).unwrap());
         assert_eq!((c.added.len(), c.removed.len(), c.changed), (0, 0, vec![("HTTP POST /orders body: name".to_owned(), "HTTP POST /orders body: name, price".to_owned())]));
+    }
+    #[test]
+    fn fields_of_an_address_show_the_types_the_code_states() {
+        let files = [
+            ("src/api.ts", "import type { Order } from './forms';\nimport { Search } from './forms';\napp.post('/a', (req: Request, res) => {\n  const input: Order = req.body;\n  const out: Done = make(input);\n  res.json(out);\n});\ninterface Done { id: number; state: 'open' | 'paid' }\napp.get('/b', (req, res) => {\n  const { page = 1, sort } = req.query as Search;\n  if (typeof sort !== 'string') return res.status(400).json({ error: 'sort', ok: false });\n  show(Number(req.query.size), req.query.word.trim());\n});\napp.put('/c', (req: Request<{}, any, New>, res) => save(req.body));\ntype New = z.infer<typeof Form>;\nconst Form = z.object({ name: z.string(), tags: z.array(z.string()).optional() });\n"),
+            ("src/forms.ts", "interface Base {\n  note?: string;\n}\nexport interface Order extends Base {\n  id: number;\n  lines: Array<{ sku: string }>;\n}\nexport interface Search { page?: string }\n"),
+            ("app.py", "@app.route('/p')\ndef p():\n    n = request.args.get('n', 1, type=int)\n    size = int(request.args.get('size'))\n    data = request.get_json()\n    if isinstance(data['name'], str): pass\n    return {'ok': True, 'n': n}\n"),
+        ].map(|(p, t)| (p.to_owned(), t.to_owned()));
+        let a = Around::read(&BTreeMap::from(files.clone()));
+        let of = |p: usize| { let (f, t) = &files[p]; let l: Vec<&str> = t.lines().collect(); l.iter().enumerate().filter_map(|(n, x)| route(x).map(|r| format!("{r}{}", a.of(f, n, answering(&l, n, f.rsplit('.').next().unwrap()))))).collect::<Vec<_>>() };
+        assert_eq!(of(0), ["HTTP POST /a body: id: number, lines: Array<{ sku: string }>, note?: string -> 200 {id: number, state: 'open' | 'paid'}", "HTTP GET /b query: page?: number, sort: string, size: number, word: string -> 400 {error: string, ok: boolean}", "HTTP PUT /c body: name: string, tags?: string[]"]);
+        assert_eq!(of(2), ["HTTP GET /p body: name: str; query: n?: int, size: int -> 200 {ok: bool, n}"]);
     }
     #[test]
     fn decisions_are_numbered_and_heads_are_read_exactly() {
@@ -389,12 +401,12 @@ mod tests {
         all.sort();
         assert_eq!(all, [
             "HTTP DELETE /orders/:id -> 204",
-            "HTTP GET /b -> 200 {id, name}; 400 {error}",
+            "HTTP GET /b -> 200 {id: int, name}; 400 {error: str}",
             "HTTP GET /feed -> 200",
-            "HTTP GET /orders/:id -> 200 {id}; 404 {error, code}",
-            "HTTP POST /guests body: mail -> 201 {id, …}",
-            "HTTP POST /items body: name, price -> 201 {id}; 422 {detail}",
-            "HTTP POST /orders body: note, total, currency, lines; query: key -> 200 {id, total}; 400 {error}; 401",
+            "HTTP GET /orders/:id -> 200 {id: number}; 404 {error: string, code: number}",
+            "HTTP POST /guests body: mail: string -> 201 {id: number, …}",
+            "HTTP POST /items body: name: str, price?: float -> 201 {id: int}; 422 {detail}",
+            "HTTP POST /orders body: note, total: number, currency, lines: object[]; query: key -> 200 {id: number, total}; 400 {error: string}; 401",
         ]);
         let _ = std::fs::remove_dir_all(root);
     }

@@ -173,6 +173,7 @@ pub(super) fn tables(root: &Path, adapters: &[stacks::Stack], stop: &dyn Fn() ->
         }
     })?;
     sql.sort_by_key(|x| rank(&x.0));
+    let sql = migrations::in_order(sql);
     code.sort();
     let mut s = Schema::default();
     // `db/schema.rb` is the state after all migrations beside it.
@@ -279,6 +280,19 @@ mod tests {
         put("shop/migrations/0002_more.py", "class Migration(migrations.Migration):\n    operations = [\n        migrations.AddField(model_name='order', name='buyer', field=models.ForeignKey(on_delete=models.CASCADE, to=settings.AUTH_USER_MODEL)),\n        migrations.RenameField(model_name='order', old_name='note', new_name='text'),\n        migrations.RenameField('order', 'team', 'group'),\n        migrations.AlterField(model_name='team', name='name', field=models.CharField(max_length=50)),\n        migrations.RenameModel(old_name='Order', new_name='Sale'),\n        migrations.RunPython(forwards),\n        migrations.RunSQL('ALTER TABLE teams ADD COLUMN rank INT', reverse_sql='ALTER TABLE teams DROP COLUMN rank'),\n    ]\n");
         put("shop/views.py", "def all():\n    return Team.objects.all()\n");
         assert_eq!(read(), ["shop_order_tags []: id AutoField key!, order_id ForeignKey! >shop_sale, tag_id ForeignKey! >shop_tag", "shop_sale []: id BigAutoField key!, text TextField!, group_id ForeignKey >teams, buyer_id ForeignKey! >auth_user", "teams [shop/views.py]: id AutoField key!, name CharField!, rank INT"]);
+        std::fs::remove_dir_all(&root).unwrap();
+        // The order between apps follows `dependencies`, not the names of the files.
+        let change = |more: &str, op: &str| format!("class Migration(migrations.Migration):\n    {more}\n    operations = [\n        {op}\n    ]\n");
+        put("accounts/migrations/0001_initial.py", &change("dependencies = [\n        ('people', '0002_rename'),  # first\n        migrations.swappable_dependency(settings.AUTH_USER_MODEL),\n    ]", "migrations.AddField(model_name='people.person', name='age', field=models.IntegerField()),"));
+        put("people/migrations/0002_rename.py", &change("dependencies = [('people', '0001_initial')]", "migrations.RenameField(model_name='person', old_name='nick', new_name='name'),"));
+        put("people/migrations/0001_initial.py", &change("initial = True", "migrations.CreateModel(name='Person', fields=[('id', models.AutoField(primary_key=True)), ('nick', models.TextField())]),"));
+        put("bills/migrations/0001_initial.py", &change("dependencies = [('shop', '__first__')]", "migrations.RenameModel(old_name='shop.Item', new_name='Thing'),"));
+        put("shop/migrations/0001_initial.py", &change("dependencies = []", "migrations.CreateModel(name='Item', fields=[('id', models.AutoField(primary_key=True))]),"));
+        put("shop/migrations/0002_a.py", &change("dependencies = [('shop', '0001_initial')]", "migrations.AddField(model_name='item', name='wrong', field=models.TextField()),"));
+        put("shop/migrations/0003_squashed.py", &change("replaces = [('shop', '0002_a')]\n    dependencies = [('shop', '0001_initial')]", "migrations.AddField(model_name='item', name='right', field=models.TextField()),"));
+        let order: Vec<String> = { let mut all = vec![]; files::each_text(&root, &|| false, &mut |p, t| all.push((p.to_owned(), t.to_owned()))).unwrap(); all.sort_by_key(|x| rank(&x.0)); migrations::in_order(all).into_iter().map(|x| x.0.replace("/migrations/", " ").replace(".py", "")).collect() };
+        assert_eq!(order, ["people 0001_initial", "people 0002_rename", "accounts 0001_initial", "shop 0001_initial", "bills 0001_initial", "shop 0003_squashed"]);
+        assert!(read()[0].starts_with("people_person []: id AutoField key!, name TextField!"), "{:?}", read());
         std::fs::remove_dir_all(&root).unwrap();
         // Knex, with plain SQL in between.
         put("migrations/2_more.js", "exports.up = async (knex) => {\n  await knex.schema.alterTable('users', (t) => {\n    t.dropColumn('nick');\n    t.integer('age').notNullable();\n    t.string('name', 200).notNullable().alter();\n  });\n  await knex.schema.renameTable('teams', 'groups');\n  await knex.raw('ALTER TABLE users ADD COLUMN mail TEXT');\n};\nexports.down = (knex) => knex.schema.dropTable('users');\n");

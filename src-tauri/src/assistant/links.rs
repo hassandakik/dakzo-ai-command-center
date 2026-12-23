@@ -42,7 +42,7 @@ fn list(t: &str, between: &str) -> Vec<(String, String)> { t.trim().trim_matches
 /// What a file takes from others (name here → place) and what it hands on
 /// (name for others → place).
 #[derive(Default)]
-struct Names { taken: BTreeMap<String, Place>, passed: BTreeMap<String, Place>, all: Vec<String>, main: Option<String> }
+struct Names { types: BTreeMap<String, Place>, taken: BTreeMap<String, Place>, passed: BTreeMap<String, Place>, all: Vec<String>, main: Option<String> }
 fn names(path: &str, f: &Flow, has: &dyn Fn(&str) -> bool) -> Names {
     let (e, mut out) = (ext(path), Names::default());
     for (n, l) in f.lines.iter().enumerate() {
@@ -76,7 +76,8 @@ fn names(path: &str, f: &Flow, has: &dyn Fn(&str) -> bool) -> Names {
                 continue;
             }
             let left = left.trim_start_matches("import").trim();
-            if left.starts_with("type ") { continue }
+            // Types are kept apart: no value comes this way.
+            if let Some(r) = left.strip_prefix("type ") { for (a, b) in list(r, " as ") { out.types.insert(b, (at.clone(), a)); } continue }
             let (main, rest) = match left.find(['{', '*']) { Some(i) => (left[..i].trim().trim_end_matches(',').trim(), &left[i..]), None => (left, "") };
             if plain(main) { out.taken.insert(main.into(), (at.clone(), "default".into())); }
             if let Some((_, b)) = rest.strip_prefix('*').and_then(|r| r.split_once("as ")) { out.taken.insert(b.trim().into(), (at, "*".into())); } else { for (a, b) in list(rest, " as ") { out.taken.insert(b, (at.clone(), a)); } }
@@ -158,6 +159,8 @@ impl Links {
         }
         out
     }
+    /// Where a type used in a file is described.
+    pub(super) fn typed(&self, path: &str, name: &str) -> Option<Place> { let f = self.files.get(path)?; f.types.get(name).or_else(|| f.taken.get(name)).map(|p| self.end(p)) }
     /// Where the names of a file come from in the end, with the first step.
     pub(super) fn origins(&self, path: &str) -> Vec<(String, Place, Place)> { self.files.get(path).into_iter().flat_map(|n| &n.taken).map(|(here, p)| (here.clone(), p.clone(), self.end(p))).collect() }
 }

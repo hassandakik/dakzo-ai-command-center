@@ -104,6 +104,8 @@ mod claims;
 mod lookup;
 mod yielding;
 mod aliases;
+mod shapes;
+mod together;
 mod standards;
 mod work;
 mod digest;

@@ -6,10 +6,11 @@ use serde_json::{json, Map, Value};
 use std::path::Path;
 
 /// One place in the project where packages are named.
-pub(super) struct Place { pub system: &'static str, pub folder: String, manifest: String, lock: Option<String>, inner: Option<String>, python: Option<String> }
+#[derive(Clone)]
+pub(super) struct Place { pub system: &'static str, pub folder: String, pub manifest: String, pub lock: Option<String>, pub inner: Option<String>, python: Option<String> }
 impl Place {
     pub(super) fn id(&self) -> String { if self.folder.is_empty() { self.system.into() } else { format!("{}:{}", self.system, self.folder) } }
-    fn at(&self, file: &str) -> String { if self.folder.is_empty() { file.into() } else { format!("{}/{file}", self.folder) } }
+    pub(super) fn at(&self, file: &str) -> String { if self.folder.is_empty() { file.into() } else { format!("{}/{file}", self.folder) } }
     /// Direct packages: name, what is asked for, the installed version, development only.
     pub(super) fn direct(&self) -> R<Vec<(String, String, String, bool)>> {
         let text = files_text(&self.lock);
@@ -52,14 +53,15 @@ pub(super) fn places(root: &Path) -> Vec<Place> {
     out
 }
 fn sort_of(system: &str) -> &'static str { if system == "cargo" { "crates.io" } else { "PyPI" } }
-fn same_line(system: &str, a: &str, b: &str) -> bool { if system == "cargo" { let m = |v: &str| updates::version(v).map(|v| if v.0 == 0 { (0, v.1) } else { (v.0, 0) }); m(a) == m(b) } else { pypi::major(a) == pypi::major(b) } }
+pub(super) fn same_line(system: &str, a: &str, b: &str) -> bool { if system == "cargo" { let m = |v: &str| updates::version(v).map(|v| if v.0 == 0 { (0, v.1) } else { (v.0, 0) }); m(a) == m(b) } else { pypi::major(a) == pypi::major(b) } }
 /// What changes, worked out and verified.
-struct Ready { files: Vec<(String, Option<String>)>, changed: Vec<Value>, why: Vec<Value>, plain: bool }
-fn fact(k: &str, v: &str) -> Value { json!({"fact":format!("update_{k}"),"value":v}) }
-fn warn(k: &str, v: &str) -> Value { let mut f = fact(k, v); f["warn"] = true.into(); f }
+pub(super) struct Ready { pub files: Vec<(String, Option<String>)>, pub changed: Vec<Value>, pub why: Vec<Value>, plain: bool }
+pub(super) fn fact(k: &str, v: &str) -> Value { json!({"fact":format!("update_{k}"),"value":v}) }
+pub(super) fn warn(k: &str, v: &str) -> Value { let mut f = fact(k, v); f["warn"] = true.into(); f }
 /// With `deep`, the version to replace of a package that came along with others.
+/// `more` are packages of a Python project that move in the same step.
 #[allow(clippy::too_many_arguments)]
-fn work_out(p: &Place, name: &str, to: &str, req: &str, dev: bool, deep: Option<&str>, fetch: Fetch, stop: &dyn Fn() -> bool) -> R<Ready> {
+pub(super) fn work_out(p: &Place, name: &str, to: &str, req: &str, dev: bool, deep: Option<&str>, more: &[(String, String)], fetch: Fetch, stop: &dyn Fn() -> bool) -> R<Ready> {
     let (files, changed, licences, notes, mut why);
     if p.system == "cargo" {
         let (lock, mut net) = (p.lock.as_deref().ok_or("UPDATE_CARGO_LOCK")?, crates::Net::new(fetch, stop));
@@ -70,7 +72,7 @@ fn work_out(p: &Place, name: &str, to: &str, req: &str, dev: bool, deep: Option<
         (changed, licences, notes) = (r.changed, r.licences, r.notes);
     } else {
         let mut net = pypi::Net::new(fetch, stop);
-        let r = if deep.is_some() { pypi::lift(p.inner.as_deref(), &p.manifest, name, to, p.python.as_deref(), &mut net)? } else { pypi::plan(p.inner.as_deref(), &p.manifest, name, to, p.python.as_deref(), &mut net)? };
+        let r = if deep.is_some() { pypi::lift(p.inner.as_deref(), &p.manifest, name, to, p.python.as_deref(), &mut net)? } else { pypi::plan(p.inner.as_deref(), &p.manifest, &[&[(name.to_owned(), to.to_owned())], more].concat(), p.python.as_deref(), &mut net)? };
         why = vec![fact("safe_pip", "")];
         if !r.sealed { why.push(warn("unsealed", "")) }
         let mut f = vec![(p.at("requirements.txt"), Some(r.pins))];
@@ -91,17 +93,17 @@ fn work_out(p: &Place, name: &str, to: &str, req: &str, dev: bool, deep: Option<
 }
 
 /// Reasons to try the next way; anything else ends the search.
-const STUCK: &[&str] = &["UPDATE_UNRESOLVED", "UPDATE_STILL_THERE", "UPDATE_VULNERABLE", "UPDATE_INSTALL_SCRIPT", "UPDATE_NOT_PUBLIC", "UPDATE_UNVERIFIED_FILE", "UPDATE_TOO_LARGE"];
-fn shown(changed: &[Value]) -> String { changed.iter().map(|c| match c["version"].as_str() { Some(v) => format!("{} {v}", c["name"].as_str().unwrap_or("")), None => format!("− {}", c["name"].as_str().unwrap_or("")) }).collect::<Vec<_>>().join(", ") }
+pub(super) const STUCK: &[&str] = &["UPDATE_UNRESOLVED", "UPDATE_STILL_THERE", "UPDATE_VULNERABLE", "UPDATE_INSTALL_SCRIPT", "UPDATE_NOT_PUBLIC", "UPDATE_UNVERIFIED_FILE", "UPDATE_TOO_LARGE"];
+pub(super) fn shown(changed: &[Value]) -> String { changed.iter().map(|c| match c["version"].as_str() { Some(v) => format!("{} {v}", c["name"].as_str().unwrap_or("")), None => format!("− {}", c["name"].as_str().unwrap_or("")) }).collect::<Vec<_>>().join(", ") }
 impl Place {
     /// Whether this version is still in the lock file, as it would be then.
-    fn still(&self, files: &[(String, Option<String>)], name: &str, v: &str) -> bool {
+    pub(super) fn still(&self, files: &[(String, Option<String>)], name: &str, v: &str) -> bool {
         let new = |end: &str| files.iter().find(|f| f.0.ends_with(end)).and_then(|f| f.1.as_deref());
         if self.system == "cargo" { crates::Lock::read(new("Cargo.lock").unwrap_or(files_text(&self.lock))).is_ok_and(|l| l.has(name, v)) }
         else { pypi::Pins::read(new("requirements.txt").unwrap_or(&self.manifest)).is_ok_and(|p| p.all().iter().any(|(n, x)| *n == pypi::plain(name) && x == v)) }
     }
     /// The newest version of the same line, and the newest of all.
-    fn newest(&self, name: &str, now: &str, fetch: Fetch, stop: &dyn Fn() -> bool) -> R<(Option<String>, Option<String>)> {
+    pub(super) fn newest(&self, name: &str, now: &str, fetch: Fetch, stop: &dyn Fn() -> bool) -> R<(Option<String>, Option<String>)> {
         if self.system == "cargo" { let mut net = crates::Net::new(fetch, stop); return Ok((net.newest(name, &format!("^{now}"))?, net.newest(name, "*")?)) }
         let near = pypi::major(now).map_or(String::new(), |(a, b)| if a == 0 { format!(">={now},<0.{}", b + 1) } else { format!(">={now},<{}", a + 1) });
         let mut net = pypi::Net::new(fetch, stop);
@@ -163,7 +165,7 @@ impl Assistant {
         let p = self.package_place(project, place)?;
         let (name, _, old, dev) = p.direct()?.into_iter().find(|d| d.0 == name || p.system == "pip" && d.0 == pypi::plain(name)).ok_or("NOT_FOUND")?;
         if (if p.system == "cargo" { updates::version(to).is_none() } else { pypi::key(to).is_none() }) || to.len() > 60 { return Err("NOT_FOUND") }
-        let mut r = work_out(&p, &name, to, to, dev, None, fetch, &|| (self.inner.fence)().is_err())?;
+        let mut r = work_out(&p, &name, to, to, dev, None, &[], fetch, &|| (self.inner.fence)().is_err())?;
         if goal.is_some_and(|(n, v)| p.still(&r.files, n, v)) { return Err("UPDATE_STILL_THERE") }
         r.why.splice(0..0, [fact("from", &old), fact("to", to), fact(if same_line(p.system, &old, to) { "compatible" } else { "breaking" }, "")]);
         let check = self.check_state(project)?;
@@ -185,7 +187,7 @@ impl Assistant {
         let stop = || (self.inner.fence)().is_err();
         let wanted = wanted.trim();
         let to = if p.system == "cargo" { crates::Net::new(fetch, &stop).newest(&name, if wanted.is_empty() { "*" } else { wanted })? } else { pypi::Net::new(fetch, &stop).newest(&name, &[if wanted.starts_with(|c: char| c.is_ascii_digit()) { format!("=={wanted}") } else { wanted.into() }])? }.ok_or("UPDATE_UNRESOLVED")?;
-        let mut r = work_out(&p, &name, &to, &to, dev, None, fetch, &stop)?;
+        let mut r = work_out(&p, &name, &to, &to, dev, None, &[], fetch, &stop)?;
         r.why.insert(0, fact("to", &to));
         let plain = r.plain && r.changed.iter().all(|c| c["version"].is_string());
         let id = proposals::propose(&self.inner, project, "update", &format!("Add the package {name} {to}"), &json!(r.why), r.files)?;
@@ -205,17 +207,9 @@ impl Assistant {
         let hit = all.into_iter().find(|p| sort_of(p.system) == ecosystem && p.still(&[], name, version)).ok_or("NOT_FOUND")?;
         self.repair_deep(project, &hit, name, version, to, fetch)
     }
-    /// What the check knows about this version, and the proposal for its repair.
     fn offer_repair(&self, project: &str, name: &str, bad: &str, to: &str, mut why: Vec<Value>, files: Vec<(String, Option<String>)>) -> R<Value> {
-        let check = self.check_state(project)?;
-        let found = check["findings"].as_array().into_iter().flatten().find(|f| f["kind"] == "vulnerable" && f["path"] == format!("{name} {bad}")).cloned();
-        let mut first = Vec::new();
-        if let Some(f) = &found { first.push(fact("repairs", &format!("{} · {}", f["severity"].as_str().unwrap_or("unknown"), f["note"].as_str().unwrap_or("")))) }
-        first.extend([fact("within", &format!("{name} {bad}")), fact("from", bad), fact("to", to), fact("lifted", "")]);
-        why.splice(0..0, first);
-        let id = proposals::propose(&self.inner, project, "update", &format!("Update {name} to {to}"), &json!(why), files)?;
-        if found.is_some_and(|f| f["severity"] == "critical") { store::one(&*self.inner.db()?, "UPDATE records SET data=json_set(data,'$.level','critical') WHERE id=?1", &[&id])?; }
-        Ok(json!({"id":id}))
+        why.splice(0..0, [fact("within", &format!("{name} {bad}")), fact("from", bad), fact("to", to), fact("lifted", "")]);
+        self.offer(project, name, bad, &format!("Update {name} to {to}"), why, files)
     }
     /// First the package alone, if everyone who uses it accepts a safe
     /// version; else the package of the project that brings it along.
@@ -241,13 +235,13 @@ impl Assistant {
             tries.dedup();
             for to in tries { match self.prepare_npm(project, direct, &to, Some((name, bad)), fetch) { Ok(v) => return Ok(v), Err(code) if STUCK.contains(&code) => {} Err(code) => return Err(code) } }
         }
-        Err("UPDATE_DEEP_STUCK")
+        self.repair_together(project, None, name, bad, safe, fetch)
     }
     fn repair_deep(&self, project: &str, p: &Place, name: &str, bad: &str, safe: &str, fetch: Fetch) -> R<Value> {
         (self.inner.fence)()?;
         self.agreed(project)?;
         let stop = || (self.inner.fence)().is_err();
-        match work_out(p, name, safe, safe, false, Some(bad), fetch, &stop) {
+        match work_out(p, name, safe, safe, false, Some(bad), &[], fetch, &stop) {
             Ok(r) if !p.still(&r.files, name, bad) => { let to = r.changed.iter().find(|c| c["name"].as_str().is_some_and(|n| pypi::plain(n) == pypi::plain(name))).and_then(|c| c["version"].as_str()).unwrap_or(safe).to_owned(); return self.offer_repair(project, name, bad, &to, r.why, r.files) }
             Err(code) if !STUCK.contains(&code) => return Err(code),
             _ => {}
@@ -261,7 +255,7 @@ impl Assistant {
             tries.dedup();
             for to in tries { match self.prepare_for(project, &p.id(), direct, &to, Some((name, bad)), fetch) { Ok(v) => return Ok(v), Err(code) if STUCK.contains(&code) => {} Err(code) => return Err(code) } }
         }
-        Err("UPDATE_DEEP_STUCK")
+        self.repair_together(project, Some(p), name, bad, safe, fetch)
     }
 }
 /// Direct packages of the other systems, for the vulnerability check: (kind, plain name) → development only.
@@ -272,13 +266,13 @@ pub(super) fn direct(root: &Path) -> std::collections::BTreeMap<(String, String)
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use super::super::services::Bench;
-    fn both(url: &str, body: Option<&Value>) -> R<(u16, Value)> {
+    pub(in super::super) fn both(url: &str, body: Option<&Value>) -> R<(u16, Value)> {
         if url.starts_with("https://pypi.org/") || body.is_some_and(|b| b["queries"][0]["package"]["ecosystem"] == "PyPI") { pypi::tests::index(url, body) } else { crates::tests::index(url, body) }
     }
-    fn bench() -> Bench {
+    pub(in super::super) fn bench() -> Bench {
         let b = Bench::new();
         let root = b.dir.join("project");
         std::fs::create_dir_all(root.join("tools")).unwrap();

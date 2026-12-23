@@ -12,6 +12,7 @@ pub(super) enum Step { Create { table: String, model: Option<String>, columns: V
 /// Step with the line it stands on.
 pub(super) type Steps = Vec<(usize, Step)>;
 
+#[derive(PartialEq)]
 pub(super) enum Way { Rails, Overview, Django, Knex }
 pub(super) fn way(path: &str, text: &str) -> Option<Way> {
     let up = || ["exports.up", "function up", "const up", "async up("].iter().any(|k| text.contains(k));
@@ -164,6 +165,44 @@ pub(super) fn rails(source: &str) -> Steps {
         }
     }
     out
+}
+
+/// `shop/migrations/0002_more.py` → `shop.0002_more`, as Django calls it.
+fn called(path: &str) -> String { let (app, file) = path.rsplit_once("/migrations/").unwrap_or(("", path)); format!("{}.{}", app.rsplit('/').next().unwrap_or("").to_lowercase(), file.trim_end_matches(".py")) }
+/// Puts Django's changes into the order `dependencies` and `run_before` ask
+/// for; without any the order of the files stays. A change that `replaces`
+/// others stands for them. Everything else keeps its place.
+pub(super) fn in_order(all: Vec<(String, String)>) -> Vec<(String, String)> {
+    let django = |x: &(String, String)| way(&x.0, &x.1) == Some(Way::Django);
+    let own: Vec<(String, String)> = all.iter().filter(|x| django(x)).cloned().collect();
+    if own.len() < 2 { return all }
+    // `[('app', 'name'), …]` after a word at the beginning of a line.
+    let pairs = |t: &str, what: &str| -> Vec<String> {
+        let code = flow::code("py", t).join("\n");
+        let Some(list) = code.match_indices(what).filter(|(i, _)| code[..*i].ends_with([' ', '\n', '\t'])).find_map(|(i, _)| code[i + what.len()..].trim_start().strip_prefix('=')?.trim_start().strip_prefix('[').map(|r| format!("[{r}"))) else { return vec![] };
+        inside(&list).map(|x| x.0.iter().filter_map(|p| { let two = inside(p.starts_with('(').then_some(*p)?)?.0; Some(format!("{}.{}", text(two.first()?)?.to_lowercase(), text(two.get(1)?)?)) }).collect()).unwrap_or_default()
+    };
+    let names: Vec<String> = own.iter().map(|x| called(&x.0)).collect();
+    // Which file a name means now, also when that one was replaced.
+    let mut means: BTreeMap<String, usize> = names.iter().enumerate().map(|(n, x)| (x.clone(), n)).collect();
+    let mut gone = std::collections::BTreeSet::new();
+    for (n, x) in own.iter().enumerate() { for old in pairs(&x.1, "replaces") { if let Some(o) = names.iter().position(|y| *y == old).filter(|o| *o != n) { gone.insert(o); } means.insert(old, n); } }
+    let find = |d: &str| means.get(d).copied().or_else(|| {
+        let (app, which) = d.split_once('.')?;
+        let mut of = names.iter().enumerate().filter(|(n, x)| !gone.contains(n) && x.split('.').next() == Some(app)).map(|x| x.0);
+        match which { "__first__" => of.next(), "__latest__" => of.next_back(), _ => None }
+    });
+    let mut after: Vec<Vec<usize>> = own.iter().map(|x| pairs(&x.1, "dependencies").iter().filter_map(|d| find(d)).collect()).collect();
+    for (n, x) in own.iter().enumerate() { for d in pairs(&x.1, "run_before") { if let Some(o) = find(&d) { after[o].push(n) } } }
+    let (mut done, mut order) = (gone.clone(), Vec::new());
+    while done.len() < own.len() {
+        // In a circle, which Django would refuse, the order of the files decides.
+        let Some(next) = (0..own.len()).filter(|n| !done.contains(n)).find(|n| after[*n].iter().all(|d| d == n || done.contains(d))).or_else(|| (0..own.len()).find(|n| !done.contains(n))) else { break };
+        done.insert(next);
+        order.push(own[next].clone());
+    }
+    let mut order = order.into_iter();
+    all.into_iter().filter_map(|x| if django(&x) { order.next() } else { Some(x) }).collect()
 }
 
 /// Django: `names` keeps which table a model has.
