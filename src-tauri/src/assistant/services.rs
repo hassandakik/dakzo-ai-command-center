@@ -2,7 +2,7 @@
 //! before it happens, is allowed by the owner for that content only, and can be
 //! carried out once. The services behind it are simulated: DAKZO keeps their
 //! records itself, so nothing here reaches the internet.
-use super::{files, hosting, issues, mail, practice, releases, store::{self, R}, Assistant};
+use super::{delivery, files, hosting, issues, mail, practice, releases, store::{self, R}, Assistant};
 use rusqlite::Connection;
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -39,6 +39,7 @@ pub(crate) enum Request {
     DeleteEmail { id: String },
     SendEmail { id: String },
     GrantEmail { project_id: String, to: Vec<String>, subject_start: String, uses: i64, days: i64 },
+    Delivery { project_id: String, work: delivery::Step },
     Releases { id: String },
     Diagnose { id: String, release: String },
     PracticeFault { id: String, fault: String },
@@ -110,6 +111,7 @@ impl Assistant {
             Q::DeleteEmail { id } => mail::delete(&*self.inner.db()?, &id).map(|_| Value::Null),
             Q::SendEmail { id } => self.send_email(&id),
             Q::GrantEmail { project_id, to, subject_start, uses, days } => { (self.inner.fence)()?; mail::grant(&*self.inner.db()?, &project_id, &to, &subject_start, uses, days).map(|_| Value::Null) }
+            Q::Delivery { project_id, work } => self.delivery(&project_id, work),
             Q::Releases { id } => releases::history(&*self.inner.db()?, &id),
             Q::Diagnose { id, release } => self.diagnose(&id, &release),
             Q::PracticeFault { id, fault } => { let db = self.inner.db()?; let t = hosting::target(&db, &id)?; practice::fault(&db, &t.provider, &t.resource, &fault) }

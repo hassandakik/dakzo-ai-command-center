@@ -59,9 +59,27 @@ export async function serviceSteps({step,click,text,until,js,fill,shot,pause,pro
  await step('an email is a draft until its exact text is approved or a narrow permission covers it',async()=>{
   const write=async(to,subject,body)=>{await click('New draft','.dz-mail');await fill('.dz-dialog [name=to]',to);await fill('.dz-dialog [name=subject]',subject);await fill('.dz-dialog [name=body]',body);await click('Save draft','.dz-dialog');await text(subject,'.dz-mail')};
   await write('ann@example.com','Shop is ready','The new shop is ready.\nPlease have a look.');assert.equal(await js(`return document.querySelector('.dz-mail').innerText.includes('Simulated outbox')`),false);
-  await click('Send','.dz-mail .dz-list');await text('Please have a look.','.dz-approval.is-pending');await shot('41-email-approval');await approve();await text('Simulated outbox (1)','.dz-mail');
+  await click('Send','.dz-mail .dz-list');await text('Please have a look.','.dz-approval.is-pending');await pause(300);await shot('41-email-approval');await approve();await text('Simulated outbox (1)','.dz-mail');
   await click('Allow certain emails in advance','.dz-mail');await fill('.dz-dialog [name=to]','ann@example.com');await fill('.dz-dialog [name=start]','Weekly report');await click('Allow','.dz-dialog');await text('May be sent without asking','.dz-mail');
   await write('ann@example.com','Weekly report 1','All good.');await click('Send','.dz-mail .dz-list');await text('Simulated outbox (2)','.dz-mail');assert.equal(await count('.dz-approval.is-pending'),0);
-  await write('eve@example.com','Weekly report 2','All good.');await click('Send','.dz-mail .dz-list');await text('eve@example.com','.dz-approval.is-pending');await shot('42-email');await click('Reject','.dz-approval.is-pending');await until('decided',`return !document.querySelector('.dz-approval.is-pending')`);await text('Simulated outbox (2)','.dz-mail');
+  await write('eve@example.com','Weekly report 2','All good.');await click('Send','.dz-mail .dz-list');await text('eve@example.com','.dz-approval.is-pending');await js(`document.querySelector('.dz-mail').scrollIntoView({block:'start'})`);await shot('42-email');await click('Reject','.dz-approval.is-pending');await until('decided',`return !document.querySelector('.dz-approval.is-pending')`);await text('Simulated outbox (2)','.dz-mail');
+ });
+ await step('a system is accepted only when every gate is proven for one commit, and production waits for it',async()=>{
+  const gate=(id,value)=>until(`${id}: ${value}`,`return document.querySelector('[data-gate="'+arguments[0]+'"]')?.innerText.includes(arguments[1])`,id,value);
+  const visible=selector=>js(`document.querySelector(arguments[0]).scrollIntoView({block:'start'})`,selector);
+  const project_page=async()=>{await click('Projects','.dz-side');await until('project',`const b=[...document.querySelectorAll('.dz-page button')].find(b=>b.innerText.includes('shop'));if(b)b.click();return !!b`);await text('For systems built with DAKZO','.dz-delivery')};
+  rmSync(join(project,'src/keys.js'));git('add','-A');git('commit','-q','--allow-empty','-m','Ready for acceptance');
+  await project_page();
+  const add=async(value,rule)=>{await click('Add a requirement','.dz-delivery');await fill('.dz-dialog [name=requirement]',value);if(rule)await until('rule',`const b=document.querySelector('.dz-dialog [role=switch]');b?.click();return !!b`);await click('Save','.dz-dialog');await text(value,'.dz-requirements')};
+  await add('The price is shown with tax',false);await add('Only staff may change prices',true);await text('REQ-002','.dz-requirements');
+  assert.equal(await js(`return [...document.querySelectorAll('.dz-delivery button')].find(b=>b.innerText.trim()==='Accept').disabled`),true);
+  await click('Online services','.dz-side');await card('Shop staging','Deploy');await click('Prepare deployment','.dz-dialog');await until('deployed',`return !document.querySelector('.dz-dialog')`);await inCard('Shop staging',git('rev-parse','HEAD').slice(0,12));
+  await card('Shop live','Deploy');await click('Prepare deployment','.dz-dialog');await text('production takes only the commit you accepted','.dz-toasts');await click('Cancel','.dz-dialog');
+  await project_page();await click('Review','[data-gate=architecture]');for(const k of ['structure','data','failures','services'])await fill(`.dz-dialog [name=${k}]`,'Looked at it and it is fine.');await shot('43-review');await click('It is sound','.dz-dialog');await gate('architecture','Done');
+  const report=refused=>writeFileSync(join(project,'report.xml'),`<testsuites><testsuite name="shop"><testcase name="REQ-001 shows tax"/><testcase name="REQ-002 staff changes"/>${refused?'<testcase name="REQ-002-REFUSED visitor"/>':''}</testsuite></testsuites>`);
+  await pause(50);report(false);await fill('.dz-delivery [name=report]','report.xml');await click('Read test report','.dz-delivery');await gate('tests','Done');await gate('rules','forbidden case');
+  report(true);await click('Read test report','.dz-delivery');await gate('rules','Done');await click('Check now','[data-gate=security]');await gate('security','Done');await visible('.dz-delivery');await shot('44-gates');
+  await click('Accept','.dz-delivery');await text('You confirm that you tried','.dz-dialog');await click('Accept','.dz-dialog');await text('You accepted commit','.dz-delivery');
+  await click('Online services','.dz-side');await card('Shop live','Deploy');await click('Prepare deployment','.dz-dialog');await text('Production','.dz-approval.is-pending');await approve();await inCard('Shop live',git('rev-parse','HEAD').slice(0,12));await inCard('Shop live','Live · answers correctly');
  });
 }
