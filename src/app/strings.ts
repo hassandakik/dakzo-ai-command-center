@@ -606,6 +606,8 @@ export const ERRORS:Record<string,[string,string,string]>={...SERVICE_ERRORS,
  DEVELOPMENT_STATE_UNAVAILABLE:['The safety state could not be read, so AI work is blocked. Close DAKZO and open it again.','تعذرت قراءة حالة الأمان، لذلك عمل الذكاء الاصطناعي محظور. أغلق DAKZO وافتحه مرة أخرى.','L’état de sécurité n’a pas pu être lu, le travail de l’IA est donc bloqué. Fermez puis rouvrez DAKZO.'],
  CONTAINER_RECOVERY_PENDING:['DAKZO is checking for test containers left by an earlier run.','يتحقق DAKZO من حاويات اختبار متبقية من تشغيل سابق.','DAKZO vérifie s’il reste des conteneurs de test d’une exécution précédente.'],
  CONTAINER_RECOVERY_FAILED:['The test sandbox could not be checked. Install or start WSL 2 with Podman, then open DAKZO again. Chat and file edits still work.','تعذر التحقق من بيئة الاختبار. ثبّت أو شغّل WSL 2 مع Podman ثم افتح DAKZO مرة أخرى. ما زالت المحادثة وتعديلات الملفات تعمل.','Le bac à sable de test n’a pas pu être vérifié. Installez ou démarrez WSL 2 avec Podman, puis rouvrez DAKZO. Les discussions et modifications de fichiers fonctionnent toujours.'],
+ MIGRATION_HAS_PROBLEMS:['The test found problems. Open the details.','وجد الاختبار مشكلات. افتح التفاصيل.','Le test a trouvé des problèmes. Ouvrez les détails.'],
+ MIGRATION_TEST_FAILED:['The migration could not be tested.','تعذر اختبار الترحيل.','La migration n’a pas pu être testée.'],
  CONFLICT_NEEDS_OWNER:['The two changes contradict each other. You need to choose.','التغييران متعارضان. عليك أن تختار.','Les deux changements se contredisent. À vous de choisir.'],
  CONFLICT_ALREADY_EDITED:['This file was already edited after the conflict, so DAKZO leaves it alone.','عُدّل هذا الملف بعد التعارض، لذا يتركه DAKZO كما هو.','Ce fichier a déjà été modifié après le conflit, DAKZO n’y touche pas.'],
  CONFLICT_UNREADABLE:['The conflict in this file could not be read safely.','تعذرت قراءة التعارض في هذا الملف بأمان.','Le conflit dans ce fichier n’a pas pu être lu de façon sûre.'],
@@ -783,6 +785,7 @@ Scheduled task did not start|لم تبدأ المهمة المجدولة|La tâc
 * was due while DAKZO was closed.|حان موعد * أثناء إغلاق DAKZO.|* devait s’exécuter pendant que DAKZO était fermé.
 * task(s) were still running when DAKZO closed. Their recorded activity is kept; use Regenerate to run them again.|كانت * من المهام قيد التشغيل عند إغلاق DAKZO. احتُفظ بنشاطها المسجل؛ استخدم إعادة الإنشاء لتشغيلها مرة أخرى.|* tâche(s) étaient en cours à la fermeture de DAKZO. Leur activité est conservée ; utilisez Régénérer pour les relancer.
 Suggested by the assistant|اقترحها المساعد|Suggéré par l’assistant
+Testing the migration *|اختبار الترحيل *|Test de la migration *
 Solving conflicts in *|حل التعارضات في *|Résolution des conflits dans *
 Waiting for the computer to cool down|انتظار أن يبرد الحاسوب|En attente du refroidissement de l’ordinateur
 Checking the change for obvious mistakes|فحص التغيير بحثًا عن أخطاء واضحة|Contrôle du changement pour repérer les erreurs évidentes

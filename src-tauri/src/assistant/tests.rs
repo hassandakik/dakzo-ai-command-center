@@ -295,7 +295,7 @@ fn attachments_are_sniffed_and_unreadable_ones_are_reported() {
 #[test]
 fn automatic_mode_covers_three_languages() {
     for (text, project, mode) in [("Fix the login bug", true, "execute"), ("Fix the login bug", false, "ask"), ("How do I add a button?", true, "ask"), ("راجع هذا الكود", true, "review"), ("Planifie la migration", false, "plan"), ("أضف زر", true, "execute"), ("Hello", true, "ask")] {
-        assert_eq!(engine::detect_mode(text, project).0, mode, "{text}");
+        assert_eq!(routing::detect_mode(text, project).0, mode, "{text}");
     }
     assert!(engine::protected("Main") && engine::protected("release/1") && !engine::protected("dakzo/x"));
 }
@@ -770,4 +770,20 @@ fn simple_conflicts_keep_both_changes_and_contradictions_go_to_the_owner() {
     assert!(told.contains("the owner must choose") && told.contains("rate = 2") && told.contains("rate = 3") && told.contains("CONFLICT_ALREADY_EDITED"));
     let left: Vec<_> = std::fs::read_dir(&root).unwrap().flatten().filter(|e| e.file_name().to_string_lossy().starts_with(".merge_file")).collect();
     assert!(left.is_empty());
+}
+#[test]
+fn a_migration_is_tried_on_invented_rows_and_problems_are_shown() {
+    let lab = Lab::new(true, 0, |_, q| match q["messages"].as_array().unwrap().iter().filter(|m| m["role"] == "tool").count() {
+        n @ 0..=1 => vec![call("test_migration", json!({"up_path":(["db/2.sql", "db/3.sql"][n]),"schema_paths":["db/1.sql"],"sample_sql":"INSERT INTO people VALUES(1,'Ana');"}))],
+        2 => vec![call("test_migration", json!({"up_path":"../outside.sql","schema_paths":[],"sample_sql":""}))],
+        _ => vec![say("The second one loses names.")],
+    });
+    let (p, root) = (lab.project(), lab.dir.join("project"));
+    std::fs::create_dir_all(root.join("db")).unwrap();
+    for (f, t) in [("1", "CREATE TABLE people(id INTEGER PRIMARY KEY, name TEXT);"), ("2", "-- migrate:up\nALTER TABLE people ADD COLUMN mail TEXT;\n-- migrate:down\nALTER TABLE people DROP COLUMN mail;\n"), ("3", "ALTER TABLE people DROP COLUMN name;")] { std::fs::write(root.join(format!("db/{f}.sql")), t).unwrap() }
+    let v = lab.done(&lab.send(None, Some(&p), "review", "Test the migrations").unwrap());
+    let steps: Vec<_> = run(&v)["activities"].as_array().unwrap().iter().filter(|a| a["tool"] == "Database").cloned().collect();
+    assert_eq!(steps.iter().map(|a| a["status"].as_str().unwrap()).collect::<Vec<_>>(), ["done", "failed", "failed"]);
+    assert!(steps[0]["result"].as_str().unwrap().contains("Passed on a throwaway") && steps[1]["result"].as_str().unwrap().contains("people.name are gone") && steps[1]["error"] == "MIGRATION_HAS_PROBLEMS", "{steps:?}");
+    assert_eq!(std::fs::read_dir(root.join("db")).unwrap().count(), 3, "nothing is written to the project");
 }

@@ -18,6 +18,8 @@
 "POWERPROFILE":["src-tauri/src/assistant/upkeep.rs src/app/System.tsx","the_computer_stays_awake_only_when_chosen_plugged_in_and_with_work_to_do; battery_protection_waits_for_mains_power; app.mjs: a power profile is chosen"],
 "HEAT":["src-tauri/src/assistant/heat.rs src/app/System.tsx","heat_pauses_work_between_steps_and_holds_background_work; heat.rs unit tests"],
 "ROUTE2":["src-tauri/src/assistant/engine.rs","routing_learns_from_undone_edits_and_measured_speed"],
+"MIGRATE":["src-tauri/src/assistant/migrate.rs","a_migration_is_tried_on_invented_rows_and_problems_are_shown; migrate.rs unit tests"],
+"ROUTING":["src-tauri/src/assistant/routing.rs","routing_benchmark"],
 "CONFLICT":["src-tauri/src/assistant/conflicts.rs","simple_conflicts_keep_both_changes_and_contradictions_go_to_the_owner; conflicts.rs unit tests"],
 "IMPORT":["src-tauri/src/assistant/imports.rs src/app/Import.tsx","an_export_imported_twice_is_added_once_and_a_continued_chat_again; imports.rs unit tests; app.mjs: chats are imported once"],
 "DAY":["src-tauri/src/assistant/digest.rs src/app/Views.tsx","the_daily_summary_counts_recorded_work_and_is_announced_once; app.mjs: the daily summary"],
