@@ -12,6 +12,17 @@ pub(crate) enum Request {
     Standards { project_id: String },
     SaveStandards { project_id: String, rules: Vec<standards::Rule> },
     SuggestStandards { project_id: String },
+    Workspaces { project_id: String },
+    NewWorkspace { project_id: String, task: String },
+    AutoWorkspaces { project_id: String, on: bool },
+    CloseWorkspace { id: String },
+    Ci { project_id: String },
+    WatchCi { project_id: String, on: bool },
+    RunCi { project_id: String },
+    FixCi { project_id: String, number: i64 },
+    RerunCi { project_id: String, id: String, branch: String },
+    Cleanup { project_id: String, report: String },
+    RemoveUnused { project_id: String, report: String, chosen: Vec<String> },
     Merge { project_id: String },
     StartMerge { project_id: String, branch: String },
     SolveMerge { project_id: String },
@@ -62,6 +73,8 @@ impl super::Inner {
     }
 }
 impl Assistant {
+    /// Regular work of these modules, once a minute.
+    pub(super) fn work_tick(&self) { let _ = self.follow_ci(); }
     pub(super) fn work(&self, request: Request) -> R<Value> {
         use Request as Q;
         match request {
@@ -87,6 +100,17 @@ impl Assistant {
             Q::SolveMerge { project_id } => self.solve_merge(&project_id),
             Q::AbandonMerge { project_id } => self.abandon_merge(&project_id),
             Q::FinishMerge { project_id, seal, accept_doubts, report } => self.finish_merge(&project_id, &seal, accept_doubts, &report),
+            Q::Cleanup { project_id, report } => self.cleanup(&project_id, &report),
+            Q::RemoveUnused { project_id, report, chosen } => self.remove_unused(&project_id, &report, &chosen),
+            Q::Ci { project_id } => self.ci(&project_id),
+            Q::WatchCi { project_id, on } => self.watch_ci(&project_id, on),
+            Q::RunCi { project_id } => self.run_ci(&project_id),
+            Q::FixCi { project_id, number } => self.fix_ci(&project_id, number),
+            Q::RerunCi { project_id, id, branch } => self.rerun_ci(&project_id, &id, &branch),
+            Q::Workspaces { project_id } => self.workspaces(&project_id),
+            Q::NewWorkspace { project_id, task } => self.new_workspace(&project_id, &task),
+            Q::AutoWorkspaces { project_id, on } => self.auto_workspaces(&project_id, on),
+            Q::CloseWorkspace { id } => self.close_workspace(&id),
             Q::SuggestStandards { project_id } => standards::suggest(&self.project_root(&project_id)?),
         }
     }
@@ -98,6 +122,7 @@ pub(super) fn tools(mode: &str, _project: &Project) -> Vec<Value> {
     let mut all = vec![];
     if mode != "ask" { all.push(tool("check_standards", "Check the project against the owner's coding standards and architecture rules.", json!({}), &[])) }
     if mode == "execute" { all.push(tool("run_browser_tests", "Run a browser test suite the owner saved for this project. Give its name; without one the names are listed. Needs the owner's approval.", json!({"name":{"type":"string"}}), &[])) }
+    all.push(tool("read_checks", "Read the newest result and log of the project's practice checks (simulated CI), with the diagnosis.", json!({}), &[]));
     all
 }
 impl Run {
@@ -119,6 +144,7 @@ impl Run {
                 let a = self.begin("browser", "Browser", "Running saved browser tests", &wanted)?;
                 self.close(a, suites::run(&self.inner, &p.id, &id, &suite, &|| self.stopped().is_some()).map(|r| r["cases"].as_array().into_iter().flatten().map(|c| format!("{} {}\n{}\n", if c["passed"] == true { "PASSED" } else { "FAILED" }, c["name"].as_str().unwrap_or(""), super::files::clip(c["text"].as_str().unwrap_or(""), 2500))).collect()))
             }
+            "read_checks" => { let a = self.begin("review", "DAKZO", "Reading the check results", "")?; self.close(a, super::ci::told(&self.inner, &p.id)) }
             _ => Err("Unknown tool.".into()),
         }
     }

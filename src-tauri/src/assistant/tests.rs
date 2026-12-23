@@ -1150,6 +1150,24 @@ fn a_chat_drafts_emails_and_sends_only_what_a_standing_permission_covers() {
     assert_eq!((sent.len(), &sent[0].1["to"]), (1, &json!(["ann@example.com"])));
 }
 #[test]
+fn a_changing_task_can_get_its_own_workspace_by_itself() {
+    let lab = Lab::new(true, 0, |n, _| vec![if n == 0 { call("create_file", json!({"path":"new.txt","content":"x"})) } else { say("Done.") }]);
+    let p = lab.project();
+    let root = lab.dir.join("project");
+    let g = |args: &[&str]| { let o = std::process::Command::new("git").current_dir(&root).args(["-c", "user.name=t", "-c", "user.email=t@example.invalid"]).args(args).output().unwrap(); assert!(o.status.success(), "{args:?}"); String::from_utf8_lossy(&o.stdout).trim().to_owned() };
+    if !root.join(".git").exists() { g(&["init", "-q", "-b", "main"]); }
+    g(&["add", "-A"]); g(&["commit", "-qm", "x", "--allow-empty"]);
+    let head = g(&["rev-parse", "HEAD"]);
+    lab.call(json!({"op":"work","request":{"do":"auto_workspaces","project_id":p,"on":true}})).unwrap();
+    let sent = lab.send(None, Some(&p), "execute", "Add a file").unwrap();
+    lab.approve(&sent, true);
+    lab.done(&sent);
+    let s = lab.call(json!({"op":"work","request":{"do":"workspaces","project_id":p}})).unwrap();
+    assert_eq!(s["list"][0]["files"], json!(["new.txt"]));
+    assert!(!root.join("new.txt").exists());
+    assert_eq!((g(&["rev-parse", "HEAD"]), g(&["status", "--porcelain"])), (head, String::new()));
+}
+#[test]
 fn a_change_that_breaks_a_standard_is_refused_until_it_is_corrected() {
     let lab = Lab::new(true, 0, |turn, _| match turn {
         0 => vec![call("create_file", json!({"path":"src/ui/list.js","content":"import db from '../data/db.js';\n"}))],

@@ -4,12 +4,15 @@ import {drafts} from './Composer';
 import {draftScope} from './composer-state';
 import {t} from './i18n';
 import {BrowserTests} from './BrowserTests';
+import {Checks} from './Checks';
+import {Cleanup} from './Cleanup';
 import {Merge} from './Merge';
 import {Profile} from './Profile';
 import {Proposals} from './Proposals';
 import {Standards} from './Standards';
 import {Updates} from './Updates';
 import {useApp} from './ui';
+import {Workspaces} from './Workspaces';
 import './work.css';
 
 export const work=<T=null,>(request:Json)=>call<T>('work',{request});
@@ -25,7 +28,10 @@ export function ProjectTools({p}:Tool){
   ['profile',t('Profile'),Profile],
   ['standards',t('Standards'),Standards],
   ['updates',t('Updates'),Updates],
+  ['workspaces',t('Workspaces'),Workspaces],
   ['merge',t('Merge'),Merge],
+  ['cleanup',t('Unused code'),Cleanup],
+  ['ci',t('Checks (practice)'),Checks],
   ['browser',t('Browser tests'),BrowserTests],
  ];
  const [open,setOpen]=useState('profile'),Shown=(tools.find(x=>x[0]===open)??tools[0])[2];

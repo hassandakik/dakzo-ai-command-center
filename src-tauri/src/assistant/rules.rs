@@ -16,6 +16,11 @@ pub(super) fn of(db: &rusqlite::Connection, project: &str) -> R<Vec<Rule>> {
     // Unreadable rules must not look like "no rules".
     store::setting(db, &key(project)).map_or(Ok(Vec::new()), |t| serde_json::from_str(&t).map_err(|_| "RULES_UNREADABLE"))
 }
+/// Gives a workspace the rules of its project.
+pub(super) fn copy(db: &rusqlite::Connection, from: &str, to: &str) -> R<()> {
+    let Some(t) = store::setting(db, &key(from)) else { return Ok(()) };
+    store::exec(db, "INSERT OR REPLACE INTO settings(key,value) VALUES(?1,?2)", &[&key(to), &t]).map(|_| ())
+}
 /// The rules that cover a file. Names are compared as Windows does, ignoring case.
 pub(super) fn covering<'a>(root: &Path, rules: &'a [Rule], path: &str) -> R<Vec<&'a Rule>> {
     if rules.is_empty() { return Ok(Vec::new()) }

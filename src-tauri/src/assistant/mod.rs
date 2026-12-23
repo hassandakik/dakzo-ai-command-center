@@ -12,6 +12,9 @@ mod proposals;
 mod updates;
 mod audit;
 mod merging;
+mod cleanup;
+mod ci;
+mod workspaces;
 mod standards;
 mod work;
 mod digest;
@@ -332,7 +335,7 @@ impl Assistant {
             let a = Assistant { inner };
             if second % 5 == 0 { a.watch_machine() }
             if second % 15 == 0 { a.watch_heat() }
-            if second % 60 == 0 { let _ = a.watch_releases(); }
+            if second % 60 == 0 { let _ = a.watch_releases(); a.work_tick(); }
             if second % 60 == 30 { a.watch_meaning(second / 60) }
             if second % 5 == 0 { let _ = a.tick(store::now_ms()); }
             else if (a.inner.fence)().is_ok() { let _ = a.defer_background().and_then(|wait| a.advance_goals(wait.is_none())); }
@@ -417,6 +420,7 @@ impl Assistant {
         let text = text.trim();
         if text.is_empty() && attachments.is_empty() { return Err("MESSAGE_EMPTY") }
         if text.len() > 200_000 || attachments.len() > 10 || model.len() > 64 { return Err("MESSAGE_TOO_LARGE") }
+        let project = if conversation.is_none() { self.own_workspace(project, mode, text)? } else { project };
         let mut active = self.inner.active.lock().unwrap_or_else(|e| e.into_inner());
         if conversation.as_ref().is_some_and(|c| active.values().any(|r| &r.conversation == c)) { return Err("CONVERSATION_BUSY") }
         let (conversation, message) = {

@@ -125,6 +125,47 @@ Test report (optional)|تقرير الاختبار (اختياري)|Rapport de t
 Run your tests now and name the JUnit file. Failed tests keep the merge open.|شغّل اختباراتك الآن واذكر ملف JUnit. تُبقي الاختبارات الفاشلة الدمج مفتوحًا.|Lancez vos tests maintenant et indiquez le fichier JUnit. Des tests échoués laissent la fusion ouverte.
 Merged|تم الدمج|Fusionné
 Finish the merge|إنهاء الدمج|Terminer la fusion
+Unused code|الكود غير المستخدم|Code inutilisé
+Finds functions and values nobody uses. Only what is certain can be removed, and only after your approval. A coverage report shows what really ran.|يعثر على الدوال والقيم التي لا يستخدمها أحد. لا يمكن حذف إلا المؤكد، وبعد موافقتك فقط. يُظهر تقرير التغطية ما عمل فعلًا.|Trouve les fonctions et valeurs que personne n’utilise. Seul ce qui est certain peut être supprimé, et seulement après votre accord. Un rapport de couverture montre ce qui a vraiment été exécuté.
+Coverage report (optional)|تقرير التغطية (اختياري)|Rapport de couverture (facultatif)
+An lcov or Cobertura file inside the project, made after the last change.|ملف lcov أو Cobertura داخل المشروع، أُنشئ بعد آخر تغيير.|Un fichier lcov ou Cobertura dans le projet, créé après la dernière modification.
+Look for unused code|البحث عن الكود غير المستخدم|Chercher le code inutilisé
+Nothing unused was found.|لم يُعثر على شيء غير مستخدم.|Rien d’inutilisé n’a été trouvé.
+Can be removed|يمكن حذفه|Peut être supprimé
+Prepare the removal|تحضير الحذف|Préparer la suppression
+Stays ({n})|يبقى ({n})|Reste ({n})
+Checks (practice)|الفحوص (تجريبية)|Contrôles (exercice)
+A practice service checks every commit: data files, packages and imports. It is simulated on this computer and does not run your own tests.|خدمة تجريبية تفحص كل commit: ملفات البيانات والحزم والاستيرادات. هي محاكاة على هذا الحاسوب ولا تشغّل اختباراتك.|Un service d’exercice contrôle chaque commit : fichiers de données, paquets et imports. Il est simulé sur cet ordinateur et n’exécute pas vos propres tests.
+Check every new commit by itself|فحص كل commit جديد تلقائيًا|Contrôler automatiquement chaque nouveau commit
+Check {name} now|فحص {name} الآن|Contrôler {name} maintenant
+The fix is in the files|الإصلاح موجود في الملفات|La correction est dans les fichiers
+Commit it on {name} and run the checks again. Only these files are committed:|احفظه في commit على {name} وأعد الفحوص. تُحفظ هذه الملفات فقط:|Validez-la sur {name} et relancez les contrôles. Seuls ces fichiers sont validés :
+This branch is protected. Switch to a working branch first.|هذا الفرع محمي. انتقل إلى فرع عمل أولًا.|Cette branche est protégée. Passez d’abord à une branche de travail.
+Commit the fix on {name}?|حفظ الإصلاح في {name}؟|Valider la correction sur {name} ?
+Commit and check again|حفظ وإعادة الفحص|Valider et contrôler à nouveau
+Work on it in a chat|العمل عليه في محادثة|Y travailler dans une discussion
+Find the cause of these failed checks and propose a fix:|اعثر على سبب فشل هذه الفحوص واقترح إصلاحًا:|Trouve la cause de ces contrôles échoués et propose une correction :
+There are newer commits than this result.|توجد commits أحدث من هذه النتيجة.|Il y a des commits plus récents que ce résultat.
+No checks have run yet.|لم تُجرَ أي فحوص بعد.|Aucun contrôle n’a encore été lancé.
+Workspaces|مساحات العمل|Espaces de travail
+This is a workspace of {name} on the branch {branch}.|هذه مساحة عمل من {name} على الفرع {branch}.|C’est un espace de travail de {name} sur la branche {branch}.
+A workspace is a folder and branch of its own for one task. Several tasks can work at the same time, and this folder and its branches stay untouched until you merge.|مساحة العمل هي مجلد وفرع مستقلان لمهمة واحدة. يمكن لعدة مهام أن تعمل في الوقت نفسه، ويبقى هذا المجلد وفروعه دون تغيير حتى تدمج.|Un espace de travail est un dossier et une branche propres à une tâche. Plusieurs tâches peuvent avancer en même temps, et ce dossier et ses branches restent intacts jusqu’à la fusion.
+Give every new changing task its own workspace|إعطاء كل مهمة تغيير جديدة مساحة عمل خاصة بها|Donner à chaque nouvelle tâche de modification son espace de travail
+Workspace created|أُنشئت مساحة العمل|Espace de travail créé
+What is the task?|ما المهمة؟|Quelle est la tâche ?
+New workspace|مساحة عمل جديدة|Nouvel espace de travail
+“{a}” and “{b}” change the same places:|«{a}» و«{b}» يغيّران المواضع نفسها:|« {a} » et « {b} » modifient les mêmes endroits :
+“{a}” no longer fits this branch:|لم يعد «{a}» متوافقًا مع هذا الفرع:|« {a} » ne correspond plus à cette branche :
+The folder is missing|المجلد مفقود|Le dossier est absent
+{n} files changed, {m} commits|{n} ملفات متغيرة، {m} commits|{n} fichiers modifiés, {m} commits
+has uncommitted work|فيها عمل غير محفوظ في commit|contient du travail non validé
+Start a chat|بدء محادثة|Commencer une discussion
+Commit or undo its changes first.|احفظ تغييراتها في commit أو تراجع عنها أولًا.|Validez ou annulez d’abord ses modifications.
+Close this workspace?|إغلاق مساحة العمل هذه؟|Fermer cet espace de travail ?
+Its folder is removed. The branch {name} stays in Git with all commits.|يُزال مجلدها. يبقى الفرع {name} في Git مع كل commits.|Son dossier est supprimé. La branche {name} reste dans Git avec tous ses commits.
+Close workspace|إغلاق مساحة العمل|Fermer l’espace
+No workspace is open.|لا توجد مساحة عمل مفتوحة.|Aucun espace de travail n’est ouvert.
+To bring finished work into this branch, open the “Merge” part.|لإدخال العمل المكتمل في هذا الفرع، افتح جزء «الدمج».|Pour intégrer le travail terminé à cette branche, ouvrez la partie « Fusion ».
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -132,6 +173,11 @@ Run saved browser tests|تشغيل اختبارات المتصفح المحفو�
 Running saved browser tests|تشغيل اختبارات المتصفح المحفوظة|Lancement des tests de navigateur enregistrés
 Update * to *|تحديث * إلى *|Mettre à jour * vers *
 Solve merge conflicts|حل تعارضات الدمج|Résoudre les conflits de fusion
+Remove unused code: *|حذف كود غير مستخدم: *|Supprimer le code inutilisé : *
+Fix the failed checks|إصلاح الفحوص الفاشلة|Corriger les contrôles échoués
+The checks of a branch failed|فشلت فحوص أحد الفروع|Les contrôles d’une branche ont échoué
+The checks of a branch pass again|نجحت فحوص أحد الفروع من جديد|Les contrôles d’une branche réussissent à nouveau
+Reading the check results|قراءة نتائج الفحوص|Lecture des résultats des contrôles
 `);
 export const WORK_LABELS:Record<string,[string,string,string]>={
  std_file_names:['File names','أسماء الملفات','Noms de fichiers'],std_function_names:['Function names','أسماء الدوال','Noms de fonctions'],std_forbidden:['Forbidden text','نص ممنوع','Texte interdit'],std_boundary:['Border between folders','حد بين المجلدات','Frontière entre dossiers'],std_max_lines:['Most lines per file','أقصى عدد أسطر للملف','Lignes maximum par fichier'],std_max_width:['Longest line','أطول سطر','Ligne la plus longue'],std_indent:['Indentation','المسافة البادئة','Indentation'],std_clean_ends:['No spaces at line ends, one final line break','لا مسافات في نهاية الأسطر مع سطر أخير واحد','Pas d’espace en fin de ligne, un saut de ligne final'],
@@ -205,6 +251,26 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  merge_removed:['Removed on one side','حُذف في أحد الجانبين','Supprimé d’un côté'],
  merge_kept:['Kept from one side','أُبقي عليه من أحد الجانبين','Gardé d’un côté'],
  fact_merge_both:['Conflicts solved by keeping both changes','تعارضات حُلت بالإبقاء على التغييرين','Conflits résolus en gardant les deux modifications'],
+ unused_confirmed:['Used nowhere','غير مستخدم في أي مكان','Utilisé nulle part'],
+ unused_looked_up:['The project picks names while running; needs a coverage report','يختار المشروع الأسماء أثناء التشغيل؛ يلزم تقرير تغطية','Le projet choisit des noms à l’exécution ; un rapport de couverture est nécessaire'],
+ unused_exported:['Other projects may use it','قد تستخدمه مشاريع أخرى','D’autres projets peuvent l’utiliser'],
+ unused_framework:['Handed to a framework','مُسلَّم إلى إطار عمل','Confié à un framework'],
+ unused_ran:['It really ran','عمل فعلًا','A vraiment été exécuté'],
+ unused_unclear:['Its end is not certain','نهايته غير مؤكدة','Sa fin n’est pas certaine'],
+ fact_unused_names:['Removed names','الأسماء المحذوفة','Noms supprimés'],
+ fact_unused_static:['Checked by reading all files: no other mention','فُحص بقراءة كل الملفات: لا ذكر آخر','Vérifié en lisant tous les fichiers : aucune autre mention'],
+ fact_unused_covered:['Checked by reading all files and with the coverage report','فُحص بقراءة كل الملفات وبتقرير التغطية','Vérifié en lisant tous les fichiers et avec le rapport de couverture'],
+ fact_tests_after:['Run your tests afterwards and name the report here','شغّل اختباراتك بعدها واذكر التقرير هنا','Lancez ensuite vos tests et indiquez le rapport ici'],
+ ci_passed:['Passed','نجح','Réussi'],
+ ci_failed:['Failed','فشل','Échoué'],
+ ci_why_bad_json:['A data file cannot be read','تعذرت قراءة ملف بيانات','Un fichier de données est illisible'],
+ ci_why_missing_file:['An import points to a file that is not there','استيراد يشير إلى ملف غير موجود','Un import pointe vers un fichier absent'],
+ ci_why_lock_behind:['The lock file is older than package.json. Run npm install yourself.','ملف القفل أقدم من package.json. شغّل npm install بنفسك.','Le fichier de verrouillage est plus ancien que package.json. Lancez npm install vous-même.'],
+ ci_why_conflict_marker:['A merge was not finished','لم يكتمل دمج ما','Une fusion n’est pas terminée'],
+ ci_why_unknown:['The cause is unknown','السبب غير معروف','La cause est inconnue'],
+ ci_why_missing_module:['A package is missing','حزمة مفقودة','Un paquet manque'],
+ fact_ci_run:['Failed run','الفحص الفاشل','Contrôle échoué'],
+ fact_ci_log:['What the log says','ما يقوله السجل','Ce que dit le journal'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],
@@ -241,4 +307,17 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  MERGE_OPEN:['Some conflicts are still open.','ما زالت هناك تعارضات مفتوحة.','Des conflits sont encore ouverts.'],
  MERGE_DOUBT:['Something from one side is missing. Restore it, or say that you accept it.','هناك شيء ناقص من أحد الجانبين. استعده أو أكد أنك توافق على ذلك.','Il manque quelque chose d’un côté. Rétablissez-le ou indiquez que vous l’acceptez.'],
  MERGE_TESTS_FAILED:['The test report shows failed tests, or none that passed. The merge stays open.','يُظهر تقرير الاختبار اختبارات فاشلة أو لا يوجد فيه أي اختبار ناجح. يبقى الدمج مفتوحًا.','Le rapport de tests montre des échecs, ou aucun test réussi. La fusion reste ouverte.'],
+ CLEANUP_REPORT_UNREADABLE:['This is not an lcov or Cobertura coverage report.','هذا ليس تقرير تغطية lcov أو Cobertura.','Ce n’est pas un rapport de couverture lcov ou Cobertura.'],
+ CLEANUP_NOT_COMPLETE:['Not every code file could be read, so nothing can be called unused.','تعذرت قراءة بعض ملفات الكود، لذلك لا يمكن وصف شيء بأنه غير مستخدم.','Tous les fichiers de code n’ont pas pu être lus ; rien ne peut donc être dit inutilisé.'],
+ CLEANUP_NOT_CONFIRMED:['This is no longer certainly unused. Look again.','لم يعد مؤكدًا أن هذا غير مستخدم. ابحث من جديد.','Il n’est plus certain que ce soit inutilisé. Cherchez à nouveau.'],
+ CI_GIT_FAILED:['Git could not read this branch. Is there a commit yet?','تعذر على Git قراءة هذا الفرع. هل يوجد commit بعد؟','Git n’a pas pu lire cette branche. Y a-t-il déjà un commit ?'],
+ CI_BRANCH_PROTECTED:['DAKZO does not change protected branches. Switch to a working branch first.','لا يغيّر DAKZO الفروع المحمية. انتقل إلى فرع عمل أولًا.','DAKZO ne modifie pas les branches protégées. Passez d’abord à une branche de travail.'],
+ CI_OUTDATED:['The branch moved on since this result. Run the checks again.','تقدّم الفرع منذ هذه النتيجة. أعد الفحوص.','La branche a avancé depuis ce résultat. Relancez les contrôles.'],
+ CI_NO_SURE_FIX:['There is no single sure fix for this. Work on it in a chat.','لا يوجد إصلاح واحد مؤكد لذلك. اعمل عليه في محادثة.','Il n’y a pas de correction unique et sûre. Travaillez-y dans une discussion.'],
+ WORKSPACE_NEEDS_GIT:['A workspace needs a Git repository with at least one commit.','تحتاج مساحة العمل إلى مستودع Git فيه commit واحد على الأقل.','Un espace de travail exige un dépôt Git avec au moins un commit.'],
+ WORKSPACE_GIT_FAILED:['Git could not do this with the workspace.','تعذر على Git القيام بذلك بمساحة العمل.','Git n’a pas pu le faire avec l’espace de travail.'],
+ WORKSPACE_TOO_MANY:['Twelve workspaces are open. Close one first.','هناك اثنتا عشرة مساحة عمل مفتوحة. أغلق واحدة أولًا.','Douze espaces de travail sont ouverts. Fermez-en un d’abord.'],
+ WORKSPACE_NESTED:['This is a workspace itself. Make new ones in the main project.','هذه مساحة عمل بحد ذاتها. أنشئ الجديدة في المشروع الرئيسي.','C’est déjà un espace de travail. Créez les nouveaux dans le projet principal.'],
+ WORKSPACE_BUSY:['A task is still running in this workspace.','ما زالت مهمة تعمل في مساحة العمل هذه.','Une tâche est encore en cours dans cet espace.'],
+ WORKSPACE_UNCOMMITTED:['This workspace has uncommitted work. Commit or undo it first.','في مساحة العمل هذه عمل غير محفوظ في commit. احفظه أو تراجع عنه أولًا.','Cet espace contient du travail non validé. Validez-le ou annulez-le d’abord.'],
 };
