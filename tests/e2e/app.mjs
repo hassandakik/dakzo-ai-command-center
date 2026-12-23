@@ -264,6 +264,19 @@ try{
   renameSync(usb,usb+'-away');await click('Back up now','.dz-page');await click('Copy now','.dz-outside');await text('cannot be reached','.dz-outside');renameSync(usb+'-away',usb);await click('Copy now','.dz-outside');await until('the warning is gone',`return !document.querySelector('.dz-outside').innerText.includes('cannot be reached')`);
   await click('Stop copying','.dz-outside');await click('Stop copying','dialog footer');await text('Choose a folder','.dz-outside');assert.equal(all().length,3);
  });
+ await step('storage names models and a project moves to another place as one sealed file',async()=>{
+  const moved=join(home,'moved');mkdirSync(moved);
+  await click('Settings','.dz-side');await text('AI models','.dz-space');await text('Last used','.dz-models');await click('Remove model','.dz-models');await text('Other programs that use it lose it too','dialog');await click('Cancel','dialog');
+  await js(`document.querySelector('.dz-moving').scrollIntoView()`);await click('Save as a file','.dz-moving');await text('sealed with a password','dialog');await fill('dialog .dz-password','moving password');await fill('dialog .dz-again','moving password');await click('Save as a file','dialog footer');
+  await until('saved',`const d=[...document.querySelectorAll('dialog')].at(-1);if(d?.innerText.includes('Continue without them'))[...d.querySelectorAll('button')].find(b=>b.innerText==='Continue without them').click();return document.querySelector('.dz-moving')?.innerText.includes('Open a project file as a new project')&&!d`);
+  await shot('12-moving');
+  renameSync(join(home,'Downloads','shop.dakzo-project'),join(home,'Downloads','shop two.dakzo-project'));await click('Memory','.dz-side');await click('Settings','.dz-side');
+  await click('Open a project file as a new project','.dz-moving');await until('the file is offered',`return document.querySelector('dialog select')?.value==='shop two.dakzo-project'`);await fill('dialog .dz-password','moving password');await click('Choose a folder','dialog');await text('Parent folder','dialog');
+  await fill('dialog [aria-label="Folder path"]',moved);await click('Open','dialog');await until('listed',`return document.querySelector('dialog .dz-browser')?.innerText.includes('No subfolders here')`);await click('Use this folder','dialog');await text('A new folder is made in','dialog');await click('Open','dialog footer');
+  await until('closed',`return !document.querySelector('dialog')`);await until('two projects',`return document.querySelectorAll('.dz-moving .dz-list-row').length===2`);
+  const log=dir=>execFileSync('git',['-C',dir,'log','--format=%H'],{env,encoding:'utf8'});assert.equal(log(join(moved,'shop two')),log(project));
+  await js(`document.querySelector('.dz-moving').scrollIntoView()`);await shot('12-moved');
+ });
  await step('a cancelled answer is continued from its records',async()=>{
   await click('New chat','.dz-side');await ask('Tell me one long tale');await text('word5 ','.dz-chat');await click('Cancel','.dz-chat');await text('Continue','.dz-stopped');await pause(500);await shot('27-stopped');await click('Continue','.dz-stopped');await text('I went on from where it stopped.','.dz-chat');
  });

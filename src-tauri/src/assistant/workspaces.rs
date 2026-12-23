@@ -130,6 +130,33 @@ impl Assistant {
         }
         Ok(json!({"git":root.join(".git").exists(),"auto":auto,"parent":parent,"list":list,"clashes":clashes}))
     }
+    /// Every open workspace with its size and whether nothing would be lost by
+    /// closing it: merged, all committed, no ignored files and no task in it.
+    pub(super) fn all_workspaces(&self) -> R<Vec<Value>> {
+        let (parents, busy) = {
+            let db = self.inner.db()?;
+            (store::rows(&db, "SELECT DISTINCT p.id,p.name FROM records r JOIN projects p ON p.id=r.project_id WHERE r.kind='workspace' AND r.state='open' ORDER BY p.name COLLATE NOCASE", &[])?,
+                store::rows(&db, "SELECT DISTINCT c.project_id FROM runs r JOIN conversations c ON c.id=r.conversation_id WHERE r.ended_ms IS NULL AND c.project_id IS NOT NULL", &[])?)
+        };
+        let mut all = Vec::new();
+        for p in parents {
+            let parent = p["id"].as_str().unwrap_or("");
+            let root = self.project_root(parent).ok();
+            for s in self.spaces(parent)? {
+                let there = s.root.join(".git").exists();
+                let clean = || -> R<bool> {
+                    let Some(root) = &root else { return Ok(false) };
+                    // Without its folder there is nothing left to lose.
+                    if !there { return Ok(!s.root.exists()) }
+                    if !git(&s.root, &["status", "--porcelain", "--ignored"])?.is_empty() || git(&s.root, &["rev-parse", "HEAD"])? == s.base { return Ok(false) }
+                    Ok(files::git(root, &["merge-base", "--is-ancestor", &s.branch, "HEAD"], false, &|| false)?.ok)
+                };
+                let finished = !busy.iter().any(|b| b["project_id"] == s.project.as_str()) && clean().unwrap_or(false);
+                all.push(json!({"id":s.id,"name":s.name,"project":p["name"],"there":there,"size":super::space::size(&s.root),"finished":finished}));
+            }
+        }
+        Ok(all)
+    }
     pub(super) fn auto_workspaces(&self, project: &str, on: bool) -> R<Value> { work::put(&*self.inner.db()?, project, "workspaces", &json!({"auto":on})).map(|_| Value::Null) }
     /// The project a new changing task works in: its own workspace, if wanted.
     pub(super) fn own_workspace(&self, project: Option<String>, mode: &str, text: &str) -> R<Option<String>> {

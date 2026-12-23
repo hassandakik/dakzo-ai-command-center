@@ -62,6 +62,18 @@ pub(crate) fn embed(endpoint: SocketAddrV4, body: &Value, stop: &dyn Fn() -> Opt
     let v = exchange(endpoint, "/api/embed", body, stop, &mut |_| {})?;
     v["embeddings"].as_array().and_then(|all| all.iter().map(|one| one.as_array().filter(|n| (1..=8192).contains(&n.len()))?.iter().map(|x| x.as_f64().map(|x| x as f32)).collect()).collect()).ok_or("RESPONSE_INCOMPLETE")
 }
+/// Takes one model off the local server. The answer has no content.
+pub(crate) fn remove(endpoint: SocketAddrV4, model: &str) -> Result<(), &'static str> {
+    if !endpoint.ip().is_loopback() { return Err("HTTP_PROTOCOL_REJECTED") }
+    let body = serde_json::json!({"model":model}).to_string();
+    let mut socket = TcpStream::connect_timeout(&endpoint.into(), Duration::from_secs(2)).map_err(|_| "LOCAL_SERVER_UNAVAILABLE")?;
+    socket.set_read_timeout(Some(Duration::from_secs(60))).and_then(|_| socket.set_write_timeout(Some(Duration::from_secs(5)))).map_err(|_| "TRANSPORT_ERROR")?;
+    socket.write_all(format!("DELETE /api/delete HTTP/1.1\r\nHost: 127.0.0.1:11434\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}", body.len()).as_bytes()).map_err(|_| "TRANSPORT_ERROR")?;
+    let mut head = Vec::new();
+    let mut byte = [0u8; 1];
+    while !head.ends_with(b"\r\n") && head.len() < 200 { match socket.read(&mut byte) { Ok(1) => head.push(byte[0]), _ => return Err("TRANSPORT_ERROR") } }
+    match String::from_utf8_lossy(&head).split(' ').nth(1) { Some("200") => Ok(()), Some("404") => Err("MODEL_UNAVAILABLE"), _ => Err("MODEL_NOT_REMOVED") }
+}
 fn exchange(endpoint: SocketAddrV4, path: &str, body: &Value, stop: &dyn Fn() -> Option<&'static str>, on: &mut dyn FnMut(&Value)) -> Result<Value, &'static str> {
     if !endpoint.ip().is_loopback() { return Err("HTTP_PROTOCOL_REJECTED") }
     if let Some(code) = stop() { return Err(code) }

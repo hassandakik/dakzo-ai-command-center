@@ -2,6 +2,7 @@ import React,{useEffect,useState} from 'react';
 import {call,type Backup,type Health,type Prompt} from './api';
 import {bytes} from './logic';
 import {Outside} from './Outside';
+import {Storage} from './Space';
 import {date,t} from './i18n';
 import {Button,Dialog,Failed,Field,Icon,Menu,Switch,useAct,useApp,useLoad} from './ui';
 
@@ -25,12 +26,6 @@ function BackupDialog({b,what,close,done}:{b:Backup;what:'restore'|'export';clos
   :<><p>{t('Chats, files, memory and settings return to {time}. Your current data is backed up first. Schedules are turned off and roadmaps paused. The emergency stop is not changed.',{time:date(b.modified_ms)})}</p>{b.sealed&&field(t('Password'),password,setPassword)}
    <label className="dz-check"><input type="checkbox" checked={gone} onChange={e=>setGone(e.target.checked)}/>{t('Do not bring back chats and memories I deleted since then')}</label></>}
   <footer className="dz-actions"><Button onClick={close}>{t('Cancel')}</Button><Button kind={out?'primary':'danger'} type="submit" disabled={busy||different}>{busy?t('Working…'):out?t('Copy'):t('Restore')}</Button></footer></form></Dialog>;
-}
-type Space={chats:number;attachments:number;artifacts:number;undo:number;saves:number;free:number|null};
-function Storage(){
- const {settings,setSetting}=useApp(),found=useLoad(()=>call<Space>('storage'),[]),s=found.data;
- return <><Field label={t('Space for automatic backups')} hint={t('The oldest automatic ones go first. The two newest and those you made always stay.')}><select className="dz-input dz-backup-mb" value={settings.backup_mb||'0'} onChange={e=>void setSetting('backup_mb',e.target.value)}><option value="0">{t('No limit')}</option>{['500','2000','10000'].map(m=><option key={m} value={m}>{bytes(Number(m)*1048576)}</option>)}</select></Field>
-  {s&&<dl className="dz-facts">{([['Chats, memory and settings',s.chats],['Attachments',s.attachments],['Saved files',s.artifacts],['Copies for undo',s.undo],['Backups',s.saves],['Free on this disk',s.free]] as const).map(([name,n])=>n!==null&&<div key={name}><dt>{t(name)}</dt><dd>{bytes(n)}</dd></div>)}</dl>}</>;
 }
 function Meaning(){
  const {settings,setSetting}=useApp(),found=useLoad(()=>call<{on:boolean;model:string|null;pieces:number;reading:boolean}>('meaning'),[settings.meaning]),s=found.data;

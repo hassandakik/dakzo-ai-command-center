@@ -710,6 +710,47 @@ Load the AI model when I start typing|حمّل نموذج الذكاء الاص�
 The first answer comes sooner. Nothing you type is sent for this. Not while the battery is low or another program needs the computer.|تصل الإجابة الأولى أسرع. لا يُرسل شيء مما تكتبه لهذا الغرض. لا يحدث ذلك عندما تكون البطارية منخفضة أو يحتاج برنامج آخر إلى الحاسوب.|La première réponse arrive plus vite. Rien de ce que vous écrivez n’est envoyé pour cela. Pas quand la batterie est faible ou qu’un autre programme a besoin de l’ordinateur.
 Continue interrupted tasks after a restart|متابعة المهام المنقطعة بعد إعادة التشغيل|Reprendre les tâches interrompues après un redémarrage
 If DAKZO was closed or crashed during a task, it goes on once by itself from the recorded steps. Changes still wait for your approval. After an emergency stop nothing goes on by itself.|إذا أُغلق DAKZO أو تعطل أثناء مهمة، فإنها تتابع مرة واحدة تلقائيًا من الخطوات المسجلة. تظل التغييرات بانتظار موافقتك. بعد الإيقاف الطارئ لا يتابع شيء تلقائيًا.|Si DAKZO a été fermé ou a planté pendant une tâche, elle reprend une fois d’elle-même à partir des étapes enregistrées. Les modifications attendent toujours votre accord. Après un arrêt d’urgence, rien ne reprend tout seul.
+AI models|نماذج الذكاء الاصطناعي|Modèles d’IA
+Storage|التخزين|Stockage
+Tell me when everything together takes more than|أخبرني عندما يتجاوز المجموع|Me prévenir quand le tout dépasse
+Counts DAKZO’s data, AI models and workspaces. Nothing is deleted by itself.|يحسب بيانات DAKZO ونماذج الذكاء الاصطناعي ومساحات العمل. لا يُحذف شيء تلقائيًا.|Compte les données de DAKZO, les modèles d’IA et les espaces de travail. Rien n’est supprimé tout seul.
+Remove this AI model?|إزالة نموذج الذكاء الاصطناعي هذا؟|Retirer ce modèle d’IA ?
+{model} is deleted from this computer and frees {size}. Other programs that use it lose it too. You can download it again with Ollama.|يُحذف {model} من هذا الحاسوب ويحرر {size}. تفقده أيضًا البرامج الأخرى التي تستخدمه. يمكنك تنزيله مرة أخرى باستخدام Ollama.|{model} est supprimé de cet ordinateur et libère {size}. Les autres programmes qui l’utilisent le perdent aussi. Vous pourrez le retélécharger avec Ollama.
+Remove model|إزالة النموذج|Retirer le modèle
+Model removed|أُزيل النموذج|Modèle retiré
+Together this is {total}, more than your limit of {limit}.|المجموع {total}، وهو أكثر من حدك البالغ {limit}.|Le tout prend {total}, plus que votre limite de {limit}.
+Ollama is not running, so AI models are not counted.|Ollama لا يعمل، لذلك لا تُحسب نماذج الذكاء الاصطناعي.|Ollama n’est pas lancé, les modèles d’IA ne sont donc pas comptés.
+Last used {time}|آخر استخدام {time}|Dernière utilisation : {time}
+Not used in DAKZO yet|لم يُستخدم في DAKZO بعد|Pas encore utilisé dans DAKZO
+{n} workspaces are finished and merged and take {size}.|{n} من مساحات العمل منتهية ومدمجة وتشغل {size}.|{n} espaces de travail sont terminés et fusionnés et prennent {size}.
+{n} workspaces closed. Their branches stay in Git.|أُغلقت {n} من مساحات العمل. تبقى فروعها في Git.|{n} espaces de travail fermés. Leurs branches restent dans Git.
+Close finished workspaces|إغلاق مساحات العمل المنتهية|Fermer les espaces terminés
+Moving to another computer|الانتقال إلى حاسوب آخر|Changer d’ordinateur
+1. Here, copy a backup to Downloads with a password and save your projects as files. 2. Take the files to the other computer’s Downloads folder and install DAKZO there. 3. There, restore the backup and connect your projects below.|1. هنا، انسخ نسخة احتياطية إلى التنزيلات بكلمة مرور واحفظ مشاريعك كملفات. 2. انقل الملفات إلى مجلد التنزيلات في الحاسوب الآخر وثبّت DAKZO هناك. 3. هناك، استعد النسخة الاحتياطية واربط مشاريعك أدناه.|1. Ici, copiez une sauvegarde dans Téléchargements avec un mot de passe et enregistrez vos projets en fichiers. 2. Placez les fichiers dans le dossier Téléchargements de l’autre ordinateur et installez-y DAKZO. 3. Là-bas, restaurez la sauvegarde et reliez vos projets ci-dessous.
+Logins are never copied. Sign in to GitHub and other services again on the new computer.|لا تُنسخ بيانات تسجيل الدخول أبدًا. سجّل الدخول إلى GitHub والخدمات الأخرى من جديد على الحاسوب الجديد.|Les connexions ne sont jamais copiées. Reconnectez-vous à GitHub et aux autres services sur le nouvel ordinateur.
+Folders that are not here|مجلدات غير موجودة هنا|Dossiers absents d’ici
+Choose its folder|اختيار مجلده|Choisir son dossier
+Open its file|فتح ملفه|Ouvrir son fichier
+These AI models were used before but are not installed here: {models}|استُخدمت هذه النماذج من قبل لكنها غير مثبتة هنا: {models}|Ces modèles d’IA ont déjà servi mais ne sont pas installés ici : {models}
+After a restore, {a} schedules are off and {b} roadmaps are paused. Turn on what you want to go on.|بعد الاستعادة، {a} من الجداول متوقفة و{b} من خرائط الطريق متوقفة مؤقتًا. شغّل ما تريد متابعته.|Après une restauration, {a} planifications sont désactivées et {b} feuilles de route en pause. Réactivez ce qui doit continuer.
+Save a project as one file|حفظ مشروع في ملف واحد|Enregistrer un projet dans un seul fichier
+Save as a file|حفظ كملف|Enregistrer en fichier
+Save {name} as a file|حفظ {name} كملف|Enregistrer {name} en fichier
+Open a project file as a new project|فتح ملف مشروع كمشروع جديد|Ouvrir un fichier de projet comme nouveau projet
+Open the file of {name}|فتح ملف {name}|Ouvrir le fichier de {name}
+Where is {name} now?|أين {name} الآن؟|Où se trouve {name} maintenant ?
+Chats, memory and rules of this project stay connected to it.|تبقى محادثات هذا المشروع وذاكرته وقواعده مرتبطة به.|Les discussions, la mémoire et les règles de ce projet y restent liées.
+All branches and commits go into one file in Downloads, sealed with a password. Files that Git ignores, Git LFS files and submodules are not in it.|تُجمع كل الفروع والإيداعات في ملف واحد في التنزيلات محمي بكلمة مرور. لا يتضمن الملفات التي يتجاهلها Git ولا ملفات Git LFS ولا الوحدات الفرعية.|Toutes les branches et tous les commits vont dans un fichier de Téléchargements, scellé par mot de passe. Les fichiers ignorés par Git, les fichiers Git LFS et les sous-modules n’y sont pas.
+File in Downloads|ملف في التنزيلات|Fichier dans Téléchargements
+A new folder is made in|يُنشأ مجلد جديد في|Un nouveau dossier est créé dans
+Choose where the project folder is made.|اختر مكان إنشاء مجلد المشروع.|Choisissez où créer le dossier du projet.
+Is this the right folder?|هل هذا هو المجلد الصحيح؟|Est-ce le bon dossier ?
+None of the files DAKZO changed in {name} are in this folder.|لا يوجد في هذا المجلد أي من الملفات التي غيّرها DAKZO في {name}.|Aucun des fichiers modifiés par DAKZO dans {name} ne se trouve dans ce dossier.
+Use it anyway|استخدامه على أي حال|L’utiliser quand même
+Project connected|تم ربط المشروع|Projet relié
+Some work is not committed|بعض العمل غير مودع|Du travail n’est pas validé
+The file holds only what is committed in Git. Changes that are not committed stay on this computer.|لا يحتوي الملف إلا على ما أُودع في Git. تبقى التغييرات غير المودعة على هذا الحاسوب.|Le fichier ne contient que ce qui est validé dans Git. Les modifications non validées restent sur cet ordinateur.
+Continue without them|المتابعة بدونها|Continuer sans elles
 Protected by a password|محمية بكلمة مرور|Protégée par un mot de passe
 Protect the copy with a password|حماية النسخة بكلمة مرور|Protéger la copie par un mot de passe
 Password|كلمة المرور|Mot de passe
@@ -985,6 +1026,13 @@ export const ERRORS:Record<string,[string,string,string]>={...SERVICE_ERRORS,...
  OUTSIDE_OTHER_ACCOUNT:['Windows no longer knows the password for the second copies, for example under a new account. Choose the folder again.','لم يعد Windows يعرف كلمة مرور النسخ الثانية، مثلًا تحت حساب جديد. اختر المجلد من جديد.','Windows ne connaît plus le mot de passe des deuxièmes copies, par exemple sous un nouveau compte. Choisissez de nouveau le dossier.'],
  RULE_NEEDS_VALUE:['Say both what the rule is about and its value, or leave both empty.','اذكر موضوع القاعدة وقيمتها معًا، أو اترك كليهما فارغين.','Indiquez à la fois le sujet de la règle et sa valeur, ou laissez les deux vides.'],
  RULE_DAYS_WRONG:['Check the days of the rule. The last day must not be before the first.','تحقق من أيام القاعدة. يجب ألا يسبق اليوم الأخير اليوم الأول.','Vérifiez les dates de la règle. La dernière ne peut pas précéder la première.'],
+ PACK_NEEDS_GIT:['Only a project with its own Git history can be saved as a file. Copy the folder instead.','لا يمكن حفظ مشروع كملف إلا إذا كان له سجل Git خاص به. انسخ المجلد بدلًا من ذلك.','Seul un projet avec son propre historique Git peut être enregistré en fichier. Copiez plutôt le dossier.'],
+ PACK_SHALLOW:['Only part of this project’s history is on this computer, so the file could not be opened again. Copy the folder instead.','يوجد جزء فقط من سجل هذا المشروع على هذا الحاسوب، لذلك لن يمكن فتح الملف مجددًا. انسخ المجلد بدلًا من ذلك.','Seule une partie de l’historique de ce projet est sur cet ordinateur, le fichier ne pourrait donc pas être rouvert. Copiez plutôt le dossier.'],
+ PACK_UNCOMMITTED:['Some changes are not committed.','بعض التغييرات غير مودعة.','Certaines modifications ne sont pas validées.'],
+ PACK_FAILED:['The project file could not be made or opened. The project was not changed.','تعذر إنشاء ملف المشروع أو فتحه. لم يتغير المشروع.','Le fichier du projet n’a pas pu être créé ou ouvert. Le projet n’a pas été modifié.'],
+ PROJECT_PATH_USED:['Another project already uses this folder.','يستخدم مشروع آخر هذا المجلد بالفعل.','Un autre projet utilise déjà ce dossier.'],
+ PROJECT_OTHER_FOLDER:['This folder does not look like that project. Nothing was changed.','لا يبدو أن هذا المجلد يخص ذلك المشروع. لم يتغير شيء.','Ce dossier ne semble pas être ce projet. Rien n’a été modifié.'],
+ MODEL_NOT_REMOVED:['Ollama did not remove the model.','لم يُزل Ollama النموذج.','Ollama n’a pas retiré le modèle.'],
  RESCUE_NOT_NEEDED:['The saved data opens normally.','تُفتح البيانات المحفوظة بشكل طبيعي.','Les données enregistrées s’ouvrent normalement.'],
  ASSISTANT_STORE_NEWER_VERSION:['These chats were saved by a newer version of DAKZO. Install the newer version.','حُفظت هذه المحادثات بإصدار أحدث من DAKZO. ثبّت الإصدار الأحدث.','Ces discussions ont été enregistrées par une version plus récente de DAKZO. Installez cette version.'],
  WORKER_START_FAILED:['The task could not start. Close other apps and try again.','تعذر بدء المهمة. أغلق تطبيقات أخرى وحاول مرة أخرى.','La tâche n’a pas pu démarrer. Fermez d’autres applications et réessayez.'],
@@ -1053,6 +1101,10 @@ Task finished|انتهت المهمة|Tâche terminée
 Little disk space is left|بقيت مساحة قليلة على القرص|Il reste peu d’espace disque
 Schedules and roadmaps wait until more is free.|تنتظر الجداول وخرائط الطريق حتى تتوفر مساحة أكبر.|Les planifications et feuilles de route attendent plus d’espace.
 An interrupted task goes on|مهمة منقطعة تتابع|Une tâche interrompue reprend
+Project folders are missing|مجلدات مشاريع مفقودة|Des dossiers de projet manquent
+Open Settings, Moving to another computer, and choose where they are now.|افتح الإعدادات، الانتقال إلى حاسوب آخر، واختر مكانها الحالي.|Ouvrez Réglages, Changer d’ordinateur, et choisissez leur emplacement actuel.
+The storage limit is passed|تم تجاوز حد التخزين|La limite de stockage est dépassée
+Nothing was deleted. Settings, Backups, shows what can go.|لم يُحذف شيء. يعرض قسم النسخ الاحتياطية في الإعدادات ما يمكن الاستغناء عنه.|Rien n’a été supprimé. Dans Réglages, la partie Sauvegardes montre ce qui peut partir.
 Interrupted work|عمل متقطع|Travail interrompu
 Saved data was rescued|أُنقذت البيانات المحفوظة|Les données enregistrées ont été sauvées
 Everything could be read.|أمكنت قراءة كل شيء.|Tout a pu être lu.

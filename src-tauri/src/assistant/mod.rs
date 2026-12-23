@@ -14,6 +14,8 @@ mod warm;
 mod turns;
 mod lessons;
 mod outside;
+mod moving;
+mod space;
 mod audit;
 mod merging;
 mod cleanup;
@@ -263,7 +265,7 @@ fn auto_title(text: &str) -> String {
     format!("{}…", cut.rsplit_once(' ').map_or(cut.as_str(), |(head, _)| head))
 }
 
-const SETTINGS: &[(&str, usize)] = &[("theme", 10), ("accent", 10), ("language", 4), ("home", 20), ("default_model", 64), ("default_mode", 10), ("max_parallel", 1), ("attempts", 1), ("limit_minutes", 4), ("limit_tokens", 9), ("context_tokens", 6), ("close_to_tray", 1), ("web", 1), ("second_review", 1), ("auto_backup", 1), ("chat_days", 3), ("backup_mb", 6), ("battery_floor", 3), ("power_profile", 10), ("step_aside", 1), ("warm", 1), ("go_on", 1), ("meaning", 1), ("auto_summary", 1), ("heat_limit", 3), ("quiet_from", 5), ("quiet_to", 5), ("spoken", 1), ("onboarded", 1), ("daily_summary", 5), ("instructions", 8000), ("quiet", 1), ("advanced", 1), ("dashboard", 200), ("dashboards", 4000), ("modules_off", 200), ("view", 10), ("shortcuts", 1000)];
+const SETTINGS: &[(&str, usize)] = &[("theme", 10), ("accent", 10), ("language", 4), ("home", 20), ("default_model", 64), ("default_mode", 10), ("max_parallel", 1), ("attempts", 1), ("limit_minutes", 4), ("limit_tokens", 9), ("context_tokens", 6), ("close_to_tray", 1), ("web", 1), ("second_review", 1), ("auto_backup", 1), ("chat_days", 3), ("backup_mb", 6), ("space_gb", 5), ("battery_floor", 3), ("power_profile", 10), ("step_aside", 1), ("warm", 1), ("go_on", 1), ("meaning", 1), ("auto_summary", 1), ("heat_limit", 3), ("quiet_from", 5), ("quiet_to", 5), ("spoken", 1), ("onboarded", 1), ("daily_summary", 5), ("instructions", 8000), ("quiet", 1), ("advanced", 1), ("dashboard", 200), ("dashboards", 4000), ("modules_off", 200), ("view", 10), ("shortcuts", 1000)];
 
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
@@ -349,6 +351,13 @@ pub(crate) enum Request {
     RestoreBackup { place: String, name: String, #[serde(default)] password: String, #[serde(default)] delete_again: bool },
     OldChats { days: i64 },
     Storage {},
+    Space {},
+    DeleteModel { name: String },
+    CloseFinished {},
+    Moved {},
+    Relocate { id: String, path: String, sure: bool },
+    PackProject { id: String, password: String, anyway: bool },
+    UnpackProject { name: String, password: String, into: String, id: Option<String> },
     Summarise { id: String },
     SupportReport {},
     Autostart { on: bool },
@@ -395,6 +404,7 @@ impl Assistant {
         let a = Self { inner: Arc::new(Inner { dir, store: Mutex::new(opened), fence, emit, coder, endpoint, slots: Mutex::new(0), advancing: Mutex::new(()), checking: Mutex::new(()), locked: Default::default(), reading: Default::default(), disk: Default::default(), cut_off: Mutex::default(), summing: Default::default(), warming: Default::default(), unsummed: Default::default(), awake: Default::default(), load: Mutex::default(), heat: Mutex::default(), held: Mutex::default(), turns: Mutex::default(), browsing: Default::default(), bench: Mutex::default(), reader: Mutex::new(web::read), active: Mutex::default() }) };
         a.lock_at_start();
         a.note_cut_off();
+        a.sweep();
         a
     }
     /// Emergency and shutdown path: no database, filesystem or IPC work.
@@ -413,7 +423,7 @@ impl Assistant {
             let a = Assistant { inner };
             if second % 5 == 0 { a.watch_machine() }
             if second % 15 == 0 { a.watch_heat(); let _ = a.go_on_after_restart(); }
-            if second % 60 == 0 { let _ = a.watch_releases(); a.work_tick(); }
+            if second % 60 == 0 { let _ = a.watch_releases(); a.work_tick(); let _ = a.watch_space(store::now_ms()); }
             if second % 60 == 1 { a.watch_disk() }
             if second % 60 == 30 { a.watch_meaning(second / 60) }
             if second % 60 == 45 { a.watch_summaries(store::now_ms()) }
@@ -556,6 +566,12 @@ impl Assistant {
         self.launch(&conversation, &message, mode, model, None, &mut active)
     }
 
+    /// A folder that may become a project: never DAKZO's own data.
+    fn usable_root(&self, path: &str) -> R<PathBuf> {
+        let (root, dir) = (files::root(path)?, &self.inner.dir);
+        if root.starts_with(dir) || std::fs::canonicalize(dir).is_ok_and(|d| root.starts_with(&d) || d.starts_with(&root)) { return Err("PROJECT_PATH_REJECTED") }
+        Ok(root)
+    }
     fn project_root(&self, id: &str) -> R<PathBuf> {
         let path: String = self.inner.db()?.query_row("SELECT path FROM projects WHERE id=?1", [id], |r| r.get(0)).optional().map_err(store::db_err)?.ok_or("NOT_FOUND")?;
         files::root(&path)
@@ -766,8 +782,7 @@ impl Assistant {
             Q::Attachment { id } => { let row = store::row(&*inner.db()?, "SELECT * FROM attachments WHERE id=?1", &[&id])?; preview(row, &inner.dir.join("attachments").join(uuid(&id)?)) }
             Q::Projects {} => Ok(projects(&*inner.db()?)?.into()),
             Q::AddProject { path, name } => {
-                let root = files::root(&path)?;
-                if root.starts_with(&inner.dir) || std::fs::canonicalize(&inner.dir).is_ok_and(|d| root.starts_with(&d) || d.starts_with(&root)) { return Err("PROJECT_PATH_REJECTED") }
+                let root = self.usable_root(&path)?;
                 let shown = plain(&root);
                 let name = name.filter(|n| !n.trim().is_empty()).unwrap_or_else(|| root.file_name().map_or(shown.clone(), |n| n.to_string_lossy().into_owned()));
                 let db = inner.db()?;
@@ -928,8 +943,15 @@ impl Assistant {
             Q::VaultLeave {} => self.vault_leave(),
             Q::RescueState {} => self.rescue_state(),
             Q::Rescue { how, name } => self.rescue(&how, &name),
-            Q::RestoreBackup { place, name, password, delete_again } => self.restore(&place, &name, &password, delete_again),
+            Q::RestoreBackup { place, name, password, delete_again } => { let done = self.restore(&place, &name, &password, delete_again)?; self.tell_missing(); Ok(done) }
             Q::Storage {} => self.storage(),
+            Q::Space {} => self.space(),
+            Q::DeleteModel { name } => self.delete_model(&name),
+            Q::CloseFinished {} => self.close_finished(),
+            Q::Moved {} => self.moved(),
+            Q::Relocate { id, path, sure } => self.relocate(&id, &path, sure),
+            Q::PackProject { id, password, anyway } => self.pack_project(&id, &password, anyway),
+            Q::UnpackProject { name, password, into, id } => self.unpack_project(&name, &password, &into, id.as_deref()),
             Q::Summarise { id } => self.summarise(&id),
             Q::OldChats { days } => self.old_chats(days),
             Q::SupportReport {} => self.report(),

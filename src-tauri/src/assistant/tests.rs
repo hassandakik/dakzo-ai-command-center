@@ -28,7 +28,13 @@ fn server(tools: bool, script: Script, delay: u64) -> Server {
             };
             let json = |s: &mut std::net::TcpStream, v: Value| { let t = v.to_string(); let _ = s.write_all(format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{t}", t.len()).as_bytes()); };
             if head.starts_with("GET /api/tags") {
-                json(&mut s, json!({"models":[{"name":"embed-small:latest","model":"embed-small:latest","size":1u64<<28,"modified_at":"x"},{"name":"small:1b","model":"small:1b","size":1u64<<30,"modified_at":"x"},{"name":"coder:7b","model":"coder:7b","size":4u64<<30,"modified_at":"x"}]}));
+                let mut all = json!({"models":[{"name":"embed-small:latest","model":"embed-small:latest","size":1u64<<28,"modified_at":"x"},{"name":"small:1b","model":"small:1b","size":1u64<<30,"modified_at":"x"},{"name":"coder:7b","model":"coder:7b","size":4u64<<30,"modified_at":"x"}]});
+                let gone: Vec<Value> = log.lock().unwrap().iter().filter_map(|l: &Value| l.get("deleted").cloned()).collect();
+                all["models"].as_array_mut().unwrap().retain(|m| !gone.contains(&m["name"]));
+                json(&mut s, all);
+            } else if head.starts_with("DELETE /api/delete") {
+                log.lock().unwrap().push(json!({"deleted":serde_json::from_slice::<Value>(&body).unwrap()["model"]}));
+                let _ = s.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n");
             } else if head.starts_with("POST /api/show") && String::from_utf8_lossy(&body).contains("embed-small") {
                 json(&mut s, json!({"capabilities":["embedding"],"model_info":{"x.context_length":2048}}));
             } else if head.starts_with("POST /api/embed") {
@@ -2616,6 +2622,24 @@ fn continuing_uses_the_recorded_steps_and_checks_changed_files() {
     assert_eq!(resume_run(&next["run_id"]), Err("RUN_NOT_UNFINISHED"));
     let again = resume::checkpoint(&lab.a.inner.db().unwrap(), next["run_id"].as_str().unwrap(), Some(&lab.dir.join("project")), 10_000).unwrap();
     assert!(again.contains("Changed src/one.txt"), "a second continuation still knows the first attempt: {again}");
+}
+#[test]
+fn a_model_is_removed_only_on_request_and_never_during_work() {
+    let lab = Lab::new(true, 60, |_, _| (0..20).map(|_| say("x")).collect());
+    lab.call(json!({"op":"save_setting","key":"default_model","value":"small:1b"})).unwrap();
+    let delete = |m: &str| lab.call(json!({"op":"delete_model","name":m}));
+    let sent = lab.send(None, None, "ask", "Tell me something").unwrap();
+    assert_eq!(delete("small:1b"), Err("TASKS_RUNNING"));
+    lab.a.cancel_all();
+    lab.done(&sent);
+    assert_eq!(delete("other:1b"), Err("MODEL_UNAVAILABLE"));
+    lab.stop.store(true, Ordering::SeqCst);
+    assert_eq!(delete("small:1b"), Err("EMERGENCY_STOP_LATCHED"));
+    lab.stop.store(false, Ordering::SeqCst);
+    delete("small:1b").unwrap();
+    let s = lab.call(json!({"op":"space"})).unwrap();
+    assert!(!s["models"].as_array().unwrap().iter().any(|m| m["name"] == "small:1b") && s["models"].as_array().unwrap().len() == 2);
+    assert!(store::setting(&lab.a.inner.db().unwrap(), "default_model").is_none());
 }
 #[test]
 fn interrupted_tasks_go_on_after_a_restart_only_if_wanted_once_and_never_after_a_stop() {

@@ -171,12 +171,12 @@ R08-19|X|-|Held by the original F08 gate.
 R08-20|X|-|Held by the original F08 gate.
 R08-21|X|-|Held by the original F08 gate.
 R08-22|X|-|Needs the owner's hardware.
-R08-23|P|SAVE|Automatic backups stay below a chosen limit. No limit for models or project folders; free space is shown on Windows only and was not tried there.
+R08-23|I|SAVE SPACE|Limits for automatic backups and for everything together, with a warning. Models are removed on request; finished workspaces are closed in one step, and uncommitted, unmerged or ignored files stay. Project folders themselves are not measured.
 R08-24|I|SAVE OUTSIDE VAULT|Automatic, checked and restored in tests, with sealed copies on a second disk. Not tried on real Windows.
 R08-25|P|PWR UI DISK|Battery, memory, processor, disk space, temperature where reported, and the AI connection. Single processes are not watched. Not tried on Windows.
 R08-26|X|-|Verified updates need a signing key that only the owner can create, and a published release.
 R08-27|P|CTL|No remote workers.
-R08-28|P|SAVE|Backup moves everything except project folders; moving to another computer was not tried.
+R08-28|I|SAVE MOVE|Backups move chats, memory, settings and plans; projects move as sealed files with their Git history; restored work waits until the owner turns it on; logins are made anew. Tested between folders, not between two computers.
 R08-29|P|REPORT CTL RESCUE|Rescues a damaged chat file after the owner chooses how. Other faults are reported, not repaired.
 R08-30|I|COST|
 R09-01|P|DOCS|Performance and Windows use are unmeasured.
