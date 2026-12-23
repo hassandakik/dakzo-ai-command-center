@@ -1,4 +1,5 @@
 import {conversationLoader} from './conversation-load.ts';
+import {observationNow} from '../status-poll.ts';
 
 type Observation={blocked:string|null;unread:number;quiet?:boolean};
 export type LocalStop='pending'|'confirmed'|null;
@@ -12,8 +13,23 @@ export function shellBlocked(observed:string|null,local:LocalStop):string|null{
 
 export function shellStatusPoll<S extends Observation,N extends {id:number;read:number}>(
  read:()=>Promise<S>,notices:()=>Promise<N[]>,apply:(value:S)=>void,unavailable:()=>void,
- quiet:()=>boolean,notify:(notice:N)=>void){
+ quiet:()=>boolean,notify:(notice:N)=>void,clock:()=>number=observationNow){
  let live=true,unread=-1,pending=0,noticeEpoch=0,observedQuiet=false;
+ // Freshness is measured from dispatch, never from the time IPC returns.
+ const maxAge=3000;
+ let observedAt:number|undefined,expiry:ReturnType<typeof setTimeout>|undefined;
+ const clearExpiry=()=>{clearTimeout(expiry);expiry=undefined;observedAt=undefined};
+ const deny=()=>{
+  clearExpiry();pending=0;noticeEpoch++;
+  if(live)unavailable();
+ };
+ const checkExpiry=()=>{
+  if(!live||observedAt===undefined)return;
+  const age=clock()-observedAt;
+  if(!Number.isFinite(age)||age<0||age>=maxAge){deny();return}
+  clearTimeout(expiry);
+  expiry=setTimeout(checkExpiry,Math.ceil(maxAge-age));
+ };
  const delivered=new Set<number>();
  const suppressed=()=>!live||quiet()||observedQuiet;
  // Notice delivery is best effort. A stalled notice RPC must never hold the
@@ -36,8 +52,16 @@ export function shellStatusPoll<S extends Observation,N extends {id:number;read:
    notify(n);
   }
  },()=>{},()=>{});
- const loader=conversationLoader(read,s=>{
+ const loader=conversationLoader(async()=>{
+  const dispatchedAt=clock();
+  if(!Number.isFinite(dispatchedAt))throw Error('STATUS_UNAVAILABLE');
+  return {s:await read(),dispatchedAt};
+ },({s,dispatchedAt})=>{
   if(!live)return;
+  const age=clock()-dispatchedAt;
+  if(!Number.isFinite(age)||age<0||age>=maxAge){deny();return}
+  clearExpiry();observedAt=dispatchedAt;
+  expiry=setTimeout(checkExpiry,Math.ceil(maxAge-age));
   apply(s);
   const previous=unread;
   unread=s.unread;
@@ -47,6 +71,6 @@ export function shellStatusPoll<S extends Observation,N extends {id:number;read:
   if(previous<0||unread<=previous)return;
   pending=Math.min(unread,pending+unread-previous);
   void noticeLoader.load();
- },unavailable);
- return {poll:loader.load,close(){live=false;pending=0;loader.close();noticeLoader.close()}};
+ },deny);
+ return {poll(){checkExpiry();return loader.load()},close(){live=false;clearExpiry();pending=0;loader.close();noticeLoader.close()}};
 }

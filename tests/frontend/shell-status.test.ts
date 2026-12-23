@@ -51,3 +51,24 @@ test('observed quiet invalidates a pending batch even after quiet ends',async()=
  const p=shellStatusPoll(async()=>({...status(++calls===1?0:1),quiet:calls===3}),()=>{noticeCalls++;return gate.promise},()=>{},assert.fail,()=>false,n=>seen.push(n.id));
  await p.poll();await p.poll();await tick();await p.poll();await p.poll();gate.resolve([{id:1,read:0}]);await tick();assert.equal(noticeCalls,1);assert.deepEqual(seen,[]);p.close();
 });
+test('late first response is rejected at the observation deadline',async()=>{
+ let now=0,denied=0;const gate=deferred<ReturnType<typeof status>>(),seen:number[]=[];
+ const p=shellStatusPoll(()=>gate.promise,async()=>[],s=>seen.push(s.unread),()=>denied++,()=>false,assert.fail,()=>now);
+ try{const waiting=p.poll();await tick();now=3000;gate.resolve(status(1));await waiting;
+ assert.deepEqual(seen,[]);assert.equal(denied,1)}finally{p.close()}
+});
+test('healthy observation expires independently of a stalled RPC and fresh recovery uses dispatch time',async(t)=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ let now=0,calls=0;const gate=deferred<ReturnType<typeof status>>(),seen:string[]=[];
+ const p=shellStatusPoll(async()=>++calls===2?gate.promise:status(),async()=>[],()=>seen.push('healthy'),()=>seen.push('unavailable'),()=>false,assert.fail,()=>now);
+ try{await p.poll();now=1000;t.mock.timers.tick(1000);const stalled=p.poll();await tick();
+ now=3000;t.mock.timers.tick(2000);assert.deepEqual(seen,['healthy','unavailable']);
+ now=4000;gate.resolve(status());await stalled;assert.equal(seen.at(-1),'unavailable');
+ await p.poll();assert.equal(seen.at(-1),'healthy');assert.equal(calls,3)}finally{p.close()}
+});
+test('invalid clock denies reads and closing cancels expiry callbacks',async(t)=>{
+ t.mock.timers.enable({apis:['setTimeout']});let now=0,reads=0,denied=0;
+ const p=shellStatusPoll(async()=>{reads++;return status()},async()=>[],()=>{},()=>denied++,()=>false,assert.fail,()=>now);
+ try{await p.poll();now=NaN;await p.poll();assert.equal(reads,1);assert.ok(denied>0);const count=denied;
+ p.close();t.mock.timers.tick(5000);assert.equal(denied,count)}finally{p.close()}
+});
