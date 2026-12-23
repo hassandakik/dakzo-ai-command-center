@@ -32,6 +32,17 @@ fn reached(p: &Project, changed: &[String]) -> BTreeSet<String> {
     while let Some(f) = open.pop() { if all.insert(f.clone()) { open.extend(back.get(f.as_str()).into_iter().flatten().map(|b| (*b).to_owned())) } }
     all
 }
+/// Tests that use one of these files, directly or through others. Go tests
+/// need no import for their own folder.
+pub(super) fn guarding(p: &Project, paths: &[String]) -> Vec<String> {
+    let all = reached(p, paths);
+    let folder = |f: &str| f.rsplit_once('/').map_or("", |x| x.0).to_owned();
+    p.tests.keys().filter(|t| all.contains(*t) || ext(t) == "go" && all.iter().any(|f| ext(f) == "go" && folder(f) == folder(t))).cloned().collect()
+}
+/// Files where an import can be followed; for others nothing is claimed.
+pub(super) fn followed(path: &str) -> bool { ["js", "jsx", "ts", "tsx", "mjs", "cjs", "py", "go", "rs"].contains(&ext(path)) }
+/// The part of a file name an import would mention.
+pub(super) fn called(path: &str) -> &str { let s = stem(path.rsplit('/').next().unwrap_or(path)); if ["index", "__init__", "mod"].contains(&s) { path.rsplit('/').nth(1).unwrap_or(s) } else { s } }
 fn kind(path: &str) -> &'static str {
     let p = path.to_lowercase();
     let has = |w: &[&str]| p.split(['/', '.', '_', '-']).any(|x| w.contains(&x));

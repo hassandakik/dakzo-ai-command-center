@@ -3,7 +3,6 @@
 //! brings its records in line with it. It repeats nothing by itself.
 use super::{files, store::{self, R}, Assistant, Inner};
 use rusqlite::Connection;
-use serde_json::Value;
 use std::path::Path;
 
 /// How one task ended. Kept in memory until it could be written.
@@ -83,7 +82,7 @@ impl Assistant {
 mod tests {
     use super::*;
     use super::super::services::Bench;
-    use serde_json::json;
+    use serde_json::{json, Value};
     #[test]
     fn a_clock_that_is_set_back_ends_timed_permissions_and_plans_work_again() {
         const DAY: i64 = 86_400_000;

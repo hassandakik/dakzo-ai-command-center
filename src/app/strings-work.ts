@@ -1027,6 +1027,9 @@ Required points it dropped or reworded:|نقاط مطلوبة حذفتها أو 
 Your decisions it dropped or changed:|قراراتك التي حذفتها أو غيّرتها:|Vos décisions supprimées ou modifiées :
 It says these are done. DAKZO has not proved it:|تقول إن هذه أُنجزت. لم يثبت DAKZO ذلك:|Elle dit que ceci est fait. DAKZO ne l’a pas prouvé :
 Changed here since the handover:|تغيّرت هنا منذ التسليم:|Modifiés ici depuis la transmission :
+Tests that use it:|الاختبارات التي تستخدمه:|Tests qui l’utilisent :
+No test uses it yet. Changes to it are refused until one does.|لا يستخدمه أي اختبار بعد. تُرفض التغييرات عليه حتى يوجد واحد.|Aucun test ne l’utilise encore. Ses modifications sont refusées tant qu’il n’y en a pas.
+Protected rule:|قاعدة محمية:|Règle protégée :
 `);
 export const WORK_TITLES=table(`
 The clock was set back|أُرجعت الساعة إلى الوراء|L’horloge a été reculée
@@ -1557,6 +1560,9 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  handover_point:['Points and decisions','النقاط والقرارات','Points et décisions'],
  handover_step:['Recorded steps','الخطوات المسجلة','Étapes enregistrées'],
  handover_title:['Title','العنوان','Titre'],
+ fact_test_rule:['Protected rule','القاعدة المحمية','Règle protégée'],
+ fact_test_rule_cases:['Cases that name the rule','الحالات التي تذكر القاعدة','Cas qui nomment la règle'],
+ fact_test_rule_none:['No case names this rule','لا حالة تذكر هذه القاعدة','Aucun cas ne nomme cette règle'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],

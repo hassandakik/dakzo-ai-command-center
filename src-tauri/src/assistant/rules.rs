@@ -2,7 +2,7 @@
 //! Only the owner sets them. Chat tasks cannot edit these files directly: the
 //! change is made on the isolated copy, the project's tests must pass and
 //! another model must find no problem, or the result is withdrawn.
-use super::{engine::{Project, Run}, files, store::{self, R}, Assistant};
+use super::{engine::{Project, Run}, files, joint, stacks, store::{self, R}, unused, Assistant};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::path::Path;
@@ -32,7 +32,30 @@ pub(super) fn covering<'a>(root: &Path, rules: &'a [Rule], path: &str) -> R<Vec<
 }
 pub(super) fn listed(rules: &[&Rule]) -> String { rules.iter().map(|r| format!("- {}: {}\n", r.path, r.text)).collect() }
 
+/// A protected code file no test uses: passing tests then say nothing about
+/// its rule. A test that comes with the change counts if it names the file.
+fn untested(p: &joint::Project, adapters: &[stacks::Stack], changed: &[&str], protected: &[&str], diff: &str) -> Vec<String> {
+    let new: String = diff.split("diff --git ").filter(|part| { let name = part.lines().next().unwrap_or(""); changed.iter().any(|c| name.ends_with(&format!("b/{c}")) && (unused::tested(c) || stacks::is_test(adapters, c))) }).flat_map(|part| part.lines().filter(|l| l.starts_with('+') && !l.starts_with("+++"))).collect::<Vec<_>>().join("\n");
+    protected.iter().filter(|f| joint::followed(f) && !unused::tested(f) && joint::guarding(p, &[(**f).to_owned()]).is_empty() && !new.split(|c: char| !(c.is_alphanumeric() || c == '_' || c == '-')).any(|w| w == joint::called(f))).map(|f| (*f).to_owned()).collect()
+}
+
 impl Assistant {
+    /// For every rule the tests that use its files, so that the owner sees
+    /// where a rule stands on nothing but words.
+    pub(super) fn rule_tests(&self, project: &str) -> R<Value> {
+        let root = self.project_root(project)?;
+        let (rules, adapters) = { let db = self.inner.db()?; (of(&db, project)?, stacks::all(&db)?) };
+        if rules.is_empty() { return Ok(json!([])) }
+        let p = joint::read(&root, &adapters)?;
+        let mut out = Vec::new();
+        for r in &rules {
+            let mut paths = Vec::new();
+            for f in p.imports.keys().filter(|f| joint::followed(f) && !unused::tested(f)) { if !covering(&root, std::slice::from_ref(r), f)?.is_empty() { paths.push(f.clone()) } }
+            let tests = joint::guarding(&p, &paths);
+            out.push(json!({"path":r.path,"text":r.text,"code":!paths.is_empty(),"count":tests.len(),"tests":tests.iter().take(5).collect::<Vec<_>>()}));
+        }
+        Ok(json!(out))
+    }
     pub(super) fn save_rules(&self, project: &str, rules: Vec<Rule>) -> R<Value> {
         let db = self.inner.db()?;
         let root: String = db.query_row("SELECT path FROM projects WHERE id=?1", [project], |r| r.get(0)).map_err(|_| "NOT_FOUND")?;
@@ -64,11 +87,14 @@ impl Run {
         let rules = self.rules(p)?;
         if rules.is_empty() { return Ok(None) }
         let changed: Vec<&str> = view["changed_files"].as_array().ok_or("The changed files are not known.")?.iter().filter_map(Value::as_str).collect();
-        let mut hit: Vec<&Rule> = Vec::new();
-        for f in &changed { for r in covering(&p.root, &rules, f)? { if !hit.contains(&r) { hit.push(r) } } }
+        let (mut hit, mut protected): (Vec<&Rule>, Vec<&str>) = (Vec::new(), Vec::new());
+        for f in &changed { let own = covering(&p.root, &rules, f)?; if !own.is_empty() { protected.push(f) } for r in own { if !hit.contains(&r) { hit.push(r) } } }
         if hit.is_empty() { return Ok(None) }
         let t = &view["evidence"]["candidate"];
         if t["tests"].as_u64().unwrap_or(0) == 0 || t["tests"] != t["passed"] { return Err("Not every project test passed.".into()) }
+        let adapters = { let db = self.inner.db()?; stacks::all(&db)? };
+        let bare = untested(&joint::read(&p.root, &adapters)?, &adapters, &changed, &protected, view["diff"].as_str().unwrap_or(""));
+        if !bare.is_empty() { return Err(format!("No test uses {}, so passing tests say nothing about its rule. Add a test for it in the same change.", bare.join(", "))) }
         let Some((model, max)) = self.inner.reviewers(author)?.into_iter().next() else { return Err("A change to protected files needs a review by another model, and no other local model is installed.".into()) };
         let a = self.begin("review", "Ollama", &format!("Checking the protected rules with {model}"), &listed(&hit))?;
         let request = format!("{objective}\n\nThese rules must still hold after the change. Report every way it breaks one, and any test that was weakened:\n{}", listed(&hit));
@@ -88,6 +114,26 @@ impl Run {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_test_counts_for_a_rule_only_if_it_uses_the_protected_file() {
+        let dir = std::env::temp_dir().join(format!("dakzo-rules-{}", std::process::id()));
+        let write = |p: &str, t: &str| { std::fs::create_dir_all(dir.join(p).parent().unwrap()).unwrap(); std::fs::write(dir.join(p), t).unwrap() };
+        write("src/price.js", "export function price(a) {\n  return a * 2;\n}\n");
+        write("src/cart.js", "import {price} from './price.js';\nexport function total(a) {\n  return price(a);\n}\n");
+        write("src/tax.js", "export function tax(a) {\n  return a;\n}\n");
+        write("tests/cart.test.js", "import {total} from '../src/cart.js';\ntest('total', () => { total(1) });\n");
+        let adapters = stacks::built_in();
+        let p = joint::read(&dir, &adapters).unwrap();
+        let bare = |changed: &[&str], protected: &[&str], diff: &str| untested(&p, &adapters, changed, protected, diff);
+        assert!(bare(&["src/price.js"], &["src/price.js"], "").is_empty(), "reached through the cart");
+        assert_eq!(bare(&["src/price.js", "src/tax.js"], &["src/price.js", "src/tax.js"], ""), ["src/tax.js"]);
+        let with = |t: &str| format!("diff --git a/src/tax.js b/src/tax.js\n+tax\ndiff --git a/tests/tax.test.js b/tests/tax.test.js\n+++ b/tests/tax.test.js\n+{t}\n");
+        let both = ["src/tax.js", "tests/tax.test.js"];
+        assert!(bare(&both, &["src/tax.js"], &with("import {tax} from '../src/tax.js';")).is_empty());
+        assert_eq!(bare(&both, &["src/tax.js"], &with("test('nothing', () => {});")), ["src/tax.js"]);
+        assert!(bare(&["prices.csv"], &["prices.csv"], "").is_empty(), "nothing is claimed where imports cannot be followed");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
     #[test]
     fn a_rule_covers_its_file_or_folder_however_the_path_is_written() {
         let root = std::fs::canonicalize(std::env::temp_dir()).unwrap();

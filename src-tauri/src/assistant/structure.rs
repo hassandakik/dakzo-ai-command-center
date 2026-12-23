@@ -136,9 +136,12 @@ impl Assistant {
         let twins: Vec<Value> = super::twins::find(&root, &code, &|| false)?.iter().map(super::twins::show).collect();
         let db = self.inner.db()?;
         let most = limits(&db, project)?;
-        let show = |u: &Unit| json!({"path":u.path,"name":u.name,"line":u.line,"lines":u.to + 1 - u.from,"decisions":u.decisions,"tests":u.tests,"reachable":u.reachable});
+        // What the owner protected comes first and says why.
+        let rules = super::rules::of(&db, project)?;
+        let ruled = |u: &Unit| super::rules::covering(&root, &rules, &u.path).map(|r| r.iter().map(|r| r.text.clone()).collect::<Vec<_>>()).unwrap_or_default();
+        let show = |u: &Unit| json!({"path":u.path,"name":u.name,"rules":ruled(u),"line":u.line,"lines":u.to + 1 - u.from,"decisions":u.decisions,"tests":u.tests,"reachable":u.reachable});
         let mut missing: Vec<&Unit> = code.units.iter().filter(|u| u.tests.is_empty()).collect();
-        missing.sort_by_key(|u| (!u.reachable, std::cmp::Reverse((u.decisions, u.to - u.from))));
+        missing.sort_by_cached_key(|u| (!u.reachable, ruled(u).is_empty(), std::cmp::Reverse((u.decisions, u.to - u.from))));
         let mut large: Vec<&Unit> = code.units.iter().filter(|u| u.decisions > most.decisions || u.to + 1 - u.from > most.lines).collect();
         // What branches most is hardest to change safely, so it comes first.
         large.sort_by_key(|u| std::cmp::Reverse((u.decisions, u.to - u.from)));
@@ -163,6 +166,8 @@ impl Assistant {
         let (code, u, text) = Self::unit(&root, path, name)?;
         if !u.reachable { return Err("TEST_NOT_REACHABLE") }
         let (mut target, mut how) = plan(&root, &code, &u);
+        let rules: Vec<String> = { let all = super::rules::of(&*self.inner.db()?, project)?; super::rules::covering(&root, &all, path)?.iter().map(|r| r.text.clone()).collect() };
+        if !rules.is_empty() { how.push_str(&format!("\n\nThe owner's rules for this file:\n- {}\nIf this function decides about one, add a test that fails when the rule is broken, and put the word \"rule\" in its name.", rules.join("\n- "))) }
         let mate = match &other {
             None => None,
             Some((p, n)) => {
@@ -188,7 +193,15 @@ impl Assistant {
             // The function that is switched off later: the other one, if two work together.
             let (off, label) = match &mate { Some((v, l)) => (v, l.clone()), None => (&u, u.name.clone()) };
             let new = if u.ext == "rs" { let inside = draft.lines().filter(|l| l.trim() != "use super::*;").map(|l| if l.is_empty() { String::new() } else { format!("    {l}") }).collect::<Vec<_>>().join("\n"); format!("{}\n\n#[cfg(test)]\nmod {}_tests {{\n    use super::*;\n{inside}\n}}\n", files::read_text(&root, &u.path)?.trim_end(), label) } else { format!("{draft}\n") };
-            let id = proposals::propose(&me.inner, &p, "test", &match &mate { Some((v, _)) => format!("Add tests for {} with {}", u.name, v.name), None => format!("Add tests for {}", u.name) }, &json!([{"fact":"test_for","value":format!("{} · {}:{}{}", u.name, u.path, u.line, mate.as_ref().map_or(String::new(), |(v, _)| format!(" + {} · {}:{}", v.name, v.path, v.line)))},{"fact":"test_cases","value":names.join("; ")},{"fact":"written_by","value":model}]), vec![(target, Some(new))])?;
+            let mut facts = vec![json!({"fact":"test_for","value":format!("{} · {}:{}{}", u.name, u.path, u.line, mate.as_ref().map_or(String::new(), |(v, _)| format!(" + {} · {}:{}", v.name, v.path, v.line)))}), json!({"fact":"test_cases","value":names.join("; ")})];
+            // Whether a test speaks about the rule at all; the owner judges how well.
+            if !rules.is_empty() {
+                let own: Vec<&str> = names.iter().map(String::as_str).filter(|n| n.to_lowercase().contains("rule")).collect();
+                facts.push(json!({"fact":if own.is_empty() { "test_rule_none" } else { "test_rule" },"value":rules.join("; ")}));
+                if !own.is_empty() { facts.push(json!({"fact":"test_rule_cases","value":own.join("; ")})) }
+            }
+            facts.push(json!({"fact":"written_by","value":model}));
+            let id = proposals::propose(&me.inner, &p, "test", &match &mate { Some((v, _)) => format!("Add tests for {} with {}", u.name, v.name), None => format!("Add tests for {}", u.name) }, &json!(facts), vec![(target, Some(new))])?;
             about(&*me.inner.db()?, &id, &json!({"path":off.path,"name":off.name,"with":mate.is_some(),"cases":names}))?;
             Ok(json!({"id":id}))
         })

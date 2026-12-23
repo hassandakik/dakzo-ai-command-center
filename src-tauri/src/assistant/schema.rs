@@ -28,7 +28,7 @@ fn bare(sql: &str) -> String {
 /// A name with or without quotes and schema, and what follows it.
 fn name(t: &str) -> Option<(String, &str)> {
     let mut t = t.trim_start().trim_start_matches('\\');
-    let mut last = String::new();
+    let mut last;
     loop {
         let q = t.chars().next()?;
         let close = match q { '"' | '`' => Some(q), '[' => Some(']'), _ => None };

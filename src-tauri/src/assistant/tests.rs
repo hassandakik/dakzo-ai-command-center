@@ -1253,6 +1253,10 @@ fn protected_rules_need_the_sandbox_passing_tests_and_another_models_review() {
     });
     let (p, file) = (lab.project(), lab.dir.join("project/src/price.js"));
     std::fs::write(&file, "return a*2;\n").unwrap();
+    let proof = lab.dir.join("project/tests/price.test.js");
+    std::fs::create_dir_all(proof.parent().unwrap()).unwrap();
+    let use_it = "import {price} from '../src/price.js';\ntest('price', () => { price(1) });\n";
+    std::fs::write(&proof, use_it).unwrap();
     let save = |v: Value| lab.call(json!({"op":"save_rules","id":p,"rules":v}));
     assert_eq!(save(json!([{"path":"src/none.js","text":"x"}])), Err("FILE_NOT_FOUND"));
     assert_eq!(save(json!([{"path":"../out","text":"x"}])), Err("PATH_REJECTED"));
@@ -1279,6 +1283,12 @@ fn protected_rules_need_the_sandbox_passing_tests_and_another_models_review() {
     assert_eq!(std::fs::read_to_string(&file).unwrap(), "return a*2;\n");
     let seen = lab.server.seen.lock().unwrap().clone();
     assert!(seen.iter().filter(|q| q["format"].is_object()).all(|q| q["model"] != "coder:7b" && q.to_string().contains("The price is always double")));
+    assert_eq!(lab.call(json!({"op":"rule_tests","id":p})).unwrap()[0]["tests"], json!(["tests/price.test.js"]));
+    // Passing tests that never touch the protected file prove nothing about it.
+    std::fs::write(&proof, "test('one', () => {});\n").unwrap();
+    assert_eq!(lab.call(json!({"op":"rule_tests","id":p})).unwrap()[0]["count"], 0);
+    let told = go(4, true);
+    assert!(told.contains("No test uses src/price.js") && told.contains("not accepted") && gone() == 3, "{told}");
     // Rules that cannot be read stop the change instead of vanishing.
     store::exec(&lab.a.inner.db().unwrap(), "UPDATE settings SET value='broken' WHERE key LIKE 'rules:%'", &[]).unwrap();
     let sent = lab.send(None, Some(&p), "execute", "Raise the price").unwrap();
@@ -3585,6 +3595,37 @@ fn without_a_sandbox_no_command_is_run() {
     std::fs::write(lab.dir.join("project/package.json"), r#"{"scripts":{"test":"touch ran"}}"#).unwrap();
     assert_eq!(lab.call(json!({"op":"work","request":{"do":"sandbox_run","project_id":p,"folder":"","name":"Node.js","test":true}})), Err("SANDBOX_NOT_AVAILABLE"));
     assert!(!lab.dir.join("project/ran").exists());
+}
+#[test]
+fn a_test_for_protected_code_is_asked_to_guard_the_owners_rule() {
+    let named = Arc::new(AtomicBool::new(true));
+    let with = named.clone();
+    let lab = Lab::new(true, 0, move |_, q| {
+        let told = q["messages"].to_string();
+        assert!(told.contains("The fee is never negative") && told.contains("fails when the rule is broken"), "{told}");
+        let name = if with.load(Ordering::SeqCst) { "rule: never negative" } else { "adds one" };
+        vec![say(&json!({"code":format!("import {{ fee }} from '../src/fee.js';\ntest('{name}', () => assert(fee(-5) >= 0));")}).to_string())]
+    });
+    let (p, root) = (lab.project(), lab.dir.join("project"));
+    std::fs::write(root.join("src/fee.js"), "export function fee(a) {\n  return a < 0 ? 0 : a + 1;\n}\n").unwrap();
+    std::fs::write(root.join("src/aa.js"), "export function big(a) {\n  if (a) { return 1 }\n  if (a > 1) { return 2 }\n  return 3;\n}\n").unwrap();
+    let ask = |v: Value| lab.call(json!({"op":"work","request":v})).unwrap();
+    lab.call(json!({"op":"save_rules","id":p,"rules":[{"path":"src/fee.js","text":"The fee is never negative"}]})).unwrap();
+    let missing = ask(json!({"do":"structure","project_id":p}))["missing"].clone();
+    assert_eq!((missing[0]["name"].clone(), missing[0]["rules"].clone(), missing[1]["rules"].clone()), (json!("fee"), json!(["The fee is never negative"]), json!([])), "{missing}");
+    for (has, fact) in [(true, "test_rule_cases"), (false, "test_rule_none")] {
+        named.store(has, Ordering::SeqCst);
+        ask(json!({"do":"draft_test","project_id":p,"path":"src/fee.js","name":"fee"}));
+        let started = Instant::now();
+        let id = loop {
+            let s = ask(json!({"do":"structure","project_id":p}));
+            if s["job"]["running"].is_null() { assert!(s["job"]["error"].is_null(), "{s}"); break s["drafts"][0]["id"].clone() }
+            assert!(started.elapsed() < Duration::from_secs(20)); std::thread::sleep(Duration::from_millis(20));
+        };
+        let data: String = lab.a.inner.db().unwrap().query_row("SELECT data FROM records WHERE id=?1", [id.as_str().unwrap()], |r| r.get(0)).unwrap();
+        assert!(data.contains(fact) && data.contains("test_rule_none") != has, "{data}");
+        ask(json!({"do":"decide_proposal","id":id,"approve":false}));
+    }
 }
 #[test]
 fn a_change_that_breaks_a_standard_is_refused_until_it_is_corrected() {
