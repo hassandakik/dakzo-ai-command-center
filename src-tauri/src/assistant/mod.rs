@@ -12,6 +12,7 @@ mod proposals;
 mod updates;
 mod warm;
 mod resident;
+mod pace;
 mod solutions;
 pub(crate) mod worker;
 mod turns;
@@ -185,6 +186,8 @@ pub(crate) struct Inner {
     warming: std::sync::atomic::AtomicBool,
     /// Models DAKZO asked Ollama to load since it started.
     ours: Mutex<std::collections::HashSet<String>>,
+    #[cfg(test)]
+    pretend: Mutex<upkeep::Machine>,
     unsummed: Mutex<std::collections::HashSet<String>>,
     held: releases::Held,
     /// Which task changes which folder now.
@@ -292,7 +295,7 @@ fn auto_title(text: &str) -> String {
     format!("{}…", cut.rsplit_once(' ').map_or(cut.as_str(), |(head, _)| head))
 }
 
-const SETTINGS: &[(&str, usize)] = &[("theme", 10), ("accent", 10), ("language", 4), ("home", 20), ("default_model", 64), ("default_mode", 10), ("max_parallel", 1), ("attempts", 1), ("limit_minutes", 4), ("limit_tokens", 9), ("context_tokens", 6), ("close_to_tray", 1), ("web", 1), ("second_review", 1), ("auto_backup", 1), ("chat_days", 3), ("file_days", 3), ("keep_minutes", 2), ("backup_mb", 6), ("space_gb", 5), ("battery_floor", 3), ("power_profile", 10), ("step_aside", 1), ("warm", 1), ("go_on", 1), ("meaning", 1), ("auto_summary", 1), ("heat_limit", 3), ("quiet_from", 5), ("quiet_to", 5), ("spoken", 1), ("onboarded", 1), ("daily_summary", 5), ("instructions", 8000), ("quiet", 1), ("advanced", 1), ("dashboard", 200), ("dashboards", 4000), ("modules_off", 200), ("view", 10), ("shortcuts", 1000)];
+const SETTINGS: &[(&str, usize)] = &[("theme", 10), ("accent", 10), ("language", 4), ("home", 20), ("default_model", 64), ("default_mode", 10), ("max_parallel", 1), ("attempts", 1), ("limit_minutes", 4), ("limit_tokens", 9), ("context_tokens", 6), ("close_to_tray", 1), ("web", 1), ("second_review", 1), ("auto_backup", 1), ("chat_days", 3), ("file_days", 3), ("keep_minutes", 2), ("cpu_budget", 8), ("reserve_gb", 2), ("night", 1), ("night_from", 5), ("night_to", 5), ("backup_mb", 6), ("space_gb", 5), ("battery_floor", 3), ("power_profile", 10), ("step_aside", 1), ("warm", 1), ("go_on", 1), ("meaning", 1), ("auto_summary", 1), ("heat_limit", 3), ("quiet_from", 5), ("quiet_to", 5), ("spoken", 1), ("onboarded", 1), ("daily_summary", 5), ("instructions", 8000), ("quiet", 1), ("advanced", 1), ("dashboard", 200), ("dashboards", 4000), ("modules_off", 200), ("view", 10), ("shortcuts", 1000)];
 
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
@@ -434,7 +437,7 @@ impl Assistant {
         };
         // Left over only if DAKZO was ended during a browser test.
         if !dir.as_os_str().is_empty() { let _ = std::fs::remove_dir_all(dir.join("browser")); }
-        let a = Self { inner: Arc::new(Inner { dir, store: Mutex::new(opened), fence, emit, coder, endpoint, slots: Mutex::new(0), line: Default::default(), ours: Default::default(), advancing: Mutex::new(()), checking: Mutex::new(()), locked: Default::default(), reading: Default::default(), disk: Default::default(), cut_off: Mutex::default(), summing: Default::default(), warming: Default::default(), unsummed: Default::default(), awake: Default::default(), load: Mutex::default(), heat: Mutex::default(), held: Mutex::default(), turns: Mutex::default(), browsing: Default::default(), bench: Mutex::default(), reader: Mutex::new(web::read), registry: Mutex::new(web::registry), active: Mutex::default() }) };
+        let a = Self { inner: Arc::new(Inner { dir, store: Mutex::new(opened), fence, emit, coder, endpoint, slots: Mutex::new(0), line: Default::default(), ours: Default::default(), #[cfg(test)] pretend: Default::default(), advancing: Mutex::new(()), checking: Mutex::new(()), locked: Default::default(), reading: Default::default(), disk: Default::default(), cut_off: Mutex::default(), summing: Default::default(), warming: Default::default(), unsummed: Default::default(), awake: Default::default(), load: Mutex::default(), heat: Mutex::default(), held: Mutex::default(), turns: Mutex::default(), browsing: Default::default(), bench: Mutex::default(), reader: Mutex::new(web::read), registry: Mutex::new(web::registry), active: Mutex::default() }) };
         a.lock_at_start();
         a.note_cut_off();
         a.sweep();
@@ -478,6 +481,7 @@ impl Assistant {
         self.outside_later(now);
         let _ = self.summary_if_due(now);
         let _ = self.remind_events(now);
+        let _ = self.watch_night(now);
         if (self.inner.fence)().is_err() { return Ok(0) }
         let waiting = self.defer_background()?.is_some();
         let mut started = self.advance_goals(!waiting && !modules::off(&*self.inner.db()?, "roadmaps"))?;
@@ -1036,6 +1040,7 @@ impl Assistant {
                     "git": git.ok().filter(|o| o.ok).map(|o| o.text),
                     "store": inner.db().err(),
                     "sandbox": inner.coder.as_ref().map(|c| c.status()).map(|v| json!({"status":v["status"],"phase":v["phase"],"error":v["error"]})),
+                    "pace": self.pace(),
                     "active": inner.active.lock().unwrap_or_else(|e| e.into_inner()).len(),
                     "version": env!("CARGO_PKG_VERSION"), "platform": std::env::consts::OS,
                     "machine": self.vitals(), "autostart": upkeep::autostart(), "temperature": inner.heat.lock().unwrap_or_else(|e| e.into_inner()).json(), "awake": upkeep::CAN_STAY_AWAKE.then(|| inner.awake.load(Ordering::Acquire)),

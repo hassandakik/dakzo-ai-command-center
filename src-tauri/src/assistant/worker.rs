@@ -178,7 +178,8 @@ fn started(mut command: std::process::Command, noise: usize) -> R<Link> {
     let key = random()?;
     command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).current_dir(std::env::temp_dir()).env_clear();
     for k in ["SystemRoot", "WINDIR", "TEMP", "TMP"] { if let Some(v) = std::env::var_os(k) { command.env(k, v); } }
-    #[cfg(windows)] { use std::os::windows::process::CommandExt; command.creation_flags(0x0800_0000); }
+    // Without a window, and after the programs the owner works with.
+    #[cfg(windows)] { use std::os::windows::process::CommandExt; command.creation_flags(0x0800_0000 | 0x4000); }
     let mut child = command.spawn().map_err(|_| "WORKER_FAILED")?;
     // It gets no work before its limits are in force.
     #[cfg(windows)]

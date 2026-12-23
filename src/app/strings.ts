@@ -788,6 +788,19 @@ What it took to find|ما تطلبه العثور عليه|Ce qu’il a fallu po
 What came of it later|ما نتج عنه لاحقًا|Ce que cela a donné ensuite
 Helped with a passed test: {helped} · Ended without a test: {used} · Failed: {failed}|ساعد مع نجاح اختبار: {helped} · انتهى دون اختبار: {used} · فشل: {failed}|Utile, test réussi : {helped} · Terminé sans test : {used} · Échec : {failed}
 Stopped|متوقف|Arrêté
+Processor for the AI|المعالج المخصص للذكاء الاصطناعي|Processeur pour l’IA
+Now: no limit. Ollama decides by itself.|الآن: بلا حد. يقرر Ollama بنفسه.|Actuellement : aucune limite. Ollama décide lui-même.
+Now: {n} threads on a computer with {all} processors.|الآن: {n} من مسارات العمل على جهاز فيه {all} معالجات.|Actuellement : {n} fils sur un ordinateur à {all} processeurs.
+Automatic: less on battery|تلقائي: أقل عند العمل على البطارية|Automatique : moins sur batterie
+No limit|بلا حد|Aucune limite
+Leave room for other programs|اترك مجالًا للبرامج الأخرى|Laisser de la place aux autres programmes
+Gentle: slow answers, quiet computer|هادئ: إجابات بطيئة وجهاز هادئ|Doux : réponses lentes, ordinateur silencieux
+Memory to keep free for other programs|الذاكرة التي تبقى متاحة للبرامج الأخرى|Mémoire à laisser libre pour les autres programmes
+Automatic choice prefers a model that leaves this much free, and DAKZO lets idle models go first. A model you choose yourself is still used.|يفضل الاختيار التلقائي نموذجًا يترك هذا القدر متاحًا، ويحرر DAKZO النماذج الخاملة أولًا. أما النموذج الذي تختاره بنفسك فيُستخدم على أي حال.|Le choix automatique préfère un modèle qui laisse cette quantité libre, et DAKZO libère d’abord les modèles inactifs. Un modèle que vous choisissez vous-même est tout de même utilisé.
+Automatic ({n})|تلقائي ({n})|Automatique ({n})
+Work harder at night|العمل بطاقة أكبر ليلًا|Travailler davantage la nuit
+While plugged in, the AI uses the whole processor, as many tasks run as fit, and DAKZO keeps the computer awake for due work. It stays quiet and pauses at 80 °C. On battery, background work waits. In the morning one notification sums it up.|عند التوصيل بالكهرباء يستخدم الذكاء الاصطناعي المعالج كله، ويعمل أكبر عدد ممكن من المهام، ويبقي DAKZO الجهاز مستيقظًا للأعمال المستحقة. يبقى صامتًا ويتوقف مؤقتًا عند 80 درجة مئوية. وعلى البطارية ينتظر العمل في الخلفية. وفي الصباح يلخص إشعار واحد ما حدث.|Sur secteur, l’IA utilise tout le processeur, autant de tâches que possible s’exécutent et DAKZO garde l’ordinateur éveillé pour le travail prévu. Il reste silencieux et se met en pause à 80 °C. Sur batterie, le travail en arrière-plan attend. Le matin, une notification résume le tout.
+The night settings are in use now.|إعدادات الليل مستخدمة الآن.|Les réglages de nuit sont actifs.
 Protected by a password|محمية بكلمة مرور|Protégée par un mot de passe
 Protect the copy with a password|حماية النسخة بكلمة مرور|Protéger la copie par un mot de passe
 Password|كلمة المرور|Mot de passe
@@ -1160,6 +1173,8 @@ DAKZO was not updated|لم يُحدَّث DAKZO|DAKZO n’a pas été mis à jou
 The installer did not finish. This is still the version from before, with your data.|لم يكتمل المثبّت. هذا ما زال الإصدار السابق مع بياناتك.|L’installation n’est pas allée au bout. C’est toujours la version d’avant, avec vos données.
 The document reader stopped working|توقف قارئ المستندات عن العمل|Le lecteur de documents ne fonctionne plus
 Left out * saved solution(s)|استُبعدت * حلول محفوظة|* solutions enregistrées écartées
+Work done overnight|العمل المنجز ليلًا|Travail effectué pendant la nuit
+Finished: *. Failed: *. Waiting for you: *.|المنجزة: *. الفاشلة: *. بانتظارك: *.|Terminées : *. Échouées : *. En attente de vous : *.
 Interrupted work|عمل متقطع|Travail interrompu
 Saved data was rescued|أُنقذت البيانات المحفوظة|Les données enregistrées ont été sauvées
 Everything could be read.|أمكنت قراءة كل شيء.|Tout a pu être lu.
