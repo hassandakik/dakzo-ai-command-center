@@ -20,19 +20,19 @@ function Connect({p,providers,close,done}:{p:Project;providers:Provider[];close:
   <Field label={t('Name')}><input className="dz-input" name="name" value={v.name} onChange={set('name')}/></Field>
   <Field label={t('Address at the provider')} hint={t('For example {text}',{text:from.example})}><input className="dz-input" name="resource" dir="ltr" value={v.resource} onChange={set('resource')}/></Field>
   <Field label={t('Used for')} hint={t('This cannot be changed later, so production can never be treated as staging.')}><select className="dz-input" name="environment" value={v.environment} onChange={set('environment')}>{['development','staging','production'].map(x=><option key={x} value={x}>{label(`env_${x}`)}</option>)}</select></Field>
-  <Field label={t('Branch it follows (optional)')}><input className="dz-input" name="branch" dir="ltr" value={v.branch} onChange={set('branch')}/></Field>
+  <Field label={t('Branch it follows (optional)')} hint={t('One name, or for example {text} for all branches below it.',{text:'dakzo/*'})}><input className="dz-input" name="branch" dir="ltr" value={v.branch} onChange={set('branch')}/></Field>
   <footer className="dz-actions"><Button onClick={close}>{t('Cancel')}</Button><Button kind="primary" disabled={!v.name.trim()||!v.resource.trim()} onClick={()=>void act(async()=>{await ask({do:'connect',project_id:p.id,...v});done();close()})}>{t('Connect')}</Button></footer>
  </Dialog>;
 }
 function TargetCard({x,can,turn,changed}:{x:Target;can:string[];turn:number;changed:()=>void}){
- const {confirm}=useApp(),act=useAct(),[logs,setLogs]=useState<string[]|null>(null);
+ const {confirm,toast}=useApp(),act=useAct(),[logs,setLogs]=useState<string[]|null>(null);
  const status=useLoad(()=>ask<Status>({do:'inspect',id:x.id,what:'status',release:''}),[x.id,turn]);
  const read=(release:string)=>void act(async()=>setLogs(await ask<string[]>({do:'inspect',id:x.id,what:'logs',release})));
  const s=status.data;
  return <article className="dz-target"><div className="dz-list-row"><Icon name="globe"/><span><strong><bdi>{x.name}</bdi></strong><small>{PROVIDER_NAMES[x.provider]??x.provider} · <bdi dir="ltr">{x.resource}</bdi>{x.branch&&<> · <bdi dir="ltr">{x.branch}</bdi></>}</small></span><small className={`dz-env is-${x.environment}`}>{label(`env_${x.environment}`)}</small>{s&&<small>{label(`state_${s.state}`)}</small>}
-   <Menu label={t('Options')} items={[...(can.includes('logs')?[{label:t('Show logs'),icon:'terminal' as const,run:()=>read('')}]:[]),{label:t('Disconnect'),icon:'x',danger:true,run:()=>void confirm({title:t('Disconnect this resource?'),body:t('DAKZO forgets it and its release history. The resource itself stays as it is.'),action:t('Disconnect')}).then(ok=>{if(ok)void act(async()=>{await ask({do:'disconnect',id:x.id});changed()})})}]}/></div>
+   <Menu label={t('Options')} items={[...(can.includes('logs')?[{label:t('Show logs'),icon:'terminal' as const,run:()=>read('')}]:[]),...(['restart','snapshot'].filter(c=>can.includes(c)).map(c=>({label:c==='restart'?t('Restart'):t('Copy the database'),icon:'retry' as const,run:()=>void act(async()=>{const r=await ask<{action_id:string|null}>({do:'change',id:x.id,what:c});if(!r.action_id)toast(t('Done'),'success');changed()})}))),{label:t('Disconnect'),icon:'x',danger:true,run:()=>void confirm({title:t('Disconnect this resource?'),body:t('DAKZO forgets it and its release history. The resource itself stays as it is.'),action:t('Disconnect')}).then(ok=>{if(ok)void act(async()=>{await ask({do:'disconnect',id:x.id});changed()})})}]}/></div>
   {status.error&&<Failed text={status.error} retry={status.reload}/>}
-  {can.includes('deploy')&&<Releases x={x} turn={turn} changed={changed} logs={read}/>}
+  {can.includes('deploy')&&<Releases x={x} turn={turn} changed={changed} logs={read} direct={s?.facts.auto_deploy==='yes'}/>}
   {logs&&<Dialog wide title={t('Logs')} onClose={()=>setLogs(null)}><pre className="dz-text-preview" dir="ltr">{logs.join('\n')||t('No log lines')}</pre></Dialog>}
  </article>;
 }

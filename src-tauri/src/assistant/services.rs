@@ -24,6 +24,15 @@ pub(crate) enum Request {
     Disconnect { id: String },
     Inspect { id: String, what: String, release: String },
     Deploy { id: String, revision: String, settings: serde_json::Map<String, Value> },
+    Automatic { id: String, on: bool },
+    Change { id: String, what: String },
+    PracticeAuto { id: String, on: bool },
+    Rollback { id: String },
+    Rehearse { id: String },
+    CheckHealth {},
+    GrantRollback { id: String, uses: i64, days: i64 },
+    Grants { project_id: String },
+    Revoke { id: String },
     Releases { id: String },
     Diagnose { id: String, release: String },
     PracticeFault { id: String, fault: String },
@@ -71,6 +80,15 @@ impl Assistant {
             Q::Disconnect { id } => self.disconnect(&id),
             Q::Inspect { id, what, release } => self.inspect(&id, &what, &release),
             Q::Deploy { id, revision, settings } => self.plan_release(&id, &revision, settings),
+            Q::Automatic { id, on } => self.set_automatic(&id, on),
+            Q::Change { id, what } => self.plan_change(&id, &what),
+            Q::PracticeAuto { id, on } => { let db = self.inner.db()?; let t = hosting::target(&db, &id)?; practice::auto_deploy(&db, &t.provider, &t.resource, on) }
+            Q::Rollback { id } => self.plan_rollback(&id),
+            Q::Rehearse { id } => self.plan_rehearsal(&id),
+            Q::CheckHealth {} => Ok(json!({"changed":self.watch_releases()?})),
+            Q::GrantRollback { id, uses, days } => self.grant_rollback(&id, uses, days),
+            Q::Grants { project_id } => Ok(store::rows(&*self.inner.db()?, "SELECT * FROM service_grants WHERE project_id=?1 AND revoked=0 AND until_ms>?2 ORDER BY created_ms DESC,rowid DESC", &[&project_id, &store::now_ms()])?.into_iter().map(|mut g| { g["scope"] = g["scope"].as_str().and_then(|s| serde_json::from_str(s).ok()).unwrap_or(Value::Null); g }).collect()),
+            Q::Revoke { id } => { store::one(&*self.inner.db()?, "UPDATE service_grants SET revoked=1 WHERE id=?1 AND revoked=0", &[&id])?; Ok(Value::Null) }
             Q::Releases { id } => releases::history(&*self.inner.db()?, &id),
             Q::Diagnose { id, release } => self.diagnose(&id, &release),
             Q::PracticeFault { id, fault } => { let db = self.inner.db()?; let t = hosting::target(&db, &id)?; practice::fault(&db, &t.provider, &t.resource, &fault) }
@@ -89,6 +107,16 @@ impl Assistant {
         }
         self.carry_out(id, "owner")
     }
+    /// Anything not decided by the owner in person needs its own permission.
+    fn permitted(&self, action: &Value, allowed_by: &str) -> R<()> {
+        if allowed_by == "owner" { return Ok(()) }
+        let detail = shown(action.clone())["detail"].take();
+        match (allowed_by, action["kind"].as_str()) {
+            ("automatic", Some("deploy" | "change" | "rehearsal")) => releases::alone(&*self.inner.db()?, &detail),
+            (_, Some("rollback")) => self.use_rollback_grant(allowed_by.strip_prefix("grant:").ok_or("GRANT_NOT_VALID")?, &detail),
+            _ => Err("SERVICE_UNSUPPORTED"),
+        }
+    }
     /// Carries out one recorded change. Taking it from pending to running comes
     /// first, so it cannot happen twice, not even after a crash.
     pub(super) fn carry_out(&self, id: &str, allowed_by: &str) -> R<Value> {
@@ -100,10 +128,13 @@ impl Assistant {
             store::row(&db, "SELECT * FROM service_actions WHERE id=?1", &[&id])?
         };
         let text = action["detail"].as_str().unwrap_or("");
-        let outcome = if action["sha256"].as_str() != Some(files::sha(text.as_bytes()).as_str()) { Err("SERVICE_ACTION_CHANGED") } else {
+        let outcome = if action["sha256"].as_str() != Some(files::sha(text.as_bytes()).as_str()) { Err("SERVICE_ACTION_CHANGED") } else if let Err(code) = self.permitted(&action, allowed_by) { Err(code) } else {
             let action = shown(action.clone());
             match action["kind"].as_str() {
                 Some("sync") => issues::apply(self, action["project_id"].as_str().unwrap_or(""), &action["detail"]),
+                Some("change") => self.change(&action["detail"]),
+                Some("rollback") => self.roll_back(id, &action["detail"]),
+                Some("rehearsal") => self.rehearse(id, &action["detail"]),
                 Some("deploy") => self.release(id, &action["detail"]),
                 _ => Err("SERVICE_UNSUPPORTED"),
             }

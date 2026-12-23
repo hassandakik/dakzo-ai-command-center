@@ -1,6 +1,8 @@
 //! Releases: finding out why one failed, trying the fix in staging and asking
 //! before production. Production only accepts what already runs healthy in
 //! staging. Values of settings are never written to DAKZO's database.
+//! Development and staging may be updated without asking where the owner chose
+//! that. No route leads to production without the owner's own decision.
 use super::{files, hosting::{self, adapter, run, setting_name, Key, Operation, Target}, practice, redact::redact, services, store::{self, R}, Assistant};
 use rusqlite::Connection;
 use serde_json::{json, Map, Value};
@@ -81,7 +83,63 @@ impl Assistant {
         let open: Vec<String> = store::rows(&db, "SELECT id FROM service_actions WHERE status='pending'", &[])?.iter().map(|r| text(r, "id")).collect();
         held.retain(|k, _| open.contains(k));
         held.insert(action.clone(), settings);
-        Ok(json!({"action_id":action}))
+        drop((held, db));
+        self.at_once(action)
+    }
+    /// Restarting an app or copying a database.
+    pub(super) fn plan_change(&self, id: &str, what: &str) -> R<Value> {
+        let db = self.inner.db()?;
+        let t = hosting::target(&db, id)?;
+        if !["restart", "snapshot"].contains(&what) || !adapter(&t.provider)?.can().contains(&what) { return Err("HOSTING_UNSUPPORTED") }
+        let title = if what == "restart" { format!("Restart {}", t.name) } else { format!("Copy the database {}", t.name) };
+        let detail = json!({"target_id":t.id,"name":t.name,"provider":t.provider,"resource":t.resource,"environment":t.environment,"what":what});
+        let action = services::propose(&db, Some(&t.project), "change", &t.id, &title, &detail)?;
+        drop(db);
+        self.at_once(action)
+    }
+    pub(super) fn change(&self, detail: &Value) -> R<Value> {
+        let db = self.inner.db()?;
+        let t = place(&db, detail)?;
+        let op = match detail["what"].as_str() { Some("restart") => Operation::Restart, Some("snapshot") => Operation::Snapshot { name: format!("copy-{}", store::now_ms()) }, _ => return Err("HOSTING_UNSUPPORTED") };
+        run(adapter(&t.provider)?, &practice::Providers(&db), &t, &Key { resource: t.resource.clone(), write: true }, &op)?;
+        Ok(json!({"done":detail["what"]}))
+    }
+    /// Carries out a recorded change without a question where the owner chose
+    /// that for this place; otherwise it stays a question.
+    pub(super) fn at_once(&self, action: String) -> R<Value> {
+        let alone = { let db = self.inner.db()?; let a = store::row(&db, "SELECT kind,detail FROM service_actions WHERE id=?1", &[&action])?; alone(&db, &serde_json::from_str(a["detail"].as_str().unwrap_or("")).unwrap_or(Value::Null)).is_ok() };
+        if !alone { return Ok(json!({"action_id":action})) }
+        let result = self.carry_out(&action, "automatic")?;
+        Ok(json!({"action_id":null,"result":result}))
+    }
+    pub(super) fn set_automatic(&self, id: &str, on: bool) -> R<Value> {
+        let db = self.inner.db()?;
+        let t = hosting::target(&db, id)?;
+        if on && (t.environment == "production" || t.branch.is_empty() || !adapter(&t.provider)?.can().contains(&"deploy")) { return Err("RELEASE_NOT_AUTOMATIC") }
+        store::one(&db, "UPDATE service_targets SET automatic=?2 WHERE id=?1", &[&id, &on])?;
+        Ok(Value::Null)
+    }
+    /// The production place a push to this branch would change, because the
+    /// provider itself deploys it. An unreadable answer counts as a yes.
+    pub(super) fn production_behind(&self, project: &str, branch: &str) -> R<Option<String>> {
+        let all = hosting::targets(&*self.inner.db()?, project)?;
+        for t in all.into_iter().filter(|t| t.environment == "production") {
+            let Ok(s) = self.inspect(&t.id, "status", "") else { return Ok(Some(t.name)) };
+            let facts = &s["facts"];
+            let theirs = facts["branch"].as_str().filter(|b| !b.is_empty());
+            if facts["auto_deploy"] == "yes" && theirs.is_none_or(|b| b == branch) { return Ok(Some(t.name)) }
+        }
+        Ok(None)
+    }
+    /// Updates the places that follow a branch once its push is confirmed.
+    pub(super) fn after_push(&self, project: &str, branch: &str, head: &str) -> Vec<String> {
+        let all = self.inner.db().and_then(|db| hosting::targets(&db, project)).unwrap_or_default();
+        all.into_iter().filter(|t| t.automatic && follows(&t.branch, branch)).map(|t| match self.plan_release(&t.id, head, Map::new()) {
+            Ok(v) if v["result"]["status"] == "live" => format!("Deployed to {} ({}): {}", t.name, t.environment, text(&v["result"], "health")),
+            Ok(v) if v["result"]["status"] == "failed" => format!("Deployment to {} failed: {}", t.name, text(&v["result"]["cause"], "kind")),
+            Ok(_) => format!("Deployment to {} waits for the owner", t.name),
+            Err(code) => format!("Deployment to {} did not start: {code}", t.name),
+        }).collect()
     }
     /// Carries out an allowed deployment, then checks that the app answers.
     pub(super) fn release(&self, action: &str, detail: &Value) -> R<Value> {
@@ -89,25 +147,41 @@ impl Assistant {
         let wanted = detail["settings"].as_object().cloned().unwrap_or_default();
         if public(&settings) != wanted { return Err("RELEASE_VALUES_GONE") }
         let db = self.inner.db()?;
-        let t = hosting::target(&db, &text(detail, "target_id"))?;
+        let t = place(&db, detail)?;
         let revision = text(detail, "revision");
-        // The place must still be what the owner saw, also in the provider's own view.
-        if t.resource != text(detail, "resource") || t.environment != text(detail, "environment") || practice::environment(&db, &t.provider, &t.resource)?.as_deref() != Some(t.environment.as_str()) { return Err("HOSTING_ENVIRONMENT_DIFFERS") }
         if t.environment == "production" && proven(&db, &t.project, &revision, &wanted)?.is_none() { return Err("RELEASE_NEEDS_STAGING") }
         let (provider, service, key) = (adapter(&t.provider)?, practice::Providers(&db), Key { resource: t.resource.clone(), write: true });
         if !settings.is_empty() { run(provider, &service, &t, &key, &Operation::Settings { values: settings })?; }
         let made = run(provider, &service, &t, &key, &Operation::Deploy { revision: revision.clone() })?;
-        record(&db, &t, Some(action), &made, &wanted)
+        let mut all: Map<String, Value> = store::rows(&db, "SELECT settings FROM releases WHERE target_id=?1 AND status='live' ORDER BY created_ms DESC,rowid DESC LIMIT 1", &[&t.id])?.first().and_then(|r| serde_json::from_str(r["settings"].as_str()?).ok()).unwrap_or_default();
+        all.extend(wanted);
+        let done = note(&db, &t, Some(action), &made, &Value::Object(all).to_string())?;
+        drop(db);
+        if done["health"] == "unhealthy" { self.unhealthy(&t)? }
+        Ok(done)
     }
     pub(super) fn diagnose(&self, id: &str, release: &str) -> R<Value> {
         let log: Vec<String> = serde_json::from_value(self.inspect(id, "logs", release)?).map_err(|_| "HOSTING_ANSWER_UNREADABLE")?;
         Ok(cause(&log))
     }
 }
+/// A followed branch is one name, or `folder/*` for every branch below it.
+fn follows(wanted: &str, branch: &str) -> bool { wanted == branch || wanted.strip_suffix('*').is_some_and(|w| w.ends_with('/') && branch.starts_with(w)) }
+/// The place must still be what was recorded, also in the provider's own view.
+pub(super) fn place(db: &Connection, detail: &Value) -> R<Target> {
+    let t = hosting::target(db, &text(detail, "target_id"))?;
+    if t.resource != text(detail, "resource") || t.environment != text(detail, "environment") || practice::environment(db, &t.provider, &t.resource)?.as_deref() != Some(t.environment.as_str()) { return Err("HOSTING_ENVIRONMENT_DIFFERS") }
+    Ok(t)
+}
+/// Whether a change may happen without a question: never in production, only
+/// where the owner switched it on, and never with a secret setting.
+pub(super) fn alone(db: &Connection, detail: &Value) -> R<()> {
+    let t = place(db, detail)?;
+    let secret = detail["settings"].as_object().is_some_and(|s| s.values().any(|v| v == HIDDEN));
+    if t.environment == "production" || !t.automatic || secret { Err("RELEASE_NOT_AUTOMATIC") } else { Ok(()) }
+}
 /// Notes a new release, the settings in force and whether it answers.
-pub(super) fn record(db: &Connection, t: &Target, action: Option<&str>, made: &Value, changed: &Map<String, Value>) -> R<Value> {
-    let mut settings: Map<String, Value> = store::rows(db, "SELECT settings FROM releases WHERE target_id=?1 AND status='live' ORDER BY created_ms DESC,rowid DESC LIMIT 1", &[&t.id])?.first().and_then(|r| serde_json::from_str(r["settings"].as_str()?).ok()).unwrap_or_default();
-    settings.extend(changed.clone());
+pub(super) fn note(db: &Connection, t: &Target, action: Option<&str>, made: &Value, settings: &str) -> R<Value> {
     let external = text(made, "id");
     let status = match made["status"].as_str() { Some("live") => "live", Some("failed") => "failed", _ => "building" };
     let health = match status { "live" => if healthy(db, t)? { "healthy" } else { "unhealthy" }, _ => "unknown" };
@@ -117,8 +191,8 @@ pub(super) fn record(db: &Connection, t: &Target, action: Option<&str>, made: &V
     } else { json!({}) };
     if status == "live" { store::exec(db, "UPDATE releases SET status='replaced' WHERE target_id=?1 AND status='live'", &[&t.id])?; }
     let id = store::id();
-    store::exec(db, "INSERT INTO releases(id,target_id,action_id,external_id,revision,settings,status,health,cause,created_ms) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)", &[&id, &t.id, &action, &external, &text(made, "revision"), &Value::Object(settings).to_string(), &status, &health, &why.to_string(), &store::now_ms()])?;
-    if status == "failed" || health == "unhealthy" { store::notify(db, "error", if status == "failed" { "Deployment failed" } else { "A release does not answer correctly" }, &t.name, None)? }
+    store::exec(db, "INSERT INTO releases(id,target_id,action_id,external_id,revision,settings,status,health,cause,created_ms) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)", &[&id, &t.id, &action, &external, &text(made, "revision"), &settings, &status, &health, &why.to_string(), &store::now_ms()])?;
+    if status == "failed" { store::notify(db, "error", "Deployment failed", &t.name, None)? }
     Ok(json!({"id":id,"status":status,"health":health,"cause":why}))
 }
 /// Three visits in a row must succeed.
@@ -202,5 +276,50 @@ mod tests {
         assert_eq!(b.ask(json!({"do":"decide","id":action,"approve":true})), Err("RELEASE_VALUES_GONE"));
         assert_eq!(b.propose(&id, "v5", json!({"bad name":"x"})), Err("RELEASE_SETTINGS_REJECTED"));
         assert_eq!(b.propose(&id, "a b", json!({})), Err("RELEASE_REVISION_UNKNOWN"));
+    }
+    #[test]
+    fn staging_follows_its_branch_alone_and_production_never_does() {
+        let b = Bench::new();
+        let (staging, live) = (b.target("tea-a/srv-s", "staging"), b.target("tea-a/srv-p", "production"));
+        let auto = |id: &str| b.ask(json!({"do":"automatic","id":id,"on":true}));
+        assert!(b.a.after_push(&b.project, "staging", "v1").is_empty(), "off until the owner chooses it");
+        assert_eq!(auto(&live), Err("RELEASE_NOT_AUTOMATIC"));
+        auto(&staging).unwrap();
+        assert_eq!(b.a.after_push(&b.project, "staging", "v1"), ["Deployed to staging (staging): healthy"]);
+        assert_eq!((b.live(&staging)["revision"].clone(), b.live(&live)), (json!("v1"), Value::Null));
+        assert!(follows("dakzo/*", "dakzo/a") && !follows("dakzo/*", "dakzo") && !follows("*", "main") && !follows("", "main"));
+        assert!(b.a.after_push(&b.project, "production", "v1").is_empty() && b.a.after_push(&b.project, "other", "v1").is_empty());
+        let by = b.ask(json!({"do":"actions","project_id":b.project})).unwrap()[0]["allowed_by"].clone();
+        assert_eq!(by, "automatic");
+        // Restarting: at once in staging, a question in production.
+        assert_eq!(b.ask(json!({"do":"change","id":staging,"what":"restart"})).unwrap()["result"]["done"], "restart");
+        assert!(b.ask(json!({"do":"change","id":live,"what":"restart"})).unwrap()["action_id"].is_string());
+        // A secret setting is asked for even there.
+        assert!(b.ask(json!({"do":"deploy","id":staging,"revision":"v1","settings":{"API_KEY":"x"}})).unwrap()["action_id"].is_string());
+        b.stop.store(true, std::sync::atomic::Ordering::SeqCst);
+        assert_eq!(b.a.after_push(&b.project, "staging", "v2"), ["Deployment to staging did not start: EMERGENCY_STOP_LATCHED"]);
+    }
+    #[test]
+    fn no_indirect_route_reaches_production_without_the_owner() {
+        let b = Bench::new();
+        let (staging, live) = (b.target("tea-a/srv-s", "staging"), b.target("tea-a/srv-p", "production"));
+        b.deploy(&staging, "v1", json!({})).unwrap();
+        // Carrying it out as automatic work, even with the switch forced on.
+        let action = b.propose(&live, "v1", json!({})).unwrap();
+        b.sql("UPDATE service_targets SET automatic=1");
+        assert_eq!(b.a.carry_out(&action, "automatic"), Err("RELEASE_NOT_AUTOMATIC"));
+        assert!(b.a.after_push(&b.project, "production", "v1")[0].ends_with("waits for the owner"));
+        // A production resource relabelled as staging: the provider knows better.
+        b.sql("UPDATE service_targets SET environment='staging' WHERE environment='production'");
+        assert_eq!(b.deploy(&live, "v1", json!({})), Err("HOSTING_ENVIRONMENT_DIFFERS"));
+        b.sql(&format!("UPDATE service_targets SET environment='production' WHERE id='{live}'"));
+        assert_eq!(b.live(&live), Value::Null);
+        // A branch the provider deploys to production by itself.
+        assert_eq!(b.a.production_behind(&b.project, "production"), Ok(None));
+        b.ask(json!({"do":"practice_auto","id":live,"on":true})).unwrap();
+        assert_eq!(b.a.production_behind(&b.project, "production"), Ok(Some("production".into())));
+        assert_eq!(b.a.production_behind(&b.project, "staging"), Ok(None));
+        b.sql("DELETE FROM simulated WHERE id='tea-a/srv-p'");
+        assert_eq!(b.a.production_behind(&b.project, "staging"), Ok(Some("production".into())));
     }
 }

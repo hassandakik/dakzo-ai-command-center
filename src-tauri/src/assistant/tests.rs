@@ -847,3 +847,35 @@ fn protected_rules_need_the_sandbox_passing_tests_and_another_models_review() {
     let sent = lab.send(None, Some(&p), "execute", "Raise the price").unwrap();
     assert_eq!(run(&lab.done(&sent))["error"], "RULES_UNREADABLE");
 }
+#[test]
+fn a_confirmed_push_updates_staging_and_is_refused_when_it_would_reach_production() {
+    for blocked in [false, true] {
+        let lab = Lab::new(true, 0, |turn, _| if turn == 0 { vec![call("push_branch", json!({}))] } else { vec![say("done")] });
+        let (root, remote) = (lab.dir.join("project"), lab.dir.join("remote.git"));
+        git(&lab.dir, &["init", "-q", "--bare", "remote.git"]);
+        git(&root, &["init", "-q", "-b", "develop"]);
+        std::fs::write(root.join("a.txt"), "a\n").unwrap();
+        git(&root, &["add", "."]);
+        git(&root, &["commit", "-qm", "a"]);
+        git(&root, &["remote", "add", "origin", remote.to_str().unwrap()]);
+        let head = git(&root, &["rev-parse", "HEAD"]);
+        let p = lab.project();
+        let services = |v: Value| lab.call(json!({"op":"services","request":v})).unwrap();
+        let connect = |resource: &str, environment: &str| services(json!({"do":"connect","project_id":p,"provider":"render","resource":resource,"name":environment,"environment":environment,"branch":"develop"}))["id"].clone();
+        let (staging, live) = (connect("tea-a/srv-s", "staging"), connect("tea-a/srv-p", "production"));
+        services(json!({"do":"automatic","id":staging,"on":true}));
+        if blocked { services(json!({"do":"practice_auto","id":live,"on":true})); }
+        let sent = lab.send(None, Some(&p), "execute", "push it").unwrap();
+        if !blocked { lab.approve(&sent, true); }
+        let text = run(&lab.done(&sent))["activities"].to_string();
+        let releases = |id: &Value| services(json!({"do":"releases","id":id}));
+        assert_eq!(releases(&live), json!([]));
+        if blocked {
+            assert!(text.contains("to production (production). Nothing was pushed") || lab.server.seen.lock().unwrap()[1].to_string().contains("Nothing was pushed"), "{text}");
+            assert_eq!((releases(&staging), git(&remote, &["branch", "--list"])), (json!([]), String::new()));
+        } else {
+            assert!(text.contains("Deployed to staging (staging): healthy"), "{text}");
+            assert_eq!(releases(&staging)[0]["revision"], json!(head));
+        }
+    }
+}
