@@ -3063,7 +3063,9 @@ fn a_project_uses_several_git_sign_ins_and_refuses_what_was_not_allowed() {
         if spoken { continue }
         // Two accounts on one site: each repository gets its own sign-in from Git's store.
         let (port, seen) = guarded_git();
-        git(&root, &["config", "credential.helper", "!f() { u=$(sed -n s/^username=//p); echo username=$u; echo password=key-$u; }; f"]);
+        // An empty entry switches off the helpers of this computer, which could open a window.
+        git(&root, &["config", "credential.helper", ""]);
+        git(&root, &["config", "--add", "credential.helper", "!f() { u=$(sed -n s/^username=//p); echo username=$u; echo password=key-$u; }; f"]);
         git(&root, &["config", "--add", &format!("credential.http://127.0.0.1:{port}.username"), "ben"]);
         for (n, at) in [("firm", "acme/shop.git"), ("club", "club/site.git")] { git(&root, &["remote", "add", n, &format!("http://127.0.0.1:{port}/{at}")]); }
         allow("firm", json!("anna"), true).unwrap();
