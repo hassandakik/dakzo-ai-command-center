@@ -57,6 +57,7 @@ mod urgent;
 mod similar;
 mod assume;
 mod scope;
+mod staging;
 mod standards;
 mod work;
 mod digest;

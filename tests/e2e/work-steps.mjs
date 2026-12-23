@@ -246,4 +246,10 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
   const open=async()=>{await click('Chat options','.dz-chat-head');await click('What may this task change?')};await open();await fill('dialog [name=scope-goal]','Only the seat plan');await fill('dialog [name=scope-paths]','docs');await click('Save','dialog');
   await open();await text('Versions: 1','dialog');await click('Versions: 1','dialog');await text('docs/**','dialog .dz-revisions');await shot('91-scope');await click('Cancel','dialog');
  });
+ await step('a migration runs on a simulated staging database only after approval, and goes back',async()=>{
+  mkdirSync(join(project,'db'),{recursive:true});writeFileSync(join(project,'db/schema.sql'),'CREATE TABLE seats(id INTEGER PRIMARY KEY, row TEXT NOT NULL);\n');writeFileSync(join(project,'db/up.sql'),"ALTER TABLE seats ADD COLUMN price INTEGER NOT NULL DEFAULT 0;\n");writeFileSync(join(project,'db/down.sql'),'ALTER TABLE seats DROP COLUMN price;\n');
+  await click('Online services','.dz-side');await click('Add a simulated database','.dz-staging');await fill('dialog [name=base-name]','Trial');await fill('dialog [name=base-schema]','db/schema.sql');await fill('dialog [name=base-sample]',"INSERT INTO seats VALUES(1,'A'),(2,'B');");await click('Add','dialog');await text('seats (2)','.dz-staging');
+  await click('Try a migration','.dz-staging');await fill('dialog [name=up]','db/up.sql');await fill('dialog [name=down]','db/down.sql');await click('Rehearse on a copy','dialog');await text('Change a database','.dz-approval');await text('ADD COLUMN price','.dz-approval');await shot('92-staging');await click('Approve','.dz-approval');
+  await text('Applied: db/up.sql','.dz-staging');await click('Go back by script','.dz-staging');await text('Take a database change back','.dz-approval');await click('Approve','.dz-approval');await until('taken back',`return !document.querySelector('.dz-staging').innerText.includes('Applied:')`);rmSync(join(project,'db'),{recursive:true});
+ });
 }

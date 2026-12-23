@@ -4,6 +4,7 @@ import {date,explain,label,t,title} from './i18n';
 import {Hosting} from './Hosting';
 import {EmailApproval,Mail,type EmailDetail} from './Mail';
 import {RollbackDetail,type RollbackPlan} from './Rollback';
+import {MigrationDetail,Staging} from './Staging';
 import {Tracker} from './Tracker';
 import './services.css';
 import {Button,Empty,Failed,Icon,Page,useAct,useApp,useLoad} from './ui';
@@ -17,6 +18,7 @@ function Detail({a}:{a:Action}){
  if(a.kind==='sync')return <div className="dz-list">{(a.detail.changes as Change[]).map(c=><details key={c.key} className="dz-change"><summary><strong>{c.what==='create'?t('Create'):t('Update')}</strong> {label(c.kind)}{c.id&&` #${c.id}`} · <bdi>{c.fields.title}</bdi>{c.changed&&<small> {t('Changed: {names}',{names:c.changed.map(n=>label(`field_${n}`)).join(', ')})}</small>}</summary><pre dir="auto">{Object.entries(c.fields).filter(([k,v])=>v&&(!c.changed||c.changed.includes(k))).map(([k,v])=>`${label(`field_${k}`)}: ${v}`).join('\n')}</pre></details>)}</div>;
  if(a.kind==='deploy'){const d=a.detail as {name:string;environment:string;resource:string;revision:string;settings:Record<string,string>};return <dl className="dz-facts"><div><dt>{t('Used for')}</dt><dd>{label(`env_${d.environment}`)}</dd></div><div><dt>{t('Address at the provider')}</dt><dd dir="ltr">{d.resource}</dd></div><div><dt>{t('Commit')}</dt><dd dir="ltr">{d.revision}</dd></div><div><dt>{t('Settings to change')}</dt><dd dir="ltr">{Object.entries(d.settings).map(([k,v])=>`${k}=${v}`).join(', ')||'—'}</dd></div></dl>}
  if(a.kind==='rollback'||a.kind==='rehearsal')return <RollbackDetail d={a.detail as RollbackPlan}/>;
+ if(a.kind==='migrate'||a.kind==='migrate_back')return <MigrationDetail d={a.detail}/>;
  if(a.kind==='email')return <EmailApproval d={a.detail as EmailDetail}/>;
  if(a.kind==='change'){const d=a.detail as {environment:string;resource:string};return <dl className="dz-facts"><div><dt>{t('Used for')}</dt><dd>{label(`env_${d.environment}`)}</dd></div><div><dt>{t('Address at the provider')}</dt><dd dir="ltr">{d.resource}</dd></div></dl>}
  return <pre dir="ltr">{JSON.stringify(a.detail,null,1)}</pre>;
@@ -39,7 +41,7 @@ export function Services(){
  const {projects,go}=useApp(),[id,setId]=useState(''),[turn,setTurn]=useState(0);
  const p=projects.find(x=>x.id===id)??projects[0],again=()=>setTurn(n=>n+1);
  return <Page title={t('Online services')} intro={t('These services are simulated inside DAKZO. Nothing is sent to the internet, deployed or paid for.')} actions={projects.length>1&&<select className="dz-input" aria-label={t('Project')} value={p.id} onChange={e=>setId(e.target.value)}>{projects.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select>}>
-  {p?<React.Fragment key={p.id}><Actions p={p} turn={turn} done={again}/><Hosting p={p} turn={turn} changed={again}/><Tracker p={p} turn={turn} changed={again}/><Mail p={p} turn={turn} changed={again}/></React.Fragment>
+  {p?<React.Fragment key={p.id}><Actions p={p} turn={turn} done={again}/><Hosting p={p} turn={turn} changed={again}/><Staging p={p} turn={turn} changed={again}/><Tracker p={p} turn={turn} changed={again}/><Mail p={p} turn={turn} changed={again}/></React.Fragment>
    :<Empty icon="folder" title={t('Add a project first')}><Button kind="primary" onClick={()=>go({view:'projects',id:'new'})}>{t('Add a project')}</Button></Empty>}
  </Page>;
 }

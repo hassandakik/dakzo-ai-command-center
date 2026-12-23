@@ -803,6 +803,29 @@ A folder includes everything in it. * stands for any name.|المجلد يشمل
 Reason for this version (optional)|سبب هذا الإصدار (اختياري)|Raison de cette version (facultatif)
 For every step of the roadmap|لكل خطوات خارطة الطريق|Pour toutes les étapes de la feuille de route
 Versions: {n}|الإصدارات: {n}|Versions : {n}
+Databases for migrations|قواعد بيانات للترحيل|Bases de données pour les migrations
+Simulated: DAKZO builds them in memory from your scripts with SQLite. No server is contacted. A change for production must first have gone forward and back on staging.|محاكاة: يبنيها DAKZO في الذاكرة من نصوصك باستخدام SQLite. لا يتم الاتصال بأي خادم. أي تغيير للإنتاج يجب أن يُطبق ويُلغى أولًا على البيئة التجريبية.|Simulées : DAKZO les construit en mémoire à partir de vos scripts avec SQLite. Aucun serveur n’est contacté. Un changement pour la production doit d’abord avoir été appliqué puis annulé en préproduction.
+Database|قاعدة البيانات|Base de données
+The state from before this change comes back. Everything written since then is lost.|تعود الحالة السابقة لهذا التغيير. يُفقد كل ما كُتب بعدها.|L’état d’avant ce changement revient. Tout ce qui a été écrit depuis est perdu.
+SQL that will run|نص SQL الذي سيُنفذ|SQL qui sera exécuté
+The way back|طريق الرجوع|Le retour en arrière
+Result of the rehearsal|نتيجة التجربة|Résultat de la répétition
+Tables with rows, now and afterwards|الجداول وصفوفها، الآن وبعد ذلك|Tables et lignes, maintenant et après
+Applied: {names}|المطبق: {names}|Appliquées : {names}
+Try a migration|تجربة ترحيل|Essayer une migration
+No migration has been applied yet.|لم يُطبق أي ترحيل بعد.|Aucune migration n’a encore été appliquée.
+Go back by script|الرجوع بالنص|Revenir par le script
+Restore the state before|استعادة الحالة السابقة|Rétablir l’état d’avant
+Remove this simulated database?|إزالة قاعدة البيانات المحاكاة هذه؟|Retirer cette base simulée ?
+Add a simulated database|إضافة قاعدة بيانات محاكاة|Ajouter une base simulée
+SQL files with the current tables, one per line|ملفات SQL بالجداول الحالية، واحد في كل سطر|Fichiers SQL avec les tables actuelles, un par ligne
+Invented rows as SQL (no real data)|صفوف مخترعة بصيغة SQL (بلا بيانات حقيقية)|Lignes inventées en SQL (pas de vraies données)
+Try a migration on {name}|تجربة ترحيل على {name}|Essayer une migration sur {name}
+Migration file|ملف الترحيل|Fichier de migration
+File with the way back|ملف طريق الرجوع|Fichier du retour en arrière
+Leave empty if both are in one file.|اتركه فارغًا إن كانا في ملف واحد.|Laissez vide si les deux sont dans un seul fichier.
+The rehearsal on a copy found problems. Nothing was changed.|وجدت التجربة على نسخة مشكلات. لم يتغير شيء.|La répétition sur une copie a trouvé des problèmes. Rien n’a été changé.
+Rehearse on a copy|التجربة على نسخة|Répéter sur une copie
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -924,6 +947,8 @@ The answer changes the result, so DAKZO does not guess.|الإجابة تغير 
 Change what this task may do|تغيير ما يجوز لهذه المهمة|Changer ce que cette tâche peut faire
 The task wants more than you agreed on. Nothing outside has been touched.|تريد المهمة أكثر مما اتفقتم عليه. لم يُمس شيء خارجه.|La tâche veut plus que ce que vous avez convenu. Rien en dehors n’a été touché.
 Gave up a part of its scope|تخلت عن جزء من نطاقها|A abandonné une partie de son périmètre
+Change a database|تغيير قاعدة بيانات|Modifier une base de données
+Take a database change back|التراجع عن تغيير في قاعدة بيانات|Annuler une modification de base de données
 `);
 export const WORK_LABELS:Record<string,[string,string,string]>={
  std_file_names:['File names','أسماء الملفات','Noms de fichiers'],std_function_names:['Function names','أسماء الدوال','Noms de fonctions'],std_forbidden:['Forbidden text','نص ممنوع','Texte interdit'],std_boundary:['Border between folders','حد بين المجلدات','Frontière entre dossiers'],std_max_lines:['Most lines per file','أقصى عدد أسطر للملف','Lignes maximum par fichier'],std_max_width:['Longest line','أطول سطر','Ligne la plus longue'],std_indent:['Indentation','المسافة البادئة','Indentation'],std_clean_ends:['No spaces at line ends, one final line break','لا مسافات في نهاية الأسطر مع سطر أخير واحد','Pas d’espace en fin de ligne, un saut de ligne final'],
@@ -1255,6 +1280,10 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  scope_by_owner:['Set by you','حددته أنت','Défini par vous'],
  scope_by_agreed:['Proposed by the task, accepted by you','اقترحته المهمة وقبلته أنت','Proposé par la tâche, accepté par vous'],
  scope_by_task:['Given up by the task','تخلت عنه المهمة','Abandonné par la tâche'],
+ staging_made:['created','أُنشئت','créée'],
+ staging_applied:['migration applied','طُبق الترحيل','migration appliquée'],
+ staging_back:['taken back by its script','أُلغي بنصه','annulée par son script'],
+ staging_restored:['state before restored','استُعيدت الحالة السابقة','état d’avant rétabli'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],
@@ -1450,4 +1479,9 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  SECURITY_FIRST:['A serious security problem in this project comes first. You decide under Active tasks.','مشكلة أمنية خطيرة في هذا المشروع لها الأولوية. القرار لك في المهام النشطة.','Un grave problème de sécurité de ce projet passe d’abord. Vous décidez dans Tâches actives.'],
  SCOPE_REJECTED:['Give paths inside the project, such as src/cart or docs/*.md.','أدخل مسارات داخل المشروع مثل src/cart أو docs/*.md.','Indiquez des chemins du projet, comme src/cart ou docs/*.md.'],
  SCOPE_EXCEEDED:['This file is outside the scope you agreed on, so it was not touched.','هذا الملف خارج النطاق المتفق عليه، فلم يُمس.','Ce fichier est hors du périmètre convenu ; il n’a pas été touché.'],
+ STAGING_REJECTED:['Give a name, what it is used for and at least one SQL file.','أدخل اسمًا والاستخدام وملف SQL واحدًا على الأقل.','Indiquez un nom, l’usage et au moins un fichier SQL.'],
+ STAGING_SCRIPT_FAILED:['A script failed, so the database was left as it was. The simulation uses SQLite; SQL for another database can fail here.','فشل نص، فبقيت القاعدة كما كانت. تستخدم المحاكاة SQLite؛ قد يفشل هنا SQL لقاعدة أخرى.','Un script a échoué ; la base est restée telle quelle. La simulation utilise SQLite ; du SQL pour une autre base peut échouer ici.'],
+ STAGING_NO_WAY_BACK:['There is nothing to go back to.','لا يوجد ما يمكن الرجوع إليه.','Il n’y a rien vers quoi revenir.'],
+ STAGING_FIRST:['Apply exactly these scripts on a staging database first, and take them back there by script.','طبّق هذه النصوص نفسها على قاعدة تجريبية أولًا، ثم ألغها هناك بالنص.','Appliquez d’abord exactement ces scripts en préproduction, puis annulez-les là-bas par script.'],
+ STAGING_MOVED_ON:['The database has changed since you were asked. Plan it again.','تغيرت القاعدة منذ سؤالك. خطط من جديد.','La base a changé depuis la demande. Refaites le plan.'],
 };

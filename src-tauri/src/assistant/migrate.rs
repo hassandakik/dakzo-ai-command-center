@@ -137,6 +137,23 @@ pub(super) fn rehearse(plan: &Plan, stop: impl Fn() -> bool + Send + 'static) ->
     done(ok, if ok { format!("{out}Passed on a throwaway SQLite database. No real database was used.") } else { format!("{out}Problems:\n- {}\nNo real database was used.", problems.join("\n- ")) })
 }
 
+/// One table as it is now.
+pub(super) struct Seen { pub name: String, pub rows: usize, pub columns: Vec<String> }
+/// Rebuilds a database in memory from its scripts and runs one more. The last
+/// one happens completely or not at all, and may not leave broken links.
+pub(super) fn replay(log: &[String], more: &str) -> R<Vec<Seen>> {
+    let bad = "MIGRATION_TEST_FAILED";
+    let c = Connection::open_in_memory().map_err(|_| bad)?;
+    let began = Instant::now();
+    c.execute_batch("PRAGMA foreign_keys=ON; PRAGMA max_page_count=50000; PRAGMA temp_store=MEMORY").map_err(|_| bad)?;
+    c.progress_handler(10_000, Some(move || began.elapsed() > LONGEST)).map_err(|_| bad)?;
+    if !guard(true, &c) { return Err(bad) }
+    for sql in log.iter().map(String::as_str).chain([more]) { c.execute_batch(sql).map_err(|_| "STAGING_SCRIPT_FAILED")?; if !c.is_autocommit() { return Err("STAGING_SCRIPT_FAILED") } }
+    let _ = guard(false, &c);
+    if !broken(&c).map_err(|_| bad)?.is_empty() { return Err("STAGING_SCRIPT_FAILED") }
+    Ok(state(&c).map_err(|_| bad)?.tables.into_iter().map(|(name, t)| Seen { name, rows: t.rows, columns: t.columns.into_keys().collect() }).collect())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

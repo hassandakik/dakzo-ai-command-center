@@ -2760,6 +2760,53 @@ fn a_task_adapts_inside_its_scope_and_only_proposes_more() {
     assert!(store::rows(&lab.a.inner.db().unwrap(), "SELECT id FROM records WHERE kind='scope'", &[]).unwrap().is_empty());
 }
 #[test]
+fn a_migration_runs_on_staging_after_approval_and_can_go_back_twice() {
+    let lab = Lab::new(true, 0, |_, _| vec![]);
+    let (p, root) = (lab.project(), lab.dir.join("project"));
+    std::fs::write(root.join("schema.sql"), "CREATE TABLE orders(id INTEGER PRIMARY KEY, total INTEGER NOT NULL);").unwrap();
+    std::fs::write(root.join("up.sql"), "ALTER TABLE orders ADD COLUMN note TEXT NOT NULL DEFAULT '';").unwrap();
+    std::fs::write(root.join("down.sql"), "ALTER TABLE orders DROP COLUMN note;").unwrap();
+    std::fs::write(root.join("bad.sql"), "DELETE FROM orders;").unwrap();
+    let ask = |v: Value| lab.call(json!({"op":"services","request":v}));
+    let add = |env: &str| ask(json!({"do":"add_database","project_id":p,"name":env,"environment":env,"schema":["schema.sql"],"sample":"INSERT INTO orders VALUES(1,5),(2,7);"})).unwrap()["id"].clone();
+    let (stage, live) = (add("staging"), add("production"));
+    let base = |id: &Value| ask(json!({"do":"databases","project_id":p})).unwrap().as_array().unwrap().iter().find(|b| b["id"] == *id).unwrap().clone();
+    let columns = |id: &Value| base(id)["tables"][0]["columns"].as_array().unwrap().len();
+    let plan = |id: &Value, up: &str, down: &str| ask(json!({"do":"plan_migration","id":id,"up":up,"down":down})).unwrap();
+    let decide = |v: &Value, yes: bool| ask(json!({"do":"decide","id":v["action_id"],"approve":yes}));
+    // Lost data is found on the copy and never becomes a question.
+    let bad = plan(&stage, "bad.sql", "");
+    assert!(bad["ok"] == false && bad["report"].as_str().unwrap().contains("Data is lost") && bad["action_id"].is_null(), "{bad}");
+    assert_eq!(plan(&live, "up.sql", "down.sql")["error"], "STAGING_FIRST");
+    let one = plan(&stage, "up.sql", "down.sql");
+    assert_eq!((one["ok"].clone(), columns(&stage)), (json!(true), 2), "a rehearsal changes nothing");
+    // The file may change afterwards; what runs is what was approved.
+    std::fs::write(root.join("up.sql"), "DROP TABLE orders;").unwrap();
+    decide(&one, true).unwrap();
+    assert_eq!((columns(&stage), base(&stage)["applied"].clone()), (3, json!(["up.sql"])));
+    assert_eq!(decide(&one, true), Err("APPROVAL_NOT_PENDING"));
+    let back = |id: &Value, how: &str| ask(json!({"do":"plan_way_back","id":id,"how":how}));
+    // Two open questions about one state: the second no longer fits.
+    let (script, _) = (back(&stage, "script").unwrap(), std::fs::write(root.join("up.sql"), "ALTER TABLE orders ADD COLUMN note TEXT NOT NULL DEFAULT '';").unwrap());
+    decide(&script, true).unwrap();
+    assert_eq!((columns(&stage), back(&stage, "script")), (2, Err("STAGING_NO_WAY_BACK")));
+    // Forward and back on staging opens the way for exactly these scripts.
+    let go = plan(&live, "up.sql", "down.sql");
+    assert_eq!(go["ok"], true);
+    decide(&go, false).unwrap();
+    assert_eq!(columns(&live), 2, "production without approval stays as it is");
+    let go = plan(&live, "up.sql", "down.sql");
+    lab.stop.store(true, Ordering::SeqCst);
+    assert_eq!(decide(&go, true), Err("EMERGENCY_STOP_LATCHED"));
+    lab.stop.store(false, Ordering::SeqCst);
+    decide(&go, true).unwrap();
+    assert_eq!(columns(&live), 3);
+    let copy = back(&live, "copy").unwrap();
+    decide(&copy, true).unwrap();
+    assert_eq!((columns(&live), base(&live)["tables"][0]["rows"].clone()), (2, json!(2)));
+    assert_eq!(base(&live)["history"].as_array().unwrap().iter().map(|h| h["what"].as_str().unwrap()).collect::<Vec<_>>(), ["made", "applied", "restored"]);
+}
+#[test]
 fn a_change_that_breaks_a_standard_is_refused_until_it_is_corrected() {
     let lab = Lab::new(true, 0, |turn, _| match turn {
         0 => vec![call("create_file", json!({"path":"src/ui/list.js","content":"import db from '../data/db.js';\n"}))],
