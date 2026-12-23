@@ -276,6 +276,8 @@ pub(crate) fn git(root: &Path, args: &[&str], network: bool, stop: &dyn Fn() -> 
     let mut command = access::git_command(root)?;
     command.args(["--no-pager", "-c", "core.fsmonitor=false", "-c", "commit.gpgsign=false", "-c",
         if cfg!(windows) { "core.hooksPath=NUL" } else { "core.hooksPath=/dev/null" }]);
+    // Only looking must not lock the repository while the owner commits.
+    command.env("GIT_OPTIONAL_LOCKS", "0");
     command.args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     let mut child = command.spawn().map_err(|_| "GIT_UNAVAILABLE")?;
     let read = |stream: Option<Box<dyn Read + Send>>| std::thread::spawn(move || {
@@ -325,6 +327,19 @@ mod tests {
         let p = std::env::temp_dir().join(format!("dakzo-files-{}", uuid::Uuid::new_v4()));
         fs::create_dir_all(p.join("src")).unwrap();
         fs::canonicalize(p).unwrap()
+    }
+    #[test]
+    fn looking_at_a_repository_leaves_its_index_alone() {
+        let root = temp();
+        let run = |args: &[&str]| assert!(git(&root, args, false, &|| false).unwrap().ok, "{args:?}");
+        fs::write(root.join("a.txt"), "1").unwrap();
+        for args in [&["init", "-q"][..], &["add", "-A"], &["-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "x"]] { run(args) }
+        // Same text, new time: an ordinary status would lock and rewrite the index.
+        fs::write(root.join("a.txt"), "1").unwrap();
+        fs::File::options().write(true).open(root.join("a.txt")).unwrap().set_modified(std::time::SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000_000)).unwrap();
+        let before = fs::read(root.join(".git/index")).unwrap();
+        run(&["status", "--porcelain"]);
+        assert_eq!(fs::read(root.join(".git/index")).unwrap(), before);
     }
     #[test]
     fn paths_stay_inside_the_project_and_secrets_are_refused() {

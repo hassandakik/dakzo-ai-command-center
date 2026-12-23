@@ -4,3 +4,7 @@
 .dz-proposals .dz-approval{margin-bottom:14px}.dz-warned dt,.dz-warned dd{color:var(--amber)}
 .dz-certainty{color:var(--soft)}
 .dz-contract{font-family:var(--mono,monospace);font-size:12.5px;text-align:left}.dz-contract ins{text-decoration:none;color:var(--green)}.dz-contract del{color:var(--soft)}
+
+summary{min-height:24px}
+.dz-bench td input[type=checkbox]{width:24px;height:24px;margin:0}
+label.dz-inline{min-height:24px}

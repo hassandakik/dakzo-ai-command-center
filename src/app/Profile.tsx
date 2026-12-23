@@ -25,7 +25,7 @@ export function Profile({p}:Tool){
   {s?.outdated&&<p className="dz-warn"><Icon name="alert"/><span>{t('The project has new commits since this profile was made.')}</span></p>}
   <Adapters changed={()=>{if(s)void make()}}/>
   {s?.cut&&<p className="dz-warn"><Icon name="alert"/><span>{t('The project is very large. Only a part of it was read.')}</span></p>}
-  {s&&<><h4>{t('Technologies')}</h4><div className="dz-list">{s.stacks.map((x,i)=><div className="dz-list-row" key={i}><Icon name="file"/><span><strong>{x.name}</strong><small dir="ltr">{[x.folder||'.',x.build,x.test,x.run].filter(Boolean).join(' · ')}</small></span></div>)}</div><p>{t('Frameworks')}: {list(s.frameworks)}</p>
+  {s&&<><h3>{t('Technologies')}</h3><div className="dz-list">{s.stacks.map((x,i)=><div className="dz-list-row" key={i}><Icon name="file"/><span><strong>{x.name}</strong><small dir="ltr">{[x.folder||'.',x.build,x.test,x.run].filter(Boolean).join(' · ')}</small></span></div>)}</div><p>{t('Frameworks')}: {list(s.frameworks)}</p>
    <h4>{t('Parts and how they use each other')}</h4><Map parts={s.parts} uses={s.uses}/><p>{t('Starts in')}: {list(s.entries)}</p>
    <h4>{t('Packages')}</h4>{s.packages.length?s.packages.map(x=><details key={x.file}><summary><bdi dir="ltr">{x.file}</bdi> ({x.count})</summary><p dir="ltr">{x.direct.join(', ')}</p></details>):<p className="dz-muted">{t('None detected')}</p>}
    <h4>{t('Tests')}</h4><p>{s.tests.count?<>{t('Files with tests: {n}',{n:s.tests.count})}<br/><bdi dir="ltr">{s.tests.files.slice(0,8).join(', ')}</bdi></>:t('None detected')}</p>
