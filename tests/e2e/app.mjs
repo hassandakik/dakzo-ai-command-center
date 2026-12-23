@@ -95,10 +95,10 @@ try{
   await text('No test is chosen','.dz-rule-test');await text('Draft a test for this rule','.dz-rule-test');
   const guard=join(project,'src/cart.test.js');writeFileSync(guard,"import {total} from './cart.js';\ntest('never below zero', () => {\n  total([]);\n});\n");
   const again=async()=>{await click('Projects','.dz-side');await click('shop','.dz-page')};
-  await again();await until('test offered',`const e=document.querySelector('.dz-rule-test select[aria-label="Test for this rule"]');if(!e)return false;e.value=[...e.options].at(-1).value;e.dispatchEvent(new Event('change',{bubbles:true}));return true`);
+  await again();await fill('.dz-rule-test select[aria-label="Test for this rule"]',JSON.stringify(['src/cart.test.js','never below zero']));
   await text('A test guards this rule','.dz-rule-test');await pause(900);await js(`document.querySelector('.dz-rule-test').scrollIntoView({block:'center'})`);await shot('05-rule');
   rmSync(guard);await again();await text('The chosen test is gone','.dz-rule-test');
-  await until('no test',`const e=document.querySelector('.dz-rule-test select[aria-label="Test for this rule"]');if(!e)return false;e.value='';e.dispatchEvent(new Event('change',{bubbles:true}));return true`);await text('No test is chosen','.dz-rule-test');
+  await fill('.dz-rule-test select[aria-label="Test for this rule"]','');await text('No test is chosen','.dz-rule-test');
   await click('New chat in this project');await mode('Execute');await ask('Apply the discount in the cart');
   await text('Your rules protect this file');await until('the refused task has ended',`const r=[...document.querySelectorAll('.dz-rail')].at(-1);return !!r&&/is-(completed|failed)/.test(r.className)`);assert.match(readFileSync(join(project,'src/cart.js'),'utf8'),/return sum;/);
   await click('Projects','.dz-side');await click('shop','.dz-page');await until('rule listed',`const b=document.querySelector('.dz-page button[aria-label="Remove rule"]');if(b)b.click();return !!b`);await click('Remove rule','dialog');
@@ -142,7 +142,7 @@ try{
   await click('Connected applications','.dz-side');await click('What happened','.dz-reader');await text('It ended unexpectedly','.dz-reader');await click('Test it','.dz-reader');await text('Ready','.dz-reader h2');await js(`document.querySelector('.dz-reader').scrollIntoView()`);await shot('09-reader');
  });
  await step('limits for processor and memory reach the AI, and a night can be set',async()=>{
-  const choose=(at,v)=>js(`const e=document.querySelector(arguments[0]);e.value=arguments[1];e.dispatchEvent(new Event('change',{bubbles:true}))`,at,v);
+  const choose=fill;
   const night=()=>js(`const b=[...document.querySelectorAll('.dz-page [role=switch]')].find(b=>(b.closest('label')??b.parentElement).innerText.includes('Work harder at night'));b?.click();return !!b`);
   await click('Settings','.dz-side');await until('budget',`return !!document.querySelector('select.dz-budget')`);await choose('select.dz-budget','gentle');await text('threads on a computer with','.dz-page');await choose('select.dz-reserve','1');
   await until('switch',`return [...document.querySelectorAll('.dz-page [role=switch]')].some(b=>(b.closest('label')??b.parentElement).innerText.includes('Work harder at night'))`);assert(await night());
@@ -264,7 +264,7 @@ try{
   await click('Previous day','.dz-page');await text('No finished tasks on this day','.dz-page');await click('Next day','.dz-page');await until('today again',`return [...document.querySelectorAll('.dz-day>div')].some(d=>d.innerText.startsWith('Completed')&&!d.innerText.endsWith('0'))`);
  });
  await step('a power profile is chosen, explained and kept',async()=>{
-  await click('Settings','.dz-side');const pick=v=>js(`const e=[...document.querySelectorAll('.dz-page select')].find(e=>[...e.options].some(o=>o.value==='saver'));e.value=arguments[0];e.dispatchEvent(new Event('change',{bubbles:true}));e.scrollIntoView({block:'center'})`,v);
+  await click('Settings','.dz-side');const pick=async v=>{await fill('.dz-page select:has(option[value=saver])',v);await js(`document.querySelector('.dz-page select:has(option[value=saver])').scrollIntoView({block:'center'})`)};
   await until('profile',`return [...document.querySelectorAll('.dz-page option')].some(o=>o.value==='saver')`);await pick('unattended');await text('No Windows power setting is changed.','.dz-page');await text('Pause when the computer gets this hot','.dz-page');await pause(300);await shot('29-power');
   await pick('saver');await text('wait until you plug in','.dz-page');await click('Dashboard','.dz-side');await click('Settings','.dz-side');await text('wait until you plug in','.dz-page');await pick('');await text('sleeps as usual','.dz-page');
  });
