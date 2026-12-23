@@ -11,6 +11,9 @@ export const MODES:Mode[]=['auto','ask','plan','execute','review'];
 export const modeHint=(m:Mode)=>({auto:t('Chooses the mode from your request'),ask:t('Answers questions; changes nothing'),plan:t('Writes a plan; changes nothing'),execute:t('Makes changes after your approval'),review:t('Checks work; changes nothing')})[m];
 export type ComposerHandle={focus:()=>void;add:(files:FileList|File[])=>void;fill:(text:string)=>void;carry:(draftKey:string)=>boolean};
 export const drafts=createDraftStore();
+/** Loading a model takes most of the first wait, so it starts with the first letter. */
+let warmed=0;
+const warm=(model:string)=>{if(Date.now()-warmed<240_000)return;warmed=Date.now();call('warm',{model}).catch(()=>{/* the message itself reports what is wrong */})};
 
 const encode=(file:File)=>new Promise<string>((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]??'');r.onerror=()=>reject(r.error);r.onabort=()=>reject(Error('Attachment read cancelled'));r.readAsDataURL(file)});
 
@@ -21,7 +24,7 @@ export const Composer=React.forwardRef<ComposerHandle,{draftKey:string;pending?:
  const {files,pending:uploading}=useSyncExternalStore(queue.subscribe,queue.get);
  const [busy,setBusy]=useState(false),[prompts,setPrompts]=useState(false),[council,setCouncil]=useState(false),submitting=useRef(false);
  const area=useRef<HTMLTextAreaElement>(null),picker=useRef<HTMLInputElement>(null);
- const change=(v:string)=>drafts.write(p.draftKey,v);
+ const change=(v:string)=>{if(v&&!p.run&&!status.blocked)warm(p.model);drafts.write(p.draftKey,v)};
  // Chat gives each draft its own composer. Setting state here would redraw it and erase text typed at that moment.
  useEffect(()=>area.current?.focus(),[]);
  useEffect(()=>{const el=area.current;if(!el)return;el.style.height='auto';el.style.height=`${Math.min(el.scrollHeight,260)}px`},[text]);

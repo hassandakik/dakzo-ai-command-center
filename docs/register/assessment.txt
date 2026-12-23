@@ -49,7 +49,7 @@ R03-20|I|UI PARTS|Confirm on Windows; independent review.
 R04-01|P|MAP|A running step can add up to three reading steps; steps that change files wait for the owner. Not tried with a real model.
 R04-02|I|EDIT TOOLS|
 R04-03|P|SCHED MAP|Priority, deadline and waiting time order roadmap steps. Schedules start when due, and security findings are not moved ahead.
-R04-04|P|PAR PWR DEV|Tasks can have their own folder and branch, and clashes are shown early; two chats in the same folder are still possible, where stale edits are refused.
+R04-04|I|PAR PWR DEV TURNS|The number of tasks follows the computer. Tasks can have their own folder and branch; in a shared folder they change files one after another unless the owner lets one go on, and a waiting task is told what changed.
 R04-05|I|MAP|
 R04-06|I|DEV MAP REPEAT ATTEMPTS|Chat answers and roadmap steps are repeated within a set limit, each time in another way, with every reason shown.
 R04-07|P|CTRL|Redirect and extra instructions are recorded; roadmaps adapt only by adding steps, and the owner edits the rest while paused.
@@ -72,7 +72,7 @@ R05-01|I|MEM CHAT|
 R05-02|I|MEM|
 R05-03|P|INDEX TOOLS|Structure, dependencies, security and business rules are found; rules are guessed from wording until the owner confirms them, and there is no reading of a live database.
 R05-04|P|INDEX|Applies to isolated changes; chat reads files directly.
-R05-05|P|MAP HANDOVER|Passed on by hand; resuming an interrupted task does not use it by itself.
+R05-05|I|MAP HANDOVER|A handover holds the request, required points, decisions, changed files, recorded steps and what remains. An interrupted task continues with the same record.
 R05-06|I|MEM KNOW LESSON|Rules have versions, a source, approval, valid days, linked files and tests. Clashes are found by subject and value where the owner gives them, otherwise by wording. Applying rules show with each change.
 R05-07|P|SEARCH AUTOSUM|A local model summarises chats on request or, if turned on, by itself; tried only with scripted answers. Earlier chats are found by words and, with an embedding model installed, by meaning; the quality of real embedding models was not measured.
 R05-08|I|MEM PROOF LESSON|Problem, cause and failed attempts are separate fields and reach later tasks; test results come from recorded steps. Cause and attempts are the AI’s account until the owner approves them.

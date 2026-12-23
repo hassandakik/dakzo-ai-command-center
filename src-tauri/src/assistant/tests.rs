@@ -1161,7 +1161,7 @@ fn routing_learns_from_undone_edits_and_measured_speed() {
     assert!(model == "coder:7b" && why.contains("2 of 2 edits undone"), "{why}");
     // Undone edits, a very slow model and lasting dislike together outweigh its name.
     add("undone", 10);
-    { let db = lab.a.inner.db().unwrap(); store::exec(&db, "UPDATE runs SET output_tokens=200,feedback=-1", &[]).unwrap(); store::exec(&db, "UPDATE activities SET ended_ms=started_ms+100000 WHERE kind='generate'", &[]).unwrap(); }
+    { let db = lab.a.inner.db().unwrap(); store::exec(&db, "UPDATE runs SET output_tokens=200,feedback=-1", &[]).unwrap(); store::exec(&db, "INSERT OR REPLACE INTO settings(key,value) VALUES('speed:coder:7b','{\"tokens\":200,\"ms\":100000}')", &[]).unwrap(); }
     assert_eq!(picked().0, "small:1b");
 }
 #[test]
@@ -2913,6 +2913,7 @@ fn continuing_uses_the_recorded_steps_and_checks_changed_files() {
     lab.stop.store(true, Ordering::SeqCst);
     assert_eq!(resume_run(&sent["run_id"]), Err("EMERGENCY_STOP_LATCHED"));
     lab.stop.store(false, Ordering::SeqCst);
+    lab.call(json!({"op":"work","request":{"do":"save_criteria","conversation_id":sent["conversation_id"],"criteria":[{"text":"Three files are there","proof":"owner"}]}})).unwrap();
     let next = resume_run(&sent["run_id"]).unwrap();
     let v = lab.done(&next);
     let run = v["runs"].as_array().unwrap().last().unwrap().clone();
@@ -2920,11 +2921,71 @@ fn continuing_uses_the_recorded_steps_and_checks_changed_files() {
     let system = lab.server.seen.lock().unwrap()[3]["messages"][0]["content"].as_str().unwrap().to_owned();
     assert!(system.contains("Changed src/one.txt. The change is still in place."), "{system}");
     assert!(system.contains("src/two.txt was changed and looks different now"), "{system}");
+    assert!(system.contains("- [ ] Three files are there") && system.contains("- Approved: Create src/one.txt"), "what is wanted, decided and left goes with it: {system}");
     assert!(!system.contains("three.txt."), "an edit that was never approved did not happen: {system}");
     assert!(!lab.dir.join("project/src/three.txt").exists());
     assert_eq!(resume_run(&next["run_id"]), Err("RUN_NOT_UNFINISHED"));
     let again = resume::checkpoint(&lab.a.inner.db().unwrap(), next["run_id"].as_str().unwrap(), Some(&lab.dir.join("project")), 10_000).unwrap();
     assert!(again.contains("Changed src/one.txt"), "a second continuation still knows the first attempt: {again}");
+}
+#[test]
+fn the_model_is_loaded_ahead_without_any_text_and_never_past_the_stop() {
+    let lab = Lab::new(true, 0, |_, _| vec![say("ok")]);
+    let warm = |model: &str| lab.call(json!({"op":"warm","model":model}));
+    assert_eq!(warm("").unwrap()["loading"], Value::Null, "nothing used yet");
+    lab.done(&lab.send(None, None, "ask", "Private words").unwrap());
+    let asked = lab.server.seen.lock().unwrap().last().unwrap().clone();
+    lab.stop.store(true, Ordering::SeqCst);
+    assert_eq!(warm(""), Err("EMERGENCY_STOP_LATCHED"));
+    lab.stop.store(false, Ordering::SeqCst);
+    lab.call(json!({"op":"save_setting","key":"warm","value":"0"})).unwrap();
+    assert_eq!(warm("").unwrap()["loading"], Value::Null);
+    lab.call(json!({"op":"save_setting","key":"warm","value":"1"})).unwrap();
+    assert_eq!(warm("gone:1b").unwrap()["loading"], Value::Null);
+    let before = lab.server.seen.lock().unwrap().len();
+    // Another program may really be busy on the computer that runs this test.
+    if lab.a.defer_background().unwrap().is_some() { return }
+    assert_eq!(warm("").unwrap()["loading"], asked["model"]);
+    let from = Instant::now();
+    while lab.server.seen.lock().unwrap().len() == before { assert!(from.elapsed().as_secs() < 10); std::thread::sleep(Duration::from_millis(10)) }
+    let sent = lab.server.seen.lock().unwrap().last().unwrap().clone();
+    assert_eq!((sent["messages"].clone(), sent["options"]["num_ctx"].clone(), sent["model"].clone()), (json!([]), asked["options"]["num_ctx"].clone(), asked["model"].clone()), "the same size, or it would be loaded twice");
+    assert!(!sent.to_string().contains("Private"));
+}
+#[test]
+fn two_chats_change_one_folder_in_turn_unless_the_owner_says_otherwise() {
+    let lab = Lab::new(true, 0, |_, r| {
+        let m = r["messages"].as_array().unwrap();
+        let mine = m.iter().rfind(|m| m["role"] == "user").unwrap()["content"].as_str().unwrap().to_owned();
+        let tools = m.iter().filter(|m| m["role"] == "tool").count();
+        let edit = |to: &str| vec![call("edit_file", json!({"path":"src/a.txt","find":"one","replace":to}))];
+        match (mine.split(' ').next().unwrap(), tools) { ("First", 0) => edit("ONE"), ("Second", 0) => edit("two"), ("Third", 0) => vec![call("create_file", json!({"path":"src/b.txt","content":"b"}))], _ => vec![say("Done.")] }
+    });
+    std::fs::write(lab.dir.join("project/src/a.txt"), "one\n").unwrap();
+    let p = lab.project();
+    lab.call(json!({"op":"save_setting","key":"max_parallel","value":"3"})).unwrap();
+    let first = lab.send(None, Some(&p), "execute", "First task").unwrap();
+    lab.until(&first, |r| r["status"] == "waiting_approval");
+    let second = lab.send(None, Some(&p), "execute", "Second task").unwrap();
+    let waits = |r: &Value| r["status"] == "paused" && r["activities"].as_array().unwrap().iter().any(|a| a["title"] == "Waiting until another chat is done with this folder" && a["detail"] == "First task");
+    lab.until(&second, waits);
+    // Looking and answering go on meanwhile, and the owner can let one go on.
+    let ask = lab.send(None, Some(&p), "ask", "Hello").unwrap();
+    assert_eq!(run(&lab.done(&ask))["status"], "completed");
+    let third = lab.send(None, Some(&p), "execute", "Third task").unwrap();
+    lab.until(&third, waits);
+    lab.call(json!({"op":"control","run_id":third["run_id"],"action":"resume"})).unwrap();
+    lab.approve(&third, true);
+    assert_eq!(run(&lab.done(&third))["status"], "completed");
+    assert!(lab.dir.join("project/src/b.txt").exists());
+    assert!(waits(&run(&lab.view(&second))));
+    lab.approve(&first, true);
+    lab.done(&first);
+    // The second is told instead of writing over what it never saw.
+    let v = run(&lab.done(&second));
+    assert_eq!((v["status"].clone(), std::fs::read_to_string(lab.dir.join("project/src/a.txt")).unwrap().as_str()), (json!("completed"), "ONE\n"));
+    assert!(lab.server.seen.lock().unwrap().iter().any(|r| r.to_string().contains("another chat changed: src/a.txt")));
+    assert!(lab.a.inner.turns.lock().unwrap().is_empty());
 }
 #[test]
 fn a_task_asks_before_it_takes_more_steps() {

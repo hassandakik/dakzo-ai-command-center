@@ -256,6 +256,7 @@ try{
  await step('a cancelled answer is continued from its records',async()=>{
   await click('New chat','.dz-side');await ask('Tell me one long tale');await text('word5 ','.dz-chat');await click('Cancel','.dz-chat');await text('Continue','.dz-stopped');await pause(500);await shot('27-stopped');await click('Continue','.dz-stopped');await text('I went on from where it stopped.','.dz-chat');
  });
+ await step('the model was loaded ahead when typing began',async()=>{assert.ok(await (await fetch('http://127.0.0.1:11434/loads')).json()>=1)});
  await step('a chat is summarised and found by its summary',async()=>{
   await click('New chat','.dz-side');await ask('Give me an overview once more');await until('answered',`return !document.querySelector('[aria-busy=true]')&&!!document.querySelector('.dz-code .tk-k')`);
   await click('Chat options','.dz-chat-head');await click('Summarise','.dz-chat-head');await text('You asked for an overview of the shop.','.dz-summary');await until('the summary is in view',`const r=document.querySelector('.dz-summary').getBoundingClientRect(),s=document.querySelector('.dz-scroll').getBoundingClientRect();return r.top>=s.top&&r.bottom<=s.bottom`);await shot('25-summary');
