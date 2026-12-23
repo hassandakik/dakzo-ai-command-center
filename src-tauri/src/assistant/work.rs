@@ -12,6 +12,11 @@ pub(crate) enum Request {
     Standards { project_id: String },
     SaveStandards { project_id: String, rules: Vec<standards::Rule> },
     SuggestStandards { project_id: String },
+    Merge { project_id: String },
+    StartMerge { project_id: String, branch: String },
+    SolveMerge { project_id: String },
+    AbandonMerge { project_id: String },
+    FinishMerge { project_id: String, seal: String, accept_doubts: bool, report: String },
     Updates { project_id: String },
     LookForUpdates { project_id: String },
     PrepareUpdate { project_id: String, name: String, to: String },
@@ -77,6 +82,11 @@ impl Assistant {
             Q::Updates { project_id } => self.updates(&project_id),
             Q::LookForUpdates { project_id } => self.look_for_updates(&project_id, &super::web::service),
             Q::PrepareUpdate { project_id, name, to } => self.prepare_update(&project_id, &name, &to, &super::web::service),
+            Q::Merge { project_id } => self.merge_state(&project_id),
+            Q::StartMerge { project_id, branch } => self.start_merge(&project_id, &branch),
+            Q::SolveMerge { project_id } => self.solve_merge(&project_id),
+            Q::AbandonMerge { project_id } => self.abandon_merge(&project_id),
+            Q::FinishMerge { project_id, seal, accept_doubts, report } => self.finish_merge(&project_id, &seal, accept_doubts, &report),
             Q::SuggestStandards { project_id } => standards::suggest(&self.project_root(&project_id)?),
         }
     }

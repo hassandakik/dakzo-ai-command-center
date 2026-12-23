@@ -40,4 +40,11 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
   assert.ok(await js(`const row=n=>[...document.querySelectorAll('.dz-findings .dz-list-row')].find(e=>e.innerText.includes(n))?.querySelector('.dz-certainty')?.innerText;return row('Database command')==='confirmed'&&row('Money as')==='suspected'`));
   await js(`document.querySelector('.dz-findings').scrollIntoView({block:'start'})`);await shot('51-audit');rmSync(join(project,'src/pay.js'));rmSync(join(project,'src/circle.js'));
  });
+ await step('a merge keeps both changes after approval and is finished by the owner',async()=>{
+  const home=git('branch','--show-current');writeFileSync(join(project,'src/both.js'),'export const start = 1;\n');git('add','-A');git('commit','-qm','Start');git('checkout','-qb','second');
+  writeFileSync(join(project,'src/both.js'),'export const start = 1;\nexport const evening = 2;\n');git('commit','-qam','Evening');git('checkout','-q',home);writeFileSync(join(project,'src/both.js'),'export const start = 1;\nexport const morning = 3;\n');git('commit','-qam','Morning');
+  await tool('merge');await fill('.dz-tool [name=branch]','second');await click(`Start merging into ${home}`,'.dz-tool');await seen('Both changes can stay');await click('Keep both changes','.dz-tool');await text('Solve merge conflicts','.dz-proposals');
+  assert.ok(readFileSync(join(project,'src/both.js'),'utf8').includes('<<<<<<<'));await js(`document.querySelector('.dz-tools').scrollIntoView({block:'start'})`);await shot('52-merge');await click('Approve','.dz-proposals');
+  await seen('Contains everything from both sides');await click('Finish the merge','.dz-tool');await seen('Last merge');const merged=git('show','HEAD:src/both.js');assert.ok(merged.includes('evening')&&merged.includes('morning'));git('branch','-D','second');
+ });
 }

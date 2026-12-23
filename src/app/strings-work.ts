@@ -100,12 +100,38 @@ New main version {version}|إصدار رئيسي جديد {version}|Nouvelle ver
 Looks for leaked secrets, unsafe or slow code, doubtful business logic, circles between files, unfinished merges, risky packages and code that is hard to maintain. It reads files only: no AI, and no project code is run. “Confirmed” is proven by the text, “suspected” needs your look.|يبحث عن الأسرار المسرّبة والكود غير الآمن أو البطيء ومنطق العمل المشكوك فيه والحلقات بين الملفات والدمج غير المكتمل والحزم الخطرة والكود الصعب الصيانة. يقرأ الملفات فقط: بلا ذكاء اصطناعي ودون تشغيل كود المشروع. «مؤكد» يعني أن النص يثبته، و«محتمل» يحتاج إلى نظرك.|Cherche les secrets divulgués, le code dangereux ou lent, la logique métier douteuse, les boucles entre fichiers, les fusions inachevées, les paquets à risque et le code difficile à maintenir. Les fichiers sont seulement lus : aucune IA, aucun code du projet exécuté. « Confirmé » est prouvé par le texte, « supposé » demande votre regard.
 confirmed|مؤكد|confirmé
 suspected|محتمل|supposé
+Merge|الدمج|Fusion
+Brings another branch into the current one. Where both changes can stay, DAKZO prepares that; everything else is yours to decide. Nothing is committed before you finish the merge.|يدمج فرعًا آخر في الفرع الحالي. حيث يمكن الإبقاء على التغييرين يحضّر DAKZO ذلك، وكل ما عداه قرارك. لا يُنشأ أي commit قبل أن تنهي الدمج.|Intègre une autre branche dans la branche actuelle. Quand les deux modifications peuvent rester, DAKZO le prépare ; tout le reste est votre décision. Aucun commit n’est créé avant que vous terminiez la fusion.
+Branch to bring in|الفرع المراد دمجه|Branche à intégrer
+Start merging into {name}|بدء الدمج في {name}|Commencer la fusion dans {name}
+There is no other branch.|لا يوجد فرع آخر.|Il n’y a pas d’autre branche.
+Last merge: commit {id}, {n} files changed on both sides|آخر دمج: commit {id}، {n} ملفات تغيرت في الجانبين|Dernière fusion : commit {id}, {n} fichiers modifiés des deux côtés
+{n} tests passed|نجح {n} اختبارات|{n} tests réussis
+without a test report|بدون تقرير اختبار|sans rapport de tests
+Merging {id} into {name}|دمج {id} في {name}|Fusion de {id} dans {name}
+Gone from this branch:|فُقد من هذا الفرع:|Disparu de cette branche :
+Gone from the other branch:|فُقد من الفرع الآخر:|Disparu de l’autre branche :
+Defined twice:|معرّف مرتين:|Défini deux fois :
+No file was changed on both sides.|لم يتغير أي ملف في الجانبين.|Aucun fichier n’a été modifié des deux côtés.
+Keep both changes|الإبقاء على التغييرين|Garder les deux modifications
+Explain what each side wanted in these merge conflicts and what speaks for either. Do not change anything:|اشرح ما أراده كل جانب في تعارضات الدمج هذه وما يدعم كلًا منهما. لا تغيّر شيئًا:|Explique ce que chaque côté voulait dans ces conflits de fusion et ce qui parle pour chacun. Ne modifie rien :
+Look again|النظر من جديد|Regarder à nouveau
+Give up this merge?|هل تريد التخلي عن هذا الدمج؟|Abandonner cette fusion ?
+The files return to how they were before the merge. Solutions made since then are lost.|تعود الملفات إلى ما كانت عليه قبل الدمج. تُفقد الحلول التي تمت منذ ذلك الحين.|Les fichiers reviennent à leur état d’avant la fusion. Les solutions apportées depuis sont perdues.
+Give up|التخلي|Abandonner
+Decide these files in your editor by removing the markers, then look again.|احسم هذه الملفات في محررك بإزالة العلامات، ثم انظر من جديد.|Tranchez ces fichiers dans votre éditeur en retirant les marqueurs, puis regardez à nouveau.
+I have seen what is gone and accept it|رأيت ما فُقد وأوافق عليه|J’ai vu ce qui a disparu et je l’accepte
+Test report (optional)|تقرير الاختبار (اختياري)|Rapport de tests (facultatif)
+Run your tests now and name the JUnit file. Failed tests keep the merge open.|شغّل اختباراتك الآن واذكر ملف JUnit. تُبقي الاختبارات الفاشلة الدمج مفتوحًا.|Lancez vos tests maintenant et indiquez le fichier JUnit. Des tests échoués laissent la fusion ouverte.
+Merged|تم الدمج|Fusionné
+Finish the merge|إنهاء الدمج|Terminer la fusion
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
 Run saved browser tests|تشغيل اختبارات المتصفح المحفوظة|Lancer les tests de navigateur enregistrés
 Running saved browser tests|تشغيل اختبارات المتصفح المحفوظة|Lancement des tests de navigateur enregistrés
 Update * to *|تحديث * إلى *|Mettre à jour * vers *
+Solve merge conflicts|حل تعارضات الدمج|Résoudre les conflits de fusion
 `);
 export const WORK_LABELS:Record<string,[string,string,string]>={
  std_file_names:['File names','أسماء الملفات','Noms de fichiers'],std_function_names:['Function names','أسماء الدوال','Noms de fonctions'],std_forbidden:['Forbidden text','نص ممنوع','Texte interdit'],std_boundary:['Border between folders','حد بين المجلدات','Frontière entre dossiers'],std_max_lines:['Most lines per file','أقصى عدد أسطر للملف','Lignes maximum par fichier'],std_max_width:['Longest line','أطول سطر','Ligne la plus longue'],std_indent:['Indentation','المسافة البادئة','Indentation'],std_clean_ends:['No spaces at line ends, one final line break','لا مسافات في نهاية الأسطر مع سطر أخير واحد','Pas d’espace en fin de ligne, un saut de ligne final'],
@@ -172,6 +198,13 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  audit_circle_why:['Changes spread and loading order matters.','تنتشر التغييرات ويصبح ترتيب التحميل مهمًا.','Les changements se propagent et l’ordre de chargement compte.'],
  audit_rule_gone:['A confirmed business rule is no longer in this file','قاعدة عمل مؤكدة لم تعد في هذا الملف','Une règle métier confirmée n’est plus dans ce fichier'],
  audit_rule_gone_why:['Check that it still holds, or judge it again in the profile.','تحقق من أنها ما زالت سارية، أو احكم عليها من جديد في الملف التعريفي.','Vérifiez qu’elle tient toujours, ou réévaluez-la dans le profil.'],
+ merge_solvable:['Both changes can stay','يمكن الإبقاء على التغييرين','Les deux modifications peuvent rester'],
+ merge_choose:['Needs your decision','يحتاج إلى قرارك','Demande votre décision'],
+ merge_whole:['Contains everything from both sides','يحتوي على كل ما في الجانبين','Contient tout des deux côtés'],
+ merge_doubt:['Something from one side is gone or doubled','فُقد شيء من أحد الجانبين أو تكرر','Quelque chose d’un côté a disparu ou est en double'],
+ merge_removed:['Removed on one side','حُذف في أحد الجانبين','Supprimé d’un côté'],
+ merge_kept:['Kept from one side','أُبقي عليه من أحد الجانبين','Gardé d’un côté'],
+ fact_merge_both:['Conflicts solved by keeping both changes','تعارضات حُلت بالإبقاء على التغييرين','Conflits résolus en gardant les deux modifications'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],
@@ -198,4 +231,14 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  UPDATE_UNRESOLVED:['The packages it needs do not fit together. Nothing was changed.','لا تتوافق الحزم التي يحتاجها معًا. لم يتغير شيء.','Les paquets nécessaires ne vont pas ensemble. Rien n’a été modifié.'],
  UPDATE_TOO_LARGE:['The update would change more than 150 packages.','سيغير التحديث أكثر من 150 حزمة.','La mise à jour modifierait plus de 150 paquets.'],
  UPDATE_NEEDS_CONSENT:['Look for updates first and allow the online request for this project.','ابحث عن التحديثات أولًا واسمح بالطلب عبر الإنترنت لهذا المشروع.','Cherchez d’abord les mises à jour et autorisez la requête en ligne pour ce projet.'],
+ MERGE_GIT_FAILED:['Git could not do this. Look at the repository with your Git program.','تعذر على Git القيام بذلك. افحص المستودع ببرنامج Git لديك.','Git n’a pas pu le faire. Regardez le dépôt avec votre programme Git.'],
+ MERGE_RUNNING:['A merge is already open in this project. Finish it or give it up first.','يوجد دمج مفتوح في هذا المشروع بالفعل. أنهِه أو تخلَّ عنه أولًا.','Une fusion est déjà en cours dans ce projet. Terminez-la ou abandonnez-la d’abord.'],
+ MERGE_UNCOMMITTED:['Commit or undo your changed files first, so the merge cannot mix with them.','احفظ ملفاتك المتغيرة في commit أو تراجع عنها أولًا حتى لا يختلط بها الدمج.','Validez ou annulez d’abord vos fichiers modifiés, pour que la fusion ne s’y mêle pas.'],
+ MERGE_NOTHING:['That branch brings nothing new.','لا يضيف ذلك الفرع شيئًا جديدًا.','Cette branche n’apporte rien de nouveau.'],
+ MERGE_NONE:['No merge is open in this project.','لا يوجد دمج مفتوح في هذا المشروع.','Aucune fusion n’est en cours dans ce projet.'],
+ MERGE_NOTHING_SOLVABLE:['No conflict here can keep both changes. Decide them yourself.','لا يوجد هنا تعارض يمكن فيه الإبقاء على التغييرين. احسمها بنفسك.','Aucun conflit ne permet de garder les deux modifications. Tranchez vous-même.'],
+ MERGE_CHANGED:['The files changed since you looked. Look again.','تغيرت الملفات منذ أن نظرت إليها. انظر من جديد.','Les fichiers ont changé depuis votre consultation. Regardez à nouveau.'],
+ MERGE_OPEN:['Some conflicts are still open.','ما زالت هناك تعارضات مفتوحة.','Des conflits sont encore ouverts.'],
+ MERGE_DOUBT:['Something from one side is missing. Restore it, or say that you accept it.','هناك شيء ناقص من أحد الجانبين. استعده أو أكد أنك توافق على ذلك.','Il manque quelque chose d’un côté. Rétablissez-le ou indiquez que vous l’acceptez.'],
+ MERGE_TESTS_FAILED:['The test report shows failed tests, or none that passed. The merge stays open.','يُظهر تقرير الاختبار اختبارات فاشلة أو لا يوجد فيه أي اختبار ناجح. يبقى الدمج مفتوحًا.','Le rapport de tests montre des échecs, ou aucun test réussi. La fusion reste ouverte.'],
 };

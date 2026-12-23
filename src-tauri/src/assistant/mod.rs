@@ -11,6 +11,7 @@ mod suites;
 mod proposals;
 mod updates;
 mod audit;
+mod merging;
 mod standards;
 mod work;
 mod digest;

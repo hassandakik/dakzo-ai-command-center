@@ -4,6 +4,7 @@ import {drafts} from './Composer';
 import {draftScope} from './composer-state';
 import {t} from './i18n';
 import {BrowserTests} from './BrowserTests';
+import {Merge} from './Merge';
 import {Profile} from './Profile';
 import {Proposals} from './Proposals';
 import {Standards} from './Standards';
@@ -24,6 +25,7 @@ export function ProjectTools({p}:Tool){
   ['profile',t('Profile'),Profile],
   ['standards',t('Standards'),Standards],
   ['updates',t('Updates'),Updates],
+  ['merge',t('Merge'),Merge],
   ['browser',t('Browser tests'),BrowserTests],
  ];
  const [open,setOpen]=useState('profile'),Shown=(tools.find(x=>x[0]===open)??tools[0])[2];
