@@ -32,14 +32,20 @@ export function History(){
  const [query,setQuery]=useState(''),[text,setText]=useState(''),[importing,setImporting]=useState(false),[only,setOnly]=useState('');
  useEffect(()=>{const timer=setTimeout(()=>setQuery(text),200);return()=>clearTimeout(timer)},[text]);
  const found=useLoad(()=>query.trim()?call<Summary[]>('conversations',{query}):Promise.resolve(conversations),[query,version]);
- const list=(found.data??[]).filter(c=>!only||(only==='-'?!c.project_id:c.project_id===only));
+ const inProject=(c:Summary)=>!only||(only==='-'?!c.project_id:c.project_id===only);
+ const list=(found.data??[]).filter(inProject);
+ // Slower than the word search, so it follows on its own and never holds it up.
+ const [near,setNear]=useState<{query:string;chats:Summary[]}>({query:'',chats:[]});
+ useEffect(()=>{if(query.trim().length<3)return;let live=true;const timer=setTimeout(()=>void call<Summary[]>('related_chats',{query}).then(chats=>{if(live)setNear({query,chats})}).catch(()=>{}),400);return()=>{live=false;clearTimeout(timer)}},[query]);
+ const related=found.loading||near.query!==query?[]:near.chats.filter(c=>inProject(c)&&!list.some(l=>l.id===c.id));
  return <Page title={t('History')} intro={t('Search titles and message text. Archived chats appear in search results.')} actions={<Button icon="download" onClick={()=>setImporting(true)}>{t('Import chats')}</Button>}>
   {importing&&<ImportChats close={()=>setImporting(false)}/>}
   <input className="dz-input dz-search" type="search" autoFocus value={text} onChange={e=>setText(e.target.value)} placeholder={t('Search chats')} aria-label={t('Search chats')}/>
   {projects.length>0&&<select className="dz-input dz-history-project" aria-label={t('Project')} value={only} onChange={e=>setOnly(e.target.value)}><option value="">{t('All projects')}</option><option value="-">{t('No project')}</option>{projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select>}
   {found.error&&<Failed text={found.error} retry={found.reload}/>}
-  {!found.loading&&!list.length&&<Empty icon="history" title={query?t('No chats match your search'):t('No chats yet')}/>}
+  {!found.loading&&!list.length&&!related.length&&<Empty icon="history" title={query?t('No chats match your search'):t('No chats yet')}/>}
   {groupByDay(list,new Date()).map(([period,items])=><section key={period}><h2 className="dz-group">{t(period)}</h2>{items.map(c=><ChatRow key={c.id} c={c} detail project={projects.find(p=>p.id===c.project_id)?.name}/>)}</section>)}
+  {related.length>0&&<section className="dz-related"><h2 className="dz-group">{t('Similar in meaning')}</h2>{related.map(c=><ChatRow key={c.id} c={c} detail project={projects.find(p=>p.id===c.project_id)?.name}/>)}</section>}
  </Page>;
 }
 

@@ -9,6 +9,8 @@ use std::collections::BTreeMap;
 const HOUR: i64 = 3_600_000;
 /// Reading steps a roadmap may add to itself. More needs the owner.
 const OWN_STEPS: i64 = 3;
+const MOST_RETRIES: u32 = 3;
+const MINUTE: i64 = 60_000;
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
 #[serde(deny_unknown_fields)]
@@ -22,6 +24,10 @@ pub(crate) struct Step {
 #[derive(Serialize, Deserialize, Clone, Default)]
 #[serde(default)]
 struct Check { when: String, run_id: Option<String>, conversation_id: Option<String>, found: String }
+/// Automatic repeats of a step so far, and what the last attempt ran into.
+#[derive(Serialize, Deserialize, Clone, Default)]
+#[serde(default)]
+struct Try { count: u32, why: String, model: String, after_ms: i64, trouble: Vec<String> }
 #[derive(Serialize, Deserialize, Clone)]
 struct Proposal { id: String, from: i64, reason: String, step: Step }
 #[derive(Serialize, Deserialize, Clone)]
@@ -29,7 +35,7 @@ struct Version { ms: i64, by: String, title: String, objective: String, steps: V
 /// What a roadmap has beyond its table: urgency, checks, proposals, history.
 #[derive(Serialize, Deserialize, Clone, Default)]
 #[serde(default)]
-struct Plan { priority: i64, due_ms: Option<i64>, served_ms: i64, added: i64, checks: BTreeMap<String, Check>, proposed: Vec<Proposal>, versions: Vec<Version> }
+struct Plan { retries: Option<u32>, tries: BTreeMap<String, Try>, priority: i64, due_ms: Option<i64>, served_ms: i64, added: i64, checks: BTreeMap<String, Check>, proposed: Vec<Proposal>, versions: Vec<Version> }
 
 fn text(v: &Value, key: &str) -> String { v[key].as_str().unwrap_or("").to_owned() }
 fn key(goal: &str) -> String { format!("goal:{goal}") }
@@ -90,12 +96,13 @@ pub(crate) fn save(db: &Connection, id: Option<String>, project: Option<&str>, t
             (id, vec![], Plan::default())
         }
     };
-    let mut checks = BTreeMap::new();
+    let (mut checks, mut same_steps) = (BTreeMap::new(), Vec::new());
     for (n, s) in wanted.iter().enumerate() {
         let known = s.id.as_ref().and_then(|id| old.iter().find(|o| o["id"] == id.as_str())).filter(|o| !checks.contains_key(&text(o, "id")));
         // A changed step that failed gets a fresh start.
         let same = known.filter(|o| as_step(o, &p) == *s);
         let step = known.map_or_else(store::id, |o| text(o, "id"));
+        if same.is_some() { same_steps.push(step.clone()) }
         let had = |k: &str| same.and_then(|o| o[k].as_str());
         store::exec(&t, "INSERT INTO goal_steps(id,goal_id,position,title,prompt,mode,depends,status,conversation_id,run_id,error) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)",
             &[&step, &id, &(n as i64 + 1), &s.title.trim(), &s.prompt.trim(), &s.mode, &json!(s.depends).to_string(), &had("status").unwrap_or("pending"), &had("conversation_id"), &had("run_id"), &had("error")])?;
@@ -104,6 +111,7 @@ pub(crate) fn save(db: &Connection, id: Option<String>, project: Option<&str>, t
         checks.insert(step, c);
     }
     checks.retain(|_, c| !c.when.is_empty());
+    p.tries.retain(|id, _| same_steps.contains(id));
     p.checks = checks;
     keep(&t, &id, &p)?;
     t.commit().map_err(store::db_err)?;
@@ -114,11 +122,12 @@ pub(crate) fn delete(db: &Connection, id: &str) -> R<()> {
     store::exec(db, "DELETE FROM settings WHERE key=?1", &[&key(id)]).map(|_| ())
 }
 /// Allowed at any time: it changes only what comes first.
-pub(crate) fn urgency(db: &Connection, id: &str, priority: i64, due_ms: Option<i64>) -> R<()> {
-    if !(-1..=1).contains(&priority) || due_ms.is_some_and(|d| d < 0) { return Err("ROADMAP_REJECTED") }
+pub(crate) fn urgency(db: &Connection, id: &str, priority: i64, due_ms: Option<i64>, retries: Option<u32>) -> R<()> {
+    if !(-1..=1).contains(&priority) || retries.is_some_and(|n| n > MOST_RETRIES) || due_ms.is_some_and(|d| d < 0) { return Err("ROADMAP_REJECTED") }
     store::row(db, "SELECT id FROM goals WHERE id=?1", &[&id])?;
     let mut p = plan(db, id)?;
     (p.priority, p.due_ms) = (priority, due_ms);
+    if retries.is_some() { p.retries = retries }
     keep(db, id, &p)
 }
 /// Adds one step at the end that waits for the step it came from.
@@ -185,11 +194,15 @@ pub(crate) fn list(db: &Connection) -> R<Value> {
             let c = p.checks.get(&text(s, "id")).cloned().unwrap_or_default();
             s["check"] = c.when.into();
             s["check_conversation"] = json!(c.conversation_id);
+            let tried = p.tries.get(&text(s, "id")).cloned().unwrap_or_default();
+            s["tries"] = tried.count.into();
+            s["next_ms"] = if s["status"] == "pending" { tried.after_ms.into() } else { Value::Null };
             s["checking"] = (s["status"] == "running" && s["run_status"] == "completed").into();
         }
         g["steps"] = rows.into();
         g["priority"] = p.priority.into();
         g["due_ms"] = json!(p.due_ms);
+        g["retries"] = p.retries.unwrap_or(1).into();
         g["proposed"] = json!(p.proposed);
         g["versions"] = json!(p.versions.iter().rev().collect::<Vec<_>>());
     }
@@ -209,7 +222,9 @@ pub(crate) fn retry(db: &Connection, step: &str) -> R<()> {
     store::one(db, "UPDATE goal_steps SET status='pending',run_id=NULL,conversation_id=NULL,error=NULL WHERE id=?1 AND status='failed'", &[&step])?;
     let goal = text(&store::row(db, "SELECT goal_id FROM goal_steps WHERE id=?1", &[&step])?, "goal_id");
     let mut p = plan(db, &goal)?;
-    if let Some(c) = p.checks.get_mut(step) { (c.run_id, c.conversation_id) = (None, None); keep(db, &goal, &p)? }
+    if let Some(c) = p.checks.get_mut(step) { (c.run_id, c.conversation_id) = (None, None) }
+    p.tries.remove(step);
+    keep(db, &goal, &p)?;
     store::exec(db, "UPDATE goals SET status='running',updated_ms=?2 WHERE id=?1", &[&goal, &store::now_ms()]).map(|_| ())
 }
 /// How much a roadmap deserves the next free place. Waiting counts, so a low
@@ -224,6 +239,27 @@ fn verdict(answer: &str) -> Option<bool> {
     match first.strip_prefix("CHECK")?.trim_matches(|c: char| !c.is_ascii_alphanumeric()) { "PASSED" => Some(true), "FAILED" => Some(false), _ => None }
 }
 fn answer(db: &Connection, run: &str) -> R<String> { store::row(db, "SELECT m.content FROM runs r JOIN messages m ON m.id=r.message_id WHERE r.id=?1", &[&run]).map(|r| text(&r, "content")) }
+
+/// Trouble that may pass by itself. Everything else needs a person.
+const PASSING: [&str; 9] = ["LOCAL_SERVER_UNAVAILABLE", "TIMEOUT", "TRANSPORT_ERROR", "RESPONSE_INCOMPLETE", "EMPTY_RESPONSE", "MODEL_OUT_OF_MEMORY", "SERVER_REJECTED", "HTTP_PROTOCOL_REJECTED", "WORKER_START_FAILED"];
+/// Plans another attempt if one is left and nothing could happen twice: not
+/// after a cancel, an interruption or a refusal, and after a broken-off run
+/// only if it never got as far as asking to change something.
+fn again(db: &Connection, p: &mut Plan, s: &Value, why: &str, now: i64) -> R<bool> {
+    let (id, run) = (text(s, "id"), text(s, "run_id"));
+    let limit = p.retries.unwrap_or(1);
+    let count = p.tries.get(&id).map_or(0, |t| t.count);
+    let judged = ["STEP_NOT_CONFIRMED", "STEP_CHECK_UNCLEAR"].contains(&why);
+    if count >= limit || !(judged || PASSING.contains(&why)) { return Ok(false) }
+    let asked: bool = db.query_row("SELECT EXISTS(SELECT 1 FROM approvals WHERE run_id=?1 AND (?2=0 OR status<>'approved'))", rusqlite::params![run, judged], |r| r.get(0)).map_err(store::db_err)?;
+    if asked { return Ok(false) }
+    let trouble = store::rows(db, "SELECT title FROM activities WHERE run_id=?1 AND status='failed' ORDER BY id DESC LIMIT 5", &[&run])?.iter().rev().map(|a| super::files::clip(&text(a, "title"), 200)).collect();
+    // A wrong result can be tried at once; a busy computer gets longer each time.
+    let after_ms = if judged { now } else { now + ((MINUTE / 2) << (count * 2)) };
+    let model = text(&store::row(db, "SELECT model FROM runs WHERE id=?1", &[&run])?, "model");
+    p.tries.insert(id, Try { count: count + 1, why: why.into(), model, after_ms, trouble });
+    Ok(true)
+}
 
 struct Next { goal: Value, step: Value, count: usize, score: i64, check: bool }
 
@@ -251,6 +287,7 @@ impl Assistant {
             let mut unchecked = vec![];
             for s in all.iter_mut().filter(|s| s["status"] == "running") {
                 let id = text(s, "id");
+                let mut stopped = false;
                 let (status, error) = match s["run_status"].as_str() {
                     Some("completed") => match p.checks.get_mut(&id) {
                         None => ("done", None),
@@ -265,7 +302,9 @@ impl Assistant {
                                         None => ("failed", Some("STEP_CHECK_UNCLEAR".into())),
                                     }
                                 }
-                                Some("failed" | "cancelled" | "interrupted") | None => ("failed", Some("STEP_CHECK_UNCLEAR".into())),
+                                Some("failed") | None => ("failed", Some("STEP_CHECK_UNCLEAR".into())),
+                                // Stopped on purpose or by a restart: not started again by itself.
+                                Some("cancelled" | "interrupted") => { stopped = true; ("failed", Some("STEP_CHECK_UNCLEAR".into())) }
                                 _ => continue,
                             },
                         },
@@ -274,6 +313,16 @@ impl Assistant {
                     None if !s["run_id"].is_null() => ("failed", Some("CHAT_DELETED".into())),
                     _ => continue,
                 };
+                if status == "failed" && !stopped && again(&db, &mut p, s, error.as_deref().unwrap_or(""), now)? {
+                    if let Some(c) = p.checks.get_mut(&id) { (c.run_id, c.conversation_id) = (None, None) }
+                    keep(&db, &goal, &p)?;
+                    // Only the verdict was unclear: the work itself is not repeated.
+                    if error.as_deref() == Some("STEP_CHECK_UNCLEAR") { unchecked.push(id); continue }
+                    store::exec(&db, "UPDATE goal_steps SET status='pending',run_id=NULL,conversation_id=NULL,error=?2 WHERE id=?1", &[&id, &error])?;
+                    s["status"] = "pending".into();
+                    changed("");
+                    continue;
+                }
                 keep(&db, &goal, &p)?;
                 store::exec(&db, "UPDATE goal_steps SET status=?2,error=?3 WHERE id=?1", &[&id, &status, &error])?;
                 s["status"] = status.into();
@@ -282,6 +331,7 @@ impl Assistant {
             if g["status"] != "running" { continue }
             let done: Vec<i64> = all.iter().filter(|s| s["status"] == "done").filter_map(|s| s["position"].as_i64()).collect();
             let ready = |s: &Value| s["status"] == "pending" && s["depends"].as_array().is_some_and(|d| d.iter().all(|d| d.as_i64().is_some_and(|d| done.contains(&d))));
+            let resting = |s: &Value| p.tries.get(&text(s, "id")).is_some_and(|t| t.after_ms > now);
             if !all.iter().any(|s| s["status"] == "running" || ready(s)) {
                 let finished = done.len() == all.len();
                 store::exec(&db, "UPDATE goals SET status=?2,updated_ms=?3 WHERE id=?1", &[&goal, &if finished { "done" } else { "blocked" }, &now])?;
@@ -294,7 +344,7 @@ impl Assistant {
             let score = score(&p, g["updated_ms"].as_i64().unwrap_or(now), now);
             for s in &all {
                 let check = unchecked.contains(&text(s, "id"));
-                if check || ready(s) { next.push(Next { goal: g.clone(), step: s.clone(), count: all.len(), score, check }) }
+                if check || ready(s) && !resting(s) { next.push(Next { goal: g.clone(), step: s.clone(), count: all.len(), score, check }) }
             }
         }
         let mut started = 0;
@@ -315,6 +365,9 @@ impl Assistant {
         let (inner, g, s) = (&self.inner, &n.goal, &n.step);
         let (id, goal) = (text(s, "id"), text(g, "id"));
         let mut prompt = format!("Roadmap: {}\n{}\n\nStep {} of {}: {}\n\n{}", text(g, "title"), text(g, "objective"), s["position"], n.count, text(s, "title"), text(s, "prompt"));
+        // The last of several attempts goes to another local model, if there is one.
+        let last = { let p = plan(&*inner.db()?, &goal)?; p.tries.get(&id).filter(|t| t.count > 1 && t.count >= p.retries.unwrap_or(1)).map(|t| t.model.clone()) };
+        let other = if last.is_some() { inner.reviewers(last.as_deref().unwrap_or("")).unwrap_or_default().into_iter().map(|m| m.0).find(|m| inner.capabilities(m).is_ok_and(|(c, _)| c.iter().any(|c| c == "tools"))).unwrap_or_default() } else { String::new() };
         let conversation = {
             let db = inner.db()?;
             for d in s["depends"].as_array().into_iter().flatten() {
@@ -326,7 +379,12 @@ impl Assistant {
                 prompt.push_str(&format!("\n\nThis step is done when: {}", c.when));
                 if !c.found.is_empty() { prompt.push_str(&format!("\n\nAn earlier attempt did not pass its check. The check said:\n{}", c.found)) }
             }
-            let c = store::new_conversation(&db, g["project_id"].as_str(), &text(s, "mode"), "")?;
+            if let Some(t) = p.tries.get(&id) {
+                prompt.push_str(&format!("\n\nThis is attempt {}. The one before ended with {}.", t.count + 1, t.why));
+                if !t.trouble.is_empty() { prompt.push_str(&format!(" These steps failed in it:\n- {}", t.trouble.join("\n- "))) }
+                prompt.push_str("\nLook at the present state first, keep what is already right, and do not repeat the same way if it did not work.");
+            }
+            let c = store::new_conversation(&db, g["project_id"].as_str(), &text(s, "mode"), &other)?;
             store::exec(&db, "UPDATE conversations SET title=?2,title_auto=0 WHERE id=?1", &[&c, &format!("{}. {}", s["position"], text(s, "title"))])?;
             p.served_ms = store::now_ms();
             keep(&db, &goal, &p)?;
@@ -334,7 +392,7 @@ impl Assistant {
             store::exec(&db, "UPDATE goal_steps SET status='running',conversation_id=?2,run_id=NULL,error=NULL WHERE id=?1", &[&id, &c])?;
             c
         };
-        match self.send(Some(conversation), None, &prompt, &text(s, "mode"), "", &[], None) {
+        match self.send(Some(conversation), None, &prompt, &text(s, "mode"), &other, &[], None) {
             Ok(v) => { self.in_background(&v); store::exec(&*inner.db()?, "UPDATE goal_steps SET run_id=?2 WHERE id=?1", &[&id, &v["run_id"].as_str()])?; Ok(true) }
             Err(code) => { store::exec(&*inner.db()?, "UPDATE goal_steps SET status='failed',error=?2 WHERE id=?1", &[&id, &code])?; Ok(false) }
         }
