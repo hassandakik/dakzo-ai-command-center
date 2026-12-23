@@ -62,7 +62,7 @@ R04-13|P|EDIT GIT CTL|Repeated edits and pushes are refused; similar tasks are n
 R04-14|P|DEV|Only isolated changes must pass tests.
 R04-15|P|CHAT|Relies on instructions to the model.
 R04-16|P|CTRL CRASH LOAD|Pause and resume work by hand; background work also pauses by itself between steps. Nothing was tried across a real Windows restart.
-R04-17|P|PAR DEV CTL|A task that used its steps asks for more, up to four times the limit. Time and tokens have no limit of their own to extend.
+R04-17|P|PAR DEV CTRL|A task that used its steps asks for more, up to four times the limit. Time and tokens have no limit of their own to extend.
 R04-18|P|PROMPT MAP|Earlier versions of roadmaps and prompts are kept. The AI suggests further steps but no better templates.
 R04-19|P|UI NOTE DAY|Milestone reports cannot be configured.
 R04-20|P|CHAT EDIT GIT|No single report per task.

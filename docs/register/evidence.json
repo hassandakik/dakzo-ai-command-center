@@ -4,7 +4,7 @@
 "PULL":["src-tauri/src/assistant/engine.rs src/app/Activity.tsx","pull_request_links_are_only_for_github_and_never_carry_credentials"],
 "TOOLS":["src-tauri/src/assistant/engine.rs","tools_are_limited_by_mode_and_models_without_tools_get_search_excerpts"],
 "STOP":["src-tauri/src/assistant/mod.rs src/app/stop.ts src-tauri/src/main.rs","emergency_stop_ends_streaming_and_pending_approval_and_blocks_new_work; app.mjs: emergency stop"],
-"CTRL":["src-tauri/src/assistant/engine.rs","pause_resume_instructions_and_redirect_reach_the_model"],
+"CTRL":["src-tauri/src/assistant/engine.rs","pause_resume_instructions_and_redirect_reach_the_model; a_task_asks_before_it_takes_more_steps"],
 "PAR":["src-tauri/src/assistant/engine.rs","conversations_run_in_parallel_up_to_the_limit_and_cancel_independently"],
 "MODE":["src-tauri/src/assistant/engine.rs","automatic_mode_covers_three_languages"],
 "MEM":["src-tauri/src/assistant/mod.rs src-tauri/src/assistant/keeping.rs src/app/Views.tsx","a_protected_copy_needs_its_password_and_deleted_things_can_stay_deleted; memory_needs_approval_schedules_run_once_and_fork_copies_the_branch"],
