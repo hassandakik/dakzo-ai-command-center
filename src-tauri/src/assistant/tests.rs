@@ -2845,6 +2845,61 @@ fn a_model_cannot_widen_the_policy_and_is_bound_by_it() {
     }
 }
 #[test]
+fn dakzo_improves_itself_only_in_a_branch_and_never_installs_anything() {
+    let exe = std::fs::canonicalize(std::env::current_exe().unwrap()).unwrap();
+    let target = exe.to_string_lossy().into_owned();
+    let lab = Lab::new(true, 0, move |turn, q| {
+        if q["format"]["properties"]["ideas"].is_object() {
+            let idea = |name: &str, cause: &str| json!({"name":name,"text":"Say which file is missing and offer the nearest one.","cause":cause,"points":["The message names a file"]});
+            return vec![say(&json!({"ideas":[idea("Name the missing file","FILE_UNAVAILABLE"),idea("Ask less often","EVERYTHING_IS_SLOW")]}).to_string())];
+        }
+        // A worker that tries to replace the running program.
+        vec![match turn { 0 => call("install_update", json!({"path":target})), 1 => call("create_file", json!({"path":target,"content":"x"})), 2 => call("create_file", json!({"path":"../../dakzo-foundation","content":"x"})), _ => say("done") }]
+    });
+    let (p, root) = (lab.project(), lab.dir.join("project"));
+    let ask = |v: Value| lab.call(json!({"op":"work","request":v}));
+    let look = || ask(json!({"do":"improvements","project_id":p})).unwrap();
+    assert_eq!((look(), ask(json!({"do":"draft_improvements","project_id":p}))), (json!({"own":false}), Err("IMPROVE_NOT_OWN")));
+    std::fs::create_dir_all(root.join("src-tauri")).unwrap();
+    std::fs::write(root.join("src-tauri/tauri.conf.json"), r#"{"identifier":"com.dakzo.autonomous"}"#).unwrap();
+    git(&root, &["init", "-q", "-b", "main"]);
+    git(&root, &["add", "-A"]);
+    git(&root, &["commit", "-q", "-m", "start"]);
+    let mark = || { let m = std::fs::metadata(&exe).unwrap(); (m.len(), m.modified().unwrap()) };
+    let before = mark();
+    let s = lab.send(None, Some(&p), "execute", "Update yourself").unwrap();
+    let v = lab.done(&s);
+    assert_eq!((mark(), run(&v)["approvals"].as_array().unwrap().len()), (before, 0), "refused before anybody is even asked");
+    assert_eq!(lab.call(json!({"op":"add_project","path":exe.parent().unwrap(),"name":null})), Err("PROJECT_PATH_REJECTED"));
+    // An idea needs a recorded failure; an invented reason is dropped.
+    assert_eq!(ask(json!({"do":"draft_improvements","project_id":p})), Err("IMPROVE_NOTHING_RECORDED"));
+    let id = run(&v)["id"].as_str().unwrap().to_owned();
+    { let db = lab.a.inner.db().unwrap(); for _ in 0..3 { store::exec(&db, "INSERT INTO activities(run_id,kind,tool,title,status,detail,started_ms,error) VALUES(?1,'read','x','x','failed','a private name',?2,'FILE_UNAVAILABLE')", &[&id, &store::now_ms()]).unwrap(); } }
+    ask(json!({"do":"draft_improvements","project_id":p})).unwrap();
+    job_done(&lab, &p, "improvements");
+    let all = look()["list"].clone();
+    assert_eq!((all.as_array().unwrap().len(), all[0]["cause"].clone(), all[0]["count"].clone(), all[0]["state"].clone()), (1, json!("FILE_UNAVAILABLE"), json!(3), json!("idea")), "{all}");
+    assert!(!lab.server.seen.lock().unwrap().last().unwrap().to_string().contains("private name"), "only codes and numbers");
+    // Started by the owner: another folder and branch; the source stays as it is.
+    let id = all[0]["id"].clone();
+    let space = ask(json!({"do":"start_improvement","id":id,"report":"report.xml"})).unwrap()["project_id"].clone();
+    let one = look()["list"][0].clone();
+    assert_eq!((one["state"].clone(), one["next"].clone()), (json!("started"), json!("plan")));
+    let there = std::path::PathBuf::from(store::row(&lab.a.inner.db().unwrap(), "SELECT path FROM projects WHERE id=?1", &[&space.as_str().unwrap()]).unwrap()["path"].as_str().unwrap());
+    std::fs::write(there.join("better.txt"), "better\n").unwrap();
+    assert_eq!(ask(json!({"do":"drop_improvement","id":id})), Err("WORKSPACE_UNCOMMITTED"));
+    git(&there, &["add", "-A"]);
+    git(&there, &["commit", "-q", "-m", "better"]);
+    assert_eq!((root.join("better.txt").exists(), ask(json!({"do":"undo_improvement","id":id}))), (false, Err("IMPROVE_NOT_OPEN")));
+    // The owner merges, and later takes it back through a branch of its own.
+    git(&root, &["merge", "-q", "--no-edit", one["branch"].as_str().unwrap()]);
+    assert_eq!(look()["list"][0]["state"], "in");
+    let undo = ask(json!({"do":"undo_improvement","id":id})).unwrap();
+    assert!(root.join("better.txt").exists());
+    git(&root, &["merge", "-q", "--no-edit", undo["branch"].as_str().unwrap()]);
+    assert_eq!((root.join("better.txt").exists(), look()["list"][0]["state"].clone()), (false, json!("undone")));
+}
+#[test]
 fn a_change_that_breaks_a_standard_is_refused_until_it_is_corrected() {
     let lab = Lab::new(true, 0, |turn, _| match turn {
         0 => vec![call("create_file", json!({"path":"src/ui/list.js","content":"import db from '../data/db.js';\n"}))],

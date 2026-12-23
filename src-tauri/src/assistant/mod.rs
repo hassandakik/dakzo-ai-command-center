@@ -64,6 +64,7 @@ mod scope;
 mod staging;
 mod policy;
 pub(crate) mod roles;
+mod improve;
 mod standards;
 mod work;
 mod digest;
@@ -786,6 +787,8 @@ impl Assistant {
             Q::AddProject { path, name } => {
                 let root = files::root(&path)?;
                 if root.starts_with(&inner.dir) || std::fs::canonicalize(&inner.dir).is_ok_and(|d| root.starts_with(&d) || d.starts_with(&root)) { return Err("PROJECT_PATH_REJECTED") }
+                // The folder that holds the running program is not a project; folders in it may be.
+                if std::env::current_exe().ok().and_then(|e| std::fs::canonicalize(e.parent()?).ok()).is_some_and(|d| root == d) { return Err("PROJECT_PATH_REJECTED") }
                 let shown = plain(&root);
                 let name = name.filter(|n| !n.trim().is_empty()).unwrap_or_else(|| root.file_name().map_or(shown.clone(), |n| n.to_string_lossy().into_owned()));
                 let db = inner.db()?;

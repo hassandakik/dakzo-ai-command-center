@@ -243,7 +243,7 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
  });
  await step('a task keeps to its scope, and its versions can be read',async()=>{
   await openProject();await click('New chat in this project','.dz-page');await mode('Execute');await ask('Set up the seat plan');await click('Go on with this','.dz-approval');await text('The seat plan follows your answer','.dz-chat');
-  const open=async()=>{await click('Chat options','.dz-chat-head');await click('What may this task change?')};await open();await fill('dialog [name=scope-goal]','Only the seat plan');await fill('dialog [name=scope-paths]','docs');await click('Save','dialog');
+  const open=async()=>{await click('Chat options','.dz-chat-head');await click('What may this task change?')};await open();await fill('dialog [name=scope-goal]','Only the seat plan');await fill('dialog [name=scope-paths]','docs');await click('Save','dialog');await until('saved and closed',`return !document.querySelector('dialog')`);
   await open();await text('Versions: 1','dialog');await click('Versions: 1','dialog');await text('docs/**','dialog .dz-revisions');await shot('91-scope');await click('Cancel','dialog');
  });
  await step('a migration runs on a simulated staging database only after approval, and goes back',async()=>{
@@ -260,5 +260,14 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
  });
  await step('one owner uses DAKZO, and other roles are only prepared',async()=>{
   await click('Security','.dz-side');await text('You are the owner.','.dz-roles');await click('Roles prepared for later, not in use','.dz-roles');await text('viewer: see · only in projects given to them','.dz-roles');await shot('94-roles');
+ });
+ await step('DAKZO improves its own source only in a branch of its own',async()=>{
+  const own=join(project,'../dakzo-source');mkdirSync(join(own,'src-tauri'),{recursive:true});writeFileSync(join(own,'src-tauri/tauri.conf.json'),'{"identifier":"com.dakzo.autonomous"}');const g=(...a)=>{const r=spawnSync('git',['-c','user.name=T','-c','user.email=t@example.com',...a],{cwd:own,encoding:'utf8'});assert.equal(r.status,0,r.stderr);return r.stdout};g('init','-q','-b','main');g('add','-A');g('commit','-q','-m','start');
+  await click('Projects','.dz-side');await click('Add a project','.dz-page');await fill('dialog input[dir=ltr]',own);await click('Open','dialog');await text('Git repository found','dialog');await click('Use this folder','dialog');await text('Latest commit');
+  await until('its own tab',`document.querySelector('[data-tool=improve]')?.click();return !!document.querySelector('[data-open=improve]')`);await js(`document.querySelector('.dz-tools').scrollIntoView({block:'start'})`);
+  await fill('.dz-tool [name=improve-name]','Clearer start');await fill('.dz-tool [name=improve-text]','Say in one line what DAKZO is doing at the start.');await fill('.dz-tool [name=improve-points]','The line is there');await click('Add this idea','.dz-tool');await text('Idea, nothing has been changed','.dz-improvement');
+  await click('Start in its own branch','.dz-improvement');await click('Start','dialog');await text('Next: Plan','.dz-improvement');await shot('95-improve');assert.match(g('branch'),/dakzo\/clearer-start/);
+  await click('Give up','.dz-improvement');await click('Give up','dialog');await text('Given up','.dz-improvement');
+  await click('Remove project','.dz-page');await click('Remove project','dialog');await text('Connect a folder so DAKZO','.dz-page');
  });
 }

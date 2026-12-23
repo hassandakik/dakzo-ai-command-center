@@ -846,6 +846,24 @@ People|الأشخاص|Personnes
 You are the {role}. DAKZO has one user, and nobody else can be added.|أنت {role}. لدى DAKZO مستخدم واحد ولا يمكن إضافة غيره.|Vous êtes {role}. DAKZO a un seul utilisateur et personne d’autre ne peut être ajouté.
 Roles prepared for later, not in use|أدوار مُعدّة لوقت لاحق وغير مستخدمة|Rôles préparés pour plus tard, non utilisés
 only in projects given to them|فقط في المشاريع الممنوحة لهم|seulement dans les projets qui leur sont confiés
+Each improvement gets its own folder and branch, a plan, tests and reviews. DAKZO never installs itself: the program you are using changes only when you merge, have a package built and checked, and install it yourself.|يحصل كل تحسين على مجلد وفرع خاصين وخطة واختبارات ومراجعات. لا يثبّت DAKZO نفسه أبدًا: لا يتغير البرنامج الذي تستخدمه إلا عندما تدمج وتبني حزمة وتفحصها وتثبتها بنفسك.|Chaque amélioration reçoit son dossier et sa branche, un plan, des tests et des relectures. DAKZO ne s’installe jamais lui-même : le programme utilisé ne change que si vous fusionnez, faites construire et vérifier un paquet, puis l’installez vous-même.
+What failed more than once in the last month|ما فشل أكثر من مرة خلال الشهر الماضي|Ce qui a échoué plusieurs fois le mois dernier
+A local model is looking for ideas…|نموذج محلي يبحث عن أفكار…|Un modèle local cherche des idées…
+Suggest improvements|اقتراح تحسينات|Proposer des améliorations
+suggested by the model because of: {why}|اقترحه النموذج بسبب: {why}|proposé par le modèle à cause de : {why}
+Next: {stage}|التالي: {stage}|Ensuite : {stage}
+Work on this in a branch of its own?|العمل على هذا في فرع خاص؟|Travailler dessus dans une branche à part ?
+Start in its own branch|البدء في فرع خاص|Commencer dans sa branche
+Open its workspace|فتح مساحة عمله|Ouvrir son espace de travail
+Ready. Bring it in with "Merge" or "Pull request".|جاهز. أدخله عبر «الدمج» أو «طلب السحب».|Prêt. Intégrez-le avec « Fusion » ou « Pull request ».
+Open the branch that undoes it|فتح الفرع الذي يلغيه|Ouvrir la branche qui l’annule
+Prepare a branch that undoes it|تحضير فرع يلغيه|Préparer une branche qui l’annule
+Give up this improvement?|التخلي عن هذا التحسين؟|Abandonner cette amélioration ?
+Its folder is removed. The branch with its commits stays in Git.|يُحذف مجلده. يبقى الفرع مع إيداعاته في Git.|Son dossier est supprimé. La branche et ses commits restent dans Git.
+Your own idea|فكرتك أنت|Votre propre idée
+What should be better?|ما الذي ينبغي أن يكون أفضل؟|Qu’est-ce qui doit être mieux ?
+Add this idea|إضافة هذه الفكرة|Ajouter cette idée
+Improve DAKZO|تحسين DAKZO|Améliorer DAKZO
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -1329,6 +1347,12 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  right_work:['start and steer work','بدء العمل وتوجيهه','lancer et guider le travail'],
  right_decide:['approve or reject','الموافقة أو الرفض','approuver ou refuser'],
  right_manage:['settings, permissions and policy','الإعدادات والأذونات والسياسة','réglages, autorisations et politique'],
+ improve_idea:['Idea, nothing has been changed','فكرة، لم يتغير شيء','Idée, rien n’a été changé'],
+ improve_started:['In work','قيد العمل','En cours'],
+ improve_ready:['Every stage has its evidence','لكل مرحلة دليلها','Chaque étape a sa preuve'],
+ improve_in:['Merged into the source; not installed','مدمج في المصدر، غير مثبت','Fusionnée dans le code ; non installée'],
+ improve_undone:['Undone in the source','أُلغي في المصدر','Annulée dans le code'],
+ improve_dropped:['Given up','تم التخلي عنه','Abandonnée'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],
@@ -1533,4 +1557,9 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  POLICY_REJECTED:['Give a reason and only values the policy knows.','أدخل سببًا وقيمًا تعرفها السياسة فقط.','Indiquez une raison et seulement des valeurs connues de la politique.'],
  POLICY_MOVED_ON:['The policy has a newer version. Look at it first.','للسياسة إصدار أحدث. راجعه أولًا.','La politique a une version plus récente. Consultez-la d’abord.'],
  ROLE_NOT_ALLOWED:['This role may not do that here.','لا يجوز لهذا الدور فعل ذلك هنا.','Ce rôle ne peut pas faire cela ici.'],
+ IMPROVE_NOT_OWN:['This project is not DAKZO’s own source.','هذا المشروع ليس مصدر DAKZO نفسه.','Ce projet n’est pas le code de DAKZO.'],
+ IMPROVE_INCOMPLETE:['Give a short name, what should be better and at least one point to check, without secrets.','أدخل اسمًا قصيرًا وما ينبغي تحسينه ونقطة فحص واحدة على الأقل، بلا أسرار.','Indiquez un nom court, ce qui doit être mieux et au moins un point à vérifier, sans secrets.'],
+ IMPROVE_NOTHING_RECORDED:['Nothing failed more than once in the last month, so there is nothing to learn from.','لم يفشل شيء أكثر من مرة خلال الشهر الماضي، فلا يوجد ما يُتعلم منه.','Rien n’a échoué plusieurs fois le mois dernier ; il n’y a rien à en tirer.'],
+ IMPROVE_NOT_OPEN:['This is not possible in the present state of the improvement.','هذا غير ممكن في حالة التحسين الحالية.','Ce n’est pas possible dans l’état actuel de l’amélioration.'],
+ IMPROVE_UNDO_FAILED:['The opposite commits do not fit any more, so nothing was changed. Ask for the undoing in a chat.','لم تعد الإيداعات المعاكسة ملائمة، فلم يتغير شيء. اطلب الإلغاء في محادثة.','Les commits inverses ne s’appliquent plus ; rien n’a été changé. Demandez l’annulation dans une conversation.'],
 };

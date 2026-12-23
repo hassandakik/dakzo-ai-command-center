@@ -20,7 +20,9 @@ import {Standing} from './Standing';
 import {Standards} from './Standards';
 import {Updates} from './Updates';
 import {useApp} from './ui';
+import {Improve,type Improvements} from './Improve';
 import {Workspaces} from './Workspaces';
+import {useLoad} from './ui';
 import './work.css';
 
 export const work=<T=null,>(request:Json)=>call<T>('work',{request});
@@ -37,6 +39,7 @@ export function useChatIn(p:Project){
 export type Tool={p:Project};
 /** Only the chosen tool is loaded, so opening a project stays quick. */
 export function ProjectTools({p}:Tool){
+ const own=useLoad(()=>work<Improvements>({do:'improvements',project_id:p.id}),[p.id]);
  const tools:[string,string,(props:Tool)=>React.JSX.Element][]=[
   ['profile',t('Profile'),Profile],
   ['features',t('Build a feature'),Features],
@@ -53,6 +56,7 @@ export function ProjectTools({p}:Tool){
   ['ci',t('Checks (practice)'),Checks],
   ['browser',t('Browser tests'),BrowserTests],
   ['cloud',t('Cloud AI (simulated)'),Cloud],
+  ...own.data?.own?[['improve',t('Improve DAKZO'),Improve] as [string,string,(props:Tool)=>React.JSX.Element]]:[],
  ];
  const [open,setOpen]=useState('profile'),Shown=(tools.find(x=>x[0]===open)??tools[0])[2];
  return <section className="dz-tools"><h2>{t('Project tools')}</h2>
