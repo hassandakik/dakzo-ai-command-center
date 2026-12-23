@@ -202,7 +202,11 @@ impl Run {
                 self.approval("browser", "Run saved browser tests", "Runs these steps on an app on this computer, which may change that app's own data. The browser has an empty profile and cannot reach other sites.", json!({"files":suites::plan(&suite)}))?;
                 self.guard()?;
                 let a = self.begin("browser", "Browser", "Running saved browser tests", &wanted)?;
-                self.close(a, suites::run(&self.inner, &p.id, &id, &suite, &|| self.stopped().is_some()).map(|r| r["cases"].as_array().into_iter().flatten().map(|c| format!("{} {}\n{}\n", if c["passed"] == true { "PASSED" } else { "FAILED" }, c["name"].as_str().unwrap_or(""), super::files::clip(c["text"].as_str().unwrap_or(""), 2500))).collect()))
+                self.close(a, suites::run(&self.inner, &p.id, &id, &suite, &|| self.stopped().is_some()).map(|r| {
+                    let cases = r["cases"].as_array().map(Vec::as_slice).unwrap_or_default();
+                    let first = if !cases.is_empty() && cases.iter().all(|c| c["passed"] == true) { super::proof::PASSED } else { super::proof::FAILED };
+                    std::iter::once(format!("{first}\n")).chain(cases.iter().map(|c| format!("{} {}\n{}\n", if c["passed"] == true { "PASSED" } else { "FAILED" }, c["name"].as_str().unwrap_or(""), super::files::clip(c["text"].as_str().unwrap_or(""), 2500)))).collect()
+                }))
             }
             "read_checks" => { let a = self.begin("review", "DAKZO", "Reading the check results", "")?; self.close(a, super::ci::told(&self.inner, &p.id)) }
             "add_package" => {

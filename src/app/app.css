@@ -125,6 +125,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
 .dz-files{margin:0;padding-inline-start:20px;font:13px var(--mono)}
 summary{cursor:pointer;font-size:13px}
 .dz-changes details{border:1px solid var(--line);border-radius:9px;margin-bottom:6px;padding:6px 10px}.dz-changes details[open]{padding-bottom:10px}.dz-changes summary{display:flex;align-items:center;gap:8px}.dz-changes summary bdi{flex:1;overflow-wrap:anywhere}.dz-changes .add{color:var(--green)}.dz-changes .del{color:var(--red)}
+.dz-proof{display:flex;align-items:center;gap:6px;font-size:13px;margin:0 0 8px;color:var(--soft)}.dz-proof.is-passed{color:var(--green)}.dz-proof.is-failed{color:var(--red)}
 .dz-changes details>.dz-btn{margin-top:8px}
 .dz-artifact{display:flex;align-items:center;gap:9px;border:1px solid var(--line);border-radius:9px;padding:4px 10px}.dz-artifact .dz-muted{flex:1}
 .dz-diff{margin:6px 0 0;padding:8px 0;border-radius:9px;background:var(--code);font:12.5px/1.55 var(--mono);overflow:auto;max-height:380px;white-space:pre}.dz-diff span{display:block;padding:0 12px;min-width:max-content}.dz-diff .add{background:var(--green-tint);color:var(--green)}.dz-diff .del{background:var(--red-tint);color:var(--red)}.dz-diff .at{color:var(--soft)}

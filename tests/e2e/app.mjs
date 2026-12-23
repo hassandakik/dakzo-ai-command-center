@@ -96,7 +96,7 @@ try{
   assert.match(readFileSync(join(project,'src/cart.js'),'utf8'),/return sum;/);
   await click('Approve','.dz-approval.is-pending');await text('Commit 1 file(s)','.dz-approval');
   assert.match(readFileSync(join(project,'src/cart.js'),'utf8'),/sum \* \(1 - rate\)/);
-  await click('Approve','.dz-approval.is-pending');await text('applied and committed','.dz-md');await shot('07-done');
+  await click('Approve','.dz-approval.is-pending');await text('applied and committed','.dz-md');await text('Not tested in this task','.dz-changes');await shot('07-done');
   assert.match(git('branch','--show-current'),/^dakzo\//);assert.equal(git('log','-1','--format=%s'),'Apply discount rate');assert.equal(git('log','-1','--format=%s','main'),'Start');
  });
  await step('the report of a task names its change, its commit and what is missing, and becomes a file',async()=>{

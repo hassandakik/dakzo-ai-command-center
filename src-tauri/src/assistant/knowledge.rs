@@ -52,6 +52,7 @@ fn contradict(a: &Claim, b: &Claim) -> bool {
 
 /// The same thing said twice, in other order or with other small words.
 fn same(a: &Claim, b: &Claim) -> bool { !a.words.is_empty() && a.negative == b.negative && a.words == b.words && a.numbers == b.numbers }
+pub(super) const TESTED: &str = "Suggested by the assistant after a passed test";
 /// How far a memory can be relied on, from what is known about it. No model
 /// guesses a number here; each level has a reason the owner can check.
 fn trust(m: &Value, now: i64) -> (&'static str, &'static str) {
@@ -62,6 +63,7 @@ fn trust(m: &Value, now: i64) -> (&'static str, &'static str) {
     if m["files"].as_array().is_some_and(|f| !f.is_empty()) { return ("high", "files") }
     // Wishes and rules hold until the owner says otherwise; facts age.
     if ["fact", "solution"].contains(&m["kind"].as_str().unwrap_or("")) && now - m["updated_ms"].as_i64().unwrap_or(now) > HALF_YEAR { return ("medium", "old") }
+    if m["source"] == TESTED { return ("high", "tested") }
     if m["source"] == "Added by you" { ("high", "owner") } else { ("medium", "approved") }
 }
 fn meet(a: &Value, b: &Value) -> bool { a["project_id"].is_null() || b["project_id"].is_null() || a["project_id"] == b["project_id"] }
