@@ -50,7 +50,7 @@ export function Shell(){
  const [observed,setObserved]=useState<Status>({blocked:'STATUS_UNAVAILABLE',active:[],unread:0}),[version,setVersion]=useState(0);
  const [localStop,setLocalStop]=useState<LocalStop>(null);
  const status=useMemo(()=>({...observed,blocked:shellBlocked(observed.blocked,localStop)}),[observed,localStop]);
- const pollStatus=useRef<()=>void>(()=>{}),firstBootstrap=useRef(true),stoppingNow=useRef(false);
+ const pollStatus=useRef<()=>void>(()=>{}),firstBootstrap=useRef(true),stoppingNow=useRef(false),written=useRef(0),asked=useRef(0),newest=useRef(0);
  const [route,setRoute]=useState<Route>({view:'chat',id:null});
  const [toasts,setToasts]=useState<Toast[]>([]),[question,setQuestion]=useState<Question|null>(null);
  const [sidebar,setSidebar]=useState(()=>window.innerWidth>820),[palette,setPalette]=useState(false),[keys,setKeys]=useState(false);
@@ -68,10 +68,14 @@ export function Shell(){
  },[]);
  const reload=useCallback(async()=>{
   pollStatus.current();
+  const turn=++asked.current,before=written.current;
   try{
    const b=await call<{settings:Settings;conversations:Summary[];projects:Project[];unread:number;blocked:string|null}>('bootstrap');
    if(firstBootstrap.current){firstBootstrap.current=false;const home=homeOf(b.settings);if(home!=='chat')setRoute({view:home})}
-   setReady(b);setFatal('');setVersion(v=>v+1);
+   // An answer from before a change must not put the old setting back, nor an older answer replace a newer one.
+   if(turn<newest.current)return;
+   newest.current=turn;
+   setReady(old=>old&&written.current!==before?{...b,settings:old.settings}:b);setFatal('');setVersion(v=>v+1);
   }catch(e){if(errorCode(e)==='APP_LOCKED')void refreshLock();else setFatal(explain(errorCode(e)))}
  },[refreshLock]);
  const go=useCallback((next:Route)=>{setRoute(next);if(window.innerWidth<=820)setSidebar(false)},[]);
@@ -100,7 +104,7 @@ export function Shell(){
   return()=>{controller.close();pollStatus.current=()=>{};clearInterval(timer);clearTimeout(queued);off()};
  },[go,reload,toast]);
  const setSetting=useCallback(async(key:string,value:string)=>{
-  try{await call('save_setting',{key,value});setReady(r=>r&&{...r,settings:{...r.settings,[key]:value}})}
+  try{await call('save_setting',{key,value});written.current++;setReady(r=>r&&{...r,settings:{...r.settings,[key]:value}})}
   catch(e){toast(explain(errorCode(e)),'error');throw e}
  },[]);
  const dark=useDark(settings.theme||'system');

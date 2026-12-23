@@ -690,6 +690,39 @@ Forget all sign-ins of this browser?|نسيان كل تسجيلات الدخول
 Forget all sign-ins of this browser|نسيان كل تسجيلات الدخول لهذا المتصفح|Oublier toutes les connexions de ce navigateur
 Its separate profile is deleted. Your own browser is not touched.|يُحذف ملف تعريفه المنفصل. لا يُمس متصفحك الخاص.|Son profil à part est supprimé. Votre propre navigateur n’est pas touché.
 Forget them|نسيانها|Les oublier
+Cloud AI (simulated)|ذكاء سحابي (محاكاة)|IA en ligne (simulée)
+Approved. It is sent as soon as a provider can take it.|تمت الموافقة. يُرسل حالما يستطيع مزود استلامه.|Approuvé. Envoi dès qu’un fournisseur peut le prendre.
+{where}, line {n}: {what} taken out|{where}، السطر {n}: أُزيل {what}|{where}, ligne {n} : {what} retiré
+Everything here is simulated. No cloud AI is connected, nothing leaves this computer, and the answers are placeholders.|كل شيء هنا محاكاة. لا ذكاء سحابي متصل، ولا يغادر شيء هذا الحاسوب، والإجابات نصوص بديلة.|Tout est simulé ici. Aucune IA en ligne n’est connectée, rien ne quitte cet ordinateur et les réponses sont des textes fictifs.
+Questions for a cloud AI are switched off.|الأسئلة للذكاء السحابي متوقفة.|Les questions à une IA en ligne sont désactivées.
+Ask a question|طرح سؤال|Poser une question
+Only the question and the files you name would go. Chats, memory and other files are never taken along. Local work goes on while a question waits.|لن يذهب إلا السؤال والملفات التي تسميها. لا تُؤخذ المحادثات أو الذاكرة أو الملفات الأخرى أبدًا. يستمر العمل المحلي أثناء انتظار سؤال.|Seuls la question et les fichiers nommés partiraient. Les discussions, la mémoire et les autres fichiers ne sont jamais joints. Le travail local continue pendant l’attente.
+Code files, one per line|ملفات الشيفرة، واحد في كل سطر|Fichiers de code, un par ligne
+Show what would leave|عرض ما سيغادر|Montrer ce qui partirait
+What always stays here|ما يبقى هنا دائمًا|Ce qui reste toujours ici
+Files with credentials, tables, office files, PDFs, mail, databases and folders such as customers, invoices or contracts never go. Add your own files and folders, one per line.|لا تذهب أبدًا ملفات بيانات الدخول والجداول وملفات المكتب وPDF والبريد وقواعد البيانات ومجلدات مثل customers أو invoices أو contracts. أضف ملفاتك ومجلداتك، واحد في كل سطر.|Les fichiers d’identifiants, tableaux, documents bureautiques, PDF, courriels, bases de données et dossiers comme customers, invoices ou contracts ne partent jamais. Ajoutez vos fichiers et dossiers, un par ligne.
+Private files and folders|ملفات ومجلدات خاصة|Fichiers et dossiers privés
+Questions|الأسئلة|Questions
+No question yet.|لا سؤال بعد.|Aucune question pour l’instant.
+It waits because questions for a cloud AI are switched off.|ينتظر لأن الأسئلة للذكاء السحابي متوقفة.|Elle attend, car les questions à une IA en ligne sont désactivées.
+It waits for a provider and is tried again every five minutes.|ينتظر مزودًا ويُعاد كل خمس دقائق.|Elle attend un fournisseur et est réessayée toutes les cinq minutes.
+Simulated answer of {name}|إجابة محاكاة من {name}|Réponse simulée de {name}
+Answer of the local model {name}|إجابة النموذج المحلي {name}|Réponse du modèle local {name}
+Not complete: the text was too long.|غير كامل: كان النص طويلًا جدًا.|Incomplet : le texte était trop long.
+The approved text|النص الموافق عليه|Le texte approuvé
+Continue in a chat|المتابعة في محادثة|Continuer dans une discussion
+Do not send|عدم الإرسال|Ne pas envoyer
+Answer with a local model|الإجابة بنموذج محلي|Répondre avec un modèle local
+Simulated providers|مزودون للمحاكاة|Fournisseurs simulés
+Each speaks the format of a real kind of service, so that one can be exchanged for another. Try out how waiting works.|يتحدث كل منها صيغة نوع حقيقي من الخدمات، فيمكن استبدال أحدها بآخر. جرّب كيف يعمل الانتظار.|Chacun parle le format d’un vrai type de service, pour pouvoir remplacer l’un par l’autre. Essayez le fonctionnement de l’attente.
+Would sign in with a key you create there ({header}). No key is stored.|سيسجّل الدخول بمفتاح تنشئه هناك ({header}). لا مفتاح محفوظ.|Se connecterait avec une clé créée chez lui ({header}). Aucune clé n’est enregistrée.
+How {name} behaves|كيف يتصرف {name}|Comportement de {name}
+This and nothing else would leave|هذا فقط ما سيغادر|Ceci et rien d’autre partirait
+These files stay here:|هذه الملفات تبقى هنا:|Ces fichiers restent ici :
+Files: {n}. Size: {size}. The search for private data can miss something, so please read the text.|الملفات: {n}. الحجم: {size}. قد يفوت البحث عن البيانات الخاصة شيئًا، لذا اقرأ النص.|Fichiers : {n}. Taille : {size}. La recherche de données privées peut manquer quelque chose ; lisez le texte.
+The exact text|النص الدقيق|Le texte exact
+Before it stands this instruction:|تسبقه هذه التعليمة:|Cette consigne le précède :
+Approve exactly this text|الموافقة على هذا النص تحديدًا|Approuver exactement ce texte
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -793,6 +826,9 @@ Send this to a website?|إرسال هذا إلى موقع؟|Envoyer ceci à un s
 This leaves your computer. It is sent exactly once, with the sign-in kept in the separate browser profile, if there is one.|يغادر هذا حاسوبك. يُرسل مرة واحدة فقط مع تسجيل الدخول المحفوظ في ملف المتصفح المنفصل إن وُجد.|Ceci quitte votre ordinateur. C’est envoyé une seule fois, avec la connexion gardée dans le profil à part du navigateur, s’il y en a une.
 Allowed a website for the browser|سُمح بموقع للمتصفح|Site autorisé pour le navigateur
 No longer allows a website for the browser|لم يعد الموقع مسموحًا للمتصفح|Site retiré du navigateur
+Approved a text for a cloud AI|تمت الموافقة على نص لذكاء سحابي|Texte approuvé pour une IA en ligne
+Gave approved text to a simulated cloud AI|أُعطي نص موافق عليه لذكاء سحابي محاكى|Texte approuvé remis à une IA en ligne simulée
+A waiting question has an answer|لسؤال منتظر إجابة|Une question en attente a une réponse
 `);
 export const WORK_LABELS:Record<string,[string,string,string]>={
  std_file_names:['File names','أسماء الملفات','Noms de fichiers'],std_function_names:['Function names','أسماء الدوال','Noms de fonctions'],std_forbidden:['Forbidden text','نص ممنوع','Texte interdit'],std_boundary:['Border between folders','حد بين المجلدات','Frontière entre dossiers'],std_max_lines:['Most lines per file','أقصى عدد أسطر للملف','Lignes maximum par fichier'],std_max_width:['Longest line','أطول سطر','Ligne la plus longue'],std_indent:['Indentation','المسافة البادئة','Indentation'],std_clean_ends:['No spaces at line ends, one final line break','لا مسافات في نهاية الأسطر مع سطر أخير واحد','Pas d’espace en fin de ligne, un saut de ligne final'],
@@ -1087,6 +1123,24 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  repeat_year:['Every year','كل سنة','Chaque année'],
  perm_browser:['Browser tasks on chosen websites','مهام المتصفح على مواقع مختارة','Tâches de navigateur sur des sites choisis'],
  perm_browser_why:['Chats may use a separate browser on the sites you name below. Before anything is sent, you see it and approve it.','يمكن للمحادثات استخدام متصفح منفصل على المواقع التي تسميها أدناه. قبل إرسال أي شيء تراه وتوافق عليه.','Les discussions peuvent utiliser un navigateur à part sur les sites que vous nommez plus bas. Avant tout envoi, vous le voyez et l’approuvez.'],
+ perm_cloud:['Questions for a cloud AI','أسئلة للذكاء السحابي','Questions à une IA en ligne'],
+ perm_cloud_why:['You see and approve the exact text of each question. Today the providers are only simulated; nothing leaves this computer.','ترى النص الدقيق لكل سؤال وتوافق عليه. المزودون اليوم محاكاة فقط ولا يغادر شيء هذا الحاسوب.','Vous voyez et approuvez le texte exact de chaque question. Aujourd’hui les fournisseurs sont seulement simulés ; rien ne quitte cet ordinateur.'],
+ share_secret:['a secret','سرّ','un secret'],
+ share_email:['an email address','عنوان بريد','une adresse e-mail'],
+ share_account:['an account number','رقم حساب','un numéro de compte'],
+ share_card:['a card number','رقم بطاقة','un numéro de carte'],
+ cloud_waiting:['Waiting for a provider','بانتظار مزود','En attente d’un fournisseur'],
+ cloud_sending:['Being sent','قيد الإرسال','En cours d’envoi'],
+ cloud_local:['A local model answers','نموذج محلي يجيب','Un modèle local répond'],
+ cloud_done:['Answered','أُجيب','Répondue'],
+ cloud_failed:['Not sent','لم يُرسل','Non envoyée'],
+ cloud_cancelled:['Withdrawn','سُحب','Retirée'],
+ cloud_p_messages:['Simulated provider A','المزود المحاكى أ','Fournisseur simulé A'],
+ cloud_p_completions:['Simulated provider B','المزود المحاكى ب','Fournisseur simulé B'],
+ cloud_s_ready:['Works','يعمل','Fonctionne'],
+ cloud_s_limit:['Limit reached','بُلغ الحد','Limite atteinte'],
+ cloud_s_down:['Not reachable','غير متاح','Injoignable'],
+ cloud_s_key:['Refuses the key','يرفض المفتاح','Refuse la clé'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],
@@ -1258,4 +1312,15 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  BROWSER_IN_USE:['The separate browser is in use. Close its window or wait for the other task.','المتصفح المنفصل قيد الاستخدام. أغلق نافذته أو انتظر المهمة الأخرى.','Le navigateur à part est utilisé. Fermez sa fenêtre ou attendez l’autre tâche.'],
  BROWSER_NOT_SENT:['It was not sent.','لم يُرسل.','Ce n’a pas été envoyé.'],
  BROWSER_CANNOT_SHOW:['The page wanted to send something that cannot be shown to you first, such as a file. It was not sent.','أرادت الصفحة إرسال شيء لا يمكن عرضه عليك أولًا مثل ملف. لم يُرسل.','La page voulait envoyer quelque chose qui ne peut pas vous être montré d’abord, comme un fichier. Ce n’a pas été envoyé.'],
+ SHARE_PRIVATE:['You marked this as private.','حددت هذا كخاص.','Vous l’avez marqué comme privé.'],
+ SHARE_RECORDS:['This kind of file or folder usually holds business or personal records.','يحوي هذا النوع من الملفات أو المجلدات عادة سجلات تجارية أو شخصية.','Ce type de fichier ou de dossier contient en général des données commerciales ou personnelles.'],
+ SHARE_REJECTED:['Check the question and the list of files.','راجع السؤال وقائمة الملفات.','Vérifiez la question et la liste des fichiers.'],
+ SHARE_TOO_LARGE:['This is too much text. Name fewer files.','النص كبير جدًا. سمِّ ملفات أقل.','Le texte est trop long. Nommez moins de fichiers.'],
+ SHARE_CHANGED:['Something changed since you read it. Nothing was sent. Look at the text again.','تغيّر شيء منذ قرأته. لم يُرسل شيء. راجع النص مرة أخرى.','Quelque chose a changé depuis votre lecture. Rien n’a été envoyé. Relisez le texte.'],
+ CLOUD_KEY_REFUSED:['The provider refused the key.','رفض المزود المفتاح.','Le fournisseur a refusé la clé.'],
+ CLOUD_LIMIT_REACHED:['The limit of this provider is reached.','بُلغ حد هذا المزود.','La limite de ce fournisseur est atteinte.'],
+ CLOUD_NOT_REACHABLE:['The provider cannot be reached.','تعذر الوصول إلى المزود.','Le fournisseur est injoignable.'],
+ CLOUD_ANSWER_UNREADABLE:['The provider gave no usable answer.','لم يعطِ المزود إجابة صالحة.','Le fournisseur n’a pas donné de réponse utilisable.'],
+ CLOUD_TOO_LARGE:['The text is too long for this provider.','النص طويل جدًا لهذا المزود.','Le texte est trop long pour ce fournisseur.'],
+ CLOUD_UNSURE:['DAKZO was closed while sending. It may have arrived, so it is not sent again by itself.','أُغلق DAKZO أثناء الإرسال. ربما وصل، لذا لا يُرسل مجددًا تلقائيًا.','DAKZO a été fermé pendant l’envoi. C’est peut-être arrivé, donc ce n’est pas renvoyé tout seul.'],
 };

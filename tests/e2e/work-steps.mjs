@@ -213,4 +213,12 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
   await fill('.dz-sites [name=site]','https://www.example.com/page');await click('Allow a website','.dz-sites');await click('Allow','.dz-dialog');await text('Never used','.dz-sites');await js(`document.querySelector('.dz-sites').scrollIntoView({block:'center'})`);await shot('83-sites');
   await click('Remove','.dz-sites');await until('gone',`return !document.querySelector('.dz-sites .dz-list-row')`);
  });
+ await step('a question for a cloud AI shows what would leave, waits and gets a simulated answer',async()=>{
+  await click('Security','.dz-side');await until('switch',`const r=[...document.querySelectorAll('.dz-perms .dz-perm')].find(r=>r.innerText.includes('Questions for a cloud AI'));if(r)r.querySelector('[role=switch]').click();return !!r`);await click('Switch on','.dz-dialog');
+  await openProject();await tool('cloud');await text('Everything here is simulated','.dz-tool');const set=(who,v)=>js(`const e=document.querySelector('[name=cloud-'+arguments[0]+']');Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(e,arguments[1]);e.dispatchEvent(new Event('change',{bubbles:true}))`,who,v);
+  await set('messages','limit');await until('limit',`return document.querySelector('[name=cloud-messages]').value==='limit'`);await set('completions','down');await until('down',`return document.querySelector('[name=cloud-completions]').value==='down'`);
+  await fill('.dz-tool [name=cloud-question]','Is this right? Ask sam@shop.example');await fill('.dz-tool [name=cloud-files]','src/cart.js\norders.csv');await click('Show what would leave','.dz-tool');await text('email address taken out','dialog');await text('usually holds business','dialog');await text('File src/cart.js','dialog');await shot('84-cloud');
+  await click('Approve exactly this text','dialog');await text('Waiting for a provider','.dz-tool');await text('The limit of this provider is reached','.dz-tool');
+  await set('completions','ready');await text('Simulated answer of Simulated provider B','.dz-tool');
+ });
 }

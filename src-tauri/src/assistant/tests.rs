@@ -86,7 +86,7 @@ impl Lab {
     fn done(&self, sent: &Value) -> Value {
         self.until(sent, |r| !r["ended_ms"].is_null());
         let start = Instant::now();
-        while self.a.inner.active.lock().unwrap().contains_key(sent["conversation_id"].as_str().unwrap()) && start.elapsed() < Duration::from_secs(20) { std::thread::sleep(Duration::from_millis(5)) }
+        while self.a.inner.active.lock().unwrap().values().any(|r| sent["conversation_id"] == r.conversation.as_str()) && start.elapsed() < Duration::from_secs(20) { std::thread::sleep(Duration::from_millis(5)) }
         self.view(sent)
     }
     fn approve(&self, sent: &Value, approve: bool) -> Value {
@@ -2460,6 +2460,71 @@ fn the_browser_works_only_on_named_sites_and_sends_only_what_was_approved() {
     assert!(!lab.dir.join("browsing").exists());
     let s = lab.send(None, Some(&p), "ask", "Open example.com").unwrap();
     lab.done(&s);
+}
+#[test]
+fn only_the_approved_text_reaches_a_cloud_ai_and_questions_wait_without_stopping_local_work() {
+    let lab = Lab::new(true, 0, |_, _| vec![say("Local answer.")]);
+    let p = lab.project();
+    let ask = |v: Value| lab.call(json!({"op":"work","request":v}));
+    let root = std::path::PathBuf::from(store::rows(&lab.a.inner.db().unwrap(), "SELECT path FROM projects WHERE id=?1", &[&p]).unwrap()[0]["path"].as_str().unwrap());
+    let key = format!("ghp_{}", "Zx9Q".repeat(9));
+    std::fs::create_dir_all(root.join("src/pricing")).unwrap();
+    std::fs::write(root.join("src/open.js"), format!("export const total = 7;\nconst key = '{key}';\n// ask canary.person@shop.example\n")).unwrap();
+    std::fs::write(root.join("src/pricing/rules.js"), "// CANARY-PRICING\n").unwrap();
+    std::fs::write(root.join("orders.csv"), "CANARY-ORDERS,1\n").unwrap();
+    std::fs::write(root.join("other.js"), "// CANARY-OTHER\n").unwrap();
+    let s = lab.send(None, Some(&p), "ask", "Remember CANARY-CHAT").unwrap();
+    lab.done(&s);
+    ask(json!({"do":"cloud_private","project_id":p,"paths":["src/pricing/"]})).unwrap();
+    let files = json!(["src/open.js","src/pricing/rules.js","orders.csv"]);
+    let see = || ask(json!({"do":"cloud_preview","project_id":p,"question":"Is this right?","files":files})).unwrap();
+    let queue = |digest: &Value| ask(json!({"do":"cloud_queue","project_id":p,"question":"Is this right?","files":files,"digest":digest}));
+    let sent = || store::rows(&lab.a.inner.db().unwrap(), "SELECT name,data FROM records WHERE kind='cloud_sent' ORDER BY rowid", &[]).unwrap();
+    let task = |id: &Value| ask(json!({"do":"cloud","project_id":p})).unwrap()["tasks"].as_array().unwrap().iter().find(|t| t["id"] == *id).unwrap().clone();
+    let v = see();
+    assert_eq!(v["report"]["refused"], json!([{"path":"src/pricing/rules.js","why":"SHARE_PRIVATE"},{"path":"orders.csv","why":"SHARE_RECORDS"}]));
+    assert_eq!(v["report"]["files"][0]["removed"], json!([{"line":2,"what":"secret"},{"line":3,"what":"email"}]));
+    assert_eq!(queue(&v["digest"]), Err("PERMISSION_OFF"));
+    ask(json!({"do":"set_permission","key":"cloud","project_id":null,"on":true})).unwrap();
+    // A file that changed after it was read does not go.
+    std::fs::write(root.join("src/open.js"), format!("export const total = 8;\nconst key = '{key}';\n// ask canary.person@shop.example\n")).unwrap();
+    assert_eq!((queue(&v["digest"]), sent().len()), (Err("SHARE_CHANGED"), 0));
+    // Both providers are used up: it waits, and a chat still works.
+    for x in ["messages", "completions"] { ask(json!({"do":"cloud_simulate","provider":x,"state":"limit"})).unwrap(); }
+    let v = see();
+    let id = queue(&v["digest"]).unwrap()["id"].clone();
+    let t = task(&id);
+    assert_eq!((t["state"].clone(), t["data"]["tried"].clone()), (json!("waiting"), json!([{"provider":"messages","why":"CLOUD_LIMIT_REACHED"},{"provider":"completions","why":"CLOUD_LIMIT_REACHED"}])));
+    let s = lab.send(None, Some(&p), "ask", "Local work").unwrap();
+    assert_eq!(run(&lab.done(&s))["status"], "completed");
+    assert_eq!(sent().len(), 0);
+    // The second one can again: exactly the approved text goes, once.
+    ask(json!({"do":"cloud_simulate","provider":"completions","state":"ready"})).unwrap();
+    let t = task(&id);
+    assert_eq!((t["state"].clone(), t["data"]["answer"]["by"].clone(), t["data"]["answer"]["simulated"].clone()), (json!("done"), json!("completions"), json!(true)));
+    let all = sent();
+    let body: Value = serde_json::from_str(all[0]["data"].as_str().unwrap()).unwrap();
+    assert_eq!((all.len(), &body["body"]["messages"][1]["content"]), (1, &v["text"]));
+    let whole = all[0]["data"].as_str().unwrap();
+    assert!(whole.contains("total = 8") && !whole.contains("CANARY") && !whole.contains("canary.person") && !whole.contains(&key));
+    lab.a.cloud_tick(store::now_ms() + 3_600_000).unwrap();
+    assert_eq!(sent().len(), 1, "never twice");
+    // A folder made private while it waits stays here after all; the emergency stop holds everything.
+    ask(json!({"do":"cloud_simulate","provider":"completions","state":"down"})).unwrap();
+    let id = queue(&v["digest"]).unwrap()["id"].clone();
+    ask(json!({"do":"cloud_private","project_id":p,"paths":["src"]})).unwrap();
+    lab.stop.store(true, Ordering::SeqCst);
+    assert_eq!(lab.a.cloud_tick(store::now_ms() + 3_600_000), Err("EMERGENCY_STOP_LATCHED"));
+    assert_eq!(task(&id)["state"], "waiting");
+    lab.stop.store(false, Ordering::SeqCst);
+    ask(json!({"do":"cloud_simulate","provider":"completions","state":"ready"})).unwrap();
+    let t = task(&id);
+    assert_eq!((t["state"].clone(), t["data"]["error"].clone(), sent().len()), (json!("failed"), json!("SHARE_CHANGED"), 1));
+    // Or a model on this computer answers, and nothing leaves.
+    ask(json!({"do":"cloud_here","id":id})).unwrap();
+    job_done(&lab, &p, "cloud");
+    let t = task(&id);
+    assert_eq!((t["state"].clone(), t["data"]["answer"]["text"].clone(), sent().len()), (json!("done"), json!("Local answer."), 1));
 }
 #[test]
 fn a_change_that_breaks_a_standard_is_refused_until_it_is_corrected() {

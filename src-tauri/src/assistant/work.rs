@@ -12,6 +12,14 @@ pub(crate) enum Request {
     Standards { project_id: String },
     SaveStandards { project_id: String, rules: Vec<standards::Rule> },
     SuggestStandards { project_id: String },
+    Cloud { project_id: String },
+    CloudPreview { project_id: String, question: String, files: Vec<String> },
+    CloudPrivate { project_id: String, paths: Vec<String> },
+    CloudQueue { project_id: String, question: String, files: Vec<String>, digest: String },
+    CloudSimulate { provider: String, state: String },
+    CloudCancel { id: String },
+    CloudForget { id: String },
+    CloudHere { id: String },
     Sites,
     AddSite { name: String },
     RemoveSite { id: String },
@@ -164,7 +172,7 @@ impl super::Inner {
 }
 impl Assistant {
     /// Regular work of these modules, once a minute.
-    pub(super) fn work_tick(&self) { let _ = self.inner.db().and_then(|db| super::criteria::tidy(&db)); let _ = self.follow_ci(); let _ = self.watch_audit(); let _ = self.watch_milestones(); let _ = self.watch_around(super::store::now_ms()); }
+    pub(super) fn work_tick(&self) { let _ = self.inner.db().and_then(|db| super::criteria::tidy(&db)); let _ = self.follow_ci(); let _ = self.watch_audit(); let _ = self.watch_milestones(); let _ = self.cloud_tick(super::store::now_ms()); let _ = self.watch_around(super::store::now_ms()); }
     pub(super) fn work(&self, request: Request) -> R<Value> {
         use Request as Q;
         match request {
@@ -291,6 +299,14 @@ impl Assistant {
             Q::RemoveSite { id } => self.remove_site(&id),
             Q::OpenSite { id } => self.open_site(&id),
             Q::ForgetSites => self.forget_sites(),
+            Q::Cloud { project_id } => self.cloud(&project_id),
+            Q::CloudPreview { project_id, question, files } => self.cloud_preview(&project_id, &question, &files),
+            Q::CloudPrivate { project_id, paths } => self.cloud_private(&project_id, &paths),
+            Q::CloudQueue { project_id, question, files, digest } => self.cloud_queue(&project_id, &question, &files, &digest),
+            Q::CloudSimulate { provider, state } => self.cloud_simulate(&provider, &state),
+            Q::CloudCancel { id } => self.cloud_cancel(&id),
+            Q::CloudForget { id } => self.cloud_forget(&id),
+            Q::CloudHere { id } => self.cloud_here(&id),
             Q::SuggestStandards { project_id } => standards::suggest(&self.project_root(&project_id)?),
         }
     }

@@ -7,6 +7,7 @@ import {BrowserTests} from './BrowserTests';
 import {Checks} from './Checks';
 import {Classes} from './Classes';
 import {Cleanup} from './Cleanup';
+import {Cloud} from './Cloud';
 import {Docs} from './Docs';
 import {Features} from './Features';
 import {Findings} from './Findings';
@@ -51,6 +52,7 @@ export function ProjectTools({p}:Tool){
   ['structure',t('Tests and structure'),Structure],
   ['ci',t('Checks (practice)'),Checks],
   ['browser',t('Browser tests'),BrowserTests],
+  ['cloud',t('Cloud AI (simulated)'),Cloud],
  ];
  const [open,setOpen]=useState('profile'),Shown=(tools.find(x=>x[0]===open)??tools[0])[2];
  return <section className="dz-tools"><h2>{t('Project tools')}</h2>

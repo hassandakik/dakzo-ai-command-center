@@ -49,6 +49,8 @@ mod permissions;
 mod calendar;
 mod office;
 mod browsing;
+mod sharing;
+mod cloud;
 mod standards;
 mod work;
 mod digest;
