@@ -20,6 +20,7 @@ mod services;
 mod issues;
 mod hosting;
 mod practice;
+mod releases;
 mod routing;
 mod rules;
 mod unused;
@@ -80,6 +81,7 @@ pub(crate) struct Inner {
     awake: std::sync::atomic::AtomicBool,
     load: Mutex<upkeep::Load>,
     heat: Mutex<heat::Heat>,
+    held: releases::Held,
     active: Mutex<HashMap<String, Arc<RunControl>>>,
 }
 pub(crate) struct Db<'a>(MutexGuard<'a, Result<Connection, &'static str>>);
@@ -270,7 +272,7 @@ impl Assistant {
         };
         // Left over only if DAKZO was ended during a browser test.
         if !dir.as_os_str().is_empty() { let _ = std::fs::remove_dir_all(dir.join("browser")); }
-        let a = Self { inner: Arc::new(Inner { dir, store: Mutex::new(opened), fence, emit, coder, endpoint, slots: Mutex::new(0), advancing: Mutex::new(()), checking: Mutex::new(()), locked: Default::default(), awake: Default::default(), load: Mutex::default(), heat: Mutex::default(), active: Mutex::default() }) };
+        let a = Self { inner: Arc::new(Inner { dir, store: Mutex::new(opened), fence, emit, coder, endpoint, slots: Mutex::new(0), advancing: Mutex::new(()), checking: Mutex::new(()), locked: Default::default(), awake: Default::default(), load: Mutex::default(), heat: Mutex::default(), held: Mutex::default(), active: Mutex::default() }) };
         a.lock_at_start();
         a
     }

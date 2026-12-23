@@ -44,6 +44,30 @@ Disconnect this resource?|قطع ربط هذا المورد؟|Déconnecter cette
 DAKZO forgets it and its release history. The resource itself stays as it is.|ينسى DAKZO المورد وسجل إصداراته. يبقى المورد نفسه كما هو.|DAKZO l’oublie, ainsi que l’historique de ses versions. La ressource elle-même reste telle quelle.
 Show logs|عرض السجلات|Afficher les journaux
 Logs|السجلات|Journaux
+The setting {name} is missing.|الإعداد {name} مفقود.|Le réglage {name} est absent.
+The app does not listen on the port the provider expects.|لا يستمع التطبيق على المنفذ الذي يتوقعه المزوّد.|L’application n’écoute pas sur le port attendu par le fournisseur.
+The app ran out of memory.|نفدت ذاكرة التطبيق.|L’application a manqué de mémoire.
+The package {name} is used but not installed. This needs a change in the code.|الحزمة {name} مستخدمة لكنها غير مثبتة. يتطلب هذا تغييرًا في الشيفرة.|Le paquet {name} est utilisé mais pas installé. Il faut modifier le code.
+A database migration failed. This needs a change in the code.|فشل ترحيل قاعدة البيانات. يتطلب هذا تغييرًا في الشيفرة.|Une migration de la base a échoué. Il faut modifier le code.
+The log does not show a cause DAKZO knows.|لا يُظهر السجل سببًا يعرفه DAKZO.|Le journal ne montre aucune cause connue de DAKZO.
+Deploy|نشر|Déployer
+Deploy to {name}|النشر إلى {name}|Déployer sur {name}
+Commit or branch|الإيداع أو الفرع|Commit ou branche
+Commit|الإيداع|Commit
+Empty means the current commit of the project.|تركه فارغًا يعني الإيداع الحالي للمشروع.|Vide : le commit actuel du projet.
+Settings to change|الإعدادات المراد تغييرها|Réglages à modifier
+Values are kept only until you decide and are never saved by DAKZO.|تُحفظ القيم حتى تقرر فقط ولا يخزنها DAKZO أبدًا.|Les valeurs ne sont gardées que jusqu’à votre décision et DAKZO ne les enregistre jamais.
+Value|القيمة|Valeur
+Add a setting|إضافة إعداد|Ajouter un réglage
+Production accepts only a commit and settings that already ran healthy in staging.|لا يقبل الإنتاج إلا إيداعًا وإعدادات عملت بسلامة في البيئة التجريبية.|La production n’accepte qu’un commit et des réglages déjà éprouvés en préproduction.
+Prepare deployment|تجهيز النشر|Préparer le déploiement
+A deployment failed. Find the cause in the project and fix it:|فشل نشر. ابحث عن السبب في المشروع وأصلحه:|Un déploiement a échoué. Trouvez la cause dans le projet et corrigez-la :
+Prepare the fix|تجهيز الإصلاح|Préparer la correction
+Try the fix here|جرّب الإصلاح هنا|Essayer la correction ici
+Fix it in a chat|إصلاحه في محادثة|Corriger dans une discussion
+Practice a failure|محاكاة عطل|Simuler une panne
+No failure|بلا عطل|Aucune panne
+Remove|إزالة|Retirer
 No log lines|لا توجد أسطر في السجل|Aucune ligne de journal
 `);
 export const SERVICE_LABELS:Record<string,[string,string,string]>={
@@ -52,6 +76,8 @@ export const SERVICE_LABELS:Record<string,[string,string,string]>={
  field_title:['title','العنوان','titre'],field_body:['text','النص','texte'],field_state:['state','الحالة','état'],field_status:['progress','التقدم','avancement'],field_priority:['priority','الأولوية','priorité'],field_milestone:['milestone','المرحلة','jalon'],field_branch:['branch','الفرع','branche'],can_status:['status','الحالة','état'],can_releases:['release list','قائمة الإصدارات','liste des versions'],can_logs:['logs','السجلات','journaux'],can_deploy:['deploy','النشر','déploiement'],can_restore:['go back to a release','الرجوع إلى إصدار','retour à une version'],can_settings:['settings','الإعدادات','réglages'],can_restart:['restart','إعادة التشغيل','redémarrage'],can_snapshot:['database copy','نسخة من قاعدة البيانات','copie de la base'],
  env_development:['Development','تطوير','Développement'],env_staging:['Staging','بيئة تجريبية','Préproduction'],env_production:['Production','إنتاج','Production'],
  state_running:['Running','قيد التشغيل','En marche'],state_stopped:['Stopped','متوقف','Arrêté'],
+ health_healthy:['answers correctly','يستجيب بشكل صحيح','répond correctement'],health_unhealthy:['does not answer correctly','لا يستجيب بشكل صحيح','ne répond pas correctement'],
+ fault_missing_setting:['Missing setting','إعداد مفقود','Réglage absent'],fault_wrong_port:['Wrong port','منفذ خاطئ','Mauvais port'],fault_out_of_memory:['Out of memory','نفاد الذاكرة','Mémoire insuffisante'],fault_missing_module:['Missing package','حزمة مفقودة','Paquet absent'],fault_failed_migration:['Failed migration','ترحيل فاشل','Migration échouée'],fault_unhealthy:['App answers with errors','التطبيق يجيب بأخطاء','L’application répond par des erreurs'],
  release_building:['Building','قيد البناء','En construction'],release_live:['Live','يعمل الآن','En ligne'],release_failed:['Failed','فشل','Échec'],release_replaced:['Replaced','استُبدل','Remplacée'],release_rolled_back:['Rolled back','تم التراجع عنه','Annulée'],
  field_issue:['linked issue','التذكرة المرتبطة','ticket lié'],
 };
@@ -64,8 +90,15 @@ export const SERVICE_ERRORS:Record<string,[string,string,string]>={
  HOSTING_ENVIRONMENT_DIFFERS:['The provider lists this resource under another environment. Choose that one.','يصنّف المزوّد هذا المورد ضمن بيئة أخرى. اختر تلك البيئة.','Le fournisseur classe cette ressource dans un autre environnement. Choisissez celui-là.'],
  HOSTING_NOT_FOUND:['The provider does not know this resource or release.','لا يعرف المزوّد هذا المورد أو الإصدار.','Le fournisseur ne connaît pas cette ressource ou cette version.'],
  HOSTING_ANSWER_UNREADABLE:['The provider gave an answer DAKZO does not understand.','أعطى المزوّد إجابة لا يفهمها DAKZO.','Le fournisseur a donné une réponse que DAKZO ne comprend pas.'],
+ RELEASE_NEEDS_STAGING:['Production needs a release with the same commit and settings that ran healthy in staging first.','يحتاج الإنتاج أولًا إلى إصدار بالإيداع والإعدادات نفسها عمل بسلامة في البيئة التجريبية.','La production exige d’abord une version avec le même commit et les mêmes réglages, éprouvée en préproduction.'],
+ RELEASE_REVISION_UNKNOWN:['This commit or branch does not exist in the project.','هذا الإيداع أو الفرع غير موجود في المشروع.','Ce commit ou cette branche n’existe pas dans le projet.'],
+ RELEASE_SETTINGS_REJECTED:['Setting names use capital letters, digits and underscores, and every setting needs a value.','تُكتب أسماء الإعدادات بأحرف كبيرة وأرقام وشرطات سفلية، ويحتاج كل إعداد إلى قيمة.','Les noms de réglages utilisent des majuscules, des chiffres et des tirets bas, et chacun exige une valeur.'],
+ RELEASE_VALUES_GONE:['The typed values are no longer in memory. Prepare the deployment again. Nothing was changed.','لم تعد القيم المكتوبة في الذاكرة. جهّز النشر من جديد. لم يتغير شيء.','Les valeurs saisies ne sont plus en mémoire. Préparez à nouveau le déploiement. Rien n’a été modifié.'],
  SERVICE_UNSUPPORTED:['This service does not offer that.','هذه الخدمة لا توفر ذلك.','Ce service ne propose pas cela.'],
 };
 export const SERVICE_TITLES=table(`
 Update the issue tracker: * change(s)|تحديث متتبع المهام: * من التغييرات|Mettre à jour le suivi des tickets : * modification(s)
+Deploy * to *|نشر * إلى *|Déployer * sur *
+Deployment failed|فشل النشر|Échec du déploiement
+A release does not answer correctly|إصدار لا يستجيب بشكل صحيح|Une version ne répond pas correctement
 `);

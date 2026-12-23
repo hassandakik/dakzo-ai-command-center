@@ -13,6 +13,7 @@ type Change={what:'create'|'update';key:string;kind:string;id?:string;changed?:s
 /** The exact content the approval is bound to. */
 function Detail({a}:{a:Action}){
  if(a.kind==='sync')return <div className="dz-list">{(a.detail.changes as Change[]).map(c=><details key={c.key} className="dz-change"><summary><strong>{c.what==='create'?t('Create'):t('Update')}</strong> {label(c.kind)}{c.id&&` #${c.id}`} · <bdi>{c.fields.title}</bdi>{c.changed&&<small> {t('Changed: {names}',{names:c.changed.map(n=>label(`field_${n}`)).join(', ')})}</small>}</summary><pre dir="auto">{Object.entries(c.fields).filter(([k,v])=>v&&(!c.changed||c.changed.includes(k))).map(([k,v])=>`${label(`field_${k}`)}: ${v}`).join('\n')}</pre></details>)}</div>;
+ if(a.kind==='deploy'){const d=a.detail as {name:string;environment:string;resource:string;revision:string;settings:Record<string,string>};return <dl className="dz-facts"><div><dt>{t('Used for')}</dt><dd>{label(`env_${d.environment}`)}</dd></div><div><dt>{t('Address at the provider')}</dt><dd dir="ltr">{d.resource}</dd></div><div><dt>{t('Commit')}</dt><dd dir="ltr">{d.revision}</dd></div><div><dt>{t('Settings to change')}</dt><dd dir="ltr">{Object.entries(d.settings).map(([k,v])=>`${k}=${v}`).join(', ')||'—'}</dd></div></dl>}
  return <pre dir="ltr">{JSON.stringify(a.detail,null,1)}</pre>;
 }
 function Actions({p,turn,done}:{p:Project;turn:number;done:()=>void}){

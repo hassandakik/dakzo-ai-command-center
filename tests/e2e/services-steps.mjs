@@ -18,4 +18,19 @@ export async function serviceSteps({step,click,text,until,js,fill,shot,pause,pro
   await connect('render','Shop staging','tea-a/srv-staging','staging','develop');await connect('render','Shop live','tea-a/srv-live','production','main');await connect('postgres','Shop data','db.example.com:5432/shop','staging');
   await until('three running',`return [...document.querySelectorAll('.dz-target')].filter(e=>e.innerText.includes('Running')).length===3`);await shot('33-hosting');
  });
+ // Works on the card of one connected resource.
+ const card=async(name,button)=>until(`${button} on ${name}`,`const c=[...document.querySelectorAll('.dz-target')].find(e=>e.querySelector('strong').innerText===arguments[0]);const b=c&&[...c.querySelectorAll('button')].find(b=>!b.disabled&&b.innerText.trim()===arguments[1]);if(b)b.click();return !!b`,name,button);
+ const inCard=(name,value)=>until(`${value} in ${name}`,`return [...document.querySelectorAll('.dz-target')].find(e=>e.querySelector('strong').innerText===arguments[0])?.innerText.includes(arguments[1])`,name,value);
+ const approve=async()=>{await click('Approve','.dz-approval.is-pending');await until('decided',`return !document.querySelector('.dz-approval.is-pending')`)};
+ await step('a failed deployment is explained, fixed in staging, and production asks first',async()=>{
+  await card('Shop staging','Practice a failure');await card('Shop staging','Missing setting');await pause(200);
+  await card('Shop staging','Deploy');await click('Prepare deployment','.dz-dialog');await text('Deploy ','.dz-approval');await approve();
+  await inCard('Shop staging','The setting DATABASE_URL is missing.');await shot('34-cause');
+  await card('Shop live','Deploy');await click('Prepare deployment','.dz-dialog');await text('ran healthy in staging first','.dz-toasts');await click('Cancel','.dz-dialog');
+  await card('Shop staging','Try the fix here');await fill('.dz-dialog .dz-setting input[type=password]','postgres://u:p4ssw0rdvalue@h/d');await click('Prepare deployment','.dz-dialog');await text('DATABASE_URL=(hidden)','.dz-approval');assert.ok(!(await js('return document.body.innerText')).includes('p4ssw0rdvalue'));await approve();
+  await inCard('Shop staging','answers correctly');
+  await card('Shop live','Deploy');await click('Prepare deployment','.dz-dialog');await text('Production','.dz-approval');await shot('35-production');
+  assert.ok(!(await js(`return [...document.querySelectorAll('.dz-target')].find(e=>e.innerText.includes('Shop live')).innerText`)).includes('Live\n'));
+  await approve();await inCard('Shop live','answers correctly');await shot('36-released');
+ });
 }

@@ -16,10 +16,38 @@ pub(super) fn create(db: &Connection, provider: &str, resource: &str, environmen
     save(db, provider, resource, &json!({"environment":environment,"branch":branch,"settings":{},"releases":[],"restarts":0,"fault":null}))
 }
 
-/// How a release turns out, and what its log says.
-fn build(state: &Value, revision: &str) -> (&'static str, Vec<String>) {
-    let _ = state;
-    ("live", vec![format!("==> Building {revision}"), "==> Build successful".into(), "==> Your service is live".into()])
+/// Problems the owner can switch on to see how DAKZO deals with them.
+pub(super) fn fault(db: &Connection, provider: &str, resource: &str, kind: &str) -> R<Value> {
+    if !["", "missing_setting", "wrong_port", "out_of_memory", "missing_module", "failed_migration", "unhealthy"].contains(&kind) { return Err("SERVICE_UNSUPPORTED") }
+    let mut s = load(db, provider, resource)?.ok_or("HOSTING_NOT_FOUND")?;
+    s["fault"] = if kind.is_empty() { Value::Null } else { json!({"kind":kind,"revision":null}) };
+    save(db, provider, resource, &s)?;
+    Ok(Value::Null)
+}
+/// A visit to the app itself: the status code it answers with.
+pub(super) fn visit(db: &Connection, provider: &str, resource: &str) -> R<u16> {
+    let s = load(db, provider, resource)?.ok_or("HOSTING_NOT_FOUND")?;
+    let live = s["releases"].as_array().into_iter().flatten().rev().find(|r| r["status"] == "live").cloned();
+    Ok(match live { None => 503, Some(r) if r["revision"] == s["fault"]["revision"] && s["fault"]["kind"] == "unhealthy" => 500, Some(_) => 200 })
+}
+/// How a release turns out, and what its log says. Problems in the code stay
+/// with the first revision that has them; the others end with the right setting.
+fn build(state: &mut Value, revision: &str) -> (&'static str, Vec<String>) {
+    let kind = state["fault"]["kind"].as_str().unwrap_or("").to_owned();
+    let in_code = ["missing_module", "failed_migration", "unhealthy"].contains(&kind.as_str());
+    if in_code && state["fault"]["revision"].is_null() { state["fault"]["revision"] = revision.into() }
+    let has = |k: &str, v: &str| state["settings"][k].as_str().is_some_and(|x| v.is_empty() || x == v);
+    let problem: &[&str] = match kind.as_str() {
+        "missing_setting" if !has("DATABASE_URL", "") => &["Error: Missing required environment variable: DATABASE_URL", "    at start (/app/config.js:12:11)", "==> Exited with status 1"],
+        "wrong_port" if !has("PORT", "8080") => &["Listening on 3000", "==> No open ports detected, expected port 8080", "==> Port scan timeout reached"],
+        "out_of_memory" if !has("NODE_OPTIONS", "--max-old-space-size=1024") => &["FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory", "==> Exited with status 134"],
+        "missing_module" if state["fault"]["revision"] == revision => &["Error: Cannot find module 'left-pad'", "    at Module._resolveFilename (node:internal)", "==> Exited with status 1"],
+        "failed_migration" if state["fault"]["revision"] == revision => &["Migration 0007_orders failed: relation \"orders\" already exists", "==> Exited with status 1"],
+        _ => &[],
+    };
+    let mut log = vec![format!("==> Building {revision}")];
+    if problem.is_empty() { log.extend(["==> Build successful".into(), "==> Your service is live".into()]); ("live", log) }
+    else { log.extend(problem.iter().map(|l| l.to_string())); ("failed", log) }
 }
 fn deploy(state: &mut Value, revision: &str) -> Value {
     let (status, log) = build(state, revision);
@@ -36,6 +64,9 @@ fn restore(state: &mut Value, id: &str) -> Option<Value> {
     let revision = old["revision"].as_str()?.to_owned();
     Some(deploy(state, &revision))
 }
+
+/// A real provider keeps the value. Here only the fact that it is set is kept.
+fn kept(name: &str, value: &Value) -> Value { if super::releases::PLAIN.contains(&name) { value.clone() } else { "set".into() } }
 
 pub(super) struct Providers<'a>(pub &'a Connection);
 impl Transport for Providers<'_> {
@@ -76,7 +107,7 @@ impl Transport for Providers<'_> {
             ("render", "GET", ["v1", "logs"]) => json!({"logs":texts(ask("instance")).iter().map(|l| json!({"message":l})).collect::<Vec<_>>()}),
             ("render", "POST", ["v1", "services", _, "deploys"]) => render(&deploy(&mut s, &body("commitId"))),
             ("render", "POST", ["v1", "services", _, "rollback"]) => match restore(&mut s, &body("deployId")) { Some(r) => render(&r), None => return Ok((404, Value::Null)) },
-            ("render", "PUT", ["v1", "services", _, "env-vars", k]) => { s["settings"][*k] = call.body["value"].clone(); json!({"key":k}) }
+            ("render", "PUT", ["v1", "services", _, "env-vars", k]) => { s["settings"][*k] = kept(k, &call.body["value"]); json!({"key":k}) }
             ("render", "POST", ["v1", "services", _, "restart"]) | ("docker", "POST", ["containers", _, "restart"]) => { s["restarts"] = (s["restarts"].as_i64().unwrap_or(0) + 1).into(); Value::Null }
             ("vercel", "GET", ["v9", "projects", _]) => json!({"paused":false,"link":if s["auto_deploy"] == true { json!({"productionBranch":s["branch"]}) } else { Value::Null },"environment":s["environment"]}),
             ("vercel", "GET", ["v6", "deployments"]) => json!({"deployments":releases.iter().rev().take(20).map(vercel).collect::<Vec<_>>()}),
@@ -87,7 +118,7 @@ impl Transport for Providers<'_> {
                 vercel(&deploy(&mut s, call.body["gitSource"]["sha"].as_str().unwrap_or("")))
             }
             ("vercel", "POST", ["v1", "projects", _, "rollback", id]) => match restore(&mut s, id) { Some(r) => vercel(&r), None => return Ok((404, Value::Null)) },
-            ("vercel", "POST", ["v10", "projects", _, "env"]) => { s["settings"][body("key")] = call.body["value"].clone(); json!({"created":{"key":body("key")}}) }
+            ("vercel", "POST", ["v10", "projects", _, "env"]) => { s["settings"][body("key")] = kept(&body("key"), &call.body["value"]); json!({"created":{"key":body("key")}}) }
             ("neon", "GET", [.., "branches", _]) => json!({"branch":{"current_state":"ready","logical_size":31_457_280,"environment":s["environment"]}}),
             ("neon", "GET", [.., "operations"]) => json!({"operations":releases.iter().rev().map(|r| json!({"id":r["id"],"action":r["revision"],"status":"finished","created_at":r["at"]})).collect::<Vec<_>>()}),
             ("neon", "POST", [.., "branches"]) => { deploy(&mut s, "create_branch"); json!({"branch":{"id":"br-copy","name":call.body["branch"]["name"]}}) }

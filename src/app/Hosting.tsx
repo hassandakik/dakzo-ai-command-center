@@ -1,13 +1,13 @@
 import React,{useState} from 'react';
 import type {Project} from './api';
-import {date,label,t} from './i18n';
+import {label,t} from './i18n';
+import {Releases} from './Releases';
 import {ask} from './Services';
 import {Button,Dialog,Failed,Field,Icon,Menu,useAct,useApp,useLoad} from './ui';
 
 export type Provider={id:string;can:string[];example:string};
-export type Target={id:string;provider:string;resource:string;name:string;environment:'development'|'staging'|'production';branch:string;automatic:number};
+export type Target={id:string;project_id:string;provider:string;resource:string;name:string;environment:'development'|'staging'|'production';branch:string;automatic:number};
 type Status={state:string;revision:string|null;facts:Record<string,unknown>};
-type Release={id:string;revision:string;status:string;created_ms:number};
 const ALL=['status','releases','logs','deploy','restore','settings','restart','snapshot'];
 export const PROVIDER_NAMES:Record<string,string>={render:'Render',vercel:'Vercel',neon:'Neon',postgres:'PostgreSQL',docker:'Docker'};
 
@@ -27,13 +27,12 @@ function Connect({p,providers,close,done}:{p:Project;providers:Provider[];close:
 function TargetCard({x,can,turn,changed}:{x:Target;can:string[];turn:number;changed:()=>void}){
  const {confirm}=useApp(),act=useAct(),[logs,setLogs]=useState<string[]|null>(null);
  const status=useLoad(()=>ask<Status>({do:'inspect',id:x.id,what:'status',release:''}),[x.id,turn]);
- const releases=useLoad(()=>can.includes('releases')?ask<Release[]>({do:'inspect',id:x.id,what:'releases',release:''}):Promise.resolve([]),[x.id,turn]);
  const read=(release:string)=>void act(async()=>setLogs(await ask<string[]>({do:'inspect',id:x.id,what:'logs',release})));
  const s=status.data;
  return <article className="dz-target"><div className="dz-list-row"><Icon name="globe"/><span><strong><bdi>{x.name}</bdi></strong><small>{PROVIDER_NAMES[x.provider]??x.provider} · <bdi dir="ltr">{x.resource}</bdi>{x.branch&&<> · <bdi dir="ltr">{x.branch}</bdi></>}</small></span><small className={`dz-env is-${x.environment}`}>{label(`env_${x.environment}`)}</small>{s&&<small>{label(`state_${s.state}`)}</small>}
    <Menu label={t('Options')} items={[...(can.includes('logs')?[{label:t('Show logs'),icon:'terminal' as const,run:()=>read('')}]:[]),{label:t('Disconnect'),icon:'x',danger:true,run:()=>void confirm({title:t('Disconnect this resource?'),body:t('DAKZO forgets it and its release history. The resource itself stays as it is.'),action:t('Disconnect')}).then(ok=>{if(ok)void act(async()=>{await ask({do:'disconnect',id:x.id});changed()})})}]}/></div>
   {status.error&&<Failed text={status.error} retry={status.reload}/>}
-  {!!releases.data?.length&&<div className="dz-list dz-releases">{releases.data.slice(0,5).map(r=><div className="dz-list-row" key={r.id}><span><bdi dir="ltr">{r.revision}</bdi><small>{date(r.created_ms)}</small></span><small>{label(`release_${r.status}`)}</small>{can.includes('logs')&&<Button kind="ghost" onClick={()=>read(r.id)}>{t('Logs')}</Button>}</div>)}</div>}
+  {can.includes('deploy')&&<Releases x={x} turn={turn} changed={changed} logs={read}/>}
   {logs&&<Dialog wide title={t('Logs')} onClose={()=>setLogs(null)}><pre className="dz-text-preview" dir="ltr">{logs.join('\n')||t('No log lines')}</pre></Dialog>}
  </article>;
 }

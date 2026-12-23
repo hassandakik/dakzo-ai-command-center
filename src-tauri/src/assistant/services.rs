@@ -2,7 +2,7 @@
 //! before it happens, is allowed by the owner for that content only, and can be
 //! carried out once. The services behind it are simulated: DAKZO keeps their
 //! records itself, so nothing here reaches the internet.
-use super::{files, hosting, issues, store::{self, R}, Assistant};
+use super::{files, hosting, issues, practice, releases, store::{self, R}, Assistant};
 use rusqlite::Connection;
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -23,6 +23,10 @@ pub(crate) enum Request {
     Connect { project_id: String, provider: String, resource: String, name: String, environment: String, branch: String },
     Disconnect { id: String },
     Inspect { id: String, what: String, release: String },
+    Deploy { id: String, revision: String, settings: serde_json::Map<String, Value> },
+    Releases { id: String },
+    Diagnose { id: String, release: String },
+    PracticeFault { id: String, fault: String },
     PracticeIssue { project_id: String, id: String, state: String },
 }
 
@@ -66,6 +70,10 @@ impl Assistant {
             Q::Connect { project_id, provider, resource, name, environment, branch } => hosting::connect(&*self.inner.db()?, &project_id, &provider, &resource, &name, &environment, &branch),
             Q::Disconnect { id } => self.disconnect(&id),
             Q::Inspect { id, what, release } => self.inspect(&id, &what, &release),
+            Q::Deploy { id, revision, settings } => self.plan_release(&id, &revision, settings),
+            Q::Releases { id } => releases::history(&*self.inner.db()?, &id),
+            Q::Diagnose { id, release } => self.diagnose(&id, &release),
+            Q::PracticeFault { id, fault } => { let db = self.inner.db()?; let t = hosting::target(&db, &id)?; practice::fault(&db, &t.provider, &t.resource, &fault) }
             Q::PracticeIssue { project_id, id, state } => issues::practice(&*self.inner.db()?, &project_id, &id, &state),
         }
     }
@@ -96,6 +104,7 @@ impl Assistant {
             let action = shown(action.clone());
             match action["kind"].as_str() {
                 Some("sync") => issues::apply(self, action["project_id"].as_str().unwrap_or(""), &action["detail"]),
+                Some("deploy") => self.release(id, &action["detail"]),
                 _ => Err("SERVICE_UNSUPPORTED"),
             }
         };
@@ -128,6 +137,10 @@ impl Bench {
     }
     pub fn call(&self, v: Value) -> R<Value> { self.a.call(serde_json::from_value(v).unwrap()) }
     pub fn ask(&self, v: Value) -> R<Value> { self.call(json!({"op":"services","request":v})) }
+    pub fn target(&self, resource: &str, environment: &str) -> String { self.ask(json!({"do":"connect","project_id":self.project,"provider":"render","resource":resource,"name":environment,"environment":environment,"branch":environment})).unwrap()["id"].as_str().unwrap().into() }
+    pub fn propose(&self, id: &str, revision: &str, settings: Value) -> R<String> { self.ask(json!({"do":"deploy","id":id,"revision":revision,"settings":settings})).map(|v| v["action_id"].as_str().unwrap().to_owned()) }
+    pub fn deploy(&self, id: &str, revision: &str, settings: Value) -> R<Value> { let a = self.propose(id, revision, settings)?; self.ask(json!({"do":"decide","id":a,"approve":true})) }
+    pub fn live(&self, id: &str) -> Value { self.ask(json!({"do":"inspect","id":id,"what":"releases","release":""})).unwrap().as_array().unwrap().iter().find(|r| r["status"] == "live").cloned().unwrap_or(Value::Null) }
     pub fn sql(&self, text: &str) { self.a.inner.db().unwrap().execute_batch(text).unwrap() }
 }
 #[cfg(test)]
