@@ -702,6 +702,8 @@ Not in force yet, so it is not used.|لم تسرِ بعد، لذلك لا تُس
 No longer in force, so it is not used.|لم تعد سارية، لذلك لا تُستخدم.|N’est plus en vigueur, donc pas utilisée.
 Recorded by DAKZO while it worked, not taken from an answer:|سجله DAKZO أثناء العمل، وليس مأخوذًا من إجابة:|Enregistré par DAKZO pendant le travail, pas repris d’une réponse :
 Your rules for this file|قواعدك لهذا الملف|Vos règles pour ce fichier
+Load the AI model when I start typing|حمّل نموذج الذكاء الاصطناعي عندما أبدأ الكتابة|Charger le modèle d’IA dès que je commence à écrire
+The first answer comes sooner. Nothing you type is sent for this. Not while the battery is low or another program needs the computer.|تصل الإجابة الأولى أسرع. لا يُرسل شيء مما تكتبه لهذا الغرض. لا يحدث ذلك عندما تكون البطارية منخفضة أو يحتاج برنامج آخر إلى الحاسوب.|La première réponse arrive plus vite. Rien de ce que vous écrivez n’est envoyé pour cela. Pas quand la batterie est faible ou qu’un autre programme a besoin de l’ordinateur.
 Protected by a password|محمية بكلمة مرور|Protégée par un mot de passe
 Protect the copy with a password|حماية النسخة بكلمة مرور|Protéger la copie par un mot de passe
 Password|كلمة المرور|Mot de passe
@@ -988,6 +990,9 @@ export const TITLES:[string,string,string][]=`
 Waiting for one of * parallel task slots|بانتظار أحد * خانات المهام المتوازية|En attente de l’un des * emplacements de tâches
 Looking for “*” by meaning|البحث عن «*» حسب المعنى|Recherche de « * » par le sens
 Continuing from the recorded steps|المتابعة من الخطوات المسجلة|Reprise à partir des étapes enregistrées
+Waiting until another chat is done with this folder|بانتظار أن تنتهي محادثة أخرى من هذا المجلد|En attente qu’une autre discussion ait fini avec ce dossier
+The folder is free|المجلد متاح|Le dossier est libre
+Going on beside the other chat, as you asked|المتابعة إلى جانب المحادثة الأخرى كما طلبت|Poursuite à côté de l’autre discussion, comme demandé
 Paused until the computer is free|متوقف مؤقتًا حتى يتفرغ الحاسوب|En pause jusqu’à ce que l’ordinateur soit libre
 Let this task take more steps|السماح لهذه المهمة بخطوات إضافية|Autoriser des étapes supplémentaires pour cette tâche
 It has used all its allowed steps. Its other permissions stay the same.|استخدمت كل خطواتها المسموح بها. تبقى أذوناتها الأخرى كما هي.|Elle a utilisé toutes ses étapes autorisées. Ses autres permissions ne changent pas.

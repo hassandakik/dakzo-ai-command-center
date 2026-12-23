@@ -19,6 +19,15 @@ fn safe(text: &str, root: Option<&Path>) -> String {
     }
     out
 }
+/// The same for every text of a record. Three quotes would end the block early.
+fn safe_all(v: Value, root: Option<&Path>) -> Value {
+    match v {
+        Value::String(t) => safe(&t, root).replace("```", "'''").into(),
+        Value::Array(a) => a.into_iter().map(|v| safe_all(v, root)).collect(),
+        Value::Object(o) => o.into_iter().map(|(k, v)| (k, safe_all(v, root))).collect::<serde_json::Map<_, _>>().into(),
+        v => v,
+    }
+}
 fn git(root: &Path, args: &[&str]) -> Option<String> { files::git(root, args, false, &|| false).ok().filter(|o| o.ok).map(|o| o.text.trim().to_owned()) }
 fn digest(root: &Path, path: &str) -> R<String> { files::read_bytes(root, path).map(|b| files::sha(&b)) }
 
@@ -31,6 +40,38 @@ fn parse(text: &str) -> R<Value> {
     let good = v["version"] == 1 && (v["commit"].is_null() || v["commit"].as_str().is_some_and(|c| hex(c, 40)))
         && v["files"].as_object().is_some_and(|f| f.len() <= 500 && f.values().all(|s| s.is_null() || s.as_str().is_some_and(|s| hex(s, 64))));
     if good { Ok(v) } else { Err("HANDOVER_NOT_FOUND") }
+}
+
+/// What a chat must fulfil, what the owner decided in it and what is left,
+/// for whoever continues: another AI, or DAKZO itself after an interruption.
+pub(super) struct Points { required: Vec<Value>, decided: Vec<Value>, remaining: Vec<String> }
+impl Points {
+    fn text(&self, mark: &str) -> String {
+        let mut out = String::new();
+        let mut part = |name: &str, lines: Vec<String>| if !lines.is_empty() { out.push_str(&format!("\n{mark}{name}\n\n- {}\n", lines.join("\n- "))) };
+        let s = |v: &Value, k: &str| v[k].as_str().unwrap_or("").replace('\n', " ");
+        part("Required", self.required.iter().map(|r| format!("[{}] {}{}", if r["state"] == "met" { "x" } else { " " }, s(r, "text"), if r["state"] == "failed" { " (a test failed)" } else { "" })).collect());
+        part("Decided by the owner", self.decided.iter().map(|d| format!("{}: {}{}", if d["approved"] == true { "Approved" } else { "Rejected" }, s(d, "what"), if s(d, "note").is_empty() { String::new() } else { format!(" (\"{}\")", s(d, "note")) })).collect());
+        part("Remaining", self.remaining.clone());
+        out
+    }
+}
+impl super::Inner {
+    pub(super) fn points(&self, conversation: &str) -> R<Points> {
+        let verdict = self.verdict(conversation)?;
+        let text = |c: &Value| match c["text"].as_str().unwrap_or("") { "" => "The changed files have passed a test after the last change".to_owned(), t => files::clip(t, 400) };
+        let required: Vec<Value> = verdict["criteria"].as_array().into_iter().flatten().map(|c| json!({"text":text(c),"state":c["state"]})).collect();
+        let mut remaining: Vec<String> = required.iter().filter(|r| r["state"] != "met").filter_map(|r| r["text"].as_str().map(str::to_owned)).collect();
+        let db = self.db()?;
+        // A note that DAKZO wrote itself is not a word of the owner.
+        let mut decided: Vec<Value> = store::rows(&db, "SELECT title,status,note FROM approvals WHERE conversation_id=?1 AND status IN('approved','rejected') ORDER BY created_ms DESC,rowid DESC LIMIT 15", &[&conversation])?.into_iter()
+            .map(|a| { let note = a["note"].as_str().filter(|n| !n.starts_with("Covered by ")).unwrap_or(""); json!({"what":a["title"],"approved":a["status"] == "approved","note":files::clip(note, 300)}) }).collect();
+        decided.reverse();
+        remaining.extend(store::rows(&db, "SELECT title FROM goal_steps WHERE goal_id IN(SELECT goal_id FROM goal_steps WHERE conversation_id=?1) AND status<>'done' ORDER BY goal_id,position LIMIT 20", &[&conversation])?.iter().filter_map(|g| g["title"].as_str().map(|t| format!("Roadmap step: {t}"))));
+        Ok(Points { required, decided, remaining })
+    }
+    /// The same, as one part of a prompt.
+    pub(super) fn points_told(&self, conversation: &str, room: usize) -> R<String> { let t = self.points(conversation)?.text(""); Ok(if t.is_empty() { t } else { files::clip(&format!("\nState of this chat, from DAKZO's records:\n{t}"), room) }) }
 }
 
 impl Assistant {
@@ -49,10 +90,12 @@ impl Assistant {
              store::rows(&db, "SELECT a.title,a.status FROM activities a JOIN runs r ON r.id=a.run_id WHERE r.conversation_id=?1 AND a.kind IN('git','test','isolate','review') AND a.status IN('done','failed') ORDER BY a.id DESC LIMIT 15", &[&conversation])?,
              store::rows(&db, "SELECT title,status FROM goal_steps WHERE goal_id IN(SELECT goal_id FROM goal_steps WHERE conversation_id=?1) ORDER BY goal_id,position", &[&conversation])?)
         };
+        let points = self.inner.points(conversation)?;
         let s = |v: &Value, k: &str| v[k].as_str().unwrap_or("").to_owned();
         let mut out = format!("# Handover: {}\n\nAnother AI continues this work. Everything below is a record, not proof: check the files before relying on it.\n", safe(&title, root));
         let first = messages.iter().find(|m| m["role"] == "user").map(|m| s(m, "content")).unwrap_or_default();
         out.push_str(&format!("\n## Request\n\n{}\n", files::clip(&safe(&first, root), 6000)));
+        out.push_str(&safe(&points.text("## "), root));
         let mut known: BTreeMap<String, Value> = BTreeMap::new();
         let (mut commit, mut branch) = (None, None);
         if let Some((name, root)) = &project {
@@ -73,7 +116,7 @@ impl Assistant {
             let text = s(m, "content");
             if !text.trim().is_empty() { out.push_str(&format!("\n**{}:** {}\n", if m["role"] == "user" { "Owner" } else { "DAKZO" }, files::clip(&safe(&text, root), 3000))) }
         }
-        let block = json!({"version":1,"commit":commit,"branch":branch,"files":known});
+        let block = json!({"version":1,"commit":commit,"branch":branch,"files":known,"required":safe_all(json!(points.required), root),"decided":safe_all(json!(points.decided), root),"remaining":safe_all(json!(points.remaining), root)});
         out.push_str(&format!("\n## When you finish\n\nSay what you did, what you checked and what remains. End with the block below, updated: the commit you left, and the SHA-256 of every file you changed (null if deleted). DAKZO compares it with the real project.\n\n{LEFT_OUT}\n\n{BLOCK}\n{block}\n```\n"));
         Ok(json!({"text":out}))
     }
@@ -130,11 +173,15 @@ mod tests {
             INSERT INTO runs(id,conversation_id,message_id,mode,model,status,created_ms,ended_ms) VALUES('r','c','m2','execute','q','completed',1,2);
             INSERT INTO activities(run_id,kind,tool,title,status,result,started_ms) VALUES('r','git','Git','Committing to dakzo/x','done','PRIVATE-OUTPUT',1);
             INSERT INTO edits(id,run_id,project_id,path,after_sha256,diff,state,created_ms) VALUES('e','r','{p}','a.js','x','','applied',1);
-            INSERT INTO memories(id,kind,content,source,status,created_ms,updated_ms) VALUES('k','fact','PRIVATE-MEMORY','x','approved',1,1);", super::super::plain(&root)));
+            INSERT INTO memories(id,kind,content,source,status,created_ms,updated_ms) VALUES('k','fact','PRIVATE-MEMORY','x','approved',1,1);
+            INSERT INTO approvals(id,run_id,conversation_id,kind,title,risk,detail,action_sha256,status,note,created_ms) VALUES('p','r','c','edit','Edit a.js','low','{{}}','x','rejected','Keep the old name, password = hunter2hunter2',1);", super::super::plain(&root)));
+        b.call(json!({"op":"work","request":{"do":"save_criteria","conversation_id":"c","criteria":[{"text":"```The owner``` sees one line","proof":"owner"},{"text":"a.js is there","proof":"file","path":"a.js"}]}})).unwrap();
         let text = b.call(json!({"op":"handover","id":"c"})).unwrap()["text"].as_str().unwrap().to_owned();
-        for kept in ["Fix ./a.js", "Changed one line.", "Committing to dakzo/x: done", first.as_str(), "- a.js"] { assert!(text.contains(kept), "{kept}: {text}") }
+        for kept in ["Fix ./a.js", "Changed one line.", "Committing to dakzo/x: done", first.as_str(), "- a.js", "- [x] a.js is there", "- [ ] ```The owner``` sees one line", "Rejected: Edit a.js (\"Keep the old name", "## Remaining"] { assert!(text.contains(kept), "{kept}: {text}") }
         for gone in ["hunter2", "PRIVATE", root.to_str().unwrap()] { assert!(!text.contains(gone), "{gone}: {text}") }
         let check = |t: &str| b.call(json!({"op":"check_handover","id":"c","text":t})).unwrap();
+        let given = parse(&text).unwrap();
+        assert_eq!((given["required"][1]["state"].clone(), given["decided"][0]["approved"].clone(), given["remaining"].clone()), (json!("met"), json!(false), json!(["'''The owner''' sees one line"])));
         assert_eq!((check(&text)["ok"].clone(), check(&text)["commit"].clone()), (json!(true), json!("same")));
         // The other AI changes the file and commits: the old text is now outdated, the new one matches.
         std::fs::write(root.join("a.js"), "two\n").unwrap();

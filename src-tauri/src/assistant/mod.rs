@@ -10,6 +10,8 @@ mod stacks;
 mod suites;
 mod proposals;
 mod updates;
+mod warm;
+mod turns;
 mod lessons;
 mod outside;
 mod audit;
@@ -124,6 +126,8 @@ pub(crate) struct RunControl {
     pause: AtomicBool,
     redirect: AtomicBool,
     allow_edits: AtomicBool,
+    /// The owner let it change a folder that another chat is changing.
+    share: AtomicBool,
     /// Nobody is waiting for it: a schedule or a roadmap started it.
     background: AtomicBool,
     /// The unfinished run this one continues.
@@ -153,8 +157,12 @@ pub(crate) struct Inner {
     disk: Mutex<keeping::Disk>,
     /// A chat is being summarised without being asked, and the ones that failed.
     summing: std::sync::atomic::AtomicBool,
+    /// A model is being loaded ahead of the next message.
+    warming: std::sync::atomic::AtomicBool,
     unsummed: Mutex<std::collections::HashSet<String>>,
     held: releases::Held,
+    /// Which task changes which folder now.
+    turns: Mutex<Vec<turns::Turn>>,
     /// The separate browser profile is in use.
     browsing: std::sync::atomic::AtomicBool,
     /// The comparison of models that is running, if any.
@@ -176,6 +184,7 @@ impl Inner {
         Ok(Db(guard))
     }
     fn finish_run(&self, id: &str) {
+        self.end_turn(id);
         let left = { let mut a = self.active.lock().unwrap_or_else(|e| e.into_inner()); a.remove(id); a.len() };
         (self.emit)(json!({"type":"activity","active":left}));
     }
@@ -252,7 +261,7 @@ fn auto_title(text: &str) -> String {
     format!("{}…", cut.rsplit_once(' ').map_or(cut.as_str(), |(head, _)| head))
 }
 
-const SETTINGS: &[(&str, usize)] = &[("theme", 10), ("accent", 10), ("language", 4), ("home", 20), ("default_model", 64), ("default_mode", 10), ("max_parallel", 1), ("attempts", 1), ("limit_minutes", 4), ("limit_tokens", 9), ("context_tokens", 6), ("close_to_tray", 1), ("web", 1), ("second_review", 1), ("auto_backup", 1), ("chat_days", 3), ("backup_mb", 6), ("battery_floor", 3), ("power_profile", 10), ("step_aside", 1), ("meaning", 1), ("auto_summary", 1), ("heat_limit", 3), ("quiet_from", 5), ("quiet_to", 5), ("spoken", 1), ("onboarded", 1), ("daily_summary", 5), ("instructions", 8000), ("quiet", 1), ("advanced", 1), ("dashboard", 200), ("dashboards", 4000), ("modules_off", 200), ("view", 10), ("shortcuts", 1000)];
+const SETTINGS: &[(&str, usize)] = &[("theme", 10), ("accent", 10), ("language", 4), ("home", 20), ("default_model", 64), ("default_mode", 10), ("max_parallel", 1), ("attempts", 1), ("limit_minutes", 4), ("limit_tokens", 9), ("context_tokens", 6), ("close_to_tray", 1), ("web", 1), ("second_review", 1), ("auto_backup", 1), ("chat_days", 3), ("backup_mb", 6), ("battery_floor", 3), ("power_profile", 10), ("step_aside", 1), ("warm", 1), ("meaning", 1), ("auto_summary", 1), ("heat_limit", 3), ("quiet_from", 5), ("quiet_to", 5), ("spoken", 1), ("onboarded", 1), ("daily_summary", 5), ("instructions", 8000), ("quiet", 1), ("advanced", 1), ("dashboard", 200), ("dashboards", 4000), ("modules_off", 200), ("view", 10), ("shortcuts", 1000)];
 
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
@@ -321,6 +330,7 @@ pub(crate) enum Request {
     CreateBackup {},
     ExportBackup { name: String, #[serde(default)] password: Option<String> },
     DeleteBackup { name: String },
+    Warm { #[serde(default)] model: String },
     OutsideState {},
     OutsideOn { dir: String, password: String },
     OutsideOff {},
@@ -380,7 +390,7 @@ impl Assistant {
         };
         // Left over only if DAKZO was ended during a browser test.
         if !dir.as_os_str().is_empty() { let _ = std::fs::remove_dir_all(dir.join("browser")); }
-        let a = Self { inner: Arc::new(Inner { dir, store: Mutex::new(opened), fence, emit, coder, endpoint, slots: Mutex::new(0), advancing: Mutex::new(()), checking: Mutex::new(()), locked: Default::default(), reading: Default::default(), disk: Default::default(), summing: Default::default(), unsummed: Default::default(), awake: Default::default(), load: Mutex::default(), heat: Mutex::default(), held: Mutex::default(), browsing: Default::default(), bench: Mutex::default(), reader: Mutex::new(web::read), active: Mutex::default() }) };
+        let a = Self { inner: Arc::new(Inner { dir, store: Mutex::new(opened), fence, emit, coder, endpoint, slots: Mutex::new(0), advancing: Mutex::new(()), checking: Mutex::new(()), locked: Default::default(), reading: Default::default(), disk: Default::default(), summing: Default::default(), warming: Default::default(), unsummed: Default::default(), awake: Default::default(), load: Mutex::default(), heat: Mutex::default(), held: Mutex::default(), turns: Mutex::default(), browsing: Default::default(), bench: Mutex::default(), reader: Mutex::new(web::read), active: Mutex::default() }) };
         a.lock_at_start();
         a
     }
@@ -696,6 +706,7 @@ impl Assistant {
                         control.pause.store(false, Ordering::Release);
                         // The owner wants it now, whatever else the computer does.
                         control.background.store(false, Ordering::Release);
+                        control.share.store(true, Ordering::Release);
                     }
                     Action::Pause => {
                         control.pause.store(true, Ordering::Release);
@@ -909,6 +920,7 @@ impl Assistant {
             Q::CreateBackup {} => self.backup("manual"),
             Q::ExportBackup { name, password } => self.export_backup(&name, password.as_deref()),
             Q::DeleteBackup { name } => self.delete_backup(&name),
+            Q::Warm { model } => self.warm(&model),
             Q::OutsideState {} => self.outside_state(),
             Q::OutsideOn { dir, password } => self.outside_on(&dir, &password),
             Q::OutsideOff {} => self.outside_off(),

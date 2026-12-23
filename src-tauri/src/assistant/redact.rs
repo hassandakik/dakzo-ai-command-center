@@ -111,7 +111,7 @@ fn assignments(line: &str) -> String {
         let end = if quoted {
             inner.find(['"', '\'']).unwrap_or(inner.len())
         } else {
-            inner.find(|c: char| c.is_whitespace() || c == ',' || c == ';').unwrap_or(inner.len())
+            inner.find(|c: char| c.is_whitespace() || matches!(c, ',' | ';' | '"' | '\'' | '`' | ')' | ']' | '}' | '>')).unwrap_or(inner.len())
         };
         let secret = &inner[..end];
         let literal = secret.len() >= 8
@@ -137,6 +137,7 @@ mod tests {
         assert_eq!(redact("  \"api_key\": \"abcdefghijk\","), "  \"api_key\": \"[redacted]\",");
         assert_eq!(redact("postgres://u:p4ss@db/x"), "postgres://[redacted]@db/x");
         assert_eq!(redact("src/a.rs:2: let x: u8 = 1; let password = \"hunter2hunter2\";"), "src/a.rs:2: let x: u8 = 1; let password = \"[redacted]\";");
+        assert_eq!(redact("he said (\"password = hunter2hunter2\")"), "he said (\"password = [redacted]\")");
         let block = "a\n-----BEGIN RSA PRIVATE KEY-----\nMII\nabc\n-----END RSA PRIVATE KEY-----\nb";
         assert_eq!(redact(block), "a\n[redacted private key]\nb");
     }
