@@ -19,6 +19,8 @@ mod migrate;
 mod review;
 mod services;
 mod issues;
+mod hosting;
+mod practice;
 mod routing;
 mod rules;
 mod unused;
