@@ -1,6 +1,7 @@
 import React,{memo,useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {call,errorCode,type Attachment,type Conversation,type Message,type Mode,type Model,type Run} from './api';
 import {subscribe} from './bus';
+import {conversationLoader} from './conversation-load';
 import {applyDelta,isActive,mergeConversation,runFor,speakable,speechLanguage} from './logic';
 import {clock,explain,language,t} from './i18n';
 import {Composer,type ComposerHandle} from './Composer';
@@ -64,30 +65,26 @@ export function Chat({id,project,openMenu}:{id:string|null;project?:string|null;
  const composer=useRef<ComposerHandle>(null),scroller=useRef<HTMLDivElement>(null),stick=useRef(true),latest=useRef<Conversation|null>(null),spoken=useRef('');
  latest.current=chat;
 
- // Replaced whenever another chat opens, so a late answer for the previous chat is dropped.
- const fetching=useRef<{busy:boolean;again:boolean;last:number}>({busy:false,again:false,last:0});
- const load=useCallback(async()=>{
-  if(!id)return;
-  const f=fetching.current;
-  if(f.busy){f.again=true;return}
-  f.busy=true;
-  try{do{
-   f.again=false;
-   const wait=120-(Date.now()-f.last);if(wait>0)await new Promise(r=>setTimeout(r,wait));
-   if(fetching.current!==f)return;
-   f.last=Date.now();
-   const next=await call<Conversation>('conversation',{id});
-   if(fetching.current!==f)return;
-   setChat(old=>mergeConversation(old,next));setError('');
-  }while(f.again)}
-  catch(e){if(fetching.current===f)setError(explain(errorCode(e)))}
-  finally{f.busy=false}
- },[id]);
+ // A keyed Chat owns its native read queue and may never apply replies after leaving.
+ const fetching=useRef<ReturnType<typeof conversationLoader<Conversation>>|null>(null);
+ const active=useRef(false);
+ useLayoutEffect(()=>{active.current=true;return()=>{active.current=false;fetching.current?.close()}},[]);
+ const load=useCallback(()=>fetching.current?.load()??Promise.resolve(),[]);
  useEffect(()=>{
-  fetching.current={busy:false,again:false,last:0};setChat(null);setError('');stick.current=true;setRenaming(null);
+  setChat(null);setError('');stick.current=true;setRenaming(null);
   if(!id){setMode((settings.default_mode as Mode)||'auto');setModel(settings.default_model??'');setProjectId(project??'');return}
-  let live=true;let gapTimer=0;
-  void call<Conversation>('conversation',{id}).then(c=>{if(live){setChat(old=>mergeConversation(old,c));setMode(c.mode);setModel(c.model);setProjectId(c.project_id??'')}},e=>{if(live)setError(explain(errorCode(e)))});
+  let gapTimer=0,last=-Infinity;
+  const f=conversationLoader(
+   ()=>call<Conversation>('conversation',{id}),
+   (next,initial)=>{
+    if(next.id!==id)throw Error('Unexpected conversation');
+    setChat(old=>mergeConversation(old,next));setError('');
+    if(initial){setMode(next.mode);setModel(next.model);setProjectId(next.project_id??'')}
+   },
+   e=>setError(explain(errorCode(e))),
+   async()=>{const wait=120-(performance.now()-last);if(wait>0)await new Promise(r=>setTimeout(r,wait));last=performance.now()},
+  );
+  fetching.current=f;
   const off=subscribe(e=>{
    if(!('conversation_id' in e)||e.conversation_id!==id)return;
    if(e.type==='changed'){void load();return}
@@ -98,8 +95,9 @@ export function Chat({id,project,openMenu}:{id:string|null;project?:string|null;
     return next.conversation;
    });
   });
-  return()=>{live=false;off();clearTimeout(gapTimer)};
- },[id,project]);
+  void f.load();
+  return()=>{f.close();if(fetching.current===f)fetching.current=null;off();clearTimeout(gapTimer)};
+ },[id,project,load]);
  const readModels=useCallback(()=>{void call<{models:Model[];ollama:string|null}>('health').then(h=>{setModels(h.models);setModelError(h.ollama?explain(h.ollama):h.models.length?'':explain('NO_LOCAL_MODELS'))},()=>{})},[]);
  useEffect(readModels,[id]);
 
@@ -118,6 +116,7 @@ export function Chat({id,project,openMenu}:{id:string|null;project?:string|null;
   const sent=await act(()=>call<{conversation_id:string}>('send',{conversation_id:id,project_id:id?null:projectId||null,text,mode,model,attachments,edit_of:editOf}));
   if(!sent)return false;
   void reload();
+  if(!active.current)return true;
   if(sent.conversation_id!==id)go({view:'chat',id:sent.conversation_id});else void load();
   return true;
  },[id,projectId,mode,model,load]);
@@ -132,7 +131,7 @@ export function Chat({id,project,openMenu}:{id:string|null;project?:string|null;
  actions.current={busy,
   edit:(m,text)=>send(text,[],m.id),
   retry:m=>{stick.current=true;void act(async()=>{await call('retry',{message_id:m.id,mode,model});await load();void reload()})},
-  branch:m=>void act(async()=>{const r=await call<{conversation_id:string}>('fork_conversation',{id,message_id:m.id});await reload();go({view:'chat',id:r.conversation_id});toast(t('Created a separate chat from this point'),'success')}),
+  branch:m=>void act(async()=>{const r=await call<{conversation_id:string}>('fork_conversation',{id,message_id:m.id});await reload();if(active.current)go({view:'chat',id:r.conversation_id});toast(t('Created a separate chat from this point'),'success')}),
   select:message=>void act(async()=>{await call('select_branch',{conversation_id:id,message_id:message});await load()}),
   rate:(r,value)=>void act(async()=>{await call('feedback',{run_id:r.id,value});await load()}),
  };
@@ -153,7 +152,7 @@ export function Chat({id,project,openMenu}:{id:string|null;project?:string|null;
     {label:chat.pinned?t('Unpin'):t('Pin'),icon:'pin',run:()=>void update({pinned:!chat.pinned})},
     {label:t('Save chat as Markdown'),icon:'download',run:()=>void act(async()=>{const a=await call<{id:string}>('export_conversation',{id});const r=await call<{path:string}>('export_artifact',{id:a.id});toast(t('Saved to {path}',{path:r.path}),'success')})},
     {label:chat.archived?t('Restore from archive'):t('Archive'),icon:'archive',run:()=>void update({archived:!chat.archived})},null,
-    {label:t('Delete chat'),icon:'trash',danger:true,disabled:!!run,run:()=>void confirm({title:t('Delete this chat?'),body:t('Its messages, activity and attachments are removed from this computer. Saved files stay in Files.'),action:t('Delete chat'),danger:true}).then(ok=>{if(ok)void act(async()=>{await call('delete_conversation',{id});await reload();go({view:'chat',id:null})})})},
+    {label:t('Delete chat'),icon:'trash',danger:true,disabled:!!run,run:()=>void confirm({title:t('Delete this chat?'),body:t('Its messages, activity and attachments are removed from this computer. Saved files stay in Files.'),action:t('Delete chat'),danger:true}).then(ok=>{if(ok&&active.current)void act(async()=>{await call('delete_conversation',{id});await reload();if(active.current)go({view:'chat',id:null})})})},
    ]}/>}
   </header>
   {!id?<div className="dz-welcome"><Mark size={44}/><h1>{t('What should we work on?')}</h1>{composerNode}<div className="dz-suggestions">{suggestions.map(([name,text,m])=><button type="button" key={name} onClick={()=>{setMode(m);composer.current?.fill(text)}}>{name}</button>)}</div><p className="dz-muted">{t('Runs on this computer with your own AI models. Check important answers.')}</p></div>
@@ -161,7 +160,7 @@ export function Chat({id,project,openMenu}:{id:string|null;project?:string|null;
    <div className="dz-thread" role="log" aria-label={t('Conversation')}>
     {error?<Failed text={error} retry={()=>void load()}/>:!chat?<p className="dz-muted" role="status">{t('Loading…')}</p>:chat.messages.map(m=><Turn key={m.id} m={m} run={m.role==='assistant'?runFor(chat,m):undefined} actions={stable}/>)}
    </div></div>
-   <div className="dz-dock">{away&&<Button className="dz-jump" icon="chevron" label={t('Jump to the latest message')} onClick={()=>{stick.current=true;scroller.current?.scrollTo({top:scroller.current.scrollHeight,behavior:'smooth'})}}/>}{composerNode}</div></>}
+   <div className="dz-dock">{away&&<Button className="dz-jump" icon="chevron" label={t('Jump to the latest message')} onClick={()=>{stick.current=true;scroller.current?.scrollTo({top:scroller.current.scrollHeight,behavior:'smooth'})}}/>}{chat&&composerNode}</div></>}
   {drop&&<div className="dz-drop" aria-hidden="true"><Icon name="clip" size={30}/>{t('Drop files to attach them')}</div>}
  </div>;
 }

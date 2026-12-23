@@ -118,7 +118,7 @@ export function Shell(){
  const openMenu=!sidebar&&<Button kind="ghost" icon="menu" label={t('Show sidebar')} onClick={()=>setSidebar(true)}/>;
  const chatId=route.view==='chat'?route.id:null;
  const view=()=>{switch(route.view){
-  case 'chat':return <Chat id={route.id} project={route.project} openMenu={openMenu}/>;
+  case 'chat':return <Chat key={JSON.stringify([route.id,route.project??null])} id={route.id} project={route.project} openMenu={openMenu}/>;
   case 'history':return <History/>;case 'projects':return <Projects id={route.id}/>;case 'tasks':return <Tasks/>;case 'roadmaps':return <Roadmaps/>;case 'schedules':return <Schedules/>;
   case 'files':return <Files id={route.id}/>;case 'connections':return <Connections/>;case 'memory':return <MemoryView/>;case 'notifications':return <Notifications/>;
   case 'settings':return <SettingsView/>;case 'dashboard':return <Dashboard/>;
