@@ -116,4 +116,8 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
   await openProject();await click('Look for fixes now','.dz-page');await text('waiting for you: 1','.dz-page');await text('Repair links in manual/start.md','.dz-proposals');assert.equal(readFileSync(join(project,'manual/start.md'),'utf8'),'[there](target.md)\n');
   await tool('standing');await click('Allow something in advance','.dz-tool');await fill('dialog [name=paths]','manual/');await click('Allow','dialog');await seen('manual/');await click('Look for fixes now','.dz-page');await text('fixed: 1','.dz-page');assert.equal(readFileSync(join(project,'manual/start.md'),'utf8'),'[there](deep/target.md)\n');await shot('64-mended');rmSync(join(project,'manual'),{recursive:true});
  });
+ await step('milestone reports are chosen and one shows only recorded evidence',async()=>{
+  await click('Dashboard','.dz-side');await text('Milestone reports','.dz-page');await click('Choose the reports','.dz-page');await js(`document.querySelector('dialog [role=switch]').click()`);await fill('dialog [name=every]','2');await click('Save','dialog');await text('After every 2 finished steps','.dz-page');
+  await js(`const s=document.querySelector('.dz-page select[aria-label=Roadmap]'),o=[...s.options].find(x=>x.text!=='Second release');Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,o.value);s.dispatchEvent(new Event('change',{bubbles:true}))`);await click('Report now','.dz-page');await text('No change or test is recorded for this step.','dialog');await text('Next steps','dialog');await shot('66-milestone');await click('Close','dialog');
+ });
 }

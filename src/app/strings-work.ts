@@ -316,6 +316,36 @@ Save as a file|حفظ كملف|Enregistrer dans un fichier
 Reported problems|مشاكل مبلّغ عنها|Problèmes signalés
 Report|تقرير|Rapport
 A map of the architecture, the confirmed rules and the requirements with their tests are written for the same version. Every link is checked first.|تُكتب للإصدار نفسه خريطة البنية والقواعد المؤكدة والمتطلبات مع اختباراتها. يُفحص كل رابط أولًا.|Une carte de l’architecture, les règles confirmées et les exigences avec leurs tests sont écrites pour la même version. Chaque lien est vérifié d’abord.
+Milestone reports|تقارير المراحل|Rapports d’étape
+Finished steps|الخطوات المنجزة|Étapes terminées
+Test passed|نجح الاختبار|Test réussi
+Test failed|فشل الاختبار|Test échoué
+No change or test is recorded for this step.|لا يوجد تغيير أو اختبار مسجل لهذه الخطوة.|Aucune modification ni test enregistré pour cette étape.
+No step is finished yet.|لم تنتهِ أي خطوة بعد.|Aucune étape n’est encore terminée.
+What stops it|ما الذي يوقفه|Ce qui bloque
+Nothing is blocked.|لا شيء متوقف.|Rien n’est bloqué.
+Next steps|الخطوات التالية|Prochaines étapes
+No step is left.|لم تبقَ خطوات.|Il ne reste aucune étape.
+Changed files and commits|الملفات المتغيرة والإيداعات|Fichiers modifiés et commits
+Reports are off.|التقارير متوقفة.|Les rapports sont désactivés.
+After every {n} finished steps|بعد كل {n} خطوات منجزة|Toutes les {n} étapes terminées
+At the end|في النهاية|À la fin
+When it cannot go on|حين لا يمكن المتابعة|Quand elle ne peut pas continuer
+No occasion is chosen.|لم تُختر أي مناسبة.|Aucune occasion n’est choisie.
+{a} of {b} steps done|أُنجزت {a} من {b} خطوات|{a} étapes sur {b} terminées
+No report yet.|لا تقارير بعد.|Aucun rapport pour l’instant.
+Choose the reports|اختيار التقارير|Choisir les rapports
+Report now|تقرير الآن|Rapport maintenant
+Create a roadmap first|أنشئ خارطة طريق أولًا|Créez d’abord une feuille de route
+Counted from the records. No model writes this.|محسوب من السجلات. لا يكتبه أي نموذج.|Compté à partir des enregistrements. Aucun modèle n’écrit ceci.
+After this many finished steps|بعد هذا العدد من الخطوات المنجزة|Après ce nombre d’étapes terminées
+0 means never|0 يعني أبدًا|0 signifie jamais
+Contents|المحتويات|Contenu
+Only these projects (none chosen: all)|هذه المشاريع فقط (بلا اختيار: الكل)|Seulement ces projets (aucun choisi : tous)
+Choose at least one part|اختر جزءًا واحدًا على الأقل|Choisissez au moins une partie
+Recorded: {a} files, {b} commits, {c} tests|المسجل: {a} ملفات، {b} إيداعات، {c} اختبارات|Enregistré : {a} fichiers, {b} commits, {c} tests
+No change or test recorded|لا تغيير أو اختبار مسجل|Aucune modification ni test enregistré
+Roadmap|خارطة الطريق|Feuille de route
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -381,6 +411,7 @@ Small problems were fixed|أُصلحت مشاكل صغيرة|De petits problème
 Fixes wait for your approval|إصلاحات تنتظر موافقتك|Des corrections attendent votre accord
 Switched automatic fixing on|تشغيل الإصلاح التلقائي|Correction automatique activée
 Switched automatic fixing off|إيقاف الإصلاح التلقائي|Correction automatique désactivée
+Milestone reached|بُلغت مرحلة|Étape atteinte
 `);
 export const WORK_LABELS:Record<string,[string,string,string]>={
  std_file_names:['File names','أسماء الملفات','Noms de fichiers'],std_function_names:['Function names','أسماء الدوال','Noms de fonctions'],std_forbidden:['Forbidden text','نص ممنوع','Texte interdit'],std_boundary:['Border between folders','حد بين المجلدات','Frontière entre dossiers'],std_max_lines:['Most lines per file','أقصى عدد أسطر للملف','Lignes maximum par fichier'],std_max_width:['Longest line','أطول سطر','Ligne la plus longue'],std_indent:['Indentation','المسافة البادئة','Indentation'],std_clean_ends:['No spaces at line ends, one final line break','لا مسافات في نهاية الأسطر مع سطر أخير واحد','Pas d’espace en fin de ligne, un saut de ligne final'],
@@ -544,6 +575,10 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  test_report:['test report','تقرير اختبار','rapport de test'],
  test_browser:['browser test','اختبار المتصفح','test du navigateur'],
  test_database:['practice database','قاعدة بيانات تجريبية','base d’essai'],
+ milestone_steps:['Milestone reached','بُلغت مرحلة','Étape atteinte'],
+ milestone_finished:['Roadmap finished','اكتملت خارطة الطريق','Feuille de route terminée'],
+ milestone_blocked:['Roadmap needs you','خارطة الطريق تحتاج إليك','La feuille de route a besoin de vous'],
+ milestone_asked:['Asked for by you','بطلب منك','Demandé par vous'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],
@@ -628,4 +663,5 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  REPORT_REJECTED:['This report is empty or too large.','هذا التقرير فارغ أو كبير جدًا.','Ce rapport est vide ou trop grand.'],
  CONNECT_A_PROJECT:['Connect a project to this chat first.','اربط مشروعًا بهذه المحادثة أولًا.','Reliez d’abord un projet à cette discussion.'],
  DOCS_LINK_BROKEN:['A link in the new documents leads nowhere, so nothing was prepared. Try again when no file is being changed.','رابط في المستندات الجديدة لا يؤدي إلى شيء، فلم يُحضَّر شيء. حاول مجددًا حين لا يتغير أي ملف.','Un lien des nouveaux documents ne mène nulle part, rien n’a été préparé. Réessayez quand aucun fichier ne change.'],
+ MILESTONES_REJECTED:['Choose at least one part, and 0 to 50 steps.','اختر جزءًا واحدًا على الأقل و0 إلى 50 خطوة.','Choisissez au moins une partie, et de 0 à 50 étapes.'],
 };

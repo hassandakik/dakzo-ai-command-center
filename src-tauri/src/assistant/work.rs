@@ -12,6 +12,9 @@ pub(crate) enum Request {
     Standards { project_id: String },
     SaveStandards { project_id: String, rules: Vec<standards::Rule> },
     SuggestStandards { project_id: String },
+    Milestones {},
+    SaveMilestones { config: super::milestones::Config },
+    ReportMilestone { goal_id: String },
     TaskReport { id: String, online: bool },
     TaskTests { id: String, path: String },
     SaveReport { id: String, name: String, text: String },
@@ -102,7 +105,7 @@ impl super::Inner {
 }
 impl Assistant {
     /// Regular work of these modules, once a minute.
-    pub(super) fn work_tick(&self) { let _ = self.follow_ci(); let _ = self.watch_audit(); }
+    pub(super) fn work_tick(&self) { let _ = self.follow_ci(); let _ = self.watch_audit(); let _ = self.watch_milestones(); }
     pub(super) fn work(&self, request: Request) -> R<Value> {
         use Request as Q;
         match request {
@@ -167,6 +170,9 @@ impl Assistant {
             Q::TaskReport { id, online } => self.task_report(&id, if online { Some(&super::web::service) } else { None }),
             Q::TaskTests { id, path } => self.task_tests(&id, &path),
             Q::SaveReport { id, name, text } => self.save_report(&id, &name, &text),
+            Q::Milestones {} => self.milestones(),
+            Q::SaveMilestones { config } => self.save_milestones(config),
+            Q::ReportMilestone { goal_id } => self.report_milestone(&goal_id),
             Q::SuggestStandards { project_id } => standards::suggest(&self.project_root(&project_id)?),
         }
     }

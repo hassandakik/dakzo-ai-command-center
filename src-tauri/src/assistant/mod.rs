@@ -29,6 +29,7 @@ mod packages;
 mod fixer;
 mod report;
 mod maps;
+mod milestones;
 mod standards;
 mod work;
 mod digest;
