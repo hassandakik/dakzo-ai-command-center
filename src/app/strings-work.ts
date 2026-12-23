@@ -70,6 +70,7 @@ Without signing in|بدون تسجيل الدخول|Sans connexion
 Give each role and case a distinct name.|أعطِ كل دور وكل حالة اسمًا مميزًا.|Donnez un nom distinct à chaque rôle et à chaque cas.
 Choose a valid role for every case.|اختر دورًا صالحًا لكل حالة.|Choisissez un rôle valide pour chaque cas.
 Every case must check something with expect or absent.|يجب أن تتحقق كل حالة من شيء باستخدام expect أو absent.|Chaque cas doit vérifier un résultat avec expect ou absent.
+Recorded results: the saved test definition was not verified.|النتائج المسجلة: لم يتم التحقق من تعريف الاختبار المحفوظ.|Résultats enregistrés : la définition du test enregistré n’a pas été vérifiée.
 Page|الصفحة|Page
 Add a case|إضافة حالة|Ajouter un cas
 Tests an app that already runs on this computer in an empty browser, as each role and with made-up data. Other websites cannot be reached.|يختبر تطبيقًا يعمل بالفعل على هذا الجهاز في متصفح فارغ، بكل دور وببيانات مختلقة. لا يمكن الوصول إلى مواقع أخرى.|Teste une application déjà lancée sur cet ordinateur dans un navigateur vide, pour chaque rôle et avec des données inventées. Aucun autre site n’est accessible.

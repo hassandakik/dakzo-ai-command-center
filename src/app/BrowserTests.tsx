@@ -2,14 +2,14 @@ import React,{useState} from 'react';
 import {call,type Artifact} from './api';
 import {date,explain,t} from './i18n';
 import {work,type Tool} from './ProjectTools';
-import {suiteIssue,type SuiteIssue} from './suite-validation';
+import {suiteIssue,suiteRunState,type SuiteIssue} from './suite-validation';
 import {Button,Dialog,Failed,Field,Icon,Menu,useAct,useApp,useLoad} from './ui';
 
 type Role={name:string;steps:string};
 type Case={name:string;role:string;path:string;steps:string};
 type Suite={name:string;url:string;roles:Role[];cases:Case[]};
 type Result={name:string;role:string;passed:boolean;text:string;screenshot:string|null};
-type Saved={id:string;data:Suite;history:('passed'|'failed')[];last:{data:{browser:string;cases:Result[];failed:number};created_ms:number}|null};
+type Saved={id:string;data:Suite;history:('passed'|'failed')[];last:{data:{browser:string;cases:Result[];failed:number};created_ms:number;definition_matches?:boolean}|null};
 const EMPTY:Suite={name:'',url:'http://localhost:3000',roles:[],cases:[{name:'',role:'',path:'',steps:''}]};
 
 const issueText=(issue:SuiteIssue)=>t(issue==='names'?'Give each role and case a distinct name.':issue==='role'?'Choose a valid role for every case.':'Every case must check something with expect or absent.');
@@ -45,9 +45,10 @@ export function BrowserTests({p}:Tool){
   {draft&&<Dialog title={t('Let the local model draft them')} onClose={()=>setDraft(null)}><form onSubmit={e=>{e.preventDefault();void act(async()=>{await work({do:'draft_suite',project_id:p.id,...draft});setDraft(null);state.reload()})}}><p className="dz-muted">{t('DAKZO opens this page once in an empty browser and shows its text, fields and buttons to the local model.')}</p>
    <Field label={t('Address on this computer')}><input className="dz-input" name="draft-url" dir="ltr" required value={draft.url} onChange={e=>setDraft({...draft,url:e.target.value})}/></Field><Field label={t('What is tested')}><input className="dz-input" name="draft-goal" required maxLength={200} value={draft.goal} onChange={e=>setDraft({...draft,goal:e.target.value})}/></Field>
    <footer className="dz-actions"><Button onClick={()=>setDraft(null)}>{t('Cancel')}</Button><Button kind="primary" type="submit">{t('Draft')}</Button></footer></form></Dialog>}
-  {s?.suites.map(x=><div className="dz-target" key={x.id}><div className="dz-list-row"><Icon name={suiteIssue(x.data)?'alert':x.last?x.last.data.failed?'alert':'check':'globe'}/><span><strong dir="auto">{x.data.name}</strong><small><bdi dir="ltr">{x.data.url}</bdi>{x.last&&<> · {date(x.last.created_ms)} · {x.last.data.browser}</>}</small></span>
+  {s?.suites.map(x=><div className="dz-target" key={x.id}><div className="dz-list-row"><Icon name={suiteIssue(x.data)||suiteRunState(x.last)==='failed'?'alert':suiteRunState(x.last)==='passed'?'check':'globe'}/><span><strong dir="auto">{x.data.name}</strong><small><bdi dir="ltr">{x.data.url}</bdi>{x.last&&<> · {date(x.last.created_ms)} · {x.last.data.browser}</>}</small></span>
     <Button disabled={!!busy||!s.browser||!!suiteIssue(x.data)} onClick={()=>void run(x)}>{busy===x.id?t('Testing…'):t('Run tests')}</Button><Menu label={t('Options')} items={[{label:t('Edit'),run:()=>setEdit({id:x.id,suite:x.data})},{label:t('Delete'),danger:true,run:()=>void confirm({title:t('Delete these browser tests?'),body:x.data.name,action:t('Delete'),danger:true}).then(ok=>{if(ok)void act(async()=>{await work({do:'delete_suite',project_id:p.id,id:x.id});state.reload()})})}]}/></div>
    {suiteIssue(x.data)&&<p role="status" className="dz-warn">{issueText(suiteIssue(x.data)!)}</p>}
+   {suiteRunState(x.last)==='historical'&&<p role="status" className="dz-warn">{t('Recorded results: the saved test definition was not verified.')}</p>}
    {x.last?.data.cases.map((r,i)=><button type="button" className="dz-list-row" key={i} onClick={()=>open(r)}><Icon name={r.passed?'check':'alert'}/><span><strong dir="auto">{r.name}</strong><small>{r.role||t('Without signing in')}</small></span><small className={`dz-level is-${r.passed?'low':'high'}`}>{r.passed?t('Passed'):t('Failed')}</small></button>)}</div>)}
   {edit&&<Edit first={edit.suite} save={save} close={()=>setEdit(null)}/>}
   {shown&&<Dialog wide title={shown.r.name} onClose={()=>setShown(null)}>{shown.image&&<img className="dz-page-shot" src={shown.image} alt={t('The page at the end of this test')}/>}<pre className="dz-letter" dir="ltr">{/^[A-Z_]+$/.test(shown.r.text)?explain(shown.r.text):shown.r.text}</pre></Dialog>}
