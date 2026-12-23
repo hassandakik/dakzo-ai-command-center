@@ -125,7 +125,7 @@ R07-03|P|KIT|Runs without administrator rights; not confirmed on Windows.
 R07-04|P|DEV CTL|Protected worker identities are an open G02 item.
 R07-05|I|DEV PATHS|
 R07-06|P|SECRET COST|No provider sign-in exists yet.
-R07-07|P|SECRET|Detects secrets; no classification levels.
+R07-07|P|SECRET CLASS|Four data levels, and restricted content is refused by services and chats. Detection knows patterns, not meaning; Git differences and handovers are redacted but not checked for levels.
 R07-08|P|SECRET COST|Nothing goes to a cloud; approved sharing needs a provider.
 R07-09|P|WEB TOOLS EDIT|Rules hold whatever a page says; no adversarial test set.
 R07-10|I|WEB COST|

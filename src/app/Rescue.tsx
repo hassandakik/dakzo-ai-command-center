@@ -1,7 +1,8 @@
 import React,{useEffect,useState} from 'react';
 import {call,errorCode} from './api';
-import {bytes,date,explain,t} from './i18n';
+import {date,explain,t} from './i18n';
 import {Button,Icon} from './ui';
+import {bytes} from './logic';
 
 type State={code:string|null;backups:{name:string;size:number;modified_ms:number}[]};
 type Choice={how:'repair'|'backup'|'empty';name:string};
