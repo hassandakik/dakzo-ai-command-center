@@ -89,6 +89,8 @@ fn describe(db: &Connection, request: &Request) -> Option<Entry> {
             work::Request::DecideProposal { id, approve, without_review } => ("approval", if *approve { "Approved a prepared change" } else { "Rejected a prepared change" }, format!("{}{}", named("records", id), if *without_review == Some(true) { " (without the required review)" } else { "" })),
             work::Request::UndoProposal { id } => ("sensitive", "Undid a prepared change", named("records", id)),
             work::Request::SaveClasses { project_id, .. } => ("permission", "Changed data levels", project(project_id)),
+            work::Request::GrantStanding { project_id, what, paths, uses, days, .. } => ("permission", "Gave a standing work permission", format!("{}: {what} {} ({})", project(project_id), paths.join(", "), limits(uses, days))),
+            work::Request::RevokeStanding { id } => ("permission", "Withdrew a standing permission", named("records", id)),
             work::Request::ReleaseIncident { id } => ("security", "Released a contained chat", named("records", id)),
             _ => return None,
         },

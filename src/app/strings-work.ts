@@ -245,6 +245,16 @@ All {n} entries fit together.|جميع القيود ({n}) متوافقة.|Les {n
 The record does not fit together any more:|لم يعد السجل متوافقًا:|Le registre ne concorde plus :
 Show|عرض|Afficher
 Nothing recorded yet|لم يُسجَّل شيء بعد|Rien n’est encore enregistré
+up to {lines} lines, used {used} of {uses}, until {time}|حتى {lines} سطرًا، استُخدم {used} من {uses}، حتى {time}|jusqu’à {lines} lignes, utilisée {used} fois sur {uses}, jusqu’au {time}
+No standing permissions. Every change asks you.|لا أذونات دائمة. كل تغيير يسألك.|Aucune autorisation permanente. Chaque modification vous est demandée.
+Allow small, repeated work in advance: certain files, few lines, a number of times, until a day. Pushing, sending, deploying, settings, scripts and sensitive files always ask. So does a chat that has read text from outside.|اسمح مسبقًا بعمل صغير متكرر: ملفات معينة وأسطر قليلة وعدد من المرات حتى يوم محدد. الدفع والإرسال والنشر والإعدادات والنصوص البرمجية والملفات الحساسة تسألك دائمًا، وكذلك محادثة قرأت نصًا من الخارج.|Autorisez à l’avance un petit travail répété : certains fichiers, peu de lignes, un nombre de fois, jusqu’à une date. Pousser, envoyer, déployer, réglages, scripts et fichiers sensibles demandent toujours votre accord, tout comme une discussion qui a lu un texte externe.
+Allow something in advance|السماح بشيء مسبقًا|Autoriser quelque chose à l’avance
+What|ماذا|Quoi
+Only these files|هذه الملفات فقط|Seulement ces fichiers
+One per line: docs/ for a folder, src/*.md for files of one folder, or one file.|واحد في كل سطر: docs/ لمجلد، أو src/*.md لملفات مجلد واحد، أو ملف واحد.|Un par ligne : docs/ pour un dossier, src/*.md pour les fichiers d’un dossier, ou un seul fichier.
+Only on this branch|على هذا الفرع فقط|Seulement sur cette branche
+Lines at most, each time|أقصى عدد للأسطر كل مرة|Lignes au maximum, chaque fois
+Standing permissions|الأذونات الدائمة|Autorisations permanentes
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -294,6 +304,9 @@ The record before a restored backup was kept|حُفظ السجل السابق ل
 Set the app lock|تعيين قفل التطبيق|Verrou de l’application défini
 Removed the app lock|إزالة قفل التطبيق|Verrou de l’application retiré
 Unlocked the app|فتح قفل التطبيق|Application déverrouillée
+Allowed by your standing permission|مسموح بإذنك الدائم|Autorisé par votre autorisation permanente
+Covered by a standing permission|يغطيه إذن دائم|Couvert par une autorisation permanente
+Gave a standing work permission|منح إذن عمل دائم|Autorisation permanente de travail donnée
 `);
 export const WORK_LABELS:Record<string,[string,string,string]>={
  std_file_names:['File names','أسماء الملفات','Noms de fichiers'],std_function_names:['Function names','أسماء الدوال','Noms de fonctions'],std_forbidden:['Forbidden text','نص ممنوع','Texte interdit'],std_boundary:['Border between folders','حد بين المجلدات','Frontière entre dossiers'],std_max_lines:['Most lines per file','أقصى عدد أسطر للملف','Lignes maximum par fichier'],std_max_width:['Longest line','أطول سطر','Ligne la plus longue'],std_indent:['Indentation','المسافة البادئة','Indentation'],std_clean_ends:['No spaces at line ends, one final line break','لا مسافات في نهاية الأسطر مع سطر أخير واحد','Pas d’espace en fin de ligne, un saut de ligne final'],
@@ -424,6 +437,12 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  audit_problem_missing_before:['an entry before this one is missing','قيد مفقود قبل هذا','une entrée manque avant celle-ci'],
  audit_problem_cut:['the newest entries were removed','أُزيلت أحدث القيود','les entrées les plus récentes ont été supprimées'],
  audit_problem_no_anchor:['the seal beside the database is missing','الختم المجاور لقاعدة البيانات مفقود','le sceau à côté de la base est absent'],
+ standing_edit:['Change files','تغيير ملفات','Modifier des fichiers'],
+ standing_commit:['Commit locally','حفظ نسخة محليًا','Valider localement'],
+ standing_state_active:['active','نشط','active'],
+ standing_state_revoked:['withdrawn','مسحوب','retirée'],
+ standing_state_expired:['over','انتهى','terminée'],
+ standing_state_used_up:['used up','استُنفد','épuisée'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],
@@ -493,4 +512,7 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  CONTAINED:['DAKZO ended this task because it repeatedly tried what it may not do. Look under Security.','أنهى DAKZO هذه المهمة لأنها حاولت مرارًا ما لا يجوز لها. انظر في الأمان.','DAKZO a arrêté cette tâche car elle a tenté à plusieurs reprises des actions interdites. Voir Sécurité.'],
  CHAT_CONTAINED:['This chat is held after something suspicious. Look at it under Security and release it there.','هذه المحادثة موقوفة بعد أمر مريب. راجعها في الأمان وأفرج عنها هناك.','Cette discussion est retenue après un comportement suspect. Examinez-la dans Sécurité pour la libérer.'],
  WEB_ADDRESS_LEAKS:['The address would carry a secret or a long text away, so it was refused.','كان العنوان سيحمل سرًا أو نصًا طويلًا إلى الخارج فرُفض.','L’adresse aurait emporté un secret ou un long texte ; elle a été refusée.'],
+ STANDING_TOO_WIDE:['Name up to 10 folders or files of the project, not everything, and no settings, scripts or sensitive files.','سمِّ حتى 10 مجلدات أو ملفات من المشروع، لا كل شيء، ودون إعدادات أو نصوص برمجية أو ملفات حساسة.','Nommez jusqu’à 10 dossiers ou fichiers du projet, pas tout, et sans réglages, scripts ni fichiers sensibles.'],
+ STANDING_LIMITS:['At most 100 lines, 20 times and 14 days.','100 سطر و20 مرة و14 يومًا على الأكثر.','Au plus 100 lignes, 20 fois et 14 jours.'],
+ STANDING_BRANCH:['Name a work branch. Main branches always ask.','سمِّ فرع عمل. الفروع الرئيسية تسأل دائمًا.','Nommez une branche de travail. Les branches principales demandent toujours.'],
 };

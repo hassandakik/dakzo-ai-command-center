@@ -12,6 +12,9 @@ pub(crate) enum Request {
     Standards { project_id: String },
     SaveStandards { project_id: String, rules: Vec<standards::Rule> },
     SuggestStandards { project_id: String },
+    Standing { project_id: Option<String> },
+    GrantStanding { project_id: String, what: String, paths: Vec<String>, branch: String, most_lines: i64, uses: i64, days: i64 },
+    RevokeStanding { id: String },
     Incidents {},
     ReleaseIncident { id: String },
     Audit { kind: String },
@@ -137,6 +140,9 @@ impl Assistant {
             Q::Incidents {} => self.incidents(),
             Q::ReleaseIncident { id } => self.release_incident(&id),
             Q::Audit { kind } => self.audit(&kind),
+            Q::Standing { project_id } => self.standing(project_id.as_deref()),
+            Q::GrantStanding { project_id, what, paths, branch, most_lines, uses, days } => self.grant_standing(&project_id, &what, &paths, &branch, most_lines, uses, days),
+            Q::RevokeStanding { id } => self.revoke_standing(&id),
             Q::SuggestStandards { project_id } => standards::suggest(&self.project_root(&project_id)?),
         }
     }

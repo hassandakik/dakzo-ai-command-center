@@ -11,6 +11,7 @@ import {Docs} from './Docs';
 import {Merge} from './Merge';
 import {Profile} from './Profile';
 import {Proposals} from './Proposals';
+import {Standing} from './Standing';
 import {Standards} from './Standards';
 import {Updates} from './Updates';
 import {useApp} from './ui';
@@ -30,7 +31,7 @@ export function ProjectTools({p}:Tool){
   ['profile',t('Profile'),Profile],
   ['standards',t('Standards'),Standards],
   ['docs',t('Documents'),Docs],
-  ['classes',t('Data classes'),Classes],
+  ['classes',t('Data classes'),Classes],['standing',t('Standing permissions'),Standing],
   ['updates',t('Updates'),Updates],
   ['workspaces',t('Workspaces'),Workspaces],
   ['merge',t('Merge'),Merge],

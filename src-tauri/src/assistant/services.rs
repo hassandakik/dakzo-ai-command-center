@@ -10,7 +10,7 @@ use serde_json::{json, Value};
 /// An approval that was left open this long no longer describes a fresh decision.
 const OPEN_FOR: i64 = 24 * 3_600_000;
 /// Advance permissions and open approvals never come back with old data.
-pub(super) const AFTER_RESTORE: &str = "UPDATE service_actions SET status='expired' WHERE status='pending'; UPDATE service_grants SET revoked=1; UPDATE service_targets SET automatic=0; UPDATE triggers SET enabled=0,next_ms=NULL; UPDATE records SET state='expired' WHERE kind='proposal' AND state='open';";
+pub(super) const AFTER_RESTORE: &str = "UPDATE records SET state='revoked' WHERE kind='standing' AND state='active'; UPDATE service_actions SET status='expired' WHERE status='pending'; UPDATE service_grants SET revoked=1; UPDATE service_targets SET automatic=0; UPDATE triggers SET enabled=0,next_ms=NULL; UPDATE records SET state='expired' WHERE kind='proposal' AND state='open';";
 
 #[derive(Deserialize)]
 #[serde(tag = "do", rename_all = "snake_case", deny_unknown_fields)]
