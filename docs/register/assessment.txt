@@ -53,16 +53,16 @@ R04-04|P|PAR PWR DEV|Two chats may edit the same project; stale edits are refuse
 R04-05|I|MAP|
 R04-06|P|DEV MAP|Failed steps are retried by the owner.
 R04-07|P|CTRL|Redirect and extra instructions are recorded; roadmaps adapt only by adding steps, and the owner edits the rest while paused.
-R04-08|P|DEV CRASH SAVE|No checkpoint inside a chat answer.
-R04-09|P|CRASH EDIT CTL|Interrupted work is marked and can be retried; it is not continued mid-step.
+R04-08|P|DEV CRASH SAVE|Each step is recorded as it happens, and an unfinished task can continue from there. The model's own working state is not kept.
+R04-09|P|CRASH EDIT CTL|Interrupted work can be continued: finished steps are passed on, changed files and unclear steps are checked first. The owner starts it; it does not restart by itself.
 R04-10|I|EDIT DEV|
 R04-11|P|SCHED|No calendar or event triggers.
 R04-12|P|CHECK|Projects and builds of public GitHub projects are checked on a schedule. Deployments and private builds are not.
 R04-13|P|EDIT GIT CTL|Repeated edits and pushes are refused; similar tasks are not merged.
 R04-14|P|DEV|Only isolated changes must pass tests.
 R04-15|P|CHAT|Relies on instructions to the model.
-R04-16|P|CTRL|Pause and resume work by hand.
-R04-17|P|PAR DEV|Fixed limits per task; no extension request.
+R04-16|P|CTRL CRASH LOAD|Pause and resume work by hand; background work also pauses by itself between steps. Nothing was tried across a real Windows restart.
+R04-17|P|PAR DEV CTL|A task that used its steps asks for more, up to four times the limit. Time and tokens have no limit of their own to extend.
 R04-18|P|PROMPT MAP|Earlier versions of roadmaps and prompts are kept. The AI suggests further steps but no better templates.
 R04-19|P|UI NOTE DAY|Milestone reports cannot be configured.
 R04-20|P|CHAT EDIT GIT|No single report per task.
@@ -91,7 +91,7 @@ R05-20|P|DOCS|Kept for DAKZO itself; not generated for other projects.
 R05-21|P|KNOW|Conflicts are found by wording, so differently phrased ones are missed. The owner decides each one.
 R05-22|P|TUNING ROUTING|Learns the mode for single first words and compares two ways of searching. Search is judged on files as they are now, not as they were. Workflows are not evaluated.
 R06-01|P|PROJ GIT|Uses the sign-ins already saved in Git.
-R06-02|P|PROJ INDEX|No generated project profile.
+R06-02|P|PROJ INDEX WORK|Cloning and a project profile were added by the second session and tested with local repositories. Business rules are guessed from wording until the owner confirms them.
 R06-03|P|GIT DEV|Branches in the project folder; separate worktrees only for isolated changes.
 R06-04|I|GIT|
 R06-05|P|GIT PULL|Opens GitHub's page for a new pull request after a verified push; the owner submits it.
@@ -102,11 +102,11 @@ R06-09|P|CHECK|Reports size, decisions and copies; refactoring is done by asking
 R06-10|P|CHECK UNUSED|Finds copied code and names used nowhere else in a project. What really runs is not measured, and DAKZO changes nothing by itself.
 R06-11|P|CHECK|Finds known vulnerabilities, missing lock files and install scripts; updates are not made automatically. The online service was only simulated here.
 R06-12|P|MAP EDIT|Independent review is missing.
-R06-13|P|PROJ|Project instructions are used; rules are not enforced.
+R06-13|P|PROJ WORK|Standards set by the owner block edits and commits in chats. The check is by text, not by full language analysis.
 R06-14|P|MIGRATE|Tested on SQLite only; there is no connection to a real or staging database, so nothing can be executed there.
 R06-15|P|RULES DEV|Tested with a stand-in for the sandbox. The reviewer is another local model, not a person. Rules are text; whether a test covers them is not checked.
 R06-16|P|DEV|Runs existing tests of supported projects in a sandbox.
-R06-17|P|BROWSER|Tests apps on this computer with steps, screenshot, console and network results. Saved test suites and named roles are missing. Not tried with Edge on Windows.
+R06-17|P|BROWSER|Tests apps on this computer with steps, screenshot, console and network results. Tests can be saved with named roles and made-up data. Not tried with Edge on Windows.
 R06-18|P|CHECK|Reports failed checks of public GitHub projects; it cannot read build logs or rerun them.
 R06-19|P|HOSTING|Simulated providers only; the request forms were never tried on a real account.
 R06-20|P|RELEASES|Simulated providers only; five causes are recognised.
@@ -155,10 +155,10 @@ R08-03|P|PWR DEV|Holds background work below 1 GB of free memory.
 R08-04|P|DEV USAGE|Needs a benchmark on the owner's computer.
 R08-05|P|CHAT|Ollama loads and unloads models.
 R08-06|P|DEV|DAKZO does not download models.
-R08-07|P|PWR PAR|Holds new background work; does not change running work.
-R08-08|P|LOAD|New background work waits during lasting high processor use or a full-screen app. Work already running is not slowed. Needs a Windows run.
+R08-07|P|PWR PAR|Holds new background work; running background work pauses between steps. The number of parallel tasks is not adjusted by itself.
+R08-08|P|LOAD|Background work waits or pauses between steps during a full-screen app; new work also waits during lasting high processor use, which is not measured while DAKZO itself works. Needs a Windows run.
 R08-09|P|PWR|Quiet hours only.
-R08-10|P|PWR|Holds new work; running work is not paused.
+R08-10|P|PWR|Holds new work and pauses running background work between steps. Needs a run on a real battery.
 R08-11|P|HEAT|Reads system sensors and NVIDIA cards where they report without administrator rights; otherwise shown as unavailable. Needs a Windows run.
 R08-12|P|AUTO CRASH|Needs a Windows restart test.
 R08-13|X|-|Needs a locked Windows session.

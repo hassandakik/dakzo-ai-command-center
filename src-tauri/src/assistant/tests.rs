@@ -1174,3 +1174,72 @@ fn a_change_that_breaks_a_standard_is_refused_until_it_is_corrected() {
     std::fs::write(lab.dir.join("project/src/ui/list.js"), "import api from '../api.js';\n").unwrap();
     assert_eq!(state(), 0);
 }
+
+#[test]
+fn continuing_uses_the_recorded_steps_and_checks_changed_files() {
+    let make = |n: &str| vec![call("create_file", json!({"path":format!("src/{n}.txt"),"content":n}))];
+    let lab = Lab::new(true, 0, move |n, _| match n { 0 => make("one"), 1 => make("two"), 2 => make("three"), _ => vec![say("The rest is done.")] });
+    let p = lab.project();
+    let sent = lab.send(None, Some(&p), "execute", "Create three files").unwrap();
+    lab.approve(&sent, true);
+    let used = |n: usize| { let from = Instant::now(); while lab.server.seen.lock().unwrap().len() < n { assert!(from.elapsed().as_secs() < 10); std::thread::sleep(Duration::from_millis(20)) } };
+    used(2);
+    lab.approve(&sent, true);
+    used(3);
+    lab.until(&sent, |r| r["status"] == "waiting_approval");
+    lab.call(json!({"op":"control","run_id":sent["run_id"],"action":"cancel"})).unwrap();
+    lab.done(&sent);
+    std::fs::write(lab.dir.join("project/src/two.txt"), "by hand").unwrap();
+    let resume_run = |id: &Value| lab.call(json!({"op":"continue_run","run_id":id}));
+    lab.stop.store(true, Ordering::SeqCst);
+    assert_eq!(resume_run(&sent["run_id"]), Err("EMERGENCY_STOP_LATCHED"));
+    lab.stop.store(false, Ordering::SeqCst);
+    let next = resume_run(&sent["run_id"]).unwrap();
+    let v = lab.done(&next);
+    let run = v["runs"].as_array().unwrap().last().unwrap().clone();
+    assert_eq!((run["status"].clone(), run["mode"].clone()), (json!("completed"), json!("execute")));
+    let system = lab.server.seen.lock().unwrap()[3]["messages"][0]["content"].as_str().unwrap().to_owned();
+    assert!(system.contains("Changed src/one.txt. The change is still in place."), "{system}");
+    assert!(system.contains("src/two.txt was changed and looks different now"), "{system}");
+    assert!(!system.contains("three.txt."), "an edit that was never approved did not happen: {system}");
+    assert!(!lab.dir.join("project/src/three.txt").exists());
+    assert_eq!(resume_run(&next["run_id"]), Err("RUN_NOT_UNFINISHED"));
+    let again = resume::checkpoint(&lab.a.inner.db().unwrap(), next["run_id"].as_str().unwrap(), Some(&lab.dir.join("project")), 10_000).unwrap();
+    assert!(again.contains("Changed src/one.txt"), "a second continuation still knows the first attempt: {again}");
+}
+#[test]
+fn a_task_asks_before_it_takes_more_steps() {
+    let lab = Lab::new(true, 0, |_, _| vec![call("list_files", json!({"path":""}))]);
+    let p = lab.project();
+    let sent = lab.send(None, Some(&p), "ask", "Look around").unwrap();
+    let calls = || lab.server.seen.lock().unwrap().len();
+    lab.approve(&sent, true);
+    assert_eq!(lab.view(&sent)["runs"].as_array().unwrap().last().unwrap()["approvals"][0]["kind"], "steps");
+    let from = Instant::now();
+    while calls() < 48 { assert!(from.elapsed().as_secs() < 10); std::thread::sleep(Duration::from_millis(20)) }
+    lab.approve(&sent, false);
+    let v = lab.done(&sent);
+    assert_eq!((v["runs"].as_array().unwrap().last().unwrap()["error"].clone(), calls()), (json!("STEP_LIMIT_REACHED"), 48));
+}
+#[test]
+fn background_work_steps_aside_until_the_computer_is_free_or_the_owner_resumes_it() {
+    let lab = Lab::new(true, 0, |n, _| if n % 2 == 0 { std::thread::sleep(Duration::from_millis(300)); vec![call("list_files", json!({"path":""}))] } else { vec![say("done")] });
+    let p = lab.project();
+    let busy = |on: bool| lab.a.inner.load.lock().unwrap().busy = on;
+    for by_hand in [false, true] {
+        busy(true);
+        let sent = lab.send(None, Some(&p), "ask", "Look").unwrap();
+        lab.a.in_background(&sent);
+        lab.until(&sent, |r| r["status"] == "paused");
+        let seen = lab.server.seen.lock().unwrap().len();
+        std::thread::sleep(Duration::from_millis(300));
+        assert_eq!(lab.server.seen.lock().unwrap().len(), seen, "no model call while it waits");
+        if by_hand { lab.call(json!({"op":"control","run_id":sent["run_id"],"action":"resume"})).unwrap(); } else { busy(false) }
+        let v = lab.done(&sent);
+        assert_eq!(v["runs"].as_array().unwrap().last().unwrap()["status"], "completed");
+    }
+    busy(true);
+    let own = lab.send(None, Some(&p), "ask", "Look").unwrap();
+    let v = lab.done(&own);
+    assert!(!v.to_string().contains("Paused until the computer is free"), "the owner's own chat never waits");
+}
