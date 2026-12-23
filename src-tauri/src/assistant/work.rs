@@ -12,6 +12,9 @@ pub(crate) enum Request {
     Standards { project_id: String },
     SaveStandards { project_id: String, rules: Vec<standards::Rule> },
     SuggestStandards { project_id: String },
+    Better { id: String },
+    DraftBetter { id: String },
+    DecideBetter { id: String, sha256: String, accept: bool },
     ModelOffers,
     LookUpModel { name: String },
     DownloadModel { name: String, digest: String },
@@ -317,6 +320,9 @@ impl Assistant {
             Q::DownloadModel { name, digest } => self.download_model(&name, &digest),
             Q::StopDownload => self.stop_download(),
             Q::EarlierModel { name } => self.earlier_model(&name),
+            Q::Better { id } => self.better(&id),
+            Q::DraftBetter { id } => self.draft_better(&id),
+            Q::DecideBetter { id, sha256, accept } => self.decide_better(&id, &sha256, accept),
             Q::SuggestStandards { project_id } => standards::suggest(&self.project_root(&project_id)?),
         }
     }

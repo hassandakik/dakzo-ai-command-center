@@ -2582,6 +2582,37 @@ fn a_model_is_downloaded_only_in_the_version_that_was_approved_and_can_be_taken_
     assert_eq!(look(), Err("EMERGENCY_STOP_LATCHED"));
 }
 #[test]
+fn a_saved_prompt_learns_from_its_results_only_after_a_yes() {
+    let lab = Lab::new(true, 0, |_, q| vec![say(if q["format"].is_object() { r#"{"content":"Write a letter to {name}. Keep it under 100 words.","why":"Twice you asked for a shorter one."}"# } else { "A long letter" })]);
+    let ask = |v: Value| lab.call(json!({"op":"work","request":v}));
+    let id = lab.call(json!({"op":"save_prompt","id":null,"name":"Letter","content":"Write a letter to {name}."})).unwrap()["id"].clone();
+    let state = || ask(json!({"do":"better","id":id})).unwrap();
+    assert_eq!((state()["enough"].clone(), ask(json!({"do":"draft_better","id":id}))), (json!(false), Err("BETTER_TOO_FEW_RESULTS")));
+    let send = |c: Value, text: &str| { let v = lab.call(json!({"op":"send","conversation_id":c,"project_id":null,"text":text,"mode":"ask","model":"","attachments":[],"edit_of":null,"again":true})).unwrap(); lab.done(&v); v };
+    let first = send(Value::Null, "Write a letter to {name}.");
+    send(first["conversation_id"].clone(), "Shorter please");
+    let second = send(Value::Null, "Write a letter to {name}. It is about rent.");
+    lab.call(json!({"op":"feedback","run_id":second["run_id"],"value":-1})).unwrap();
+    assert_eq!(state()["results"], json!({"used":2,"liked":0,"disliked":1,"unfinished":0,"failed_tests":0,"followed":1}));
+    let draft = || { ask(json!({"do":"draft_better","id":id})).unwrap(); for _ in 0..500 { let s = state(); if s["running"] == false { return s } std::thread::sleep(Duration::from_millis(10)) } panic!("no draft") };
+    let s = draft();
+    let text = s["draft"]["content"].as_str().unwrap_or_else(|| panic!("{s}")).to_owned();
+    let asked = lab.server.seen.lock().unwrap().last().unwrap().to_string();
+    assert!(asked.contains("Shorter please") && asked.contains("rating bad"), "{asked}");
+    let now = || lab.call(json!({"op":"prompts"})).unwrap()[0]["content"].clone();
+    assert_eq!(now(), "Write a letter to {name}.", "a draft changes nothing");
+    let decide = |sha: String, accept: bool| ask(json!({"do":"decide_better","id":id,"sha256":sha,"accept":accept}));
+    assert_eq!(decide("0".repeat(64), true), Err("BETTER_MOVED_ON"));
+    decide(files::sha(text.as_bytes()), false).unwrap();
+    assert_eq!((state()["draft"].clone(), state()["enough"].clone()), (Value::Null, json!(false)), "a refused draft does not come back without new results");
+    std::thread::sleep(Duration::from_millis(5));
+    send(Value::Null, "Write a letter to {name}. Again.");
+    draft();
+    decide(files::sha(text.as_bytes()), true).unwrap();
+    assert_eq!(now(), text.as_str());
+    assert_eq!(lab.call(json!({"op":"prompt_versions","id":id})).unwrap()[0]["content"], "Write a letter to {name}.");
+}
+#[test]
 fn a_change_that_breaks_a_standard_is_refused_until_it_is_corrected() {
     let lab = Lab::new(true, 0, |turn, _| match turn {
         0 => vec![call("create_file", json!({"path":"src/ui/list.js","content":"import db from '../data/db.js';\n"}))],

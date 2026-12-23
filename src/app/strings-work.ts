@@ -753,6 +753,18 @@ Exactly this version is already installed.|هذا الإصدار بالضبط م
 Another version is installed. It is kept, so you can go back.|إصدار آخر مثبت. يُحفظ لتتمكن من الرجوع.|Une autre version est installée. Elle est gardée, vous pourrez revenir.
 Ollama downloads it from its own registry. It costs nothing, but uses your internet connection.|ينزّله Ollama من سجله الخاص. مجاني، لكنه يستخدم اتصالك بالإنترنت.|Ollama le télécharge de son propre registre. C’est gratuit, mais utilise votre connexion Internet.
 Download this version|تنزيل هذا الإصدار|Télécharger cette version
+Better wording for {name}|صياغة أفضل لـ{name}|Meilleure formulation pour {name}
+Used {n} times: {good} rated good, {bad} rated bad, {open} not finished, {tests} with a failed test, {next} followed by another message from you.|استُخدم {n} مرة: {good} بتقييم جيد، {bad} بتقييم سيئ، {open} لم تكتمل، {tests} مع اختبار فاشل، {next} تلتها رسالة أخرى منك.|Utilisée {n} fois : {good} jugées bonnes, {bad} jugées mauvaises, {open} non terminées, {tests} avec un test échoué, {next} suivies d’un autre message de vous.
+There is not enough to learn from yet. Send this prompt at least {n} times; after a refused draft, DAKZO waits for new results.|لا يوجد ما يكفي للتعلم بعد. أرسل هذا النص {n} مرات على الأقل؛ بعد رفض مسودة ينتظر DAKZO نتائج جديدة.|Il n’y a pas encore assez de résultats. Envoyez cette invite au moins {n} fois ; après un brouillon refusé, DAKZO attend de nouveaux résultats.
+A local model is writing a draft…|نموذج محلي يكتب مسودة…|Un modèle local écrit un brouillon…
+Written by {model}. Whether it is better shows only in use.|كتبها {model}. لا يظهر إن كانت أفضل إلا بالاستخدام.|Écrit par {model}. Seul l’usage montrera si c’est mieux.
+Keep the old wording|الإبقاء على الصياغة القديمة|Garder l’ancienne formulation
+Use the new wording|استخدام الصياغة الجديدة|Utiliser la nouvelle formulation
+The new wording is in use. The old one is under Earlier versions.|الصياغة الجديدة مستخدمة. القديمة ضمن الإصدارات السابقة.|La nouvelle formulation est utilisée. L’ancienne est dans les versions précédentes.
+Write a draft|كتابة مسودة|Écrire un brouillon
+Improve from results|التحسين من النتائج|Améliorer d’après les résultats
+Draft|مسودة|Brouillon
+Now|الآن|Maintenant
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -862,6 +874,7 @@ A waiting question has an answer|لسؤال منتظر إجابة|Une question e
 Approved a model download|تمت الموافقة على تنزيل نموذج|Téléchargement d’un modèle approuvé
 A model was downloaded|نُزّل نموذج|Un modèle a été téléchargé
 Went back to the earlier version of a model|رجوع إلى الإصدار السابق من نموذج|Retour à la version précédente d’un modèle
+Approved a better wording for a saved prompt|تمت الموافقة على صياغة أفضل لنص محفوظ|Meilleure formulation d’une invite enregistrée approuvée
 `);
 export const WORK_LABELS:Record<string,[string,string,string]>={
  std_file_names:['File names','أسماء الملفات','Noms de fichiers'],std_function_names:['Function names','أسماء الدوال','Noms de fonctions'],std_forbidden:['Forbidden text','نص ممنوع','Texte interdit'],std_boundary:['Border between folders','حد بين المجلدات','Frontière entre dossiers'],std_max_lines:['Most lines per file','أقصى عدد أسطر للملف','Lignes maximum par fichier'],std_max_width:['Longest line','أطول سطر','Ligne la plus longue'],std_indent:['Indentation','المسافة البادئة','Indentation'],std_clean_ends:['No spaces at line ends, one final line break','لا مسافات في نهاية الأسطر مع سطر أخير واحد','Pas d’espace en fin de ligne, un saut de ligne final'],
@@ -1371,4 +1384,8 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  MODEL_CHANGED:['The model is not the version you looked at. Look at it again.','النموذج ليس الإصدار الذي اطلعت عليه. اطلع عليه مجددًا.','Le modèle n’est pas la version que vous avez regardée. Regardez-le à nouveau.'],
  MODEL_ALREADY_HERE:['This version is already installed.','هذا الإصدار مثبت.','Cette version est déjà installée.'],
  MODEL_NO_ROOM:['There is not enough free space. At least 5 GB should stay free after the download.','لا توجد مساحة كافية. يجب أن تبقى 5 غيغابايت على الأقل بعد التنزيل.','Il n’y a pas assez d’espace. Au moins 5 Go devraient rester libres après le téléchargement.'],
+ BETTER_TOO_FEW_RESULTS:['There are not enough new results to learn from.','لا توجد نتائج جديدة كافية للتعلم.','Il n’y a pas assez de nouveaux résultats.'],
+ BETTER_NOTHING_FOUND:['The model found no reason to change the wording.','لم يجد النموذج سببًا لتغيير الصياغة.','Le modèle n’a trouvé aucune raison de changer la formulation.'],
+ BETTER_UNUSABLE:['The draft lost a place to fill in or grew far too long, so it was thrown away. Try again.','فقدت المسودة خانة للملء أو طالت كثيرًا، فحُذفت. أعد المحاولة.','Le brouillon a perdu un champ à remplir ou est devenu bien trop long ; il a été jeté. Réessayez.'],
+ BETTER_MOVED_ON:['The prompt or the draft has changed. Compare them again.','تغير النص أو المسودة. قارنهما مجددًا.','L’invite ou le brouillon a changé. Comparez-les à nouveau.'],
 };

@@ -121,11 +121,12 @@ impl Assistant {
             let (inner, name, digest) = (self.inner.clone(), name.clone(), digest.to_owned());
             std::thread::Builder::new().name("dakzo-model".into()).spawn(move || {
                 let end = inner.fetch(&name).and_then(|_| if inner.digests()?.iter().any(|h| h.0 == name && h.1 == digest) { Ok(()) } else { Err("MODEL_CHANGED") });
-                *loading() = None;
                 let _ = inner.db().and_then(|db| {
                     store::exec(&db, "INSERT INTO settings VALUES('model_download',?1) ON CONFLICT(key) DO UPDATE SET value=?1", &[&json!({"name":name,"error":end.err(),"ms":store::now_ms()}).to_string()])?;
                     if end.is_ok() { store::notify(&db, "info", "A model was downloaded", &name, None) } else { Ok(()) }
                 });
+                // Only now may anyone see that it ended: its result is written down.
+                *loading() = None;
                 (inner.emit)(json!({"type":"changed","conversation_id":null}));
             }).map(|_| ()).map_err(|_| "WORKER_START_FAILED")
         };

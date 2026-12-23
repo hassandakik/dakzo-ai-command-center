@@ -52,6 +52,7 @@ mod browsing;
 mod sharing;
 mod cloud;
 mod downloads;
+mod better;
 mod standards;
 mod work;
 mod digest;
@@ -872,6 +873,7 @@ impl Assistant {
                 let db = inner.db()?;
                 store::one(&db, "DELETE FROM prompts WHERE id=?1", &[&id])?;
                 store::exec(&db, "DELETE FROM settings WHERE key=?1", &[&format!("prompt:{id}")])?;
+                store::exec(&db, "DELETE FROM records WHERE id=?1", &[&format!("better-{id}")])?;
                 Ok(Value::Null)
             }
             Q::PromptVersions { id } => Ok(keeping::versions(&*inner.db()?, &format!("prompt:{id}")).into()),

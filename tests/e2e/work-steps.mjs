@@ -224,4 +224,7 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
  await step('models for this computer are listed, and nothing is downloaded without a yes',async()=>{
   await click('Settings','.dz-side');await text('Models for this computer');await text('switched off','.dz-downloads');await click('Show all known models','.dz-downloads');await text('qwen3:4b','.dz-downloads');await until('buttons',`const b=[...document.querySelectorAll('.dz-downloads [data-model] button')];return b.length>5&&b.every(x=>x.disabled)`);await js(`document.querySelector('.dz-downloads').scrollIntoView({block:'start'})`);await shot('85-models');
  });
+ await step('a saved prompt shows what its uses led to before it is reworded',async()=>{
+  await click('New chat','.dz-side');await click('Saved prompts','.dz-composer');await until('menu',`const b=document.querySelector('dialog .dz-list-row [aria-haspopup]');b?.click();return !!b`);await click('Improve from results');await text('Used 0 times','.dz-better');await text('not enough to learn from','.dz-better');await until('not possible yet',`return [...document.querySelectorAll('.dz-better button')].some(b=>b.innerText.includes('Write a draft')&&b.disabled)`);await shot('86-better');await click('Close','dialog');
+ });
 }
