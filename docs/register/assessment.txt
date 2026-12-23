@@ -103,7 +103,7 @@ R06-10|P|CHECK UNUSED|Finds copied code and names used nowhere else in a project
 R06-11|P|CHECK|Finds known vulnerabilities, missing lock files and install scripts; updates are not made automatically. The online service was only simulated here.
 R06-12|P|MAP EDIT|Independent review is missing.
 R06-13|P|PROJ|Project instructions are used; rules are not enforced.
-R06-14|O|-|
+R06-14|P|MIGRATE|Tested on SQLite only; there is no connection to a real or staging database, so nothing can be executed there.
 R06-15|O|-|
 R06-16|P|DEV|Runs existing tests of supported projects in a sandbox.
 R06-17|P|BROWSER|Tests apps on this computer with steps, screenshot, console and network results. Saved test suites and named roles are missing. Not tried with Edge on Windows.
@@ -188,7 +188,7 @@ R09-06|P|ALL|Tests cover new features and found defects; criteria were not recor
 R09-07|P|ALL|Independent check is open.
 R09-08|P|PATHS SECRET AUDIT|Independent review is open.
 R09-09|P|CRASH CTL DEV|Power loss and Windows crashes were not tried.
-R09-10|O|-|
+R09-10|P|ROUTING|Mode choice only: 59 labelled requests written by the developer of the rules. Model choice, privacy and cloud use have no benchmark; no cloud is connected.
 R09-11|X|-|Needs an official provider sign-in.
 R09-12|O|-|Only one kind of AI engine.
 R09-13|P|DOCS|Kept in documents, not in the app.
