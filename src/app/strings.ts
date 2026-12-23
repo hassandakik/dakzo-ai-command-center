@@ -708,6 +708,8 @@ Recorded by DAKZO while it worked, not taken from an answer:|سجله DAKZO أث
 Your rules for this file|قواعدك لهذا الملف|Vos règles pour ce fichier
 Load the AI model when I start typing|حمّل نموذج الذكاء الاصطناعي عندما أبدأ الكتابة|Charger le modèle d’IA dès que je commence à écrire
 The first answer comes sooner. Nothing you type is sent for this. Not while the battery is low or another program needs the computer.|تصل الإجابة الأولى أسرع. لا يُرسل شيء مما تكتبه لهذا الغرض. لا يحدث ذلك عندما تكون البطارية منخفضة أو يحتاج برنامج آخر إلى الحاسوب.|La première réponse arrive plus vite. Rien de ce que vous écrivez n’est envoyé pour cela. Pas quand la batterie est faible ou qu’un autre programme a besoin de l’ordinateur.
+Continue interrupted tasks after a restart|متابعة المهام المنقطعة بعد إعادة التشغيل|Reprendre les tâches interrompues après un redémarrage
+If DAKZO was closed or crashed during a task, it goes on once by itself from the recorded steps. Changes still wait for your approval. After an emergency stop nothing goes on by itself.|إذا أُغلق DAKZO أو تعطل أثناء مهمة، فإنها تتابع مرة واحدة تلقائيًا من الخطوات المسجلة. تظل التغييرات بانتظار موافقتك. بعد الإيقاف الطارئ لا يتابع شيء تلقائيًا.|Si DAKZO a été fermé ou a planté pendant une tâche, elle reprend une fois d’elle-même à partir des étapes enregistrées. Les modifications attendent toujours votre accord. Après un arrêt d’urgence, rien ne reprend tout seul.
 Protected by a password|محمية بكلمة مرور|Protégée par un mot de passe
 Protect the copy with a password|حماية النسخة بكلمة مرور|Protéger la copie par un mot de passe
 Password|كلمة المرور|Mot de passe
@@ -1050,6 +1052,7 @@ Task failed|فشلت المهمة|Échec de la tâche
 Task finished|انتهت المهمة|Tâche terminée
 Little disk space is left|بقيت مساحة قليلة على القرص|Il reste peu d’espace disque
 Schedules and roadmaps wait until more is free.|تنتظر الجداول وخرائط الطريق حتى تتوفر مساحة أكبر.|Les planifications et feuilles de route attendent plus d’espace.
+An interrupted task goes on|مهمة منقطعة تتابع|Une tâche interrompue reprend
 Interrupted work|عمل متقطع|Travail interrompu
 Saved data was rescued|أُنقذت البيانات المحفوظة|Les données enregistrées ont été sauvées
 Everything could be read.|أمكنت قراءة كل شيء.|Tout a pu être lu.

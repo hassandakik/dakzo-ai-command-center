@@ -167,6 +167,8 @@ pub(crate) struct Inner {
     heat: Mutex<heat::Heat>,
     disk: Mutex<keeping::Disk>,
     /// A chat is being summarised without being asked, and the ones that failed.
+    /// Tasks that the last end of DAKZO interrupted and that may go on by themselves.
+    cut_off: Mutex<Vec<String>>,
     summing: std::sync::atomic::AtomicBool,
     /// A model is being loaded ahead of the next message.
     warming: std::sync::atomic::AtomicBool,
@@ -274,7 +276,7 @@ fn auto_title(text: &str) -> String {
     format!("{}…", cut.rsplit_once(' ').map_or(cut.as_str(), |(head, _)| head))
 }
 
-const SETTINGS: &[(&str, usize)] = &[("theme", 10), ("accent", 10), ("language", 4), ("home", 20), ("default_model", 64), ("default_mode", 10), ("max_parallel", 1), ("attempts", 1), ("limit_minutes", 4), ("limit_tokens", 9), ("context_tokens", 6), ("close_to_tray", 1), ("web", 1), ("second_review", 1), ("auto_backup", 1), ("chat_days", 3), ("backup_mb", 6), ("battery_floor", 3), ("power_profile", 10), ("step_aside", 1), ("warm", 1), ("meaning", 1), ("auto_summary", 1), ("heat_limit", 3), ("quiet_from", 5), ("quiet_to", 5), ("spoken", 1), ("onboarded", 1), ("daily_summary", 5), ("instructions", 8000), ("quiet", 1), ("advanced", 1), ("dashboard", 200), ("dashboards", 4000), ("modules_off", 200), ("view", 10), ("shortcuts", 1000)];
+const SETTINGS: &[(&str, usize)] = &[("theme", 10), ("accent", 10), ("language", 4), ("home", 20), ("default_model", 64), ("default_mode", 10), ("max_parallel", 1), ("attempts", 1), ("limit_minutes", 4), ("limit_tokens", 9), ("context_tokens", 6), ("close_to_tray", 1), ("web", 1), ("second_review", 1), ("auto_backup", 1), ("chat_days", 3), ("backup_mb", 6), ("battery_floor", 3), ("power_profile", 10), ("step_aside", 1), ("warm", 1), ("go_on", 1), ("meaning", 1), ("auto_summary", 1), ("heat_limit", 3), ("quiet_from", 5), ("quiet_to", 5), ("spoken", 1), ("onboarded", 1), ("daily_summary", 5), ("instructions", 8000), ("quiet", 1), ("advanced", 1), ("dashboard", 200), ("dashboards", 4000), ("modules_off", 200), ("view", 10), ("shortcuts", 1000)];
 
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
@@ -403,8 +405,9 @@ impl Assistant {
         };
         // Left over only if DAKZO was ended during a browser test.
         if !dir.as_os_str().is_empty() { let _ = std::fs::remove_dir_all(dir.join("browser")); }
-        let a = Self { inner: Arc::new(Inner { dir, store: Mutex::new(opened), fence, emit, coder, endpoint, slots: Mutex::new(0), line: Default::default(), advancing: Mutex::new(()), checking: Mutex::new(()), locked: Default::default(), reading: Default::default(), disk: Default::default(), summing: Default::default(), warming: Default::default(), unsummed: Default::default(), awake: Default::default(), load: Mutex::default(), heat: Mutex::default(), held: Mutex::default(), turns: Mutex::default(), browsing: Default::default(), bench: Mutex::default(), reader: Mutex::new(web::read), registry: Mutex::new(web::registry), active: Mutex::default() }) };
+        let a = Self { inner: Arc::new(Inner { dir, store: Mutex::new(opened), fence, emit, coder, endpoint, slots: Mutex::new(0), line: Default::default(), advancing: Mutex::new(()), checking: Mutex::new(()), locked: Default::default(), reading: Default::default(), disk: Default::default(), cut_off: Mutex::default(), summing: Default::default(), warming: Default::default(), unsummed: Default::default(), awake: Default::default(), load: Mutex::default(), heat: Mutex::default(), held: Mutex::default(), turns: Mutex::default(), browsing: Default::default(), bench: Mutex::default(), reader: Mutex::new(web::read), registry: Mutex::new(web::registry), active: Mutex::default() }) };
         a.lock_at_start();
+        a.note_cut_off();
         a
     }
     /// Emergency and shutdown path: no database, filesystem or IPC work.
@@ -422,7 +425,7 @@ impl Assistant {
             let Some(inner) = weak.upgrade() else { return };
             let a = Assistant { inner };
             if second % 5 == 0 { a.watch_machine() }
-            if second % 15 == 0 { a.watch_heat() }
+            if second % 15 == 0 { a.watch_heat(); let _ = a.go_on_after_restart(); }
             if second % 60 == 0 { let _ = a.watch_releases(); a.work_tick(); }
             if second % 60 == 1 { a.watch_disk() }
             if second % 60 == 30 { a.watch_meaning(second / 60) }
@@ -687,16 +690,7 @@ impl Assistant {
                 if active.values().any(|r| r.conversation == conversation) { return Err("CONVERSATION_BUSY") }
                 self.launch(&conversation, &parent, &mode, &model, None, &mut active)
             }
-            Q::ContinueRun { run_id } => {
-                (inner.fence)()?;
-                let mut active = inner.active.lock().unwrap_or_else(|e| e.into_inner());
-                let old = store::row(&*inner.db()?, "SELECT r.conversation_id,r.mode,r.model,r.status,m.parent_id FROM runs r JOIN messages m ON m.id=r.message_id WHERE r.id=?1", &[&run_id])?;
-                let get = |k: &str| old[k].as_str().unwrap_or("").to_owned();
-                if !["failed", "cancelled", "interrupted"].contains(&get("status").as_str()) { return Err("RUN_NOT_UNFINISHED") }
-                let (conversation, parent) = (get("conversation_id"), old["parent_id"].as_str().ok_or("NOT_FOUND")?.to_owned());
-                if active.values().any(|r| r.conversation == conversation) { return Err("CONVERSATION_BUSY") }
-                self.launch(&conversation, &parent, &get("mode"), &get("model"), Some(run_id), &mut active)
-            }
+            Q::ContinueRun { run_id } => self.continue_run(run_id),
             Q::Instruct { run_id, text, redirect } => {
                 let text = text.trim();
                 if text.is_empty() || text.len() > 20_000 { return Err("MESSAGE_EMPTY") }
