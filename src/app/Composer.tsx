@@ -4,14 +4,14 @@ import {bytes} from './logic';
 import {label,t} from './i18n';
 import {Prompts} from './System';
 import {Button,Icon,Menu,useAct,useApp} from './ui';
-import {createDraftStore,createAttachmentQueue} from './composer-state';
+import {createDraftStore,createAttachmentQueue,uploadAttachmentBatch} from './composer-state';
 
 export const MODES:Mode[]=['auto','ask','plan','execute','review'];
 export const modeHint=(m:Mode)=>({auto:t('Chooses the mode from your request'),ask:t('Answers questions; changes nothing'),plan:t('Writes a plan; changes nothing'),execute:t('Makes changes after your approval'),review:t('Checks work; changes nothing')})[m];
 export type ComposerHandle={focus:()=>void;add:(files:FileList|File[])=>void;fill:(text:string)=>void;carry:(draftKey:string)=>boolean};
 export const drafts=createDraftStore();
 
-const encode=(file:File)=>new Promise<string>((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]??'');r.onerror=()=>reject(r.error);r.readAsDataURL(file)});
+const encode=(file:File)=>new Promise<string>((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]??'');r.onerror=()=>reject(r.error);r.onabort=()=>reject(Error('Attachment read cancelled'));r.readAsDataURL(file)});
 
 export const Composer=React.forwardRef<ComposerHandle,{draftKey:string;pending?:boolean;run:Run|null;mode:Mode;setMode:(m:Mode)=>void;model:string;setModel:(m:string)=>void;models:Model[]|null;modelError:string;canAct:boolean;send:(text:string,attachments:string[])=>Promise<boolean>;instruct:(text:string,redirect:boolean)=>Promise<boolean>}>(function Composer(p,ref){
  const {status,toast,go}=useApp(),act=useAct();
@@ -28,15 +28,11 @@ export const Composer=React.forwardRef<ComposerHandle,{draftKey:string;pending?:
   if(p.pending||p.run||submitting.current||!area.current)return;
   const chosen=queue.reserve(list);
   if(chosen.length<list.length)toast(t('You can attach up to 10 files to a message.'),'error');
-  for(const slot of chosen){
-   let saved:Attachment|undefined;
-   try{
-    if(!area.current)continue;
-    const file=slot.file;
-    saved=file.size>10*1024*1024?(toast(t('{name} is larger than 10 MB.',{name:file.name}),'error'),undefined):await act(async()=>call<Attachment>('upload',{name:file.name||'pasted.png',data:await encode(file)}));
-    if(area.current&&saved&&saved.kind==='other'&&!/\.(pdf|docx|xlsx|pptx|zip)$/i.test(saved.name))toast(t('{name} is attached, but DAKZO cannot read this format. It reads text, images, PDF, Word, Excel, PowerPoint and ZIP files.',{name:saved.name}),'info');
-   }finally{slot.settle(area.current?saved:undefined)}
-  }
+  await uploadAttachmentBatch(chosen,()=>!!area.current,
+   async file=>file.size>10*1024*1024?(toast(t('{name} is larger than 10 MB.',{name:file.name}),'error'),undefined):await act(()=>encode(file)),
+   (file,data)=>act(()=>call<Attachment>('upload',{name:file.name||'pasted.png',data})),
+   saved=>{if(saved.kind==='other'&&!/\.(pdf|docx|xlsx|pptx|zip)$/i.test(saved.name))toast(t('{name} is attached, but DAKZO cannot read this format. It reads text, images, PDF, Word, Excel, PowerPoint and ZIP files.',{name:saved.name}),'info')},
+  );
  };
  useImperativeHandle(ref,()=>({focus:()=>area.current?.focus(),add:list=>void add(list),fill:v=>{change(v);area.current?.focus()},
   // Text being sent belongs to its original draft and must not move.

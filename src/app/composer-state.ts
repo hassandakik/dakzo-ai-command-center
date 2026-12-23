@@ -44,3 +44,23 @@ export function createAttachmentQueue<T extends {id:string}>(limit=10){
   clear:()=>update([],state.pending),
  };
 }
+
+// A file read can finish after navigation has abandoned its composer. Do not
+// start a native upload then, and release every reservation on every exit.
+export async function uploadAttachmentBatch<F,D,T>(
+ slots:readonly {file:F;settle:(saved?:T)=>void}[],live:()=>boolean,
+ prepare:(file:F)=>Promise<D|undefined>,upload:(file:F,data:D)=>Promise<T|undefined>,onSaved:(saved:T)=>void,
+){
+ try{
+  for(const slot of slots){
+   let saved:T|undefined;
+   try{
+    if(!live())continue;
+    const data=await prepare(slot.file);
+    if(data===undefined||!live())continue;
+    saved=await upload(slot.file,data);
+    if(saved!==undefined&&live())onSaved(saved);
+   }finally{slot.settle(live()?saved:undefined)}
+  }
+ }finally{for(const slot of slots)slot.settle()}
+}
