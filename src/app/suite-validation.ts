@@ -14,3 +14,12 @@ export function suiteIssue(s:Suite):SuiteIssue|null{
  if(s.cases.some(c=>!c.steps.split(/\r?\n/).some(line=>/^(?:expect|absent)\s+\S/i.test(line.trim()))))return 'assertion';
  return null;
 }
+
+/** Old records cannot prove that the displayed test definition was executed.
+ * Only an explicit native definition match can promote a recorded outcome. */
+export function suiteRunState(last: {definition_matches?:boolean;data?:{failed?:number}} | null | undefined):'none'|'historical'|'passed'|'failed'{
+ if(!last)return 'none';
+ const failed=last.data?.failed;
+ if(last.definition_matches!==true||typeof failed!=='number'||!Number.isSafeInteger(failed)||failed<0)return 'historical';
+ return failed===0?'passed':'failed';
+}

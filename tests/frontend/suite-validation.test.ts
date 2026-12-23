@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {suiteIssue} from '../../src/app/suite-validation.ts';
+import {suiteIssue,suiteRunState} from '../../src/app/suite-validation.ts';
 const fixture=()=>({roles:[{name:'staff'},{name:'visitor'}],cases:[{name:'Staff can edit',role:'staff',steps:'click Edit\nexpect Saved'},{name:'Visitor cannot edit',role:'visitor',steps:'absent Edit'}]});
 test('rejects action-only cases and empty assertions, even when another case has a check',()=>{
  for(const steps of ['click Edit','fill Email = expect Saved','expect   ','absent','click expect Saved']){
@@ -20,4 +20,18 @@ test('rejects ambiguous or empty names, including trimmed duplicates',()=>{
  s.cases[1].name='   ';assert.equal(suiteIssue(s),'names');
  assert.equal(suiteIssue({roles:[],cases:[]}), 'names');
  assert.equal(suiteIssue({roles:[],cases:[{name:'Public page',role:'',steps:'expect Hello'}]}),null);
+});
+test('unbound or explicitly mismatched runs stay historical, even if every case passed',()=>{
+ assert.equal(suiteRunState(null),'none');
+ assert.equal(suiteRunState({data:{failed:0}}),'historical');
+ assert.equal(suiteRunState({definition_matches:false,data:{failed:0}}),'historical');
+ assert.equal(suiteRunState({definition_matches:false,data:{failed:2}}),'historical');
+});
+test('a native definition match distinguishes passing and failing recorded outcomes',()=>{
+ assert.equal(suiteRunState({definition_matches:true,data:{failed:0}}),'passed');
+ assert.equal(suiteRunState({definition_matches:true,data:{failed:2}}),'failed');
+});
+test('incomplete or malformed results cannot become a passing current-definition outcome',()=>{
+ for(const failed of [undefined,NaN,Infinity,-1,0.5])assert.equal(suiteRunState({definition_matches:true,data:{failed}}),'historical');
+ assert.equal(suiteRunState({definition_matches:true}),'historical');
 });
