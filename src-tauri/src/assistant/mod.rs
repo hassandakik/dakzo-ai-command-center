@@ -122,6 +122,10 @@ pub(crate) struct Inner {
     awake: std::sync::atomic::AtomicBool,
     load: Mutex<upkeep::Load>,
     heat: Mutex<heat::Heat>,
+    disk: Mutex<keeping::Disk>,
+    /// A chat is being summarised without being asked, and the ones that failed.
+    summing: std::sync::atomic::AtomicBool,
+    unsummed: Mutex<std::collections::HashSet<String>>,
     held: releases::Held,
     active: Mutex<HashMap<String, Arc<RunControl>>>,
 }
@@ -214,7 +218,7 @@ fn auto_title(text: &str) -> String {
     format!("{}…", cut.rsplit_once(' ').map_or(cut.as_str(), |(head, _)| head))
 }
 
-const SETTINGS: &[(&str, usize)] = &[("theme", 10), ("accent", 10), ("language", 4), ("home", 20), ("default_model", 64), ("default_mode", 10), ("max_parallel", 1), ("context_tokens", 6), ("close_to_tray", 1), ("web", 1), ("second_review", 1), ("auto_backup", 1), ("chat_days", 3), ("backup_mb", 6), ("battery_floor", 3), ("power_profile", 10), ("step_aside", 1), ("meaning", 1), ("heat_limit", 3), ("quiet_from", 5), ("quiet_to", 5), ("spoken", 1), ("onboarded", 1), ("daily_summary", 5), ("instructions", 8000), ("quiet", 1), ("advanced", 1), ("dashboard", 200)];
+const SETTINGS: &[(&str, usize)] = &[("theme", 10), ("accent", 10), ("language", 4), ("home", 20), ("default_model", 64), ("default_mode", 10), ("max_parallel", 1), ("context_tokens", 6), ("close_to_tray", 1), ("web", 1), ("second_review", 1), ("auto_backup", 1), ("chat_days", 3), ("backup_mb", 6), ("battery_floor", 3), ("power_profile", 10), ("step_aside", 1), ("meaning", 1), ("auto_summary", 1), ("heat_limit", 3), ("quiet_from", 5), ("quiet_to", 5), ("spoken", 1), ("onboarded", 1), ("daily_summary", 5), ("instructions", 8000), ("quiet", 1), ("advanced", 1), ("dashboard", 200)];
 
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
@@ -230,7 +234,7 @@ pub(crate) enum Request {
     ForkConversation { id: String, message_id: String },
     SelectBranch { conversation_id: String, message_id: String },
     ExportConversation { id: String },
-    Send { conversation_id: Option<String>, project_id: Option<String>, text: String, mode: String, model: String, attachments: Vec<String>, edit_of: Option<String> },
+    Send { conversation_id: Option<String>, project_id: Option<String>, text: String, mode: String, model: String, attachments: Vec<String>, edit_of: Option<String>, again: Option<bool> },
     Retry { message_id: String, mode: String, model: String },
     ContinueRun { run_id: String },
     Instruct { run_id: String, text: String, redirect: bool },
@@ -330,7 +334,7 @@ impl Assistant {
         };
         // Left over only if DAKZO was ended during a browser test.
         if !dir.as_os_str().is_empty() { let _ = std::fs::remove_dir_all(dir.join("browser")); }
-        let a = Self { inner: Arc::new(Inner { dir, store: Mutex::new(opened), fence, emit, coder, endpoint, slots: Mutex::new(0), advancing: Mutex::new(()), checking: Mutex::new(()), locked: Default::default(), reading: Default::default(), awake: Default::default(), load: Mutex::default(), heat: Mutex::default(), held: Mutex::default(), active: Mutex::default() }) };
+        let a = Self { inner: Arc::new(Inner { dir, store: Mutex::new(opened), fence, emit, coder, endpoint, slots: Mutex::new(0), advancing: Mutex::new(()), checking: Mutex::new(()), locked: Default::default(), reading: Default::default(), disk: Default::default(), summing: Default::default(), unsummed: Default::default(), awake: Default::default(), load: Mutex::default(), heat: Mutex::default(), held: Mutex::default(), active: Mutex::default() }) };
         a.lock_at_start();
         a
     }
@@ -350,7 +354,9 @@ impl Assistant {
             if second % 5 == 0 { a.watch_machine() }
             if second % 15 == 0 { a.watch_heat() }
             if second % 60 == 0 { let _ = a.watch_releases(); a.work_tick(); }
+            if second % 60 == 1 { a.watch_disk() }
             if second % 60 == 30 { a.watch_meaning(second / 60) }
+            if second % 60 == 45 { a.watch_summaries(store::now_ms()) }
             if second % 5 == 0 { let _ = a.tick(store::now_ms()); }
             else if (a.inner.fence)().is_ok() { let _ = a.defer_background().and_then(|wait| a.advance_goals(wait.is_none())); }
         });
@@ -395,6 +401,11 @@ impl Assistant {
                     c
                 }
             };
+            // The same work twice at once helps nobody; the next time it is due it runs again.
+            if self.not_running_yet(Some(&conversation), None, &text("prompt").unwrap_or_default()).is_err() {
+                store::notify(&*self.inner.db()?, "info", "Scheduled task skipped, the same task is already running", &name, Some(&conversation))?;
+                continue;
+            }
             match self.send(Some(conversation.clone()), None, &text("prompt").unwrap_or_default(), &mode, "", &[], None) {
                 Ok(v) => { self.in_background(&v); started += 1 }
                 Err(code) => store::notify(&*self.inner.db()?, "error", "Scheduled task did not start", &format!("{name}: {code}"), Some(&conversation))?,
@@ -428,6 +439,21 @@ impl Assistant {
         Ok(json!({"conversation_id":conversation,"run_id":run,"message_id":message}))
     }
 
+    /// Whether another chat of the same project already works on the same
+    /// request. The owner may still start it again.
+    fn not_running_yet(&self, conversation: Option<&str>, project: Option<&str>, text: &str) -> R<()> {
+        let plain = |t: &str| t.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_lowercase).collect::<Vec<_>>();
+        let wanted = plain(text);
+        // Short messages such as "go on" say nothing about the task.
+        if wanted.len() < 3 { return Ok(()) }
+        let db = self.inner.db()?;
+        let project: Option<String> = match conversation {
+            Some(c) => db.query_row("SELECT project_id FROM conversations WHERE id=?1", [c], |r| r.get(0)).optional().map_err(store::db_err)?.flatten(),
+            None => project.filter(|p| !p.is_empty()).map(str::to_owned),
+        };
+        let busy = store::rows(&db, "SELECT m.content FROM runs r JOIN conversations c ON c.id=r.conversation_id JOIN messages a ON a.id=r.message_id JOIN messages m ON m.id=a.parent_id WHERE r.ended_ms IS NULL AND c.project_id IS ?1 AND c.id IS NOT ?2", &[&project, &conversation])?;
+        if busy.iter().any(|m| m["content"].as_str().is_some_and(|t| plain(t) == wanted)) { Err("SAME_TASK_RUNNING") } else { Ok(()) }
+    }
     #[allow(clippy::too_many_arguments)]
     fn send(&self, conversation: Option<String>, project: Option<String>, text: &str, mode: &str, model: &str, attachments: &[String], edit_of: Option<String>) -> R<Value> {
         (self.inner.fence)()?;
@@ -545,6 +571,7 @@ impl Assistant {
                     parent = Some(next);
                 }
                 store::exec(&t, "UPDATE conversations SET leaf_id=?2 WHERE id=?1", &[&new, &parent])?;
+                if broker::careful(&t, &id)? { broker::mark(&t, &new)? }
                 t.commit().map_err(store::db_err)?;
                 Ok(json!({"conversation_id":new}))
             }
@@ -565,7 +592,10 @@ impl Assistant {
                 };
                 inner.save_artifact(&id, None, &format!("{}.md", title.replace(['/', '\\'], "-")), text.as_bytes())
             }
-            Q::Send { conversation_id, project_id, text, mode, model, attachments, edit_of } => self.send(conversation_id, project_id, &text, &mode, &model, &attachments, edit_of),
+            Q::Send { conversation_id, project_id, text, mode, model, attachments, edit_of, again } => {
+                if again != Some(true) && attachments.is_empty() && edit_of.is_none() { self.not_running_yet(conversation_id.as_deref(), project_id.as_deref(), &text)? }
+                self.send(conversation_id, project_id, &text, &mode, &model, &attachments, edit_of)
+            }
             Q::Retry { message_id, mode, model } => {
                 (inner.fence)()?;
                 valid_mode(&mode)?;
@@ -832,7 +862,7 @@ impl Assistant {
                     "sandbox": inner.coder.as_ref().map(|c| c.status()).map(|v| json!({"status":v["status"],"phase":v["phase"],"error":v["error"]})),
                     "active": inner.active.lock().unwrap_or_else(|e| e.into_inner()).len(),
                     "version": env!("CARGO_PKG_VERSION"), "platform": std::env::consts::OS,
-                    "machine": upkeep::machine_json(), "autostart": upkeep::autostart(), "temperature": inner.heat.lock().unwrap_or_else(|e| e.into_inner()).json(), "awake": upkeep::CAN_STAY_AWAKE.then(|| inner.awake.load(Ordering::Acquire)),
+                    "machine": self.vitals(), "autostart": upkeep::autostart(), "temperature": inner.heat.lock().unwrap_or_else(|e| e.into_inner()).json(), "awake": upkeep::CAN_STAY_AWAKE.then(|| inner.awake.load(Ordering::Acquire)),
                 }))
             }
         }

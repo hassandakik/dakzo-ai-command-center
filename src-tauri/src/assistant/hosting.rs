@@ -3,7 +3,7 @@
 //! requests and reads the answer. What a provider cannot do is reported, not
 //! imitated. Requests go to the simulated providers in `practice.rs`; their
 //! forms follow the public interfaces but were never tried on a real account.
-use super::{keys::Keys, practice, redact::redact, services, store::{self, R}, Assistant};
+use super::{keys::Keys, practice, redact::redact, store::{self, R}, Assistant};
 use rusqlite::Connection;
 use serde_json::{json, Map, Value};
 
@@ -263,7 +263,7 @@ impl Assistant {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use super::services::Bench;
+    use super::super::services::{self, Bench};
     fn add(b: &Bench, provider: &str, resource: &str, environment: &str) -> R<String> {
         b.ask(json!({"do":"connect","project_id":b.project,"provider":provider,"resource":resource,"name":"shop","environment":environment,"branch":"develop"})).map(|v| v["id"].as_str().unwrap().to_owned())
     }

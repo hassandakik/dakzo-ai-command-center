@@ -63,6 +63,15 @@ pub(super) fn verify(inner: &Inner, db: &Connection) -> R<Value> {
     bad.dedup();
     Ok(json!({"ok":bad.is_empty(),"entries":count,"problems":bad.into_iter().take(20).collect::<Vec<_>>(),"checked_ms":store::now_ms()}))
 }
+/// After a damaged database was replaced. A backup or an empty start brings
+/// another record, so the last known mark of the lost one is written into it.
+/// A repaired file is compared as usual: entries that were lost stay visible.
+pub(super) fn after_rescue(inner: &Inner, db: &Connection, how: &str) -> R<()> {
+    let before = anchor(inner);
+    if how != "repair" { let (seq, sha) = head(db)?; keep(inner, seq, &sha, json!([]))? }
+    let mark = before.map_or("unknown".to_owned(), |a| format!("entry {} sha256 {}{}", a["seq"], a["sha256"].as_str().unwrap_or(""), if a["broken"].as_array().is_some_and(|b| !b.is_empty()) { ", already changed before" } else { "" }));
+    add(inner, db, "security", "Rescued damaged data", &format!("{how}\nrecord before: {mark}"))
+}
 /// Called when a step of a task ends; only what matters for safety is kept.
 pub(super) fn activity(inner: &Inner, db: &Connection, id: i64, error: Option<&str>) -> R<()> {
     let row = store::row(db, "SELECT kind,title,result,run_id FROM activities WHERE id=?1", &[&id])?;

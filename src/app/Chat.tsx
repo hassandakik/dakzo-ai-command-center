@@ -124,13 +124,20 @@ export function Chat({id,project,openMenu}:{id:string|null;project?:string|null;
   if(!active.current||(id&&!assignment.matches(projectId)))return false;
   stick.current=true;
   const selection=selectionVersion.current;
-  const sent=await act(()=>call<{conversation_id:string}>('send',{conversation_id:id,project_id:id?null:projectId||null,text,mode,model,attachments,edit_of:editOf}));
+  const start=(again:boolean)=>call<{conversation_id:string}>('send',{conversation_id:id,project_id:id?null:projectId||null,text,mode,model,attachments,edit_of:editOf,again});
+  const sent=await act(async()=>{
+   try{return await start(false)}catch(error){
+    if(errorCode(error)!=='SAME_TASK_RUNNING')throw error;
+    if(!await confirm({title:t('This task is already running'),body:t('Another chat is working on the same request. You find it under Active tasks.'),action:t('Start it again')})||!active.current)return undefined;
+    return await start(true);
+   }
+  });
   if(!sent)return false;
   void reload();
   if(!active.current||(!id&&selectionVersion.current!==selection))return true;
   if(sent.conversation_id!==id)go({view:'chat',id:sent.conversation_id});else await load();
   return true;
- })??false,[id,projectId,mode,model,load,assignment]);
+ })??false,[id,projectId,mode,model,load,assignment,confirm]);
  const instruct=async(text:string,redirect:boolean)=>{
   const target=run;if(!target)return false;
   return await act(async()=>{await call('instruct',{run_id:target.id,text,redirect});toast(redirect?t('Redirected'):t('Instruction added. It applies at the next step.'),'success');return true})??false;

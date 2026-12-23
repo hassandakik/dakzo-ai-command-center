@@ -247,6 +247,7 @@ impl Assistant {
             (store::setting(&db, "battery_floor").and_then(|v| v.parse().ok()).unwrap_or(30u8), store::setting(&db, "power_profile").as_deref() == Some("saver"), store::setting(&db, "step_aside").as_deref() != Some("0"))
         };
         if let Some(why) = defer(&machine(), floor, saver) { return Ok(Some(why)) }
+        if self.inner.disk.lock().unwrap_or_else(|e| e.into_inner()).short { return Ok(Some("LOW_DISK")) }
         if self.inner.heat.lock().unwrap_or_else(|e| e.into_inner()).hot { return Ok(Some("TOO_HOT")) }
         if aside && full_screen() { return Ok(Some("FULL_SCREEN_APP")) }
         Ok((aside && self.inner.load.lock().unwrap_or_else(|e| e.into_inner()).busy).then_some("COMPUTER_BUSY"))
@@ -285,7 +286,7 @@ impl Assistant {
         let counts: serde_json::Map<String, Value> = ["projects", "conversations", "runs", "memories", "schedules", "artifacts", "goals"].iter().map(|t| ((*t).to_owned(), count(t).into())).collect();
         let report = json!({
             "report": "DAKZO support report", "created_ms": store::now_ms(), "version": env!("CARGO_PKG_VERSION"), "platform": std::env::consts::OS, "store_version": store::VERSION,
-            "execution": health["execution"], "ollama": health["ollama"], "sandbox": health["sandbox"], "git": health["git"], "machine": machine_json(),
+            "execution": health["execution"], "ollama": health["ollama"], "sandbox": health["sandbox"], "git": health["git"], "machine": self.vitals(),
             "models": health["models"].as_array().map(|m| m.iter().map(|m| json!({"name":m["name"],"size":m["size"]})).collect::<Vec<_>>()),
             "settings": settings,
             "counts": counts,
@@ -319,10 +320,11 @@ fn defer(m: &Machine, floor: u8, saver: bool) -> Option<&'static str> {
 /// Busy after half a minute of high use by other programs, free again after one
 /// clearly calmer reading, so short peaks change nothing.
 #[derive(Default)]
-pub(crate) struct Load { last: Option<(u64, u64)>, high: u8, pub busy: bool }
+pub(crate) struct Load { last: Option<(u64, u64)>, pub used: Option<u64>, high: u8, pub busy: bool }
 impl Load {
     fn add(&mut self, now: Option<(u64, u64)>, own_work: bool) {
         let before = std::mem::replace(&mut self.last, now);
+        if let (Some((i, a)), Some((ib, ab))) = (now, before) { let all = a.saturating_sub(ab); if all > 0 { self.used = Some(100 - (i.saturating_sub(ib) * 100 / all).min(100)) } }
         let (Some((idle, all)), Some((idle_before, all_before)), false) = (now, before, own_work) else { (self.high, self.busy) = (0, false); return };
         let (idle, all) = (idle.saturating_sub(idle_before), all.saturating_sub(all_before));
         if all == 0 { return }
@@ -331,6 +333,15 @@ impl Load {
         else if used < 60 { (self.high, self.busy) = (0, false) }
         else { self.high = 0 }
     }
+}
+/// One task always; each further one needs four processor cores and 8 GB of
+/// memory in the computer, and that memory, processor and power allow it now.
+fn fits(m: &Machine, processor: Option<u64>, cores: usize) -> usize {
+    const GB: u64 = 1 << 30;
+    let (Some(total), Some(free)) = (m.memory_total, m.memory_free) else { return 1 };
+    if m.plugged == Some(false) || processor.is_some_and(|p| p >= 85) || free < (total / 8).max(3 * GB) { return 1 }
+    // A computer sold with 16 GB reports a little less.
+    (cores / 4).min(((total + GB) / (8 * GB)) as usize).clamp(1, 4)
 }
 pub(crate) const CAN_STAY_AWAKE: bool = cfg!(windows);
 #[cfg(windows)]
@@ -372,7 +383,19 @@ fn processor_times() -> Option<(u64, u64)> {
     let n: Vec<u64> = stat.lines().next()?.split_whitespace().skip(1).take(8).filter_map(|v| v.parse().ok()).collect();
     Some((n.get(3)? + n.get(4)?, n.iter().sum()))
 }
-pub(crate) fn machine_json() -> Value { let m = machine(); json!({"battery":m.battery,"plugged":m.plugged,"memory_total":m.memory_total,"memory_free":m.memory_free}) }
+impl Assistant {
+    /// How many tasks fit at once. Running ones are never stopped for this; it
+    /// only decides whether another one may begin.
+    pub(super) fn room(&self) -> usize {
+        let used = self.inner.load.lock().unwrap_or_else(|e| e.into_inner()).used;
+        fits(&machine(), used, std::thread::available_parallelism().map_or(1, |n| n.get()))
+    }
+    pub(super) fn vitals(&self) -> Value {
+        let m = machine();
+        let (used, free) = (self.inner.load.lock().unwrap_or_else(|e| e.into_inner()).used, self.inner.disk.lock().unwrap_or_else(|e| e.into_inner()).free);
+        json!({"battery":m.battery,"plugged":m.plugged,"memory_total":m.memory_total,"memory_free":m.memory_free,"processor":used,"disk_free":free})
+    }
+}
 
 #[cfg(windows)]
 pub(crate) fn machine() -> Machine {
@@ -472,6 +495,18 @@ mod tests {
         assert!(!run(&mut l, 100, 20, true), "own work");
         l.add(None, false);
         assert!(!l.busy && processor_times().is_some_and(|(idle, all)| idle <= all && all > 0));
+    }
+    #[test]
+    fn the_number_of_tasks_follows_the_computer() {
+        const GB: u64 = 1 << 30;
+        let m = |total: u64, free: u64, plugged| Machine { memory_total: Some(total * GB), memory_free: Some(free * GB), plugged, ..Default::default() };
+        assert_eq!(fits(&m(32, 20, None), Some(30), 16), 4);
+        assert_eq!(fits(&m(15, 9, Some(true)), None, 8), 2);
+        assert_eq!(fits(&m(64, 50, None), None, 2), 1, "few cores");
+        assert_eq!(fits(&m(32, 3, None), None, 16), 1, "little memory left");
+        assert_eq!(fits(&m(32, 20, Some(false)), None, 16), 1, "on battery");
+        assert_eq!(fits(&m(32, 20, None), Some(90), 16), 1, "processor busy");
+        assert_eq!(fits(&Machine::default(), None, 16), 1, "unknown");
     }
     #[test]
     fn quiet_hours_may_cross_midnight() {

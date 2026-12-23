@@ -20,6 +20,8 @@ DAKZO uses only AI on your own computer. A ChatGPT or Claude subscription does n
 
 - **Projects:** add a folder, then start a chat in it.
 - **Continue:** a cancelled, failed or interrupted answer has a Continue button. It goes on from the recorded steps; Regenerate starts again. A task that has used all its steps asks before it takes more.
+- **Several tasks at once:** Settings, "Tasks that can run at the same time". With Automatic, DAKZO starts another one only while memory, processor and power allow it. Running tasks are not stopped for this.
+- **The same task twice:** if another chat of the project is working on the same request, DAKZO asks before starting it again. A scheduled one is skipped and you are told.
 - **Stepping aside:** scheduled tasks and roadmaps pause between steps while the battery or memory is low or a full-screen app is open. Resume makes one go on at once.
 - **Roadmaps:** split a larger goal into steps. Each step is its own chat. A failed step is tried once more by itself, knowing what went wrong; a roadmap's options set this from never to three times. Steps you cancelled or refused are not repeated. Only the steps that wait for a failed one stop. With “Done when”, a separate check decides whether a step counts. Pause a roadmap to edit its later steps; earlier versions are kept. A step may add up to three reading steps itself; steps that change files wait for you.
 - **Activity:** open any line under an answer to see what really ran, how long it took and its result.
@@ -41,7 +43,9 @@ DAKZO uses only AI on your own computer. A ChatGPT or Claude subscription does n
 - **App lock:** in Settings, set a passcode of at least 6 characters and write down the recovery code. Lock at any time with Ctrl+L. Work continues while DAKZO is locked, and the emergency stop stays available. The lock protects the window, not the files on this computer. Without the passcode and the recovery code, DAKZO cannot be opened again.
 - **Backups:** made daily and kept in DAKZO's data folder. Those are not encrypted. “Copy to Downloads” can protect a copy with a password; keep that copy on another disk. Without the password nobody can open it. A restore can leave out chats and memories you deleted since.
 - **Damaged data:** if the saved chat file cannot be read, DAKZO offers to save what is still readable, go back to a backup, or start empty. The damaged file is kept.
-- **Summaries:** a chat's menu can write a short summary. History shows and searches it. A chat can also look through earlier chats of the same project.
+- **Summaries:** a chat's menu can write a short summary. History shows and searches it. A chat can also look through earlier chats of the same project. Settings can let a local model summarise longer chats by itself while nothing else runs; this is off at first.
+- **Memory:** each entry says how far it can be relied on and why, for example because its files are unchanged or it was not confirmed for half a year. Entries that say the same are shown together; only one is sent to the AI.
+- **Disk space:** below 1 GB, DAKZO warns you and holds schedules and roadmaps.
 - **Find by meaning:** History and chats also find things said in other words when a small embedding model such as `nomic-embed-text` is installed in Ollama. It runs on your computer. Settings has a switch; turning it off deletes what was kept for it.
 - **Old chats:** Settings can delete chats you have not used for 30 to 365 days. This is off until you choose it. Pinned chats stay.
 
