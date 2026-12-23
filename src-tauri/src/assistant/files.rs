@@ -187,6 +187,18 @@ pub(crate) fn search(root: &Path, query: &str, limit: usize, stop: &dyn Fn() -> 
     Ok((hits, files, truncated))
 }
 
+/// Every readable text file of the project; returns how many there were.
+pub(crate) fn each_text(root: &Path, stop: &dyn Fn() -> bool, each: &mut dyn FnMut(&str, &str)) -> R<usize> {
+    let mut files = 0;
+    walk(root, stop, &mut |relative, path, size| {
+        if size > MAX_READ || stop() { return !stop() }
+        if let Some(text) = fs::read(path).ok().filter(|b| !b.contains(&0)).and_then(|b| String::from_utf8(b).ok()) { files += 1; each(relative, &text) }
+        true
+    })?;
+    if stop() { return Err("CANCELLED") }
+    Ok(files)
+}
+
 /// Replace a file only if its current bytes still equal the approved preimage.
 pub(crate) fn write_checked(root: &Path, relative: &str, expected: Option<&str>, bytes: &[u8]) -> R<()> {
     let path = resolve(root, relative)?;

@@ -53,6 +53,29 @@ Matches|مطابق|Identique
 Different here|مختلف هنا|Différent ici
 Not here|غير موجود هنا|Absent ici
 Could not be checked|تعذر التحقق منه|N’a pas pu être vérifié
+Learning from your corrections|التعلم من تصحيحاتك|Apprendre de vos corrections
+When you repeat a request in another mode, DAKZO notes it. Once a day it compares possible improvements with the present version, on this computer. Approvals and safety rules are never part of this.|عندما تعيد طلبًا بوضع آخر يلاحظ DAKZO ذلك. ومرة في اليوم يقارن التحسينات الممكنة بالنسخة الحالية على هذا الحاسوب. لا تدخل الموافقات وقواعد الأمان في ذلك أبدًا.|Quand vous refaites une demande dans un autre mode, DAKZO le note. Une fois par jour, il compare sur cet ordinateur les améliorations possibles à la version actuelle. Les approbations et les règles de sécurité n’en font jamais partie.
+Mode chosen as you wanted|اختيار الوضع كما أردت|Mode choisi comme vous le vouliez
+{n} of {all} of your requests|{n} من {all} من طلباتك|{n} de vos {all} demandes
+No requests to measure yet|لا طلبات لقياسها بعد|Pas encore de demandes à mesurer
+Fixed examples|أمثلة ثابتة|Exemples fixes
+{n} of {all}|{n} من {all}|{n} sur {all}
+Search found the edited file|عثر البحث على الملف المعدّل|La recherche a trouvé le fichier modifié
+No edits to measure yet|لا تعديلات لقياسها بعد|Pas encore de modifications à mesurer
+Last compared|آخر مقارنة|Dernière comparaison
+Suggestion|اقتراح|Suggestion
+Use {mode} mode for requests that begin with “{word}”?|هل تريد استخدام وضع {mode} للطلبات التي تبدأ بـ “{word}”؟|Utiliser le mode {mode} pour les demandes qui commencent par « {word} » ?
+Use the other way of searching project files?|هل تريد استخدام الطريقة الأخرى للبحث في ملفات المشروع؟|Utiliser l’autre façon de chercher dans les fichiers du projet ?
+Right for {after} instead of {before} of {all} measured requests.|صحيح في {after} بدلًا من {before} من أصل {all} من الطلبات المقاسة.|Juste pour {after} demandes mesurées sur {all}, au lieu de {before}.
+Fixed examples: {after} of {all}, before {before}.|الأمثلة الثابتة: {after} من {all}، وكانت {before}.|Exemples fixes : {after} sur {all}, contre {before} avant.
+No, thanks|لا، شكرًا|Non merci
+Accept|قبول|Accepter
+No improvement to suggest right now.|لا يوجد تحسين لاقتراحه الآن.|Aucune amélioration à proposer pour le moment.
+Forget “{word}”|نسيان “{word}”|Oublier « {word} »
+Compare versions now|مقارنة النسخ الآن|Comparer les versions maintenant
+You accepted this mode for such requests|قبلتَ هذا الوضع لمثل هذه الطلبات|Vous avez accepté ce mode pour ce type de demande
+DAKZO suggests an improvement|يقترح DAKZO تحسينًا|DAKZO propose une amélioration
+Nothing changes until you accept it in Settings.|لا يتغير شيء حتى تقبله في الإعدادات.|Rien ne change tant que vous ne l’acceptez pas dans les réglages.
 No result.|لا نتيجة.|Aucun résultat.
 Independent reviews still missing: {n}. Install another model for that.|مراجعات مستقلة ناقصة: {n}. ثبّت نموذجًا آخر لذلك.|Relectures indépendantes manquantes : {n}. Installez un autre modèle pour cela.
 No problems found|لم يُعثر على مشكلات|Aucun problème trouvé
@@ -640,6 +663,7 @@ export const ERRORS:Record<string,[string,string,string]>={...SERVICE_ERRORS,
  RULES_UNREADABLE:['The protected rules of this project cannot be read, so work on it stops.','تعذرت قراءة القواعد المحمية لهذا المشروع، لذا توقف العمل عليه.','Les règles protégées de ce projet sont illisibles, le travail s’arrête donc.'],
  RULE_INCOMPLETE:['Enter a file and a rule of up to 500 characters.','أدخل ملفًا وقاعدة لا تتجاوز 500 حرف.','Indiquez un fichier et une règle de 500 caractères au plus.'],
  TOO_MANY_RULES:['A project can have up to 30 protected rules.','يمكن أن يحتوي المشروع على 30 قاعدة محمية كحد أقصى.','Un projet peut avoir jusqu’à 30 règles protégées.'],
+ TUNING_NOT_OFFERED:['This suggestion is no longer current. Compare again.','لم يعد هذا الاقتراح حاليًا. قارن مرة أخرى.','Cette suggestion n’est plus à jour. Comparez à nouveau.'],
  HANDOVER_NOT_FOUND:['The answer has no complete handover block. Ask the other AI to add it at the end.','لا تحتوي الإجابة على كتلة تسليم كاملة. اطلب من الذكاء الاصطناعي الآخر إضافتها في النهاية.','La réponse ne contient pas de bloc de transmission complet. Demandez à l’autre IA de l’ajouter à la fin.'],
  HANDOVER_NEEDS_PROJECT:['This chat has no project to compare with.','لا يوجد مشروع مرتبط بهذه المحادثة للمقارنة.','Cette discussion n’a pas de projet à comparer.'],
  MIGRATION_HAS_PROBLEMS:['The test found problems. Open the details.','وجد الاختبار مشكلات. افتح التفاصيل.','Le test a trouvé des problèmes. Ouvrez les détails.'],

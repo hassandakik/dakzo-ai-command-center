@@ -296,7 +296,7 @@ fn attachments_are_sniffed_and_unreadable_ones_are_reported() {
 #[test]
 fn automatic_mode_covers_three_languages() {
     for (text, project, mode) in [("Fix the login bug", true, "execute"), ("Fix the login bug", false, "ask"), ("How do I add a button?", true, "ask"), ("راجع هذا الكود", true, "review"), ("Planifie la migration", false, "plan"), ("أضف زر", true, "execute"), ("Hello", true, "ask")] {
-        assert_eq!(routing::detect_mode(text, project).0, mode, "{text}");
+        assert_eq!(routing::choose(text, project, &Default::default()).0, mode, "{text}");
     }
     assert!(engine::protected("Main") && engine::protected("release/1") && !engine::protected("dakzo/x"));
 }

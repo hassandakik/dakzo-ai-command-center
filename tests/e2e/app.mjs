@@ -193,6 +193,18 @@ try{
   await until('profile',`return [...document.querySelectorAll('.dz-page option')].some(o=>o.value==='saver')`);await pick('unattended');await text('No Windows power setting is changed.','.dz-page');await text('Pause when the computer gets this hot','.dz-page');await pause(300);await shot('29-power');
   await pick('saver');await text('wait until you plug in','.dz-page');await click('Dashboard','.dz-side');await click('Settings','.dz-side');await text('wait until you plug in','.dz-page');await pick('');await text('sleeps as usual','.dz-page');
  });
+ await step('two corrections become a suggestion that changes nothing until accepted',async()=>{
+  const answered=n=>until('answer',`const b=[...document.querySelectorAll('.dz-chat button[aria-label="Regenerate"]')].at(-1);return !!b&&!b.disabled&&!document.querySelector('.dz-chat .is-streaming')`);
+  const chosen=n=>until('understood',`return [...document.querySelectorAll('.dz-chat')].some(e=>e.innerText.includes('Automatic mode chose')||e.querySelector('button[aria-label="Regenerate"]:not(:disabled)'))`);
+  for(const what of ['Sketch the start page','Please sketch the footer']){
+   await click('New chat','.dz-side');await mode('Automatic');await ask(what);await chosen();await answered();
+   await mode('Plan');await js(`[...document.querySelectorAll('.dz-chat button[aria-label="Regenerate"]')].at(-1).click()`);await pause(300);await answered();
+  }
+  const learned='.dz-idea';await click('Settings','.dz-side');await click('Compare versions now','.dz-page');await text('begin with “sketch”',learned);await text('Fixed examples: 59 of 59, before 59',learned);
+  await js(`document.querySelector('.dz-idea').scrollIntoView({block:'center'})`);await shot('23-learning');
+  await click('Accept',learned);await until('accepted',`return !document.querySelector('.dz-idea')&&!!document.querySelector('button[aria-label="Forget “sketch”"]')`);
+  await click('New chat','.dz-side');await mode('Automatic');await ask('Sketch the menu');await text('Automatic mode chose Plan','.dz-chat');await answered();
+ });
  await step('a saved prompt is inserted and a backup restores a deleted chat',async()=>{
   await click('New chat','.dz-side');await click('Saved prompts','.dz-composer');await click('New prompt','dialog');await fill('dialog input','Greeting');await fill('dialog textarea','Prompt text here');await click('Save','dialog');await click('Insert','dialog');
   await until('inserted',`return document.querySelector('.dz-composer textarea').value==='Prompt text here'`);await fill('.dz-composer textarea','');

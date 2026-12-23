@@ -19,6 +19,8 @@
 "HEAT":["src-tauri/src/assistant/heat.rs src/app/System.tsx","heat_pauses_work_between_steps_and_holds_background_work; heat.rs unit tests"],
 "ROUTE2":["src-tauri/src/assistant/engine.rs","routing_learns_from_undone_edits_and_measured_speed"],
 "HANDOVER":["src-tauri/src/assistant/handover.rs src/app/Handover.tsx","a_handover_keeps_allowed_context_and_the_return_is_checked_against_the_project; app.mjs: a handover for another AI is checked"],
+"TUNING":["src-tauri/src/assistant/tuning.rs src-tauri/src/assistant/routing.rs src/app/Learning.tsx","repeated_corrections_become_a_suggestion_that_only_the_owner_can_accept; search_versions_are_compared_on_files_that_were_really_edited; app.mjs: two corrections become a suggestion"],
+"RELEASES":["src-tauri/src/assistant/releases.rs src/app/Releases.tsx","a_failed_release_is_explained_fixed_in_staging_and_gated_before_production; the_first_explaining_line_names_the_cause_and_unknown_stays_unknown; services-steps.mjs: a failed deployment is explained"],
 "HOSTING":["src-tauri/src/assistant/hosting.rs src-tauri/src/assistant/practice.rs src/app/Hosting.tsx","every_provider_does_what_it_can_and_reports_the_rest; requests_have_the_providers_own_form_and_name_only_the_connected_resource; services-steps.mjs: a hosting resource is connected"],
 "ISSUES":["src-tauri/src/assistant/issues.rs src-tauri/src/assistant/services.rs src/app/Tracker.tsx","a_second_sync_creates_no_second_record; a_run_cut_off_halfway_is_continued_without_duplicates; an_approval_covers_one_exact_change_once; services-steps.mjs: issues are sent once"],
 "RULES":["src-tauri/src/assistant/rules.rs src/app/Rules.tsx","protected_rules_need_the_sandbox_passing_tests_and_another_models_review; app.mjs: a protected rule stops direct changes"],
