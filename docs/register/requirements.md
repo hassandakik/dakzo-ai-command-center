@@ -2,7 +2,7 @@
 
 Development status on Linux. Nothing here is a gate decision, an independent review or proof on Windows.
 
-Commit `2c000bec949d809fc2e555d35f13f9b5bdb057d8`. implemented: 45, partial: 135, not implemented: 23, needs outside input: 19, review or release: 13.
+Commit `b0f0e7bf9d28cfd46566a81254f291efcd1f0d3f`. implemented: 45, partial: 137, not implemented: 21, needs outside input: 19, review or release: 13.
 
 | ID | Requirement | Status | Tests | Still missing |
 | --- | --- | --- | --- | --- |
@@ -112,7 +112,7 @@ Commit `2c000bec949d809fc2e555d35f13f9b5bdb057d8`. implemented: 45, partial: 135
 | R06-14 | Analyze schemas, develop migrations, test upgrades and rollback locally or in staging; require approval for production execution. | not implemented |  | No implementation yet. |
 | R06-15 | Allow isolated implementation changes with approved business invariants, targeted tests, independent review and approval for changes to authoritative rules. | not implemented |  | No implementation yet. |
 | R06-16 | Discover, generate, improve and execute applicable unit, integration, regression, end-to-end and business-rule tests. | partial | autonomous_tests.rs; sandbox tests that need Podman were not run | Runs existing tests of supported projects in a sandbox. |
-| R06-17 | Comprehensive authorized browser testing with Playwright, screenshots, console and network diagnostics, role-based workflows and synthetic test data. | not implemented |  | No browser automation. |
+| R06-17 | Comprehensive authorized browser testing with Playwright, screenshots, console and network diagnostics, role-based workflows and synthetic test data. | partial | a_real_browser_runs_the_steps_and_cannot_leave_this_computer; a_browser_test_needs_approval_and_only_opens_this_computer; app.mjs: an app on this computer is tested | Tests apps on this computer with steps, screenshot, console and network results. Saved test suites and named roles are missing. Not tried with Edge on Windows. |
 | R06-18 | Monitor CI/CD pipelines, diagnose failures, propose or implement authorized fixes, rerun appropriate checks and verify results. | partial | a_project_check_reports_new_problems_once_and_goes_online_only_with_consent; checks.rs unit tests; app.mjs: a project check finds | Reports failed checks of public GitHub projects; it cannot read build logs or rerun them. |
 | R06-19 | Render, Vercel, Neon, PostgreSQL, Docker and extensible adapters for additional hosting providers. | not implemented |  | No implementation yet. |
 | R06-20 | Diagnose root causes, analyze logs, implement authorized fixes, verify in staging and request approval for production changes. | not implemented |  | No implementation yet. |
@@ -135,7 +135,7 @@ Commit `2c000bec949d809fc2e555d35f13f9b5bdb057d8`. implemented: 45, partial: 135
 | R07-08 | Share only approved context, redact sensitive information and keep confidential business records local by default. | partial | redact.rs and files.rs unit tests; Only the local AI address is used; provider.rs tests | Nothing goes to a cloud; approved sharing needs a provider. |
 | R07-09 | Treat external content as untrusted data and enforce permission boundaries independently of AI decisions. | partial | web_pages_are_off_by_default_and_need_the_exact_address_approved; web.rs unit tests; tools_are_limited_by_mode_and_models_without_tools_get_search_excerpts; edit_waits_for_exact_approval_then_applies_and_undoes; rejected_or_stale_edits_never_reach_the_file; app.mjs: an edit and a commit | Rules hold whatever a page says; no adversarial test set. |
 | R07-10 | Task-specific network permissions, controlled external destinations and protection against unauthorized data transfers. | implemented | web_pages_are_off_by_default_and_need_the_exact_address_approved; web.rs unit tests; Only the local AI address is used; provider.rs tests | Confirm on Windows; independent review. |
-| R07-11 | Use dedicated automation browser profiles and explicitly authorized sessions with isolated credentials and restricted operations. | not implemented |  | No browser automation. |
+| R07-11 | Use dedicated automation browser profiles and explicitly authorized sessions with isolated credentials and restricted operations. | partial | a_real_browser_runs_the_steps_and_cannot_leave_this_computer; a_browser_test_needs_approval_and_only_opens_this_computer; app.mjs: an app on this computer is tested | Every test uses an empty throw-away profile and reaches only this computer. Signed-in sessions on other sites are not offered. |
 | R07-12 | Draft and research automatically; send only with explicit approval or narrowly defined preauthorized communication policies. | not implemented |  | No email. |
 | R07-13 | Allow analysis and preparation; require explicit authorization for spending, payments, subscriptions and billable external actions. | implemented | Only the local AI address is used; provider.rs tests | Confirm on Windows; independent review. |
 | R07-14 | Read-only diagnostics by default, isolated credentials and explicit authorization for sensitive production changes. | not implemented |  | No production access exists. |
