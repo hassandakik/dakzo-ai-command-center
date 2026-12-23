@@ -12,6 +12,7 @@ import {ProjectTools} from './ProjectTools';
 import {Delivery} from './Delivery';
 import {BoardChoice} from './Parts';
 import {boardsOf} from './modules';
+import {Triggers} from './Triggers';
 import {Milestones} from './Milestones';
 import {ProjectRules} from './Rules';
 
@@ -144,6 +145,7 @@ export function Schedules(){
   <div className="dz-list">{all.data?.map(s=><div className="dz-list-row" key={s.id}><Icon name="clock"/><span><strong dir="auto">{s.name}</strong><small>{when(s)} · {label(s.mode)}{s.project&&<> · {s.project}</>}</small><small>{s.enabled?s.next_ms?t('Next: {time}',{time:date(s.next_ms)}):'':t('Off')}{s.last_ms&&<> · {t('Last: {time}',{time:date(s.last_ms)})}</>}</small></span>
    <Switch label={t('Enabled')} on={!!s.enabled} change={on=>void save({...s,enabled:on?1:0})}/>
    <Menu label={t('Options')} items={[{label:t('Edit'),icon:'edit',run:()=>setDraft(s)},{label:t('Open results'),icon:'history',disabled:!s.conversation_id,run:()=>go({view:'chat',id:s.conversation_id!})},null,{label:t('Delete'),icon:'trash',danger:true,run:()=>void confirm({title:t('Delete this schedule?'),body:s.name,action:t('Delete'),danger:true}).then(ok=>{if(ok)void act(async()=>{await call('delete_schedule',{id:s.id});all.reload()})})}]}/></div>)}</div>
+  <Triggers/>
   {draft&&<Dialog title={draft.id?t('Edit schedule'):t('New schedule')} onClose={()=>setDraft(null)}><form onSubmit={e=>{e.preventDefault();void save(draft)}}>
    <Field label={t('Name')}><input className="dz-input" required maxLength={100} value={draft.name} onChange={e=>set({name:e.target.value})}/></Field>
    <Field label={t('What should DAKZO do?')}><textarea className="dz-input" required rows={4} dir="auto" value={draft.prompt} onChange={e=>set({prompt:e.target.value})}/></Field>

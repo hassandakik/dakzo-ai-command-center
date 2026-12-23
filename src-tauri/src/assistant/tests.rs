@@ -1807,6 +1807,86 @@ fn a_change_still_waits_for_approval_in_every_view() {
     }
 }
 #[test]
+fn calendar_and_event_triggers_start_once_however_much_was_missed() {
+    let lab = Lab::new(true, 0, |_, _| vec![say("Looked at it.")]);
+    let p = lab.project();
+    let root = lab.dir.join("project");
+    git(&root, &["init", "-q"]);
+    std::fs::write(root.join("a.txt"), "1").unwrap();
+    git(&root, &["add", "-A"]);
+    let commit = |m: &str| git(&root, &["-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "--allow-empty", "-m", m]);
+    commit("one");
+    let work = |v: Value| lab.call(json!({"op":"work","request":v}));
+    let make = |name: &str, rule: Value, catch_up: bool| work(json!({"do":"save_trigger","id":null,"name":name,"prompt":format!("Report about {name} please"),"mode":"review","project_id":p,"rule":rule,"catch_up":catch_up,"enabled":true})).unwrap()["id"].as_str().unwrap().to_owned();
+    let runs = || lab.a.inner.db().unwrap().query_row("SELECT COUNT(*) FROM runs", [], |r| r.get::<_, i64>(0)).unwrap();
+    let calm = || for _ in 0..600 { if lab.a.inner.active.lock().unwrap().is_empty() { break } std::thread::sleep(Duration::from_millis(10)) };
+    let start = store::now_ms();
+    let (day, hour) = (86_400_000, 3_600_000);
+
+    // Calendar: five missed mornings are one start, a second look none.
+    let daily = make("mornings", json!({"when":"weekdays","days":[0,1,2,3,4,5,6],"minutes":540}), true);
+    let strict = make("punctual", json!({"when":"weekdays","days":[0,1,2,3,4,5,6],"minutes":541}), false);
+    assert_eq!(lab.a.tick(start), Ok(0));
+    let later = start + 5 * day;
+    lab.a.inner.db().unwrap().execute("UPDATE triggers SET next_ms=?1", [later - 4 * day]).unwrap();
+    assert_eq!((lab.a.tick(later), lab.a.tick(later), runs()), (Ok(1), Ok(0), 1));
+    calm();
+    let all = work(json!({"do":"triggers"})).unwrap();
+    assert!(all.as_array().unwrap().iter().all(|t| t["next_ms"].as_i64().unwrap() > later && t["next_ms"].as_i64().unwrap() <= later + day + hour), "{all}");
+    assert_eq!(store::rows(&lab.a.inner.db().unwrap(), "SELECT id FROM notifications WHERE title='Scheduled task skipped' AND body='punctual'", &[]).unwrap().len(), 1);
+    for id in [daily, strict] { work(json!({"do":"delete_trigger","id":id})).unwrap(); }
+
+    // Events: saving starts nothing, three commits are one start.
+    make("commits", json!({"when":"commit"}), true);
+    let file = make("the file", json!({"when":"file","path":"a.txt"}), true);
+    let mut now = later + 20_000;
+    assert_eq!((lab.a.tick(now), runs()), (Ok(0), 1));
+    for m in ["two", "three", "four"] { commit(m); }
+    now += 20_000;
+    assert_eq!((lab.a.tick(now), runs()), (Ok(1), 2));
+    calm();
+    let asked = lab.server.seen.lock().unwrap().last().unwrap()["messages"].to_string();
+    assert!(asked.contains("started this because of: commit "), "{asked}");
+    assert_eq!(lab.a.tick(now + 20_000), Ok(0));
+    // Within five minutes a further commit waits and is not lost.
+    commit("five");
+    assert_eq!((lab.a.tick(now + 40_000), lab.a.tick(now + 6 * 60_000)), (Ok(0), Ok(1)));
+    calm();
+    // A change while DAKZO was closed is made up for once, or skipped.
+    std::fs::write(root.join("a.txt"), "2").unwrap();
+    now += 2 * day;
+    assert_eq!((lab.a.tick(now), lab.a.tick(now + 20_000)), (Ok(1), Ok(0)));
+    calm();
+    let t = work(json!({"do":"triggers"})).unwrap().as_array().unwrap().iter().find(|t| t["id"] == file.as_str()).cloned().unwrap();
+    work(json!({"do":"save_trigger","id":file,"name":t["name"],"prompt":t["prompt"],"mode":"ask","project_id":p,"rule":t["rule"],"catch_up":false,"enabled":true})).unwrap();
+    std::fs::write(root.join("a.txt"), "3").unwrap();
+    let before = runs();
+    assert_eq!((lab.a.tick(now + 2 * day), lab.a.tick(now + 2 * day + 20_000), runs()), (Ok(0), Ok(0), before));
+
+    // Tasks of triggers do not set off other triggers; the owner's do.
+    make("done tasks", json!({"when":"task_done"}), true);
+    now += 3 * day;
+    lab.a.tick(now).unwrap();
+    work(json!({"do":"start_trigger","id":file})).unwrap();
+    calm();
+    assert_eq!(lab.a.tick(now + 20_000), Ok(0));
+    lab.done(&lab.send(None, Some(&p), "ask", "A question of my own").unwrap());
+    assert_eq!(lab.a.tick(now + 40_000), Ok(1));
+    calm();
+    // The emergency stop and the switched off part hold them back.
+    commit("six");
+    lab.call(json!({"op":"save_setting","key":"modules_off","value":"schedules"})).unwrap();
+    assert_eq!(lab.a.tick(now + hour), Ok(0));
+    assert_eq!(work(json!({"do":"start_trigger","id":file})), Err("MODULE_OFF"));
+    lab.call(json!({"op":"save_setting","key":"modules_off","value":""})).unwrap();
+    lab.stop.store(true, Ordering::SeqCst);
+    assert_eq!((lab.a.tick(now + hour), work(json!({"do":"start_trigger","id":file})).is_err()), (Ok(0), true));
+    lab.stop.store(false, Ordering::SeqCst);
+    assert_eq!(lab.a.tick(now + hour), Ok(1));
+    // Never a mode that changes files.
+    assert_eq!(work(json!({"do":"save_trigger","id":null,"name":"x","prompt":"y","mode":"execute","project_id":p,"rule":{"when":"commit"},"catch_up":true,"enabled":true})), Err("TRIGGER_REJECTED"));
+}
+#[test]
 fn a_change_that_breaks_a_standard_is_refused_until_it_is_corrected() {
     let lab = Lab::new(true, 0, |turn, _| match turn {
         0 => vec![call("create_file", json!({"path":"src/ui/list.js","content":"import db from '../data/db.js';\n"}))],
