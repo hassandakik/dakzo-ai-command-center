@@ -2,7 +2,7 @@
 
 Development status on Linux. Nothing here is a gate decision, an independent review or proof on Windows.
 
-Commit `783186b63f1362f1fa0879a2f66e886159859a65`. implemented: 28, partial: 9, not implemented: 0, needs outside input: 2, review or release: 0.
+Commit `b5eaf5085d81ceb0afa60ac2c3a5e3984ec97e89`. implemented: 28, partial: 9, not implemented: 0, needs outside input: 2, review or release: 0.
 
 | ID | Requirement | Status | Tests | Still missing |
 | --- | --- | --- | --- | --- |
@@ -42,6 +42,6 @@ Commit `783186b63f1362f1fa0879a2f66e886159859a65`. implemented: 28, partial: 9, 
 | UI-34 | Phone use | needs outside input |  | Held by the original F08 gate. Narrow layout exists. |
 | UI-35 | Every button works or explains why not | implemented | app.mjs: 20 flows in the real app on Linux |  |
 | UI-36 | Settings are kept | implemented | app.mjs: 20 flows in the real app on Linux |  |
-| UI-37 | Roadmaps, saved prompts, backups, quiet hours, battery limit | implemented | roadmap_runs_steps_in_order_and_passes_results_on; failed_step_blocks_only_its_dependents_until_retried; a_step_counts_only_after_its_check_and_a_retry_knows_what_was_missing; a_paused_roadmap_can_change_except_for_what_is_done; a_step_adds_reading_by_itself_and_asks_before_adding_changes; urgent_roadmaps_go_first_projects_take_turns_and_waiting_counts; app.mjs: a roadmap; an_earlier_wording_of_a_saved_prompt_is_kept; app.mjs: a saved prompt; a_sealed_copy_opens_only_whole_and_with_its_password; a_protected_copy_needs_its_password_and_deleted_things_can_stay_deleted; backup_restores_chats_files_and_leaves_automation_off; changed_or_foreign_backups_are_refused_and_nothing_is_lost; app.mjs: backup; upkeep.rs unit tests |  |
+| UI-37 | Roadmaps, saved prompts, backups, quiet hours, battery limit | implemented | roadmap_runs_steps_in_order_and_passes_results_on; failed_step_blocks_only_its_dependents_until_retried; a_step_counts_only_after_its_check_and_a_retry_knows_what_was_missing; a_paused_roadmap_can_change_except_for_what_is_done; a_step_adds_reading_by_itself_and_asks_before_adding_changes; urgent_roadmaps_go_first_projects_take_turns_and_waiting_counts; app.mjs: a roadmap; an_earlier_wording_of_a_saved_prompt_is_kept; app.mjs: a saved prompt; a_sealed_copy_opens_only_whole_and_with_its_password; a_protected_copy_needs_its_password_and_deleted_things_can_stay_deleted; a_backup_limit_removes_only_old_automatic_ones; backup_restores_chats_files_and_leaves_automation_off; changed_or_foreign_backups_are_refused_and_nothing_is_lost; app.mjs: backup; upkeep.rs unit tests |  |
 | UI-39 | Requirement status inside the app | implemented | docs/register/build.py checks all 235 IDs |  |
 | UI-38 | One guided final Windows test with one results file | partial | cargo test in tools/windows-test; final-test.mjs on Linux; not run on Windows | Not yet run on Windows. |
