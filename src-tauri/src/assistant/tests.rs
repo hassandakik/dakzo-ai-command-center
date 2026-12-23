@@ -1943,6 +1943,73 @@ fn a_task_counts_as_done_only_with_its_evidence_and_a_later_change_takes_it_back
     assert_eq!(count(), 1);
 }
 #[test]
+fn a_failed_answer_is_tried_in_other_ways_within_a_limit_and_says_why() {
+    // The first model reads, then fails twice; the other one finishes from there.
+    let lab = Lab::new(true, 0, |turn, q| if q["model"] == "small:1b" { vec![say("Finished by the other one.")] } else if turn == 0 { vec![call("read_file", json!({"path":"a.txt"}))] } else { vec![say("Half an ans"), json!({"error":"broken"})] });
+    std::fs::write(lab.dir.join("project/a.txt"), "the inside\n").unwrap();
+    let p = lab.project();
+    let v = lab.done(&lab.send(None, Some(&p), "ask", "What is in a.txt please").unwrap());
+    let titles = |v: &Value| run(v)["activities"].as_array().unwrap().iter().filter(|a| a["kind"] == "retry").map(|a| format!("{} {}", a["title"].as_str().unwrap(), a["detail"].as_str().unwrap().replace('\n', " "))).collect::<Vec<_>>();
+    assert_eq!(titles(&v), ["Trying the same model once more coder:7b SERVER_REJECTED", "Trying another model coder:7b SERVER_REJECTED"]);
+    assert_eq!((run(&v)["status"].clone(), run(&v)["model"].clone(), v["messages"][1]["content"].clone()), (json!("completed"), json!("small:1b"), json!("Finished by the other one.")));
+    let last = lab.server.seen.lock().unwrap().last().unwrap()["messages"][0]["content"].as_str().unwrap().to_owned();
+    assert!(last.contains("the inside") && last.contains("do not repeat finished steps"), "{last}");
+    // A chosen model is not replaced, and the limit holds.
+    let count = || lab.server.seen.lock().unwrap().len();
+    let before = count();
+    let own = lab.call(json!({"op":"send","conversation_id":null,"project_id":null,"text":"Tell me a story","mode":"ask","model":"coder:7b","attachments":[],"edit_of":null})).unwrap();
+    let v = lab.done(&own);
+    assert_eq!((run(&v)["status"].clone(), run(&v)["error"].clone(), count() - before), (json!("failed"), json!("SERVER_REJECTED"), 2));
+    assert_eq!(titles(&v).last().unwrap(), "No further attempt coder:7b SERVER_REJECTED");
+    lab.call(json!({"op":"save_setting","key":"attempts","value":"0"})).unwrap();
+    let v = lab.done(&lab.send(None, None, "ask", "Tell me another one").unwrap());
+    assert_eq!((run(&v)["error"].clone(), titles(&v).len(), count() - before), (json!("SERVER_REJECTED"), 0, 3));
+    assert_eq!(lab.call(json!({"op":"save_setting","key":"attempts","value":"9"})), Err("SETTING_REJECTED"));
+}
+#[test]
+fn a_model_that_uses_no_tool_hands_over_and_all_its_edits_can_be_taken_back() {
+    let lab = Lab::new(true, 0, |_, q| {
+        if q["model"] == "coder:7b" { return vec![say("I have already replaced it.")] }
+        match q["messages"].as_array().unwrap().iter().filter(|m| m["role"] == "tool").count() { 0 => vec![call("create_file", json!({"path":"b.txt","content":"one\n"}))], 1 => vec![call("edit_file", json!({"path":"b.txt","find":"one","replace":"two"}))], _ => vec![say("Written.")] }
+    });
+    let p = lab.project();
+    let s = lab.send(None, Some(&p), "execute", "Create the file b.txt").unwrap();
+    lab.approve(&s, true);
+    lab.approve(&s, true);
+    let v = lab.done(&s);
+    let file = lab.dir.join("project/b.txt");
+    assert_eq!((run(&v)["model"].clone(), v["messages"][1]["content"].clone(), std::fs::read_to_string(&file).unwrap()), (json!("small:1b"), json!("Written."), "two\n".into()));
+    assert_eq!(lab.call(json!({"op":"undo_run","run_id":run(&v)["id"]})).unwrap()["undone"], 2);
+    assert!(!file.exists());
+    assert_eq!(lab.call(json!({"op":"undo_run","run_id":run(&v)["id"]})), Err("NOT_FOUND"));
+}
+#[test]
+fn time_and_tokens_run_out_and_only_the_owner_extends_them() {
+    let lab = Lab::new(true, 60, |turn, _| if turn % 4 == 3 { vec![say("Fin"), say("ished.")] } else { vec![call("list_files", json!({}))] });
+    let p = lab.project();
+    let set = |k: &str, v: &str| lab.a.inner.db().unwrap().execute("INSERT INTO settings VALUES(?1,?2) ON CONFLICT(key) DO UPDATE SET value=?2", [k, v]).unwrap();
+    // Each answer of the scripted model counts twelve tokens.
+    set("limit_tokens", "20");
+    let s = lab.send(None, Some(&p), "ask", "List the files").unwrap();
+    let asked = lab.approve(&s, true);
+    assert_eq!((asked["title"].clone(), asked["detail"]["used"].clone(), asked["detail"]["limit"].clone()), (json!("Let this task use more tokens"), json!(24), json!("20 tokens")));
+    assert_eq!(run(&lab.done(&s))["status"], "completed");
+    let s = lab.send(None, Some(&p), "ask", "List the files again").unwrap();
+    lab.approve(&s, false);
+    let v = lab.done(&s);
+    assert_eq!((run(&v)["error"].clone(), run(&v)["status"].clone()), (json!("TOKEN_LIMIT_REACHED"), json!("failed")));
+    assert!(v["messages"][1]["content"].as_str().unwrap().contains("used its allowed tokens"));
+    // Waiting for the owner costs no working time.
+    set("limit_tokens", "0");
+    set("limit_minutes", "0.0008");
+    let s = lab.send(None, Some(&p), "ask", "List them once more").unwrap();
+    lab.until(&s, |r| r["status"] == "waiting_approval");
+    std::thread::sleep(Duration::from_millis(400));
+    let asked = lab.approve(&s, false);
+    assert_eq!((asked["title"].clone(), asked["detail"]["used"].clone()), (json!("Let this task work longer"), json!(0)));
+    assert_eq!(run(&lab.done(&s))["error"], "TIME_LIMIT_REACHED");
+}
+#[test]
 fn a_change_that_breaks_a_standard_is_refused_until_it_is_corrected() {
     let lab = Lab::new(true, 0, |turn, _| match turn {
         0 => vec![call("create_file", json!({"path":"src/ui/list.js","content":"import db from '../data/db.js';\n"}))],
@@ -2132,6 +2199,8 @@ fn a_model_that_writes_its_calls_as_text_edits_and_commits_after_approval() {
 fn a_model_that_only_talks_is_reminded_once_and_the_answer_says_that_nothing_changed() {
     let lab = Lab::new(true, 0, |_, _| vec![say("I replaced the word and committed it.")]);
     let p = lab.project();
+    // Other models are tried in a test of their own.
+    lab.call(json!({"op":"save_setting","key":"attempts","value":"0"})).unwrap();
     let v = lab.done(&lab.send(None, Some(&p), "execute", "Replace the word Hello in greeting.txt").unwrap());
     assert_eq!(lab.server.seen.lock().unwrap().len(), 2);
     assert!(v["messages"][1]["content"].as_str().unwrap().ends_with("Choose another model and send the request again.*"));

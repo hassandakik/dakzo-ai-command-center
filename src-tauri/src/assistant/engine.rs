@@ -27,6 +27,11 @@ pub(crate) struct Run {
     pub(super) secondhand: bool,
     /// The isolated engine cannot work here, so nothing was started.
     unready: bool,
+    pub(super) trying: super::attempts::Trying,
+    pub(super) budget: super::attempts::Budget,
+    /// Working time, without waiting for a slot, a pause or the owner.
+    worked: Duration,
+    since: Option<Instant>,
 }
 
 #[derive(Clone)]
@@ -38,7 +43,7 @@ pub(super) fn is_code(text: &str, mode: &str, project: bool) -> bool {
 
 impl Run {
     pub(crate) fn new(inner: Arc<Inner>, control: Arc<RunControl>, id: String, conversation: String, message: String) -> Self {
-        Self { inner, control, id, conversation, message, text: String::new(), saved: Instant::now(), emitted: Instant::now(), pending: String::new(), holds_slot: false, edits_allowed: false, secondhand: false, unready: false }
+        Self { inner, control, id, conversation, message, text: String::new(), saved: Instant::now(), emitted: Instant::now(), pending: String::new(), holds_slot: false, edits_allowed: false, secondhand: false, unready: false, trying: Default::default(), budget: Default::default(), worked: Duration::ZERO, since: None }
     }
     fn changed(&self) { (self.inner.emit)(json!({"type":"changed","conversation_id":self.conversation})) }
     fn status(&self, status: &str) -> R<()> {
@@ -80,6 +85,7 @@ impl Run {
         self.end(id, Ok(result))
     }
 
+    pub(super) fn worked(&self) -> Duration { self.worked + self.since.map_or(Duration::ZERO, |s| s.elapsed()) }
     fn acquire(&mut self) -> R<()> {
         if self.holds_slot { return Ok(()) }
         let limit = || self.inner.db().ok().and_then(|db| store::setting(&db, "max_parallel")).and_then(|v| v.parse().ok()).unwrap_or(2usize).min(4);
@@ -95,6 +101,7 @@ impl Run {
             if *used < max {
                 *used += 1;
                 self.holds_slot = true;
+                self.since = Some(Instant::now());
                 drop(used);
                 if let Some(id) = waiting { self.end(id, Ok("A slot became available"))? }
                 return self.status("running");
@@ -106,6 +113,7 @@ impl Run {
     }
     fn release(&mut self) {
         if std::mem::take(&mut self.holds_slot) {
+            if let Some(s) = self.since.take() { self.worked += s.elapsed() }
             let mut used = self.inner.slots.lock().unwrap_or_else(|e| e.into_inner());
             *used = used.saturating_sub(1);
         }
@@ -175,7 +183,7 @@ impl Run {
         self.end(id, Ok("Continuing"))?;
         self.acquire()
     }
-    fn append(&mut self, text: &str) -> R<()> {
+    pub(super) fn append(&mut self, text: &str) -> R<()> {
         if text.is_empty() { return Ok(()) }
         self.text.push_str(text);
         self.control.live.lock().unwrap_or_else(|e| e.into_inner()).push_str(text);
@@ -184,7 +192,7 @@ impl Run {
     }
 
     /// Takes text back that was no part of the answer.
-    fn shorten(&mut self, to: usize) -> R<()> {
+    pub(super) fn shorten(&mut self, to: usize) -> R<()> {
         self.text.truncate(to);
         self.pending.clear();
         *self.control.live.lock().unwrap_or_else(|e| e.into_inner()) = self.text.clone();
@@ -202,7 +210,7 @@ impl Run {
     pub(crate) fn execute(mut self) {
         let running = self.inner.active.lock().unwrap_or_else(|e| e.into_inner()).len();
         (self.inner.emit)(json!({"type":"activity","active":running}));
-        let result = self.work();
+        let result = self.attempts();
         self.release();
         let _ = self.persist(true);
         let (run, message, code) = match result {
@@ -244,10 +252,13 @@ impl Run {
         Ok(Some(Project { id, name, root, instructions, git, hosted }))
     }
 
-    fn work(&mut self) -> R<()> {
+    pub(super) fn work(&mut self) -> R<()> {
         self.guard()?;
         self.acquire()?;
+        self.budget()?;
         let (requested_mode, requested_model): (String, String) = self.inner.db()?.query_row("SELECT mode,model FROM runs WHERE id=?1", [&self.id], |r| Ok((r.get(0)?, r.get(1)?))).map_err(store::db_err)?;
+        // The columns are overwritten by what was picked; a later attempt needs what was asked.
+        let (requested_mode, requested_model) = self.trying.asked.get_or_insert((requested_mode, requested_model)).clone();
         let project = match self.project() {
             Ok(p) => p,
             Err(code) => { let a = self.begin("project", "Files", "Opening the connected project", "")?; self.end(a, Err(code))?; return Err(code) }
@@ -258,6 +269,7 @@ impl Run {
             self.note("understand", "DAKZO", &format!("Automatic mode chose {}", title_case(mode)), reason)?;
             mode.to_owned()
         } else { requested_mode };
+        if let Some(a) = &mut self.trying.asked { a.0 = mode.clone() }
         let images = self.inner.db()?.query_row("SELECT EXISTS(SELECT 1 FROM attachments WHERE message_id=?1 AND kind='image')", [&leaf], |r| r.get::<_, bool>(0)).map_err(store::db_err)?;
         // The one place where a request could leave this computer. Nothing is connected.
         if super::routes::leaves(super::classify::text(&text).0, super::routes::Consent::No, true, super::routes::CONNECTED.as_ref(), 0).0 { return Err("CLOUD_NOT_CONNECTED") }
@@ -282,6 +294,7 @@ impl Run {
                 Err(e) => { self.append(&format!("The isolated coding run did not complete: {e}"))?; return Err(terminal_code(&e)) }
             }
         }
+        let context = if self.trying.shorter { (context / 2).max(2048) } else { context };
         let budget = context.saturating_sub(context / 4) * CHARS_PER_TOKEN;
         let mut system = self.system_prompt(&mode, project.as_ref(), tools_supported, &text)?;
         if let (Some(p), false) = (&project, tools_supported) { system.push_str(&self.retrieve(p, &text, budget / 3)?) }
@@ -295,7 +308,7 @@ impl Run {
                 }
             }
         }
-        if let Some(old) = self.control.resume.clone() {
+        if let Some(old) = self.trying.again.then(|| self.id.clone()).or_else(|| self.control.resume.clone()) {
             let a = self.begin(super::resume::KIND, "DAKZO", "Continuing from the recorded steps", &old)?;
             let text = super::resume::checkpoint(&*self.inner.db()?, &old, project.as_ref().map(|p| p.root.as_path()), budget / 3)?;
             self.end(a, Ok(&text))?;
@@ -318,7 +331,7 @@ impl Run {
                 if self.approval("steps", "Let this task take more steps", "It has used all its allowed steps. Its other permissions stay the same.", ask).is_err() { self.guard()?; break }
             }
             self.boundary()?;
-            if step > 0 { self.cool_down(Duration::from_secs(600))?; self.step_aside()? }
+            if step > 0 { self.cool_down(Duration::from_secs(600))?; self.step_aside()?; self.within()? }
             self.steer(&mut messages)?;
             shrink(&mut messages, budget);
             let mut body = json!({"model":model,"messages":messages,"stream":true,"keep_alive":"10m","options":{"num_ctx":context}});
@@ -330,7 +343,9 @@ impl Run {
             let mut filter = chat_http::ThinkFilter::default();
             let control = self.control.clone();
             let fence = self.inner.clone();
+            let over = self.time_left().map(|d| Instant::now() + d);
             let stop = move || {
+                if over.is_some_and(|t| Instant::now() > t) { return Some("TIME_LIMIT_REACHED") }
                 if control.cancel.load(Ordering::Acquire) { Some("CANCELLED") }
                 else if control.redirect.swap(false, Ordering::AcqRel) { Some("REDIRECTED") }
                 else { (fence.fence)().err() }
@@ -351,8 +366,9 @@ impl Run {
             self.persist(true)?;
             let last = match outcome {
                 Ok(v) => v,
-                Err("REDIRECTED") => {
-                    self.end(activity, Err("REDIRECTED"))?;
+                Err(code @ ("REDIRECTED" | "TIME_LIMIT_REACHED")) => {
+                    self.guard()?;
+                    self.end(activity, Err(code))?;
                     let partial = self.text[before..].to_owned();
                     if !partial.trim().is_empty() { messages.push(json!({"role":"assistant","content":partial})); self.append("\n\n")? }
                     continue;
@@ -385,6 +401,7 @@ impl Run {
                 if self.control.queued.lock().unwrap_or_else(|e| e.into_inner()).is_empty() {
                     if cut { self.append("\n\n*The model reached its length limit, so this answer may be incomplete.*")? }
                     if self.text.trim().is_empty() { return Err("EMPTY_RESPONSE") }
+                    if reminded && !acted && self.substitute() { return Err("MODEL_USED_NO_TOOL") }
                     if reminded && !acted { self.append("\n\n*Nothing was changed: this model used none of the tools. Choose another model and send the request again.*")? }
                     return Ok(());
                 }
@@ -418,6 +435,7 @@ impl Run {
         let result = (|| -> R<(String, Vec<String>, usize, String)> {
             let mut models = self.inner.models()?;
             if models.is_empty() { return Err("NO_LOCAL_MODELS") }
+            models.retain(|m| !self.trying.avoid.contains(&m.name));
             let configured = self.inner.db().ok().and_then(|db| store::setting(&db, "context_tokens")).and_then(|v| v.parse().ok()).unwrap_or(8192usize).clamp(2048, 131_072);
             if !requested.is_empty() {
                 if !models.iter().any(|m| m.name == requested) { return Err("MODEL_UNAVAILABLE") }

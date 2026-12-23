@@ -472,6 +472,19 @@ These points were set or changed after the work had begun.|وُضعت هذه ا�
 Done when {n} point(s) are shown|تُنجز عند إثبات {n} نقطة|Terminé quand {n} point(s) sont prouvés
 Say when this task is done|حدّد متى تُعدّ هذه المهمة منجزة|Dire quand cette tâche est terminée
 Confirm|تأكيد|Confirmer
+Limit|الحد|Limite
+Limits of one task|حدود المهمة الواحدة|Limites d’une tâche
+Working time before it asks|وقت العمل قبل أن تسأل|Temps de travail avant de demander
+Waiting for you, for a free place or during a pause does not count. You can extend it up to four times.|لا يُحتسب انتظارك أو انتظار مكان شاغر أو الإيقاف المؤقت. يمكنك التمديد حتى أربعة أضعاف.|L’attente de votre réponse, d’une place libre ou une pause ne compte pas. Vous pouvez aller jusqu’à quatre fois la limite.
+{n} minutes|{n} دقيقة|{n} minutes
+Tokens before it asks|الرموز قبل أن تسأل|Jetons avant de demander
+Counts what the model reads and writes in one task.|يحتسب ما يقرؤه النموذج ويكتبه في مهمة واحدة.|Compte ce que le modèle lit et écrit dans une tâche.
+New attempts after a failed answer|محاولات جديدة بعد إجابة فاشلة|Nouveaux essais après un échec
+DAKZO says why it failed, then tries once more, with less text or with another installed model. A model you chose yourself is never replaced.|يذكر DAKZO سبب الفشل ثم يحاول مجددًا، أو بنص أقصر، أو بنموذج مثبت آخر. لا يُستبدل نموذج اخترته بنفسك أبدًا.|DAKZO dit pourquoi, puis réessaie, avec moins de texte ou un autre modèle installé. Un modèle choisi par vous n’est jamais remplacé.
+Attempts|المحاولات|Essais
+Undo all changes of this task|التراجع عن كل تغييرات هذه المهمة|Annuler toutes les modifications de cette tâche
+All changes of this task are undone|تم التراجع عن كل تغييرات هذه المهمة|Toutes les modifications de cette tâche sont annulées
+{n} undone, {m} left|تم التراجع عن {n}، وبقي {m}|{n} annulée(s), {m} restante(s)
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -547,6 +560,14 @@ Read several web pages|قراءة عدة صفحات ويب|Lire plusieurs pages 
 Sends each address to its website. No cookies, files or chat text are sent.|يرسل كل عنوان إلى موقعه. لا تُرسل ملفات تعريف ارتباط أو ملفات أو نص المحادثة.|Envoie chaque adresse à son site. Aucun cookie, fichier ou texte de discussion n’est envoyé.
 Checking the statements against the pages|مقارنة العبارات بالصفحات|Vérification des affirmations avec les pages
 Task ended without its evidence|انتهت المهمة دون إثباتها|Tâche finie sans sa preuve
+Trying the same model once more|محاولة النموذج نفسه مرة أخرى|Nouvel essai avec le même modèle
+Trying again with less text|محاولة جديدة بنص أقصر|Nouvel essai avec moins de texte
+Trying another model|تجربة نموذج آخر|Essai d’un autre modèle
+No further attempt|لا محاولة أخرى|Pas d’autre essai
+Let this task work longer|السماح لهذه المهمة بالعمل مدة أطول|Laisser cette tâche travailler plus longtemps
+It has used its allowed working time. Waiting for you does not count. Its other permissions stay the same.|استخدمت وقت العمل المسموح به. لا يُحتسب انتظارك. تبقى أذوناتها الأخرى كما هي.|Elle a utilisé son temps de travail. L’attente de votre réponse ne compte pas. Ses autres permissions restent les mêmes.
+Let this task use more tokens|السماح لهذه المهمة باستخدام رموز أكثر|Laisser cette tâche utiliser plus de jetons
+It has used its allowed tokens. Its other permissions stay the same.|استخدمت الرموز المسموح بها. تبقى أذوناتها الأخرى كما هي.|Elle a utilisé ses jetons autorisés. Ses autres permissions restent les mêmes.
 `);
 export const WORK_LABELS:Record<string,[string,string,string]>={
  std_file_names:['File names','أسماء الملفات','Noms de fichiers'],std_function_names:['Function names','أسماء الدوال','Noms de fonctions'],std_forbidden:['Forbidden text','نص ممنوع','Texte interdit'],std_boundary:['Border between folders','حد بين المجلدات','Frontière entre dossiers'],std_max_lines:['Most lines per file','أقصى عدد أسطر للملف','Lignes maximum par fichier'],std_max_width:['Longest line','أطول سطر','Ligne la plus longue'],std_indent:['Indentation','المسافة البادئة','Indentation'],std_clean_ends:['No spaces at line ends, one final line break','لا مسافات في نهاية الأسطر مع سطر أخير واحد','Pas d’espace en fin de ligne, un saut de ligne final'],
@@ -887,4 +908,7 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  TESTS_FAILED:['The last test failed','فشل آخر اختبار','Le dernier test a échoué'],
  TESTS_OLD:['Tested before the last change, not since','اختُبر قبل آخر تغيير لا بعده','Testé avant la dernière modification, pas depuis'],
  TESTS_MISSING:['No test was run','لم يُجرَ أي اختبار','Aucun test lancé'],
+ TIME_LIMIT_REACHED:['This task used its allowed working time. Use Continue to go on from there.','استخدمت هذه المهمة وقت العمل المسموح به. استخدم «متابعة» للإكمال من حيث توقفت.','Cette tâche a utilisé son temps de travail. Utilisez Continuer pour reprendre.'],
+ TOKEN_LIMIT_REACHED:['This task used its allowed tokens. Use Continue to go on from there.','استخدمت هذه المهمة الرموز المسموح بها. استخدم «متابعة» للإكمال من حيث توقفت.','Cette tâche a utilisé ses jetons. Utilisez Continuer pour reprendre.'],
+ MODEL_USED_NO_TOOL:['The model only described the work and used no tool.','وصف النموذج العمل فقط ولم يستخدم أي أداة.','Le modèle a seulement décrit le travail, sans outil.'],
 };
