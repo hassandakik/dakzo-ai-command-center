@@ -5,12 +5,12 @@ Earlier checkpoints stay valid as history.
 
 ## State
 
-- The chat application, roadmaps, backups, document and web reading, notifications and the final Windows test are in place, as are chat import, memory checks, the daily summary, project checks, the app lock, browser testing, second reviews before commits, power profiles, heat protection, simple merge conflicts and the search for unused code.
+- The chat application, roadmaps, backups, document and web reading, notifications and the final Windows test are in place, as are chat import, memory checks, the daily summary, project checks, the app lock, browser testing, second reviews before commits, migration tests on throwaway data, protected rules for critical files, power profiles, heat protection, simple merge conflicts and the search for unused code.
 - The online part of the project check (osv.dev and GitHub) was tested against simulated answers only: the build machine cannot reach osv.dev.
 - Registers: `docs/register/requirements.md` (original 235) and `docs/register/ui-requirements.md` (new interface requirements, kept separate). Rebuild them with `python3 docs/register/build.py <commit>`; it checks every ID, file and test name.
 - "Implemented" means built and tested on Linux. **Nothing has run on Windows.** No gate decision or independent review is claimed.
 
-- The saved-data format is now version 4. Older data is upgraded on opening, with a copy kept, and backups from version 2 on can still be restored.
+- The saved-data format is now version 5. Older data is upgraded on opening, with a copy kept, and backups from version 2 on can still be restored.
 
 ## Checks
 

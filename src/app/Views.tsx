@@ -6,6 +6,7 @@ import {Code,Markdown} from './Rich';
 import {RunControls,useNow} from './Activity';
 import {ImportChats} from './Import';
 import {ProjectCheck} from './Check';
+import {ProjectRules} from './Rules';
 
 import {Button,CopyButton,Dialog,Empty,Failed,Field,Icon,Menu,Page,Switch,useAct,useApp,useLoad,type IconName} from './ui';
 
@@ -73,6 +74,7 @@ function ProjectView({p,close}:{p:Project;close:()=>void}){
    {d.git?<><div><dt>{t('Branch')}</dt><dd><bdi>{d.git.branch||t('Detached')}</bdi></dd></div><div><dt>{t('Latest commit')}</dt><dd dir="auto">{d.git.head??'—'}</dd></div><div><dt>{t('Uncommitted files')}</dt><dd>{d.git.changes??'—'}</dd></div><div><dt>{t('Remote')}</dt><dd dir="ltr">{d.git.remote??t('Not connected')}</dd></div></>:<div><dt>Git</dt><dd>{t('This folder is not a Git repository')}</dd></div>}
   </dl>}
   <ProjectCheck p={p}/>
+  <ProjectRules key={p.id} p={p}/>
   <section><h2>{t('Chats')}</h2>{chats.length?chats.map(c=><ChatRow key={c.id} c={c}/>):<p className="dz-muted">{t('No chats in this project yet')}</p>}</section>
   <section><h2>{t('Files')}</h2><input className="dz-input" type="search" value={filter} onChange={e=>setFilter(e.target.value)} placeholder={t('Filter files')} aria-label={t('Filter files')}/>{files.error&&<Failed text={files.error}/>}<div className="dz-browser">{shown.slice(0,200).map(f=><button type="button" key={f} onClick={()=>void act(async()=>setFile(await call('project_file',{id:p.id,path:f})))}><Icon name="file" size={15}/><bdi dir="ltr">{f}</bdi></button>)}</div>{(files.data?.more||shown.length>200)&&<p className="dz-muted">{t('Only the first files are listed. Use the filter or ask DAKZO to search.')}</p>}</section>
   <section><h2>{t('Project settings')}</h2><Field label={t('Name')}><input className="dz-input" value={name} onChange={e=>setName(e.target.value)}/></Field><Field label={t('Instructions for this project')} hint={t('Sent with every chat in this project.')}><textarea className="dz-input" rows={5} dir="auto" value={instructions} onChange={e=>setInstructions(e.target.value)}/></Field>

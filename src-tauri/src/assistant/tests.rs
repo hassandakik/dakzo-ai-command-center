@@ -48,7 +48,8 @@ fn call(name: &str, args: Value) -> Value { json!({"message":{"content":"","tool
 
 struct Lab { a: Assistant, dir: PathBuf, stop: Arc<AtomicBool>, server: Server, events: Mutex<mpsc::Receiver<Value>> }
 impl Lab {
-    fn new(tools: bool, delay: u64, script: impl Fn(usize, &Value) -> Vec<Value> + Send + Sync + 'static) -> Self {
+    fn new(tools: bool, delay: u64, script: impl Fn(usize, &Value) -> Vec<Value> + Send + Sync + 'static) -> Self { Self::with(tools, delay, None, script) }
+    fn with(tools: bool, delay: u64, coder: Option<Arc<dyn Coder>>, script: impl Fn(usize, &Value) -> Vec<Value> + Send + Sync + 'static) -> Self {
         let dir = std::fs::canonicalize(std::env::temp_dir()).unwrap().join(format!("dakzo-lab-{}", store::id()));
         std::fs::create_dir_all(dir.join("project/src")).unwrap();
         let server = server(tools, Arc::new(script), delay);
@@ -56,7 +57,7 @@ impl Lab {
         let flag = stop.clone();
         let (tx, rx) = mpsc::channel();
         let tx = Mutex::new(tx);
-        let a = Assistant::at(dir.join("data"), Box::new(move || if flag.load(Ordering::SeqCst) { Err("EMERGENCY_STOP_LATCHED") } else { Ok(()) }), Box::new(move |v| { let _ = tx.lock().unwrap().send(v); }), None, server.at);
+        let a = Assistant::at(dir.join("data"), Box::new(move || if flag.load(Ordering::SeqCst) { Err("EMERGENCY_STOP_LATCHED") } else { Ok(()) }), Box::new(move |v| { let _ = tx.lock().unwrap().send(v); }), coder, server.at);
         Self { a, dir, stop, server, events: Mutex::new(rx) }
     }
     fn call(&self, v: Value) -> R<Value> { self.a.call(serde_json::from_value(v).unwrap()) }
@@ -786,4 +787,63 @@ fn a_migration_is_tried_on_invented_rows_and_problems_are_shown() {
     assert_eq!(steps.iter().map(|a| a["status"].as_str().unwrap()).collect::<Vec<_>>(), ["done", "failed", "failed"]);
     assert!(steps[0]["result"].as_str().unwrap().contains("Passed on a throwaway") && steps[1]["result"].as_str().unwrap().contains("people.name are gone") && steps[1]["error"] == "MIGRATION_HAS_PROBLEMS", "{steps:?}");
     assert_eq!(std::fs::read_dir(root.join("db")).unwrap().count(), 3, "nothing is written to the project");
+}
+/// Stands in for the isolated engine: reports one finished change to `src/price.js`.
+#[derive(Default)]
+struct Finished { asked: Mutex<Vec<String>>, withdrawn: Mutex<Vec<String>>, passed: std::sync::atomic::AtomicU64 }
+impl Coder for Finished {
+    fn prepare(&self, _: &std::path::Path) -> Result<Value, String> { Ok(json!({"test_label":"npm test","authorization_token":"t"})) }
+    fn start(&self, _: &str, objective: &str, _: &str) -> Result<Value, String> { self.asked.lock().unwrap().push(objective.into()); Ok(self.status()) }
+    fn status(&self) -> Value { json!({"run_id":"r1","status":"COMPLETED","phase":"Done","logs":[],"diff":"-return a*2;\n+return a*3;\n","changed_files":["src/price.js"],"evidence":{"candidate":{"tests":4,"passed":self.passed.load(Ordering::SeqCst)}}}) }
+    fn cancel(&self) {}
+    fn pause(&self) {}
+    fn resume(&self) {}
+    fn withdraw(&self, id: &str) -> Result<(), String> { self.withdrawn.lock().unwrap().push(id.into()); Ok(()) }
+}
+#[test]
+fn protected_rules_need_the_sandbox_passing_tests_and_another_models_review() {
+    let engine = Arc::new(Finished::default());
+    let good = Arc::new(AtomicBool::new(false));
+    let verdict = good.clone();
+    let lab = Lab::with(true, 0, Some(engine.clone()), move |_, q| {
+        if q["format"].is_object() { return vec![say(if verdict.load(Ordering::SeqCst) { r#"{"verdict":"ok","problems":[]}"# } else { r#"{"verdict":"problems","problems":[{"file":"src/price.js","problem":"Triples the price"}]}"# })] }
+        match q["messages"].as_array().unwrap().iter().filter(|m| m["role"] == "tool").count() {
+            0 => vec![call("edit_file", json!({"path":"./SRC/../src/price.js","find":"2","replace":"3"}))],
+            1 => vec![call("edit_file", json!({"path":"./src/price.js","find":"2","replace":"3"}))],
+            2 => vec![call("run_isolated_change", json!({"objective":"Raise the price"}))],
+            _ => vec![say("Done.")],
+        }
+    });
+    let (p, file) = (lab.project(), lab.dir.join("project/src/price.js"));
+    std::fs::write(&file, "return a*2;\n").unwrap();
+    let save = |v: Value| lab.call(json!({"op":"save_rules","id":p,"rules":v}));
+    assert_eq!(save(json!([{"path":"src/none.js","text":"x"}])), Err("FILE_NOT_FOUND"));
+    assert_eq!(save(json!([{"path":"../out","text":"x"}])), Err("PATH_REJECTED"));
+    assert_eq!(save(json!([{"path":"src/price.js","text":" "}])), Err("RULE_INCOMPLETE"));
+    save(json!([{"path":"./src/price.js","text":"The price is always\n double"}])).unwrap();
+    assert_eq!(lab.call(json!({"op":"project_rules","id":p})).unwrap(), json!([{"path":"src/price.js","text":"The price is always double"}]));
+    let go = |passed: u64, ok: bool| {
+        engine.passed.store(passed, Ordering::SeqCst);
+        good.store(ok, Ordering::SeqCst);
+        let sent = lab.send(None, Some(&p), "execute", "Raise the price").unwrap();
+        // Neither direct edit reaches the owner; the first question is about the sandbox.
+        assert_eq!(lab.approve(&sent, true)["kind"], "isolated");
+        lab.done(&sent);
+        lab.server.seen.lock().unwrap().last().unwrap()["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap().to_owned()
+    };
+    let gone = || engine.withdrawn.lock().unwrap().len();
+    let told = go(4, false);
+    assert!(told.contains("not accepted") && told.contains("Triples the price") && gone() == 1, "{told}");
+    let told = go(3, true);
+    assert!(told.contains("Not every project test passed") && gone() == 2, "{told}");
+    let told = go(4, true);
+    assert!(told.contains("4 of 4 checks passed") && told.contains("found no problem") && gone() == 2, "{told}");
+    assert!(engine.asked.lock().unwrap().iter().all(|o| o.contains("The price is always double")));
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "return a*2;\n");
+    let seen = lab.server.seen.lock().unwrap().clone();
+    assert!(seen.iter().filter(|q| q["format"].is_object()).all(|q| q["model"] != "coder:7b" && q.to_string().contains("The price is always double")));
+    // Rules that cannot be read stop the change instead of vanishing.
+    store::exec(&lab.a.inner.db().unwrap(), "UPDATE settings SET value='broken' WHERE key LIKE 'rules:%'", &[]).unwrap();
+    let sent = lab.send(None, Some(&p), "execute", "Raise the price").unwrap();
+    assert_eq!(run(&lab.done(&sent))["error"], "RULES_UNREADABLE");
 }

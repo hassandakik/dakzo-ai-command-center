@@ -56,7 +56,7 @@ fn verdict(text: &str) -> R<(bool, Vec<String>)> {
 
 impl Run {
     /// Other installed models first, coding models before general ones.
-    fn reviewers(&self, author: &str) -> R<Vec<(String, usize)>> {
+    pub(super) fn reviewers(&self, author: &str) -> R<Vec<(String, usize)>> {
         let mut models = self.inner.models()?;
         models.retain(|m| m.name != author && !m.name.to_ascii_lowercase().contains("embed") && m.size <= 10 << 30);
         models.sort_by_key(|m| std::cmp::Reverse((m.name.to_ascii_lowercase().contains("cod"), m.size)));
@@ -91,7 +91,7 @@ impl Run {
         out["reviews"] = reviews.into();
         Ok(out)
     }
-    fn ask_reviewer(&mut self, model: &str, max: usize, request: &str, diff: &str) -> (R<(bool, Vec<String>)>, bool) {
+    pub(super) fn ask_reviewer(&mut self, model: &str, max: usize, request: &str, diff: &str) -> (R<(bool, Vec<String>)>, bool) {
         let context = max.min(16_384);
         let room = context * 2;
         let part = diff.len() > room;
