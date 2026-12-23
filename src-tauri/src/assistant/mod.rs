@@ -7,6 +7,7 @@ mod checks;
 mod delivery;
 mod onboard;
 mod stacks;
+mod suites;
 mod standards;
 mod work;
 mod digest;

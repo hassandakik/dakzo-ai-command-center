@@ -1,7 +1,7 @@
 //! Everything a project keeps besides its files: one document per topic in
 //! `project_data` and saved things with a state in `records`. One request type
 //! and one tool entry lead to the modules behind them.
-use super::{engine::{Project, Run}, standards, store::{self, R}, Assistant};
+use super::{engine::{Project, Run}, standards, suites, store::{self, R}, Assistant};
 use rusqlite::Connection;
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -12,6 +12,10 @@ pub(crate) enum Request {
     Standards { project_id: String },
     SaveStandards { project_id: String, rules: Vec<standards::Rule> },
     SuggestStandards { project_id: String },
+    Suites { project_id: String },
+    SaveSuite { project_id: String, id: Option<String>, suite: suites::Suite },
+    RunSuite { project_id: String, id: String },
+    DeleteSuite { project_id: String, id: String },
     Clone { from: String, into: String },
     Profile { project_id: String },
     MakeProfile { project_id: String },
@@ -29,6 +33,22 @@ pub(super) fn put(db: &Connection, project: &str, kind: &str, data: &Value) -> R
     store::exec(db, "INSERT INTO project_data VALUES(?1,?2,?3,?4) ON CONFLICT(project_id,kind) DO UPDATE SET data=?3,updated_ms=?4", &[&project, &kind, &data.to_string(), &store::now_ms()]).map(|_| ())
 }
 
+/// Turns a stored JSON column into the value it holds.
+pub(super) fn unpack(row: &mut Value, key: &str) { let v = row[key].as_str().and_then(|t| serde_json::from_str(t).ok()).unwrap_or_default(); row[key] = v }
+
+impl super::Inner {
+    /// Saves a file of a project that belongs to no chat; returns its id.
+    pub(super) fn keep(&self, project: &str, name: &str, bytes: &[u8]) -> R<String> {
+        let name = super::file_name(name)?;
+        if bytes.len() > super::MAX_ATTACHMENT { return Err("FILE_TOO_LARGE") }
+        let (id, dir) = (store::id(), self.dir.join("artifacts"));
+        std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(dir.join(&id), bytes)).map_err(|_| "ARTIFACT_WRITE_FAILED")?;
+        let db = self.db()?;
+        store::exec(&db, "INSERT INTO artifacts(id,project_id,name,version,mime,size,sha256,created_ms) VALUES(?1,?2,?3,(SELECT COALESCE(MAX(version),0)+1 FROM artifacts WHERE project_id=?2 AND conversation_id IS NULL AND name=?3),?4,?5,?6,?7)",
+            &[&id, &project, &name, &super::mime(&name), &(bytes.len() as i64), &super::files::sha(bytes), &store::now_ms()])?;
+        Ok(id)
+    }
+}
 impl Assistant {
     pub(super) fn work(&self, request: Request) -> R<Value> {
         use Request as Q;
@@ -39,6 +59,10 @@ impl Assistant {
             Q::Profile { project_id } => self.project_profile(&project_id),
             Q::MakeProfile { project_id } => self.make_profile(&project_id),
             Q::JudgeRule { project_id, id, real } => self.judge_rule(&project_id, &id, real),
+            Q::Suites { project_id } => self.suites(&project_id),
+            Q::SaveSuite { project_id, id, suite } => self.save_suite(&project_id, id, suite),
+            Q::RunSuite { project_id, id } => self.run_suite(&project_id, &id),
+            Q::DeleteSuite { project_id, id } => self.delete_suite(&project_id, &id),
             Q::SuggestStandards { project_id } => standards::suggest(&self.project_root(&project_id)?),
         }
     }
@@ -49,15 +73,27 @@ pub(super) fn tools(mode: &str, _project: &Project) -> Vec<Value> {
     let tool = |name: &str, description: &str, properties: Value, required: &[&str]| json!({"type":"function","function":{"name":name,"description":description,"parameters":{"type":"object","properties":properties,"required":required}}});
     let mut all = vec![];
     if mode != "ask" { all.push(tool("check_standards", "Check the project against the owner's coding standards and architecture rules.", json!({}), &[])) }
+    if mode == "execute" { all.push(tool("run_browser_tests", "Run a browser test suite the owner saved for this project. Give its name; without one the names are listed. Needs the owner's approval.", json!({"name":{"type":"string"}}), &[])) }
     all
 }
 impl Run {
-    pub(super) fn work_tool(&mut self, name: &str, _args: &Value, p: &Project, _model: &str) -> Result<String, String> {
+    pub(super) fn work_tool(&mut self, name: &str, args: &Value, p: &Project, _model: &str) -> Result<String, String> {
         match name {
             "check_standards" => {
                 let a = self.begin("review", "DAKZO", "Checking the coding standards", "")?;
                 let rules = standards::of(&*self.inner.db()?, &p.id)?;
                 self.close(a, standards::check(&p.root, &rules, &|| self.stopped().is_some()).map(|(found, cut)| if rules.is_empty() { "The owner has set no standards.".into() } else if found.is_empty() { "All standards are met.".into() } else { format!("{} violation(s){}:\n{}", found.len(), if cut { ", list cut" } else { "" }, standards::listed(&found)) }))
+            }
+            "run_browser_tests" => {
+                let wanted = args["name"].as_str().unwrap_or("").trim().to_owned();
+                let Ok((id, suite)) = suites::find(&self.inner, &p.id, &wanted) else {
+                    let names = store::rows(&*self.inner.db()?, "SELECT name FROM records WHERE project_id=?1 AND kind='suite'", &[&p.id])?;
+                    return Ok(if names.is_empty() { "The owner has saved no browser tests for this project.".into() } else { format!("Saved suites: {}", names.iter().filter_map(|n| n["name"].as_str()).collect::<Vec<_>>().join(", ")) });
+                };
+                self.approval("browser", "Run saved browser tests", "Runs these steps on an app on this computer, which may change that app's own data. The browser has an empty profile and cannot reach other sites.", json!({"files":suites::plan(&suite)}))?;
+                self.guard()?;
+                let a = self.begin("browser", "Browser", "Running saved browser tests", &wanted)?;
+                self.close(a, suites::run(&self.inner, &p.id, &id, &suite, &|| self.stopped().is_some()).map(|r| r["cases"].as_array().into_iter().flatten().map(|c| format!("{} {}\n{}\n", if c["passed"] == true { "PASSED" } else { "FAILED" }, c["name"].as_str().unwrap_or(""), super::files::clip(c["text"].as_str().unwrap_or(""), 2500))).collect()))
             }
             _ => Err("Unknown tool.".into()),
         }

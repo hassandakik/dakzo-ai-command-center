@@ -34,10 +34,10 @@ pub(super) fn address(url: &str) -> R<String> {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub(super) enum Step { Fill(String, String), Click(String), Expect(String) }
+pub(super) enum Step { Fill(String, String), Click(String), Expect(String), Absent(String) }
 impl std::fmt::Display for Step {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-        match self { Step::Fill(at, value) => write!(f, "Fill “{at}” with “{value}”"), Step::Click(at) => write!(f, "Click “{at}”"), Step::Expect(text) => write!(f, "Expect the text “{text}”") }
+        match self { Step::Fill(at, value) => write!(f, "Fill “{at}” with “{value}”"), Step::Click(at) => write!(f, "Click “{at}”"), Step::Expect(text) => write!(f, "Expect the text “{text}”"), Step::Absent(text) => write!(f, "Expect no text “{text}”") }
     }
 }
 pub(super) fn steps(value: &Value) -> R<Vec<Step>> {
@@ -48,6 +48,7 @@ pub(super) fn steps(value: &Value) -> R<Vec<Step>> {
             Some("fill") => Ok(Step::Fill(get("target")?, get("value")?)),
             Some("click") => Ok(Step::Click(get("target")?)),
             Some("expect") => Ok(Step::Expect(get("target").or_else(|_| get("value"))?)),
+            Some("absent") => Ok(Step::Absent(get("target")?)),
             _ => Err("BROWSER_STEP_REJECTED"),
         }
     }).collect()
@@ -56,6 +57,7 @@ pub(super) fn steps(value: &Value) -> R<Vec<Step>> {
 /// Finds the field or button a person would mean and acts on it once.
 const ACT: &str = r#"(kind,name,value)=>{
  const clean=s=>(s||'').replace(/\s+/g,' ').trim().toLowerCase(),want=clean(name),seen=e=>e.getClientRects().length>0;
+ if(kind==='absent')return clean(document.body?.innerText).includes(want)?'present':'ok';
  if(kind==='expect')return clean(document.body?.innerText).includes(want)?'ok':'missing';
  const names=e=>[e.getAttribute('aria-label'),...[...(e.labels||[])].map(l=>l.innerText),e.placeholder,e.name,e.id,e.type==='submit'||e.type==='button'?e.value:'',kind==='click'?e.innerText:''].map(clean);
  const all=[...document.querySelectorAll(kind==='fill'?'input,textarea,select':'button,a,summary,label,input,[role=button],[role=tab],[role=menuitem]')].filter(seen);
@@ -138,14 +140,14 @@ impl Session<'_> {
     }
     fn settle(&mut self, time: Duration) -> R<()> { let end = Instant::now() + time; while Instant::now() < end { self.read()?; } Ok(()) }
     fn act(&mut self, step: &Step) -> R<Result<(), String>> {
-        let (kind, name, value) = match step { Step::Fill(n, v) => ("fill", n, v.as_str()), Step::Click(n) => ("click", n, ""), Step::Expect(t) => ("expect", t, "") };
+        let (kind, name, value) = match step { Step::Fill(n, v) => ("fill", n, v.as_str()), Step::Click(n) => ("click", n, ""), Step::Expect(t) => ("expect", t, ""), Step::Absent(t) => ("absent", t, "") };
         let end = Instant::now() + FIND;
         loop {
             let r = self.ask("Runtime.evaluate", json!({"expression":format!("({ACT})({},{},{})", json!(kind), json!(name), json!(value)),"returnByValue":true}))?;
             match r["result"]["value"].as_str() {
                 Some("ok") => { self.settle(Duration::from_millis(250))?; return Ok(Ok(())) }
                 Some("refused") => return Ok(Err("choosing files is not supported".into())),
-                state if Instant::now() > end => return Ok(Err(if state == Some("disabled") { "it stayed disabled" } else { "not found on the page" }.into())),
+                state if Instant::now() > end => return Ok(Err(if state == Some("disabled") { "it stayed disabled" } else if state == Some("present") { "it is on the page" } else { "not found on the page" }.into())),
                 _ => self.settle(Duration::from_millis(150))?,
             }
         }
