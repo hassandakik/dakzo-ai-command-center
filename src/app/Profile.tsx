@@ -2,6 +2,7 @@ import React,{useState} from 'react';
 import type {Project} from './api';
 import {date,explain,label,t} from './i18n';
 import {useChat,work,type Tool} from './ProjectTools';
+import {Adapters} from './Adapters';
 import {Button,Dialog,Failed,Field,Icon,useAct,useLoad} from './ui';
 
 type Rule={id:string;path:string;line:number;how:'written'|'checked';text:string};
@@ -22,6 +23,7 @@ export function Profile({p}:Tool){
   {state.error&&<Failed text={state.error} retry={state.reload}/>}
   <div className="dz-row"><Button icon="search" disabled={busy} onClick={()=>void make()}>{busy?t('Reading the project…'):s?t('Make it again'):t('Make a project profile')}</Button>{s&&<span className="dz-muted">{date(s.made_ms)}{s.revision&&<> · <bdi dir="ltr">{s.revision.slice(0,10)}</bdi></>}</span>}</div>
   {s?.outdated&&<p className="dz-warn"><Icon name="alert"/><span>{t('The project has new commits since this profile was made.')}</span></p>}
+  <Adapters changed={()=>{if(s)void make()}}/>
   {s?.cut&&<p className="dz-warn"><Icon name="alert"/><span>{t('The project is very large. Only a part of it was read.')}</span></p>}
   {s&&<><h4>{t('Technologies')}</h4><div className="dz-list">{s.stacks.map((x,i)=><div className="dz-list-row" key={i}><Icon name="file"/><span><strong>{x.name}</strong><small dir="ltr">{[x.folder||'.',x.build,x.test,x.run].filter(Boolean).join(' · ')}</small></span></div>)}</div><p>{t('Frameworks')}: {list(s.frameworks)}</p>
    <h4>{t('Parts and how they use each other')}</h4><Map parts={s.parts} uses={s.uses}/><p>{t('Starts in')}: {list(s.entries)}</p>

@@ -189,6 +189,19 @@ What was the situation?|ما كان الوضع؟|Quelle était la situation ?
 What was decided?|ما الذي تقرر؟|Qu’a-t-on décidé ?
 What follows from it?|ما الذي يترتب على ذلك؟|Qu’en résulte-t-il ?
 Prepare the file|تحضير الملف|Préparer le fichier
+Technologies DAKZO recognises|التقنيات التي يتعرف عليها DAKZO|Technologies reconnues par DAKZO
+Add your own with the files that give it away and its commands. One with the name of a built-in technology replaces it. DAKZO shows these commands and does not run them.|أضف تقنيتك مع الملفات التي تدل عليها وأوامرها. ما يحمل اسم تقنية مدمجة يحل محلها. يعرض DAKZO هذه الأوامر ولا يشغّلها.|Ajoutez la vôtre avec les fichiers qui la révèlent et ses commandes. Une technologie portant le nom d’une technologie intégrée la remplace. DAKZO montre ces commandes et ne les exécute pas.
+Add a technology|إضافة تقنية|Ajouter une technologie
+Built in|مدمجة|Intégrées
+Files that give it away|الملفات التي تدل عليها|Fichiers qui la révèlent
+File names or endings such as *.csproj, separated by spaces.|أسماء ملفات أو نهايات مثل ‎*.csproj تفصل بينها مسافات.|Noms de fichiers ou terminaisons comme *.csproj, séparés par des espaces.
+Only with these packages|فقط مع هذه الحزم|Seulement avec ces paquets
+For frameworks: one of these must be named in the file. May stay empty.|لأطر العمل: يجب أن يُذكر أحدها في الملف. يمكن تركه فارغًا.|Pour les frameworks : l’un d’eux doit être nommé dans le fichier. Peut rester vide.
+Build command|أمر البناء|Commande de construction
+Test command|أمر الاختبار|Commande de test
+Start command|أمر التشغيل|Commande de démarrage
+Test files|ملفات الاختبار|Fichiers de test
+Patterns such as **/*_check.zig|أنماط مثل ‎**/*_check.zig|Motifs comme **/*_check.zig
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -360,4 +373,5 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  DOCS_VERSION_REJECTED:['Write a version such as 1.2.0.','اكتب إصدارًا مثل 1.2.0.','Écrivez une version comme 1.2.0.'],
  DOCS_VERSION_EXISTS:['This version is already in the changelog.','هذا الإصدار موجود بالفعل في سجل التغييرات.','Cette version figure déjà dans le journal.'],
  DOCS_DECISION_INCOMPLETE:['Give a title and at least ten characters for each part.','أدخل عنوانًا وعشرة أحرف على الأقل لكل جزء.','Donnez un titre et au moins dix caractères pour chaque partie.'],
+ ADAPTER_REJECTED:['Give each technology its own name, at least one plain file name, and commands of one line without passwords.','أعطِ كل تقنية اسمًا خاصًا واسم ملف بسيطًا واحدًا على الأقل وأوامر من سطر واحد بلا كلمات مرور.','Donnez à chaque technologie un nom propre, au moins un nom de fichier simple et des commandes d’une ligne sans mot de passe.'],
 };

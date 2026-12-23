@@ -161,7 +161,8 @@ impl Assistant {
     }
     pub(super) fn make_profile(&self, project: &str) -> R<Value> {
         let root = self.project_root(project)?;
-        let mut new = profile(&root, &stacks::built_in(), &|| false)?;
+        let adapters = stacks::all(&*self.inner.db()?)?;
+        let mut new = profile(&root, &adapters, &|| false)?;
         let db = self.inner.db()?;
         let old = work::data(&db, project, "profile")?;
         for key in ["confirmed", "dismissed"] { new[key] = if old[key].is_array() { old[key].clone() } else { json!([]) } }

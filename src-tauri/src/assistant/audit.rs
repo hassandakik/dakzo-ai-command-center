@@ -98,13 +98,12 @@ fn circles(uses: &BTreeMap<String, BTreeSet<String>>) -> Vec<Vec<String>> {
 }
 
 /// `confirmed` are the business rules the owner confirmed in the profile.
-pub(super) fn scan(root: &Path, confirmed: &[Value], stop: &dyn Fn() -> bool) -> R<Vec<Value>> {
+pub(super) fn scan(root: &Path, confirmed: &[Value], tests: &[super::stacks::Stack], stop: &dyn Fn() -> bool) -> R<Vec<Value>> {
     let mut texts: BTreeMap<String, String> = BTreeMap::new();
     let mut total = 0usize;
-    let tests = super::stacks::built_in();
     files::walk(root, stop, &mut |path, full, size| {
         let ext = path.rsplit_once('.').map_or("", |(_, e)| e);
-        if size > files::MAX_READ || !CODE.contains(&ext) || path.contains(".min.") || super::stacks::is_test(&tests, path) || path.starts_with("tests/") || path.starts_with("test/") { return true }
+        if size > files::MAX_READ || !CODE.contains(&ext) || path.contains(".min.") || super::stacks::is_test(tests, path) || path.starts_with("tests/") || path.starts_with("test/") { return true }
         if let Some(t) = std::fs::read(full).ok().and_then(|b| String::from_utf8(b).ok()) { total += t.len(); texts.insert(path.into(), t); }
         total < 48 << 20
     })?;
@@ -161,7 +160,7 @@ mod tests {
         std::fs::create_dir_all(root.join("src")).unwrap();
         for (p, t) in [("a.ts", "import {b} from './b';\nexport const a = 1;\n"), ("b.ts", "import {c} from './c';\n"), ("c.ts", "import {a} from './a.js';\n// Orders above 100 need a second signature.\n"), ("d.ts", "import {a} from './a';\n")] { std::fs::write(root.join("src").join(p), t).unwrap() }
         let rule = |t: &str| json!({"path":"src/c.ts","text":t});
-        let found = scan(&root, &[rule("Orders above 100 need a second signature."), rule("Orders are free on Sundays.")], &|| false).unwrap();
+        let found = scan(&root, &[rule("Orders above 100 need a second signature."), rule("Orders are free on Sundays.")], &super::super::stacks::built_in(), &|| false).unwrap();
         assert_eq!(found.iter().map(|f| (f["kind"].as_str().unwrap(), f["certainty"].as_str().unwrap(), f["note"].as_str().unwrap())).collect::<Vec<_>>(), [("audit_circle", "confirmed", "src/a.ts → src/b.ts → src/c.ts"), ("audit_rule_gone", "confirmed", "Orders are free on Sundays.")]);
         let _ = std::fs::remove_dir_all(root);
     }

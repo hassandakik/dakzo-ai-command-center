@@ -237,10 +237,10 @@ impl Assistant {
                     }
                 }
             }
-            let (standards, rules) = { let db = self.inner.db()?; (super::standards::of(&db, project)?, super::work::data(&db, project, "profile")?["confirmed"].as_array().cloned().unwrap_or_default()) };
-            s.findings.extend(super::audit::scan(&root, &rules, &stop)?);
+            let (adapters, standards, rules) = { let db = self.inner.db()?; (super::stacks::all(&db)?, super::standards::of(&db, project)?, super::work::data(&db, project, "profile")?["confirmed"].as_array().cloned().unwrap_or_default()) };
+            s.findings.extend(super::audit::scan(&root, &rules, &adapters, &stop)?);
             // A document DAKZO cannot read is no reason to stop the whole check.
-            if let Ok(Some(what)) = super::docs::outdated(&root, &stop) { s.findings.push(finding("docs_outdated", "medium", "docs/API.md", None, &what, None)) }
+            if let Ok(Some(what)) = super::docs::outdated(&root, &adapters, &stop) { s.findings.push(finding("docs_outdated", "medium", "docs/API.md", None, &what, None)) }
             for v in super::standards::check(&root, &standards, &stop)?.0.into_iter().take(100) { s.findings.push(finding("standard", "medium", &v.path, (v.line > 0).then_some(v.line), &format!("{}: {}", v.rule, v.note), None)) }
             if s.cut { online_error = online_error.or(Some("CHECK_TOO_MANY_FILES")) }
             // Says for every finding whether the files prove it or a person must look.

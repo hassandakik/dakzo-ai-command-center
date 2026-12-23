@@ -157,16 +157,17 @@ fn old(root: &Path, path: &str) -> R<Option<String>> { if files::resolve(root, p
 fn good_version(v: &str) -> bool { !v.is_empty() && v.len() <= 40 && v.starts_with(|c: char| c.is_ascii_alphanumeric()) && v.chars().all(|c| c.is_ascii_alphanumeric() || ".-+".contains(c)) && !v.contains("..") }
 
 /// The finding of the project check: the reference no longer fits the code.
-pub(super) fn outdated(root: &Path, stop: &dyn Fn() -> bool) -> R<Option<String>> {
+pub(super) fn outdated(root: &Path, adapters: &[stacks::Stack], stop: &dyn Fn() -> bool) -> R<Option<String>> {
     let Some(text) = old(root, API)?.filter(|t| marked(t, "api").is_some()) else { return Ok(None) };
-    let c = compare(&written(&text), &contract(root, &stacks::built_in(), stop)?);
+    let c = compare(&written(&text), &contract(root, adapters, stop)?);
     Ok((!c.is_empty()).then(|| c.removed.iter().chain(c.changed.iter().map(|(_, b)| b)).chain(&c.added).take(5).cloned().collect::<Vec<_>>().join(", ")))
 }
 
 impl Assistant {
     pub(super) fn docs(&self, project: &str) -> R<Value> {
         let root = self.project_root(project)?;
-        let now = contract(&root, &stacks::built_in(), &|| false)?;
+        let adapters = stacks::all(&*self.inner.db()?)?;
+        let now = contract(&root, &adapters, &|| false)?;
         let api = old(&root, API)?;
         let c = compare(&api.as_deref().map(written).unwrap_or_default(), &now);
         let mut decisions: Vec<Value> = Vec::new();
@@ -180,7 +181,8 @@ impl Assistant {
         let root = self.project_root(project)?;
         let version = version.trim();
         if !good_version(version) { return Err("DOCS_VERSION_REJECTED") }
-        let now = contract(&root, &stacks::built_in(), &|| false)?;
+        let adapters = stacks::all(&*self.inner.db()?)?;
+        let now = contract(&root, &adapters, &|| false)?;
         let api = old(&root, API)?;
         let first = !api.as_deref().is_some_and(|t| marked(t, "api").is_some());
         let change = compare(&api.as_deref().map(written).unwrap_or_default(), &now);
@@ -198,7 +200,7 @@ impl Assistant {
         };
         let name = store::row(&*self.inner.db()?, "SELECT name FROM projects WHERE id=?1", &[&project])?["name"].as_str().unwrap_or("").to_owned();
         let notes = format!("# {name} {version}\n\n{day}\n\n{}{}", if first || change.is_empty() { contract_text.clone() } else { change.text("##") }, if work.is_empty() { String::new() } else { format!("## What was done\n\n{work}") });
-        let found = stacks::detect(&root, &stacks::built_in(), &|| false)?;
+        let found = stacks::detect(&root, &adapters, &|| false)?;
         let mut guide = String::from("| Technology | Folder | Build | Test | Start |\n| --- | --- | --- | --- | --- |\n");
         for s in &found { let c = |t: &str| if t.is_empty() { "-".to_owned() } else { format!("`{t}`") }; guide.push_str(&format!("| {} | `{}` | {} | {} | {} |\n", s.name, if s.folder.is_empty() { "." } else { &s.folder }, c(&s.build), c(&s.test), c(&s.run))) }
         guide.push_str("\nThese are the usual commands of each technology; DAKZO did not run them.\n");
@@ -238,11 +240,11 @@ mod tests {
         docs("1.0.0").unwrap();
         assert!(read("docs/API.md").contains("- `export function total(items)`: Adds all prices. ([src/cart.js:2](../src/cart.js#L2))"));
         assert!(!read("docs/API.md").contains("hidden") && read("docs/API.md").contains("`export const LIMIT` ("));
-        assert_eq!(outdated(&root, &|| false).unwrap(), None);
+        assert_eq!(outdated(&root, &stacks::built_in(), &|| false).unwrap(), None);
         // The owner's own words around it stay.
         write("docs/API.md", &format!("My preface\n\n{}\nMy ending\n", read("docs/API.md")));
         write("src/cart.js", "\n\nexport function total(items,\n  currency) {\n}\napp.get('/orders', list);\napp.post('/orders', add);\n");
-        assert!(outdated(&root, &|| false).unwrap().unwrap().contains("total(items, currency)"));
+        assert!(outdated(&root, &stacks::built_in(), &|| false).unwrap().unwrap().contains("total(items, currency)"));
         let seen = ask(json!({"do":"docs","project_id":b.project})).unwrap()["change"].clone();
         assert_eq!(seen, json!({"added":["HTTP POST /orders"],"removed":["export const LIMIT"],"changed":[["export function total(items)","export function total(items, currency)"]]}));
         assert_eq!(docs("1.0.0"), Err("DOCS_VERSION_EXISTS"));
@@ -251,7 +253,7 @@ mod tests {
         assert!(api.starts_with("My preface") && api.trim_end().ends_with("My ending") && api.contains("total(items, currency)") && !api.contains("LIMIT"));
         assert!(log.find("## 2.0.0").unwrap() < log.find("## 1.0.0").unwrap());
         for t in [&log, &notes] { assert!(t.contains("`export function total(items)` is now `export function total(items, currency)`") && t.contains("Breaking: removed") && t.contains("`HTTP POST /orders`"), "{t}") }
-        assert_eq!(outdated(&root, &|| false).unwrap(), None);
+        assert_eq!(outdated(&root, &stacks::built_in(), &|| false).unwrap(), None);
         assert_eq!(docs("../x"), Err("DOCS_VERSION_REJECTED"));
     }
     #[test]
