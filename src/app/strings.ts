@@ -1,5 +1,18 @@
 /** English text | Arabic | French. tests/frontend/app-strings.test.ts checks completeness. */
 export const STRINGS:[string,string,string][]=`
+Another installed model looks at significant changes, two reviews at critical ones such as sign-in or payments. This takes extra time.|يفحص نموذج مثبت آخر التغييرات المهمة، ومراجعتان للتغييرات الحرجة مثل تسجيل الدخول أو المدفوعات. يستغرق ذلك وقتًا إضافيًا.|Un autre modèle installé examine les changements importants, avec deux relectures pour les changements critiques comme la connexion ou les paiements. Cela prend plus de temps.
+No result.|لا نتيجة.|Aucun résultat.
+Independent reviews still missing: {n}. Install another model for that.|مراجعات مستقلة ناقصة: {n}. ثبّت نموذجًا آخر لذلك.|Relectures indépendantes manquantes : {n}. Installez un autre modèle pour cela.
+No problems found|لم يُعثر على مشكلات|Aucun problème trouvé
+No second review was made.|لم تُجرَ مراجعة ثانية.|Aucune seconde relecture n’a été faite.
+Only automatic checks were made. Review by another model is turned off in Settings.|أُجريت فحوص تلقائية فقط. المراجعة بنموذج آخر متوقفة في الإعدادات.|Seuls des contrôles automatiques ont été faits. La relecture par un autre modèle est désactivée dans les réglages.
+Only the first part of the change was reviewed.|رُوجع الجزء الأول فقط من التغيير.|Seule la première partie du changement a été relue.
+Reported problems. Check each one, reviewers can be wrong:|أبلغ عن مشكلات. تحقق من كل واحدة، فقد يخطئ المراجعون:|Problèmes signalés. Vérifiez chacun, un relecteur peut se tromper :
+Second look|نظرة ثانية|Second regard
+Second review before larger commits|مراجعة ثانية قبل الإيداعات الأكبر|Seconde relecture avant les commits importants
+Small change: automatic checks found nothing.|تغيير صغير: لم تجد الفحوص التلقائية شيئًا.|Petit changement : les contrôles automatiques n’ont rien trouvé.
+The reviewers disagree. Decide after looking at the change yourself.|المراجعون مختلفون. قرر بعد أن تنظر في التغيير بنفسك.|Les relecteurs ne sont pas d’accord. Décidez après avoir regardé le changement vous-même.
+the same model in a fresh conversation, so not independent|النموذج نفسه في محادثة جديدة، لذا فهي غير مستقلة|le même modèle dans une nouvelle conversation, donc pas indépendant
 Browser testing|اختبار المتصفح|Test dans le navigateur
 In Execute mode, DAKZO can test an app that runs on this computer in {browser}. You approve the steps. The browser starts empty, without your sign-ins, and cannot reach other sites.|في وضع التنفيذ يستطيع DAKZO اختبار تطبيق يعمل على هذا الكمبيوتر في {browser}. أنت توافق على الخطوات. يبدأ المتصفح فارغًا دون تسجيلات دخولك ولا يستطيع الوصول إلى مواقع أخرى.|En mode Exécuter, DAKZO peut tester dans {browser} une application qui tourne sur cet ordinateur. Vous approuvez les étapes. Le navigateur démarre vide, sans vos connexions, et ne peut pas atteindre d’autres sites.
 Install Microsoft Edge or Google Chrome to test your apps in a browser.|ثبّت Microsoft Edge أو Google Chrome لاختبار تطبيقاتك في المتصفح.|Installez Microsoft Edge ou Google Chrome pour tester vos applications dans un navigateur.
@@ -554,6 +567,7 @@ export const LABELS:Record<string,[string,string,string]>={
  done:['Done','تم','Terminé'],waiting:['Waiting for you','بانتظارك','En attente de vous'],pending:['Waiting','معلّق','En attente'],approved:['Approved','تمت الموافقة','Approuvé'],rejected:['Rejected','مرفوض','Refusé'],expired:['Expired','منتهي الصلاحية','Expiré'],undone:['Undone','تم التراجع','Annulé'],
  auto:['Automatic','تلقائي','Automatique'],ask:['Ask','سؤال','Demander'],plan:['Plan','تخطيط','Planifier'],execute:['Execute','تنفيذ','Exécuter'],review:['Review','مراجعة','Réviser'],
  import_same:['Already imported','مستوردة من قبل','Déjà importée'],import_changed:['Newer than your copy; added as a second chat','أحدث من نسختك؛ تُضاف كمحادثة ثانية','Plus récente que votre copie ; ajoutée comme deuxième discussion'],
+ risk_simple:['small change','تغيير صغير','petit changement'],risk_significant:['significant change','تغيير مهم','changement important'],risk_critical:['critical change','تغيير حرج','changement critique'],
  level_high:['Important','مهمة','Important'],level_medium:['Medium','متوسطة','Moyen'],level_low:['Minor','بسيطة','Mineur'],
  once:['Once','مرة واحدة','Une fois'],interval:['At an interval','على فترات','À intervalle régulier'],daily:['Every day','يوميًا','Tous les jours'],weekly:['Every week','أسبوعيًا','Toutes les semaines'],
  preference:['Preference','تفضيل','Préférence'],fact:['Fact','معلومة','Fait'],rule:['Rule','قاعدة','Règle'],lesson:['Lesson','درس','Leçon'],solution:['Solution','حل','Solution'],
@@ -661,6 +675,10 @@ export const ERRORS:Record<string,[string,string,string]>={
  BROWSER_FAILED:['The browser stopped answering during the test.','توقف المتصفح عن الاستجابة أثناء الاختبار.','Le navigateur a cessé de répondre pendant le test.'],
  BROWSER_TIMEOUT:['The page took too long to answer.','استغرقت الصفحة وقتًا طويلًا للاستجابة.','La page a mis trop de temps à répondre.'],
  BROWSER_PAGE_UNREACHABLE:['Nothing answered at that address. Start the app first, then test again.','لا رد من هذا العنوان. شغّل التطبيق أولًا ثم أعد الاختبار.','Rien n’a répondu à cette adresse. Lancez d’abord l’application, puis recommencez.'],
+ REVIEW_SECRET:['The change adds something that looks like a password or key.','يضيف التغيير ما يبدو أنه كلمة مرور أو مفتاح.','Le changement ajoute ce qui ressemble à un mot de passe ou une clé.'],
+ REVIEW_MERGE:['The change adds unfinished merge markers.','يضيف التغيير علامات دمج غير مكتمل.','Le changement ajoute des marqueurs de fusion inachevée.'],
+ REVIEW_UNREADABLE:['The reviewer did not give a usable answer.','لم يقدم المراجع إجابة صالحة.','Le relecteur n’a pas donné de réponse exploitable.'],
+ REVIEW_TOO_SLOW:['The reviewer took longer than 10 minutes.','استغرق المراجع أكثر من 10 دقائق.','Le relecteur a mis plus de 10 minutes.'],
  APP_LOCKED:['DAKZO is locked. Unlock it first.','DAKZO مقفل. افتح القفل أولًا.','DAKZO est verrouillé. Déverrouillez-le d’abord.'],
  LOCK_WRONG:['That passcode is not right.','رمز المرور غير صحيح.','Ce code n’est pas correct.'],
  LOCK_WAIT:['Too many wrong tries. Wait a moment.','محاولات خاطئة كثيرة. انتظر قليلًا.','Trop d’essais erronés. Patientez un instant.'],
@@ -734,6 +752,8 @@ Scheduled task did not start|لم تبدأ المهمة المجدولة|La tâc
 * was due while DAKZO was closed.|حان موعد * أثناء إغلاق DAKZO.|* devait s’exécuter pendant que DAKZO était fermé.
 * task(s) were still running when DAKZO closed. Their recorded activity is kept; use Regenerate to run them again.|كانت * من المهام قيد التشغيل عند إغلاق DAKZO. احتُفظ بنشاطها المسجل؛ استخدم إعادة الإنشاء لتشغيلها مرة أخرى.|* tâche(s) étaient en cours à la fermeture de DAKZO. Leur activité est conservée ; utilisez Régénérer pour les relancer.
 Suggested by the assistant|اقترحها المساعد|Suggéré par l’assistant
+Checking the change for obvious mistakes|فحص التغيير بحثًا عن أخطاء واضحة|Contrôle du changement pour repérer les erreurs évidentes
+Second review by *|مراجعة ثانية بواسطة *|Seconde relecture par *
 Test a page in the browser|اختبار صفحة في المتصفح|Tester une page dans le navigateur
 Testing a page in the browser|جارٍ اختبار صفحة في المتصفح|Test d’une page dans le navigateur
 Refusing a browser test|رفض اختبار متصفح|Refus d’un test dans le navigateur

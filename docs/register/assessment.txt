@@ -12,7 +12,7 @@ R01-09|X|-|Owner must confirm the plan; it does not include API access.
 R01-10|X|-|Owner must confirm the plan; it does not include API access.
 R02-01|P|ROUTE|Routes among local models only.
 R02-02|P|MAP|Steps run in order with dependencies; verifying each phase automatically is missing.
-R02-03|O|-|No automatic second reviewer.
+R02-03|P|REVIEW|Commits are graded by risk and get automatic checks, one or two reviews by other local models. The review advises and does not block; tests are not run by it.
 R02-04|P|DEV EDIT|Bounded correction exists for isolated changes; no switch to another AI.
 R02-05|X|-|Needs an approved cloud provider.
 R02-06|P|CHAT DEV|Local work runs without any cloud; there is no cloud queue.
@@ -23,7 +23,7 @@ R02-10|P|EDIT|Files only. No browser or desktop automation.
 R02-11|P|WEB|Reads approved pages with their address; no search or source comparison.
 R02-12|P|CHECK|Finds problems on a schedule and hands them to a chat; it does not fix them by itself.
 R02-13|P|EDIT GIT|Its own source can be a project on a separate branch; installing an update is manual.
-R02-14|O|-|No disagreement handling between reviewers.
+R02-14|P|REVIEW|Disagreement between reviewers is shown for the owner to decide. It is not settled by a test automatically.
 R02-15|P|DEV CHAT|Status always comes from recorded runs; no per-task acceptance criteria.
 R02-16|P|CHAT ART SCHED DOC|No email or calendar.
 R03-01|I|UI|

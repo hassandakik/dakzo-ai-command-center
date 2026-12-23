@@ -21,6 +21,7 @@ DAKZO uses only AI on your own computer. A ChatGPT or Claude subscription does n
 - **Projects:** add a folder, then start a chat in it.
 - **Roadmaps:** split a larger goal into steps. Each step is its own chat. If a step fails, only the steps that wait for it stop.
 - **Activity:** open any line under an answer to see what really ran, how long it took and its result.
+- **Second review:** before a larger commit, another installed model looks at the change, and critical ones such as sign-in or payments should get two reviews. The commit card shows what was found, and says when a review is missing. Reviewers can be wrong; you decide. You can turn this off in Settings.
 - **Pull requests:** after a push to GitHub, the activity shows a button that opens GitHub's page for a new pull request.
 - **Web pages:** off by default. Turn it on in Connected applications. You approve each address. There is no web search.
 - **Browser testing:** start your app, then ask in Execute mode, for example: *Test the sign-up form at http://localhost:5173*. You approve the steps. DAKZO uses Edge or Chrome with an empty profile that cannot reach other sites, and saves a screenshot. The steps really run, so they can change your app's own test data.

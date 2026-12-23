@@ -123,6 +123,13 @@ try{
    await click('browser-test.png','.dz-changes');await until('screenshot shown',`return [...document.querySelectorAll('.dz-page img')].some(i=>i.naturalWidth>1000)`);await shot('27-browser-shot');
   }finally{app.close()}
  });
+ await step('a critical commit shows the second review and says that independent ones are missing',async()=>{
+  await click('Projects','.dz-side');await click('shop','.dz-page');await click('New chat in this project','.dz-page');await mode('Execute');await ask('Add a login check');
+  await click('Approve','.dz-approval.is-pending');await text('Second look: critical change','.dz-review');await text('Any password is accepted.','.dz-review');await text('not independent','.dz-review');await text('Independent reviews still missing: 2','.dz-review');
+  await js(`document.querySelector('.dz-review').scrollIntoView({block:'center'})`);await shot('28-review');
+  const head=git('rev-parse','HEAD');await click('Reject','.dz-approval.is-pending');await text('I will correct it.','.dz-md');assert.equal(git('rev-parse','HEAD'),head);
+  git('reset','-q');rmSync(join(project,'src/login.js'));
+ });
  await step('a schedule and a memory are saved',async()=>{
   await click('Scheduled tasks','.dz-side');await click('New schedule','.dz-page');await fill('dialog input[maxlength]','Evening review');await fill('dialog textarea','Review my changes');await click('Save','dialog');await text('Every day at 09:00');
   await click('Memory','.dz-side');await click('Add memory','.dz-page');await fill('dialog textarea','I prefer short answers');await click('Save','dialog');await text('I prefer short answers');
@@ -158,7 +165,7 @@ try{
  await step('the daily summary counts recorded work',async()=>{
   await click('Dashboard','.dz-side');await text('Files changed','.dz-day');
   const facts=()=>js(`return Object.fromEntries([...document.querySelectorAll('.dz-day>div')].map(d=>[d.children[0].innerText,+d.children[1].innerText]))`),f=await facts();
-  assert.ok(f.Completed>3&&f['Files changed']===1&&f.Commits===1&&f['Not finished']>=1,JSON.stringify(f));await shot('22-summary');
+  assert.ok(f.Completed>3&&f['Files changed']===2&&f.Commits===1&&f['Rejected by you']===1&&f['Not finished']>=1,JSON.stringify(f));await shot('22-summary');
   await click('Previous day','.dz-page');await text('No finished tasks on this day','.dz-page');await click('Next day','.dz-page');await until('today again',`return [...document.querySelectorAll('.dz-day>div')].some(d=>d.innerText.startsWith('Completed')&&!d.innerText.endsWith('0'))`);
  });
  await step('a saved prompt is inserted and a backup restores a deleted chat',async()=>{

@@ -30,6 +30,7 @@ export function SettingsView(){
    <Field label={t('Instructions for every chat')}><textarea className="dz-input" rows={4} dir="auto" maxLength={2000} value={instructions} onChange={e=>setInstructions(e.target.value)}/></Field><div className="dz-actions"><Button kind="primary" disabled={instructions===(settings.instructions??'')} onClick={()=>void setSetting('instructions',instructions).then(()=>toast(t('Saved'),'success'),()=>{})}>{t('Save')}</Button><Button icon="bookmark" onClick={()=>setPrompts(true)}>{t('Saved prompts')}</Button></div>{prompts&&<Prompts close={()=>setPrompts(false)}/>}
    <h3>{t('AI usage')}</h3><UsageTable/></section>
   <section className="dz-settings"><h2>{t('Behaviour')}</h2>
+   <Switch label={t('Second review before larger commits')} hint={t('Another installed model looks at significant changes, two reviews at critical ones such as sign-in or payments. This takes extra time.')} on={settings.second_review!=='0'} change={on=>set('second_review',on?'1':'0')}/>
    <Switch label={t('Keep running in the tray when the window closes')} hint={t('Tasks and schedules continue. Quit from the tray icon.')} on={settings.close_to_tray==='1'} change={on=>set('close_to_tray',on?'1':'0')}/>
    <Switch label={t('Show pop-up messages for finished tasks and approvals')} on={settings.quiet!=='1'} change={on=>set('quiet',on?'0':'1')}/>
    <Switch label={t('Read answers aloud when they finish')} hint={t('Uses only voices installed on this computer.')} on={settings.spoken==='1'} change={on=>set('spoken',on?'1':'0')}/></section>

@@ -180,3 +180,4 @@ summary{cursor:pointer;font-size:13px}
 .dz-lock form{align-self:center;display:grid;gap:10px;width:min(340px,100%)}.dz-lock form>svg{justify-self:center}.dz-lock h1{margin:6px 0 0;font-size:22px;text-align:center}.dz-lock form>p.dz-muted{margin:0 0 10px;text-align:center}.dz-lock footer{width:min(340px,100%);display:grid;gap:10px}
 .dz-code-once{font:600 19px/1.6 var(--mono,ui-monospace,monospace);letter-spacing:.04em;text-align:center;user-select:all;padding:12px;border-radius:10px;background:var(--hover)}
 .dz-files.is-steps{list-style:none;padding-inline-start:0}
+.dz-review{margin:10px 0;padding:10px 12px;border-radius:10px;background:var(--hover)}.dz-review.is-bad{background:var(--amber-tint)}.dz-review h4{margin:0 0 4px}.dz-review ul{margin:0;padding-inline-start:18px}

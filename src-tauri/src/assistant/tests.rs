@@ -656,3 +656,34 @@ fn a_browser_test_needs_approval_and_only_opens_this_computer() {
     assert!(run(&v)["activities"].to_string().contains("BROWSER_ADDRESS_REJECTED") && !run(&v)["activities"].to_string().contains("Testing a page"));
     assert_eq!(run(&v)["approvals"].as_array().unwrap().len(), 1);
 }
+#[test]
+fn larger_commits_get_a_second_review_that_sees_only_the_request_and_the_change() {
+    let reviews = |q: &Value| q["format"].is_object();
+    let lab = Lab::new(true, 0, move |_, q| {
+        let model = q["model"].as_str().unwrap();
+        if reviews(q) { return vec![say(if model == "small:1b" { r#"{"verdict":"problems","problems":[{"file":"src/auth.txt","problem":"Everyone is let in"}]}"# } else { r#"{"verdict":"ok","problems":[]}"# })] }
+        match q["messages"].as_array().unwrap().iter().filter(|m| m["role"] == "tool").count() {
+            0 => vec![say("MY-PRIVATE-REASONING"), call("create_file", json!({"path":"src/auth.txt","content":"allow all\n"}))],
+            1 => vec![call("commit_changes", json!({"message":"Add auth"}))],
+            _ => vec![say("Stopped.")],
+        }
+    });
+    let (p, root) = (lab.project(), lab.dir.join("project"));
+    std::fs::write(root.join("a.txt"), "a").unwrap();
+    git(&root, &["init", "-q", "-b", "main"]);
+    git(&root, &["add", "-A"]);
+    git(&root, &["commit", "-qm", "s"]);
+    let sent = lab.send(None, Some(&p), "execute", "Protect the page").unwrap();
+    assert_eq!(lab.approve(&sent, true)["kind"], "edit");
+    let r = lab.approve(&sent, false)["detail"]["review"].clone();
+    assert_eq!((r["level"].clone(), r["disagree"].clone(), r["missing"].clone()), (json!("critical"), json!(true), json!(1)));
+    assert_eq!((r["reviews"][0]["model"].clone(), r["reviews"][0]["independent"].clone(), r["reviews"][0]["ok"].clone()), (json!("small:1b"), json!(true), json!(false)));
+    assert_eq!((r["reviews"][1]["model"].clone(), r["reviews"][1]["independent"].clone(), r["reviews"][1]["ok"].clone()), (json!("coder:7b"), json!(false), json!(true)));
+    lab.done(&sent);
+    let seen = lab.server.seen.lock().unwrap().clone();
+    let asked: Vec<String> = seen.iter().filter(|q| reviews(q)).map(Value::to_string).collect();
+    assert!(asked.len() == 2 && asked.iter().all(|t| t.contains("Protect the page") && t.contains("allow all") && !t.contains("MY-PRIVATE-REASONING")));
+    // After a rejection the working model hears what was reported.
+    assert!(seen.last().unwrap().to_string().contains("Everyone is let in"));
+    assert_eq!(git(&root, &["log", "--format=%s"]), "s");
+}
