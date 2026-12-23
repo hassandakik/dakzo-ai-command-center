@@ -458,3 +458,107 @@ fn search_lists_title_matches_before_text_matches() {
     let titles: Vec<_> = found.iter().map(|c| c["title"].as_str().unwrap()).collect();
     assert_eq!(titles, ["Discount rules", "Something newer"]);
 }
+#[test]
+fn an_export_imported_twice_is_added_once_and_a_continued_chat_again() {
+    let lab = Lab::new(true, 0, |_, _| vec![say("ok")]);
+    let claude = |more: bool| {
+        let mut m = vec![json!({"sender":"human","text":"My key is sk-abcdefghijklmnopqrstuvwx","created_at":"2024-03-01T10:00:00Z"}), json!({"sender":"assistant","text":"","content":[{"type":"text","text":"Answer مرحبا"}],"created_at":"2024-03-01T10:00:05Z"})];
+        if more { m.push(json!({"sender":"human","text":"And then?"})) }
+        json!([{"uuid":"c1","name":"Holiday plan","created_at":"2024-03-01T10:00:00Z","updated_at":"2024-03-01T10:00:05Z","chat_messages":m},{"uuid":"c2","name":"Empty","chat_messages":[]}]).to_string()
+    };
+    let file = lab.dir.join("export.json");
+    std::fs::write(&file, claude(false)).unwrap();
+    let p = lab.a.preview_export(&file).unwrap();
+    assert_eq!((p["chats"].as_array().unwrap().len(), p["empty"].clone(), p["chats"][0]["state"].clone(), p["chats"][0]["redacted"].clone()), (1, json!(1), json!("new"), json!(true)));
+    let import = || lab.a.import_export(&file, "export.json", &["c1".into()], None).unwrap();
+    assert_eq!(import(), json!({"added":1,"skipped":0}));
+    assert_eq!(import(), json!({"added":0,"skipped":1}));
+    assert_eq!(lab.a.preview_export(&file).unwrap()["chats"][0]["state"], "same");
+    let list = lab.call(json!({"op":"conversations","query":"مرحبا"})).unwrap();
+    assert_eq!((list.as_array().unwrap().len(), list[0]["title"].clone(), list[0]["updated_ms"].clone()), (1, json!("Holiday plan"), json!(1_709_287_205_000i64)));
+    let chat = lab.view(&json!({"conversation_id":list[0]["id"]}));
+    assert!(!chat.to_string().contains("sk-abcdefghijkl"));
+    assert_eq!((chat["imported"]["source"].clone(), chat["imported"]["file"].clone()), (json!("Claude"), json!("export.json")));
+    // The imported chat can be continued like any other.
+    let v = lab.done(&lab.send(list[0]["id"].as_str(), None, "ask", "Go on").unwrap());
+    assert_eq!(v["messages"].as_array().unwrap().len(), 4);
+    std::fs::write(&file, claude(true)).unwrap();
+    assert_eq!(lab.a.preview_export(&file).unwrap()["chats"][0]["state"], "changed");
+    assert_eq!(import()["added"], 1);
+    std::fs::write(&file, "[{\"a\":1}]").unwrap();
+    assert_eq!(lab.a.preview_export(&file), Err("IMPORT_NOT_RECOGNISED"));
+    std::fs::write(&file, &claude(true)[..200]).unwrap();
+    assert_eq!(lab.a.preview_export(&file), Err("IMPORT_NOT_RECOGNISED"));
+}
+#[test]
+fn contradicting_memories_wait_for_a_decision_and_changed_files_are_flagged() {
+    let lab = Lab::new(true, 0, |_, _| vec![say("ok")]);
+    let p = lab.project();
+    std::fs::write(lab.dir.join("project/src/rate.js"), "rate=1").unwrap();
+    let save = |id: Value, project: Value, text: &str, files: Value| lab.call(json!({"op":"save_memory","id":id,"project_id":project,"kind":"rule","content":text,"files":files}));
+    let prompt = |text: &str| { lab.done(&lab.send(None, Some(&p), "ask", text).unwrap()); lab.server.seen.lock().unwrap().last().unwrap()["messages"][0]["content"].as_str().unwrap().to_owned() };
+    let find = |text: &str| lab.call(json!({"op":"memories"})).unwrap().as_array().unwrap().iter().find(|m| m["content"] == text).unwrap().clone();
+    save(Value::Null, Value::Null, "VAT is 19 percent", json!([])).unwrap();
+    assert!(prompt("a").contains("VAT is 19 percent"));
+    save(Value::Null, json!(p), "VAT is 21 percent", json!(["src/rate.js"])).unwrap();
+    let (old, new) = (find("VAT is 19 percent"), find("VAT is 21 percent"));
+    assert_eq!((old["conflicts"][0]["id"].clone(), old["conflicts"][0]["preferred"].clone(), new["conflicts"][0]["preferred"].clone()), (new["id"].clone(), json!(false), json!(true)));
+    assert!(!prompt("b").contains("VAT is"));
+    lab.call(json!({"op":"resolve_memory","keep":new["id"],"other":old["id"],"both":false})).unwrap();
+    let now = prompt("c");
+    assert!(now.contains("VAT is 21 percent\n") && !now.contains("19 percent"));
+    assert_eq!(find("VAT is 19 percent")["superseded_by"], new["id"]);
+
+    std::fs::write(lab.dir.join("project/src/rate.js"), "rate=2").unwrap();
+    assert_eq!(find("VAT is 21 percent")["stale"], json!([{"path":"src/rate.js","missing":false}]));
+    assert!(prompt("d").contains("may be outdated: src/rate.js changed"));
+    save(new["id"].clone(), json!(p), "VAT is 21 percent", json!(["src/rate.js"])).unwrap();
+    assert_eq!(find("VAT is 21 percent")["stale"], json!([]));
+
+    lab.call(json!({"op":"restore_memory","id":old["id"]})).unwrap();
+    lab.call(json!({"op":"resolve_memory","keep":new["id"],"other":old["id"],"both":true})).unwrap();
+    let both = prompt("e");
+    assert!(both.contains("19 percent") && both.contains("21 percent"));
+    assert_eq!(save(Value::Null, json!(p), "Other", json!(["src/none.js"])), Err("MEMORY_FILE_NOT_FOUND"));
+    assert_eq!(save(Value::Null, json!(p), "Other", json!(["../data/assistant.sqlite"])), Err("MEMORY_FILE_NOT_FOUND"));
+    assert_eq!(save(Value::Null, Value::Null, "Other", json!(["src/rate.js"])), Err("MEMORY_NEEDS_PROJECT"));
+}
+#[test]
+fn a_suggested_memory_cannot_switch_off_an_approved_one() {
+    let lab = Lab::new(true, 0, |turn, _| if turn == 0 { vec![call("remember", json!({"kind":"rule","content":"VAT is 99 percent"}))] } else { vec![say("ok")] });
+    lab.call(json!({"op":"save_memory","id":null,"project_id":null,"kind":"rule","content":"VAT is 19 percent"})).unwrap();
+    lab.done(&lab.send(None, None, "ask", "a").unwrap());
+    let all = lab.call(json!({"op":"memories"})).unwrap();
+    assert!(all.as_array().unwrap().iter().all(|m| m["conflicts"].as_array().unwrap().len() == 1));
+    lab.done(&lab.send(None, None, "ask", "b").unwrap());
+    assert!(lab.server.seen.lock().unwrap().last().unwrap().to_string().contains("VAT is 19 percent"));
+}
+#[test]
+fn the_daily_summary_counts_recorded_work_and_is_announced_once() {
+    let lab = Lab::new(true, 0, |_, _| vec![say("ok")]);
+    let sent = lab.send(None, None, "ask", "Count me").unwrap();
+    lab.done(&sent);
+    let s = lab.call(json!({"op":"day_summary","day":null})).unwrap();
+    assert_eq!((s["completed"].clone(), s["failed"].clone(), s["tasks"][0]["title"].clone(), s["tasks"][0]["conversation_id"].clone()), (json!(1), json!(0), json!("Count me"), sent["conversation_id"].clone()));
+    assert_eq!(lab.call(json!({"op":"day_summary","day":"2001-02-03"})).unwrap()["tasks"], json!([]));
+    for bad in ["2001-02-31", "now", "x"] { assert_eq!(lab.call(json!({"op":"day_summary","day":bad})), Err("NOT_FOUND"), "{bad}") }
+    let now = store::now_ms();
+    assert_eq!(lab.a.summary_if_due(now), Ok(false));
+    lab.call(json!({"op":"save_setting","key":"daily_summary","value":"00:00"})).unwrap();
+    assert_eq!((lab.a.summary_if_due(now), lab.a.summary_if_due(now)), (Ok(true), Ok(false)));
+    assert_eq!(lab.call(json!({"op":"notifications"})).unwrap()[0]["body"], "Completed: 1 · Not finished: 0 · Files changed: 0 · Blocked roadmaps: 0");
+    // The next day without work says nothing.
+    assert_eq!(lab.a.summary_if_due(now + 2 * 86_400_000), Ok(false));
+}
+#[test]
+fn a_backup_from_the_previous_version_can_still_be_restored() {
+    let lab = Lab::new(true, 0, |_, _| vec![say("ok")]);
+    let old = store::blank(2).unwrap();
+    store::new_conversation(&old, None, "ask", "").unwrap();
+    old.execute_batch("INSERT INTO memories VALUES('m',NULL,'fact','From before','Added by you','approved',1,1); CREATE TABLE bundle(kind TEXT NOT NULL, id TEXT NOT NULL, sha256 TEXT NOT NULL, data BLOB NOT NULL)").unwrap();
+    std::fs::create_dir_all(lab.dir.join("data/saves")).unwrap();
+    old.execute("VACUUM INTO ?1", [lab.dir.join("data/saves/dakzo-old.dakzo").to_string_lossy()]).unwrap();
+    lab.call(json!({"op":"restore_backup","place":"dakzo","name":"dakzo-old.dakzo"})).unwrap();
+    assert_eq!(lab.call(json!({"op":"memories"})).unwrap()[0]["content"], "From before");
+    assert_eq!(lab.call(json!({"op":"conversations","query":""})).unwrap().as_array().unwrap().len(), 1);
+}

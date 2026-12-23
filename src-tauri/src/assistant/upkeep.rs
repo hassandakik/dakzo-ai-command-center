@@ -68,14 +68,15 @@ fn write_backup(inner: &Inner, label: &str) -> R<PathBuf> {
     if let Err(code) = result { let _ = std::fs::remove_file(&partial); return Err(code) }
     Ok(target)
 }
-/// Accepts only an undamaged file with exactly this version's structure, so a
+/// Accepts only an undamaged file with exactly the structure of its version, so a
 /// foreign file cannot bring triggers, views or unexpected tables with it.
 fn verify(path: &Path) -> R<Connection> {
     let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX).map_err(|_| "BACKUP_DAMAGED")?;
     db.execute_batch("PRAGMA trusted_schema=OFF; PRAGMA cell_size_check=ON;").map_err(|_| "BACKUP_DAMAGED")?;
     let version: i64 = db.query_row("PRAGMA user_version", [], |r| r.get(0)).map_err(|_| "BACKUP_DAMAGED")?;
-    if version != store::VERSION { return Err("BACKUP_OTHER_VERSION") }
-    if store::shape(&db).map_err(|_| "BACKUP_DAMAGED")? != store::shape(&store::blank()?)? { return Err("BACKUP_DAMAGED") }
+    // Backups began with version 2. Older ones are upgraded when they are opened.
+    if !(2..=store::VERSION).contains(&version) { return Err("BACKUP_OTHER_VERSION") }
+    if store::shape(&db).map_err(|_| "BACKUP_DAMAGED")? != store::shape(&store::blank(version)?)? { return Err("BACKUP_DAMAGED") }
     let whole: String = db.query_row("PRAGMA integrity_check(1)", [], |r| r.get(0)).map_err(|_| "BACKUP_DAMAGED")?;
     let broken = !store::rows(&db, "PRAGMA foreign_key_check", &[]).map_err(|_| "BACKUP_DAMAGED")?.is_empty();
     if whole != "ok" || broken { return Err("BACKUP_DAMAGED") }

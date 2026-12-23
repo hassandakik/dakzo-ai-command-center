@@ -2,10 +2,13 @@
 //! The WebView sends one validated request type. Every run needs a currently
 //! verified controller journal and no emergency stop, checked continuously.
 mod chat_http;
+mod digest;
 mod documents;
 mod engine;
 mod files;
 mod goals;
+mod imports;
+mod knowledge;
 mod redact;
 mod store;
 #[cfg(test)]
@@ -84,14 +87,28 @@ impl Inner {
             &[&id, &conversation, &run, &name, &version, &mime(&name), &(bytes.len() as i64), &files::sha(bytes), &store::now_ms()])?;
         store::row(&db, "SELECT * FROM artifacts WHERE id=?1", &[&id])
     }
-    fn add_memory(&self, db: &Connection, project: Option<&str>, kind: &str, content: &str, source: &str, status: &str) -> R<String> {
+    /// Project files a memory depends on and the revision they were read at.
+    /// Call it without holding the database.
+    fn memory_links(&self, project: Option<&str>, content: &str, named: &[String]) -> R<(String, Option<String>)> {
+        let Some(project) = project else { return if named.iter().all(|f| f.trim().is_empty()) { Ok(("[]".into(), None)) } else { Err("MEMORY_NEEDS_PROJECT") } };
+        let path: String = self.db()?.query_row("SELECT path FROM projects WHERE id=?1", [project], |r| r.get(0)).optional().map_err(store::db_err)?.ok_or("NOT_FOUND")?;
+        // A memory can be saved while its project folder is away, without links.
+        let root = match files::root(&path) { Ok(r) => r, Err(_) if named.is_empty() => return Ok(("[]".into(), None)), Err(code) => return Err(code) };
+        Ok((knowledge::link(&root, content, named)?.to_string(), knowledge::revision(&root)))
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn add_memory(&self, db: &Connection, project: Option<&str>, kind: &str, content: &str, source: &str, status: &str, links: &(String, Option<String>)) -> R<String> {
         let content = redact::redact(content.trim());
         if content.is_empty() || content.len() > 2000 { return Err("MEMORY_REJECTED") }
         let kind = if kind.is_empty() { "fact" } else { kind };
         if !["preference", "fact", "rule", "lesson", "solution"].contains(&kind) { return Err("MEMORY_REJECTED") }
-        if let Some(old) = db.query_row("SELECT id FROM memories WHERE project_id IS ?1 AND content=?2", rusqlite::params![project, content], |r| r.get::<_, String>(0)).optional().map_err(store::db_err)? { return Ok(old) }
+        if let Some(old) = db.query_row("SELECT id FROM memories WHERE project_id IS ?1 AND content=?2", rusqlite::params![project, content], |r| r.get::<_, String>(0)).optional().map_err(store::db_err)? {
+            // Adding it yourself approves a suggestion and brings back one set aside.
+            if status == "approved" { store::one(db, "UPDATE memories SET status='approved',superseded_by=NULL,kind=?2,files=?3,revision=?4,updated_ms=?5 WHERE id=?1", &[&old, &kind, &links.0, &links.1, &store::now_ms()])? }
+            return Ok(old);
+        }
         let id = store::id();
-        store::exec(db, "INSERT INTO memories(id,project_id,kind,content,source,status,created_ms,updated_ms) VALUES(?1,?2,?3,?4,?5,?6,?7,?7)", &[&id, &project, &kind, &content, &source, &status, &store::now_ms()])?;
+        store::exec(db, "INSERT INTO memories(id,project_id,kind,content,source,status,created_ms,updated_ms,files,revision) VALUES(?1,?2,?3,?4,?5,?6,?7,?7,?8,?9)", &[&id, &project, &kind, &content, &source, &status, &store::now_ms(), &links.0, &links.1])?;
         Ok(id)
     }
 }
@@ -131,7 +148,7 @@ fn auto_title(text: &str) -> String {
     format!("{}…", cut.rsplit_once(' ').map_or(cut.as_str(), |(head, _)| head))
 }
 
-const SETTINGS: &[(&str, usize)] = &[("theme", 10), ("accent", 10), ("language", 4), ("home", 20), ("default_model", 64), ("default_mode", 10), ("max_parallel", 1), ("context_tokens", 6), ("close_to_tray", 1), ("web", 1), ("auto_backup", 1), ("battery_floor", 3), ("quiet_from", 5), ("quiet_to", 5), ("spoken", 1), ("onboarded", 1), ("instructions", 8000), ("quiet", 1), ("advanced", 1), ("dashboard", 200)];
+const SETTINGS: &[(&str, usize)] = &[("theme", 10), ("accent", 10), ("language", 4), ("home", 20), ("default_model", 64), ("default_mode", 10), ("max_parallel", 1), ("context_tokens", 6), ("close_to_tray", 1), ("web", 1), ("auto_backup", 1), ("battery_floor", 3), ("quiet_from", 5), ("quiet_to", 5), ("spoken", 1), ("onboarded", 1), ("daily_summary", 5), ("instructions", 8000), ("quiet", 1), ("advanced", 1), ("dashboard", 200)];
 
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
@@ -170,7 +187,9 @@ pub(crate) enum Request {
     ExportArtifact { id: String },
     DeleteArtifact { id: String },
     Memories {},
-    SaveMemory { id: Option<String>, project_id: Option<String>, kind: String, content: String },
+    SaveMemory { id: Option<String>, project_id: Option<String>, kind: String, content: String, #[serde(default)] files: Vec<String> },
+    ResolveMemory { keep: String, other: String, both: bool },
+    RestoreMemory { id: String },
     DeleteMemory { id: String },
     Schedules {},
     SaveSchedule { id: Option<String>, name: String, prompt: String, mode: String, project_id: Option<String>, kind: String, at_ms: Option<i64>, minutes: i64, weekday: i64, catch_up: bool, enabled: bool },
@@ -195,6 +214,10 @@ pub(crate) enum Request {
     SupportReport {},
     Autostart { on: bool },
     Health {},
+    ImportFiles {},
+    ImportPreview { name: String },
+    ImportChats { name: String, keys: Vec<String>, project_id: Option<String> },
+    DaySummary { day: Option<String> },
 }
 #[derive(Deserialize, Clone, Copy)]
 #[serde(rename_all = "snake_case")]
@@ -237,6 +260,7 @@ impl Assistant {
             // One reminder a day, not one per tick.
             if !db.query_row("SELECT EXISTS(SELECT 1 FROM notifications WHERE title='Automatic backup failed' AND created_ms>?1)", [now - 86_400_000], |r| r.get(0)).map_err(store::db_err)? { store::notify(&db, "error", "Automatic backup failed", code, None)? }
         }
+        let _ = self.summary_if_due(now);
         if (self.inner.fence)().is_err() { return Ok(0) }
         let waiting = self.defer_background()?.is_some();
         let mut started = self.advance_goals(!waiting)?;
@@ -361,6 +385,7 @@ impl Assistant {
                 let mut c = store::row(&db, "SELECT * FROM conversations WHERE id=?1", &[&id])?;
                 let mut messages = store::branch(&db, &id, None)?;
                 c["runs"] = store::runs(&db, &id)?.into();
+                c["imported"] = imports::origin(&db, &id)?.into();
                 drop(db);
                 let live = inner.active.lock().unwrap_or_else(|e| e.into_inner()).values().find(|r| r.conversation == id).cloned();
                 if let (Some(run), Some(m)) = (live, messages.last_mut().filter(|m| m["status"] == "streaming")) {
@@ -435,7 +460,9 @@ impl Assistant {
                 (inner.fence)()?;
                 valid_mode(&mode)?;
                 let mut active = inner.active.lock().unwrap_or_else(|e| e.into_inner());
-                let (conversation, parent): (String, String) = inner.db()?.query_row("SELECT conversation_id,parent_id FROM messages WHERE id=?1 AND role='assistant'", [&message_id], |r| Ok((r.get(0)?, r.get(1)?))).optional().map_err(store::db_err)?.ok_or("NOT_FOUND")?;
+                let (conversation, parent): (String, Option<String>) = inner.db()?.query_row("SELECT conversation_id,parent_id FROM messages WHERE id=?1 AND role='assistant'", [&message_id], |r| Ok((r.get(0)?, r.get(1)?))).optional().map_err(store::db_err)?.ok_or("NOT_FOUND")?;
+                // An imported chat can begin with an answer that has no question.
+                let parent = parent.ok_or("NOT_FOUND")?;
                 if active.values().any(|r| r.conversation == conversation) { return Err("CONVERSATION_BUSY") }
                 self.launch(&conversation, &parent, &mode, &model, &mut active)
             }
@@ -553,15 +580,24 @@ impl Assistant {
                 upkeep::to_downloads(row["name"].as_str().unwrap_or(""), |mut f| std::io::Write::write_all(&mut f, &bytes))
             }
             Q::DeleteArtifact { id } => { store::one(&*inner.db()?, "DELETE FROM artifacts WHERE id=?1", &[&id])?; let _ = std::fs::remove_file(inner.dir.join("artifacts").join(uuid(&id)?)); Ok(Value::Null) }
-            Q::Memories {} => Ok(store::rows(&*inner.db()?, "SELECT m.*,p.name AS project FROM memories m LEFT JOIN projects p ON p.id=m.project_id ORDER BY m.status DESC,m.updated_ms DESC", &[])?.into()),
-            Q::SaveMemory { id, project_id, kind, content } => {
+            Q::Memories {} => {
+                let mut all = knowledge::review(inner, None)?;
+                all.extend(store::rows(&*inner.db()?, "SELECT m.*,p.name AS project FROM memories m LEFT JOIN projects p ON p.id=m.project_id WHERE m.superseded_by IS NOT NULL ORDER BY m.updated_ms DESC", &[])?.into_iter().map(|mut m| { for k in ["files", "stale", "conflicts"] { m[k] = json!([]) } m }));
+                Ok(all.into())
+            }
+            Q::SaveMemory { id, project_id, kind, content, files } => {
+                let links = inner.memory_links(project_id.as_deref(), &content, &files)?;
                 let db = inner.db()?;
-                let Some(id) = id else { return Ok(json!({"id":inner.add_memory(&db, project_id.as_deref(), &kind, &content, "Added by you", "approved")?})) };
+                let Some(id) = id else { return Ok(json!({"id":inner.add_memory(&db, project_id.as_deref(), &kind, &content, "Added by you", "approved", &links)?})) };
                 let content = redact::redact(content.trim());
                 if content.is_empty() || content.len() > 2000 || !["preference", "fact", "rule", "lesson", "solution"].contains(&kind.as_str()) { return Err("MEMORY_REJECTED") }
-                store::one(&db, "UPDATE memories SET project_id=?2,kind=?3,content=?4,status='approved',updated_ms=?5 WHERE id=?1", &[&id, &project_id, &kind, &content, &store::now_ms()])?;
+                // New wording must be compared with the others again.
+                store::exec(&db, "DELETE FROM memory_pairs WHERE (a=?1 OR b=?1) AND EXISTS(SELECT 1 FROM memories WHERE id=?1 AND content<>?2)", &[&id, &content])?;
+                store::one(&db, "UPDATE memories SET project_id=?2,kind=?3,content=?4,status='approved',superseded_by=NULL,files=?5,revision=?6,updated_ms=?7 WHERE id=?1", &[&id, &project_id, &kind, &content, &links.0, &links.1, &store::now_ms()])?;
                 Ok(json!({"id":id}))
             }
+            Q::ResolveMemory { keep, other, both } => { knowledge::resolve(&*inner.db()?, &keep, &other, both)?; Ok(Value::Null) }
+            Q::RestoreMemory { id } => { store::one(&*inner.db()?, "UPDATE memories SET superseded_by=NULL WHERE id=?1", &[&id])?; Ok(Value::Null) }
             Q::DeleteMemory { id } => { store::one(&*inner.db()?, "DELETE FROM memories WHERE id=?1", &[&id])?; Ok(Value::Null) }
             Q::Schedules {} => Ok(store::rows(&*inner.db()?, "SELECT s.*,p.name AS project FROM schedules s LEFT JOIN projects p ON p.id=s.project_id ORDER BY s.enabled DESC,s.next_ms", &[])?.into()),
             Q::SaveSchedule { id, name, prompt, mode, project_id, kind, at_ms, minutes, weekday, catch_up, enabled } => {
@@ -614,6 +650,10 @@ impl Assistant {
             Q::DeleteBackup { name } => self.delete_backup(&name),
             Q::RestoreBackup { place, name } => self.restore(&place, &name),
             Q::SupportReport {} => self.report(),
+            Q::ImportFiles {} => self.import_files(),
+            Q::ImportPreview { name } => self.import_preview(&name),
+            Q::ImportChats { name, keys, project_id } => self.import_chats(&name, &keys, project_id.as_deref()),
+            Q::DaySummary { day } => digest::day(&*inner.db()?, day.as_deref(), store::now_ms()),
             Q::Autostart { on } => upkeep::set_autostart(on),
             Q::Health {} => {
                 let models = inner.models();

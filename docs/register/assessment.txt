@@ -64,7 +64,7 @@ R04-15|P|CHAT|Relies on instructions to the model.
 R04-16|P|CTRL|Pause and resume work by hand.
 R04-17|P|PAR DEV|Fixed limits per task; no extension request.
 R04-18|P|PROMPT MAP|No version history.
-R04-19|P|UI NOTE|No daily summary.
+R04-19|P|UI NOTE DAY|Milestone reports cannot be configured.
 R04-20|P|CHAT EDIT GIT|No single report per task.
 R04-21|I|SCHED PWR EDIT|
 R04-22|P|PAR|One shared limit; no fairness between projects.
@@ -73,22 +73,22 @@ R05-02|I|MEM|
 R05-03|P|INDEX TOOLS|Search and structure for isolated changes; no business-rule discovery.
 R05-04|P|INDEX|Applies to isolated changes; chat reads files directly.
 R05-05|P|MAP|A step passes its result to the next one.
-R05-06|P|MEM|Rules need approval; no links to tests and no conflict detection.
+R05-06|P|MEM KNOW|Earlier wordings of a rule are not kept. Conflicts are found by wording only.
 R05-07|P|SEARCH|No summaries or automatic deletion.
 R05-08|P|MEM|Lessons are saved as approved notes.
 R05-09|P|MEM|Solutions are saved as approved notes without test links.
 R05-10|O|-|Routing does not learn from results.
 R05-11|P|TOOLS SECRET|Limits what is sent to the model; no measured quality.
-R05-12|P|MEM|Source and time are kept; no staleness check.
+R05-12|P|MEM KNOW|No confidence value. Only linked files are checked; conflicts are found by wording only.
 R05-13|I|MEM|
 R05-14|I|MEM|
-R05-15|O|-|No import of chats from other apps.
+R05-15|P|IMPORT DOC|Tested with constructed ChatGPT and Claude exports, not with a real one. Files inside exports are not imported.
 R05-16|P|SEARCH TOOLS INDEX|Text and symbol search; no semantic search.
 R05-17|P|SECRET SAVE|Data is not encrypted beyond the Windows account.
 R05-18|P|SAVE|Tested restore; no encrypted or remote copy.
 R05-19|P|MEM UI|Deletion is explicit; no retention period.
 R05-20|P|DOCS|Kept for DAKZO itself; not generated for other projects.
-R05-21|O|-|No conflict detection.
+R05-21|P|KNOW|Conflicts are found by wording, so differently phrased ones are missed. The owner decides each one.
 R05-22|O|-|No automatic evaluation.
 R06-01|P|PROJ GIT|Uses the sign-ins already saved in Git.
 R06-02|P|PROJ INDEX|No generated project profile.

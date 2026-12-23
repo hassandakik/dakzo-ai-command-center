@@ -3,7 +3,7 @@ import {call,errorCode,type Attachment,type Conversation,type Message,type Mode,
 import {subscribe} from './bus';
 import {conversationLoader} from './conversation-load';
 import {applyDelta,isActive,mergeConversation,runFor,speakable,speechLanguage} from './logic';
-import {clock,explain,language,t} from './i18n';
+import {clock,date,explain,language,t} from './i18n';
 import {Composer,type ComposerHandle} from './Composer';
 import {draftScope} from './composer-state';
 import {Markdown} from './Rich';
@@ -169,7 +169,7 @@ export function Chat({id,project,openMenu}:{id:string|null;project?:string|null;
   {!id?<div className="dz-welcome"><Mark size={44}/><h1>{t('What should we work on?')}</h1>{composerNode}<div className="dz-suggestions">{suggestions.map(([name,text,m])=><button type="button" key={name} onClick={()=>{setMode(m);composer.current?.fill(text)}}>{name}</button>)}</div><p className="dz-muted">{t('Runs on this computer with your own AI models. Check important answers.')}</p></div>
   :<><div className="dz-scroll" ref={scroller} onScroll={e=>{const el=e.currentTarget;stick.current=el.scrollHeight-el.scrollTop-el.clientHeight<60;setAway(!stick.current)}}>
    <div className="dz-thread" role="log" aria-label={t('Conversation')}>
-    {error?<Failed text={error} retry={()=>void load()}/>:!chat?<p className="dz-muted" role="status">{t('Loading…')}</p>:chat.messages.map(m=><Turn key={m.id} m={m} run={m.role==='assistant'?runFor(chat,m):undefined} actions={stable}/>)}
+    {error?<Failed text={error} retry={()=>void load()}/>:!chat?<p className="dz-muted" role="status">{t('Loading…')}</p>:<>{chat.imported&&<p className="dz-muted">{t('Imported from {source} on {time}',{source:chat.imported.source,time:date(chat.imported.created_ms)})}{chat.imported.redacted&&<> · {t('Secrets were hidden')}</>}</p>}{chat.messages.map(m=><Turn key={m.id} m={m} run={m.role==='assistant'?runFor(chat,m):undefined} actions={stable}/>)}</>}
    </div></div>
    <div className="dz-dock">{away&&<Button className="dz-jump" icon="chevron" label={t('Jump to the latest message')} onClick={()=>{stick.current=true;scroller.current?.scrollTo({top:scroller.current.scrollHeight,behavior:'smooth'})}}/>}{chat&&composerNode}</div></>}
   {drop&&<div className="dz-drop" aria-hidden="true"><Icon name="clip" size={30}/>{t('Drop files to attach them')}</div>}

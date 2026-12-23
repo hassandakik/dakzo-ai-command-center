@@ -30,15 +30,22 @@ const UPGRADES: &[&str] = &["
 CREATE TABLE prompts(id TEXT PRIMARY KEY, name TEXT NOT NULL, content TEXT NOT NULL, updated_ms INTEGER NOT NULL) STRICT;
 CREATE TABLE goals(id TEXT PRIMARY KEY, project_id TEXT REFERENCES projects(id), title TEXT NOT NULL, objective TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN('draft','running','paused','blocked','done')), created_ms INTEGER NOT NULL, updated_ms INTEGER NOT NULL) STRICT;
 CREATE TABLE goal_steps(id TEXT PRIMARY KEY, goal_id TEXT NOT NULL REFERENCES goals(id) ON DELETE CASCADE, position INTEGER NOT NULL, title TEXT NOT NULL, prompt TEXT NOT NULL, mode TEXT NOT NULL CHECK(mode IN('ask','plan','execute','review')), depends TEXT NOT NULL DEFAULT '[]', status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN('pending','running','done','failed')), conversation_id TEXT, run_id TEXT, error TEXT, UNIQUE(goal_id,position)) STRICT;
-PRAGMA user_version=2;"];
+PRAGMA user_version=2;", "
+ALTER TABLE memories ADD COLUMN files TEXT NOT NULL DEFAULT '[]';
+ALTER TABLE memories ADD COLUMN revision TEXT;
+ALTER TABLE memories ADD COLUMN superseded_by TEXT;
+CREATE TABLE memory_pairs(a TEXT NOT NULL REFERENCES memories(id) ON DELETE CASCADE, b TEXT NOT NULL REFERENCES memories(id) ON DELETE CASCADE, PRIMARY KEY(a,b)) STRICT;
+CREATE TABLE imports(source TEXT NOT NULL, external_id TEXT NOT NULL, digest TEXT NOT NULL, conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE, file TEXT NOT NULL, redacted INTEGER NOT NULL, created_ms INTEGER NOT NULL, PRIMARY KEY(source,external_id,digest)) STRICT;
+CREATE INDEX imports_conversation ON imports(conversation_id);
+PRAGMA user_version=3;"];
 pub(crate) const VERSION: i64 = 1 + UPGRADES.len() as i64;
 
-/// The schema of an empty current database, used to vet a backup.
+/// The schema of an empty database of one version, used to vet a backup.
 pub(crate) fn shape(db: &Connection) -> R<Vec<Value>> { rows(db, "SELECT type,name,sql FROM sqlite_schema WHERE name NOT LIKE 'sqlite\\_%' ESCAPE '\\' AND name<>'bundle' ORDER BY type,name", &[]) }
-pub(crate) fn blank() -> R<Connection> {
+pub(crate) fn blank(version: i64) -> R<Connection> {
     let db = Connection::open_in_memory().map_err(db_err)?;
     db.execute_batch(SCHEMA).map_err(db_err)?;
-    for script in UPGRADES { db.execute_batch(script).map_err(db_err)? }
+    for script in &UPGRADES[..version as usize - 1] { db.execute_batch(script).map_err(db_err)? }
     Ok(db)
 }
 
@@ -216,7 +223,7 @@ pub(crate) fn next_run(db: &Connection, kind: &str, at: Option<i64>, minutes: i6
 pub(crate) mod tests {
     use super::*;
     pub(crate) fn memory() -> Connection {
-        let mut db = blank().unwrap();
+        let mut db = blank(VERSION).unwrap();
         recover(&mut db).unwrap();
         db
     }
@@ -279,7 +286,7 @@ pub(crate) mod tests {
             new_conversation(&old, None, "ask", "").unwrap();
         }
         let db = open(&path).unwrap();
-        assert_eq!(shape(&db).unwrap(), shape(&blank().unwrap()).unwrap());
+        assert_eq!(shape(&db).unwrap(), shape(&blank(VERSION).unwrap()).unwrap());
         assert_eq!(conversations(&db, "").unwrap().len(), 1);
         assert_eq!(conversations(&Connection::open(dir.join("assistant.v1.sqlite")).unwrap(), "").unwrap().len(), 1);
         drop(db);

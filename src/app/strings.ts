@@ -1,5 +1,45 @@
 /** English text | Arabic | French. tests/frontend/app-strings.test.ts checks completeness. */
 export const STRINGS:[string,string,string][]=`
+Add to project|إضافة إلى مشروع|Ajouter au projet
+Approved by you|وافقت عليها|Approuvées par vous
+Approved memories that contradict each other are not used until you choose.|لا تُستخدم الذكريات المعتمدة المتعارضة حتى تختار.|Les souvenirs approuvés qui se contredisent ne sont pas utilisés tant que vous n’avez pas choisi.
+Both are right|كلاهما صحيح|Les deux sont justes
+Cancelled|ملغاة|Annulées
+Chats imported: {n}|المحادثات المستوردة: {n}|Discussions importées : {n}
+Commits|الإيداعات|Commits
+Daily summary|الملخص اليومي|Résumé quotidien
+Export your data in ChatGPT or Claude, save the file in Downloads, then choose it here. It is read on this computer and is not changed.|صدّر بياناتك من ChatGPT أو Claude، واحفظ الملف في التنزيلات، ثم اختره هنا. يُقرأ على هذا الحاسوب ولا يتغير.|Exportez vos données depuis ChatGPT ou Claude, enregistrez le fichier dans Téléchargements, puis choisissez-le ici. Il est lu sur cet ordinateur et n’est pas modifié.
+Files and tests it depends on|الملفات والاختبارات التي تعتمد عليها|Fichiers et tests dont il dépend
+Files changed|الملفات المتغيرة|Fichiers modifiés
+Files saved|الملفات المحفوظة|Fichiers enregistrés
+Import|استيراد|Importer
+Import chats|استيراد المحادثات|Importer des discussions
+Imported from {source} on {time}|مستوردة من {source} في {time}|Importée de {source} le {time}
+May be outdated. Changed since saving: {files}|قد تكون قديمة. تغيّر منذ الحفظ: {files}|Peut-être obsolète. Modifié depuis l’enregistrement : {files}
+Messages: {n}|الرسائل: {n}|Messages : {n}
+Next day|اليوم التالي|Jour suivant
+No ZIP or JSON files in Downloads|لا توجد ملفات ZIP أو JSON في التنزيلات|Aucun fichier ZIP ou JSON dans Téléchargements
+No finished tasks on this day|لا مهام منتهية في هذا اليوم|Aucune tâche terminée ce jour-là
+Not finished|لم تكتمل|Non terminées
+One notification a day with finished work and blockers. Counted from your records, without AI.|إشعار واحد يوميًا بالعمل المنجز والعوائق. يُحسب من سجلاتك دون ذكاء اصطناعي.|Une notification par jour avec le travail terminé et les blocages. Calculée depuis vos données, sans IA.
+Optional, one path per line. DAKZO warns you when one of them changes.|اختياري، مسار واحد في كل سطر. ينبهك DAKZO عند تغير أحدها.|Facultatif, un chemin par ligne. DAKZO vous avertit quand l’un d’eux change.
+Previous day|اليوم السابق|Jour précédent
+Pushes|عمليات الرفع|Envois
+Reading the export…|جارٍ قراءة ملف التصدير…|Lecture de l’export…
+Rejected by you|رفضتها|Refusées par vous
+Replaced|مستبدلة|Remplacés
+Roadmaps that need you: {names}|خرائط طريق تحتاج إليك: {names}|Feuilles de route qui vous attendent : {names}
+Secrets were hidden|أُخفيت الأسرار|Les secrets ont été masqués
+Secrets will be hidden|ستُخفى الأسرار|Les secrets seront masqués
+Select all|تحديد الكل|Tout sélectionner
+Showing 300 of {n}. Search to find others.|يُعرض 300 من {n}. ابحث للعثور على غيرها.|300 sur {n} affichées. Cherchez pour trouver les autres.
+Still right|ما زالت صحيحة|Toujours juste
+Suggested choice|الاختيار المقترح|Choix suggéré
+These may contradict each other|قد تتعارض هذه|Ceux-ci peuvent se contredire
+Untitled chat|محادثة بلا عنوان|Discussion sans titre
+Use again|استخدامها من جديد|Réutiliser
+Use this one|استخدم هذه|Utiliser celui-ci
+{n} selected|المحدد: {n}|{n} sélectionnées
 AI and models|الذكاء الاصطناعي والنماذج|IA et modèles
 AI execution|تنفيذ الذكاء الاصطناعي|Exécution de l’IA
 AI model|نموذج الذكاء الاصطناعي|Modèle d’IA
@@ -439,6 +479,7 @@ export const LABELS:Record<string,[string,string,string]>={
  queued:['Queued','في الانتظار','En attente'],running:['Running','قيد التشغيل','En cours'],pausing:['Pausing after this step','سيتوقف مؤقتًا بعد هذه الخطوة','Pause après cette étape'],paused:['Paused','متوقف مؤقتًا','En pause'],waiting_approval:['Waiting for your approval','بانتظار موافقتك','En attente de votre approbation'],completed:['Completed','مكتمل','Terminé'],failed:['Failed','فشل','Échec'],cancelled:['Cancelled','ملغى','Annulé'],interrupted:['Interrupted','انقطع','Interrompu'],
  done:['Done','تم','Terminé'],waiting:['Waiting for you','بانتظارك','En attente de vous'],pending:['Waiting','معلّق','En attente'],approved:['Approved','تمت الموافقة','Approuvé'],rejected:['Rejected','مرفوض','Refusé'],expired:['Expired','منتهي الصلاحية','Expiré'],undone:['Undone','تم التراجع','Annulé'],
  auto:['Automatic','تلقائي','Automatique'],ask:['Ask','سؤال','Demander'],plan:['Plan','تخطيط','Planifier'],execute:['Execute','تنفيذ','Exécuter'],review:['Review','مراجعة','Réviser'],
+ import_same:['Already imported','مستوردة من قبل','Déjà importée'],import_changed:['Newer than your copy; added as a second chat','أحدث من نسختك؛ تُضاف كمحادثة ثانية','Plus récente que votre copie ; ajoutée comme deuxième discussion'],
  once:['Once','مرة واحدة','Une fois'],interval:['At an interval','على فترات','À intervalle régulier'],daily:['Every day','يوميًا','Tous les jours'],weekly:['Every week','أسبوعيًا','Toutes les semaines'],
  preference:['Preference','تفضيل','Préférence'],fact:['Fact','معلومة','Fait'],rule:['Rule','قاعدة','Règle'],lesson:['Lesson','درس','Leçon'],solution:['Solution','حل','Solution'],
  jade:['Jade','يشم','Jade'],cobalt:['Cobalt','كوبالت','Cobalt'],ember:['Ember','جمر','Braise'],plum:['Plum','برقوق','Prune'],
@@ -533,6 +574,11 @@ export const ERRORS:Record<string,[string,string,string]>={
  SCHEDULE_REJECTED:['Check the schedule name, request and time. Intervals must be at least 15 minutes.','تحقق من اسم الجدول والطلب والوقت. يجب ألا تقل الفترات عن 15 دقيقة.','Vérifiez le nom, la demande et l’heure. Les intervalles doivent être d’au moins 15 minutes.'],SCHEDULE_IN_PAST:['Choose a time in the future.','اختر وقتًا في المستقبل.','Choisissez une heure future.'],
  MODE_REJECTED:['This mode is not available.','هذا الوضع غير متاح.','Ce mode n’est pas disponible.'],SETTING_REJECTED:['This setting could not be saved.','تعذر حفظ هذا الإعداد.','Ce réglage n’a pas pu être enregistré.'],
  LINK_REJECTED:['This link is not a safe web address.','هذا الرابط ليس عنوان ويب آمنًا.','Ce lien n’est pas une adresse web sûre.'],LINK_OPEN_FAILED:['The browser could not be opened.','تعذر فتح المتصفح.','Le navigateur n’a pas pu être ouvert.'],
+ IMPORT_NOT_RECOGNISED:['This file has no readable ChatGPT or Claude chats. Choose the export ZIP, or its conversations.json.','لا يحتوي هذا الملف على محادثات ChatGPT أو Claude قابلة للقراءة. اختر ملف التصدير ZIP أو conversations.json.','Ce fichier ne contient aucune discussion ChatGPT ou Claude lisible. Choisissez le ZIP d’export ou son conversations.json.'],
+ IMPORT_NOTHING_SELECTED:['Select at least one chat.','اختر محادثة واحدة على الأقل.','Sélectionnez au moins une discussion.'],
+ IMPORT_FAILED:['A chat could not be stored correctly and was not kept. Chats imported before it are kept.','تعذر حفظ محادثة بشكل صحيح ولم تُحفظ. تبقى المحادثات المستوردة قبلها.','Une discussion n’a pas pu être enregistrée correctement et n’a pas été gardée. Celles importées avant sont conservées.'],
+ MEMORY_FILE_NOT_FOUND:['A listed file was not found in the project, or DAKZO may not read it. Check the path.','لم يُعثر على ملف مذكور في المشروع، أو لا يُسمح لـ DAKZO بقراءته. تحقق من المسار.','Un fichier indiqué est introuvable dans le projet, ou DAKZO ne peut pas le lire. Vérifiez le chemin.'],
+ MEMORY_NEEDS_PROJECT:['Choose a project before linking files.','اختر مشروعًا قبل ربط الملفات.','Choisissez un projet avant de lier des fichiers.'],
  NOT_FOUND:['This item no longer exists.','لم يعد هذا العنصر موجودًا.','Cet élément n’existe plus.'],
  ASSISTANT_STORE_FAILED:['Saved data could not be read or written. Check free disk space.','تعذرت قراءة البيانات المحفوظة أو كتابتها. تحقق من مساحة القرص المتاحة.','Les données enregistrées n’ont pas pu être lues ou écrites. Vérifiez l’espace disque.'],
  ASSISTANT_STORE_DAMAGED:['The saved chat file is damaged. It was left unchanged so that it can be recovered.','ملف المحادثات المحفوظ تالف. تُرك دون تغيير ليمكن استرداده.','Le fichier des discussions est endommagé. Il n’a pas été modifié afin de pouvoir être récupéré.'],
@@ -604,6 +650,10 @@ Saving roadmap “*”|حفظ خارطة الطريق «*»|Enregistrement de la
 Roadmap finished|انتهت خارطة الطريق|Feuille de route terminée
 Roadmap needs you|خارطة الطريق تحتاج إليك|La feuille de route a besoin de vous
 Automatic backup failed|فشل النسخ الاحتياطي التلقائي|Échec de la sauvegarde automatique
+Left out * contradicting memories|استُبعدت * ذكريات متعارضة|* souvenirs contradictoires écartés
+Choose which one is right on the Memory page.|اختر الصحيحة في صفحة الذاكرة.|Choisissez le bon sur la page Mémoire.
+Daily summary|الملخص اليومي|Résumé quotidien
+Completed: * · Not finished: * · Files changed: * · Blocked roadmaps: *|المكتملة: * · غير المكتملة: * · الملفات المتغيرة: * · خرائط الطريق المتوقفة: *|Terminées : * · Non terminées : * · Fichiers modifiés : * · Feuilles de route bloquées : *
 Added by you|أضفتها أنت|Ajouté par vous
 Rejected by you|رفضته أنت|Refusé par vous
 Rejected by you: *|رفضته أنت: *|Refusé par vous : *

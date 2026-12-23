@@ -33,6 +33,7 @@ export function title(text:string):string{
 const format=(options:Intl.DateTimeFormatOptions)=>new Intl.DateTimeFormat(current,options);
 export const clock=(ms:number,seconds=false)=>format({hour:'2-digit',minute:'2-digit',...(seconds?{second:'2-digit' as const}:{})}).format(ms);
 export const date=(ms:number)=>format({dateStyle:'medium',timeStyle:'short'}).format(ms);
+export const dayName=(day:string)=>format({dateStyle:'full',timeZone:'UTC'}).format(Date.parse(`${day}T00:00:00Z`));
 export const weekday=(day:number)=>format({weekday:'long',timeZone:'UTC'}).format(Date.UTC(2023,0,1+day));
 export function relative(ms:number,now=Date.now()):string{
  const minutes=Math.round((ms-now)/60000),f=new Intl.RelativeTimeFormat(current,{numeric:'auto'});

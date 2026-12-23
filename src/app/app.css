@@ -170,3 +170,6 @@ summary{cursor:pointer;font-size:13px}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media(forced-colors:active){.dz-step::after,.dz-dot,.dz-pulse{forced-color-adjust:none}.dz-btn,.dz-stop{border:1px solid}}
 }
+.dz-import{max-height:42vh;overflow:auto;margin:10px 0}.dz-import label{cursor:pointer}.dz-conflict{border:1px solid var(--line);border-radius:12px;padding:4px 12px 12px;margin-block:10px}.dz-doubt{display:flex;align-items:center;gap:6px;color:var(--amber)}.dz-paths{font-family:var(--mono,monospace);font-size:13px}
+.dz-day{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:12px;margin:10px 0 14px}.dz-day dt{color:var(--soft);font-size:13px}.dz-day dd{margin:0;font-size:22px;font-weight:600}
+.dz-to-back .dz-icon{transform:rotate(180deg)}[dir=rtl] .dz-to-back .dz-icon{transform:none}

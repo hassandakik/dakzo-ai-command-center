@@ -118,11 +118,33 @@ try{
   for(const [n,name,work] of [[0,'Look','Give me an overview'],[1,'Summarise','Give me a summary']]){await fill(`dialog fieldset:nth-of-type(${n+1}) input[maxlength]`,name);await fill(`dialog fieldset:nth-of-type(${n+1}) textarea`,work)}
   await shot('16-roadmap-edit');await click('Save','dialog footer');await text('Not started','.dz-goal');await click('Start','.dz-goal');await text('2 of 2 steps done','.dz-goal');await shot('17-roadmap');
  });
+ await step('chats are imported once, with secrets hidden',async()=>{
+  mkdirSync(join(home,'Downloads'),{recursive:true});
+  writeFileSync(join(home,'Downloads','claude-export.json'),JSON.stringify([{uuid:'a',name:'Trip to Lisbon',created_at:'2025-05-01T10:00:00Z',updated_at:'2025-05-01T10:01:00Z',chat_messages:[{sender:'human',text:'My token is ghp_abcdefghijklmnopqrstuvwxyz0123',created_at:'2025-05-01T10:00:00Z'},{sender:'assistant',text:'Pack light.',created_at:'2025-05-01T10:01:00Z'}]}]));
+  await click('History','.dz-side');await click('Import chats','.dz-page');await click('claude-export.json','dialog');await text('Secrets will be hidden','dialog');await shot('19-import');await click('Import','dialog footer');await text('Chats imported: 1','.dz-toasts');
+  await click('Import chats','.dz-page');await click('claude-export.json','dialog');await text('Already imported','dialog');assert.ok(await js(`return [...document.querySelectorAll('dialog footer button')].at(-1).disabled`));await key('Escape');await js(`document.querySelector('dialog')?.dispatchEvent(new Event('cancel',{cancelable:true}))`);
+  await click('Trip to Lisbon','.dz-page');await text('Pack light.','.dz-thread');await text('Imported from Claude','.dz-thread');
+  assert.ok(!(await js(`return document.querySelector('.dz-thread').innerText`)).includes('ghp_abc'));
+ });
+ await step('contradicting memories wait for a choice and a changed file is flagged',async()=>{
+  const add=async(value,file)=>{await click('Add memory','.dz-page');await fill('dialog textarea',value);if(file){await js(`const s=document.querySelectorAll('dialog select')[1];s.dataset.scope='';`);await fill('dialog select[data-scope]',await js(`return [...document.querySelectorAll('dialog select')[1].options].find(o=>o.text==='shop').value`));await fill('dialog .dz-paths',file)}await click('Save','dialog');await text(value,'.dz-page')};
+  await click('Memory','.dz-side');await add('VAT is 19 percent');await add('VAT is 21 percent','package.json');await text('These may contradict each other','.dz-page');await pause(250);await shot('20-memory-conflict');
+  await js(`[...document.querySelectorAll('.dz-conflict .dz-list-row')].find(r=>r.innerText.includes('21 percent')).querySelector('button').click()`);await text('Replaced (1)','.dz-page');
+  const before=readFileSync(join(project,'package.json'));writeFileSync(join(project,'package.json'),'{"name":"shop","version":"2.0.0"}\n');
+  await click('History','.dz-side');await click('Memory','.dz-side');await text('May be outdated. Changed since saving: package.json','.dz-page');await pause(250);await shot('21-memory-stale');await click('Still right','.dz-page');
+  await until('flag cleared',`return !document.querySelector('.dz-page').innerText.includes('May be outdated')`);writeFileSync(join(project,'package.json'),before);
+ });
+ await step('the daily summary counts recorded work',async()=>{
+  await click('Dashboard','.dz-side');await text('Files changed','.dz-day');
+  const facts=()=>js(`return Object.fromEntries([...document.querySelectorAll('.dz-day>div')].map(d=>[d.children[0].innerText,+d.children[1].innerText]))`),f=await facts();
+  assert.ok(f.Completed>3&&f['Files changed']===1&&f.Commits===1&&f['Not finished']>=1,JSON.stringify(f));await shot('22-summary');
+  await click('Previous day','.dz-page');await text('No finished tasks on this day','.dz-page');await click('Next day','.dz-page');await until('today again',`return [...document.querySelectorAll('.dz-day>div')].some(d=>d.innerText.startsWith('Completed')&&!d.innerText.endsWith('0'))`);
+ });
  await step('a saved prompt is inserted and a backup restores a deleted chat',async()=>{
   await click('New chat','.dz-side');await click('Saved prompts','.dz-composer');await click('New prompt','dialog');await fill('dialog input','Greeting');await fill('dialog textarea','Prompt text here');await click('Save','dialog');await click('Insert','dialog');
   await until('inserted',`return document.querySelector('.dz-composer textarea').value==='Prompt text here'`);await fill('.dz-composer textarea','');
   await click('Settings','.dz-side');await click('Back up now','.dz-page');await text('Made by you','.dz-page');await js(`[...document.querySelectorAll('.dz-settings h2')].find(h=>h.innerText==='Startup and background work').scrollIntoView()`);await shot('18-system');
-  await click('Memory','.dz-side');await click('Options','.dz-page');await click('Forget','.dz-page [role=menu]');await click('Forget','dialog footer');
+  await click('Memory','.dz-side');await until('memory menu',`const r=[...document.querySelectorAll('.dz-list-row')].find(r=>r.innerText.includes('I prefer short answers'));const b=r?.querySelector('[aria-haspopup]');b?.click();return !!b`);await click('Forget','.dz-page [role=menu]');await click('Forget','dialog footer');
   await until('memory gone',`return !document.querySelector('.dz-page').innerText.includes('I prefer short answers')`);
   await click('Settings','.dz-side');await until('restore menu',`const r=[...document.querySelectorAll('.dz-list-row')].find(r=>r.innerText.includes('Made by you'));const b=r?.querySelector('[aria-haspopup]');b?.click();return !!b`);await click('Restore','.dz-page [role=menu]');await click('Restore','dialog footer');await text('Backup restored','.dz-toasts');
   await click('Memory','.dz-side');await text('I prefer short answers','.dz-page');

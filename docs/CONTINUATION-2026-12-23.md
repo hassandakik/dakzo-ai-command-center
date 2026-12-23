@@ -5,9 +5,11 @@ Earlier checkpoints stay valid as history.
 
 ## State
 
-- The chat application, roadmaps, backups, document and web reading, notifications and the final Windows test are in place.
+- The chat application, roadmaps, backups, document and web reading, notifications and the final Windows test are in place, as are chat import, memory checks and the daily summary.
 - Registers: `docs/register/requirements.md` (original 235) and `docs/register/ui-requirements.md` (new interface requirements, kept separate). Rebuild them with `python3 docs/register/build.py <commit>`; it checks every ID, file and test name.
 - "Implemented" means built and tested on Linux. **Nothing has run on Windows.** No gate decision or independent review is claimed.
+
+- The saved-data format is now version 3. Older data is upgraded on opening, with a copy kept, and version 2 backups can still be restored.
 
 ## Checks
 
@@ -42,4 +44,4 @@ All other findings are unchanged. They need protected Windows identities, an ind
 
 ## Next buildable work
 
-Requirements marked `not_implemented` in the register, in this order: import of chats, stale and conflicting memory, daily summary, repository and CI monitoring, dependency and code scans, browser testing, own app lock.
+Requirements marked `not_implemented` in the register, in this order: repository and CI monitoring, dependency and code scans, browser testing, own app lock.
