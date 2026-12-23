@@ -51,6 +51,7 @@ mod office;
 mod browsing;
 mod sharing;
 mod cloud;
+mod downloads;
 mod standards;
 mod work;
 mod digest;
@@ -159,6 +160,8 @@ pub(crate) struct Inner {
     bench: Mutex<Option<bench::Progress>>,
     /// How public pages are read; tests put their own pages here.
     reader: Mutex<web::Reader>,
+    /// How the list of public models is read; tests put their own answers here.
+    registry: Mutex<fn(&str) -> R<Vec<u8>>>,
     active: Mutex<HashMap<String, Arc<RunControl>>>,
 }
 pub(crate) struct Db<'a>(MutexGuard<'a, Result<Connection, &'static str>>);
@@ -374,7 +377,7 @@ impl Assistant {
         };
         // Left over only if DAKZO was ended during a browser test.
         if !dir.as_os_str().is_empty() { let _ = std::fs::remove_dir_all(dir.join("browser")); }
-        let a = Self { inner: Arc::new(Inner { dir, store: Mutex::new(opened), fence, emit, coder, endpoint, slots: Mutex::new(0), advancing: Mutex::new(()), checking: Mutex::new(()), locked: Default::default(), reading: Default::default(), disk: Default::default(), summing: Default::default(), unsummed: Default::default(), awake: Default::default(), load: Mutex::default(), heat: Mutex::default(), held: Mutex::default(), browsing: Default::default(), bench: Mutex::default(), reader: Mutex::new(web::read), active: Mutex::default() }) };
+        let a = Self { inner: Arc::new(Inner { dir, store: Mutex::new(opened), fence, emit, coder, endpoint, slots: Mutex::new(0), advancing: Mutex::new(()), checking: Mutex::new(()), locked: Default::default(), reading: Default::default(), disk: Default::default(), summing: Default::default(), unsummed: Default::default(), awake: Default::default(), load: Mutex::default(), heat: Mutex::default(), held: Mutex::default(), browsing: Default::default(), bench: Mutex::default(), reader: Mutex::new(web::read), registry: Mutex::new(web::registry), active: Mutex::default() }) };
         a.lock_at_start();
         a
     }

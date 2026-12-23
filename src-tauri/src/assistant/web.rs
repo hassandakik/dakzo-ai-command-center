@@ -97,6 +97,15 @@ pub(crate) fn service(url: &str, body: Option<&serde_json::Value>) -> R<(u16, se
     Ok((answer.status().as_u16(), serde_json::from_slice(&bytes).unwrap_or(serde_json::Value::Null)))
 }
 
+/// One public file of Ollama's model list, with the same address protection.
+pub(crate) fn registry(path: &str) -> R<Vec<u8>> {
+    let config = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(25))).max_redirects(0).http_status_as_error(false).https_only(true).proxy(None).user_agent("DAKZO").build();
+    let agent = ureq::Agent::with_parts(config, DefaultConnector::default(), PublicOnly(DefaultResolver::default()));
+    let mut answer = agent.get(format!("https://registry.ollama.ai/v2/library/{path}")).call().map_err(|_| "MODEL_LIST_UNREACHABLE")?;
+    if answer.status().as_u16() != 200 { return Err(if answer.status().as_u16() == 404 { "MODEL_NOT_OFFERED" } else { "MODEL_LIST_UNREACHABLE" }) }
+    answer.body_mut().with_config().limit(1 << 20).read_to_vec().map_err(|_| "MODEL_LIST_UNREACHABLE")
+}
+
 /// Readable text of a page. Scripts, styles and markup are dropped.
 pub(crate) fn plain(html: &str) -> String {
     // ASCII lower-casing keeps every byte offset valid in the original text.

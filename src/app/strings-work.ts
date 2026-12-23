@@ -723,6 +723,36 @@ Files: {n}. Size: {size}. The search for private data can miss something, so ple
 The exact text|النص الدقيق|Le texte exact
 Before it stands this instruction:|تسبقه هذه التعليمة:|Cette consigne le précède :
 Approve exactly this text|الموافقة على هذا النص تحديدًا|Approuver exactement ce texte
+Models for this computer|نماذج لهذا الحاسوب|Modèles pour cet ordinateur
+This computer has {memory} of memory and {free} free on the disk with DAKZO’s data. A model should leave room for your other programs.|لهذا الحاسوب {memory} من الذاكرة و{free} حرة على قرص بيانات DAKZO. يجب أن يترك النموذج مكانًا لبرامجك الأخرى.|Cet ordinateur a {memory} de mémoire et {free} libres sur le disque des données de DAKZO. Un modèle doit laisser de la place à vos autres programmes.
+The speed is estimated from your measured models.|السرعة مقدّرة من نماذجك المقيسة.|La vitesse est estimée d’après vos modèles mesurés.
+Measure a model above, then the speed of others can be estimated.|قِس نموذجًا أعلاه، وعندها يمكن تقدير سرعة غيره.|Mesurez un modèle ci-dessus, puis la vitesse des autres pourra être estimée.
+Downloading {name}: {a} of {b}|تنزيل {name}: {a} من {b}|Téléchargement de {name} : {a} sur {b}
+Downloaded, and its fingerprint is the one you approved. Measure it above before you rely on it.|نُزّل، وبصمته هي التي وافقت عليها. قِسه أعلاه قبل أن تعتمد عليه.|Téléchargé, et son empreinte est celle que vous avez approuvée. Mesurez-le ci-dessus avant de vous y fier.
+Looking up and downloading models is switched off.|البحث عن النماذج وتنزيلها متوقف.|La recherche et le téléchargement de modèles sont désactivés.
+Suggested: {what}|مقترح: {what}|Conseillé : {what}
+Search by meaning|بحث بالمعنى|Recherche par le sens
+{size} to download, about {memory} in memory|{size} للتنزيل، نحو {memory} في الذاكرة|{size} à télécharger, environ {memory} en mémoire
+about {n} tokens a second|نحو {n} رمزًا في الثانية|environ {n} jetons par seconde
+cannot use tools|لا يستخدم الأدوات|n’utilise pas d’outils
+not enough free space|مساحة حرة غير كافية|pas assez d’espace libre
+Look for a new version|البحث عن إصدار جديد|Chercher une nouvelle version
+Look at it|الاطلاع عليه|Le regarder
+No model fits well, or the fitting ones are already here.|لا نموذج مناسب، أو المناسبة موجودة هنا.|Aucun modèle ne convient bien, ou ceux qui conviennent sont déjà là.
+Show only suitable models|عرض المناسبة فقط|Montrer seulement les modèles adaptés
+Show all known models|عرض كل النماذج المعروفة|Montrer tous les modèles connus
+The earlier version of {name} is kept.|الإصدار السابق من {name} محفوظ.|La version précédente de {name} est gardée.
+Use the earlier version again?|استخدام الإصدار السابق مجددًا؟|Reprendre la version précédente ?
+Download {name}?|تنزيل {name}؟|Télécharger {name} ?
+Free space|المساحة الحرة|Espace libre
+Memory while working|الذاكرة أثناء العمل|Mémoire pendant le travail
+Fingerprint|البصمة|Empreinte
+Licence|الترخيص|Licence
+No licence text was found. Look it up before you use it for work.|لم يُعثر على نص ترخيص. ابحث عنه قبل الاستخدام المهني.|Aucun texte de licence trouvé. Cherchez-le avant un usage professionnel.
+Exactly this version is already installed.|هذا الإصدار بالضبط مثبت.|Exactement cette version est déjà installée.
+Another version is installed. It is kept, so you can go back.|إصدار آخر مثبت. يُحفظ لتتمكن من الرجوع.|Une autre version est installée. Elle est gardée, vous pourrez revenir.
+Ollama downloads it from its own registry. It costs nothing, but uses your internet connection.|ينزّله Ollama من سجله الخاص. مجاني، لكنه يستخدم اتصالك بالإنترنت.|Ollama le télécharge de son propre registre. C’est gratuit, mais utilise votre connexion Internet.
+Download this version|تنزيل هذا الإصدار|Télécharger cette version
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -829,6 +859,9 @@ No longer allows a website for the browser|لم يعد الموقع مسموحً
 Approved a text for a cloud AI|تمت الموافقة على نص لذكاء سحابي|Texte approuvé pour une IA en ligne
 Gave approved text to a simulated cloud AI|أُعطي نص موافق عليه لذكاء سحابي محاكى|Texte approuvé remis à une IA en ligne simulée
 A waiting question has an answer|لسؤال منتظر إجابة|Une question en attente a une réponse
+Approved a model download|تمت الموافقة على تنزيل نموذج|Téléchargement d’un modèle approuvé
+A model was downloaded|نُزّل نموذج|Un modèle a été téléchargé
+Went back to the earlier version of a model|رجوع إلى الإصدار السابق من نموذج|Retour à la version précédente d’un modèle
 `);
 export const WORK_LABELS:Record<string,[string,string,string]>={
  std_file_names:['File names','أسماء الملفات','Noms de fichiers'],std_function_names:['Function names','أسماء الدوال','Noms de fonctions'],std_forbidden:['Forbidden text','نص ممنوع','Texte interdit'],std_boundary:['Border between folders','حد بين المجلدات','Frontière entre dossiers'],std_max_lines:['Most lines per file','أقصى عدد أسطر للملف','Lignes maximum par fichier'],std_max_width:['Longest line','أطول سطر','Ligne la plus longue'],std_indent:['Indentation','المسافة البادئة','Indentation'],std_clean_ends:['No spaces at line ends, one final line break','لا مسافات في نهاية الأسطر مع سطر أخير واحد','Pas d’espace en fin de ligne, un saut de ligne final'],
@@ -1141,6 +1174,15 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  cloud_s_limit:['Limit reached','بُلغ الحد','Limite atteinte'],
  cloud_s_down:['Not reachable','غير متاح','Injoignable'],
  cloud_s_key:['Refuses the key','يرفض المفتاح','Refuse la clé'],
+ perm_models:['Look up and download local models','البحث عن نماذج محلية وتنزيلها','Chercher et télécharger des modèles locaux'],
+ perm_models_why:['DAKZO asks Ollama’s public list for the size and licence of a model you choose. A download starts only after you approve it.','يسأل DAKZO قائمة Ollama العامة عن حجم وترخيص نموذج تختاره. لا يبدأ التنزيل إلا بعد موافقتك.','DAKZO demande à la liste publique d’Ollama la taille et la licence d’un modèle que vous choisissez. Un téléchargement ne commence qu’après votre accord.'],
+ offer_code:['coding','البرمجة','programmation'],
+ offer_general:['general work','عمل عام','travail général'],
+ offer_search:['search by meaning','البحث بالمعنى','recherche par le sens'],
+ fit_good:['fits well','مناسب','convient bien'],
+ fit_tight:['tight, close other programs first','ضيق، أغلق برامج أخرى أولًا','juste, fermez d’abord d’autres programmes'],
+ fit_big:['too large for this computer','كبير جدًا لهذا الحاسوب','trop grand pour cet ordinateur'],
+ fit_unknown:['memory unknown','الذاكرة غير معروفة','mémoire inconnue'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],
@@ -1323,4 +1365,10 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  CLOUD_ANSWER_UNREADABLE:['The provider gave no usable answer.','لم يعطِ المزود إجابة صالحة.','Le fournisseur n’a pas donné de réponse utilisable.'],
  CLOUD_TOO_LARGE:['The text is too long for this provider.','النص طويل جدًا لهذا المزود.','Le texte est trop long pour ce fournisseur.'],
  CLOUD_UNSURE:['DAKZO was closed while sending. It may have arrived, so it is not sent again by itself.','أُغلق DAKZO أثناء الإرسال. ربما وصل، لذا لا يُرسل مجددًا تلقائيًا.','DAKZO a été fermé pendant l’envoi. C’est peut-être arrivé, donc ce n’est pas renvoyé tout seul.'],
+ MODEL_NAME_REJECTED:['This is not a valid model name.','هذا ليس اسم نموذج صالحًا.','Ce n’est pas un nom de modèle valide.'],
+ MODEL_LIST_UNREACHABLE:['Ollama’s public model list cannot be reached. Check the internet connection.','تعذر الوصول إلى قائمة Ollama العامة. تحقق من الاتصال بالإنترنت.','La liste publique d’Ollama est injoignable. Vérifiez la connexion Internet.'],
+ MODEL_NOT_OFFERED:['Ollama’s public list has no such model.','لا يوجد نموذج كهذا في قائمة Ollama العامة.','La liste publique d’Ollama n’a pas ce modèle.'],
+ MODEL_CHANGED:['The model is not the version you looked at. Look at it again.','النموذج ليس الإصدار الذي اطلعت عليه. اطلع عليه مجددًا.','Le modèle n’est pas la version que vous avez regardée. Regardez-le à nouveau.'],
+ MODEL_ALREADY_HERE:['This version is already installed.','هذا الإصدار مثبت.','Cette version est déjà installée.'],
+ MODEL_NO_ROOM:['There is not enough free space. At least 5 GB should stay free after the download.','لا توجد مساحة كافية. يجب أن تبقى 5 غيغابايت على الأقل بعد التنزيل.','Il n’y a pas assez d’espace. Au moins 5 Go devraient rester libres après le téléchargement.'],
 };

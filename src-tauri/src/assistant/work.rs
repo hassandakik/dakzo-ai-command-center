@@ -12,6 +12,11 @@ pub(crate) enum Request {
     Standards { project_id: String },
     SaveStandards { project_id: String, rules: Vec<standards::Rule> },
     SuggestStandards { project_id: String },
+    ModelOffers,
+    LookUpModel { name: String },
+    DownloadModel { name: String, digest: String },
+    StopDownload,
+    EarlierModel { name: String },
     Cloud { project_id: String },
     CloudPreview { project_id: String, question: String, files: Vec<String> },
     CloudPrivate { project_id: String, paths: Vec<String> },
@@ -307,6 +312,11 @@ impl Assistant {
             Q::CloudCancel { id } => self.cloud_cancel(&id),
             Q::CloudForget { id } => self.cloud_forget(&id),
             Q::CloudHere { id } => self.cloud_here(&id),
+            Q::ModelOffers => self.offers(),
+            Q::LookUpModel { name } => self.look_up_model(&name),
+            Q::DownloadModel { name, digest } => self.download_model(&name, &digest),
+            Q::StopDownload => self.stop_download(),
+            Q::EarlierModel { name } => self.earlier_model(&name),
             Q::SuggestStandards { project_id } => standards::suggest(&self.project_root(&project_id)?),
         }
     }

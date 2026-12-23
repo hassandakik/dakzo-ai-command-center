@@ -10,8 +10,10 @@ fn server(tools: bool, script: Script, delay: u64) -> Server {
     let at = SocketAddrV4::new(Ipv4Addr::LOCALHOST, listener.local_addr().unwrap().port());
     let seen = Arc::new(Mutex::new(Vec::new()));
     let (log, turn) = (seen.clone(), Arc::new(AtomicUsize::new(0)));
+    let (extra, half) = (Arc::new(Mutex::new(Vec::<(String, String)>::new())), Arc::new(AtomicBool::new(false)));
     std::thread::spawn(move || for stream in listener.incoming() {
         let (mut s, script, log, turn) = (stream.unwrap(), script.clone(), log.clone(), turn.clone());
+        let (extra, half) = (extra.clone(), half.clone());
         std::thread::spawn(move || {
             let mut raw = Vec::new();
             let mut b = [0u8; 65536];
@@ -27,8 +29,23 @@ fn server(tools: bool, script: Script, delay: u64) -> Server {
                 }
             };
             let json = |s: &mut std::net::TcpStream, v: Value| { let t = v.to_string(); let _ = s.write_all(format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{t}", t.len()).as_bytes()); };
-            if head.starts_with("GET /api/tags") {
-                json(&mut s, json!({"models":[{"name":"embed-small:latest","model":"embed-small:latest","size":1u64<<28,"modified_at":"x"},{"name":"small:1b","model":"small:1b","size":1u64<<30,"modified_at":"x"},{"name":"coder:7b","model":"coder:7b","size":4u64<<30,"modified_at":"x"}]}));
+            if head.starts_with("POST /api/pull") || head.starts_with("POST /api/copy") {
+                let v: Value = serde_json::from_slice(&body).unwrap();
+                log.lock().unwrap().push(v.clone());
+                let copy = v["source"].is_string();
+                let (name, digest) = if copy { let from = extra.lock().unwrap().iter().find(|m| m.0 == v["source"].as_str().unwrap()).map(|m| m.1.clone()).unwrap_or_default(); (v["destination"].as_str().unwrap().to_owned(), from) } else { (v["model"].as_str().unwrap().to_owned(), files::sha(MANIFEST)) };
+                let _ = s.write_all(b"HTTP/1.1 200 OK\r\n\r\n");
+                if !copy {
+                    // The first attempt breaks off half way, as slow lines do.
+                    for n in [10u64, 50] { let _ = s.write_all(format!("{{\"status\":\"pulling\",\"digest\":\"sha256:a\",\"total\":100,\"completed\":{n}}}\n").as_bytes()); std::thread::sleep(Duration::from_millis(60)); }
+                    if !half.swap(true, Ordering::SeqCst) { return }
+                    let _ = s.write_all(b"{\"status\":\"pulling\",\"digest\":\"sha256:a\",\"total\":100,\"completed\":100}\n{\"status\":\"success\"}\n");
+                }
+                let mut all = extra.lock().unwrap();
+                all.retain(|m| m.0 != name);
+                all.push((name, digest));
+            } else if head.starts_with("GET /api/tags") {
+                json(&mut s, json!({"models":vec![json!({"name":"embed-small:latest","model":"embed-small:latest","size":1u64<<28,"modified_at":"x"}),json!({"name":"small:1b","model":"small:1b","size":1u64<<30,"modified_at":"x"}),json!({"name":"coder:7b","model":"coder:7b","size":4u64<<30,"modified_at":"x"})].into_iter().chain(extra.lock().unwrap().iter().map(|m| json!({"name":m.0,"model":m.0,"size":1u64<<31,"modified_at":"y","digest":m.1}))).collect::<Vec<_>>()}));
             } else if head.starts_with("POST /api/show") && String::from_utf8_lossy(&body).contains("embed-small") {
                 json(&mut s, json!({"capabilities":["embedding"],"model_info":{"x.context_length":2048}}));
             } else if head.starts_with("POST /api/embed") {
@@ -54,6 +71,8 @@ fn server(tools: bool, script: Script, delay: u64) -> Server {
 fn say(t: &str) -> Value { json!({"message":{"content":t},"done":false}) }
 fn call(name: &str, args: Value) -> Value { json!({"message":{"content":"","tool_calls":[{"function":{"name":name,"arguments":args}}]},"done":false}) }
 
+/// What the public list says about a model in these tests.
+const MANIFEST: &[u8] = br#"{"config":{"size":30},"layers":[{"mediaType":"application/vnd.ollama.image.model","digest":"sha256:a","size":1000000},{"mediaType":"application/vnd.ollama.image.license","digest":"sha256:0000000000000000000000000000000000000000000000000000000000000000","size":0}]}"#;
 struct Lab { a: Assistant, dir: PathBuf, stop: Arc<AtomicBool>, server: Server, events: Mutex<mpsc::Receiver<Value>> }
 impl Lab {
     fn new(tools: bool, delay: u64, script: impl Fn(usize, &Value) -> Vec<Value> + Send + Sync + 'static) -> Self { Self::with(tools, delay, None, script) }
@@ -2527,6 +2546,40 @@ fn only_the_approved_text_reaches_a_cloud_ai_and_questions_wait_without_stopping
     job_done(&lab, &p, "cloud");
     let t = task(&id);
     assert_eq!((t["state"].clone(), t["data"]["answer"]["text"].clone(), sent().len()), (json!("done"), json!("Local answer."), 1));
+}
+#[test]
+fn a_model_is_downloaded_only_in_the_version_that_was_approved_and_can_be_taken_back() {
+    fn list(path: &str) -> store::R<Vec<u8>> { if path.contains("manifests") { Ok(MANIFEST.to_vec()) } else { Ok(b"Apache License\nVersion 2.0".to_vec()) } }
+    let lab = Lab::new(true, 0, |_, _| vec![say("done")]);
+    *lab.a.inner.registry.lock().unwrap() = list;
+    let ask = |v: Value| lab.call(json!({"op":"work","request":v}));
+    let offers = || ask(json!({"do":"model_offers"})).unwrap();
+    let pulls = || lab.server.seen.lock().unwrap().iter().filter(|q| q["stream"] == true && q["model"] == "qwen3:4b" && q["messages"].is_null()).count();
+    let end = || { for _ in 0..500 { let o = offers(); if o["loading"].is_null() { return o } std::thread::sleep(Duration::from_millis(10)) } panic!("the download never ended") };
+    let look = || ask(json!({"do":"look_up_model","name":"qwen3:4b"}));
+    let load = |digest: &Value| ask(json!({"do":"download_model","name":"qwen3:4b","digest":digest}));
+    assert_eq!(look(), Err("PERMISSION_OFF"));
+    ask(json!({"do":"set_permission","key":"models","project_id":null,"on":true})).unwrap();
+    let v = look().unwrap();
+    assert_eq!((v["size"].clone(), v["state"].clone(), v["digest"].clone()), (json!(1_000_030), json!("new"), json!(files::sha(MANIFEST))));
+    assert_eq!(v["licence"], Value::Null, "a licence with another fingerprint is not shown as the licence");
+    assert_eq!((load(&json!("0".repeat(64))), pulls()), (Err("MODEL_CHANGED"), 0));
+    load(&v["digest"]).unwrap();
+    let o = end();
+    // The line broke once; Ollama went on, and the result is the approved version.
+    assert_eq!((o["last"]["name"].clone(), o["last"]["error"].clone(), pulls()), (json!("qwen3:4b"), Value::Null, 2));
+    assert_eq!((look().unwrap()["state"].clone(), load(&v["digest"])), (json!("same"), Err("MODEL_ALREADY_HERE")));
+    // A newer version is an upgrade that asks again and keeps the old one.
+    *lab.a.inner.registry.lock().unwrap() = |p| if p.contains("manifests") { Ok([MANIFEST, b" "].concat()) } else { Err("MODEL_LIST_UNREACHABLE") };
+    let v = look().unwrap();
+    assert_eq!(v["state"], "other");
+    load(&v["digest"]).unwrap();
+    let o = end();
+    assert_eq!((o["last"]["error"].clone(), o["back"].clone()), (json!("MODEL_CHANGED"), json!(["qwen3:4b-before"])), "what arrived is not what was approved");
+    ask(json!({"do":"earlier_model","name":"qwen3:4b"})).unwrap();
+    // The emergency stop and a withdrawn permission both end it.
+    lab.stop.store(true, Ordering::SeqCst);
+    assert_eq!(look(), Err("EMERGENCY_STOP_LATCHED"));
 }
 #[test]
 fn a_change_that_breaks_a_standard_is_refused_until_it_is_corrected() {

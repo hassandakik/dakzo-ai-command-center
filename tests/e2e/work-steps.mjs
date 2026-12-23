@@ -221,4 +221,7 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
   await click('Approve exactly this text','dialog');await text('Waiting for a provider','.dz-tool');await text('The limit of this provider is reached','.dz-tool');
   await set('completions','ready');await text('Simulated answer of Simulated provider B','.dz-tool');
  });
+ await step('models for this computer are listed, and nothing is downloaded without a yes',async()=>{
+  await click('Settings','.dz-side');await text('Models for this computer');await text('switched off','.dz-downloads');await click('Show all known models','.dz-downloads');await text('qwen3:4b','.dz-downloads');await until('buttons',`const b=[...document.querySelectorAll('.dz-downloads [data-model] button')];return b.length>5&&b.every(x=>x.disabled)`);await js(`document.querySelector('.dz-downloads').scrollIntoView({block:'start'})`);await shot('85-models');
+ });
 }
