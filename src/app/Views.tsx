@@ -5,6 +5,7 @@ import {clock,date,dayName,explain,label,relative,t,title,weekday} from './i18n'
 import {Code,Markdown} from './Rich';
 import {RunControls,useNow} from './Activity';
 import {ImportChats} from './Import';
+import {ProjectCheck} from './Check';
 
 import {Button,CopyButton,Dialog,Empty,Failed,Field,Icon,Menu,Page,Switch,useAct,useApp,useLoad,type IconName} from './ui';
 
@@ -71,6 +72,7 @@ function ProjectView({p,close}:{p:Project;close:()=>void}){
    {d.profile_error&&<div><dt>{t('Files')}</dt><dd>{explain(d.profile_error)}</dd></div>}
    {d.git?<><div><dt>{t('Branch')}</dt><dd><bdi>{d.git.branch||t('Detached')}</bdi></dd></div><div><dt>{t('Latest commit')}</dt><dd dir="auto">{d.git.head??'—'}</dd></div><div><dt>{t('Uncommitted files')}</dt><dd>{d.git.changes??'—'}</dd></div><div><dt>{t('Remote')}</dt><dd dir="ltr">{d.git.remote??t('Not connected')}</dd></div></>:<div><dt>Git</dt><dd>{t('This folder is not a Git repository')}</dd></div>}
   </dl>}
+  <ProjectCheck p={p}/>
   <section><h2>{t('Chats')}</h2>{chats.length?chats.map(c=><ChatRow key={c.id} c={c}/>):<p className="dz-muted">{t('No chats in this project yet')}</p>}</section>
   <section><h2>{t('Files')}</h2><input className="dz-input" type="search" value={filter} onChange={e=>setFilter(e.target.value)} placeholder={t('Filter files')} aria-label={t('Filter files')}/>{files.error&&<Failed text={files.error}/>}<div className="dz-browser">{shown.slice(0,200).map(f=><button type="button" key={f} onClick={()=>void act(async()=>setFile(await call('project_file',{id:p.id,path:f})))}><Icon name="file" size={15}/><bdi dir="ltr">{f}</bdi></button>)}</div>{(files.data?.more||shown.length>200)&&<p className="dz-muted">{t('Only the first files are listed. Use the filter or ask DAKZO to search.')}</p>}</section>
   <section><h2>{t('Project settings')}</h2><Field label={t('Name')}><input className="dz-input" value={name} onChange={e=>setName(e.target.value)}/></Field><Field label={t('Instructions for this project')} hint={t('Sent with every chat in this project.')}><textarea className="dz-input" rows={5} dir="auto" value={instructions} onChange={e=>setInstructions(e.target.value)}/></Field>
@@ -208,7 +210,7 @@ export function Notifications(){
  const {go,reload,status}=useApp();
  const all=useLoad(()=>call<Notice[]>('notifications'),[status.unread]);
  useEffect(()=>{if(all.data?.some(n=>!n.read)){const timer=setTimeout(()=>void call('read_notifications').then(reload,()=>{}),1500);return()=>clearTimeout(timer)}},[all.data]);
- return <Page title={t('Notifications')}>{all.error&&<Failed text={all.error} retry={all.reload}/>}{all.data?.length===0&&<Empty icon="bell" title={t('No notifications')}/>}<div className="dz-list">{all.data?.map(n=><button type="button" className={n.read?'dz-list-row':'dz-list-row is-new'} key={n.id} disabled={!n.conversation_id&&n.title!=='Daily summary'} onClick={()=>go(n.conversation_id?{view:'chat',id:n.conversation_id}:{view:'dashboard'})}><Icon name={n.severity==='approval'?'shield':n.severity==='info'?'check':'alert'}/><span><strong>{title(n.title)}</strong><small dir="auto">{title(n.body)}</small></span><small>{relative(n.created_ms)}</small></button>)}</div></Page>;
+ return <Page title={t('Notifications')}>{all.error&&<Failed text={all.error} retry={all.reload}/>}{all.data?.length===0&&<Empty icon="bell" title={t('No notifications')}/>}<div className="dz-list">{all.data?.map(n=><button type="button" className={n.read?'dz-list-row':'dz-list-row is-new'} key={n.id} disabled={!n.conversation_id&&!['Daily summary','Project check'].includes(n.title)} onClick={()=>go(n.conversation_id?{view:'chat',id:n.conversation_id}:{view:n.title==='Project check'?'projects':'dashboard'})}><Icon name={n.severity==='approval'?'shield':n.severity==='info'?'check':'alert'}/><span><strong>{title(n.title)}</strong><small dir="auto">{title(n.body)}</small></span><small>{relative(n.created_ms)}</small></button>)}</div></Page>;
 }
 
 type Usage={model:string;mode:string;runs:number;completed:number;failed:number;input_tokens:number;output_tokens:number;feedback:number;busy_ms:number};

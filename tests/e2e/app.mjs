@@ -134,6 +134,13 @@ try{
   await click('History','.dz-side');await click('Memory','.dz-side');await text('May be outdated. Changed since saving: package.json','.dz-page');await pause(250);await shot('21-memory-stale');await click('Still right','.dz-page');
   await until('flag cleared',`return !document.querySelector('.dz-page').innerText.includes('May be outdated')`);writeFileSync(join(project,'package.json'),before);
  });
+ await step('a project check finds a seeded problem and hands it to a chat',async()=>{
+  writeFileSync(join(project,'src','config.js'),'// settings\nexport const password = "hunter2hunter2";\n');
+  await click('Projects','.dz-side');await click('shop','.dz-page');await click('Check now','.dz-page');await text('Possible password or key in a file','.dz-findings');await text('src/config.js:2','.dz-findings');
+  assert.ok(!(await js(`return document.body.innerText`)).includes('hunter2'));await js(`document.querySelector('.dz-findings').scrollIntoView({block:'center'})`);await shot('23-check');
+  await click('Options','.dz-findings .dz-list-row');await click('Ask DAKZO about it','.dz-findings [role=menu]');await until('question ready',`return document.querySelector('.dz-composer textarea')?.value.includes('src/config.js:2')`);await fill('.dz-composer textarea','');
+  await click('Projects','.dz-side');await click('shop','.dz-page');await click('Options','.dz-findings .dz-list-row');await click('Ignore','.dz-findings [role=menu]');await text('Ignored: 1','.dz-page');await text('No problems found','.dz-page');rmSync(join(project,'src','config.js'));
+ });
  await step('the daily summary counts recorded work',async()=>{
   await click('Dashboard','.dz-side');await text('Files changed','.dz-day');
   const facts=()=>js(`return Object.fromEntries([...document.querySelectorAll('.dz-day>div')].map(d=>[d.children[0].innerText,+d.children[1].innerText]))`),f=await facts();
@@ -165,6 +172,20 @@ try{
  await step('the original dashboard still works as the Engine room',async()=>{
   await click('Settings','.dz-side');await click('Open Engine room','.dz-page');await text('v0.2.0 · controlled development','.engine-room');await text('Connected','.engine-room');await pause(400);assert.equal(await js(`return getComputedStyle(document.querySelector('.development-panel input')).backgroundColor`),'rgb(15, 25, 40)');await shot('13-engine');
  });
+ await step('the lock hides everything, survives a restart and lets work continue',async()=>{
+  await click('Settings','.dz-side');await click('Set a passcode','.dz-page');await fill('.dz-dialog .dz-field:nth-of-type(1) input','open sesame');await fill('.dz-dialog .dz-field:nth-of-type(2) input','open sesame');await click('Save','.dz-dialog');
+  await text('Write down your recovery code','.dz-dialog');const code=await js(`return document.querySelector('.dz-code-once').innerText.trim()`);assert.match(code,/^([A-Z2-9]{4}-){5}[A-Z2-9]{4}$/);await click('I have written it down','.dz-dialog');
+  await click('New chat','.dz-side');await fill('.dz-composer textarea','my unsent draft');await js(`window.dispatchEvent(new KeyboardEvent('keydown',{key:'l',ctrlKey:true,bubbles:true}))`);
+  await text('DAKZO is locked','.dz-lock');assert.equal(await js(`return document.querySelector('.dz-app').offsetParent===null&&getComputedStyle(document.querySelector('.dz-app')).display`),'none');
+  assert.ok(!(await js(`return document.body.innerText`)).includes('unsent'));await shot('24-lock');
+  // Asking native code directly, past the window, is refused as well.
+  await js(`window.refused=[];for(const [c,a] of [['development_status',{}],['task_list',{}],['assistant',{request:{op:'bootstrap'}}]])window.__TAURI_INTERNALS__.invoke(c,a).then(()=>refused.push(c+' answered'),e=>refused.push(e.code))`);
+  assert.deepEqual(await until('three refusals','return window.refused.length===3&&window.refused'),['APP_LOCKED','APP_LOCKED','APP_LOCKED']);
+  await fill('.dz-lock input','wrong one');await click('Unlock','.dz-lock');await text('That passcode is not right','.dz-lock');
+  await fill('.dz-lock input','open sesame');await click('Unlock','.dz-lock');await until('unlocked with the draft',`return !document.querySelector('.dz-lock')&&document.querySelector('.dz-composer textarea')?.value==='my unsent draft'`);await fill('.dz-composer textarea','');
+  await close();await open();await text('DAKZO is locked','.dz-lock');assert.equal(await js(`return !!document.querySelector('.dz-app')`),false);
+  await fill('.dz-lock input',code.toLowerCase());await click('Unlock','.dz-lock');await click('Settings','.dz-side');await click('Turn off lock','.dz-page');await fill('.dz-dialog input','open sesame');await click('Turn off lock','.dz-dialog');await text('Set a passcode','.dz-page');
+ });
  await step('emergency stop ends running work, blocks new work and survives a restart',async()=>{
   await click('New chat','.dz-side');await ask('One more long text');await text('word3','.dz-md');
   await click('Emergency stop','.dz-side');await text('Emergency stop is on','dialog');await text('The stop is saved','dialog');await shot('14-stop');await click('Close','dialog footer');
@@ -172,6 +193,9 @@ try{
   const before=await js(`return document.querySelector('.dz-scroll').innerText`);await pause(700);assert.equal(await js(`return document.querySelector('.dz-scroll').innerText`),before);
   await close();await open();await text('AI work is blocked','.dz-banner');await fill('.dz-composer textarea','hello');
   assert.equal(await js(`return document.querySelector('.dz-send').disabled`),true);await shot('15-stop-after-restart');
+  // The stop also works from the lock screen.
+  await click('Settings','.dz-side');await click('Set a passcode','.dz-page');await fill('.dz-dialog .dz-field:nth-of-type(1) input','open sesame');await fill('.dz-dialog .dz-field:nth-of-type(2) input','open sesame');await click('Save','.dz-dialog');await click('I have written it down','.dz-dialog');
+  await click('Lock now','.dz-page');await click('Emergency stop','.dz-lock');await text('The controller confirmed the stop','.dz-lock');await fill('.dz-lock input','open sesame');await click('Unlock','.dz-lock');await text('AI work is blocked','.dz-banner');
  });
 }catch(error){failed=true;console.error(`FAILED  ${error.stack}`)}
 finally{

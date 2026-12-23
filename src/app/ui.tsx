@@ -1,3 +1,4 @@
+import type {LockState} from './Lock';
 import React,{createContext,useContext,useEffect,useRef,useState} from 'react';
 import {errorCode,type Json,type Project,type Settings,type Status,type Summary} from './api';
 import {explain,t} from './i18n';
@@ -17,6 +18,7 @@ export type AppState={
  go:(route:Route)=>void;toast:(text:string,kind?:'info'|'error'|'success',action?:{label:string;run:()=>void})=>void;
  confirm:(options:{title:string;body:React.ReactNode;action:string;danger?:boolean})=>Promise<boolean>;
  version:number;
+ lock:LockState|null;refreshLock:()=>Promise<void>;lockNow:()=>Promise<void>;
 };
 export const AppContext=createContext<AppState>(null as unknown as AppState);
 export const useApp=()=>useContext(AppContext);
@@ -55,6 +57,8 @@ export function CopyButton({text,label}:{text:string|(()=>string);label?:string}
 export function Dialog({title,onClose,children,wide}:{title:string;onClose:()=>void;children:React.ReactNode;wide?:boolean}){
  const ref=useRef<HTMLDialogElement>(null);
  useEffect(()=>{const d=ref.current!;const before=document.activeElement as HTMLElement|null;d.showModal();
+  // A window that opens late must not end up above the lock.
+  const lock=document.querySelector<HTMLDialogElement>('dialog.dz-lock');if(lock){lock.close();lock.showModal()}
   // The browser would focus the Close button; start where the owner acts.
   (d.querySelector<HTMLElement>('[data-focus]')??d.querySelector<HTMLElement>('input:not([type=checkbox],[type=radio]),textarea')??d.querySelector<HTMLElement>('footer .dz-primary'))?.focus();
   return()=>{d.close();before?.focus?.()}},[]);

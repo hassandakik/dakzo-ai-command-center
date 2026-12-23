@@ -865,6 +865,11 @@ impl Inner {
 
 /// GitHub's page for a new pull request. The owner opens and submits it; DAKZO holds no GitHub token.
 fn pull_request(remote: &str, branch: &str) -> Option<String> {
+    let (owner, name) = github(remote)?;
+    (!branch.is_empty() && !branch.contains("..") && branch.chars().all(|c| c.is_ascii_alphanumeric() || "-_./".contains(c))).then(|| format!("https://github.com/{owner}/{name}/pull/new/{branch}"))
+}
+/// Owner and name of a GitHub remote, without any saved credentials.
+pub(super) fn github(remote: &str) -> Option<(String, String)> {
     let path = match remote.strip_prefix("git@github.com:").or_else(|| remote.strip_prefix("ssh://git@github.com/")) {
         Some(p) => p,
         // A saved user name or token in the address must not reach the link.
@@ -873,7 +878,7 @@ fn pull_request(remote: &str, branch: &str) -> Option<String> {
     let path = path.trim_end_matches('/').trim_end_matches(".git");
     let plain = |s: &str, extra: &str| !s.is_empty() && !s.contains("..") && s.chars().all(|c| c.is_ascii_alphanumeric() || extra.contains(c));
     let (owner, name) = path.split_once('/')?;
-    (plain(owner, "-_") && plain(name, "-_.") && plain(branch, "-_./")).then(|| format!("https://github.com/{owner}/{name}/pull/new/{branch}"))
+    (plain(owner, "-_") && plain(name, "-_.")).then(|| (owner.to_owned(), name.to_owned()))
 }
 #[cfg(test)]
 mod link_tests {

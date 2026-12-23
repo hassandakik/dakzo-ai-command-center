@@ -1,3 +1,4 @@
+import {LockSettings} from './Lock';
 import React,{useState} from 'react';
 import {call,type Health,type Mode,type Settings as Values} from './api';
 import {LANGUAGES,explain,label,t} from './i18n';
@@ -9,7 +10,7 @@ import {Button,Dialog,Field,Icon,Mark,Page,Switch,useApp,useLoad} from './ui';
 
 export const ACCENTS=['jade','cobalt','ember','plum'];
 const Choice=({name,value,options,change}:{name:string;value:string;options:[string,string][];change:(v:string)=>void})=><fieldset className="dz-choice"><legend>{name}</legend>{options.map(([v,text])=><label key={v}><input type="radio" name={name} checked={value===v} onChange={()=>change(v)}/><span>{text}</span></label>)}</fieldset>;
-export const SHORTCUTS:[string,string][]=[['Ctrl+N','New chat'],['Ctrl+K','Search and commands'],['Ctrl+B','Show or hide the sidebar'],['Ctrl+,','Settings'],['Ctrl+/','Keyboard shortcuts'],['Enter','Send message or add instruction'],['Shift+Enter','New line'],['Ctrl+Enter','Redirect the running task'],['Esc','Close a window or menu']];
+export const SHORTCUTS:[string,string][]=[['Ctrl+N','New chat'],['Ctrl+K','Search and commands'],['Ctrl+B','Show or hide the sidebar'],['Ctrl+,','Settings'],['Ctrl+/','Keyboard shortcuts'],['Ctrl+L','Lock DAKZO, if a passcode is set'],['Enter','Send message or add instruction'],['Shift+Enter','New line'],['Ctrl+Enter','Redirect the running task'],['Esc','Close a window or menu']];
 export const Shortcuts=()=><dl className="dz-keys">{SHORTCUTS.map(([k,name])=><React.Fragment key={k}><dt><kbd dir="ltr">{k}</kbd></dt><dd>{t(name)}</dd></React.Fragment>)}</dl>;
 function Look({settings,set}:{settings:Values;set:(k:string,v:string)=>void}){
  return <><Choice name={t('Language')} value={settings.language||'en'} options={LANGUAGES} change={v=>set('language',v)}/><Choice name={t('Theme')} value={settings.theme||'system'} options={[['system',t('Same as Windows')],['light',t('Light')],['dark',t('Dark')]]} change={v=>set('theme',v)}/></>;
@@ -32,7 +33,7 @@ export function SettingsView(){
    <Switch label={t('Keep running in the tray when the window closes')} hint={t('Tasks and schedules continue. Quit from the tray icon.')} on={settings.close_to_tray==='1'} change={on=>set('close_to_tray',on?'1':'0')}/>
    <Switch label={t('Show pop-up messages for finished tasks and approvals')} on={settings.quiet!=='1'} change={on=>set('quiet',on?'0':'1')}/>
    <Switch label={t('Read answers aloud when they finish')} hint={t('Uses only voices installed on this computer.')} on={settings.spoken==='1'} change={on=>set('spoken',on?'1':'0')}/></section>
-  <Background health={health.data} refresh={health.reload}/><Backups/>
+  <Background health={health.data} refresh={health.reload}/><Backups/><LockSettings/>
   <section className="dz-settings"><h2>{t('Account')}</h2><p>{t('DAKZO has no online account. Chats, files, memory and settings stay on this computer.')}</p></section>
   <section className="dz-settings"><h2>{t('Keyboard shortcuts')}</h2><Shortcuts/></section>
   <section className="dz-settings"><h2>{t('Advanced')}</h2><Switch label={t('Show Engine room in the sidebar')} hint={t('The original control panel: isolated development, supervisor, recovery and diagnostics.')} on={settings.advanced==='1'} change={on=>set('advanced',on?'1':'0')}/><div className="dz-row"><Button icon="engine" onClick={()=>go({view:'engine'})}>{t('Open Engine room')}</Button><Button onClick={()=>set('onboarded','0')}>{t('Show the introduction again')}</Button><Support/><Button onClick={()=>go({view:'quality'})}>{t('Requirement status')}</Button></div><p className="dz-muted">DAKZO {health.data?.version??''} · {health.data?.platform??''}</p></section>

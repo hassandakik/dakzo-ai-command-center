@@ -562,3 +562,77 @@ fn a_backup_from_the_previous_version_can_still_be_restored() {
     assert_eq!(lab.call(json!({"op":"memories"})).unwrap()[0]["content"], "From before");
     assert_eq!(lab.call(json!({"op":"conversations","query":""})).unwrap().as_array().unwrap().len(), 1);
 }
+#[test]
+fn a_project_check_reports_new_problems_once_and_goes_online_only_with_consent() {
+    let lab = Lab::new(true, 0, |_, _| vec![say("ok")]);
+    let (p, root) = (lab.project(), lab.dir.join("project"));
+    std::fs::write(root.join("Cargo.lock"), "[[package]]\nname = \"old\"\nversion = \"1.0.0\"\nsource = \"registry+https://github.com/rust-lang/crates.io-index\"\n").unwrap();
+    std::fs::write(root.join(".env"), "A=1").unwrap();
+    git(&root, &["init", "-q", "-b", "main"]);
+    git(&root, &["add", "-A", "-f"]);
+    git(&root, &["commit", "-qm", "s"]);
+    git(&root, &["remote", "add", "origin", "https://github.com/o/r.git"]);
+    let head = git(&root, &["rev-parse", "HEAD"]);
+    git(&root, &["update-ref", "refs/remotes/origin/main", &head]);
+    git(&root, &["config", "branch.main.remote", "origin"]);
+    git(&root, &["config", "branch.main.merge", "refs/heads/main"]);
+    let asked = Mutex::new(Vec::<String>::new());
+    let fetch = |url: &str, body: Option<&Value>| {
+        asked.lock().unwrap().push(format!("{url} {}", body.map(Value::to_string).unwrap_or_default()));
+        Ok((200, if url.contains("osv") { json!({"results":[{"vulns":[{"id":"RUSTSEC-1"},{"id":"<b>"}]}]}) } else { json!({"check_runs":[{"name":"build","conclusion":"failure","html_url":"https://evil.example/x"},{"name":"lint","conclusion":"success"}]}) }))
+    };
+    let kinds = || lab.call(json!({"op":"project_check","id":p})).unwrap()["findings"].as_array().unwrap().iter().map(|f| f["kind"].as_str().unwrap().to_owned()).collect::<Vec<_>>();
+    lab.a.check(&p, true, &fetch).unwrap();
+    assert_eq!((kinds(), asked.lock().unwrap().len()), (vec!["secret_file".to_owned()], 0));
+    lab.call(json!({"op":"save_check","id":p,"every":1440,"online":true,"max_lines":800})).unwrap();
+    lab.a.check(&p, true, &fetch).unwrap();
+    lab.a.check(&p, true, &fetch).unwrap();
+    assert_eq!(kinds(), ["build_failed", "secret_file", "vulnerable"]);
+    let state = lab.call(json!({"op":"project_check","id":p})).unwrap();
+    assert_eq!((state["findings"][0]["link"].clone(), state["findings"][2]["note"].clone(), state["findings"][2]["path"].clone()), (Value::Null, json!("RUSTSEC-1"), json!("old 1.0.0")));
+    assert!(asked.lock().unwrap()[1].starts_with(&format!("https://api.github.com/repos/o/r/commits/{head}/")));
+    let notes: Vec<Value> = lab.call(json!({"op":"notifications"})).unwrap().as_array().unwrap().iter().map(|n| n["body"].clone()).collect();
+    assert_eq!(notes, [json!("New problems in P: 2"), json!("New problems in P: 1")]);
+    // A failing service is reported and does not hide what was found here.
+    lab.a.check(&p, false, &|_, _| Err("CHECK_SERVICE_UNREACHABLE")).unwrap();
+    assert_eq!((kinds().len(), lab.call(json!({"op":"project_check","id":p})).unwrap()["online_error"].clone()), (3, json!("CHECK_SERVICE_UNREACHABLE")));
+    // The emergency stop also ends background checks.
+    lab.stop.store(true, Ordering::SeqCst);
+    assert_eq!(lab.a.check(&p, true, &fetch), Err("CANCELLED"));
+    assert_eq!(lab.a.tick(store::now_ms() + 2 * 86_400_000), Ok(0));
+    assert_eq!(asked.lock().unwrap().len(), 4);
+    assert_eq!(lab.call(json!({"op":"save_check","id":p,"every":5,"online":true,"max_lines":800})), Err("SETTING_REJECTED"));
+}
+#[test]
+fn a_locked_window_shows_nothing_private_while_work_continues() {
+    let lab = Lab::new(true, 0, |_, _| vec![say("private answer")]);
+    lab.call(json!({"op":"save_setting","key":"language","value":"fr"})).unwrap();
+    let ask = |v: Value| lab.a.request(serde_json::from_value(v).unwrap());
+    assert_eq!(ask(json!({"op":"lock"})), Err("LOCK_NOT_SET"));
+    assert_eq!(ask(json!({"op":"set_lock","current":"","passcode":"short"})), Err("LOCK_TOO_SHORT"));
+    let code = ask(json!({"op":"set_lock","current":"","passcode":"open sesame"})).unwrap()["recovery"].as_str().unwrap().to_owned();
+    assert_eq!(ask(json!({"op":"set_lock","current":"nope","passcode":null})), Err("LOCK_WRONG"));
+    let backup = ask(json!({"op":"create_backup"})).unwrap()["name"].as_str().unwrap().to_owned();
+    ask(json!({"op":"lock"})).unwrap();
+    {
+        let db = lab.a.inner.db().unwrap();
+        store::notify(&db, "info", "Completed", "secret title", None).unwrap();
+    }
+    for op in [json!({"op":"bootstrap"}), json!({"op":"conversations","query":""}), json!({"op":"set_lock","current":"open sesame","passcode":null}), json!({"op":"backups"}), json!({"op":"health"})] { assert_eq!(ask(op.clone()), Err("APP_LOCKED"), "{op}") }
+    let notes = ask(json!({"op":"notifications"})).unwrap();
+    assert_eq!((notes[0]["title"].clone(), notes[0]["body"].clone()), (json!("Completed"), json!("")));
+    let state = ask(json!({"op":"lock_state"})).unwrap();
+    assert_eq!((state["locked"].clone(), state["minutes"].clone(), state["language"].clone()), (json!(true), json!(15), json!("fr")));
+    // Scheduled work still runs behind the lock.
+    lab.a.tick(store::now_ms()).unwrap();
+    assert_eq!(ask(json!({"op":"unlock","secret":"nope"})), Err("LOCK_WRONG"));
+    ask(json!({"op":"unlock","secret":code})).unwrap();
+    // A backup has no lock inside, and restoring it keeps the present one.
+    let held = rusqlite::Connection::open(lab.dir.join("data/saves").join(&backup)).or_else(|_| rusqlite::Connection::open(lab.dir.join("saves").join(&backup))).unwrap();
+    assert_eq!(held.query_row("SELECT count(*) FROM app_lock", [], |r| r.get::<_, i64>(0)).unwrap(), 0);
+    drop(held);
+    ask(json!({"op":"restore_backup","place":"dakzo","name":backup})).unwrap();
+    assert_eq!(ask(json!({"op":"lock_state"})).unwrap()["enabled"], true);
+    ask(json!({"op":"set_lock","current":"open sesame","passcode":null})).unwrap();
+    assert_eq!(ask(json!({"op":"lock"})), Err("LOCK_NOT_SET"));
+}

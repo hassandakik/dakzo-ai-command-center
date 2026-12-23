@@ -111,7 +111,7 @@ pub(crate) fn read_range(root: &Path, relative: &str, start: usize, end: usize) 
     Ok((out, start, last, lines.len()))
 }
 
-fn walk(root: &Path, stop: &dyn Fn() -> bool, visit: &mut dyn FnMut(&str, &Path, u64) -> bool) -> R<bool> {
+pub(super) fn walk(root: &Path, stop: &dyn Fn() -> bool, visit: &mut dyn FnMut(&str, &Path, u64) -> bool) -> R<bool> {
     let mut pending = vec![(root.to_path_buf(), String::new())];
     let mut seen = 0usize;
     while let Some((dir, prefix)) = pending.pop() {

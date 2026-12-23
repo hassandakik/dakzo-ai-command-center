@@ -2,6 +2,7 @@
 //! The WebView sends one validated request type. Every run needs a currently
 //! verified controller journal and no emergency stop, checked continuously.
 mod chat_http;
+mod checks;
 mod digest;
 mod documents;
 mod engine;
@@ -9,6 +10,7 @@ mod files;
 mod goals;
 mod imports;
 mod knowledge;
+pub(crate) mod lock;
 mod redact;
 mod store;
 #[cfg(test)]
@@ -57,6 +59,9 @@ pub(crate) struct Inner {
     slots: Mutex<usize>,
     /// One roadmap pass at a time, so a step can never be started twice.
     advancing: Mutex<()>,
+    /// Held while a project is being checked.
+    checking: Mutex<()>,
+    locked: std::sync::atomic::AtomicBool,
     active: Mutex<HashMap<String, Arc<RunControl>>>,
 }
 pub(crate) struct Db<'a>(MutexGuard<'a, Result<Connection, &'static str>>);
@@ -218,6 +223,15 @@ pub(crate) enum Request {
     ImportPreview { name: String },
     ImportChats { name: String, keys: Vec<String>, project_id: Option<String> },
     DaySummary { day: Option<String> },
+    LockState {},
+    Lock {},
+    Unlock { secret: String },
+    SetLock { current: String, passcode: Option<String> },
+    LockAfter { minutes: i64 },
+    ProjectCheck { id: String },
+    RunCheck { id: String },
+    SaveCheck { id: String, every: i64, online: bool, max_lines: i64 },
+    IgnoreFinding { id: String, key: String, on: bool },
 }
 #[derive(Deserialize, Clone, Copy)]
 #[serde(rename_all = "snake_case")]
@@ -233,7 +247,9 @@ impl Assistant {
         let opened = if dir.as_os_str().is_empty() { Err("ASSISTANT_STORE_FAILED") } else {
             std::fs::create_dir_all(&dir).map_err(|_| "ASSISTANT_STORE_FAILED").and_then(|_| store::open(&dir.join("assistant.sqlite")))
         };
-        Self { inner: Arc::new(Inner { dir, store: Mutex::new(opened), fence, emit, coder, endpoint, slots: Mutex::new(0), advancing: Mutex::new(()), active: Mutex::default() }) }
+        let a = Self { inner: Arc::new(Inner { dir, store: Mutex::new(opened), fence, emit, coder, endpoint, slots: Mutex::new(0), advancing: Mutex::new(()), checking: Mutex::new(()), locked: Default::default(), active: Mutex::default() }) };
+        a.lock_at_start();
+        a
     }
     /// Emergency and shutdown path: no database, filesystem or IPC work.
     pub(crate) fn cancel_all(&self) -> usize {
@@ -265,6 +281,7 @@ impl Assistant {
         let waiting = self.defer_background()?.is_some();
         let mut started = self.advance_goals(!waiting)?;
         if waiting { return Ok(started) }
+        let _ = self.check_if_due(now);
         let due = store::rows(&*self.inner.db()?, "SELECT * FROM schedules WHERE enabled=1 AND next_ms<=?1 ORDER BY next_ms LIMIT 10", &[&now])?;
         for s in due {
             let id = s["id"].as_str().unwrap_or("").to_owned();
@@ -654,6 +671,15 @@ impl Assistant {
             Q::ImportPreview { name } => self.import_preview(&name),
             Q::ImportChats { name, keys, project_id } => self.import_chats(&name, &keys, project_id.as_deref()),
             Q::DaySummary { day } => digest::day(&*inner.db()?, day.as_deref(), store::now_ms()),
+            Q::LockState {} => self.lock_state(),
+            Q::Lock {} => self.lock(),
+            Q::Unlock { secret } => self.unlock(&secret),
+            Q::SetLock { current, passcode } => self.set_lock(&current, passcode.as_deref()),
+            Q::LockAfter { minutes } => self.lock_after(minutes),
+            Q::ProjectCheck { id } => self.check_state(&id),
+            Q::RunCheck { id } => self.check(&id, false, &web::service),
+            Q::SaveCheck { id, every, online, max_lines } => self.save_check(&id, every, online, max_lines),
+            Q::IgnoreFinding { id, key, on } => self.ignore_finding(&id, &key, on),
             Q::Autostart { on } => upkeep::set_autostart(on),
             Q::Health {} => {
                 let models = inner.models();

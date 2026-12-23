@@ -8,6 +8,7 @@ import {ChatRow,Connections,Dashboard,Files,History,MemoryView,Notifications,Pro
 import {Roadmaps} from './Roadmaps';
 import {Onboarding,SettingsView,Shortcuts} from './Settings';
 import {emergencyStop,type StopReport} from './stop';
+import {LockScreen,useLock} from './Lock';
 import {shellBlocked,shellStatusPoll,type LocalStop} from './shell-status';
 import {AppContext,Button,Dialog,Icon,Mark,type AppState,type IconName,type Route} from './ui';
 
@@ -49,7 +50,8 @@ export function Shell(){
  const [sidebar,setSidebar]=useState(()=>window.innerWidth>820),[palette,setPalette]=useState(false),[keys,setKeys]=useState(false);
  const [stopping,setStopping]=useState(false),[report,setReport]=useState<StopReport|null>(null);
  const current=useRef(route);current.current=route;
- const settings=ready?.settings??{},quiet=useRef(false);quiet.current=settings.quiet==='1';
+ const {lock,refresh:refreshLock,lockNow}=useLock(),locked=useRef(false);locked.current=!!lock?.locked;
+ const settings:Settings=ready?.settings??(lock?{language:lock.language,theme:lock.theme,accent:lock.accent}:{}),quiet=useRef(false);quiet.current=settings.quiet==='1';
  const lang=setLanguage(settings.language||'');
 
  const toast=useCallback<AppState['toast']>((text,kind='info',action)=>{
@@ -63,8 +65,8 @@ export function Shell(){
    const b=await call<{settings:Settings;conversations:Summary[];projects:Project[];unread:number;blocked:string|null}>('bootstrap');
    if(firstBootstrap.current){firstBootstrap.current=false;if(b.settings.home==='dashboard')setRoute({view:'dashboard'})}
    setReady(b);setFatal('');setVersion(v=>v+1);
-  }catch(e){setFatal(explain(errorCode(e)))}
- },[]);
+  }catch(e){if(errorCode(e)==='APP_LOCKED')void refreshLock();else setFatal(explain(errorCode(e)))}
+ },[refreshLock]);
  const go=useCallback((next:Route)=>{setRoute(next);if(window.innerWidth<=820)setSidebar(false)},[]);
  const confirm=useCallback<AppState['confirm']>(options=>new Promise(answer=>setQuestion({...options,answer})),[]);
  useEffect(()=>{void reload()},[reload]);
@@ -79,10 +81,10 @@ export function Shell(){
    ()=>quiet.current,
    n=>{
     const here=current.current;
-    if(here.view==='chat'&&here.id===n.conversation_id&&document.hasFocus())return;
+    if(!locked.current&&here.view==='chat'&&here.id===n.conversation_id&&document.hasFocus())return;
     // Only the kind of event: Windows may show it on the lock screen.
     void call('notice',{text:title(n.title)}).catch(()=>{});
-    toast(`${title(n.title)}: ${title(n.body)}`,n.severity==='error'?'error':'info',n.conversation_id?{label:t('Open'),run:()=>go({view:'chat',id:n.conversation_id})}:undefined);
+    if(!locked.current)toast(`${title(n.title)}: ${title(n.body)}`,n.severity==='error'?'error':'info',n.conversation_id?{label:t('Open'),run:()=>go({view:'chat',id:n.conversation_id})}:undefined);
    });
   const poll=()=>{void controller.poll()};
   pollStatus.current=poll;poll();
@@ -108,16 +110,20 @@ export function Shell(){
   const keydown=(e:KeyboardEvent)=>{
    if(!(e.ctrlKey||e.metaKey)||e.altKey||e.shiftKey)return;
    const run:Record<string,()=>void>={n:()=>go({view:'chat',id:null}),k:()=>setPalette(p=>!p),b:()=>setSidebar(s=>!s),',':()=>go({view:'settings'}),'/':()=>setKeys(k=>!k)};
+   if(locked.current)return;
+   if(e.key.toLowerCase()==='l'){e.preventDefault();void lockNow().catch(x=>toast(explain(errorCode(x))));return}
    const action=run[e.key.toLowerCase()];if(!action)return;
    e.preventDefault();if(document.querySelector('dialog[open]')&&!['k','/'].includes(e.key))return;action();
   };
   window.addEventListener('keydown',keydown);return()=>window.removeEventListener('keydown',keydown);
  },[]);
- const app=useMemo<AppState>(()=>({settings,setSetting,conversations:ready?.conversations??[],projects:ready?.projects??[],status,reload,go,toast,confirm,version}),[ready,status,version]);
+ const app=useMemo<AppState>(()=>({settings,setSetting,conversations:ready?.conversations??[],projects:ready?.projects??[],status,reload,go,toast,confirm,version,lock,refreshLock,lockNow}),[ready,status,version,lock]);
 
  const nav:[Route['view'],IconName,string,number?][]=[['history','history',t('History')],['projects','folder',t('Projects')],['tasks','pulse',t('Active tasks'),status.active.length],['roadmaps','map',t('Roadmaps')],['schedules','clock',t('Scheduled tasks')],['files','file',t('Files & artifacts')],['connections','plug',t('Connected applications')],['memory','brain',t('Memory')],['notifications','bell',t('Notifications'),status.unread],['dashboard','grid',t('Dashboard')]];
  if(settings.advanced==='1'||route.view==='engine')nav.push(['engine','engine',t('Engine room')]);
- const commands=[{name:t('New chat'),icon:'plus' as IconName,run:()=>go({view:'chat',id:null})},{name:t('Add a project'),icon:'folder' as IconName,run:()=>go({view:'projects',id:'new'})},...nav.map(([view,icon,name])=>({name,icon,run:()=>go({view} as Route)})),{name:t('Settings'),icon:'gear' as IconName,run:()=>go({view:'settings'})},{name:t('Keyboard shortcuts'),icon:'terminal' as IconName,run:()=>setKeys(true)}];
+ const commands=[{name:t('New chat'),icon:'plus' as IconName,run:()=>go({view:'chat',id:null})},{name:t('Add a project'),icon:'folder' as IconName,run:()=>go({view:'projects',id:'new'})},...nav.map(([view,icon,name])=>({name,icon,run:()=>go({view} as Route)})),{name:t('Settings'),icon:'gear' as IconName,run:()=>go({view:'settings'})},...(lock?.enabled?[{name:t('Lock now'),icon:'shield' as IconName,run:()=>void lockNow().catch(x=>toast(explain(errorCode(x)),'error'))}]:[]),{name:t('Keyboard shortcuts'),icon:'terminal' as IconName,run:()=>setKeys(true)}];
+ const curtain=lock?.locked&&<LockScreen state={lock} stop={()=>void stop()} stopping={stopping} report={report} done={()=>{void refreshLock();void reload()}}/>;
+ if(!ready&&curtain)return curtain;
  if(!ready)return <div className="dz-boot">{fatal?<><Icon name="alert" size={30}/><h1>{t('DAKZO could not open its saved data')}</h1><p>{fatal}</p><p className="dz-muted">{t('Nothing was deleted. Close other DAKZO windows, then try again.')}</p><Button kind="primary" onClick={()=>void reload()}>{t('Try again')}</Button></>:<Mark size={44}/>}</div>;
 
  const pinned=ready.conversations.filter(c=>c.pinned),recent=ready.conversations.filter(c=>!c.pinned).slice(0,60);
@@ -132,7 +138,7 @@ export function Shell(){
   case 'engine':return <Suspense fallback={<p className="dz-page dz-muted">{t('Loading…')}</p>}><div className="engine-room" dir="ltr" lang="en"><EngineRoom/></div></Suspense>;
  }};
  const running=recent.concat(pinned).some(c=>isActive(c.run_status))||status.active.length>0;
- return <AppContext.Provider value={app}><div className={sidebar?'dz-app':'dz-app is-wide'}>
+ return <AppContext.Provider value={app}>{curtain}<div hidden={!!curtain} className={sidebar?'dz-app':'dz-app is-wide'}>
   <a className="dz-skip" href="#dz-main" onClick={e=>{e.preventDefault();document.getElementById('dz-main')?.focus()}}>{t('Skip to content')}</a>
   {sidebar&&<><button type="button" className="dz-scrim" aria-label={t('Hide sidebar')} tabIndex={-1} onClick={()=>setSidebar(false)}/><nav className="dz-side" aria-label={t('Main navigation')}>
    <header><span className={running?'dz-brand is-live':'dz-brand'}><Mark/>DAKZO</span><Button kind="ghost" icon="menu" label={t('Hide sidebar')} onClick={()=>setSidebar(false)}/></header>
@@ -153,11 +159,11 @@ export function Shell(){
    <Boundary reset={`${route.view}${route.id??''}`}>{view()}</Boundary>
   </main>
   <div className="dz-toasts" role="status" aria-live="polite">{toasts.map(x=><div key={x.id} className={`dz-toast is-${x.kind}`}><span>{x.text}</span>{x.action&&<Button onClick={()=>{x.action!.run();setToasts(l=>l.filter(y=>y.id!==x.id))}}>{x.action.label}</Button>}<Button kind="ghost" icon="x" label={t('Dismiss')} onClick={()=>setToasts(l=>l.filter(y=>y.id!==x.id))}/></div>)}</div>
-  {palette&&<Palette close={()=>setPalette(false)} commands={commands}/>}
-  {keys&&<Dialog title={t('Keyboard shortcuts')} onClose={()=>setKeys(false)}><Shortcuts/></Dialog>}
-  {question&&<Dialog title={question.title} onClose={()=>{question.answer(false);setQuestion(null)}}><div>{question.body}</div><footer className="dz-actions"><Button data-focus onClick={()=>{question.answer(false);setQuestion(null)}}>{t('Cancel')}</Button><Button kind={question.danger?'danger':'primary'} onClick={()=>{question.answer(true);setQuestion(null)}}>{question.action}</Button></footer></Dialog>}
-  {report&&<Dialog title={report.confirmed?t('Emergency stop is on'):t('Emergency stop is not confirmed')} onClose={()=>setReport(null)}><p>{report.confirmed?t('The controller confirmed the stop. All AI work is blocked.'):t('AI work is blocked in this window, but the controller did not confirm the stop. Use Emergency stop again.')}</p><p>{report.saved==='yes'?t('The stop is saved and stays on after a restart.'):report.saved==='no'?t('THE STOP WAS NOT SAVED. Do not close DAKZO.'):t('It is not known whether the stop was saved. Do not close DAKZO.')}</p><p className="dz-muted">{t('Turning AI work back on needs the protected recovery process. DAKZO never does this by itself.')}</p><footer className="dz-actions"><Button onClick={()=>{setReport(null);go({view:'engine'})}}>{t('Open Engine room')}</Button><Button kind="primary" onClick={()=>setReport(null)}>{t('Close')}</Button></footer></Dialog>}
-  {settings.onboarded!=='1'&&!question&&<Onboarding/>}
+  {!curtain&&palette&&<Palette close={()=>setPalette(false)} commands={commands}/>}
+  {!curtain&&keys&&<Dialog title={t('Keyboard shortcuts')} onClose={()=>setKeys(false)}><Shortcuts/></Dialog>}
+  {!curtain&&question&&<Dialog title={question.title} onClose={()=>{question.answer(false);setQuestion(null)}}><div>{question.body}</div><footer className="dz-actions"><Button data-focus onClick={()=>{question.answer(false);setQuestion(null)}}>{t('Cancel')}</Button><Button kind={question.danger?'danger':'primary'} onClick={()=>{question.answer(true);setQuestion(null)}}>{question.action}</Button></footer></Dialog>}
+  {!curtain&&report&&<Dialog title={report.confirmed?t('Emergency stop is on'):t('Emergency stop is not confirmed')} onClose={()=>setReport(null)}><p>{report.confirmed?t('The controller confirmed the stop. All AI work is blocked.'):t('AI work is blocked in this window, but the controller did not confirm the stop. Use Emergency stop again.')}</p><p>{report.saved==='yes'?t('The stop is saved and stays on after a restart.'):report.saved==='no'?t('THE STOP WAS NOT SAVED. Do not close DAKZO.'):t('It is not known whether the stop was saved. Do not close DAKZO.')}</p><p className="dz-muted">{t('Turning AI work back on needs the protected recovery process. DAKZO never does this by itself.')}</p><footer className="dz-actions"><Button onClick={()=>{setReport(null);go({view:'engine'})}}>{t('Open Engine room')}</Button><Button kind="primary" onClick={()=>setReport(null)}>{t('Close')}</Button></footer></Dialog>}
+  {!curtain&&settings.onboarded!=='1'&&!question&&<Onboarding/>}
  </div></AppContext.Provider>;
 }
 function useDark(theme:string):boolean{

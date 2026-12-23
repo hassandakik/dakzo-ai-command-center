@@ -740,8 +740,16 @@ async fn development_create_demo(app:tauri::AppHandle) -> Result<String, develop
 async fn assistant(app:tauri::AppHandle, request: assistant::Request) -> Result<serde_json::Value, Error> {
     // The assistant serializes its own store and has a separate thread per run.
     let state=app.state::<assistant::Assistant>().inner().clone();
-    tauri::async_runtime::spawn_blocking(move||state.call(request).map_err(|code|Error{code}))
+    tauri::async_runtime::spawn_blocking(move||state.request(request).map_err(|code|Error{code}))
         .await.map_err(|_|error())?
+}
+/// While the owner's lock is on, only status and stopping reach native code.
+fn guarded(inner:impl Fn(tauri::ipc::Invoke<tauri::Wry>)->bool+Send+Sync+'static)->impl Fn(tauri::ipc::Invoke<tauri::Wry>)->bool+Send+Sync+'static {
+    move|invoke|{
+        let locked=invoke.message.webview().app_handle().try_state::<assistant::Assistant>().is_some_and(|a|a.locked());
+        if locked&&!assistant::lock::OPEN_COMMANDS.contains(&invoke.message.command()){invoke.resolver.reject(Error{code:"APP_LOCKED"});return true}
+        inner(invoke)
+    }
 }
 /// Lets a chat task use the isolated engine through its public admission path.
 struct EngineBridge(tauri::AppHandle);
@@ -948,7 +956,7 @@ fn main() {
                 }
             }
         })
-        .invoke_handler(tauri::generate_handler![
+        .invoke_handler(guarded(tauri::generate_handler![
             assistant,
             controller_startup_status,
             dashboard_snapshot,
@@ -979,7 +987,7 @@ fn main() {
             development_approve,
             development_export,
             development_create_demo
-        ])
+        ]))
         .run(context)
         .expect("Preview startup failed");
 }

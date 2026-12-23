@@ -37,7 +37,10 @@ ALTER TABLE memories ADD COLUMN superseded_by TEXT;
 CREATE TABLE memory_pairs(a TEXT NOT NULL REFERENCES memories(id) ON DELETE CASCADE, b TEXT NOT NULL REFERENCES memories(id) ON DELETE CASCADE, PRIMARY KEY(a,b)) STRICT;
 CREATE TABLE imports(source TEXT NOT NULL, external_id TEXT NOT NULL, digest TEXT NOT NULL, conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE, file TEXT NOT NULL, redacted INTEGER NOT NULL, created_ms INTEGER NOT NULL, PRIMARY KEY(source,external_id,digest)) STRICT;
 CREATE INDEX imports_conversation ON imports(conversation_id);
-PRAGMA user_version=3;"];
+PRAGMA user_version=3;", "
+CREATE TABLE checks(project_id TEXT PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE, every INTEGER NOT NULL DEFAULT 0, online INTEGER NOT NULL DEFAULT 0, max_lines INTEGER NOT NULL DEFAULT 800, next_ms INTEGER, checked_ms INTEGER, files INTEGER NOT NULL DEFAULT 0, findings TEXT NOT NULL DEFAULT '[]', ignored TEXT NOT NULL DEFAULT '[]', error TEXT, online_error TEXT) STRICT;
+CREATE TABLE app_lock(id INTEGER PRIMARY KEY CHECK(id=1), passcode TEXT NOT NULL, recovery TEXT NOT NULL, minutes INTEGER NOT NULL, failures INTEGER NOT NULL, until_ms INTEGER NOT NULL) STRICT;
+PRAGMA user_version=4;"];
 pub(crate) const VERSION: i64 = 1 + UPGRADES.len() as i64;
 
 /// The schema of an empty database of one version, used to vet a backup.

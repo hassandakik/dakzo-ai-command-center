@@ -48,6 +48,7 @@ fn write_backup(inner: &Inner, label: &str) -> R<PathBuf> {
     let target = dir.join(name);
     let result = (|| -> R<()> {
         let mut copy = Connection::open(&partial).map_err(|_| "BACKUP_FAILED")?;
+        copy.execute_batch("DELETE FROM app_lock; VACUUM;").map_err(|_| "BACKUP_FAILED")?;
         let t = copy.transaction().map_err(|_| "BACKUP_FAILED")?;
         t.execute_batch("CREATE TABLE bundle(kind TEXT NOT NULL, id TEXT NOT NULL, sha256 TEXT NOT NULL, data BLOB NOT NULL)").map_err(|_| "BACKUP_FAILED")?;
         for kind in STORES {
@@ -165,6 +166,15 @@ impl Assistant {
             // Restored work never starts by itself.
             new.execute_batch("DROP TABLE bundle; UPDATE schedules SET enabled=0; UPDATE goals SET status='paused' WHERE status='running'; VACUUM;").map_err(|_| "RESTORE_FAILED")?;
             new.close().map_err(|_| "RESTORE_FAILED")?;
+            {
+                // Brings an older backup up to date before it goes live.
+                let new = store::open(&staged).map_err(|_| "RESTORE_FAILED")?;
+                new.execute("UPDATE checks SET every=0", []).map_err(|_| "RESTORE_FAILED")?;
+                super::lock::carry(held.as_ref().map_err(|e| *e)?, &new).map_err(|_| "RESTORE_FAILED")?;
+                new.close().map_err(|_| "RESTORE_FAILED")?;
+            }
+            // The backup itself already keeps the older form.
+            for v in 2..store::VERSION { let _ = std::fs::remove_file(staged.with_extension(format!("v{v}.sqlite"))); }
             let (live, aside) = (inner.dir.join("assistant.sqlite"), inner.dir.join("assistant.replaced.sqlite"));
             let side = |p: &Path, s: &str| PathBuf::from(format!("{}{s}", p.display()));
             *held = Err("ASSISTANT_STORE_FAILED");

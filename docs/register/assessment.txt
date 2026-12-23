@@ -21,7 +21,7 @@ R02-08|P|DEV|Models are found and listed; benchmark on the owner's computer is o
 R02-09|P|PAR PWR DEV|Parallel limit and low-memory hold work; CPU limits apply only to isolated changes.
 R02-10|P|EDIT|Files only. No browser or desktop automation.
 R02-11|P|WEB|Reads approved pages with their address; no search or source comparison.
-R02-12|O|-|DAKZO does not look for problems on its own.
+R02-12|P|CHECK|Finds problems on a schedule and hands them to a chat; it does not fix them by itself.
 R02-13|P|EDIT GIT|Its own source can be a project on a separate branch; installing an update is manual.
 R02-14|O|-|No disagreement handling between reviewers.
 R02-15|P|DEV CHAT|Status always comes from recorded runs; no per-task acceptance criteria.
@@ -57,7 +57,7 @@ R04-08|P|DEV CRASH SAVE|No checkpoint inside a chat answer.
 R04-09|P|CRASH EDIT CTL|Interrupted work is marked and can be retried; it is not continued mid-step.
 R04-10|I|EDIT DEV|
 R04-11|P|SCHED|No calendar or event triggers.
-R04-12|O|-|No monitoring of repositories or deployments.
+R04-12|P|CHECK|Projects and builds of public GitHub projects are checked on a schedule. Deployments and private builds are not.
 R04-13|P|EDIT GIT CTL|Repeated edits and pushes are refused; similar tasks are not merged.
 R04-14|P|DEV|Only isolated changes must pass tests.
 R04-15|P|CHAT|Relies on instructions to the model.
@@ -97,17 +97,17 @@ R06-04|I|GIT|
 R06-05|P|GIT PULL|Opens GitHub's page for a new pull request after a verified push; the owner submits it.
 R06-06|P|GIT|DAKZO cannot merge at all; protected branches are refused.
 R06-07|O|-|Conflicts are reported, not solved.
-R06-08|P|SCHED|A scheduled review chat is possible; no scanner.
-R06-09|O|-|
-R06-10|O|-|
-R06-11|O|-|
+R06-08|P|CHECK SCHED|Own scan for secrets, packages and maintainability; no deep security analysis of the code itself.
+R06-09|P|CHECK|Reports size, decisions and copies; refactoring is done by asking in a chat.
+R06-10|P|CHECK|Finds copied code. Unused code is not detected.
+R06-11|P|CHECK|Finds known vulnerabilities, missing lock files and install scripts; updates are not made automatically. The online service was only simulated here.
 R06-12|P|MAP EDIT|Independent review is missing.
 R06-13|P|PROJ|Project instructions are used; rules are not enforced.
 R06-14|O|-|
 R06-15|O|-|
 R06-16|P|DEV|Runs existing tests of supported projects in a sandbox.
 R06-17|O|-|No browser automation.
-R06-18|O|-|
+R06-18|P|CHECK|Reports failed checks of public GitHub projects; it cannot read build logs or rerun them.
 R06-19|O|-|
 R06-20|O|-|
 R06-21|O|-|No deployments.
@@ -136,7 +136,7 @@ R07-14|O|-|No production access exists.
 R07-15|I|EDIT|
 R07-16|P|CTL|No standing approvals in chat; every change asks.
 R07-17|X|-|Held by the original F08 gate.
-R07-18|O|-|The app has no own lock.
+R07-18|I|LOCK|
 R07-19|P|SECRET|No encryption at rest or separate keys.
 R07-20|P|SAVE|Changed copies are refused; not encrypted.
 R07-21|P|CTL CHAT|Chat activity is not tamper-evident; the safety journal is.
@@ -208,7 +208,7 @@ R09-26|R|KIT|Needs Windows results and an independent review.
 R09-27|R|-|Owner acceptance.
 R09-28|R|-|Applies to updates.
 R09-29|I|TRACE|
-R09-30|O|-|
+R09-30|P|CHECK|New security findings and failed builds are reported; provider changes are not watched.
 R09-31|I|ALL|
 R09-32|I|TRACE KIT|
 R10-01|I|UI KIT|

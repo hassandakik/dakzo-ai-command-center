@@ -1,5 +1,76 @@
 /** English text | Arabic | French. tests/frontend/app-strings.test.ts checks completeness. */
 export const STRINGS:[string,string,string][]=`
+App lock|قفل التطبيق|Verrouillage
+Asks for a passcode when DAKZO starts, and after a pause. It protects this window, not the files on this computer: also lock Windows and use disk encryption.|يطلب رمز مرور عند بدء DAKZO وبعد فترة توقف. يحمي هذه النافذة وليس الملفات على هذا الكمبيوتر: اقفل Windows أيضًا واستخدم تشفير القرص.|Demande un code au démarrage de DAKZO et après une pause. Protège cette fenêtre, pas les fichiers de cet ordinateur : verrouillez aussi Windows et chiffrez le disque.
+At least 6 characters.|6 أحرف على الأقل.|Au moins 6 caractères.
+Change passcode|تغيير رمز المرور|Changer le code
+Current passcode or recovery code|رمز المرور الحالي أو رمز الاسترداد|Code actuel ou code de secours
+DAKZO is locked|DAKZO مقفل|DAKZO est verrouillé
+I have written it down|لقد دوّنته|Je l’ai noté
+It opens DAKZO if you forget the passcode. It is shown only now, and an earlier code no longer works.|يفتح DAKZO إذا نسيت رمز المرور. يظهر الآن فقط، ولم يعد أي رمز سابق صالحًا.|Il ouvre DAKZO si vous oubliez le code. Il n’est affiché que maintenant, et un ancien code ne fonctionne plus.
+Keep it outside this computer. DAKZO cannot recover it for you.|احتفظ به خارج هذا الكمبيوتر. لا يستطيع DAKZO استعادته لك.|Gardez-le hors de cet ordinateur. DAKZO ne peut pas le retrouver pour vous.
+Lock DAKZO, if a passcode is set|قفل DAKZO إذا كان رمز المرور محددًا|Verrouiller DAKZO, si un code est défini
+Lock now|قفل الآن|Verrouiller
+Lock when unused for|القفل عند عدم الاستخدام لمدة|Verrouiller après une inactivité de
+New passcode|رمز المرور الجديد|Nouveau code
+Only at start and by hand|عند البدء ويدويًا فقط|Seulement au démarrage et à la main
+Passcode or recovery code|رمز المرور أو رمز الاسترداد|Code ou code de secours
+Repeat the new passcode|كرر رمز المرور الجديد|Répétez le nouveau code
+Running and scheduled work continues.|يستمر العمل الجاري والمجدول.|Le travail en cours et planifié continue.
+Set a passcode|تعيين رمز مرور|Définir un code
+The two passcodes are different.|رمزا المرور مختلفان.|Les deux codes sont différents.
+Too many wrong tries. Try again in {n} seconds.|محاولات خاطئة كثيرة. حاول مجددًا بعد {n} ثانية.|Trop d’essais erronés. Réessayez dans {n} secondes.
+Turn off lock|إيقاف القفل|Désactiver le verrouillage
+Unlock|فتح القفل|Déverrouiller
+Write down your recovery code|دوّن رمز الاسترداد|Notez votre code de secours
+{n} min|{n} دقيقة|{n} min
+About {n} repeated lines|نحو {n} سطرًا مكررًا|Environ {n} lignes répétées
+A file for secrets is stored in Git|ملف مخصص للأسرار محفوظ في Git|Un fichier de secrets est enregistré dans Git
+Allow for this project|السماح لهذا المشروع|Autoriser pour ce projet
+Also check online|التحقق عبر الإنترنت أيضًا|Vérifier aussi en ligne
+Also in {path}|موجود أيضًا في {path}|Aussi dans {path}
+Ask DAKZO about it|اسأل DAKZO عنها|Demander à DAKZO
+Back to open problems|العودة إلى المشكلات المفتوحة|Revenir aux problèmes ouverts
+Check automatically|التحقق تلقائيًا|Vérifier automatiquement
+Check now|تحقق الآن|Vérifier maintenant
+Check online?|التحقق عبر الإنترنت؟|Vérifier en ligne ?
+Checked {time}, {n} files|تم التحقق {time}، الملفات: {n}|Vérifié le {time}, {n} fichiers
+Consider splitting it by responsibility.|فكّر في تقسيمه حسب المسؤولية.|Envisagez de le découper par responsabilité.
+Every hour|كل ساعة|Toutes les heures
+Failed check on GitHub|فحص فاشل على GitHub|Vérification échouée sur GitHub
+For commit {id}|للإيداع {id}|Pour le commit {id}
+Ignore|تجاهل|Ignorer
+Ignored: {n}|المتجاهلة: {n}|Ignorés : {n}
+Known vulnerabilities from osv.dev, and failed builds of public GitHub projects. Free.|الثغرات المعروفة من osv.dev، وعمليات البناء الفاشلة لمشاريع GitHub العامة. مجاني.|Vulnérabilités connues d’osv.dev et builds échoués des projets GitHub publics. Gratuit.
+Large file: {n} lines|ملف كبير: {n} سطرًا|Fichier volumineux : {n} lignes
+Lock file could not be read|تعذرت قراءة ملف القفل|Fichier de verrouillage illisible
+Look into this problem in the project and suggest a fix:|افحص هذه المشكلة في المشروع واقترح إصلاحًا:|Examine ce problème dans le projet et propose une correction :
+Looks for leaked secrets, unfinished merges, risky packages and code that is hard to maintain. It reads files only: no AI, and no project code is run.|يبحث عن أسرار مكشوفة وعمليات دمج غير مكتملة وحزم خطرة وشيفرة صعبة الصيانة. يقرأ الملفات فقط: دون ذكاء اصطناعي ودون تشغيل شيفرة المشروع.|Cherche des secrets exposés, des fusions inachevées, des paquets à risque et du code difficile à maintenir. Lecture seule : sans IA et sans exécuter le code du projet.
+Many decisions in one file: {n}|قرارات كثيرة في ملف واحد: {n}|Beaucoup de décisions dans un fichier : {n}
+Move it out of the code and replace it at the service, because older copies may keep it.|انقله خارج الشيفرة واستبدله لدى الخدمة، لأن النسخ الأقدم قد تحتفظ به.|Sortez-le du code et remplacez-le auprès du service, car d’anciennes copies peuvent le garder.
+Names and versions of this project’s public packages are sent to osv.dev, and its GitHub address is looked up on GitHub. Code, file names and private packages are never sent.|تُرسل أسماء وإصدارات الحزم العامة لهذا المشروع إلى osv.dev، ويُبحث عن عنوانه على GitHub. لا تُرسل الشيفرة ولا أسماء الملفات ولا الحزم الخاصة أبدًا.|Les noms et versions des paquets publics de ce projet sont envoyés à osv.dev, et son adresse GitHub est consultée sur GitHub. Le code, les noms de fichiers et les paquets privés ne sont jamais envoyés.
+Never|أبدًا|Jamais
+No problems found. This does not prove there are none.|لم يُعثر على مشكلات. هذا لا يثبت عدم وجودها.|Aucun problème trouvé. Cela ne prouve pas qu’il n’y en a pas.
+Once a day|مرة يوميًا|Une fois par jour
+Once a week|مرة أسبوعيًا|Une fois par semaine
+Open details|فتح التفاصيل|Ouvrir les détails
+Package versions are not fixed|إصدارات الحزم غير مثبتة|Les versions des paquets ne sont pas figées
+Package with known vulnerabilities|حزمة بها ثغرات معروفة|Paquet avec des vulnérabilités connues
+Packages from outside the public registry: {n}|حزم من خارج السجل العام: {n}|Paquets hors du registre public : {n}
+Packages that run code when installed: {n}|حزم تشغّل شيفرة عند التثبيت: {n}|Paquets exécutant du code à l’installation : {n}
+Possible password or key in a file|كلمة مرور أو مفتاح محتمل في ملف|Mot de passe ou clé possible dans un fichier
+Project check|فحص المشروع|Vérification du projet
+Remove it from Git, ignore it, and replace the secrets inside.|أزله من Git وتجاهله واستبدل الأسرار التي بداخله.|Retirez-le de Git, ignorez-le et remplacez les secrets qu’il contient.
+Report files longer than|الإبلاغ عن الملفات الأطول من|Signaler les fichiers de plus de
+Show again|إظهار مجددًا|Afficher à nouveau
+Show all {n}|إظهار الكل: {n}|Tout afficher ({n})
+Show fewer|إظهار أقل|Afficher moins
+Tells you only about new important problems.|ينبهك فقط إلى المشكلات المهمة الجديدة.|Vous avertit seulement des nouveaux problèmes importants.
+The file still contains conflict markers.|ما زال الملف يحتوي على علامات تعارض.|Le fichier contient encore des marqueurs de conflit.
+Unfinished merge|دمج غير مكتمل|Fusion inachevée
+Without a lock file, every install can bring different versions.|دون ملف قفل قد يجلب كل تثبيت إصدارات مختلفة.|Sans fichier de verrouillage, chaque installation peut apporter d’autres versions.
+Worth simplifying where it changes often.|يستحق التبسيط حيث يتغير كثيرًا.|À simplifier là où il change souvent.
+{n} lines|{n} سطر|{n} lignes
 Add to project|إضافة إلى مشروع|Ajouter au projet
 Approved by you|وافقت عليها|Approuvées par vous
 Approved memories that contradict each other are not used until you choose.|لا تُستخدم الذكريات المعتمدة المتعارضة حتى تختار.|Les souvenirs approuvés qui se contredisent ne sont pas utilisés tant que vous n’avez pas choisi.
@@ -480,6 +551,7 @@ export const LABELS:Record<string,[string,string,string]>={
  done:['Done','تم','Terminé'],waiting:['Waiting for you','بانتظارك','En attente de vous'],pending:['Waiting','معلّق','En attente'],approved:['Approved','تمت الموافقة','Approuvé'],rejected:['Rejected','مرفوض','Refusé'],expired:['Expired','منتهي الصلاحية','Expiré'],undone:['Undone','تم التراجع','Annulé'],
  auto:['Automatic','تلقائي','Automatique'],ask:['Ask','سؤال','Demander'],plan:['Plan','تخطيط','Planifier'],execute:['Execute','تنفيذ','Exécuter'],review:['Review','مراجعة','Réviser'],
  import_same:['Already imported','مستوردة من قبل','Déjà importée'],import_changed:['Newer than your copy; added as a second chat','أحدث من نسختك؛ تُضاف كمحادثة ثانية','Plus récente que votre copie ; ajoutée comme deuxième discussion'],
+ level_high:['Important','مهمة','Important'],level_medium:['Medium','متوسطة','Moyen'],level_low:['Minor','بسيطة','Mineur'],
  once:['Once','مرة واحدة','Une fois'],interval:['At an interval','على فترات','À intervalle régulier'],daily:['Every day','يوميًا','Tous les jours'],weekly:['Every week','أسبوعيًا','Toutes les semaines'],
  preference:['Preference','تفضيل','Préférence'],fact:['Fact','معلومة','Fait'],rule:['Rule','قاعدة','Règle'],lesson:['Lesson','درس','Leçon'],solution:['Solution','حل','Solution'],
  jade:['Jade','يشم','Jade'],cobalt:['Cobalt','كوبالت','Cobalt'],ember:['Ember','جمر','Braise'],plum:['Plum','برقوق','Prune'],
@@ -579,6 +651,16 @@ export const ERRORS:Record<string,[string,string,string]>={
  IMPORT_FAILED:['A chat could not be stored correctly and was not kept. Chats imported before it are kept.','تعذر حفظ محادثة بشكل صحيح ولم تُحفظ. تبقى المحادثات المستوردة قبلها.','Une discussion n’a pas pu être enregistrée correctement et n’a pas été gardée. Celles importées avant sont conservées.'],
  MEMORY_FILE_NOT_FOUND:['A listed file was not found in the project, or DAKZO may not read it. Check the path.','لم يُعثر على ملف مذكور في المشروع، أو لا يُسمح لـ DAKZO بقراءته. تحقق من المسار.','Un fichier indiqué est introuvable dans le projet, ou DAKZO ne peut pas le lire. Vérifiez le chemin.'],
  MEMORY_NEEDS_PROJECT:['Choose a project before linking files.','اختر مشروعًا قبل ربط الملفات.','Choisissez un projet avant de lier des fichiers.'],
+ APP_LOCKED:['DAKZO is locked. Unlock it first.','DAKZO مقفل. افتح القفل أولًا.','DAKZO est verrouillé. Déverrouillez-le d’abord.'],
+ LOCK_WRONG:['That passcode is not right.','رمز المرور غير صحيح.','Ce code n’est pas correct.'],
+ LOCK_WAIT:['Too many wrong tries. Wait a moment.','محاولات خاطئة كثيرة. انتظر قليلًا.','Trop d’essais erronés. Patientez un instant.'],
+ LOCK_TOO_SHORT:['Use at least 6 characters.','استخدم 6 أحرف على الأقل.','Utilisez au moins 6 caractères.'],
+ LOCK_NOT_SET:['Set a passcode in Settings first.','عيّن رمز مرور في الإعدادات أولًا.','Définissez d’abord un code dans les réglages.'],
+ LOCK_FAILED:['The passcode could not be saved. Nothing was changed.','تعذر حفظ رمز المرور. لم يتغير شيء.','Le code n’a pas pu être enregistré. Rien n’a changé.'],
+ CHECK_RUNNING:['A project is already being checked. Try again in a moment.','يجري فحص مشروع بالفعل. حاول بعد قليل.','Une vérification est déjà en cours. Réessayez dans un instant.'],
+ CHECK_SERVICE_UNREACHABLE:['The online check did not get an answer. Earlier online results are kept.','لم يصل رد من التحقق عبر الإنترنت. تبقى النتائج السابقة.','La vérification en ligne n’a pas obtenu de réponse. Les résultats précédents sont conservés.'],
+ CHECK_BUILDS_NOT_PUBLIC:['GitHub shows build results without sign-in only for public projects and pushed commits. Open the project on GitHub to see them.','يعرض GitHub نتائج البناء دون تسجيل دخول للمشاريع العامة والإيداعات المرفوعة فقط. افتح المشروع على GitHub لرؤيتها.','GitHub n’affiche les résultats de build sans connexion que pour les projets publics et les commits envoyés. Ouvrez le projet sur GitHub pour les voir.'],
+ CHECK_TOO_MANY_FILES:['This project is very large, so only part of it was checked.','هذا المشروع كبير جدًا، لذلك فُحص جزء منه فقط.','Ce projet est très grand ; seule une partie a été vérifiée.'],
  NOT_FOUND:['This item no longer exists.','لم يعد هذا العنصر موجودًا.','Cet élément n’existe plus.'],
  ASSISTANT_STORE_FAILED:['Saved data could not be read or written. Check free disk space.','تعذرت قراءة البيانات المحفوظة أو كتابتها. تحقق من مساحة القرص المتاحة.','Les données enregistrées n’ont pas pu être lues ou écrites. Vérifiez l’espace disque.'],
  ASSISTANT_STORE_DAMAGED:['The saved chat file is damaged. It was left unchanged so that it can be recovered.','ملف المحادثات المحفوظ تالف. تُرك دون تغيير ليمكن استرداده.','Le fichier des discussions est endommagé. Il n’a pas été modifié afin de pouvoir être récupéré.'],
@@ -652,6 +734,8 @@ Roadmap needs you|خارطة الطريق تحتاج إليك|La feuille de rout
 Automatic backup failed|فشل النسخ الاحتياطي التلقائي|Échec de la sauvegarde automatique
 Left out * contradicting memories|استُبعدت * ذكريات متعارضة|* souvenirs contradictoires écartés
 Choose which one is right on the Memory page.|اختر الصحيحة في صفحة الذاكرة.|Choisissez le bon sur la page Mémoire.
+Project check|فحص المشروع|Vérification du projet
+New problems in *: *|مشكلات جديدة في *: *|Nouveaux problèmes dans * : *
 Daily summary|الملخص اليومي|Résumé quotidien
 Completed: * · Not finished: * · Files changed: * · Blocked roadmaps: *|المكتملة: * · غير المكتملة: * · الملفات المتغيرة: * · خرائط الطريق المتوقفة: *|Terminées : * · Non terminées : * · Fichiers modifiés : * · Feuilles de route bloquées : *
 Added by you|أضفتها أنت|Ajouté par vous

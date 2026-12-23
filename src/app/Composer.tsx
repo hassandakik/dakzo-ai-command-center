@@ -9,7 +9,7 @@ import {createDraftStore,createAttachmentQueue} from './composer-state';
 export const MODES:Mode[]=['auto','ask','plan','execute','review'];
 export const modeHint=(m:Mode)=>({auto:t('Chooses the mode from your request'),ask:t('Answers questions; changes nothing'),plan:t('Writes a plan; changes nothing'),execute:t('Makes changes after your approval'),review:t('Checks work; changes nothing')})[m];
 export type ComposerHandle={focus:()=>void;add:(files:FileList|File[])=>void;fill:(text:string)=>void;carry:(draftKey:string)=>boolean};
-const drafts=createDraftStore();
+export const drafts=createDraftStore();
 
 const encode=(file:File)=>new Promise<string>((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]??'');r.onerror=()=>reject(r.error);r.readAsDataURL(file)});
 
