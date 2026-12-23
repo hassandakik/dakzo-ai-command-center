@@ -139,6 +139,17 @@ try{
   await text('word3','.dz-md');
   await click('Active tasks','.dz-side');await text('Interrupted','.dz-task');
  });
+ await step('an interrupted task goes on by itself once the owner chose that',async()=>{
+  const flip=`const l=[...document.querySelectorAll('.dz-page label, .dz-page .dz-switch')].find(l=>l.innerText.includes('Continue interrupted tasks after a restart'));const b=l?.querySelector('input,button,[role=switch]')??l;if(!b)return false;b.click();return true`;
+  await click('Settings','.dz-side');await until('switch',flip);await pause(400);
+  await click('New chat','.dz-side');await ask('Write a very long text about restarts');await text('word5','.dz-md');
+  await close();await open();
+  await until('row again',`const b=[...document.querySelectorAll('.dz-side .dz-chat-row button')].find(b=>/about restarts/i.test(b.innerText));if(b)b.click();return !!b`);
+  await until('it goes on',`return document.querySelector('.dz-chat')?.innerText.includes('Cancel')||[...document.querySelectorAll('.dz-chat button')].some(b=>b.innerText==='Cancel')`,40);
+  await shot('09-goes-on');
+  // It may finish before anybody could cancel it.
+  await until('it ended',`const b=[...document.querySelectorAll('.dz-chat button')].find(b=>b.innerText.trim()==='Cancel');b?.click();return !b`);await click('Settings','.dz-side');await until('switch back',flip);
+ });
  await step('every page opens',async()=>{
   for(const [name,expected] of [['History','Search titles'],['Scheduled tasks','No scheduled tasks'],['Files & artifacts','Report Apply the discount'],['Connected applications','127.0.0.1:11434'],['Memory','Nothing remembered yet'],['Notifications','Interrupted work'],['Dashboard','Recent chats'],['Settings','Accent colour']]){await click(name,'.dz-side');await text(expected,'.dz-page');await pause(150);await shot(`09-${name.toLowerCase().replace(/\W+/g,'-')}`)}
  });

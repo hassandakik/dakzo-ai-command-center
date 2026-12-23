@@ -23,6 +23,7 @@ DAKZO uses only AI on your own computer. A ChatGPT or Claude subscription does n
 - **Tested or not:** under "Changed files", every finished task says whether a test passed after its last change. Only recorded test results count, not what the AI writes.
 - **Several tasks at once:** Settings, "Tasks that can run at the same time". With Automatic, DAKZO starts another one only while memory, processor and power allow it. Running tasks are not stopped for this.
 - **The same task twice:** if another chat of the project is working on the same request, DAKZO asks before starting it again. A scheduled one is skipped and you are told.
+- **After a restart:** turn on **Continue interrupted tasks after a restart** in Settings, Startup and background work. A task that a crash or restart cut off then goes on once by itself from its recorded steps. After an emergency stop nothing goes on by itself.
 - **One folder, one task:** if two chats want to change the same project folder, the second waits and shows for which chat. **Resume** lets it go on at once. Give tasks their own workspace if they should work side by side.
 - **Slow first answer:** the first answer after a pause takes longer, because the AI model is loaded from the disk. DAKZO starts loading it when you begin to type. Each answer shows how long loading, reading and writing took. A smaller model answers faster.
 - **Stepping aside:** scheduled tasks and roadmaps pause between steps while the battery or memory is low or a full-screen app is open. Resume makes one go on at once.

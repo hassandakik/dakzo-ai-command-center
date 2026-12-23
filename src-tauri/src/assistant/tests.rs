@@ -2618,6 +2618,33 @@ fn continuing_uses_the_recorded_steps_and_checks_changed_files() {
     assert!(again.contains("Changed src/one.txt"), "a second continuation still knows the first attempt: {again}");
 }
 #[test]
+fn interrupted_tasks_go_on_after_a_restart_only_if_wanted_once_and_never_after_a_stop() {
+    let lab = Lab::new(true, 0, |_, _| vec![say("ok")]);
+    let sent = lab.send(None, None, "ask", "Tell me something").unwrap();
+    lab.done(&sent);
+    let cut = || { let db = lab.a.inner.db().unwrap(); store::exec(&db, "UPDATE runs SET status='running',ended_ms=NULL WHERE id=(SELECT id FROM runs ORDER BY rowid DESC LIMIT 1)", &[]).unwrap(); store::exec(&db, "UPDATE messages SET status='streaming' WHERE id=(SELECT message_id FROM runs ORDER BY rowid DESC LIMIT 1)", &[]).unwrap(); };
+    // The same data opened again, as after a crash.
+    let again = |stopped: bool| Assistant::at(lab.dir.join("data"), Box::new(move || if stopped { Err("EMERGENCY_STOP_LATCHED") } else { Ok(()) }), Box::new(|_| {}), None, lab.server.at);
+    let runs = || store::rows(&lab.a.inner.db().unwrap(), "SELECT status FROM runs ORDER BY rowid", &[]).unwrap();
+    cut();
+    assert_eq!(again(false).go_on_after_restart(), Ok(0), "not chosen");
+    assert_eq!((runs().len(), runs()[0]["status"].clone()), (1, json!("interrupted")));
+    lab.call(json!({"op":"save_setting","key":"go_on","value":"1"})).unwrap();
+    cut();
+    let a = again(true);
+    assert_eq!(a.go_on_after_restart(), Ok(0), "stopped");
+    assert!(a.inner.cut_off.lock().unwrap().is_empty(), "and it does not start once the stop is lifted");
+    cut();
+    let a = again(false);
+    if a.defer_background().unwrap().is_some() { return }
+    assert_eq!((a.go_on_after_restart(), a.go_on_after_restart()), (Ok(1), Ok(0)));
+    let from = Instant::now();
+    while runs().last().unwrap()["status"] != "completed" { assert!(from.elapsed().as_secs() < 10); std::thread::sleep(Duration::from_millis(10)) }
+    assert_eq!(runs().len(), 2);
+    cut();
+    assert_eq!(again(false).go_on_after_restart(), Ok(0), "a continuation is not continued by itself");
+}
+#[test]
 fn the_model_is_loaded_ahead_without_any_text_and_never_past_the_stop() {
     let lab = Lab::new(true, 0, |_, _| vec![say("ok")]);
     let warm = |model: &str| lab.call(json!({"op":"warm","model":model}));
