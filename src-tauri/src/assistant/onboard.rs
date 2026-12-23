@@ -67,6 +67,7 @@ fn rule(line: &str) -> Option<(&'static str, String)> {
 }
 
 pub(super) fn profile(root: &Path, adapters: &[stacks::Stack], stop: &dyn Fn() -> bool) -> R<Value> {
+    let _shortcuts = super::aliases::of(root);
     let found = stacks::detect(root, adapters, stop)?;
     let (mut parts, mut uses, mut packages): (BTreeMap<String, (usize, usize)>, BTreeMap<(String, String), usize>, Vec<Value>) = Default::default();
     let (mut entries, mut tests, mut rules, mut frameworks, mut code) = (Vec::<String>::new(), Vec::<String>::new(), Vec::<Value>::new(), BTreeSet::<&str>::new(), Vec::<(String, String)>::new());

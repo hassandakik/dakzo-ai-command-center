@@ -106,6 +106,7 @@ fn methods(lines: &[&str], at: usize, class: &str, ext: &str) -> Vec<(usize, Str
     out
 }
 fn contract(root: &Path, adapters: &[stacks::Stack], stop: &dyn Fn() -> bool) -> R<Contract> {
+    let _shortcuts = super::aliases::of(root);
     let (mut out, mut texts) = (Contract::new(), BTreeMap::new());
     let cut = files::walk(root, stop, &mut |path, full, size| {
         let ext = path.rsplit_once('.').map_or("", |(_, e)| e);

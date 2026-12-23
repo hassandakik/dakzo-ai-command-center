@@ -103,6 +103,7 @@ mod reach;
 mod claims;
 mod lookup;
 mod yielding;
+mod aliases;
 mod standards;
 mod work;
 mod digest;

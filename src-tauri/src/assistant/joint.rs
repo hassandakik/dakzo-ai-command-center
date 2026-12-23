@@ -15,6 +15,7 @@ pub(super) fn means(to: &str, file: &str) -> bool {
 }
 pub(super) struct Project { pub imports: BTreeMap<String, Vec<String>>, tests: BTreeMap<String, String> }
 pub(super) fn read(root: &Path, adapters: &[stacks::Stack]) -> R<Project> {
+    let _shortcuts = super::aliases::of(root);
     let mut p = Project { imports: BTreeMap::new(), tests: BTreeMap::new() };
     files::each_text(root, &|| false, &mut |path, text| {
         p.imports.insert(path.into(), text.lines().filter_map(|l| standards::import(path, l)).collect());
