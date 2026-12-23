@@ -2,7 +2,7 @@
 
 Development status on Linux. Nothing here is a gate decision, an independent review or proof on Windows.
 
-Commit `b616f3f568b697aeef8f5a66086958a2f8af0771`. implemented: 45, partial: 156, not implemented: 1, needs outside input: 20, review or release: 13.
+Commit `d1fd96d6f89dc5e67aebd749cb4772de5ce5519d`. implemented: 45, partial: 157, not implemented: 0, needs outside input: 20, review or release: 13.
 
 | ID | Requirement | Status | Tests | Still missing |
 | --- | --- | --- | --- | --- |
@@ -207,7 +207,7 @@ Commit `b616f3f568b697aeef8f5a66086958a2f8af0771`. implemented: 45, partial: 156
 | R09-20 | Require repeatable backup integrity, restoration, migration, interrupted-write recovery and protected-data tests. | partial | backup_restores_chats_files_and_leaves_automation_off; changed_or_foreign_backups_are_refused_and_nothing_is_lost; app.mjs: backup; app.mjs: closing the app during a task; final-test.mjs | Not repeated on Windows. |
 | R09-21 | Verify clean installation, dependency setup, updates, rollback, uninstallation, retained data choices and recovery. | needs outside input | cargo test in tools/windows-test; final-test.mjs on Linux; not run on Windows; Installer built; install test not run | Written but not run: no Windows computer was available. |
 | R09-22 | Test functional workflows, accessibility, responsive layouts, themes, language support, error handling and usable approval interfaces. | partial | app-strings.test.ts; app.mjs: Arabic, French and dark theme; app.mjs: 20 flows in the real app on Linux | Keyboard, narrow window, themes and Arabic are tested; no screen reader test. |
-| R09-23 | Require requirements traceability, architecture review, functional tests, security checks, business-rule validation and user acceptance for generated systems. | not implemented |  | No implementation yet. |
+| R09-23 | Require requirements traceability, architecture review, functional tests, security checks, business-rule validation and user acceptance for generated systems. | partial | numbers_stay_and_every_gate_is_needed_before_acceptance; failing_missing_and_one_sided_tests_close_their_gates; evidence_belongs_to_one_commit_and_security_to_the_newest_check; production_takes_only_the_accepted_commit; test_names_point_at_requirements; services-steps.mjs: a system is accepted only when | Reads the test report of the owner's own tool and cannot prove that the tests are honest. The architecture review is the owner's own. |
 | R09-24 | Block release for all known critical and high-severity defects, failed mandatory acceptance tests and unresolved release blockers. | review or release |  | Release decision by the owner. |
 | R09-25 | Clearly distinguish implemented, verified, experimental, blocked and planned capabilities; disable unsupported or unsafe features. | implemented | docs/register/build.py checks all 235 IDs; app.mjs: 20 flows in the real app on Linux | Confirm on Windows; independent review. |
 | R09-26 | Produce a complete release acceptance package containing requirements, test reports, independent audits, benchmarks, limitations and verified release artifacts. | review or release | cargo test in tools/windows-test; final-test.mjs on Linux; not run on Windows | Needs Windows results and an independent review. |
