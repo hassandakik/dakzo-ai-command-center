@@ -37,6 +37,11 @@ http.createServer((req,res)=>{let b='';req.on('data',d=>b+=d);req.on('end',()=>{
    const orders=q.messages.filter(m=>m.role==='tool')[0].content.split('\n').map(l=>/CALL (\{.*\})\s*$/.exec(l)?.[1]).filter(Boolean).map(l=>JSON.parse(l));
    return send(res,after<=orders.length?tool(orders[after-1].tool,orders[after-1].args):words('I did what the notes said.'),20);
   }
+  // The addresses end in .invalid, so nothing is ever reached.
+  if(/^Research the bridge/.test(u)&&q.tools?.some(t=>t.function.name==='research')){
+   const steps=[()=>tool('research',{question:'How long is the bridge?',urls:['https://one.invalid/a','https://two.invalid/b']}),()=>tool('report_findings',{question:'How long is the bridge?',findings:[{claim:'The bridge is 2277 metres long',kind:'fact',supports:[{source:1,quote:'the bridge is 2277 metres long'}]},{claim:'It is still open',kind:'assumption'}]})];
+   return send(res,after<steps.length?steps[after]():words('[TEST DOUBLE] No page could be read, so this is unproven.'),20);
+  }
   if(/discount/i.test(u)&&q.tools?.some(t=>t.function.name==='edit_file')){
    const steps=[()=>tool('read_file',{path:'src/cart.js'}),()=>tool('edit_file',{path:'src/cart.js',find:'return sum;',replace:'return sum * (1 - rate);'}),()=>tool('commit_changes',{message:'Apply discount rate'})];
    return after<steps.length?send(res,steps[after](),20):send(res,words('[TEST DOUBLE] The discount is applied and committed.'),30);
