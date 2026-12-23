@@ -316,6 +316,63 @@ Save as a file|حفظ كملف|Enregistrer dans un fichier
 Reported problems|مشاكل مبلّغ عنها|Problèmes signalés
 Report|تقرير|Rapport
 A map of the architecture, the confirmed rules and the requirements with their tests are written for the same version. Every link is checked first.|تُكتب للإصدار نفسه خريطة البنية والقواعد المؤكدة والمتطلبات مع اختباراتها. يُفحص كل رابط أولًا.|Une carte de l’architecture, les règles confirmées et les exigences avec leurs tests sont écrites pour la même version. Chaque lien est vérifié d’abord.
+Milestone reports|تقارير المراحل|Rapports d’étape
+Finished steps|الخطوات المنجزة|Étapes terminées
+Test passed|نجح الاختبار|Test réussi
+Test failed|فشل الاختبار|Test échoué
+No change or test is recorded for this step.|لا يوجد تغيير أو اختبار مسجل لهذه الخطوة.|Aucune modification ni test enregistré pour cette étape.
+No step is finished yet.|لم تنتهِ أي خطوة بعد.|Aucune étape n’est encore terminée.
+What stops it|ما الذي يوقفه|Ce qui bloque
+Nothing is blocked.|لا شيء متوقف.|Rien n’est bloqué.
+Next steps|الخطوات التالية|Prochaines étapes
+No step is left.|لم تبقَ خطوات.|Il ne reste aucune étape.
+Changed files and commits|الملفات المتغيرة والإيداعات|Fichiers modifiés et commits
+Reports are off.|التقارير متوقفة.|Les rapports sont désactivés.
+After every {n} finished steps|بعد كل {n} خطوات منجزة|Toutes les {n} étapes terminées
+At the end|في النهاية|À la fin
+When it cannot go on|حين لا يمكن المتابعة|Quand elle ne peut pas continuer
+No occasion is chosen.|لم تُختر أي مناسبة.|Aucune occasion n’est choisie.
+{a} of {b} steps done|أُنجزت {a} من {b} خطوات|{a} étapes sur {b} terminées
+No report yet.|لا تقارير بعد.|Aucun rapport pour l’instant.
+Choose the reports|اختيار التقارير|Choisir les rapports
+Report now|تقرير الآن|Rapport maintenant
+Create a roadmap first|أنشئ خارطة طريق أولًا|Créez d’abord une feuille de route
+Counted from the records. No model writes this.|محسوب من السجلات. لا يكتبه أي نموذج.|Compté à partir des enregistrements. Aucun modèle n’écrit ceci.
+After this many finished steps|بعد هذا العدد من الخطوات المنجزة|Après ce nombre d’étapes terminées
+0 means never|0 يعني أبدًا|0 signifie jamais
+Contents|المحتويات|Contenu
+Only these projects (none chosen: all)|هذه المشاريع فقط (بلا اختيار: الكل)|Seulement ces projets (aucun choisi : tous)
+Choose at least one part|اختر جزءًا واحدًا على الأقل|Choisissez au moins une partie
+Recorded: {a} files, {b} commits, {c} tests|المسجل: {a} ملفات، {b} إيداعات، {c} اختبارات|Enregistré : {a} fichiers, {b} commits, {c} tests
+No change or test recorded|لا تغيير أو اختبار مسجل|Aucune modification ni test enregistré
+Roadmap|خارطة الطريق|Feuille de route
+Changes around DAKZO|تغييرات حول DAKZO|Changements autour de DAKZO
+Once an hour DAKZO compares local models, connected places, known problems and saved tests with the hour before. Nothing new goes online for it. Connected places are simulated for now.|يقارن DAKZO كل ساعة النماذج المحلية والأماكن المتصلة والمشاكل المعروفة والاختبارات المحفوظة بما كانت عليه قبل ساعة. لا يُرسل شيء جديد إلى الإنترنت لذلك. الأماكن المتصلة محاكاة حاليًا.|Chaque heure, DAKZO compare les modèles locaux, les services reliés, les problèmes connus et les tests enregistrés avec l’heure précédente. Rien de nouveau ne part en ligne pour cela. Les services reliés sont simulés pour l’instant.
+Watch for changes|مراقبة التغييرات|Surveiller les changements
+{a} models, {b} places, {c} open problems, {d} tests|{a} نماذج، {b} أماكن، {c} مشاكل مفتوحة، {d} اختبارات|{a} modèles, {b} services, {c} problèmes ouverts, {d} tests
+Not compared yet.|لم تُجرَ مقارنة بعد.|Pas encore comparé.
+Look|عرض|Voir
+No change noticed.|لم يُلاحظ أي تغيير.|Aucun changement remarqué.
+Compare models|مقارنة النماذج|Comparer les modèles
+Each model gets the same {n} small tasks, graded by plain comparison. It shows differences between your models, not how good they are in general. It takes minutes and uses this computer fully.|يحصل كل نموذج على المهام الصغيرة نفسها وعددها {n}، وتُقيَّم بمقارنة بسيطة. يُظهر الفروق بين نماذجك لا جودتها عمومًا. يستغرق دقائق ويستخدم هذا الكمبيوتر بالكامل.|Chaque modèle reçoit les mêmes {n} petites tâches, notées par simple comparaison. Cela montre les différences entre vos modèles, pas leur qualité en général. Cela prend des minutes et utilise pleinement cet ordinateur.
+Use {name} for this work?|استخدام {name} لهذا العمل؟|Utiliser {name} pour ce travail ?
+New tasks of this kind use it from now on. You can go back at any time. A default model from the settings stays for the other kind of work.|تستخدمه المهام الجديدة من هذا النوع من الآن. يمكنك العودة في أي وقت. يبقى النموذج الافتراضي في الإعدادات للنوع الآخر من العمل.|Les nouvelles tâches de ce type l’utilisent désormais. Vous pouvez revenir en arrière à tout moment. Un modèle par défaut des réglages reste pour l’autre type de travail.
+Use this model|استخدام هذا النموذج|Utiliser ce modèle
+Measuring {name}: {a} of {b} tasks|قياس {name}: {a} من {b} مهام|Mesure de {name} : {a} tâches sur {b}
+Choose models in the list first|اختر النماذج من القائمة أولًا|Choisissez d’abord des modèles dans la liste
+Measure the chosen models|قياس النماذج المختارة|Mesurer les modèles choisis
+Coding|البرمجة|Code
+General|عام|Général
+Tokens a second|رموز في الثانية|Jetons par seconde
+Measured|تاريخ القياس|Mesuré
+Choose {name}|اختيار {name}|Choisir {name}
+The model or the tasks changed. Measure it again.|تغيّر النموذج أو المهام. أعد القياس.|Le modèle ou les tâches ont changé. Mesurez à nouveau.
+Not measured yet|لم يُقس بعد|Pas encore mesuré
+{name} did better here: {a} instead of {b} points, {c} instead of {d} tokens a second.|كان {name} أفضل هنا: {a} بدلًا من {b} نقطة، و{c} بدلًا من {d} رمزًا في الثانية.|{name} a fait mieux ici : {a} points au lieu de {b}, {c} jetons par seconde au lieu de {d}.
+No measured model is clearly better.|لا نموذج مُقاس أفضل بوضوح.|Aucun modèle mesuré n’est nettement meilleur.
+Measure this model and others to get a recommendation.|قِس هذا النموذج وغيره للحصول على توصية.|Mesurez ce modèle et d’autres pour obtenir une recommandation.
+Back to automatic|العودة إلى التلقائي|Revenir à l’automatique
+Size|الحجم|Taille
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -381,6 +438,9 @@ Small problems were fixed|أُصلحت مشاكل صغيرة|De petits problème
 Fixes wait for your approval|إصلاحات تنتظر موافقتك|Des corrections attendent votre accord
 Switched automatic fixing on|تشغيل الإصلاح التلقائي|Correction automatique activée
 Switched automatic fixing off|إيقاف الإصلاح التلقائي|Correction automatique désactivée
+Milestone reached|بُلغت مرحلة|Étape atteinte
+Something DAKZO depends on changed|تغيّر شيء يعتمد عليه DAKZO|Quelque chose dont DAKZO dépend a changé
+Chose the model for a kind of work|اختيار نموذج لنوع من العمل|Modèle choisi pour un type de travail
 `);
 export const WORK_LABELS:Record<string,[string,string,string]>={
  std_file_names:['File names','أسماء الملفات','Noms de fichiers'],std_function_names:['Function names','أسماء الدوال','Noms de fonctions'],std_forbidden:['Forbidden text','نص ممنوع','Texte interdit'],std_boundary:['Border between folders','حد بين المجلدات','Frontière entre dossiers'],std_max_lines:['Most lines per file','أقصى عدد أسطر للملف','Lignes maximum par fichier'],std_max_width:['Longest line','أطول سطر','Ligne la plus longue'],std_indent:['Indentation','المسافة البادئة','Indentation'],std_clean_ends:['No spaces at line ends, one final line break','لا مسافات في نهاية الأسطر مع سطر أخير واحد','Pas d’espace en fin de ligne, un saut de ligne final'],
@@ -544,6 +604,38 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  test_report:['test report','تقرير اختبار','rapport de test'],
  test_browser:['browser test','اختبار المتصفح','test du navigateur'],
  test_database:['practice database','قاعدة بيانات تجريبية','base d’essai'],
+ milestone_steps:['Milestone reached','بُلغت مرحلة','Étape atteinte'],
+ milestone_finished:['Roadmap finished','اكتملت خارطة الطريق','Feuille de route terminée'],
+ milestone_blocked:['Roadmap needs you','خارطة الطريق تحتاج إليك','La feuille de route a besoin de vous'],
+ milestone_asked:['Asked for by you','بطلب منك','Demandé par vous'],
+ change_engine_up:['The model program answers again','برنامج النماذج يستجيب مجددًا','Le programme des modèles répond de nouveau'],
+ change_engine_down:['The model program does not answer','برنامج النماذج لا يستجيب','Le programme des modèles ne répond pas'],
+ change_model_new:['New model','نموذج جديد','Nouveau modèle'],
+ change_model_changed:['Model changed','تغيّر النموذج','Modèle modifié'],
+ change_model_gone:['Model removed','أُزيل النموذج','Modèle supprimé'],
+ change_provider_changed:['Changed at the provider','تغيير لدى المزوّد','Modifié chez le fournisseur'],
+ change_release_outside:['Released without DAKZO','إصدار دون DAKZO','Publié sans DAKZO'],
+ change_health_lost:['Does not answer correctly','لا يستجيب كما يجب','Ne répond pas correctement'],
+ change_health_back:['Answers again','يستجيب مجددًا','Répond de nouveau'],
+ change_problem_new:['New problem','مشكلة جديدة','Nouveau problème'],
+ change_problem_gone:['Problem gone','زالت المشكلة','Problème disparu'],
+ change_test_broken:['A saved test fails now','يفشل اختبار محفوظ الآن','Un test enregistré échoue maintenant'],
+ change_test_repaired:['A saved test passes again','ينجح اختبار محفوظ مجددًا','Un test enregistré réussit de nouveau'],
+ answer_rolled_back:['DAKZO went back to the earlier release, as you allowed.','عاد DAKZO إلى الإصدار السابق كما سمحت.','DAKZO est revenu à la version précédente, comme vous l’aviez permis.'],
+ answer_rollback_waits:['Going back is prepared and waits for you.','العودة جاهزة وتنتظرك.','Le retour est préparé et vous attend.'],
+ answer_look_hosting:['Look at it under Online services.','راجعه في الخدمات عبر الإنترنت.','À voir dans Services en ligne.'],
+ answer_look_project:['Look at the project check.','راجع فحص المشروع.','À voir dans la vérification du projet.'],
+ answer_look_tests:['Look at the browser tests of the project.','راجع اختبارات المتصفح للمشروع.','À voir dans les tests du navigateur du projet.'],
+ answer_proposal_waits:['A prepared change waits in the project.','تغيير جاهز ينتظر في المشروع.','Une modification préparée attend dans le projet.'],
+ answer_choose_model:['Choose another model in Settings.','اختر نموذجًا آخر في الإعدادات.','Choisissez un autre modèle dans Réglages.'],
+ skill_code:['Code','الكود','Code'],
+ skill_reasoning:['Reasoning','الاستنتاج','Raisonnement'],
+ skill_language:['Languages','اللغات','Langues'],
+ skill_reading:['Long text','نص طويل','Texte long'],
+ skill_tools:['Tools','الأدوات','Outils'],
+ model_default:['Default model from the settings','النموذج الافتراضي من الإعدادات','Modèle par défaut des réglages'],
+ model_approved:['Approved by you','بموافقتك','Approuvé par vous'],
+ model_automatic:['Chosen automatically, used last','اختير تلقائيًا، آخر ما استُخدم','Choisi automatiquement, utilisé en dernier'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],
@@ -628,4 +720,11 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  REPORT_REJECTED:['This report is empty or too large.','هذا التقرير فارغ أو كبير جدًا.','Ce rapport est vide ou trop grand.'],
  CONNECT_A_PROJECT:['Connect a project to this chat first.','اربط مشروعًا بهذه المحادثة أولًا.','Reliez d’abord un projet à cette discussion.'],
  DOCS_LINK_BROKEN:['A link in the new documents leads nowhere, so nothing was prepared. Try again when no file is being changed.','رابط في المستندات الجديدة لا يؤدي إلى شيء، فلم يُحضَّر شيء. حاول مجددًا حين لا يتغير أي ملف.','Un lien des nouveaux documents ne mène nulle part, rien n’a été préparé. Réessayez quand aucun fichier ne change.'],
+ MILESTONES_REJECTED:['Choose at least one part, and 0 to 50 steps.','اختر جزءًا واحدًا على الأقل و0 إلى 50 خطوة.','Choisissez au moins une partie, et de 0 à 50 étapes.'],
+ BENCH_BUSY:['Wait until the running tasks are finished, otherwise the measured speed would be wrong.','انتظر حتى تنتهي المهام الجارية، وإلا كانت السرعة المقاسة خاطئة.','Attendez la fin des tâches en cours, sinon la vitesse mesurée serait fausse.'],
+ BENCH_RUNNING:['A comparison is already running.','تجري مقارنة بالفعل.','Une comparaison est déjà en cours.'],
+ BENCH_TOO_SLOW:['This task took longer than three minutes.','استغرقت هذه المهمة أكثر من ثلاث دقائق.','Cette tâche a pris plus de trois minutes.'],
+ BENCH_NOT_MEASURED:['Measure this model first. It is new or was changed since.','قِس هذا النموذج أولًا. إنه جديد أو تغيّر منذ ذلك الحين.','Mesurez d’abord ce modèle. Il est nouveau ou a changé depuis.'],
+ BENCH_ROLE_REJECTED:['This kind of work does not exist.','هذا النوع من العمل غير موجود.','Ce type de travail n’existe pas.'],
+ MODEL_NO_TOOLS:['This model cannot use tools.','لا يستطيع هذا النموذج استخدام الأدوات.','Ce modèle ne sait pas utiliser les outils.'],
 };

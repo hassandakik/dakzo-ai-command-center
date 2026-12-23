@@ -5,6 +5,7 @@ import {clock,explain,label,t,title} from './i18n';
 import {Diff} from './Rich';
 import {Button,CopyButton,Icon,useAct,useApp,type IconName} from './ui';
 import {doubted,passed} from './Reviewed';
+import {missing} from './review-completeness';
 import {Settle,useSettlement} from './Settle';
 
 export function useNow(active:boolean){
@@ -40,14 +41,14 @@ const text=(d:Json|null,key:string)=>typeof d?.[key]==='string'?d[key] as string
 type ReviewResult={level:'simple'|'significant'|'critical';checks:string[];reviews:{model:string;independent:boolean;part:boolean;ok:boolean|null;problems:string[];error:string|null}[];disagree?:boolean;missing?:number;off?:boolean;error?:string};
 /** Advice for the owner. A review that did not happen is never shown as passed. */
 function Review({r}:{r:ReviewResult}){
- const bad=r.checks.length>0||!!r.error||r.reviews.some(x=>!x.ok);
+ const bad=r.checks.length>0||!!r.error||!passed(r.level,r)||r.reviews.some(x=>!x.ok),short=missing(r.level,r);
  return <div className={bad?'dz-review is-bad':'dz-review'}><h4>{t('Second look')}: {label(`risk_${r.level}`)}</h4><ul>
   {r.checks.map(c=><li key={c}>{explain(c)}</li>)}
-  {!r.checks.length&&!r.reviews.length&&!r.error&&<li>{r.off&&r.level!=='simple'?t('Only automatic checks were made. Review by another model is turned off in Settings.'):t('Small change: automatic checks found nothing.')}</li>}
+  {!r.checks.length&&!r.reviews.length&&!r.error&&<li>{r.off&&r.level!=='simple'?t('Only automatic checks were made. Review by another model is turned off in Settings.'):r.level==='simple'?t('Small change: automatic checks found nothing.'):t('No second review was made.')}</li>}
   {r.error&&<li>{t('No second review was made.')} {explain(r.error)}</li>}
   {r.reviews.map((x,i)=><li key={i}><bdi>{x.model}</bdi>{!x.independent&&<> ({t('the same model in a fresh conversation, so not independent')})</>}: {x.ok===null?<>{t('No result.')} {explain(x.error??'')}</>:x.ok?t('No problems found'):t('Reported problems. Check each one, reviewers can be wrong:')}{x.part&&<> {t('Only the first part of the change was reviewed.')}</>}
    {x.problems.length>0&&<ul>{x.problems.map((p,n)=><li key={n} dir="auto">{p}</li>)}</ul>}</li>)}
-  {!!r.missing&&<li>{t('Independent reviews still missing: {n}. Install another model for that.',{n:r.missing})}</li>}
+  {!!short&&<li>{t('Independent reviews still missing: {n}. Install another model for that.',{n:short})}</li>}
   {r.disagree&&<li><strong>{t('The reviewers disagree. Decide after looking at the change yourself.')}</strong></li>}</ul></div>;
 }
 export function ApprovalCard({a,compact}:{a:Approval;compact?:boolean}){

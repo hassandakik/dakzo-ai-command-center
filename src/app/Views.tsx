@@ -10,6 +10,7 @@ import {CloneDialog} from './Profile';
 import {NewApp} from './NewApp';
 import {ProjectTools} from './ProjectTools';
 import {Delivery} from './Delivery';
+import {Milestones} from './Milestones';
 import {ProjectRules} from './Rules';
 
 import {Button,CopyButton,Dialog,Empty,Failed,Field,Icon,Menu,Page,Switch,useAct,useApp,useLoad,type IconName} from './ui';
@@ -248,23 +249,24 @@ function DaySummary(){
  const facts:[string,number][]=[[t('Completed'),d.completed],[t('Not finished'),d.failed],[t('Cancelled'),d.cancelled],[t('Files changed'),d.files_changed],[t('Commits'),d.commits],[t('Pushes'),d.pushes],[t('Approved by you'),d.approved],[t('Rejected by you'),d.rejected],[t('Files saved'),d.saved_files]];
  return <><div className="dz-row"><Button kind="ghost" icon="chevron" className="dz-to-back" label={t('Previous day')} onClick={()=>move(-1)}/><strong>{dayName(d.day)}</strong><Button kind="ghost" icon="chevron" label={t('Next day')} disabled={day===null} onClick={()=>move(1)}/>{day!==null&&<Button kind="ghost" onClick={()=>setDay(null)}>{t('Today')}</Button>}</div>
   <dl className="dz-day">{facts.map(([name,n])=><div key={name}><dt>{name}</dt><dd>{n}</dd></div>)}</dl>
-  {d.tasks.length?<div className="dz-list">{d.tasks.slice(0,8).map(r=><button type="button" className="dz-list-row" key={r.id} onClick={()=>go({view:'chat',id:r.conversation_id})}><span><strong dir="auto">{r.title}</strong><small>{label(r.status)}{r.error&&<> · {explain(r.error)}</>}</small></span><small>{clock(r.ended_ms)}</small></button>)}</div>:<p className="dz-muted">{t('No finished tasks on this day')}</p>}
+  {d.tasks.length?<div className="dz-list">{d.tasks.slice(0,8).map(r=><button type="button" className="dz-list-row" key={r.id} onClick={()=>go({view:'chat',id:r.conversation_id})}><span><strong dir="auto">{r.title}</strong><small>{label(r.status)}{r.error&&<> · {explain(r.error)}</>} · {r.files||r.commits||r.tests?t('Recorded: {a} files, {b} commits, {c} tests',{a:r.files,b:r.commits,c:r.tests}):t('No change or test recorded')}</small></span><small>{clock(r.ended_ms)}</small></button>)}</div>:<p className="dz-muted">{t('No finished tasks on this day')}</p>}
   {d.blocked.length>0&&<p className="dz-warn"><Icon name="alert"/><span>{t('Roadmaps that need you: {names}',{names:d.blocked.map(b=>b.title).join(', ')})}</span></p>}</>;
 }
-const CARDS=['day','tasks','approvals','recent','schedules','health','usage'] as const;
+const CARDS=['day','milestones','tasks','approvals','recent','schedules','health','usage'] as const;
 type Card=typeof CARDS[number];
 export function Dashboard(){
  const {settings,setSetting,conversations,go,version,status}=useApp();
  const [arrange,setArrange]=useState(false);
  const saved=settings.dashboard===undefined?[...CARDS]:settings.dashboard.split(',').filter((c):c is Card=>(CARDS as readonly string[]).includes(c));
  const tasks=useLoad(()=>call<Task[]>('tasks'),[version]),schedules=useLoad(()=>call<Schedule[]>('schedules'),[version]),health=useLoad(()=>call<Health>('health'),[]);
- const names:Record<Card,string>={day:t('Daily summary'),tasks:t('Active tasks'),approvals:t('Waiting for you'),recent:t('Recent chats'),schedules:t('Next scheduled'),health:t('System'),usage:t('AI usage')};
+ const names:Record<Card,string>={day:t('Daily summary'),milestones:t('Milestone reports'),tasks:t('Active tasks'),approvals:t('Waiting for you'),recent:t('Recent chats'),schedules:t('Next scheduled'),health:t('System'),usage:t('AI usage')};
  const write=(cards:Card[])=>void setSetting('dashboard',cards.join(','));
  const active=(tasks.data??[]).filter(r=>isActive(r.status)),waiting=active.filter(r=>r.status==='waiting_approval');
  const line=(key:string,text:React.ReactNode,meta:React.ReactNode,run?:()=>void)=><button type="button" className="dz-list-row" key={key} disabled={!run} onClick={run}><span><strong dir="auto">{text}</strong><small>{meta}</small></span></button>;
  const none=(text:string)=><p className="dz-muted">{text}</p>;
  const body:Record<Card,()=>React.ReactNode>={
   day:()=><DaySummary/>,
+  milestones:()=><Milestones/>,
   tasks:()=>active.length?active.map(r=>line(r.id,r.title,<>{label(r.status)}{r.latest&&<> · {title(r.latest)}</>}</>,()=>go({view:'chat',id:r.conversation_id}))):none(t('Nothing is running')),
   approvals:()=>waiting.length?waiting.map(r=>line(r.id,r.title,r.latest&&title(r.latest),()=>go({view:'chat',id:r.conversation_id}))):none(t('No approvals are waiting')),
   recent:()=>conversations.length?conversations.slice(0,6).map(c=>line(c.id,c.title,relative(c.updated_ms),()=>go({view:'chat',id:c.id}))):none(t('No chats yet')),
@@ -274,7 +276,7 @@ export function Dashboard(){
  };
  return <Page title={t('Dashboard')} actions={<Button icon="grid" aria-pressed={arrange} onClick={()=>setArrange(!arrange)}>{arrange?t('Done'):t('Customise')}</Button>}>
   {arrange&&<div className="dz-arrange">{[...saved,...CARDS.filter(c=>!saved.includes(c))].map(c=>{const at=saved.indexOf(c),on=at>=0;return <div key={c}><label className="dz-inline"><input type="checkbox" checked={on} onChange={()=>write(on?saved.filter(x=>x!==c):[...saved,c])}/>{names[c]}</label><Button kind="ghost" icon="chevron" className="dz-to-up" label={t('Move {name} up',{name:names[c]})} disabled={at<=0} onClick={()=>{const n=[...saved];[n[at-1],n[at]]=[n[at],n[at-1]];write(n)}}/><Button kind="ghost" icon="chevron" className="dz-to-down" label={t('Move {name} down',{name:names[c]})} disabled={!on||at===saved.length-1} onClick={()=>{const n=[...saved];[n[at+1],n[at]]=[n[at],n[at+1]];write(n)}}/></div>})}</div>}
-  <div className="dz-cards">{saved.map(c=><section key={c} className={c==='usage'||c==='day'?'dz-span':''}><h2>{names[c]}</h2>{body[c]()}</section>)}</div>
+  <div className="dz-cards">{saved.map(c=><section key={c} className={c==='usage'||c==='day'||c==='milestones'?'dz-span':''}><h2>{names[c]}</h2>{body[c]()}</section>)}</div>
   {!saved.length&&<Empty icon="grid" title={t('All cards are hidden')}><p>{t('Select Customise to show some.')}</p></Empty>}
  </Page>;
 }

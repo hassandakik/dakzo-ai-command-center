@@ -103,6 +103,7 @@ fn describe(db: &Connection, request: &Request) -> Option<Entry> {
             work::Request::DecideSoftware { id, state } => ("approval", "Answered a software request", format!("{}: {state}", named("records", id))),
             work::Request::SettleReview { test, answer, .. } => ("approval", "Settled a disagreement", if test.is_empty() { answer.clone() } else { format!("test {test}") }),
             work::Request::SaveMending { project_id, on } => ("permission", if *on { "Switched automatic fixing on" } else { "Switched automatic fixing off" }, project(project_id)),
+            work::Request::ChooseModel { role, model } => ("approval", "Chose the model for a kind of work", format!("{role}: {}", model.as_deref().unwrap_or("automatic"))),
             work::Request::ReleaseIncident { id } => ("security", "Released a contained chat", named("records", id)),
             _ => return None,
         },

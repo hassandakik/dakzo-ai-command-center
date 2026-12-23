@@ -86,7 +86,7 @@ try{
   await fill('.dz-page input[placeholder="src/price.js"]','src/cart.js');await fill('.dz-page input[maxlength="500"]','The total is never negative');
   await click('Add rule','.dz-page');await text('The total is never negative','.dz-page');await shot('05-rule');
   await click('New chat in this project');await mode('Execute');await ask('Apply the discount in the cart');
-  await text('Your rules protect this file');assert.match(readFileSync(join(project,'src/cart.js'),'utf8'),/return sum;/);
+  await text('Your rules protect this file');await until('the refused task has ended',`const r=[...document.querySelectorAll('.dz-rail')].at(-1);return !!r&&/is-(completed|failed)/.test(r.className)`);assert.match(readFileSync(join(project,'src/cart.js'),'utf8'),/return sum;/);
   await click('Projects','.dz-side');await click('shop','.dz-page');await until('rule listed',`const b=document.querySelector('.dz-page button[aria-label="Remove rule"]');if(b)b.click();return !!b`);await click('Remove rule','dialog');
   await until('rule removed',`return !document.querySelector('.dz-page button[aria-label="Remove rule"]')`);
  });
