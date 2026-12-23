@@ -25,12 +25,12 @@ R02-12|P|CHECK FIXER|Broken links between documents and an outdated interface re
 R02-13|P|EDIT GIT|Its own source can be a project on a separate branch; installing an update is manual.
 R02-14|I|REVIEW GATE|A reported problem keeps a commit closed until a named test report or a reasoned decision settles it. DAKZO reads the report but does not run the test. Confirm on Windows; independent review.
 R02-15|I|DEV CHAT CRITERIA|The owner can name what must be shown. Without evidence, changed files are shown as "Not done" in the chat, the lists and the report.
-R02-16|P|CHAT ART SCHED DOC|Research, documents, schedules and email drafts exist; the outbox is simulated and there is no calendar account and no desktop automation.
+R02-16|P|CHAT ART SCHED DOC OFFICE|Research, documents, Word and Excel files, a local calendar, schedules and email drafts exist. The outbox is simulated; no calendar account is connected and browser tasks for everyday use are missing.
 R03-01|I|UI|
 R03-02|I|LANG|
 R03-03|I|UI PARTS|The owner later asked for the chat as the first page, so the dashboard is a choice and not the default. Confirm on Windows; independent review.
 R03-04|I|TOOLS MODE|
-R03-05|P|ROUTE|Manual model choice works; no multi-AI collaboration.
+R03-05|I|ROUTE COUNCIL|A model is chosen automatically or by hand, and two to four local models can answer one question and be compared. Cloud models do not take part.
 R03-06|I|CHAT SEARCH PROMPT|
 R03-07|P|DOC|Folders are added as projects. Scanned documents and images need a model that sees images.
 R03-08|P|UI|Voice typing uses Windows dictation; reading aloud uses installed voices. No hands-free commands.
@@ -94,8 +94,8 @@ R06-01|P|PROJ GIT|Uses the sign-ins already saved in Git.
 R06-02|P|PROJ INDEX WORK|Cloning and a project profile were added by the second session and tested with local repositories. Business rules are guessed from wording until the owner confirms them.
 R06-03|P|GIT DEV SPACE|Each task can have its own folder and branch, and clashes between them are shown early. Not tried with submodules or on Windows.
 R06-04|I|GIT|
-R06-05|P|GIT PULL|Opens GitHub's page for a new pull request after a verified push; the owner submits it.
-R06-06|P|GIT|Merges into the working branch need approval and can be held by reviews and tests. Protected branches are refused, so a merge there stays with the owner on GitHub.
+R06-05|I|GIT PULL PULLTEXT|The text is written from recorded facts, with everything that is still open. DAKZO opens GitHub’s page with it; the owner submits it there.
+R06-06|I|GIT PULLTEXT|An approval belongs to one exact state and ends with a new commit, report, finding or target. Failed tests and added secrets stop it. The merge itself is made by the owner on GitHub.
 R06-07|P|CONFLICT MERGE|Merges are started, checked against both sides and finished in DAKZO, with a test report as evidence if wanted. DAKZO does not run the tests, and lines are compared, not their meaning.
 R06-08|P|CHECK SCHED AUDIT|Checks the code for known security, business, performance and structure mistakes and says what is proven or only suspected. It reads line by line, so mistakes spread over several places are missed.
 R06-09|I|CHECK STRUCTURE|Limits for size and decisions can be changed; unrelated parts are named. A function is simplified only with a reason and the same passing tests before and after. Not tried with a real model.
@@ -146,7 +146,7 @@ R07-24|P|DEV PACKAGE|A verified npm package is added as an exact change; other p
 R07-25|R|-|Needs an independent reviewer.
 R07-26|P|CTL|Policies are part of the program; owner-signed versions are open.
 R07-27|P|CTL|Single owner only.
-R07-28|P|WEB|Web pages, project checks and email to named people are allowed one by one; calendar and other personal services do not exist.
+R07-28|I|WEB PERMS|Every personal service is off until it is switched on by itself, shows its last use and can be withdrawn. The microphone is not used. Services are simulated.
 R07-29|P|AUDIT TRIAGE|Scheduled checks are compared with the full public record, and critical repairs need other local reviewers. Repairs are prepared for npm only; tests use simulated answers.
 R07-30|I|COST|
 R08-01|P|PWR|Reacts to battery, memory, processor use, a full-screen app and temperature where it is reported. Needs a Windows run.
