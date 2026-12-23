@@ -2,7 +2,7 @@
 //! and checked beforehand and can be rehearsed in staging. It is carried out
 //! only after approval, or with a permission the owner gave in advance for one
 //! place, a few times and a limited time.
-use super::{hosting::{self, adapter, run, Key, Operation, Target}, practice, releases::{self, healthy, place}, services, store::{self, R}, Assistant};
+use super::{hosting::{self, adapter, run, Operation, Target}, keys::Keys, practice, releases::{self, healthy, place}, services::{self, Permit}, store::{self, R}, Assistant};
 use rusqlite::Connection;
 use serde_json::{json, Value};
 
@@ -10,12 +10,12 @@ const DAY: i64 = 86_400_000;
 fn text(v: &Value, k: &str) -> String { v[k].as_str().unwrap_or("").to_owned() }
 
 /// The live release and the newest earlier one that answered correctly.
-fn pair(db: &Connection, t: &Target) -> R<(Value, Value)> {
+fn pair(db: &Connection, keys: &Keys, t: &Target) -> R<(Value, Value)> {
     if !adapter(&t.provider)?.can().contains(&"restore") { return Err("HOSTING_UNSUPPORTED") }
     let live = store::rows(db, "SELECT * FROM releases WHERE target_id=?1 AND status='live' ORDER BY created_ms DESC,rowid DESC LIMIT 1", &[&t.id])?.into_iter().next().ok_or("ROLLBACK_NOTHING_BEFORE")?;
     let before = store::rows(db, "SELECT * FROM releases WHERE target_id=?1 AND status='replaced' AND health='healthy' AND (revision<>?2 OR settings<>?3) ORDER BY created_ms DESC,rowid DESC LIMIT 1", &[&t.id, &text(&live, "revision"), &text(&live, "settings")])?.into_iter().next().ok_or("ROLLBACK_NOTHING_BEFORE")?;
     // The provider must still have it.
-    let listed = run(adapter(&t.provider)?, &practice::Providers(db), t, &Key { resource: t.resource.clone(), write: false }, &Operation::Releases)?;
+    let listed = run(adapter(&t.provider)?, &practice::Providers(db), t, &keys.read(t)?, &Operation::Releases)?;
     if !listed.as_array().into_iter().flatten().any(|r| r["id"] == before["external_id"] && r["status"] != "failed") { return Err("ROLLBACK_NOTHING_BEFORE") }
     Ok((live, before))
 }
@@ -23,22 +23,22 @@ fn pair(db: &Connection, t: &Target) -> R<(Value, Value)> {
 fn rehearsed(db: &Connection, t: &Target) -> R<Option<i64>> {
     db.query_row("SELECT MAX(a.ended_ms) FROM service_actions a JOIN service_targets s ON s.id=a.subject WHERE a.kind='rehearsal' AND a.status='done' AND a.project_id=?1 AND s.provider=?2 AND a.ended_ms>?3", rusqlite::params![t.project, t.provider, store::now_ms() - 90 * DAY], |r| r.get(0)).map_err(store::db_err)
 }
-fn detail(db: &Connection, t: &Target) -> R<Value> {
-    let (live, before) = pair(db, t)?;
+fn detail(db: &Connection, keys: &Keys, t: &Target) -> R<Value> {
+    let (live, before) = pair(db, keys, t)?;
     let names = |r: &Value| serde_json::from_str::<serde_json::Map<String, Value>>(r["settings"].as_str().unwrap_or("")).unwrap_or_default();
     let (now, then) = (names(&live), names(&before));
     let mut settings: Vec<&String> = now.iter().filter(|(k, v)| then.get(*k) != Some(v)).map(|(k, _)| k).chain(then.keys().filter(|k| !now.contains_key(*k))).collect();
     settings.sort();
     Ok(json!({"target_id":t.id,"name":t.name,"provider":t.provider,"resource":t.resource,"environment":t.environment,"from":live["id"],"from_revision":live["revision"],"to":before["id"],"to_release":before["external_id"],"revision":before["revision"],"settings_back":settings,"rehearsed_ms":rehearsed(db, t)?}))
 }
-fn propose(db: &Connection, t: &Target) -> R<String> { services::propose(db, Some(&t.project), "rollback", &t.id, &format!("Go back to the previous release of {}", t.name), &detail(db, t)?) }
+fn propose(db: &Connection, keys: &Keys, t: &Target) -> R<String> { services::propose(db, Some(&t.project), "rollback", &t.id, &format!("Go back to the previous release of {}", t.name), &detail(db, keys, t)?) }
 
 /// Restores one earlier release and notes the outcome.
-fn restore(db: &Connection, t: &Target, action: &str, to: &str, mark: &str) -> R<Value> {
+fn restore(db: &Connection, keys: &Keys, permit: &Permit, t: &Target, action: &str, to: &str, mark: &str) -> R<Value> {
     let old = store::row(db, "SELECT * FROM releases WHERE id=?1 AND target_id=?2 AND health='healthy'", &[&to, &t.id]).map_err(|_| "ROLLBACK_CHANGED")?;
     let live = store::rows(db, "SELECT id FROM releases WHERE target_id=?1 AND status='live'", &[&t.id])?;
-    let made = run(adapter(&t.provider)?, &practice::Providers(db), t, &Key { resource: t.resource.clone(), write: true }, &Operation::Restore { release: text(&old, "external_id") })?;
-    let done = releases::note(db, t, Some(action), &made, &text(&old, "settings"))?;
+    let made = run(adapter(&t.provider)?, &practice::Providers(db), t, &keys.write(t, permit)?, &Operation::Restore { release: text(&old, "external_id") })?;
+    let done = releases::note(db, keys, t, Some(action), &made, &text(&old, "settings"))?;
     for r in live { store::exec(db, "UPDATE releases SET status=?2 WHERE id=?1 AND status='replaced'", &[&text(&r, "id"), &mark])?; }
     Ok(done)
 }
@@ -47,14 +47,14 @@ impl Assistant {
     pub(super) fn plan_rollback(&self, id: &str) -> R<Value> {
         let db = self.inner.db()?;
         let t = hosting::target(&db, id)?;
-        Ok(json!({"action_id":propose(&db, &t)?}))
+        Ok(json!({"action_id":propose(&db, &self.keys(), &t)?}))
     }
-    pub(super) fn roll_back(&self, action: &str, d: &Value) -> R<Value> {
+    pub(super) fn roll_back(&self, action: &str, d: &Value, permit: &Permit) -> R<Value> {
         let db = self.inner.db()?;
         let t = place(&db, d)?;
         // Another release went live since: the plan no longer fits.
         if store::rows(&db, "SELECT id FROM releases WHERE id=?1 AND status='live'", &[&text(d, "from")])?.is_empty() { return Err("ROLLBACK_CHANGED") }
-        let done = restore(&db, &t, action, &text(d, "to"), "rolled_back")?;
+        let done = restore(&db, &self.keys(), permit, &t, action, &text(d, "to"), "rolled_back")?;
         store::notify(&db, if done["health"] == "healthy" { "info" } else { "error" }, if done["health"] == "healthy" { "Went back to the previous release" } else { "Going back did not help" }, &t.name, None)?;
         Ok(done)
     }
@@ -64,18 +64,18 @@ impl Assistant {
             let db = self.inner.db()?;
             let t = hosting::target(&db, id)?;
             if t.environment == "production" { return Err("ROLLBACK_REHEARSE_ELSEWHERE") }
-            services::propose(&db, Some(&t.project), "rehearsal", &t.id, &format!("Rehearse going back on {}", t.name), &detail(&db, &t)?)?
+            services::propose(&db, Some(&t.project), "rehearsal", &t.id, &format!("Rehearse going back on {}", t.name), &detail(&db, &self.keys(), &t)?)?
         };
         self.at_once(action)
     }
-    pub(super) fn rehearse(&self, action: &str, d: &Value) -> R<Value> {
+    pub(super) fn rehearse(&self, action: &str, d: &Value, permit: &Permit) -> R<Value> {
         let db = self.inner.db()?;
         let t = place(&db, d)?;
         if t.environment == "production" { return Err("ROLLBACK_REHEARSE_ELSEWHERE") }
         let from = text(d, "from");
         if store::rows(&db, "SELECT id FROM releases WHERE id=?1 AND status='live' AND health='healthy'", &[&from])?.is_empty() { return Err("ROLLBACK_CHANGED") }
-        let back = restore(&db, &t, action, &text(d, "to"), "replaced")?;
-        let again = restore(&db, &t, action, &from, "replaced")?;
+        let back = restore(&db, &self.keys(), permit, &t, action, &text(d, "to"), "replaced")?;
+        let again = restore(&db, &self.keys(), permit, &t, action, &from, "replaced")?;
         if back["health"] == "healthy" && again["health"] == "healthy" { Ok(json!({"back":"healthy","again":"healthy"})) } else { Err("ROLLBACK_REHEARSAL_FAILED") }
     }
 
@@ -102,7 +102,7 @@ impl Assistant {
         let (action, grant) = {
             let db = self.inner.db()?;
             store::notify(&db, "error", "A release does not answer correctly", &t.name, None)?;
-            let Ok(action) = propose(&db, t) else { return Ok(()) };
+            let Ok(action) = propose(&db, &self.keys(), t) else { return Ok(()) };
             (action, valid(&db, t)?)
         };
         if let Some(grant) = grant {

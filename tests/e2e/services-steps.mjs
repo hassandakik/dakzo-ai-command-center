@@ -1,8 +1,8 @@
 // Steps of the online services, run by app.mjs inside the same application window.
 import assert from 'node:assert/strict';
-import {writeFileSync} from 'node:fs';
+import {readdirSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
-export async function serviceSteps({step,click,text,until,js,fill,shot,pause,project,git}){
+export async function serviceSteps({step,click,text,until,js,fill,shot,pause,project,git,home}){
  const count=selector=>js('return document.querySelectorAll(arguments[0]).length',selector);
  await step('issues are sent once, after approval, and a second comparison adds none',async()=>{
   writeFileSync(join(project,'src/keys.js'),'const password = "hunter2hunter2";\n');
@@ -17,6 +17,12 @@ export async function serviceSteps({step,click,text,until,js,fill,shot,pause,pro
   await click('Connect a hosting resource','.dz-hosting');await fill('.dz-dialog [name=provider]','docker');await text('Not available there: release list, deploy','.dz-dialog');await shot('32-connect');await click('Cancel','.dz-dialog');
   await connect('render','Shop staging','tea-a/srv-staging','staging','develop');await connect('render','Shop live','tea-a/srv-live','production','main');await connect('postgres','Shop data','db.example.com:5432/shop','staging');
   await until('three running',`return [...document.querySelectorAll('.dz-target')].filter(e=>e.innerText.includes('Running')).length===3`);await shot('33-hosting');
+ });
+ await step('keys are kept apart: missing ones are named, replaced and never shown',async()=>{
+  const file=join(home,readdirSync(home,{recursive:true}).find(f=>f.endsWith('service-keys.json'))),saved=readFileSync(file,'utf8');rmSync(file);
+  await click('Projects','.dz-side');await click('Online services','.dz-side');await text('The keys for this resource are not on this computer','.dz-target');
+  for(let left=3;left;left--){await until('options',`const c=[...document.querySelectorAll('.dz-target')].find(e=>e.innerText.includes('are not on this computer'));const b=c?.querySelector('[aria-haspopup=menu]');if(b)b.click();return !!b`);await shot(`40-keys-${left}`);await click('Replace the keys','[role=menu]');await until('replaced',`return [...document.querySelectorAll('.dz-target')].filter(e=>e.innerText.includes('are not on this computer')).length===arguments[0]`,left-1)}
+  const page=await js('return document.documentElement.outerHTML');for(const pair of Object.values({...JSON.parse(saved),...JSON.parse(readFileSync(file,'utf8'))}))for(const key of Object.values(pair))assert.ok(!page.includes(key));
  });
  // Works on the card of one connected resource.
  const card=async(name,button)=>until(`${button} on ${name}`,`const c=[...document.querySelectorAll('.dz-target')].find(e=>e.querySelector('strong').innerText===arguments[0]);const b=c&&[...c.querySelectorAll('button')].find(b=>!b.disabled&&b.innerText.trim()===arguments[1]);if(b)b.click();return !!b`,name,button);

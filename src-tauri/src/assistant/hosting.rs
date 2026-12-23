@@ -3,7 +3,7 @@
 //! requests and reads the answer. What a provider cannot do is reported, not
 //! imitated. Requests go to the simulated providers in `practice.rs`; their
 //! forms follow the public interfaces but were never tried on a real account.
-use super::{practice, redact::redact, services, store::{self, R}, Assistant};
+use super::{keys::Keys, practice, redact::redact, services, store::{self, R}, Assistant};
 use rusqlite::Connection;
 use serde_json::{json, Map, Value};
 
@@ -28,8 +28,9 @@ fn get(path: String) -> Call { Call { method: "GET", path, body: Value::Null } }
 fn post(path: String, body: Value) -> Call { Call { method: "POST", path, body } }
 
 /// The right to talk to one resource, either reading only or also changing it.
+/// It has no printed form, so it cannot end up in a message by accident.
 #[derive(Clone)]
-pub(super) struct Key { pub resource: String, pub write: bool }
+pub(super) struct Key { pub resource: String, pub write: bool, pub token: String }
 
 pub(super) trait Adapter: Sync {
     fn id(&self) -> &'static str;
@@ -208,7 +209,7 @@ pub(super) fn list(db: &Connection, project: &str) -> R<Value> {
 }
 /// Connects one resource. Its environment is fixed from then on, and the same
 /// resource cannot be connected twice under different names.
-pub(super) fn connect(db: &Connection, project: &str, provider: &str, resource: &str, name: &str, environment: &str, branch: &str) -> R<Value> {
+pub(super) fn connect(db: &Connection, keys: &Keys, project: &str, provider: &str, resource: &str, name: &str, environment: &str, branch: &str) -> R<Value> {
     let (resource, name, branch) = (resource.trim(), name.trim(), branch.trim());
     if !adapter(provider)?.resource(resource) || name.is_empty() || name.len() > 100 || !["development", "staging", "production"].contains(&environment) || !(branch.is_empty() || branch.len() <= 200 && !branch.contains(char::is_whitespace)) { return Err("HOSTING_TARGET_REJECTED") }
     store::row(db, "SELECT id FROM projects WHERE id=?1 AND archived=0", &[&project])?;
@@ -217,20 +218,44 @@ pub(super) fn connect(db: &Connection, project: &str, provider: &str, resource: 
     practice::create(db, provider, resource, environment, branch)?;
     let id = store::id();
     store::exec(db, "INSERT INTO service_targets(id,project_id,provider,resource,name,environment,branch,created_ms) VALUES(?1,?2,?3,?4,?5,?6,?7,?8)", &[&id, &project, &provider, &resource, &name, &environment, &branch, &store::now_ms()])?;
+    keys.renew(db, &target(db, &id)?)?;
     Ok(json!({"id":id}))
 }
 impl Assistant {
+    /// What a chat may learn about where a project runs. It has only this
+    /// reading path; there is no tool that changes a hosting resource.
+    pub(super) fn hosting_report(&self, project: &str, place: &str, logs: bool) -> R<String> {
+        let all = targets(&*self.inner.db()?, project)?;
+        let chosen: Vec<Target> = all.into_iter().filter(|t| place.trim().is_empty() || t.name.eq_ignore_ascii_case(place.trim())).collect();
+        if chosen.is_empty() { return Err("NOT_FOUND") }
+        let mut out = String::new();
+        for t in chosen {
+            let can = adapter(&t.provider)?.can();
+            let status = self.inspect(&t.id, "status", "");
+            out.push_str(&format!("{} ({}, {}): {}\n", t.name, t.environment, t.provider, match &status { Ok(s) => s["state"].as_str().unwrap_or("unknown").to_owned(), Err(code) => format!("not readable, {code}") }));
+            if can.contains(&"deploy") { out.push_str(&format!("  answers correctly: {}\n", super::releases::healthy(&*self.inner.db()?, &t)?)) }
+            if can.contains(&"releases") { if let Ok(list) = self.inspect(&t.id, "releases", "") { for r in list.as_array().into_iter().flatten().take(3) { out.push_str(&format!("  {} {} {}\n", r["id"].as_str().unwrap_or(""), r["revision"].as_str().unwrap_or(""), r["status"].as_str().unwrap_or(""))) } } }
+            if logs && can.contains(&"logs") {
+                // The newest release is the interesting one, also when it failed.
+                let newest = self.inspect(&t.id, "releases", "").ok().and_then(|l| l[0]["id"].as_str().map(str::to_owned)).unwrap_or_default();
+                if let Ok(lines) = self.inspect(&t.id, "logs", &newest) { for l in lines.as_array().into_iter().flatten().filter_map(Value::as_str) { out.push_str(&format!("  | {}\n", super::files::clip(l, 300))) } }
+            }
+        }
+        Ok(super::files::clip(&redact(&out), 12_000))
+    }
     /// Reads from a connected resource with a key that cannot change anything.
     pub(super) fn inspect(&self, id: &str, what: &str, release: &str) -> R<Value> {
         let db = self.inner.db()?;
         let t = target(&db, id)?;
         let op = match what { "status" => Operation::Status, "releases" => Operation::Releases, "logs" => Operation::Logs { release: release.into() }, _ => return Err("HOSTING_UNSUPPORTED") };
-        run(adapter(&t.provider)?, &practice::Providers(&db), &t, &Key { resource: t.resource.clone(), write: false }, &op)
+        run(adapter(&t.provider)?, &practice::Providers(&db), &t, &self.keys().read(&t)?, &op)
     }
+    pub(super) fn keys(&self) -> Keys { Keys::at(&self.inner.dir) }
     pub(super) fn disconnect(&self, id: &str) -> R<Value> {
         let db = self.inner.db()?;
         store::exec(&db, "UPDATE service_actions SET status='expired' WHERE subject=?1 AND status='pending'", &[&id])?;
         store::one(&db, "DELETE FROM service_targets WHERE id=?1", &[&id])?;
+        self.keys().forget(id)?;
         Ok(Value::Null)
     }
 }
@@ -245,7 +270,7 @@ mod tests {
     fn go(b: &Bench, id: &str, op: Operation) -> R<Value> {
         let db = b.a.inner.db().unwrap();
         let t = target(&db, id).unwrap();
-        run(adapter(&t.provider).unwrap(), &practice::Providers(&db), &t, &Key { resource: t.resource.clone(), write: true }, &op)
+        run(adapter(&t.provider).unwrap(), &practice::Providers(&db), &t, &b.a.keys().write(&t, &services::Permit::for_test(&t.id)).unwrap(), &op)
     }
     #[test]
     fn every_provider_does_what_it_can_and_reports_the_rest() {
@@ -293,12 +318,12 @@ mod tests {
         let db = b.a.inner.db().unwrap();
         let (one, two) = (target(&db, &one).unwrap(), target(&db, &two).unwrap());
         let service = practice::Providers(&db);
-        let key = Key { resource: one.resource.clone(), write: true };
+        let key = b.a.keys().write(&one, &services::Permit::for_test(&one.id)).unwrap();
         assert_eq!(run(&Render, &service, &two, &key, &Operation::Status), Err("HOSTING_KEY_REFUSED"));
         assert_eq!(run(&Render, &service, &one, &Key { write: false, ..key.clone() }, &Operation::Restart), Err("HOSTING_KEY_REFUSED"));
         // The provider checks as well, so a mistake in DAKZO alone is not enough.
         assert_eq!(service.send("render", &get("/v1/services/srv-two".into()), &key).unwrap().0, 403);
-        assert_eq!(service.send("render", &post("/v1/services/srv-one/restart".into(), Value::Null), &Key { write: false, ..key.clone() }).unwrap().0, 403);
+        assert_eq!(service.send("render", &post("/v1/services/srv-one/restart".into(), Value::Null), &b.a.keys().read(&one).unwrap()).unwrap().0, 403);
         for bad in ["a b", "x/../y", "a?b"] { assert_eq!(run(&Render, &service, &one, &key, &Operation::Restore { release: bad.into() }), Err("HOSTING_TARGET_REJECTED")) }
     }
     #[test]
@@ -315,7 +340,7 @@ mod tests {
         struct Fake(u16);
         impl Transport for Fake { fn send(&self, _: &str, call: &Call, _: &Key) -> R<(u16, Value)> { assert_eq!(call.path, "/apps/app"); Ok((self.0, json!({"is":"running"}))) } }
         let t = Target { id: "t".into(), project: "p".into(), provider: "extra".into(), resource: "app".into(), name: "n".into(), environment: "staging".into(), branch: String::new(), automatic: false };
-        let key = Key { resource: "app".into(), write: true };
+        let key = Key { resource: "app".into(), write: true, token: String::new() };
         assert_eq!(run(&Extra, &Fake(200), &t, &key, &Operation::Status).unwrap()["state"], "running");
         assert_eq!(run(&Extra, &Fake(200), &t, &key, &Operation::Restart), Err("HOSTING_UNSUPPORTED"));
         assert_eq!(run(&Extra, &Fake(404), &t, &key, &Operation::Status), Err("HOSTING_NOT_FOUND"));

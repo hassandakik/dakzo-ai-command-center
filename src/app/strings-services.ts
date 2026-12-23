@@ -28,7 +28,6 @@ Changed: {names}|تغيّر: {names}|Modifié : {names}
 Create|إنشاء|Créer
 Update|تحديث|Mettre à jour
 Hosting|الاستضافة|Hébergement
-Where this project runs. Looking at it uses a key that cannot change anything.|حيث يعمل هذا المشروع. الاطلاع عليه يستخدم مفتاحًا لا يمكنه تغيير أي شيء.|Là où ce projet fonctionne. La consultation utilise une clé qui ne peut rien modifier.
 Connect a hosting resource|ربط مورد استضافة|Connecter une ressource d’hébergement
 Provider|المزوّد|Fournisseur
 Can do: {names}|يستطيع: {names}|Permet : {names}
@@ -96,6 +95,9 @@ How often|كم مرة|Combien de fois
 For how many days|لكم يوم|Pendant combien de jours
 Allow|السماح|Autoriser
 with your advance permission|بإذنك المسبق|avec votre autorisation préalable
+Replace the keys|استبدال المفاتيح|Remplacer les clés
+Keys replaced. The old ones no longer work.|تم استبدال المفاتيح. لم تعد القديمة تعمل.|Clés remplacées. Les anciennes ne fonctionnent plus.
+Each place has its own two keys. DAKZO and the chat look with one that cannot change anything; the other is used only while a change you allowed is carried out.|لكل موقع مفتاحان خاصان به. ينظر DAKZO والمحادثة بمفتاح لا يستطيع تغيير شيء، ولا يُستخدم الآخر إلا أثناء تنفيذ تغيير سمحت به.|Chaque emplacement a ses deux propres clés. DAKZO et la discussion consultent avec une clé qui ne peut rien modifier ; l’autre ne sert que pendant une modification que vous avez autorisée.
 No log lines|لا توجد أسطر في السجل|Aucune ligne de journal
 `);
 export const SERVICE_LABELS:Record<string,[string,string,string]>={
@@ -130,6 +132,8 @@ export const SERVICE_ERRORS:Record<string,[string,string,string]>={
  RELEASE_REVISION_UNKNOWN:['This commit or branch does not exist in the project.','هذا الإيداع أو الفرع غير موجود في المشروع.','Ce commit ou cette branche n’existe pas dans le projet.'],
  RELEASE_SETTINGS_REJECTED:['Setting names use capital letters, digits and underscores, and every setting needs a value.','تُكتب أسماء الإعدادات بأحرف كبيرة وأرقام وشرطات سفلية، ويحتاج كل إعداد إلى قيمة.','Les noms de réglages utilisent des majuscules, des chiffres et des tirets bas, et chacun exige une valeur.'],
  RELEASE_VALUES_GONE:['The typed values are no longer in memory. Prepare the deployment again. Nothing was changed.','لم تعد القيم المكتوبة في الذاكرة. جهّز النشر من جديد. لم يتغير شيء.','Les valeurs saisies ne sont plus en mémoire. Préparez à nouveau le déploiement. Rien n’a été modifié.'],
+ HOSTING_KEY_MISSING:['The keys for this resource are not on this computer, for example after restoring a backup. Choose “Replace the keys” in its options.','مفاتيح هذا المورد غير موجودة على هذا الكمبيوتر، مثلًا بعد استعادة نسخة احتياطية. اختر «استبدال المفاتيح» من خياراته.','Les clés de cette ressource ne sont pas sur cet ordinateur, par exemple après la restauration d’une sauvegarde. Choisissez « Remplacer les clés » dans ses options.'],
+ HOSTING_KEY_NOT_SAVED:['The keys could not be saved. Check the free disk space.','تعذر حفظ المفاتيح. تحقق من المساحة الحرة على القرص.','Les clés n’ont pas pu être enregistrées. Vérifiez l’espace disque libre.'],
  SERVICE_UNSUPPORTED:['This service does not offer that.','هذه الخدمة لا توفر ذلك.','Ce service ne propose pas cela.'],
 };
 export const SERVICE_TITLES=table(`
@@ -142,6 +146,7 @@ Rehearse going back on *|تجربة الرجوع على *|Répéter le retour en
 Went back to the previous release|تم الرجوع إلى الإصدار السابق|Retour à la version précédente effectué
 Going back did not help|لم يفد الرجوع|Le retour en arrière n’a rien résolu
 Going back did not start|لم يبدأ الرجوع|Le retour en arrière n’a pas démarré
+Looking at the hosting, read-only|النظر إلى الاستضافة، للقراءة فقط|Consultation de l’hébergement, en lecture seule
 Deployment failed|فشل النشر|Échec du déploiement
 A release does not answer correctly|إصدار لا يستجيب بشكل صحيح|Une version ne répond pas correctement
 `);

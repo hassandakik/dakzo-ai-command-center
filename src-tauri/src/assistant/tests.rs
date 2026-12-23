@@ -879,3 +879,26 @@ fn a_confirmed_push_updates_staging_and_is_refused_when_it_would_reach_productio
         }
     }
 }
+#[test]
+fn a_chat_reads_the_hosting_but_has_no_way_to_change_it() {
+    let lab = Lab::new(true, 0, |turn, _| match turn {
+        0 => vec![call("check_hosting", json!({"place":"","logs":true}))],
+        1 => vec![call("restart_hosting", json!({"place":"live"}))],
+        _ => vec![say("done")],
+    });
+    let p = lab.project();
+    let services = |v: Value| lab.call(json!({"op":"services","request":v})).unwrap();
+    for (resource, name, environment) in [("tea-a/srv-s", "test", "staging"), ("tea-a/srv-p", "live", "production")] { services(json!({"do":"connect","project_id":p,"provider":"render","resource":resource,"name":name,"environment":environment,"branch":""})); }
+    let before = store::rows(&lab.a.inner.db().unwrap(), "SELECT * FROM simulated", &[]).unwrap();
+    let v = lab.done(&lab.send(None, Some(&p), "execute", "how is production?").unwrap());
+    assert_eq!(run(&v)["status"], "completed", "{v:#}");
+    let seen = lab.server.seen.lock().unwrap().clone();
+    let tools: Vec<&str> = seen[0]["tools"].as_array().unwrap().iter().filter_map(|t| t["function"]["name"].as_str()).filter(|n| n.contains("host") || n.contains("deploy")).collect();
+    assert_eq!(tools, ["check_hosting"]);
+    assert!(seen[1].to_string().contains("live (production, render): running"));
+    assert!(seen[2].to_string().contains("not available in this mode"));
+    assert_eq!(store::rows(&lab.a.inner.db().unwrap(), "SELECT * FROM simulated", &[]).unwrap(), before);
+    let keys = std::fs::read_to_string(lab.dir.join("data/service-keys.json")).unwrap();
+    let keys: Value = serde_json::from_str(&keys).unwrap();
+    for pair in keys.as_object().unwrap().values() { for k in ["read", "write"] { assert!(!json!(seen).to_string().contains(pair[k].as_str().unwrap())) } }
+}

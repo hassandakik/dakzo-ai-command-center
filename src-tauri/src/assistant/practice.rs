@@ -1,7 +1,7 @@
 //! Simulated hosting providers. Each answers the same requests as the real
 //! service, in the same form, from records kept in DAKZO's own database.
 //! Like a real provider it checks the key itself: right resource, right to write.
-use super::{hosting::{Call, Key, Transport}, services::{simulate, simulated}, store::{self, R}};
+use super::{files, hosting::{Call, Key, Transport}, services::{simulate, simulated}, store::{self, R}};
 use rusqlite::Connection;
 use serde_json::{json, Value};
 
@@ -16,6 +16,12 @@ pub(super) fn create(db: &Connection, provider: &str, resource: &str, environmen
     save(db, provider, resource, &json!({"environment":environment,"branch":branch,"settings":{},"releases":[],"restarts":0,"fault":null}))
 }
 
+/// Issues a new pair of keys. Like a real provider it keeps only their digests.
+pub(super) fn issue(db: &Connection, provider: &str, resource: &str, read: &str, write: &str) -> R<()> {
+    let mut s = load(db, provider, resource)?.ok_or("HOSTING_NOT_FOUND")?;
+    s["keys"] = json!({"read":files::sha(read.as_bytes()),"write":files::sha(write.as_bytes())});
+    save(db, provider, resource, &s)
+}
 /// Problems the owner can switch on to see how DAKZO deals with them.
 pub(super) fn fault(db: &Connection, provider: &str, resource: &str, kind: &str) -> R<Value> {
     if !["", "missing_setting", "wrong_port", "out_of_memory", "missing_module", "failed_migration", "unhealthy", "broken_now"].contains(&kind) { return Err("SERVICE_UNSUPPORTED") }
@@ -80,7 +86,6 @@ pub(super) struct Providers<'a>(pub &'a Connection);
 impl Transport for Providers<'_> {
     fn send(&self, provider: &str, call: &Call, key: &Key) -> R<(u16, Value)> {
         let write = !matches!(call.method, "GET" | "SQL") || call.method == "SQL" && call.body["read_only"] != true;
-        if write && !key.write { return Ok((403, Value::Null)) }
         let (path, query) = call.path.split_once('?').unwrap_or((&call.path, ""));
         let parts: Vec<&str> = path.trim_start_matches('/').split('/').collect();
         let ask = |name: &str| query.split('&').find_map(|p| p.strip_prefix(name)?.strip_prefix('=')).unwrap_or("");
@@ -102,6 +107,10 @@ impl Transport for Providers<'_> {
         };
         if !asked { return Ok((403, Value::Null)) }
         let Some(mut s) = load(self.0, provider, &key.resource)? else { return Ok((404, Value::Null)) };
+        let shown = files::sha(key.token.as_bytes());
+        let may_write = s["keys"]["write"] == shown.as_str();
+        if !may_write && s["keys"]["read"] != shown.as_str() { return Ok((401, Value::Null)) }
+        if write && !may_write { return Ok((403, Value::Null)) }
         let before = s.clone();
         let releases = s["releases"].as_array().cloned().unwrap_or_default();
         let live = releases.iter().rev().find(|r| r["status"] == "live").cloned().unwrap_or(Value::Null);

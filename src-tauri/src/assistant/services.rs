@@ -27,6 +27,7 @@ pub(crate) enum Request {
     Automatic { id: String, on: bool },
     Change { id: String, what: String },
     PracticeAuto { id: String, on: bool },
+    RenewKeys { id: String },
     Rollback { id: String },
     Rehearse { id: String },
     CheckHealth {},
@@ -37,6 +38,15 @@ pub(crate) enum Request {
     Diagnose { id: String, release: String },
     PracticeFault { id: String, fault: String },
     PracticeIssue { project_id: String, id: String, state: String },
+}
+
+/// Proof that an allowed change to one place is being carried out right now.
+/// Only `carry_out` below can make one, so no other code can get a key that
+/// changes something.
+pub(super) struct Permit(String);
+impl Permit {
+    pub(super) fn covers(&self, target: &str) -> bool { !target.is_empty() && self.0 == target }
+    #[cfg(test)] pub(super) fn for_test(target: &str) -> Self { Self(target.into()) }
 }
 
 /// Records a change that waits for the owner. A newer version of the same
@@ -76,13 +86,14 @@ impl Assistant {
             Q::Tracker { project_id } => issues::state(&*self.inner.db()?, &project_id),
             Q::SyncPlan { project_id, roadmaps, findings, overwrite } => issues::plan(&*self.inner.db()?, &project_id, roadmaps, findings, &overwrite),
             Q::Targets { project_id } => hosting::list(&*self.inner.db()?, &project_id),
-            Q::Connect { project_id, provider, resource, name, environment, branch } => hosting::connect(&*self.inner.db()?, &project_id, &provider, &resource, &name, &environment, &branch),
+            Q::Connect { project_id, provider, resource, name, environment, branch } => hosting::connect(&*self.inner.db()?, &self.keys(), &project_id, &provider, &resource, &name, &environment, &branch),
             Q::Disconnect { id } => self.disconnect(&id),
             Q::Inspect { id, what, release } => self.inspect(&id, &what, &release),
             Q::Deploy { id, revision, settings } => self.plan_release(&id, &revision, settings),
             Q::Automatic { id, on } => self.set_automatic(&id, on),
             Q::Change { id, what } => self.plan_change(&id, &what),
             Q::PracticeAuto { id, on } => { let db = self.inner.db()?; let t = hosting::target(&db, &id)?; practice::auto_deploy(&db, &t.provider, &t.resource, on) }
+            Q::RenewKeys { id } => { let db = self.inner.db()?; self.keys().renew(&db, &hosting::target(&db, &id)?)?; Ok(Value::Null) }
             Q::Rollback { id } => self.plan_rollback(&id),
             Q::Rehearse { id } => self.plan_rehearsal(&id),
             Q::CheckHealth {} => Ok(json!({"changed":self.watch_releases()?})),
@@ -130,12 +141,13 @@ impl Assistant {
         let text = action["detail"].as_str().unwrap_or("");
         let outcome = if action["sha256"].as_str() != Some(files::sha(text.as_bytes()).as_str()) { Err("SERVICE_ACTION_CHANGED") } else if let Err(code) = self.permitted(&action, allowed_by) { Err(code) } else {
             let action = shown(action.clone());
+            let permit = Permit(action["detail"]["target_id"].as_str().unwrap_or("").to_owned());
             match action["kind"].as_str() {
                 Some("sync") => issues::apply(self, action["project_id"].as_str().unwrap_or(""), &action["detail"]),
-                Some("change") => self.change(&action["detail"]),
-                Some("rollback") => self.roll_back(id, &action["detail"]),
-                Some("rehearsal") => self.rehearse(id, &action["detail"]),
-                Some("deploy") => self.release(id, &action["detail"]),
+                Some("change") => self.change(&action["detail"], &permit),
+                Some("rollback") => self.roll_back(id, &action["detail"], &permit),
+                Some("rehearsal") => self.rehearse(id, &action["detail"], &permit),
+                Some("deploy") => self.release(id, &action["detail"], &permit),
                 _ => Err("SERVICE_UNSUPPORTED"),
             }
         };
