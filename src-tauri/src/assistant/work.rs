@@ -109,7 +109,7 @@ impl super::Inner {
         let name = super::file_name(name)?;
         if bytes.len() > super::MAX_ATTACHMENT { return Err("FILE_TOO_LARGE") }
         let (id, dir) = (store::id(), self.dir.join("artifacts"));
-        std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(dir.join(&id), bytes)).map_err(|_| "ARTIFACT_WRITE_FAILED")?;
+        std::fs::create_dir_all(&dir).and_then(|_| super::vault::write(&dir.join(&id), bytes)).map_err(|_| "ARTIFACT_WRITE_FAILED")?;
         let db = self.db()?;
         store::exec(&db, "INSERT INTO artifacts(id,project_id,name,version,mime,size,sha256,created_ms) VALUES(?1,?2,?3,(SELECT COALESCE(MAX(version),0)+1 FROM artifacts WHERE project_id=?2 AND conversation_id IS NULL AND name=?3),?4,?5,?6,?7)",
             &[&id, &project, &name, &super::mime(&name), &(bytes.len() as i64), &super::files::sha(bytes), &store::now_ms()])?;

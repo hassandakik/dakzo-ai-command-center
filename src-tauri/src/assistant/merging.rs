@@ -40,26 +40,33 @@ fn current(root: &Path) -> R<Option<Merge>> {
     for p in &open { if !both.contains(p) { both.push(p.clone()) } }
     Ok(Some(Merge { head, other, base, open, both }))
 }
+/// Works on several files at once, in their order: every file needs Git a few
+/// times, and starting a program is slow on Windows.
+fn each<T: Send>(paths: &[String], f: impl Fn(&String) -> T + Sync) -> Vec<T> {
+    let at_once = std::thread::available_parallelism().map_or(4, |n| n.get()).clamp(2, 8);
+    std::thread::scope(|s| {
+        let parts: Vec<_> = paths.chunks(paths.len().div_ceil(at_once).max(1)).map(|c| s.spawn(|| c.iter().map(&f).collect::<Vec<T>>())).collect();
+        parts.into_iter().flat_map(|p| p.join().unwrap_or_else(|e| std::panic::resume_unwind(e))).collect()
+    })
+}
 /// One look at every file both sides changed. `seal` names what was seen.
 fn look(root: &Path, m: &Merge) -> R<Value> {
-    let mut out = Vec::new();
-    for path in &m.both {
+    let out = each(&m.both, |path| {
         let text = files::read_text(root, path).ok();
         let marked = text.as_deref().is_some_and(|t| t.lines().any(|l| l.starts_with("<<<<<<< ")) && t.lines().any(|l| l.starts_with(">>>>>>> ")));
         if marked {
             let (state, note, count) = match conflicts::solve(root, path, &|| false) { Ok(Outcome::Solved { count, .. }) => ("solvable", String::new(), count), Ok(Outcome::Owner(why)) => ("choose", redact::redact(&why), 0), Err(code) => ("choose", code.to_owned(), 0) };
-            out.push(json!({"path":path,"state":state,"note":note,"count":count}));
-            continue;
+            return json!({"path":path,"state":state,"note":note,"count":count});
         }
         let get = |at: &str| version(root, at, path);
         let (base, ours, theirs) = (get(&m.base), get("HEAD"), get("MERGE_HEAD"));
         // Deleted on one side and changed on the other is always a decision.
-        if text.is_none() || ours.is_none() || theirs.is_none() { out.push(json!({"path":path,"state":if text.is_none() { "removed" } else { "kept" },"note":"","lost_ours":[],"lost_theirs":[],"doubled":[]})); continue }
+        if text.is_none() || ours.is_none() || theirs.is_none() { return json!({"path":path,"state":if text.is_none() { "removed" } else { "kept" },"note":"","lost_ours":[],"lost_theirs":[],"doubled":[]}) }
         let (text, base, ours, theirs) = (text.unwrap_or_default(), base.unwrap_or_default(), ours.unwrap_or_default(), theirs.unwrap_or_default());
         let short = |v: Vec<String>| v.into_iter().take(20).map(|l| redact::redact(&files::clip(&l, 200))).collect::<Vec<_>>();
         let (a, b, d) = (short(lost(&base, &ours, &text)), short(lost(&base, &theirs, &text)), doubled(path, &ours, &theirs, &text));
-        out.push(json!({"path":path,"state":if a.is_empty() && b.is_empty() && d.is_empty() { "whole" } else { "doubt" },"note":"","lost_ours":a,"lost_theirs":b,"doubled":d}));
-    }
+        json!({"path":path,"state":if a.is_empty() && b.is_empty() && d.is_empty() { "whole" } else { "doubt" },"note":"","lost_ours":a,"lost_theirs":b,"doubled":d})
+    });
     let content: String = m.both.iter().map(|p| format!("{p} {}\n", files::read_bytes(root, p).map(|b| files::sha(&b)).unwrap_or_default())).collect();
     Ok(json!({"files":out,"seal":files::sha(format!("{}\n{}\n{content}", m.head, m.other).as_bytes())}))
 }
@@ -93,7 +100,7 @@ impl Assistant {
         let root = self.project_root(project)?;
         let m = current(&root)?.ok_or("MERGE_NONE")?;
         let (mut changes, mut count) = (Vec::new(), 0);
-        for path in &m.open { if let Ok(Outcome::Solved { after, count: n, .. }) = conflicts::solve(&root, path, &|| false) { count += n; changes.push((path.clone(), Some(after))) } }
+        for (path, solved) in m.open.iter().zip(each(&m.open, |p| conflicts::solve(&root, p, &|| false))) { if let Ok(Outcome::Solved { after, count: n, .. }) = solved { count += n; changes.push((path.clone(), Some(after))) } }
         if changes.is_empty() { return Err("MERGE_NOTHING_SOLVABLE") }
         let id = proposals::propose(&self.inner, project, "merge", "Solve merge conflicts", &json!([{"fact":"merge_both","value":count.to_string()}]), changes)?;
         Ok(json!({"id":id}))
@@ -213,7 +220,7 @@ mod tests {
         ask(json!({"do":"start_merge","project_id":b.project,"branch":"o"})).unwrap();
         assert_eq!(ask(json!({"do":"start_merge","project_id":b.project,"branch":"o"})), Err("MERGE_RUNNING"));
         assert_eq!(ask(json!({"do":"abandon_merge","project_id":b.project})).unwrap()["merging"], Value::Null);
-        assert_eq!((std::fs::read_to_string(root.join("a")).unwrap().as_str(), g(&["status", "--porcelain"]).as_str()), ("3\n", ""));
+        assert_eq!((std::fs::read_to_string(root.join("a")).unwrap().as_str(), g(&["status", "--porcelain"]).as_str()), (if cfg!(windows) { "3\r\n" } else { "3\n" }, ""));
         assert_eq!(lost("a\n", "a\nb\nb\n", "a\nb\n"), ["b"]);
         assert_eq!(doubled("x.js", "function load() {}\n", "function load() {}\n", "function load() {}\nfunction load() {}\n"), ["load"]);
     }

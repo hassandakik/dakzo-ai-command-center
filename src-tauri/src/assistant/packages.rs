@@ -15,6 +15,7 @@ const SOFTWARE: &[(&str, &str, &str)] = &[("Git", "git", "Git.Git"), ("Node.js",
 /// Adds `"name": "range"` to one section of a JSON text without touching the rest.
 fn insert(text: &str, section: &str, ind: &str, name: &str, range: &str) -> R<String> {
     const BAD: &str = "UPDATE_LOCK_FORMAT";
+    if text.contains("\r\n") && !text.replace("\r\n", "").contains(['\r', '\n']) { return insert(&text.replace("\r\n", "\n"), section, ind, name, range).map(|t| t.replace('\n', "\r\n")) }
     if text.contains('\r') { return Err(BAD) }
     let deeper = if ind.starts_with('\t') { format!("{ind}\t") } else { format!("{ind}{}", " ".repeat(if ind.len() == 6 { 2 } else { ind.len() })) };
     let entry = format!("{deeper}{}: {}", json!(name), json!(range));

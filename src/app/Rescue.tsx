@@ -3,6 +3,7 @@ import {call,errorCode} from './api';
 import {date,explain,t} from './i18n';
 import {Button,Icon} from './ui';
 import {bytes} from './logic';
+import {VaultLocked} from './Vault';
 
 type State={code:string|null;backups:{name:string;size:number;modified_ms:number}[]};
 type Choice={how:'repair'|'backup'|'empty';name:string};
@@ -20,7 +21,7 @@ export function Rescue({fatal,done}:{fatal:string;done:(text?:string)=>void}){
  const pick=(how:Choice['how'],name:string,title:string,hint:string)=><label className="dz-rescue-row" key={how+name}><input type="radio" name="rescue" disabled={busy} checked={choice.how===how&&choice.name===name} onChange={()=>{setChoice({how,name});setSure(false);setError('')}}/><span><strong>{title}</strong><small>{hint}</small></span></label>;
  const damaged=state?.code==='ASSISTANT_STORE_DAMAGED';
  return <div className="dz-boot"><Icon name="alert" size={30}/><h1>{t('DAKZO could not open its saved data')}</h1><p>{state?.code?explain(state.code):fatal}</p>
-  {damaged?<><p className="dz-muted">{t('Choose how to go on. The damaged file is kept in every case. Schedules are turned off and roadmaps paused. If you used a passcode and DAKZO opens without asking for it, set it again.')}</p>
+  {state?.code==='VAULT_LOCKED'?<VaultLocked done={done}/>:damaged?<><p className="dz-muted">{t('Choose how to go on. The damaged file is kept in every case. Schedules are turned off and roadmaps paused. If you used a passcode and DAKZO opens without asking for it, set it again.')}</p>
    <div className="dz-rescue" role="radiogroup" aria-label={t('Ways to go on')}>
     {pick('repair','',t('Save what can still be read'),t('Best first try. Usually brings back everything or nearly everything.'))}
     {state.backups.map(b=>pick('backup',b.name,t('Go back to the backup of {time}',{time:date(b.modified_ms)}),t('{size}. Anything newer is not in it.',{size:bytes(b.size)})))}

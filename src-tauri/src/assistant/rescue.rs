@@ -1,7 +1,7 @@
 //! Opens DAKZO again when its saved chat file is damaged: copies out whatever
 //! can still be read, goes back to a backup, or starts empty. The damaged file
 //! is always kept beside the new one, and nothing happens without the owner.
-use super::{lock, store::{self, R}, upkeep, Assistant};
+use super::{lock, vault, store::{self, R}, upkeep, Assistant};
 use rusqlite::{types::Value as Cell, Connection, OpenFlags};
 use serde_json::{json, Value};
 use std::{collections::HashSet, path::{Path, PathBuf}};
@@ -16,13 +16,15 @@ fn names(db: &Connection, sql: &str) -> R<Vec<String>> {
 
 /// Copies one table from both ends, so that a damaged place in the middle
 /// costs only what lies in it. Says whether everything could be read.
-fn copy_table(old: &Connection, new: &Connection, table: &str) -> R<bool> {
+fn copy_table(reopen: &dyn Fn() -> R<Connection>, new: &Connection, table: &str) -> R<bool> {
     let columns = names(new, &format!("SELECT name FROM pragma_table_info('{table}') ORDER BY cid"))?;
     let (list, marks) = (columns.join(","), vec!["?"; columns.len()].join(","));
     let mut put = new.prepare(&format!("INSERT OR IGNORE INTO {table}({list}) VALUES({marks})")).map_err(|_| FAILED)?;
     let mut seen = HashSet::new();
     let mut whole = true;
     for order in ["ASC", "DESC"] {
+        // An encrypted file gives nothing more after its first damaged page, so each way opens it again.
+        let old = reopen()?;
         // Not through an index: the rows themselves are what counts.
         let Ok(mut q) = old.prepare(&format!("SELECT rowid,{list} FROM {table} NOT INDEXED ORDER BY rowid {order}")) else { return Ok(false) };
         let Ok(mut rows) = q.query([]) else { return Ok(false) };
@@ -66,16 +68,20 @@ fn join_up(db: &Connection) -> R<bool> {
 }
 /// A new file with everything that could be read, and whether that was all.
 fn salvage(damaged: &Path, to: &Path) -> R<bool> {
-    let old = Connection::open_with_flags(damaged, OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX).map_err(|_| "RESCUE_NOTHING_READABLE")?;
-    let _ = old.execute_batch("PRAGMA trusted_schema=OFF; PRAGMA cell_size_check=ON;");
+    let reopen = || -> R<Connection> {
+        let old = vault::connect_with(damaged, OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX).map_err(|_| "RESCUE_NOTHING_READABLE")?;
+        let _ = old.execute_batch("PRAGMA trusted_schema=OFF; PRAGMA cell_size_check=ON;");
+        Ok(old)
+    };
+    let old = reopen()?;
     let version: i64 = old.query_row("PRAGMA user_version", [], |r| r.get(0)).map_err(|_| "RESCUE_NOTHING_READABLE")?;
     if !(1..=store::VERSION).contains(&version) { return Err("RESCUE_NOTHING_READABLE") }
-    let new = Connection::open(to).map_err(|_| FAILED)?;
+    let new = vault::connect(to).map_err(|_| FAILED)?;
     new.execute_batch("PRAGMA foreign_keys=OFF;").map_err(|_| FAILED)?;
     store::fill(&new, version)?;
     let t = new.unchecked_transaction().map_err(|_| FAILED)?;
     let mut whole = true;
-    for table in names(&t, "SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' ORDER BY rowid")? { whole &= copy_table(&old, &t, &table)? }
+    for table in names(&t, "SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' ORDER BY rowid")? { whole &= copy_table(&reopen, &t, &table)? }
     whole &= join_up(&t)?;
     let any: bool = t.query_row("SELECT EXISTS(SELECT 1 FROM messages) OR EXISTS(SELECT 1 FROM memories) OR EXISTS(SELECT 1 FROM projects) OR EXISTS(SELECT 1 FROM settings)", [], |r| r.get(0)).map_err(|_| FAILED)?;
     if !any && !whole { return Err("RESCUE_NOTHING_READABLE") }
@@ -111,11 +117,11 @@ impl Assistant {
             // Reading may write, so only a copy is ever opened.
             std::fs::copy(&live, &copy).map_err(|_| FAILED)?;
             if beside(&live, "-wal").exists() { std::fs::copy(beside(&live, "-wal"), beside(&copy, "-wal")).map_err(|_| FAILED)?; }
-            let old = Connection::open(&copy).map_err(|_| FAILED)?;
+            let old = vault::connect(&copy).map_err(|_| FAILED)?;
             let whole = match how {
                 "repair" => salvage(&copy, &staged)?,
                 "backup" => { upkeep::from_backup(inner, name, &staged, &old)?; false }
-                "empty" => { let new = Connection::open(&staged).map_err(|_| FAILED)?; store::fill(&new, store::VERSION)?; false }
+                "empty" => { let new = vault::connect(&staged).map_err(|_| FAILED)?; store::fill(&new, store::VERSION)?; false }
                 _ => return Err("NOT_FOUND"),
             };
             upkeep::settle(&staged)?;
@@ -124,6 +130,7 @@ impl Assistant {
             let _ = lock::carry(&old, &new);
             store::notify(&new, "warning", "Saved data was rescued", if whole { "Everything could be read." } else { "Some data may be missing. The damaged file was kept." }, None)?;
             new.close().map_err(|_| FAILED)?;
+            vault::fit(&inner.dir, &staged).map_err(|_| FAILED)?;
             let stamp = store::now_ms();
             let kept = inner.dir.join(format!("assistant.damaged-{stamp}.sqlite"));
             std::fs::rename(&live, &kept).map_err(|_| FAILED)?;

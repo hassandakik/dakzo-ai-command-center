@@ -10,5 +10,8 @@ fn main() {
         println!("cargo:rustc-link-lib=userenv");
         println!("cargo:rustc-link-lib=advapi32");
     }
+    // The encryption library asks Windows for random numbers; GNU linkers need the name last.
+    let target = |k: &str| std::env::var(format!("CARGO_CFG_TARGET_{k}")).unwrap_or_default();
+    if target("OS") == "windows" && target("ENV") == "gnu" { println!("cargo:rustc-link-arg=-lbcrypt"); }
     tauri_build::build()
 }

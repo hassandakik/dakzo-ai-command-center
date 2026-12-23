@@ -130,7 +130,7 @@ mod tests {
             INSERT INTO runs(id,conversation_id,message_id,mode,model,status,created_ms,ended_ms) VALUES('r','c','m2','execute','q','completed',1,2);
             INSERT INTO activities(run_id,kind,tool,title,status,result,started_ms) VALUES('r','git','Git','Committing to dakzo/x','done','PRIVATE-OUTPUT',1);
             INSERT INTO edits(id,run_id,project_id,path,after_sha256,diff,state,created_ms) VALUES('e','r','{p}','a.js','x','','applied',1);
-            INSERT INTO memories(id,kind,content,source,status,created_ms,updated_ms) VALUES('k','fact','PRIVATE-MEMORY','x','approved',1,1);", root.display()));
+            INSERT INTO memories(id,kind,content,source,status,created_ms,updated_ms) VALUES('k','fact','PRIVATE-MEMORY','x','approved',1,1);", super::super::plain(&root)));
         let text = b.call(json!({"op":"handover","id":"c"})).unwrap()["text"].as_str().unwrap().to_owned();
         for kept in ["Fix ./a.js", "Changed one line.", "Committing to dakzo/x: done", first.as_str(), "- a.js"] { assert!(text.contains(kept), "{kept}: {text}") }
         for gone in ["hunter2", "PRIVATE", root.to_str().unwrap()] { assert!(!text.contains(gone), "{gone}: {text}") }

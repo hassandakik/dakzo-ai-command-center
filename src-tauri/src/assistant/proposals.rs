@@ -70,7 +70,7 @@ pub(super) fn apply(inner: &Inner, id: &str, allowed_by: &str) -> R<()> {
         if now(&root, path)?.as_deref() != c["before"].as_str() { return Err("FILE_CHANGED_SINCE_APPROVAL") }
         if c["text"].as_str().map(|t| files::sha(t.as_bytes())).as_deref() != c["after"].as_str() { return Err("ASSISTANT_STORE_DAMAGED") }
         let bytes = if c["before"].is_null() { None } else { Some(files::read_upto(&root, path, LARGE)?) };
-        if let Some(b) = &bytes { std::fs::write(dir.join(format!("{id}-{n}")), b).map_err(|_| "BACKUP_FAILED")? }
+        if let Some(b) = &bytes { super::vault::write(&dir.join(format!("{id}-{n}")), b).map_err(|_| "BACKUP_FAILED")? }
         old.push(bytes);
     }
     data["allowed_by"] = allowed_by.into();
@@ -125,7 +125,7 @@ impl Assistant {
             // After an interruption some files may still be untouched.
             if was == "applying" && at.as_deref() == c["before"].as_str() { continue }
             if at.as_deref() != c["after"].as_str() { return Err("FILE_CHANGED_SINCE_EDIT") }
-            let old = match c["before"].as_str() { None => None, Some(sha) => Some(std::fs::read(self.inner.dir.join("backups").join(format!("{id}-{n}"))).ok().filter(|b| files::sha(b) == sha).ok_or("BACKUP_UNAVAILABLE")?) };
+            let old = match c["before"].as_str() { None => None, Some(sha) => Some(super::vault::read(&self.inner.dir.join("backups").join(format!("{id}-{n}"))).ok().filter(|b| files::sha(b) == sha).ok_or("BACKUP_UNAVAILABLE")?) };
             back.push((path.to_owned(), at, old));
         }
         for (path, at, old) in back { set(&root, &path, at.as_deref(), old.as_deref())? }

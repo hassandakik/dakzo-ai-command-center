@@ -30,7 +30,7 @@ fn matches(secret: &str, stored: &str) -> bool {
     PasswordHash::new(stored).is_ok_and(|h| Argon2::default().verify_password(secret.as_bytes(), &h).is_ok())
 }
 /// 24 letters and digits without look-alikes, read as groups of four.
-fn recovery_code() -> String {
+pub(super) fn recovery_code() -> String {
     const LETTERS: &[u8; 32] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     // The fixed bits of a UUID are in bytes 6 and 8, so those are skipped.
     let bytes = random();

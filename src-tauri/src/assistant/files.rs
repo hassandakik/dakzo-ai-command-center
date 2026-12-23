@@ -277,6 +277,9 @@ pub(crate) fn git(root: &Path, args: &[&str], network: bool, stop: &dyn Fn() -> 
     // Without optional locks, only looking never gets in the way of the owner's own commit.
     command.args(["--no-pager", "--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "commit.gpgsign=false", "-c",
         if cfg!(windows) { "core.hooksPath=NUL" } else { "core.hooksPath=/dev/null" }]);
+    // Git refuses to commit or merge until it knows a name. Where the owner never
+    // set one, the change is signed as DAKZO, in this command only.
+    if args.iter().any(|a| ["commit", "merge"].contains(a)) && !args.contains(&"--abort") && !git(root, &["var", "GIT_COMMITTER_IDENT"], false, stop)?.ok { command.args(["-c", "user.name=DAKZO", "-c", "user.email=dakzo@localhost.invalid"]); }
     command.args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     let mut child = command.spawn().map_err(|_| "GIT_UNAVAILABLE")?;
     let read = |stream: Option<Box<dyn Read + Send>>| std::thread::spawn(move || {
@@ -327,6 +330,23 @@ mod tests {
         fs::create_dir_all(p.join("src")).unwrap();
         fs::canonicalize(p).unwrap()
     }
+    #[test]
+    fn a_commit_works_without_a_name_in_git_and_keeps_the_owners() {
+        let root = std::env::temp_dir().join(format!("dakzo-ident-{}", super::super::store::id()));
+        fs::create_dir_all(&root).unwrap();
+        let root = root_of(&root);
+        let run = |args: &[&str]| { let o = git(&root, args, false, &|| false).unwrap(); assert!(o.ok, "{args:?} {}", o.text); o.text };
+        run(&["init", "-q"]);
+        // An empty name counts as none, whatever this computer has set.
+        run(&["config", "user.name", ""]);
+        run(&["commit", "--allow-empty", "-m", "one"]);
+        assert_eq!(run(&["log", "-1", "--format=%an <%ae>"]), "DAKZO <dakzo@localhost.invalid>");
+        run(&["config", "user.name", "Owner"]); run(&["config", "user.email", "owner@example.invalid"]);
+        run(&["commit", "--allow-empty", "-m", "two"]);
+        assert_eq!(run(&["log", "-1", "--format=%an <%ae>"]), "Owner <owner@example.invalid>");
+        let _ = fs::remove_dir_all(root);
+    }
+    fn root_of(p: &Path) -> PathBuf { fs::canonicalize(p).unwrap() }
     #[test]
     fn looking_at_a_repository_leaves_its_index_alone() {
         let root = temp();

@@ -53,6 +53,7 @@ mod conflicts;
 mod handover;
 mod migrate;
 mod rescue;
+mod vault;
 mod resume;
 mod review;
 mod sealed;
@@ -165,7 +166,7 @@ impl Inner {
         if bytes.len() > MAX_ATTACHMENT { return Err("FILE_TOO_LARGE") }
         let id = store::id();
         let dir = self.dir.join("artifacts");
-        std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(dir.join(&id), bytes)).map_err(|_| "ARTIFACT_WRITE_FAILED")?;
+        std::fs::create_dir_all(&dir).and_then(|_| vault::write(&dir.join(&id), bytes)).map_err(|_| "ARTIFACT_WRITE_FAILED")?;
         let db = self.db()?;
         let version: i64 = db.query_row("SELECT COALESCE(MAX(version),0)+1 FROM artifacts WHERE conversation_id=?1 AND name=?2", [conversation, &name], |r| r.get(0)).map_err(store::db_err)?;
         store::exec(&db, "INSERT INTO artifacts(id,conversation_id,project_id,run_id,name,version,mime,size,sha256,created_ms) SELECT ?1,?2,(SELECT project_id FROM conversations WHERE id=?2),?3,?4,?5,?6,?7,?8,?9",
@@ -302,6 +303,13 @@ pub(crate) enum Request {
     ExportBackup { name: String, #[serde(default)] password: Option<String> },
     DeleteBackup { name: String },
     RescueState {},
+    VaultState {},
+    VaultCode {},
+    VaultOn { code: String },
+    VaultOff {},
+    VaultGoOn {},
+    VaultOpen { code: String },
+    VaultLeave {},
     Rescue { how: String, #[serde(default)] name: String },
     RestoreBackup { place: String, name: String, #[serde(default)] password: String, #[serde(default)] delete_again: bool },
     OldChats { days: i64 },
@@ -363,6 +371,7 @@ impl Assistant {
     pub(crate) fn start_scheduler(&self) {
         let weak = Arc::downgrade(&self.inner);
         let _ = std::thread::Builder::new().name("dakzo-scheduler".into()).spawn(move || for second in 1u64.. {
+            if second == 1 { if let Some(inner) = weak.upgrade() { Assistant { inner }.vault_at_start() } }
             std::thread::sleep(Duration::from_secs(1));
             let Some(inner) = weak.upgrade() else { return };
             let a = Assistant { inner };
@@ -689,7 +698,7 @@ impl Assistant {
                     if files::sha(&files::read_bytes(&root, &path)?) != get("after_sha256") { return Err("FILE_CHANGED_SINCE_EDIT") }
                     std::fs::remove_file(files::resolve(&root, &path)?).map_err(|_| "FILE_WRITE_FAILED")?;
                 } else {
-                    let bytes = std::fs::read(inner.dir.join("backups").join(&edit_id)).map_err(|_| "BACKUP_UNAVAILABLE")?;
+                    let bytes = vault::read(&inner.dir.join("backups").join(&edit_id)).map_err(|_| "BACKUP_UNAVAILABLE")?;
                     if files::sha(&bytes) != get("before_sha256") { return Err("BACKUP_UNAVAILABLE") }
                     files::write_checked(&root, &path, Some(&get("after_sha256")), &bytes).map_err(|c| if c == "FILE_CHANGED_SINCE_APPROVAL" { "FILE_CHANGED_SINCE_EDIT" } else { c })?;
                 }
@@ -705,7 +714,7 @@ impl Assistant {
                 let (kind, found) = sniff(&bytes);
                 let id = store::id();
                 let dir = inner.dir.join("attachments");
-                std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(dir.join(&id), &bytes)).map_err(|_| "ATTACHMENT_WRITE_FAILED")?;
+                std::fs::create_dir_all(&dir).and_then(|_| vault::write(&dir.join(&id), &bytes)).map_err(|_| "ATTACHMENT_WRITE_FAILED")?;
                 let db = inner.db()?;
                 store::exec(&db, "INSERT INTO attachments(id,name,mime,kind,size,sha256,created_ms) VALUES(?1,?2,?3,?4,?5,?6,?7)", &[&id, &name, &found.unwrap_or(if kind == "text" { "text/plain" } else { "application/octet-stream" }), &kind, &(bytes.len() as i64), &files::sha(&bytes), &store::now_ms()])?;
                 store::row(&db, "SELECT id,name,mime,kind,size FROM attachments WHERE id=?1", &[&id])
@@ -748,7 +757,7 @@ impl Assistant {
             Q::Artifact { id } => { let row = store::row(&*inner.db()?, "SELECT * FROM artifacts WHERE id=?1", &[&id])?; preview(row, &inner.dir.join("artifacts").join(uuid(&id)?)) }
             Q::ExportArtifact { id } => {
                 let row = store::row(&*inner.db()?, "SELECT * FROM artifacts WHERE id=?1", &[&id])?;
-                let bytes = std::fs::read(inner.dir.join("artifacts").join(uuid(&id)?)).map_err(|_| "ARTIFACT_UNAVAILABLE")?;
+                let bytes = vault::read(&inner.dir.join("artifacts").join(uuid(&id)?)).map_err(|_| "ARTIFACT_UNAVAILABLE")?;
                 if row["sha256"].as_str() != Some(files::sha(&bytes).as_str()) { return Err("ARTIFACT_UNAVAILABLE") }
                 upkeep::to_downloads(row["name"].as_str().unwrap_or(""), |mut f| std::io::Write::write_all(&mut f, &bytes))
             }
@@ -837,6 +846,13 @@ impl Assistant {
             Q::CreateBackup {} => self.backup("manual"),
             Q::ExportBackup { name, password } => self.export_backup(&name, password.as_deref()),
             Q::DeleteBackup { name } => self.delete_backup(&name),
+            Q::VaultState {} => self.vault_state(),
+            Q::VaultCode {} => self.vault_code(),
+            Q::VaultOn { code } => self.vault_on(&code),
+            Q::VaultOff {} => self.vault_off(),
+            Q::VaultGoOn {} => self.vault_go_on().and_then(|()| self.vault_state()),
+            Q::VaultOpen { code } => self.vault_open(&code),
+            Q::VaultLeave {} => self.vault_leave(),
             Q::RescueState {} => self.rescue_state(),
             Q::Rescue { how, name } => self.rescue(&how, &name),
             Q::RestoreBackup { place, name, password, delete_again } => self.restore(&place, &name, &password, delete_again),
@@ -894,7 +910,7 @@ fn projects(db: &Connection) -> R<Vec<Value>> { store::rows(db, "SELECT * FROM p
 fn unread(db: &Connection) -> R<i64> { db.query_row("SELECT count(*) FROM notifications WHERE read=0", [], |r| r.get(0)).map_err(store::db_err) }
 fn home() -> Option<PathBuf> { std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from).filter(|p| p.is_absolute()) }
 fn preview(mut row: Value, path: &Path) -> R<Value> {
-    let bytes = std::fs::read(path).map_err(|_| "ATTACHMENT_UNAVAILABLE")?;
+    let bytes = vault::read(path).map_err(|_| "ATTACHMENT_UNAVAILABLE")?;
     if row["sha256"].as_str() != Some(files::sha(&bytes).as_str()) { return Err("ATTACHMENT_UNAVAILABLE") }
     match sniff(&bytes) {
         ("image", Some(kind)) => row["data_url"] = format!("data:{kind};base64,{}", base64::engine::general_purpose::STANDARD.encode(&bytes)).into(),

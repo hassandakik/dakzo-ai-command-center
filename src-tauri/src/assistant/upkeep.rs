@@ -1,7 +1,7 @@
 //! Backup, restore, power and memory awareness, start with Windows, quiet
 //! hours and the support report. None of this touches the controller journal
 //! or the emergency stop.
-use super::{files, store::{self, R}, Assistant, Inner};
+use super::{files, vault, store::{self, R}, Assistant, Inner};
 use rusqlite::{Connection, OpenFlags};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 const KEEP: usize = 7;
 const DAY: i64 = 86_400_000;
 /// Files stored beside the database that belong in a backup.
-const STORES: [&str; 3] = ["attachments", "artifacts", "backups"];
+pub(super) const STORES: [&str; 3] = ["attachments", "artifacts", "backups"];
 
 pub(crate) fn downloads() -> R<PathBuf> {
     let dir = super::home().map(|h| h.join("Downloads")).ok_or("DOWNLOADS_UNAVAILABLE")?;
@@ -35,7 +35,7 @@ fn stamp(db: &Connection) -> R<String> { db.query_row("SELECT strftime('%Y%m%d-%
 fn backup_name(name: &str) -> bool { name.starts_with("dakzo-") && name.ends_with(".dakzo") && name.len() < 120 && !name.contains(['/', '\\', ':']) }
 
 /// One self-contained file: a consistent database copy plus stored files.
-fn write_backup(inner: &Inner, label: &str) -> R<PathBuf> {
+pub(super) fn write_backup(inner: &Inner, label: &str) -> R<PathBuf> {
     let dir = inner.dir.join("saves");
     std::fs::create_dir_all(&dir).map_err(|_| "BACKUP_FAILED")?;
     let (name, partial) = {
@@ -49,7 +49,7 @@ fn write_backup(inner: &Inner, label: &str) -> R<PathBuf> {
     };
     let target = dir.join(name);
     let result = (|| -> R<()> {
-        let mut copy = Connection::open(&partial).map_err(|_| "BACKUP_FAILED")?;
+        let mut copy = vault::connect(&partial).map_err(|_| "BACKUP_FAILED")?;
         copy.execute_batch("DELETE FROM app_lock; VACUUM;").map_err(|_| "BACKUP_FAILED")?;
         let t = copy.transaction().map_err(|_| "BACKUP_FAILED")?;
         t.execute_batch("CREATE TABLE bundle(kind TEXT NOT NULL, id TEXT NOT NULL, sha256 TEXT NOT NULL, data BLOB NOT NULL)").map_err(|_| "BACKUP_FAILED")?;
@@ -57,7 +57,7 @@ fn write_backup(inner: &Inner, label: &str) -> R<PathBuf> {
             for entry in std::fs::read_dir(inner.dir.join(kind)).into_iter().flatten().flatten() {
                 let Ok(id) = super::uuid(&entry.file_name().to_string_lossy()) else { continue };
                 // A chat deleted meanwhile takes its files with it.
-                let Ok(data) = std::fs::read(entry.path()) else { continue };
+                let Ok(data) = vault::read(&entry.path()) else { continue };
                 t.execute("INSERT INTO bundle VALUES(?1,?2,?3,?4)", rusqlite::params![kind, id, files::sha(&data), data]).map_err(|_| "BACKUP_FAILED")?;
             }
         }
@@ -74,7 +74,7 @@ fn write_backup(inner: &Inner, label: &str) -> R<PathBuf> {
 /// Accepts only an undamaged file with exactly the structure of its version, so a
 /// foreign file cannot bring triggers, views or unexpected tables with it.
 fn verify(path: &Path) -> R<Connection> {
-    let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX).map_err(|_| "BACKUP_DAMAGED")?;
+    let db = vault::connect_with(path, OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX).map_err(|_| "BACKUP_DAMAGED")?;
     db.execute_batch("PRAGMA trusted_schema=OFF; PRAGMA cell_size_check=ON;").map_err(|_| "BACKUP_DAMAGED")?;
     let version: i64 = db.query_row("PRAGMA user_version", [], |r| r.get(0)).map_err(|_| "BACKUP_DAMAGED")?;
     // Backups began with version 2. Older ones are upgraded when they are opened.
@@ -102,7 +102,7 @@ fn unpack(inner: &Inner, new: &Connection) -> R<()> {
         let get = |i| r.get::<_, String>(i).map_err(|_| "RESTORE_FAILED");
         let (dir, id) = (inner.dir.join(get(0)?), get(1)?);
         let data: Vec<u8> = r.get(2).map_err(|_| "RESTORE_FAILED")?;
-        std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(dir.join(id), data)).map_err(|_| "RESTORE_FAILED")?;
+        std::fs::create_dir_all(&dir).and_then(|_| vault::write(&dir.join(id), &data)).map_err(|_| "RESTORE_FAILED")?;
     }
     Ok(())
 }
@@ -171,17 +171,26 @@ impl Assistant {
     /// A copy for another disk, normally protected by a password.
     pub(super) fn export_backup(&self, name: &str, password: Option<&str>) -> R<Value> {
         let mut from = std::fs::File::open(self.backup_path("dakzo", name)?).map_err(|_| "NOT_FOUND")?;
+        // Encrypted backups open only here; a copy for elsewhere needs its own password.
+        let here = vault::on(&self.inner.dir);
+        if here && password.is_none() { return Err("BACKUP_NEEDS_PASSWORD") }
         if let Some(password) = password {
             // Written beside the data first: Downloads never holds a half or unchecked copy.
             let partial = self.inner.dir.join("saves").join(format!("{}.partial", store::id()));
+            let bare = self.inner.dir.join("saves").join(format!("{}.partial", store::id()));
             let result = (|| {
+                if here {
+                    vault::portable(&self.backup_path("dakzo", name)?, &bare)?;
+                    from = std::fs::File::open(&bare).map_err(|_| "BACKUP_FAILED")?;
+                }
                 let out = std::fs::File::create(&partial).map_err(|_| "BACKUP_FAILED")?;
                 super::sealed::seal(&mut from, &out, password)?;
                 super::sealed::open(std::fs::File::open(&partial).map_err(|_| "BACKUP_FAILED")?, std::io::sink(), password)?;
                 let mut done = std::fs::File::open(&partial).map_err(|_| "BACKUP_FAILED")?;
                 to_downloads(&name.replace(".dakzo", "-protected.dakzo"), |mut f| std::io::copy(&mut done, &mut f).and_then(|_| f.sync_all()))
             })();
-            let _ = std::fs::remove_file(&partial);
+            drop(from);
+            for p in [&partial, &bare] { let _ = std::fs::remove_file(p); }
             return result;
         }
         to_downloads(name, |mut f| std::io::copy(&mut from, &mut f).and_then(|_| f.sync_all()))
@@ -218,6 +227,7 @@ impl Assistant {
                 super::lock::carry(held.as_ref().map_err(|e| *e)?, &new).map_err(|_| "RESTORE_FAILED")?;
                 new.close().map_err(|_| "RESTORE_FAILED")?;
             }
+            vault::fit(&inner.dir, &staged).map_err(|_| "RESTORE_FAILED")?;
             // The backup itself already keeps the older form.
             for v in 2..store::VERSION { let _ = std::fs::remove_file(staged.with_extension(format!("v{v}.sqlite"))); }
             let (live, aside) = (inner.dir.join("assistant.sqlite"), inner.dir.join("assistant.replaced.sqlite"));

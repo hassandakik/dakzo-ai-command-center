@@ -76,12 +76,15 @@ pub(super) fn satisfies(range: &str, v: &Version) -> Option<bool> {
 
 /// The text of a lock file as separate entries, so that untouched ones keep
 /// every byte.
-struct Lock { head: String, entries: BTreeMap<String, (usize, String)>, tail: String, order: Vec<String> }
+struct Lock { crlf: bool, head: String, entries: BTreeMap<String, (usize, String)>, tail: String, order: Vec<String> }
 impl Lock {
     fn read(text: &str) -> R<Self> {
         const BAD: &str = "UPDATE_LOCK_FORMAT";
         let v: Value = serde_json::from_str(text).map_err(|_| BAD)?;
-        if v["lockfileVersion"] != 3 || !v["packages"].is_object() || text.contains("\r\n") { return Err(BAD) }
+        if v["lockfileVersion"] != 3 || !v["packages"].is_object() { return Err(BAD) }
+        // Git for Windows writes Windows line ends by default; they come back at the end.
+        let (whole, crlf) = (text, text.contains("\r\n"));
+        let text = &whole.replace("\r\n", "\n");
         let start = text.find("\n  \"packages\": {\n").ok_or(BAD)? + "\n  \"packages\": {\n".len();
         let (mut entries, mut order, mut at) = (BTreeMap::new(), Vec::new(), start);
         loop {
@@ -97,15 +100,16 @@ impl Lock {
             let next = &text[at..];
             if next.starts_with(",\n") { at += 2 } else if next.starts_with('\n') { at += 1 } else { return Err(BAD) }
         }
-        let lock = Self { head: text[..start].into(), entries, tail: text[at..].into(), order };
-        if lock.text() == text { Ok(lock) } else { Err(BAD) }
+        let lock = Self { crlf, head: text[..start].into(), entries, tail: text[at..].into(), order };
+        if lock.text() == whole { Ok(lock) } else { Err(BAD) }
     }
     fn text(&self) -> String {
         // Known entries keep their place; new ones go where npm's sorting puts them.
         let mut keys = self.order.clone();
         keys.retain(|k| self.entries.contains_key(k));
         for k in self.entries.keys().filter(|k| !self.order.contains(k)) { let at = keys.iter().position(|o| o.as_str() > k.as_str()).unwrap_or(keys.len()); keys.insert(at, k.clone()) }
-        format!("{}{}\n{}", self.head, keys.iter().map(|k| self.entries[k].1.as_str()).collect::<Vec<_>>().join(",\n"), self.tail)
+        let text = format!("{}{}\n{}", self.head, keys.iter().map(|k| self.entries[k].1.as_str()).collect::<Vec<_>>().join(",\n"), self.tail);
+        if self.crlf { text.replace('\n', "\r\n") } else { text }
     }
     fn get(&self, key: &str) -> Value { self.entries.get(key).and_then(|(_, t)| serde_json::from_str::<Value>(&format!("{{{}}}", t)).ok()).map(|v| v[key].clone()).unwrap_or_default() }
 }
@@ -356,6 +360,8 @@ mod tests {
         assert_eq!((has("list").as_deref(), has("fresh").as_deref(), has("base").as_deref(), has("old")), (Some("1.4.0"), Some("2.1.0"), Some("1.0.0"), None));
         assert_eq!(v["packages"][""]["dependencies"]["list"], "^1.4.0");
         assert!(p.lock.contains(&entry("view", "3.0.0", "")[..60]) && p.notes.iter().any(|n| n["kind"] == "node") && !p.notes.iter().any(|n| n["kind"] == "peer"));
+        // Windows line ends stay, and nothing else differs.
+        assert_eq!(plan(&manifest, &lock().replace('\n', "\r\n"), "list", "1.4.0", "^1.4.0", &registry, &|| false).unwrap().lock, p.lock.replace('\n', "\r\n"));
         // Two versions of one package live side by side; a peer that no longer fits is named.
         let p = make("2.0.0").unwrap();
         let v: Value = serde_json::from_str(&p.lock).unwrap();
