@@ -101,6 +101,7 @@ impl Assistant {
             let mut old: Vec<PathBuf> = std::fs::read_dir(self.inner.dir.join("saves")).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.to_string_lossy().ends_with("-auto.dakzo")).collect();
             old.sort();
             for extra in old.iter().rev().skip(KEEP) { let _ = std::fs::remove_file(extra); }
+            self.trim_saves()?;
         }
         Ok(json!({"name":path.file_name().map(|n| n.to_string_lossy().into_owned())}))
     }

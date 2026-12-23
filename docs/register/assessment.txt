@@ -74,7 +74,7 @@ R05-03|P|INDEX TOOLS|Search and structure for isolated changes; no business-rule
 R05-04|P|INDEX|Applies to isolated changes; chat reads files directly.
 R05-05|P|MAP HANDOVER|Passed on by hand; resuming an interrupted task does not use it by itself.
 R05-06|P|MEM KNOW|Conflicts are found by wording only.
-R05-07|P|SEARCH|Unused chats can be deleted after a chosen time. No summaries.
+R05-07|P|SEARCH|Summaries are written on request by a local model, not automatically; tried only with scripted answers. A chat finds earlier chats of its project by words, not by meaning.
 R05-08|P|MEM|Lessons are saved as approved notes.
 R05-09|P|MEM|Solutions are saved as approved notes without test links.
 R05-10|P|ROUTE2|Automatic choice uses ratings, results, undone edits and measured speed. Risk is not weighed, and there is only local AI, so no allowance applies.
@@ -171,7 +171,7 @@ R08-19|X|-|Held by the original F08 gate.
 R08-20|X|-|Held by the original F08 gate.
 R08-21|X|-|Held by the original F08 gate.
 R08-22|X|-|Needs the owner's hardware.
-R08-23|P|SAVE|Old automatic backups are removed; no storage limit.
+R08-23|P|SAVE|Automatic backups stay below a chosen limit. No limit for models or project folders; free space is shown on Windows only and was not tried there.
 R08-24|P|SAVE|Password-protected copies are made on request and moved by the owner; not tried on Windows.
 R08-25|P|PWR UI|Battery, memory and AI connection only.
 R08-26|X|-|Verified updates need a signing key that only the owner can create, and a published release.

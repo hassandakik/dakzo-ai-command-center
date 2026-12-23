@@ -67,7 +67,7 @@ export function Chat({id,project,openMenu}:{id:string|null;project?:string|null;
  const [assignment]=useState(createProjectAssignment);
  const mutationBusy=useSyncExternalStore(assignment.subscribe,assignment.getBusy);
  const projectId=id?chat?.project_id??'':newProjectId;
- const [drop,setDrop]=useState(false),[away,setAway]=useState(false),[renaming,setRenaming]=useState<string|null>(null),[handing,setHanding]=useState(false);
+ const [drop,setDrop]=useState(false),[away,setAway]=useState(false),[renaming,setRenaming]=useState<string|null>(null),[handing,setHanding]=useState(false),[summingId,setSummingId]=useState<string|null>(null),summing=!!id&&summingId===id;
  const composer=useRef<ComposerHandle>(null),scroller=useRef<HTMLDivElement>(null),stick=useRef(true),latest=useRef<Conversation|null>(null),spoken=useRef('');
  latest.current=chat;
 
@@ -183,6 +183,7 @@ export function Chat({id,project,openMenu}:{id:string|null;project?:string|null;
     {label:t('Rename'),icon:'edit',run:()=>setRenaming(chat.title)},
     {label:chat.pinned?t('Unpin'):t('Pin'),icon:'pin',run:()=>void update({pinned:!chat.pinned})},
     {label:t('Save chat as Markdown'),icon:'download',run:()=>void act(async()=>{const a=await call<{id:string}>('export_conversation',{id});const r=await call<{path:string}>('export_artifact',{id:a.id});toast(t('Saved to {path}',{path:r.path}),'success')})},
+    {label:chat.summary?t('Summarise again'):t('Summarise'),icon:'file' as const,disabled:!!run||!!status.blocked||!chat.messages.length||summing,run:()=>{setSummingId(id);stick.current=false;scroller.current?.scrollTo({top:0});void act(async()=>{await call('summarise',{id});if(active.current)await load()}).finally(()=>setSummingId(null))}},
     {label:t('Hand over to another AI'),icon:'up' as const,run:()=>setHanding(true)},
     {label:chat.archived?t('Restore from archive'):t('Archive'),icon:'archive',run:()=>void update({archived:!chat.archived})},null,
     {label:t('Delete chat'),icon:'trash',danger:true,disabled:!!run,run:()=>void confirm({title:t('Delete this chat?'),body:t('Its messages, activity and attachments are removed from this computer. Saved files stay in Files.'),action:t('Delete chat'),danger:true}).then(ok=>{if(ok&&active.current)void act(async()=>{await call('delete_conversation',{id});await reload();if(active.current)go({view:'chat',id:null})})})},
@@ -192,7 +193,7 @@ export function Chat({id,project,openMenu}:{id:string|null;project?:string|null;
   {!id?<div className="dz-welcome"><Mark size={44}/><h1>{t('What should we work on?')}</h1>{composerNode}<div className="dz-suggestions">{suggestions.map(([name,text,m])=><button type="button" key={name} onClick={()=>{setMode(m);composer.current?.fill(text)}}>{name}</button>)}</div><p className="dz-muted">{t('Runs on this computer with your own AI models. Check important answers.')}</p></div>
   :<><div className="dz-scroll" ref={scroller} onScroll={e=>{const el=e.currentTarget;stick.current=el.scrollHeight-el.scrollTop-el.clientHeight<60;setAway(!stick.current)}}>
    <div className="dz-thread" role="log" aria-label={t('Conversation')}>
-    {error?<Failed text={error} retry={()=>void load()}/>:!chat?<p className="dz-muted" role="status">{t('Loading…')}</p>:<>{chat.imported&&<p className="dz-muted">{t('Imported from {source} on {time}',{source:chat.imported.source,time:date(chat.imported.created_ms)})}{chat.imported.redacted&&<> · {t('Secrets were hidden')}</>}</p>}{chat.messages.map(m=><Turn key={m.id} m={m} run={m.role==='assistant'?runFor(chat,m):undefined} actions={stable}/>)}</>}
+    {error?<Failed text={error} retry={()=>void load()}/>:!chat?<p className="dz-muted" role="status">{t('Loading…')}</p>:<>{chat.imported&&<p className="dz-muted">{t('Imported from {source} on {time}',{source:chat.imported.source,time:date(chat.imported.created_ms)})}{chat.imported.redacted&&<> · {t('Secrets were hidden')}</>}</p>}{(summing||chat.summary)&&<div className="dz-summary" role="status">{summing?<p>{t('Writing a summary…')}</p>:<><small>{t('Summary')}{!chat.summary!.current&&<> · {t('older than the newest messages')}</>}</small><p dir="auto">{chat.summary!.text}</p></>}</div>}{chat.messages.map(m=><Turn key={m.id} m={m} run={m.role==='assistant'?runFor(chat,m):undefined} actions={stable}/>)}</>}
    </div></div>
    <div className="dz-dock">{away&&<Button className="dz-jump" icon="chevron" label={t('Jump to the latest message')} onClick={()=>{stick.current=true;scroller.current?.scrollTo({top:scroller.current.scrollHeight,behavior:'smooth'})}}/>}{chat&&composerNode}</div></>}
   {drop&&<div className="dz-drop" aria-hidden="true"><Icon name="clip" size={30}/>{t('Drop files to attach them')}</div>}

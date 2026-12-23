@@ -20,22 +20,23 @@ export function useChatActions(){
   {label:t('Delete chat'),icon:'trash' as IconName,danger:true,disabled:isActive(c.run_status),run:()=>void confirm({title:t('Delete this chat?'),body:t('Its messages, activity and attachments are removed from this computer. Saved files stay in Files.'),action:t('Delete chat'),danger:true}).then(ok=>{if(ok)void act(async()=>{await call('delete_conversation',{id:c.id});await reload();go({view:'history'})})})},
  ];
 }
-export function ChatRow({c,active,project}:{c:Summary;active?:boolean;project?:string}){
+export function ChatRow({c,active,project,detail}:{c:Summary;active?:boolean;project?:string;detail?:boolean}){
  const {go}=useApp(),actions=useChatActions();
- return <div className={active?'dz-chat-row is-on':'dz-chat-row'}><button type="button" aria-current={active?'page':undefined} onClick={()=>go({view:'chat',id:c.id})}>{isActive(c.run_status)&&<i className={`dz-dot is-${c.run_status}`} title={label(c.run_status!)}/>}<bdi>{c.title}</bdi>{project&&<small>{project}</small>}</button><Menu label={t('Chat options')} items={actions(c)}/></div>;
+ return <div className={active?'dz-chat-row is-on':'dz-chat-row'}><button type="button" aria-current={active?'page':undefined} onClick={()=>go({view:'chat',id:c.id})}>{isActive(c.run_status)&&<i className={`dz-dot is-${c.run_status}`} title={label(c.run_status!)}/>}<bdi>{c.title}</bdi>{project&&<small>{project}</small>}{detail&&c.summary&&<small className="dz-row-summary" dir="auto">{c.summary}</small>}</button><Menu label={t('Chat options')} items={actions(c)}/></div>;
 }
 export function History(){
  const {conversations,projects,version}=useApp();
- const [query,setQuery]=useState(''),[text,setText]=useState(''),[importing,setImporting]=useState(false);
+ const [query,setQuery]=useState(''),[text,setText]=useState(''),[importing,setImporting]=useState(false),[only,setOnly]=useState('');
  useEffect(()=>{const timer=setTimeout(()=>setQuery(text),200);return()=>clearTimeout(timer)},[text]);
  const found=useLoad(()=>query.trim()?call<Summary[]>('conversations',{query}):Promise.resolve(conversations),[query,version]);
- const list=found.data??[];
+ const list=(found.data??[]).filter(c=>!only||(only==='-'?!c.project_id:c.project_id===only));
  return <Page title={t('History')} intro={t('Search titles and message text. Archived chats appear in search results.')} actions={<Button icon="download" onClick={()=>setImporting(true)}>{t('Import chats')}</Button>}>
   {importing&&<ImportChats close={()=>setImporting(false)}/>}
   <input className="dz-input dz-search" type="search" autoFocus value={text} onChange={e=>setText(e.target.value)} placeholder={t('Search chats')} aria-label={t('Search chats')}/>
+  {projects.length>0&&<select className="dz-input dz-history-project" aria-label={t('Project')} value={only} onChange={e=>setOnly(e.target.value)}><option value="">{t('All projects')}</option><option value="-">{t('No project')}</option>{projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select>}
   {found.error&&<Failed text={found.error} retry={found.reload}/>}
   {!found.loading&&!list.length&&<Empty icon="history" title={query?t('No chats match your search'):t('No chats yet')}/>}
-  {groupByDay(list,new Date()).map(([period,items])=><section key={period}><h2 className="dz-group">{t(period)}</h2>{items.map(c=><ChatRow key={c.id} c={c} project={projects.find(p=>p.id===c.project_id)?.name}/>)}</section>)}
+  {groupByDay(list,new Date()).map(([period,items])=><section key={period}><h2 className="dz-group">{t(period)}</h2>{items.map(c=><ChatRow key={c.id} c={c} detail project={projects.find(p=>p.id===c.project_id)?.name}/>)}</section>)}
  </Page>;
 }
 

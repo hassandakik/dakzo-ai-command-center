@@ -545,6 +545,60 @@ fn a_protected_copy_needs_its_password_and_deleted_things_can_stay_deleted() {
     assert!(!lab.dir.join("data/restore.partial").exists());
 }
 #[test]
+fn a_chat_finds_earlier_chats_of_its_own_project_only() {
+    let lab = Lab::new(true, 0, |_, r| {
+        let last = r["messages"].as_array().unwrap().last().unwrap()["role"] == "user";
+        if last && asked(r).contains("last time") { vec![call("search_chats", json!({"words":"Invoice total"}))] } else { vec![say("Noted")] }
+    });
+    let p = lab.project();
+    let one = lab.send(None, Some(&p), "ask", "The invoice total uses token ghp_abcdefghijklmnopqrstuvwxyz0123").unwrap();
+    lab.done(&one);
+    lab.done(&lab.send(None, None, "ask", "A private invoice total elsewhere").unwrap());
+    lab.done(&lab.send(None, Some(&p), "ask", "Only the invoice").unwrap());
+    lab.done(&lab.send(None, Some(&p), "ask", "What did we say last time?").unwrap());
+    let seen = lab.server.seen.lock().unwrap();
+    let found = seen.last().unwrap()["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap().to_owned();
+    assert!(found.contains("invoice total uses") && !found.contains("elsewhere") && !found.contains("Only the") && !found.contains("ghp_abc"), "{found}");
+}
+#[test]
+fn a_summary_is_marked_old_when_the_chat_goes_on_and_goes_with_it() {
+    let lab = Lab::new(true, 0, |_, r| vec![say(if r["messages"][0]["content"].as_str().unwrap().starts_with("Summarise a chat") { "About a  zebra\nfooter." } else { "Answer" })]);
+    let sent = lab.send(None, None, "ask", "Hello").unwrap();
+    lab.done(&sent);
+    let id = sent["conversation_id"].clone();
+    let sum = || lab.call(json!({"op":"summarise","id":id}));
+    let start = Instant::now();
+    let s = loop { match sum() { Err("CONVERSATION_BUSY") if start.elapsed() < Duration::from_secs(5) => {}, v => break v.unwrap() } };
+    assert_eq!((s["text"].clone(), s["current"].clone()), (json!("About a zebra footer."), json!(true)));
+    assert_eq!(lab.call(json!({"op":"conversations","query":"zebra"})).unwrap()[0]["id"], id);
+    lab.done(&lab.send(id.as_str(), None, "ask", "More").unwrap());
+    assert_eq!(lab.view(&sent)["summary"]["current"], false);
+    lab.stop.store(true, Ordering::SeqCst);
+    assert_eq!(sum(), Err("EMERGENCY_STOP_LATCHED"));
+    lab.stop.store(false, Ordering::SeqCst);
+    let start = Instant::now();
+    while lab.call(json!({"op":"delete_conversation","id":id})).is_err() { assert!(start.elapsed() < Duration::from_secs(5)) }
+    assert!(store::setting(&lab.a.inner.db().unwrap(), &format!("summary:{}", id.as_str().unwrap())).is_none());
+    assert_eq!(sum(), Err("NOT_FOUND"));
+}
+#[test]
+fn a_backup_limit_removes_only_old_automatic_ones() {
+    let lab = Lab::new(true, 0, |_, _| vec![]);
+    let saves = lab.dir.join("data/saves");
+    std::fs::create_dir_all(&saves).unwrap();
+    for n in ["dakzo-1-auto", "dakzo-2-manual", "dakzo-3-before-restore", "dakzo-4-auto", "dakzo-5-auto", "dakzo-6-auto"] { std::fs::write(saves.join(format!("{n}.dakzo")), vec![0; 1 << 20]).unwrap() }
+    assert_eq!(lab.a.trim_saves().unwrap(), 0, "no limit until chosen");
+    lab.call(json!({"op":"save_setting","key":"backup_mb","value":"5"})).unwrap();
+    assert_eq!(lab.a.trim_saves().unwrap(), 1);
+    assert!(!saves.join("dakzo-1-auto.dakzo").exists());
+    lab.call(json!({"op":"save_setting","key":"backup_mb","value":"1"})).unwrap();
+    assert_eq!(lab.a.trim_saves().unwrap(), 1);
+    let mut left: Vec<String> = std::fs::read_dir(&saves).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+    left.sort();
+    assert_eq!(left, ["dakzo-2-manual.dakzo", "dakzo-3-before-restore.dakzo", "dakzo-5-auto.dakzo", "dakzo-6-auto.dakzo"]);
+    assert_eq!(lab.call(json!({"op":"storage"})).unwrap()["saves"], 4 << 20);
+}
+#[test]
 fn old_chats_go_only_when_chosen_and_never_pinned_ones() {
     let lab = Lab::new(true, 0, |_, _| vec![say("Answer")]);
     let made: Vec<Value> = (0..3).map(|i| { let s = lab.send(None, None, "ask", &format!("Chat {i}")).unwrap(); lab.done(&s); s["conversation_id"].clone() }).collect();

@@ -221,6 +221,11 @@ try{
   await click('Settings','.dz-side');await until('restore menu',`const r=[...document.querySelectorAll('.dz-list-row')].find(r=>r.innerText.includes('Protected by a password'));const b=r?.querySelector('[aria-haspopup]');b?.click();return !!b`);await click('Restore','.dz-page [role=menu]');await fill('dialog input[type=password]','wrong password');await click('Restore','dialog footer');await text('The password is wrong','.dz-toasts');await fill('dialog input[type=password]','correct horse');await click('Restore','dialog footer');await text('Backup restored','.dz-toasts');
   await click('Memory','.dz-side');await text('I prefer short answers','.dz-page');
  });
+ await step('a chat is summarised and found by its summary',async()=>{
+  await click('New chat','.dz-side');await ask('Give me an overview once more');await until('answered',`return !document.querySelector('[aria-busy=true]')&&!!document.querySelector('.dz-code .tk-k')`);
+  await click('Chat options','.dz-chat-head');await click('Summarise','.dz-chat-head');await text('You asked for an overview of the shop.','.dz-summary');await until('the summary is in view',`const r=document.querySelector('.dz-summary').getBoundingClientRect(),s=document.querySelector('.dz-scroll').getBoundingClientRect();return r.top>=s.top&&r.bottom<=s.bottom`);await shot('25-summary');
+  await click('History','.dz-side');await fill('.dz-search','You asked for');await text('You asked for an overview of the shop.','.dz-row-summary');await until('only the matching chat',`return document.querySelectorAll('.dz-page .dz-chat-row').length===1`);await fill('.dz-history-project','-');await text('You asked for an overview','.dz-row-summary');await shot('26-history');
+ });
  await step('Arabic is right to left, French and dark theme apply',async()=>{
   await click('Settings','.dz-side');await click('العربية','.dz-page');await until('rtl',`return document.documentElement.dir==='rtl'`);await click('داكن','.dz-page');
   await click('محادثة جديدة','.dz-side');await fill('.dz-composer textarea','مرحبا كيف حالك؟');await click('إرسال','.dz-composer');await text('رد تجريبي','.dz-md');await pause(500);await shot('10-arabic-dark');

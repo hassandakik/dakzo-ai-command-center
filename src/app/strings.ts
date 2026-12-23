@@ -536,6 +536,17 @@ No roadmaps|لا توجد خرائط طريق|Aucune feuille de route
 Step {n}|الخطوة {n}|Étape {n}
 Starts after|تبدأ بعد|Commence après
 after step {list}|بعد الخطوة {list}|après l’étape {list}
+Summarise|تلخيص|Résumer
+Summarise again|التلخيص مجددًا|Résumer à nouveau
+Summary|الملخص|Résumé
+Writing a summary…|جارٍ كتابة ملخص…|Rédaction d’un résumé…
+older than the newest messages|أقدم من أحدث الرسائل|plus ancien que les derniers messages
+Space for automatic backups|المساحة المخصصة للنسخ التلقائية|Espace pour les sauvegardes automatiques
+The oldest automatic ones go first. The two newest and those you made always stay.|تُحذف أقدم النسخ التلقائية أولًا. تبقى أحدث نسختين والنسخ التي أنشأتها دائمًا.|Les plus anciennes sauvegardes automatiques partent d’abord. Les deux plus récentes et les vôtres restent toujours.
+No limit|بلا حد|Sans limite
+Chats, memory and settings|المحادثات والذاكرة والإعدادات|Discussions, mémoire et réglages
+Copies for undo|نسخ للتراجع|Copies pour annuler
+Free on this disk|المساحة الحرة على هذا القرص|Libre sur ce disque
 Done when|تكتمل عندما|Terminée quand
 Optional. Another check reads the result and the files, and the next step waits until it agrees.|اختياري. يقرأ فحص آخر النتيجة والملفات، وتنتظر الخطوة التالية حتى يوافق.|Facultatif. Un autre contrôle lit le résultat et les fichiers, et l’étape suivante attend son accord.
 cannot change any more|لم يعد يمكن تغييرها|ne peut plus changer
@@ -721,6 +732,9 @@ export const ERRORS:Record<string,[string,string,string]>={...SERVICE_ERRORS,
  ROADMAP_ALREADY_STARTED:['Pause this roadmap before editing it. A finished one can be used again as a new one.','أوقف خارطة الطريق مؤقتًا قبل تعديلها. يمكن استخدام المكتملة مجددًا كخارطة جديدة.','Mettez cette feuille de route en pause avant de la modifier. Une fois terminée, elle peut être réutilisée comme nouvelle.'],
  BACKUP_PASSWORD_WRONG:['The password is wrong, or this copy was changed.','كلمة المرور خاطئة أو تم تغيير هذه النسخة.','Le mot de passe est faux, ou cette copie a été modifiée.'],
  BACKUP_PASSWORD_SHORT:['Use a password of 10 to 256 characters.','استخدم كلمة مرور من 10 إلى 256 حرفًا.','Utilisez un mot de passe de 10 à 256 caractères.'],
+ SUMMARY_EMPTY:['There is nothing to summarise, or the model gave no answer.','لا يوجد ما يمكن تلخيصه، أو لم يقدم النموذج إجابة.','Il n’y a rien à résumer, ou le modèle n’a pas répondu.'],
+ SUMMARY_TOO_SLOW:['The summary took longer than five minutes and was stopped.','استغرق الملخص أكثر من خمس دقائق وتم إيقافه.','Le résumé a pris plus de cinq minutes et a été arrêté.'],
+ SEARCH_NEEDS_WORDS:['Give at least one word to look for.','أدخل كلمة واحدة على الأقل للبحث.','Donnez au moins un mot à chercher.'],
  ROADMAP_STEP_FIXED:['Finished and running steps, and the project they used, cannot change. Edit only later steps.','لا يمكن تغيير الخطوات المكتملة والجارية ولا المشروع الذي استخدمته. عدّل الخطوات اللاحقة فقط.','Les étapes terminées ou en cours, et leur projet, ne peuvent pas changer. Modifiez seulement les étapes suivantes.'],
  ROADMAP_NOT_RUNNING:['This task does not belong to a running roadmap step.','لا تنتمي هذه المهمة إلى خطوة جارية في خارطة طريق.','Cette tâche n’appartient pas à une étape en cours.'],
  ROADMAP_UNREADABLE:['The saved details of this roadmap cannot be read. Restore a backup, or delete it.','تعذرت قراءة تفاصيل خارطة الطريق هذه. استعد نسخة احتياطية أو احذفها.','Les détails de cette feuille de route sont illisibles. Restaurez une sauvegarde ou supprimez-la.'],
@@ -906,6 +920,7 @@ Sends this address to that website. No cookies, files or chat text are sent.|ي�
 Saving roadmap “*”|حفظ خارطة الطريق «*»|Enregistrement de la feuille de route « * »
 Suggesting a further step: *|اقتراح خطوة إضافية: *|Suggestion d’une étape supplémentaire : *
 A roadmap step was suggested|اقتُرحت خطوة لخارطة الطريق|Une étape de feuille de route a été suggérée
+Searching earlier chats for “*”|البحث في المحادثات السابقة عن «*»|Recherche de « * » dans les discussions précédentes
 Roadmap finished|انتهت خارطة الطريق|Feuille de route terminée
 Roadmap needs you|خارطة الطريق تحتاج إليك|La feuille de route a besoin de vous
 Automatic backup failed|فشل النسخ الاحتياطي التلقائي|Échec de la sauvegarde automatique

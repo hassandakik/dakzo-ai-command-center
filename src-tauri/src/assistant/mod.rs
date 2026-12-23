@@ -31,6 +31,7 @@ mod rollback;
 mod routing;
 mod rules;
 mod unused;
+mod recall;
 mod redact;
 mod store;
 mod tuning;
@@ -181,7 +182,7 @@ fn auto_title(text: &str) -> String {
     format!("{}…", cut.rsplit_once(' ').map_or(cut.as_str(), |(head, _)| head))
 }
 
-const SETTINGS: &[(&str, usize)] = &[("theme", 10), ("accent", 10), ("language", 4), ("home", 20), ("default_model", 64), ("default_mode", 10), ("max_parallel", 1), ("context_tokens", 6), ("close_to_tray", 1), ("web", 1), ("second_review", 1), ("auto_backup", 1), ("chat_days", 3), ("battery_floor", 3), ("power_profile", 10), ("step_aside", 1), ("heat_limit", 3), ("quiet_from", 5), ("quiet_to", 5), ("spoken", 1), ("onboarded", 1), ("daily_summary", 5), ("instructions", 8000), ("quiet", 1), ("advanced", 1), ("dashboard", 200)];
+const SETTINGS: &[(&str, usize)] = &[("theme", 10), ("accent", 10), ("language", 4), ("home", 20), ("default_model", 64), ("default_mode", 10), ("max_parallel", 1), ("context_tokens", 6), ("close_to_tray", 1), ("web", 1), ("second_review", 1), ("auto_backup", 1), ("chat_days", 3), ("backup_mb", 6), ("battery_floor", 3), ("power_profile", 10), ("step_aside", 1), ("heat_limit", 3), ("quiet_from", 5), ("quiet_to", 5), ("spoken", 1), ("onboarded", 1), ("daily_summary", 5), ("instructions", 8000), ("quiet", 1), ("advanced", 1), ("dashboard", 200)];
 
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
@@ -248,6 +249,8 @@ pub(crate) enum Request {
     DeleteBackup { name: String },
     RestoreBackup { place: String, name: String, #[serde(default)] password: String, #[serde(default)] delete_again: bool },
     OldChats { days: i64 },
+    Storage {},
+    Summarise { id: String },
     SupportReport {},
     Autostart { on: bool },
     Health {},
@@ -450,6 +453,7 @@ impl Assistant {
                 let mut messages = store::branch(&db, &id, None)?;
                 c["runs"] = store::runs(&db, &id)?.into();
                 c["imported"] = imports::origin(&db, &id)?.into();
+                c["summary"] = recall::of(&db, &id)?;
                 drop(db);
                 let live = inner.active.lock().unwrap_or_else(|e| e.into_inner()).values().find(|r| r.conversation == id).cloned();
                 if let (Some(run), Some(m)) = (live, messages.last_mut().filter(|m| m["status"] == "streaming")) {
@@ -723,6 +727,8 @@ impl Assistant {
             Q::ExportBackup { name, password } => self.export_backup(&name, password.as_deref()),
             Q::DeleteBackup { name } => self.delete_backup(&name),
             Q::RestoreBackup { place, name, password, delete_again } => self.restore(&place, &name, &password, delete_again),
+            Q::Storage {} => self.storage(),
+            Q::Summarise { id } => self.summarise(&id),
             Q::OldChats { days } => self.old_chats(days),
             Q::SupportReport {} => self.report(),
             Q::ImportFiles {} => self.import_files(),

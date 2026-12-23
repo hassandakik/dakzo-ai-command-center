@@ -8,7 +8,7 @@ use serde_json::{json, Value};
 const DAY: i64 = 86_400_000;
 const DELETED: &str = "deleted";
 /// Settings that belong to one feature and are never shown or reported as settings.
-pub(super) const INTERNAL: &str = "key NOT LIKE 'rules:%' AND key NOT LIKE 'tuning%' AND key NOT LIKE 'goal:%' AND key NOT LIKE 'prompt:%' AND key NOT LIKE 'memory:%' AND key<>'deleted'";
+pub(super) const INTERNAL: &str = "key NOT LIKE 'rules:%' AND key NOT LIKE 'tuning%' AND key NOT LIKE 'goal:%' AND key NOT LIKE 'prompt:%' AND key NOT LIKE 'memory:%' AND key NOT LIKE 'summary:%' AND key<>'deleted'";
 
 fn put(db: &Connection, key: &str, value: &Value) -> R<()> { store::exec(db, "INSERT INTO settings(key,value) VALUES(?1,?2) ON CONFLICT(key) DO UPDATE SET value=?2", &[&key, &value.to_string()]).map(|_| ()) }
 /// Earlier wordings, newest first.
@@ -34,6 +34,7 @@ pub(super) fn after_restore(now: &Connection, restored: &Connection, again: bool
         restored.execute_batch("PRAGMA foreign_keys=ON").map_err(store::db_err)?;
         for id in notes.iter().filter_map(Value::as_str) {
             store::exec(restored, "DELETE FROM conversations WHERE id=?1", &[&id])?;
+            store::exec(restored, "DELETE FROM settings WHERE key=?1", &[&super::recall::key(id)])?;
             forget(restored, id)?;
         }
         store::exec(restored, "DELETE FROM bundle WHERE kind='attachments' AND id NOT IN(SELECT id FROM attachments)", &[])?;
@@ -68,10 +69,33 @@ impl Assistant {
         let stored = store::rows(&db, "SELECT id FROM attachments WHERE conversation_id=?1", &[&id])?;
         let t = db.unchecked_transaction().map_err(store::db_err)?;
         store::one(&t, "DELETE FROM conversations WHERE id=?1", &[&id])?;
+        store::exec(&t, "DELETE FROM settings WHERE key=?1", &[&super::recall::key(id)])?;
         deleted(&t, id)?;
         t.commit().map_err(store::db_err)?;
         for a in stored { let _ = std::fs::remove_file(self.inner.dir.join("attachments").join(a["id"].as_str().unwrap_or("-"))); }
         Ok(())
+    }
+    /// What DAKZO's own data takes on this disk.
+    pub(super) fn storage(&self) -> R<Value> {
+        let size = |dir: &str| std::fs::read_dir(self.inner.dir.join(dir)).into_iter().flatten().flatten().filter_map(|e| e.metadata().ok()).filter(|m| m.is_file()).map(|m| m.len()).sum::<u64>();
+        let database: u64 = ["", "-wal", "-shm"].iter().filter_map(|s| std::fs::metadata(self.inner.dir.join(format!("assistant.sqlite{s}"))).ok()).map(|m| m.len()).sum();
+        Ok(json!({"chats":database,"attachments":size("attachments"),"artifacts":size("artifacts"),"undo":size("backups"),"saves":size("saves"),"free":free_space(&self.inner.dir)}))
+    }
+    /// Keeps automatic backups below the owner's limit, oldest first out. The
+    /// two newest, those the owner made and those before a restore always stay.
+    pub(super) fn trim_saves(&self) -> R<usize> {
+        let limit = store::setting(&*self.inner.db()?, "backup_mb").and_then(|v| v.parse::<u64>().ok()).unwrap_or(0) << 20;
+        if limit == 0 { return Ok(0) }
+        let mut all: Vec<_> = std::fs::read_dir(self.inner.dir.join("saves")).into_iter().flatten().flatten().filter_map(|e| Some((e.path(), e.metadata().ok().filter(|m| m.is_file())?.len()))).collect();
+        all.sort();
+        let mut total: u64 = all.iter().map(|a| a.1).sum();
+        let auto: Vec<_> = all.into_iter().filter(|a| a.0.to_string_lossy().ends_with("-auto.dakzo")).collect();
+        let mut gone = 0;
+        for (path, size) in &auto[..auto.len().saturating_sub(2)] {
+            if total <= limit { break }
+            if std::fs::remove_file(path).is_ok() { total -= size; gone += 1 }
+        }
+        Ok(gone)
     }
     pub(super) fn old_chats(&self, days: i64) -> R<Value> { Ok(json!({"count":old(&*self.inner.db()?, days, store::now_ms())?.len()})) }
     /// Deletes a few old chats at a time, so nothing else has to wait.
@@ -83,3 +107,15 @@ impl Assistant {
         Ok(gone)
     }
 }
+#[cfg(windows)]
+fn free_space(dir: &std::path::Path) -> Option<u64> {
+    use std::os::windows::ffi::OsStrExt;
+    #[link(name = "kernel32")]
+    extern "system" { fn GetDiskFreeSpaceExW(dir: *const u16, free: *mut u64, total: *mut u64, all: *mut u64) -> i32; }
+    let wide: Vec<u16> = dir.as_os_str().encode_wide().chain([0]).collect();
+    let mut free = 0;
+    // SAFETY: the path ends with zero; only the one integer is filled.
+    (unsafe { GetDiskFreeSpaceExW(wide.as_ptr(), &mut free, std::ptr::null_mut(), std::ptr::null_mut()) } != 0).then_some(free)
+}
+#[cfg(not(windows))]
+fn free_space(_: &std::path::Path) -> Option<u64> { None }
