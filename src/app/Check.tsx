@@ -1,4 +1,5 @@
-import React,{useState} from 'react';
+import React,{useLayoutEffect,useRef,useState} from 'react';
+import {checkSettingsSession,type CheckSettings} from './check-settings';
 import {call,type Project} from './api';
 import {date,explain,label,t} from './i18n';
 import {drafts} from './Composer';
@@ -29,12 +30,30 @@ function describe(f:Finding):[string,string]{
  }
 }
 export function ProjectCheck({p}:{p:Project}){
- const {go,confirm,version}=useApp(),act=useAct(),[busy,setBusy]=useState(false),[hidden,setHidden]=useState(false),[all,setAll]=useState(false);
+ return <ScopedProjectCheck key={p.id} p={p}/>;
+}
+function ScopedProjectCheck({p}:{p:Project}){
+ const {go,confirm,version}=useApp(),act=useAct(),[busy,setBusy]=useState(false),[hidden,setHidden]=useState(false),[all,setAll]=useState(false),[saving,setSaving]=useState(false);
+ const sessionRef=useRef<ReturnType<typeof checkSettingsSession>|null>(null);
+ useLayoutEffect(()=>{
+  const session=checkSettingsSession(()=>call<State>('project_check',{id:p.id}),n=>call('save_check',{id:p.id,...n}));
+  sessionRef.current=session;
+  return()=>{session.close();sessionRef.current=null};
+ },[p.id]);
  const state=useLoad(()=>call<State>('project_check',{id:p.id}),[p.id,version]),s=state.data;
  if(!s)return <section><h2>{t('Project check')}</h2>{state.error?<Failed text={state.error} retry={state.reload}/>:<p className="dz-muted">{t('Loading…')}</p>}</section>;
  const run=async()=>{setBusy(true);await act(async()=>{await call('run_check',{id:p.id})});setBusy(false);state.reload()};
- const save=(change:Partial<State>)=>act(async()=>{const n={...s,...change};await call('save_check',{id:p.id,every:n.every,online:n.online,max_lines:n.max_lines});state.reload()});
- const online=(on:boolean)=>{if(!on)void save({online:false});else void confirm({title:t('Check online?'),body:t('Names and versions of this project’s public packages are sent to osv.dev, and its GitHub address is looked up on GitHub. Code, file names and private packages are never sent.'),action:t('Allow for this project')}).then(ok=>{if(ok)void save({online:true})})};
+ const save=async(change:Partial<CheckSettings>,session=sessionRef.current)=>{
+  if(!session||session.closed||session.busy)return;
+  setSaving(true);
+  try{await act(()=>session.change(change));if(!session.closed)state.reload()}
+  finally{if(!session.closed)setSaving(false)}
+ };
+ const online=(on:boolean)=>{
+  const session=sessionRef.current;if(!session||session.closed||session.busy)return;
+  if(!on)void save({online:false},session);
+  else void confirm({title:t('Check online?'),body:t('Names and versions of this project’s public packages are sent to osv.dev, and its GitHub address is looked up on GitHub. Code, file names and private packages are never sent.'),action:t('Allow for this project')}).then(ok=>{if(ok&&!session.closed)void save({online:true},session)})
+ };
  const ask=(f:Finding)=>{
   const [what,why]=describe(f),key=draftScope(null,p.id),old=drafts.get(key).text.trimEnd();
   const text=`${t('Look into this problem in the project and suggest a fix:')} ${what}${f.path&&` — ${f.path}${f.line?`:${f.line}`:''}`}${why&&`\n${why}`}`;
@@ -48,7 +67,9 @@ export function ProjectCheck({p}:{p:Project}){
   {s.checked_ms&&!open.length&&!hidden&&<p className="dz-ok"><Icon name="check"/>{t('No problems found. This does not prove there are none.')}</p>}
   <div className="dz-list dz-findings">{list.slice(0,all?500:10).map(f=>{const [what,why]=describe(f);return <div className="dz-list-row" key={f.key}><Icon name={f.level==='low'?'file':'alert'}/><span><strong>{what}</strong>{f.path&&<small><bdi dir="ltr">{f.path}{f.line?`:${f.line}`:''}</bdi></small>}{why&&<small dir="auto">{why}</small>}</span><small className={`dz-level is-${f.level}`}>{label(`level_${f.level}`)}</small><Menu label={t('Options')} items={[{label:t('Ask DAKZO about it'),icon:'spark',run:()=>ask(f)},...(f.link?[{label:t('Open details'),icon:'globe' as const,run:()=>void act(()=>call('open_link',{url:f.link}))}]:[]),{label:hidden?t('Show again'):t('Ignore'),icon:hidden?'history':'x',run:()=>ignore(f,!hidden)}]}/></div>})}</div>
   <div className="dz-row">{list.length>10&&<Button kind="ghost" onClick={()=>setAll(!all)}>{all?t('Show fewer'):t('Show all {n}',{n:list.length})}</Button>}{(put.length>0||hidden)&&<Button kind="ghost" onClick={()=>setHidden(!hidden)}>{hidden?t('Back to open problems'):t('Ignored: {n}',{n:put.length})}</Button>}</div>
+  <fieldset disabled={saving||state.loading} style={{border:0,padding:0,margin:0,minWidth:0}}>
   <div className="dz-columns"><Field label={t('Check automatically')} hint={s.next_ms&&s.every?t('Next: {time}',{time:date(s.next_ms)}):t('Tells you only about new important problems.')}><select className="dz-input" value={s.every} onChange={e=>void save({every:Number(e.target.value)})}><option value={0}>{t('Never')}</option><option value={60}>{t('Every hour')}</option><option value={1440}>{t('Once a day')}</option><option value={10080}>{t('Once a week')}</option></select></Field><Field label={t('Report files longer than')}><select className="dz-input" value={s.max_lines} onChange={e=>void save({max_lines:Number(e.target.value)})}>{[400,800,1500,3000].map(n=><option key={n} value={n}>{t('{n} lines',{n})}</option>)}</select></Field></div>
   <Switch label={t('Also check online')} hint={t('Known vulnerabilities from osv.dev, and failed builds of public GitHub projects. Free.')} on={s.online} change={online}/>
+  </fieldset>
  </section>;
 }
