@@ -119,6 +119,20 @@ try{
   await fill('.dz-handover-back',given);await click('Compare with the project','dialog');await text('What it names matches your project','dialog');await shot('07-handover');
   await click('Continue here with this answer','dialog');await until('draft',`return document.querySelector('.dz-composer textarea').value.startsWith('Another AI worked on this')`);await fill('.dz-composer textarea','');
  });
+ await step('a document is read by a separate process that comes back after a crash',async()=>{
+  // The smallest Word file: one stored entry, without compression.
+  const word=t=>{const n=Buffer.from('word/document.xml'),d=Buffer.from(`<w:document xmlns:w="x"><w:body><w:p><w:r><w:t>${t}</w:t></w:r></w:p></w:body></w:document>`);let c=-1;for(const b of d){c^=b;for(let i=0;i<8;i++)c=c>>>1^(c&1?0xedb88320:0)}
+   const at=Buffer.alloc(26);at.writeUInt16LE(20,0);at.writeInt32LE(~c,10);at.writeUInt32LE(d.length,14);at.writeUInt32LE(d.length,18);at.writeUInt16LE(n.length,22);
+   const one=Buffer.concat([Buffer.from('PK\x03\x04'),at,n,d]),list=Buffer.concat([Buffer.from('PK\x01\x02'),Buffer.from([20,0]),at,Buffer.alloc(14),n]),end=Buffer.alloc(18);
+   end.writeUInt16LE(1,4);end.writeUInt16LE(1,6);end.writeUInt32LE(list.length,8);end.writeUInt32LE(one.length,12);return Buffer.concat([one,list,Buffer.from('PK\x05\x06'),end]).toString('base64')};
+  const ask=async t=>{await click('New chat','.dz-side');await pause(200);await js(`const d=new DataTransfer();d.items.add(new File([Uint8Array.from(atob(arguments[0]),c=>c.charCodeAt(0))],'guests.docx'));const i=document.querySelector('.dz-composer input[type=file]');i.files=d.files;i.dispatchEvent(new Event('change',{bubbles:true}))`,word(t));
+   await until('attached',`return document.querySelectorAll('.dz-composer .dz-chip').length===1`);await fill('.dz-composer textarea',`Who is in the list ${t.length}?`);await js(`document.querySelector('.dz-composer button[type=submit],.dz-composer .dz-send').click()`);
+   for(let i=0;i<100;i++){if(JSON.stringify(await (await fetch('http://127.0.0.1:11434/log')).json()).includes(t))return;await pause(100)}assert.fail(`the AI never saw ${t}`)};
+  await ask('Seats for Anna');
+  if(win)execFileSync('powershell',['-NoProfile','-Command',`Get-CimInstance Win32_Process|?{$_.ExecutablePath -eq '${binary}' -and $_.CommandLine -like '*--document-worker*'}|%{Stop-Process -Id $_.ProcessId -Force}`]);else execFileSync('pkill',['-KILL','-f',`^[^ ]*${home.split('/').at(-1)}/dakzo-foundation --document-worker`]);
+  await ask('Seats for Bernard');
+  await click('Connected applications','.dz-side');await click('What happened','.dz-reader');await text('It ended unexpectedly','.dz-reader');await click('Test it','.dz-reader');await text('Ready','.dz-reader h2');await js(`document.querySelector('.dz-reader').scrollIntoView()`);await shot('09-reader');
+ });
  await step('text and files typed first follow the chosen project, and stay with it',async()=>{
   const state=()=>js(`return [document.querySelector('.dz-composer textarea').value,document.querySelectorAll('.dz-composer .dz-chip').length]`);
   const pick=async name=>{await click('Project','.dz-chat');await until(name,`const b=[...document.querySelectorAll('.dz-chat [role=menuitemradio]')].find(b=>b.innerText.trim()===arguments[0]);if(b)b.click();return !!b`,name);await pause(200)};

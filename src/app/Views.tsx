@@ -1,3 +1,4 @@
+import {Reader} from './Resident';
 import React,{useEffect,useRef,useState} from 'react';
 import {Urgent} from './Urgent';
 import {call,type Artifact,type Day,type Health,type Memory,type Mode,type Notice,type Project,type Run,type Schedule,type Summary} from './api';
@@ -182,6 +183,7 @@ export function Connections(){
    {card('git','Git',h.git?'on':'error',h.git?t('Ready'):t('Not found'),<p>{h.git??t('Install Git for Windows to use history, commits and branches.')}</p>)}
    {card('git','GitHub',remote.data?'on':'off',remote.data?t('Remote found'):t('No remote'),<p>{remote.data?<><bdi>{remote.data.project}</bdi> → <bdi dir="ltr">{remote.data.url}</bdi>. {t('Pushes use the sign-in already saved in Git on this computer, and each push needs your approval.')}</>:t('Add a project whose Git remote is on GitHub. DAKZO uses the sign-in already saved in Git and never asks for your password.')}</p>)}
    {card('terminal',t('Isolated test sandbox'),h.sandbox?h.sandbox.error?'error':'on':'off',h.sandbox?label(h.sandbox.status):t('Not available'),<><p>{t('Runs your project’s tests in a container without network access.')}</p>{h.sandbox?.error&&<p>{explain(h.sandbox.error)}</p>}<Button onClick={()=>go({view:'engine'})}>{t('Open Engine room')}</Button></>)}
+   <Reader/>
    {card('globe',t('Browser testing'),h.browser?'on':'off',h.browser?t('Ready'):t('Not found'),<p>{h.browser?t('In Execute mode, DAKZO can test an app that runs on this computer in {browser}. You approve the steps. The browser starts empty, without your sign-ins, and cannot reach other sites.',{browser:h.browser}):t('Install Microsoft Edge or Google Chrome to test your apps in a browser.')}</p>)}
    {card('globe',t('Web pages'),web?'on':'off',web?t('On'):t('Off'),<><p>{t('Lets DAKZO read a public web page after you approve its exact address. It can also search Wikipedia and compare several pages. It sends no cookies, files or chat text. There is no general web search.')}</p><Switch label={t('Allow DAKZO to ask to open web pages')} on={web} change={on=>void setSetting('web',on?'1':'0')}/></>)}
    {card('spark','ChatGPT, Claude, Gemini','locked',t('Not available'),<p>{t('DAKZO does not use cloud AI. A ChatGPT or Claude subscription does not include API access, API use costs money, and the project’s spending and account approvals are still pending. No key can be entered yet.')}</p>)}

@@ -1,6 +1,7 @@
 import React from 'react';
 import type {Memory,MemoryMore} from './api';
 import {date,explain,t,title} from './i18n';
+import {duration} from './logic';
 import {Button,Field,Icon,useApp} from './ui';
 
 export type MoreDraft={about:string;value:string;from:string;until:string;origin:string;tests:string;problem:string;cause:string;tries:string};
@@ -26,9 +27,10 @@ export function MoreFields({kind,project,d,change}:{kind:string;project:boolean;
 }
 /** The details as shown in the list. */
 export function MoreShown({m}:{m:Memory}){
- const {go}=useApp(),x=m.more,seen=x?.evidence??[];
- if(!x)return null;
+ const {go}=useApp(),x=m.more,seen=x?.evidence??[],r=m.result;
+ if(!x&&!r)return null;
  const facts:[string,string][]=[];
+ if(x){
  if(x.about)facts.push([x.about,x.value]);
  if(x.origin)facts.push([t('Where it comes from'),x.origin]);
  if(x.from)facts.push([t('Holds from'),x.from]);
@@ -37,6 +39,9 @@ export function MoreShown({m}:{m:Memory}){
  if(x.problem)facts.push([t('The problem'),x.problem]);
  if(x.cause)facts.push([t('Its cause'),x.cause]);
  if(x.tries?.length)facts.push([t('What did not help'),x.tries.join(' · ')]);
+ }
+ if(r?.steps)facts.push([t('What it took to find'),t('{time}, {steps} steps, {tokens} tokens',{time:duration(r.took_ms??0),steps:r.steps,tokens:(r.tokens??0).toLocaleString()})]);
+ if(r?.helped||r?.used||r?.failed)facts.push([t('What came of it later'),t('Helped with a passed test: {helped} · Ended without a test: {used} · Failed: {failed}',{helped:r.helped??0,used:r.used??0,failed:r.failed??0})]);
  return <>{m.holds&&m.holds!=='now'&&<small className="dz-doubt"><Icon name="clock" size={14}/> {m.holds==='later'?t('Not in force yet, so it is not used.'):t('No longer in force, so it is not used.')}</small>}
   {(facts.length>0||seen.length>0)&&<details className="dz-more"><summary>{t('Details')}</summary>
    {facts.length>0&&<dl className="dz-facts">{facts.map(([name,value])=><div key={name}><dt dir="auto">{name}</dt><dd dir="auto">{value}</dd></div>)}</dl>}

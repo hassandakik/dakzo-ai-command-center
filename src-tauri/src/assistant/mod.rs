@@ -11,6 +11,9 @@ mod suites;
 mod proposals;
 mod updates;
 mod warm;
+mod resident;
+mod solutions;
+pub(crate) mod worker;
 mod turns;
 mod lessons;
 mod outside;
@@ -180,6 +183,8 @@ pub(crate) struct Inner {
     summing: std::sync::atomic::AtomicBool,
     /// A model is being loaded ahead of the next message.
     warming: std::sync::atomic::AtomicBool,
+    /// Models DAKZO asked Ollama to load since it started.
+    ours: Mutex<std::collections::HashSet<String>>,
     unsummed: Mutex<std::collections::HashSet<String>>,
     held: releases::Held,
     /// Which task changes which folder now.
@@ -214,13 +219,16 @@ impl Inner {
     fn save_artifact(&self, conversation: &str, run: Option<&str>, name: &str, bytes: &[u8]) -> R<Value> {
         let name = file_name(name)?;
         if bytes.len() > MAX_ATTACHMENT { return Err("FILE_TOO_LARGE") }
-        let id = store::id();
+        let sha = files::sha(bytes);
         let dir = self.dir.join("artifacts");
+        // The same content again is the same version, not another copy.
+        if let Some(last) = store::rows(&*self.db()?, "SELECT * FROM artifacts WHERE conversation_id=?1 AND name=?2 ORDER BY version DESC LIMIT 1", &[&conversation, &name])?.pop().filter(|a| a["sha256"] == sha.as_str() && a["id"].as_str().is_some_and(|id| dir.join(id).is_file())) { return Ok(last) }
+        let id = store::id();
         std::fs::create_dir_all(&dir).and_then(|_| vault::write(&dir.join(&id), bytes)).map_err(|_| "ARTIFACT_WRITE_FAILED")?;
         let db = self.db()?;
         let version: i64 = db.query_row("SELECT COALESCE(MAX(version),0)+1 FROM artifacts WHERE conversation_id=?1 AND name=?2", [conversation, &name], |r| r.get(0)).map_err(store::db_err)?;
         store::exec(&db, "INSERT INTO artifacts(id,conversation_id,project_id,run_id,name,version,mime,size,sha256,created_ms) SELECT ?1,?2,(SELECT project_id FROM conversations WHERE id=?2),?3,?4,?5,?6,?7,?8,?9",
-            &[&id, &conversation, &run, &name, &version, &mime(&name), &(bytes.len() as i64), &files::sha(bytes), &store::now_ms()])?;
+            &[&id, &conversation, &run, &name, &version, &mime(&name), &(bytes.len() as i64), &sha, &store::now_ms()])?;
         store::row(&db, "SELECT * FROM artifacts WHERE id=?1", &[&id])
     }
     /// Project files a memory depends on and the revision they were read at.
@@ -284,7 +292,7 @@ fn auto_title(text: &str) -> String {
     format!("{}…", cut.rsplit_once(' ').map_or(cut.as_str(), |(head, _)| head))
 }
 
-const SETTINGS: &[(&str, usize)] = &[("theme", 10), ("accent", 10), ("language", 4), ("home", 20), ("default_model", 64), ("default_mode", 10), ("max_parallel", 1), ("attempts", 1), ("limit_minutes", 4), ("limit_tokens", 9), ("context_tokens", 6), ("close_to_tray", 1), ("web", 1), ("second_review", 1), ("auto_backup", 1), ("chat_days", 3), ("backup_mb", 6), ("space_gb", 5), ("battery_floor", 3), ("power_profile", 10), ("step_aside", 1), ("warm", 1), ("go_on", 1), ("meaning", 1), ("auto_summary", 1), ("heat_limit", 3), ("quiet_from", 5), ("quiet_to", 5), ("spoken", 1), ("onboarded", 1), ("daily_summary", 5), ("instructions", 8000), ("quiet", 1), ("advanced", 1), ("dashboard", 200), ("dashboards", 4000), ("modules_off", 200), ("view", 10), ("shortcuts", 1000)];
+const SETTINGS: &[(&str, usize)] = &[("theme", 10), ("accent", 10), ("language", 4), ("home", 20), ("default_model", 64), ("default_mode", 10), ("max_parallel", 1), ("attempts", 1), ("limit_minutes", 4), ("limit_tokens", 9), ("context_tokens", 6), ("close_to_tray", 1), ("web", 1), ("second_review", 1), ("auto_backup", 1), ("chat_days", 3), ("file_days", 3), ("keep_minutes", 2), ("backup_mb", 6), ("space_gb", 5), ("battery_floor", 3), ("power_profile", 10), ("step_aside", 1), ("warm", 1), ("go_on", 1), ("meaning", 1), ("auto_summary", 1), ("heat_limit", 3), ("quiet_from", 5), ("quiet_to", 5), ("spoken", 1), ("onboarded", 1), ("daily_summary", 5), ("instructions", 8000), ("quiet", 1), ("advanced", 1), ("dashboard", 200), ("dashboards", 4000), ("modules_off", 200), ("view", 10), ("shortcuts", 1000)];
 
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
@@ -354,6 +362,10 @@ pub(crate) enum Request {
     ExportBackup { name: String, #[serde(default)] password: Option<String> },
     DeleteBackup { name: String },
     Warm { #[serde(default)] model: String },
+    Worker { #[serde(default)] check: bool },
+    Resident {},
+    Unload { model: String },
+    OldFiles { days: i64 },
     OutsideState {},
     OutsideOn { dir: String, password: String },
     OutsideOff {},
@@ -422,7 +434,7 @@ impl Assistant {
         };
         // Left over only if DAKZO was ended during a browser test.
         if !dir.as_os_str().is_empty() { let _ = std::fs::remove_dir_all(dir.join("browser")); }
-        let a = Self { inner: Arc::new(Inner { dir, store: Mutex::new(opened), fence, emit, coder, endpoint, slots: Mutex::new(0), line: Default::default(), advancing: Mutex::new(()), checking: Mutex::new(()), locked: Default::default(), reading: Default::default(), disk: Default::default(), cut_off: Mutex::default(), summing: Default::default(), warming: Default::default(), unsummed: Default::default(), awake: Default::default(), load: Mutex::default(), heat: Mutex::default(), held: Mutex::default(), turns: Mutex::default(), browsing: Default::default(), bench: Mutex::default(), reader: Mutex::new(web::read), registry: Mutex::new(web::registry), active: Mutex::default() }) };
+        let a = Self { inner: Arc::new(Inner { dir, store: Mutex::new(opened), fence, emit, coder, endpoint, slots: Mutex::new(0), line: Default::default(), ours: Default::default(), advancing: Mutex::new(()), checking: Mutex::new(()), locked: Default::default(), reading: Default::default(), disk: Default::default(), cut_off: Mutex::default(), summing: Default::default(), warming: Default::default(), unsummed: Default::default(), awake: Default::default(), load: Mutex::default(), heat: Mutex::default(), held: Mutex::default(), turns: Mutex::default(), browsing: Default::default(), bench: Mutex::default(), reader: Mutex::new(web::read), registry: Mutex::new(web::registry), active: Mutex::default() }) };
         a.lock_at_start();
         a.note_cut_off();
         a.sweep();
@@ -447,6 +459,8 @@ impl Assistant {
             if second % 15 == 0 { a.watch_heat(); let _ = a.go_on_after_restart(); }
             if second % 60 == 0 { let _ = a.watch_releases(); a.work_tick(); let _ = a.watch_space(store::now_ms()); }
             if second % 60 == 1 { a.watch_disk() }
+            if second % 60 == 40 { a.watch_memory() }
+            if second % 60 == 20 && worker::gave_up() { if let Ok(db) = a.inner.db() { let _ = store::notify(&db, "error", "The document reader stopped working", "WORKER_STOPPED", None); } }
             if second % 60 == 30 { a.watch_meaning(second / 60) }
             if second % 60 == 45 { a.watch_summaries(store::now_ms()) }
             if second % 5 == 0 { let _ = a.tick(store::now_ms()); }
@@ -471,6 +485,7 @@ impl Assistant {
         let _ = self.check_if_due(now);
         let _ = self.tune_if_due(now);
         let _ = self.tidy(now);
+        let _ = self.tidy_files(now);
         // What falls due while this part is off is made up for once or skipped later.
         if modules::off(&*self.inner.db()?, "schedules") { return Ok(started) }
         let due = store::rows(&*self.inner.db()?, "SELECT * FROM schedules WHERE enabled=1 AND next_ms<=?1 ORDER BY next_ms LIMIT 10", &[&now])?;
@@ -955,6 +970,10 @@ impl Assistant {
             Q::ExportBackup { name, password } => self.export_backup(&name, password.as_deref()),
             Q::DeleteBackup { name } => self.delete_backup(&name),
             Q::Warm { model } => self.warm(&model),
+            Q::Worker { check } => worker::look(check),
+            Q::Resident {} => self.resident(),
+            Q::Unload { model } => self.unload(&model),
+            Q::OldFiles { days } => self.old_files(days),
             Q::OutsideState {} => self.outside_state(),
             Q::OutsideOn { dir, password } => self.outside_on(&dir, &password),
             Q::OutsideOff {} => self.outside_off(),

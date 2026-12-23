@@ -63,7 +63,7 @@ impl Inner {
     fn embed(&self, model: &str, texts: &[String], question: bool, stop: Stop) -> R<Vec<Vec<f32>>> {
         // Nomic models are trained with a word that tells questions from contents.
         let texts: Vec<String> = texts.iter().map(|t| if model.contains("nomic") { format!("{}: {t}", if question { "search_query" } else { "search_document" }) } else { t.clone() }).collect();
-        let found = chat_http::embed(self.endpoint, &json!({"model":model,"input":texts,"truncate":true,"keep_alive":"5m"}), stop)?;
+        let found = chat_http::embed(self.endpoint, &json!({"model":model,"input":texts,"truncate":true,"keep_alive":self.stay(model)}), stop)?;
         if found.len() != texts.len() { return Err("RESPONSE_INCOMPLETE") }
         found.into_iter().map(|v| unit(v).ok_or("RESPONSE_INCOMPLETE")).collect()
     }

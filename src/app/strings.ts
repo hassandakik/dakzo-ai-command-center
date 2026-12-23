@@ -762,6 +762,32 @@ Put an update file in your Downloads folder and look again. Only files signed wi
 No update files were found.|لم يُعثر على ملفات تحديث.|Aucun fichier de mise à jour trouvé.
 Kept by DAKZO|محفوظ لدى DAKZO|Conservé par DAKZO
 In use|قيد الاستخدام|Utilisée
+Keep an AI model ready after an answer|إبقاء نموذج الذكاء الاصطناعي جاهزًا بعد الإجابة|Garder un modèle d’IA prêt après une réponse
+The next answer starts sooner while the model stays in memory. When memory runs short and nothing is running, DAKZO lets its models go at once.|تبدأ الإجابة التالية أسرع ما دام النموذج في الذاكرة. عندما تقل الذاكرة ولا يعمل شيء، يحررها DAKZO من نماذجه فورًا.|La réponse suivante démarre plus vite tant que le modèle reste en mémoire. Si la mémoire manque et que rien ne tourne, DAKZO libère aussitôt ses modèles.
+In memory now|في الذاكرة الآن|En mémoire actuellement
+not loaded by DAKZO since it started|لم يحمّله DAKZO منذ بدء تشغيله|non chargé par DAKZO depuis son démarrage
+Free the memory|تحرير الذاكرة|Libérer la mémoire
+Tasks are running|هناك مهام قيد التشغيل|Des tâches sont en cours
+Document reader|قارئ المستندات|Lecteur de documents
+Opens PDF and Office files in a separate process, so a damaged or hostile file cannot stop DAKZO. It starts when needed and starts again after a failure.|يفتح ملفات PDF وOffice في عملية منفصلة، فلا يستطيع ملف تالف أو ضار إيقاف DAKZO. يبدأ عند الحاجة ويعيد التشغيل بعد أي عطل.|Ouvre les fichiers PDF et Office dans un processus séparé : un fichier endommagé ou hostile ne peut pas arrêter DAKZO. Il démarre au besoin et redémarre après une panne.
+It ended unexpectedly|توقف بشكل غير متوقع|Il s’est arrêté de façon inattendue
+It stopped answering|توقف عن الاستجابة|Il ne répondait plus
+A document took too long|استغرق أحد المستندات وقتًا طويلًا|Un document a pris trop de temps
+Not started again after several failures|لم يُعد تشغيله بعد عدة أعطال|Non relancé après plusieurs pannes
+It could not be started|تعذر بدء تشغيله|Il n’a pas pu démarrer
+The document reader works|قارئ المستندات يعمل|Le lecteur de documents fonctionne
+What happened|ما الذي حدث|Ce qui s’est passé
+Test it|اختباره|Le tester
+Delete old copies automatically?|هل تريد حذف النسخ القديمة تلقائيًا؟|Supprimer automatiquement les anciennes copies ?
+Now {versions} earlier versions of saved files and {undo} copies for undo are older than {days} days. The newest version of every file, the records of what was changed, and your project files stay. Changes that old can then no longer be undone here.|يوجد الآن {versions} إصدارات سابقة من الملفات المحفوظة و{undo} نسخ للتراجع أقدم من {days} يومًا. يبقى أحدث إصدار من كل ملف وسجلات ما تغير وملفات مشاريعك. ولن يمكن بعدها التراجع هنا عن تغييرات بهذا القدم.|Actuellement, {versions} versions antérieures de fichiers enregistrés et {undo} copies d’annulation ont plus de {days} jours. La dernière version de chaque fichier, l’historique des modifications et vos fichiers de projet restent. Des modifications aussi anciennes ne pourront plus être annulées ici.
+Delete old copies|حذف النسخ القديمة|Supprimer les anciennes copies
+Delete old copies after|حذف النسخ القديمة بعد|Supprimer les anciennes copies après
+Earlier versions of saved files, and copies for undo.|الإصدارات السابقة من الملفات المحفوظة ونسخ التراجع.|Versions antérieures des fichiers enregistrés et copies d’annulation.
+What it took to find|ما تطلبه العثور عليه|Ce qu’il a fallu pour la trouver
+{time}, {steps} steps, {tokens} tokens|{time}، {steps} خطوات، {tokens} رموز|{time}, {steps} étapes, {tokens} jetons
+What came of it later|ما نتج عنه لاحقًا|Ce que cela a donné ensuite
+Helped with a passed test: {helped} · Ended without a test: {used} · Failed: {failed}|ساعد مع نجاح اختبار: {helped} · انتهى دون اختبار: {used} · فشل: {failed}|Utile, test réussi : {helped} · Terminé sans test : {used} · Échec : {failed}
+Stopped|متوقف|Arrêté
 Protected by a password|محمية بكلمة مرور|Protégée par un mot de passe
 Protect the copy with a password|حماية النسخة بكلمة مرور|Protéger la copie par un mot de passe
 Password|كلمة المرور|Mot de passe
@@ -857,6 +883,7 @@ export const LABELS:Record<string,[string,string,string]>={...SERVICE_LABELS,...
  req_implemented:['Implemented','منفّذ','Réalisé'],req_partial:['Partly','جزئي','En partie'],req_not_implemented:['Not yet','ليس بعد','Pas encore'],req_needs_outside_input:['Needs outside input','يحتاج إلى جهة خارجية','Dépend de l’extérieur'],req_review_or_release:['Review or release','مراجعة أو إصدار','Revue ou publication'],
  trust_high:['Reliable','موثوقة','Fiable'],trust_medium:['Probably right','صحيحة على الأرجح','Sans doute juste'],trust_low:['Check first','تحقق أولًا','À vérifier'],
  tested_passed:['Tested after the last change: passed','اختُبر بعد آخر تغيير: نجح','Testé après la dernière modification : réussi'],tested_failed:['Tested after the last change: a test failed','اختُبر بعد آخر تغيير: فشل اختبار','Testé après la dernière modification : un test a échoué'],tested_older:['Tested, but changed again afterwards','اختُبر، ثم تغيّر مجددًا','Testé, puis modifié à nouveau'],tested_none:['Not tested in this task','لم يُختبر في هذه المهمة','Non testé dans cette tâche'],why_tested:['a test passed in that task','نجح اختبار في تلك المهمة','un test a réussi dans cette tâche'],
+ why_did_not_help:['failed more often than it helped','فشلت أكثر مما أفادت','a échoué plus souvent qu’elle n’a aidé'],
  why_owner:['you said so','أنت قلت ذلك','vous l’avez dit'],why_approved:['suggested by a chat, approved by you','اقترحتها محادثة ووافقت عليها','suggéré par une discussion, approuvé par vous'],why_files:['its files are unchanged','ملفاتها لم تتغير','ses fichiers n’ont pas changé'],why_changed:['its files changed','تغيرت ملفاتها','ses fichiers ont changé'],why_contradicted:['another memory disagrees','ذاكرة أخرى تخالفها','un autre souvenir le contredit'],why_suggested:['not approved yet','لم تتم الموافقة عليها بعد','pas encore approuvé'],why_old:['not confirmed for half a year','لم تُؤكد منذ نصف عام','pas confirmé depuis six mois'],
  priority_1:['High','عالية','Haute'],'priority_0':['Normal','عادية','Normale'],'priority_-1':['Low','منخفضة','Basse'],
  goal_draft:['Not started','لم تبدأ','Non démarrée'],goal_running:['Running','قيد التشغيل','En cours'],goal_paused:['Paused','متوقفة مؤقتًا','En pause'],goal_blocked:['Needs you','تحتاج إليك','Action requise'],goal_done:['Finished','انتهت','Terminée'],
@@ -1054,6 +1081,7 @@ export const ERRORS:Record<string,[string,string,string]>={...SERVICE_ERRORS,...
  UPDATE_ONLY_WINDOWS:['Updates from a file work on Windows only.','التحديث من ملف يعمل على Windows فقط.','La mise à jour depuis un fichier fonctionne seulement sous Windows.'],
  UPDATE_NOT_INSTALLED:['This copy was not put here by the EXE installer, so it cannot be updated from a file. Use the new installer.','لم تُثبَّت هذه النسخة بمثبّت EXE، لذلك لا يمكن تحديثها من ملف. استخدم المثبّت الجديد.','Cette copie ne vient pas du programme d’installation EXE et ne peut pas être mise à jour depuis un fichier. Utilisez le nouveau programme d’installation.'],
  UPDATE_DATA_TOO_NEW:['That older version cannot read your data, and no copy from its time was kept. Nothing was changed.','لا يستطيع ذلك الإصدار الأقدم قراءة بياناتك، ولم تُحفظ نسخة من وقته. لم يتغير شيء.','Cette ancienne version ne peut pas lire vos données et aucune copie de son époque n’a été gardée. Rien n’a changé.'],
+ WORKER_STOPPED:['The document reader failed several times and stays off. Open Connected applications and select Test it to start it again.','فشل قارئ المستندات عدة مرات وسيبقى متوقفًا. افتح التطبيقات المتصلة واختر «اختباره» لتشغيله من جديد.','Le lecteur de documents a échoué plusieurs fois et reste arrêté. Ouvrez Applications connectées et choisissez Le tester pour le relancer.'],WORKER_FAILED:['The document reader could not be started. Try again.','تعذر بدء تشغيل قارئ المستندات. حاول مرة أخرى.','Le lecteur de documents n’a pas pu démarrer. Réessayez.'],
  RESCUE_NOT_NEEDED:['The saved data opens normally.','تُفتح البيانات المحفوظة بشكل طبيعي.','Les données enregistrées s’ouvrent normalement.'],
  ASSISTANT_STORE_NEWER_VERSION:['These chats were saved by a newer version of DAKZO. Install the newer version.','حُفظت هذه المحادثات بإصدار أحدث من DAKZO. ثبّت الإصدار الأحدث.','Ces discussions ont été enregistrées par une version plus récente de DAKZO. Installez cette version.'],
  WORKER_START_FAILED:['The task could not start. Close other apps and try again.','تعذر بدء المهمة. أغلق تطبيقات أخرى وحاول مرة أخرى.','La tâche n’a pas pu démarrer. Fermez d’autres applications et réessayez.'],
@@ -1130,6 +1158,8 @@ DAKZO was updated|تم تحديث DAKZO|DAKZO a été mis à jour
 Your data is unchanged. A backup from before is under Settings.|بياناتك لم تتغير. توجد نسخة احتياطية سابقة في الإعدادات.|Vos données sont inchangées. Une sauvegarde d’avant se trouve dans les réglages.
 DAKZO was not updated|لم يُحدَّث DAKZO|DAKZO n’a pas été mis à jour
 The installer did not finish. This is still the version from before, with your data.|لم يكتمل المثبّت. هذا ما زال الإصدار السابق مع بياناتك.|L’installation n’est pas allée au bout. C’est toujours la version d’avant, avec vos données.
+The document reader stopped working|توقف قارئ المستندات عن العمل|Le lecteur de documents ne fonctionne plus
+Left out * saved solution(s)|استُبعدت * حلول محفوظة|* solutions enregistrées écartées
 Interrupted work|عمل متقطع|Travail interrompu
 Saved data was rescued|أُنقذت البيانات المحفوظة|Les données enregistrées ont été sauvées
 Everything could be read.|أمكنت قراءة كل شيء.|Tout a pu être lu.
@@ -1164,6 +1194,7 @@ Roadmap needs you|خارطة الطريق تحتاج إليك|La feuille de rout
 The second place for backups could not be reached for days|تعذر الوصول إلى المكان الثاني للنسخ الاحتياطية منذ أيام|Le deuxième emplacement des sauvegardes est inaccessible depuis des jours
 Automatic backup failed|فشل النسخ الاحتياطي التلقائي|Échec de la sauvegarde automatique
 Left out * contradicting memories|استُبعدت * ذكريات متعارضة|* souvenirs contradictoires écartés
+They are about something else, or they did not help before.|تتناول موضوعًا آخر، أو لم تُفد من قبل.|Elles traitent d’autre chose, ou n’ont pas aidé auparavant.
 Choose which one is right on the Memory page.|اختر الصحيحة في صفحة الذاكرة.|Choisissez le bon sur la page Mémoire.
 Project check|فحص المشروع|Vérification du projet
 New problems in *: *|مشكلات جديدة في *: *|Nouveaux problèmes dans * : *

@@ -49,6 +49,7 @@ pub(super) fn after_restore(now: &Connection, restored: &Connection, again: bool
 fn forget(db: &Connection, id: &str) -> R<usize> {
     store::exec(db, "DELETE FROM settings WHERE key=?1", &[&format!("memory:{id}")])?;
     store::exec(db, "DELETE FROM settings WHERE key=?1", &[&super::lessons::key(id)])?;
+    store::exec(db, "DELETE FROM settings WHERE key=?1", &[&super::solutions::key(id)])?;
     store::exec(db, "DELETE FROM memory_pairs WHERE a=?1 OR b=?1", &[&id])?;
     store::exec(db, "DELETE FROM memories WHERE id=?1", &[&id])
 }
@@ -99,6 +100,31 @@ impl Assistant {
             if total <= limit { break }
             if std::fs::remove_file(path).is_ok() { total -= size; gone += 1 }
         }
+        Ok(gone)
+    }
+    /// Earlier versions of saved files and copies for undo from before `days`.
+    /// The newest version of every file stays, whatever its age.
+    fn worn(&self, days: i64, now: i64) -> R<(Vec<String>, Vec<String>)> {
+        if ![30, 90, 180, 365].contains(&days) { return Ok((vec![], vec![])) }
+        let db = self.inner.db()?;
+        let ids = |sql: &str| -> R<Vec<String>> { Ok(store::rows(&db, sql, &[&(now - days * DAY)])?.iter().filter_map(|r| r["id"].as_str().map(str::to_owned)).collect()) };
+        let versions = ids("SELECT id FROM artifacts a WHERE created_ms<?1 AND EXISTS(SELECT 1 FROM artifacts b WHERE b.conversation_id IS a.conversation_id AND b.project_id IS a.project_id AND b.name=a.name AND b.version>a.version) ORDER BY created_ms")?;
+        let mut undo = ids("SELECT id FROM edits WHERE created_ms<?1 AND before_sha256 IS NOT NULL AND run_id NOT IN(SELECT id FROM runs WHERE ended_ms IS NULL) ORDER BY created_ms")?;
+        drop(db);
+        undo.retain(|id| self.inner.dir.join("backups").join(id).is_file());
+        Ok((versions, undo))
+    }
+    pub(super) fn old_files(&self, days: i64) -> R<Value> { let (versions, undo) = self.worn(days, store::now_ms())?; Ok(json!({"versions":versions.len(),"undo":undo.len()})) }
+    pub(super) fn tidy_files(&self, now: i64) -> R<usize> {
+        let days = store::setting(&*self.inner.db()?, "file_days").and_then(|d| d.parse().ok()).unwrap_or(0);
+        let (versions, undo) = self.worn(days, now)?;
+        let mut gone = 0;
+        for id in versions.iter().take(50) {
+            store::one(&*self.inner.db()?, "DELETE FROM artifacts WHERE id=?1", &[id])?;
+            let _ = std::fs::remove_file(self.inner.dir.join("artifacts").join(id));
+            gone += 1;
+        }
+        for id in undo.iter().take(50) { if std::fs::remove_file(self.inner.dir.join("backups").join(id)).is_ok() { gone += 1 } }
         Ok(gone)
     }
     pub(super) fn old_chats(&self, days: i64) -> R<Value> { Ok(json!({"count":old(&*self.inner.db()?, days, store::now_ms())?.len()})) }

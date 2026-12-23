@@ -15,7 +15,7 @@ impl Inner {
     }
     fn said(&self, model: &str, max: usize, system: &str, user: &str, format: Option<Value>, stop: &dyn Fn() -> Option<&'static str>) -> R<String> {
         let context = max.min(16_384);
-        let mut body = json!({"model":model,"stream":true,"keep_alive":"2m","options":{"num_ctx":context,"temperature":0},"messages":[{"role":"system","content":system},{"role":"user","content":files::clip(&redact::redact(user), context * 2)}]});
+        let mut body = json!({"model":model,"stream":true,"keep_alive":self.stay(model),"options":{"num_ctx":context,"temperature":0},"messages":[{"role":"system","content":system},{"role":"user","content":files::clip(&redact::redact(user), context * 2)}]});
         if let Some(f) = format { body["format"] = f }
         let (mut text, mut filter) = (String::new(), chat_http::ThinkFilter::default());
         chat_http::stream(self.endpoint, &body, stop, &mut |v| if let Some(d) = v["message"]["content"].as_str() { if text.len() < 60_000 { text.push_str(&filter.push(d)) } })?;
