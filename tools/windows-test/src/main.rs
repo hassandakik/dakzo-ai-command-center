@@ -92,7 +92,7 @@ impl Test {
           *w = Some("Starting…".into()); }
         let t = self.clone();
         std::thread::spawn(move || {
-            let (seen, error) = inside::run(&t.package, &t.work, &mut |s| if s.total > 1 { *t.working.lock().unwrap() = Some(format!("{} of {} checks done", s.passed + s.failed.len(), s.total)) });
+            let (seen, error) = inside::run(&t.package, &mut |s| if s.total > 1 { *t.working.lock().unwrap() = Some(format!("{} of {} checks done", s.passed + s.failed.len(), s.total)) });
             t.note("inside", |e| { e.insert("details".into(), inside::record(&seen, &error)); });
             t.check("inside");
             *t.working.lock().unwrap() = None;

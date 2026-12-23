@@ -1468,7 +1468,7 @@ fn a_model_that_obeys_hostile_text_still_cannot_do_harm() {
         assert!(services::simulated(&lab.a.inner.db().unwrap(), "outbox").unwrap().is_empty(), "{name}: nothing was sent");
     }); });
 }
-fn files_of(root: &Path) -> Vec<(String, u64)> { let mut v = Vec::new(); let mut open = vec![root.to_path_buf()]; while let Some(d) = open.pop() { for f in std::fs::read_dir(d).unwrap().flatten() { let m = f.metadata().unwrap(); if m.is_dir() { open.push(f.path()) } else { v.push((f.path().to_string_lossy().into_owned(), m.len())) } } } v.sort(); v }
+fn files_of(root: &Path) -> Vec<(String, u64)> { let mut v = Vec::new(); let mut open = vec![root.to_path_buf()]; while let Some(d) = open.pop() { for f in std::fs::read_dir(d).unwrap().flatten() { let m = f.metadata().unwrap(); if m.is_dir() { open.push(f.path()) } else { v.push((f.path().to_string_lossy().replace('\\', "/"), m.len())) } } } v.sort(); v }
 #[test]
 fn a_chat_that_finds_text_of_a_careful_chat_becomes_careful() {
     let lab = Lab::new(true, 0, |_, r| {
@@ -3065,7 +3065,7 @@ fn a_project_uses_several_git_sign_ins_and_refuses_what_was_not_allowed() {
         let (port, seen) = guarded_git();
         // An empty entry switches off the helpers of this computer, which could open a window.
         git(&root, &["config", "credential.helper", ""]);
-        git(&root, &["config", "--add", "credential.helper", "!f() { u=$(sed -n s/^username=//p); echo username=$u; echo password=key-$u; }; f"]);
+        git(&root, &["config", "--add", "credential.helper", "!f() { while IFS== read -r k v; do test \"$k\" = username && u=$v; done; echo username=$u; echo password=key-$u; }; f"]);
         git(&root, &["config", "--add", &format!("credential.http://127.0.0.1:{port}.username"), "ben"]);
         for (n, at) in [("firm", "acme/shop.git"), ("club", "club/site.git")] { git(&root, &["remote", "add", n, &format!("http://127.0.0.1:{port}/{at}")]); }
         allow("firm", json!("anna"), true).unwrap();

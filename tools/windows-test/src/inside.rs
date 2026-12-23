@@ -51,8 +51,9 @@ fn part(program: &Path, home: &Path, args: &[&str], until: Instant, tell: &mut d
     Ok(())
 }
 /// Runs all checks. The answer says what was seen, also when they did not finish.
-pub fn run(package: &Path, work: &Path, tell: &mut dyn FnMut(&Seen)) -> (Seen, Option<String>) {
-    let (program, home) = (package.join("checks").join(EXE), work.join("t"));
+pub fn run(package: &Path, tell: &mut dyn FnMut(&Seen)) -> (Seen, Option<String>) {
+    // Short, because Git on Windows cannot use long paths; the folder of the package can be deep.
+    let (program, home) = (package.join("checks").join(EXE), std::env::temp_dir().join(format!("dakzo-t{}", std::process::id())));
     let mut seen = Seen::default();
     let _ = fs::remove_dir_all(&home);
     if fs::create_dir_all(&home).and_then(|()| fs::write(home.join("gitconfig"), "[user]\n\tname = DAKZO test\n\temail = test@example.invalid\n")).is_err() { return (seen, Some("The test folder could not be written.".into())) }
@@ -85,7 +86,7 @@ mod tests {
     #[test]
     fn a_missing_program_is_an_error_and_never_a_pass() {
         let d = std::env::temp_dir().join(format!("dakzo-inside-{}", std::process::id()));
-        let (seen, error) = run(&d, &d, &mut |_| {});
+        let (seen, error) = run(&d, &mut |_| {});
         assert!(error.is_some() && seen.passed == 0);
         let _ = fs::remove_dir_all(d);
     }

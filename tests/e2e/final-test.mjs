@@ -27,7 +27,7 @@ try{
  v=await post({op:'check',id:'computer'});console.log('    ',v.answers.computer.measured,v.answers.computer.evidence);
  v=await post({op:'action',name:'crash'});assert.match(v.error,/not running/);
  if(checks){v=await post({op:'action',name:'inside'});assert.ok(v.working);const from=Date.now();while(v.working){assert.ok(Date.now()-from<600_000);await new Promise(r=>setTimeout(r,1000));v=await fetch(url+'state').then(r=>r.json())}
-  console.log('    ',v.answers.inside.evidence);assert.equal(v.answers.inside.measured,'pass');assert.equal(existsSync(join(dir,'DAKZO test data','t')),false);console.log('ok  the checks inside run beside the page and leave nothing')}
+  console.log('    ',v.answers.inside.evidence);assert.equal(v.answers.inside.measured,'pass');assert.equal(readdirSync(tmpdir()).some(f=>f===`dakzo-t${child.pid}`),false);console.log('ok  the checks inside run beside the page and leave nothing')}
  v=await post({op:'action',name:'open'});assert.equal(v.error,undefined);v=await post({op:'check',id:'start'});assert.equal(v.answers.start.measured,'pass',v.answers.start.evidence);
  assert.ok(existsSync(join(dir,'DAKZO test data','test-project','.git')));console.log('ok  the isolated copy starts beside its own data');
  v=await post({op:'action',name:'crash'});assert.equal(v.error,undefined);v=await post({op:'check',id:'start'});assert.equal(v.answers.start.measured,'pass',v.answers.start.evidence);
