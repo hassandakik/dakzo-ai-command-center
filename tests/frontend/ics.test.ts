@@ -28,3 +28,19 @@ test('what is written is read back the same, also across a change of clocks and 
  }
 });
 test('something that is no calendar is refused',()=>{assert.throws(()=>readCalendar('hello'),/CALENDAR_FILE_REJECTED/);assert.equal(readCalendar(wrap('BEGIN:VEVENT','DTSTART:20260231T100000Z','END:VEVENT')).skipped,1)});
+test('invalid calendar dates never silently roll into another date or time',()=>{
+ for(const start of ['20261301T100000Z','20260001T100000Z','20260229T100000Z','20261201T006000Z','20261201T000060Z','20261201T240000Z']){
+  const r=readCalendar(wrap('BEGIN:VEVENT',`DTSTART:${start}`,'END:VEVENT'),'UTC');
+  assert.deepEqual([r.events.length,r.skipped],[0,1],start);
+ }
+ const r=readCalendar(wrap('BEGIN:VEVENT','DTSTART:20240229T235959Z','END:VEVENT'),'UTC');
+ assert.equal(iso(r.events[0].start_ms),'2024-02-29T23:59:59.000Z');
+});
+test('an invalid explicit end is not replaced with a silent default',()=>{
+ for(const end of ['DTEND:20261201T106000Z','DTEND:not-a-date','DURATION:not-a-duration','DTEND;VALUE=DATE:20261202']){
+  const r=readCalendar(wrap('BEGIN:VEVENT','DTSTART:20261201T100000Z',end,'END:VEVENT'),'UTC');
+  assert.deepEqual([r.events.length,r.skipped],[0,1],end);
+ }
+ const r=readCalendar(wrap('BEGIN:VEVENT','DTSTART:20261201T100000Z','DTEND:20261201T110000Z','END:VEVENT'),'UTC');
+ assert.equal(r.events[0].end_ms-r.events[0].start_ms,3_600_000);
+});
