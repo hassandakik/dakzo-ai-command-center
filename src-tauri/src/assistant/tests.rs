@@ -34,16 +34,17 @@ fn server(tools: bool, script: Script, delay: u64) -> Server {
                 log.lock().unwrap().push(v.clone());
                 let copy = v["source"].is_string();
                 let (name, digest) = if copy { let from = extra.lock().unwrap().iter().find(|m| m.0 == v["source"].as_str().unwrap()).map(|m| m.1.clone()).unwrap_or_default(); (v["destination"].as_str().unwrap().to_owned(), from) } else { (v["model"].as_str().unwrap().to_owned(), files::sha(MANIFEST)) };
+                let done = || { let mut all = extra.lock().unwrap(); all.retain(|m| m.0 != name); all.push((name.clone(), digest.clone())) };
+                if copy { done() }
                 let _ = s.write_all(b"HTTP/1.1 200 OK\r\n\r\n");
                 if !copy {
                     // The first attempt breaks off half way, as slow lines do.
                     for n in [10u64, 50] { let _ = s.write_all(format!("{{\"status\":\"pulling\",\"digest\":\"sha256:a\",\"total\":100,\"completed\":{n}}}\n").as_bytes()); std::thread::sleep(Duration::from_millis(60)); }
                     if !half.swap(true, Ordering::SeqCst) { return }
+                    // A model is in the list before its end is told, as with Ollama.
+                    done();
                     let _ = s.write_all(b"{\"status\":\"pulling\",\"digest\":\"sha256:a\",\"total\":100,\"completed\":100}\n{\"status\":\"success\"}\n");
                 }
-                let mut all = extra.lock().unwrap();
-                all.retain(|m| m.0 != name);
-                all.push((name, digest));
             } else if head.starts_with("GET /api/tags") {
                 json(&mut s, json!({"models":vec![json!({"name":"embed-small:latest","model":"embed-small:latest","size":1u64<<28,"modified_at":"x"}),json!({"name":"small:1b","model":"small:1b","size":1u64<<30,"modified_at":"x"}),json!({"name":"coder:7b","model":"coder:7b","size":4u64<<30,"modified_at":"x"})].into_iter().chain(extra.lock().unwrap().iter().map(|m| json!({"name":m.0,"model":m.0,"size":1u64<<31,"modified_at":"y","digest":m.1}))).collect::<Vec<_>>()}));
             } else if head.starts_with("POST /api/show") && String::from_utf8_lossy(&body).contains("embed-small") {
@@ -2682,6 +2683,36 @@ fn a_request_like_an_open_task_is_noticed_and_can_join_it() {
     lab.done(&again);
     assert_eq!(near(json!(p), "Repair the rounding bug in the cart total"), Ok(Value::Null), "what is done is not open");
     assert_eq!(store::rows(&lab.a.inner.db().unwrap(), "SELECT id FROM conversations", &[]).unwrap().len(), 1);
+}
+#[test]
+fn a_harmless_choice_is_written_down_and_a_weighty_one_is_asked() {
+    let point = |open: &str, choice: &str| json!({"open":open,"options":["one","two"],"choice":choice});
+    // The second model writes its calls as text.
+    for tools in [true, false] {
+        let lab = Lab::new(tools, 0, move |turn, _| { let tell = |v: Value| vec![if tools { call("decide_open_point", v) } else { say(&format!("```json\n{}\n```", json!({"name":"decide_open_point","arguments":v}))) }]; match turn {
+            0 => tell(point("Name of the list file", "one")),
+            1 => tell(point("Should the price include tax?", "one")),
+            2 => tell(point("Should the price include tax?", "two")),
+            3 => tell(point("Delete the old orders?", "one")),
+            _ => vec![say("done")],
+        } });
+        let p = lab.project();
+        let s = lab.send(None, Some(&p), "execute", "Build the price list").unwrap();
+        let v = lab.until(&s, |r| r["approvals"].as_array().unwrap().iter().any(|a| a["status"] == "pending"));
+        let a = run(&v)["approvals"][0].clone();
+        assert_eq!((a["kind"].clone(), a["detail"]["question"].clone(), a["detail"]["why"].clone()), (json!("question"), json!("Should the price include tax?"), json!("money")), "the harmless one was not asked");
+        lab.call(json!({"op":"decide","approval_id":a["id"],"approve":true,"note":"two","allow_edits":false})).unwrap();
+        // Asked again, it is already settled; the next one is left open.
+        let v = lab.until(&s, |r| r["approvals"].as_array().unwrap().iter().any(|a| a["status"] == "pending"));
+        let a = run(&v)["approvals"].as_array().unwrap().iter().find(|a| a["status"] == "pending").unwrap().clone();
+        assert_eq!(a["detail"]["why"], "lasting");
+        lab.call(json!({"op":"decide","approval_id":a["id"],"approve":false,"note":"","allow_edits":false})).unwrap();
+        let v = lab.done(&s);
+        let told: Vec<(String, String)> = run(&v)["activities"].as_array().unwrap().iter().filter(|a| a["kind"] == "assumption").map(|a| (a["title"].as_str().unwrap().to_owned(), a["detail"].as_str().unwrap().to_owned())).collect();
+        assert_eq!(told, [("Assumed", "Name of the list file\none"), ("Decided by you", "Should the price include tax?\ntwo"), ("Left open by you", "Delete the old orders?\n")].map(|(a, b)| (a.to_owned(), b.to_owned())), "tools: {tools}");
+        let last = lab.server.seen.lock().unwrap().last().unwrap()["messages"].to_string();
+        assert!(last.contains("The owner decided: two") && last.contains("Already settled: two") && last.contains("left this open"), "{last}");
+    }
 }
 #[test]
 fn a_change_that_breaks_a_standard_is_refused_until_it_is_corrected() {

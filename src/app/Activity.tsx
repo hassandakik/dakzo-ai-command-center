@@ -1,4 +1,5 @@
 import React,{useEffect,useState} from 'react';
+import {Assumed,Question} from './Question';
 import {call,type Activity,type Approval,type Json,type Run} from './api';
 import {FINISHED,bytes,diffStat,duration,isActive} from './logic';
 import {clock,explain,label,t,title} from './i18n';
@@ -15,7 +16,7 @@ export function useNow(active:boolean){
  useEffect(()=>{if(!active)return;setNow(Date.now());const timer=setInterval(()=>setNow(Date.now()),500);return()=>clearInterval(timer)},[active]);
  return now;
 }
-const ICONS:Record<string,IconName>={retry:'retry',browser:'globe',site:'globe',hosting:'globe',mail:'edit',queue:'clock',research:'check',web:'globe',pause:'pause',project:'folder',understand:'spark',git:'git',generate:'spark',route:'brain',memory:'brain',search:'search',read:'file',files:'folder',edit:'edit',artifact:'file',approval:'shield',instruction:'edit',isolate:'terminal',context:'archive',tool:'gear'};
+const ICONS:Record<string,IconName>={assumption:'spark',retry:'retry',browser:'globe',site:'globe',hosting:'globe',mail:'edit',queue:'clock',research:'check',web:'globe',pause:'pause',project:'folder',understand:'spark',git:'git',generate:'spark',route:'brain',memory:'brain',search:'search',read:'file',files:'folder',edit:'edit',artifact:'file',approval:'shield',instruction:'edit',isolate:'terminal',context:'archive',tool:'gear'};
 function Step({a,now,quiet}:{a:Activity;now:number;quiet?:boolean}){
  const [open,setOpen]=useState(false),act=useAct();
  const pull=a.kind==='git'&&a.status==='done'?/https:\/\/github\.com\/\S+\/pull\/new\/\S+/.exec(a.result)?.[0]:undefined;
@@ -59,7 +60,7 @@ export function ApprovalCard({a,compact}:{a:Approval;compact?:boolean}){
  const [note,setNote]=useState(''),[all,setAll]=useState(false),[busy,setBusy]=useState(false);
  const decide=async(approve:boolean)=>{const without=approve&&!open;if(without&&!await confirm({title:t('Approve without the required review?'),body:t('This change needs independent reviews that are missing or reported problems. Your decision is recorded.'),action:t('Approve without review')}))return;setBusy(true);await act(()=>call('decide',{approval_id:a.id,approve,note,allow_edits:approve&&all,without_review:without}));setBusy(false);void reload()};
  const files=Array.isArray(a.detail?.files)?a.detail.files as string[]:[],commits=text(a.detail,'commits');
- const rows=[['Project','project'],['File','path'],['Address','address'],['Branch','branch'],['Remote','remote'],['Commit','head'],['Commit message','message'],['Goal','objective'],['Model','model'],['Limit','limit']].filter(([,k])=>text(a.detail,k)&&!(a.kind==='isolated'&&k==='path'));
+ const rows=[['Project','project'],['File','path'],['Address','address'],['Question','question'],['Suggested answer','choice'],['Branch','branch'],['Remote','remote'],['Commit','head'],['Commit message','message'],['Goal','objective'],['Model','model'],['Limit','limit']].filter(([,k])=>text(a.detail,k)&&!(a.kind==='isolated'&&k==='path'));
  return <section className={`dz-approval is-${a.status}`} aria-label={t('Approval needed')}>
   <header><Icon name="shield"/><div><strong>{title(a.title)}</strong><p>{title(a.risk)}</p></div>{a.status!=='pending'&&<span className="dz-tag">{label(a.status)}</span>}</header>
   {!compact&&<><dl>{rows.map(([name,key])=><React.Fragment key={key}><dt>{t(name)}</dt><dd dir="auto">{text(a.detail,key)}</dd></React.Fragment>)}</dl>
@@ -108,9 +109,10 @@ export function Timeline({run,openFile,spoken}:{run:Run;openFile?:()=>void;spoke
    <p className="dz-usage">{label(run.mode)}{run.model&&<> · <bdi>{run.model}</bdi></>} · {t('{a} in / {b} out tokens',{a:run.input_tokens.toLocaleString(),b:run.output_tokens.toLocaleString()})} · {t('No cost: runs on this computer')}</p>
   </>}
   {active&&<RunControls run={run}/>}
-  {run.approvals.filter(a=>a.status==='pending').map(a=><ApprovalCard key={a.id} a={a}/>)}
+  {run.approvals.filter(a=>a.status==='pending').map(a=>a.kind==='question'?<Question key={a.id} a={a}/>:<ApprovalCard key={a.id} a={a}/>)}
   {applied.length>0&&<div className="dz-changes"><h4>{t('Changed files')}</h4>{!active&&applied.filter(e=>e.state==='applied').length>1&&<Button icon="retry" onClick={()=>void act(async()=>{const r=await call<{undone:number;left:number;error:string|null}>('undo_run',{run_id:run.id});toast(r.left?`${t('{n} undone, {m} left',{n:r.undone,m:r.left})}: ${explain(r.error!)}`:t('All changes of this task are undone'),r.left?'error':'success');openFile?.()})}>{t('Undo all changes of this task')}</Button>}{!active&&run.proof&&<p className={`dz-proof is-${run.proof}`}><Icon name={run.proof==='passed'?'check':'alert'} size={15}/>{label(`tested_${run.proof}`)}</p>}{applied.map(e=>{const s=diffStat(e.diff);return <details key={e.id}><summary><Icon name="file" size={15}/><bdi dir="ltr">{e.path}</bdi><span className="add">+{s.added}</span><span className="del">−{s.removed}</span>{e.state==='undone'&&<span className="dz-tag">{label('undone')}</span>}</summary><Diff text={e.diff}/>{e.state==='applied'&&FINISHED.has(run.status)&&<Button icon="retry" onClick={()=>void act(async()=>{await call('undo_edit',{edit_id:e.id});toast(t('Change undone'),'success');openFile?.()})}>{t('Undo this change')}</Button>}</details>})}</div>}
   {!active&&run.verdict&&<VerdictBox chat={run.conversation_id} v={run.verdict} busy={active}/>}
+  <Assumed run={run}/>
   <Tried run={run}/>
   <Research run={run}/>
   {run.artifacts.length>0&&<div className="dz-changes"><h4>{t('Files created')}</h4>{run.artifacts.map(f=><ArtifactRow key={f.id} id={f.id} name={f.name} size={f.size} version={f.version}/>)}</div>}

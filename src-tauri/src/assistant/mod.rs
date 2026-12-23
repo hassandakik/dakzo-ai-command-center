@@ -55,6 +55,7 @@ mod downloads;
 mod better;
 mod urgent;
 mod similar;
+mod assume;
 mod standards;
 mod work;
 mod digest;

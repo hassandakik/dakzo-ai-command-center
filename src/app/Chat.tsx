@@ -124,6 +124,7 @@ export function Chat({id,project,openMenu}:{id:string|null;project?:string|null;
   if(spoken.current===last.id){spoken.current='';if(settings.spoken==='1'&&last.status==='done'&&canSpeak())speak(last.content,()=>{})}
  },[chat]);
 
+ useEffect(()=>{const fill=(e:Event)=>{composer.current?.fill((e as CustomEvent<string>).detail);composer.current?.focus()};window.addEventListener('dz-fill',fill);return()=>window.removeEventListener('dz-fill',fill)},[]);
  const send=useCallback(async(text:string,attachments:string[],editOf:string|null=null)=>await assignment.run(async()=>{
   if(!active.current||(id&&!assignment.matches(projectId)))return false;
   stick.current=true;

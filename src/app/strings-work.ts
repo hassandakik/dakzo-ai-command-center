@@ -785,6 +785,17 @@ Nothing is joined unless you say so.|لا يُضم شيء إلا بقولك.|Rie
 Start a task of its own|بدء مهمة مستقلة|Commencer une tâche à part
 Join them|ضمّهما|Les réunir
 Added to the running task|أضيف إلى المهمة الجارية|Ajouté à la tâche en cours
+A question for you|سؤال لك|Une question pour vous
+Your choice|اختيارك|Votre choix
+suggested|مقترح|conseillé
+Or in your own words|أو بكلماتك|Ou avec vos mots
+Leave it open|تركه مفتوحًا|Laisser ouvert
+Go on with this|المتابعة بهذا|Continuer avec cela
+Taken for granted|ما اعتُبر مسلّمًا|Tenu pour acquis
+Left open|متروك مفتوحًا|Laissé ouvert
+Please change this: {what}|يرجى تغيير هذا: {what}|Veuillez changer ceci : {what}
+Change this|تغيير هذا|Changer cela
+Suggested answer|الإجابة المقترحة|Réponse conseillée
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -898,6 +909,11 @@ Approved a better wording for a saved prompt|تمت الموافقة على صي
 A serious security problem comes first|مشكلة أمنية خطيرة لها الأولوية|Un grave problème de sécurité passe d’abord
 Paused until a serious security problem is dealt with|متوقف حتى معالجة مشكلة أمنية خطيرة|En pause jusqu’au traitement d’un grave problème de sécurité
 Let other work go on despite a security problem|السماح باستمرار العمل رغم مشكلة أمنية|Autre travail autorisé malgré un problème de sécurité
+Assumed|افتُرض|Supposé
+Decided by you|قررته أنت|Décidé par vous
+Left open by you|تركته مفتوحًا|Laissé ouvert par vous
+Decide an open point|حسم نقطة مفتوحة|Trancher un point ouvert
+The answer changes the result, so DAKZO does not guess.|الإجابة تغير النتيجة، لذلك لا يخمّن DAKZO.|La réponse change le résultat, donc DAKZO ne devine pas.
 `);
 export const WORK_LABELS:Record<string,[string,string,string]>={
  std_file_names:['File names','أسماء الملفات','Noms de fichiers'],std_function_names:['Function names','أسماء الدوال','Noms de fonctions'],std_forbidden:['Forbidden text','نص ممنوع','Texte interdit'],std_boundary:['Border between folders','حد بين المجلدات','Frontière entre dossiers'],std_max_lines:['Most lines per file','أقصى عدد أسطر للملف','Lignes maximum par fichier'],std_max_width:['Longest line','أطول سطر','Ligne la plus longue'],std_indent:['Indentation','المسافة البادئة','Indentation'],std_clean_ends:['No spaces at line ends, one final line break','لا مسافات في نهاية الأسطر مع سطر أخير واحد','Pas d’espace en fin de ligne, un saut de ligne final'],
@@ -1219,6 +1235,13 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  fit_tight:['tight, close other programs first','ضيق، أغلق برامج أخرى أولًا','juste, fermez d’abord d’autres programmes'],
  fit_big:['too large for this computer','كبير جدًا لهذا الحاسوب','trop grand pour cet ordinateur'],
  fit_unknown:['memory unknown','الذاكرة غير معروفة','mémoire inconnue'],
+ matters_lasting:['It could not easily be undone.','لا يمكن التراجع عنه بسهولة.','Ce serait difficile à annuler.'],
+ matters_money:['It is about money.','يتعلق بالمال.','Il s’agit d’argent.'],
+ matters_people:['It is about personal data.','يتعلق ببيانات شخصية.','Il s’agit de données personnelles.'],
+ matters_access:['It is about access or security.','يتعلق بالوصول أو الأمان.','Il s’agit d’accès ou de sécurité.'],
+ matters_outside:['It could reach other people.','قد يصل إلى أشخاص آخرين.','Cela pourrait atteindre d’autres personnes.'],
+ matters_law:['It is about law or contracts.','يتعلق بالقانون أو العقود.','Il s’agit de droit ou de contrats.'],
+ matters_said:['A wrong choice would cost work.','الاختيار الخاطئ يكلف عملًا.','Un mauvais choix coûterait du travail.'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],

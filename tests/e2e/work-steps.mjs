@@ -236,4 +236,9 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
   await click('New chat','.dz-side');await ask('Tell me one long fable about the fox');await text('word3 ','.dz-chat');await click('New chat','.dz-side');await ask('Please tell me a long fable about a fox');
   await text('There is a similar open task');await text('Noticed by its words','dialog');await shot('88-similar');await click('Join them','dialog');await text('Added to the running task');await text('word3 ','.dz-chat');await click('Cancel','.dz-chat');await text('Continue','.dz-stopped');
  });
+ await step('a harmless choice is written down, one about money is asked',async()=>{
+  await openProject();await click('New chat in this project','.dz-page');await mode('Execute');await ask('Set up the seat plan');
+  await text('Is the price with tax?','.dz-approval');await text('It is about money','.dz-approval');await click('without tax','.dz-approval');await shot('89-question');await click('Go on with this','.dz-approval');
+  await text('The seat plan follows your answer','.dz-chat');await text('without tax','.dz-assumed');await text('seats','.dz-assumed');await until('change',`const b=[...document.querySelectorAll('.dz-assumed button')].find(b=>b.innerText==='Change this');b?.click();return !!b`);await until('composer',`return document.querySelector('.dz-composer textarea').value.includes('Name of the plan')`);await shot('90-assumed');await fill('.dz-composer textarea','');
+ });
 }
