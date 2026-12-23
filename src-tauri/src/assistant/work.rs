@@ -12,6 +12,10 @@ pub(crate) enum Request {
     Standards { project_id: String },
     SaveStandards { project_id: String, rules: Vec<standards::Rule> },
     SuggestStandards { project_id: String },
+    Clone { from: String, into: String },
+    Profile { project_id: String },
+    MakeProfile { project_id: String },
+    JudgeRule { project_id: String, id: String, real: Option<bool> },
 }
 
 /// The document of one topic, or null.
@@ -31,6 +35,10 @@ impl Assistant {
         match request {
             Q::Standards { project_id } => self.standards(&project_id),
             Q::SaveStandards { project_id, rules } => self.save_standards(&project_id, rules),
+            Q::Clone { from, into } => self.clone_project(&from, &into),
+            Q::Profile { project_id } => self.project_profile(&project_id),
+            Q::MakeProfile { project_id } => self.make_profile(&project_id),
+            Q::JudgeRule { project_id, id, real } => self.judge_rule(&project_id, &id, real),
             Q::SuggestStandards { project_id } => standards::suggest(&self.project_root(&project_id)?),
         }
     }

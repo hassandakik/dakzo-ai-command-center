@@ -11,4 +11,10 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
   await tool('standards');await click('Add a standard','.dz-tool');await fill('.dz-dialog [name=value]','console.log');await click('Save','.dz-dialog');await seen('Open violations: 1');await seen('src/list.js:2');await shot('45-standards');
   writeFileSync(join(project,'src/list.js'),"import {total} from './cart.js';\nexport const empty = total([]);\n");await click('All projects','.dz-page');await tool('standards');await seen('All standards are met.');
  });
+ await step('a repository is cloned and its profile names structure, tests and suspected rules',async()=>{
+  writeFileSync(join(project,'src/price.js'),"// Only staff may change the price of an order.\nexport const tax = 0.2;\n");git('add','-A');git('commit','-q','-m','Prices');
+  const into=join(home,'copies');mkdirSync(into,{recursive:true});await click('Projects','.dz-side');await click('Clone a repository','.dz-page');await fill('.dz-dialog [name=from]',project);await fill('.dz-dialog [name=into]',into);await click('Clone','.dz-dialog');
+  await text('Suspected business rules','.dz-tool');await text('Only staff may change','.dz-suspected');await click('Real rule','.dz-suspected');await seen('Business rules you confirmed');await js(`document.querySelector('.dz-tools').scrollIntoView({block:'start'})`);await shot('46-profile');
+  await click('Remove project','.dz-page');await click('Remove project','.dz-dialog');await text('Add a project','.dz-page');
+ });
 }

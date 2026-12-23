@@ -178,6 +178,8 @@ fn vulnerabilities(packages: &BTreeSet<Package>, fetch: Fetch) -> R<Vec<Value>> 
     }
     Ok(out)
 }
+/// Important findings for a project profile.
+pub(super) fn risks(root: &Path, stop: &dyn Fn() -> bool) -> R<Vec<Value>> { Ok(scan(root, 800, stop)?.findings.into_iter().filter(|f| f["level"] != "low" || f["kind"] == "install_scripts").collect()) }
 /// Failed checks on the last pushed commit of a public GitHub repository.
 fn builds(root: &Path, fetch: Fetch, stop: &dyn Fn() -> bool) -> R<Vec<Value>> {
     let git = |args: &[&str]| files::git(root, args, false, stop).ok().filter(|o| o.ok).map(|o| o.text.trim().to_owned());
