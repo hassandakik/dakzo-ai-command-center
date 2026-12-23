@@ -108,7 +108,7 @@ R06-15|P|RULES DEV|Tested with a stand-in for the sandbox. The reviewer is anoth
 R06-16|P|DEV|Runs existing tests of supported projects in a sandbox.
 R06-17|P|BROWSER|Tests apps on this computer with steps, screenshot, console and network results. Saved test suites and named roles are missing. Not tried with Edge on Windows.
 R06-18|P|CHECK|Reports failed checks of public GitHub projects; it cannot read build logs or rerun them.
-R06-19|O|-|
+R06-19|P|HOSTING|Simulated providers only; the request forms were never tried on a real account.
 R06-20|O|-|
 R06-21|O|-|No deployments.
 R06-22|O|-|
