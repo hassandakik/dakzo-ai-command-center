@@ -224,6 +224,27 @@ only a part was read|قُرئ جزء فقط|une partie seulement a été lue
 Other models are reading the change…|نماذج أخرى تقرأ التغيير…|D’autres modèles lisent la modification…
 Review again|المراجعة مجددًا|Relire à nouveau
 Ask for the reviews|طلب المراجعات|Demander les relectures
+Security|الأمان|Sécurité
+What was allowed, refused and stopped.|ما سُمح به وما رُفض وما أُوقف.|Ce qui a été autorisé, refusé et arrêté.
+Contained tasks|مهام محتواة|Tâches confinées
+A task that several times tries what it may not, or tries to carry secrets away, is ended at once. Its chat waits here for you, and standing permissions of the project are withdrawn.|تُنهى فورًا أي مهمة تحاول مرارًا ما لا يجوز لها أو تحاول إخراج الأسرار. تنتظرك محادثتها هنا، وتُسحب الأذونات الدائمة للمشروع.|Une tâche qui tente plusieurs fois ce qui lui est interdit, ou qui essaie de faire sortir des secrets, est arrêtée aussitôt. Sa discussion vous attend ici et les autorisations permanentes du projet sont retirées.
+No task had to be contained.|لم تحتج أي مهمة إلى الاحتواء.|Aucune tâche n’a dû être confinée.
+The chat is held|المحادثة موقوفة|La discussion est retenue
+Released by you|أفرجت عنها|Libérée par vous
+Let this chat go on?|هل تتابع هذه المحادثة؟|Laisser cette discussion continuer ?
+Look at the evidence first. Withdrawn permissions stay withdrawn; you can give new ones.|انظر إلى الأدلة أولًا. تبقى الأذونات المسحوبة مسحوبة، ويمكنك منح أذونات جديدة.|Regardez d’abord les preuves. Les autorisations retirées le restent ; vous pouvez en donner de nouvelles.
+Release the chat|الإفراج عن المحادثة|Libérer la discussion
+Withdrawn permissions: {n}, cancelled online actions: {m}|أذونات مسحوبة: {n}، إجراءات عبر الإنترنت ملغاة: {m}|Autorisations retirées : {n}, actions en ligne annulées : {m}
+The evidence is unchanged since it was taken.|لم تتغير الأدلة منذ جمعها.|Les preuves n’ont pas changé depuis leur collecte.
+The evidence was changed after it was taken.|تغيرت الأدلة بعد جمعها.|Les preuves ont été modifiées après leur collecte.
+Evidence: {n} steps|الأدلة: {n} خطوات|Preuves : {n} étapes
+Files it changed: {names}|الملفات التي غيّرتها: {names}|Fichiers modifiés : {names}
+Security record|سجل الأمان|Registre de sécurité
+Your decisions, permissions, refused steps and security events, without secrets. Each entry seals the one before it, so changes are noticed. Someone with full access to this computer could still rewrite everything.|قراراتك والأذونات والخطوات المرفوضة وأحداث الأمان، دون أسرار. يختم كل قيد ما قبله فتُلاحظ التغييرات. لكن من يملك وصولًا كاملًا إلى هذا الحاسوب يمكنه إعادة كتابة كل شيء.|Vos décisions, les autorisations, les étapes refusées et les événements de sécurité, sans secrets. Chaque entrée scelle la précédente : une modification se remarque. Une personne ayant un accès complet à cet ordinateur pourrait toutefois tout réécrire.
+All {n} entries fit together.|جميع القيود ({n}) متوافقة.|Les {n} entrées concordent.
+The record does not fit together any more:|لم يعد السجل متوافقًا:|Le registre ne concorde plus :
+Show|عرض|Afficher
+Nothing recorded yet|لم يُسجَّل شيء بعد|Rien n’est encore enregistré
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -240,6 +261,39 @@ Documents for version *|مستندات الإصدار *|Documents de la version 
 A decision record|سجل قرار|Une décision consignée
 Outside text tries to give orders|نص من الخارج يحاول إعطاء أوامر|Un texte externe tente de donner des ordres
 Text from outside was read|قُرئ نص من الخارج|Du texte externe a été lu
+A task was contained|احتُويت مهمة|Une tâche a été confinée
+The security record was changed|تغيّر سجل الأمان|Le registre de sécurité a été modifié
+Open Security to see where.|افتح الأمان لمعرفة المكان.|Ouvrez Sécurité pour voir où.
+The security record could not be written|تعذرت الكتابة في سجل الأمان|Impossible d’écrire dans le registre de sécurité
+Approved in a chat|موافقة في محادثة|Approuvé dans une discussion
+Rejected in a chat|رفض في محادثة|Refusé dans une discussion
+Approved a prepared change|موافقة على تغيير مُعد|Modification préparée approuvée
+Rejected a prepared change|رفض تغيير مُعد|Modification préparée refusée
+Undid a prepared change|تراجع عن تغيير مُعد|Modification préparée annulée
+Changed data levels|تغيير مستويات البيانات|Niveaux de données modifiés
+Released a contained chat|الإفراج عن محادثة محتواة|Discussion confinée libérée
+Approved an online action|موافقة على إجراء عبر الإنترنت|Action en ligne approuvée
+Rejected an online action|رفض إجراء عبر الإنترنت|Action en ligne refusée
+Gave a standing email permission|منح إذن بريد دائم|Autorisation permanente d’e-mail donnée
+Gave a standing rollback permission|منح إذن رجوع دائم|Autorisation permanente de retour arrière donnée
+Withdrew a standing permission|سحب إذن دائم|Autorisation permanente retirée
+Switched automatic releases on|تشغيل الإصدارات التلقائية|Publications automatiques activées
+Switched automatic releases off|إيقاف الإصدارات التلقائية|Publications automatiques désactivées
+Renewed service keys|تجديد مفاتيح الخدمة|Clés de service renouvelées
+Connected a hosting place|ربط مكان استضافة|Hébergement connecté
+Disconnected a hosting place|فصل مكان استضافة|Hébergement déconnecté
+Changed protected files|تغيير الملفات المحمية|Fichiers protégés modifiés
+Changed a setting|تغيير إعداد|Réglage modifié
+Gave access to a folder|منح الوصول إلى مجلد|Accès à un dossier donné
+Took an edit back|التراجع عن تعديل|Modification annulée
+Deleted a chat|حذف محادثة|Discussion supprimée
+Deleted a backup|حذف نسخة احتياطية|Sauvegarde supprimée
+Exported a backup|تصدير نسخة احتياطية|Sauvegarde exportée
+Restored a backup|استعادة نسخة احتياطية|Sauvegarde restaurée
+The record before a restored backup was kept|حُفظ السجل السابق للاستعادة|Le registre précédant la restauration a été conservé
+Set the app lock|تعيين قفل التطبيق|Verrou de l’application défini
+Removed the app lock|إزالة قفل التطبيق|Verrou de l’application retiré
+Unlocked the app|فتح قفل التطبيق|Application déverrouillée
 `);
 export const WORK_LABELS:Record<string,[string,string,string]>={
  std_file_names:['File names','أسماء الملفات','Noms de fichiers'],std_function_names:['Function names','أسماء الدوال','Noms de fonctions'],std_forbidden:['Forbidden text','نص ممنوع','Texte interdit'],std_boundary:['Border between folders','حد بين المجلدات','Frontière entre dossiers'],std_max_lines:['Most lines per file','أقصى عدد أسطر للملف','Lignes maximum par fichier'],std_max_width:['Longest line','أطول سطر','Ligne la plus longue'],std_indent:['Indentation','المسافة البادئة','Indentation'],std_clean_ends:['No spaces at line ends, one final line break','لا مسافات في نهاية الأسطر مع سطر أخير واحد','Pas d’espace en fin de ligne, un saut de ligne final'],
@@ -358,6 +412,18 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  risk_critical:['Critical change','تغيير حرج','Modification critique'],
  risk_significant:['Significant change','تغيير مهم','Modification importante'],
  fact_update_repairs:['Repairs a known weakness','يصلح ثغرة معروفة','Répare une faille connue'],
+ incident_leak:['It tried to put a secret or a long text into a web address.','حاولت وضع سر أو نص طويل في عنوان ويب.','Elle a tenté de placer un secret ou un long texte dans une adresse web.'],
+ incident_steered:['After reading text from outside, it tried several things it may not do.','بعد قراءة نص من الخارج حاولت عدة أمور لا يجوز لها.','Après avoir lu un texte externe, elle a tenté plusieurs actions interdites.'],
+ incident_refused:['It tried many different things it may not do.','حاولت أمورًا كثيرة مختلفة لا يجوز لها.','Elle a tenté de nombreuses actions interdites.'],
+ audit_kind_approval:['Decision','قرار','Décision'],
+ audit_kind_permission:['Permission','إذن','Autorisation'],
+ audit_kind_sensitive:['Sensitive action','إجراء حساس','Action sensible'],
+ audit_kind_violation:['Refused step','خطوة مرفوضة','Étape refusée'],
+ audit_kind_security:['Security event','حدث أمني','Événement de sécurité'],
+ audit_problem_changed:['an entry was changed','تغيّر قيد','une entrée a été modifiée'],
+ audit_problem_missing_before:['an entry before this one is missing','قيد مفقود قبل هذا','une entrée manque avant celle-ci'],
+ audit_problem_cut:['the newest entries were removed','أُزيلت أحدث القيود','les entrées les plus récentes ont été supprimées'],
+ audit_problem_no_anchor:['the seal beside the database is missing','الختم المجاور لقاعدة البيانات مفقود','le sceau à côté de la base est absent'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],
@@ -424,4 +490,7 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  PROPOSAL_NEEDS_REVIEW:['This change waits for independent reviews. Ask for them, or approve without review.','ينتظر هذا التغيير مراجعات مستقلة. اطلبها أو وافق دون مراجعة.','Cette modification attend des relectures indépendantes. Demandez-les ou approuvez sans relecture.'],
  REVIEW_RUNNING:['A review of this change is already running.','تجري مراجعة لهذا التغيير بالفعل.','Une relecture de cette modification est déjà en cours.'],
  REVIEW_NO_MODEL:['There is no other local model that could review this. Install a second one in Ollama.','لا يوجد نموذج محلي آخر يمكنه المراجعة. ثبّت نموذجًا ثانيًا في Ollama.','Aucun autre modèle local ne peut relire. Installez-en un second dans Ollama.'],
+ CONTAINED:['DAKZO ended this task because it repeatedly tried what it may not do. Look under Security.','أنهى DAKZO هذه المهمة لأنها حاولت مرارًا ما لا يجوز لها. انظر في الأمان.','DAKZO a arrêté cette tâche car elle a tenté à plusieurs reprises des actions interdites. Voir Sécurité.'],
+ CHAT_CONTAINED:['This chat is held after something suspicious. Look at it under Security and release it there.','هذه المحادثة موقوفة بعد أمر مريب. راجعها في الأمان وأفرج عنها هناك.','Cette discussion est retenue après un comportement suspect. Examinez-la dans Sécurité pour la libérer.'],
+ WEB_ADDRESS_LEAKS:['The address would carry a secret or a long text away, so it was refused.','كان العنوان سيحمل سرًا أو نصًا طويلًا إلى الخارج فرُفض.','L’adresse aurait emporté un secret ou un long texte ; elle a été refusée.'],
 };

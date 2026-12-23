@@ -1,4 +1,5 @@
-import React,{useState} from 'react';
+import React,{useLayoutEffect,useRef,useState} from 'react';
+import {architectureNotes,architectureReviewSession,sameReviewSnapshot} from './architecture-review';
 import type {Project} from './api';
 import {drafts} from './Composer';
 import {draftScope} from './composer-state';
@@ -25,7 +26,7 @@ function reason(g:Gate,s:State):string{
  }
 }
 export function Delivery({p}:{p:Project}){
- const {go,confirm,version,status}=useApp(),act=useAct(),[busy,setBusy]=useState(false),[edit,setEdit]=useState<Requirement|'new'|null>(null),[review,setReview]=useState(false),[path,setPath]=useState<string|null>(null);
+ const {go,confirm,version,status}=useApp(),act=useAct(),[busy,setBusy]=useState(false),[edit,setEdit]=useState<Requirement|'new'|null>(null),[review,setReview]=useState<State|null>(null),[path,setPath]=useState<string|null>(null);
  const state=useLoad(()=>ask<State>({do:'delivery',project_id:p.id,work:{step:'look'}}),[p.id,version]),s=state.data;
  const step=async(work:Record<string,unknown>)=>{setBusy(true);const ok=await act(async()=>{await ask({do:'delivery',project_id:p.id,work});return true});setBusy(false);state.reload();return !!ok};
  if(!s)return <section><h2>{t('Acceptance')}</h2>{state.error?<Failed text={state.error} retry={state.reload}/>:<p className="dz-muted">{t('Loading…')}</p>}</section>;
@@ -40,14 +41,14 @@ export function Delivery({p}:{p:Project}){
   {live.length>0&&<>
    {!live.some(r=>r.rule)&&<Switch label={t('This system has no business rules')} hint={t('Rules decide what is allowed, for example who may see or change something.')} on={s.no_rules} change={on=>void step({step:'no_rules',on})}/>}
    <div className="dz-list dz-gates">{s.gates.map(g=><div className="dz-list-row" key={g.id} data-gate={g.id}><Icon name={g.state==='ok'?'check':g.state==='failed'?'alert':'clock'}/><span><strong>{label(`gate_${g.id}`)}</strong><small>{reason(g,s)}{g.id==='tests'&&s.report&&` ${t('{n} passed, {f} failed, {k} skipped, read {time}',{n:s.report.passed,f:s.report.failed,k:s.report.skipped,time:date(s.report.ms)})}`}</small></span><small>{label(`gate_${g.state}`)}</small>
-     {g.id==='architecture'&&<Button disabled={busy||!!s.problem} onClick={()=>setReview(true)}>{t('Review')}</Button>}{g.id==='security'&&<Button disabled={busy||!!s.problem||!!status.blocked} onClick={()=>void step({step:'security'})}>{t('Check now')}</Button>}</div>)}</div>
+     {g.id==='architecture'&&<Button disabled={busy||!!s.problem} onClick={()=>setReview(s)}>{t('Review')}</Button>}{g.id==='security'&&<Button disabled={busy||!!s.problem||!!status.blocked} onClick={()=>void step({step:'security'})}>{t('Check now')}</Button>}</div>)}</div>
    <div className="dz-row"><input className="dz-input" name="report" dir="ltr" aria-label={t('Test report (JUnit XML) in this project')} placeholder={t('Test report (JUnit XML) in this project')} value={report} onChange={e=>setPath(e.target.value)}/><Button disabled={busy||!!s.problem||!report.trim()} onClick={()=>void step({step:'report',path:report})}>{t('Read test report')}</Button></div>
    <p className="dz-muted">{t('DAKZO reads the report your test tool wrote and does not run the tests here. It must be newer than the code.')}</p>
    {s.accepted&&<p className={s.accepted.current?'dz-ok':'dz-warn'}><Icon name={s.accepted.current?'check':'alert'}/><span>{s.accepted.current?t('You accepted commit {id} on {time}.',{id:s.accepted.commit.slice(0,12),time:date(s.accepted.ms)}):t('Your acceptance of {id} no longer covers the current state.',{id:s.accepted.commit.slice(0,12)})}</span></p>}
    {!s.accepted?.current&&<Button kind="primary" disabled={busy||!s.ready||!!status.blocked} onClick={()=>void confirm({title:t('Accept this system?'),body:t('You confirm that you tried commit {id} and that it does what the {n} requirements say.',{id:(s.commit??'').slice(0,12),n:live.length}),action:t('Accept')}).then(ok=>{if(ok)void step({step:'accept',seal:s.seal})})}>{t('Accept')}</Button>}
   </>}
   {edit&&<Requirement r={edit==='new'?null:edit} close={()=>setEdit(null)} save={step}/>}
-  {review&&<Review s={s} close={()=>setReview(false)} save={step} help={()=>chat(`${t('Review the architecture of this project. Do not change anything. Answer in four short parts: structure; data and who may see it; what happens on failures; outside services and packages. Name real problems with file and reason.')}\n${list}`)}/>}
+  {review&&<Review s={review} current={s} close={()=>setReview(null)} save={step} read={()=>ask<State>({do:'delivery',project_id:p.id,work:{step:'look'}})} refresh={state.reload} help={()=>chat(`${t('Review the architecture of this project. Do not change anything. Answer in four short parts: structure; data and who may see it; what happens on failures; outside services and packages. Name real problems with file and reason.')}\n${list}`)}/>}
  </section>;
 }
 type Save=(work:Record<string,unknown>)=>Promise<boolean>;
@@ -57,10 +58,18 @@ function Requirement({r,close,save}:{r:Requirement|null;close:()=>void;save:Save
   <Switch label={t('This is a business rule')} hint={t('Rules decide what is allowed, for example who may see or change something.')} on={rule} change={setRule}/>
   <footer className="dz-actions"><Button onClick={close}>{t('Cancel')}</Button><Button kind="primary" disabled={text.trim().length<5} onClick={()=>void save({step:'require',id:r?.id??null,text,rule}).then(ok=>{if(ok)close()})}>{t('Save')}</Button></footer></Dialog>;
 }
-function Review({s,close,save,help}:{s:State;close:()=>void;save:Save;help:()=>void}){
- const [notes,setNotes]=useState<Record<string,string>>(s.review?.notes??Object.fromEntries(POINTS.map(k=>[k,'']))),done=POINTS.every(k=>(notes[k]??'').trim().length>=10);
- const finish=(sound:boolean)=>void save({step:'review',notes,sound}).then(ok=>{if(ok)close()});
- return <Dialog wide title={t('Architecture review')} onClose={close}><p className="dz-muted">{t('Your own conclusion about commit {id}. A chat can prepare it, but it does not count as a review by someone independent.',{id:(s.commit??'').slice(0,12)})}</p><Button icon="spark" onClick={help}>{t('Prepare it in a chat')}</Button>
-  {POINTS.map(k=><Field key={k} label={label(`review_${k}`)}><textarea className="dz-input" name={k} dir="auto" rows={2} value={notes[k]??''} onChange={e=>setNotes({...notes,[k]:e.target.value})}/></Field>)}
-  <footer className="dz-actions"><Button disabled={!done} onClick={()=>finish(false)}>{t('It has problems')}</Button><Button kind="primary" disabled={!done} onClick={()=>finish(true)}>{t('It is sound')}</Button></footer></Dialog>;
+function Review({s,current,close,save,help,read,refresh}:{s:State;current:State;close:()=>void;save:Save;help:()=>void;read:()=>Promise<State>;refresh:()=>void}){
+ const act=useAct(),[notes,setNotes]=useState<Record<string,string>>(()=>architectureNotes(s)),[busy,setBusy]=useState(false),sessionRef=useRef<ReturnType<typeof architectureReviewSession>|null>(null);
+ useLayoutEffect(()=>{const session=architectureReviewSession(s);sessionRef.current=session;return()=>{session.close();sessionRef.current=null}},[s]);
+ const stale=!sameReviewSnapshot(s,current),done=!stale&&POINTS.every(k=>(notes[k]??'').trim().length>=10);
+ const finish=async(sound:boolean)=>{
+  const session=sessionRef.current;if(!session||busy||!done)return;
+  setBusy(true);
+  const ok=await act(()=>session.submit(read,()=>save({step:'review',notes,sound})));
+  if(sessionRef.current!==session)return;
+  setBusy(false);if(ok)close();else refresh();
+ };
+ return <Dialog wide title={t('Architecture review')} onClose={close}><p className="dz-muted">{t('Your own conclusion about commit {id}. A chat can prepare it, but it does not count as a review by someone independent.',{id:(s.commit??'').slice(0,12)})}</p>{stale&&<Failed text={explain('DELIVERY_CHANGED')}/>}<Button icon="spark" disabled={stale||busy} onClick={help}>{t('Prepare it in a chat')}</Button>
+  {POINTS.map(k=><Field key={k} label={label(`review_${k}`)}><textarea className="dz-input" name={k} dir="auto" rows={2} disabled={stale||busy} value={notes[k]??''} onChange={e=>setNotes({...notes,[k]:e.target.value})}/></Field>)}
+  <footer className="dz-actions"><Button disabled={!done||busy} onClick={()=>void finish(false)}>{t('It has problems')}</Button><Button kind="primary" disabled={!done||busy} onClick={()=>void finish(true)}>{t('It is sound')}</Button></footer></Dialog>;
 }

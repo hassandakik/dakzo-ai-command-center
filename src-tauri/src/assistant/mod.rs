@@ -21,6 +21,8 @@ mod classify;
 mod broker;
 mod triage;
 mod gate;
+mod ledger;
+mod watchdog;
 mod standards;
 mod work;
 mod digest;
@@ -405,6 +407,7 @@ impl Assistant {
     }
 
     fn launch(&self, conversation: &str, parent: &str, mode: &str, model: &str, resume: Option<String>, active: &mut HashMap<String, Arc<RunControl>>) -> R<Value> {
+        watchdog::held(&*self.inner.db()?, conversation)?;
         let (message, run) = (store::id(), store::id());
         let now = store::now_ms();
         {
@@ -432,6 +435,7 @@ impl Assistant {
     fn send(&self, conversation: Option<String>, project: Option<String>, text: &str, mode: &str, model: &str, attachments: &[String], edit_of: Option<String>) -> R<Value> {
         (self.inner.fence)()?;
         valid_mode(mode)?;
+        if let Some(c) = &conversation { watchdog::held(&*self.inner.db()?, c)? }
         let text = text.trim();
         if text.is_empty() && attachments.is_empty() { return Err("MESSAGE_EMPTY") }
         if text.len() > 200_000 || attachments.len() > 10 || model.len() > 64 { return Err("MESSAGE_TOO_LARGE") }
@@ -476,7 +480,7 @@ impl Assistant {
         if self.inner.active.lock().unwrap_or_else(|e| e.into_inner()).values().any(|r| r.conversation == conversation) { Err("CONVERSATION_BUSY") } else { Ok(()) }
     }
 
-    pub(crate) fn call(&self, request: Request) -> R<Value> {
+    fn serve(&self, request: Request) -> R<Value> {
         use Request as Q;
         let inner = &self.inner;
         match request {
