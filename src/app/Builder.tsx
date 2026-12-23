@@ -1,4 +1,5 @@
-import React,{useState} from 'react';
+import React,{useRef,useState,useSyncExternalStore} from 'react';
+import {builderAttachment} from './builder-attachment';
 import {call} from './api';
 import {explain,t} from './i18n';
 import {work} from './ProjectTools';
@@ -10,7 +11,7 @@ type Result={done:boolean;error?:string;why:string|null;uncommitted:boolean;fail
 type Build={id:string;state:'asking'|'questions'|'designing'|'design'|'made';working:boolean;data:Data;result:Result|null};
 type Plan={folder:string;files:{path:string;text:string}[];seal:string};
 const lines=(s:string)=>s.split('\n').map(l=>l.trim()).filter(Boolean);
-const read=(f:File)=>new Promise<string>((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]??'');r.onerror=()=>no({code:'ATTACHMENT_REJECTED'});r.readAsDataURL(f)});
+const read=(f:File)=>new Promise<string>((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]??'');r.onerror=r.onabort=()=>no({code:'ATTACHMENT_REJECTED'});r.readAsDataURL(f)});
 
 /** From the first question to the tested result, one stage at a time. */
 export function Builder({close}:{close:()=>void}){
@@ -23,13 +24,15 @@ export function Builder({close}:{close:()=>void}){
   :<><div className="dz-actions"><Button onClick={()=>{setChosen(null);all.reload()}}>{t('All dialogues')}</Button></div><Stage key={one.id+one.state} b={one} busy={busy||one.working} run={run} again={all.reload} close={close}/></>}</Dialog>;
 }
 function Start({busy,begin}:{busy:boolean;begin:(r:{idea:string;table:string;attachment:string|null})=>void}){
- const act=useAct(),[idea,setIdea]=useState(''),[table,setTable]=useState(''),[file,setFile]=useState<{id:string;name:string}|null>(null);
- const pick=(f?:File)=>f&&void act(async()=>setFile(await call<{id:string;name:string}>('upload',{name:f.name,data:await read(f)})));
- return <form onSubmit={e=>{e.preventDefault();begin({idea,table,attachment:file?.id??null})}}><p className="dz-muted">{t('Say what you need. A model on this computer asks what is unclear, then you correct its design, see every file before it is created, and follow the building step by step.')}</p>
+ const act=useAct(),[idea,setIdea]=useState(''),[table,setTable]=useState(''),[selection]=useState(()=>builderAttachment<{id:string;name:string}>()),picker=useRef<HTMLInputElement>(null);
+ const {file,pending,failed}=useSyncExternalStore(selection.subscribe,selection.get);
+ const clear=()=>{selection.clear();if(picker.current)picker.current.value=''};
+ const pick=(f?:File)=>{if(!f){clear();return}void selection.select(f,()=>!!picker.current,x=>act(()=>read(x)),(x,data)=>act(()=>call<{id:string;name:string}>('upload',{name:x.name,data})))};
+ return <form onSubmit={e=>{e.preventDefault();const current=selection.get();if(busy||current.pending||current.failed)return;begin({idea,table,attachment:current.file?.id??null})}}><p className="dz-muted">{t('Say what you need. A model on this computer asks what is unclear, then you correct its design, see every file before it is created, and follow the building step by step.')}</p>
   <Field label={t('What should the application do, and for whom?')}><textarea className="dz-input" name="build-idea" rows={4} required minLength={10} maxLength={6000} dir="auto" value={idea} onChange={e=>setIdea(e.target.value)}/></Field>
   <Field label={t('A table from your work (optional)')} hint={t('Paste it, or choose an .xlsx or .csv file. Only the column names and three rows are used.')}><textarea className="dz-input" name="build-table" rows={3} dir="auto" value={table} onChange={e=>setTable(e.target.value)}/></Field>
-  <label className="dz-field"><span>{t('Or a file')}</span><input className="dz-input" type="file" accept=".xlsx,.csv,.txt" onChange={e=>pick(e.target.files?.[0])}/></label>{file&&<p className="dz-ok"><Icon name="file"/><bdi>{file.name}</bdi></p>}
-  <div className="dz-actions"><Button kind="primary" type="submit" disabled={busy}>{t('Begin the dialogue')}</Button></div></form>;
+  <label className="dz-field"><span>{t('Or a file')}</span><input ref={picker} className="dz-input" type="file" accept=".xlsx,.csv,.txt" disabled={busy} onChange={e=>pick(e.target.files?.[0])}/></label>{pending&&<p role="status" className="dz-muted">{t('Attaching…')}</p>}{failed&&<p role="alert" className="dz-warn">{explain('ATTACHMENT_REJECTED')}</p>}{file&&<p className="dz-ok"><Icon name="file"/><bdi>{file.name}</bdi></p>}{(file||pending||failed)&&<Button disabled={busy} onClick={clear}>{file?t('Remove {name}',{name:file.name}):t('Cancel')}</Button>}
+  <div className="dz-actions"><Button kind="primary" type="submit" disabled={busy||pending||failed}>{t('Begin the dialogue')}</Button></div></form>;
 }
 function Stage({b,busy,run,again,close}:{b:Build;busy:boolean;run:(f:()=>Promise<unknown>)=>Promise<boolean>;again:()=>void;close:()=>void}){
  const d=b.data;
