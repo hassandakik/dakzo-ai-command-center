@@ -796,6 +796,13 @@ Left open|متروك مفتوحًا|Laissé ouvert
 Please change this: {what}|يرجى تغيير هذا: {what}|Veuillez changer ceci : {what}
 Change this|تغيير هذا|Changer cela
 Suggested answer|الإجابة المقترحة|Réponse conseillée
+What may this task change?|ما الذي يجوز لهذه المهمة تغييره؟|Que peut changer cette tâche ?
+Inside this scope the task adapts by itself. For anything more it has to give you a reason and wait. Without files, there is no limit beyond your approvals.|ضمن هذا النطاق تتكيف المهمة من تلقاء نفسها. لأي شيء أكثر عليها ذكر سبب والانتظار. دون ملفات لا يوجد حد سوى موافقاتك.|Dans ce périmètre, la tâche s’adapte d’elle-même. Pour davantage, elle doit donner une raison et attendre. Sans fichiers, il n’y a pas d’autre limite que vos accords.
+Files and folders, one per line|الملفات والمجلدات، واحد في كل سطر|Fichiers et dossiers, un par ligne
+A folder includes everything in it. * stands for any name.|المجلد يشمل كل ما فيه. * تعني أي اسم.|Un dossier comprend tout son contenu. * remplace n’importe quel nom.
+Reason for this version (optional)|سبب هذا الإصدار (اختياري)|Raison de cette version (facultatif)
+For every step of the roadmap|لكل خطوات خارطة الطريق|Pour toutes les étapes de la feuille de route
+Versions: {n}|الإصدارات: {n}|Versions : {n}
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -914,6 +921,9 @@ Decided by you|قررته أنت|Décidé par vous
 Left open by you|تركته مفتوحًا|Laissé ouvert par vous
 Decide an open point|حسم نقطة مفتوحة|Trancher un point ouvert
 The answer changes the result, so DAKZO does not guess.|الإجابة تغير النتيجة، لذلك لا يخمّن DAKZO.|La réponse change le résultat, donc DAKZO ne devine pas.
+Change what this task may do|تغيير ما يجوز لهذه المهمة|Changer ce que cette tâche peut faire
+The task wants more than you agreed on. Nothing outside has been touched.|تريد المهمة أكثر مما اتفقتم عليه. لم يُمس شيء خارجه.|La tâche veut plus que ce que vous avez convenu. Rien en dehors n’a été touché.
+Gave up a part of its scope|تخلت عن جزء من نطاقها|A abandonné une partie de son périmètre
 `);
 export const WORK_LABELS:Record<string,[string,string,string]>={
  std_file_names:['File names','أسماء الملفات','Noms de fichiers'],std_function_names:['Function names','أسماء الدوال','Noms de fonctions'],std_forbidden:['Forbidden text','نص ممنوع','Texte interdit'],std_boundary:['Border between folders','حد بين المجلدات','Frontière entre dossiers'],std_max_lines:['Most lines per file','أقصى عدد أسطر للملف','Lignes maximum par fichier'],std_max_width:['Longest line','أطول سطر','Ligne la plus longue'],std_indent:['Indentation','المسافة البادئة','Indentation'],std_clean_ends:['No spaces at line ends, one final line break','لا مسافات في نهاية الأسطر مع سطر أخير واحد','Pas d’espace en fin de ligne, un saut de ligne final'],
@@ -1242,6 +1252,9 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  matters_outside:['It could reach other people.','قد يصل إلى أشخاص آخرين.','Cela pourrait atteindre d’autres personnes.'],
  matters_law:['It is about law or contracts.','يتعلق بالقانون أو العقود.','Il s’agit de droit ou de contrats.'],
  matters_said:['A wrong choice would cost work.','الاختيار الخاطئ يكلف عملًا.','Un mauvais choix coûterait du travail.'],
+ scope_by_owner:['Set by you','حددته أنت','Défini par vous'],
+ scope_by_agreed:['Proposed by the task, accepted by you','اقترحته المهمة وقبلته أنت','Proposé par la tâche, accepté par vous'],
+ scope_by_task:['Given up by the task','تخلت عنه المهمة','Abandonné par la tâche'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],
@@ -1435,4 +1448,6 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  BETTER_UNUSABLE:['The draft lost a place to fill in or grew far too long, so it was thrown away. Try again.','فقدت المسودة خانة للملء أو طالت كثيرًا، فحُذفت. أعد المحاولة.','Le brouillon a perdu un champ à remplir ou est devenu bien trop long ; il a été jeté. Réessayez.'],
  BETTER_MOVED_ON:['The prompt or the draft has changed. Compare them again.','تغير النص أو المسودة. قارنهما مجددًا.','L’invite ou le brouillon a changé. Comparez-les à nouveau.'],
  SECURITY_FIRST:['A serious security problem in this project comes first. You decide under Active tasks.','مشكلة أمنية خطيرة في هذا المشروع لها الأولوية. القرار لك في المهام النشطة.','Un grave problème de sécurité de ce projet passe d’abord. Vous décidez dans Tâches actives.'],
+ SCOPE_REJECTED:['Give paths inside the project, such as src/cart or docs/*.md.','أدخل مسارات داخل المشروع مثل src/cart أو docs/*.md.','Indiquez des chemins du projet, comme src/cart ou docs/*.md.'],
+ SCOPE_EXCEEDED:['This file is outside the scope you agreed on, so it was not touched.','هذا الملف خارج النطاق المتفق عليه، فلم يُمس.','Ce fichier est hors du périmètre convenu ; il n’a pas été touché.'],
 };

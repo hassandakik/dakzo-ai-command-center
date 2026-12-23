@@ -2715,6 +2715,51 @@ fn a_harmless_choice_is_written_down_and_a_weighty_one_is_asked() {
     }
 }
 #[test]
+fn a_task_adapts_inside_its_scope_and_only_proposes_more() {
+    let write = |path: &str| call("create_file", json!({"path":path,"content":"x\n"}));
+    let lab = Lab::new(true, 0, move |turn, _| vec![match turn {
+        0 => say("ready"),
+        1 => write("docs/a.md"), 2 => write("src/new.js"), // the second one is outside
+        3 => call("change_scope", json!({"add":["src"],"reason":"The page needs a script"})), // refused
+        4 => write("src/new.js"),
+        5 => call("change_scope", json!({"add":["src/new.js"],"reason":"Only this one script"})), // accepted
+        6 => write("src/new.js"),
+        7 => call("change_scope", json!({"remove":["docs/**"],"reason":"The text is finished"})), // recorded
+        8 => write("docs/b.md"),
+        9 => call("change_scope", json!({"remove":["src/new.js"],"reason":"x"})), // nothing would be left
+        _ => say("done"),
+    }]);
+    let (p, root) = (lab.project(), lab.dir.join("project"));
+    let ask = |v: Value| lab.call(json!({"op":"work","request":v}));
+    let c = { let s = lab.send(None, Some(&p), "execute", "Say when you are ready").unwrap(); lab.done(&s); s["conversation_id"].as_str().unwrap().to_owned() };
+    let tools = || lab.server.seen.lock().unwrap().last().unwrap()["tools"].to_string();
+    assert!(!tools().contains("change_scope"), "offered only when there is a scope");
+    let save = |paths: Value, shared: bool| ask(json!({"do":"save_scope","conversation_id":c,"goal":"Write the manual","paths":paths,"why":"","shared":shared}));
+    assert_eq!((save(json!(["../x"]), false), save(json!(["docs"]), true)), (Err("SCOPE_REJECTED"), Err("SCOPE_REJECTED")));
+    save(json!(["docs"]), false).unwrap();
+    let s = lab.send(Some(&c), None, "execute", "Write the manual").unwrap();
+    let pending = || { let v = lab.until(&s, |r| r["approvals"].as_array().unwrap().iter().any(|a| a["status"] == "pending")); run(&v)["approvals"].as_array().unwrap().iter().find(|a| a["status"] == "pending").unwrap().clone() };
+    let mut seen = Vec::new();
+    for yes in [true, false, true, true] {
+        let a = pending();
+        seen.push(format!("{} {}", a["kind"].as_str().unwrap(), a["detail"]["path"].as_str().map_or(a["detail"]["files"].to_string(), str::to_owned)));
+        lab.call(json!({"op":"decide","approval_id":a["id"],"approve":yes,"note":"","allow_edits":yes})).unwrap();
+        lab.until(&s, |r| r["approvals"].as_array().unwrap().iter().any(|x| x["id"] == a["id"] && x["status"] != "pending"));
+        if seen.len() == 3 { break }
+    }
+    // Permission for all edits never reached beyond the scope.
+    assert_eq!(seen, ["edit docs/a.md", "scope [\"+ src/**\"]", "scope [\"+ src/new.js\"]"]);
+    let v = lab.done(&s);
+    assert_eq!((root.join("docs/a.md").exists(), root.join("src/new.js").exists(), root.join("docs/b.md").exists()), (true, true, false), "{v:#}");
+    assert_eq!(run(&v)["activities"].as_array().unwrap().iter().filter(|a| a["error"] == "SCOPE_EXCEEDED").count(), 3);
+    let now = ask(json!({"do":"scope","conversation_id":c})).unwrap();
+    assert_eq!((now["paths"].clone(), now["revisions"].as_array().unwrap().iter().map(|r| r["by"].as_str().unwrap()).collect::<Vec<_>>()), (json!(["src/new.js"]), vec!["owner", "agreed", "task"]));
+    assert!(tools().contains("change_scope"));
+    lab.call(json!({"op":"delete_conversation","id":c})).unwrap();
+    scope::tidy(&lab.a.inner.db().unwrap()).unwrap();
+    assert!(store::rows(&lab.a.inner.db().unwrap(), "SELECT id FROM records WHERE kind='scope'", &[]).unwrap().is_empty());
+}
+#[test]
 fn a_change_that_breaks_a_standard_is_refused_until_it_is_corrected() {
     let lab = Lab::new(true, 0, |turn, _| match turn {
         0 => vec![call("create_file", json!({"path":"src/ui/list.js","content":"import db from '../data/db.js';\n"}))],

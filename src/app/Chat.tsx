@@ -7,6 +7,7 @@ import {clock,date,explain,language,t} from './i18n';
 import {Composer,drafts,type ComposerHandle} from './Composer';
 import {Handover} from './Handover';
 import {Report} from './Report';
+import {ScopeDialog} from './Scope';
 import {Similar,type Choice,type Near} from './Similar';
 import {CriteriaDialog,type Criterion} from './Criteria';
 import {work} from './ProjectTools';
@@ -71,7 +72,7 @@ export function Chat({id,project,openMenu}:{id:string|null;project?:string|null;
  const [assignment]=useState(createProjectAssignment);
  const mutationBusy=useSyncExternalStore(assignment.subscribe,assignment.getBusy);
  const projectId=id?chat?.project_id??'':newProjectId;
- const [near,setNear]=useState<{near:Near;text:string;answer:(c:Choice)=>void}|null>(null),[drop,setDrop]=useState(false),[away,setAway]=useState(false),[renaming,setRenaming]=useState<string|null>(null),[handing,setHanding]=useState(false),[reporting,setReporting]=useState(false),[points,setPoints]=useState(false),[wanted,setWanted]=useState<Criterion[]>([]),[summingId,setSummingId]=useState<string|null>(null),summing=!!id&&summingId===id;
+ const [near,setNear]=useState<{near:Near;text:string;answer:(c:Choice)=>void}|null>(null),[drop,setDrop]=useState(false),[away,setAway]=useState(false),[renaming,setRenaming]=useState<string|null>(null),[handing,setHanding]=useState(false),[scoping,setScoping]=useState(false),[reporting,setReporting]=useState(false),[points,setPoints]=useState(false),[wanted,setWanted]=useState<Criterion[]>([]),[summingId,setSummingId]=useState<string|null>(null),summing=!!id&&summingId===id;
  const composer=useRef<ComposerHandle>(null),scroller=useRef<HTMLDivElement>(null),stick=useRef(true),latest=useRef<Conversation|null>(null),spoken=useRef('');
  latest.current=chat;
 
@@ -207,6 +208,7 @@ export function Chat({id,project,openMenu}:{id:string|null;project?:string|null;
     {label:t('Save chat as Markdown'),icon:'download',run:()=>void act(async()=>{const a=await call<{id:string}>('export_conversation',{id});const r=await call<{path:string}>('export_artifact',{id:a.id});toast(t('Saved to {path}',{path:r.path}),'success')})},
     {label:chat.summary?t('Summarise again'):t('Summarise'),icon:'file' as const,disabled:!!run||!!status.blocked||!chat.messages.length||summing,run:()=>{setSummingId(id);stick.current=false;scroller.current?.scrollTo({top:0});void act(async()=>{await call('summarise',{id});if(active.current)await load()}).finally(()=>setSummingId(null))}},
     {label:t('When is this task done?'),icon:'check' as const,disabled:!!run,run:()=>setPoints(true)},
+    {label:t('What may this task change?'),icon:'folder' as const,disabled:!chat.project_id,run:()=>setScoping(true)},
     {label:t('Report of this task'),icon:'file' as const,run:()=>setReporting(true)},
     {label:t('Hand over to another AI'),icon:'up' as const,run:()=>setHanding(true)},
     {label:chat.archived?t('Restore from archive'):t('Archive'),icon:'archive',run:()=>void update({archived:!chat.archived})},null,
@@ -214,6 +216,7 @@ export function Chat({id,project,openMenu}:{id:string|null;project?:string|null;
    ]}/>}
   </header>
   {near&&<Similar {...near}/>}
+  {scoping&&id&&<ScopeDialog chat={id} close={()=>setScoping(false)}/>}
   {points&&<CriteriaDialog now={id?chat?.criteria??[]:wanted} close={()=>setPoints(false)} save={async all=>id?!!await act(async()=>{await work({do:'save_criteria',conversation_id:id,criteria:all});await load();return true}):(setWanted(all),true)}/>}
   {reporting&&id&&<Report key={id} id={id} close={()=>setReporting(false)}/>}
   {handing&&id&&<Handover key={JSON.stringify([id,projectId])} id={id} close={()=>setHanding(false)} use={answer=>{setHanding(false);const key=draftScope(id,projectId),old=drafts.get(key).text.trimEnd();composer.current?.fill(`${old&&`${old}\n\n`}${t('Another AI worked on this. Check its claims against the files, then continue:')}\n\n${answer}`)}}/>}

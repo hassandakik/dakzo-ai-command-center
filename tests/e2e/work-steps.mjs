@@ -241,4 +241,9 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
   await text('Is the price with tax?','.dz-approval');await text('It is about money','.dz-approval');await click('without tax','.dz-approval');await shot('89-question');await click('Go on with this','.dz-approval');
   await text('The seat plan follows your answer','.dz-chat');await text('without tax','.dz-assumed');await text('seats','.dz-assumed');await until('change',`const b=[...document.querySelectorAll('.dz-assumed button')].find(b=>b.innerText==='Change this');b?.click();return !!b`);await until('composer',`return document.querySelector('.dz-composer textarea').value.includes('Name of the plan')`);await shot('90-assumed');await fill('.dz-composer textarea','');
  });
+ await step('a task keeps to its scope, and its versions can be read',async()=>{
+  await openProject();await click('New chat in this project','.dz-page');await mode('Execute');await ask('Set up the seat plan');await click('Go on with this','.dz-approval');await text('The seat plan follows your answer','.dz-chat');
+  const open=async()=>{await click('Chat options','.dz-chat-head');await click('What may this task change?')};await open();await fill('dialog [name=scope-goal]','Only the seat plan');await fill('dialog [name=scope-paths]','docs');await click('Save','dialog');
+  await open();await text('Versions: 1','dialog');await click('Versions: 1','dialog');await text('docs/**','dialog .dz-revisions');await shot('91-scope');await click('Cancel','dialog');
+ });
 }

@@ -12,6 +12,8 @@ pub(crate) enum Request {
     Standards { project_id: String },
     SaveStandards { project_id: String, rules: Vec<standards::Rule> },
     SuggestStandards { project_id: String },
+    Scope { conversation_id: String },
+    SaveScope { conversation_id: String, goal: String, paths: Vec<String>, why: String, shared: bool },
     Similar { project_id: Option<String>, text: String },
     Urgent,
     RepairFirst { project_id: String, key: String, text: String },
@@ -184,7 +186,7 @@ impl super::Inner {
 }
 impl Assistant {
     /// Regular work of these modules, once a minute.
-    pub(super) fn work_tick(&self) { let _ = self.inner.db().and_then(|db| super::criteria::tidy(&db)); let _ = self.follow_ci(); let _ = self.watch_audit(); let _ = self.watch_urgent(); let _ = self.watch_milestones(); let _ = self.cloud_tick(super::store::now_ms()); let _ = self.watch_around(super::store::now_ms()); }
+    pub(super) fn work_tick(&self) { let _ = self.inner.db().and_then(|db| super::criteria::tidy(&db)); let _ = self.follow_ci(); let _ = self.watch_audit(); let _ = self.watch_urgent(); let _ = self.inner.db().and_then(|db| super::scope::tidy(&db)); let _ = self.watch_milestones(); let _ = self.cloud_tick(super::store::now_ms()); let _ = self.watch_around(super::store::now_ms()); }
     pub(super) fn work(&self, request: Request) -> R<Value> {
         use Request as Q;
         match request {
@@ -331,6 +333,8 @@ impl Assistant {
             Q::RepairFirst { project_id, key, text } => self.repair_first(&project_id, &key, &text),
             Q::PassUrgent { project_id, key, on } => self.pass_urgent(&project_id, &key, on),
             Q::Similar { project_id, text } => self.similar(project_id.as_deref().filter(|p| !p.is_empty()), &text),
+            Q::Scope { conversation_id } => self.scope(&conversation_id),
+            Q::SaveScope { conversation_id, goal, paths, why, shared } => self.save_scope(&conversation_id, &goal, &paths, &why, shared),
             Q::SuggestStandards { project_id } => standards::suggest(&self.project_root(&project_id)?),
         }
     }
