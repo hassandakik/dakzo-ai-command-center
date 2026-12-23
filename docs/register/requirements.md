@@ -2,7 +2,7 @@
 
 Development status on Linux. Nothing here is a gate decision, an independent review or proof on Windows.
 
-Commit `819d2a089166179a89eea722b446e9c033a16cdf`. implemented: 44, partial: 126, not implemented: 33, needs outside input: 19, review or release: 13.
+Commit `5b39a7a5986e79a7ce7af14daec6ca8c08edfbd3`. implemented: 44, partial: 126, not implemented: 33, needs outside input: 19, review or release: 13.
 
 | ID | Requirement | Status | Tests | Still missing |
 | --- | --- | --- | --- | --- |
