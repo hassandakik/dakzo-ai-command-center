@@ -17,7 +17,8 @@ export const Composer=React.forwardRef<ComposerHandle,{draftKey:string;run:Run|n
  const [text,setText]=useState(drafts.get(p.draftKey)??''),[files,setFiles]=useState<Attachment[]>([]),[uploading,setUploading]=useState(0),[busy,setBusy]=useState(false),[prompts,setPrompts]=useState(false);
  const area=useRef<HTMLTextAreaElement>(null),picker=useRef<HTMLInputElement>(null);
  const change=(v:string)=>{setText(v);if(v)drafts.set(p.draftKey,v);else drafts.delete(p.draftKey)};
- useEffect(()=>{setText(drafts.get(p.draftKey)??'');setFiles([]);area.current?.focus()},[p.draftKey]);
+ // Chat gives each draft its own composer. Setting state here would redraw it and erase text typed at that moment.
+ useEffect(()=>area.current?.focus(),[]);
  useEffect(()=>{const el=area.current;if(!el)return;el.style.height='auto';el.style.height=`${Math.min(el.scrollHeight,260)}px`},[text]);
  const add=async(list:FileList|File[])=>{
   const chosen=[...list].slice(0,Math.max(0,10-files.length));
