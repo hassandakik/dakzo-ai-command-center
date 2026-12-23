@@ -31,6 +31,7 @@ mod goals;
 mod imports;
 mod knowledge;
 pub(crate) mod lock;
+mod meaning;
 mod heat;
 mod conflicts;
 mod handover;
@@ -109,6 +110,8 @@ pub(crate) struct Inner {
     /// Held while a project is being checked.
     checking: Mutex<()>,
     locked: std::sync::atomic::AtomicBool,
+    /// Texts are being read for the search by meaning.
+    reading: std::sync::atomic::AtomicBool,
     /// Whether this computer is being kept from sleeping right now.
     awake: std::sync::atomic::AtomicBool,
     load: Mutex<upkeep::Load>,
@@ -205,7 +208,7 @@ fn auto_title(text: &str) -> String {
     format!("{}…", cut.rsplit_once(' ').map_or(cut.as_str(), |(head, _)| head))
 }
 
-const SETTINGS: &[(&str, usize)] = &[("theme", 10), ("accent", 10), ("language", 4), ("home", 20), ("default_model", 64), ("default_mode", 10), ("max_parallel", 1), ("context_tokens", 6), ("close_to_tray", 1), ("web", 1), ("second_review", 1), ("auto_backup", 1), ("chat_days", 3), ("backup_mb", 6), ("battery_floor", 3), ("power_profile", 10), ("step_aside", 1), ("heat_limit", 3), ("quiet_from", 5), ("quiet_to", 5), ("spoken", 1), ("onboarded", 1), ("daily_summary", 5), ("instructions", 8000), ("quiet", 1), ("advanced", 1), ("dashboard", 200)];
+const SETTINGS: &[(&str, usize)] = &[("theme", 10), ("accent", 10), ("language", 4), ("home", 20), ("default_model", 64), ("default_mode", 10), ("max_parallel", 1), ("context_tokens", 6), ("close_to_tray", 1), ("web", 1), ("second_review", 1), ("auto_backup", 1), ("chat_days", 3), ("backup_mb", 6), ("battery_floor", 3), ("power_profile", 10), ("step_aside", 1), ("meaning", 1), ("heat_limit", 3), ("quiet_from", 5), ("quiet_to", 5), ("spoken", 1), ("onboarded", 1), ("daily_summary", 5), ("instructions", 8000), ("quiet", 1), ("advanced", 1), ("dashboard", 200)];
 
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
@@ -213,6 +216,8 @@ pub(crate) enum Request {
     Bootstrap {},
     Status {},
     Conversations { query: String },
+    RelatedChats { query: String },
+    Meaning {},
     Conversation { id: String },
     UpdateConversation { id: String, title: Option<String>, pinned: Option<bool>, archived: Option<bool>, project_id: Option<String> },
     DeleteConversation { id: String },
@@ -317,7 +322,7 @@ impl Assistant {
         };
         // Left over only if DAKZO was ended during a browser test.
         if !dir.as_os_str().is_empty() { let _ = std::fs::remove_dir_all(dir.join("browser")); }
-        let a = Self { inner: Arc::new(Inner { dir, store: Mutex::new(opened), fence, emit, coder, endpoint, slots: Mutex::new(0), advancing: Mutex::new(()), checking: Mutex::new(()), locked: Default::default(), awake: Default::default(), load: Mutex::default(), heat: Mutex::default(), held: Mutex::default(), active: Mutex::default() }) };
+        let a = Self { inner: Arc::new(Inner { dir, store: Mutex::new(opened), fence, emit, coder, endpoint, slots: Mutex::new(0), advancing: Mutex::new(()), checking: Mutex::new(()), locked: Default::default(), reading: Default::default(), awake: Default::default(), load: Mutex::default(), heat: Mutex::default(), held: Mutex::default(), active: Mutex::default() }) };
         a.lock_at_start();
         a
     }
@@ -337,6 +342,7 @@ impl Assistant {
             if second % 5 == 0 { a.watch_machine() }
             if second % 15 == 0 { a.watch_heat() }
             if second % 60 == 0 { let _ = a.watch_releases(); a.work_tick(); }
+            if second % 60 == 30 { a.watch_meaning(second / 60) }
             if second % 5 == 0 { let _ = a.tick(store::now_ms()); }
             else if (a.inner.fence)().is_ok() { let _ = a.defer_background().and_then(|wait| a.advance_goals(wait.is_none())); }
         });
@@ -474,6 +480,8 @@ impl Assistant {
                 let active: Vec<String> = inner.active.lock().unwrap_or_else(|e| e.into_inner()).values().map(|r| r.conversation.clone()).collect();
                 Ok(json!({"blocked":(inner.fence)().err(),"active":active,"unread":unread(&*inner.db()?)?,"quiet":upkeep::quiet(&*inner.db()?),"waiting":self.defer_background()?}))
             }
+            Q::RelatedChats { query } => self.related_chats(&query),
+            Q::Meaning {} => self.meaning_state(),
             Q::Conversations { query } => Ok(store::conversations(&*inner.db()?, &query)?.into()),
             Q::Conversation { id } => {
                 let db = inner.db()?;
@@ -706,7 +714,7 @@ impl Assistant {
             }
             Q::ResolveMemory { keep, other, both } => { knowledge::resolve(&*inner.db()?, &keep, &other, both)?; Ok(Value::Null) }
             Q::RestoreMemory { id } => { store::one(&*inner.db()?, "UPDATE memories SET superseded_by=NULL WHERE id=?1", &[&id])?; Ok(Value::Null) }
-            Q::DeleteMemory { id } => { keeping::forget_memory(&*inner.db()?, &id)?; Ok(Value::Null) }
+            Q::DeleteMemory { id } => { keeping::forget_memory(&*inner.db()?, &id)?; inner.forget_meaning("memory", Some(&id)); Ok(Value::Null) }
             Q::Schedules {} => Ok(store::rows(&*inner.db()?, "SELECT s.*,p.name AS project FROM schedules s LEFT JOIN projects p ON p.id=s.project_id ORDER BY s.enabled DESC,s.next_ms", &[])?.into()),
             Q::SaveSchedule { id, name, prompt, mode, project_id, kind, at_ms, minutes, weekday, catch_up, enabled } => {
                 if name.trim().is_empty() || name.len() > 200 || prompt.trim().is_empty() || prompt.len() > 20_000 || !["ask", "plan", "review"].contains(&mode.as_str()) { return Err("SCHEDULE_REJECTED") }
@@ -727,6 +735,7 @@ impl Assistant {
                 let (_, max) = SETTINGS.iter().find(|(k, _)| *k == key).ok_or("SETTING_REJECTED")?;
                 if value.len() > *max { return Err("SETTING_REJECTED") }
                 store::exec(&*inner.db()?, "INSERT INTO settings VALUES(?1,?2) ON CONFLICT(key) DO UPDATE SET value=?2", &[&key, &value])?;
+                if key == "meaning" { if value == "0" { self.clear_meaning()? } else { self.start_meaning(true, true) } }
                 Ok(Value::Null)
             }
             Q::Usage {} => Ok(store::rows(&*inner.db()?, "SELECT model,mode,COUNT(*) AS runs,SUM(status='completed') AS completed,SUM(status='failed') AS failed,SUM(input_tokens) AS input_tokens,SUM(output_tokens) AS output_tokens,SUM(feedback) AS feedback,SUM(COALESCE(ended_ms-started_ms,0)) AS busy_ms FROM runs WHERE model<>'' GROUP BY model,mode ORDER BY runs DESC", &[])?.into()),
@@ -797,7 +806,8 @@ impl Assistant {
             Q::Work { request } => self.work(request),
             Q::Autostart { on } => upkeep::set_autostart(on),
             Q::Health {} => {
-                let models = inner.models();
+                // Models that cannot answer are no choice for a chat.
+                let models = inner.models().map(|mut m| { m.retain(|m| !meaning::reads_only(&m.name)); m });
                 let git = files::git(&std::env::temp_dir(), &["--version"], false, &|| false);
                 Ok(json!({
                     "execution": (inner.fence)().err(),

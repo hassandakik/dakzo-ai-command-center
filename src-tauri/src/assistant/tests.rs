@@ -28,7 +28,15 @@ fn server(tools: bool, script: Script, delay: u64) -> Server {
             };
             let json = |s: &mut std::net::TcpStream, v: Value| { let t = v.to_string(); let _ = s.write_all(format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{t}", t.len()).as_bytes()); };
             if head.starts_with("GET /api/tags") {
-                json(&mut s, json!({"models":[{"name":"small:1b","model":"small:1b","size":1u64<<30,"modified_at":"x"},{"name":"coder:7b","model":"coder:7b","size":4u64<<30,"modified_at":"x"}]}));
+                json(&mut s, json!({"models":[{"name":"embed-small:latest","model":"embed-small:latest","size":1u64<<28,"modified_at":"x"},{"name":"small:1b","model":"small:1b","size":1u64<<30,"modified_at":"x"},{"name":"coder:7b","model":"coder:7b","size":4u64<<30,"modified_at":"x"}]}));
+            } else if head.starts_with("POST /api/show") && String::from_utf8_lossy(&body).contains("embed-small") {
+                json(&mut s, json!({"capabilities":["embedding"],"model_info":{"x.context_length":2048}}));
+            } else if head.starts_with("POST /api/embed") {
+                // Stands in for a model that knows three subjects.
+                let v: Value = serde_json::from_slice(&body).unwrap();
+                let about = |t: &str, words: &[&str]| f32::from(words.iter().any(|w| t.to_lowercase().contains(w)));
+                let all: Vec<_> = v["input"].as_array().unwrap().iter().map(|t| { let t = t.as_str().unwrap(); [about(t, &["refund", "money back"]), about(t, &["login", "sign in"]), about(t, &["holiday", "beach"]), 0.05] }).collect();
+                json(&mut s, json!({"model":"embed-small:latest","embeddings":all}));
             } else if head.starts_with("POST /api/show") {
                 json(&mut s, json!({"capabilities": if tools { vec!["completion","tools"] } else { vec!["completion"] },"model_info":{"x.context_length":32768}}));
             } else {
@@ -1397,4 +1405,35 @@ fn background_work_steps_aside_until_the_computer_is_free_or_the_owner_resumes_i
     let own = lab.send(None, Some(&p), "ask", "Look").unwrap();
     let v = lab.done(&own);
     assert!(!v.to_string().contains("Paused until the computer is free"), "the owner's own chat never waits");
+}
+
+#[test]
+fn chats_files_and_memories_are_found_by_meaning_and_nothing_stays_after_turning_it_off() {
+    let lab = Lab::new(true, 0, |_, q| if q["messages"].as_array().unwrap().iter().any(|m| m["role"] == "tool") || !q["messages"].to_string().contains("Find it") { vec![say("ok")] } else { vec![call("search_chats", json!({"words":"money back"})), call("search_by_meaning", json!({"question":"how people sign in"}))] });
+    std::fs::write(lab.dir.join("project/src/door.txt"), "This part checks the login of a visitor.\n").unwrap();
+    let p = lab.project();
+    let first = lab.send(None, Some(&p), "ask", "How do we handle a refund?").unwrap();
+    lab.done(&first);
+    let private = lab.send(None, None, "ask", "Refund for my own order").unwrap();
+    lab.done(&private);
+    let related = |q: &str| -> Vec<Value> { lab.call(json!({"op":"related_chats","query":q})).unwrap().as_array().unwrap().iter().map(|c| c["id"].clone()).collect() };
+    assert!(related("money back").is_empty(), "nothing was read yet");
+    assert!(lab.a.read_meaning(true, true).unwrap() > 0);
+    assert_eq!(lab.a.read_meaning(true, true), Ok(0), "unchanged texts are not read again");
+    let hits = related("getting money back");
+    assert!(hits.contains(&first["conversation_id"]) && hits.contains(&private["conversation_id"]) && related("beach").is_empty(), "{hits:?}");
+    let v = lab.done(&lab.send(None, Some(&p), "ask", "Find it").unwrap()).to_string();
+    assert!(v.contains("similar in meaning") && !v.contains("Refund for my own order"), "only chats of the same project: {v}");
+    assert!(v.contains("src/door.txt from line 1") && v.contains("checks the login of a visitor"), "{v}");
+    lab.call(json!({"op":"delete_conversation","id":first["conversation_id"]})).unwrap();
+    assert!(!related("money back").contains(&first["conversation_id"]));
+    std::fs::write(lab.dir.join("project/src/door.txt"), "Everything here is about the garden now.\n").unwrap();
+    assert!(lab.a.read_meaning(true, true).unwrap() > 0, "a changed file is read again");
+    lab.stop.store(true, Ordering::SeqCst);
+    assert_eq!(lab.a.read_meaning(true, true), Err("EMERGENCY_STOP_LATCHED"));
+    lab.stop.store(false, Ordering::SeqCst);
+    assert_ne!(lab.call(json!({"op":"meaning"})).unwrap()["pieces"], 0);
+    lab.call(json!({"op":"save_setting","key":"meaning","value":"0"})).unwrap();
+    assert_eq!((lab.call(json!({"op":"meaning"})).unwrap()["pieces"].clone(), lab.a.read_meaning(true, true)), (json!(0), Ok(0)));
+    assert!(!lab.call(json!({"op":"bootstrap"})).unwrap().to_string().contains("meaning:model"));
 }

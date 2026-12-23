@@ -192,6 +192,8 @@ impl Assistant {
                 let new = store::open(&staged).map_err(|_| "RESTORE_FAILED")?;
                 new.execute("UPDATE checks SET every=0", []).map_err(|_| "RESTORE_FAILED")?;
                 new.execute_batch(super::services::AFTER_RESTORE).map_err(|_| "RESTORE_FAILED")?;
+                // The numbers for the search by meaning belong to the replaced chats.
+                new.execute("DELETE FROM settings WHERE key=?1", [super::meaning::MODEL]).map_err(|_| "RESTORE_FAILED")?;
                 super::lock::carry(held.as_ref().map_err(|e| *e)?, &new).map_err(|_| "RESTORE_FAILED")?;
                 new.close().map_err(|_| "RESTORE_FAILED")?;
             }

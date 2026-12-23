@@ -1,4 +1,4 @@
-import React,{useState} from 'react';
+import React,{useEffect,useState} from 'react';
 import {call,type Backup,type Health,type Prompt} from './api';
 import {bytes} from './logic';
 import {date,t} from './i18n';
@@ -31,6 +31,12 @@ function Storage(){
  return <><Field label={t('Space for automatic backups')} hint={t('The oldest automatic ones go first. The two newest and those you made always stay.')}><select className="dz-input dz-backup-mb" value={settings.backup_mb||'0'} onChange={e=>void setSetting('backup_mb',e.target.value)}><option value="0">{t('No limit')}</option>{['500','2000','10000'].map(m=><option key={m} value={m}>{bytes(Number(m)*1048576)}</option>)}</select></Field>
   {s&&<dl className="dz-facts">{([['Chats, memory and settings',s.chats],['Attachments',s.attachments],['Saved files',s.artifacts],['Copies for undo',s.undo],['Backups',s.saves],['Free on this disk',s.free]] as const).map(([name,n])=>n!==null&&<div key={name}><dt>{t(name)}</dt><dd>{bytes(n)}</dd></div>)}</dl>}</>;
 }
+function Meaning(){
+ const {settings,setSetting}=useApp(),found=useLoad(()=>call<{on:boolean;model:string|null;pieces:number;reading:boolean}>('meaning'),[settings.meaning]),s=found.data;
+ useEffect(()=>{if(!s?.reading)return;const timer=setTimeout(found.reload,1000);return()=>clearTimeout(timer)},[s]);
+ return <><Switch label={t('Find by meaning')} hint={t('Chats, memories and files of recent projects are read by a small model on this computer. Turning it off deletes what was kept for it.')} on={settings.meaning!=='0'} change={v=>void setSetting('meaning',v?'1':'0')}/>
+  {s?.on&&<p className="dz-muted dz-meaning">{s.model?t('{model} is used. {n} parts are ready.',{model:s.model,n:s.pieces})+(s.reading?` ${t('Reading…')}`:''):t('No embedding model is installed in Ollama, so only words are searched. A small one such as nomic-embed-text is enough.')}</p>}</>;
+}
 function Retention(){
  const {settings,setSetting,confirm}=useApp(),act=useAct(),days=settings.chat_days||'0';
  const choose=(v:string)=>void act(async()=>{
@@ -49,6 +55,7 @@ export function Backups(){
   <div className="dz-list">{all.data?.map(b=><div className="dz-list-row" key={b.place+b.name}><Icon name="archive"/><span><strong>{date(b.modified_ms)}</strong><small>{bytes(b.size)}{b.sealed&&<> · {t('Protected by a password')}</>} · {b.place==='downloads'?t('In Downloads'):b.name.includes('-auto')?t('Automatic'):b.name.includes('before-restore')?t('Made before a restore'):t('Made by you')}</small></span><Menu label={t('Options')} items={[{label:t('Restore'),icon:'history',disabled:busy,run:()=>setAsked({b,what:'restore'})},...(b.place==='dakzo'?[{label:t('Copy to Downloads'),icon:'download' as const,run:()=>setAsked({b,what:'export'})},null,{label:t('Delete'),icon:'trash' as const,danger:true,run:()=>void confirm({title:t('Delete this backup?'),body:date(b.modified_ms),action:t('Delete'),danger:true}).then(ok=>{if(ok)void work(async()=>{await call('delete_backup',{name:b.name})})})}]:[])]}/></div>)}</div>
   <Storage/>
   <Retention/>
+  <Meaning/>
   {asked&&<BackupDialog {...asked} close={()=>setAsked(null)} done={text=>{setAsked(null);all.reload();toast(text,'success')}}/>}
  </section>;
 }

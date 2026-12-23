@@ -56,14 +56,20 @@ impl Dechunk {
 
 /// Calls `on` for every JSON line. `stop` returns a code to abort immediately.
 /// A stream that ends without `"done":true` is an error, never a success.
-pub(crate) fn stream(endpoint: SocketAddrV4, body: &Value, stop: &dyn Fn() -> Option<&'static str>, on: &mut dyn FnMut(&Value)) -> Result<Value, &'static str> {
+pub(crate) fn stream(endpoint: SocketAddrV4, body: &Value, stop: &dyn Fn() -> Option<&'static str>, on: &mut dyn FnMut(&Value)) -> Result<Value, &'static str> { exchange(endpoint, "/api/chat", body, stop, on) }
+/// Numbers for texts from the fixed loopback embedding route.
+pub(crate) fn embed(endpoint: SocketAddrV4, body: &Value, stop: &dyn Fn() -> Option<&'static str>) -> Result<Vec<Vec<f32>>, &'static str> {
+    let v = exchange(endpoint, "/api/embed", body, stop, &mut |_| {})?;
+    v["embeddings"].as_array().and_then(|all| all.iter().map(|one| one.as_array().filter(|n| (1..=8192).contains(&n.len()))?.iter().map(|x| x.as_f64().map(|x| x as f32)).collect()).collect()).ok_or("RESPONSE_INCOMPLETE")
+}
+fn exchange(endpoint: SocketAddrV4, path: &str, body: &Value, stop: &dyn Fn() -> Option<&'static str>, on: &mut dyn FnMut(&Value)) -> Result<Value, &'static str> {
     if !endpoint.ip().is_loopback() { return Err("HTTP_PROTOCOL_REJECTED") }
     if let Some(code) = stop() { return Err(code) }
     let bytes = serde_json::to_vec(body).map_err(|_| "INVALID_JSON")?;
     if bytes.len() > MAX_REQUEST { return Err("REQUEST_TOO_LARGE") }
     let mut socket = TcpStream::connect_timeout(&endpoint.into(), Duration::from_secs(2)).map_err(|_| "LOCAL_SERVER_UNAVAILABLE")?;
     socket.set_read_timeout(Some(TICK)).and_then(|_| socket.set_write_timeout(Some(TICK))).map_err(|_| "TRANSPORT_ERROR")?;
-    let mut request = format!("POST /api/chat HTTP/1.1\r\nHost: 127.0.0.1:11434\r\nConnection: close\r\nAccept: application/x-ndjson\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n", bytes.len()).into_bytes();
+    let mut request = format!("POST {path} HTTP/1.1\r\nHost: 127.0.0.1:11434\r\nConnection: close\r\nAccept: application/x-ndjson\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n", bytes.len()).into_bytes();
     request.extend_from_slice(&bytes);
     let retry = |e: &std::io::Error| matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut | std::io::ErrorKind::Interrupted);
     let started = Instant::now();
@@ -124,18 +130,19 @@ pub(crate) fn stream(endpoint: SocketAddrV4, body: &Value, stop: &dyn Fn() -> Op
             if !ok || value.get("error").is_some() { return Err(server_error(&value)) }
             any = true;
             on(&value);
-            if value["done"] == true { return Ok(value) }
+            if finished(&value) { return Ok(value) }
         }
         if lines.len() > MAX_LINE { return Err("RESPONSE_LIMIT") }
     }
     if !ok || !lines.is_empty() {
         if let Ok(value) = serde_json::from_slice::<Value>(&lines) {
-            if ok && value["done"] == true { on(&value); return Ok(value) }
+            if ok && finished(&value) { on(&value); return Ok(value) }
             return Err(server_error(&value));
         }
     }
     Err("RESPONSE_INCOMPLETE")
 }
+fn finished(value: &Value) -> bool { value["done"] == true || value["embeddings"].is_array() }
 fn server_error(value: &Value) -> &'static str {
     let text = value["error"].as_str().unwrap_or("").to_ascii_lowercase();
     if text.contains("not found") { "MODEL_UNAVAILABLE" }

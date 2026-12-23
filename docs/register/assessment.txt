@@ -74,7 +74,7 @@ R05-03|P|INDEX TOOLS|Search and structure for isolated changes; no business-rule
 R05-04|P|INDEX|Applies to isolated changes; chat reads files directly.
 R05-05|P|MAP HANDOVER|Passed on by hand; resuming an interrupted task does not use it by itself.
 R05-06|P|MEM KNOW|Conflicts are found by wording only.
-R05-07|P|SEARCH|Summaries are written on request by a local model, not automatically; tried only with scripted answers. A chat finds earlier chats of its project by words, not by meaning.
+R05-07|P|SEARCH|Summaries are written on request by a local model, not automatically; tried only with scripted answers. Earlier chats are found by words and, with an embedding model installed, by meaning; the quality of real embedding models was not measured.
 R05-08|P|MEM|Lessons are saved as approved notes.
 R05-09|P|MEM|Solutions are saved as approved notes without test links.
 R05-10|P|ROUTE2|Automatic choice uses ratings, results, undone edits and measured speed. Risk is not weighed, and there is only local AI, so no allowance applies.
@@ -83,7 +83,7 @@ R05-12|P|MEM KNOW|No confidence value. Only linked files are checked; conflicts 
 R05-13|I|MEM|
 R05-14|I|MEM|
 R05-15|P|IMPORT DOC|Tested with constructed ChatGPT and Claude exports, not with a real one. Files inside exports are not imported.
-R05-16|P|SEARCH TOOLS INDEX|Text and symbol search; no semantic search.
+R05-16|P|SEARCH TOOLS INDEX|Text, symbol and meaning search. Meaning search needs an embedding model in Ollama, covers up to 3000 parts per project and was tested only with a stand-in model.
 R05-17|P|SECRET SAVE|Data is not encrypted beyond the Windows account.
 R05-18|P|SAVE|Restore and password-protected copies are tested. The owner moves a copy elsewhere by hand.
 R05-19|P|MEM UI|Retention covers chats, not memories or files. Protected-copy restore can leave out what was deleted since.
@@ -92,30 +92,30 @@ R05-21|P|KNOW|Conflicts are found by wording, so differently phrased ones are mi
 R05-22|P|TUNING ROUTING|Learns the mode for single first words and compares two ways of searching. Search is judged on files as they are now, not as they were. Workflows are not evaluated.
 R06-01|P|PROJ GIT|Uses the sign-ins already saved in Git.
 R06-02|P|PROJ INDEX WORK|Cloning and a project profile were added by the second session and tested with local repositories. Business rules are guessed from wording until the owner confirms them.
-R06-03|P|GIT DEV|Branches in the project folder; separate worktrees only for isolated changes.
+R06-03|P|GIT DEV SPACE|Each task can have its own folder and branch, and clashes between them are shown early. Not tried with submodules or on Windows.
 R06-04|I|GIT|
 R06-05|P|GIT PULL|Opens GitHub's page for a new pull request after a verified push; the owner submits it.
 R06-06|P|GIT|DAKZO cannot merge at all; protected branches are refused.
-R06-07|P|CONFLICT|Solves a file only if every conflict in it can keep both changes, after approval. Others go to the owner. Tests are not run and the merge is finished in Git.
-R06-08|P|CHECK SCHED|Own scan for secrets, packages and maintainability; no deep security analysis of the code itself.
+R06-07|P|CONFLICT MERGE|Merges are started, checked against both sides and finished in DAKZO, with a test report as evidence if wanted. DAKZO does not run the tests, and lines are compared, not their meaning.
+R06-08|P|CHECK SCHED AUDIT|Checks the code for known security, business, performance and structure mistakes and says what is proven or only suspected. It reads line by line, so mistakes spread over several places are missed.
 R06-09|P|CHECK|Reports size, decisions and copies; refactoring is done by asking in a chat.
-R06-10|P|CHECK UNUSED|Finds copied code and names used nowhere else in a project. What really runs is not measured, and DAKZO changes nothing by itself.
-R06-11|P|CHECK|Finds known vulnerabilities, missing lock files and install scripts; updates are not made automatically. The online service was only simulated here.
+R06-10|P|CHECK UNUSED CLEAN|Removes only names that are certainly unused, after approval. Copied code is reported, not merged. DAKZO does not run the program; coverage comes from a report.
+R06-11|P|CHECK UPDATE|Prepares one npm update at a time with its lock file for approval. Other package systems are only checked. The registry was only simulated here.
 R06-12|P|MAP EDIT|Independent review is missing.
 R06-13|P|PROJ WORK|Standards set by the owner block edits and commits in chats. The check is by text, not by full language analysis.
 R06-14|P|MIGRATE|Tested on SQLite only; there is no connection to a real or staging database, so nothing can be executed there.
 R06-15|P|RULES DEV|Tested with a stand-in for the sandbox. The reviewer is another local model, not a person. Rules are text; whether a test covers them is not checked.
 R06-16|P|DEV|Runs existing tests of supported projects in a sandbox.
 R06-17|P|BROWSER|Tests apps on this computer with steps, screenshot, console and network results. Tests can be saved with named roles and made-up data. Not tried with Edge on Windows.
-R06-18|P|CHECK|Reports failed checks of public GitHub projects; it cannot read build logs or rerun them.
+R06-18|P|CHECK CI|Follows, explains, fixes and reruns checks with a simulated service only. A real one such as GitHub Actions needs the owner's account.
 R06-19|P|HOSTING|Simulated providers only; the request forms were never tried on a real account.
 R06-20|P|RELEASES|Simulated providers only; five causes are recognised.
 R06-21|P|RELEASES|Simulated providers only.No deployments.
 R06-22|P|ROLLBACK RELEASES|Simulated providers only; no real release was rolled back.
 R06-23|P|ISSUES|Works with a tracker simulated inside DAKZO only; no real tracker is connected.
-R06-24|P|EDIT GIT|Creates files in an existing folder only.
-R06-25|P|EDIT|On request only.
-R06-26|P|DEV|A fixed set of project types.
+R06-24|P|EDIT GIT NEWAPP|Starts a Node.js or Python application from requirements, with Git, tests and deployment files. Features are then built in chats. Nothing was deployed.
+R06-25|P|EDIT WRITTEN|Reference, changelog, release notes and decision records are written after approval. Class methods and request bodies are not read.
+R06-26|P|DEV STACK|Built-in and own technology adapters. DAKZO shows their commands and does not run them; the isolated engine keeps its fixed presets.
 R06-27|P|DEV|WSL sandbox path needs a Windows run.
 R06-28|I|COST|
 R06-29|P|MAP EDIT|Not tried with a complete system.

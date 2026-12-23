@@ -23,9 +23,9 @@ fn transcript(messages: &[Value], room: usize) -> String {
     format!("{first}{}{}", if from > 0 { "[a part in the middle is left out]\n\n" } else { "" }, rest[from..].concat())
 }
 /// Chats of the same project whose title, summary or messages contain every word.
-pub(super) fn earlier(db: &Connection, project: Option<&str>, here: &str, query: &str) -> R<String> {
+pub(super) fn earlier(db: &Connection, project: Option<&str>, here: &str, query: &str, near: &[(String, String)]) -> R<String> {
     let words: Vec<String> = query.to_lowercase().split_whitespace().filter(|w| w.chars().count() > 1).take(8).map(str::to_owned).collect();
-    if words.is_empty() { return Err("SEARCH_NEEDS_WORDS") }
+    if words.is_empty() && near.is_empty() { return Err("SEARCH_NEEDS_WORDS") }
     let like = |w: &String| format!("%{}%", w.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_"));
     let mut found: Vec<Value> = Vec::new();
     for (i, w) in words.iter().enumerate() {
@@ -44,6 +44,12 @@ pub(super) fn earlier(db: &Connection, project: Option<&str>, here: &str, query:
             out.push_str(&format!("{} wrote: …{}…\n", if m["role"] == "user" { "The owner" } else { "DAKZO" }, chars[at..].iter().take(600).collect::<String>()));
         }
         out.push('\n');
+    }
+    // The same subject in other words, as far as the local model can tell.
+    for (id, message) in near.iter().filter(|(id, _)| id != here && !found.iter().take(5).any(|f| f["id"] == id.as_str())) {
+        if out.len() > 6000 { break }
+        let Some(c) = store::rows(db, "SELECT c.title,date(c.updated_ms/1000,'unixepoch') AS day,m.role,m.content FROM conversations c JOIN messages m ON m.conversation_id=c.id WHERE c.id=?1 AND m.id=?2 AND c.project_id IS ?3", &[id, message, &project])?.pop() else { continue };
+        out.push_str(&format!("## {} ({}), similar in meaning\n{} wrote: {}\n\n", c["title"].as_str().unwrap_or(""), c["day"].as_str().unwrap_or(""), if c["role"] == "user" { "The owner" } else { "DAKZO" }, files::clip(c["content"].as_str().unwrap_or(""), 600)));
     }
     Ok(if out.is_empty() { "No earlier chat of this project contains all these words.".into() } else { redact(&out) })
 }

@@ -151,10 +151,13 @@ pub(crate) fn one(db: &Connection, sql: &str, args: &[&dyn ToSql]) -> R<()> {
     if exec(db, sql, args)? == 1 { Ok(()) } else { Err("NOT_FOUND") }
 }
 
-pub(crate) fn conversations(db: &Connection, query: &str) -> R<Vec<Value>> {
-    const COLUMNS: &str = "SELECT c.id,c.project_id,c.title,c.pinned,c.archived,c.mode,c.model,c.updated_ms,
+const COLUMNS: &str = "SELECT c.id,c.project_id,c.title,c.pinned,c.archived,c.mode,c.model,c.updated_ms,
         (SELECT status FROM runs r WHERE r.conversation_id=c.id ORDER BY r.created_ms DESC,r.rowid DESC LIMIT 1) AS run_status,
         (SELECT substr(json_extract(value,'$.text'),1,300) FROM settings WHERE key='summary:'||c.id) AS summary FROM conversations c";
+pub(crate) fn by_ids(db: &Connection, ids: &[String]) -> R<Vec<Value>> {
+    ids.iter().filter_map(|id| rows(db, &format!("{COLUMNS} WHERE c.id=?1"), &[id]).map(|mut r| r.pop()).transpose()).collect()
+}
+pub(crate) fn conversations(db: &Connection, query: &str) -> R<Vec<Value>> {
     let query = query.trim();
     if query.is_empty() {
         return rows(db, &format!("{COLUMNS} WHERE c.archived=0 ORDER BY c.pinned DESC,c.updated_ms DESC LIMIT 1000"), &[]);
