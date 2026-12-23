@@ -227,4 +227,9 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
  await step('a saved prompt shows what its uses led to before it is reworded',async()=>{
   await click('New chat','.dz-side');await click('Saved prompts','.dz-composer');await until('menu',`const b=document.querySelector('dialog .dz-list-row [aria-haspopup]');b?.click();return !!b`);await click('Improve from results');await text('Used 0 times','.dz-better');await text('not enough to learn from','.dz-better');await until('not possible yet',`return [...document.querySelectorAll('.dz-better button')].some(b=>b.innerText.includes('Write a draft')&&b.disabled)`);await shot('86-better');await click('Close','dialog');
  });
+ await step('a leaked file for secrets stands above all other tasks',async()=>{
+  writeFileSync(join(project,'.env'),'TOKEN=none\n');git('add','-f','.env');
+  await openProject();await click('Check now','.dz-page');await text('A file for secrets is stored in Git');await click('Active tasks','.dz-side');await text('A file for secrets is stored in Git','.dz-urgent');await click('Let other work go on','.dz-urgent');await text('other work goes on','.dz-urgent');await shot('87-urgent');
+  git('rm','-q','-f','--cached','.env');rmSync(join(project,'.env'));await openProject();await click('Check now','.dz-page');await click('Active tasks','.dz-side');await until('the problem is gone',`return !document.querySelector('.dz-urgent')`);
+ });
 }

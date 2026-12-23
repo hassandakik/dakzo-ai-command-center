@@ -53,6 +53,7 @@ mod sharing;
 mod cloud;
 mod downloads;
 mod better;
+mod urgent;
 mod standards;
 mod work;
 mod digest;
@@ -139,6 +140,7 @@ pub(crate) struct Inner {
     coder: Option<Arc<dyn Coder>>,
     endpoint: SocketAddrV4,
     slots: Mutex<usize>,
+    line: Mutex<Vec<urgent::Waiting>>,
     /// One roadmap pass at a time, so a step can never be started twice.
     advancing: Mutex<()>,
     /// Held while a project is being checked.
@@ -378,7 +380,7 @@ impl Assistant {
         };
         // Left over only if DAKZO was ended during a browser test.
         if !dir.as_os_str().is_empty() { let _ = std::fs::remove_dir_all(dir.join("browser")); }
-        let a = Self { inner: Arc::new(Inner { dir, store: Mutex::new(opened), fence, emit, coder, endpoint, slots: Mutex::new(0), advancing: Mutex::new(()), checking: Mutex::new(()), locked: Default::default(), reading: Default::default(), disk: Default::default(), summing: Default::default(), unsummed: Default::default(), awake: Default::default(), load: Mutex::default(), heat: Mutex::default(), held: Mutex::default(), browsing: Default::default(), bench: Mutex::default(), reader: Mutex::new(web::read), registry: Mutex::new(web::registry), active: Mutex::default() }) };
+        let a = Self { inner: Arc::new(Inner { dir, store: Mutex::new(opened), fence, emit, coder, endpoint, slots: Mutex::new(0), line: Default::default(), advancing: Mutex::new(()), checking: Mutex::new(()), locked: Default::default(), reading: Default::default(), disk: Default::default(), summing: Default::default(), unsummed: Default::default(), awake: Default::default(), load: Mutex::default(), heat: Mutex::default(), held: Mutex::default(), browsing: Default::default(), bench: Mutex::default(), reader: Mutex::new(web::read), registry: Mutex::new(web::registry), active: Mutex::default() }) };
         a.lock_at_start();
         a
     }

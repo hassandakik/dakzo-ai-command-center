@@ -2613,6 +2613,52 @@ fn a_saved_prompt_learns_from_its_results_only_after_a_yes() {
     assert_eq!(lab.call(json!({"op":"prompt_versions","id":id})).unwrap()[0]["content"], "Write a letter to {name}.");
 }
 #[test]
+fn a_serious_security_problem_goes_ahead_of_other_work() {
+    let lab = Lab::new(true, 0, |_, _| vec![say("done")]);
+    let (p, root) = (lab.project(), lab.dir.join("project"));
+    std::fs::write(root.join(".env"), "A=1").unwrap();
+    git(&root, &["init", "-q", "-b", "main"]);
+    git(&root, &["add", "-A", "-f"]);
+    git(&root, &["commit", "-qm", "s"]);
+    let ask = |v: Value| lab.call(json!({"op":"work","request":v}));
+    let background = |mode: &str| { let s = lab.send(None, Some(&p), mode, &format!("Tidy up the {mode} notes please")).unwrap(); lab.a.in_background(&s); s };
+    assert_eq!(ask(json!({"do":"urgent"})).unwrap(), json!([]));
+    lab.a.check(&p, true, &|_, _| Ok((500, Value::Null))).unwrap();
+    let list = ask(json!({"do":"urgent"})).unwrap();
+    assert_eq!((list.as_array().unwrap().len(), list[0]["finding"]["kind"].clone()), (1, json!("secret_file")));
+    let key = list[0]["finding"]["key"].clone();
+    // Told once, however often DAKZO looks.
+    for _ in 0..2 { lab.a.watch_urgent().unwrap() }
+    let told = || store::rows(&lab.a.inner.db().unwrap(), "SELECT id FROM notifications WHERE title='A serious security problem comes first'", &[]).unwrap().len();
+    assert_eq!(told(), 1);
+    // A task by itself that could change the project waits; one that only reads, and the owner's own chat, do not.
+    lab.a.inner.slots.lock().map(|mut s| *s = 9).unwrap();
+    let held = background("execute");
+    let (reads, own) = (background("review"), lab.send(None, Some(&p), "execute", "My own small question here").unwrap());
+    lab.a.inner.slots.lock().map(|mut s| *s = 0).unwrap();
+    lab.done(&reads);
+    lab.done(&own);
+    lab.until(&held, |r| r["activities"].as_array().unwrap().iter().any(|a| a["title"] == "Paused until a serious security problem is dealt with"));
+    // The repair starts although everything else waits, and is marked as one.
+    let fix = ask(json!({"do":"repair_first","project_id":p,"key":key,"text":"Repair it"})).unwrap();
+    assert_eq!(run(&lab.done(&fix))["status"], "completed");
+    assert_eq!(ask(json!({"do":"urgent"})).unwrap()[0]["conversation_id"], fix["conversation_id"]);
+    assert!(run(&lab.view(&held))["ended_ms"].is_null(), "an answer alone does not count as a repair");
+    // The owner may decide otherwise.
+    ask(json!({"do":"pass_urgent","project_id":p,"key":key,"on":true})).unwrap();
+    assert_eq!(run(&lab.done(&held))["status"], "completed");
+    assert_eq!(ask(json!({"do":"repair_first","project_id":p,"key":"none","text":"x"})), Err("NOT_FOUND"));
+    // Really repaired and checked again, the problem is gone; back again, it is told again.
+    git(&root, &["rm", "-q", "--cached", ".env"]);
+    lab.a.check(&p, true, &|_, _| Ok((500, Value::Null))).unwrap();
+    lab.a.watch_urgent().unwrap();
+    assert_eq!(ask(json!({"do":"urgent"})).unwrap(), json!([]));
+    git(&root, &["add", "-f", ".env"]);
+    lab.a.check(&p, true, &|_, _| Ok((500, Value::Null))).unwrap();
+    lab.a.watch_urgent().unwrap();
+    assert_eq!((told(), ask(json!({"do":"urgent"})).unwrap()[0]["passed"].clone()), (2, json!(false)));
+}
+#[test]
 fn a_change_that_breaks_a_standard_is_refused_until_it_is_corrected() {
     let lab = Lab::new(true, 0, |turn, _| match turn {
         0 => vec![call("create_file", json!({"path":"src/ui/list.js","content":"import db from '../data/db.js';\n"}))],

@@ -12,6 +12,9 @@ pub(crate) enum Request {
     Standards { project_id: String },
     SaveStandards { project_id: String, rules: Vec<standards::Rule> },
     SuggestStandards { project_id: String },
+    Urgent,
+    RepairFirst { project_id: String, key: String, text: String },
+    PassUrgent { project_id: String, key: String, on: bool },
     Better { id: String },
     DraftBetter { id: String },
     DecideBetter { id: String, sha256: String, accept: bool },
@@ -180,7 +183,7 @@ impl super::Inner {
 }
 impl Assistant {
     /// Regular work of these modules, once a minute.
-    pub(super) fn work_tick(&self) { let _ = self.inner.db().and_then(|db| super::criteria::tidy(&db)); let _ = self.follow_ci(); let _ = self.watch_audit(); let _ = self.watch_milestones(); let _ = self.cloud_tick(super::store::now_ms()); let _ = self.watch_around(super::store::now_ms()); }
+    pub(super) fn work_tick(&self) { let _ = self.inner.db().and_then(|db| super::criteria::tidy(&db)); let _ = self.follow_ci(); let _ = self.watch_audit(); let _ = self.watch_urgent(); let _ = self.watch_milestones(); let _ = self.cloud_tick(super::store::now_ms()); let _ = self.watch_around(super::store::now_ms()); }
     pub(super) fn work(&self, request: Request) -> R<Value> {
         use Request as Q;
         match request {
@@ -323,6 +326,9 @@ impl Assistant {
             Q::Better { id } => self.better(&id),
             Q::DraftBetter { id } => self.draft_better(&id),
             Q::DecideBetter { id, sha256, accept } => self.decide_better(&id, &sha256, accept),
+            Q::Urgent => self.urgent(),
+            Q::RepairFirst { project_id, key, text } => self.repair_first(&project_id, &key, &text),
+            Q::PassUrgent { project_id, key, on } => self.pass_urgent(&project_id, &key, on),
             Q::SuggestStandards { project_id } => standards::suggest(&self.project_root(&project_id)?),
         }
     }

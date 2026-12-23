@@ -765,6 +765,15 @@ Write a draft|كتابة مسودة|Écrire un brouillon
 Improve from results|التحسين من النتائج|Améliorer d’après les résultats
 Draft|مسودة|Brouillon
 Now|الآن|Maintenant
+Security first|الأمان أولًا|La sécurité d’abord
+A repair takes the next free place. Tasks that would change the project by themselves wait until you decide. Your own chats go on.|يأخذ الإصلاح المكان الحر التالي. المهام التي ستغير المشروع من تلقاء نفسها تنتظر قرارك. محادثاتك تستمر.|Une réparation prend la prochaine place libre. Les tâches qui changeraient le projet d’elles-mêmes attendent votre décision. Vos propres discussions continuent.
+Repair this security problem first. Never repeat the secret itself.|أصلح هذه المشكلة الأمنية أولًا. لا تكرر السر نفسه أبدًا.|Répare d’abord ce problème de sécurité. Ne répète jamais le secret lui-même.
+other work goes on|العمل الآخر مستمر|l’autre travail continue
+Open the repair|فتح الإصلاح|Ouvrir la réparation
+Repair again|الإصلاح مجددًا|Réparer à nouveau
+Repair first|الإصلاح أولًا|Réparer d’abord
+Hold other work again|إيقاف العمل الآخر مجددًا|Retenir à nouveau l’autre travail
+Let other work go on|دع العمل الآخر يستمر|Laisser l’autre travail continuer
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -875,6 +884,9 @@ Approved a model download|تمت الموافقة على تنزيل نموذج|T
 A model was downloaded|نُزّل نموذج|Un modèle a été téléchargé
 Went back to the earlier version of a model|رجوع إلى الإصدار السابق من نموذج|Retour à la version précédente d’un modèle
 Approved a better wording for a saved prompt|تمت الموافقة على صياغة أفضل لنص محفوظ|Meilleure formulation d’une invite enregistrée approuvée
+A serious security problem comes first|مشكلة أمنية خطيرة لها الأولوية|Un grave problème de sécurité passe d’abord
+Paused until a serious security problem is dealt with|متوقف حتى معالجة مشكلة أمنية خطيرة|En pause jusqu’au traitement d’un grave problème de sécurité
+Let other work go on despite a security problem|السماح باستمرار العمل رغم مشكلة أمنية|Autre travail autorisé malgré un problème de sécurité
 `);
 export const WORK_LABELS:Record<string,[string,string,string]>={
  std_file_names:['File names','أسماء الملفات','Noms de fichiers'],std_function_names:['Function names','أسماء الدوال','Noms de fonctions'],std_forbidden:['Forbidden text','نص ممنوع','Texte interdit'],std_boundary:['Border between folders','حد بين المجلدات','Frontière entre dossiers'],std_max_lines:['Most lines per file','أقصى عدد أسطر للملف','Lignes maximum par fichier'],std_max_width:['Longest line','أطول سطر','Ligne la plus longue'],std_indent:['Indentation','المسافة البادئة','Indentation'],std_clean_ends:['No spaces at line ends, one final line break','لا مسافات في نهاية الأسطر مع سطر أخير واحد','Pas d’espace en fin de ligne, un saut de ligne final'],
@@ -1388,4 +1400,5 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  BETTER_NOTHING_FOUND:['The model found no reason to change the wording.','لم يجد النموذج سببًا لتغيير الصياغة.','Le modèle n’a trouvé aucune raison de changer la formulation.'],
  BETTER_UNUSABLE:['The draft lost a place to fill in or grew far too long, so it was thrown away. Try again.','فقدت المسودة خانة للملء أو طالت كثيرًا، فحُذفت. أعد المحاولة.','Le brouillon a perdu un champ à remplir ou est devenu bien trop long ; il a été jeté. Réessayez.'],
  BETTER_MOVED_ON:['The prompt or the draft has changed. Compare them again.','تغير النص أو المسودة. قارنهما مجددًا.','L’invite ou le brouillon a changé. Comparez-les à nouveau.'],
+ SECURITY_FIRST:['A serious security problem in this project comes first. You decide under Active tasks.','مشكلة أمنية خطيرة في هذا المشروع لها الأولوية. القرار لك في المهام النشطة.','Un grave problème de sécurité de ce projet passe d’abord. Vous décidez dans Tâches actives.'],
 };

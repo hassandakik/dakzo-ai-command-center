@@ -1,4 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react';
+import {Urgent} from './Urgent';
 import {call,type Artifact,type Day,type Health,type Memory,type Mode,type Notice,type Project,type Run,type Schedule,type Summary} from './api';
 import {bytes,duration,groupByDay,isActive} from './logic';
 import {clock,date,dayName,explain,label,relative,t,title,weekday} from './i18n';
@@ -121,6 +122,7 @@ export function Tasks(){
  const row=(r:Task)=><div className="dz-task" key={r.id}><button type="button" className="dz-list-row" onClick={()=>go({view:'chat',id:r.conversation_id})}><i className={`dz-dot is-${r.status}`}/><span><strong dir="auto">{r.title}</strong><small>{label(r.status==='completed'&&r.verdict&&r.verdict!=='done'?`verdict_${r.verdict}`:r.status)}{r.latest&&<> · {title(r.latest)}</>}{r.error&&<> · {explain(r.error)}</>}</small></span><small className="dz-task-meta">{label(r.mode)} · {r.started_ms?duration((r.ended_ms??now)-r.started_ms):t('Not started')}<br/>{date(r.created_ms)}</small></button>{isActive(r.status)&&<RunControls run={r}/>}</div>;
  return <Page title={t('Active tasks')} intro={t('Work continues while you use other chats. Closing DAKZO completely interrupts it.')} actions={active.length>0&&<Button icon="stop" onClick={()=>void confirm({title:t('Cancel all running tasks?'),body:t('Their activity and partial answers are kept.'),action:t('Cancel all')}).then(ok=>{if(ok)void act(async()=>{const r=await call<{requested:number}>('cancel_all');toast(t('Cancellation requested for {n} task(s)',{n:r.requested}))})})}>{t('Cancel all')}</Button>}>
   {status.waiting&&<p className="dz-warn"><Icon name="alert"/>{explain(status.waiting)}</p>}
+  <Urgent/>
   {tasks.error&&<Failed text={tasks.error} retry={tasks.reload}/>}
   {active.length?active.map(row):!tasks.loading&&<Empty icon="pulse" title={t('Nothing is running')}><p>{t('Tasks you start in a chat appear here.')}</p></Empty>}
   {past.length>0&&<section><h2>{t('Recent')}</h2>{past.map(row)}</section>}

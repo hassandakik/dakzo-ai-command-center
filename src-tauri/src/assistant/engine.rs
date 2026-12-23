@@ -89,7 +89,7 @@ impl Run {
     fn acquire(&mut self) -> R<()> {
         if self.holds_slot { return Ok(()) }
         let limit = || self.inner.db().ok().and_then(|db| store::setting(&db, "max_parallel")).and_then(|v| v.parse().ok()).unwrap_or(2usize).min(4);
-        let mut waiting = None;
+        let (mut waiting, place) = (None, super::urgent::Place::new(self)?);
         loop {
             if let Err(code) = self.guard() {
                 if let Some(id) = waiting { self.end(id, Err(code))? }
@@ -97,8 +97,9 @@ impl Run {
             }
             // 0 lets DAKZO decide by what the computer has left right now.
             let max = match limit() { 0 => super::Assistant { inner: self.inner.clone() }.room(), n => n };
+            let next = place.next(self.control.background.load(Ordering::Acquire));
             let mut used = self.inner.slots.lock().unwrap_or_else(|e| e.into_inner());
-            if *used < max {
+            if next && *used < max {
                 *used += 1;
                 self.holds_slot = true;
                 self.since = Some(Instant::now());
@@ -169,12 +170,12 @@ impl Run {
         if !self.control.background.load(Ordering::Acquire) { return Ok(()) }
         let a = super::Assistant { inner: self.inner.clone() };
         // Heat has its own wait, which does not last for ever.
-        let why = || a.defer_background().map(|w| w.filter(|w| *w != "TOO_HOT"));
-        let Some(first) = why()? else { return Ok(()) };
-        let id = self.begin("queue", "DAKZO", "Paused until the computer is free", first)?;
+        let why = |me: &Self| -> R<Option<&'static str>> { Ok(match a.defer_background()?.filter(|w| *w != "TOO_HOT") { None => me.security_first()?, w => w }) };
+        let Some(first) = why(self)? else { return Ok(()) };
+        let id = self.begin("queue", "DAKZO", if first == "SECURITY_FIRST" { "Paused until a serious security problem is dealt with" } else { "Paused until the computer is free" }, first)?;
         self.release();
         self.status("paused")?;
-        while self.control.background.load(Ordering::Acquire) && why()?.is_some() {
+        while self.control.background.load(Ordering::Acquire) && why(self)?.is_some() {
             for _ in 0..20 {
                 if let Err(code) = self.guard() { self.end(id, Err(code))?; return Err(code) }
                 std::thread::sleep(Duration::from_millis(100));
@@ -333,7 +334,9 @@ impl Run {
                 if self.approval("steps", "Let this task take more steps", "It has used all its allowed steps. Its other permissions stay the same.", ask).is_err() { self.guard()?; break }
             }
             self.boundary()?;
-            if step > 0 { self.cool_down(Duration::from_secs(600))?; self.step_aside()?; self.within()? }
+            if step > 0 { self.cool_down(Duration::from_secs(600))? }
+            self.step_aside()?;
+            if step > 0 { self.within()? }
             self.steer(&mut messages)?;
             if unset && !super::criteria::first(&*self.inner.db()?, &self.conversation) {
                 // Agreed: the tools that change files are offered from now on.
