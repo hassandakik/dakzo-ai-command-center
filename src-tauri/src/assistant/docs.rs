@@ -16,7 +16,7 @@ type Contract = BTreeMap<String, Item>;
 /// What a name is called for comparing: kind and name without the details.
 fn key(text: &str) -> String {
     let head = text.split(['(', '=', ':', '<', '{']).next().unwrap_or(text).trim();
-    if text.starts_with("HTTP ") { text.into() } else { head.split_whitespace().filter(|w| !["export", "default", "async", "declare", "abstract", "pub", "unsafe"].contains(w)).collect::<Vec<_>>().join(" ") }
+    if text.starts_with("HTTP ") { text.split_whitespace().take(3).collect::<Vec<_>>().join(" ") } else { head.split_whitespace().filter(|w| !["export", "default", "async", "declare", "abstract", "pub", "unsafe"].contains(w)).collect::<Vec<_>>().join(" ") }
 }
 /// `app.get('/orders', …)` and the usual forms of other frameworks.
 fn route(line: &str) -> Option<String> {
@@ -32,6 +32,73 @@ fn route(line: &str) -> Option<String> {
         return first(r).map(|p| format!("HTTP {} {p}", verb.to_uppercase()));
     }
     None
+}
+/// Names the code takes out of `what` (such as `req.body`) in these lines:
+/// `req.body.name`, `req.body["name"]`, `.get("name")` and `{ name, age = 1 } = req.body`.
+fn taken(body: &str, what: &str, out: &mut Vec<String>) {
+    let word = |s: &str| s.chars().take_while(|c| c.is_alphanumeric() || *c == '_' || *c == '$').collect::<String>();
+    let mut add = |n: String| if !n.is_empty() && !out.contains(&n) && out.len() < 30 { out.push(n) };
+    for (at, _) in body.match_indices(what) {
+        if body[..at].ends_with(|c: char| c.is_alphanumeric() || c == '_' || c == '$' || c == '.') { continue }
+        let rest = body[at + what.len()..].trim_start_matches('?');
+        if rest.starts_with(|c: char| c.is_alphanumeric() || c == '_' || c == '$') { continue }
+        let quoted = |s: &str| s.trim_start().strip_prefix(['"', '\'']).map(&word).unwrap_or_default();
+        if let Some(r) = rest.strip_prefix(".get(").or_else(|| rest.strip_prefix("[")).or_else(|| rest.strip_prefix(".[")) { add(quoted(r)) }
+        else if let Some(r) = rest.strip_prefix('.') { let n = word(r); if !r[n.len()..].starts_with('(') { add(n) } }
+        else if let Some(names) = body[..at].trim_end().strip_suffix("await").unwrap_or(&body[..at]).trim_end().strip_suffix('=').and_then(|b| b.trim_end().strip_suffix('}')).and_then(|b| b.rsplit_once('{')) {
+            for n in names.1.split(',') { let n = n.trim(); if !n.starts_with("...") { add(word(n)) } }
+        }
+    }
+}
+/// The lines of the function that answers the address at `at`: written in
+/// place, under the decorator, or named and defined in the same file.
+fn answering(lines: &[&str], at: usize, ext: &str) -> (usize, String) {
+    let deep = |l: &str| l.len() - l.trim_start().len();
+    let block = |from: usize| {
+        let mut out = String::new();
+        let mut open = 0i64;
+        for (n, l) in lines.iter().enumerate().skip(from).take(300) {
+            // The next address or, in Python, the next unindented line ends it.
+            if n > from && (route(l).is_some() || ext == "py" && open <= 0 && !l.trim().is_empty() && deep(l) <= deep(lines[from])) { break }
+            let code = l.split(if ext == "py" { "#" } else { "//" }).next().unwrap_or("");
+            out.push_str(code); out.push('\n');
+            open += code.matches(['(', '{', '[']).count() as i64 - code.matches([')', '}', ']']).count() as i64;
+            if ext != "py" && open <= 0 { break }
+        }
+        out
+    };
+    if ext == "py" { let d = (at + 1..lines.len().min(at + 12)).find(|n| ["def ", "async def "].iter().any(|w| lines[*n].trim_start().starts_with(w))); return d.map_or((at, String::new()), |d| (d, block(d))) }
+    let own = block(at);
+    if own.contains("=>") || own.contains("function") { return (at, own) }
+    let last = own.trim().trim_end_matches([';', ')']).rsplit(',').next().unwrap_or("").trim().to_owned();
+    let named = |l: &&str| unused::definition(l, ext).is_some_and(|(n, _)| n == last);
+    lines.iter().position(|l| named(&l)).map_or((at, own), |n| (n, block(n)))
+}
+/// ` body: name, price; query: page`, or nothing if the code does not show it.
+fn expects(lines: &[&str], at: usize, ext: &str) -> String {
+    let (from, text) = answering(lines, at, ext);
+    let (mut body, mut query) = (Vec::new(), Vec::new());
+    let mut words: Vec<(String, bool)> = Vec::new();
+    for who in ["req", "request", "ctx.request"] { words.push((format!("{who}.body"), true)); words.push((format!("{who}.query"), false)) }
+    if ext == "py" { for (w, b) in [("request.json", true), ("request.form", true), ("request.args", false), ("request.query_params", false)] { words.push((w.into(), b)) } }
+    // `data = request.get_json()` or `const input = req.body`: then its own name counts.
+    for l in text.lines() {
+        let Some((name, value)) = l.split_once(" = ") else { continue };
+        let name = name.trim().trim_start_matches("const ").trim_start_matches("let ").trim_start_matches("var ").trim();
+        let value = value.trim().trim_start_matches("await ").trim_end_matches(';').trim_end_matches(" || {}");
+        let whole = ["request.get_json()", "request.get_json(force=True)", "request.json", "request.json()", "request.form", "req.body", "request.body", "req.json()"].contains(&value);
+        if whole && !name.is_empty() && name.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '$') { words.push((name.into(), true)) }
+    }
+    for (w, b) in &words { taken(&text, w, if *b { &mut body } else { &mut query }) }
+    // A typed argument names the form of the whole body.
+    if ext == "py" && lines.get(from).is_some_and(|l| l.contains("def ")) {
+        let head = head(lines, from, ext);
+        let inside = head.split_once('(').and_then(|(_, r)| r.rsplit_once(')')).map_or("", |x| x.0);
+        for a in inside.split(',') { if let Some((_, kind)) = a.split_once(':') { let k = kind.split('=').next().unwrap_or("").trim(); if k.starts_with(|c: char| c.is_uppercase()) && k.chars().all(|c| c.is_alphanumeric() || c == '_') && !["Request", "Response", "Session", "BackgroundTasks", "Optional"].contains(&k) && !body.contains(&k.to_owned()) { body.push(k.into()) } } }
+    }
+    let part = |name: &str, list: &[String]| if list.is_empty() { None } else { Some(format!("{name}: {}", list.join(", "))) };
+    let all: Vec<String> = [part("body", &body), part("query", &query)].into_iter().flatten().collect();
+    if all.is_empty() { String::new() } else { format!(" {}", all.join("; ")) }
 }
 /// The whole head of a definition, also when it runs over several lines.
 pub(super) fn head(lines: &[&str], at: usize, ext: &str) -> String {
@@ -89,7 +156,7 @@ fn contract(root: &Path, adapters: &[stacks::Stack], stop: &dyn Fn() -> bool) ->
         let Some(text) = std::fs::read(full).ok().and_then(|b| String::from_utf8(b).ok()) else { return true };
         let lines: Vec<&str> = text.lines().collect();
         for (n, l) in lines.iter().enumerate() {
-            let shown = match route(l) { Some(r) => r, None => match unused::definition(l, ext) {
+            let shown = match route(l) { Some(r) => format!("{r}{}", expects(&lines, n, ext)), None => match unused::definition(l, ext) {
                 // In Python everything without an underscore is open to others.
                 Some((_, shared)) if shared || ext == "py" => head(&lines, n, ext),
                 _ => continue,
@@ -307,6 +374,23 @@ mod tests {
         std::fs::write(root.join("cart.ts"), "export class Cart {\n  total(a: number, b: number): number {\n    return a\n  }\n}\n").unwrap();
         let change = compare(&old, &contract(&root, &stacks::built_in(), &|| false).unwrap());
         assert_eq!((change.added.len(), change.removed.len(), change.changed.len()), (0, 0, 1));
+    }
+    #[test]
+    fn a_web_address_names_what_it_expects_in_the_request() {
+        let of = |t: &str, ext: &str| { let l: Vec<&str> = t.lines().collect(); l.iter().enumerate().filter_map(|(n, x)| route(x).map(|r| format!("{r}{}", expects(&l, n, ext)))).collect::<Vec<_>>() };
+        let js = "app.post('/orders', async (req, res) => {\n  const { name, price = 1, tax: vat, ...rest } = req.body;\n  // req.body.old\n  save(req.body.count, req.query.page, req.body['note'], req.body.toString());\n});\napp.get('/orders', list);\nrouter.put('/orders/:id', check, change);\nfunction change(req, res) {\n  const input = req.body;\n  save(input.total);\n}\nfunction other(req) { req.body.hidden }\n";
+        assert_eq!(of(js, "js"), ["HTTP POST /orders body: name, price, tax, count, note; query: page", "HTTP GET /orders", "HTTP PUT /orders/:id body: total"]);
+        let py = "@app.route('/a', methods=['POST'])\ndef a():\n    data = request.get_json()\n    # data['old']\n    return save(data['name'], data.get('age'), request.args.get('page'))\n\ndef b():\n    return request.json['hidden']\n\n@app.post('/items')\nasync def make(item: Item, db: Session = None, n: int = 1):\n    return item\n";
+        assert_eq!(of(py, "py"), ["HTTP POST /a body: name, age; query: page", "HTTP POST /items body: Item"]);
+        // A new field changes the address, it does not remove it.
+        let b = Bench::new();
+        let root = b.dir.join("project");
+        let write = |f: &str| std::fs::write(root.join("api.js"), format!("app.post('/orders', (req, res) => {{\n  add(req.body.name{f});\n}});\n")).unwrap();
+        write("");
+        let old = written(&place(None, "API", "api", &reference(&contract(&root, &stacks::built_in(), &|| false).unwrap())).unwrap());
+        write(", req.body.price");
+        let c = compare(&old, &contract(&root, &stacks::built_in(), &|| false).unwrap());
+        assert_eq!((c.added.len(), c.removed.len(), c.changed), (0, 0, vec![("HTTP POST /orders body: name".to_owned(), "HTTP POST /orders body: name, price".to_owned())]));
     }
     #[test]
     fn decisions_are_numbered_and_heads_are_read_exactly() {

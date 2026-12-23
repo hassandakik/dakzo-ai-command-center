@@ -8,7 +8,7 @@ use serde_json::{json, Map, Value};
 
 const OPEN: &[&str] = &["MIT", "ISC", "0BSD", "BSD-2-Clause", "BSD-3-Clause", "Apache-2.0", "Unlicense", "CC0-1.0", "BlueOak-1.0.0", "Python-2.0", "MIT OR Apache-2.0", "(MIT OR Apache-2.0)", "(MIT OR CC0-1.0)"];
 /// More than this is looked at by the owner, whatever was allowed.
-const FEW: usize = 20;
+pub(super) const FEW: usize = 20;
 /// Known software, the file that shows it is there, and its winget name.
 const SOFTWARE: &[(&str, &str, &str)] = &[("Git", "git", "Git.Git"), ("Node.js", "node", "OpenJS.NodeJS.LTS"), ("Python", "python", "Python.Python.3.13"), ("Rust", "cargo", "Rustlang.Rustup"), ("Go", "go", "GoLang.Go"), (".NET SDK", "dotnet", "Microsoft.DotNet.SDK.9"), ("Java", "java", "EclipseAdoptium.Temurin.21.JDK"), ("Docker Desktop", "docker", "Docker.DockerDesktop"), ("Podman", "podman", "RedHat.Podman"), ("PostgreSQL", "psql", "PostgreSQL.PostgreSQL.17"), ("Ollama", "ollama", "Ollama.Ollama")];
 
@@ -34,6 +34,7 @@ fn insert(text: &str, section: &str, ind: &str, name: &str, range: &str) -> R<St
     if text[..close].trim_end().ends_with('{') { return Err(BAD) }
     Ok(format!("{},\n{ind}{}: {{\n{entry}\n{ind}}}{}", &text[..close], json!(section), &text[close..]))
 }
+pub(super) fn open(licence: &str) -> bool { OPEN.contains(&licence) || !licence.is_empty() && licence.replace('/', " OR ").split(" OR ").any(|l| OPEN.contains(&l.trim().trim_matches(['(', ')']))) }
 fn known(name: &str) -> Option<&'static (&'static str, &'static str, &'static str)> { SOFTWARE.iter().find(|(n, p, _)| n.eq_ignore_ascii_case(name) || p.eq_ignore_ascii_case(name)) }
 fn there(program: &str) -> bool {
     std::env::var_os("PATH").is_some_and(|all| std::env::split_paths(&all).any(|d| ["", ".exe", ".cmd"].iter().any(|e| d.join(format!("{program}{e}")).is_file())))
@@ -65,7 +66,7 @@ impl Assistant {
         let mut odd = Vec::new();
         for c in p.changed.iter().filter(|c| c["version"].is_string()) {
             let hit = tree["packages"].as_object().into_iter().flatten().find(|(k, v)| k.rsplit("node_modules/").next() == c["name"].as_str() && v["version"] == c["version"]).map(|(_, v)| v["license"].as_str().unwrap_or("?").to_owned()).unwrap_or("?".into());
-            if !OPEN.contains(&hit.as_str()) { odd.push(format!("{}: {hit}", c["name"].as_str().unwrap_or(""))) }
+            if !open(&hit) { odd.push(format!("{}: {hit}", c["name"].as_str().unwrap_or(""))) }
         }
         let fact = |k: &str, v: &str| json!({"fact":format!("update_{k}"),"value":v});
         let list = p.changed.iter().filter_map(|c| Some(format!("{} {}", c["name"].as_str()?, c["version"].as_str()?))).collect::<Vec<_>>().join(", ");
@@ -106,8 +107,9 @@ impl Assistant {
         Ok(Value::Null)
     }
 }
-/// A package name as npm allows it, without a version.
+/// A package name as npm allows it, or `cargo:` or `pip:` and a name there; without a version.
 pub(super) fn named(name: &str) -> bool {
+    if let Some(n) = name.strip_prefix("cargo:").or(name.strip_prefix("pip:")) { return !n.is_empty() && n.len() < 100 && n.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_' && name.starts_with("cargo:")) }
     let plain = name.strip_prefix('@').unwrap_or(name);
     !plain.is_empty() && files::clip(name, 200) == name && plain.matches('/').count() == usize::from(name.starts_with('@')) && plain.split('/').all(|p| !p.is_empty() && !p.starts_with('.') && p.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || "-_.".contains(c)))
 }

@@ -138,6 +138,8 @@ pub(crate) fn main() -> i32 {
 
 // ---- the side that asks ----
 
+/// The process that reads documents now, or 0.
+pub(super) static READER: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 pub(super) struct Link { out: mpsc::Sender<Value>, back: mpsc::Receiver<Value>, child: Option<Child>, end: Option<Box<dyn Fn() + Send>>, #[cfg(windows)] _job: Option<job::Job> }
 impl Link {
     fn new(mut from: impl Read + Send + 'static, mut to: impl Write + Send + 'static, shared: Key, noise: usize) -> R<Self> {
@@ -169,7 +171,7 @@ impl Link {
 }
 impl Drop for Link {
     fn drop(&mut self) {
-        if let Some(c) = &mut self.child { let _ = c.kill(); let _ = c.wait(); }
+        if let Some(c) = &mut self.child { let _ = READER.compare_exchange(c.id(), 0, std::sync::atomic::Ordering::Relaxed, std::sync::atomic::Ordering::Relaxed); let _ = c.kill(); let _ = c.wait(); }
         if let Some(end) = &self.end { end() }
     }
 }
@@ -187,7 +189,7 @@ fn started(mut command: std::process::Command, noise: usize) -> R<Link> {
     let (Some(mut to), Some(from)) = (child.stdin.take(), child.stdout.take()) else { return Err("WORKER_FAILED") };
     let made = to.write_all(&key).map_err(|_| "WORKER_FAILED").and_then(|_| Link::new(from, to, key, noise));
     match made {
-        Ok(mut l) => { l.child = Some(child); #[cfg(windows)] { l._job = Some(job); } Ok(l) }
+        Ok(mut l) => { READER.store(child.id(), std::sync::atomic::Ordering::Relaxed); l.child = Some(child); #[cfg(windows)] { l._job = Some(job); } Ok(l) }
         Err(e) => { let _ = child.kill(); let _ = child.wait(); Err(e) }
     }
 }

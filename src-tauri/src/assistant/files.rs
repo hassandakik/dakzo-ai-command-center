@@ -117,7 +117,8 @@ pub(crate) fn read_range(root: &Path, relative: &str, start: usize, end: usize) 
     Ok((out, start, last, lines.len()))
 }
 
-pub(super) fn walk(root: &Path, stop: &dyn Fn() -> bool, visit: &mut dyn FnMut(&str, &Path, u64) -> bool) -> R<bool> {
+pub(super) fn walk(root: &Path, stop: &dyn Fn() -> bool, visit: &mut dyn FnMut(&str, &Path, u64) -> bool) -> R<bool> { walk_with(root, stop, &mut |path, full, meta| visit(path, full, meta.len())) }
+pub(super) fn walk_with(root: &Path, stop: &dyn Fn() -> bool, visit: &mut dyn FnMut(&str, &Path, &fs::Metadata) -> bool) -> R<bool> {
     let mut pending = vec![(root.to_path_buf(), String::new())];
     let mut seen = 0usize;
     while let Some((dir, prefix)) = pending.pop() {
@@ -142,7 +143,7 @@ pub(super) fn walk(root: &Path, stop: &dyn Fn() -> bool, visit: &mut dyn FnMut(&
                 if !access::ignored_dir(&name) {
                     pending.push((entry.path(), relative));
                 }
-            } else if meta.is_file() && !visit(&relative, &entry.path(), meta.len()) {
+            } else if meta.is_file() && !visit(&relative, &entry.path(), &meta) {
                 return Ok(true);
             }
         }

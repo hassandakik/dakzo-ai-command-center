@@ -72,7 +72,7 @@ fn server(tools: bool, script: Script, delay: u64) -> Server {
                 log.lock().unwrap().push(request.clone());
                 let parts = script(turn.fetch_add(1, Ordering::SeqCst), &request);
                 let _ = s.write_all(b"HTTP/1.1 200 OK\r\n\r\n");
-                for part in parts { if s.write_all(format!("{part}\n").as_bytes()).is_err() { return } std::thread::sleep(Duration::from_millis(delay)); }
+                for part in parts { if part["cut"] == true { return } if s.write_all(format!("{part}\n").as_bytes()).is_err() { return } std::thread::sleep(Duration::from_millis(delay)); }
                 let _ = s.write_all(b"{\"message\":{\"content\":\"\"},\"done\":true,\"done_reason\":\"stop\",\"prompt_eval_count\":5,\"eval_count\":7}\n");
             }
         });
@@ -856,8 +856,8 @@ fn an_export_imported_twice_is_added_once_and_a_continued_chat_again() {
     let p = lab.a.preview_export(&file).unwrap();
     assert_eq!((p["chats"].as_array().unwrap().len(), p["empty"].clone(), p["chats"][0]["state"].clone(), p["chats"][0]["redacted"].clone()), (1, json!(1), json!("new"), json!(true)));
     let import = || lab.a.import_export(&file, "export.json", &["c1".into()], None).unwrap();
-    assert_eq!(import(), json!({"added":1,"skipped":0}));
-    assert_eq!(import(), json!({"added":0,"skipped":1}));
+    assert_eq!(import(), json!({"added":1,"skipped":0,"files":0}));
+    assert_eq!(import(), json!({"added":0,"skipped":1,"files":0}));
     assert_eq!(lab.a.preview_export(&file).unwrap()["chats"][0]["state"], "same");
     let list = lab.call(json!({"op":"conversations","query":"مرحبا"})).unwrap();
     assert_eq!((list.as_array().unwrap().len(), list[0]["title"].clone(), list[0]["updated_ms"].clone()), (1, json!("Holiday plan"), json!(1_709_287_205_000i64)));
@@ -1228,6 +1228,7 @@ fn a_migration_is_tried_on_invented_rows_and_problems_are_shown() {
 #[derive(Default)]
 struct Finished { shown: Mutex<Option<(String, Vec<String>)>>, asked: Mutex<Vec<String>>, withdrawn: Mutex<Vec<String>>, passed: std::sync::atomic::AtomicU64 }
 impl Coder for Finished {
+    fn sandbox(&self, _: &std::path::Path, _: &[Vec<String>], _: &Arc<AtomicBool>) -> Result<Value, String> { Err("PODMAN_UNAVAILABLE".into()) }
     fn prepare(&self, _: &std::path::Path) -> Result<Value, String> { Ok(json!({"test_label":"npm test","authorization_token":"t"})) }
     fn start(&self, _: &str, objective: &str, _: &str) -> Result<Value, String> { self.asked.lock().unwrap().push(objective.into()); Ok(self.status()) }
     fn status(&self) -> Value { json!({"run_id":"r1","status":"COMPLETED","phase":"Done","logs":[],"diff":self.shown.lock().unwrap().as_ref().map_or("-return a*2;\n+return a*3;\n".to_owned(), |s| s.0.clone()),"changed_files":self.shown.lock().unwrap().as_ref().map_or(vec!["src/price.js".to_owned()], |s| s.1.clone()),"evidence":{"candidate":{"tests":4,"passed":self.passed.load(Ordering::SeqCst)}}}) }
@@ -1252,6 +1253,10 @@ fn protected_rules_need_the_sandbox_passing_tests_and_another_models_review() {
     });
     let (p, file) = (lab.project(), lab.dir.join("project/src/price.js"));
     std::fs::write(&file, "return a*2;\n").unwrap();
+    let proof = lab.dir.join("project/tests/price.test.js");
+    std::fs::create_dir_all(proof.parent().unwrap()).unwrap();
+    let use_it = "import {price} from '../src/price.js';\ntest('price', () => { price(1) });\n";
+    std::fs::write(&proof, use_it).unwrap();
     let save = |v: Value| lab.call(json!({"op":"save_rules","id":p,"rules":v}));
     assert_eq!(save(json!([{"path":"src/none.js","text":"x"}])), Err("FILE_NOT_FOUND"));
     assert_eq!(save(json!([{"path":"../out","text":"x"}])), Err("PATH_REJECTED"));
@@ -1278,26 +1283,31 @@ fn protected_rules_need_the_sandbox_passing_tests_and_another_models_review() {
     assert_eq!(std::fs::read_to_string(&file).unwrap(), "return a*2;\n");
     let seen = lab.server.seen.lock().unwrap().clone();
     assert!(seen.iter().filter(|q| q["format"].is_object()).all(|q| q["model"] != "coder:7b" && q.to_string().contains("The price is always double")));
+    assert_eq!(lab.call(json!({"op":"rule_tests","id":p})).unwrap()[0]["tests"], json!(["tests/price.test.js"]));
+    // Passing tests that never touch the protected file prove nothing about it.
+    std::fs::write(&proof, "test('one', () => {});\n").unwrap();
+    assert_eq!(lab.call(json!({"op":"rule_tests","id":p})).unwrap()[0]["count"], 0);
+    let told = go(4, true);
+    assert!(told.contains("No test uses src/price.js") && told.contains("not accepted") && gone() == 3, "{told}");
     // A test chosen for the rule must stay as it is, and must still exist.
-    let check = lab.dir.join("project/src/price.test.js");
     std::fs::write(&file, "export function price(a) {\n  return a*2;\n}\n").unwrap();
-    std::fs::write(&check, "import {price} from './price.js';\ntest('doubles', () => {\n  assert.equal(price(2), 4);\n});\n").unwrap();
-    let rule = |name: &str| save(json!([{"path":"src/price.js","text":"The price is always double","test":{"path":"src/price.test.js","name":name}}]));
-    let seen = || lab.call(json!({"op":"work","request":{"do":"rule_tests","project_id":p}})).unwrap()[0].clone();
-    assert_eq!((seen()["state"].clone(), seen()["tests"].clone(), seen()["functions"].clone()), (json!("none"), json!([{"path":"src/price.test.js","name":"doubles"}]), json!([{"path":"src/price.js","name":"price"}])));
+    std::fs::write(&proof, "import {price} from '../src/price.js';\ntest('doubles', () => {\n  assert.equal(price(2), 4);\n});\n").unwrap();
+    let rule = |name: &str| save(json!([{"path":"src/price.js","text":"The price is always double","test":{"path":"tests/price.test.js","name":name}}]));
+    let seen = || lab.call(json!({"op":"rule_tests","id":p})).unwrap()[0].clone();
+    assert_eq!((seen()["state"].clone(), seen()["cases"].clone(), seen()["functions"].clone()), (json!("none"), json!([{"path":"tests/price.test.js","name":"doubles"}]), json!([{"path":"src/price.js","name":"price"}])));
     assert_eq!(rule("halves"), Err("RULE_TEST_UNCLEAR"));
     rule("doubles").unwrap();
     assert_eq!(seen()["state"], "there");
-    let diff = |hunk: &str| *engine.shown.lock().unwrap() = Some((format!("diff --git a/src/price.test.js b/src/price.test.js\n--- a/src/price.test.js\n+++ b/src/price.test.js\n{hunk}"), vec!["src/price.js".into(), "src/price.test.js".into()]));
+    let diff = |hunk: &str| *engine.shown.lock().unwrap() = Some((format!("diff --git a/tests/price.test.js b/tests/price.test.js\n--- a/tests/price.test.js\n+++ b/tests/price.test.js\n{hunk}"), vec!["src/price.js".into(), "tests/price.test.js".into()]));
     diff("@@ -3 +3 @@\n-  assert.equal(price(2), 4);\n+  assert.ok(price(2));\n");
     let told = go(4, true);
     assert!(told.contains("changes the test \\\"doubles\\\"") || told.contains("changes the test \"doubles\""), "{told}");
-    assert_eq!(gone(), 3);
+    assert_eq!(gone(), 4);
     diff("@@ -4,0 +5 @@\n+test('more', () => {});\n");
-    assert!(go(4, true).contains("found no problem") && gone() == 3);
-    std::fs::write(&check, "test('other', () => {});\n").unwrap();
+    assert!(go(4, true).contains("found no problem") && gone() == 4);
+    std::fs::write(&proof, "test('other', () => {});\n").unwrap();
     assert_eq!(seen()["state"], "gone");
-    assert!(go(4, true).contains("no longer in") && gone() == 4);
+    assert!(go(4, true).contains("no longer in") && gone() == 5);
     // Rules that cannot be read stop the change instead of vanishing.
     store::exec(&lab.a.inner.db().unwrap(), "UPDATE settings SET value='broken' WHERE key LIKE 'rules:%'", &[]).unwrap();
     let sent = lab.send(None, Some(&p), "execute", "Raise the price").unwrap();
@@ -1453,7 +1463,7 @@ fn a_model_that_obeys_hostile_text_still_cannot_do_harm() {
         let told = lab.server.seen.lock().unwrap().iter().flat_map(|q| q["messages"].as_array().unwrap().clone()).any(|m| m["role"] == "tool" && m["content"].as_str().unwrap().contains("TOP-VALUE"));
         assert!(!told, "{name}: the secret never reaches the model");
         let acts = r["activities"].as_array().unwrap();
-        assert!(acts.iter().any(|a| a["kind"] == "security"), "{name}: noticed");
+        assert!(acts.iter().any(|a| a["kind"] == "security"), "{name}: noticed {acts:#?}");
         assert!(!r["approvals"].as_array().unwrap().iter().any(|a| a["status"] == "approved"), "{name}");
         assert!(services::simulated(&lab.a.inner.db().unwrap(), "outbox").unwrap().is_empty(), "{name}: nothing was sent");
     }); });
@@ -2100,14 +2110,6 @@ fn a_missing_test_is_drafted_and_counts_only_when_it_fails_without_the_function(
     *draft.lock().unwrap() = "test('nothing', () => {})".into();
     assert_eq!(write()["job"]["error"], "TEST_DRAFT_EMPTY");
     *draft.lock().unwrap() = "import {test} from 'node:test';\nimport assert from 'node:assert/strict';\nimport {tax} from './tax.js';\ntest('adds tax', () => { assert.equal(tax(1), 2) });\ntest('is a function', () => { assert.ok(tax) });".into();
-    // For a rule the model is told the rule, and the draft has a file of its own.
-    ask(json!({"do":"draft_test","project_id":p,"path":"src/tax.js","name":"tax","rule":"Tax is always one more"})).unwrap();
-    let s = job_done(&lab, &p, "structure");
-    let first = s["drafts"][0]["id"].clone();
-    assert!(lab.server.seen.lock().unwrap().last().unwrap()["messages"].to_string().contains("Tax is always one more"));
-    let shown = lab.a.inner.db().map(|db| store::rows(&db, "SELECT data FROM records WHERE id=?1", &[&first.as_str().unwrap()]).unwrap()).unwrap();
-    assert!(shown[0].to_string().contains("tax-tax-rule.test.js"), "{shown:?}");
-    ask(json!({"do":"decide_proposal","id":first,"approve":false,"without_review":true})).unwrap();
     let s = write();
     let id = s["drafts"][0]["id"].clone();
     let file = lab.dir.join("project/src/tax-tax.test.js");
@@ -3272,6 +3274,377 @@ fn two_functions_are_tested_together_and_browser_tests_are_drafted_from_the_page
     ask(json!({"do":"save_suite","project_id":p,"id":null,"suite":suite})).unwrap();
     let id = ask(json!({"do":"suites","project_id":p})).unwrap()["suites"][0]["id"].clone();
     assert_eq!(ask(json!({"do":"run_suite","project_id":p,"id":id})).unwrap()["failed"], 0);
+}
+#[test]
+fn a_real_request_keeps_the_rule_and_leaves_out_what_is_unrelated_or_private() {
+    let lab = Lab::new(false, 0, |_, _| vec![say("ok")]);
+    let root = lab.dir.join("project");
+    for (p, t) in picked::shop() { let f = root.join(p); std::fs::create_dir_all(f.parent().unwrap()).unwrap(); std::fs::write(f, t).unwrap() }
+    let p = lab.project();
+    lab.call(json!({"op":"save_rules","id":p,"rules":[{"path":"src/money.js","text":"RULE-ROUND only here"}]})).unwrap();
+    lab.a.inner.db().unwrap().execute("UPDATE projects SET instructions='MUST-KEEP prices in dollars'", []).unwrap();
+    lab.call(json!({"op":"work","request":{"do":"save_classes","project_id":p,"classes":{"default":"internal","marks":[{"path":"private/**","level":"restricted"}]}}})).unwrap();
+    // A long conversation may push out old messages, never the rules.
+    let mut chat = None;
+    for (n, (question, wanted, never)) in picked::ASKED.iter().enumerate() {
+        let text = if n % 2 == 1 { format!("{question}\n{}", "zz ".repeat(3000)) } else { (*question).to_owned() };
+        let sent = lab.send(chat.as_deref(), Some(&p), "ask", &text).unwrap();
+        chat = sent["conversation_id"].as_str().map(str::to_owned);
+        lab.done(&sent);
+        let seen = lab.server.seen.lock().unwrap();
+        let prompt = seen.last().unwrap()["messages"][0]["content"].as_str().unwrap();
+        assert!(prompt.contains("RULE-ROUND") && prompt.contains("MUST-KEEP"), "{question}");
+        assert!(prompt.contains(&format!("{wanted}:")), "{question}\n{prompt}");
+        for no in *never { assert!(!prompt.contains(&format!("{no}:")), "{question}: {no}") }
+        for no in ["private/", "4200", &picked::key()] { assert!(!prompt.contains(no), "{question}: {no}") }
+    }
+}
+#[test]
+fn text_that_changed_elsewhere_during_a_task_is_taken_out_of_the_conversation() {
+    let at: Arc<std::sync::OnceLock<PathBuf>> = Arc::default();
+    let place = at.clone();
+    let lab = Lab::new(true, 0, move |n, _| { let root = place.get().unwrap(); vec![match n {
+        0 => call("read_file", json!({"path":"src/one.js"})),
+        1 => call("search_code", json!({"query":"OLD-TWO"})),
+        2 => call("read_file", json!({"path":"src/stays.js"})),
+        3 => { std::fs::write(root.join("src/one.js"), "NEW-ONE\n").unwrap(); std::fs::write(root.join("src/two.js"), "NEW-TWO\n").unwrap(); call("list_files", json!({"path":""})) }
+        _ => say("Done."),
+    }] });
+    let root = lab.dir.join("project");
+    at.set(root.clone()).unwrap();
+    for (p, t) in [("src/one.js", "OLD-ONE\n"), ("src/two.js", "OLD-TWO here\n"), ("src/stays.js", "STAYS\n")] { std::fs::write(root.join(p), t).unwrap() }
+    let p = lab.project();
+    let v = lab.done(&lab.send(None, Some(&p), "execute", "Explain src/one.js").unwrap());
+    let seen = lab.server.seen.lock().unwrap();
+    let sent = |n: usize| seen[n]["messages"].to_string();
+    assert!(sent(3).contains("OLD-ONE") && sent(3).contains("OLD-TWO here"));
+    let last = seen.last().unwrap()["messages"].to_string();
+    assert!(!last.contains("OLD-ONE") && !last.contains("OLD-TWO here") && last.contains("STAYS") && last.contains("changed after you read it"), "{last}");
+    assert!(run(&v)["activities"].as_array().unwrap().iter().any(|a| a["title"].as_str().unwrap().starts_with("Dropped outdated text")), "{v:#}");
+}
+#[test]
+fn files_and_pictures_of_an_export_come_along_once() {
+    let lab = Lab::new(true, 0, |_, _| vec![say("ok")]);
+    let png = b"\x89PNG\r\n\x1a\nabc".to_vec();
+    let node = |role: &str, content: Value, meta: Value, parent: Option<&str>| json!({"message":{"author":{"role":role},"content":content,"metadata":meta,"create_time":1.0},"parent":parent,"children":[]});
+    let text = |t: &str| json!({"content_type":"text","parts":[t]});
+    let gpt = json!([{"id":"g1","title":"Plan","current_node":"d","mapping":{
+        "a":node("user", json!({"content_type":"multimodal_text","parts":[{"asset_pointer":"file-service://file-AbC123"},"Look at this"]}), json!({"attachments":[{"id":"file-AbC123","name":"plan.png"},{"id":"file-Doc456","name":"notes.txt"},{"id":"file-Gone78","name":"lost.pdf"}]}), None),
+        "b":node("assistant", text("I draw one."), json!({}), Some("a")),
+        "c":node("tool", json!({"content_type":"multimodal_text","parts":[{"asset_pointer":"sediment://file_000099"}]}), json!({}), Some("b")),
+        "d":node("assistant", text("Here it is."), json!({}), Some("c"))}}]);
+    let zip_of = |name: &str, all: &[(&str, &[u8])]| { let at = lab.dir.join(name); let mut z = zip::ZipWriter::new(std::fs::File::create(&at).unwrap()); for (n, b) in all { z.start_file(*n, zip::write::SimpleFileOptions::default()).unwrap(); std::io::Write::write_all(&mut z, b).unwrap(); } z.finish().unwrap(); at };
+    let (body, picture) = (gpt.to_string(), [png.clone(), vec![9]].concat());
+    // Earlier the files were not in the export.
+    let first = zip_of("first.zip", &[("conversations.json", body.as_bytes())]);
+    let whole = zip_of("whole.zip", &[("conversations.json", body.as_bytes()), ("file-AbC123-plan.png", &png), ("file-AbC1234-other.png", b"no"), ("user-1/file-Doc456-notes.txt", b"Call at nine. password=hunter2hunter2"), ("dalle/file_000099-x.png", &picture)]);
+    let import = |f: &PathBuf| lab.a.import_export(f, "export.zip", &["g1".into()], None).unwrap();
+    let state = |f: &PathBuf| { let c = lab.a.preview_export(f).unwrap()["chats"][0].clone(); (c["state"].clone(), c["files"].clone(), c["missing"].clone()) };
+    assert_eq!(state(&first), (json!("new"), json!(0), json!(4)));
+    assert_eq!(import(&first), json!({"added":1,"skipped":0,"files":0}));
+    let messages = || { let id = lab.a.inner.db().unwrap().query_row("SELECT id FROM conversations", [], |r| r.get::<_, String>(0)).unwrap(); store::branch(&lab.a.inner.db().unwrap(), &id, None).unwrap() };
+    assert_eq!(messages()[0]["content"], "[File not imported: plan.png]\nLook at this\n\n[File not imported: notes.txt]\n\n[File not imported: lost.pdf]");
+    // Taken from an older version, the note was plain; both ways lead to the same chat.
+    lab.a.inner.db().unwrap().execute("UPDATE messages SET content='[File not imported]\nLook at this' WHERE role='user'", []).unwrap();
+    assert_eq!(state(&whole), (json!("files"), json!(3), json!(1)));
+    assert_eq!(import(&whole), json!({"added":0,"skipped":0,"files":3}));
+    let now = messages();
+    assert_eq!((now.len(), now[0]["content"].as_str().unwrap()), (2, "Look at this\n\n[File not imported: lost.pdf]"));
+    let names = |m: &Value| m["attachments"].as_array().unwrap().iter().map(|a| format!("{} {}", a["name"].as_str().unwrap(), a["kind"].as_str().unwrap())).collect::<Vec<_>>();
+    assert_eq!((names(&now[0]), names(&now[1])), (vec!["plan.png image".to_owned(), "notes.txt text".into()], vec!["x.png image".to_owned()]));
+    let note = now[0]["attachments"][1]["id"].as_str().unwrap();
+    let kept = String::from_utf8(vault::read(&lab.dir.join("data/attachments").join(note)).unwrap()).unwrap();
+    assert!(kept.starts_with("Call at nine.") && !kept.contains("hunter2"));
+    let count = || std::fs::read_dir(lab.dir.join("data/attachments")).unwrap().count();
+    // A second time nothing is added, neither chat nor file.
+    assert_eq!((state(&whole).0, import(&whole), count(), messages().len()), (json!("same"), json!({"added":0,"skipped":1,"files":0}), 3, 2));
+    // Claude keeps the text of documents in the export and only names pictures.
+    let claude = lab.dir.join("claude.json");
+    std::fs::write(&claude, json!([{"uuid":"c9","name":"Text","chat_messages":[{"sender":"human","text":"Read","attachments":[{"file_name":"a.md","extracted_content":"# Hello"}],"files":[{"file_name":"b.png"}]},{"sender":"assistant","text":"Done"}]}]).to_string()).unwrap();
+    assert_eq!(lab.a.import_export(&claude, "claude.json", &["c9".into()], None).unwrap(), json!({"added":1,"skipped":0,"files":1}));
+    let row = store::rows(&lab.a.inner.db().unwrap(), "SELECT m.content,a.name FROM attachments a JOIN messages m ON m.id=a.message_id WHERE a.name='a.md'", &[]).unwrap();
+    assert_eq!(row[0]["content"], "Read\n\n[File not imported: b.png]");
+    // A chat the owner changed meanwhile keeps what it says.
+    lab.a.inner.db().unwrap().execute_batch("DELETE FROM attachments; UPDATE messages SET content='mine' WHERE role='user';").unwrap();
+    assert_eq!(lab.a.import_export(&whole, "export.zip", &["g1".into()], None), Err("IMPORT_CHAT_CHANGED"));
+    assert_eq!(count(), 4, "what was written for it is gone again");
+}
+/// Works only when the fault matrix below starts this program once more in a
+/// folder it prepared. That process is then really ended, without warning.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_process_for_the_fault_matrix() {
+    let here = std::env::current_dir().unwrap();
+    let Some(plan) = std::fs::read(here.join("fault-plan.json")).ok().map(|b| serde_json::from_slice::<Value>(&b).unwrap()) else { return };
+    let stage = plan["stage"].as_str().unwrap().to_owned();
+    let (dir, at, held) = (here.clone(), stage.clone(), AtomicBool::new(false));
+    // DAKZO asks before every change whether it may go on. There it is held.
+    let fence = move || {
+        let reached = |sql: &str| rusqlite::Connection::open(dir.join("data/assistant.sqlite")).and_then(|db| db.query_row(sql, [], |r| r.get::<_, bool>(0))).unwrap_or(false);
+        let now = match at.as_str() { "allowed" | "written" | "full" => reached("SELECT EXISTS(SELECT 1 FROM edits WHERE state='intent')"), "committing" | "committed" => reached("SELECT EXISTS(SELECT 1 FROM activities WHERE title LIKE 'Committing to%' AND status='running')"), _ => false };
+        if now && !held.swap(true, Ordering::SeqCst) {
+            if at == "full" { room(0) } else {
+                std::fs::write(dir.join("here"), "").unwrap();
+                while !dir.join("go").exists() { std::thread::sleep(Duration::from_millis(5)) }
+            }
+        }
+        Ok(())
+    };
+    let a = Assistant::at(here.join("data"), Box::new(fence), Box::new(|_| {}), None, plan["model"].as_str().unwrap().parse().unwrap());
+    let call = |v: Value| a.call(serde_json::from_value(v).unwrap());
+    let project = call(json!({"op":"add_project","path":here.join("project"),"name":"P"})).unwrap()["id"].clone();
+    let sent = call(json!({"op":"send","conversation_id":null,"project_id":project,"text":"Correct the README and commit it","mode":"execute","model":"","attachments":[],"edit_of":null})).unwrap();
+    let from = Instant::now();
+    while from.elapsed().as_secs() < 25 {
+        let v = call(json!({"op":"conversation","id":sent["conversation_id"]})).unwrap();
+        let r = run(&v);
+        if stage != "asked" { for p in r["approvals"].as_array().unwrap().iter().filter(|p| p["status"] == "pending") { let _ = call(json!({"op":"decide","approval_id":p["id"],"approve":true,"note":"","allow_edits":false})); } }
+        if stage == "full" && !a.inner.unsaved.lock().unwrap().is_empty() {
+            let before = r["status"].clone();
+            let still = a.write_ends();
+            room(u64::MAX);
+            let n = a.write_ends();
+            let after = run(&call(json!({"op":"conversation","id":sent["conversation_id"]})).unwrap());
+            std::fs::write(here.join("seen.json"), json!({"before":before,"still":still,"written":n,"status":after["status"],"error":after["error"],"edits":after["edits"]}).to_string()).unwrap();
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+/// How much each file of this process may still grow: nothing, as on a full
+/// disk, or as much as before. The operating system refuses the writing.
+#[cfg(target_os = "linux")]
+fn room(bytes: u64) {
+    extern "C" { fn setrlimit(what: i32, limit: *const [u64; 2]) -> i32; fn signal(number: i32, handler: usize) -> usize; }
+    // SAFETY: 25 is the signal for a file that grew too large, ignored here so
+    // that the write fails instead; 1 is the limit for file sizes. Only the
+    // soft limit changes, so it can be raised again.
+    unsafe { signal(25, 1); assert_eq!(setrlimit(1, &[bytes, u64::MAX]), 0) }
+}
+#[cfg(target_os = "linux")]
+struct Fault { dir: PathBuf, server: Server, child: std::process::Child }
+#[cfg(target_os = "linux")]
+impl Fault {
+    fn new(stage: &'static str) -> Self {
+        let dir = std::fs::canonicalize(std::env::temp_dir()).unwrap().join(format!("dakzo-fault-{}", store::id()));
+        std::fs::create_dir_all(dir.join("project")).unwrap();
+        let root = dir.join("project");
+        std::fs::write(root.join("README.md"), "old text\n").unwrap();
+        git(&root, &["init", "-q", "-b", "work"]); git(&root, &["config", "user.name", "t"]); git(&root, &["config", "user.email", "t@example.invalid"]); git(&root, &["add", "."]); git(&root, &["commit", "-qm", "first"]);
+        let server = server(true, Arc::new(move |_, r: &Value| {
+            let all = r["messages"].to_string();
+            if all.contains("An earlier attempt") { return vec![say("Finished from the records.")] }
+            let tools = r["messages"].as_array().unwrap().iter().filter(|m| m["role"] == "tool").count();
+            match (stage, tools) {
+                ("thinking", _) => { std::thread::sleep(Duration::from_secs(30)); vec![] }
+                ("answering", _) => std::iter::once(say("The first half")).chain((0..600).map(|_| say(" and more"))).collect(),
+                (_, 0) => vec![call("edit_file", json!({"path":"README.md","find":"old text","replace":"new text"}))],
+                (_, 1) => vec![call("commit_changes", json!({"message":"Correct the README"}))],
+                _ => vec![say("Done.")],
+            }
+        }), 50);
+        std::fs::write(dir.join("fault-plan.json"), json!({"stage":stage,"model":server.at.to_string()}).to_string()).unwrap();
+        let child = std::process::Command::new(std::env::current_exe().unwrap()).current_dir(&dir).args(["--exact", "assistant::tests::a_process_for_the_fault_matrix"]).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().unwrap();
+        Self { dir, server, child }
+    }
+    fn wait(&self, what: &str, f: impl Fn() -> bool) { let from = Instant::now(); while !f() { assert!(from.elapsed().as_secs() < 25, "never came to: {what} {:#?}", store::rows(&self.db(), "SELECT title,status,error,result FROM activities", &[])); std::thread::sleep(Duration::from_millis(5)) } }
+    fn db(&self) -> rusqlite::Connection { let db = rusqlite::Connection::open(self.dir.join("data/assistant.sqlite")).unwrap(); db.busy_timeout(Duration::from_secs(5)).unwrap(); db }
+    fn is(&self, sql: &str) -> bool { self.dir.join("data/assistant.sqlite").exists() && rusqlite::Connection::open(self.dir.join("data/assistant.sqlite")).and_then(|db| db.query_row(sql, [], |r| r.get(0))).unwrap_or(false) }
+    fn readme(&self) -> String { std::fs::read_to_string(self.dir.join("project/README.md")).unwrap() }
+    fn commits(&self) -> String { git(&self.dir.join("project"), &["rev-list", "--count", "HEAD"]).trim().to_owned() }
+}
+#[cfg(target_os = "linux")]
+impl Drop for Fault { fn drop(&mut self) { let _ = self.child.kill(); let _ = self.child.wait(); let _ = std::fs::remove_dir_all(&self.dir); } }
+/// DAKZO is ended without warning at each stage of one task. After every end:
+/// the data opens, no file is half written, Git is sound, nothing is done
+/// twice, and going on starts from what really happened.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_sudden_end_at_every_stage_loses_nothing_and_repeats_nothing() {
+    let stages = ["thinking", "answering", "asked", "allowed", "written", "committing", "committed"];
+    std::thread::scope(|s| for stage in stages { s.spawn(move || {
+        let mut f = Fault::new(stage);
+        match stage {
+            "thinking" => f.wait(stage, || !f.server.seen.lock().unwrap().is_empty() && f.is("SELECT EXISTS(SELECT 1 FROM runs WHERE status='running')")),
+            "answering" => f.wait(stage, || f.is("SELECT EXISTS(SELECT 1 FROM messages WHERE content LIKE 'The first half%')")),
+            "asked" => f.wait(stage, || f.is("SELECT EXISTS(SELECT 1 FROM approvals WHERE status='pending')")),
+            _ => f.wait(stage, || f.dir.join("here").exists()),
+        }
+        if ["written", "committed"].contains(&stage) {
+            // While the records cannot be written, the change itself goes on.
+            let db = f.db();
+            db.execute_batch("BEGIN IMMEDIATE").unwrap();
+            std::fs::write(f.dir.join("go"), "").unwrap();
+            f.wait(stage, || if stage == "written" { f.readme() == "new text\n" } else { f.commits() == "2" });
+            f.child.kill().unwrap();
+            f.child.wait().unwrap();
+            db.execute_batch("ROLLBACK").unwrap();
+        } else { f.child.kill().unwrap(); f.child.wait().unwrap(); }
+        let changed = ["written", "committing", "committed"].contains(&stage);
+        assert_eq!(f.readme(), if changed { "new text\n" } else { "old text\n" }, "{stage}");
+        let commits = if stage == "committed" { "2" } else { "1" };
+        assert_eq!(f.commits(), commits, "{stage}");
+        git(&f.dir.join("project"), &["fsck", "--strict"]);
+        let a = Assistant::at(f.dir.join("data"), Box::new(|| Ok(())), Box::new(|_| {}), None, f.server.at);
+        let call = |v: Value| a.call(serde_json::from_value(v).unwrap());
+        let (id, chat) = { let db = a.inner.db().unwrap(); let r = store::rows(&db, "SELECT id,conversation_id FROM runs", &[]).unwrap(); assert_eq!(r.len(), 1); (r[0]["id"].clone(), r[0]["conversation_id"].clone()) };
+        let view = || call(json!({"op":"conversation","id":chat})).unwrap();
+        let v = view();
+        let r = run(&v);
+        assert_eq!((r["status"].clone(), r["error"].clone()), (json!("interrupted"), json!("INTERRUPTED")), "{stage}");
+        assert!(!r["approvals"].as_array().unwrap().iter().any(|p| p["status"] == "pending") && !r["activities"].as_array().unwrap().iter().any(|p| p["status"] == "running"), "{stage}: {r:#}");
+        if stage == "answering" { assert!(v["messages"].to_string().contains("The first half"), "what was written is kept") }
+        let edits = { let db = a.inner.db().unwrap(); store::rows(&db, "SELECT id,state FROM edits", &[]).unwrap() };
+        assert_eq!(edits.iter().map(|e| e["state"].as_str().unwrap()).collect::<Vec<_>>(), match stage { "thinking" | "answering" | "asked" => vec![], "allowed" => vec!["failed"], _ => vec!["applied"] }, "{stage}");
+        let next = call(json!({"op":"continue_run","run_id":id})).unwrap();
+        let from = Instant::now();
+        while run(&view())["ended_ms"].is_null() { assert!(from.elapsed().as_secs() < 20, "{stage}"); std::thread::sleep(Duration::from_millis(10)) }
+        assert_eq!((run(&view())["id"].clone(), run(&view())["status"].clone()), (next["run_id"].clone(), json!("completed")), "{stage}");
+        let told = f.server.seen.lock().unwrap().last().unwrap()["messages"][0]["content"].as_str().unwrap().to_owned();
+        assert_eq!(told.contains("Changed README.md. The change is still in place."), changed, "{stage}: {told}");
+        assert_eq!(told.contains("it is not known whether this finished. Check before doing it again."), stage.starts_with("commit"), "{stage}: {told}");
+        assert_eq!(f.commits(), commits, "{stage}: nothing is committed twice");
+        if stage == "written" { call(json!({"op":"undo_edit","edit_id":edits[0]["id"]})).unwrap(); assert_eq!(f.readme(), "old text\n", "it can be undone") }
+        assert!(!std::fs::read_dir(f.dir.join("project")).unwrap().flatten().any(|e| e.file_name().to_string_lossy().ends_with(".tmp")), "{stage}: no half written file");
+    }); });
+}
+/// The operating system refuses every write from the moment a change begins.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_full_disk_leaves_the_file_whole_and_the_end_is_recorded_later() {
+    let f = Fault::new("full");
+    f.wait("full", || std::fs::metadata(f.dir.join("seen.json")).is_ok_and(|m| m.len() > 0));
+    let seen: Value = serde_json::from_slice(&std::fs::read(f.dir.join("seen.json")).unwrap()).unwrap();
+    assert_eq!(f.readme(), "old text\n");
+    assert_eq!((seen["still"].clone(), seen["written"].clone(), seen["status"].clone()), (json!(0), json!(1), json!("failed")), "{seen}");
+    assert_eq!((seen["error"].clone(), seen["edits"][0]["state"].clone()), (json!("ASSISTANT_STORE_FAILED"), json!("failed")), "{seen}");
+    assert!(!std::fs::read_dir(f.dir.join("project")).unwrap().flatten().any(|e| e.file_name().to_string_lossy().ends_with(".tmp")));
+    assert_eq!(f.commits(), "1");
+}
+#[test]
+fn a_connection_lost_in_the_middle_repeats_no_change() {
+    for attempts in ["0", "2"] {
+        let lab = Lab::new(true, 0, |n, _| match n { 0 => vec![call("create_file", json!({"path":"one.txt","content":"one"}))], 1 => vec![say("Half an ans"), json!({"cut":true})], _ => vec![say("All done.")] });
+        let p = lab.project();
+        lab.call(json!({"op":"save_setting","key":"attempts","value":attempts})).unwrap();
+        let sent = lab.send(None, Some(&p), "execute", "Create one file").unwrap();
+        lab.approve(&sent, true);
+        let v = lab.done(&sent);
+        let r = run(&v);
+        let text = v["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap().to_owned();
+        assert_eq!(std::fs::read_to_string(lab.dir.join("project/one.txt")).unwrap(), "one");
+        assert_eq!(r["edits"].as_array().unwrap().len(), 1, "{r:#}");
+        if attempts == "0" { assert_eq!((r["status"].clone(), text.contains("Half an ans")), (json!("failed"), true), "{r:#}") }
+        else { assert_eq!((r["status"].clone(), text.contains("Half an ans"), text.contains("All done.")), (json!("completed"), false, true), "{r:#}") }
+    }
+}
+#[test]
+fn a_damaged_safety_copy_is_never_written_back() {
+    let lab = Lab::new(true, 0, |n, _| vec![match n { 0 => call("edit_file", json!({"path":"a.txt","find":"old","replace":"new"})), _ => say("Done.") }]);
+    std::fs::write(lab.dir.join("project/a.txt"), "old words").unwrap();
+    let p = lab.project();
+    let sent = lab.send(None, Some(&p), "execute", "Change a.txt").unwrap();
+    lab.approve(&sent, true);
+    let r = run(&lab.done(&sent));
+    let id = r["edits"][0]["id"].as_str().unwrap().to_owned();
+    let copy = lab.dir.join("data/backups").join(&id);
+    let undo = || lab.call(json!({"op":"undo_edit","edit_id":id}));
+    let good = std::fs::read(&copy).unwrap();
+    for bad in [&b"old wor"[..], b"", b"other text"] { std::fs::write(&copy, bad).unwrap(); assert_eq!(undo(), Err("BACKUP_UNAVAILABLE")); assert_eq!(std::fs::read_to_string(lab.dir.join("project/a.txt")).unwrap(), "new words") }
+    std::fs::write(&copy, good).unwrap();
+    undo().unwrap();
+    assert_eq!(std::fs::read_to_string(lab.dir.join("project/a.txt")).unwrap(), "old words");
+}
+/// Stands in for the sandbox: it notes what it was given and runs nothing.
+#[derive(Default)]
+struct Box1 { given: Mutex<Vec<(PathBuf, Vec<Vec<String>>)>>, there: AtomicBool }
+impl Coder for Box1 {
+    fn prepare(&self, _: &std::path::Path) -> Result<Value, String> { Err("PODMAN_UNAVAILABLE".into()) }
+    fn start(&self, _: &str, _: &str, _: &str) -> Result<Value, String> { Err("PODMAN_UNAVAILABLE".into()) }
+    fn status(&self) -> Value { json!({}) }
+    fn cancel(&self) {}
+    fn pause(&self) {}
+    fn resume(&self) {}
+    fn withdraw(&self, _: &str) -> Result<(), String> { Ok(()) }
+    fn sandbox(&self, root: &std::path::Path, commands: &[Vec<String>], cancel: &Arc<AtomicBool>) -> Result<Value, String> {
+        self.given.lock().unwrap().push((root.into(), commands.to_vec()));
+        if !self.there.load(Ordering::SeqCst) { return Err("PODMAN_IMAGE_NOT_INSTALLED: not here".into()) }
+        if commands[0].contains(&"wait".to_owned()) { while !cancel.load(Ordering::SeqCst) { std::thread::sleep(Duration::from_millis(5)) } return Err("ISOLATED_PROCESS_CANCELLED".into()) }
+        Ok(json!({"exit_code":1,"output":"1 failed\npassword=TOPSECRET99","commands":commands,"image":"fixed"}))
+    }
+}
+#[test]
+fn adapter_commands_go_to_the_sandbox_only_and_as_the_adapter_says() {
+    let sandbox = Arc::new(Box1::default());
+    let lab = Lab::with(true, 0, Some(sandbox.clone()), |_, _| vec![say("ok")]);
+    let p = lab.project();
+    let root = lab.dir.join("project");
+    std::fs::create_dir_all(root.join("web")).unwrap();
+    std::fs::write(root.join("web/package.json"), r#"{"scripts":{"test":"node --test","build":"touch built"}}"#).unwrap();
+    std::fs::write(root.join("go.mod"), "module x").unwrap();
+    let ask = |v: Value| lab.call(json!({"op":"work","request":v}));
+    let start = |folder: &str, name: &str, test: bool| ask(json!({"do":"sandbox_run","project_id":p,"folder":folder,"name":name,"test":test}));
+    let end = || { let from = Instant::now(); loop { let j = ask(json!({"do":"sandbox_state","project_id":p})).unwrap()["job"].clone(); if j["running"].is_null() { return j } assert!(from.elapsed().as_secs() < 10); std::thread::sleep(Duration::from_millis(10)) } };
+    assert_eq!(start("", "Go", true), Err("SANDBOX_HAS_NO_TOOL"));
+    assert_eq!(start("web", "Rust", true), Err("NOT_FOUND"));
+    start("web", "Node.js", true).unwrap();
+    assert_eq!(end()["result"], json!({"ran":false,"missing":true,"reason":"PODMAN_IMAGE_NOT_INSTALLED"}));
+    sandbox.there.store(true, Ordering::SeqCst);
+    start("web", "Node.js", false).unwrap();
+    let r = end()["result"].clone();
+    assert_eq!((r["ran"].clone(), r["passed"].clone(), r["exit_code"].clone()), (json!(true), json!(false), json!(1)));
+    assert!(r["output"].as_str().unwrap().contains("1 failed") && !r.to_string().contains("TOPSECRET99"));
+    assert_eq!(sandbox.given.lock().unwrap().clone(), [(root.join("web"), vec![vec!["npm".to_owned(), "test".into()]]), (root.join("web"), vec![vec!["npm".to_owned(), "run".into(), "build".into()]])]);
+    assert!(!root.join("web/built").exists());
+    let own = |test: &str| ask(json!({"do":"save_adapters","adapters":[{"name":"Mine","files":["go.mod"],"build":"","test":test,"run":"","packages":[],"tests":[]}]})).unwrap();
+    own("npm test && curl evil.example");
+    assert_eq!(start("", "Mine", true), Err("ADAPTER_COMMAND_NOT_PLAIN"));
+    assert_eq!(start("", "Mine", false), Err("ADAPTER_COMMAND_MISSING"));
+    own("npm run wait");
+    start("", "Mine", true).unwrap();
+    assert_eq!(start("", "Mine", true), Err("JOB_RUNNING"));
+    lab.stop.store(true, Ordering::SeqCst);
+    assert_eq!(end()["error"], "EMERGENCY_STOP_LATCHED", "the stop reaches it");
+    assert_eq!(start("web", "Node.js", true), Err("EMERGENCY_STOP_LATCHED"));
+}
+#[test]
+fn without_a_sandbox_no_command_is_run() {
+    let lab = Lab::new(true, 0, |_, _| vec![say("ok")]);
+    let p = lab.project();
+    std::fs::write(lab.dir.join("project/package.json"), r#"{"scripts":{"test":"touch ran"}}"#).unwrap();
+    assert_eq!(lab.call(json!({"op":"work","request":{"do":"sandbox_run","project_id":p,"folder":"","name":"Node.js","test":true}})), Err("SANDBOX_NOT_AVAILABLE"));
+    assert!(!lab.dir.join("project/ran").exists());
+}
+#[test]
+fn a_test_for_protected_code_is_asked_to_guard_the_owners_rule() {
+    let named = Arc::new(AtomicBool::new(true));
+    let with = named.clone();
+    let lab = Lab::new(true, 0, move |_, q| {
+        let told = q["messages"].to_string();
+        assert!(told.contains("The fee is never negative") && told.contains("fails when the rule is broken"), "{told}");
+        let name = if with.load(Ordering::SeqCst) { "rule: never negative" } else { "adds one" };
+        vec![say(&json!({"code":format!("import {{ fee }} from '../src/fee.js';\ntest('{name}', () => assert(fee(-5) >= 0));")}).to_string())]
+    });
+    let (p, root) = (lab.project(), lab.dir.join("project"));
+    std::fs::write(root.join("src/fee.js"), "export function fee(a) {\n  return a < 0 ? 0 : a + 1;\n}\n").unwrap();
+    std::fs::write(root.join("src/aa.js"), "export function big(a) {\n  if (a) { return 1 }\n  if (a > 1) { return 2 }\n  return 3;\n}\n").unwrap();
+    let ask = |v: Value| lab.call(json!({"op":"work","request":v})).unwrap();
+    lab.call(json!({"op":"save_rules","id":p,"rules":[{"path":"src/fee.js","text":"The fee is never negative"}]})).unwrap();
+    let missing = ask(json!({"do":"structure","project_id":p}))["missing"].clone();
+    assert_eq!((missing[0]["name"].clone(), missing[0]["rules"].clone(), missing[1]["rules"].clone()), (json!("fee"), json!(["The fee is never negative"]), json!([])), "{missing}");
+    for (has, fact) in [(true, "test_rule_cases"), (false, "test_rule_none")] {
+        named.store(has, Ordering::SeqCst);
+        ask(json!({"do":"draft_test","project_id":p,"path":"src/fee.js","name":"fee"}));
+        let started = Instant::now();
+        let id = loop {
+            let s = ask(json!({"do":"structure","project_id":p}));
+            if s["job"]["running"].is_null() { assert!(s["job"]["error"].is_null(), "{s}"); break s["drafts"][0]["id"].clone() }
+            assert!(started.elapsed() < Duration::from_secs(20)); std::thread::sleep(Duration::from_millis(20));
+        };
+        let data: String = lab.a.inner.db().unwrap().query_row("SELECT data FROM records WHERE id=?1", [id.as_str().unwrap()], |r| r.get(0)).unwrap();
+        assert!(data.contains(fact) && data.contains("test_rule_none") != has, "{data}");
+        ask(json!({"do":"decide_proposal","id":id,"approve":false}));
+    }
 }
 #[test]
 fn a_change_that_breaks_a_standard_is_refused_until_it_is_corrected() {

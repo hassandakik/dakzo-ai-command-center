@@ -89,6 +89,14 @@ fn next(db: &Connection, rule: &Rule, after: i64) -> R<Option<i64>> {
 /// Tasks these triggers and the schedules started themselves are no event.
 const OWN: &str = "SELECT conversation_id FROM triggers WHERE conversation_id IS NOT NULL UNION SELECT conversation_id FROM schedules WHERE conversation_id IS NOT NULL";
 
+/// After the clock was set back: the next time, counted from now.
+pub(super) fn plan_again(db: &Connection, now: i64) -> R<()> {
+    for t in store::rows(db, "SELECT id,rule FROM triggers WHERE enabled=1 AND kind='calendar'", &[])? {
+        let Ok(rule) = serde_json::from_str::<Rule>(t["rule"].as_str().unwrap_or("")) else { continue };
+        store::exec(db, "UPDATE triggers SET next_ms=?2 WHERE id=?1 AND next_ms>?2", &[&t["id"].as_str(), &next(db, &rule, now)?])?;
+    }
+    Ok(())
+}
 impl Assistant {
     /// What is there now, as a short mark, and what to tell the task about it.
     fn mark(&self, rule: &Rule, project: Option<&str>) -> R<(String, String)> {

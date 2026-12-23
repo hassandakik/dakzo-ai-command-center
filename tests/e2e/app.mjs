@@ -92,13 +92,13 @@ try{
   await fill('.dz-page input[placeholder="src/price.js"]','src/cart.js');await fill('.dz-page input[maxlength="500"]','The total is never negative');
   await click('Add rule','.dz-page');await text('The total is never negative','.dz-page');
   // A test in the project can be chosen for the rule, and is missed once it is gone.
-  await text('No test is chosen','.dz-rule-test');await text('Draft a test for this rule','.dz-rule-test');
+  await text('No test uses it yet','.dz-rule-test');await text('Draft a test for this rule','.dz-rule-test');
   const guard=join(project,'src/cart.test.js');writeFileSync(guard,"import {total} from './cart.js';\ntest('never below zero', () => {\n  total([]);\n});\n");
   const again=async()=>{await click('Projects','.dz-side');await click('shop','.dz-page')};
   await again();await fill('.dz-rule-test select[aria-label="Test for this rule"]',JSON.stringify(['src/cart.test.js','never below zero']));
   await text('A test guards this rule','.dz-rule-test');await pause(900);await js(`document.querySelector('.dz-rule-test').scrollIntoView({block:'center'})`);await shot('05-rule');
   rmSync(guard);await again();await text('The chosen test is gone','.dz-rule-test');
-  await fill('.dz-rule-test select[aria-label="Test for this rule"]','');await text('No test is chosen','.dz-rule-test');
+  await fill('.dz-rule-test select[aria-label="Test for this rule"]','');await text('No test uses it yet','.dz-rule-test');
   await click('New chat in this project');await mode('Execute');await ask('Apply the discount in the cart');
   await text('Your rules protect this file');await until('the refused task has ended',`const r=[...document.querySelectorAll('.dz-rail')].at(-1);return !!r&&/is-(completed|failed)/.test(r.className)`);assert.match(readFileSync(join(project,'src/cart.js'),'utf8'),/return sum;/);
   await click('Projects','.dz-side');await click('shop','.dz-page');await until('rule listed',`const b=document.querySelector('.dz-page button[aria-label="Remove rule"]');if(b)b.click();return !!b`);await click('Remove rule','dialog');
@@ -123,8 +123,8 @@ try{
   const open=async()=>{await js(`document.querySelector('.dz-chat-head button[aria-label="Chat options"]').click()`);await click('Hand over to another AI','.dz-chat-head')};
   await open();const given=await until('handover',`return document.querySelector('.dz-handover')?.value`);
   assert.match(given,new RegExp(git('rev-parse','HEAD')));assert.match(given,/- src\/cart\.js/);assert.ok(!given.includes(project));
-  await fill('.dz-handover-back',given.replace(/"src\/cart\.js":"\w{64}"/,`"src/cart.js":"${'0'.repeat(64)}"`));await click('Compare with the project','dialog');await text('Different here','dialog');
-  await fill('.dz-handover-back',given);await click('Compare with the project','dialog');await text('What it names matches your project','dialog');await shot('07-handover');
+  await fill('.dz-handover-back',given.replace(/"src\/cart\.js":"\w{64}"/,`"src/cart.js":"${'0'.repeat(64)}"`));await click('Compare with the project','dialog');await text('Different here','dialog');await fill('.dz-handover-back',given.replace(/"checkpoint":"\w{32}"/,`"checkpoint":"${'0'.repeat(32)}"`));await click('Compare with the project','dialog');await text('It does not belong to a handover of this chat.','dialog');
+  await fill('.dz-handover-back',given);await click('Compare with the project','dialog');await text('What it names matches your project','dialog');await text('It continues from the commit that was handed over.','dialog');await shot('07-handover');
   await click('Continue here with this answer','dialog');await until('draft',`return document.querySelector('.dz-composer textarea').value.startsWith('Another AI worked on this')`);await fill('.dz-composer textarea','');
  });
  await step('a document is read by a separate process that comes back after a crash',async()=>{
@@ -142,7 +142,7 @@ try{
   await click('Connected applications','.dz-side');await click('What happened','.dz-reader');await text('It ended unexpectedly','.dz-reader');await click('Test it','.dz-reader');await text('Ready','.dz-reader h2');await js(`document.querySelector('.dz-reader').scrollIntoView()`);await shot('09-reader');
  });
  await step('limits for processor and memory reach the AI, and a night can be set',async()=>{
-  const choose=fill;
+  const choose=(at,v)=>fill(at,v);
   const night=()=>js(`const b=[...document.querySelectorAll('.dz-page [role=switch]')].find(b=>(b.closest('label')??b.parentElement).innerText.includes('Work harder at night'));b?.click();return !!b`);
   await click('Settings','.dz-side');await until('budget',`return !!document.querySelector('select.dz-budget')`);await choose('select.dz-budget','gentle');await text('threads on a computer with','.dz-page');await choose('select.dz-reserve','1');
   await until('switch',`return [...document.querySelectorAll('.dz-page [role=switch]')].some(b=>(b.closest('label')??b.parentElement).innerText.includes('Work harder at night'))`);assert(await night());
@@ -231,6 +231,11 @@ try{
   await click('Trip to Lisbon','.dz-page');await text('Pack light.','.dz-thread');await text('Imported from Claude','.dz-thread');
   assert.ok(!(await js(`return document.querySelector('.dz-thread').innerText`)).includes('ghp_abc'));
  });
+ await step('files inside an export come along',async()=>{
+  writeFileSync(join(home,'Downloads','with-files.json'),JSON.stringify([{uuid:'f1',name:'Recipe with a list',chat_messages:[{sender:'human',text:'Read my list',attachments:[{file_name:'shopping.md',extracted_content:'# Flour and salt'}],files:[{file_name:'cake.png'}]},{sender:'assistant',text:'Two things.'}]}]));
+  await click('History','.dz-side');await click('Import chats','.dz-page');await click('with-files.json','dialog');await text('Files that come along: 1','dialog');await text('Files that are not in the export: 1','dialog');await click('Import','dialog footer');await text('Chats imported: 1, with 1 files','.dz-toasts');
+  await click('Recipe with a list','.dz-page');await text('shopping.md','.dz-thread');await text('[File not imported: cake.png]','.dz-thread');await shot('108-import-files');
+ });
  await step('contradicting memories wait for a choice and a changed file is flagged',async()=>{
   const add=async(value,file)=>{await click('Add memory','.dz-page');await fill('dialog textarea',value);if(file){await js(`const s=document.querySelectorAll('dialog select')[1];s.dataset.scope='';`);await fill('dialog select[data-scope]',await js(`return [...document.querySelectorAll('dialog select')[1].options].find(o=>o.text==='shop').value`));await fill('dialog .dz-paths',file)}await click('Save','dialog');await text(value,'.dz-page')};
   await click('Memory','.dz-side');await add('VAT is 19 percent');await add('VAT is 21 percent','package.json');await text('These may contradict each other','.dz-page');await pause(250);await shot('20-memory-conflict');
@@ -264,7 +269,7 @@ try{
   await click('Previous day','.dz-page');await text('No finished tasks on this day','.dz-page');await click('Next day','.dz-page');await until('today again',`return [...document.querySelectorAll('.dz-day>div')].some(d=>d.innerText.startsWith('Completed')&&!d.innerText.endsWith('0'))`);
  });
  await step('a power profile is chosen, explained and kept',async()=>{
-  await click('Settings','.dz-side');const pick=async v=>{await fill('.dz-page select:has(option[value=saver])',v);await js(`document.querySelector('.dz-page select:has(option[value=saver])').scrollIntoView({block:'center'})`)};
+  await click('Settings','.dz-side');const pick=async v=>{await js(`const e=[...document.querySelectorAll('.dz-page select')].find(e=>[...e.options].some(o=>o.value==='saver'));e.dataset.pick='power';e.scrollIntoView({block:'center'})`);await fill('[data-pick=power]',v)};
   await until('profile',`return [...document.querySelectorAll('.dz-page option')].some(o=>o.value==='saver')`);await pick('unattended');await text('No Windows power setting is changed.','.dz-page');await text('Pause when the computer gets this hot','.dz-page');await pause(300);await shot('29-power');
   await pick('saver');await text('wait until you plug in','.dz-page');await click('Dashboard','.dz-side');await click('Settings','.dz-side');await text('wait until you plug in','.dz-page');await pick('');await text('sleeps as usual','.dz-page');
  });

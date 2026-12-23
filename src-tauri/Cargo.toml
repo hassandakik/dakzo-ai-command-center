@@ -17,6 +17,7 @@ sha2 = "0.10"
 ring = "0.17"
 base64 = "0.21"
 uuid = { version = "1", features = ["v4"] }
+flate2 = "1"
 zip = { version = "9.10", default-features = false, features = ["deflate"] }
 quick-xml = "0.42"
 pdf-extract = "0.12"

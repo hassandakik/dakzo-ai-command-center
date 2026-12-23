@@ -21,7 +21,7 @@ R02-08|P|DEV BENCH|Installed models are measured with fixed tasks and used only 
 R02-09|P|PAR PWR DEV PACE|Task limit, processor limit and a memory reserve apply to all AI work; folders keep changes apart. No subscription limits, as only local AI is connected.
 R02-10|P|EDIT SITES|Files, and websites the owner named, with approval before anything is sent. Other desktop programs are not automated.
 R02-11|P|WEB COMPARED|Several approved pages are compared, quotes checked, conflicts and assumptions marked. Search covers Wikipedia only; no real page was read by the app here.
-R02-12|P|CHECK FIXER|Broken links between documents and an outdated interface reference are repaired inside a permission; other repairs wait for approval. Only these two kinds count as small.
+R02-12|I|CHECK FIXER|Broken links and headings, a mistyped script name, an outdated reference and leftover files are repaired inside a permission; everything else waits for approval.
 R02-13|P|EDIT GIT IMPROVE|Suggests improvements from recorded failures and develops each in its own folder and branch. Independent review, signing and installing stay outside DAKZO.
 R02-14|I|REVIEW GATE|A reported problem keeps a commit closed until a named test report or a reasoned decision settles it. DAKZO reads the report but does not run the test. Confirm on Windows; independent review.
 R02-15|I|DEV CHAT CRITERIA|The owner can name what must be shown. Without evidence, changed files are shown as "Not done" in the chat, the lists and the report.
@@ -70,41 +70,41 @@ R04-21|I|SCHED PWR EDIT|
 R04-22|I|PAR MAP PLACING|Own folders for roadmap steps are off until the owner switches them on for a project. Four tasks at once is a fixed limit.
 R05-01|I|MEM CHAT|
 R05-02|I|MEM|
-R05-03|P|INDEX TOOLS|Structure, dependencies, security and business rules are found; rules are guessed from wording until the owner confirms them, and there is no reading of a live database.
-R05-04|P|INDEX|Applies to isolated changes; chat reads files directly.
+R05-03|I|INDEX TOOLS SCHEMA|Tables are read from migrations, SQL and Prisma models, not from a running database. Business rules stay suspected until the owner confirms them.
+R05-04|I|INDEX FRESH|The index is kept in memory, so the first search after a start reads everything. A change without a new size, time or commit is noticed after an hour at the latest.
 R05-05|I|MAP HANDOVER|A handover holds the request, required points, decisions, changed files, recorded steps and what remains. An interrupted task continues with the same record.
 R05-06|I|MEM KNOW LESSON|Rules have versions, a source, approval, valid days, linked files and tests. Clashes are found by subject and value where the owner gives them, otherwise by wording. Applying rules show with each change.
 R05-07|P|SEARCH AUTOSUM|A local model summarises chats on request or, if turned on, by itself; tried only with scripted answers. Earlier chats are found by words and, with an embedding model installed, by meaning; the quality of real embedding models was not measured.
 R05-08|I|MEM PROOF LESSON|Problem, cause and failed attempts are separate fields and reach later tasks; test results come from recorded steps. Cause and attempts are the AI’s account until the owner approves them.
 R05-09|I|MEM PROOF SOLUTION|A solution keeps its test result, what it took to find and what came of it later. It is offered only for a matching question, judged by words or, with an embedding model, by meaning.
 R05-10|P|ROUTE2 RISK|Automatic choice uses ratings, results, undone edits, measured speed and the risk of the subject. Only local AI is connected, so no subscription use or allowance is measured.
-R05-11|P|TOOLS SECRET|Limits what is sent to the model; no measured quality.
+R05-11|I|TOOLS SECRET PICKED|Measured with ten labelled examples in a small project; how good a real model answers was not measured.
 R05-12|I|MEM KNOW TRUST LESSON|Source, time, project version, linked files, approval and reliability with its reason are kept. Changed files and contradictions are reported. Clashes are found by subject and value where given, otherwise by wording.
 R05-13|I|MEM|
 R05-14|I|MEM|
-R05-15|P|IMPORT DOC|Tested with constructed ChatGPT and Claude exports, not with a real one. Files inside exports are not imported.
+R05-15|P|IMPORT DOC|Files and pictures inside an export come along. Tested with constructed ChatGPT and Claude exports, not with a real one.
 R05-16|P|SEARCH TOOLS INDEX|Text, symbol and meaning search. Meaning search needs an embedding model in Ollama, covers up to 3000 parts per project and was tested only with a stand-in model.
 R05-17|P|SECRET SAVE VAULT|Chats, settings, files and local backups can be encrypted under the Windows account; off until the owner turns it on, not tried on real Windows, and without the data of the Engine room. Sensitivity is recognised by patterns only.
 R05-18|I|SAVE OUTSIDE|Backups are automatic, checked and restored in tests. A folder the owner chooses, also one a cloud program uploads, gets a copy sealed with a password. DAKZO has no cloud storage of its own.
 R05-19|I|MEM UI TRUST KEEPFILES|Limits for chats, earlier file versions and undo copies are off until the owner chooses them. The newest version of a file and the security record always stay.
-R05-20|P|DOCS MAPS|An architecture map, rules and a requirement register are written for each version, with checked links. Dependencies come from import lines, and the commands in the guide are not run.
+R05-20|I|DOCS MAPS SCHEMA|Dependencies come from import lines. The documents are in English.
 R05-21|I|KNOW LESSON|Clashes are found by subject and value where given, otherwise by wording. DAKZO suggests which one to keep; the owner decides, and the other is set aside, not lost.
-R05-22|P|TUNING ROUTING|Learns the mode for single first words and compares two ways of searching. Search is judged on files as they are now, not as they were. Workflows are not evaluated.
+R05-22|P|TUNING ROUTING|Ways of searching are compared on the files as they were when the question was asked, and only the owner can accept a change. Workflows are not evaluated.
 R06-01|I|PROJ GIT ACCOUNTS|Each repository is allowed separately with its own saved sign-in; others are refused, also after moving the folder. Tested with a local Git server, not real GitHub accounts.
 R06-02|P|PROJ INDEX WORK|Cloning and a project profile were added by the second session and tested with local repositories. Business rules are guessed from wording until the owner confirms them.
-R06-03|P|GIT DEV SPACE RESTRICT|Each task can have its own folder and branch, and clashes between them are shown early. Not tried with submodules or on Windows.
+R06-03|I|GIT DEV SPACE RESTRICT TREES|Submodules come along from the copies on this computer. DAKZO does not commit inside a submodule, and submodules were not tried on Windows.
 R06-04|I|GIT|
 R06-05|I|GIT PULL PULLTEXT|The text is written from recorded facts, with everything that is still open. DAKZO opens GitHub’s page with it; the owner submits it there.
 R06-06|I|GIT PULLTEXT|An approval belongs to one exact state and ends with a new commit, report, finding or target. Failed tests and added secrets stop it. The merge itself is made by the owner on GitHub.
-R06-07|P|CONFLICT MERGE|Merges are started, checked against both sides and finished in DAKZO, with a test report as evidence if wanted. DAKZO does not run the tests, and lines are compared, not their meaning.
-R06-08|P|CHECK SCHED AUDIT|Checks the code for known security, business, performance and structure mistakes and says what is proven or only suspected. It reads line by line, so mistakes spread over several places are missed.
+R06-07|I|CONFLICT MERGE|Independent means independent as written, not in meaning. DAKZO does not run the tests of a project; a test report can be given as evidence.
+R06-08|I|CHECK SCHED AUDIT FLOW|Values are followed within one file; what is not certain is labelled as suspected.
 R06-09|I|CHECK STRUCTURE|Limits for size and decisions can be changed; unrelated parts are named. A function is simplified only with a reason and the same passing tests before and after. Not tried with a real model.
-R06-10|P|CHECK UNUSED CLEAN|Removes only names that are certainly unused, after approval. Copied code is reported, not merged. DAKZO does not run the program; coverage comes from a report.
-R06-11|P|CHECK UPDATE|Prepares one npm update at a time with its lock file for approval. Other package systems are only checked. The registry was only simulated here.
+R06-10|P|CHECK UNUSED CLEAN|Removes certainly unused code and joins word-for-word copies after approval. The owner runs the regression tests and DAKZO reads the report.
+R06-11|I|CHECK UPDATE REGISTRY|npm, Cargo.lock and requirements.txt with exact versions. Checked against the real registries: npm, Cargo and pip accept the result unchanged. Other lock files are refused with the reason.
 R06-12|I|MAP EDIT FEATURE CRITERIA|One path leads a requirement through points, plan, tests, code, documents and review, each with evidence. The reviewer is another local model; no feature was built with a real model yet.
-R06-13|P|PROJ WORK|Standards set by the owner block edits and commits in chats. The check is by text, not by full language analysis.
+R06-13|I|PROJ WORK FLOW|Standards set by the owner block edits and commits in chats. The check reads text and imports, not the full language.
 R06-14|I|MIGRATE STAGING|Rehearsed, approved, executed and taken back on simulated staging and production databases with SQLite. There is no connection to a real database server.
-R06-15|P|RULES DEV GUARD|Each rule can name the test that guards it; a change to that test, or a missing test, stops the work. The test is chosen by the owner, and whether it covers the whole rule stays their judgement. Tested with a stand-in for the sandbox; the reviewer is another local model, not a person.
+R06-15|P|RULES DEV GUARD|Shows the tests that use a protected file, and the owner can name the one that guards the rule; a change to that test, or a missing test, stops the work. Whether a test covers the whole rule stays their judgement. Tested with a stand-in for the sandbox; the reviewer is another local model, not a person.
 R06-16|P|DEV STRUCTURE JOINT GUARD|Lists the tests a project has, names those a change reaches, and drafts unit, integration, browser and rule tests. The owner still runs unit and integration tests, and no draft of a real model was tried.
 R06-17|P|BROWSER|Tests apps on this computer with steps, screenshot, console and network results. Tests can be saved with named roles and made-up data. Not tried with Edge on Windows.
 R06-18|P|CHECK CI|Follows, explains, fixes and reruns checks with a simulated service only. A real one such as GitHub Actions needs the owner's account.
@@ -114,8 +114,8 @@ R06-21|P|RELEASES|Simulated providers only.No deployments.
 R06-22|P|ROLLBACK RELEASES|Simulated providers only; no real release was rolled back.
 R06-23|P|ISSUES|Works with a tracker simulated inside DAKZO only; no real tracker is connected.
 R06-24|P|EDIT GIT NEWAPP|Starts a Node.js or Python application from requirements, with Git, tests and deployment files. Features are then built in chats. Nothing was deployed.
-R06-25|P|EDIT WRITTEN|Reference with class methods, changelog, release notes and decision records are written after approval. Request bodies are not read.
-R06-26|P|DEV STACK|Built-in and own technology adapters. DAKZO shows their commands and does not run them; the isolated engine keeps its fixed presets.
+R06-25|I|EDIT WRITTEN|Fields a web address expects are read from its handler; types of fields and the form of answers are not.
+R06-26|I|DEV STACK TRYOUT|Commands of an adapter run in the sandbox only; a real run there was not tried, because it needs WSL and Podman. The sandbox holds Node.js and Rust.
 R06-27|P|DEV|WSL sandbox path needs a Windows run.
 R06-28|I|COST|
 R06-29|P|MAP EDIT BUILDER|A small application goes from questions through requirements to tested steps. In the tests the code came from the test, not from a real model.
@@ -125,7 +125,7 @@ R07-03|P|KIT|Runs without administrator rights; not confirmed on Windows.
 R07-04|P|DEV CTL|Protected worker identities are an open G02 item.
 R07-05|I|DEV PATHS|
 R07-06|P|SECRET COST|No provider sign-in exists yet.
-R07-07|P|SECRET CLASS RESTRICT LEVELS|Four data levels; restricted content is refused by services, chats and Git differences and left out of handovers. Detection knows patterns, not meaning.
+R07-07|P|SECRET CLASS RESTRICT LEVELS|Four data levels; restricted content is refused by services, chats, Git differences and handovers, confidential content only goes with a yes. Detection knows patterns, not meaning.
 R07-08|I|SECRET COST CLOUD|Only a text the owner read and approved may go; credentials, addresses and account numbers are taken out, and business records and private folders stay. Names are not recognised. The providers are simulated.
 R07-09|P|WEB TOOLS EDIT BROKER|Outside text is marked as data and ends standing permissions in its chat, in copies, later roadmap steps and chats that find it again by search. The attack set was written by the developers, not by an independent tester.
 R07-10|I|WEB COST|
@@ -142,12 +142,12 @@ R07-20|I|SAVE VAULT|Backups are versioned, checked and restored in tests. Local 
 R07-21|I|CTL LEDGER|Decisions, permissions and refusals are chained and checked daily. Whoever can rewrite both the database and the file beside it could hide a change. Confirm on Windows; independent review.
 R07-22|I|CTL WATCH|A task that tries several forbidden things is ended, its chat held and permissions withdrawn. It sees what a task tries, with fixed limits. Confirm on Windows; independent review.
 R07-23|P|STOP CTL|Works in the app; an independent guard outside it is an open G02 item.
-R07-24|P|DEV PACKAGE|A verified npm package is added as an exact change; other package systems are not covered. Programs for the computer are only asked for. Tests use a simulated registry.
+R07-24|I|DEV PACKAGE UPDATE REGISTRY|npm, Rust and Python packages are added as an exact change of the project files; downloading them stays with the owner. Programs for the computer are only asked for.
 R07-25|R|-|Needs an independent reviewer.
 R07-26|I|CTL POLICY|Versions with date and reason; every looser point needs its own yes, and restoring a backup keeps the present policy. Versions are not signed with a key.
 R07-27|I|CTL ROLES|Every request passes one check for person, role and project. Only the owner exists; sign-in for others is not built.
 R07-28|I|WEB PERMS|Every personal service is off until it is switched on by itself, shows its last use and can be withdrawn. The microphone is not used. Services are simulated.
-R07-29|P|AUDIT TRIAGE|Scheduled checks are compared with the full public record, and critical repairs need other local reviewers. Repairs are prepared for npm only; tests use simulated answers.
+R07-29|P|AUDIT TRIAGE UPDATE|Repairs are prepared for npm, Rust and Python packages, and critical ones need other local reviewers. The answers of osv.dev were simulated in the tests.
 R07-30|I|COST|
 R08-01|P|PWR|Reacts to battery, memory, processor use, a full-screen app and temperature where it is reported. Needs a Windows run.
 R08-02|P|DEV PACE|The owner sets how many processor threads the AI gets, or leaves it to power and time of day. This limits threads, not an exact percentage; the priority of Ollama itself is not changed, and the effect on a real computer was not measured.
@@ -173,11 +173,11 @@ R08-21|X|-|Held by the original F08 gate.
 R08-22|X|-|Needs the owner's hardware.
 R08-23|I|SAVE SPACE|Limits for automatic backups and for everything together, with a warning. Models are removed on request; finished workspaces are closed in one step, and uncommitted, unmerged or ignored files stay. Project folders themselves are not measured.
 R08-24|I|SAVE OUTSIDE VAULT|Automatic, checked and restored in tests, with sealed copies on a second disk. Not tried on real Windows.
-R08-25|P|PWR UI DISK|Battery, memory, processor, disk space, temperature where reported, and the AI connection. Single processes are not watched. Not tried on Windows.
+R08-25|P|PWR UI DISK PROCESSES|Battery, memory, processor, disk space, temperature where reported, the AI connection, and what each part of DAKZO uses. The readings were compared with the system on Linux, not on a real Windows computer.
 R08-26|P|RENEW|Tampered or unsigned updates are refused and there is a way back. Needs the owner’s signing key and a first real update on Windows.
 R08-27|I|CTL WORKER|The protocol is tested with a simulated distant worker. No second computer can be connected in this version.
 R08-28|I|SAVE MOVE|Backups move chats, memory, settings and plans; projects move as sealed files with their Git history; restored work waits until the owner turns it on; logins are made anew. Tested between folders, not between two computers.
-R08-29|P|REPORT CTL RESCUE|Rescues a damaged chat file after the owner chooses how. Other faults are reported, not repaired.
+R08-29|I|REPORT CTL RESCUE FIXER|Small faults in a project are repaired inside a permission; a damaged chat file only after the owner chooses how.
 R08-30|I|COST|
 R09-01|P|DOCS|Performance and Windows use are unmeasured.
 R09-02|R|-|Needs an eligible independent reviewer.
@@ -187,10 +187,10 @@ R09-05|I|ALL|
 R09-06|I|ALL CRITERIA FEATURE FINDING|A project can require that points are agreed before the work, and a repair needs a test that failed first. This is off until the owner turns it on for a project.
 R09-07|P|ALL|Independent check is open.
 R09-08|P|PATHS SECRET AUDIT|Independent review is open.
-R09-09|P|CRASH CTL DEV|Power loss and Windows crashes were not tried.
+R09-09|I|CRASH CTL DEV ENDS|Sudden ends of the program, refused writes, a lost connection and a clock set back were tried on Linux. A real power cut and a Windows crash were not.
 R09-10|P|ROUTING ROUTED|Mode, model and leaving are measured with labelled examples written by the developer of the rules. Cloud use cannot be measured until a cloud model is connected.
 R09-11|X|-|Needs an official provider sign-in.
-R09-12|P|HANDOVER|The owner copies the text by hand; no second AI engine is connected and none was tried. Masking finds recognisable secrets only.
+R09-12|P|HANDOVER LEVELS|The owner copies the text by hand; no second AI engine is connected and none was tried. Private facts in plain words are not recognised.
 R09-13|I|FINDING|Findings have number, severity, evidence, requirements, steps, disputes and a lasting history; a new scan or another local model looks again after a repair.
 R09-14|R|-|Owner and reviewer decision.
 R09-15|P|ALL CI|GitHub does not start CI because of the account's billing state.

@@ -6,7 +6,7 @@ use super::{files::{self, Hit}, routing, store::{self, R}, Assistant};
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::{collections::BTreeMap, path::Path, time::{Duration, Instant}};
+use std::{collections::BTreeMap, time::{Duration, Instant}};
 
 /// First word of a request and the mode the owner wants for it.
 pub(super) type Words = BTreeMap<String, String>;
@@ -67,15 +67,19 @@ pub(super) fn keywords(text: &str) -> Vec<String> {
 }
 /// Lines that fit a request. Version 1 takes the first matches of each word;
 /// version 2 reads everything and prefers files with more and rarer words.
-pub(super) fn find(version: u8, root: &Path, words: &[String], stop: &dyn Fn() -> bool) -> R<(Vec<Hit>, usize)> {
+pub(super) fn find(version: u8, all_files: super::picked::Files, words: &[String]) -> R<(Vec<Hit>, usize)> {
     if version == 1 {
-        let (mut out, mut read) = (Vec::new(), 0);
-        for w in words.iter().take(4) { let (hits, n, _) = files::search(root, w, 12, stop)?; out.extend(hits); read = read.max(n) }
-        return Ok((out, read));
+        let words = &words[..words.len().min(4)];
+        let mut out: Vec<Vec<Hit>> = words.iter().map(|_| Vec::new()).collect();
+        let read = all_files(words, &mut |path, text| for (i, line) in text.lines().enumerate() {
+            let low = line.to_lowercase();
+            for (n, w) in words.iter().enumerate() { if out[n].len() < 12 && low.contains(w.as_str()) { out[n].push(Hit { path: path.into(), line: i + 1, text: line.trim().chars().take(200).collect() }) } }
+        })?;
+        return Ok((out.into_iter().flatten().collect(), read));
     }
-    let words: Vec<&String> = words.iter().take(8).collect();
+    let words = &words[..words.len().min(8)];
     let mut all: Vec<(String, Vec<usize>, Vec<Hit>)> = Vec::new();
-    let read = files::each_text(root, stop, &mut |path, text| {
+    let read = all_files(words, &mut |path, text| {
         let name = path.to_lowercase();
         let mut count = vec![0; words.len()];
         let mut lines: Vec<(usize, Hit)> = Vec::new();
@@ -96,28 +100,40 @@ pub(super) fn find(version: u8, root: &Path, words: &[String], stop: &dyn Fn() -
     let rare: Vec<f64> = (0..words.len()).map(|n| (1.0 + read as f64 / (1 + all.iter().filter(|a| a.1[n] > 0).count()) as f64).ln()).collect();
     let score = |c: &[usize]| c.iter().zip(&rare).map(|(c, r)| if *c == 0 { 0.0 } else { r * (1.0 + (*c as f64).ln()) }).sum::<f64>();
     all.sort_by(|a, b| score(&b.1).total_cmp(&score(&a.1)).then(a.0.cmp(&b.0)));
+    // A file that shares one common word with the question has little to do with it.
+    let least = all.first().map_or(0.0, |a| score(&a.1) * 0.4);
+    all.retain(|a| score(&a.1) >= least);
     Ok((all.into_iter().take(8).flat_map(|a| a.2).collect(), read))
 }
-struct Searched { text: String, root: String, files: Vec<String> }
+struct Searched { text: String, root: String, files: Vec<String>, ms: i64 }
 /// Requests that led to edits: a good search finds one of the edited files.
 fn searched(db: &Connection) -> R<Vec<Searched>> {
-    let rows = store::rows(db, "SELECT u.content AS text,p.path AS root,json_group_array(DISTINCT e.path) AS files FROM edits e JOIN runs r ON r.id=e.run_id JOIN messages m ON m.id=r.message_id JOIN messages u ON u.id=m.parent_id JOIN projects p ON p.id=e.project_id WHERE e.state='applied' AND e.before_sha256 IS NOT NULL AND p.archived=0 GROUP BY r.id ORDER BY MAX(e.created_ms) DESC LIMIT 12", &[])?;
-    Ok(rows.iter().map(|r| Searched { text: r["text"].as_str().unwrap_or("").into(), root: r["root"].as_str().unwrap_or("").into(), files: r["files"].as_str().and_then(|f| serde_json::from_str(f).ok()).unwrap_or_default() }).collect())
+    let rows = store::rows(db, "SELECT u.content AS text,p.path AS root,json_group_array(DISTINCT e.path) AS files,r.created_ms AS ms FROM edits e JOIN runs r ON r.id=e.run_id JOIN messages m ON m.id=r.message_id JOIN messages u ON u.id=m.parent_id JOIN projects p ON p.id=e.project_id WHERE e.state='applied' AND e.before_sha256 IS NOT NULL AND p.archived=0 GROUP BY r.id ORDER BY MAX(e.created_ms) DESC LIMIT 12", &[])?;
+    Ok(rows.iter().map(|r| Searched { text: r["text"].as_str().unwrap_or("").into(), root: r["root"].as_str().unwrap_or("").into(), files: r["files"].as_str().and_then(|f| serde_json::from_str(f).ok()).unwrap_or_default(), ms: r["ms"].as_i64().unwrap_or(0) }).collect())
 }
-/// How many requests each version answers with an edited file, and out of how many.
-fn finders(cases: &[Searched], stop: &dyn Fn() -> bool) -> R<[usize; 3]> {
-    let mut out = [0; 3];
+/// How many requests each version answers with an edited file, out of how many,
+/// and how many of those were judged on the files as they were when the
+/// question was asked. Without a Git history from then, today's files are used.
+fn finders(cases: &[Searched], stop: &dyn Fn() -> bool) -> R<[usize; 4]> {
+    let mut out = [0; 4];
     for c in cases {
         let (words, Ok(root)) = (keywords(&c.text), files::root(&c.root)) else { continue };
         if words.is_empty() { continue }
         let began = Instant::now();
         let late = || stop() || began.elapsed() > Duration::from_secs(5);
-        // A project too large to search twice in time says nothing about either version.
-        let (Ok(a), Ok(b)) = (find(1, &root, &words, &late), find(2, &root, &words, &late)) else { if stop() { return Err("CANCELLED") } continue };
-        let good = |hits: &[Hit]| hits.iter().any(|h| c.files.contains(&h.path));
-        out[0] += usize::from(good(&a.0));
-        out[1] += usize::from(good(&b.0));
+        let then = super::past::at(&root, c.ms, &late);
+        let (mut texts, mut size) = (Vec::new(), 0usize);
+        let mut keep = |p: &str, t: &str| { size += t.len(); if size < 64 << 20 { texts.push((p.to_owned(), t.to_owned())) } };
+        // A project too large to read in time says nothing about either version.
+        let read = match &then { Some(commit) => super::past::each(&root, commit, &late, &mut keep), None => files::each_text(&root, &late, &mut keep) };
+        if stop() { return Err("CANCELLED") }
+        if read.is_err() || size >= 64 << 20 || then.is_some() && !texts.iter().any(|t| c.files.contains(&t.0)) { continue }
+        let all: super::picked::Files = &|_, each| { for (p, t) in &texts { each(p, t) } Ok(texts.len()) };
+        let good = |v: u8| find(v, all, &words).map(|r| usize::from(r.0.iter().any(|h| c.files.contains(&h.path))));
+        out[0] += good(1)?;
+        out[1] += good(2)?;
         out[2] += 1;
+        out[3] += usize::from(then.is_some());
     }
     Ok(out)
 }
@@ -134,7 +150,7 @@ impl Assistant {
         for i in &mut ideas { i["base"] = digest(&policy).into(); i["id"] = digest(&json!([i["kind"], i["next"]])).into() }
         ideas.retain(|i| !refused.iter().any(|r| i["id"] == r.as_str()));
         let fixed = routing::fixed(&policy.words);
-        let report = json!({"at_ms":now,"routing":{"own":[understood(&cases, &policy.words),cases.len()],"corrected":cases.iter().filter(|c| c.corrected).count(),"fixed":[fixed.0,fixed.1]},"finder":{"own":[mine,found[2]]},"ideas":ideas});
+        let report = json!({"at_ms":now,"routing":{"own":[understood(&cases, &policy.words),cases.len()],"corrected":cases.iter().filter(|c| c.corrected).count(),"fixed":[fixed.0,fixed.1]},"finder":{"own":[mine,found[2]],"then":found[3]},"context":super::picked::measure(policy.finder, 4000)?,"ideas":ideas});
         put(&*self.inner.db()?, REPORT, &report.to_string())?;
         Ok(report)
     }
@@ -245,9 +261,9 @@ mod tests {
         std::fs::write(root.join("z/zones.js"), "export const rounding = 2;\n// checkout total uses rounding\n").unwrap();
         let words = keywords("Fix the rounding of the checkout total");
         assert_eq!(words, ["checkout", "rounding", "total"]);
-        let first = |v: u8| find(v, &root, &words, &|| false).unwrap().0;
+        let read: super::super::picked::Files = &|_, each| files::each_text(&root, &|| false, each);
+        let first = |v: u8| find(v, read, &words).unwrap().0;
         assert_eq!(first(2)[0].path, "z/zones.js");
-        assert!(find(2, &root, &words, &|| true).is_err());
         for n in 1..=3 {
             ask(&b, n, "Fix the checkout total", "execute", None);
             b.sql(&format!("INSERT INTO edits(id,run_id,project_id,path,before_sha256,after_sha256,diff,state,created_ms) VALUES('e{n}','r{n}','{}','z/zones.js','x','y','','applied',1);", b.project));
@@ -264,5 +280,29 @@ mod tests {
         let now = store::now_ms();
         for at in [now, now + 1000, now + DAY + 1] { b.a.tune_if_due(at).unwrap() }
         assert_eq!(count(), 1);
+    }
+    #[test]
+    fn search_is_judged_on_the_files_as_they_were_when_the_question_was_asked() {
+        let b = Bench::new();
+        let root = b.dir.join("project");
+        let git = |day: &str, args: &[&str]| { let o = std::process::Command::new("git").arg("-C").arg(&root).args(["-c", "user.name=T", "-c", "user.email=t@localhost", "-c", "commit.gpgsign=false"]).args(args).env("GIT_COMMITTER_DATE", day).env("GIT_AUTHOR_DATE", day).output().unwrap(); assert!(o.status.success(), "{args:?}"); };
+        if !root.join(".git").exists() { git("", &["init", "-qb", "main"]) }
+        let write = |p: &str, t: &str| { let f = root.join(p); std::fs::create_dir_all(f.parent().unwrap()).unwrap(); std::fs::write(f, t).unwrap() };
+        write("src/zones.js", "// the freight table of all zones\n"); write("src/.env", "freight=1\n"); write("node_modules/x.js", "freight\n");
+        git("2030-01-01T10:00:00Z", &["add", "-Af"]); git("2030-01-01T10:00:00Z", &["commit", "-qm", "1"]);
+        // Today the words stand somewhere else, so today's files would say the opposite.
+        write("src/zones.js", "// moved\n"); write("src/other.js", "// the freight table of all zones\n");
+        git("2030-02-01T10:00:00Z", &["add", "-Af"]); git("2030-02-01T10:00:00Z", &["commit", "-qm", "2"]);
+        let (then, now) = (1_894_000_000_000i64, 1_897_000_000_000i64);
+        let case = |ms| Searched { text: "Fix the freight table".into(), root: root.display().to_string(), files: vec!["src/zones.js".into()], ms };
+        assert_eq!(finders(&[case(then)], &|| false).unwrap(), [1, 1, 1, 1]);
+        assert_eq!(finders(&[case(now)], &|| false).unwrap(), [0, 0, 1, 1]);
+        // Before the first commit there is nothing to look back at: today's files, and it says so.
+        assert_eq!(finders(&[case(1_000_000_000_000)], &|| false).unwrap(), [0, 0, 1, 0]);
+        let commit = super::super::past::at(&root, then, &|| false).unwrap();
+        let mut names = Vec::new();
+        super::super::past::each(&root, &commit, &|| false, &mut |p, _| names.push(p.to_owned())).unwrap();
+        assert!(names.contains(&"src/zones.js".to_owned()) && !names.iter().any(|n| n.contains(".env") || n.contains("node_modules")), "{names:?}");
+        assert_eq!(std::fs::read_to_string(root.join("src/zones.js")).unwrap(), "// moved\n", "the folder is untouched");
     }
 }

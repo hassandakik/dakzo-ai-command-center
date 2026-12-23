@@ -560,6 +560,48 @@ impl DevelopmentController {
         let _=fs::remove_file(temp);
         result
     }
+    /// Runs commands of a technology adapter in the verified sandbox, or not
+    /// at all. The same admission, stop signal, single job and copy of the
+    /// project apply as for a coding run; the project itself is only read.
+    pub(crate) fn run_adapter(&self, project: &Path, commands: &[Vec<String>], cancel: &Arc<AtomicBool>) -> Result<isolation::AdapterRun, DevelopmentError> {
+        self.check_stop()?;
+        let run_id = Uuid::new_v4().to_string();
+        let before = {
+            let mut state = self.state.lock().map_err(|_| DevelopmentError::new("DEVELOPMENT_STATE_UNAVAILABLE"))?;
+            if state.active_cancel.is_some() {
+                return Err(DevelopmentError::new("DEVELOPMENT_ALREADY_RUNNING"));
+            }
+            self.register_stop(cancel)?;
+            state.authorization = None;
+            state.pending_preparation = None;
+            state.active_cancel = Some(cancel.clone());
+            state.active_run = Some(run_id.clone());
+            state.view.clone()
+        };
+        let run_root = self.base_dir.join(&run_id);
+        let result = (|| {
+            let _watch = MarkerWatch::start(self.base_dir.clone(), self.gate.clone(), cancel.clone())?;
+            isolation::bind_recovery(self.recovery.clone());
+            let seen = workspace::inspect_project(project).map_err(DevelopmentError::workspace)?;
+            fs::create_dir_all(&run_root).map_err(|_| DevelopmentError::new("DEVELOPMENT_STORAGE_UNAVAILABLE"))?;
+            // The sandbox is verified before anything of the project is copied.
+            let staged = isolation::stage_for_spec(&run_root, &seen.test, cancel).map_err(DevelopmentError::workspace)?;
+            let work = run_root.join("workspace");
+            workspace::copy_project(Path::new(&seen.canonical_path), &work).map_err(DevelopmentError::workspace)?;
+            self.check_stop()?;
+            isolation::run_adapter(&run_root, &work, &staged, &seen.test, commands, cancel).map_err(DevelopmentError::workspace)
+        })();
+        // Only this folder, made above. It holds a copy and no approved result.
+        let _ = fs::remove_dir_all(&run_root);
+        if let Ok(mut state) = self.state.lock() {
+            if state.active_run.as_deref() == Some(run_id.as_str()) {
+                state.active_cancel = None;
+                state.active_run = None;
+                state.view = before;
+            }
+        }
+        result
+    }
     pub(crate) fn prepare(&self, project_path: String) -> Result<Preparation, DevelopmentError> {
         self.prepare_with_inspection(project_path, workspace::inspect_project)
     }
@@ -6772,6 +6814,29 @@ mod tests {
         fs::write(root.join("app.test.js"),format!("import test from 'node:test';import assert from 'node:assert/strict';import {{answer}} from './app.js';test('answer',()=>assert.equal(answer(),{expected}));\n")).unwrap();
     }
 
+    /// Here there is no WSL with the verified Podman, so the refusal is real.
+    #[cfg(not(windows))]
+    #[test]
+    fn adapter_commands_run_nothing_without_the_verified_sandbox() {
+        let t = Temp::new();
+        let source = t.path().join("source");
+        node_fixture(&source, 42);
+        let marker = t.path().join("it-ran");
+        fs::write(source.join("mark.test.js"), format!("require('fs').writeFileSync({:?}, 'x')", marker)).unwrap();
+        let runs = t.path().join("runs");
+        let command = [vec!["node".to_owned(), "--test".to_owned()]];
+        let cancel = || Arc::new(AtomicBool::new(false));
+        let pending = DevelopmentController::pending(t.path().join("other"));
+        assert_eq!(pending.run_adapter(&source, &command, &cancel()).unwrap_err().code, "RECOVERY_BLOCKED");
+        let controller = DevelopmentController::new(runs.clone());
+        let refused = controller.run_adapter(&source, &command, &cancel()).unwrap_err().code;
+        assert!(refused.contains("WSL") || refused.contains("PODMAN"), "{refused}");
+        assert!(!marker.exists());
+        assert!(controller.state.lock().unwrap().active_cancel.is_none(), "the next run is free to begin");
+        assert!(!fs::read_dir(&runs).unwrap().flatten().any(|e| e.path().is_dir()), "no copy is left");
+        controller.emergency_signal();
+        assert_eq!(controller.run_adapter(&source, &command, &cancel()).unwrap_err().code, "EMERGENCY_STOP_LATCHED");
+    }
     #[test]
     fn cancellation_revokes_an_unconsumed_preparation() {
         let t = Temp::new();

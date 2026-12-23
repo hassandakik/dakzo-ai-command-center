@@ -11,7 +11,7 @@ pub(super) const END: &str = "UPDATE records SET state='revoked' WHERE kind='sta
 fn sensitive(path: &str) -> bool {
     let low = path.to_ascii_lowercase();
     let name = low.rsplit('/').next().unwrap_or("");
-    low.split('/').any(|p| p.starts_with('.') || matches!(p, "node_modules" | "target" | "dist" | "scripts" | "bin")) || ["package.json", "cargo.toml", "pyproject.toml", "setup.py", "build.rs", "makefile", "dockerfile", "jenkinsfile", "agents.md", "claude.md"].contains(&name)
+    low.split('/').any(|p| p.starts_with('.') && !super::fixer::leftover(p) || matches!(p, "node_modules" | "target" | "dist" | "scripts" | "bin")) || ["package.json", "cargo.toml", "pyproject.toml", "setup.py", "build.rs", "makefile", "dockerfile", "jenkinsfile", "agents.md", "claude.md"].contains(&name)
         || name.contains("lock") || name.contains(".config.") || [".sh", ".bat", ".cmd", ".ps1", ".yml", ".yaml", ".toml", ".sql"].iter().any(|e| name.ends_with(e)) || review::level(&[path.into()], "") == "critical"
 }
 /// `docs/` is a folder with all below it, `src/*.md` one level, anything else one file.

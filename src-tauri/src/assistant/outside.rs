@@ -85,7 +85,11 @@ impl Assistant {
         let Ok(Some(mut state)) = load(&self.inner.dir) else { return Ok(false) };
         if !asked && state["tried"].as_i64().is_some_and(|t| (0..AGAIN).contains(&(now - t))) && !state["error"].is_null() { return Ok(false) }
         let Some(name) = self.newest_backup()? else { return Ok(false) };
-        if state["last"]["name"] == name.as_str() && (!asked || self.outside_has(&state, &name)) { return Ok(false) }
+        // After a failure the disk itself is asked, so that a warning goes once it is back.
+        if state["last"]["name"] == name.as_str() && (!asked && state["error"].is_null() || self.outside_has(&state, &name)) {
+            if !state["error"].is_null() { (state["error"], state["since"]) = (Value::Null, Value::Null); save(&self.inner.dir, &state)?; }
+            return Ok(false)
+        }
         state["tried"] = now.into();
         let done = self.put_outside(&mut state, &name);
         if let Err(code) = done {
@@ -151,6 +155,13 @@ mod tests {
         std::fs::remove_dir(&disk).unwrap();
         std::fs::rename(&away, &disk).unwrap();
         assert!(b.a.outside_copy(now + 2 * SILENT, false).unwrap() && state()["error"].is_null());
+        // The newest copy is on the disk already: once it is back, by hand or by itself, the warning goes.
+        for asked in [true, false] {
+            std::fs::rename(&disk, &away).unwrap();
+            assert_eq!((b.a.outside_copy(now + 2 * SILENT, true), state()["error"].clone()), (Err("OUTSIDE_NOT_THERE"), json!("OUTSIDE_NOT_THERE")));
+            std::fs::rename(&away, &disk).unwrap();
+            assert_eq!((b.a.outside_copy(now + 2 * SILENT + AGAIN, asked), state()["error"].clone()), (Ok(false), Value::Null));
+        }
         // It comes back from there with the password.
         b.call(json!({"op":"delete_conversation","id":"c"})).unwrap();
         let name = b.call(json!({"op":"backups"})).unwrap().as_array().unwrap().iter().find(|x| x["place"] == "outside" && x["name"] != "dakzo-other-protected.dakzo").unwrap()["name"].clone();

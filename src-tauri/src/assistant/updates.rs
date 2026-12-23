@@ -124,6 +124,47 @@ fn place(lock: &Lock, from: &str, name: &str) -> Option<String> {
         base = base.rfind("/node_modules/").map_or(String::new(), |i| base[..i].to_owned());
     }
 }
+/// What npm notes about a package: only for development, optional, one of both, only wanted by others beside them.
+const MARKS: [&str; 4] = ["dev", "optional", "devOptional", "peer"];
+/// Worked out from every way that leads to a package. Packages no way leads to are not in it.
+fn marks(lock: &Lock) -> BTreeMap<String, [bool; 4]> {
+    let mut ways: BTreeMap<String, Vec<(String, bool, bool, bool)>> = BTreeMap::new();
+    for key in lock.entries.keys() {
+        let e = lock.get(key);
+        let mut out = Vec::new();
+        if e["link"] == true { if let Some(to) = e["resolved"].as_str() { out.push((to.to_owned(), false, false, false)) } }
+        for (kind, dev, optional, peer) in [("dependencies", false, false, false), ("optionalDependencies", false, true, false), ("devDependencies", true, false, false), ("peerDependencies", false, false, true)] {
+            if dev && key.contains("node_modules/") { continue }
+            for (n, _) in pairs(&e[kind]) {
+                if kind == "dependencies" && !e["optionalDependencies"][&n].is_null() { continue }
+                if let Some(to) = place(lock, key, &n) { out.push((to, dev, optional || peer && e["peerDependenciesMeta"][&n]["optional"] == true, peer)) }
+            }
+        }
+        ways.insert(key.clone(), out);
+    }
+    let reach = |allowed: &dyn Fn(&(String, bool, bool, bool)) -> bool| {
+        let (mut seen, mut walk) = (BTreeSet::from([String::new()]), vec![String::new()]);
+        while let Some(k) = walk.pop() { for w in ways.get(&k).into_iter().flatten().filter(|w| allowed(w)) { if seen.insert(w.0.clone()) { walk.push(w.0.clone()) } } }
+        seen
+    };
+    let (all, no_dev, no_optional, neither, no_peer) = (reach(&|_| true), reach(&|w| !w.1), reach(&|w| !w.2), reach(&|w| !w.1 && !w.2), reach(&|w| !w.3));
+    all.into_iter().filter(|k| k.contains("node_modules/")).map(|k| { let (d, o) = (!no_dev.contains(&k), !no_optional.contains(&k)); let m = [d, o, !d && !o && !neither.contains(&k), !no_peer.contains(&k)]; (k, m) }).collect()
+}
+/// The entry with exactly these marks, each where npm writes it; everything else stays as it is.
+fn marked(entry: &str, marks: [bool; 4]) -> String {
+    let lines: Vec<&str> = entry.lines().collect();
+    if lines.len() < 3 { return entry.into() }
+    let mut parts: Vec<String> = Vec::new();
+    for l in &lines[1..lines.len() - 1] { if l.starts_with("      \"") || parts.is_empty() { parts.push((*l).into()) } else if let Some(p) = parts.last_mut() { p.push('\n'); p.push_str(l) } }
+    let name = |p: &str| p.trim_start().split('"').nth(1).unwrap_or("").to_owned();
+    let mut parts: Vec<String> = parts.into_iter().map(|p| p.strip_suffix(',').map(str::to_owned).unwrap_or(p)).filter(|p| !MARKS.contains(&name(p).as_str())).collect();
+    for (mark, on) in MARKS.iter().zip(marks) {
+        if !on { continue }
+        let at = parts.iter().position(|p| { let n = name(p); !["name", "version", "resolved", "integrity"].contains(&n.as_str()) && (n.as_str() > *mark || p.ends_with(['}', ']'])) }).unwrap_or(parts.len());
+        parts.insert(at, format!("      \"{mark}\": true"));
+    }
+    format!("{}\n{}\n{}", lines[0], parts.join(",\n"), lines[lines.len() - 1])
+}
 fn pairs(v: &Value) -> Vec<(String, String)> { v.as_object().into_iter().flatten().map(|(k, w)| (k.clone(), w.as_str().unwrap_or("").to_owned())).collect() }
 
 pub(super) struct Plan { pub to: String, pub lock: String, pub changed: Vec<Value>, pub notes: Vec<Value> }
@@ -149,8 +190,9 @@ pub(super) fn ask(name: &str, fetch: Fetch, known: &mut BTreeMap<String, Value>)
     known.insert(name.into(), answer.clone());
     Ok(answer)
 }
-pub(super) fn best(info: &Value, ranges: &[&str]) -> Option<String> {
-    let mut all: Vec<(Version, &String)> = info["versions"].as_object()?.iter().filter(|(_, m)| m["deprecated"].is_null()).filter_map(|(k, _)| Some((version(k)?, k))).filter(|(v, _)| ranges.iter().all(|r| satisfies(r, v) == Some(true))).collect();
+pub(super) fn best(info: &Value, ranges: &[&str]) -> Option<String> { pick(info, ranges, false) }
+fn pick(info: &Value, ranges: &[&str], retired: bool) -> Option<String> {
+    let mut all: Vec<(Version, &String)> = info["versions"].as_object()?.iter().filter(|(_, m)| retired || m["deprecated"].is_null()).filter_map(|(k, _)| Some((version(k)?, k))).filter(|(v, _)| ranges.iter().all(|r| satisfies(r, v) == Some(true))).collect();
     all.sort_by(|a, b| order(&a.0, &b.0));
     all.pop().map(|(_, k)| k.clone())
 }
@@ -160,6 +202,8 @@ pub(super) fn plan(manifest: &Value, lock_text: &str, name: &str, to: &str, rang
     let (mut known, mut changed, mut notes) = (BTreeMap::new(), Vec::new(), Vec::new());
     let top = at_top(name);
     let old = lock.get(&top);
+    // Marks that were not as npm would set them are left alone.
+    let known_marks: BTreeSet<String> = marks(&lock).into_iter().filter(|(k, m)| { let e = lock.get(k); MARKS.iter().zip(m).all(|(n, on)| (e[*n] == true) == *on) }).map(|(k, _)| k).collect();
     if !old["resolved"].as_str().is_some_and(|r| r.starts_with("https://registry.npmjs.org/")) { return Err("UPDATE_NOT_PUBLIC") }
     // Everything nested below the old version belongs to it.
     let nested: Vec<String> = lock.entries.keys().filter(|k| k.starts_with(&format!("{top}/"))).cloned().collect();
@@ -182,8 +226,7 @@ pub(super) fn plan(manifest: &Value, lock_text: &str, name: &str, to: &str, rang
         if m["hasInstallScript"] == true { return Err("UPDATE_INSTALL_SCRIPT") }
         // Written in the order npm uses.
         let mut e = vec![("version", json!(to)), ("resolved", json!(tarball)), ("integrity", json!(integrity))];
-        if old["dev"] == true { e.push(("dev", json!(true))) }
-        for k in ["license", "bin", "dependencies", "engines", "peerDependencies", "peerDependenciesMeta", "optionalDependencies", "os", "cpu"] { if !m[k].is_null() && m[k] != json!({}) { e.push((k, m[k].clone())) } }
+        for k in ["license", "bin", "cpu", "dependencies", "engines", "optionalDependencies", "os", "peerDependencies", "peerDependenciesMeta"] { if !m[k].is_null() && m[k] != json!({}) { e.push((k, m[k].clone())) } }
         let body = e.iter().map(|(k, v)| format!("      {}: {}", json!(k), serde_json::to_string_pretty(v).unwrap_or_default().replace('\n', "\n      "))).collect::<Vec<_>>().join(",\n");
         lock.entries.insert(key.clone(), (0, format!("    {}: {{\n{body}\n    }}", json!(key))));
         changed.push(json!({"name":name,"version":to}));
@@ -194,7 +237,9 @@ pub(super) fn plan(manifest: &Value, lock_text: &str, name: &str, to: &str, rang
             let there = place(&lock, &key, &dep);
             let fits = there.as_ref().and_then(|k| version(lock.get(k)["version"].as_str()?)).and_then(|v| satisfies(&want, &v));
             if fits == Some(true) { continue }
-            let pick = best(&ask(&dep, fetch, &mut known)?, &[&want]).ok_or("UPDATE_UNRESOLVED")?;
+            // Like npm: one its authors gave up only when nothing else fits, and that is said.
+            let offer = ask(&dep, fetch, &mut known)?;
+            let pick = match best(&offer, &[&want]) { Some(v) => v, None => { let v = pick(&offer, &[&want], true).ok_or("UPDATE_UNRESOLVED")?; notes.push(json!({"kind":"retired","package":format!("{dep} {v}"),"wants":name})); v } };
             // The first free place, or below the package that needs another version.
             let spot = if there.is_none() { at_top(&dep) } else { format!("{key}/{}", at_top(&dep)) };
             // Reserved at once, so that two packages do not both claim it.
@@ -221,19 +266,25 @@ pub(super) fn plan(manifest: &Value, lock_text: &str, name: &str, to: &str, rang
     for k in &gone { lock.entries.remove(k); }
     gone.extend(nested.into_iter().filter(|k| !lock.entries.contains_key(k)));
     for k in gone { changed.push(json!({"name":k.rsplit("node_modules/").next().unwrap_or(""),"version":null})) }
+    let fresh: BTreeSet<String> = changed.iter().filter_map(|c| Some(c["name"].as_str().filter(|_| c["version"].is_string())?.to_owned())).collect();
+    for (k, m) in marks(&lock) {
+        let new = fresh.contains(k.rsplit("node_modules/").next().unwrap_or(""));
+        if new || known_marks.contains(&k) { if let Some(e) = lock.entries.get_mut(&k) { e.1 = marked(&e.1, m) } }
+    }
     let text = lock.text();
     let before: Value = serde_json::from_str(lock_text).map_err(|_| "UPDATE_LOCK_FORMAT")?;
     let after: Value = serde_json::from_str(&text).map_err(|_| "UPDATE_LOCK_FORMAT")?;
     // The old and new trees must agree on everything outside the plan.
     let names: BTreeSet<&str> = changed.iter().filter_map(|c| c["name"].as_str()).collect();
-    for (k, v) in before["packages"].as_object().into_iter().flatten() { if !k.is_empty() && !names.contains(k.rsplit("node_modules/").next().unwrap_or("")) && after["packages"][k] != *v { return Err("UPDATE_LOCK_FORMAT") } }
+    let bare = |v: &Value| { let mut v = v.clone(); if let Some(o) = v.as_object_mut() { for m in MARKS { o.remove(m); } } v };
+    for (k, v) in before["packages"].as_object().into_iter().flatten() { if !k.is_empty() && !names.contains(k.rsplit("node_modules/").next().unwrap_or("")) && bare(&after["packages"][k]) != bare(v) { return Err("UPDATE_LOCK_FORMAT") } }
     Ok(Plan { to: to.into(), lock: text, changed, notes })
 }
 
 /// Asks osv.dev about exactly the versions that would come in.
 pub(super) fn known_problems(changed: &[Value], fetch: Fetch) -> R<Vec<String>> {
     let all: Vec<&Value> = changed.iter().filter(|c| c["version"].is_string()).collect();
-    let (status, answer) = fetch("https://api.osv.dev/v1/querybatch", Some(&json!({"queries":all.iter().map(|c| json!({"package":{"name":c["name"],"ecosystem":"npm"},"version":c["version"]})).collect::<Vec<_>>()})))?;
+    let (status, answer) = fetch("https://api.osv.dev/v1/querybatch", Some(&json!({"queries":all.iter().map(|c| json!({"package":{"name":c["name"],"ecosystem":c["ecosystem"].as_str().unwrap_or("npm")},"version":c["version"]})).collect::<Vec<_>>()})))?;
     let results = answer["results"].as_array().filter(|r| status == 200 && r.len() == all.len()).ok_or("CHECK_SERVICE_UNREACHABLE")?;
     Ok(all.iter().zip(results).filter(|(_, r)| r["vulns"].as_array().is_some_and(|v| !v.is_empty())).map(|(c, _)| format!("{} {}", c["name"].as_str().unwrap_or(""), c["version"].as_str().unwrap_or(""))).collect())
 }
@@ -247,7 +298,8 @@ impl Assistant {
     }
     /// Direct packages with their installed version, the riskiest first.
     pub(super) fn updates(&self, project: &str) -> R<Value> {
-        let (_, manifest, _, lock) = match self.npm_files(project) { Ok(v) => v, Err("UPDATE_NO_MANIFEST") => return Ok(Value::Null), Err(code) => return Err(code) };
+        let others = self.other_updates(project)?;
+        let (npm, manifest, lock) = match self.npm_files(project) { Ok((_, m, _, l)) => (true, m, l), Err("UPDATE_NO_MANIFEST") if others.is_empty() => return Ok(Value::Null), Err("UPDATE_NO_MANIFEST") => (false, Value::Null, None), Err(code) => return Err(code) };
         let locked: Value = lock.as_deref().and_then(|t| serde_json::from_str(t).ok()).unwrap_or_default();
         let saved = work::data(&*self.inner.db()?, project, "updates")?;
         let check = self.check_state(project)?;
@@ -263,12 +315,12 @@ impl Assistant {
             }
         }
         all.sort_by_key(|p| (p["vulnerable"] != true, p["compatible"].is_null() && p["newest"].is_null(), p["name"].as_str().unwrap_or("").to_owned()));
-        Ok(json!({"packages":all,"online":saved["online"] == true,"looked_ms":saved["looked_ms"],"lock":match (&lock, Lock::read(lock.as_deref().unwrap_or(""))) { (None, _) => json!("missing"), (_, Err(_)) => json!("unsupported"), _ => json!("ok") }}))
+        Ok(json!({"packages":all,"others":others,"npm":npm,"online":saved["online"] == true && (saved["also"] == true || others.is_empty()),"looked_ms":saved["looked_ms"],"lock":match (&lock, Lock::read(lock.as_deref().unwrap_or(""))) { (None, _) => json!("missing"), (_, Err(_)) => json!("unsupported"), _ => json!("ok") }}))
     }
     /// Looks up newer versions. The owner agreed that package names are sent.
     pub(super) fn look_for_updates(&self, project: &str, fetch: Fetch) -> R<Value> {
         (self.inner.fence)()?;
-        let (_, manifest, _, lock) = self.npm_files(project)?;
+        let (manifest, lock) = match self.npm_files(project) { Ok((_, m, _, l)) => (m, l), Err("UPDATE_NO_MANIFEST") if !super::systems::places(&self.project_root(project)?).is_empty() => (Value::Null, None), Err(code) => return Err(code) };
         let locked: Value = lock.as_deref().and_then(|t| serde_json::from_str(t).ok()).unwrap_or_default();
         let (mut found, mut known) = (Map::new(), BTreeMap::new());
         for key in ["dependencies", "devDependencies"] {
@@ -283,7 +335,8 @@ impl Assistant {
                 }
             }
         }
-        work::put(&*self.inner.db()?, project, "updates", &json!({"online":true,"found":found,"looked_ms":super::store::now_ms()}))?;
+        let others = self.look_for_others(project, fetch)?;
+        work::put(&*self.inner.db()?, project, "updates", &json!({"online":true,"also":true,"others":others,"found":found,"looked_ms":super::store::now_ms()}))?;
         self.updates(project)
     }
     /// Prepares the exact change of manifest and lock file for approval.
@@ -369,6 +422,28 @@ mod tests {
         assert!(p.notes.iter().any(|n| n["kind"] == "peer" && n["package"] == "view"));
         assert_eq!(make("1.5.0").err(), Some("UPDATE_INSTALL_SCRIPT"));
         assert_eq!(plan(&manifest, &lock().replace("\"lockfileVersion\": 3", "\"lockfileVersion\": 1"), "list", "1.4.0", "^1.4.0", &registry, &|| false).err(), Some("UPDATE_LOCK_FORMAT"));
+    }
+    #[test]
+    fn marks_follow_who_needs_a_package_and_a_retired_one_is_named() {
+        let dev = |deps: &str| format!(",\n      \"dev\": true,\n      \"license\": \"MIT\"{deps}");
+        let text = format!("{{\n  \"name\": \"shop\",\n  \"lockfileVersion\": 3,\n  \"requires\": true,\n  \"packages\": {{\n    \"\": {{\n      \"name\": \"shop\",\n      \"dependencies\": {{\n        \"list\": \"^1.0.0\"\n      }},\n      \"devDependencies\": {{\n        \"check\": \"^1.0.0\"\n      }}\n    }},\n{},\n{},\n{},\n{}\n  }}\n}}\n",
+            entry("base", "1.0.0", &dev("")), entry("check", "1.0.0", &dev(",\n      \"dependencies\": {\n        \"base\": \"^1.0.0\",\n        \"only\": \"^1.0.0\"\n      }")), entry("list", "1.0.0", ""), entry("only", "1.0.0", &dev("")));
+        let release = |deps: Value| json!({"dependencies":deps,"optionalDependencies":{"extra":"*"},"dist":{"tarball":"https://registry.npmjs.org/x.tgz","integrity":"sha512-new"}});
+        let net = |u: &str, b: Option<&Value>| if u.ends_with("/list") { Ok((200, json!({"versions":{"1.1.0":release(json!({"base":"^1.0.0","worn":"^1.0.0"}))}}))) } else if u.ends_with("/worn") { let mut v = release(json!({})); v["deprecated"] = "Use another".into(); Ok((200, json!({"versions":{"1.2.0":v}}))) } else { registry(u, b) };
+        let manifest = json!({"dependencies":{"list":"^1.0.0"},"devDependencies":{"check":"^1.0.0"}});
+        let p = plan(&manifest, &text, "list", "1.1.0", "^1.1.0", &net, &|| false).unwrap();
+        let v: Value = serde_json::from_str(&p.lock).unwrap();
+        let only = |k: &str| v["packages"][format!("node_modules/{k}")]["dev"] == true;
+        assert_eq!((only("base"), only("only"), only("check"), only("list"), only("worn")), (false, true, true, false, false), "a program that needs it now is not left without it");
+        assert_eq!((p.notes.len(), p.notes[0]["kind"].as_str(), p.notes[0]["package"].as_str()), (1, Some("retired"), Some("worn 1.2.0")));
+        // Where a mark was missing before, DAKZO does not know why and leaves it so.
+        let odd = text.replace(&entry("only", "1.0.0", &dev("")), &entry("only", "1.0.0", ""));
+        let v: Value = serde_json::from_str(&plan(&manifest, &odd, "list", "1.1.0", "^1.1.0", &net, &|| false).unwrap().lock).unwrap();
+        assert_eq!((v["packages"]["node_modules/only"]["dev"].clone(), v["packages"]["node_modules/base"]["dev"].clone()), (Value::Null, Value::Null));
+        // Marks come and go without changing another byte.
+        let e = entry("only", "1.0.0", &dev(",\n      \"engines\": {\n        \"node\": \">=1\"\n      }"));
+        assert_eq!(marked(&marked(&e, [false, true, false, true]), [true, false, false, false]), e);
+        assert!(marked(&e, [false, true, false, true]).contains("\"license\": \"MIT\",\n      \"optional\": true,\n      \"peer\": true,\n      \"engines\": {\n        \"node\": \">=1\"\n      }\n    }"));
     }
     #[test]
     fn an_update_needs_consent_then_approval_and_is_undone() {

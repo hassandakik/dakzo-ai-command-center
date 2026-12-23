@@ -14,7 +14,7 @@ export function Adapters({changed}:{changed:()=>void}){
  const save=(adapters:Adapter[])=>act(async()=>{await work({do:'save_adapters',adapters});state.reload();changed();return true});
  const open=(a:Adapter,at:number)=>setEdit({at,v:{...a,files:a.files.join(' '),packages:a.packages.join(' '),tests:a.tests.join(' ')}});
  const line=(a:Adapter)=><><strong>{a.name}</strong><small dir="ltr">{[a.files.join(' '),a.build,a.test,a.run].filter(Boolean).join(' · ')}</small></>;
- return <details className="dz-adapters"><summary>{t('Technologies DAKZO recognises')} ({s.own.length+s.built_in.length})</summary><p className="dz-muted">{t('Add your own with the files that give it away and its commands. One with the name of a built-in technology replaces it. DAKZO shows these commands and does not run them.')}</p>
+ return <details className="dz-adapters"><summary>{t('Technologies DAKZO recognises')} ({s.own.length+s.built_in.length})</summary><p className="dz-muted">{t('Add your own with the files that give it away and its commands. One with the name of a built-in technology replaces it. DAKZO runs these commands only in the verified isolated sandbox.')}</p>
   {s.own.map((a,i)=><div className="dz-list-row" key={a.name}><Icon name="file"/><span>{line(a)}</span><Button kind="ghost" onClick={()=>open(a,i)}>{t('Edit')}</Button><Button kind="ghost" onClick={()=>void save(s.own.filter((_,n)=>n!==i))}>{t('Delete')}</Button></div>)}
   <Button onClick={()=>setEdit({at:-1,v:EMPTY})}>{t('Add a technology')}</Button>
   <details><summary>{t('Built in')}</summary>{s.built_in.map(a=><div className="dz-list-row" key={a.name}><Icon name="file"/><span>{line(a)}</span></div>)}</details>

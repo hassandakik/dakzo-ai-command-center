@@ -1,7 +1,7 @@
 //! Coding standards and architecture rules of one project. The owner sets
 //! them; a plain check finds violations without running project code. A chat
 //! cannot save or commit a file that would add a new violation.
-use super::{files, store::R, unused, work, Assistant};
+use super::{files, flow, store::R, unused, work, Assistant};
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -63,6 +63,53 @@ pub(super) fn import(path: &str, line: &str) -> Option<String> {
         _ => None,
     }
 }
+const FOLLOWED: &[&str] = &["js", "jsx", "ts", "tsx", "mjs", "cjs", "vue", "svelte", "py", "rs", "java", "kt", "cs", "go", "php"];
+fn mentions(l: &str, w: &str) -> bool { let part = |c: char| c.is_alphanumeric() || c == '_' || c == '$'; l.match_indices(w).any(|(i, _)| !l[..i].ends_with(|c| part(c) || c == '.') && !l[i + w.len()..].starts_with(part)) }
+/// Other names the file gives to something forbidden, such as `os.system`
+/// taken in as `system`, and the line from which they count.
+fn other_names(value: &str, ext: &str, lines: &[String]) -> Vec<(usize, String)> {
+    let plain = |t: &str| !t.is_empty() && t.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '$');
+    let Some((thing, part)) = value.trim_end_matches('(').rsplit_once('.').filter(|(a, b)| plain(b) && a.split('.').all(plain)) else { return vec![] };
+    let mut out = Vec::new();
+    for (n, l) in lines.iter().enumerate() {
+        let l = l.trim().trim_end_matches(';');
+        if ext == "py" {
+            if let Some(r) = l.strip_prefix("import ") { for one in r.split(',') { if let Some((_, b)) = one.trim().split_once(" as ").filter(|(a, _)| a.trim() == thing) { out.push((n + 1, format!("{}.{part}", b.trim()))) } } }
+            if let Some(r) = l.strip_prefix(&format!("from {thing} import ")) { for one in r.trim_matches(['(', ')']).split(',') { let (a, b) = one.trim().split_once(" as ").unwrap_or((one.trim(), one.trim())); if a == part { out.push((n + 1, b.trim().to_owned())) } } }
+        }
+        let Some((left, right)) = l.split_once('=') else { continue };
+        let left = ["const ", "let ", "var "].iter().find_map(|k| left.trim().strip_prefix(k)).unwrap_or(left).trim();
+        if right.trim() == thing {
+            if plain(left) { out.push((n + 1, format!("{left}.{part}"))) }
+            else if let Some(all) = left.strip_prefix('{').and_then(|x| x.strip_suffix('}')) { for one in all.split(',') { let (a, b) = one.split_once(':').unwrap_or((one, one)); if a.trim() == part { out.push((n + 1, b.trim().to_owned())) } } }
+        } else if right.trim() == format!("{thing}.{part}") && plain(left) { out.push((n + 2, left.to_owned())) }
+    }
+    out
+}
+/// Every import of a file with its line, also when it goes over several
+/// lines, names more than one place, or takes the place from a variable.
+fn imports(path: &str, ext: &str, text: &str) -> Vec<(usize, String)> {
+    if !FOLLOWED.contains(&ext) { return text.lines().enumerate().filter_map(|(n, l)| import(path, l).map(|t| (n, t))).collect() }
+    let values = flow::Flow::read(ext, text);
+    let mut out = Vec::new();
+    for (n, l) in values.lines.iter().enumerate() {
+        let t = l.trim();
+        if ext == "py" {
+            if let Some(r) = t.strip_prefix("import ") { out.extend(r.split(',').filter_map(|one| import(path, &format!("import {}", one.trim()))).map(|x| (n, x))); continue }
+            if let Some(m) = t.split_once("import_module(").and_then(|x| quoted(values.written(n, x.1.trim_end_matches(')')))) { out.push((n, m.trim_start_matches('.').replace('.', "/"))); continue }
+        }
+        if ext == "rs" {
+            // `use crate::{a::b, c}` and a full path in the code itself.
+            if let Some(r) = t.strip_prefix("pub ").unwrap_or(t).strip_prefix("use ") { let whole = values.statement(n, r).replace('\n', " "); if let Some((head, rest)) = whole.split_once('{') { let head = head.trim().trim_start_matches("crate::"); for one in rest.split(['{', ',', '}', ';']) { let one = one.trim(); if !one.is_empty() { out.push((n, format!("{head}{one}").trim_end_matches("::").replace("::", "/"))) } } continue } }
+            else { for (i, _) in t.match_indices("crate::") { let p: String = t[i + 7..].chars().take_while(|c| c.is_alphanumeric() || *c == '_' || *c == ':').collect(); out.push((n, p.trim_end_matches(':').replace("::", "/"))) } continue }
+        }
+        if let Some(to) = import(path, t) { out.push((n, to)); continue }
+        // `require(name)` where the name was written out before.
+        if let Some(q) = ["require(", "import("].iter().find_map(|k| t.split_once(k)).and_then(|x| quoted(values.written(n, flow::first(x.1, false)))) { out.extend(import(path, &format!("require('{q}')")).map(|x| (n, x))); }
+    }
+    out
+}
+fn quoted(t: Option<String>) -> Option<String> { let t = t?; let t = t.trim().trim_end_matches(';'); let q = t.chars().next().filter(|c| "\"'`".contains(*c))?; t[1..].strip_suffix(q).filter(|x| !x.contains([q, '$'])).map(str::to_owned) }
 /// Everything one file does against the rules. `line` 0 means the whole file.
 pub(super) fn of_file(rules: &[Rule], path: &str, text: &str) -> Vec<Violation> {
     let mut out = Vec::new();
@@ -76,8 +123,17 @@ pub(super) fn of_file(rules: &[Rule], path: &str, text: &str) -> Vec<Violation> 
                 // Components of a user interface begin with a capital letter by design.
                 if !styled(name, &r.value) && !(r.value == "camel" && ["tsx", "jsx"].contains(&ext) && styled(name, "pascal")) { add(n + 1, format!("{name} ({})", r.value), name) }
             },
-            "forbidden" => for (n, l) in text.lines().enumerate() { if l.contains(&r.value) { add(n + 1, r.value.clone(), l) } },
-            "boundary" => for (n, l) in text.lines().enumerate() { if let Some(to) = import(path, l).filter(|t| matches(&r.value, t) || matches(&r.value, &format!("{t}/index")) || matches(&r.value, &format!("src/{t}"))) { add(n + 1, format!("{to} ({})", r.value), &to) } },
+            "forbidden" => {
+                // A rule about code is not broken by a comment; a rule such as "TODO" is.
+                let code = r.value.contains(['.', '(']) && FOLLOWED.contains(&ext);
+                let clean = if code { flow::code(ext, text) } else { vec![] };
+                let other = if code { other_names(&r.value, ext, &clean) } else { vec![] };
+                for (n, l) in text.lines().enumerate() {
+                    let seen = if code { clean[n].as_str() } else { l };
+                    if seen.contains(&r.value) || other.iter().any(|(from, w)| n + 1 >= *from && mentions(seen, w)) { add(n + 1, r.value.clone(), l) }
+                }
+            }
+            "boundary" => for (n, to) in imports(path, ext, text) { if matches(&r.value, &to) || matches(&r.value, &format!("{to}/index")) || matches(&r.value, &format!("src/{to}")) { add(n + 1, format!("{to} ({})", r.value), &to) } },
             "max_lines" => { let (n, max) = (text.lines().count(), r.value.parse().unwrap_or(usize::MAX)); if n > max { add(0, format!("{n} > {max}"), "") } }
             "max_width" => { let max = r.value.parse().unwrap_or(usize::MAX); for (n, l) in text.lines().enumerate() { let w = l.chars().count(); if w > max { add(n + 1, format!("{w} > {max}"), l) } } }
             "indent" => for (n, l) in text.lines().enumerate() { let lead = &l[..l.len() - l.trim_start().len()]; if lead.contains(if r.value == "tabs" { ' ' } else { '\t' }) && !(r.value == "tabs" && l.trim_start().starts_with('*')) { add(n + 1, r.value.clone(), l) } },
@@ -210,6 +266,17 @@ mod tests {
         assert_eq!(lines(&[rule("max_lines", "**", "20")], "a.js", &"x\n".repeat(21)), [0]);
         assert_eq!(lines(&[rule("indent", "**", "spaces")], "a.js", "a\n\tb\n  c\n"), [2]);
         assert_eq!(lines(&[rule("clean_ends", "**", "")], "a.js", "a \nb"), [1, 2]);
+    }
+    #[test]
+    fn names_given_to_forbidden_things_are_followed_and_comments_are_no_violation() {
+        let f = |v: &str, p: &str, t: &str| lines(&[rule("forbidden", "**", v)], p, t);
+        assert_eq!(f("console.log", "a.js", "// console.log(1)\nconst say = console.log;\nsay(1);\nconst { log: l } = console;\nl(2);\nother.log(3);\n"), [2, 3, 4, 5]);
+        assert_eq!(f("os.system", "a.py", "from os import path, system as run\nimport os as o\nrun('x')\no.system('y')\n# os.system\n"), [1, 3, 4]);
+        assert_eq!(f("TODO", "a.js", "// TODO later\n"), [1], "a rule about words still counts in comments");
+        let border = [rule("boundary", "ui/**", "data/**")];
+        assert_eq!(lines(&border, "ui/a.js", "import {\n  a,\n} from '../data/a';\nconst at = '../data/b';\nrequire(at);\n/*\nimport x from '../data/x';\n*/\n"), [3, 5]);
+        assert_eq!(lines(&border, "ui/a.py", "import os, data.b\nm = importlib.import_module('data.c')\n"), [1, 2]);
+        assert_eq!(lines(&border, "ui/a.rs", "use crate::{net, data::db::Db};\nfn a() { crate::data::x::go() }\n"), [1, 2]);
     }
     #[test]
     fn only_added_violations_hold_up_a_change() {

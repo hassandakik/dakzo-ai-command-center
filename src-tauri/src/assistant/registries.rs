@@ -1,0 +1,98 @@
+//! The package updates against the real public registries, judged by the real
+//! npm, Cargo and pip. Needs the internet, so it only runs when it is asked for:
+//! `cargo test real_ -- --ignored`. Nothing is installed or built.
+use super::{crates, pypi, store::R, updates, web};
+use serde_json::{json, Value};
+use std::{path::{Path, PathBuf}, process::Command};
+
+/// The app itself connects directly and refuses a proxy; here curl fetches, the rest is the same.
+fn fetch(url: &str, body: Option<&Value>) -> R<(u16, Value)> {
+    assert!(body.is_none(), "osv.dev is not asked here");
+    let kind = if url.starts_with("https://registry.npmjs.org/") { "application/vnd.npm.install-v1+json" } else { "application/json" };
+    let o = Command::new("curl").args(["-sS", "-m", "40", "--retry", "2", "-A", "DAKZO", "-H", &format!("Accept: {kind}"), "-w", "%{http_code}", url]).output().map_err(|_| "CHECK_SERVICE_UNREACHABLE")?;
+    let at = o.stdout.len().checked_sub(3).ok_or("CHECK_SERVICE_UNREACHABLE")?;
+    let status = std::str::from_utf8(&o.stdout[at..]).ok().and_then(|s| s.parse().ok()).ok_or("CHECK_SERVICE_UNREACHABLE")?;
+    Ok((status, web::shaped(url, &o.stdout[..at])))
+}
+fn place(name: &str) -> PathBuf {
+    let p = std::env::temp_dir().join(format!("dakzo-registry-{name}-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(p.join("src")).unwrap();
+    p
+}
+fn run(at: &Path, program: &str, args: &[&str]) -> (bool, String) {
+    let o = Command::new(program).current_dir(at).args(args).output().unwrap();
+    (o.status.success(), format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr)))
+}
+fn read(at: &Path, f: &str) -> String { std::fs::read_to_string(at.join(f)).unwrap() }
+
+#[test]
+#[ignore = "needs the internet, cargo and curl"]
+fn real_crates_give_a_lock_file_cargo_accepts_unchanged() {
+    let at = place("cargo");
+    std::fs::write(at.join("src/lib.rs"), "").unwrap();
+    let manifest = "[package]\nname = \"probe\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\nrand = \"0.8.4\"\nregex = \"1.8.0\"\nserde = { version = \"1.0.150\", features = [\"derive\"] }\nserde_json = \"1.0.90\"\n";
+    std::fs::write(at.join("Cargo.toml"), manifest).unwrap();
+    assert!(run(&at, "cargo", &["generate-lockfile"]).0);
+    for (n, v) in [("regex", "1.8.0"), ("serde_json", "1.0.90"), ("serde", "1.0.150"), ("rand", "0.8.4")] { let r = run(&at, "cargo", &["update", "-p", n, "--precise", v]); assert!(r.0, "{n}: {}", r.1); }
+    // A compatible one, one that moves a shared package, and one to another main version.
+    for (n, v) in [("regex", "1.11.1"), ("serde", "1.0.219"), ("rand", "0.9.1")] {
+        let p = crates::plan(&read(&at, "Cargo.toml"), &read(&at, "Cargo.lock"), n, v, v, false, &mut crates::Net::new(&fetch, &|| false)).unwrap();
+        std::fs::write(at.join("Cargo.toml"), &p.manifest).unwrap();
+        std::fs::write(at.join("Cargo.lock"), &p.lock).unwrap();
+        println!("{n} {v}: {} runs {:?} licences {:?}", p.changed.len(), p.runs, p.licences);
+        let said = run(&at, "cargo", &["metadata", "--locked", "--format-version", "1"]);
+        if !said.0 { std::fs::write(at.join("ours.lock"), &p.lock).unwrap(); run(&at, "cargo", &["metadata", "--format-version", "1"]); panic!("{n} {v}\n{}\n{}", &said.1[..said.1.len().min(900)], run(&at, "diff", &["ours.lock", "Cargo.lock"]).1) }
+    }
+    std::fs::remove_dir_all(at).unwrap();
+}
+#[test]
+#[ignore = "needs the internet, npm and curl"]
+fn real_npm_packages_give_a_lock_file_npm_accepts_unchanged() {
+    let at = place("npm");
+    let manifest = |e: &str, d: &str| json!({"name":"probe","version":"1.0.0","dependencies":{"express":e},"devDependencies":{"mocha":d}});
+    let mut now = manifest("^4.17.1", "^9.0.0");
+    std::fs::write(at.join("package.json"), json!({"name":"probe","version":"1.0.0","dependencies":{"express":"4.17.1"},"devDependencies":{"mocha":"9.0.0"}}).to_string()).unwrap();
+    let old = run(&at, "npm", &["install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund"]);
+    assert!(old.0, "{}", old.1);
+    let mut lock = read(&at, "package-lock.json").replace("\"express\": \"4.17.1\"", "\"express\": \"^4.17.1\"").replace("\"mocha\": \"9.0.0\"", "\"mocha\": \"^9.0.0\"");
+    for (n, v, next) in [("express", "4.21.2", manifest("^4.21.2", "^9.0.0")), ("mocha", "10.8.2", manifest("^4.21.2", "^10.8.2")), ("express", "5.1.0", manifest("^5.1.0", "^10.8.2"))] {
+        let p = updates::plan(&now, &lock, n, v, &format!("^{v}"), &fetch, &|| false).unwrap();
+        println!("{n} {v}: {} notes {:?}", p.changed.len(), p.notes);
+        std::fs::write(at.join("package.json"), next.to_string()).unwrap();
+        std::fs::write(at.join("package-lock.json"), &p.lock).unwrap();
+        // `npm ci` refuses a lock file that does not fit; `npm ls` names what is missing or wrong.
+        let (ci, ls) = (run(&at, "npm", &["ci", "--dry-run", "--ignore-scripts", "--no-audit", "--no-fund"]), run(&at, "npm", &["ls", "--all", "--package-lock-only"]));
+        assert!(ci.0 && ls.0, "{n} {v}\n{}\n{}", ci.1, ls.1);
+        // What npm itself would write for the same versions.
+        assert!(run(&at, "npm", &["install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund"]).0);
+        let (ours, theirs): (Value, Value) = (serde_json::from_str(&p.lock).unwrap(), serde_json::from_str(&read(&at, "package-lock.json")).unwrap());
+        let keys = |v: &Value| v["packages"].as_object().unwrap().keys().cloned().collect::<std::collections::BTreeSet<_>>();
+        let mut odd: Vec<String> = keys(&ours).symmetric_difference(&keys(&theirs)).map(|k| format!("{k}: only in one")).collect();
+        for (k, a) in ours["packages"].as_object().unwrap() { let b = &theirs["packages"][k]; for f in ["version", "integrity", "dev", "optional", "peer", "devOptional"] { if !b.is_null() && a[f] != b[f] { odd.push(format!("{k} {f}: {} / {}", a[f], b[f])) } } }
+        assert!(odd.is_empty(), "{n} {v}\n{}", odd.join("\n"));
+        (now, lock) = (next, p.lock);
+    }
+    std::fs::remove_dir_all(at).unwrap();
+}
+#[test]
+#[ignore = "needs the internet, pip and curl"]
+fn real_python_packages_give_a_list_pip_accepts_with_its_checksums() {
+    let at = place("pip");
+    let (ok, said) = run(&at, "python3", &["-c", "import sys; print('%d.%d' % sys.version_info[:2])"]);
+    assert!(ok);
+    let python = said.trim().to_owned();
+    let v = fetch("https://pypi.org/pypi/idna/3.4/json", None).unwrap().1;
+    let sums: Vec<String> = v["urls"].as_array().unwrap().iter().map(|u| format!("--hash=sha256:{}", u["digests"]["sha256"].as_str().unwrap())).collect();
+    let mut list = format!("idna==3.4 \\\n    {}\n", sums.join(" \\\n    "));
+    for (n, v) in [("requests", "2.31.0"), ("requests", "2.32.3"), ("flask", "3.0.3"), ("idna", "3.10")] {
+        let p = pypi::plan(None, &list, n, v, Some(&python), &mut pypi::Net::new(&fetch, &|| false)).unwrap();
+        println!("{n} {v}: {} notes {:?} licences {:?}", p.changed.len(), p.notes, p.licences);
+        assert!(p.sealed);
+        std::fs::write(at.join("requirements.txt"), &p.pins).unwrap();
+        // With checksums pip also refuses when a needed package is missing from the list.
+        let r = run(&at, "python3", &["-m", "pip", "install", "--dry-run", "--ignore-installed", "--require-hashes", "--only-binary", ":all:", "--disable-pip-version-check", "-r", "requirements.txt"]);
+        assert!(r.0, "{n} {v}\n{}\n{}", r.1, p.pins);
+        list = p.pins;
+    }
+    std::fs::remove_dir_all(at).unwrap();
+}

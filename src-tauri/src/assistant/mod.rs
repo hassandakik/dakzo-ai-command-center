@@ -11,6 +11,8 @@ mod suites;
 mod proposals;
 mod updates;
 mod warm;
+#[cfg(test)]
+mod registries;
 mod resident;
 mod pace;
 mod solutions;
@@ -77,6 +79,19 @@ mod accounts;
 mod voice;
 mod placing;
 mod joint;
+mod crates;
+mod pypi;
+mod systems;
+mod twins;
+mod within;
+mod flow;
+mod schema;
+mod fresh;
+mod past;
+mod picked;
+mod processes;
+mod ends;
+mod tryout;
 mod standards;
 mod work;
 mod digest;
@@ -137,6 +152,8 @@ pub(crate) trait Coder: Send + Sync {
     fn resume(&self);
     /// Takes back a finished result so that it can no longer be exported.
     fn withdraw(&self, run_id: &str) -> Result<(), String>;
+    /// Runs these commands on a copy in the verified sandbox, or nothing at all.
+    fn sandbox(&self, root: &Path, commands: &[Vec<String>], cancel: &Arc<AtomicBool>) -> Result<Value, String>;
 }
 
 #[derive(Default)]
@@ -180,6 +197,8 @@ pub(crate) struct Inner {
     disk: Mutex<keeping::Disk>,
     /// A chat is being summarised without being asked, and the ones that failed.
     /// Tasks that the last end of DAKZO interrupted and that may go on by themselves.
+    /// Ends of tasks that could not be written yet, as on a full disk.
+    unsaved: Mutex<Vec<ends::Ending>>,
     cut_off: Mutex<Vec<String>>,
     summing: std::sync::atomic::AtomicBool,
     /// A model is being loaded ahead of the next message.
@@ -415,8 +434,9 @@ pub(crate) enum Request {
     Tuning { run: bool },
     DecideTuning { id: String, accept: bool },
     ForgetWord { word: String },
-    Handover { id: String },
+    Handover { id: String, #[serde(default)] confidential: bool },
     CheckHandover { id: String, text: String },
+    RuleTests { id: String },
     SaveRules { id: String, rules: Vec<rules::Rule> },
     Services { request: services::Request },
     Work { request: work::Request },
@@ -437,9 +457,10 @@ impl Assistant {
         };
         // Left over only if DAKZO was ended during a browser test.
         if !dir.as_os_str().is_empty() { let _ = std::fs::remove_dir_all(dir.join("browser")); }
-        let a = Self { inner: Arc::new(Inner { dir, store: Mutex::new(opened), fence, emit, coder, endpoint, slots: Mutex::new(0), line: Default::default(), ours: Default::default(), #[cfg(test)] pretend: Default::default(), advancing: Mutex::new(()), checking: Mutex::new(()), locked: Default::default(), reading: Default::default(), disk: Default::default(), cut_off: Mutex::default(), summing: Default::default(), warming: Default::default(), unsummed: Default::default(), awake: Default::default(), load: Mutex::default(), heat: Mutex::default(), held: Mutex::default(), turns: Mutex::default(), browsing: Default::default(), bench: Mutex::default(), reader: Mutex::new(web::read), registry: Mutex::new(web::registry), active: Mutex::default() }) };
+        let a = Self { inner: Arc::new(Inner { dir, store: Mutex::new(opened), fence, emit, coder, endpoint, slots: Mutex::new(0), line: Default::default(), ours: Default::default(), #[cfg(test)] pretend: Default::default(), advancing: Mutex::new(()), checking: Mutex::new(()), locked: Default::default(), reading: Default::default(), disk: Default::default(), cut_off: Mutex::default(), unsaved: Mutex::default(), summing: Default::default(), warming: Default::default(), unsummed: Default::default(), awake: Default::default(), load: Mutex::default(), heat: Mutex::default(), held: Mutex::default(), turns: Mutex::default(), browsing: Default::default(), bench: Mutex::default(), reader: Mutex::new(web::read), registry: Mutex::new(web::registry), active: Mutex::default() }) };
         a.lock_at_start();
         a.note_cut_off();
+        a.settle_after_start();
         a.sweep();
         a.after_renewal();
         a
@@ -458,7 +479,7 @@ impl Assistant {
             std::thread::sleep(Duration::from_secs(1));
             let Some(inner) = weak.upgrade() else { return };
             let a = Assistant { inner };
-            if second % 5 == 0 { a.watch_machine() }
+            if second % 5 == 0 { a.watch_machine(); a.write_ends(); let _ = a.watch_clock(store::now_ms()); }
             if second % 15 == 0 { a.watch_heat(); let _ = a.go_on_after_restart(); }
             if second % 60 == 0 { let _ = a.watch_releases(); a.work_tick(); let _ = a.watch_space(store::now_ms()); }
             if second % 60 == 1 { a.watch_disk() }
@@ -1022,8 +1043,9 @@ impl Assistant {
             Q::Tuning { run } => self.tuning(run),
             Q::DecideTuning { id, accept } => self.decide_tuning(&id, accept),
             Q::ForgetWord { word } => self.forget_word(&word),
-            Q::Handover { id } => self.handover(&id),
+            Q::Handover { id, confidential } => self.handover(&id, confidential),
             Q::CheckHandover { id, text } => self.check_handover(&id, &text),
+            Q::RuleTests { id } => self.rule_tests(&id),
             Q::SaveRules { id, rules } => self.save_rules(&id, rules),
             Q::Services { request } => self.services(request),
             Q::Work { request } => self.work(request),

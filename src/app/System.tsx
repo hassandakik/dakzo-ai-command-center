@@ -6,6 +6,7 @@ import {Outside} from './Outside';
 import {Storage} from './Space';
 import {date,t} from './i18n';
 import {Better} from './Better';
+import {Processes} from './Processes';
 import {Button,Dialog,Failed,Field,Icon,Menu,Switch,useAct,useApp,useLoad} from './ui';
 
 export function Prompts({close,use}:{close:()=>void;use?:(text:string)=>void}){
@@ -83,6 +84,7 @@ export function Background({health,refresh}:{health:Health|null;refresh:()=>void
   {health&&settings.heat_limit!=='0'&&<p className="dz-muted">{health.temperature?t(health.temperature.source==='graphics'?'Graphics card: {n} °C':'Computer: {n} °C',{n:health.temperature.celsius}):t('No temperature available now. DAKZO reads system sensors, and NVIDIA cards while a task runs. Many computers report neither.')}</p>}
   {profile!=='saver'&&<Field label={t('Hold background work below this battery level')} hint={t('Applies to schedules and roadmap steps while unplugged. Chats you start always run.')}><select className="dz-input" value={settings.battery_floor||'30'} onChange={e=>void setSetting('battery_floor',e.target.value)}><option value="0">{t('Never hold')}</option>{['15','30','50','80'].map(v=><option key={v} value={v}>{v}%</option>)}</select></Field>}
   {m&&<p className="dz-muted">{m.battery===null?t('No battery reported'):m.plugged?t('Battery {n}%, plugged in',{n:m.battery}):t('Battery {n}%, not plugged in',{n:m.battery})}{m.memory_free!==null&&m.memory_total!==null&&<> · {t('{free} of {all} memory free',{free:bytes(m.memory_free),all:bytes(m.memory_total)})}</>}{m.processor!==null&&<> · {t('Processor {n}% busy',{n:m.processor})}</>}{m.disk_free!==null&&<> · {t('{n} free on this disk',{n:bytes(m.disk_free)})}</>}</p>}
+  <Processes/>
   <Switch label={t('Quiet hours')} hint={t('No pop-ups or taskbar signals. Notifications are still saved.')} on={on} change={v=>{void setSetting('quiet_from',v?'22:00':'');void setSetting('quiet_to',v?'07:00':'')}}/>
   {on&&<div className="dz-columns"><Field label={t('From')}><input className="dz-input" type="time" required value={settings.quiet_from} onChange={e=>{if(e.target.value)void setSetting('quiet_from',e.target.value)}}/></Field><Field label={t('Until')}><input className="dz-input" type="time" required value={settings.quiet_to} onChange={e=>{if(e.target.value)void setSetting('quiet_to',e.target.value)}}/></Field></div>}
  </section>;

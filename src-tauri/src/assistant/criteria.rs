@@ -34,7 +34,7 @@ fn store_it(db: &Connection, conversation: &str, data: &Value) -> R<()> {
     store::exec(db, "INSERT INTO records SELECT ?1,project_id,id,'criteria','','',?3,?4,?4 FROM conversations WHERE id=?2 ON CONFLICT(id) DO UPDATE SET data=?3,updated_ms=?4", &[&key(conversation), &conversation, &data.to_string(), &now]).and_then(|n| if n == 1 { Ok(()) } else { Err("NOT_FOUND") })
 }
 /// Forgets what belonged to deleted chats.
-pub(super) fn tidy(db: &Connection) -> R<()> { store::exec(db, "DELETE FROM records WHERE kind='criteria' AND conversation_id IS NULL", &[]).map(|_| ()) }
+pub(super) fn tidy(db: &Connection) -> R<()> { store::exec(db, "DELETE FROM records WHERE kind IN('criteria','handover') AND conversation_id IS NULL", &[]).map(|_| ()) }
 
 pub(super) fn save(db: &Connection, conversation: &str, mut all: Vec<Criterion>) -> R<()> {
     if all.len() > 12 { return Err("CRITERIA_REJECTED") }

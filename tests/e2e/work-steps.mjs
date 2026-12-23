@@ -38,17 +38,17 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
   rmSync(join(project,'package.json'));rmSync(join(project,'package-lock.json'));
  });
  await step('the project check tells proven mistakes from suspected ones',async()=>{
-  writeFileSync(join(project,'src/pay.js'),"import {a} from './circle.js';\ndb.query(\"DELETE FROM orders WHERE id=\" + req.query.id);\nexport const price = parseFloat(a);\n");writeFileSync(join(project,'src/circle.js'),"import {price} from './pay.js';\nexport const a = price;\n");
-  await openProject();await click('Check now','.dz-page');await text('Database command built from text','.dz-findings');await text('Files import each other in a circle','.dz-findings');
+  writeFileSync(join(project,'src/pay.js'),"import {a} from './circle.js';\nconst id = req.query.id;\ndb.query(\"DELETE FROM orders WHERE id=\" + id);\nexport const price = parseFloat(a);\n");writeFileSync(join(project,'src/circle.js'),"import {price} from './pay.js';\nexport const a = price;\n");
+  await openProject();await click('Check now','.dz-page');await text('Database command built from text','.dz-findings');await text('req.query.id → id (2)','.dz-findings');await text('Files import each other in a circle','.dz-findings');
   assert.ok(await js(`const row=n=>[...document.querySelectorAll('.dz-findings .dz-list-row')].find(e=>e.innerText.includes(n))?.querySelector('.dz-certainty')?.innerText;return row('Database command')==='confirmed'&&row('Money as')==='suspected'`));
   await js(`document.querySelector('.dz-findings').scrollIntoView({block:'start'})`);await shot('51-audit');rmSync(join(project,'src/pay.js'));rmSync(join(project,'src/circle.js'));
  });
  await step('a merge keeps both changes after approval and is finished by the owner',async()=>{
-  const home=git('branch','--show-current');writeFileSync(join(project,'src/both.js'),'export const start = 1;\n');git('add','-A');git('commit','-qm','Start');git('checkout','-qb','second');
-  writeFileSync(join(project,'src/both.js'),'export const start = 1;\nexport const evening = 2;\n');git('commit','-qam','Evening');git('checkout','-q',home);writeFileSync(join(project,'src/both.js'),'export const start = 1;\nexport const morning = 3;\n');git('commit','-qam','Morning');
+  const home=git('branch','--show-current');writeFileSync(join(project,'src/both.js'),'export const start = 1;\n');writeFileSync(join(project,'src/line.js'),"export const look = { size: 1, colour: 'red' };\n");git('add','-A');git('commit','-qm','Start');git('checkout','-qb','second');
+  writeFileSync(join(project,'src/both.js'),'export const start = 1;\nexport const evening = 2;\n');writeFileSync(join(project,'src/line.js'),"export const look = { size: 1, colour: 'blue' };\n");git('commit','-qam','Evening');git('checkout','-q',home);writeFileSync(join(project,'src/both.js'),'export const start = 1;\nexport const morning = 3;\n');writeFileSync(join(project,'src/line.js'),"export const look = { size: 2, colour: 'red' };\n");git('commit','-qam','Morning');
   await tool('merge');await fill('.dz-tool [name=branch]','second');await click(`Start merging into ${home}`,'.dz-tool');await seen('Both changes can stay');await click('Keep both changes','.dz-tool');await text('Solve merge conflicts','.dz-proposals');
   assert.ok(readFileSync(join(project,'src/both.js'),'utf8').includes('<<<<<<<'));await js(`document.querySelector('.dz-tools').scrollIntoView({block:'start'})`);await shot('52-merge');await click('Approve','.dz-proposals');
-  await seen('Contains everything from both sides');await click('Finish the merge','.dz-tool');await seen('Last merge');const merged=git('show','HEAD:src/both.js');assert.ok(merged.includes('evening')&&merged.includes('morning'));git('branch','-D','second');
+  await seen('Contains everything from both sides');await click('Finish the merge','.dz-tool');await seen('Last merge');const merged=git('show','HEAD:src/both.js');assert.ok(merged.includes('evening')&&merged.includes('morning'));assert.equal(git('show','HEAD:src/line.js'),"export const look = { size: 2, colour: 'blue' };");git('branch','-D','second');
  });
  await step('unused code is removed only when certain and approved',async()=>{
   const file=join(project,'lib-old.py'),before='def forgotten_helper(x):\n    return x\n\n\ndef used_helper():\n    return 1\n\n\nused_helper()\n';writeFileSync(file,before);
@@ -113,13 +113,13 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
   await openProject();await tool('updates');await fill('.dz-tool [name=software]','git');await click('Note it','.dz-tool');await text('waits for you','.dz-tool');await click('Approve','.dz-tool');await text('winget install --id Git.Git --exact','.dz-tool');await text('Found on this computer','.dz-tool');await shot('63-software');await click('I installed it','.dz-tool');await seen('installed');
  });
  await step('a small defect is repaired within a permission and a wide change waits for reviews',async()=>{
-  mkdirSync(join(project,'manual/deep'),{recursive:true});writeFileSync(join(project,'manual/deep/target.md'),'# Target\n');writeFileSync(join(project,'manual/start.md'),'[there](target.md)\n');
-  await openProject();await click('Look for fixes now','.dz-page');await text('waiting for you: 1','.dz-page');await text('Repair links in manual/start.md','.dz-proposals');assert.equal(readFileSync(join(project,'manual/start.md'),'utf8'),'[there](target.md)\n');
-  await tool('standing');await click('Allow something in advance','.dz-tool');await fill('dialog [name=paths]','manual/');await click('Allow','dialog');await seen('manual/');await click('Look for fixes now','.dz-page');await text('fixed: 1','.dz-page');assert.equal(readFileSync(join(project,'manual/start.md'),'utf8'),'[there](deep/target.md)\n');await shot('64-mended');rmSync(join(project,'manual'),{recursive:true});
+  mkdirSync(join(project,'manual/deep'),{recursive:true});writeFileSync(join(project,'manual/deep/target.md'),'# Target\n');writeFileSync(join(project,'manual/start.md'),'[there](target.md) [part](deep/target.md#TARGET)\n');
+  await openProject();await click('Look for fixes now','.dz-page');await text('waiting for you: 1','.dz-page');await text('Repair links in manual/start.md','.dz-proposals');assert.equal(readFileSync(join(project,'manual/start.md'),'utf8'),'[there](target.md) [part](deep/target.md#TARGET)\n');
+  await tool('standing');await click('Allow something in advance','.dz-tool');await fill('dialog [name=paths]','manual/');await click('Allow','dialog');await seen('manual/');await click('Look for fixes now','.dz-page');await text('fixed: 1','.dz-page');assert.equal(readFileSync(join(project,'manual/start.md'),'utf8'),'[there](deep/target.md) [part](deep/target.md#target)\n');await shot('64-mended');rmSync(join(project,'manual'),{recursive:true});
  });
  await step('milestone reports are chosen and one shows only recorded evidence',async()=>{
   await click('Dashboard','.dz-side');await text('Milestone reports','.dz-page');await click('Choose the reports','.dz-page');await js(`document.querySelector('dialog [role=switch]').click()`);await fill('dialog [name=every]','2');await click('Save','dialog');await text('After every 2 finished steps','.dz-page');
-  await fill('.dz-page select[aria-label=Roadmap]',await js(`return window.__roadmap=[...document.querySelector('.dz-page select[aria-label=Roadmap]').options].find(x=>x.text!=='Second release').value`));await until('the chosen roadmap stays chosen',`return document.querySelector('.dz-page select[aria-label=Roadmap]').value===window.__roadmap`);await click('Report now','.dz-page');await text('No change or test is recorded for this step.','dialog');await text('Next steps','dialog');await shot('66-milestone');await click('Close','dialog');
+  await until('roadmaps to choose',`return document.querySelectorAll('.dz-page select[aria-label=Roadmap] option').length>1`);const chosen=await js(`return [...document.querySelector('.dz-page select[aria-label=Roadmap]').options].find(x=>x.text!=='Second release').value`);await fill('.dz-page select[aria-label=Roadmap]',chosen);await until('the chosen roadmap stays chosen',`return document.querySelector('.dz-page select[aria-label=Roadmap]').value===arguments[0]`,chosen);await click('Report now','.dz-page');await text('No change or test is recorded for this step.','dialog');await text('Next steps','dialog');await shot('66-milestone');await click('Close','dialog');
  });
  await step('changes around DAKZO are compared on request',async()=>{
   await click('Security','.dz-side');await text('Changes around DAKZO','.dz-page');await click('Compare now','.dz-page');await text('Last compared','.dz-page');await shot('67-changes');
@@ -143,14 +143,14 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
   await js(`document.querySelector('.dz-shortcuts button[aria-label="Change the keys for “New chat”"]').click()`);await until('waiting for keys',`return !!document.querySelector('.dz-shortcuts [role=status]')`);
   await press('k',true);await text('Ctrl+K already belongs to “Search and commands”.','.dz-shortcuts');assert.equal(await js(`return !!document.querySelector('dialog[open]')`),false);await press('c',true);await text('Ctrl+C is needed for editing text or zooming.','.dz-shortcuts');await press('j',true);await until('new keys shown',`return /Ctrl J/.test(document.querySelector('.dz-new').innerText)`);
   await flip('Memory');await click('Switch off','dialog');await until('memory gone',`return ![...document.querySelectorAll('.dz-side button')].some(b=>b.innerText==='Memory')`);
-  await js(`[...document.querySelectorAll('.dz-page label.dz-field')].find(l=>/^Open DAKZO on/.test(l.innerText)).querySelector('select').dataset.home='1'`);await fill('[data-home="1"]','tasks');await pause(400);await js(`document.querySelector('.dz-parts').scrollIntoView()`);await shot('70-parts');
+  await js(`const s=[...document.querySelectorAll('.dz-page label.dz-field')].find(l=>/^Open DAKZO on/.test(l.innerText)).querySelector('select');s.dataset.pick='start'`);await fill('[data-pick=start]','tasks');await pause(400);await js(`document.querySelector('.dz-parts').scrollIntoView()`);await shot('70-parts');
   await close();await pause(500);await open();
   await until('starts with active tasks',`return document.querySelector('.dz-side [aria-current=page]')?.innerText.startsWith('Active tasks')`);assert.equal(await js(`return [...document.querySelectorAll('.dz-side button')].some(b=>b.innerText==='Memory')`),false);
   await press('j',true);await until('own shortcut works',`return !!document.querySelector('.dz-composer')&&!document.querySelector('.dz-side [aria-current=page]')`);
   await click('Dashboard','.dz-side');assert.equal(await js(`return [...document.querySelectorAll('.dz-cards h2')].some(h=>h.innerText==='System')`),false);
   await click('Settings','.dz-side');await click('Simple','.dz-parts');await until('simple view',`return ![...document.querySelectorAll('.dz-side button')].some(b=>b.innerText==='Online services')`);await shot('71-simple');
   await click('Advanced','.dz-parts');await flip('Memory');await until('everything is back',`const n=[...document.querySelectorAll('.dz-side button')].map(b=>b.innerText);return n.includes('Memory')&&n.includes('Online services')`);await click('Use the usual keys again','.dz-shortcuts');await until('usual keys',`return /Ctrl N/.test(document.querySelector('.dz-new').innerText)`);
-  await js(`[...document.querySelectorAll('.dz-page label.dz-field')].find(l=>/^Open DAKZO on/.test(l.innerText)).querySelector('select').dataset.home='1'`);await fill('[data-home="1"]','chat');await pause(300);
+  await js(`const s=[...document.querySelectorAll('.dz-page label.dz-field')].find(l=>/^Open DAKZO on/.test(l.innerText)).querySelector('select');s.dataset.pick='start'`);await fill('[data-pick=start]','chat');await pause(300);
  });
  await step('a trigger shows its next days and a changed file starts its task once',async()=>{
   const choose=async(name,value)=>fill(`.dz-dialog [name=${name}]`,value||await js(`return [...document.querySelector('.dz-dialog [name='+arguments[0]+']').options].find(o=>o.text==='shop').value`,name));
@@ -318,5 +318,46 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
   const names=['Alpha','Beta','Gamma','Delta'];const add=async n=>{const at=join(home,'many',n);mkdirSync(at,{recursive:true});writeFileSync(join(at,'mark.txt'),`only ${n}\n`);await click('Projects','.dz-side');await click('Add a project','.dz-page');await fill('dialog input[dir=ltr]',at);await click('Open','dialog');await text('No subfolders here','dialog');await click('Use this folder','dialog');await text(n,'.dz-page')};
   for(const n of names)await add(n);await add('Epsilon');await click('Projects','.dz-side');await until('all five',`const t=document.querySelector('.dz-page').innerText;return ['Alpha','Beta','Gamma','Delta','Epsilon','shop'].every(n=>t.includes(n))`);await shot('102-projects');
   for(const n of [...names,'Epsilon']){await click('Projects','.dz-side');await click(n,'.dz-page');await click('Remove project','.dz-page');await click('Remove project','.dz-dialog');await text('Add a project','.dz-page')}
+ });
+ await step('copied functions are joined after approval and the tests prove it',async()=>{
+  const same=n=>`export function ${n}(list) {\n  let sum = 0;\n  for (const x of list) sum += x;\n  return sum;\n}\n`,report='<testsuite><testcase name="adds"/></testsuite>';
+  mkdirSync(join(project,'src/twin'),{recursive:true});mkdirSync(join(project,'tests'),{recursive:true});writeFileSync(join(project,'src/twin/a.js'),same('addAll'));writeFileSync(join(project,'src/twin/b.js'),`${same('addUp')}export const n = 1;\n`);writeFileSync(join(project,'tests/twin.test.js'),"import {addAll} from '../src/twin/a.js';\nimport {addUp} from '../src/twin/b.js';\ntest('adds', () => assert(addAll([1]) === addUp([1])));\n");
+  await tool('structure');await seen('Functions that exist twice');await fill('.dz-tool [name=structure-report]','twin.xml');await new Promise(r=>setTimeout(r,50));writeFileSync(join(project,'twin.xml'),report);
+  await js(`document.querySelector('.dz-twins').scrollIntoView({block:'center'})`);await shot('106-twins');await click('Join them','.dz-twins');await text('Join the copies of addUp','.dz-proposals');assert.ok(readFileSync(join(project,'src/twin/b.js'),'utf8').includes('let sum'));await click('Approve','.dz-proposals');await seen('Run the tests now, then read the report.');
+  assert.equal(readFileSync(join(project,'src/twin/b.js'),'utf8'),"import { addAll as addUp } from './a.js';\nexport { addUp };\nexport const n = 1;\n");
+  writeFileSync(join(project,'twin.xml'),report);await click('Read the report','.dz-tool');await seen('The same tests passed before and after.');for(const f of ['src/twin/a.js','src/twin/b.js','tests/twin.test.js','twin.xml'])rmSync(join(project,f));
+ });
+ await step('Rust and Python packages stand beside each other with their files',async()=>{
+  mkdirSync(join(project,'engine'),{recursive:true});writeFileSync(join(project,'engine/Cargo.toml'),'[package]\nname = "engine"\nversion = "0.1.0"\n\n[dependencies]\nlist = "1.0"\n');writeFileSync(join(project,'engine/Cargo.lock'),'version = 4\n\n[[package]]\nname = "engine"\nversion = "0.1.0"\ndependencies = [\n "list",\n]\n\n[[package]]\nname = "list"\nversion = "1.0.3"\nsource = "registry+https://github.com/rust-lang/crates.io-index"\nchecksum = "00"\n');writeFileSync(join(project,'requirements.txt'),'flask>=3\n');
+  await tool('updates');await seen('list 1.0.3');await seen('only when every package has an exact version');writeFileSync(join(project,'requirements.txt'),'flask==3.0.0\n');await tool('updates');await seen('flask 3.0.0');await shot('105-systems');
+  for(const f of ['engine/Cargo.toml','engine/Cargo.lock','requirements.txt'])rmSync(join(project,f));
+ });
+ await step('the profile shows tables and calls',async()=>{
+  mkdirSync(join(project,'db'),{recursive:true});writeFileSync(join(project,'db/1_start.sql'),'CREATE TABLE orders (id INT PRIMARY KEY, buyer INT REFERENCES buyers(id));\nCREATE TABLE buyers (id INT);\n');writeFileSync(join(project,'db/2_more.sql'),'ALTER TABLE orders ADD COLUMN note TEXT;\n');writeFileSync(join(project,'src/orders.js'),"function find(id) {\n  return db.query('SELECT note FROM orders WHERE id=?', [id]);\n}\nexport function show(id) {\n  return find(id);\n}\n");
+  await tool('profile');await until('profile button',`const b=[...document.querySelectorAll('.dz-tool button')].find(b=>/^Make /.test(b.innerText.trim()));b?.click();return !!b`);await seen('Database tables');await until('the tables open',`const d=[...document.querySelectorAll('.dz-schema')].find(d=>d.innerText.includes('orders'));if(!d)return false;d.open=true;document.querySelector('.dz-calls').open=true;d.scrollIntoView({block:'start'});return d.innerText.includes('note TEXT')&&d.innerText.includes('src/orders.js')`);await seen('called by 1');await shot('107-tables');
+  for(const f of ['db/1_start.sql','db/2_more.sql','src/orders.js'])rmSync(join(project,f));
+ });
+ await step('what DAKZO uses is measured and unknown values say so',async()=>{
+  await click('Settings','.dz-side');await until('the list opens',`const d=document.querySelector('.dz-processes');if(!d)return false;d.open=true;d.scrollIntoView({block:'center'});return !!d.querySelector('[data-kind=app]')`);
+  const row=k=>js(`return document.querySelector('.dz-processes [data-kind='+arguments[0]+']').innerText`,k);
+  assert.match(await row('app'),/\d+(\.\d+)? (MB|GB)/);assert.match(await row('controller'),/\d+(\.\d+)? (KB|MB|GB)/);assert.match(await row('ollama'),/unavailable/);await shot('109-processes');
+ });
+ await step('build and test commands run in the sandbox or not at all',async()=>{
+  mkdirSync(join(project,'boxed'),{recursive:true});writeFileSync(join(project,'boxed/package.json'),JSON.stringify({name:'x',scripts:{test:'touch sandbox-was-here'}}));writeFileSync(join(project,'boxed/go.mod'),'module x');
+  await tool('profile');await until('made',`const b=[...document.querySelectorAll('.dz-tool button')].find(b=>/Make/.test(b.innerText)&&!b.disabled);b?.click();return !!b`);
+  const press=name=>until('the button of '+name,`const r=[...document.querySelectorAll('.dz-tool .dz-list-row')].find(r=>r.querySelector('strong')?.innerText===arguments[0]&&r.innerText.includes('boxed'));const b=[...(r?.querySelectorAll('button')??[])].find(b=>b.innerText.includes('Test in the sandbox')&&!b.disabled);b?.click();return !!b`,name);
+  await press('Go');await click('Run','.dz-dialog');await text('contains only Node.js and Rust tools');
+  await press('Node.js');await click('Run','.dz-dialog');await text('Nothing was run. The verified isolated sandbox is not ready on this computer.','.dz-sandbox');await shot('110-sandbox');
+  assert.equal(existsSync(join(project,'boxed/sandbox-was-here')),false);rmSync(join(project,'boxed'),{recursive:true});
+ });
+ await step('a protected rule shows whether a test uses its file',async()=>{
+  mkdirSync(join(project,'ruled'),{recursive:true});writeFileSync(join(project,'ruled/fee.js'),'export function fee(a) {\n  return a + 1;\n}\n');writeFileSync(join(project,'ruled/api.js'),"app.post('/fees', (req, res) => {\n  add(req.body.amount);\n});\n");
+  await openProject();await text('Protected rules','.dz-page');
+  const add=async(path,words)=>{await fill('input[placeholder="src/price.js"]',path);await until('second field',`const i=document.querySelector('input[placeholder="src/price.js"]')?.closest('form')?.querySelectorAll('input')[1];if(!i)return false;i.id='rule-words';return true`);await fill('#rule-words',words);await click('Add rule')};
+  await add('ruled/fee.js','A fee is never negative');await text('No test uses it yet. Changes to it are refused until one does.');await tool('structure');await seen('Protected rule: A fee is never negative');
+  mkdirSync(join(project,'ruled/tests'),{recursive:true});writeFileSync(join(project,'ruled/tests/fee.test.js'),"import {fee} from '../fee.js';\ntest('fee', () => { fee(1) });\n");
+  await add('ruled/api.js','Only staff add fees');await text('Tests that use it: ruled/tests/fee.test.js');await shot('111-rule-tests');
+  for(let n=0;n<2;n++){await click('Remove rule','.dz-page');await click('Remove rule','.dz-dialog');await until('one rule less',`return document.querySelectorAll('.dz-rule-tests').length<${2-n}`)}
+  rmSync(join(project,'ruled'),{recursive:true});
  });
 }

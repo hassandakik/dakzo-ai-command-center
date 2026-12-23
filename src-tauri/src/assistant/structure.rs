@@ -15,12 +15,12 @@ pub(crate) struct Limits { lines: usize, decisions: usize }
 fn limits(db: &rusqlite::Connection, project: &str) -> R<Limits> { let d = work::data(db, project, "structure")?; Ok(serde_json::from_value(d).unwrap_or(Limits { lines: 60, decisions: 12 })) }
 
 #[derive(Clone)]
-pub(super) struct Unit { pub path: String, ext: String, pub name: String, pub line: usize, from: usize, to: usize, pub decisions: usize, pub reachable: bool, pub tests: Vec<String> }
+pub(super) struct Unit { pub path: String, pub ext: String, pub name: String, pub line: usize, pub from: usize, pub to: usize, pub decisions: usize, pub reachable: bool, pub tests: Vec<String> }
 pub(super) struct Code { pub units: Vec<Unit>, tests: BTreeMap<String, String>, mixed: Vec<Value> }
 fn words(t: &str) -> HashSet<&str> { t.split(|c: char| !(c.is_alphanumeric() || c == '_' || c == '$')).filter(|w| w.len() > 2).collect() }
 pub(super) fn family(ext: &str) -> &str { match ext { "js" | "jsx" | "ts" | "tsx" | "mjs" | "cjs" => "js", e => e } }
 /// Unindented functions of one text, with their whole extent.
-fn functions(path: &str, text: &str) -> Vec<Unit> {
+pub(super) fn functions(path: &str, text: &str) -> Vec<Unit> {
     let ext = path.rsplit_once('.').map_or("", |(_, e)| e).to_owned();
     let lines: Vec<&str> = text.lines().collect();
     let end = if ext == "rs" { lines.iter().position(|l| l.trim() == "#[cfg(test)]").unwrap_or(lines.len()) } else { lines.len() };
@@ -124,23 +124,30 @@ fn off(text: &str, u: &Unit) -> Option<String> {
     let _ = first;
     None
 }
-fn about(db: &rusqlite::Connection, id: &str, v: &Value) -> R<()> { store::one(db, "UPDATE records SET data=json_set(data,'$.about',json(?2)) WHERE id=?1", &[&id, &v.to_string()]) }
+pub(super) fn about(db: &rusqlite::Connection, id: &str, v: &Value) -> R<()> { store::one(db, "UPDATE records SET data=json_set(data,'$.about',json(?2)) WHERE id=?1", &[&id, &v.to_string()]) }
+
+/// When a file was last written.
+pub(super) fn changed(root: &Path, p: &str) -> i64 { std::fs::metadata(root.join(p)).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_millis() as i64) }
 
 impl Assistant {
     pub(super) fn structure(&self, project: &str) -> R<Value> {
         let root = self.project_root(project)?;
         let code = read(&root, &|| false)?;
+        let twins: Vec<Value> = super::twins::find(&root, &code, &|| false)?.iter().map(super::twins::show).collect();
         let db = self.inner.db()?;
         let most = limits(&db, project)?;
-        let show = |u: &Unit| json!({"path":u.path,"name":u.name,"line":u.line,"lines":u.to + 1 - u.from,"decisions":u.decisions,"tests":u.tests,"reachable":u.reachable});
+        // What the owner protected comes first and says why.
+        let rules = super::rules::of(&db, project)?;
+        let ruled = |u: &Unit| super::rules::covering(&root, &rules, &u.path).map(|r| r.iter().map(|r| r.text.clone()).collect::<Vec<_>>()).unwrap_or_default();
+        let show = |u: &Unit| json!({"path":u.path,"name":u.name,"rules":ruled(u),"line":u.line,"lines":u.to + 1 - u.from,"decisions":u.decisions,"tests":u.tests,"reachable":u.reachable});
         let mut missing: Vec<&Unit> = code.units.iter().filter(|u| u.tests.is_empty()).collect();
-        missing.sort_by_key(|u| (!u.reachable, std::cmp::Reverse((u.decisions, u.to - u.from))));
+        missing.sort_by_cached_key(|u| (!u.reachable, ruled(u).is_empty(), std::cmp::Reverse((u.decisions, u.to - u.from))));
         let mut large: Vec<&Unit> = code.units.iter().filter(|u| u.decisions > most.decisions || u.to + 1 - u.from > most.lines).collect();
         // What branches most is hardest to change safely, so it comes first.
         large.sort_by_key(|u| std::cmp::Reverse((u.decisions, u.to - u.from)));
         let mut drafts = store::rows(&db, "SELECT id,name,state,data FROM records WHERE project_id=?1 AND kind='proposal' AND state IN('open','applied','verified','applying') AND json_extract(data,'$.kind') IN('test','refactor','probe') ORDER BY created_ms DESC,rowid DESC LIMIT 20", &[&project])?;
         for d in &mut drafts { work::unpack(d, "data"); let x = d["data"].take(); if let Some(o) = d.as_object_mut() { o.remove("data"); } d["kind"] = x["kind"].clone(); d["about"] = x["about"].clone(); d["tests"] = x["tests"].clone() }
-        Ok(json!({"functions":code.units.len(),"tested":code.units.iter().filter(|u| !u.tests.is_empty()).count(),"limits":most,"missing":missing.iter().take(40).map(|u| show(u)).collect::<Vec<_>>(),"large":large.iter().take(40).map(|u| show(u)).collect::<Vec<_>>(),"mixed":code.mixed,"drafts":drafts,"job":asking::job(&db, project, "structure")?}))
+        Ok(json!({"functions":code.units.len(),"tested":code.units.iter().filter(|u| !u.tests.is_empty()).count(),"limits":most,"missing":missing.iter().take(40).map(|u| show(u)).collect::<Vec<_>>(),"large":large.iter().take(40).map(|u| show(u)).collect::<Vec<_>>(),"mixed":code.mixed,"twins":twins,"drafts":drafts,"job":asking::job(&db, project, "structure")?}))
     }
     pub(super) fn save_structure(&self, project: &str, l: Limits) -> R<Value> {
         if !(10..=2000).contains(&l.lines) || !(3..=200).contains(&l.decisions) { return Err("SETTING_REJECTED") }
@@ -154,11 +161,13 @@ impl Assistant {
         Ok((code, u, text))
     }
     /// With `other`, a function of another file it calls, both are tested together.
-    pub(super) fn draft_test(&self, project: &str, path: &str, name: &str, other: Option<(String, String)>, rule: Option<String>) -> R<Value> {
+    pub(super) fn draft_test(&self, project: &str, path: &str, name: &str, other: Option<(String, String)>) -> R<Value> {
         let root = self.project_root(project)?;
         let (code, u, text) = Self::unit(&root, path, name)?;
         if !u.reachable { return Err("TEST_NOT_REACHABLE") }
         let (mut target, mut how) = plan(&root, &code, &u);
+        let rules: Vec<String> = { let all = super::rules::of(&*self.inner.db()?, project)?; super::rules::covering(&root, &all, path)?.iter().map(|r| r.text.clone()).collect() };
+        if !rules.is_empty() { how.push_str(&format!("\n\nThe owner's rules for this file:\n- {}\nIf this function decides about one, add a test that fails when the rule is broken, and put the word \"rule\" in its name.", rules.join("\n- "))) }
         let mate = match &other {
             None => None,
             Some((p, n)) => {
@@ -169,11 +178,6 @@ impl Assistant {
                 Some((v, label))
             }
         };
-        if let Some(r) = rule.as_deref().map(str::trim).filter(|r| !r.is_empty()) {
-            let (end, own) = match family(&u.ext) { "js" => (".test.", "-rule.test."), "py" => (".py", "_rule.py"), _ => ("_test.go", "_rule_test.go") };
-            if let Some(at) = target.rfind(end).filter(|_| u.ext != "rs") { target.replace_range(at..at + end.len(), own); }
-            how.push_str(&format!("\n\nThe owner protects this rule. Every case must prove it, at its limits too, and must fail if the function breaks it. If the function already breaks the rule, write what the rule demands, not what the function does:\n{}", files::clip(r, 500)));
-        }
         if u.ext != "rs" && files::resolve(&root, &target)?.exists() { return Err("TEST_FILE_EXISTS") }
         let (p, what) = (project.to_owned(), format!("{name}{} · {path}", mate.as_ref().map_or(String::new(), |m| format!(" + {}", m.0.name))));
         self.draft_later(project, "structure", &what, move |me, stop| {
@@ -189,7 +193,15 @@ impl Assistant {
             // The function that is switched off later: the other one, if two work together.
             let (off, label) = match &mate { Some((v, l)) => (v, l.clone()), None => (&u, u.name.clone()) };
             let new = if u.ext == "rs" { let inside = draft.lines().filter(|l| l.trim() != "use super::*;").map(|l| if l.is_empty() { String::new() } else { format!("    {l}") }).collect::<Vec<_>>().join("\n"); format!("{}\n\n#[cfg(test)]\nmod {}_tests {{\n    use super::*;\n{inside}\n}}\n", files::read_text(&root, &u.path)?.trim_end(), label) } else { format!("{draft}\n") };
-            let id = proposals::propose(&me.inner, &p, "test", &match &mate { Some((v, _)) => format!("Add tests for {} with {}", u.name, v.name), None => format!("Add tests for {}", u.name) }, &json!([{"fact":"test_for","value":format!("{} · {}:{}{}", u.name, u.path, u.line, mate.as_ref().map_or(String::new(), |(v, _)| format!(" + {} · {}:{}", v.name, v.path, v.line)))},{"fact":"test_cases","value":names.join("; ")},{"fact":"written_by","value":model}]), vec![(target, Some(new))])?;
+            let mut facts = vec![json!({"fact":"test_for","value":format!("{} · {}:{}{}", u.name, u.path, u.line, mate.as_ref().map_or(String::new(), |(v, _)| format!(" + {} · {}:{}", v.name, v.path, v.line)))}), json!({"fact":"test_cases","value":names.join("; ")})];
+            // Whether a test speaks about the rule at all; the owner judges how well.
+            if !rules.is_empty() {
+                let own: Vec<&str> = names.iter().map(String::as_str).filter(|n| n.to_lowercase().contains("rule")).collect();
+                facts.push(json!({"fact":if own.is_empty() { "test_rule_none" } else { "test_rule" },"value":rules.join("; ")}));
+                if !own.is_empty() { facts.push(json!({"fact":"test_rule_cases","value":own.join("; ")})) }
+            }
+            facts.push(json!({"fact":"written_by","value":model}));
+            let id = proposals::propose(&me.inner, &p, "test", &match &mate { Some((v, _)) => format!("Add tests for {} with {}", u.name, v.name), None => format!("Add tests for {}", u.name) }, &json!(facts), vec![(target, Some(new))])?;
             about(&*me.inner.db()?, &id, &json!({"path":off.path,"name":off.name,"with":mate.is_some(),"cases":names}))?;
             Ok(json!({"id":id}))
         })
@@ -240,8 +252,7 @@ impl Assistant {
         let most = limits(&*self.inner.db()?, project)?;
         if u.decisions <= most.decisions && u.to + 1 - u.from <= most.lines { return Err("REFACTOR_NOT_JUSTIFIED") }
         if u.tests.is_empty() { return Err("REFACTOR_NEEDS_TEST") }
-        let time = |p: &str| std::fs::metadata(root.join(p)).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_millis() as i64);
-        let since = std::iter::once(path).chain(u.tests.iter().map(String::as_str)).map(time).max().unwrap_or(0);
+        let since = std::iter::once(path).chain(u.tests.iter().map(String::as_str)).map(|p| changed(&root, p)).max().unwrap_or(0);
         let before = delivery::names(&root, &report.trim().replace('\\', "/"), since)?;
         let (p, what) = (project.to_owned(), format!("{name} · {path}"));
         self.draft_later(project, "structure", &what, move |me, stop| {

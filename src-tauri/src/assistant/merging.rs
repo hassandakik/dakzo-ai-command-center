@@ -2,7 +2,7 @@
 //! both changes, hands the rest to the owner, checks that nothing of either
 //! side got lost, and commits only when the owner says so. Test results are
 //! read from a report; DAKZO does not run the project.
-use super::{conflicts::{self, Outcome}, delivery, files, proposals, redact, store::{self, R}, unused, work, Assistant};
+use super::{conflicts::{self, Outcome}, delivery, files, proposals, redact, store::{self, R}, unused, within, work, Assistant};
 use serde_json::{json, Value};
 use std::{collections::{BTreeSet, HashMap}, path::Path};
 
@@ -64,7 +64,9 @@ fn look(root: &Path, m: &Merge) -> R<Value> {
         if text.is_none() || ours.is_none() || theirs.is_none() { return json!({"path":path,"state":if text.is_none() { "removed" } else { "kept" },"note":"","lost_ours":[],"lost_theirs":[],"doubled":[]}) }
         let (text, base, ours, theirs) = (text.unwrap_or_default(), base.unwrap_or_default(), ours.unwrap_or_default(), theirs.unwrap_or_default());
         let short = |v: Vec<String>| v.into_iter().take(20).map(|l| redact::redact(&files::clip(&l, 200))).collect::<Vec<_>>();
-        let (a, b, d) = (short(lost(&base, &ours, &text)), short(lost(&base, &theirs, &text)), doubled(path, &ours, &theirs, &text));
+        let (mut a, mut b) = (lost(&base, &ours, &text), lost(&base, &theirs, &text));
+        within::found_again(path, &base, &text, &mut a, &mut b);
+        let (a, b, d) = (short(a), short(b), doubled(path, &ours, &theirs, &text));
         json!({"path":path,"state":if a.is_empty() && b.is_empty() && d.is_empty() { "whole" } else { "doubt" },"note":"","lost_ours":a,"lost_theirs":b,"doubled":d})
     });
     let content: String = m.both.iter().map(|p| format!("{p} {}\n", files::read_bytes(root, p).map(|b| files::sha(&b)).unwrap_or_default())).collect();
@@ -154,24 +156,25 @@ mod tests {
         let g = |args: &[&str]| { let o = std::process::Command::new("git").current_dir(&root).args(args).output().unwrap(); assert!(o.status.success(), "{args:?} {}", String::from_utf8_lossy(&o.stderr)); String::from_utf8_lossy(&o.stdout).trim().to_owned() };
         let ask = |v: Value| b.call(json!({"op":"work","request":v}));
         g(&["init", "-q", "-b", "work"]); g(&["config", "user.name", "t"]); g(&["config", "user.email", "t@example.invalid"]);
-        write("list.js", "export const a = 1;\n"); write("tax.js", "export const tax = 0.1;\n");
+        write("list.js", "export const a = 1;\n"); write("tax.js", "export const tax = 0.1;\n"); write("one.js", "import { a, b } from './x.js';\nexport const set = { size: 1, name: 'n' };\n");
         g(&["add", "-A"]); g(&["commit", "-qm", "base"]);
         g(&["checkout", "-qb", "other"]);
-        write("list.js", "export const a = 1;\nexport const theirs = 3;\n"); write("tax.js", "export const tax = 0.3;\n"); g(&["commit", "-qam", "theirs"]);
+        write("list.js", "export const a = 1;\nexport const theirs = 3;\n"); write("tax.js", "export const tax = 0.3;\n"); write("one.js", "import { a, b, d } from './x.js';\nexport const set = { size: 1, name: 'm' };\n"); g(&["commit", "-qam", "theirs"]);
         g(&["checkout", "-q", "work"]);
-        write("list.js", "export const a = 1;\nexport const ours = 2;\n"); write("tax.js", "export const tax = 0.2;\n"); g(&["commit", "-qam", "ours"]);
+        write("list.js", "export const a = 1;\nexport const ours = 2;\n"); write("tax.js", "export const tax = 0.2;\n"); write("one.js", "import { a, b, c } from './x.js';\nexport const set = { size: 2, name: 'n' };\n"); g(&["commit", "-qam", "ours"]);
         let before = g(&["rev-parse", "HEAD"]);
         write("tax.js", "dirty\n");
         assert_eq!(ask(json!({"do":"start_merge","project_id":b.project,"branch":"other"})), Err("MERGE_UNCOMMITTED"));
         g(&["checkout", "-q", "tax.js"]);
         let s = ask(json!({"do":"start_merge","project_id":b.project,"branch":"other"})).unwrap();
         let state = |s: &Value, p: &str| s["merging"]["files"].as_array().unwrap().iter().find(|f| f["path"] == p).unwrap()["state"].as_str().unwrap().to_owned();
-        assert_eq!((state(&s, "list.js").as_str(), state(&s, "tax.js").as_str()), ("solvable", "choose"));
+        assert_eq!((state(&s, "list.js").as_str(), state(&s, "tax.js").as_str(), state(&s, "one.js").as_str()), ("solvable", "choose", "solvable"));
         let id = ask(json!({"do":"solve_merge","project_id":b.project})).unwrap()["id"].clone();
         ask(json!({"do":"decide_proposal","id":id,"approve":true})).unwrap();
         let look = || ask(json!({"do":"merge","project_id":b.project})).unwrap();
         let s = look();
-        assert_eq!(state(&s, "list.js"), "whole");
+        assert_eq!((state(&s, "list.js"), state(&s, "one.js")), ("whole".into(), "whole".into()));
+        assert_eq!(std::fs::read_to_string(root.join("one.js")).unwrap(), "import { a, b, c, d } from './x.js';\nexport const set = { size: 2, name: 'm' };\n");
         let finish = |doubts: bool, report: &str| { let seal = look()["merging"]["seal"].clone(); ask(json!({"do":"finish_merge","project_id":b.project,"seal":seal,"accept_doubts":doubts,"report":report})) };
         assert_eq!(finish(true, ""), Err("MERGE_OPEN"));
         // The owner takes our tax rate: their line is named as gone, never silently dropped.

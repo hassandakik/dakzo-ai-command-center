@@ -9,12 +9,12 @@ use std::{collections::{BTreeMap, BTreeSet, HashMap}, path::Path};
 fn ext(path: &str) -> &str { path.rsplit_once('.').map_or("", |(_, e)| e) }
 fn stem(path: &str) -> &str { path.rsplit_once('.').map_or(path, |(s, _)| s) }
 /// Whether an import line that names `to` can mean this file.
-fn means(to: &str, file: &str) -> bool {
+pub(super) fn means(to: &str, file: &str) -> bool {
     let (to, s) = (to.trim_end_matches('/'), stem(file));
     !to.is_empty() && (to == file || to == s || stem(to) == s && ["js", "jsx", "mjs", "cjs"].contains(&ext(to)) || s == format!("{to}/index") || s == format!("{to}/__init__") || ext(file) == "py" && s.ends_with(&format!("/{to}")) || ext(file) == "rs" && to.split('/').any(|p| p.len() > 2 && s.rsplit('/').next() == Some(p)))
 }
-struct Project { imports: BTreeMap<String, Vec<String>>, tests: BTreeMap<String, String> }
-fn read(root: &Path, adapters: &[stacks::Stack]) -> R<Project> {
+pub(super) struct Project { pub imports: BTreeMap<String, Vec<String>>, tests: BTreeMap<String, String> }
+pub(super) fn read(root: &Path, adapters: &[stacks::Stack]) -> R<Project> {
     let mut p = Project { imports: BTreeMap::new(), tests: BTreeMap::new() };
     files::each_text(root, &|| false, &mut |path, text| {
         p.imports.insert(path.into(), text.lines().filter_map(|l| standards::import(path, l)).collect());
@@ -32,11 +32,20 @@ fn reached(p: &Project, changed: &[String]) -> BTreeSet<String> {
     while let Some(f) = open.pop() { if all.insert(f.clone()) { open.extend(back.get(f.as_str()).into_iter().flatten().map(|b| (*b).to_owned())) } }
     all
 }
+/// Tests that use one of these files, directly or through others. Go tests
+/// need no import for their own folder.
+pub(super) fn guarding(p: &Project, paths: &[String]) -> Vec<String> {
+    let all = reached(p, paths);
+    let folder = |f: &str| f.rsplit_once('/').map_or("", |x| x.0).to_owned();
+    p.tests.keys().filter(|t| all.contains(*t) || ext(t) == "go" && all.iter().any(|f| ext(f) == "go" && folder(f) == folder(t))).cloned().collect()
+}
+/// Files where an import can be followed; for others nothing is claimed.
+pub(super) fn followed(path: &str) -> bool { ["js", "jsx", "ts", "tsx", "mjs", "cjs", "py", "go", "rs"].contains(&ext(path)) }
+/// The part of a file name an import would mention.
+pub(super) fn called(path: &str) -> &str { let s = stem(path.rsplit('/').next().unwrap_or(path)); if ["index", "__init__", "mod"].contains(&s) { path.rsplit('/').nth(1).unwrap_or(s) } else { s } }
 /// The test cases in files that build on any of these files.
-pub(super) fn reaching(root: &Path, adapters: &[stacks::Stack], of: &dyn Fn(&str) -> bool) -> R<Vec<(String, String)>> {
-    let p = read(root, adapters)?;
-    let hit = reached(&p, &p.imports.keys().filter(|f| of(f)).cloned().collect::<Vec<_>>());
-    Ok(p.tests.iter().filter(|(t, _)| hit.contains(*t)).flat_map(|(path, text)| structure::cases(text, ext(path)).into_iter().map(|c| (path.clone(), c))).collect())
+pub(super) fn reaching(p: &Project, paths: &[String]) -> Vec<(String, String)> {
+    guarding(p, paths).into_iter().flat_map(|t| structure::cases(&p.tests[&t], ext(&t)).into_iter().map(move |c| (t.clone(), c))).collect()
 }
 fn kind(path: &str) -> &'static str {
     let p = path.to_lowercase();

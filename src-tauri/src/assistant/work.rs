@@ -12,6 +12,11 @@ pub(crate) enum Request {
     Standards { project_id: String },
     SaveStandards { project_id: String, rules: Vec<standards::Rule> },
     SuggestStandards { project_id: String },
+    SandboxState { project_id: String },
+    SandboxRun { project_id: String, folder: String, name: String, test: bool },
+    SandboxStop {},
+    Processes {},
+    JoinTwins { project_id: String, path: String, name: String, report: String },
     Voice {},
     Understand { text: String },
     Listen { language: String },
@@ -100,8 +105,7 @@ pub(crate) enum Request {
     CloseFeature { id: String },
     Structure { project_id: String },
     SaveStructure { project_id: String, limits: super::structure::Limits },
-    DraftTest { project_id: String, path: String, name: String, #[serde(default)] other: Option<(String, String)>, #[serde(default)] rule: Option<String> },
-    RuleTests { project_id: String },
+    DraftTest { project_id: String, path: String, name: String, #[serde(default)] other: Option<(String, String)> },
     Coverage { project_id: String },
     DraftSuite { project_id: String, url: String, goal: String },
     SwitchOff { id: String },
@@ -133,7 +137,7 @@ pub(crate) enum Request {
     Mend { project_id: String },
     SettleReview { id: String, test: String, report: String, answer: String },
     Settlement { id: String },
-    AddPackage { project_id: String, name: String, version: String, dev: bool },
+    AddPackage { project_id: String, name: String, version: String, dev: bool, #[serde(default)] place: String },
     Software { project_id: String },
     RequestSoftware { project_id: String, name: String, why: String },
     DecideSoftware { id: String, state: String },
@@ -170,7 +174,7 @@ pub(crate) enum Request {
     FinishMerge { project_id: String, seal: String, accept_doubts: bool, report: String },
     Updates { project_id: String },
     LookForUpdates { project_id: String },
-    PrepareUpdate { project_id: String, name: String, to: String },
+    PrepareUpdate { project_id: String, name: String, to: String, #[serde(default)] place: String },
     Proposals { project_id: String },
     DecideProposal { id: String, approve: bool, without_review: Option<bool> },
     ReviewProposal { id: String },
@@ -236,7 +240,7 @@ impl Assistant {
             Q::CheckProposal { id, report } => self.check_proposal(&id, &report),
             Q::Updates { project_id } => self.updates(&project_id),
             Q::LookForUpdates { project_id } => self.look_for_updates(&project_id, &super::web::service),
-            Q::PrepareUpdate { project_id, name, to } => self.prepare_update(&project_id, &name, &to, &super::web::service),
+            Q::PrepareUpdate { project_id, name, to, place } => if place.is_empty() { self.prepare_update(&project_id, &name, &to, &super::web::service) } else { self.prepare_other(&project_id, &place, &name, &to, &super::web::service) },
             Q::Merge { project_id } => self.merge_state(&project_id),
             Q::StartMerge { project_id, branch } => self.start_merge(&project_id, &branch),
             Q::SolveMerge { project_id } => self.solve_merge(&project_id),
@@ -268,7 +272,7 @@ impl Assistant {
             Q::Standing { project_id } => self.standing(project_id.as_deref()),
             Q::GrantStanding { project_id, what, paths, branch, most_lines, uses, days } => self.grant_standing(&project_id, &what, &paths, &branch, most_lines, uses, days),
             Q::RevokeStanding { id } => self.revoke_standing(&id),
-            Q::AddPackage { project_id, name, version, dev } => self.add_package(&project_id, None, &name, &version, dev, &super::web::service),
+            Q::AddPackage { project_id, name, version, dev, place } => if place.is_empty() { self.add_package(&project_id, None, &name, &version, dev, &super::web::service) } else { self.add_other(&project_id, None, &place, &name, &version, dev, &super::web::service) },
             Q::Software { project_id } => self.software(&project_id),
             Q::RequestSoftware { project_id, name, why } => self.request_software(&project_id, None, &name, &why),
             Q::DecideSoftware { id, state } => self.decide_software(&id, &state),
@@ -300,8 +304,7 @@ impl Assistant {
             Q::ConfirmCriterion { conversation_id, id, note } => self.confirm_criterion(&conversation_id, &id, &note),
             Q::Structure { project_id } => self.structure(&project_id),
             Q::SaveStructure { project_id, limits } => self.save_structure(&project_id, limits),
-            Q::DraftTest { project_id, path, name, other, rule } => self.draft_test(&project_id, &path, &name, other, rule),
-            Q::RuleTests { project_id } => self.rule_tests(&project_id),
+            Q::DraftTest { project_id, path, name, other } => self.draft_test(&project_id, &path, &name, other),
             Q::Coverage { project_id } => self.coverage(&project_id),
             Q::DraftSuite { project_id, url, goal } => self.draft_suite(&project_id, &url, &goal),
             Q::SwitchOff { id } => self.switch_off(&id),
@@ -393,6 +396,11 @@ impl Assistant {
             Q::Understand { text } => self.understand(&text),
             Q::Listen { language } => self.listen(&language),
             Q::StopListening {} => self.stop_listening(),
+            Q::JoinTwins { project_id, path, name, report } => self.join_twins(&project_id, &path, &name, &report),
+            Q::Processes {} => Ok(self.processes()),
+            Q::SandboxState { project_id } => self.sandbox_state(&project_id),
+            Q::SandboxRun { project_id, folder, name, test } => self.sandbox_run(&project_id, &folder, &name, test),
+            Q::SandboxStop {} => self.sandbox_stop(),
             Q::SuggestStandards { project_id } => standards::suggest(&self.project_root(&project_id)?),
         }
     }
@@ -406,7 +414,7 @@ pub(super) fn tools(mode: &str, _project: &Project) -> Vec<Value> {
     if mode == "execute" { all.push(tool("run_browser_tests", "Run a browser test suite the owner saved for this project. Give its name; without one the names are listed. Needs the owner's approval.", json!({"name":{"type":"string"}}), &[])) }
     all.push(tool("read_checks", "Read the newest result and log of the project's practice checks (simulated CI), with the diagnosis.", json!({}), &[]));
     if mode == "execute" {
-        all.push(tool("add_package", "Prepare adding one public npm package. It is verified first and then waits for the owner, unless the owner named it in advance.", json!({"name":{"type":"string"},"version":{"type":"string","description":"npm range, empty for the newest"},"dev":{"type":"boolean"}}), &["name"]));
+        all.push(tool("add_package", "Prepare adding one public npm, Rust or Python package. It is verified first and then waits for the owner, unless the owner named it in advance.", json!({"name":{"type":"string"},"version":{"type":"string","description":"range, empty for the newest"},"system":{"type":"string","enum":["npm","cargo","pip"]},"dev":{"type":"boolean"}}), &["name"]));
         all.push(tool("request_software", "Tell the owner that software is missing on this computer. DAKZO never installs it.", json!({"name":{"type":"string"},"why":{"type":"string"}}), &["name", "why"]));
     }
     all
@@ -437,9 +445,10 @@ impl Run {
             "read_checks" => { let a = self.begin("review", "DAKZO", "Reading the check results", "")?; self.close(a, super::ci::told(&self.inner, &p.id)) }
             "add_package" => {
                 let (name, version) = (args["name"].as_str().unwrap_or(""), args["version"].as_str().unwrap_or(""));
-                let a = self.begin("review", "npm", &format!("Verifying the package {}", super::files::clip(name, 100)), "")?;
                 let me = Assistant { inner: self.inner.clone() };
-                self.close(a, me.add_package(&p.id, Some(&self.conversation), name, version, args["dev"] == true, &super::web::service).map(|r| if r["applied"] == true { "Verified and added to package.json and package-lock.json under the owner's standing permission.".to_owned() } else { "Verified and prepared. It waits for the owner's approval under Project tools; nothing was changed yet.".to_owned() }))
+                let place = me.package_kind(&p.id, args["system"].as_str().unwrap_or(""));
+                let a = self.begin("review", place.split(':').next().filter(|s| !s.is_empty()).unwrap_or("npm"), &format!("Verifying the package {}", super::files::clip(name, 100)), "")?;
+                self.close(a, (if place.is_empty() { me.add_package(&p.id, Some(&self.conversation), name, version, args["dev"] == true, &super::web::service) } else { me.add_other(&p.id, Some(&self.conversation), &place, name, version, args["dev"] == true, &super::web::service) }).map(|r| if r["applied"] == true { "Verified and added to the project's package files under the owner's standing permission.".to_owned() } else { "Verified and prepared. It waits for the owner's approval under Project tools; nothing was changed yet.".to_owned() }))
             }
             "request_software" => {
                 let a = self.begin("review", "DAKZO", "Asking for software on this computer", args["name"].as_str().unwrap_or(""))?;
