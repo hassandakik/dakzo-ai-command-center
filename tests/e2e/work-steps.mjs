@@ -7,6 +7,7 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
  const openProject=async()=>{await click('Projects','.dz-side');await until('project',`const b=[...document.querySelectorAll('.dz-page button')].find(b=>b.innerText.includes('shop'));if(b)b.click();return !!b`);await text('Project tools','.dz-page')};
  const tool=async id=>{await openProject();await until(id,`const b=document.querySelector('[data-tool='+arguments[0]+']');b?.click();return !!document.querySelector('[data-open='+arguments[0]+']')`,id);await js(`document.querySelector('.dz-tools').scrollIntoView({block:'start'})`)};
  const seen=value=>text(value,'.dz-tool');
+ const when=async(what,check)=>{for(let n=0;n<200;n++){if(await check())return;await pause(100)}throw Error(`Timed out: ${what}`)};
  await step('a coding standard is set and its violation is shown and cleared',async()=>{
   writeFileSync(join(project,'src/list.js'),"import {total} from './cart.js';\nconsole.log(total([]));\n");
   await tool('standards');await click('Add a standard','.dz-tool');await fill('.dz-dialog [name=value]','console.log');await click('Save','.dz-dialog');await seen('Open violations: 1');await seen('src/list.js:2');await shot('45-standards');
@@ -46,5 +47,10 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
   await tool('merge');await fill('.dz-tool [name=branch]','second');await click(`Start merging into ${home}`,'.dz-tool');await seen('Both changes can stay');await click('Keep both changes','.dz-tool');await text('Solve merge conflicts','.dz-proposals');
   assert.ok(readFileSync(join(project,'src/both.js'),'utf8').includes('<<<<<<<'));await js(`document.querySelector('.dz-tools').scrollIntoView({block:'start'})`);await shot('52-merge');await click('Approve','.dz-proposals');
   await seen('Contains everything from both sides');await click('Finish the merge','.dz-tool');await seen('Last merge');const merged=git('show','HEAD:src/both.js');assert.ok(merged.includes('evening')&&merged.includes('morning'));git('branch','-D','second');
+ });
+ await step('unused code is removed only when certain and approved',async()=>{
+  const file=join(project,'lib-old.py'),before='def forgotten_helper(x):\n    return x\n\n\ndef used_helper():\n    return 1\n\n\nused_helper()\n';writeFileSync(file,before);
+  await tool('cleanup');await click('Look for unused code','.dz-tool');await seen('forgotten_helper');await js(`[...document.querySelectorAll('.dz-tool [name=unused]')].find(e=>e.closest('label').innerText.includes('forgotten_helper')).click()`);await click('Prepare the removal','.dz-tool');await text('Remove unused code: forgotten_helper','.dz-proposals');
+  assert.equal(readFileSync(file,'utf8'),before);await js(`document.querySelector('.dz-tools').scrollIntoView({block:'start'})`);await shot('53-cleanup');await click('Approve','.dz-proposals');await when('the code is removed',()=>!readFileSync(file,'utf8').includes('forgotten_helper'));assert.ok(readFileSync(file,'utf8').startsWith('def used_helper'));rmSync(file);
  });
 }

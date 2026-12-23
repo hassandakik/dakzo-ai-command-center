@@ -12,6 +12,7 @@ mod proposals;
 mod updates;
 mod audit;
 mod merging;
+mod cleanup;
 mod standards;
 mod work;
 mod digest;

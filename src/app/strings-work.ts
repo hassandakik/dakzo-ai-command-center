@@ -125,6 +125,15 @@ Test report (optional)|تقرير الاختبار (اختياري)|Rapport de t
 Run your tests now and name the JUnit file. Failed tests keep the merge open.|شغّل اختباراتك الآن واذكر ملف JUnit. تُبقي الاختبارات الفاشلة الدمج مفتوحًا.|Lancez vos tests maintenant et indiquez le fichier JUnit. Des tests échoués laissent la fusion ouverte.
 Merged|تم الدمج|Fusionné
 Finish the merge|إنهاء الدمج|Terminer la fusion
+Unused code|الكود غير المستخدم|Code inutilisé
+Finds functions and values nobody uses. Only what is certain can be removed, and only after your approval. A coverage report shows what really ran.|يعثر على الدوال والقيم التي لا يستخدمها أحد. لا يمكن حذف إلا المؤكد، وبعد موافقتك فقط. يُظهر تقرير التغطية ما عمل فعلًا.|Trouve les fonctions et valeurs que personne n’utilise. Seul ce qui est certain peut être supprimé, et seulement après votre accord. Un rapport de couverture montre ce qui a vraiment été exécuté.
+Coverage report (optional)|تقرير التغطية (اختياري)|Rapport de couverture (facultatif)
+An lcov or Cobertura file inside the project, made after the last change.|ملف lcov أو Cobertura داخل المشروع، أُنشئ بعد آخر تغيير.|Un fichier lcov ou Cobertura dans le projet, créé après la dernière modification.
+Look for unused code|البحث عن الكود غير المستخدم|Chercher le code inutilisé
+Nothing unused was found.|لم يُعثر على شيء غير مستخدم.|Rien d’inutilisé n’a été trouvé.
+Can be removed|يمكن حذفه|Peut être supprimé
+Prepare the removal|تحضير الحذف|Préparer la suppression
+Stays ({n})|يبقى ({n})|Reste ({n})
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -132,6 +141,7 @@ Run saved browser tests|تشغيل اختبارات المتصفح المحفو�
 Running saved browser tests|تشغيل اختبارات المتصفح المحفوظة|Lancement des tests de navigateur enregistrés
 Update * to *|تحديث * إلى *|Mettre à jour * vers *
 Solve merge conflicts|حل تعارضات الدمج|Résoudre les conflits de fusion
+Remove unused code: *|حذف كود غير مستخدم: *|Supprimer le code inutilisé : *
 `);
 export const WORK_LABELS:Record<string,[string,string,string]>={
  std_file_names:['File names','أسماء الملفات','Noms de fichiers'],std_function_names:['Function names','أسماء الدوال','Noms de fonctions'],std_forbidden:['Forbidden text','نص ممنوع','Texte interdit'],std_boundary:['Border between folders','حد بين المجلدات','Frontière entre dossiers'],std_max_lines:['Most lines per file','أقصى عدد أسطر للملف','Lignes maximum par fichier'],std_max_width:['Longest line','أطول سطر','Ligne la plus longue'],std_indent:['Indentation','المسافة البادئة','Indentation'],std_clean_ends:['No spaces at line ends, one final line break','لا مسافات في نهاية الأسطر مع سطر أخير واحد','Pas d’espace en fin de ligne, un saut de ligne final'],
@@ -205,6 +215,16 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  merge_removed:['Removed on one side','حُذف في أحد الجانبين','Supprimé d’un côté'],
  merge_kept:['Kept from one side','أُبقي عليه من أحد الجانبين','Gardé d’un côté'],
  fact_merge_both:['Conflicts solved by keeping both changes','تعارضات حُلت بالإبقاء على التغييرين','Conflits résolus en gardant les deux modifications'],
+ unused_confirmed:['Used nowhere','غير مستخدم في أي مكان','Utilisé nulle part'],
+ unused_looked_up:['The project picks names while running; needs a coverage report','يختار المشروع الأسماء أثناء التشغيل؛ يلزم تقرير تغطية','Le projet choisit des noms à l’exécution ; un rapport de couverture est nécessaire'],
+ unused_exported:['Other projects may use it','قد تستخدمه مشاريع أخرى','D’autres projets peuvent l’utiliser'],
+ unused_framework:['Handed to a framework','مُسلَّم إلى إطار عمل','Confié à un framework'],
+ unused_ran:['It really ran','عمل فعلًا','A vraiment été exécuté'],
+ unused_unclear:['Its end is not certain','نهايته غير مؤكدة','Sa fin n’est pas certaine'],
+ fact_unused_names:['Removed names','الأسماء المحذوفة','Noms supprimés'],
+ fact_unused_static:['Checked by reading all files: no other mention','فُحص بقراءة كل الملفات: لا ذكر آخر','Vérifié en lisant tous les fichiers : aucune autre mention'],
+ fact_unused_covered:['Checked by reading all files and with the coverage report','فُحص بقراءة كل الملفات وبتقرير التغطية','Vérifié en lisant tous les fichiers et avec le rapport de couverture'],
+ fact_tests_after:['Run your tests afterwards and name the report here','شغّل اختباراتك بعدها واذكر التقرير هنا','Lancez ensuite vos tests et indiquez le rapport ici'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],
@@ -241,4 +261,7 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  MERGE_OPEN:['Some conflicts are still open.','ما زالت هناك تعارضات مفتوحة.','Des conflits sont encore ouverts.'],
  MERGE_DOUBT:['Something from one side is missing. Restore it, or say that you accept it.','هناك شيء ناقص من أحد الجانبين. استعده أو أكد أنك توافق على ذلك.','Il manque quelque chose d’un côté. Rétablissez-le ou indiquez que vous l’acceptez.'],
  MERGE_TESTS_FAILED:['The test report shows failed tests, or none that passed. The merge stays open.','يُظهر تقرير الاختبار اختبارات فاشلة أو لا يوجد فيه أي اختبار ناجح. يبقى الدمج مفتوحًا.','Le rapport de tests montre des échecs, ou aucun test réussi. La fusion reste ouverte.'],
+ CLEANUP_REPORT_UNREADABLE:['This is not an lcov or Cobertura coverage report.','هذا ليس تقرير تغطية lcov أو Cobertura.','Ce n’est pas un rapport de couverture lcov ou Cobertura.'],
+ CLEANUP_NOT_COMPLETE:['Not every code file could be read, so nothing can be called unused.','تعذرت قراءة بعض ملفات الكود، لذلك لا يمكن وصف شيء بأنه غير مستخدم.','Tous les fichiers de code n’ont pas pu être lus ; rien ne peut donc être dit inutilisé.'],
+ CLEANUP_NOT_CONFIRMED:['This is no longer certainly unused. Look again.','لم يعد مؤكدًا أن هذا غير مستخدم. ابحث من جديد.','Il n’est plus certain que ce soit inutilisé. Cherchez à nouveau.'],
 };
