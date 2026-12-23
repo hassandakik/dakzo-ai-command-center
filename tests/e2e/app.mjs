@@ -191,6 +191,16 @@ try{
   await add('In Python always use tabs');await add('Use tabs in Python');await text('These say the same','.dz-page');await shot('29-memory-twins');await click('Keep this one','.dz-page');await until('joined',`return !document.querySelector('.dz-page').innerText.includes('These say the same')`);
   await until('flag cleared',`return !document.querySelector('.dz-page').innerText.includes('May be outdated')`);writeFileSync(join(project,'package.json'),before);
  });
+ await step('rules clash by what they are about, a past rule rests, and a lesson keeps its cause',async()=>{
+  const add=async(kind,sentence,more)=>{await click('Add memory','.dz-page');await fill('dialog textarea',sentence);await fill('dialog select',kind);if(kind==='rule')await js(`document.querySelector('dialog .dz-more').open=true`);for(const [k,v] of Object.entries(more))await fill(`dialog .dz-more-${k}`,v)};
+  await add('rule','Couriers are paid weekly',{about:'Courier payment',value:'weekly',origin:'Contract of 2024',until:'2020-12-31'});await pause(250);await shot('30-rule-details');await click('Save','dialog');await text('No longer in force, so it is not used.','.dz-page');
+  await add('rule','Drivers get their money each month',{about:'Courier payment'});await click('Save','dialog');await text('Say both what the rule is about and its value','.dz-toasts');await fill('dialog .dz-more-value','monthly');await click('Save','dialog');await text('Drivers get their money each month','.dz-page');
+  assert.equal(await js(`return document.querySelector('.dz-page').innerText.includes('These may contradict each other')`),false);
+  await add('rule','Riders receive wages daily',{about:'The courier payment',value:'daily'});await click('Save','dialog');await text('These may contradict each other','.dz-page');await shot('30-rule-conflict');
+  await js(`[...document.querySelectorAll('.dz-conflict .dz-list-row')].find(r=>r.innerText.includes('each month')).querySelector('.dz-btn,button').click()`);await until('settled',`return !document.querySelector('.dz-page').innerText.includes('These may contradict each other')`);
+  await add('lesson','Start the server before the page tests',{problem:'Page tests found nothing',cause:'The server was not running',tries:'Waiting longer\nAnother browser'});await click('Save','dialog');await text('Start the server before the page tests','.dz-page');
+  await js(`document.querySelectorAll('.dz-page .dz-list-row .dz-more').forEach(d=>d.open=true)`);await text('Waiting longer · Another browser','.dz-page');await text('Contract of 2024','.dz-page');await shot('30-lesson');
+ });
  await step('a project check finds a seeded problem and hands it to a chat',async()=>{
   writeFileSync(join(project,'src','config.js'),'// settings\nexport const password = "hunter2hunter2";\n');writeFileSync(join(project,'src','use.js'),"import {password} from './config';\nimport {total} from './cart';\nfunction leftOver() {}\n");
   await click('Projects','.dz-side');await click('shop','.dz-page');await click('Check now','.dz-page');await text('Possible password or key in a file','.dz-findings');await text('src/config.js:2','.dz-findings');await text('Probably unused: leftOver','.dz-findings');await text('src/use.js:3','.dz-findings');

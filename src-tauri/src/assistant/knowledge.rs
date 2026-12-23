@@ -78,13 +78,14 @@ fn weight(m: &Value) -> (bool, bool, bool, bool, i64) {
 pub(super) fn review(inner: &Inner, only: Option<Option<&str>>) -> R<Vec<Value>> {
     let (mut all, roots, settled) = {
         let db = inner.db()?;
-        let all = store::rows(&db, "SELECT m.*,p.name AS project FROM memories m LEFT JOIN projects p ON p.id=m.project_id WHERE m.superseded_by IS NULL ORDER BY m.status DESC,m.updated_ms DESC", &[])?;
+        let mut all = store::rows(&db, "SELECT m.*,p.name AS project FROM memories m LEFT JOIN projects p ON p.id=m.project_id WHERE m.superseded_by IS NULL ORDER BY m.status DESC,m.updated_ms DESC", &[])?;
+        super::lessons::attach(&db, &mut all)?;
         let roots: HashMap<String, String> = store::rows(&db, "SELECT id,path FROM projects", &[])?.into_iter().filter_map(|p| Some((p["id"].as_str()?.into(), p["path"].as_str()?.into()))).collect();
         let settled: BTreeSet<(String, String)> = store::rows(&db, "SELECT a,b FROM memory_pairs", &[])?.into_iter().filter_map(|p| Some((p["a"].as_str()?.into(), p["b"].as_str()?.into()))).collect();
         (all, roots, settled)
     };
     // Files are read without holding the database.
-    if let Some(project) = only { all.retain(|m| m["status"] == "approved" && (m["project_id"].is_null() || m["project_id"].as_str() == project)) }
+    if let Some(project) = only { all.retain(|m| m["status"] == "approved" && m["holds"] == "now" && (m["project_id"].is_null() || m["project_id"].as_str() == project)) }
     let mut opened: HashMap<String, Option<PathBuf>> = HashMap::new();
     for m in &mut all {
         let linked: Vec<Value> = m["files"].as_str().and_then(|f| serde_json::from_str(f).ok()).unwrap_or_default();
@@ -100,10 +101,13 @@ pub(super) fn review(inner: &Inner, only: Option<Option<&str>>) -> R<Vec<Value>>
         m["twins"] = json!([]);
     }
     let claims: Vec<Claim> = all.iter().map(|m| claim(m["content"].as_str().unwrap_or(""))).collect();
+    let more: Vec<super::lessons::More> = all.iter().map(super::lessons::of).collect();
     for i in 0..all.len() {
         for j in i + 1..all.len() {
-            if !meet(&all[i], &all[j]) { continue }
-            let list = if contradict(&claims[i], &claims[j]) { "conflicts" } else if same(&claims[i], &claims[j]) { "twins" } else { continue };
+            // What is over contradicts nothing any more.
+            if !meet(&all[i], &all[j]) || all[i]["holds"] == "over" || all[j]["holds"] == "over" { continue }
+            let told = super::lessons::clash(&more[i], &more[j], |a, b| same(&claim(a), &claim(b)));
+            let list = if told.unwrap_or_else(|| contradict(&claims[i], &claims[j])) { "conflicts" } else if told.is_some() { continue } else if same(&claims[i], &claims[j]) { "twins" } else { continue };
             let id = |n: usize| all[n]["id"].as_str().unwrap_or("").to_owned();
             if settled.contains(&pair(&id(i), &id(j))) { continue }
             let first = weight(&all[i]) >= weight(&all[j]);

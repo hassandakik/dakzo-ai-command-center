@@ -10,6 +10,7 @@ mod stacks;
 mod suites;
 mod proposals;
 mod updates;
+mod lessons;
 mod outside;
 mod audit;
 mod merging;
@@ -294,7 +295,7 @@ pub(crate) enum Request {
     ExportArtifact { id: String },
     DeleteArtifact { id: String },
     Memories {},
-    SaveMemory { id: Option<String>, project_id: Option<String>, kind: String, content: String, #[serde(default)] files: Vec<String> },
+    SaveMemory { id: Option<String>, project_id: Option<String>, kind: String, content: String, #[serde(default)] files: Vec<String>, #[serde(default)] more: Option<lessons::More> },
     ResolveMemory { keep: String, other: String, both: bool },
     RestoreMemory { id: String },
     DeleteMemory { id: String },
@@ -818,16 +819,26 @@ impl Assistant {
                 all.extend(store::rows(&*inner.db()?, "SELECT m.*,p.name AS project FROM memories m LEFT JOIN projects p ON p.id=m.project_id WHERE m.superseded_by IS NOT NULL ORDER BY m.updated_ms DESC", &[])?.into_iter().map(|mut m| { for k in ["files", "stale", "conflicts", "versions"] { m[k] = json!([]) } m }));
                 Ok(all.into())
             }
-            Q::SaveMemory { id, project_id, kind, content, files } => {
+            Q::SaveMemory { id, project_id, kind, content, mut files, more } => {
+                // Left out by a caller that does not know the details: they stay.
+                let more = { let db = inner.db()?; match more { Some(m) => m, None => id.as_deref().map(|id| lessons::of(&json!({"more":lessons::load(&db, id)}))).unwrap_or_default() }.checked(&db, &kind)? };
+                files.extend(more.tests.iter().cloned());
                 let links = inner.memory_links(project_id.as_deref(), &content, &files)?;
                 let db = inner.db()?;
-                let Some(id) = id else { return Ok(json!({"id":inner.add_memory(&db, project_id.as_deref(), &kind, &content, "Added by you", "approved", &links)?})) };
+                let Some(id) = id else {
+                    let id = inner.add_memory(&db, project_id.as_deref(), &kind, &content, "Added by you", "approved", &links)?;
+                    lessons::save(&db, &id, &more, None)?;
+                    return Ok(json!({"id":id}));
+                };
                 let content = redact::redact(content.trim());
                 if content.is_empty() || content.len() > 2000 || !["preference", "fact", "rule", "lesson", "solution"].contains(&kind.as_str()) { return Err("MEMORY_REJECTED") }
-                if let Some(old) = store::rows(&db, "SELECT kind,content,source,updated_ms FROM memories WHERE id=?1 AND (content<>?2 OR kind<>?3)", &[&id, &content, &kind])?.pop() { keeping::remember(&db, &format!("memory:{id}"), old)? }
+                let known = lessons::load(&db, &id);
+                let changed = lessons::of(&json!({"more":known})) != more;
+                if let Some(mut old) = store::rows(&db, "SELECT kind,content,source,updated_ms FROM memories WHERE id=?1 AND (content<>?2 OR kind<>?3 OR ?4)", &[&id, &content, &kind, &changed])?.pop() { old["more"] = known; keeping::remember(&db, &format!("memory:{id}"), old)? }
                 // New wording must be compared with the others again.
-                store::exec(&db, "DELETE FROM memory_pairs WHERE (a=?1 OR b=?1) AND EXISTS(SELECT 1 FROM memories WHERE id=?1 AND content<>?2)", &[&id, &content])?;
+                store::exec(&db, "DELETE FROM memory_pairs WHERE (a=?1 OR b=?1) AND EXISTS(SELECT 1 FROM memories WHERE id=?1 AND (content<>?2 OR ?3))", &[&id, &content, &changed])?;
                 store::one(&db, "UPDATE memories SET project_id=?2,kind=?3,content=?4,status='approved',superseded_by=NULL,files=?5,revision=?6,updated_ms=?7 WHERE id=?1", &[&id, &project_id, &kind, &content, &links.0, &links.1, &store::now_ms()])?;
+                lessons::save(&db, &id, &more, None)?;
                 Ok(json!({"id":id}))
             }
             Q::ResolveMemory { keep, other, both } => { knowledge::resolve(&*inner.db()?, &keep, &other, both)?; Ok(Value::Null) }

@@ -196,3 +196,4 @@ dialog .dz-check{display:flex;margin:0 0 12px}dialog .dz-check input{margin:0;fl
 .dz-vault>*+*{margin-top:12px}
 .dz-vault-open{display:grid;gap:12px;width:min(420px,90vw);text-align:start}
 .dz-outside{display:grid;gap:10px;margin:6px 0 14px}.dz-outside h3{margin-bottom:0}
+.dz-more{margin:8px 0}.dz-more>summary{cursor:pointer;color:var(--soft)}.dz-more[open]>*+*{margin-top:8px}.dz-seen{list-style:none;margin:0;padding:0;display:grid;gap:6px}.dz-seen li{display:flex;gap:8px;overflow-wrap:anywhere}.dz-seen small{display:block}.dz-seen .is-ok>svg{color:var(--green)}.dz-seen .is-bad>svg{color:var(--amber)}.dz-rule{display:block}

@@ -225,7 +225,7 @@ fn a_task_shows_whether_its_change_was_tested() {
         vec![match turn {
             0 => call("create_file", json!({"path":"up.sql","content":"CREATE TABLE a(id INTEGER PRIMARY KEY);\n"})),
             1 => call("test_migration", json!({"up_path":"up.sql","down_path":"down.sql","schema_paths":["now.sql"],"sample_sql":"INSERT INTO b VALUES(1);"})),
-            2 => call("remember", json!({"kind":"solution","content":"Create the table before filling it"})),
+            2 => call("remember", json!({"kind":"solution","content":"Create the table before filling it","problem":"The insert failed","cause":"The table came later","did_not_help":["Running it twice"]})),
             3 if late => call("create_file", json!({"path":"later.txt","content":"x"})),
             _ => say("done"),
         }]
@@ -238,13 +238,18 @@ fn a_task_shows_whether_its_change_was_tested() {
     assert_eq!(r["proof"], "passed", "{:#}", r["activities"]);
     let m = lab.call(json!({"op":"memories"})).unwrap()[0].clone();
     assert_eq!(m["source"], knowledge::TESTED);
+    assert_eq!((m["more"]["cause"].clone(), m["more"]["tries"].clone(), m["more"]["evidence"][0]["ok"].clone()), (json!("The table came later"), json!(["Running it twice"]), json!(true)), "{m:#}");
     lab.call(json!({"op":"save_memory","id":m["id"],"project_id":m["project_id"],"kind":m["kind"],"content":m["content"],"files":[]})).unwrap();
-    assert_eq!(lab.call(json!({"op":"memories"})).unwrap()[0]["trust"]["why"], "tested");
+    let kept = lab.call(json!({"op":"memories"})).unwrap()[0].clone();
+    assert_eq!((kept["trust"]["why"].clone(), kept["more"].clone()), (json!("tested"), m["more"].clone()), "an edit without the details keeps them");
+    // A rule that names the file is shown with the change.
+    lab.call(json!({"op":"save_memory","id":null,"project_id":p,"kind":"rule","content":"Tables have a primary key","files":["up.sql"]})).unwrap();
     std::fs::remove_file(lab.dir.join("project/up.sql")).unwrap();
     let sent = lab.send(None, Some(&p), "execute", "Create a table and change it again").unwrap();
     lab.approve(&sent, true);
     lab.approve(&sent, true);
     assert_eq!(run(&lab.done(&sent))["proof"], "older");
+    assert!(lab.server.seen.lock().unwrap().iter().any(|r| r.to_string().contains("did not help: Running it twice")), "the AI is told what failed before");
 }
 #[test]
 fn the_same_task_is_not_started_twice_by_accident() {
