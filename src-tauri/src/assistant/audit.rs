@@ -1,8 +1,8 @@
 //! Looks for mistakes in the code itself: security, performance, business
-//! logic, structure and quality. It follows values inside one file and runs nothing. What
+//! logic, structure and quality. It follows values inside a file and between files, and runs nothing. What
 //! the text alone proves is "confirmed"; what needs a person to look is
 //! "suspected" and is always called that.
-use super::{files, flow::{self, Flow, Value as Way}, redact, standards, store::R};
+use super::{files, flow::{self, Flow, Value as Way}, links, redact, standards, store::R};
 use serde_json::{json, Value};
 use std::{collections::{BTreeMap, BTreeSet, HashMap}, path::Path};
 
@@ -20,10 +20,9 @@ const GUARDS: &[&str] = &["auth", "admin(", "requireadmin", "permission", "role"
 /// What is handed to one of these calls.
 fn handed<'a>(l: &'a str, calls: &[&str]) -> Option<&'a str> { let low = l.to_lowercase(); calls.iter().find_map(|k| { let i = low.find(k)?; l.get(i + k.len()..) }) }
 
-fn read(ext: &str, text: &str) -> Vec<Hit> {
+fn read(ext: &str, text: &str, values: &Flow) -> Vec<Hit> {
     let mut out: Vec<Hit> = Vec::new();
     let lines: Vec<&str> = text.lines().collect();
-    let values = Flow::read(ext, text);
     // A guard set up for everything that follows.
     let guarded = values.lines.iter().position(|l| { let l = l.to_lowercase(); l.contains(".use(") && GUARDS.iter().any(|k| l.contains(k)) });
     let all = text.to_lowercase();
@@ -140,11 +139,14 @@ pub(super) fn scan(root: &Path, confirmed: &[Value], tests: &[super::stacks::Sta
         if *c <= PER_RULE { out.push(json!({"key":files::sha(format!("audit_{rule}\n{path}\n{note}").as_bytes())[..24],"kind":format!("audit_{rule}"),"area":area,"certainty":if sure { "confirmed" } else { "suspected" },"level":level,"path":path,"line":line,"note":note,"way":if way.is_empty() { Value::Null } else { redact::redact(&files::clip(way, 300)).into() },"link":null})) }
     };
     let mut uses: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let mut flows = BTreeMap::new();
+    for (path, text) in &texts { if stop() { return Err("CANCELLED") } flows.insert(path.clone(), Flow::read(links::ext(path), text)); }
+    links::connect(&mut flows);
     for (path, text) in &texts {
         if stop() { return Err("CANCELLED") }
         let ext = path.rsplit_once('.').map_or("", |(_, e)| e);
         let lines: Vec<&str> = text.lines().collect();
-        for h in read(ext, text) { add(h.rule, h.area, h.level, h.sure, path, Some(h.line), &redact::redact(&files::clip(lines[h.line - 1].trim(), 160)), &h.way) }
+        for h in read(ext, text, &flows[path]) { add(h.rule, h.area, h.level, h.sure, path, Some(h.line), &redact::redact(&files::clip(lines[h.line - 1].trim(), 160)), &h.way) }
         let mut mine = BTreeSet::new();
         for l in &lines {
             // Only paths relative to the file are certain enough for a circle.
@@ -167,7 +169,7 @@ pub(super) fn scan(root: &Path, confirmed: &[Value], tests: &[super::stacks::Sta
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn rules(ext: &str, text: &str) -> Vec<(&'static str, usize, bool)> { read(ext, text).iter().map(|h| (h.rule, h.line, h.sure)).collect() }
+    fn rules(ext: &str, text: &str) -> Vec<(&'static str, usize, bool)> { read(ext, text, &Flow::read(ext, text)).iter().map(|h| (h.rule, h.line, h.sure)).collect() }
     #[test]
     fn seeded_mistakes_are_found_and_labelled_by_what_the_text_proves() {
         assert_eq!(rules("js", "db.query(\"SELECT * FROM users WHERE id=\" + req.query.id);\ndb.query(\"SELECT id FROM users WHERE id=\" + id);\ndb.query('SELECT id FROM users WHERE id=?', [id]);\n"), [("sql", 1, true), ("select_all", 1, false), ("sql", 2, false)]);
@@ -181,7 +183,7 @@ mod tests {
     }
     #[test]
     fn a_followed_value_settles_what_a_single_line_cannot() {
-        let way = |ext: &str, t: &str| read(ext, t).into_iter().map(|h| (h.rule, h.line, h.sure, h.way)).collect::<Vec<_>>();
+        let way = |ext: &str, t: &str| read(ext, t, &Flow::read(ext, t)).into_iter().map(|h| (h.rule, h.line, h.sure, h.way)).collect::<Vec<_>>();
         assert_eq!(way("js", "const id = req.query.id;\nconst q = \"SELECT a FROM t WHERE id=\" + id;\ndb.query(q);\n"), [("sql", 2, true, "req.query.id → id (1)".into())]);
         assert_eq!(way("js", "const TABLE = 'orders';\ndb.query(`SELECT a FROM ${TABLE} WHERE id=?`, [req.query.id]);\n"), []);
         assert_eq!(way("js", "db.query('SELECT a FROM t ' +\n  'WHERE id=' + req.params.id);\n").len(), 1);
@@ -201,6 +203,22 @@ mod tests {
         let rule = |t: &str| json!({"path":"src/c.ts","text":t});
         let found = scan(&root, &[rule("Orders above 100 need a second signature."), rule("Orders are free on Sundays.")], &super::super::stacks::built_in(), &|| false).unwrap();
         assert_eq!(found.iter().map(|f| (f["kind"].as_str().unwrap(), f["certainty"].as_str().unwrap(), f["note"].as_str().unwrap())).collect::<Vec<_>>(), [("audit_circle", "confirmed", "src/a.ts → src/b.ts → src/c.ts"), ("audit_rule_gone", "confirmed", "Orders are free on Sundays.")]);
+        let _ = std::fs::remove_dir_all(root);
+    }
+    #[test]
+    fn weak_places_reached_from_another_file_are_confirmed() {
+        let root = std::env::temp_dir().join(format!("dakzo-audit-far-{}", super::super::store::id()));
+        std::fs::create_dir_all(root.join("src")).unwrap();
+        for (p, t) in [
+            ("src/web.js", "import { find } from './names.js';\nimport * as help from './help.js';\napp.get('/x', (req, res) => {\n  find(req.query.id);\n  db.query(`SELECT * FROM a WHERE n = ${help.table()}`);\n});\n"),
+            ("src/names.js", "export { find } from './db.js';\n"),
+            ("src/db.js", "export function find(id) {\n  return db.query(`SELECT * FROM a WHERE id = ${id}`);\n}\nexport function other(id) {\n  return db.query(`SELECT * FROM a WHERE id = ${id}`);\n}\n"),
+            ("src/help.js", "export const table = () => 'users';\n"),
+        ] { std::fs::write(root.join(p), t).unwrap() }
+        let found = scan(&root, &[], &super::super::stacks::built_in(), &|| false).unwrap();
+        let of = |path: &str| found.iter().filter(|f| f["path"] == path && f["kind"] == "audit_sql").map(|f| (f["line"].as_u64().unwrap(), f["certainty"].as_str().unwrap().to_owned(), f.to_string().contains("src/web.js: req.query.id (4)"))).collect::<Vec<_>>();
+        assert_eq!(of("src/db.js"), [(2, "confirmed".to_owned(), true), (5, "suspected".to_owned(), false)], "{found:?}");
+        assert!(of("src/web.js").is_empty(), "a fixed text of another file is no danger: {found:?}");
         let _ = std::fs::remove_dir_all(root);
     }
 }

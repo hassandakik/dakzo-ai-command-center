@@ -1,4 +1,5 @@
 import React,{useState} from 'react';
+import {SandboxReport} from './Sandbox';
 import {date,explain,label,t} from './i18n';
 import {useChat,work,type Tool} from './ProjectTools';
 import {Button,Failed,Field,Icon,Switch,useAct,useApp,useLoad} from './ui';
@@ -27,7 +28,7 @@ export function Merge({p}:Tool){
     <Button kind="ghost" disabled={busy} onClick={state.reload}>{t('Look again')}</Button><Button kind="ghost" disabled={busy} onClick={()=>void confirm({title:t('Give up this merge?'),body:t('The files return to how they were before the merge. Solutions made since then are lost.'),action:t('Give up'),danger:true}).then(ok=>{if(ok)void run({do:'abandon_merge'})})}>{t('Give up')}</Button></div>
    {has('choose')&&<p className="dz-muted">{t('Decide these files in your editor by removing the markers, then look again.')}</p>}
    {!open&&<>{has('doubt')&&<Switch label={t('I have seen what is gone and accept it')} on={doubts} change={setDoubts}/>}
-    <Field label={t('Test report (optional)')} hint={t('Run your tests now and name the JUnit file. Failed tests keep the merge open.')}><input className="dz-input" name="report" dir="ltr" value={report} onChange={e=>setReport(e.target.value)}/></Field>
+    <Field label={t('Test report (optional)')} hint={t('Run your tests now and name the JUnit file. Failed tests keep the merge open.')}><input className="dz-input" name="report" dir="ltr" value={report} onChange={e=>setReport(e.target.value)}/></Field><SandboxReport project={p.id} value={report} use={setReport}/>
     <Button kind="primary" disabled={busy||!!status.blocked||has('doubt')&&!doubts} onClick={()=>void run({do:'finish_merge',seal:m.seal,accept_doubts:doubts,report},t('Merged'))}>{t('Finish the merge')}</Button></>}</>}
  </>;
 }

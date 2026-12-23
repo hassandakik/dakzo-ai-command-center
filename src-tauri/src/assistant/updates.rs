@@ -199,11 +199,9 @@ fn pick(info: &Value, ranges: &[&str], retired: bool) -> Option<String> {
 /// Works out the new lock file for `name` at version `to`.
 pub(super) fn plan(manifest: &Value, lock_text: &str, name: &str, to: &str, range: &str, fetch: Fetch, stop: &dyn Fn() -> bool) -> R<Plan> {
     let mut lock = Lock::read(lock_text)?;
-    let (mut known, mut changed, mut notes) = (BTreeMap::new(), Vec::new(), Vec::new());
+    let known = BTreeMap::new();
     let top = at_top(name);
     let old = lock.get(&top);
-    // Marks that were not as npm would set them are left alone.
-    let known_marks: BTreeSet<String> = marks(&lock).into_iter().filter(|(k, m)| { let e = lock.get(k); MARKS.iter().zip(m).all(|(n, on)| (e[*n] == true) == *on) }).map(|(k, _)| k).collect();
     if !old["resolved"].as_str().is_some_and(|r| r.starts_with("https://registry.npmjs.org/")) { return Err("UPDATE_NOT_PUBLIC") }
     // Everything nested below the old version belongs to it.
     let nested: Vec<String> = lock.entries.keys().filter(|k| k.starts_with(&format!("{top}/"))).cloned().collect();
@@ -215,7 +213,59 @@ pub(super) fn plan(manifest: &Value, lock_text: &str, name: &str, to: &str, rang
     let was = ["dependencies", "devDependencies", "optionalDependencies"].iter().find_map(|k| manifest[k][name].as_str()).ok_or("NOT_FOUND")?;
     if root_text.matches(&line(was)).count() != 1 { return Err("UPDATE_LOCK_FORMAT") }
     if let Some(e) = lock.entries.get_mut("") { e.1 = root_text.replacen(&line(was), &line(range), 1) }
-    let mut todo: VecDeque<(String, String, String)> = VecDeque::from([(top.clone(), name.to_owned(), to.to_owned())]);
+    finish(manifest, lock_text, lock, VecDeque::from([(top, name.to_owned(), to.to_owned())]), nested, known, to, fetch, stop)
+}
+/// A new lock file for a package that came along with others: the manifest
+/// stays, and everyone who uses this copy must accept the new version.
+pub(super) fn lift(manifest: &Value, lock_text: &str, name: &str, bad: &str, safe: &str, fetch: Fetch, stop: &dyn Fn() -> bool) -> R<Plan> {
+    let mut lock = Lock::read(lock_text)?;
+    let mut known = BTreeMap::new();
+    let end = at_top(name);
+    let copies: Vec<String> = lock.entries.keys().filter(|k| (**k == end || k.ends_with(&format!("/{end}"))) && lock.get(k)["version"] == bad).cloned().collect();
+    if copies.is_empty() { return Err("NOT_FOUND") }
+    let (mut todo, mut below, mut last) = (VecDeque::new(), Vec::new(), String::new());
+    for key in &copies {
+        let old = lock.get(key);
+        if !old["resolved"].as_str().is_some_and(|r| r.starts_with("https://registry.npmjs.org/")) || old["inBundle"] == true { return Err("UPDATE_NOT_PUBLIC") }
+        let mut ranges = vec![format!(">={safe}")];
+        for k in lock.entries.keys() {
+            let e = lock.get(k);
+            for part in ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"] { if part != "devDependencies" || k.is_empty() { if let Some(w) = e[part][name].as_str() { if place(&lock, k, name).as_ref() == Some(key) { ranges.push(w.into()) } } } }
+        }
+        let pick = best(&ask(name, fetch, &mut known)?, &ranges.iter().map(String::as_str).collect::<Vec<_>>()).ok_or("UPDATE_UNRESOLVED")?;
+        last = pick.clone();
+        todo.push_back((key.clone(), name.to_owned(), pick));
+        below.extend(lock.entries.keys().filter(|k| k.starts_with(&format!("{key}/"))).cloned());
+    }
+    lock.entries.retain(|k, _| !below.contains(k));
+    for (key, _, v) in &todo { lock.entries.insert(key.clone(), (0, format!("    {}: {{\n      \"version\": {}\n    }}", json!(key), json!(v)))); }
+    finish(manifest, lock_text, lock, todo, below, known, &last, fetch, stop)
+}
+/// Whether any copy of a package has this version.
+pub(super) fn holds(lock_text: &str, name: &str, v: &str) -> bool { serde_json::from_str::<Value>(lock_text).ok().and_then(|l| l["packages"].as_object().map(|p| p.iter().any(|(k, e)| k.rsplit("node_modules/").next() == Some(name) && e["version"] == v))).unwrap_or(false) }
+/// Packages the project names itself that lead to this version of another.
+pub(super) fn leads(lock_text: &str, name: &str, v: &str) -> R<Vec<String>> {
+    let lock = Lock::read(lock_text)?;
+    let root = lock.get("");
+    let mut out = Vec::new();
+    for (direct, _) in ["dependencies", "devDependencies", "optionalDependencies"].iter().flat_map(|k| pairs(&root[*k])) {
+        let (mut seen, mut walk) = (BTreeSet::new(), place(&lock, "", &direct).into_iter().collect::<Vec<_>>());
+        while let Some(k) = walk.pop() {
+            if !seen.insert(k.clone()) { continue }
+            let e = lock.get(&k);
+            if k.rsplit("node_modules/").next() == Some(name) && e["version"] == v { out.push(direct.clone()); break }
+            for part in ["dependencies", "optionalDependencies", "peerDependencies"] { walk.extend(pairs(&e[part]).iter().filter_map(|(n, _)| place(&lock, &k, n))) }
+        }
+    }
+    Ok(out)
+}
+type Todo = VecDeque<(String, String, String)>;
+#[allow(clippy::too_many_arguments)]
+fn finish(manifest: &Value, lock_text: &str, mut lock: Lock, mut todo: Todo, nested: Vec<String>, mut known: BTreeMap<String, Value>, goal: &str, fetch: Fetch, stop: &dyn Fn() -> bool) -> R<Plan> {
+    let (mut changed, mut notes) = (Vec::new(), Vec::new());
+    // Marks that were not as npm would set them are left alone.
+    let before = Lock::read(lock_text)?;
+    let known_marks: BTreeSet<String> = marks(&before).into_iter().filter(|(k, m)| { let e = before.get(k); MARKS.iter().zip(m).all(|(n, on)| (e[*n] == true) == *on) }).map(|(k, _)| k).collect();
     while let Some((key, name, to)) = todo.pop_front() {
         if stop() { return Err("CANCELLED") }
         if changed.len() > 150 { return Err("UPDATE_TOO_LARGE") }
@@ -278,7 +328,7 @@ pub(super) fn plan(manifest: &Value, lock_text: &str, name: &str, to: &str, rang
     let names: BTreeSet<&str> = changed.iter().filter_map(|c| c["name"].as_str()).collect();
     let bare = |v: &Value| { let mut v = v.clone(); if let Some(o) = v.as_object_mut() { for m in MARKS { o.remove(m); } } v };
     for (k, v) in before["packages"].as_object().into_iter().flatten() { if !k.is_empty() && !names.contains(k.rsplit("node_modules/").next().unwrap_or("")) && bare(&after["packages"][k]) != bare(v) { return Err("UPDATE_LOCK_FORMAT") } }
-    Ok(Plan { to: to.into(), lock: text, changed, notes })
+    Ok(Plan { to: goal.into(), lock: text, changed, notes })
 }
 
 /// Asks osv.dev about exactly the versions that would come in.
@@ -340,7 +390,9 @@ impl Assistant {
         self.updates(project)
     }
     /// Prepares the exact change of manifest and lock file for approval.
-    pub(super) fn prepare_update(&self, project: &str, name: &str, to: &str, fetch: Fetch) -> R<Value> {
+    pub(super) fn prepare_update(&self, project: &str, name: &str, to: &str, fetch: Fetch) -> R<Value> { self.prepare_npm(project, name, to, None, fetch) }
+    /// With `goal`, a package and version that must be gone afterwards.
+    pub(super) fn prepare_npm(&self, project: &str, name: &str, to: &str, goal: Option<(&str, &str)>, fetch: Fetch) -> R<Value> {
         (self.inner.fence)()?;
         let (_, manifest, text, lock) = self.npm_files(project)?;
         let saved = work::data(&*self.inner.db()?, project, "updates")?;
@@ -355,6 +407,7 @@ impl Assistant {
         let (new_spaced, new_tight) = quoted(&range);
         let after = match (text.matches(&spaced).count(), text.matches(&tight).count()) { (1, 0) => text.replacen(&spaced, &new_spaced, 1), (0, 1) => text.replacen(&tight, &new_tight, 1), _ => return Err("UPDATE_NO_MANIFEST") };
         let p = plan(&manifest, &lock, name, to, &range, fetch, &|| (self.inner.fence)().is_err())?;
+        if goal.is_some_and(|(n, v)| holds(&p.lock, n, v)) { return Err("UPDATE_STILL_THERE") }
         if !known_problems(&p.changed, fetch)?.is_empty() { return Err("UPDATE_VULNERABLE") }
         let old = serde_json::from_str::<Value>(&lock).unwrap_or_default()["packages"][at_top(name)]["version"].as_str().unwrap_or("").to_owned();
         let major = |v: &str| version(v).map(|v| if v.0 == 0 { (0, v.1) } else { (v.0, 0) });
@@ -364,7 +417,8 @@ impl Assistant {
         for n in &p.notes { let mut f = fact(n["kind"].as_str().unwrap_or(""), &format!("{} → {}", n["package"].as_str().unwrap_or(""), n["needs"].as_str().or(n["wants"].as_str()).unwrap_or(""))); f["warn"] = true.into(); why.push(f) }
         // What the last check found out about the version being replaced.
         let check = self.check_state(project)?;
-        let bad = check["findings"].as_array().into_iter().flatten().find(|f| f["kind"] == "vulnerable" && f["path"] == format!("{name} {old}")).cloned();
+        let bad = check["findings"].as_array().into_iter().flatten().find(|f| f["kind"] == "vulnerable" && f["path"] == goal.map_or(format!("{name} {old}"), |(n, v)| format!("{n} {v}"))).cloned();
+        if let Some((n, v)) = goal { why.insert(0, fact("within", &format!("{n} {v}"))) }
         if let Some(f) = &bad { why.insert(0, fact("repairs", &format!("{} · {}", f["severity"].as_str().unwrap_or("unknown"), f["note"].as_str().unwrap_or("")))) }
         let why = json!(why);
         let id = proposals::propose(&self.inner, project, "update", &format!("Update {name} to {to}"), &why, vec![("package.json".into(), Some(after)), ("package-lock.json".into(), Some(p.lock))])?;
@@ -471,5 +525,33 @@ mod tests {
         let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../package-lock.json")).unwrap();
         let l = Lock::read(&text).unwrap();
         assert!(l.entries.len() > 50 && l.text() == text);
+    }
+    #[test]
+    fn a_weak_package_that_came_along_is_lifted_or_leaves_with_the_one_that_brought_it() {
+        let safer = |url: &str, body: Option<&Value>| { let mut r = registry(url, body)?; if url.ends_with("/base") { let v = r.1["versions"]["1.0.0"].clone(); r.1["versions"]["1.2.0"] = v } Ok(r) };
+        let project = |lock: &str, manifest: &str| { let b = Bench::new(); let root = b.dir.join("project"); std::fs::write(root.join("package.json"), manifest).unwrap(); std::fs::write(root.join("package-lock.json"), lock).unwrap(); (b, root) };
+        let both = "{\n  \"dependencies\": {\n    \"list\": \"^1.0.0\",\n    \"view\": \"^3.0.0\"\n  }\n}\n";
+        let (b, root) = project(&lock(), both);
+        assert_eq!(b.a.repair(&b.project, "npm", "base", "1.0.0", "1.1.0", &safer), Err("UPDATE_NEEDS_CONSENT"));
+        b.a.look_for_updates(&b.project, &safer).unwrap();
+        let name = |b: &Bench, id: &Value| super::super::store::row(&b.a.inner.db().unwrap(), "SELECT name,data FROM records WHERE id=?1", &[&id.as_str()]).unwrap();
+        let id = b.a.repair(&b.project, "npm", "base", "1.0.0", "1.1.0", &safer).unwrap()["id"].clone();
+        let r = name(&b, &id);
+        assert!(r["name"] == "Update base to 1.2.0" && r["data"].as_str().unwrap().contains("update_lifted"), "{r}");
+        b.a.decide_proposal(id.as_str().unwrap(), true, false).unwrap();
+        let now = std::fs::read_to_string(root.join("package-lock.json")).unwrap();
+        assert!(!holds(&now, "base", "1.0.0") && holds(&now, "base", "1.2.0") && holds(&now, "old", "1.0.0"));
+        assert_eq!(std::fs::read_to_string(root.join("package.json")).unwrap(), both, "the owner's list is not touched");
+        b.a.undo_proposal(id.as_str().unwrap()).unwrap();
+        // `view` accepts no safe version, so nothing is offered.
+        assert_eq!(leads(&lock(), "base", "1.0.0").unwrap(), ["list", "view"]);
+        assert_eq!(b.a.repair(&b.project, "npm", "base", "1.0.0", "2.0.0", &safer), Err("UPDATE_DEEP_STUCK"));
+        // Without it the package that brings it along is updated instead.
+        let alone = lock().replace(&format!(",\n{}", entry("view", "3.0.0", ",\n      \"dependencies\": {\n        \"base\": \"^1.0.0\"\n      },\n      \"peerDependencies\": {\n        \"list\": \"^1.0.0\"\n      }")), "").replace(",\n        \"view\": \"^3.0.0\"", "");
+        let (b, _root) = project(&alone, "{\n  \"dependencies\": {\n    \"list\": \"^1.0.0\"\n  }\n}\n");
+        b.a.look_for_updates(&b.project, &safer).unwrap();
+        let id = b.a.repair(&b.project, "npm", "base", "1.0.0", "2.0.0", &safer).unwrap()["id"].clone();
+        let r = name(&b, &id);
+        assert!(r["name"] == "Update list to 2.0.0" && r["data"].as_str().unwrap().contains("base 1.0.0"), "{r}");
     }
 }

@@ -70,7 +70,7 @@ fn architecture(p: &Value, first: &BTreeMap<String, String>) -> String {
     out.push_str(&format!("\n## Tests\n\n{}", if tests.is_empty() { "No test files were found.\n".into() } else { tests }));
     let packs: String = list("packages").iter().filter_map(|x| Some(format!("- {}: {} packages\n", docs::link(FILES[0], x["file"].as_str()?, 1), x["count"]))).collect();
     if !packs.is_empty() { out.push_str(&format!("\n## Packages\n\n{packs}")) }
-    out.push_str("\nDependencies are read from import lines, calls from the names in the code, and tables from SQL files, migrations and Prisma models. Calls that are built while the program runs are not visible here, and no database was opened.\n");
+    out.push_str("\nDependencies are read from import lines, calls from the names in the code, and tables from SQL files, migrations (SQL, Rails, Django, Knex) and Prisma models. Calls that are built while the program runs are not visible here, and no database was opened.\n");
     out
 }
 impl Assistant {

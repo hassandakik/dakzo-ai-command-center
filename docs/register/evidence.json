@@ -321,7 +321,7 @@
  ],
  "UPDATE": [
   "src-tauri/src/assistant/updates.rs src-tauri/src/assistant/proposals.rs src/app/Updates.tsx src-tauri/src/assistant/crates.rs src-tauri/src/assistant/pypi.rs src-tauri/src/assistant/systems.rs",
-  "a_new_lock_file_fits_together_and_scripts_are_refused; an_update_needs_consent_then_approval_and_is_undone; protected_files_standards_and_secrets_stop_a_proposal; work-steps.mjs; marks_follow_who_needs_a_package_and_a_retired_one_is_named; a_new_cargo_lock_fits_together_and_every_file_is_checked; a_requirements_file_fits_together_after_an_update; rust_and_python_packages_are_updated_and_added_with_approval_and_undone"
+  "a_new_lock_file_fits_together_and_scripts_are_refused; an_update_needs_consent_then_approval_and_is_undone; protected_files_standards_and_secrets_stop_a_proposal; work-steps.mjs; marks_follow_who_needs_a_package_and_a_retired_one_is_named; a_new_cargo_lock_fits_together_and_every_file_is_checked; a_requirements_file_fits_together_after_an_update; rust_and_python_packages_are_updated_and_added_with_approval_and_undone; a_weak_package_that_came_along_is_lifted_or_leaves_with_the_one_that_brought_it; weak_crates_and_python_packages_that_came_along_are_repaired_too"
  ],
  "SPACE": [
   "src-tauri/src/assistant/space.rs",
@@ -340,8 +340,8 @@
   "an_application_starts_with_git_tests_deployment_and_open_requirements; work-steps.mjs"
  ],
  "WRITTEN": [
-  "src-tauri/src/assistant/docs.rs src/app/Docs.tsx",
-  "a_changed_interface_reaches_reference_changelog_and_release_notes_exactly; decisions_are_numbered_and_heads_are_read_exactly; work-steps.mjs; a_web_address_names_what_it_expects_in_the_request"
+  "src-tauri/src/assistant/docs.rs src/app/Docs.tsx src-tauri/src/assistant/answers.rs",
+  "a_changed_interface_reaches_reference_changelog_and_release_notes_exactly; decisions_are_numbered_and_heads_are_read_exactly; work-steps.mjs; a_web_address_names_what_it_expects_in_the_request; answers_and_fields_checked_in_other_files_are_named"
  ],
  "STACK": [
   "src-tauri/src/assistant/stacks.rs src/app/Adapters.tsx",
@@ -592,12 +592,12 @@
   "real_crates_give_a_lock_file_cargo_accepts_unchanged; real_npm_packages_give_a_lock_file_npm_accepts_unchanged; real_python_packages_give_a_list_pip_accepts_with_its_checksums (run by hand against the public registries, 2026-12-23)"
  ],
  "FLOW": [
-  "src-tauri/src/assistant/flow.rs src-tauri/src/assistant/audit.rs src-tauri/src/assistant/standards.rs",
-  "values_are_followed_through_lines_and_functions; seeded_mistakes_are_found_and_labelled_by_what_the_text_proves; names_given_to_forbidden_things_are_followed_and_comments_are_no_violation"
+  "src-tauri/src/assistant/flow.rs src-tauri/src/assistant/audit.rs src-tauri/src/assistant/standards.rs src-tauri/src/assistant/links.rs",
+  "values_are_followed_through_lines_and_functions; seeded_mistakes_are_found_and_labelled_by_what_the_text_proves; names_given_to_forbidden_things_are_followed_and_comments_are_no_violation; names_are_followed_to_the_file_that_defines_them; values_are_followed_from_one_file_into_another; weak_places_reached_from_another_file_are_confirmed; a_border_is_not_passed_through_a_file_that_hands_names_on"
  ],
  "SCHEMA": [
-  "src-tauri/src/assistant/schema.rs src-tauri/src/assistant/onboard.rs src/app/Profile.tsx",
-  "tables_are_read_from_migrations_in_their_order; prisma_models_show_keys_and_where_they_lead; code_that_uses_tables_and_functions_that_are_called_are_named"
+  "src-tauri/src/assistant/schema.rs src-tauri/src/assistant/onboard.rs src/app/Profile.tsx src-tauri/src/assistant/migrations.rs",
+  "tables_are_read_from_migrations_in_their_order; prisma_models_show_keys_and_where_they_lead; code_that_uses_tables_and_functions_that_are_called_are_named; changes_written_in_rails_django_and_knex_are_read_in_their_order"
  ],
  "FRESH": [
   "src-tauri/src/assistant/fresh.rs",
@@ -620,7 +620,7 @@
   "a_sudden_end_at_every_stage_loses_nothing_and_repeats_nothing; a_full_disk_leaves_the_file_whole_and_the_end_is_recorded_later; a_connection_lost_in_the_middle_repeats_no_change; a_damaged_safety_copy_is_never_written_back; a_clock_that_is_set_back_ends_timed_permissions_and_plans_work_again"
  ],
  "TRYOUT": [
-  "src-tauri/src/assistant/tryout.rs src-tauri/src/development/isolation.rs src/app/Sandbox.tsx",
-  "adapter_commands_go_to_the_sandbox_only_and_as_the_adapter_says; without_a_sandbox_no_command_is_run; adapter_commands_run_nothing_without_the_verified_sandbox"
+  "src-tauri/src/assistant/tryout.rs src-tauri/src/development/isolation.rs src/app/Sandbox.tsx src-tauri/src/assistant/delivery.rs",
+  "adapter_commands_go_to_the_sandbox_only_and_as_the_adapter_says; without_a_sandbox_no_command_is_run; adapter_commands_run_nothing_without_the_verified_sandbox; tests_are_read_from_what_the_programs_print; a_test_run_in_the_sandbox_counts_like_a_report"
  ]
 }

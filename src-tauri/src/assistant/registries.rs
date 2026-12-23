@@ -33,10 +33,11 @@ fn real_crates_give_a_lock_file_cargo_accepts_unchanged() {
     let manifest = "[package]\nname = \"probe\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\nrand = \"0.8.4\"\nregex = \"1.8.0\"\nserde = { version = \"1.0.150\", features = [\"derive\"] }\nserde_json = \"1.0.90\"\n";
     std::fs::write(at.join("Cargo.toml"), manifest).unwrap();
     assert!(run(&at, "cargo", &["generate-lockfile"]).0);
-    for (n, v) in [("regex", "1.8.0"), ("serde_json", "1.0.90"), ("serde", "1.0.150"), ("rand", "0.8.4")] { let r = run(&at, "cargo", &["update", "-p", n, "--precise", v]); assert!(r.0, "{n}: {}", r.1); }
-    // A compatible one, one that moves a shared package, and one to another main version.
-    for (n, v) in [("regex", "1.11.1"), ("serde", "1.0.219"), ("rand", "0.9.1")] {
-        let p = crates::plan(&read(&at, "Cargo.toml"), &read(&at, "Cargo.lock"), n, v, v, false, &mut crates::Net::new(&fetch, &|| false)).unwrap();
+    for (n, v) in [("regex", "1.8.0"), ("serde_json", "1.0.90"), ("serde", "1.0.150"), ("rand", "0.8.4"), ("itoa", "1.0.5")] { let r = run(&at, "cargo", &["update", "-p", n, "--precise", v]); assert!(r.0, "{n}: {}", r.1); }
+    // A compatible one, one that moves a shared package, one to another main version, and one that only came along.
+    for (n, v) in [("regex", "1.11.1"), ("serde", "1.0.219"), ("rand", "0.9.1"), ("itoa", "1.0.9")] {
+        let (manifest, lock, mut net) = (read(&at, "Cargo.toml"), read(&at, "Cargo.lock"), crates::Net::new(&fetch, &|| false));
+        let p = if n == "itoa" { crates::lift(&manifest, &lock, n, "1.0.5", v, &mut net) } else { crates::plan(&manifest, &lock, n, v, v, false, &mut net) }.unwrap();
         std::fs::write(at.join("Cargo.toml"), &p.manifest).unwrap();
         std::fs::write(at.join("Cargo.lock"), &p.lock).unwrap();
         println!("{n} {v}: {} runs {:?} licences {:?}", p.changed.len(), p.runs, p.licences);
@@ -51,12 +52,16 @@ fn real_npm_packages_give_a_lock_file_npm_accepts_unchanged() {
     let at = place("npm");
     let manifest = |e: &str, d: &str| json!({"name":"probe","version":"1.0.0","dependencies":{"express":e},"devDependencies":{"mocha":d}});
     let mut now = manifest("^4.17.1", "^9.0.0");
-    std::fs::write(at.join("package.json"), json!({"name":"probe","version":"1.0.0","dependencies":{"express":"4.17.1"},"devDependencies":{"mocha":"9.0.0"}}).to_string()).unwrap();
-    let old = run(&at, "npm", &["install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund"]);
-    assert!(old.0, "{}", old.1);
+    // `braces` is named first and then left to those who bring it along, which keeps its old version.
+    for extra in [json!({"mocha":"9.0.0","braces":"3.0.2"}), json!({"mocha":"9.0.0"})] {
+        std::fs::write(at.join("package.json"), json!({"name":"probe","version":"1.0.0","dependencies":{"express":"4.17.1"},"devDependencies":extra}).to_string()).unwrap();
+        let old = run(&at, "npm", &["install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund"]);
+        assert!(old.0, "{}", old.1);
+    }
     let mut lock = read(&at, "package-lock.json").replace("\"express\": \"4.17.1\"", "\"express\": \"^4.17.1\"").replace("\"mocha\": \"9.0.0\"", "\"mocha\": \"^9.0.0\"");
-    for (n, v, next) in [("express", "4.21.2", manifest("^4.21.2", "^9.0.0")), ("mocha", "10.8.2", manifest("^4.21.2", "^10.8.2")), ("express", "5.1.0", manifest("^5.1.0", "^10.8.2"))] {
-        let p = updates::plan(&now, &lock, n, v, &format!("^{v}"), &fetch, &|| false).unwrap();
+    assert!(updates::holds(&lock, "braces", "3.0.2") && updates::leads(&lock, "braces", "3.0.2").unwrap() == ["mocha"]);
+    for (n, v, next) in [("braces", "3.0.3", now.clone()), ("express", "4.21.2", manifest("^4.21.2", "^9.0.0")), ("mocha", "10.8.2", manifest("^4.21.2", "^10.8.2")), ("express", "5.1.0", manifest("^5.1.0", "^10.8.2"))] {
+        let p = if n == "braces" { updates::lift(&now, &lock, n, "3.0.2", v, &fetch, &|| false) } else { updates::plan(&now, &lock, n, v, &format!("^{v}"), &fetch, &|| false) }.unwrap();
         println!("{n} {v}: {} notes {:?}", p.changed.len(), p.notes);
         std::fs::write(at.join("package.json"), next.to_string()).unwrap();
         std::fs::write(at.join("package-lock.json"), &p.lock).unwrap();
@@ -84,8 +89,9 @@ fn real_python_packages_give_a_list_pip_accepts_with_its_checksums() {
     let v = fetch("https://pypi.org/pypi/idna/3.4/json", None).unwrap().1;
     let sums: Vec<String> = v["urls"].as_array().unwrap().iter().map(|u| format!("--hash=sha256:{}", u["digests"]["sha256"].as_str().unwrap())).collect();
     let mut list = format!("idna==3.4 \\\n    {}\n", sums.join(" \\\n    "));
-    for (n, v) in [("requests", "2.31.0"), ("requests", "2.32.3"), ("flask", "3.0.3"), ("idna", "3.10")] {
-        let p = pypi::plan(None, &list, n, v, Some(&python), &mut pypi::Net::new(&fetch, &|| false)).unwrap();
+    for (n, v) in [("requests", "2.31.0"), ("requests", "2.32.3"), ("flask", "3.0.3"), ("idna", "3.10"), ("urllib3", "2.0.4"), ("urllib3 lifted", "2.2.2")] {
+        let mut net = pypi::Net::new(&fetch, &|| false);
+        let p = match n.strip_suffix(" lifted") { Some(n) => pypi::lift(None, &list, n, v, Some(&python), &mut net), None => pypi::plan(None, &list, n, v, Some(&python), &mut net) }.unwrap();
         println!("{n} {v}: {} notes {:?} licences {:?}", p.changed.len(), p.notes, p.licences);
         assert!(p.sealed);
         std::fs::write(at.join("requirements.txt"), &p.pins).unwrap();

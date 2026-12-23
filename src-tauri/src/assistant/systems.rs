@@ -57,16 +57,20 @@ fn same_line(system: &str, a: &str, b: &str) -> bool { if system == "cargo" { le
 struct Ready { files: Vec<(String, Option<String>)>, changed: Vec<Value>, why: Vec<Value>, plain: bool }
 fn fact(k: &str, v: &str) -> Value { json!({"fact":format!("update_{k}"),"value":v}) }
 fn warn(k: &str, v: &str) -> Value { let mut f = fact(k, v); f["warn"] = true.into(); f }
-fn work_out(p: &Place, name: &str, to: &str, req: &str, dev: bool, fetch: Fetch, stop: &dyn Fn() -> bool) -> R<Ready> {
+/// With `deep`, the version to replace of a package that came along with others.
+#[allow(clippy::too_many_arguments)]
+fn work_out(p: &Place, name: &str, to: &str, req: &str, dev: bool, deep: Option<&str>, fetch: Fetch, stop: &dyn Fn() -> bool) -> R<Ready> {
     let (files, changed, licences, notes, mut why);
     if p.system == "cargo" {
-        let r = crates::plan(&p.manifest, p.lock.as_deref().ok_or("UPDATE_CARGO_LOCK")?, name, to, req, dev, &mut crates::Net::new(fetch, stop))?;
+        let (lock, mut net) = (p.lock.as_deref().ok_or("UPDATE_CARGO_LOCK")?, crates::Net::new(fetch, stop));
+        let r = match deep { Some(bad) => crates::lift(&p.manifest, lock, name, bad, to, &mut net)?, None => crates::plan(&p.manifest, lock, name, to, req, dev, &mut net)? };
         why = vec![fact("safe_cargo", "")];
         if !r.runs.is_empty() { why.push(warn("builds", &r.runs.join(", "))) }
         files = vec![(p.at("Cargo.toml"), Some(r.manifest)), (p.at("Cargo.lock"), Some(r.lock))];
         (changed, licences, notes) = (r.changed, r.licences, r.notes);
     } else {
-        let r = pypi::plan(p.inner.as_deref(), &p.manifest, name, to, p.python.as_deref(), &mut pypi::Net::new(fetch, stop))?;
+        let mut net = pypi::Net::new(fetch, stop);
+        let r = if deep.is_some() { pypi::lift(p.inner.as_deref(), &p.manifest, name, to, p.python.as_deref(), &mut net)? } else { pypi::plan(p.inner.as_deref(), &p.manifest, name, to, p.python.as_deref(), &mut net)? };
         why = vec![fact("safe_pip", "")];
         if !r.sealed { why.push(warn("unsealed", "")) }
         let mut f = vec![(p.at("requirements.txt"), Some(r.pins))];
@@ -82,8 +86,27 @@ fn work_out(p: &Place, name: &str, to: &str, req: &str, dev: bool, fetch: Fetch,
     let plain = !why.iter().any(|w| w["warn"] == true) && changed.len() <= packages::FEW;
     let list = changed.iter().map(|c| match c["version"].as_str() { Some(v) => format!("{} {v}", c["name"].as_str().unwrap_or("")), None => format!("− {}", c["name"].as_str().unwrap_or("")) }).collect::<Vec<_>>().join(", ");
     why.insert(0, fact("packages", &list));
-    let files = files.into_iter().filter(|(path, t)| !(t.as_deref() == Some(p.manifest.as_str()) && path.ends_with("Cargo.toml"))).collect();
+    let files = files.into_iter().filter(|(path, t)| !(t.as_deref() == Some(p.manifest.as_str()) && path.ends_with("Cargo.toml"))).collect::<Vec<_>>();
     Ok(Ready { files, changed, why, plain })
+}
+
+/// Reasons to try the next way; anything else ends the search.
+const STUCK: &[&str] = &["UPDATE_UNRESOLVED", "UPDATE_STILL_THERE", "UPDATE_VULNERABLE", "UPDATE_INSTALL_SCRIPT", "UPDATE_NOT_PUBLIC", "UPDATE_UNVERIFIED_FILE", "UPDATE_TOO_LARGE"];
+fn shown(changed: &[Value]) -> String { changed.iter().map(|c| match c["version"].as_str() { Some(v) => format!("{} {v}", c["name"].as_str().unwrap_or("")), None => format!("− {}", c["name"].as_str().unwrap_or("")) }).collect::<Vec<_>>().join(", ") }
+impl Place {
+    /// Whether this version is still in the lock file, as it would be then.
+    fn still(&self, files: &[(String, Option<String>)], name: &str, v: &str) -> bool {
+        let new = |end: &str| files.iter().find(|f| f.0.ends_with(end)).and_then(|f| f.1.as_deref());
+        if self.system == "cargo" { crates::Lock::read(new("Cargo.lock").unwrap_or(files_text(&self.lock))).is_ok_and(|l| l.has(name, v)) }
+        else { pypi::Pins::read(new("requirements.txt").unwrap_or(&self.manifest)).is_ok_and(|p| p.all().iter().any(|(n, x)| *n == pypi::plain(name) && x == v)) }
+    }
+    /// The newest version of the same line, and the newest of all.
+    fn newest(&self, name: &str, now: &str, fetch: Fetch, stop: &dyn Fn() -> bool) -> R<(Option<String>, Option<String>)> {
+        if self.system == "cargo" { let mut net = crates::Net::new(fetch, stop); return Ok((net.newest(name, &format!("^{now}"))?, net.newest(name, "*")?)) }
+        let near = pypi::major(now).map_or(String::new(), |(a, b)| if a == 0 { format!(">={now},<0.{}", b + 1) } else { format!(">={now},<{}", a + 1) });
+        let mut net = pypi::Net::new(fetch, stop);
+        Ok((net.newest(name, &[near])?, net.newest(name, &[String::new()])?))
+    }
 }
 
 impl Assistant {
@@ -132,16 +155,20 @@ impl Assistant {
         }
         Ok(out.into())
     }
-    pub(super) fn prepare_other(&self, project: &str, place: &str, name: &str, to: &str, fetch: Fetch) -> R<Value> {
+    pub(super) fn prepare_other(&self, project: &str, place: &str, name: &str, to: &str, fetch: Fetch) -> R<Value> { self.prepare_for(project, place, name, to, None, fetch) }
+    /// With `goal`, a package and version that must be gone afterwards.
+    pub(super) fn prepare_for(&self, project: &str, place: &str, name: &str, to: &str, goal: Option<(&str, &str)>, fetch: Fetch) -> R<Value> {
         (self.inner.fence)()?;
         self.agreed(project)?;
         let p = self.package_place(project, place)?;
         let (name, _, old, dev) = p.direct()?.into_iter().find(|d| d.0 == name || p.system == "pip" && d.0 == pypi::plain(name)).ok_or("NOT_FOUND")?;
         if (if p.system == "cargo" { updates::version(to).is_none() } else { pypi::key(to).is_none() }) || to.len() > 60 { return Err("NOT_FOUND") }
-        let mut r = work_out(&p, &name, to, to, dev, fetch, &|| (self.inner.fence)().is_err())?;
+        let mut r = work_out(&p, &name, to, to, dev, None, fetch, &|| (self.inner.fence)().is_err())?;
+        if goal.is_some_and(|(n, v)| p.still(&r.files, n, v)) { return Err("UPDATE_STILL_THERE") }
         r.why.splice(0..0, [fact("from", &old), fact("to", to), fact(if same_line(p.system, &old, to) { "compatible" } else { "breaking" }, "")]);
         let check = self.check_state(project)?;
-        let bad = check["findings"].as_array().into_iter().flatten().find(|f| f["kind"] == "vulnerable" && f["ecosystem"] == sort_of(p.system) && f["path"].as_str().and_then(|x| x.rsplit_once(' ')).is_some_and(|(n, v)| pypi::plain(n) == pypi::plain(&name) && v == old)).cloned();
+        let bad = check["findings"].as_array().into_iter().flatten().find(|f| f["kind"] == "vulnerable" && f["ecosystem"] == sort_of(p.system) && f["path"].as_str().and_then(|x| x.rsplit_once(' ')).is_some_and(|(n, v)| { let (name, old) = goal.unwrap_or((&name, &old)); pypi::plain(n) == pypi::plain(name) && v == old })).cloned();
+        if let Some((n, v)) = goal { r.why.insert(0, fact("within", &format!("{n} {v}"))) }
         if let Some(f) = &bad { r.why.insert(0, fact("repairs", &format!("{} · {}", f["severity"].as_str().unwrap_or("unknown"), f["note"].as_str().unwrap_or("")))) }
         let id = proposals::propose(&self.inner, project, "update", &format!("Update {name} to {to}"), &json!(r.why), r.files)?;
         if bad.is_some_and(|f| f["severity"] == "critical") { store::one(&*self.inner.db()?, "UPDATE records SET data=json_set(data,'$.level','critical') WHERE id=?1", &[&id])?; }
@@ -158,7 +185,7 @@ impl Assistant {
         let stop = || (self.inner.fence)().is_err();
         let wanted = wanted.trim();
         let to = if p.system == "cargo" { crates::Net::new(fetch, &stop).newest(&name, if wanted.is_empty() { "*" } else { wanted })? } else { pypi::Net::new(fetch, &stop).newest(&name, &[if wanted.starts_with(|c: char| c.is_ascii_digit()) { format!("=={wanted}") } else { wanted.into() }])? }.ok_or("UPDATE_UNRESOLVED")?;
-        let mut r = work_out(&p, &name, &to, &to, dev, fetch, &stop)?;
+        let mut r = work_out(&p, &name, &to, &to, dev, None, fetch, &stop)?;
         r.why.insert(0, fact("to", &to));
         let plain = r.plain && r.changed.iter().all(|c| c["version"].is_string());
         let id = proposals::propose(&self.inner, project, "update", &format!("Add the package {name} {to}"), &json!(r.why), r.files)?;
@@ -167,9 +194,74 @@ impl Assistant {
     }
     /// Where a known weakness of this kind can be repaired.
     pub(super) fn repair(&self, project: &str, ecosystem: &str, name: &str, version: &str, to: &str, fetch: Fetch) -> R<Value> {
-        if ecosystem == "npm" { return self.prepare_update(project, name, to, fetch) }
-        let hit = places(&self.project_root(project)?).into_iter().find(|p| sort_of(p.system) == ecosystem && p.direct().is_ok_and(|d| d.iter().any(|d| pypi::plain(&d.0) == pypi::plain(name) && d.2 == version))).ok_or("NOT_FOUND")?;
-        self.prepare_other(project, &hit.id(), name, to, fetch)
+        if ecosystem == "npm" {
+            let (_, manifest, _, lock) = self.npm_files(project)?;
+            let top = lock.as_deref().and_then(|l| serde_json::from_str::<Value>(l).ok()).map(|l| l["packages"][format!("node_modules/{name}")]["version"].clone()).unwrap_or_default();
+            if ["dependencies", "devDependencies"].iter().any(|k| manifest[k][name].is_string()) && top == version { return self.prepare_update(project, name, to, fetch) }
+            return self.repair_npm(project, name, version, to, fetch);
+        }
+        let all = places(&self.project_root(project)?);
+        if let Some(hit) = all.iter().find(|p| sort_of(p.system) == ecosystem && p.direct().is_ok_and(|d| d.iter().any(|d| pypi::plain(&d.0) == pypi::plain(name) && d.2 == version))) { return self.prepare_other(project, &hit.id(), name, to, fetch) }
+        let hit = all.into_iter().find(|p| sort_of(p.system) == ecosystem && p.still(&[], name, version)).ok_or("NOT_FOUND")?;
+        self.repair_deep(project, &hit, name, version, to, fetch)
+    }
+    /// What the check knows about this version, and the proposal for its repair.
+    fn offer_repair(&self, project: &str, name: &str, bad: &str, to: &str, mut why: Vec<Value>, files: Vec<(String, Option<String>)>) -> R<Value> {
+        let check = self.check_state(project)?;
+        let found = check["findings"].as_array().into_iter().flatten().find(|f| f["kind"] == "vulnerable" && f["path"] == format!("{name} {bad}")).cloned();
+        let mut first = Vec::new();
+        if let Some(f) = &found { first.push(fact("repairs", &format!("{} · {}", f["severity"].as_str().unwrap_or("unknown"), f["note"].as_str().unwrap_or("")))) }
+        first.extend([fact("within", &format!("{name} {bad}")), fact("from", bad), fact("to", to), fact("lifted", "")]);
+        why.splice(0..0, first);
+        let id = proposals::propose(&self.inner, project, "update", &format!("Update {name} to {to}"), &json!(why), files)?;
+        if found.is_some_and(|f| f["severity"] == "critical") { store::one(&*self.inner.db()?, "UPDATE records SET data=json_set(data,'$.level','critical') WHERE id=?1", &[&id])?; }
+        Ok(json!({"id":id}))
+    }
+    /// First the package alone, if everyone who uses it accepts a safe
+    /// version; else the package of the project that brings it along.
+    fn repair_npm(&self, project: &str, name: &str, bad: &str, safe: &str, fetch: Fetch) -> R<Value> {
+        (self.inner.fence)()?;
+        let (_, manifest, _, lock) = self.npm_files(project)?;
+        if work::data(&*self.inner.db()?, project, "updates")?["online"] != true { return Err("UPDATE_NEEDS_CONSENT") }
+        let lock = lock.ok_or("UPDATE_LOCK_FORMAT")?;
+        match updates::lift(&manifest, &lock, name, bad, safe, fetch, &|| (self.inner.fence)().is_err()) {
+            Ok(p) if !updates::holds(&p.lock, name, bad) && updates::known_problems(&p.changed, fetch)?.is_empty() => {
+                let mut why = vec![fact("packages", &shown(&p.changed)), fact("safe", "")];
+                for n in &p.notes { why.push(warn(n["kind"].as_str().unwrap_or(""), &format!("{} → {}", n["package"].as_str().unwrap_or(""), n["needs"].as_str().or(n["wants"].as_str()).unwrap_or("")))) }
+                return self.offer_repair(project, name, bad, &p.to, why, vec![("package-lock.json".into(), Some(p.lock))]);
+            }
+            Err(code) if !STUCK.contains(&code) => return Err(code),
+            _ => {}
+        }
+        let locked: Value = serde_json::from_str(&lock).map_err(|_| "UPDATE_LOCK_FORMAT")?;
+        for direct in updates::leads(&lock, name, bad)?.iter().take(3) {
+            let now = locked["packages"][format!("node_modules/{direct}")]["version"].as_str().unwrap_or("").to_owned();
+            let info = match updates::ask(direct, fetch, &mut Default::default()) { Ok(i) => i, Err("UPDATE_NOT_PUBLIC") => continue, Err(code) => return Err(code) };
+            let mut tries: Vec<String> = [format!("^{now}"), "*".into()].iter().filter_map(|r| updates::best(&info, &[r])).filter(|v| *v != now).collect();
+            tries.dedup();
+            for to in tries { match self.prepare_npm(project, direct, &to, Some((name, bad)), fetch) { Ok(v) => return Ok(v), Err(code) if STUCK.contains(&code) => {} Err(code) => return Err(code) } }
+        }
+        Err("UPDATE_DEEP_STUCK")
+    }
+    fn repair_deep(&self, project: &str, p: &Place, name: &str, bad: &str, safe: &str, fetch: Fetch) -> R<Value> {
+        (self.inner.fence)()?;
+        self.agreed(project)?;
+        let stop = || (self.inner.fence)().is_err();
+        match work_out(p, name, safe, safe, false, Some(bad), fetch, &stop) {
+            Ok(r) if !p.still(&r.files, name, bad) => { let to = r.changed.iter().find(|c| c["name"].as_str().is_some_and(|n| pypi::plain(n) == pypi::plain(name))).and_then(|c| c["version"].as_str()).unwrap_or(safe).to_owned(); return self.offer_repair(project, name, bad, &to, r.why, r.files) }
+            Err(code) if !STUCK.contains(&code) => return Err(code),
+            _ => {}
+        }
+        let mut net = pypi::Net::new(fetch, &stop);
+        let leads = if p.system == "cargo" { crates::Lock::read(files_text(&p.lock))?.leads(&crates::own(&p.manifest)?.0, name, bad) } else { match &p.inner { Some(i) => pypi::leads(i, &p.manifest, name, &mut net)?, None => vec![] } };
+        for direct in leads.iter().take(3) {
+            let Some(now) = p.direct()?.into_iter().find(|d| d.0 == *direct).map(|d| d.2) else { continue };
+            let (near, any) = match p.newest(direct, &now, fetch, &stop) { Ok(x) => x, Err("UPDATE_NOT_PUBLIC") => continue, Err(code) => return Err(code) };
+            let mut tries: Vec<String> = [near, any].into_iter().flatten().filter(|v| *v != now).collect();
+            tries.dedup();
+            for to in tries { match self.prepare_for(project, &p.id(), direct, &to, Some((name, bad)), fetch) { Ok(v) => return Ok(v), Err(code) if STUCK.contains(&code) => {} Err(code) => return Err(code) } }
+        }
+        Err("UPDATE_DEEP_STUCK")
     }
 }
 /// Direct packages of the other systems, for the vulnerability check: (kind, plain name) → development only.
@@ -247,5 +339,26 @@ mod tests {
         assert!(d["level"] == "critical" && all[0]["data"].as_str().unwrap().contains("update_repairs"));
         // The same repair is not proposed a second time.
         assert_eq!(b.a.mend(&b.project, &osv).unwrap()["proposed"], json!([]));
+    }
+    #[test]
+    fn weak_crates_and_python_packages_that_came_along_are_repaired_too() {
+        let b = bench();
+        let root = b.dir.join("project");
+        b.a.look_for_updates(&b.project, &both).unwrap();
+        let row = |id: &Value| store::row(&b.a.inner.db().unwrap(), "SELECT name,data FROM records WHERE id=?1", &[&id.as_str()]).unwrap();
+        // `tiny` 0.1 cannot become 0.2 below `list` 1.0.0; a newer `list` brings the safe one.
+        let newer = |url: &str, body: Option<&Value>| { let mut r = both(url, body)?; if url.ends_with("/li/st/list") { if let Some(all) = r.1.as_array_mut() { all.retain(|v| v["vers"] == "1.0.0" || v["vers"] == "1.4.0") } } if url.ends_with("/ti/ny/tiny") { let mut v = r.1[0].clone(); v["vers"] = "0.1.9".into(); v["cksum"] = crates::tests::sum("tiny", "0.1.9").into(); r.1.as_array_mut().unwrap().push(v) } Ok(r) };
+        let id = b.a.repair(&b.project, "crates.io", "tiny", "0.1.5", "0.1.8", &newer).unwrap()["id"].clone();
+        let r = row(&id);
+        assert!(r["name"] == "Update tiny to 0.1.9" && r["data"].as_str().unwrap().contains("update_lifted") && r["data"].as_str().unwrap().contains("tiny 0.1.5"), "{r}");
+        let id = b.a.repair(&b.project, "crates.io", "tiny", "0.1.5", "0.2.0", &newer).unwrap()["id"].clone();
+        assert_eq!(row(&id)["name"], "Update list to 1.4.0");
+        assert_eq!(b.a.repair(&b.project, "crates.io", "tiny", "9.9.9", "10.0.0", &newer), Err("NOT_FOUND"));
+        // Python: `parts` below 2 is what `web` 1.0 asks for.
+        let id = b.a.repair(&b.project, "PyPI", "parts", "1.5", "2.0", &newer).unwrap()["id"].clone();
+        assert_eq!(row(&id)["name"], "Update web to 2.0");
+        let more = |url: &str, body: Option<&Value>| if url.ends_with("/parts/1.9/json") || url.ends_with("/pypi/parts/json") { let mut r = both("https://pypi.org/pypi/parts/1.5/json", None)?; if url.ends_with("/pypi/parts/json") { r = both(url, None)?; let f = r.1["releases"]["1.5"].clone(); r.1["releases"]["1.9"] = f } Ok(r) } else { both(url, body) };
+        let id = b.a.repair(&b.project, "PyPI", "parts", "1.5", "1.8", &more).unwrap()["id"].clone();
+        assert!(row(&id)["name"] == "Update parts to 1.9" && std::fs::read_to_string(root.join("tools/requirements.in")).unwrap() == "web~=1.0\n");
     }
 }

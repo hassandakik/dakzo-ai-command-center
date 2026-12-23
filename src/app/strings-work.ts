@@ -1030,6 +1030,11 @@ Changed here since the handover:|تغيّرت هنا منذ التسليم:|Modi
 Tests that use it:|الاختبارات التي تستخدمه:|Tests qui l’utilisent :
 No test uses it yet. Changes to it are refused until one does.|لا يستخدمه أي اختبار بعد. تُرفض التغييرات عليه حتى يوجد واحد.|Aucun test ne l’utilise encore. Ses modifications sont refusées tant qu’il n’y en a pas.
 Protected rule:|قاعدة محمية:|Règle protégée :
+came along with another package|جاءت مع حزمة أخرى|venu avec un autre paquet
+Use the sandbox run of {time}: {passed} passed, {failed} failed|استخدم تشغيل البيئة المعزولة في {time}: نجح {passed} وفشل {failed}|Utiliser l’essai du bac à sable de {time} : {passed} réussis, {failed} échoués
+The sandbox run of {time} is used: {passed} passed, {failed} failed|يُستخدم تشغيل البيئة المعزولة في {time}: نجح {passed} وفشل {failed}|L’essai du bac à sable de {time} est utilisé : {passed} réussis, {failed} échoués
+{n} tests were read. This run can be used wherever a test report is asked for.|قُرئ {n} اختبارات. يمكن استخدام هذا التشغيل حيثما يُطلب تقرير اختبارات.|{n} tests ont été lus. Cet essai peut servir partout où un rapport de tests est demandé.
+The output names no single tests, so this run cannot be used as a test report. Some tools need a detailed output, such as --reporter=verbose.|لا يسمّي الناتج اختبارات منفردة، لذلك لا يمكن استخدام هذا التشغيل كتقرير. بعض الأدوات تحتاج إلى ناتج مفصّل مثل --reporter=verbose.|La sortie ne nomme aucun test, cet essai ne peut donc pas servir de rapport. Certains outils ont besoin d’une sortie détaillée, comme --reporter=verbose.
 `);
 export const WORK_TITLES=table(`
 The clock was set back|أُرجعت الساعة إلى الوراء|L’horloge a été reculée
@@ -1565,6 +1570,8 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  fact_test_rule:['Protected rule','القاعدة المحمية','Règle protégée'],
  fact_test_rule_cases:['Cases that name the rule','الحالات التي تذكر القاعدة','Cas qui nomment la règle'],
  fact_test_rule_none:['No case names this rule','لا حالة تذكر هذه القاعدة','Aucun cas ne nomme cette règle'],
+ fact_update_within:['Removes the weak version','يزيل النسخة الضعيفة','Retire la version vulnérable'],
+ fact_update_lifted:['Only the lock file changes; every package that uses it accepts this version','يتغيّر ملف القفل فقط، وكل حزمة تستخدمها تقبل هذه النسخة','Seul le fichier de verrouillage change ; chaque paquet qui l’utilise accepte cette version'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],
@@ -1815,4 +1822,7 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  SANDBOX_HAS_NO_TOOL:['Nothing was run. The verified sandbox contains only Node.js and Rust tools, not the program of this command.','لم يُشغَّل شيء. تحتوي البيئة المعزولة الموثّقة على أدوات Node.js وRust فقط، وليس برنامج هذا الأمر.','Rien n’a été exécuté. Le bac à sable vérifié ne contient que les outils Node.js et Rust, pas le programme de cette commande.'],
  SANDBOX_NOT_AVAILABLE:['Nothing was run. The verified isolated sandbox is not available here.','لم يُشغَّل شيء. البيئة المعزولة الموثّقة غير متاحة هنا.','Rien n’a été exécuté. Le bac à sable isolé vérifié n’est pas disponible ici.'],
  HANDOVER_RESTRICTED:['You marked this project as restricted, so nothing of it is handed over. Change its data level first if you want to.','حدّدت هذا المشروع كمقيّد، لذلك لا يُسلَّم منه شيء. غيّر مستوى بياناته أولًا إن أردت.','Vous avez marqué ce projet comme restreint : rien n’en est transmis. Changez d’abord son niveau de données si vous le souhaitez.'],
+ UPDATE_STILL_THERE:['The weak version would still be in use after this update.','ستبقى النسخة الضعيفة مستخدمة بعد هذا التحديث.','La version vulnérable serait encore utilisée après cette mise à jour.'],
+ UPDATE_DEEP_STUCK:['No published version of the packages that bring it along removes the weak version yet.','لا توجد بعد نسخة منشورة من الحزم التي تجلبها تزيل النسخة الضعيفة.','Aucune version publiée des paquets qui l’apportent ne retire encore la version vulnérable.'],
+ SANDBOX_NO_REPORT:['There is no test run from the sandbox yet that names its tests. Run the tests in the sandbox first.','لا يوجد بعد تشغيل اختبارات في البيئة المعزولة يسمّي اختباراته. شغّل الاختبارات فيها أولاً.','Aucun essai dans le bac à sable ne nomme encore ses tests. Lancez-y d’abord les tests.'],
 };

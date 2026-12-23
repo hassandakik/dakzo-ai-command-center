@@ -7,7 +7,7 @@ import {draftScope} from './composer-state';
 import {work} from './ProjectTools';
 import {Button,Failed,Field,Icon,Menu,Switch,useAct,useApp,useLoad} from './ui';
 
-export type Finding={key:string;kind:string;level:'high'|'medium'|'low';path:string;line:number|null;note:string;link:string|null;count?:number;area?:string;certainty?:'confirmed'|'suspected';severity?:string;fixed?:string|null;used?:boolean;dev?:boolean;way?:string|null};
+export type Finding={key:string;kind:string;level:'high'|'medium'|'low';path:string;line:number|null;note:string;link:string|null;count?:number;area?:string;direct?:boolean;certainty?:'confirmed'|'suspected';severity?:string;fixed?:string|null;used?:boolean;dev?:boolean;way?:string|null};
 type State={every:number;online:boolean;max_lines:number;checked_ms:number|null;files:number;findings:Finding[];ignored:string[];error:string|null;online_error:string|null;next_ms:number|null;running:boolean};
 
 /** What was found and what to do about it, in the interface language. */
@@ -17,7 +17,7 @@ export function describe(f:Finding):[string,string]{
   case 'secret':return [t('Possible password or key in a file'),t('Move it out of the code and replace it at the service, because older copies may keep it.')];
   case 'secret_file':return [t('A file for secrets is stored in Git'),t('Remove it from Git, ignore it, and replace the secrets inside.')];
   case 'merge_marker':return [t('Unfinished merge'),t('The file still contains conflict markers.')];
-  case 'vulnerable':return [t('Package with known vulnerabilities'),[f.note,f.severity&&label(`severity_${f.severity}`),f.fixed&&t('safe from version {version}',{version:f.fixed}),f.severity&&(f.used?t('your code uses it'):t('not used directly by your code')),f.dev&&t('for development')].filter(Boolean).join(' · ')];
+  case 'vulnerable':return [t('Package with known vulnerabilities'),[f.note,f.severity&&label(`severity_${f.severity}`),f.fixed&&t('safe from version {version}',{version:f.fixed}),f.severity&&(f.used?t('your code uses it'):t('not used directly by your code')),f.dev&&t('for development'),f.direct===false&&t('came along with another package')].filter(Boolean).join(' · ')];
   case 'build_failed':return [t('Failed check on GitHub'),t('For commit {id}',{id:f.note})];
   case 'no_lockfile':return [t('Package versions are not fixed'),t('Without a lock file, every install can bring different versions.')];
   case 'large_file':return [t('Large file: {n} lines',{n}),t('Consider splitting it by responsibility.')];

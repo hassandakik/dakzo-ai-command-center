@@ -92,6 +92,9 @@ mod picked;
 mod processes;
 mod ends;
 mod tryout;
+mod links;
+mod migrations;
+mod answers;
 mod standards;
 mod work;
 mod digest;
@@ -638,7 +641,9 @@ impl Assistant {
     }
     fn project_root(&self, id: &str) -> R<PathBuf> {
         let path: String = self.inner.db()?.query_row("SELECT path FROM projects WHERE id=?1", [id], |r| r.get(0)).optional().map_err(store::db_err)?.ok_or("NOT_FOUND")?;
-        files::root(&path)
+        let root = files::root(&path)?;
+        tryout::recall(&*self.inner.db()?, id, &root)?;
+        Ok(root)
     }
     /// Lets a task that nobody waits for step aside while it runs.
     fn in_background(&self, sent: &Value) { if let Ok(c) = self.control(sent["run_id"].as_str().unwrap_or("")) { c.background.store(true, Ordering::Release) } }

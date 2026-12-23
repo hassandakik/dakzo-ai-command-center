@@ -1,9 +1,60 @@
 //! The build and test commands of a technology, run in the verified isolated
 //! sandbox and nowhere else. The commands come from the adapter as it is
 //! stored, never from the window. Without the sandbox nothing is run.
-use super::{asking, files, redact::redact, stacks, store::R, Assistant};
+//!
+//! A test run there counts as evidence like a test report: its tests are read
+//! from what the test program printed, and it stands for the files as they
+//! were when it began.
+use super::{asking, delivery::{self, Case}, files, redact::redact, stacks, store::{self, R}, work, Assistant};
+use rusqlite::Connection;
 use serde_json::{json, Value};
-use std::sync::{atomic::{AtomicBool, Ordering}, Arc};
+use std::{collections::HashMap, path::{Path, PathBuf}, sync::{atomic::{AtomicBool, Ordering}, Arc, Mutex}};
+
+/// Written instead of a file name wherever a test report is asked for.
+pub(super) const REPORT: &str = "sandbox";
+const KEPT: &str = "sandbox_report";
+/// The last test run of each open project; it is kept in the database.
+static LAST: Mutex<Option<HashMap<PathBuf, Value>>> = Mutex::new(None);
+fn keep(root: &Path, v: Value) { LAST.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_default().insert(root.into(), v); }
+pub(super) fn recall(db: &Connection, project: &str, root: &Path) -> R<()> {
+    if LAST.lock().unwrap_or_else(|e| e.into_inner()).as_ref().is_some_and(|l| l.contains_key(root)) { return Ok(()) }
+    keep(root, work::data(db, project, KEPT)?);
+    Ok(())
+}
+pub(super) fn last(root: &Path) -> Option<(Vec<Case>, i64, String)> {
+    let v = LAST.lock().unwrap_or_else(|e| e.into_inner()).as_ref()?.get(root)?.clone();
+    let of = |o: &str| ["passed", "failed", "skipped"].into_iter().find(|x| *x == o);
+    let all = v["cases"].as_array()?.iter().filter_map(|c| Some(Case { name: c[0].as_str()?.into(), outcome: of(c[1].as_str()?)? })).collect();
+    Some((all, v["ms"].as_i64()?, files::sha(v["cases"].to_string().as_bytes())))
+}
+/// The tests a program named while it ran: Node.js, Jest, Vitest, Mocha,
+/// Cargo, or a JUnit report in the output. Nothing is guessed: a line of
+/// another form names no test.
+fn named(output: &str, ok: bool) -> Vec<Case> {
+    if let Some(all) = output.find("<testsuite").and_then(|a| Some(&output[a..["</testsuites>", "</testsuite>"].iter().find_map(|e| output.rfind(e).map(|i| i + e.len()))?])).and_then(|t| delivery::junit(t).ok()) { return all }
+    let (mut all, mut last): (Vec<Case>, Vec<Case>) = Default::default();
+    for l in output.lines() {
+        let t = l.trim();
+        // How long it took does not belong to the name.
+        let short = |n: &str| { let n = n.trim(); let cut = n.rfind(" (").filter(|i| n.ends_with("s)") && n[i + 2..].starts_with(|c: char| c.is_ascii_digit())).or_else(|| n.rfind(' ').filter(|i| n[i + 1..].starts_with(|c: char| c.is_ascii_digit()) && n.ends_with("ms"))); n[..cut.unwrap_or(n.len())].trim().to_owned() };
+        let tap = |r: &str| { let r = r.trim_start_matches(|c: char| c.is_ascii_digit()).trim_start().strip_prefix("- ").map(str::to_owned)?; let (n, note) = r.split_once(" # ").map_or((r.clone(), ""), |(a, b)| (a.to_owned(), b)); Some((n, ["SKIP", "TODO"].iter().any(|k| note.starts_with(k)))) };
+        let found = if let Some((n, skip)) = t.strip_prefix("ok ").and_then(tap) { Some((n, if skip { "skipped" } else { "passed" })) }
+            else if let Some((n, skip)) = t.strip_prefix("not ok ").and_then(tap) { Some((n, if skip { "skipped" } else { "failed" })) }
+            else if let Some((n, end)) = t.strip_prefix("test ").and_then(|r| r.rsplit_once(" ... ")) { match end { "ok" => Some((n.to_owned(), "passed")), "FAILED" => Some((n.to_owned(), "failed")), e if e.starts_with("ignored") => Some((n.to_owned(), "skipped")), _ => None } }
+            else if let Some(r) = t.strip_prefix(['✔', '✓', '√']) { Some((short(r), "passed")) }
+            else if let Some(r) = t.strip_prefix(['✖', '✕', '×', '✗']) { Some((short(r), "failed")) }
+            else if let Some(r) = t.strip_prefix(['﹣', '○', '↓']) { Some((short(r.trim_start().trim_start_matches("skipped ").trim_end_matches(" # SKIP")), "skipped")) }
+            else { None };
+        let Some((name, outcome)) = found else { continue };
+        // A line for a whole file, or the heading of the failed ones.
+        if name.is_empty() || name == "failing tests:" || [" test)", " tests)", " failed)"].iter().any(|e| name.ends_with(e)) { continue }
+        last.push(Case { name: files::clip(&redact(&name.replace(" > ", " ")), 300), outcome });
+    }
+    // One failure counts for every test of that name.
+    for c in last { match all.iter_mut().find(|x| x.name == c.name) { Some(x) => if c.outcome == "failed" || x.outcome == "skipped" { x.outcome = c.outcome }, None => all.push(c) } if all.len() == 5000 { break } }
+    if !ok && !all.is_empty() && !all.iter().any(|c| c.outcome == "failed") { all.push(Case { name: "error outside a test".into(), outcome: "failed" }) }
+    all
+}
 
 const KIND: &str = "sandbox";
 /// One program with its words. Everything a shell would interpret is refused:
@@ -22,7 +73,13 @@ fn missing(code: &str) -> bool { ["WSL", "PODMAN", "ROOTLESS", "RECOVERY", "CONT
 impl Assistant {
     pub(super) fn sandbox_state(&self, project: &str) -> R<Value> {
         self.project_root(project)?;
-        Ok(json!({"connected":self.inner.coder.is_some(),"job":asking::job(&*self.inner.db()?, project, KIND)?}))
+        Ok(json!({"connected":self.inner.coder.is_some(),"job":asking::job(&*self.inner.db()?, project, KIND)?,"report":self.sandbox_report(project)?}))
+    }
+    /// What the last test run in the sandbox says, in numbers.
+    fn sandbox_report(&self, project: &str) -> R<Value> {
+        let d = work::data(&*self.inner.db()?, project, KEPT)?;
+        let count = |o: &str| d["cases"].as_array().map_or(0, |c| c.iter().filter(|c| c[1] == o).count());
+        Ok(if d.is_null() { d } else { json!({"ms":d["ms"],"what":d["what"],"passed":count("passed"),"failed":count("failed"),"skipped":count("skipped")}) })
     }
     pub(super) fn sandbox_run(&self, project: &str, folder: &str, name: &str, test: bool) -> R<Value> {
         let root = self.project_root(project)?;
@@ -33,7 +90,10 @@ impl Assistant {
         let coder = self.inner.coder.clone().ok_or("SANDBOX_NOT_AVAILABLE")?;
         let place = if folder.is_empty() { root.clone() } else { files::resolve(&root, folder)? };
         let what = format!("{}{command}", if folder.is_empty() { String::new() } else { format!("{folder}: ") });
-        self.draft_later(project, KIND, &what, move |_, stop| {
+        let (p, command_line) = (project.to_owned(), what.clone());
+        self.draft_later(project, KIND, &what, move |me, stop| {
+            // Files changed while it runs are newer than the evidence.
+            let began = store::now_ms();
             let cancel = Arc::new(AtomicBool::new(false));
             // The emergency stop and the time limit reach the container too.
             let end = std::thread::scope(|s| {
@@ -43,7 +103,15 @@ impl Assistant {
             })?;
             if let Some(code) = stop() { return Err(code) }
             Ok(match end {
-                Ok(v) => json!({"ran":true,"passed":v["exit_code"] == 0,"exit_code":v["exit_code"],"commands":v["commands"],"image":v["image"],"output":files::clip(&redact(v["output"].as_str().unwrap_or("")), 20_000)}),
+                Ok(v) => {
+                    let tests = if test { named(v["output"].as_str().unwrap_or(""), v["exit_code"] == 0) } else { vec![] };
+                    if !tests.is_empty() {
+                        let d = json!({"ms":began,"what":command_line,"image":v["image"],"cases":tests.iter().map(|c| json!([c.name, c.outcome])).collect::<Vec<_>>()});
+                        work::put(&*me.inner.db()?, &p, KEPT, &d)?;
+                        keep(&root, d);
+                    }
+                    json!({"test":test,"tests":tests.len(),"ran":true,"passed":v["exit_code"] == 0,"exit_code":v["exit_code"],"commands":v["commands"],"image":v["image"],"output":files::clip(&redact(v["output"].as_str().unwrap_or("")), 20_000)})
+                }
                 Err(why) => { let code = why.split(':').next().unwrap_or("").to_owned(); json!({"ran":false,"missing":missing(&code),"reason":code}) }
             })
         })
@@ -61,5 +129,18 @@ mod tests {
         for none in ["sh run", "bash build", "python -m pytest", "go test ./...", "dotnet test"] { assert_eq!(plain(none), Err("SANDBOX_HAS_NO_TOOL"), "{none}") }
         assert_eq!(plain("  "), Err("ADAPTER_COMMAND_MISSING"));
         assert!(missing("WSL2_NOT_VERIFIED") && missing("PODMAN_IMAGE_NOT_INSTALLED") && !missing("TEST_SUITE_EMPTY"));
+    }
+    #[test]
+    fn tests_are_read_from_what_the_programs_print() {
+        let of = |t: &str, ok: bool| named(t, ok).into_iter().map(|c| format!("{}={}", c.name, c.outcome)).collect::<Vec<_>>();
+        assert_eq!(of("TAP version 13\n# Subtest: adds\n    ok 1 - inner\n      ---\n      duration_ms: 1\n      ...\nok 1 - adds\nnot ok 2 - takes\nok 3 - later # SKIP\n1..3\n", false), ["inner=passed", "adds=passed", "takes=failed", "later=skipped"]);
+        assert_eq!(of("✔ adds tax (1.25ms)\n✖ is (odd) (0.3ms)\n﹣ later (0.1ms) # SKIP\nℹ tests 3\n✖ failing tests:\n✖ is (odd) (0.3ms)\n", false), ["adds tax=passed", "is (odd)=failed", "later=skipped"]);
+        assert_eq!(of("running 2 tests\ntest a::adds ... ok\ntest a::slow ... ignored, later\ntest a::bad ... FAILED\ntest result: FAILED. 1 passed\n", false), ["a::adds=passed", "a::slow=skipped", "a::bad=failed"]);
+        assert_eq!(of(" ✓ src/a.test.ts (3 tests) 5ms\n ✓ src/a.test.ts > cart > adds 2ms\n   ✓ keeps 3 items (12 ms)\n", true), ["src/a.test.ts cart adds=passed", "keeps 3 items=passed"]);
+        assert_eq!(of("noise\n<testsuites><testsuite><testcase name=\"x\"/></testsuite></testsuites>\nend", true), ["x=passed"]);
+        // The same name twice, a crash after the tests, and nothing that names a test.
+        assert_eq!(of("✔ a\n✖ a\n✔ a\n", false), ["a=failed"]);
+        assert_eq!(of("✔ a\nSegmentation fault\n", false), ["a=passed", "error outside a test=failed"]);
+        assert!(of("Tests: 3 passed\nok\nAll good\n", true).is_empty());
     }
 }
