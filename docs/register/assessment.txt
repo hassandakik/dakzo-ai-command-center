@@ -130,9 +130,9 @@ R07-08|P|SECRET COST|Nothing goes to a cloud; approved sharing needs a provider.
 R07-09|P|WEB TOOLS EDIT|Rules hold whatever a page says; no adversarial test set.
 R07-10|I|WEB COST|
 R07-11|P|BROWSER|Every test uses an empty throw-away profile and reaches only this computer. Signed-in sessions on other sites are not offered.
-R07-12|O|-|No email.
+R07-12|P|MAIL|The outbox is simulated; no email account is connected.
 R07-13|I|COST|
-R07-14|O|-|No production access exists.
+R07-14|P|KEYS HOSTING|Simulated services only. Keys lie in a file and must move to the Windows Credential Manager before a real account is connected.
 R07-15|I|EDIT|
 R07-16|P|CTL|No standing approvals in chat; every change asks.
 R07-17|X|-|Held by the original F08 gate.
