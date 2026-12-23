@@ -40,6 +40,26 @@ fn architecture(p: &Value, first: &BTreeMap<String, String>) -> String {
         for u in &uses { if let (Some(a), Some(b)) = (id.get(u["from"].as_str().unwrap_or("")), id.get(u["to"].as_str().unwrap_or(""))) { out.push_str(&format!("  p{a} --> p{b}\n")) } }
         out.push_str("```\n");
     }
+    let tables = list("tables");
+    if !tables.is_empty() {
+        out.push_str("\n## Data\n\n| Table | Columns | Leads to | Used in |\n| --- | --- | --- | --- |\n");
+        for x in &tables {
+            let columns = x["columns"].as_array().cloned().unwrap_or_default();
+            let show: Vec<String> = columns.iter().map(|c| format!("{}{}{}", c["name"].as_str().unwrap_or(""), match c["type"].as_str() { Some(t) if !t.is_empty() => format!(" {t}"), _ => String::new() }, if c["key"] == true { " (key)" } else { "" })).collect();
+            let to: BTreeSet<&str> = columns.iter().filter_map(|c| c["to"].as_str()).collect();
+            let used: Vec<String> = x["used"].as_array().into_iter().flatten().filter_map(Value::as_str).map(|f| docs::link(FILES[0], f, 1)).collect();
+            let (name, at) = (x["name"].as_str().unwrap_or(""), docs::link(FILES[0], x["path"].as_str().unwrap_or(""), x["line"].as_u64().unwrap_or(1) as usize));
+            out.push_str(&format!("| {}, {at} | {} | {} | {} |\n", cell(name), cell(&show.join(", ")), if to.is_empty() { "-".into() } else { cell(&to.into_iter().collect::<Vec<_>>().join(", ")) }, if used.is_empty() { "-".into() } else { used.join(", ") }));
+        }
+        let links: BTreeSet<String> = tables.iter().flat_map(|x| x["columns"].as_array().into_iter().flatten().filter_map(|c| Some(format!("  {} }}o--|| {} : \"{}\"\n", safe(x["name"].as_str()?), safe(c["to"].as_str()?), safe(c["name"].as_str()?)))).collect::<Vec<_>>()).collect();
+        if !links.is_empty() { out.push_str(&format!("\n```mermaid\nerDiagram\n{}```\n", links.into_iter().collect::<String>())) }
+    }
+    let calls = list("calls");
+    if !calls.is_empty() {
+        out.push_str("\n## Functions others build on\n\n| Function | Called by |\n| --- | --- |\n");
+        let at = |x: &Value| format!("{} {}", x["name"].as_str().unwrap_or(""), docs::link(FILES[0], x["path"].as_str().unwrap_or(""), x["line"].as_u64().unwrap_or(1) as usize));
+        for x in calls.iter().take(30) { let by: Vec<String> = x["by"].as_array().into_iter().flatten().take(5).map(at).collect(); let more = x["count"].as_u64().unwrap_or(0) as usize - by.len().min(x["count"].as_u64().unwrap_or(0) as usize); out.push_str(&format!("| {} | {}{} |\n", at(x), by.join(", "), if more > 0 { format!(" and {more} more") } else { String::new() })) }
+    }
     // Two parts that need each other cannot be changed alone.
     let pairs: BTreeSet<(&str, &str)> = uses.iter().filter_map(|u| Some((u["from"].as_str()?, u["to"].as_str()?))).collect();
     let both: Vec<String> = pairs.iter().filter(|(a, b)| a < b && pairs.contains(&(*b, *a))).map(|(a, b)| format!("- `{a}` and `{b}` need each other.\n")).collect();
@@ -50,7 +70,7 @@ fn architecture(p: &Value, first: &BTreeMap<String, String>) -> String {
     out.push_str(&format!("\n## Tests\n\n{}", if tests.is_empty() { "No test files were found.\n".into() } else { tests }));
     let packs: String = list("packages").iter().filter_map(|x| Some(format!("- {}: {} packages\n", docs::link(FILES[0], x["file"].as_str()?, 1), x["count"]))).collect();
     if !packs.is_empty() { out.push_str(&format!("\n## Packages\n\n{packs}")) }
-    out.push_str("\nDependencies are read from import lines. Calls that are built while the program runs are not visible here.\n");
+    out.push_str("\nDependencies are read from import lines, calls from the names in the code, and tables from SQL files, migrations and Prisma models. Calls that are built while the program runs are not visible here, and no database was opened.\n");
     out
 }
 impl Assistant {
@@ -129,6 +149,7 @@ mod tests {
         write("package.json", "{\"version\":\"1.0.0\",\"dependencies\":{\"list\":\"1.0.0\"}}");
         write("src/ui/page.js", "import {total} from '../shop/cart.js';\nexport const page = () => total([]);\n");
         write("src/shop/cart.js", "import {page} from '../ui/page.js';\n// The price of an order must never be negative.\nexport const total = items => 0;\n");
+        write("db/1.sql", "CREATE TABLE orders (id INT PRIMARY KEY, buyer INT REFERENCES buyers(id));\nCREATE TABLE buyers (id INT);\n"); write("src/shop/db.js", "import {total} from './cart.js';\nexport function save() {\n  db.query('INSERT INTO orders VALUES(?)', [sum()]);\n}\nfunction sum() {\n  return total([]);\n}\n");
         write("test/cart.test.js", "\ntest('REQ-001 adds prices', () => {});\ntest('REQ-0011 other', () => {});\n");
         b.call(json!({"op":"services","request":{"do":"delivery","project_id":b.project,"work":{"step":"require","id":null,"text":"Prices | are added","rule":true}}})).unwrap();
         ask(json!({"do":"save_standards","project_id":b.project,"rules":[{"kind":"forbidden","files":"**","value":"console.log"}]})).unwrap();
@@ -141,7 +162,9 @@ mod tests {
         let docs = |v: &str| { let id = ask(json!({"do":"write_docs","project_id":b.project,"version":v})).unwrap()["id"].clone(); ask(json!({"do":"decide_proposal","id":id,"approve":true,"without_review":true})).unwrap(); };
         docs("1.0.0");
         let (map, rules, needs) = (read(FILES[0]), read(FILES[1]), read(FILES[2]));
-        assert!(map.contains("Version 1.0.0") && map.contains("| [src/shop](../src/shop/cart.js#L1) | 1 | 5 | src/ui (1) |") && map.contains("`src/shop` and `src/ui` need each other") && map.contains("flowchart LR"), "{map}");
+        assert!(map.contains("Version 1.0.0") && map.contains("| [src/shop](../src/shop/cart.js#L1) | 2 | 12 | src/ui (1) |") && map.contains("`src/shop` and `src/ui` need each other") && map.contains("flowchart LR"), "{map}");
+        assert!(map.contains("| orders, [db/1.sql:1](../db/1.sql#L1) | id INT (key), buyer INT | buyers | [src/shop/db.js:1](../src/shop/db.js#L1) |") && map.contains("orders }o--|| buyers : \"buyer\""), "{map}");
+        assert!(map.contains("| sum [src/shop/db.js:5](../src/shop/db.js#L5) | save [src/shop/db.js:2](../src/shop/db.js#L2) |"), "{map}");
         assert!(rules.contains("[src/shop/cart.js:4](../src/shop/cart.js#L4)") && rules.contains("[REQ-001](REQUIREMENTS.md): Prices \\| are added"), "{rules}");
         assert!(rules.contains("forbidden (the value is kept") && !rules.contains("console.log"));
         assert!(needs.contains("| REQ-001 | Prices \\| are added | business rule | untested | [test/cart.test.js:2](../test/cart.test.js#L2) |"), "{needs}");

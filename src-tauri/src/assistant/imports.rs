@@ -1,6 +1,8 @@
 //! Imports chats the owner selects from a ChatGPT or Claude data export in
 //! Downloads. Only the shown branch of each chat is read. Secrets are redacted
 //! before anything is stored, and a chat that is already here is not added twice.
+//! Pictures and documents inside the export come along with their message; what
+//! the export only names stays a note.
 use super::{files, redact, store::{self, R}, Assistant};
 use rusqlite::OptionalExtension;
 use serde::de::{DeserializeSeed, Deserializer as _, SeqAccess, Visitor};
@@ -11,8 +13,58 @@ use std::{collections::{HashMap, HashSet}, io::{BufReader, Read}, path::{Path, P
 const LIMIT: u64 = 1 << 30;
 const NOT_INCLUDED: &str = "[File not imported]";
 
-struct Message { user: bool, text: String, at: i64 }
+/// A file that belongs to a message: its name, where the archive keeps it, or
+/// its text if the export holds only that.
+#[derive(Clone, Default, Debug, PartialEq)]
+struct Part { id: String, name: String, text: Option<String>, marked: bool }
+#[derive(Default)]
+struct Message { user: bool, text: String, at: i64, files: Vec<Part> }
 struct Chat { source: &'static str, key: String, title: String, created: i64, updated: i64, messages: Vec<Message>, redacted: bool, digest: String }
+/// At most so much comes along with one import.
+const FILES_ROOM: usize = 1 << 30;
+const FILES_EACH: usize = 200;
+
+/// The files inside an export archive, found by the number ChatGPT gave them.
+pub(super) struct Inside { zip: Option<zip::ZipArchive<BufReader<std::fs::File>>>, names: Vec<String>, taken: usize }
+impl Inside {
+    fn open(path: &Path) -> Self {
+        let zip = if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("json")) { None } else { std::fs::File::open(path).ok().and_then(|f| zip::ZipArchive::new(BufReader::new(f)).ok()) };
+        let names = zip.as_ref().map(|z| z.file_names().filter_map(|n| n.ok().map(|n| n.into_owned())).filter(|n| !n.ends_with('/')).collect()).unwrap_or_default();
+        Self { zip, names, taken: 0 }
+    }
+    fn place(&self, p: &Part) -> Option<&String> {
+        if p.id.len() < 6 { return None }
+        self.names.iter().find(|n| n.rsplit('/').next().unwrap_or("").strip_prefix(p.id.as_str()).is_some_and(|rest| !rest.starts_with(|c: char| c.is_ascii_alphanumeric())))
+    }
+    fn has(&self, p: &Part) -> bool { p.text.as_ref().is_some_and(|t| !t.trim().is_empty()) || self.place(p).is_some() }
+    fn read(&mut self, p: &Part) -> Option<(String, Vec<u8>)> {
+        if let Some(t) = p.text.as_ref().filter(|t| !t.trim().is_empty()) { return Some((if p.name.is_empty() { "text.txt".into() } else { p.name.clone() }, t.clone().into_bytes())) }
+        let place = self.place(p)?.clone();
+        let own = place.rsplit('/').next().unwrap_or("").to_owned();
+        let mut bytes = Vec::new();
+        // The size an archive claims is not believed.
+        self.zip.as_mut()?.by_name(&place).ok()?.take(super::MAX_ATTACHMENT as u64 + 1).read_to_end(&mut bytes).ok()?;
+        self.taken += bytes.len();
+        if bytes.is_empty() || bytes.len() > super::MAX_ATTACHMENT || self.taken > FILES_ROOM { return None }
+        let name = if !p.name.is_empty() { p.name.clone() } else { let n = own[p.id.len()..].trim_start_matches(['-', '_']); if n.is_empty() || n.starts_with('.') { format!("picture{n}") } else { n.into() } };
+        Some((name, bytes))
+    }
+}
+/// What a message says once its files are known: a note stands only for those
+/// that could not be brought along.
+fn shown(m: &Message, here: &dyn Fn(&Part) -> bool) -> String {
+    if m.files.is_empty() { return m.text.clone() }
+    let mut text = m.text.clone();
+    for p in &m.files {
+        let note = if here(p) { String::new() } else if p.name.is_empty() { NOT_INCLUDED.to_owned() } else { format!("[File not imported: {}]", redact::redact(&p.name)) };
+        if p.marked { text = text.replacen(NOT_INCLUDED, if note.is_empty() { "\u{0}" } else { "\u{1}" }, 1).replace('\u{1}', &note.replace(NOT_INCLUDED, "\u{2}")) } else if !note.is_empty() { text = format!("{text}\n\n{note}") }
+    }
+    let text = text.replace('\u{2}', NOT_INCLUDED);
+    // The place of a file that came along disappears with its line.
+    let mut text = text.lines().filter(|l| l.trim() != "\u{0}").collect::<Vec<_>>().join("\n").replace('\u{0}', "").trim().to_owned();
+    while text.contains("\n\n\n") { text = text.replace("\n\n\n", "\n\n") }
+    text
+}
 
 /// Hands each element of the outer JSON list to `each` without keeping the rest.
 struct Each<'a>(&'a mut dyn FnMut(Value));
@@ -69,14 +121,21 @@ fn chat(v: &Value) -> Option<Chat> {
     } else { return None };
     let (mut redacted, mut messages) = (false, Vec::<Message>::new());
     let mut clean = |t: &str| { let c = redact::redact(t.trim()); redacted |= c != t.trim(); c };
-    for m in raw {
+    // A picture that a tool of the assistant made belongs to the next answer.
+    let mut waiting: Vec<Part> = Vec::new();
+    for mut m in raw {
         let body = clean(&m.text);
-        if body.is_empty() { continue }
+        if body.is_empty() {
+            match messages.last_mut() { Some(last) if last.user == m.user => last.files.append(&mut m.files), _ => waiting.append(&mut m.files) }
+            continue;
+        }
+        if !m.user { m.files.append(&mut waiting) }
         match messages.last_mut() {
-            Some(last) if last.user == m.user => { last.text.push_str("\n\n"); last.text.push_str(&body) }
+            Some(last) if last.user == m.user => { last.text.push_str("\n\n"); last.text.push_str(&body); last.files.append(&mut m.files) }
             _ => messages.push(Message { text: body, ..m }),
         }
     }
+    if let Some(last) = messages.last_mut() { last.files.append(&mut waiting) }
     let title: String = clean(&title).split_whitespace().collect::<Vec<_>>().join(" ").chars().take(100).collect();
     let digest = digest(messages.iter().map(|m| (m.user, m.text.as_str())));
     let key = if key.is_empty() || key.len() > 200 { digest.clone() } else { key };
@@ -97,9 +156,15 @@ fn chatgpt(v: &Value) -> Vec<Message> {
         let role = m["author"]["role"].as_str().unwrap_or("");
         let to_tool = m["recipient"].as_str().is_some_and(|r| r != "all");
         let shown = matches!(m["content"]["content_type"].as_str(), Some("text" | "multimodal_text")) && m["metadata"]["is_visually_hidden_from_conversation"] != true;
+        let mut files: Vec<Part> = m["content"]["parts"].as_array().into_iter().flatten().filter(|p| !p.is_string() && !p["text"].is_string()).map(|p| Part { id: p["asset_pointer"].as_str().and_then(|a| a.rsplit("://").next()).unwrap_or("").into(), marked: true, ..Part::default() }).collect();
+        if role == "tool" && shown && !files.is_empty() { for f in &mut files { f.marked = false } out.push(Message { user: false, text: String::new(), at: seconds(&m["create_time"]), files }); continue }
         if !matches!(role, "user" | "assistant") || to_tool || !shown { continue }
+        for a in m["metadata"]["attachments"].as_array().into_iter().flatten() {
+            let (id, name) = (a["id"].as_str().unwrap_or(""), a["name"].as_str().unwrap_or(""));
+            match files.iter_mut().find(|f| !id.is_empty() && f.id == id) { Some(f) => f.name = name.into(), None => files.push(Part { id: id.into(), name: name.into(), ..Part::default() }) }
+        }
         let parts: Vec<&str> = m["content"]["parts"].as_array().into_iter().flatten().map(|p| match p { Value::String(s) => s.as_str(), _ => p["text"].as_str().unwrap_or(NOT_INCLUDED) }).collect();
-        out.push(Message { user: role == "user", text: parts.join("\n"), at: seconds(&m["create_time"]) });
+        out.push(Message { user: role == "user", text: parts.join("\n"), at: seconds(&m["create_time"]), files });
     }
     out.reverse();
     out
@@ -109,9 +174,9 @@ fn claude(v: &Value) -> Vec<Message> {
         let user = match m["sender"].as_str()? { "human" => true, "assistant" => false, _ => return None };
         let mut parts: Vec<&str> = m["content"].as_array().into_iter().flatten().filter(|p| p["type"] == "text").filter_map(|p| p["text"].as_str()).collect();
         if parts.is_empty() { parts.extend(m["text"].as_str()) }
-        let left = ["attachments", "files"].iter().filter_map(|k| m[*k].as_array()).map(Vec::len).sum::<usize>();
-        parts.extend(std::iter::repeat_n(NOT_INCLUDED, left));
-        Some(Message { user, text: parts.join("\n\n"), at: iso(&m["created_at"]) })
+        let files: Vec<Part> = ["attachments", "files"].iter().filter_map(|k| m[*k].as_array()).flatten().map(|f| Part { id: f["file_uuid"].as_str().or(f["id"].as_str()).unwrap_or("").into(), name: f["file_name"].as_str().unwrap_or("").into(), text: f["extracted_content"].as_str().map(str::to_owned), marked: true }).collect();
+        parts.extend(std::iter::repeat_n(NOT_INCLUDED, files.len()));
+        Some(Message { user, text: parts.join("\n\n"), at: iso(&m["created_at"]), files })
     }).collect()
 }
 
@@ -135,20 +200,23 @@ impl Assistant {
         all.truncate(50);
         Ok(all.into())
     }
-    /// `new`, `same` or `changed` against what was imported before.
-    fn import_state(&self, c: &Chat) -> R<&'static str> {
+    /// `new`, `same` or `changed` against what was imported before; `files` if
+    /// only its files are missing here.
+    fn import_state(&self, c: &Chat, inside: &Inside) -> R<&'static str> {
         let db = self.inner.db()?;
         let (same, any): (bool, bool) = db.query_row("SELECT COALESCE(MAX(digest=?3),0),COUNT(*)>0 FROM imports WHERE source=?1 AND external_id=?2", [c.source, &c.key, &c.digest], |r| Ok((r.get(0)?, r.get(1)?))).map_err(store::db_err)?;
+        if same && c.messages.iter().flat_map(|m| &m.files).any(|p| inside.has(p)) && db.query_row("SELECT NOT EXISTS(SELECT 1 FROM attachments a JOIN imports i ON i.conversation_id=a.conversation_id WHERE i.source=?1 AND i.external_id=?2 AND i.digest=?3)", [c.source, &c.key, &c.digest], |r| r.get(0)).map_err(store::db_err)? { return Ok("files") }
         Ok(if same { "same" } else if any { "changed" } else { "new" })
     }
     pub(super) fn import_preview(&self, name: &str) -> R<Value> { self.preview_export(&find(name)?) }
     pub(super) fn preview_export(&self, path: &Path) -> R<Value> {
         let mut found: HashMap<String, Value> = HashMap::new();
         let (mut empty, mut failed) = (0, None);
+        let inside = Inside::open(path);
         export(path, &mut |c| {
             if c.messages.is_empty() { empty += 1; return }
-            match self.import_state(&c) {
-                Ok(state) => { found.insert(format!("{}:{}", c.source, c.key), json!({"key":c.key,"source":c.source,"title":c.title,"messages":c.messages.len(),"updated_ms":c.updated,"redacted":c.redacted,"state":state})); }
+            match self.import_state(&c, &inside) {
+                Ok(state) => { found.insert(format!("{}:{}", c.source, c.key), json!({"key":c.key,"source":c.source,"title":c.title,"messages":c.messages.len(),"updated_ms":c.updated,"redacted":c.redacted,"state":state,"files":c.messages.iter().flat_map(|m| &m.files).filter(|p| inside.has(p)).count(),"missing":c.messages.iter().flat_map(|m| &m.files).filter(|p| !inside.has(p)).count()})); }
                 Err(code) => failed = Some(code),
             }
         })?;
@@ -162,32 +230,88 @@ impl Assistant {
     pub(super) fn import_export(&self, path: &Path, name: &str, keys: &[String], project: Option<&str>) -> R<Value> {
         let wanted: HashSet<&str> = keys.iter().map(String::as_str).collect();
         if wanted.is_empty() { return Err("IMPORT_NOTHING_SELECTED") }
-        let (mut added, mut skipped, mut failed) = (0, 0, None);
+        let (mut added, mut skipped, mut failed, mut files) = (0, 0, None, 0);
+        let mut inside = Inside::open(path);
         export(path, &mut |c| {
             if failed.is_some() || c.messages.is_empty() || !wanted.contains(c.key.as_str()) { return }
-            match self.import_one(name, &c, project) { Ok(true) => added += 1, Ok(false) => skipped += 1, Err(code) => failed = Some(code) }
+            match self.import_one(name, &c, project, &mut inside) { Ok((new, n)) => { files += n; if new { added += 1 } else if n == 0 { skipped += 1 } } Err(code) => failed = Some(code) }
         })?;
         if let Some(code) = failed { return Err(code) }
-        Ok(json!({"added":added,"skipped":skipped}))
+        Ok(json!({"added":added,"skipped":skipped,"files":files}))
     }
-    fn import_one(&self, file: &str, c: &Chat, project: Option<&str>) -> R<bool> {
-        if self.import_state(c)? == "same" { return Ok(false) }
-        let (db, now, id) = (self.inner.db()?, store::now_ms(), store::id());
+    /// Whether the chat is new here, and how many files came with it.
+    fn import_one(&self, file: &str, c: &Chat, project: Option<&str>, inside: &mut Inside) -> R<(bool, usize)> {
+        let state = self.import_state(c, inside)?;
+        if state == "same" { return Ok((false, 0)) }
+        // Everything is read and written first; a failure leaves nothing behind.
+        let dir = self.inner.dir.join("attachments");
+        let mut written: Vec<String> = Vec::new();
+        let done = self.store_chat(file, c, project, inside, state, &dir, &mut written);
+        if done.is_err() { for id in &written { let _ = std::fs::remove_file(dir.join(id)); } }
+        done.map(|new| (new, written.len()))
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn store_chat(&self, file: &str, c: &Chat, project: Option<&str>, inside: &mut Inside, state: &str, dir: &Path, written: &mut Vec<String>) -> R<bool> {
+        struct File { id: String, name: String, mime: &'static str, kind: &'static str, size: i64, sha: String }
+        let mut redacted = c.redacted;
+        let (mut texts, mut parts): (Vec<String>, Vec<Vec<File>>) = (Vec::new(), Vec::new());
+        for m in &c.messages {
+            let (mut here, mut got): (Vec<File>, Vec<Part>) = (Vec::new(), Vec::new());
+            for p in &m.files {
+                if written.len() >= FILES_EACH { break }
+                let Some((name, bytes)) = inside.read(p) else { continue };
+                let Ok(name) = super::file_name(&redact::redact(&name)) else { continue };
+                let (kind, found) = super::sniff(&bytes);
+                let bytes = if kind == "text" { let t = String::from_utf8(bytes).unwrap_or_default(); let clean = redact::redact(&t); redacted |= clean != t; clean.into_bytes() } else { bytes };
+                got.push(p.clone());
+                let sha = files::sha(&bytes);
+                // The same picture twice in one message is kept once.
+                if here.iter().any(|f| f.sha == sha) { continue }
+                let id = store::id();
+                std::fs::create_dir_all(dir).map_err(|_| "ATTACHMENT_WRITE_FAILED")?;
+                written.push(id.clone());
+                super::vault::write(&dir.join(&id), &bytes).map_err(|_| "ATTACHMENT_WRITE_FAILED")?;
+                here.push(File { id, name, mime: found.unwrap_or(if kind == "text" { "text/plain" } else { "application/octet-stream" }), kind, size: bytes.len() as i64, sha });
+            }
+            texts.push(shown(m, &|p| got.contains(p)));
+            parts.push(here);
+        }
+        let (db, now) = (self.inner.db()?, store::now_ms());
         let t = db.unchecked_transaction().map_err(store::db_err)?;
+        let keep = |conversation: &str, message: &str, all: &[File]| -> R<()> { for f in all { store::exec(&t, "INSERT INTO attachments(id,conversation_id,message_id,name,mime,kind,size,sha256,created_ms) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9)", &[&f.id, &conversation, &message, &f.name, &f.mime, &f.kind, &f.size, &f.sha, &now])?; } Ok(()) };
+        if state == "files" {
+            // The chat came earlier without its files: each goes to its message,
+            // if that message still says what the export says.
+            let id: String = t.query_row("SELECT conversation_id FROM imports WHERE source=?1 AND external_id=?2 AND digest=?3", [c.source, &c.key, &c.digest], |r| r.get(0)).map_err(store::db_err)?;
+            let old = store::rows(&t, "SELECT id,role,content FROM messages WHERE conversation_id=?1 ORDER BY rowid", &[&id])?;
+            for (n, m) in c.messages.iter().enumerate() {
+                let Some(o) = old.get(n).filter(|o| (o["role"] == "user") == m.user && (o["content"].as_str() == Some(&m.text) || o["content"].as_str() == Some(&shown(m, &|_| false)))) else { return Err("IMPORT_CHAT_CHANGED") };
+                let at = o["id"].as_str().unwrap_or("");
+                if parts[n].is_empty() { continue }
+                store::one(&t, "UPDATE messages SET content=?2 WHERE id=?1", &[&at, &texts[n]])?;
+                keep(&id, at, &parts[n])?;
+            }
+            store::exec(&t, "UPDATE imports SET redacted=MAX(redacted,?2) WHERE conversation_id=?1", &[&id, &redacted])?;
+            t.commit().map_err(store::db_err)?;
+            return Ok(false);
+        }
+        let id = store::id();
         let when = |at: i64| if at > 0 && at < now { at } else { now };
         let title = if c.title.is_empty() { super::auto_title(&c.messages[0].text) } else { c.title.clone() };
         store::exec(&t, "INSERT INTO conversations(id,project_id,title,title_auto,created_ms,updated_ms) VALUES(?1,?2,?3,0,?4,?5)", &[&id, &project, &title, &when(c.created), &when(c.updated)])?;
         let mut parent: Option<String> = None;
-        for m in &c.messages {
+        for ((m, text), all) in c.messages.iter().zip(&texts).zip(&parts) {
             let next = store::id();
-            store::exec(&t, "INSERT INTO messages(id,conversation_id,parent_id,role,content,status,created_ms) VALUES(?1,?2,?3,?4,?5,'done',?6)", &[&next, &id, &parent, &if m.user { "user" } else { "assistant" }, &m.text, &when(m.at)])?;
+            store::exec(&t, "INSERT INTO messages(id,conversation_id,parent_id,role,content,status,created_ms) VALUES(?1,?2,?3,?4,?5,'done',?6)", &[&next, &id, &parent, &if m.user { "user" } else { "assistant" }, text, &when(m.at)])?;
+            keep(&id, &next, all)?;
             parent = Some(next);
         }
         store::exec(&t, "UPDATE conversations SET leaf_id=?2 WHERE id=?1", &[&id, &parent])?;
-        store::exec(&t, "INSERT INTO imports VALUES(?1,?2,?3,?4,?5,?6,?7)", &[&c.source, &c.key, &c.digest, &id, &file, &c.redacted, &now])?;
+        store::exec(&t, "INSERT INTO imports VALUES(?1,?2,?3,?4,?5,?6,?7)", &[&c.source, &c.key, &c.digest, &id, &file, &redacted, &now])?;
         // Read back what was stored before keeping it.
         let stored = store::branch(&t, &id, None)?;
-        if digest(stored.iter().map(|m| (m["role"] == "user", m["content"].as_str().unwrap_or("")))) != c.digest { return Err("IMPORT_FAILED") }
+        if digest(stored.iter().map(|m| (m["role"] == "user", m["content"].as_str().unwrap_or("")))) != digest(c.messages.iter().zip(&texts).map(|(m, x)| (m.user, x.as_str()))) || stored.iter().map(|m| m["attachments"].as_array().map_or(0, Vec::len)).sum::<usize>() != written.len() { return Err("IMPORT_FAILED") }
+        for f in parts.iter().flatten() { if super::vault::read(&dir.join(&f.id)).map(|b| files::sha(&b)).ok().as_ref() != Some(&f.sha) { return Err("IMPORT_FAILED") } }
         t.commit().map_err(store::db_err)?;
         Ok(true)
     }

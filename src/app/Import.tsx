@@ -5,7 +5,7 @@ import {date,label,t} from './i18n';
 import {Button,Dialog,Failed,Field,Icon,useAct,useApp,useLoad} from './ui';
 
 type File={name:string;size:number;modified_ms:number};
-type Chat={key:string;source:string;title:string;messages:number;updated_ms:number;redacted:boolean;state:'new'|'same'|'changed'};
+type Chat={key:string;source:string;title:string;messages:number;updated_ms:number;redacted:boolean;state:'new'|'same'|'changed'|'files';files:number;missing:number};
 
 function Choose({name,back,done}:{name:string;back:()=>void;done:()=>void}){
  const {projects,reload,toast}=useApp(),act=useAct();
@@ -18,7 +18,7 @@ function Choose({name,back,done}:{name:string;back:()=>void;done:()=>void}){
  const set=(keys:string[],on:boolean)=>{const next=new Set(picked);for(const k of keys)if(on)next.add(k);else next.delete(k);setChanged(next)};
  const run=async()=>{
   setBusy(true);
-  await act(async()=>{const r=await call<{added:number}>('import_chats',{name,keys:[...picked],project_id:project||null});await reload();toast(t('Chats imported: {n}',{n:r.added}),'success');done()});
+  await act(async()=>{const r=await call<{added:number;files:number}>('import_chats',{name,keys:[...picked],project_id:project||null});await reload();toast(r.files?t('Chats imported: {n}, with {files} files',{n:r.added,files:r.files}):t('Chats imported: {n}',{n:r.added}),'success');done()});
   setBusy(false);
  };
  if(found.error)return <><Failed text={found.error} retry={found.reload}/><footer className="dz-actions"><Button onClick={back}>{t('Back')}</Button></footer></>;
@@ -26,7 +26,7 @@ function Choose({name,back,done}:{name:string;back:()=>void;done:()=>void}){
  return <>
   <input className="dz-input dz-search" type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={t('Search chats')} aria-label={t('Search chats')}/>
   <label className="dz-inline"><input type="checkbox" checked={all} disabled={!usable.length} onChange={()=>set(usable.map(c=>c.key),!all)}/>{t('Select all')} · {t('{n} selected',{n:picked.size})}</label>
-  <div className="dz-list dz-import">{shown.slice(0,300).map(c=><label className="dz-list-row" key={c.source+c.key}><input type="checkbox" checked={picked.has(c.key)} disabled={c.state==='same'} onChange={e=>set([c.key],e.target.checked)}/><span><strong dir="auto">{c.title||t('Untitled chat')}</strong><small>{c.source} · {t('Messages: {n}',{n:c.messages})}{c.updated_ms>0&&<> · {date(c.updated_ms)}</>}{c.state!=='new'&&<> · {label(`import_${c.state}`)}</>}{c.redacted&&<> · {t('Secrets will be hidden')}</>}</small></span></label>)}</div>
+  <div className="dz-list dz-import">{shown.slice(0,300).map(c=><label className="dz-list-row" key={c.source+c.key}><input type="checkbox" checked={picked.has(c.key)} disabled={c.state==='same'} onChange={e=>set([c.key],e.target.checked)}/><span><strong dir="auto">{c.title||t('Untitled chat')}</strong><small>{c.source} · {t('Messages: {n}',{n:c.messages})}{c.updated_ms>0&&<> · {date(c.updated_ms)}</>}{c.state!=='new'&&<> · {label(`import_${c.state}`)}</>}{c.files>0&&<> · {t('Files that come along: {n}',{n:c.files})}</>}{c.missing>0&&<> · {t('Files that are not in the export: {n}',{n:c.missing})}</>}{c.redacted&&<> · {t('Secrets will be hidden')}</>}</small></span></label>)}</div>
   {shown.length>300&&<p className="dz-muted">{t('Showing 300 of {n}. Search to find others.',{n:shown.length})}</p>}
   {projects.length>0&&<Field label={t('Add to project')}><select className="dz-input" value={project} onChange={e=>setProject(e.target.value)}><option value="">{t('No project')}</option>{projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>}
   <footer className="dz-actions"><Button disabled={busy} onClick={back}>{t('Back')}</Button><Button kind="primary" disabled={busy||!picked.size} onClick={()=>void run()}>{busy?t('Working…'):t('Import')}</Button></footer>

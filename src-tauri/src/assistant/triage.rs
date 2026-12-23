@@ -1,7 +1,7 @@
 //! Known vulnerabilities, checked again against the full public record: does
 //! it really cover the installed version, how bad is it, which version is
 //! safe, and does the code use the package at all. The order follows from that.
-use super::{checks::Fetch, files, store::R, updates};
+use super::{checks::Fetch, files, pypi, store::R, updates};
 use serde_json::{json, Value};
 use std::{cmp::Ordering, collections::{BTreeMap, BTreeSet}, path::Path};
 
@@ -10,28 +10,31 @@ const ASKED: usize = 100;
 /// Whether one public record covers this version, and the first safe one.
 /// `None` means its version numbers cannot be compared here.
 fn covers(record: &Value, name: &str, version: &str) -> (Option<bool>, Option<String>) {
-    let parts: Vec<&Value> = record["affected"].as_array().into_iter().flatten().filter(|a| a["package"]["name"].as_str().is_some_and(|n| n.eq_ignore_ascii_case(name))).collect();
+    let parts: Vec<&Value> = record["affected"].as_array().into_iter().flatten().filter(|a| a["package"]["name"].as_str().is_some_and(|n| n.eq_ignore_ascii_case(name) || a["package"]["ecosystem"] == "PyPI" && pypi::plain(n) == pypi::plain(name))).collect();
     if parts.is_empty() { return (Some(false), None) }
     let listed = parts.iter().any(|a| a["versions"].as_array().into_iter().flatten().any(|v| v == version));
-    let Some(now) = updates::version(version) else { return (listed.then_some(true), None) };
-    let (mut hit, mut known, mut safe) = (listed, false, None::<(updates::Version, String)>);
+    // Python has its own order of versions.
+    let py = parts.iter().any(|a| a["package"]["ecosystem"] == "PyPI");
+    let known_order = |v: &str| if py { pypi::key(v).is_some() } else { updates::version(v).is_some() };
+    let compare = |a: &str, b: &str| if py { pypi::key(a).cmp(&pypi::key(b)) } else { updates::version(a).zip(updates::version(b)).map_or(Ordering::Equal, |(a, b)| updates::order(&a, &b)) };
+    if !known_order(version) { return (listed.then_some(true), None) }
+    let (mut hit, mut known, mut safe) = (listed, false, None::<String>);
     for r in parts.iter().flat_map(|a| a["ranges"].as_array().into_iter().flatten()).filter(|r| r["type"] != "GIT") {
         let mut inside = false;
         for e in r["events"].as_array().into_iter().flatten() {
-            let at = |k: &str| e[k].as_str().map(|v| updates::version(if v == "0" { "0.0.0" } else { v }));
             for (key, enter) in [("introduced", true), ("fixed", false), ("last_affected", false)] {
-                let Some(v) = at(key) else { continue };
-                let Some(v) = v else { known = false; continue };
+                let Some(v) = e[key].as_str().map(|v| if v == "0" { "0.0.0" } else { v }) else { continue };
+                if !known_order(v) { known = false; continue }
                 known = true;
-                let side = updates::order(&now, &v);
+                let side = compare(version, v);
                 if enter { if side.is_ge() { inside = true } }
                 else if side == Ordering::Greater || key == "fixed" && side.is_ge() { inside = false }
-                else if inside && key == "fixed" && safe.as_ref().is_none_or(|(old, _)| updates::order(&v, old).is_gt()) { safe = Some((v, e["fixed"].as_str().unwrap_or("").into())) }
+                else if inside && key == "fixed" && safe.as_ref().is_none_or(|old| compare(v, old).is_gt()) { safe = Some(v.into()) }
             }
         }
         hit |= inside;
     }
-    (if hit { Some(true) } else if known { Some(false) } else { None }, safe.map(|(_, t)| t))
+    (if hit { Some(true) } else if known { Some(false) } else { None }, safe)
 }
 fn severity(record: &Value) -> &'static str {
     match record["database_specific"]["severity"].as_str().map(str::to_ascii_uppercase).as_deref() { Some("CRITICAL") => "critical", Some("HIGH") => "high", Some("MODERATE" | "MEDIUM") => "medium", Some("LOW") => "low", _ => "unknown" }
@@ -48,7 +51,7 @@ fn used(root: &Path, names: &BTreeSet<String>, stop: &dyn Fn() -> bool) -> R<BTr
             if out.contains(n) { continue }
             let word = n.replace('-', "_");
             let quoted = ["'", "\"", "`"].iter().any(|q| text.contains(&format!("{q}{n}{q}")) || text.contains(&format!("{q}{n}/")));
-            if quoted || matches!(end, "py" | "rs") && text.lines().any(|l| { let l = l.trim_start(); ["import ", "from ", "use "].iter().any(|k| l.strip_prefix(k).is_some_and(|r| r.starts_with(&word) && !r[word.len()..].starts_with(|c: char| c.is_alphanumeric() || c == '_'))) }) { out.insert(n.clone()); }
+            if quoted || end == "rs" && text.contains(&format!("{word}::")) || matches!(end, "py" | "rs") && text.lines().any(|l| { let l = l.trim_start(); ["import ", "from ", "use "].iter().any(|k| l.strip_prefix(k).is_some_and(|r| r.starts_with(&word) && !r[word.len()..].starts_with(|c: char| c.is_alphanumeric() || c == '_'))) }) { out.insert(n.clone()); }
         }
     })?;
     Ok(out)
@@ -62,6 +65,7 @@ pub(super) fn verify(root: &Path, found: Vec<Value>, fetch: Fetch, stop: &dyn Fn
     let names = found.iter().filter_map(|f| f["path"].as_str()?.rsplit_once(' ').map(|(n, _)| n.to_owned())).collect();
     let imported = used(root, &names, stop)?;
     let direct: BTreeMap<String, bool> = std::fs::read_to_string(root.join("package.json")).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()).map(|m| [("devDependencies", true), ("dependencies", false)].iter().flat_map(|(k, dev)| m[*k].as_object().into_iter().flatten().map(|(n, _)| (n.clone(), *dev))).collect()).unwrap_or_default();
+    let others = super::systems::direct(root);
     let mut out = Vec::new();
     for mut f in found {
         let Some((name, version)) = f["path"].as_str().and_then(|p| p.rsplit_once(' ')).map(|(a, b)| (a.to_owned(), b.to_owned())) else { continue };
@@ -78,11 +82,11 @@ pub(super) fn verify(root: &Path, found: Vec<Value>, fetch: Fetch, stop: &dyn Fn
             let (hit, fixed) = covers(r, &name, &version);
             match hit { Some(true) => sure = true, None => open = true, Some(false) => continue }
             if weight(severity(r)) > weight(worst) { worst = severity(r) }
-            if let Some(v) = fixed { if safe.as_deref().and_then(updates::version).zip(updates::version(&v)).is_none_or(|(a, b)| updates::order(&b, &a).is_gt()) { safe = Some(v) } }
+            if let Some(v) = fixed { if safe.as_deref().is_none_or(|old| if f["ecosystem"] == "PyPI" { pypi::newer(&v, old) } else { updates::version(old).zip(updates::version(&v)).is_none_or(|(a, b)| updates::order(&b, &a).is_gt()) }) { safe = Some(v) } }
         }
         if !sure && !open { continue }
         if !sure && worst == "low" { worst = "unknown" }
-        let (uses, dev) = (imported.contains(&name), direct.get(&name).copied());
+        let (uses, dev) = (imported.contains(&name), match f["ecosystem"].as_str().unwrap_or("npm") { "npm" => direct.get(&name).copied(), eco => others.get(&(eco.to_owned(), pypi::plain(&name))).copied() });
         f["certainty"] = if sure { "confirmed" } else { "suspected" }.into();
         f["severity"] = worst.into();
         f["level"] = match worst { "critical" | "high" | "unknown" => "high", "medium" => "medium", _ => "low" }.into();

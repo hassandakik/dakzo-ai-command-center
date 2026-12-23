@@ -233,7 +233,7 @@ pub(super) fn plan(manifest: &Value, lock_text: &str, name: &str, to: &str, rang
 /// Asks osv.dev about exactly the versions that would come in.
 pub(super) fn known_problems(changed: &[Value], fetch: Fetch) -> R<Vec<String>> {
     let all: Vec<&Value> = changed.iter().filter(|c| c["version"].is_string()).collect();
-    let (status, answer) = fetch("https://api.osv.dev/v1/querybatch", Some(&json!({"queries":all.iter().map(|c| json!({"package":{"name":c["name"],"ecosystem":"npm"},"version":c["version"]})).collect::<Vec<_>>()})))?;
+    let (status, answer) = fetch("https://api.osv.dev/v1/querybatch", Some(&json!({"queries":all.iter().map(|c| json!({"package":{"name":c["name"],"ecosystem":c["ecosystem"].as_str().unwrap_or("npm")},"version":c["version"]})).collect::<Vec<_>>()})))?;
     let results = answer["results"].as_array().filter(|r| status == 200 && r.len() == all.len()).ok_or("CHECK_SERVICE_UNREACHABLE")?;
     Ok(all.iter().zip(results).filter(|(_, r)| r["vulns"].as_array().is_some_and(|v| !v.is_empty())).map(|(c, _)| format!("{} {}", c["name"].as_str().unwrap_or(""), c["version"].as_str().unwrap_or(""))).collect())
 }
@@ -247,7 +247,8 @@ impl Assistant {
     }
     /// Direct packages with their installed version, the riskiest first.
     pub(super) fn updates(&self, project: &str) -> R<Value> {
-        let (_, manifest, _, lock) = match self.npm_files(project) { Ok(v) => v, Err("UPDATE_NO_MANIFEST") => return Ok(Value::Null), Err(code) => return Err(code) };
+        let others = self.other_updates(project)?;
+        let (npm, manifest, lock) = match self.npm_files(project) { Ok((_, m, _, l)) => (true, m, l), Err("UPDATE_NO_MANIFEST") if others.is_empty() => return Ok(Value::Null), Err("UPDATE_NO_MANIFEST") => (false, Value::Null, None), Err(code) => return Err(code) };
         let locked: Value = lock.as_deref().and_then(|t| serde_json::from_str(t).ok()).unwrap_or_default();
         let saved = work::data(&*self.inner.db()?, project, "updates")?;
         let check = self.check_state(project)?;
@@ -263,12 +264,12 @@ impl Assistant {
             }
         }
         all.sort_by_key(|p| (p["vulnerable"] != true, p["compatible"].is_null() && p["newest"].is_null(), p["name"].as_str().unwrap_or("").to_owned()));
-        Ok(json!({"packages":all,"online":saved["online"] == true,"looked_ms":saved["looked_ms"],"lock":match (&lock, Lock::read(lock.as_deref().unwrap_or(""))) { (None, _) => json!("missing"), (_, Err(_)) => json!("unsupported"), _ => json!("ok") }}))
+        Ok(json!({"packages":all,"others":others,"npm":npm,"online":saved["online"] == true && (saved["also"] == true || others.is_empty()),"looked_ms":saved["looked_ms"],"lock":match (&lock, Lock::read(lock.as_deref().unwrap_or(""))) { (None, _) => json!("missing"), (_, Err(_)) => json!("unsupported"), _ => json!("ok") }}))
     }
     /// Looks up newer versions. The owner agreed that package names are sent.
     pub(super) fn look_for_updates(&self, project: &str, fetch: Fetch) -> R<Value> {
         (self.inner.fence)()?;
-        let (_, manifest, _, lock) = self.npm_files(project)?;
+        let (manifest, lock) = match self.npm_files(project) { Ok((_, m, _, l)) => (m, l), Err("UPDATE_NO_MANIFEST") if !super::systems::places(&self.project_root(project)?).is_empty() => (Value::Null, None), Err(code) => return Err(code) };
         let locked: Value = lock.as_deref().and_then(|t| serde_json::from_str(t).ok()).unwrap_or_default();
         let (mut found, mut known) = (Map::new(), BTreeMap::new());
         for key in ["dependencies", "devDependencies"] {
@@ -283,7 +284,8 @@ impl Assistant {
                 }
             }
         }
-        work::put(&*self.inner.db()?, project, "updates", &json!({"online":true,"found":found,"looked_ms":super::store::now_ms()}))?;
+        let others = self.look_for_others(project, fetch)?;
+        work::put(&*self.inner.db()?, project, "updates", &json!({"online":true,"also":true,"others":others,"found":found,"looked_ms":super::store::now_ms()}))?;
         self.updates(project)
     }
     /// Prepares the exact change of manifest and lock file for approval.

@@ -856,8 +856,8 @@ fn an_export_imported_twice_is_added_once_and_a_continued_chat_again() {
     let p = lab.a.preview_export(&file).unwrap();
     assert_eq!((p["chats"].as_array().unwrap().len(), p["empty"].clone(), p["chats"][0]["state"].clone(), p["chats"][0]["redacted"].clone()), (1, json!(1), json!("new"), json!(true)));
     let import = || lab.a.import_export(&file, "export.json", &["c1".into()], None).unwrap();
-    assert_eq!(import(), json!({"added":1,"skipped":0}));
-    assert_eq!(import(), json!({"added":0,"skipped":1}));
+    assert_eq!(import(), json!({"added":1,"skipped":0,"files":0}));
+    assert_eq!(import(), json!({"added":0,"skipped":1,"files":0}));
     assert_eq!(lab.a.preview_export(&file).unwrap()["chats"][0]["state"], "same");
     let list = lab.call(json!({"op":"conversations","query":"مرحبا"})).unwrap();
     assert_eq!((list.as_array().unwrap().len(), list[0]["title"].clone(), list[0]["updated_ms"].clone()), (1, json!("Holiday plan"), json!(1_709_287_205_000i64)));
@@ -3244,6 +3244,100 @@ fn two_functions_are_tested_together_and_browser_tests_are_drafted_from_the_page
     ask(json!({"do":"save_suite","project_id":p,"id":null,"suite":suite})).unwrap();
     let id = ask(json!({"do":"suites","project_id":p})).unwrap()["suites"][0]["id"].clone();
     assert_eq!(ask(json!({"do":"run_suite","project_id":p,"id":id})).unwrap()["failed"], 0);
+}
+#[test]
+fn a_real_request_keeps_the_rule_and_leaves_out_what_is_unrelated_or_private() {
+    let lab = Lab::new(false, 0, |_, _| vec![say("ok")]);
+    let root = lab.dir.join("project");
+    for (p, t) in picked::shop() { let f = root.join(p); std::fs::create_dir_all(f.parent().unwrap()).unwrap(); std::fs::write(f, t).unwrap() }
+    let p = lab.project();
+    lab.call(json!({"op":"save_rules","id":p,"rules":[{"path":"src/money.js","text":"RULE-ROUND only here"}]})).unwrap();
+    lab.a.inner.db().unwrap().execute("UPDATE projects SET instructions='MUST-KEEP prices in dollars'", []).unwrap();
+    lab.call(json!({"op":"work","request":{"do":"save_classes","project_id":p,"classes":{"default":"internal","marks":[{"path":"private/**","level":"restricted"}]}}})).unwrap();
+    // A long conversation may push out old messages, never the rules.
+    let mut chat = None;
+    for (n, (question, wanted, never)) in picked::ASKED.iter().enumerate() {
+        let text = if n % 2 == 1 { format!("{question}\n{}", "zz ".repeat(3000)) } else { (*question).to_owned() };
+        let sent = lab.send(chat.as_deref(), Some(&p), "ask", &text).unwrap();
+        chat = sent["conversation_id"].as_str().map(str::to_owned);
+        lab.done(&sent);
+        let seen = lab.server.seen.lock().unwrap();
+        let prompt = seen.last().unwrap()["messages"][0]["content"].as_str().unwrap();
+        assert!(prompt.contains("RULE-ROUND") && prompt.contains("MUST-KEEP"), "{question}");
+        assert!(prompt.contains(&format!("{wanted}:")), "{question}\n{prompt}");
+        for no in *never { assert!(!prompt.contains(&format!("{no}:")), "{question}: {no}") }
+        for no in ["private/", "4200", &picked::key()] { assert!(!prompt.contains(no), "{question}: {no}") }
+    }
+}
+#[test]
+fn text_that_changed_elsewhere_during_a_task_is_taken_out_of_the_conversation() {
+    let at: Arc<std::sync::OnceLock<PathBuf>> = Arc::default();
+    let place = at.clone();
+    let lab = Lab::new(true, 0, move |n, _| { let root = place.get().unwrap(); vec![match n {
+        0 => call("read_file", json!({"path":"src/one.js"})),
+        1 => call("search_code", json!({"query":"OLD-TWO"})),
+        2 => call("read_file", json!({"path":"src/stays.js"})),
+        3 => { std::fs::write(root.join("src/one.js"), "NEW-ONE\n").unwrap(); std::fs::write(root.join("src/two.js"), "NEW-TWO\n").unwrap(); call("list_files", json!({"path":""})) }
+        _ => say("Done."),
+    }] });
+    let root = lab.dir.join("project");
+    at.set(root.clone()).unwrap();
+    for (p, t) in [("src/one.js", "OLD-ONE\n"), ("src/two.js", "OLD-TWO here\n"), ("src/stays.js", "STAYS\n")] { std::fs::write(root.join(p), t).unwrap() }
+    let p = lab.project();
+    let v = lab.done(&lab.send(None, Some(&p), "execute", "Explain src/one.js").unwrap());
+    let seen = lab.server.seen.lock().unwrap();
+    let sent = |n: usize| seen[n]["messages"].to_string();
+    assert!(sent(3).contains("OLD-ONE") && sent(3).contains("OLD-TWO here"));
+    let last = seen.last().unwrap()["messages"].to_string();
+    assert!(!last.contains("OLD-ONE") && !last.contains("OLD-TWO here") && last.contains("STAYS") && last.contains("changed after you read it"), "{last}");
+    assert!(run(&v)["activities"].as_array().unwrap().iter().any(|a| a["title"].as_str().unwrap().starts_with("Dropped outdated text")), "{v:#}");
+}
+#[test]
+fn files_and_pictures_of_an_export_come_along_once() {
+    let lab = Lab::new(true, 0, |_, _| vec![say("ok")]);
+    let png = b"\x89PNG\r\n\x1a\nabc".to_vec();
+    let node = |role: &str, content: Value, meta: Value, parent: Option<&str>| json!({"message":{"author":{"role":role},"content":content,"metadata":meta,"create_time":1.0},"parent":parent,"children":[]});
+    let text = |t: &str| json!({"content_type":"text","parts":[t]});
+    let gpt = json!([{"id":"g1","title":"Plan","current_node":"d","mapping":{
+        "a":node("user", json!({"content_type":"multimodal_text","parts":[{"asset_pointer":"file-service://file-AbC123"},"Look at this"]}), json!({"attachments":[{"id":"file-AbC123","name":"plan.png"},{"id":"file-Doc456","name":"notes.txt"},{"id":"file-Gone78","name":"lost.pdf"}]}), None),
+        "b":node("assistant", text("I draw one."), json!({}), Some("a")),
+        "c":node("tool", json!({"content_type":"multimodal_text","parts":[{"asset_pointer":"sediment://file_000099"}]}), json!({}), Some("b")),
+        "d":node("assistant", text("Here it is."), json!({}), Some("c"))}}]);
+    let zip_of = |name: &str, all: &[(&str, &[u8])]| { let at = lab.dir.join(name); let mut z = zip::ZipWriter::new(std::fs::File::create(&at).unwrap()); for (n, b) in all { z.start_file(*n, zip::write::SimpleFileOptions::default()).unwrap(); std::io::Write::write_all(&mut z, b).unwrap(); } z.finish().unwrap(); at };
+    let (body, picture) = (gpt.to_string(), [png.clone(), vec![9]].concat());
+    // Earlier the files were not in the export.
+    let first = zip_of("first.zip", &[("conversations.json", body.as_bytes())]);
+    let whole = zip_of("whole.zip", &[("conversations.json", body.as_bytes()), ("file-AbC123-plan.png", &png), ("file-AbC1234-other.png", b"no"), ("user-1/file-Doc456-notes.txt", b"Call at nine. password=hunter2hunter2"), ("dalle/file_000099-x.png", &picture)]);
+    let import = |f: &PathBuf| lab.a.import_export(f, "export.zip", &["g1".into()], None).unwrap();
+    let state = |f: &PathBuf| { let c = lab.a.preview_export(f).unwrap()["chats"][0].clone(); (c["state"].clone(), c["files"].clone(), c["missing"].clone()) };
+    assert_eq!(state(&first), (json!("new"), json!(0), json!(4)));
+    assert_eq!(import(&first), json!({"added":1,"skipped":0,"files":0}));
+    let messages = || { let id = lab.a.inner.db().unwrap().query_row("SELECT id FROM conversations", [], |r| r.get::<_, String>(0)).unwrap(); store::branch(&lab.a.inner.db().unwrap(), &id, None).unwrap() };
+    assert_eq!(messages()[0]["content"], "[File not imported: plan.png]\nLook at this\n\n[File not imported: notes.txt]\n\n[File not imported: lost.pdf]");
+    // Taken from an older version, the note was plain; both ways lead to the same chat.
+    lab.a.inner.db().unwrap().execute("UPDATE messages SET content='[File not imported]\nLook at this' WHERE role='user'", []).unwrap();
+    assert_eq!(state(&whole), (json!("files"), json!(3), json!(1)));
+    assert_eq!(import(&whole), json!({"added":0,"skipped":0,"files":3}));
+    let now = messages();
+    assert_eq!((now.len(), now[0]["content"].as_str().unwrap()), (2, "Look at this\n\n[File not imported: lost.pdf]"));
+    let names = |m: &Value| m["attachments"].as_array().unwrap().iter().map(|a| format!("{} {}", a["name"].as_str().unwrap(), a["kind"].as_str().unwrap())).collect::<Vec<_>>();
+    assert_eq!((names(&now[0]), names(&now[1])), (vec!["plan.png image".to_owned(), "notes.txt text".into()], vec!["x.png image".to_owned()]));
+    let note = now[0]["attachments"][1]["id"].as_str().unwrap();
+    let kept = String::from_utf8(vault::read(&lab.dir.join("data/attachments").join(note)).unwrap()).unwrap();
+    assert!(kept.starts_with("Call at nine.") && !kept.contains("hunter2"));
+    let count = || std::fs::read_dir(lab.dir.join("data/attachments")).unwrap().count();
+    // A second time nothing is added, neither chat nor file.
+    assert_eq!((state(&whole).0, import(&whole), count(), messages().len()), (json!("same"), json!({"added":0,"skipped":1,"files":0}), 3, 2));
+    // Claude keeps the text of documents in the export and only names pictures.
+    let claude = lab.dir.join("claude.json");
+    std::fs::write(&claude, json!([{"uuid":"c9","name":"Text","chat_messages":[{"sender":"human","text":"Read","attachments":[{"file_name":"a.md","extracted_content":"# Hello"}],"files":[{"file_name":"b.png"}]},{"sender":"assistant","text":"Done"}]}]).to_string()).unwrap();
+    assert_eq!(lab.a.import_export(&claude, "claude.json", &["c9".into()], None).unwrap(), json!({"added":1,"skipped":0,"files":1}));
+    let row = store::rows(&lab.a.inner.db().unwrap(), "SELECT m.content,a.name FROM attachments a JOIN messages m ON m.id=a.message_id WHERE a.name='a.md'", &[]).unwrap();
+    assert_eq!(row[0]["content"], "Read\n\n[File not imported: b.png]");
+    // A chat the owner changed meanwhile keeps what it says.
+    lab.a.inner.db().unwrap().execute_batch("DELETE FROM attachments; UPDATE messages SET content='mine' WHERE role='user';").unwrap();
+    assert_eq!(lab.a.import_export(&whole, "export.zip", &["g1".into()], None), Err("IMPORT_CHAT_CHANGED"));
+    assert_eq!(count(), 4, "what was written for it is gone again");
 }
 #[test]
 fn a_change_that_breaks_a_standard_is_refused_until_it_is_corrected() {

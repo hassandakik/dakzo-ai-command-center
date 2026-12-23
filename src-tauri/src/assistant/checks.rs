@@ -173,7 +173,7 @@ fn vulnerabilities(packages: &BTreeSet<Package>, fetch: Fetch) -> R<Vec<Value>> 
         let results = answer["results"].as_array().filter(|r| status == 200 && r.len() == part.len()).ok_or("CHECK_SERVICE_UNREACHABLE")?;
         for (p, r) in part.iter().zip(results) {
             let ids: Vec<&str> = r["vulns"].as_array().into_iter().flatten().filter_map(|v| v["id"].as_str()).filter(|id| id.len() < 60 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')).collect();
-            if let Some(first) = ids.first() { out.push(finding("vulnerable", "high", &format!("{} {}", p.name, p.version), None, &ids.iter().take(5).copied().collect::<Vec<_>>().join(", "), Some(format!("https://osv.dev/vulnerability/{first}")))) }
+            if let Some(first) = ids.first() { let mut f = finding("vulnerable", "high", &format!("{} {}", p.name, p.version), None, &ids.iter().take(5).copied().collect::<Vec<_>>().join(", "), Some(format!("https://osv.dev/vulnerability/{first}"))); f["ecosystem"] = p.ecosystem.into(); out.push(f) }
         }
     }
     Ok(out)

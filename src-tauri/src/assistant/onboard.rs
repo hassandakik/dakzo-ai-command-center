@@ -116,10 +116,11 @@ pub(super) fn profile(root: &Path, adapters: &[stacks::Stack], stop: &dyn Fn() -
     if !ci { miss("no_ci", "low") }
     if !readme { miss("no_readme", "low") }
     if !root.join(".git").exists() { miss("no_git", "medium") }
+    let (tables, calls) = (super::schema::tables(root, adapters, stop)?, super::schema::calls(root, adapters, stop)?);
     let head = files::git(root, &["rev-parse", "HEAD"], false, stop).ok().filter(|o| o.ok).map(|o| o.text);
     tests.sort(); entries.sort(); entries.dedup();
     Ok(json!({"revision":head,"cut":cut,"lines":lines,"stacks":found,"frameworks":frameworks,"parts":parts.iter().map(|(n, (f, l))| json!({"name":n,"files":f,"lines":l})).collect::<Vec<_>>(),
-        "uses":uses.iter().map(|((a, b), n)| json!({"from":a,"to":b,"count":n})).collect::<Vec<_>>(),"entries":entries.into_iter().take(20).collect::<Vec<_>>(),"packages":packages,
+        "uses":uses.iter().map(|((a, b), n)| json!({"from":a,"to":b,"count":n})).collect::<Vec<_>>(),"entries":entries.into_iter().take(20).collect::<Vec<_>>(),"packages":packages,"tables":tables,"calls":calls,
         "tests":{"count":tests.len(),"files":tests.into_iter().take(30).collect::<Vec<_>>()},"risks":risks,"rules":rules.into_iter().take(60).collect::<Vec<_>>()}))
 }
 /// The part a chat should know from the start.
@@ -129,7 +130,7 @@ pub(super) fn prompt(db: &rusqlite::Connection, project: &str) -> R<String> {
     let list = |v: &Value, key: &str| v.as_array().into_iter().flatten().filter_map(|x| if key.is_empty() { x.as_str() } else { x[key].as_str() }).take(12).collect::<Vec<_>>().join(", ");
     let commands: String = p["stacks"].as_array().into_iter().flatten().take(6).map(|s| format!("- {} in {}: build `{}`, test `{}`\n", s["name"].as_str().unwrap_or(""), s["folder"].as_str().filter(|f| !f.is_empty()).unwrap_or("the project folder"), s["build"].as_str().unwrap_or(""), s["test"].as_str().unwrap_or(""))).collect();
     let confirmed: String = p["confirmed"].as_array().into_iter().flatten().filter_map(|r| Some(format!("- {} ({})\n", r["text"].as_str()?, r["path"].as_str()?))).take(30).collect();
-    Ok(format!("Project profile, made by reading the files{}:\n{commands}- Frameworks: {}\n- Parts: {}\n- Starts in: {}\n{}", p["revision"].as_str().map(|r| format!(" at commit {}", &r[..r.len().min(10)])).unwrap_or_default(), list(&p["frameworks"], ""), list(&p["parts"], "name"), list(&p["entries"], ""), if confirmed.is_empty() { String::new() } else { format!("Business rules the owner confirmed. Keep them:\n{confirmed}") }))
+    Ok(format!("Project profile, made by reading the files{}:\n{commands}- Frameworks: {}\n- Parts: {}\n- Starts in: {}\n{}{}", p["revision"].as_str().map(|r| format!(" at commit {}", &r[..r.len().min(10)])).unwrap_or_default(), list(&p["frameworks"], ""), list(&p["parts"], "name"), list(&p["entries"], ""), if p["tables"].as_array().is_some_and(|t| !t.is_empty()) { format!("- Database tables: {}\n", list(&p["tables"], "name")) } else { String::new() }, if confirmed.is_empty() { String::new() } else { format!("Business rules the owner confirmed. Keep them:\n{confirmed}") }))
 }
 
 /// An address that Git may clone: public HTTPS without credentials, or a

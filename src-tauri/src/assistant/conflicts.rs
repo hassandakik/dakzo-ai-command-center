@@ -1,7 +1,7 @@
 //! Solves merge conflicts where both changes can be kept without a decision,
 //! and hands every other one to the owner with both versions. It starts from
 //! the three versions Git stored, so nothing is guessed from the marked file.
-use super::{files, store::{self, R}};
+use super::{files, within, store::{self, R}};
 use std::path::{Path, PathBuf};
 
 #[derive(PartialEq, Debug)]
@@ -52,7 +52,7 @@ fn subject(line: &str) -> Option<String> {
     (!name.is_empty()).then(|| name.rsplit([' ', '.']).next().unwrap_or(name).trim_matches(['"', '\'']).to_lowercase())
 }
 /// The combined text, or nothing if somebody has to choose.
-fn combine(ours: &str, base: &str, theirs: &str) -> Option<String> {
+fn combine(path: &str, ours: &str, base: &str, theirs: &str) -> Option<String> {
     if trimmed(ours) == trimmed(theirs) { return Some(ours.into()) }
     if base.trim().is_empty() {
         if ours.trim().is_empty() || theirs.trim().is_empty() || !standalone(ours) || !standalone(theirs) { return None }
@@ -60,10 +60,11 @@ fn combine(ours: &str, base: &str, theirs: &str) -> Option<String> {
         if !subjects(ours).is_disjoint(&subjects(theirs)) { return None }
         return Some(lines(ours).concat() + &lines(theirs).concat());
     }
-    // Neighbouring lines: every line was changed by one side at most.
+    // Neighbouring lines: every line was changed by one side at most,
+    // or both changed parts of it that do not touch each other.
     let (o, b, t) = (lines(ours), lines(base), lines(theirs));
     if o.len() != b.len() || t.len() != b.len() { return None }
-    (0..b.len()).map(|n| if o[n] == b[n] { Some(t[n].as_str()) } else if t[n] == b[n] || t[n] == o[n] { Some(o[n].as_str()) } else { None }).collect()
+    (0..b.len()).map(|n| if o[n] == b[n] { Some(t[n].clone()) } else if t[n] == b[n] || t[n] == o[n] { Some(o[n].clone()) } else { within::both(path.rsplit_once('.').map_or("", |(_, e)| e), &o[n], &b[n], &t[n]) }).collect()
 }
 
 pub(super) enum Outcome { Solved { before: String, after: String, count: usize }, Owner(String) }
@@ -100,7 +101,7 @@ pub(super) fn solve(root: &Path, path: &str, stop: &dyn Fn() -> bool) -> R<Outco
     for part in merged(&["--diff3"])? {
         match part {
             Part::Same(t) => after.push_str(&t),
-            Part::Clash { ours, base, theirs } => match base.and_then(|b| combine(&ours, &b, &theirs)) {
+            Part::Clash { ours, base, theirs } => match base.and_then(|b| combine(path, &ours, &b, &theirs)) {
                 Some(t) => { after.push_str(&t); count += 1 }
                 None => hard.push_str(&format!("This branch:\n{}\nThe other branch:\n{}\n", files::clip(&ours, 3000), files::clip(&theirs, 3000))),
             },
@@ -116,14 +117,14 @@ mod tests {
     use super::*;
     #[test]
     fn only_changes_that_need_no_decision_are_combined() {
-        assert_eq!(combine("a();  \n", "x\n", "a();\n").as_deref(), Some("a();  \n"));
-        assert_eq!(combine("import a from 'a';\n", "", "import b from 'b';\n").as_deref(), Some("import a from 'a';\nimport b from 'b';\n"));
-        assert_eq!(combine("function a() {\n  return 1;\n}\n", "", "function b() {\n  return 2;\n}\n").as_deref(), Some("function a() {\n  return 1;\n}\nfunction b() {\n  return 2;\n}\n"));
-        assert_eq!(combine("one\nTWO\n", "one\ntwo\n", "ONE\ntwo\n").as_deref(), Some("ONE\nTWO\n"));
+        assert_eq!(combine("a.js", "a();  \n", "x\n", "a();\n").as_deref(), Some("a();  \n"));
+        assert_eq!(combine("a.js", "import a from 'a';\n", "", "import b from 'b';\n").as_deref(), Some("import a from 'a';\nimport b from 'b';\n"));
+        assert_eq!(combine("a.js", "function a() {\n  return 1;\n}\n", "", "function b() {\n  return 2;\n}\n").as_deref(), Some("function a() {\n  return 1;\n}\nfunction b() {\n  return 2;\n}\n"));
+        assert_eq!(combine("a.js", "one\nTWO\n", "one\ntwo\n", "ONE\ntwo\n").as_deref(), Some("ONE\nTWO\n"));
         for (ours, base, theirs) in [
             ("rate = 1\n", "", "rate = 2\n"), ("const Rate: u8 = 1;\n", "", "const RATE = 2;\n"), ("  return 1;\n", "", "  log();\n"), ("if (a) {\n", "", "if (b) {\n"), ("}\n{\n", "", "x\n"), ("  def a():\n    pass\n", "", "  def a():\n    go()\n"),
             ("price * 2\n", "price\n", "price * 3\n"), ("a\n", "a\nb\n", "a\nc\n"), ("", "x\n", "y\n"),
-        ] { assert_eq!(combine(ours, base, theirs), None, "{ours:?} {theirs:?}") }
+        ] { assert_eq!(combine("a.js", ours, base, theirs), None, "{ours:?} {theirs:?}") }
     }
     #[test]
     fn damaged_markers_are_refused() {

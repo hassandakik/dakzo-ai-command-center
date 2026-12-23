@@ -82,11 +82,11 @@ Tests afterwards: {passed} passed, {failed} failed|الاختبارات بعد �
 Run the tests of the project yourself, let them write a JUnit file, and name it here. It must be newer than the change.|شغّل اختبارات المشروع بنفسك ودعها تكتب ملف JUnit ثم اذكر اسمه هنا. يجب أن يكون أحدث من التغيير.|Lancez vous-même les tests du projet, faites-leur écrire un fichier JUnit et indiquez-le ici. Il doit être plus récent que la modification.
 File in this project|ملف في هذا المشروع|Fichier de ce projet
 Updates|التحديثات|Mises à jour
-Updates work for projects with a package.json in their main folder. Ask in a chat for other technologies.|تعمل التحديثات للمشاريع التي تحتوي على package.json في مجلدها الرئيسي. اطلب التقنيات الأخرى في محادثة.|Les mises à jour fonctionnent pour les projets avec un package.json dans leur dossier principal. Pour les autres technologies, demandez dans une conversation.
+Updates work for projects with a package.json, Cargo.toml or requirements.txt. Ask in a chat for other technologies.|تعمل التحديثات للمشاريع التي تحتوي على package.json أو Cargo.toml أو requirements.txt. اطلب التقنيات الأخرى في محادثة.|Les mises à jour fonctionnent pour les projets avec un package.json, un Cargo.toml ou un requirements.txt. Demandez les autres technologies dans une discussion.
 The change waits for your approval above.|ينتظر التغيير موافقتك في الأعلى.|La modification attend votre approbation ci-dessus.
 One package at a time. DAKZO works out the new lock file itself, so no package code runs. Packages that run scripts when installed, or have known vulnerabilities, are refused.|حزمة واحدة في كل مرة. يحسب DAKZO ملف القفل الجديد بنفسه، لذا لا يُشغَّل أي كود من الحزم. تُرفض الحزم التي تشغّل نصوصًا برمجية عند تثبيتها أو التي لها ثغرات معروفة.|Un paquet à la fois. DAKZO calcule lui-même le nouveau fichier de verrouillage, donc aucun code de paquet n’est exécuté. Les paquets qui lancent des scripts à l’installation ou ont des vulnérabilités connues sont refusés.
 Look for updates online?|هل تريد البحث عن تحديثات عبر الإنترنت؟|Chercher des mises à jour en ligne ?
-The names of this project’s public packages are sent to registry.npmjs.org, and before an update their versions to osv.dev. Nothing else is sent. It is free.|تُرسل أسماء الحزم العامة لهذا المشروع إلى registry.npmjs.org، وقبل التحديث تُرسل إصداراتها إلى osv.dev. لا يُرسل شيء آخر. هذا مجاني.|Les noms des paquets publics de ce projet sont envoyés à registry.npmjs.org et, avant une mise à jour, leurs versions à osv.dev. Rien d’autre n’est envoyé. C’est gratuit.
+The names of this project’s public packages are sent to their public registry (registry.npmjs.org for npm, index.crates.io for Rust, pypi.org for Python), and before an update their versions to osv.dev. Nothing else is sent. It is free.|تُرسل أسماء الحزم العامة لهذا المشروع إلى سجلها العام (registry.npmjs.org لـ npm وindex.crates.io لـ Rust وpypi.org لـ Python)، وقبل أي تحديث تُرسل إصداراتها إلى osv.dev. لا يُرسل أي شيء آخر. الخدمة مجانية.|Les noms des paquets publics de ce projet sont envoyés à leur registre public (registry.npmjs.org pour npm, index.crates.io pour Rust, pypi.org pour Python) et, avant une mise à jour, leurs versions à osv.dev. Rien d’autre n’est envoyé. C’est gratuit.
 Looking…|جارٍ البحث…|Recherche…
 Look for updates|البحث عن تحديثات|Chercher des mises à jour
 There is no package-lock.json. Create one with npm first.|لا يوجد package-lock.json. أنشئه أولًا باستخدام npm.|Il n’y a pas de package-lock.json. Créez-en d’abord un avec npm.
@@ -257,7 +257,7 @@ Lines at most, each time|أقصى عدد للأسطر كل مرة|Lignes au maxi
 Standing permissions|الأذونات الدائمة|Autorisations permanentes
 Added with your standing permission.|أُضيفت بإذنك الدائم.|Ajouté grâce à votre autorisation permanente.
 Add a package|إضافة حزمة|Ajouter un paquet
-Checked first: public registry, sealed file, no install script, no known weakness, common licence, also for everything it brings along. Packages you name under Standing permissions are added without asking.|يُفحص أولًا: السجل العام وملف مختوم ودون نص تثبيت ودون ثغرة معروفة وترخيص شائع، وكذلك كل ما تجلبه معها. الحزم التي تسميها في الأذونات الدائمة تُضاف دون سؤال.|Vérifié d’abord : registre public, fichier scellé, aucun script d’installation, aucune faille connue, licence courante, aussi pour tout ce qu’il entraîne. Les paquets nommés dans les autorisations permanentes sont ajoutés sans demander.
+Checked first: public registry, sealed file, nothing that runs when installed, no known weakness, common licence, also for everything it brings along. Packages you name under Standing permissions are added without asking.|يُفحص أولًا: السجل العام وملف مختوم ودون شيء يعمل عند التثبيت ودون ثغرة معروفة وترخيص شائع، وكذلك كل ما تجلبه معها. الحزم التي تسميها في الأذونات الدائمة تُضاف دون سؤال.|Vérifié d’abord : registre public, fichier scellé, rien ne s’exécute à l’installation, aucune faille connue, licence courante, aussi pour tout ce qu’il entraîne. Les paquets nommés dans les autorisations permanentes sont ajoutés sans demander.
 Package name|اسم الحزمة|Nom du paquet
 Version (empty for the newest)|الإصدار (فارغ للأحدث)|Version (vide pour la plus récente)
 Only for development|للتطوير فقط|Seulement pour le développement
@@ -968,6 +968,27 @@ Let the local model draft them|دع النموذج المحلي يصوغها|Lai
 A draft with {n} cases is ready. It is not saved until you looked at it.|مسودة من {n} حالات جاهزة. لن تُحفظ قبل أن تراجعها.|Un brouillon de {n} cas est prêt. Il n’est pas enregistré tant que vous ne l’avez pas lu.
 Look at the draft|راجع المسودة|Voir le brouillon
 DAKZO opens this page once in an empty browser and shows its text, fields and buttons to the local model.|يفتح DAKZO هذه الصفحة مرة واحدة في متصفح فارغ ويعرض نصها وحقولها وأزرارها على النموذج المحلي.|DAKZO ouvre cette page une fois dans un navigateur vide et montre son texte, ses champs et ses boutons au modèle local.
+Exact names, one per line. Rust: cargo:serde. Python: pip:flask.|أسماء دقيقة، واحد في كل سطر. ‏Rust: ‏cargo:serde. ‏Python: ‏pip:flask.|Noms exacts, un par ligne. Rust : cargo:serde. Python : pip:flask.
+Where|أين|Où
+Packages in {file}|الحزم في {file}|Paquets dans {file}
+Functions that exist twice|دوال موجودة مرتين|Fonctions en double
+Word for word the same. DAKZO joins one pair at a time, after your approval. The same tests must pass before and after.|متطابقة حرفيًا. يدمج DAKZO زوجًا واحدًا في كل مرة بعد موافقتك. يجب أن تنجح الاختبارات نفسها قبل التغيير وبعده.|Identiques mot pour mot. DAKZO réunit une paire à la fois, après votre accord. Les mêmes tests doivent réussir avant et après.
+stays|تبقى|reste
+Comes from outside:|يأتي من الخارج:|Vient de l’extérieur :
+Database tables|جداول قاعدة البيانات|Tables de la base de données
+used in|مستخدم في|utilisé dans
+key|مفتاح|clé
+required|مطلوب|obligatoire
+Functions others build on ({n})|دوال تعتمد عليها دوال أخرى ({n})|Fonctions utilisées par d’autres ({n})
+called by {n}|تستدعيها {n}|appelée par {n}
+{n} of them measured on the files as they were when you asked, from Git.|قيس {n} منها على الملفات كما كانت وقت سؤالك، من Git.|{n} mesurés sur les fichiers tels qu’ils étaient lors de la question, grâce à Git.
+Text sent along with a question|النص المرسل مع السؤال|Texte envoyé avec une question
+{n} of {all} examples had the file they need; {away} of {other} unrelated files stayed out.|حصل {n} من {all} أمثلة على الملف اللازم؛ وبقي {away} من {other} ملفات غير متصلة بالسؤال خارجًا.|{n} exemples sur {all} avaient le fichier nécessaire ; {away} fichiers sans rapport sur {other} sont restés à l’écart.
+Private text was shown in {n} examples.|ظهر نص خاص في {n} أمثلة.|Du texte privé a été montré dans {n} exemples.
+No private text was shown.|لم يظهر أي نص خاص.|Aucun texte privé n’a été montré.
+Chats imported: {n}, with {files} files|المحادثات المستوردة: {n}، مع {files} ملفات|Discussions importées : {n}, avec {files} fichiers
+Files that come along: {n}|ملفات تأتي معها: {n}|Fichiers importés avec : {n}
+Files that are not in the export: {n}|ملفات غير موجودة في التصدير: {n}|Fichiers absents de l’export : {n}
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -1097,6 +1118,8 @@ Loosened the policy|خفّف السياسة|Politique assouplie
 Refused a request of another person|رُفض طلب من شخص آخر|Demande d’une autre personne refusée
 Allowed a repository|سُمح بمستودع|Dépôt autorisé
 Took back a repository|سُحب الإذن من مستودع|Dépôt retiré
+Join the copies of *|دمج نسخ *|Réunir les copies de *
+Dropped outdated text of changed files|أُزيل نص قديم لملفات تغيرت|Texte périmé de fichiers modifiés retiré
 `);
 export const WORK_LABELS:Record<string,[string,string,string]>={
  std_file_names:['File names','أسماء الملفات','Noms de fichiers'],std_function_names:['Function names','أسماء الدوال','Noms de fonctions'],std_forbidden:['Forbidden text','نص ممنوع','Texte interdit'],std_boundary:['Border between folders','حد بين المجلدات','Frontière entre dossiers'],std_max_lines:['Most lines per file','أقصى عدد أسطر للملف','Lignes maximum par fichier'],std_max_width:['Longest line','أطول سطر','Ligne la plus longue'],std_indent:['Indentation','المسافة البادئة','Indentation'],std_clean_ends:['No spaces at line ends, one final line break','لا مسافات في نهاية الأسطر مع سطر أخير واحد','Pas d’espace en fin de ligne, un saut de ligne final'],
@@ -1466,6 +1489,16 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  suite_unit:['Unit tests','اختبارات الوحدات','Tests unitaires'],
  suite_integration:['Integration tests','اختبارات التكامل','Tests d’intégration'],
  suite_browser:['Browser tests','اختبارات المتصفح','Tests du navigateur'],
+ fact_update_safe_cargo:['Every downloaded file matches its published checksum, and osv.dev knows no vulnerability. Nothing was built.','كل ملف جرى تنزيله يطابق بصمته المنشورة، ولا يعرف osv.dev أي ثغرة. لم يُبنَ أي شيء.','Chaque fichier téléchargé correspond à son empreinte publiée et osv.dev ne connaît aucune vulnérabilité. Rien n’a été compilé.'],
+ fact_update_safe_pip:['All of them exist as ready-made files that run nothing when installed, and osv.dev knows no vulnerability. Install afterwards with: pip install --only-binary :all: -r requirements.txt','تتوفر جميعها كملفات جاهزة لا تشغّل شيئًا عند التثبيت، ولا يعرف osv.dev أي ثغرة. ثبّت بعد ذلك باستخدام: pip install --only-binary :all: -r requirements.txt','Tous existent en fichiers prêts à l’emploi qui n’exécutent rien à l’installation, et osv.dev ne connaît aucune vulnérabilité. Installez ensuite avec : pip install --only-binary :all: -r requirements.txt'],
+ fact_update_builds:['These run their own code when the project is built','تشغّل هذه شيفرتها الخاصة عند بناء المشروع','Ceux-ci exécutent leur propre code quand le projet est compilé'],
+ fact_update_unsealed:['requirements.txt holds no checksums, so pip cannot notice a replaced file. pip-compile --generate-hashes adds them.','لا يحتوي requirements.txt على بصمات، لذا لا يستطيع pip ملاحظة ملف مستبدل. يضيفها الأمر pip-compile --generate-hashes.','requirements.txt ne contient pas d’empreintes : pip ne peut pas remarquer un fichier remplacé. pip-compile --generate-hashes les ajoute.'],
+ fact_update_left_out:['requirements.txt does not name these, so pip chooses their versions itself','لا يذكر requirements.txt هذه الحزم، لذا يختار pip إصداراتها بنفسه','requirements.txt ne les nomme pas : pip choisit lui-même leurs versions'],
+ fact_update_rust:['Needs a newer Rust than this project names','يحتاج إلى إصدار Rust أحدث من المذكور في هذا المشروع','Exige un Rust plus récent que celui du projet'],
+ fact_update_python:['Does not support the Python this project names','لا يدعم إصدار Python المذكور في هذا المشروع','N’accepte pas le Python nommé par le projet'],
+ fact_twin_keep:['This one stays','تبقى هذه','Celle-ci reste'],
+ fact_twin_copy:['This copy goes and uses the other','تُحذف هذه النسخة وتستخدم الأخرى','Cette copie disparaît et utilise l’autre'],
+ import_files:['Already here; only its files are missing','موجودة هنا؛ تنقصها ملفاتها فقط','Déjà ici ; seuls ses fichiers manquent'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],
@@ -1701,4 +1734,13 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  TEST_DRAFT_MOCKS:['The drafted test replaces a function instead of using it. Nothing was prepared.','الاختبار المقترح يستبدل دالة بدل استخدامها. لم يُجهَّز شيء.','Le test rédigé remplace une fonction au lieu de l’utiliser. Rien n’a été préparé.'],
  SUITE_DRAFT_EMPTY:['The model named fields or buttons the page does not show, or checked nothing. Nothing was prepared.','ذكر النموذج حقولًا أو أزرارًا لا تعرضها الصفحة، أو لم يتحقق من شيء. لم يُجهَّز شيء.','Le modèle a cité des champs ou boutons absents de la page, ou n’a rien vérifié. Rien n’a été préparé.'],
  SUITE_PAGE_SECRET:['The page shows something that looks like a password, key or card number. It was not given to the model.','تعرض الصفحة ما يشبه كلمة مرور أو مفتاحًا أو رقم بطاقة. لم تُعطَ للنموذج.','La page montre ce qui ressemble à un mot de passe, une clé ou un numéro de carte. Elle n’a pas été donnée au modèle.'],
+ UPDATE_CARGO_LOCK:['There is no Cargo.lock here. Create one with cargo first.','لا يوجد ملف Cargo.lock هنا. أنشئه باستخدام cargo أولًا.','Il n’y a pas de Cargo.lock ici. Créez-le d’abord avec cargo.'],
+ UPDATE_PIP_NOT_PINNED:['requirements.txt can be updated here only when every package has an exact version, such as flask==3.0.0. Keep your own list in requirements.in and create requirements.txt with pip-compile.','لا يمكن تحديث requirements.txt هنا إلا إذا كان لكل حزمة إصدار محدد مثل flask==3.0.0. احتفظ بقائمتك في requirements.in وأنشئ requirements.txt باستخدام pip-compile.','requirements.txt ne peut être mis à jour ici que si chaque paquet a une version exacte, par exemple flask==3.0.0. Gardez votre liste dans requirements.in et créez requirements.txt avec pip-compile.'],
+ UPDATE_PIP_FORMAT:['This requirements.txt refers to other files or is written in a way DAKZO cannot change safely.','يشير ملف requirements.txt هذا إلى ملفات أخرى أو كُتب بطريقة لا يستطيع DAKZO تغييرها بأمان.','Ce requirements.txt renvoie à d’autres fichiers ou est écrit d’une façon que DAKZO ne peut pas modifier sans risque.'],
+ TWIN_OTHER_MEANING:['The text is the same, but a name in it means something else in each file.','النص متطابق، لكن اسمًا فيه يعني شيئًا مختلفًا في كل ملف.','Le texte est identique, mais un nom y désigne autre chose dans chaque fichier.'],
+ TWIN_OWN_FILE:['The function depends on the file it stands in.','تعتمد الدالة على الملف الذي توجد فيه.','La fonction dépend du fichier où elle se trouve.'],
+ TWIN_CIRCLE:['The two files would then need each other.','سيحتاج كل من الملفين إلى الآخر عندئذ.','Les deux fichiers auraient alors besoin l’un de l’autre.'],
+ TWIN_NO_WAY:['DAKZO found no import that certainly works between these two files.','لم يجد DAKZO استيرادًا يعمل بالتأكيد بين هذين الملفين.','DAKZO n’a trouvé aucun import qui fonctionne à coup sûr entre ces deux fichiers.'],
+ RESTRICTED_NOT_CHECKED:['The changed files could not be checked for restricted ones, so nothing was sent to the model. Restrict fewer files or commit some changes first.','تعذر فحص الملفات المتغيرة بحثًا عن المقيدة منها، لذلك لم يُرسل شيء إلى النموذج. قيّد ملفات أقل أو احفظ بعض التغييرات في Git أولًا.','Impossible de vérifier si des fichiers modifiés sont restreints ; rien n’a été envoyé au modèle. Restreignez moins de fichiers ou validez d’abord des modifications.'],
+ IMPORT_CHAT_CHANGED:['This chat was changed here after it was imported, so its files could not be put in their places. Nothing was changed.','تغيّرت هذه المحادثة هنا بعد استيرادها، فتعذر وضع ملفاتها في أماكنها. لم يتغير شيء.','Cette discussion a été modifiée ici après son import ; ses fichiers n’ont pas pu être replacés. Rien n’a été modifié.'],
 };

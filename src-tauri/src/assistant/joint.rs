@@ -9,12 +9,12 @@ use std::{collections::{BTreeMap, BTreeSet, HashMap}, path::Path};
 fn ext(path: &str) -> &str { path.rsplit_once('.').map_or("", |(_, e)| e) }
 fn stem(path: &str) -> &str { path.rsplit_once('.').map_or(path, |(s, _)| s) }
 /// Whether an import line that names `to` can mean this file.
-fn means(to: &str, file: &str) -> bool {
+pub(super) fn means(to: &str, file: &str) -> bool {
     let (to, s) = (to.trim_end_matches('/'), stem(file));
     !to.is_empty() && (to == file || to == s || stem(to) == s && ["js", "jsx", "mjs", "cjs"].contains(&ext(to)) || s == format!("{to}/index") || s == format!("{to}/__init__") || ext(file) == "py" && s.ends_with(&format!("/{to}")) || ext(file) == "rs" && to.split('/').any(|p| p.len() > 2 && s.rsplit('/').next() == Some(p)))
 }
-struct Project { imports: BTreeMap<String, Vec<String>>, tests: BTreeMap<String, String> }
-fn read(root: &Path, adapters: &[stacks::Stack]) -> R<Project> {
+pub(super) struct Project { pub imports: BTreeMap<String, Vec<String>>, tests: BTreeMap<String, String> }
+pub(super) fn read(root: &Path, adapters: &[stacks::Stack]) -> R<Project> {
     let mut p = Project { imports: BTreeMap::new(), tests: BTreeMap::new() };
     files::each_text(root, &|| false, &mut |path, text| {
         p.imports.insert(path.into(), text.lines().filter_map(|l| standards::import(path, l)).collect());

@@ -38,17 +38,17 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
   rmSync(join(project,'package.json'));rmSync(join(project,'package-lock.json'));
  });
  await step('the project check tells proven mistakes from suspected ones',async()=>{
-  writeFileSync(join(project,'src/pay.js'),"import {a} from './circle.js';\ndb.query(\"DELETE FROM orders WHERE id=\" + req.query.id);\nexport const price = parseFloat(a);\n");writeFileSync(join(project,'src/circle.js'),"import {price} from './pay.js';\nexport const a = price;\n");
-  await openProject();await click('Check now','.dz-page');await text('Database command built from text','.dz-findings');await text('Files import each other in a circle','.dz-findings');
+  writeFileSync(join(project,'src/pay.js'),"import {a} from './circle.js';\nconst id = req.query.id;\ndb.query(\"DELETE FROM orders WHERE id=\" + id);\nexport const price = parseFloat(a);\n");writeFileSync(join(project,'src/circle.js'),"import {price} from './pay.js';\nexport const a = price;\n");
+  await openProject();await click('Check now','.dz-page');await text('Database command built from text','.dz-findings');await text('req.query.id → id (2)','.dz-findings');await text('Files import each other in a circle','.dz-findings');
   assert.ok(await js(`const row=n=>[...document.querySelectorAll('.dz-findings .dz-list-row')].find(e=>e.innerText.includes(n))?.querySelector('.dz-certainty')?.innerText;return row('Database command')==='confirmed'&&row('Money as')==='suspected'`));
   await js(`document.querySelector('.dz-findings').scrollIntoView({block:'start'})`);await shot('51-audit');rmSync(join(project,'src/pay.js'));rmSync(join(project,'src/circle.js'));
  });
  await step('a merge keeps both changes after approval and is finished by the owner',async()=>{
-  const home=git('branch','--show-current');writeFileSync(join(project,'src/both.js'),'export const start = 1;\n');git('add','-A');git('commit','-qm','Start');git('checkout','-qb','second');
-  writeFileSync(join(project,'src/both.js'),'export const start = 1;\nexport const evening = 2;\n');git('commit','-qam','Evening');git('checkout','-q',home);writeFileSync(join(project,'src/both.js'),'export const start = 1;\nexport const morning = 3;\n');git('commit','-qam','Morning');
+  const home=git('branch','--show-current');writeFileSync(join(project,'src/both.js'),'export const start = 1;\n');writeFileSync(join(project,'src/line.js'),"export const look = { size: 1, colour: 'red' };\n");git('add','-A');git('commit','-qm','Start');git('checkout','-qb','second');
+  writeFileSync(join(project,'src/both.js'),'export const start = 1;\nexport const evening = 2;\n');writeFileSync(join(project,'src/line.js'),"export const look = { size: 1, colour: 'blue' };\n");git('commit','-qam','Evening');git('checkout','-q',home);writeFileSync(join(project,'src/both.js'),'export const start = 1;\nexport const morning = 3;\n');writeFileSync(join(project,'src/line.js'),"export const look = { size: 2, colour: 'red' };\n");git('commit','-qam','Morning');
   await tool('merge');await fill('.dz-tool [name=branch]','second');await click(`Start merging into ${home}`,'.dz-tool');await seen('Both changes can stay');await click('Keep both changes','.dz-tool');await text('Solve merge conflicts','.dz-proposals');
   assert.ok(readFileSync(join(project,'src/both.js'),'utf8').includes('<<<<<<<'));await js(`document.querySelector('.dz-tools').scrollIntoView({block:'start'})`);await shot('52-merge');await click('Approve','.dz-proposals');
-  await seen('Contains everything from both sides');await click('Finish the merge','.dz-tool');await seen('Last merge');const merged=git('show','HEAD:src/both.js');assert.ok(merged.includes('evening')&&merged.includes('morning'));git('branch','-D','second');
+  await seen('Contains everything from both sides');await click('Finish the merge','.dz-tool');await seen('Last merge');const merged=git('show','HEAD:src/both.js');assert.ok(merged.includes('evening')&&merged.includes('morning'));assert.equal(git('show','HEAD:src/line.js'),"export const look = { size: 2, colour: 'blue' };");git('branch','-D','second');
  });
  await step('unused code is removed only when certain and approved',async()=>{
   const file=join(project,'lib-old.py'),before='def forgotten_helper(x):\n    return x\n\n\ndef used_helper():\n    return 1\n\n\nused_helper()\n';writeFileSync(file,before);
@@ -318,5 +318,23 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
   const names=['Alpha','Beta','Gamma','Delta'];const add=async n=>{const at=join(home,'many',n);mkdirSync(at,{recursive:true});writeFileSync(join(at,'mark.txt'),`only ${n}\n`);await click('Projects','.dz-side');await click('Add a project','.dz-page');await fill('dialog input[dir=ltr]',at);await click('Open','dialog');await text('No subfolders here','dialog');await click('Use this folder','dialog');await text(n,'.dz-page')};
   for(const n of names)await add(n);await add('Epsilon');await click('Projects','.dz-side');await until('all five',`const t=document.querySelector('.dz-page').innerText;return ['Alpha','Beta','Gamma','Delta','Epsilon','shop'].every(n=>t.includes(n))`);await shot('102-projects');
   for(const n of [...names,'Epsilon']){await click('Projects','.dz-side');await click(n,'.dz-page');await click('Remove project','.dz-page');await click('Remove project','.dz-dialog');await text('Add a project','.dz-page')}
+ });
+ await step('copied functions are joined after approval and the tests prove it',async()=>{
+  const same=n=>`export function ${n}(list) {\n  let sum = 0;\n  for (const x of list) sum += x;\n  return sum;\n}\n`,report='<testsuite><testcase name="adds"/></testsuite>';
+  mkdirSync(join(project,'src/twin'),{recursive:true});mkdirSync(join(project,'tests'),{recursive:true});writeFileSync(join(project,'src/twin/a.js'),same('addAll'));writeFileSync(join(project,'src/twin/b.js'),`${same('addUp')}export const n = 1;\n`);writeFileSync(join(project,'tests/twin.test.js'),"import {addAll} from '../src/twin/a.js';\nimport {addUp} from '../src/twin/b.js';\ntest('adds', () => assert(addAll([1]) === addUp([1])));\n");
+  await tool('structure');await seen('Functions that exist twice');await fill('.dz-tool [name=structure-report]','twin.xml');await new Promise(r=>setTimeout(r,50));writeFileSync(join(project,'twin.xml'),report);
+  await js(`document.querySelector('.dz-twins').scrollIntoView({block:'center'})`);await shot('106-twins');await click('Join them','.dz-twins');await text('Join the copies of addUp','.dz-proposals');assert.ok(readFileSync(join(project,'src/twin/b.js'),'utf8').includes('let sum'));await click('Approve','.dz-proposals');await seen('Run the tests now, then read the report.');
+  assert.equal(readFileSync(join(project,'src/twin/b.js'),'utf8'),"import { addAll as addUp } from './a.js';\nexport { addUp };\nexport const n = 1;\n");
+  writeFileSync(join(project,'twin.xml'),report);await click('Read the report','.dz-tool');await seen('The same tests passed before and after.');for(const f of ['src/twin/a.js','src/twin/b.js','tests/twin.test.js','twin.xml'])rmSync(join(project,f));
+ });
+ await step('Rust and Python packages stand beside each other with their files',async()=>{
+  mkdirSync(join(project,'engine'),{recursive:true});writeFileSync(join(project,'engine/Cargo.toml'),'[package]\nname = "engine"\nversion = "0.1.0"\n\n[dependencies]\nlist = "1.0"\n');writeFileSync(join(project,'engine/Cargo.lock'),'version = 4\n\n[[package]]\nname = "engine"\nversion = "0.1.0"\ndependencies = [\n "list",\n]\n\n[[package]]\nname = "list"\nversion = "1.0.3"\nsource = "registry+https://github.com/rust-lang/crates.io-index"\nchecksum = "00"\n');writeFileSync(join(project,'requirements.txt'),'flask>=3\n');
+  await tool('updates');await seen('list 1.0.3');await seen('only when every package has an exact version');writeFileSync(join(project,'requirements.txt'),'flask==3.0.0\n');await tool('updates');await seen('flask 3.0.0');await shot('105-systems');
+  for(const f of ['engine/Cargo.toml','engine/Cargo.lock','requirements.txt'])rmSync(join(project,f));
+ });
+ await step('the profile shows tables and calls',async()=>{
+  mkdirSync(join(project,'db'),{recursive:true});writeFileSync(join(project,'db/1_start.sql'),'CREATE TABLE orders (id INT PRIMARY KEY, buyer INT REFERENCES buyers(id));\nCREATE TABLE buyers (id INT);\n');writeFileSync(join(project,'db/2_more.sql'),'ALTER TABLE orders ADD COLUMN note TEXT;\n');writeFileSync(join(project,'src/orders.js'),"function find(id) {\n  return db.query('SELECT note FROM orders WHERE id=?', [id]);\n}\nexport function show(id) {\n  return find(id);\n}\n");
+  await tool('profile');await until('profile button',`const b=[...document.querySelectorAll('.dz-tool button')].find(b=>/^Make /.test(b.innerText.trim()));b?.click();return !!b`);await seen('Database tables');await until('the tables open',`const d=[...document.querySelectorAll('.dz-schema')].find(d=>d.innerText.includes('orders'));if(!d)return false;d.open=true;document.querySelector('.dz-calls').open=true;d.scrollIntoView({block:'start'});return d.innerText.includes('note TEXT')&&d.innerText.includes('src/orders.js')`);await seen('called by 1');await shot('107-tables');
+  for(const f of ['db/1_start.sql','db/2_more.sql','src/orders.js'])rmSync(join(project,f));
  });
 }

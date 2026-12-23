@@ -12,7 +12,7 @@ use std::{collections::BTreeMap, path::Path};
 #[derive(Debug, PartialEq)]
 pub(super) struct Broken { pub path: String, pub line: usize, pub to: String, pub right: Option<String> }
 
-fn place(from: &str, link: &str) -> Option<String> {
+pub(super) fn place(from: &str, link: &str) -> Option<String> {
     let mut parts: Vec<&str> = from.split('/').collect();
     parts.pop();
     for p in link.split('/') { match p { "" | "." => {} ".." => { parts.pop()?; } p => parts.push(p) } }
@@ -100,10 +100,10 @@ impl Assistant {
         // Known weaknesses are never small: the repair is prepared, not made.
         if work::data(&*self.inner.db()?, project, "updates")?["online"] == true {
             for w in self.check_state(project)?["findings"].as_array().into_iter().flatten().filter(|w| w["kind"] == "vulnerable" && w["certainty"] == "confirmed" && w["direct"] == true).take(5) {
-                let (Some((name, _)), Some(to)) = (w["path"].as_str().and_then(|p| p.rsplit_once(' ')), w["fixed"].as_str()) else { continue };
+                let (Some((name, now)), Some(to)) = (w["path"].as_str().and_then(|p| p.rsplit_once(' ')), w["fixed"].as_str()) else { continue };
                 let title = format!("Update {name} to {to}");
                 if !store::rows(&*self.inner.db()?, "SELECT id FROM records WHERE project_id=?1 AND kind='proposal' AND name=?2 AND state IN('open','rejected')", &[&project, &title])?.is_empty() { continue }
-                match self.prepare_update(project, name, to, fetch) { Ok(_) => proposed.push(title), Err(code) => failed.push(format!("{title}: {code}")) }
+                match self.repair(project, w["ecosystem"].as_str().unwrap_or("npm"), name, now, to, fetch) { Ok(_) => proposed.push(title), Err(code) => failed.push(format!("{title}: {code}")) }
             }
         }
         let result = json!({"fixed":fixed,"proposed":proposed,"failed":failed,"ms":store::now_ms()});

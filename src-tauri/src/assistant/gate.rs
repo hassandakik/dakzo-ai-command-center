@@ -34,7 +34,7 @@ pub(super) fn commit(db: &Connection, approval: &str, without_review: bool) -> R
 }
 /// What a proposal asks for: lock files are worked out and checked by DAKZO itself.
 pub(super) fn risk(changes: &[Value]) -> &'static str {
-    let own: Vec<&Value> = changes.iter().filter(|c| c["path"].as_str().is_some_and(|p| !p.ends_with("package-lock.json"))).collect();
+    let own: Vec<&Value> = changes.iter().filter(|c| c["path"].as_str().is_some_and(|p| !p.ends_with("package-lock.json") && !p.ends_with("Cargo.lock") && !(p.ends_with("requirements.txt") && c["diff"].as_str().is_some_and(|d| d.contains("--hash=sha256:"))))).collect();
     let paths: Vec<String> = own.iter().filter_map(|c| c["path"].as_str().map(str::to_owned)).collect();
     super::review::level(&paths, &own.iter().filter_map(|c| c["diff"].as_str()).collect::<Vec<_>>().join("\n"))
 }

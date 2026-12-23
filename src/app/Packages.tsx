@@ -6,13 +6,13 @@ import {Button,CopyButton,Failed,Field,Icon,useAct,useApp,useLoad} from './ui';
 type Software={id:string;name:string;state:'open'|'approved'|'refused'|'installed';there:boolean|null;data:{why:string;winget:string|null}};
 
 /** Adding a package to the project. */
-export function AddPackage({p,online}:Tool&{online:boolean}){
- const {status,toast}=useApp(),act=useAct(),[name,setName]=useState(''),[range,setRange]=useState(''),[dev,setDev]=useState(false),[busy,setBusy]=useState(false);
- const add=async()=>{setBusy(true);await act(async()=>{const r=await work<{applied:boolean}>({do:'add_package',project_id:p.id,name,version:range,dev});toast(r.applied?t('Added with your standing permission.'):t('The change waits for your approval above.'),'success');setName('')});setBusy(false)};
- return <form onSubmit={e=>{e.preventDefault();void add()}}><h3>{t('Add a package')}</h3><p className="dz-muted">{t('Checked first: public registry, sealed file, no install script, no known weakness, common licence, also for everything it brings along. Packages you name under Standing permissions are added without asking.')}</p>
-  <div className="dz-columns"><Field label={t('Package name')}><input className="dz-input" name="package" dir="ltr" value={name} onChange={e=>setName(e.target.value)}/></Field><Field label={t('Version (empty for the newest)')}><input className="dz-input" name="range" dir="ltr" value={range} onChange={e=>setRange(e.target.value)}/></Field></div>
-  <label className="dz-inline"><input type="checkbox" checked={dev} onChange={e=>setDev(e.target.checked)}/>{t('Only for development')}</label>
-  <div className="dz-row"><Button type="submit" icon="plus" disabled={busy||!name.trim()||!online||!!status.blocked} title={online?undefined:t('Allow looking for updates first.')}>{busy?t('Checking…'):t('Check and prepare')}</Button>{!online&&<span className="dz-muted">{t('Allow looking for updates first.')}</span>}</div></form>;
+export function AddPackage({p,online,places}:Tool&{online:boolean;places:{id:string;file:string}[]}){
+ const {status,toast}=useApp(),act=useAct(),[name,setName]=useState(''),[range,setRange]=useState(''),[dev,setDev]=useState(false),[busy,setBusy]=useState(false),[chosen,setPlace]=useState(''),place=places.some(x=>x.id===chosen)?chosen:places[0]?.id??'';
+ const add=async()=>{setBusy(true);await act(async()=>{const r=await work<{applied:boolean}>({do:'add_package',project_id:p.id,name,version:range,dev,place});toast(r.applied?t('Added with your standing permission.'):t('The change waits for your approval above.'),'success');setName('')});setBusy(false)};
+ return <form onSubmit={e=>{e.preventDefault();void add()}}><h3>{t('Add a package')}</h3><p className="dz-muted">{t('Checked first: public registry, sealed file, nothing that runs when installed, no known weakness, common licence, also for everything it brings along. Packages you name under Standing permissions are added without asking.')}</p>
+  <div className="dz-columns"><Field label={t('Package name')}><input className="dz-input" name="package" dir="ltr" value={name} onChange={e=>setName(e.target.value)}/></Field>{places.length>1&&<Field label={t('Where')}><select className="dz-input" name="place" value={place} onChange={e=>setPlace(e.target.value)}>{places.map(x=><option key={x.id} value={x.id}>{x.file}</option>)}</select></Field>}<Field label={t('Version (empty for the newest)')}><input className="dz-input" name="range" dir="ltr" value={range} onChange={e=>setRange(e.target.value)}/></Field></div>
+  {!place.startsWith('pip')&&<label className="dz-inline"><input type="checkbox" checked={dev} onChange={e=>setDev(e.target.checked)}/>{t('Only for development')}</label>}
+  <div className="dz-row"><Button type="submit" icon="plus" disabled={busy||!name.trim()||!online||!places.length||!!status.blocked} title={online?undefined:t('Allow looking for updates first.')}>{busy?t('Checking…'):t('Check and prepare')}</Button>{!online&&<span className="dz-muted">{t('Allow looking for updates first.')}</span>}</div></form>;
 }
 /** Programs for the computer itself. DAKZO never installs them. */
 export function SoftwareRequests({p}:Tool){

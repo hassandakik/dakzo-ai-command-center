@@ -212,6 +212,11 @@ try{
   await click('Trip to Lisbon','.dz-page');await text('Pack light.','.dz-thread');await text('Imported from Claude','.dz-thread');
   assert.ok(!(await js(`return document.querySelector('.dz-thread').innerText`)).includes('ghp_abc'));
  });
+ await step('files inside an export come along',async()=>{
+  writeFileSync(join(home,'Downloads','with-files.json'),JSON.stringify([{uuid:'f1',name:'Recipe with a list',chat_messages:[{sender:'human',text:'Read my list',attachments:[{file_name:'shopping.md',extracted_content:'# Flour and salt'}],files:[{file_name:'cake.png'}]},{sender:'assistant',text:'Two things.'}]}]));
+  await click('History','.dz-side');await click('Import chats','.dz-page');await click('with-files.json','dialog');await text('Files that come along: 1','dialog');await text('Files that are not in the export: 1','dialog');await click('Import','dialog footer');await text('Chats imported: 1, with 1 files','.dz-toasts');
+  await click('Recipe with a list','.dz-page');await text('shopping.md','.dz-thread');await text('[File not imported: cake.png]','.dz-thread');await shot('108-import-files');
+ });
  await step('contradicting memories wait for a choice and a changed file is flagged',async()=>{
   const add=async(value,file)=>{await click('Add memory','.dz-page');await fill('dialog textarea',value);if(file){await js(`const s=document.querySelectorAll('dialog select')[1];s.dataset.scope='';`);await fill('dialog select[data-scope]',await js(`return [...document.querySelectorAll('dialog select')[1].options].find(o=>o.text==='shop').value`));await fill('dialog .dz-paths',file)}await click('Save','dialog');await text(value,'.dz-page')};
   await click('Memory','.dz-side');await add('VAT is 19 percent');await add('VAT is 21 percent','package.json');await text('These may contradict each other','.dz-page');await pause(250);await shot('20-memory-conflict');
