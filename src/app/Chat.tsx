@@ -60,7 +60,7 @@ const Turn=memo(function Turn({m,run,actions}:{m:Message;run?:Run;actions:Action
 });
 
 export function Chat({id,project,openMenu}:{id:string|null;project?:string|null;openMenu:React.ReactNode}){
- const {settings,projects,status,reload,go,toast,confirm}=useApp(),act=useAct();
+ const {settings,projects,status,reload,go,toast,confirm,lock}=useApp(),act=useAct();
  const [chat,setChat]=useState<Conversation|null>(null),[error,setError]=useState(''),[models,setModels]=useState<Model[]|null>(null),[modelError,setModelError]=useState('');
  const [mode,setMode]=useState<Mode>((settings.default_mode as Mode)||'auto'),[model,setModel]=useState(settings.default_model??''),[newProjectId,setNewProjectId]=useState<string>(project??'');
  const [assignment]=useState(createProjectAssignment);
@@ -75,6 +75,9 @@ export function Chat({id,project,openMenu}:{id:string|null;project?:string|null;
  const active=useRef(false),selectionVersion=useRef(0);
  useLayoutEffect(()=>{active.current=true;return()=>{active.current=false;fetching.current?.close()}},[]);
  const load=useCallback(()=>fetching.current?.load()??Promise.resolve(),[]);
+ // Reads are refused while DAKZO is locked, so the chat is read again afterwards.
+ const wasLocked=useRef(false);
+ useEffect(()=>{if(wasLocked.current&&!lock?.locked)void load();wasLocked.current=!!lock?.locked},[lock?.locked,load]);
  useEffect(()=>{
   assignment.invalidate();setChat(null);setError('');stick.current=true;setRenaming(null);
   if(!id){setMode((settings.default_mode as Mode)||'auto');setModel(settings.default_model??'');setNewProjectId(project??'');return}

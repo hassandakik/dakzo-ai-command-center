@@ -140,7 +140,10 @@ impl Run {
 
     fn persist(&mut self, force: bool) -> R<()> {
         if !self.pending.is_empty() && (force || self.emitted.elapsed() > Duration::from_millis(40)) {
-            (self.inner.emit)(json!({"type":"delta","conversation_id":self.conversation,"message_id":self.message,"text":std::mem::take(&mut self.pending),"length":self.text.encode_utf16().count()}));
+            // A locked window gets no text. It notices the gap and reads the chat again later.
+            if self.inner.locked.load(Ordering::SeqCst) { self.pending.clear(); } else {
+                (self.inner.emit)(json!({"type":"delta","conversation_id":self.conversation,"message_id":self.message,"text":std::mem::take(&mut self.pending),"length":self.text.encode_utf16().count()}));
+            }
             self.emitted = Instant::now();
         }
         if force || self.saved.elapsed() > Duration::from_secs(1) {

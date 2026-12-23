@@ -41,7 +41,9 @@ async function open(){
 }
 const close=()=>wd('DELETE',`/session/${session}`);
 const js=(script,...args)=>wd('POST',`/session/${session}/execute/sync`,{script,args});
-const until=async(what,script,...args)=>{const from=Date.now();for(;;){const v=await js(script,...args);if(v)return v;if(Date.now()-from>20_000){await shot('failure');throw Error(`Timed out: ${what}\n${await js('return document.body.innerText.slice(0,3000)')}`)}await pause(80)}};
+// The last clicks and inputs, printed only when a wait fails: which view and box really received them.
+const trace=`window.__trace??=(()=>{const log=[],add=e=>{log.push([Math.round(performance.now()),e.type,document.querySelector('.dz-chat-head h1')?.innerText??'new',e.target.tagName,String(e.target.value??'').slice(0,40)]);if(log.length>12)log.shift()};for(const k of ['click','input'])document.addEventListener(k,add,true);return log})();`;
+const until=async(what,script,...args)=>{const from=Date.now();for(;;){const v=await js(trace+script,...args);if(v)return v;if(Date.now()-from>20_000){await shot('failure');console.error('Trace',JSON.stringify(await js('return [Math.round(performance.now()),window.__trace]')));throw Error(`Timed out: ${what}\n${await js('return document.body.innerText.slice(0,3000)')}`)}await pause(80)}};
 const text=(value,selector='body')=>until(`text “${value}”`,'const e=[...document.querySelectorAll(arguments[1])].find(e=>e.innerText.includes(arguments[0]));return !!e',value,selector);
 const click=(name,root='body')=>until(`button “${name}”`,`const r=[...document.querySelectorAll(arguments[1])].at(-1);const b=r&&[...r.querySelectorAll('button,summary,label')].find(b=>!b.disabled&&(b.getAttribute('aria-label')===arguments[0]||b.innerText.trim().split('\\n')[0]===arguments[0]));if(!b)return false;b.scrollIntoView({block:'nearest'});b.click();return true`,name,root);
 const fill=async(selector,value)=>{await until(selector,'return !!document.querySelector(arguments[0])',selector);await js(`const e=document.querySelector(arguments[0]),p=e.tagName==='TEXTAREA'?HTMLTextAreaElement:e.tagName==='SELECT'?HTMLSelectElement:HTMLInputElement;Object.getOwnPropertyDescriptor(p.prototype,'value').set.call(e,arguments[1]);e.dispatchEvent(new Event(e.tagName==='SELECT'?'change':'input',{bubbles:true}))`,selector,value)};
@@ -195,6 +197,11 @@ try{
   assert.deepEqual(await until('three refusals','return window.refused.length===3&&window.refused'),['APP_LOCKED','APP_LOCKED','APP_LOCKED']);
   await fill('.dz-lock input','wrong one');await click('Unlock','.dz-lock');await text('That passcode is not right','.dz-lock');
   await fill('.dz-lock input','open sesame');await click('Unlock','.dz-lock');await until('unlocked with the draft',`return !document.querySelector('.dz-lock')&&document.querySelector('.dz-composer textarea')?.value==='my unsent draft'`);await fill('.dz-composer textarea','');
+  // A chat that was updated behind the lock is read again and can be used at once.
+  await ask('Write a long text behind the lock');await text('word3','.dz-md');await js(`window.dispatchEvent(new KeyboardEvent('keydown',{key:'l',ctrlKey:true,bubbles:true}))`);await text('DAKZO is locked','.dz-lock');await pause(300);
+  const hidden=await js(`return document.querySelector('.dz-md')?.textContent??''`);await pause(1200);assert.equal(await js(`return document.querySelector('.dz-md')?.textContent??''`),hidden);
+  await fill('.dz-lock input','open sesame');await click('Unlock','.dz-lock');await until('more text after unlocking',`return !document.querySelector('.dz-lock')&&Number(document.querySelector('.dz-md')?.innerText.match(/word(\\d+)\\s*$/)?.[1])>12`);
+  await click('Cancel','.dz-chat');await until('chat is usable',`return !document.querySelector('[aria-busy=true]')&&!document.querySelector('.dz-chat .dz-error')`);await ask('And a short answer');await until('second answer',`return document.querySelectorAll('.dz-turn.is-user').length===2&&!document.querySelector('[aria-busy=true]')`);
   await close();await open();await text('DAKZO is locked','.dz-lock');assert.equal(await js(`return !!document.querySelector('.dz-app')`),false);
   await fill('.dz-lock input',code.toLowerCase());await click('Unlock','.dz-lock');await click('Settings','.dz-side');await click('Turn off lock','.dz-page');await fill('.dz-dialog input','open sesame');await click('Turn off lock','.dz-dialog');await text('Set a passcode','.dz-page');
  });

@@ -23,6 +23,8 @@ Earlier checkpoints stay valid as history.
 
 76 Rust tests are skipped without Podman or Windows. Six `qualification/f00` tests stop outside Windows.
 
+Open question: once in about 70 comparable whole-app runs, text typed right after leaving a running chat was missing from the new chat's message box (flow "tasks keep running"). It could not be reproduced. The test now prints its last clicks and inputs when a wait fails.
+
 Do not set new `DAKZO_…` environment variables for tests: the controller refuses to start when it finds one it does not know.
 
 ## Findings since docs/G02-REASSESSMENT-9216e58.md

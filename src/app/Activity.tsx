@@ -60,7 +60,7 @@ export function RunControls({run}:{run:Run}){
  const act=useAct();
  const [asked,setAsked]=useState('');
  useEffect(()=>setAsked(''),[run.status]);
- const control=(action:string)=>{setAsked(action);void act(()=>call('control',{run_id:run.id,action}))};
+ const control=(action:string)=>{setAsked(action);void act(async()=>{await call('control',{run_id:run.id,action});return true}).then(ok=>{if(!ok)setAsked('')})};
  return <div className="dz-row">
   {run.status==='paused'||run.status==='pausing'?<Button icon="play" disabled={asked==='resume'} onClick={()=>control('resume')}>{t('Resume')}</Button>:<Button icon="pause" disabled={asked==='pause'||run.status!=='running'} title={run.status==='running'?t('Pauses after the current step'):t('Only running work can be paused')} onClick={()=>control('pause')}>{t('Pause')}</Button>}
   <Button icon="stop" disabled={asked==='cancel'} onClick={()=>control('cancel')}>{asked==='cancel'?t('Cancelling…'):t('Cancel')}</Button>

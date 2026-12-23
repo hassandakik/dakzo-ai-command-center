@@ -625,6 +625,10 @@ fn a_locked_window_shows_nothing_private_while_work_continues() {
     assert_eq!((state["locked"].clone(), state["minutes"].clone(), state["language"].clone()), (json!(true), json!(15), json!("fr")));
     // Scheduled work still runs behind the lock.
     lab.a.tick(store::now_ms()).unwrap();
+    // An answer written meanwhile is saved but its text is not sent to the window.
+    let v = lab.done(&lab.send(None, None, "ask", "Hello").unwrap());
+    assert_eq!(v["messages"][1]["content"], "private answer");
+    assert!(lab.events.lock().unwrap().try_iter().all(|e| !e.to_string().contains("private answer")));
     assert_eq!(ask(json!({"op":"unlock","secret":"nope"})), Err("LOCK_WRONG"));
     ask(json!({"op":"unlock","secret":code})).unwrap();
     // A backup has no lock inside, and restoring it keeps the present one.
