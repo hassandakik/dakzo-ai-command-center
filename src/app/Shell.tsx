@@ -13,6 +13,7 @@ import {Onboarding,SettingsView} from './Settings';
 import {PartOff,Shortcuts} from './Parts';
 import {homeOf,isHidden,isOff} from './modules';
 import {actionFor,keysOf,shown,type Action} from './shortcuts';
+import {HandsFree} from './Voice';
 import {emergencyStop,type StopReport} from './stop';
 import {LockScreen,useLock} from './Lock';
 import {shellBlocked,shellStatusPoll,type LocalStop} from './shell-status';
@@ -164,6 +165,7 @@ export function Shell(){
     <button type="button" className="dz-stop" disabled={stopping} title={t('Stops all AI work now and keeps it blocked, even after a restart. To stop one task, use Cancel in its chat.')} onClick={()=>void stop()}><Icon name="stop"/>{stopping?t('Stopping…'):t('Emergency stop')}</button></footer>
   </nav></>}
   <main id="dz-main" tabIndex={-1}>
+   {!curtain&&<HandsFree/>}
    {status.blocked&&<div className="dz-banner" role="alert"><Icon name="alert"/><span><strong>{t('AI work is blocked.')}</strong> {explain(status.blocked)}</span>{status.blocked!=='EMERGENCY_STOP_LATCHED'&&<Button onClick={()=>void reload()}>{t('Check again')}</Button>}<Button onClick={()=>go({view:'engine'})}>{t('Open Engine room')}</Button></div>}
    {fatal&&<div className="dz-banner" role="alert"><Icon name="alert"/><span>{fatal}</span><Button onClick={()=>void reload()}>{t('Try again')}</Button></div>}
    {route.view!=='chat'&&openMenu&&<div className="dz-open-menu">{openMenu}</div>}

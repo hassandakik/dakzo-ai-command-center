@@ -12,6 +12,10 @@ pub(crate) enum Request {
     Standards { project_id: String },
     SaveStandards { project_id: String, rules: Vec<standards::Rule> },
     SuggestStandards { project_id: String },
+    Voice {},
+    Understand { text: String },
+    Listen { language: String },
+    StopListening {},
     Accounts { project_id: String },
     AllowRepository { project_id: String, remote: String, user: Option<String>, allow: bool },
     AddRemote { project_id: String, name: String, url: String },
@@ -379,6 +383,10 @@ impl Assistant {
             Q::AddRemote { project_id, name, url } => self.add_remote(&project_id, &name, &url),
             Q::CheckRepository { project_id, remote } => self.check_repository(&project_id, &remote),
             Q::SaveAuthor { project_id, name, email } => self.save_author(&project_id, &name, &email),
+            Q::Voice {} => self.voice(),
+            Q::Understand { text } => self.understand(&text),
+            Q::Listen { language } => self.listen(&language),
+            Q::StopListening {} => self.stop_listening(),
             Q::SuggestStandards { project_id } => standards::suggest(&self.project_root(&project_id)?),
         }
     }

@@ -67,6 +67,7 @@ pub(crate) mod roles;
 mod improve;
 mod builder;
 mod accounts;
+mod voice;
 mod standards;
 mod work;
 mod digest;

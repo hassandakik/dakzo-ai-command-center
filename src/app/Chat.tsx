@@ -169,6 +169,14 @@ export function Chat({id,project,openMenu}:{id:string|null;project?:string|null;
   select:message=>void act(async()=>{await call('select_branch',{conversation_id:id,message_id:message});await load()}),
   rate:(r,value)=>void act(async()=>{await call('feedback',{run_id:r.id,value});await load()}),
  };
+ const command=useRef((_:string)=>{});
+ command.current=c=>{
+  if(c==='write')composer.current?.focus();else if(c==='send')composer.current?.submit();
+  else if(c==='cancel'){if(run)void act(()=>call('control',{run_id:run.id,action:'cancel'}));else toast(t('No task is running in this chat.'),'info')}
+  else if(c==='read'){const last=chat?.messages.filter(m=>m.role==='assistant').at(-1);if(!last)toast(t('There is no answer to read yet.'),'info');else if(!canSpeak()||!speak(last.content,()=>{}))toast(t('No voice for this language is installed on this computer. Add one in Windows Settings › Time & language › Speech.'),'info')}
+ };
+ // preventDefault tells the sender that a chat was there for the command.
+ useEffect(()=>{const f=(e:Event)=>{e.preventDefault();command.current((e as CustomEvent<string>).detail)};window.addEventListener('dz-voice-chat',f);return()=>window.removeEventListener('dz-voice-chat',f)},[]);
  const update=(change:object)=>act(async()=>{await call('update_conversation',{id,...change});await Promise.all([load(),reload()])});
  const connected=projects.find(p=>p.id===projectId);
  // Choosing the first project for a new chat keeps the same composer, with its text, files and running uploads.

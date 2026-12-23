@@ -290,4 +290,16 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
    await click('Take back','[data-remote=backup]');await until('taken back',`return document.querySelector('[data-remote=backup]')?.innerText.includes('Not allowed')`)}finally{for(const n of ['backup','club'])spawnSync('git',['-C',project,'remote','remove',n])}
   await js(`window.free=0;window.__TAURI_INTERNALS__.invoke('assistant',{request:{op:'projects'}}).then(l=>window.__TAURI_INTERNALS__.invoke('assistant',{request:{op:'project_info',id:l.find(p=>p.name==='shop').id}})).then(()=>window.free=1,e=>window.free=String(e.code))`);assert.equal(await until('still works','return window.free'),1);
  });
+ await step('hands-free commands are off at first, work when allowed, and never approve',async()=>{
+  const field='.dz-composer textarea',value=`return document.querySelector('.dz-composer textarea')?.value`;
+  await click('New chat','.dz-side');await fill(field,'DAKZO, open projects');await pause(1500);assert.equal(await js(value),'DAKZO, open projects');
+  await click('Settings','.dz-side');await until('switched off',`return document.querySelector('[data-voice]')?.innerText.includes('Switched off.')`);await click('Allow it under Security','[data-voice]');
+  await until('switch',`const s=[...document.querySelectorAll('.dz-perms .dz-perm')].find(r=>r.innerText.includes('Hands-free commands'))?.querySelector('[role=switch]');s?.click();return !!s`);await click('Switch on','.dz-dialog');await until('dialog closed',`return !document.querySelector('dialog[open]')`);
+  await click('Settings','.dz-side');await until('why it cannot listen here',`return document.querySelector('[data-voice]')?.innerText.includes('works only on Windows')`);await js(`document.querySelector('[data-voice] details').open=true;document.querySelector('[data-voice]').scrollIntoView()`);await pause(500);await js(`document.querySelector('[data-voice]').scrollIntoView()`);await shot('100-voice');
+  await click('New chat','.dz-side');await fill(field,'Tell me a word. DAKZO, approve');await text('Nothing is ever approved by voice','.dz-toasts');assert.equal(await js(value),'Tell me a word.');
+  await fill(field,'Say one word. DAKZO, send');await until('sent',`return document.querySelectorAll('.dz-turn.is-user').length===1&&!document.querySelector('[aria-busy=true]')`);
+  await fill(field,'computer: cancel the task');await text('No task is running in this chat.','.dz-toasts');await fill(field,'The Dakzo projects');await pause(1500);assert.equal(await js(value),'The Dakzo projects');
+  await fill(field,'Dakzo, open projects');await text('Connect a folder so DAKZO','.dz-page');
+  await click('Security','.dz-side');await until('switched off again',`const s=[...document.querySelectorAll('.dz-perms .dz-perm')].find(r=>r.innerText.includes('Hands-free commands'))?.querySelector('[role=switch]');s?.click();return !!s`);
+ });
 }

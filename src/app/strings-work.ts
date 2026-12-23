@@ -934,6 +934,20 @@ Take back|سحب|Retirer
 Name on commits|الاسم على الإيداعات|Nom sur les commits
 Empty means what Git uses here: {name}|فارغ يعني ما يستخدمه Git هنا: {name}|Vide : ce que Git utilise ici : {name}
 Git has no name here yet. Then commits carry the name DAKZO.|لا يعرف Git اسمًا هنا بعد. تحمل الإيداعات عندئذ اسم DAKZO.|Git n’a pas encore de nom ici. Les commits portent alors le nom DAKZO.
+Hands-free commands|أوامر بلا يدين|Commandes mains libres
+Say “DAKZO” and a phrase from the list. It also works when you dictate or type it in the message field. Nothing is ever approved by voice, and the microphone is off until you start it here.|قل “DAKZO” ثم عبارة من القائمة. يعمل ذلك أيضًا عند إملائها أو كتابتها في حقل الرسالة. لا يُوافَق على شيء بالصوت أبدًا، والميكروفون متوقف حتى تشغله هنا.|Dites « DAKZO » et une phrase de la liste. Cela marche aussi en la dictant ou en l’écrivant dans le champ de message. Rien n’est jamais approuvé par la voix, et le micro reste éteint tant que vous ne le lancez pas ici.
+Start listening|بدء الاستماع|Commencer l’écoute
+Stop listening|إيقاف الاستماع|Arrêter l’écoute
+Switched off.|متوقف.|Désactivé.
+Allow it under Security|السماح به في الأمان|L’autoriser dans Sécurité
+Phrases|العبارات|Phrases
+The microphone is on for commands. Nothing is recorded or sent.|الميكروفون يعمل للأوامر. لا يُسجل شيء ولا يُرسل.|Le micro est allumé pour les commandes. Rien n’est enregistré ni envoyé.
+Starting the speech recognition of Windows…|جارٍ تشغيل التعرف على الكلام في Windows…|Démarrage de la reconnaissance vocale de Windows…
+Nothing is ever approved by voice. Use the button.|لا يُوافَق على شيء بالصوت أبدًا. استخدم الزر.|Rien n’est jamais approuvé par la voix. Utilisez le bouton.
+Close the open window first.|أغلق النافذة المفتوحة أولًا.|Fermez d’abord la fenêtre ouverte.
+Open a chat for this command.|افتح محادثة لهذا الأمر.|Ouvrez une discussion pour cette commande.
+No task is running in this chat.|لا توجد مهمة جارية في هذه المحادثة.|Aucune tâche n’est en cours dans cette discussion.
+There is no answer to read yet.|لا يوجد جواب لقراءته بعد.|Il n’y a pas encore de réponse à lire.
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -1425,6 +1439,9 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  improve_in:['Merged into the source; not installed','مدمج في المصدر، غير مثبت','Fusionnée dans le code ; non installée'],
  improve_undone:['Undone in the source','أُلغي في المصدر','Annulée dans le code'],
  improve_dropped:['Given up','تم التخلي عنه','Abandonnée'],
+ perm_voice:['Hands-free commands','أوامر بلا يدين','Commandes mains libres'],
+ perm_voice_why:['You may start listening in Settings. Windows recognises a fixed list of phrases on this computer. No phrase can approve anything.','يمكنك بدء الاستماع في الإعدادات. يتعرف Windows على قائمة ثابتة من العبارات على هذا الحاسوب. لا يمكن لأي عبارة الموافقة على شيء.','Vous pouvez lancer l’écoute dans les réglages. Windows reconnaît une liste fixe de phrases sur cet ordinateur. Aucune ne peut approuver quoi que ce soit.'],
+ policy_voice:['Hands-free commands may be switched on','يمكن تشغيل الأوامر بلا يدين','Les commandes mains libres peuvent être activées'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],
@@ -1651,4 +1668,8 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  ACCOUNT_IN_ADDRESS:['The address already names another account. Correct the address in Git first.','يحدد العنوان حسابًا آخر بالفعل. صحح العنوان في Git أولًا.','L’adresse nomme déjà un autre compte. Corrigez d’abord l’adresse dans Git.'],
  AUTHOR_REJECTED:['Enter a name and an email address, or leave both empty.','أدخل اسمًا وعنوان بريد، أو اترك كليهما فارغين.','Entrez un nom et une adresse e-mail, ou laissez les deux vides.'],
  NOT_A_GIT_REPOSITORY:['This folder is not a Git repository yet.','هذا المجلد ليس مستودع Git بعد.','Ce dossier n’est pas encore un dépôt Git.'],
+ VOICE_ONLY_WINDOWS:['Listening with the microphone works only on Windows. Dictated and typed commands work here.','الاستماع بالميكروفون يعمل على Windows فقط. تعمل هنا الأوامر المملاة والمكتوبة.','L’écoute au micro ne fonctionne que sous Windows. Les commandes dictées et écrites marchent ici.'],
+ VOICE_LANGUAGE_MISSING:['Windows has no speech recognition for this language installed. Add it under Windows Settings › Time & language › Speech, or dictate the command with Windows key + H.','لا يوجد في Windows تعرف على الكلام لهذه اللغة. أضفه من إعدادات Windows › الوقت واللغة › الكلام، أو أملِ الأمر بمفتاح Windows + H.','Windows n’a pas de reconnaissance vocale pour cette langue. Ajoutez-la dans Paramètres Windows › Heure et langue › Voix, ou dictez la commande avec Windows + H.'],
+ VOICE_NO_MICROPHONE:['No microphone could be used. Check that one is connected and that Windows lets desktop apps use it.','تعذر استخدام أي ميكروفون. تأكد من توصيله ومن سماح Windows لتطبيقات سطح المكتب باستخدامه.','Aucun micro utilisable. Vérifiez qu’il est branché et que Windows l’autorise pour les applications de bureau.'],
+ VOICE_NOT_STARTED:['The speech recognition of Windows did not start or ended by itself.','لم يبدأ التعرف على الكلام في Windows أو انتهى من تلقاء نفسه.','La reconnaissance vocale de Windows n’a pas démarré ou s’est arrêtée d’elle-même.'],
 };

@@ -3,13 +3,14 @@ import {call,type Attachment,type Mode,type Model,type Run} from './api';
 import {bytes} from './logic';
 import {label,t} from './i18n';
 import {Council} from './Council';
+import {obey,spokenIn} from './Voice';
 import {Prompts} from './System';
 import {Button,Icon,Menu,useAct,useApp} from './ui';
 import {createDraftStore,createAttachmentQueue,uploadAttachmentBatch} from './composer-state';
 
 export const MODES:Mode[]=['auto','ask','plan','execute','review'];
 export const modeHint=(m:Mode)=>({auto:t('Chooses the mode from your request'),ask:t('Answers questions; changes nothing'),plan:t('Writes a plan; changes nothing'),execute:t('Makes changes after your approval'),review:t('Checks work; changes nothing')})[m];
-export type ComposerHandle={focus:()=>void;add:(files:FileList|File[])=>void;fill:(text:string)=>void;carry:(draftKey:string)=>boolean};
+export type ComposerHandle={focus:()=>void;add:(files:FileList|File[])=>void;fill:(text:string)=>void;submit:()=>void;carry:(draftKey:string)=>boolean};
 export const drafts=createDraftStore();
 /** Loading a model takes most of the first wait, so it starts with the first letter. */
 let warmed=0;
@@ -18,13 +19,17 @@ const warm=(model:string)=>{if(Date.now()-warmed<240_000)return;warmed=Date.now(
 const encode=(file:File)=>new Promise<string>((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]??'');r.onerror=()=>reject(r.error);r.onabort=()=>reject(Error('Attachment read cancelled'));r.readAsDataURL(file)});
 
 export const Composer=React.forwardRef<ComposerHandle,{draftKey:string;pending?:boolean;run:Run|null;mode:Mode;setMode:(m:Mode)=>void;model:string;setModel:(m:string)=>void;models:Model[]|null;modelError:string;canAct:boolean;send:(text:string,attachments:string[])=>Promise<boolean>;instruct:(text:string,redirect:boolean)=>Promise<boolean>}>(function Composer(p,ref){
- const {status,toast,go}=useApp(),act=useAct();
+ const {status,toast,go,settings}=useApp(),act=useAct();
  const {text}=useSyncExternalStore(drafts.subscribe,()=>drafts.get(p.draftKey));
  const [queue]=useState(()=>createAttachmentQueue<Attachment>());
  const {files,pending:uploading}=useSyncExternalStore(queue.subscribe,queue.get);
  const [busy,setBusy]=useState(false),[prompts,setPrompts]=useState(false),[council,setCouncil]=useState(false),submitting=useRef(false);
  const area=useRef<HTMLTextAreaElement>(null),picker=useRef<HTMLInputElement>(null);
- const change=(v:string)=>{if(v&&!p.run&&!status.blocked)warm(p.model);drafts.write(p.draftKey,v)};
+ const listen=useRef(0);useEffect(()=>()=>clearTimeout(listen.current),[]);
+ const change=(v:string)=>{if(v&&!p.run&&!status.blocked)warm(p.model);drafts.write(p.draftKey,v);
+  // A dictated command is complete when no more words follow for a moment.
+  clearTimeout(listen.current);
+  if(settings.perm_voice==='1')listen.current=window.setTimeout(()=>void spokenIn(v).then(s=>{if(!s||!area.current||drafts.get(p.draftKey).text!==v)return;drafts.write(p.draftKey,s.rest);window.setTimeout(()=>obey(s.command))}),900)};
  // Chat gives each draft its own composer. Setting state here would redraw it and erase text typed at that moment.
  useEffect(()=>area.current?.focus(),[]);
  useEffect(()=>{const el=area.current;if(!el)return;el.style.height='auto';el.style.height=`${Math.min(el.scrollHeight,260)}px`},[text]);
@@ -38,7 +43,7 @@ export const Composer=React.forwardRef<ComposerHandle,{draftKey:string;pending?:
    saved=>{if(saved.kind==='other'&&!/\.(pdf|docx|xlsx|pptx|zip)$/i.test(saved.name))toast(t('{name} is attached, but DAKZO cannot read this format. It reads text, images, PDF, Word, Excel, PowerPoint and ZIP files.',{name:saved.name}),'info')},
   );
  };
- useImperativeHandle(ref,()=>({focus:()=>area.current?.focus(),add:list=>void add(list),fill:v=>{change(v);area.current?.focus()},
+ useImperativeHandle(ref,()=>({focus:()=>area.current?.focus(),add:list=>void add(list),submit:()=>void submit(),fill:v=>{change(v);area.current?.focus()},
   // Text being sent belongs to its original draft and must not move.
   carry:to=>{if(submitting.current)return false;drafts.move(p.draftKey,to);return true}}));
  const blocked=status.blocked;
