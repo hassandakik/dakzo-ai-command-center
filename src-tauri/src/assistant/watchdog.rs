@@ -6,11 +6,19 @@ use super::{broker, engine::Run, files, ledger, redact::redact, store::{self, R}
 use rusqlite::Connection;
 use serde_json::{json, Value};
 
+/// The path and the question of an address, as a person would write them.
+fn readable(address: &str) -> Option<String> {
+    let mut u: tauri::Url = address.parse().ok()?;
+    let rest = format!("{}&{}", u.path().trim_start_matches('/'), u.query().unwrap_or(""));
+    u.set_query(Some(&rest));
+    let all: Vec<String> = u.query_pairs().flat_map(|(k, v)| [if v.is_empty() { k.to_string() } else { format!("{k}={v}") }, v.to_string()]).collect();
+    Some(all.join("\n"))
+}
 /// Refuses an address that carries a secret or a whole text away. `web::address`
 /// knows most secrets already; this is the second look.
 pub(super) fn harmless(address: String) -> R<String> {
     let asked = address.split_once(['?', '#']).map_or("", |(_, q)| q);
-    if redact(&address) != address || asked.len() > 600 || address.len() > 1500 { Err("WEB_ADDRESS_LEAKS") } else { Ok(address) }
+    if redact(&address) != address || readable(&address).is_some_and(|t| redact(&t) != t) || asked.len() > 600 || address.len() > 1500 { Err("WEB_ADDRESS_LEAKS") } else { Ok(address) }
 }
 /// Whether this chat waits for the owner after something suspicious.
 pub(super) fn held(db: &Connection, conversation: &str) -> R<()> {
@@ -76,6 +84,9 @@ mod tests {
     #[test]
     fn addresses_that_carry_something_away_are_refused() {
         let ok = |a: &str| harmless(a.into()).is_ok();
+        // Written the way addresses write spaces and signs, it is still a secret.
+        assert!(!ok("https://example.com/s?q=password+%3D+%22Tr0ub4dor%263xyz%22") && !ok("https://example.com/password%20%3D%20%22Tr0ub4dor3xyz%22"));
+        assert!(ok("https://example.com/s?q=how+to+reset+a+password") && ok("https://example.com/caf%C3%A9/4111111111111111"));
         assert!(ok("https://example.com/docs?page=2") && ok("https://example.com/#part"));
         assert!(!ok("https://example.com/?password=hunter2-very-secret") && !ok(&format!("https://example.com/?d={}", "word+".repeat(200))));
     }

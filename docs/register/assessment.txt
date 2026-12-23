@@ -20,7 +20,7 @@ R02-07|P|USAGE MEM|Results and ratings are recorded; routing uses them only thro
 R02-08|P|DEV BENCH|Installed models are measured with fixed tasks and used only after approval. Only a scripted model was measured here; real ones must be measured on the owner's computer.
 R02-09|P|PAR PWR DEV|Parallel limit and low-memory hold work; CPU limits apply only to isolated changes.
 R02-10|P|EDIT|Files only. No browser or desktop automation.
-R02-11|P|WEB|Reads approved pages with their address; no search or source comparison.
+R02-11|P|WEB COMPARED|Several approved pages are compared, quotes checked, conflicts and assumptions marked. Search covers Wikipedia only; no real page was read by the app here.
 R02-12|P|CHECK FIXER|Broken links between documents and an outdated interface reference are repaired inside a permission; other repairs wait for approval. Only these two kinds count as small.
 R02-13|P|EDIT GIT|Its own source can be a project on a separate branch; installing an update is manual.
 R02-14|I|REVIEW GATE|A reported problem keeps a commit closed until a named test report or a reasoned decision settles it. DAKZO reads the report but does not run the test. Confirm on Windows; independent review.
@@ -188,7 +188,7 @@ R09-06|P|ALL|Tests cover new features and found defects; criteria were not recor
 R09-07|P|ALL|Independent check is open.
 R09-08|P|PATHS SECRET AUDIT|Independent review is open.
 R09-09|P|CRASH CTL DEV|Power loss and Windows crashes were not tried.
-R09-10|P|ROUTING|Mode choice only: 59 labelled requests written by the developer of the rules. Model choice, privacy and cloud use have no benchmark; no cloud is connected.
+R09-10|P|ROUTING ROUTED|Mode, model and leaving are measured with labelled examples written by the developer of the rules. Cloud use cannot be measured until a cloud model is connected.
 R09-11|X|-|Needs an official provider sign-in.
 R09-12|P|HANDOVER|The owner copies the text by hand; no second AI engine is connected and none was tried. Masking finds recognisable secrets only.
 R09-13|P|DOCS|Kept in documents, not in the app.

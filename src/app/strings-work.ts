@@ -768,5 +768,5 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  MODEL_NO_TOOLS:['This model cannot use tools.','لا يستطيع هذا النموذج استخدام الأدوات.','Ce modèle ne sait pas utiliser les outils.'],
  CLOUD_NOT_CONNECTED:['No cloud model is connected. Nothing was sent.','لا يوجد نموذج سحابي متصل. لم يُرسل شيء.','Aucun modèle cloud n’est relié. Rien n’a été envoyé.'],
  RESEARCH_REJECTED:['The research request was incomplete: a question, two to six addresses, and statements with their quotes are needed.','كان طلب البحث ناقصًا: يلزم سؤال وعنوانان إلى ستة عناوين وعبارات مع اقتباساتها.','La demande de recherche était incomplète : il faut une question, deux à six adresses et des affirmations avec leurs citations.'],
- RESEARCH_WORDS_REJECTED:['Search with a few words, up to 120 characters.','ابحث ببضع كلمات، حتى 120 حرفًا.','Cherchez avec quelques mots, 120 caractères au plus.'],
+ RESEARCH_WORDS_REJECTED:['Search with a few words, up to 120 characters, without personal data.','ابحث ببضع كلمات، حتى 120 حرفًا، دون بيانات شخصية.','Cherchez avec quelques mots, 120 caractères au plus, sans données personnelles.'],
 };
