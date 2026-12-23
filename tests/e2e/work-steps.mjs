@@ -161,4 +161,9 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
   await until('started by the change',`return /Last:/.test(document.querySelector('.dz-triggers').innerText)`);await click('Open results','.dz-triggers');await text('DAKZO started this because of: WATCH.md changed','.dz-page,.dz-chat');await until('finished',`return document.querySelectorAll('.dz-rail').length===1&&/is-completed/.test(document.querySelector('.dz-rail').className)`);await shot('74-triggered');
   await click('Scheduled tasks','.dz-side');await click('Delete “Watch the notes”','.dz-triggers');await click('Delete','dialog');await text('No triggers yet.','.dz-triggers');rmSync(join(project,'WATCH.md'));
  });
+ await step('a changed file is not a finished task until its evidence is there',async()=>{
+  await click('New chat','.dz-side');await until('project chosen',`const m=document.querySelector('.dz-chat-head .dz-menu-text');return m?.innerText.includes('shop')||(m?.click(),[...document.querySelectorAll('[role^=menuitem]')].find(b=>b.innerText.trim()==='shop')?.click(),false)`);
+  await click('Say when this task is done','.dz-welcome');await fill('.dz-dialog [name=criterion0]','The page looks right');await click('Save','.dz-dialog');await text('Done when 1 point(s) are shown','.dz-welcome');
+  await ask('Give me an overview for the check of points');await text('Not done: evidence is missing','.dz-verdict');await shot('75-unproven');await click('Confirm','.dz-verdict');await text('Done, with evidence','.dz-verdict');
+ });
 }

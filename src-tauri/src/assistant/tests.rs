@@ -1888,6 +1888,61 @@ fn calendar_and_event_triggers_start_once_however_much_was_missed() {
     assert_eq!(work(json!({"do":"save_trigger","id":null,"name":"x","prompt":"y","mode":"execute","project_id":p,"rule":{"when":"commit"},"catch_up":true,"enabled":true})), Err("TRIGGER_REJECTED"));
 }
 #[test]
+fn a_task_counts_as_done_only_with_its_evidence_and_a_later_change_takes_it_back() {
+    let lab = Lab::new(true, 0, |_, q| {
+        let user = q["messages"].as_array().unwrap().iter().rev().find(|m| m["role"] == "user").unwrap()["content"].as_str().unwrap().to_owned();
+        let after = q["messages"].as_array().unwrap().last().unwrap()["role"] == "tool";
+        if after || !user.starts_with("write ") { return vec![say("All done and fully tested.")] }
+        vec![call("create_file", json!({"path":&user[6..],"content":"x\n"}))]
+    });
+    let p = lab.project();
+    let work = |v: Value| lab.call(json!({"op":"work","request":v}));
+    let state = |v: &Value| run(v)["verdict"]["state"].clone();
+    // Nothing was asked for and nothing changed, so there is nothing to show.
+    let q = lab.send(None, Some(&p), "ask", "Hello there my friend").unwrap();
+    assert_eq!(run(&lab.done(&q))["verdict"], Value::Null);
+    // A change without a test is not done, whatever the answer claims.
+    let s = lab.send(None, Some(&p), "execute", "write one.txt").unwrap();
+    lab.approve(&s, true);
+    let v = lab.done(&s);
+    assert_eq!((run(&v)["status"].clone(), state(&v), run(&v)["verdict"]["criteria"][0]["why"].clone()), (json!("completed"), json!("open"), json!("TESTS_MISSING")));
+    assert_eq!(store::rows(&lab.a.inner.db().unwrap(), "SELECT id FROM notifications WHERE title='Task ended without its evidence'", &[]).unwrap().len(), 1);
+    let c = s["conversation_id"].clone();
+    let confirm = |id: &str, note: &str| work(json!({"do":"confirm_criterion","conversation_id":c,"id":id,"note":note}));
+    assert_eq!(confirm("tests", " "), Err("CRITERION_NEEDS_REASON"));
+    assert_eq!(confirm("tests", "Looked at the page").unwrap()["state"], "done");
+    // The owner's points replace that rule; all of them are needed.
+    let set = |v: Value| work(json!({"do":"save_criteria","conversation_id":c,"criteria":v}));
+    assert_eq!(set(json!([{"text":"x","proof":"file"}])).unwrap_err(), "CRITERIA_REJECTED");
+    let v = set(json!([{"id":"f","text":"The guide exists","proof":"file","path":"guide.txt"},{"id":"r","text":"Tests pass","proof":"report","path":"report.xml"},{"id":"v","text":"Reviewed","proof":"review"},{"id":"o","text":"It looks right","proof":"owner"}])).unwrap();
+    assert_eq!((v["state"].clone(), v["before"].clone(), v["criteria"].as_array().unwrap().iter().filter(|c| c["state"] == "open").count()), (json!("open"), json!(false), 4));
+    let dir = lab.dir.join("project");
+    std::fs::write(dir.join("guide.txt"), "words").unwrap();
+    std::fs::write(dir.join("report.xml"), "<testsuite><testcase name=\"x\"><failure/></testcase></testsuite>").unwrap();
+    confirm("o", "").unwrap();
+    assert_eq!(confirm("r", "It is fine"), Err("CRITERION_FAILED"));
+    std::fs::write(dir.join("report.xml"), "<testsuite><testcase name=\"x\"/></testsuite>").unwrap();
+    assert_eq!(confirm("f", "x").unwrap()["criteria"].as_array().unwrap().iter().map(|c| c["state"].as_str().unwrap().to_owned()).collect::<Vec<_>>(), ["met", "met", "open", "met"]);
+    assert_eq!(confirm("v", "A colleague read it").unwrap()["state"], "done");
+    let report = work(json!({"do":"task_report","id":c,"online":false})).unwrap();
+    assert!(!report["open"].to_string().contains("criterion"));
+    // One more change and the older evidence no longer counts.
+    std::thread::sleep(Duration::from_millis(20));
+    let again = lab.send(c.as_str(), None, "execute", "write two.txt").unwrap();
+    lab.approve(&again, true);
+    let v = lab.done(&again);
+    assert_eq!((state(&v), run(&v)["verdict"]["criteria"].as_array().unwrap().iter().filter(|c| c["state"] == "met").count()), (json!("open"), 1));
+    assert!(lab.server.seen.lock().unwrap().last().unwrap()["messages"][0]["content"].as_str().unwrap().contains("done only when:\n- The guide exists"));
+    assert_eq!(lab.call(json!({"op":"tasks"})).unwrap()[0]["verdict"], "open");
+    // Set before the first task, and gone with the chat.
+    let first = lab.call(json!({"op":"send","conversation_id":null,"project_id":p,"text":"Explain this please now","mode":"ask","model":"","attachments":[],"edit_of":null,"criteria":[{"text":"I understand it","proof":"owner"}]})).unwrap();
+    assert_eq!(run(&lab.done(&first))["verdict"]["before"], true);
+    let count = || lab.a.inner.db().unwrap().query_row("SELECT COUNT(*) FROM records WHERE kind='criteria'", [], |r| r.get::<_, i64>(0)).unwrap();
+    assert_eq!(count(), 2);
+    lab.call(json!({"op":"delete_conversation","id":first["conversation_id"]})).unwrap();
+    assert_eq!(count(), 1);
+}
+#[test]
 fn a_change_that_breaks_a_standard_is_refused_until_it_is_corrected() {
     let lab = Lab::new(true, 0, |turn, _| match turn {
         0 => vec![call("create_file", json!({"path":"src/ui/list.js","content":"import db from '../data/db.js';\n"}))],

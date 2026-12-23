@@ -37,6 +37,7 @@ mod spoken;
 mod research;
 mod modules;
 mod triggers;
+mod criteria;
 mod standards;
 mod work;
 mod digest;
@@ -249,7 +250,7 @@ pub(crate) enum Request {
     ForkConversation { id: String, message_id: String },
     SelectBranch { conversation_id: String, message_id: String },
     ExportConversation { id: String },
-    Send { conversation_id: Option<String>, project_id: Option<String>, text: String, mode: String, model: String, attachments: Vec<String>, edit_of: Option<String>, again: Option<bool> },
+    Send { conversation_id: Option<String>, project_id: Option<String>, text: String, mode: String, model: String, attachments: Vec<String>, edit_of: Option<String>, again: Option<bool>, #[serde(default)] criteria: Vec<criteria::Criterion> },
     Retry { message_id: String, mode: String, model: String },
     ContinueRun { run_id: String },
     Instruct { run_id: String, text: String, redirect: bool },
@@ -551,6 +552,9 @@ impl Assistant {
                     if text.len() > m["content"].as_str().map_or(0, str::len) { m["content"] = text.into() }
                 }
                 c["messages"] = messages.into();
+                let verdict = inner.verdict(&id)?;
+                if let Some(last) = c["runs"].as_array_mut().and_then(|r| r.last_mut()) { last["verdict"] = verdict }
+                c["criteria"] = criteria::set(&*inner.db()?, &id)?;
                 Ok(c)
             }
             Q::UpdateConversation { id, title, pinned, archived, project_id } => {
@@ -567,6 +571,7 @@ impl Assistant {
             }
             Q::DeleteConversation { id } => {
                 self.delete_conversation(&id)?;
+                criteria::tidy(&*inner.db()?)?;
                 Ok(Value::Null)
             }
             Q::ForkConversation { id, message_id } => {
@@ -610,8 +615,10 @@ impl Assistant {
                 };
                 inner.save_artifact(&id, None, &format!("{}.md", title.replace(['/', '\\'], "-")), text.as_bytes())
             }
-            Q::Send { conversation_id, project_id, text, mode, model, attachments, edit_of, again } => {
+            Q::Send { conversation_id, project_id, text, mode, model, attachments, edit_of, again, criteria } => {
                 if again != Some(true) && attachments.is_empty() && edit_of.is_none() { self.not_running_yet(conversation_id.as_deref(), project_id.as_deref(), &text)? }
+                // Written down before the work begins.
+                let conversation_id = if criteria.is_empty() { conversation_id } else if text.trim().is_empty() && attachments.is_empty() { return Err("MESSAGE_EMPTY") } else { Some(self.chat_with(conversation_id, project_id.as_deref(), &mode, &model, &text, criteria)?) };
                 self.send(conversation_id, project_id, &text, &mode, &model, &attachments, edit_of)
             }
             Q::Retry { message_id, mode, model } => {
@@ -743,7 +750,19 @@ impl Assistant {
             Q::OpenLink { url } => open_link(&url),
             Q::Notice { text } => { (inner.emit)(json!({"type":"notice","text":text.chars().take(200).collect::<String>()})); Ok(Value::Null) }
             Q::Browse { path } => browse(path.as_deref()),
-            Q::Tasks {} => Ok(store::rows(&*inner.db()?, "SELECT r.*,c.title,(SELECT title FROM activities a WHERE a.run_id=r.id ORDER BY id DESC LIMIT 1) AS latest FROM runs r JOIN conversations c ON c.id=r.conversation_id ORDER BY r.ended_ms IS NOT NULL,r.created_ms DESC LIMIT 100", &[])?.into()),
+            Q::Tasks {} => {
+                let mut all = store::rows(&*inner.db()?, "SELECT r.*,c.title,(SELECT title FROM activities a WHERE a.run_id=r.id ORDER BY id DESC LIMIT 1) AS latest FROM runs r JOIN conversations c ON c.id=r.conversation_id ORDER BY r.ended_ms IS NOT NULL,r.created_ms DESC LIMIT 100", &[])?;
+                // A finished answer is not a finished task.
+                let mut seen: HashMap<String, Value> = HashMap::new();
+                for r in &mut all {
+                    let c = r["conversation_id"].as_str().unwrap_or("").to_owned();
+                    if r["status"] != "completed" || seen.contains_key(&c) { continue }
+                    let v = inner.verdict(&c)?;
+                    r["verdict"] = v["state"].clone();
+                    seen.insert(c, v);
+                }
+                Ok(all.into())
+            }
             Q::Artifacts {} => Ok(store::rows(&*inner.db()?, "SELECT a.*,c.title AS conversation,p.name AS project FROM artifacts a LEFT JOIN conversations c ON c.id=a.conversation_id LEFT JOIN projects p ON p.id=a.project_id ORDER BY a.created_ms DESC LIMIT 500", &[])?.into()),
             Q::Artifact { id } => { let row = store::row(&*inner.db()?, "SELECT * FROM artifacts WHERE id=?1", &[&id])?; preview(row, &inner.dir.join("artifacts").join(uuid(&id)?)) }
             Q::ExportArtifact { id } => {

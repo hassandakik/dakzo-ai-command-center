@@ -7,6 +7,8 @@ import {clock,date,explain,language,t} from './i18n';
 import {Composer,drafts,type ComposerHandle} from './Composer';
 import {Handover} from './Handover';
 import {Report} from './Report';
+import {CriteriaDialog,type Criterion} from './Criteria';
+import {work} from './ProjectTools';
 import {draftScope} from './composer-state';
 import {createProjectAssignment} from './project-assignment';
 import {Markdown} from './Rich';
@@ -68,7 +70,7 @@ export function Chat({id,project,openMenu}:{id:string|null;project?:string|null;
  const [assignment]=useState(createProjectAssignment);
  const mutationBusy=useSyncExternalStore(assignment.subscribe,assignment.getBusy);
  const projectId=id?chat?.project_id??'':newProjectId;
- const [drop,setDrop]=useState(false),[away,setAway]=useState(false),[renaming,setRenaming]=useState<string|null>(null),[handing,setHanding]=useState(false),[reporting,setReporting]=useState(false),[summingId,setSummingId]=useState<string|null>(null),summing=!!id&&summingId===id;
+ const [drop,setDrop]=useState(false),[away,setAway]=useState(false),[renaming,setRenaming]=useState<string|null>(null),[handing,setHanding]=useState(false),[reporting,setReporting]=useState(false),[points,setPoints]=useState(false),[wanted,setWanted]=useState<Criterion[]>([]),[summingId,setSummingId]=useState<string|null>(null),summing=!!id&&summingId===id;
  const composer=useRef<ComposerHandle>(null),scroller=useRef<HTMLDivElement>(null),stick=useRef(true),latest=useRef<Conversation|null>(null),spoken=useRef('');
  latest.current=chat;
 
@@ -125,7 +127,7 @@ export function Chat({id,project,openMenu}:{id:string|null;project?:string|null;
   if(!active.current||(id&&!assignment.matches(projectId)))return false;
   stick.current=true;
   const selection=selectionVersion.current;
-  const start=(again:boolean)=>call<{conversation_id:string}>('send',{conversation_id:id,project_id:id?null:projectId||null,text,mode,model,attachments,edit_of:editOf,again});
+  const start=(again:boolean)=>call<{conversation_id:string}>('send',{conversation_id:id,project_id:id?null:projectId||null,text,mode,model,attachments,edit_of:editOf,again,criteria:id?[]:wanted});
   const sent=await act(async()=>{
    try{return await start(false)}catch(error){
     if(errorCode(error)!=='SAME_TASK_RUNNING')throw error;
@@ -138,7 +140,7 @@ export function Chat({id,project,openMenu}:{id:string|null;project?:string|null;
   if(!active.current||(!id&&selectionVersion.current!==selection))return true;
   if(sent.conversation_id!==id)go({view:'chat',id:sent.conversation_id});else await load();
   return true;
- })??false,[id,projectId,mode,model,load,assignment,confirm]);
+ })??false,[id,projectId,mode,model,load,assignment,confirm,wanted]);
  const instruct=async(text:string,redirect:boolean)=>{
   const target=run;if(!target)return false;
   return await act(async()=>{await call('instruct',{run_id:target.id,text,redirect});toast(redirect?t('Redirected'):t('Instruction added. It applies at the next step.'),'success');return true})??false;
@@ -193,15 +195,17 @@ export function Chat({id,project,openMenu}:{id:string|null;project?:string|null;
     {label:chat.pinned?t('Unpin'):t('Pin'),icon:'pin',run:()=>void update({pinned:!chat.pinned})},
     {label:t('Save chat as Markdown'),icon:'download',run:()=>void act(async()=>{const a=await call<{id:string}>('export_conversation',{id});const r=await call<{path:string}>('export_artifact',{id:a.id});toast(t('Saved to {path}',{path:r.path}),'success')})},
     {label:chat.summary?t('Summarise again'):t('Summarise'),icon:'file' as const,disabled:!!run||!!status.blocked||!chat.messages.length||summing,run:()=>{setSummingId(id);stick.current=false;scroller.current?.scrollTo({top:0});void act(async()=>{await call('summarise',{id});if(active.current)await load()}).finally(()=>setSummingId(null))}},
+    {label:t('When is this task done?'),icon:'check' as const,disabled:!!run,run:()=>setPoints(true)},
     {label:t('Report of this task'),icon:'file' as const,run:()=>setReporting(true)},
     {label:t('Hand over to another AI'),icon:'up' as const,run:()=>setHanding(true)},
     {label:chat.archived?t('Restore from archive'):t('Archive'),icon:'archive',run:()=>void update({archived:!chat.archived})},null,
     {label:t('Delete chat'),icon:'trash',danger:true,disabled:!!run,run:()=>void confirm({title:t('Delete this chat?'),body:t('Its messages, activity and attachments are removed from this computer. Saved files stay in Files.'),action:t('Delete chat'),danger:true}).then(ok=>{if(ok&&active.current)void act(async()=>{await call('delete_conversation',{id});await reload();if(active.current)go({view:'chat',id:null})})})},
    ]}/>}
   </header>
+  {points&&<CriteriaDialog now={id?chat?.criteria??[]:wanted} close={()=>setPoints(false)} save={async all=>id?!!await act(async()=>{await work({do:'save_criteria',conversation_id:id,criteria:all});await load();return true}):(setWanted(all),true)}/>}
   {reporting&&id&&<Report key={id} id={id} close={()=>setReporting(false)}/>}
   {handing&&id&&<Handover key={JSON.stringify([id,projectId])} id={id} close={()=>setHanding(false)} use={answer=>{setHanding(false);const key=draftScope(id,projectId),old=drafts.get(key).text.trimEnd();composer.current?.fill(`${old&&`${old}\n\n`}${t('Another AI worked on this. Check its claims against the files, then continue:')}\n\n${answer}`)}}/>}
-  {!id?<div className="dz-welcome"><Mark size={44}/><h1>{t('What should we work on?')}</h1>{composerNode}<div className="dz-suggestions">{suggestions.map(([name,text,m])=><button type="button" key={name} onClick={()=>{setMode(m);composer.current?.fill(text)}}>{name}</button>)}</div><p className="dz-muted">{t('Runs on this computer with your own AI models. Check important answers.')}</p></div>
+  {!id?<div className="dz-welcome"><Mark size={44}/><h1>{t('What should we work on?')}</h1>{composerNode}<Button kind="ghost" icon="check" onClick={()=>setPoints(true)}>{wanted.length?t('Done when {n} point(s) are shown',{n:wanted.length}):t('Say when this task is done')}</Button><div className="dz-suggestions">{suggestions.map(([name,text,m])=><button type="button" key={name} onClick={()=>{setMode(m);composer.current?.fill(text)}}>{name}</button>)}</div><p className="dz-muted">{t('Runs on this computer with your own AI models. Check important answers.')}</p></div>
   :<><div className="dz-scroll" ref={scroller} onScroll={e=>{const el=e.currentTarget;stick.current=el.scrollHeight-el.scrollTop-el.clientHeight<60;setAway(!stick.current)}}>
    <div className="dz-thread" role="log" aria-label={t('Conversation')}>
     {error?<Failed text={error} retry={()=>void load()}/>:!chat?<p className="dz-muted" role="status">{t('Loading…')}</p>:<>{chat.imported&&<p className="dz-muted">{t('Imported from {source} on {time}',{source:chat.imported.source,time:date(chat.imported.created_ms)})}{chat.imported.redacted&&<> · {t('Secrets were hidden')}</>}</p>}{(summing||chat.summary)&&<div className="dz-summary" role="status">{summing?<p>{t('Writing a summary…')}</p>:<><small>{t('Summary')}{!chat.summary!.current&&<> · {t('older than the newest messages')}</>}</small><p dir="auto">{chat.summary!.text}</p></>}</div>}{chat.messages.map(m=><Turn key={m.id} m={m} run={m.role==='assistant'?runFor(chat,m):undefined} actions={stable}/>)}</>}

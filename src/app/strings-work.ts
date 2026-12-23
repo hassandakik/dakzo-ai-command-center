@@ -458,6 +458,20 @@ Not on these dates (optional)|ليس في هذه التواريخ (اختيار�
 Next times|المواعيد التالية|Prochaines heures
 This never happens. Choose other days.|لا يحدث هذا أبدًا. اختر أيامًا أخرى.|Cela n’arrive jamais. Choisissez d’autres jours.
 Make up for it once if DAKZO was closed|التعويض مرة واحدة إذا كان DAKZO مغلقًا|Rattraper une fois si DAKZO était fermé
+When is this task done?|متى تُعدّ هذه المهمة منجزة؟|Quand cette tâche est-elle terminée ?
+The task counts as done only when every point is shown. DAKZO reads this from tests, files and reviews, not from the answer.|لا تُعدّ المهمة منجزة إلا عند إثبات كل نقطة. يقرأ DAKZO ذلك من الاختبارات والملفات والمراجعات، لا من الإجابة.|La tâche n’est terminée que lorsque chaque point est prouvé. DAKZO le lit dans les tests, fichiers et revues, pas dans la réponse.
+Point {n}|النقطة {n}|Point {n}
+Shown by|يُثبَت بـ|Prouvé par
+Remove point {n}|إزالة النقطة {n}|Retirer le point {n}
+Add a point|إضافة نقطة|Ajouter un point
+Is it done?|هل أُنجزت؟|Est-ce terminé ?
+The changes are tested|التغييرات مُختبَرة|Les modifications sont testées
+I checked it another way|تحققتُ منه بطريقة أخرى|Je l’ai vérifié autrement
+How did you check it?|كيف تحققت منه؟|Comment l’avez-vous vérifié ?
+These points were set or changed after the work had begun.|وُضعت هذه النقاط أو غُيّرت بعد بدء العمل.|Ces points ont été fixés ou modifiés après le début du travail.
+Done when {n} point(s) are shown|تُنجز عند إثبات {n} نقطة|Terminé quand {n} point(s) sont prouvés
+Say when this task is done|حدّد متى تُعدّ هذه المهمة منجزة|Dire quand cette tâche est terminée
+Confirm|تأكيد|Confirmer
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -532,6 +546,7 @@ Searching Wikipedia for “*”|البحث في ويكيبيديا عن «*»|Re
 Read several web pages|قراءة عدة صفحات ويب|Lire plusieurs pages web
 Sends each address to its website. No cookies, files or chat text are sent.|يرسل كل عنوان إلى موقعه. لا تُرسل ملفات تعريف ارتباط أو ملفات أو نص المحادثة.|Envoie chaque adresse à son site. Aucun cookie, fichier ou texte de discussion n’est envoyé.
 Checking the statements against the pages|مقارنة العبارات بالصفحات|Vérification des affirmations avec les pages
+Task ended without its evidence|انتهت المهمة دون إثباتها|Tâche finie sans sa preuve
 `);
 export const WORK_LABELS:Record<string,[string,string,string]>={
  std_file_names:['File names','أسماء الملفات','Noms de fichiers'],std_function_names:['Function names','أسماء الدوال','Noms de fonctions'],std_forbidden:['Forbidden text','نص ممنوع','Texte interdit'],std_boundary:['Border between folders','حد بين المجلدات','Frontière entre dossiers'],std_max_lines:['Most lines per file','أقصى عدد أسطر للملف','Lignes maximum par fichier'],std_max_width:['Longest line','أطول سطر','Ligne la plus longue'],std_indent:['Indentation','المسافة البادئة','Indentation'],std_clean_ends:['No spaces at line ends, one final line break','لا مسافات في نهاية الأسطر مع سطر أخير واحد','Pas d’espace en fin de ligne, un saut de ligne final'],
@@ -751,6 +766,20 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  on_task_done:['A task finishes','تنتهي مهمة','Une tâche se termine'],
  on_check_found:['A project check finds new problems','يجد فحص المشروع مشكلات جديدة','Une vérification trouve de nouveaux problèmes'],
  on_release_unhealthy:['A release does not answer','إصدار لا يستجيب','Une version ne répond pas'],
+ open_criterion:['A point of this task is not shown','نقطة من هذه المهمة غير مُثبتة','Un point de cette tâche n’est pas prouvé'],
+ by_owner:['My own check','تحققي بنفسي','Ma propre vérification'],
+ by_tests:['A test run by DAKZO','اختبار يشغّله DAKZO','Un test lancé par DAKZO'],
+ by_report:['A test report of my tool','تقرير اختبار من أداتي','Un rapport de test de mon outil'],
+ by_file:['A file that must exist','ملف يجب أن يوجد','Un fichier qui doit exister'],
+ by_review:['The review of the commit','مراجعة الإيداع','La revue du commit'],
+ verdict_done:['Done, with evidence','منجزة مع الإثبات','Terminée, avec preuve'],
+ verdict_open:['Not done: evidence is missing','غير منجزة: الإثبات ناقص','Pas terminée : preuve manquante'],
+ verdict_failed:['Not done: a test failed','غير منجزة: فشل اختبار','Pas terminée : un test a échoué'],
+ shown_tests:['The last test passed','نجح آخر اختبار','Le dernier test a réussi'],
+ shown_report:['The test report passed','نجح تقرير الاختبار','Le rapport de test est bon'],
+ shown_file:['The file is there','الملف موجود','Le fichier est là'],
+ shown_review:['The reviews are there','المراجعات موجودة','Les revues sont là'],
+ shown_owner:['You confirmed it','أكدتَه بنفسك','Vous l’avez confirmé'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],
@@ -849,4 +878,13 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  TRIGGER_REJECTED:['This trigger is incomplete or its days do not exist. It can only ask, plan or review.','هذا المشغّل ناقص أو أيامه غير موجودة. يمكنه السؤال أو التخطيط أو المراجعة فقط.','Ce déclencheur est incomplet ou ses jours n’existent pas. Il peut seulement demander, planifier ou relire.'],
  TRIGGER_NEEDS_PROJECT:['Choose the project in which this happens.','اختر المشروع الذي يحدث فيه هذا.','Choisissez le projet concerné.'],
  TRIGGER_TOO_MANY:['Fifty triggers are the limit. Delete one first.','الحد الأقصى خمسون مشغّلًا. احذف واحدًا أولًا.','Cinquante déclencheurs au maximum. Supprimez-en un d’abord.'],
+ CRITERIA_REJECTED:['Each point needs a text, and a file if a report or file shows it. Twelve points are the limit.','تحتاج كل نقطة إلى نص، وإلى ملف إذا كان الإثبات تقريرًا أو ملفًا. الحد اثنتا عشرة نقطة.','Chaque point demande un texte, et un fichier si un rapport ou fichier le prouve. Douze points au maximum.'],
+ CRITERION_FAILED:['A test failed. Repair it and test again; a failed test cannot be confirmed away.','فشل اختبار. أصلحه واختبر مجددًا؛ لا يمكن تجاوز اختبار فاشل بالتأكيد.','Un test a échoué. Réparez et retestez ; un échec ne se confirme pas.'],
+ CRITERION_NEEDS_REASON:['Say how you checked it.','اذكر كيف تحققت منه.','Dites comment vous l’avez vérifié.'],
+ CRITERION_NOT_CONFIRMED:['Waits for your check','بانتظار تحققك','Attend votre vérification'],
+ CRITERION_NO_FILE:['The file is missing or empty','الملف مفقود أو فارغ','Le fichier manque ou est vide'],
+ CRITERION_NO_COMMIT:['No commit since the last change','لا إيداع منذ آخر تغيير','Aucun commit depuis la dernière modification'],
+ TESTS_FAILED:['The last test failed','فشل آخر اختبار','Le dernier test a échoué'],
+ TESTS_OLD:['Tested before the last change, not since','اختُبر قبل آخر تغيير لا بعده','Testé avant la dernière modification, pas depuis'],
+ TESTS_MISSING:['No test was run','لم يُجرَ أي اختبار','Aucun test lancé'],
 };

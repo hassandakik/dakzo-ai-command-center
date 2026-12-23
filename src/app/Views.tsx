@@ -112,12 +112,12 @@ export function Projects({id}:{id?:string|null}){
  </Page>;
 }
 
-type Task=Run&{title:string;latest:string|null};
+type Task=Omit<Run,"verdict">&{verdict?:string;title:string;latest:string|null};
 export function Tasks(){
  const {version,go,status,confirm,toast}=useApp(),act=useAct();
  const tasks=useLoad(()=>call<Task[]>('tasks'),[version,status.active.length]);
  const active=(tasks.data??[]).filter(r=>isActive(r.status)),past=(tasks.data??[]).filter(r=>!isActive(r.status)),now=useNow(active.length>0);
- const row=(r:Task)=><div className="dz-task" key={r.id}><button type="button" className="dz-list-row" onClick={()=>go({view:'chat',id:r.conversation_id})}><i className={`dz-dot is-${r.status}`}/><span><strong dir="auto">{r.title}</strong><small>{label(r.status)}{r.latest&&<> · {title(r.latest)}</>}{r.error&&<> · {explain(r.error)}</>}</small></span><small className="dz-task-meta">{label(r.mode)} · {r.started_ms?duration((r.ended_ms??now)-r.started_ms):t('Not started')}<br/>{date(r.created_ms)}</small></button>{isActive(r.status)&&<RunControls run={r}/>}</div>;
+ const row=(r:Task)=><div className="dz-task" key={r.id}><button type="button" className="dz-list-row" onClick={()=>go({view:'chat',id:r.conversation_id})}><i className={`dz-dot is-${r.status}`}/><span><strong dir="auto">{r.title}</strong><small>{label(r.status==='completed'&&r.verdict&&r.verdict!=='done'?`verdict_${r.verdict}`:r.status)}{r.latest&&<> · {title(r.latest)}</>}{r.error&&<> · {explain(r.error)}</>}</small></span><small className="dz-task-meta">{label(r.mode)} · {r.started_ms?duration((r.ended_ms??now)-r.started_ms):t('Not started')}<br/>{date(r.created_ms)}</small></button>{isActive(r.status)&&<RunControls run={r}/>}</div>;
  return <Page title={t('Active tasks')} intro={t('Work continues while you use other chats. Closing DAKZO completely interrupts it.')} actions={active.length>0&&<Button icon="stop" onClick={()=>void confirm({title:t('Cancel all running tasks?'),body:t('Their activity and partial answers are kept.'),action:t('Cancel all')}).then(ok=>{if(ok)void act(async()=>{const r=await call<{requested:number}>('cancel_all');toast(t('Cancellation requested for {n} task(s)',{n:r.requested}))})})}>{t('Cancel all')}</Button>}>
   {status.waiting&&<p className="dz-warn"><Icon name="alert"/>{explain(status.waiting)}</p>}
   {tasks.error&&<Failed text={tasks.error} retry={tasks.reload}/>}

@@ -12,6 +12,8 @@ pub(crate) enum Request {
     Standards { project_id: String },
     SaveStandards { project_id: String, rules: Vec<standards::Rule> },
     SuggestStandards { project_id: String },
+    SaveCriteria { conversation_id: String, criteria: Vec<super::criteria::Criterion> },
+    ConfirmCriterion { conversation_id: String, id: String, note: String },
     Triggers {},
     PreviewTrigger { rule: super::triggers::Rule },
     SaveTrigger { id: Option<String>, name: String, prompt: String, mode: String, project_id: Option<String>, rule: super::triggers::Rule, catch_up: bool, enabled: bool },
@@ -118,7 +120,7 @@ impl super::Inner {
 }
 impl Assistant {
     /// Regular work of these modules, once a minute.
-    pub(super) fn work_tick(&self) { let _ = self.follow_ci(); let _ = self.watch_audit(); let _ = self.watch_milestones(); let _ = self.watch_around(super::store::now_ms()); }
+    pub(super) fn work_tick(&self) { let _ = self.inner.db().and_then(|db| super::criteria::tidy(&db)); let _ = self.follow_ci(); let _ = self.watch_audit(); let _ = self.watch_milestones(); let _ = self.watch_around(super::store::now_ms()); }
     pub(super) fn work(&self, request: Request) -> R<Value> {
         use Request as Q;
         match request {
@@ -199,6 +201,8 @@ impl Assistant {
             Q::SaveTrigger { id, name, prompt, mode, project_id, rule, catch_up, enabled } => self.save_trigger(id, &name, &prompt, &mode, project_id.as_deref(), &rule, catch_up, enabled),
             Q::StartTrigger { id } => self.start_trigger(&id),
             Q::DeleteTrigger { id } => self.delete_trigger(&id),
+            Q::SaveCriteria { conversation_id, criteria } => self.save_criteria(&conversation_id, criteria),
+            Q::ConfirmCriterion { conversation_id, id, note } => self.confirm_criterion(&conversation_id, &id, &note),
             Q::SuggestStandards { project_id } => standards::suggest(&self.project_root(&project_id)?),
         }
     }

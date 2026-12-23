@@ -7,6 +7,7 @@ import {Button,CopyButton,Icon,useAct,useApp,type IconName} from './ui';
 import {Research} from './Research';
 import {doubted,passed} from './Reviewed';
 import {missing} from './review-completeness';
+import {VerdictBox} from './Criteria';
 import {Settle,useSettlement} from './Settle';
 
 export function useNow(active:boolean){
@@ -76,7 +77,7 @@ export function ApprovalCard({a,compact}:{a:Approval;compact?:boolean}){
   {a.note&&a.status!=='pending'&&<p className="dz-muted">{title(a.note)}</p>}
  </section>;
 }
-export function RunControls({run}:{run:Run}){
+export function RunControls({run}:{run:Pick<Run,'id'|'status'>}){
  const act=useAct();
  const [asked,setAsked]=useState('');
  useEffect(()=>setAsked(''),[run.status]);
@@ -95,9 +96,9 @@ export function Timeline({run,openFile,spoken}:{run:Run;openFile?:()=>void;spoke
  const current=[...run.activities].reverse().find(a=>!a.ended_ms)??run.activities[run.activities.length-1];
  const failures=run.activities.filter(a=>a.status==='failed').length;
  const elapsed=run.started_ms?duration((run.ended_ms??now)-run.started_ms):'';
- const headline=active?current?title(current.title):label(run.status):label(run.status);
+ const unproven=run.status==='completed'&&!!run.verdict&&run.verdict.state!=='done',headline=active?current?title(current.title):label(run.status):unproven?label(`verdict_${run.verdict!.state}`):label(run.status);
  const applied=run.edits.filter(e=>e.state==='applied'||e.state==='undone');
- return <section className={`dz-rail is-${run.status}`} aria-label={t('Activity')}>
+ return <section className={`dz-rail is-${run.status}${unproven?' is-unproven':''}`} aria-label={t('Activity')}>
   <button type="button" className="dz-rail-head" aria-expanded={shown} onClick={()=>setOpen(!shown)}>
    <i className="dz-pulse" aria-hidden="true"/><span className="dz-rail-title" aria-live={active?'polite':undefined}>{headline}</span>
    <span className="dz-muted">{t(run.activities.length===1?'{n} step':'{n} steps',{n:run.activities.length})}{failures>0&&<> · {t('{n} failed',{n:failures})}</>}{elapsed&&<> · {elapsed}</>}</span><Icon name="chevron" size={15}/>
@@ -109,6 +110,7 @@ export function Timeline({run,openFile,spoken}:{run:Run;openFile?:()=>void;spoke
   {active&&<RunControls run={run}/>}
   {run.approvals.filter(a=>a.status==='pending').map(a=><ApprovalCard key={a.id} a={a}/>)}
   {applied.length>0&&<div className="dz-changes"><h4>{t('Changed files')}</h4>{!active&&run.proof&&<p className={`dz-proof is-${run.proof}`}><Icon name={run.proof==='passed'?'check':'alert'} size={15}/>{label(`tested_${run.proof}`)}</p>}{applied.map(e=>{const s=diffStat(e.diff);return <details key={e.id}><summary><Icon name="file" size={15}/><bdi dir="ltr">{e.path}</bdi><span className="add">+{s.added}</span><span className="del">−{s.removed}</span>{e.state==='undone'&&<span className="dz-tag">{label('undone')}</span>}</summary><Diff text={e.diff}/>{e.state==='applied'&&FINISHED.has(run.status)&&<Button icon="retry" onClick={()=>void act(async()=>{await call('undo_edit',{edit_id:e.id});toast(t('Change undone'),'success');openFile?.()})}>{t('Undo this change')}</Button>}</details>})}</div>}
+  {!active&&run.verdict&&<VerdictBox chat={run.conversation_id} v={run.verdict} busy={active}/>}
   <Research run={run}/>
   {run.artifacts.length>0&&<div className="dz-changes"><h4>{t('Files created')}</h4>{run.artifacts.map(f=><ArtifactRow key={f.id} id={f.id} name={f.name} size={f.size} version={f.version}/>)}</div>}
  </section>;
