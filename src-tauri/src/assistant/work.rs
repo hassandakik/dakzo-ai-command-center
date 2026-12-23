@@ -12,6 +12,11 @@ pub(crate) enum Request {
     Standards { project_id: String },
     SaveStandards { project_id: String, rules: Vec<standards::Rule> },
     SuggestStandards { project_id: String },
+    Mending { project_id: String },
+    SaveMending { project_id: String, on: bool },
+    Mend { project_id: String },
+    SettleReview { id: String, test: String, report: String, answer: String },
+    Settlement { id: String },
     AddPackage { project_id: String, name: String, version: String, dev: bool },
     Software { project_id: String },
     RequestSoftware { project_id: String, name: String, why: String },
@@ -151,6 +156,11 @@ impl Assistant {
             Q::Software { project_id } => self.software(&project_id),
             Q::RequestSoftware { project_id, name, why } => self.request_software(&project_id, None, &name, &why),
             Q::DecideSoftware { id, state } => self.decide_software(&id, &state),
+            Q::SettleReview { id, test, report, answer } => self.settle_review(&id, &test, &report, &answer),
+            Q::Settlement { id } => self.settlement(&id),
+            Q::Mending { project_id } => self.mending(&project_id),
+            Q::SaveMending { project_id, on } => self.save_mending(&project_id, on),
+            Q::Mend { project_id } => self.mend(&project_id, &super::web::service),
             Q::SuggestStandards { project_id } => standards::suggest(&self.project_root(&project_id)?),
         }
     }

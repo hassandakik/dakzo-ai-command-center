@@ -111,4 +111,9 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
  await step('software for the computer is only asked for, never installed',async()=>{
   await openProject();await tool('updates');await fill('.dz-tool [name=software]','git');await click('Note it','.dz-tool');await text('waits for you','.dz-tool');await click('Approve','.dz-tool');await text('winget install --id Git.Git --exact','.dz-tool');await text('Found on this computer','.dz-tool');await shot('63-software');await click('I installed it','.dz-tool');await seen('installed');
  });
+ await step('a small defect is repaired within a permission and a wide change waits for reviews',async()=>{
+  mkdirSync(join(project,'manual/deep'),{recursive:true});writeFileSync(join(project,'manual/deep/target.md'),'# Target\n');writeFileSync(join(project,'manual/start.md'),'[there](target.md)\n');
+  await openProject();await click('Look for fixes now','.dz-page');await text('waiting for you: 1','.dz-page');await text('Repair links in manual/start.md','.dz-proposals');assert.equal(readFileSync(join(project,'manual/start.md'),'utf8'),'[there](target.md)\n');
+  await tool('standing');await click('Allow something in advance','.dz-tool');await fill('dialog [name=paths]','manual/');await click('Allow','dialog');await seen('manual/');await click('Look for fixes now','.dz-page');await text('fixed: 1','.dz-page');assert.equal(readFileSync(join(project,'manual/start.md'),'utf8'),'[there](deep/target.md)\n');await shot('64-mended');rmSync(join(project,'manual'),{recursive:true});
+ });
 }

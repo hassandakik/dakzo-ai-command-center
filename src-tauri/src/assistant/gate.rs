@@ -2,6 +2,7 @@
 //! reviewers are other local models that see only the reason and the change.
 //! Without them the owner can still decide, but has to say so explicitly.
 use super::{files, store::{self, R}, work, Assistant, Inner};
+use rusqlite::Connection;
 use serde_json::{json, Value};
 use std::time::Instant;
 
@@ -11,6 +12,28 @@ fn good(review: &Value) -> usize { review["reviews"].as_array().into_iter().flat
 fn bad(review: &Value) -> bool { review["reviews"].as_array().into_iter().flatten().any(|r| r["ok"] == false) }
 /// Whether the required reviews are there and none reported a problem.
 pub(super) fn passed(level: &str, review: &Value) -> bool { needed(level) == 0 || good(review) >= needed(level) && !bad(review) }
+
+/// Whether every needed reviewer answered, whatever they said.
+fn heard(level: &str, review: &Value) -> bool { review["reviews"].as_array().into_iter().flatten().filter(|r| r["independent"] == true && !r["ok"].is_null()).count() >= needed(level) }
+/// How a disagreement about this change was settled, if it was.
+fn settled(db: &Connection, id: &str) -> R<Value> { Ok(store::rows(db, "SELECT data FROM records WHERE id=?1 AND kind='settled'", &[&format!("settled-{id}")])?.pop().and_then(|r| serde_json::from_str(r["data"].as_str()?).ok()).unwrap_or(Value::Null)) }
+/// Reviews that passed, or reported problems that a test or the owner answered.
+pub(super) fn open(db: &Connection, id: &str, level: &str, review: &Value) -> R<bool> {
+    if passed(level, review) { return Ok(true) }
+    Ok(heard(level, review) && matches!(settled(db, id)?["result"].as_str(), Some("passed" | "kept")))
+}
+/// A commit that needs reviews waits for them, unless the owner says otherwise.
+pub(super) fn commit(db: &Connection, approval: &str, without_review: bool) -> R<()> {
+    let detail: Value = store::rows(db, "SELECT detail FROM approvals WHERE id=?1", &[&approval])?.pop().and_then(|r| serde_json::from_str(r["detail"].as_str()?).ok()).unwrap_or_default();
+    let review = &detail["review"];
+    if without_review || open(db, approval, review["level"].as_str().unwrap_or("critical"), review)? { Ok(()) } else { Err("COMMIT_NEEDS_REVIEW") }
+}
+/// What a proposal asks for: lock files are worked out and checked by DAKZO itself.
+pub(super) fn risk(changes: &[Value]) -> &'static str {
+    let own: Vec<&Value> = changes.iter().filter(|c| c["path"].as_str().is_some_and(|p| !p.ends_with("package-lock.json"))).collect();
+    let paths: Vec<String> = own.iter().filter_map(|c| c["path"].as_str().map(str::to_owned)).collect();
+    super::review::level(&paths, &own.iter().filter_map(|c| c["diff"].as_str()).collect::<Vec<_>>().join("\n"))
+}
 
 fn put(inner: &Inner, id: &str, review: &Value) -> R<()> {
     let row = store::rows(&*inner.db()?, "SELECT data FROM records WHERE id=?1 AND kind='proposal' AND state='open'", &[&id])?.pop().ok_or("PROPOSAL_DECIDED")?;
@@ -50,5 +73,52 @@ impl Assistant {
             let _ = put(&inner, &id, &json!({"reviews":reviews,"disagree":disagree,"missing":missing,"ms":store::now_ms()}));
         }).map_err(|_| "WORKER_START_FAILED")?;
         Ok(Value::Null)
+    }
+    /// Settles what reviewers disagree about: by a test that anyone can repeat,
+    /// or, where no test can tell, by a decision of the owner.
+    pub(super) fn settle_review(&self, id: &str, test: &str, report: &str, answer: &str) -> R<Value> {
+        let (test, answer) = (test.trim(), answer.trim());
+        let db = self.inner.db()?;
+        let row = store::rows(&db, "SELECT a.detail AS data,c.project_id,a.conversation_id FROM approvals a JOIN conversations c ON c.id=a.conversation_id WHERE a.id=?1 AND a.status='pending' AND a.kind='commit' UNION ALL SELECT data,project_id,NULL FROM records WHERE id=?1 AND kind='proposal' AND state='open'", &[&id])?.pop().ok_or("PROPOSAL_DECIDED")?;
+        let data: Value = row["data"].as_str().and_then(|t| serde_json::from_str(t).ok()).unwrap_or_default();
+        if !bad(&data["review"]) { return Err("REVIEW_NOTHING_TO_SETTLE") }
+        let project = row["project_id"].as_str().unwrap_or("").to_owned();
+        let now = store::now_ms();
+        drop(db);
+        let result = if test.is_empty() {
+            if answer.chars().count() < 5 || answer.len() > 2000 { return Err("REVIEW_ANSWER_MISSING") }
+            json!({"result":"kept","by":"owner","answer":super::redact::redact(answer),"ms":now})
+        } else {
+            // A prepared change is not in the files yet, so no test can have seen it.
+            let chat = row["conversation_id"].as_str().ok_or("REVIEW_TEST_LATER")?;
+            let since = store::row(&*self.inner.db()?, "SELECT COALESCE(MAX(e.created_ms),0) AS at FROM edits e JOIN runs r ON r.id=e.run_id WHERE r.conversation_id=?1 AND e.state='applied'", &[&chat])?["at"].as_i64().unwrap_or(0);
+            let root = self.project_root(&project)?;
+            let report = report.trim().replace('\\', "/");
+            let ok = super::delivery::outcome(&root, &report, since, test)?.ok_or("REVIEW_TEST_MISSING")?;
+            // The test must be part of the project, so that it can be run again.
+            let mut found = false;
+            files::each_text(&root, &|| false, &mut |path, text| found |= path != report && !path.ends_with(".xml") && text.contains(test))?;
+            if !found { return Err("REVIEW_TEST_UNKNOWN") }
+            json!({"result":if ok { "passed" } else { "failed" },"by":"test","test":test,"report":report,"sha256":files::sha(&files::read_upto(&root, &report, 16 << 20)?),"ms":now})
+        };
+        store::exec(&*self.inner.db()?, "INSERT INTO records VALUES(?1,?2,?3,'settled','','',?4,?5,?5) ON CONFLICT(id) DO UPDATE SET data=?4,updated_ms=?5", &[&format!("settled-{id}"), &project, &row["conversation_id"].as_str(), &result.to_string(), &now])?;
+        (self.inner.emit)(json!({"type":"changed","conversation_id":row["conversation_id"]}));
+        Ok(result)
+    }
+    pub(super) fn settlement(&self, id: &str) -> R<Value> { settled(&*self.inner.db()?, id) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn only_enough_good_independent_reviews_open_the_gate() {
+        let r = |all: &[(bool, Value)]| json!({"reviews":all.iter().map(|(i, ok)| json!({"independent":i,"ok":ok})).collect::<Vec<_>>()});
+        assert!(passed("simple", &Value::Null) && !passed("significant", &Value::Null));
+        assert!(passed("significant", &r(&[(true, json!(true))])) && !passed("significant", &r(&[(false, json!(true))])));
+        assert!(!passed("critical", &r(&[(true, json!(true))])) && passed("critical", &r(&[(true, json!(true)), (true, json!(true))])));
+        assert!(!passed("significant", &r(&[(true, json!(true)), (true, json!(false))])) && !passed("significant", &r(&[(true, Value::Null)])));
+        assert_eq!(risk(&[json!({"path":"package.json","diff":"+a"}), json!({"path":"package-lock.json","diff":"+b\n".repeat(90)})]), "simple");
+        assert_eq!(risk(&[json!({"path":"src/login.js","diff":"+a"})]), "critical");
     }
 }

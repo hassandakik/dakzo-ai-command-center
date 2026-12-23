@@ -275,6 +275,25 @@ Note it|تدوينه|Le noter
 Only these packages|هذه الحزم فقط|Seulement ces paquets
 Exact names, one per line.|الأسماء بدقة، واحد في كل سطر.|Noms exacts, un par ligne.
 used {used} of {uses}, until {time}|استُخدم {used} من {uses}، حتى {time}|utilisée {used} fois sur {uses}, jusqu’au {time}
+Settle the disagreement|حسم الخلاف|Trancher le désaccord
+You decided: {text}|قررتَ: {text}|Vous avez décidé : {text}
+The test “{name}” passed after the change, so the reported problem is not confirmed.|نجح الاختبار «{name}» بعد التغيير، فالمشكلة المبلّغ عنها غير مؤكدة.|Le test « {name} » a réussi après la modification : le problème signalé n’est pas confirmé.
+The test “{name}” failed after the change. The reported problem is real.|فشل الاختبار «{name}» بعد التغيير. المشكلة المبلّغ عنها حقيقية.|Le test « {name} » a échoué après la modification. Le problème signalé est réel.
+With a test|باختبار|Avec un test
+Run a test of the project that shows whether the problem exists and let it write a JUnit file. It must be newer than the change and part of the project, so anyone can repeat it.|شغّل اختبارًا من المشروع يبيّن هل المشكلة موجودة واجعله يكتب ملف JUnit. يجب أن يكون أحدث من التغيير وجزءًا من المشروع ليتمكن أي شخص من تكراره.|Exécutez un test du projet qui montre si le problème existe et faites-lui écrire un fichier JUnit. Il doit être plus récent que la modification et faire partie du projet, pour que chacun puisse le refaire.
+Name of the test|اسم الاختبار|Nom du test
+Read the result|قراءة النتيجة|Lire le résultat
+With your decision|بقرارك|Avec votre décision
+Use this when no test can tell, for example how the business should work. Your reason is recorded.|استخدم هذا حين لا يستطيع أي اختبار الحسم، مثل كيفية سير العمل. يُسجَّل سببك.|À utiliser quand aucun test ne peut trancher, par exemple sur le fonctionnement métier. Votre raison est enregistrée.
+Why the change is right as it is|لماذا التغيير صحيح كما هو|Pourquoi la modification est juste telle quelle
+Decide this way|القرار هكذا|Décider ainsi
+Fix small problems by itself?|إصلاح المشاكل الصغيرة تلقائيًا؟|Corriger seul les petits problèmes ?
+Only broken links between documents and an outdated interface reference, and only in files you named under Standing permissions. Everything else is prepared and waits for you.|الروابط المعطلة بين المستندات ومرجع الواجهة القديم فقط، وفي الملفات التي سمّيتها في الأذونات الدائمة فقط. كل ما عدا ذلك يُحضَّر وينتظرك.|Seulement les liens cassés entre documents et une référence d’interface dépassée, et seulement dans les fichiers nommés dans les autorisations permanentes. Tout le reste est préparé et vous attend.
+Switch on|تشغيل|Activer
+Fix small problems after an automatic check|إصلاح المشاكل الصغيرة بعد الفحص التلقائي|Corriger les petits problèmes après une vérification automatique
+Within your standing permissions; larger repairs are only proposed.|ضمن أذوناتك الدائمة؛ أما الإصلاحات الأكبر فتُقترح فقط.|Dans vos autorisations permanentes ; les réparations plus importantes sont seulement proposées.
+Look for fixes now|البحث عن إصلاحات الآن|Chercher des corrections maintenant
+fixed: {a}, waiting for you: {b}, not possible: {c}|أُصلح: {a}، بانتظارك: {b}، غير ممكن: {c}|corrigés : {a}, en attente de vous : {b}, impossibles : {c}
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -333,6 +352,13 @@ Verifying the package *|التحقق من الحزمة *|Vérification du paquet
 Asking for software on this computer|طلب برنامج على هذا الحاسوب|Demande d’un logiciel sur cet ordinateur
 A task needs software on this computer|تحتاج مهمة إلى برنامج على هذا الحاسوب|Une tâche a besoin d’un logiciel sur cet ordinateur
 Answered a software request|الرد على طلب برنامج|Réponse à une demande de logiciel
+Settled a disagreement|حسم خلاف|Désaccord tranché
+Repair links in *|إصلاح الروابط في *|Réparer les liens dans *
+Bring * up to date|تحديث *|Mettre à jour *
+Small problems were fixed|أُصلحت مشاكل صغيرة|De petits problèmes ont été corrigés
+Fixes wait for your approval|إصلاحات تنتظر موافقتك|Des corrections attendent votre accord
+Switched automatic fixing on|تشغيل الإصلاح التلقائي|Correction automatique activée
+Switched automatic fixing off|إيقاف الإصلاح التلقائي|Correction automatique désactivée
 `);
 export const WORK_LABELS:Record<string,[string,string,string]>={
  std_file_names:['File names','أسماء الملفات','Noms de fichiers'],std_function_names:['Function names','أسماء الدوال','Noms de fonctions'],std_forbidden:['Forbidden text','نص ممنوع','Texte interdit'],std_boundary:['Border between folders','حد بين المجلدات','Frontière entre dossiers'],std_max_lines:['Most lines per file','أقصى عدد أسطر للملف','Lignes maximum par fichier'],std_max_width:['Longest line','أطول سطر','Ligne la plus longue'],std_indent:['Indentation','المسافة البادئة','Indentation'],std_clean_ends:['No spaces at line ends, one final line break','لا مسافات في نهاية الأسطر مع سطر أخير واحد','Pas d’espace en fin de ligne, un saut de ligne final'],
@@ -475,6 +501,10 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  software_refused:['rejected','مرفوض','refusé'],
  software_installed:['installed','مثبّت','installé'],
  fact_update_licence:['Unusual or missing licence','ترخيص غير معتاد أو مفقود','Licence inhabituelle ou absente'],
+ docs_link:['Link to a missing file','رابط إلى ملف مفقود','Lien vers un fichier absent'],
+ docs_link_why:['The document names a file that is not there.','يشير المستند إلى ملف غير موجود.','Le document nomme un fichier qui n’existe pas.'],
+ fact_fix_link:['Link that leads nowhere','رابط لا يؤدي إلى شيء','Lien sans destination'],
+ fact_fix_docs:['The interface changed, the reference did not','تغيرت الواجهة ولم يتغير المرجع','L’interface a changé, pas la référence'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],
@@ -549,4 +579,10 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDING_BRANCH:['Name a work branch. Main branches always ask.','سمِّ فرع عمل. الفروع الرئيسية تسأل دائمًا.','Nommez une branche de travail. Les branches principales demandent toujours.'],
  PACKAGE_THERE:['This package is already in the project.','هذه الحزمة موجودة في المشروع بالفعل.','Ce paquet est déjà dans le projet.'],
  SOFTWARE_NOT_FOUND:['DAKZO cannot find this program yet. If you just installed it, restart DAKZO.','لا يجد DAKZO هذا البرنامج بعد. إن ثبّته للتو فأعد تشغيل DAKZO.','DAKZO ne trouve pas encore ce programme. Si vous venez de l’installer, redémarrez DAKZO.'],
+ COMMIT_NEEDS_REVIEW:['This commit waits for independent reviews without open problems. Settle the doubt, or approve without review.','ينتظر هذا الحفظ مراجعات مستقلة دون مشاكل مفتوحة. احسم الشك أو وافق دون مراجعة.','Cette validation attend des relectures indépendantes sans problème ouvert. Levez le doute ou approuvez sans relecture.'],
+ REVIEW_NOTHING_TO_SETTLE:['No reviewer reported a problem here.','لم يبلّغ أي مراجع عن مشكلة هنا.','Aucun relecteur n’a signalé de problème ici.'],
+ REVIEW_ANSWER_MISSING:['Write a short reason, at least 5 characters.','اكتب سببًا قصيرًا، 5 أحرف على الأقل.','Écrivez une courte raison, au moins 5 caractères.'],
+ REVIEW_TEST_LATER:['This change is not in the files yet, so no test can have checked it. Decide yourself, or test after approving.','هذا التغيير ليس في الملفات بعد، فلا يمكن لأي اختبار أن يكون قد فحصه. قرر بنفسك أو اختبر بعد الموافقة.','Cette modification n’est pas encore dans les fichiers ; aucun test n’a pu la vérifier. Décidez vous-même ou testez après l’approbation.'],
+ REVIEW_TEST_MISSING:['The report does not contain this test, or it was skipped.','لا يحتوي التقرير على هذا الاختبار أو جرى تخطيه.','Le rapport ne contient pas ce test, ou il a été ignoré.'],
+ REVIEW_TEST_UNKNOWN:['No file of the project contains this test, so nobody could repeat it.','لا يحتوي أي ملف في المشروع على هذا الاختبار، فلا يمكن لأحد تكراره.','Aucun fichier du projet ne contient ce test ; personne ne pourrait le refaire.'],
 };

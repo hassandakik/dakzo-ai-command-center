@@ -4,6 +4,8 @@ import {FINISHED,bytes,diffStat,duration,isActive} from './logic';
 import {clock,explain,label,t,title} from './i18n';
 import {Diff} from './Rich';
 import {Button,CopyButton,Icon,useAct,useApp,type IconName} from './ui';
+import {doubted,passed} from './Reviewed';
+import {Settle,useSettlement} from './Settle';
 
 export function useNow(active:boolean){
  const [now,setNow]=useState(Date.now());
@@ -49,15 +51,16 @@ function Review({r}:{r:ReviewResult}){
   {r.disagree&&<li><strong>{t('The reviewers disagree. Decide after looking at the change yourself.')}</strong></li>}</ul></div>;
 }
 export function ApprovalCard({a,compact}:{a:Approval;compact?:boolean}){
- const act=useAct(),{reload}=useApp();
+ const act=useAct(),{reload,confirm}=useApp(),review=a.kind==='commit'?a.detail?.review as ReviewResult|undefined:undefined,settled=useSettlement(a.id,a.status==='pending'&&doubted(review)),open=a.kind!=='commit'||passed(review?.level??'critical',review,settled.data);
  const [note,setNote]=useState(''),[all,setAll]=useState(false),[busy,setBusy]=useState(false);
- const decide=async(approve:boolean)=>{setBusy(true);await act(()=>call('decide',{approval_id:a.id,approve,note,allow_edits:approve&&all}));setBusy(false);void reload()};
+ const decide=async(approve:boolean)=>{const without=approve&&!open;if(without&&!await confirm({title:t('Approve without the required review?'),body:t('This change needs independent reviews that are missing or reported problems. Your decision is recorded.'),action:t('Approve without review')}))return;setBusy(true);await act(()=>call('decide',{approval_id:a.id,approve,note,allow_edits:approve&&all,without_review:without}));setBusy(false);void reload()};
  const files=Array.isArray(a.detail?.files)?a.detail.files as string[]:[],commits=text(a.detail,'commits');
  const rows=[['Project','project'],['File','path'],['Address','address'],['Branch','branch'],['Remote','remote'],['Commit','head'],['Commit message','message'],['Goal','objective'],['Model','model']].filter(([,k])=>text(a.detail,k)&&!(a.kind==='isolated'&&k==='path'));
  return <section className={`dz-approval is-${a.status}`} aria-label={t('Approval needed')}>
   <header><Icon name="shield"/><div><strong>{title(a.title)}</strong><p>{title(a.risk)}</p></div>{a.status!=='pending'&&<span className="dz-tag">{label(a.status)}</span>}</header>
   {!compact&&<><dl>{rows.map(([name,key])=><React.Fragment key={key}><dt>{t(name)}</dt><dd dir="auto">{text(a.detail,key)}</dd></React.Fragment>)}</dl>
   {a.kind==='commit'&&!!a.detail?.review&&<Review r={a.detail.review as ReviewResult}/>}
+  {a.status==='pending'&&doubted(review)&&<Settle id={a.id} test state={settled}/>}
   {files.length>0&&<ul className={a.kind==='browser'?'dz-files is-steps':'dz-files'}>{files.map(f=><li key={f} dir="ltr">{f}</li>)}</ul>}
   {commits&&<pre dir="ltr">{commits}</pre>}
   {text(a.detail,'diff')&&<details open={a.status==='pending'}><summary>{t('Review the exact change')}</summary><Diff text={text(a.detail,'diff')}/></details>}
@@ -65,7 +68,7 @@ export function ApprovalCard({a,compact}:{a:Approval;compact?:boolean}){
   {a.status==='pending'&&<footer>
    {a.kind==='edit'&&<label className="dz-inline"><input type="checkbox" checked={all} onChange={e=>setAll(e.target.checked)}/>{t('Allow all file edits in this task')}</label>}
    <input className="dz-input" value={note} onChange={e=>setNote(e.target.value)} placeholder={t('Reason or guidance (optional)')} aria-label={t('Reason or guidance (optional)')}/>
-   <Button disabled={busy} onClick={()=>void decide(false)}>{t('Reject')}</Button><Button kind="primary" icon="check" disabled={busy} onClick={()=>void decide(true)}>{t('Approve')}</Button>
+   <Button disabled={busy} onClick={()=>void decide(false)}>{t('Reject')}</Button><Button kind="primary" icon="check" disabled={busy} onClick={()=>void decide(true)}>{open?t('Approve'):t('Approve without review')}</Button>
   </footer>}
   {a.note&&a.status!=='pending'&&<p className="dz-muted">{title(a.note)}</p>}
  </section>;
