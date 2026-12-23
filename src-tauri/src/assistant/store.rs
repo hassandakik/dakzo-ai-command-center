@@ -115,7 +115,7 @@ fn recover(db: &mut Connection) -> R<()> {
     t.execute("UPDATE service_actions SET status='unknown',error='INTERRUPTED',ended_ms=?1 WHERE status='running'", [now]).map_err(db_err)?;
     if n > 0 {
         t.execute("INSERT INTO notifications(severity,title,body,created_ms) VALUES('warning','Interrupted work',?1,?2)",
-            params![format!("{n} task(s) were still running when DAKZO closed. Their recorded activity is kept; use Regenerate to run them again."), now]).map_err(db_err)?;
+            params![format!("{n} task(s) were still running when DAKZO closed. Their recorded activity is kept; use Continue to go on from there."), now]).map_err(db_err)?;
     }
     t.commit().map_err(db_err)
 }

@@ -26,6 +26,7 @@ mod heat;
 mod conflicts;
 mod handover;
 mod migrate;
+mod resume;
 mod review;
 mod sealed;
 mod services;
@@ -79,6 +80,10 @@ pub(crate) struct RunControl {
     pause: AtomicBool,
     redirect: AtomicBool,
     allow_edits: AtomicBool,
+    /// Nobody is waiting for it: a schedule or a roadmap started it.
+    background: AtomicBool,
+    /// The unfinished run this one continues.
+    resume: Option<String>,
     queued: Mutex<Vec<String>>,
 }
 type Fence = Box<dyn Fn() -> Result<(), &'static str> + Send + Sync>;
@@ -207,6 +212,7 @@ pub(crate) enum Request {
     ExportConversation { id: String },
     Send { conversation_id: Option<String>, project_id: Option<String>, text: String, mode: String, model: String, attachments: Vec<String>, edit_of: Option<String> },
     Retry { message_id: String, mode: String, model: String },
+    ContinueRun { run_id: String },
     Instruct { run_id: String, text: String, redirect: bool },
     Control { run_id: String, action: Action },
     CancelAll {},
@@ -367,14 +373,14 @@ impl Assistant {
                 }
             };
             match self.send(Some(conversation.clone()), None, &text("prompt").unwrap_or_default(), &mode, "", &[], None) {
-                Ok(_) => started += 1,
+                Ok(v) => { self.in_background(&v); started += 1 }
                 Err(code) => store::notify(&*self.inner.db()?, "error", "Scheduled task did not start", &format!("{name}: {code}"), Some(&conversation))?,
             }
         }
         Ok(started)
     }
 
-    fn launch(&self, conversation: &str, parent: &str, mode: &str, model: &str, active: &mut HashMap<String, Arc<RunControl>>) -> R<Value> {
+    fn launch(&self, conversation: &str, parent: &str, mode: &str, model: &str, resume: Option<String>, active: &mut HashMap<String, Arc<RunControl>>) -> R<Value> {
         let (message, run) = (store::id(), store::id());
         let now = store::now_ms();
         {
@@ -385,7 +391,7 @@ impl Assistant {
             store::exec(&t, "UPDATE conversations SET leaf_id=?2,updated_ms=?3,mode=?4,model=?5 WHERE id=?1", &[&conversation, &message, &now, &mode, &model])?;
             t.commit().map_err(store::db_err)?;
         }
-        let control = Arc::new(RunControl { conversation: conversation.into(), ..Default::default() });
+        let control = Arc::new(RunControl { conversation: conversation.into(), resume, ..Default::default() });
         active.insert(run.clone(), control.clone());
         let work = engine::Run::new(self.inner.clone(), control, run.clone(), conversation.into(), message.clone());
         if std::thread::Builder::new().name("dakzo-assistant".into()).spawn(move || work.execute()).is_err() {
@@ -431,13 +437,15 @@ impl Assistant {
             t.commit().map_err(store::db_err)?;
             (conversation, message)
         };
-        self.launch(&conversation, &message, mode, model, &mut active)
+        self.launch(&conversation, &message, mode, model, None, &mut active)
     }
 
     fn project_root(&self, id: &str) -> R<PathBuf> {
         let path: String = self.inner.db()?.query_row("SELECT path FROM projects WHERE id=?1", [id], |r| r.get(0)).optional().map_err(store::db_err)?.ok_or("NOT_FOUND")?;
         files::root(&path)
     }
+    /// Lets a task that nobody waits for step aside while it runs.
+    fn in_background(&self, sent: &Value) { if let Ok(c) = self.control(sent["run_id"].as_str().unwrap_or("")) { c.background.store(true, Ordering::Release) } }
     fn control(&self, run: &str) -> R<Arc<RunControl>> { self.inner.active.lock().unwrap_or_else(|e| e.into_inner()).get(run).cloned().ok_or("TASK_NOT_RUNNING") }
     fn idle(&self, conversation: &str) -> R<()> {
         if self.inner.active.lock().unwrap_or_else(|e| e.into_inner()).values().any(|r| r.conversation == conversation) { Err("CONVERSATION_BUSY") } else { Ok(()) }
@@ -538,7 +546,17 @@ impl Assistant {
                 // An imported chat can begin with an answer that has no question.
                 let parent = parent.ok_or("NOT_FOUND")?;
                 if active.values().any(|r| r.conversation == conversation) { return Err("CONVERSATION_BUSY") }
-                self.launch(&conversation, &parent, &mode, &model, &mut active)
+                self.launch(&conversation, &parent, &mode, &model, None, &mut active)
+            }
+            Q::ContinueRun { run_id } => {
+                (inner.fence)()?;
+                let mut active = inner.active.lock().unwrap_or_else(|e| e.into_inner());
+                let old = store::row(&*inner.db()?, "SELECT r.conversation_id,r.mode,r.model,r.status,m.parent_id FROM runs r JOIN messages m ON m.id=r.message_id WHERE r.id=?1", &[&run_id])?;
+                let get = |k: &str| old[k].as_str().unwrap_or("").to_owned();
+                if !["failed", "cancelled", "interrupted"].contains(&get("status").as_str()) { return Err("RUN_NOT_UNFINISHED") }
+                let (conversation, parent) = (get("conversation_id"), old["parent_id"].as_str().ok_or("NOT_FOUND")?.to_owned());
+                if active.values().any(|r| r.conversation == conversation) { return Err("CONVERSATION_BUSY") }
+                self.launch(&conversation, &parent, &get("mode"), &get("model"), Some(run_id), &mut active)
             }
             Q::Instruct { run_id, text, redirect } => {
                 let text = text.trim();
@@ -558,7 +576,11 @@ impl Assistant {
                 let control = self.control(&run_id)?;
                 match action {
                     Action::Cancel => control.cancel.store(true, Ordering::Release),
-                    Action::Resume => control.pause.store(false, Ordering::Release),
+                    Action::Resume => {
+                        control.pause.store(false, Ordering::Release);
+                        // The owner wants it now, whatever else the computer does.
+                        control.background.store(false, Ordering::Release);
+                    }
                     Action::Pause => {
                         control.pause.store(true, Ordering::Release);
                         store::exec(&*inner.db()?, "UPDATE runs SET status='pausing' WHERE id=?1 AND status='running'", &[&run_id])?;
