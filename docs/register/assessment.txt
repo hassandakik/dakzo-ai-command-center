@@ -201,7 +201,7 @@ R09-19|X|-|Held by the original F08 gate.
 R09-20|P|SAVE CRASH|Not repeated on Windows.
 R09-21|X|KIT INSTALL|Written but not run: no Windows computer was available.
 R09-22|P|LANG UI|Keyboard, narrow window, themes and Arabic are tested; no screen reader test.
-R09-23|O|-|
+R09-23|P|DELIVERY|Reads the test report of the owner's own tool and cannot prove that the tests are honest. The architecture review is the owner's own.
 R09-24|R|-|Release decision by the owner.
 R09-25|I|TRACE UI|
 R09-26|R|KIT|Needs Windows results and an independent review.
