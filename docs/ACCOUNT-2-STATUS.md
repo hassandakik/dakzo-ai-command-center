@@ -29,4 +29,8 @@ off and open approvals are expired.
 
 ## Finished requirements
 
-None yet. Order: R06-23, R06-19, R06-20, R06-21, R06-22, R07-14, R07-12, R09-23.
+| ID | What works | Code | Tests | Still missing |
+| --- | --- | --- | --- | --- |
+| R06-23 | Started roadmaps, steps, findings and pushed branches are compared with an issue tracker, field by field. Sending needs approval of the exact list. Outside changes are taken over; contradictions and deleted records wait for the owner. A repeated or interrupted sync finds its records again by their key. | `issues.rs`, `services.rs`, `Tracker.tsx`, `Services.tsx` | `a_second_sync_creates_no_second_record`, `a_run_cut_off_halfway_is_continued_without_duplicates`, `changes_from_both_sides_meet_and_contradictions_wait`, `a_solved_finding_closes_its_issue_and_a_deleted_record_stays_deleted`, `an_approval_covers_one_exact_change_once`, `a_change_cut_off_by_a_crash_is_unknown_and_never_repeated`; whole-app step "issues are sent once" | A real tracker such as GitHub: only the simulated one exists |
+
+Next, in this order: R06-19, R06-20, R06-21, R06-22, R07-14, R07-12, R09-23.

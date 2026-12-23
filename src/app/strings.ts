@@ -1,4 +1,5 @@
 /** English text | Arabic | French. tests/frontend/app-strings.test.ts checks completeness. */
+import {SERVICE_ERRORS,SERVICE_LABELS,SERVICE_STRINGS,SERVICE_TITLES} from './strings-services.ts';
 export const STRINGS:[string,string,string][]=`
 Pause when the computer gets this hot|التوقف مؤقتًا عند بلوغ الحاسوب هذه الحرارة|Faire une pause quand l’ordinateur atteint cette température
 Background work waits, and running tasks pause between steps for up to 10 minutes, until it is 10 degrees cooler.|ينتظر عمل الخلفية، وتتوقف المهام الجارية بين الخطوات حتى 10 دقائق، إلى أن تنخفض الحرارة 10 درجات.|Le travail en arrière-plan attend et les tâches en cours font une pause entre les étapes, 10 minutes au plus, jusqu’à ce qu’il fasse 10 degrés de moins.
@@ -579,10 +580,10 @@ Failed|فاشلة|Échouées
 Input tokens|الرموز الداخلة|Jetons d’entrée
 Output tokens|الرموز الخارجة|Jetons de sortie
 Rating|التقييم|Évaluation
-`.split('\n').filter(l=>l).map(l=>l.split('|') as [string,string,string]);
+`.split('\n').filter(l=>l).map(l=>l.split('|') as [string,string,string]).concat(SERVICE_STRINGS);
 
 /** Stored status and option codes. */
-export const LABELS:Record<string,[string,string,string]>={
+export const LABELS:Record<string,[string,string,string]>={...SERVICE_LABELS,
  req_implemented:['Implemented','منفّذ','Réalisé'],req_partial:['Partly','جزئي','En partie'],req_not_implemented:['Not yet','ليس بعد','Pas encore'],req_needs_outside_input:['Needs outside input','يحتاج إلى جهة خارجية','Dépend de l’extérieur'],req_review_or_release:['Review or release','مراجعة أو إصدار','Revue ou publication'],
  goal_draft:['Not started','لم تبدأ','Non démarrée'],goal_running:['Running','قيد التشغيل','En cours'],goal_paused:['Paused','متوقفة مؤقتًا','En pause'],goal_blocked:['Needs you','تحتاج إليك','Action requise'],goal_done:['Finished','انتهت','Terminée'],
  queued:['Queued','في الانتظار','En attente'],running:['Running','قيد التشغيل','En cours'],pausing:['Pausing after this step','سيتوقف مؤقتًا بعد هذه الخطوة','Pause après cette étape'],paused:['Paused','متوقف مؤقتًا','En pause'],waiting_approval:['Waiting for your approval','بانتظار موافقتك','En attente de votre approbation'],completed:['Completed','مكتمل','Terminé'],failed:['Failed','فشل','Échec'],cancelled:['Cancelled','ملغى','Annulé'],interrupted:['Interrupted','انقطع','Interrompu'],
@@ -598,7 +599,7 @@ export const LABELS:Record<string,[string,string,string]>={
 };
 
 /** Codes returned by the application. Each explains what happened and what to do. */
-export const ERRORS:Record<string,[string,string,string]>={
+export const ERRORS:Record<string,[string,string,string]>={...SERVICE_ERRORS,
  EMERGENCY_STOP_LATCHED:['Emergency stop is on. AI work stays blocked until the protected recovery process is completed.','الإيقاف الطارئ مفعّل. يبقى عمل الذكاء الاصطناعي محظورًا حتى تكتمل عملية الاستعادة المحمية.','L’arrêt d’urgence est actif. Le travail de l’IA reste bloqué jusqu’à la fin de la procédure de récupération protégée.'],
  CONTROLLER_LOST:['The safety controller is not running, so AI work is blocked. Close DAKZO and open it again.','وحدة التحكم بالأمان لا تعمل، لذلك عمل الذكاء الاصطناعي محظور. أغلق DAKZO وافتحه مرة أخرى.','Le contrôleur de sécurité ne fonctionne pas, le travail de l’IA est donc bloqué. Fermez puis rouvrez DAKZO.'],
  RECOVERY_BLOCKED:['The safety journal could not be verified, so AI work is blocked. Open Engine room for details.','تعذر التحقق من سجل الأمان، لذلك عمل الذكاء الاصطناعي محظور. افتح غرفة المحرك للتفاصيل.','Le journal de sécurité n’a pas pu être vérifié, le travail de l’IA est donc bloqué. Ouvrez la salle des machines pour plus de détails.'],
@@ -807,4 +808,4 @@ Completed: * · Not finished: * · Files changed: * · Blocked roadmaps: *|ال�
 Added by you|أضفتها أنت|Ajouté par vous
 Rejected by you|رفضته أنت|Refusé par vous
 Rejected by you: *|رفضته أنت: *|Refusé par vous : *
-`.split('\n').filter(l=>l).map(l=>l.split('|') as [string,string,string]);
+`.split('\n').filter(l=>l).map(l=>l.split('|') as [string,string,string]).concat(SERVICE_TITLES);

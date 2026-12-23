@@ -1,0 +1,164 @@
+//! Changes outside this computer. Each one is recorded with its exact content
+//! before it happens, is allowed by the owner for that content only, and can be
+//! carried out once. The services behind it are simulated: DAKZO keeps their
+//! records itself, so nothing here reaches the internet.
+use super::{files, issues, store::{self, R}, Assistant};
+use rusqlite::Connection;
+use serde::Deserialize;
+use serde_json::{json, Value};
+
+/// An approval that was left open this long no longer describes a fresh decision.
+const OPEN_FOR: i64 = 24 * 3_600_000;
+/// Advance permissions and open approvals never come back with old data.
+pub(super) const AFTER_RESTORE: &str = "UPDATE service_actions SET status='expired' WHERE status='pending'; UPDATE service_grants SET revoked=1; UPDATE service_targets SET automatic=0;";
+
+#[derive(Deserialize)]
+#[serde(tag = "do", rename_all = "snake_case", deny_unknown_fields)]
+pub(crate) enum Request {
+    Actions { project_id: String },
+    Decide { id: String, approve: bool },
+    Tracker { project_id: String },
+    SyncPlan { project_id: String, roadmaps: bool, findings: bool, #[serde(default)] overwrite: Vec<String> },
+    PracticeIssue { project_id: String, id: String, state: String },
+}
+
+/// Records a change that waits for the owner. A newer version of the same
+/// change replaces the older one, so only the latest can be approved.
+pub(super) fn propose(db: &Connection, project: Option<&str>, kind: &str, subject: &str, title: &str, detail: &Value) -> R<String> {
+    let (id, text, now) = (store::id(), detail.to_string(), store::now_ms());
+    let t = db.unchecked_transaction().map_err(store::db_err)?;
+    store::exec(&t, "UPDATE service_actions SET status='expired',decided_ms=?3 WHERE kind=?1 AND subject=?2 AND status='pending'", &[&kind, &subject, &now])?;
+    store::exec(&t, "INSERT INTO service_actions(id,project_id,kind,subject,title,detail,sha256,status,created_ms) VALUES(?1,?2,?3,?4,?5,?6,?7,'pending',?8)", &[&id, &project, &kind, &subject, &title, &text, &files::sha(text.as_bytes()), &now])?;
+    t.commit().map_err(store::db_err)?;
+    Ok(id)
+}
+fn shown(mut row: Value) -> Value {
+    for key in ["detail", "result"] { row[key] = row[key].as_str().and_then(|s| serde_json::from_str(s).ok()).unwrap_or(Value::Null) }
+    row
+}
+
+/// Records of one simulated service.
+pub(super) fn simulated(db: &Connection, service: &str) -> R<Vec<(String, Value)>> {
+    Ok(store::rows(db, "SELECT id,data FROM simulated WHERE service=?1 ORDER BY CAST(id AS INTEGER),id", &[&service])?.into_iter()
+        .map(|r| (r["id"].as_str().unwrap_or("").to_owned(), r["data"].as_str().and_then(|s| serde_json::from_str(s).ok()).unwrap_or(Value::Null))).collect())
+}
+pub(super) fn simulate(db: &Connection, service: &str, id: &str, data: &Value) -> R<()> {
+    store::exec(db, "INSERT INTO simulated VALUES(?1,?2,?3) ON CONFLICT(service,id) DO UPDATE SET data=?3", &[&service, &id, &data.to_string()]).map(|_| ())
+}
+
+impl Assistant {
+    pub(super) fn services(&self, request: Request) -> R<Value> {
+        use Request as Q;
+        match request {
+            Q::Actions { project_id } => {
+                let db = self.inner.db()?;
+                expire(&db)?;
+                Ok(store::rows(&db, "SELECT * FROM service_actions WHERE project_id=?1 ORDER BY status<>'pending',created_ms DESC,rowid DESC LIMIT 50", &[&project_id])?.into_iter().map(shown).collect())
+            }
+            Q::Decide { id, approve } => self.decide_action(&id, approve),
+            Q::Tracker { project_id } => issues::state(&*self.inner.db()?, &project_id),
+            Q::SyncPlan { project_id, roadmaps, findings, overwrite } => issues::plan(&*self.inner.db()?, &project_id, roadmaps, findings, &overwrite),
+            Q::PracticeIssue { project_id, id, state } => issues::practice(&*self.inner.db()?, &project_id, &id, &state),
+        }
+    }
+    fn decide_action(&self, id: &str, approve: bool) -> R<Value> {
+        if approve { (self.inner.fence)()? }
+        {
+            let db = self.inner.db()?;
+            expire(&db)?;
+            if !approve {
+                store::one(&db, "UPDATE service_actions SET status='rejected',decided_ms=?2 WHERE id=?1 AND status='pending'", &[&id, &store::now_ms()]).map_err(|_| "APPROVAL_NOT_PENDING")?;
+                return Ok(Value::Null);
+            }
+        }
+        self.carry_out(id, "owner")
+    }
+    /// Carries out one recorded change. Taking it from pending to running comes
+    /// first, so it cannot happen twice, not even after a crash.
+    pub(super) fn carry_out(&self, id: &str, allowed_by: &str) -> R<Value> {
+        (self.inner.fence)()?;
+        let action = {
+            let db = self.inner.db()?;
+            let now = store::now_ms();
+            store::one(&db, "UPDATE service_actions SET status='running',allowed_by=?2,decided_ms=?3 WHERE id=?1 AND status='pending'", &[&id, &allowed_by, &now]).map_err(|_| "APPROVAL_NOT_PENDING")?;
+            store::row(&db, "SELECT * FROM service_actions WHERE id=?1", &[&id])?
+        };
+        let text = action["detail"].as_str().unwrap_or("");
+        let outcome = if action["sha256"].as_str() != Some(files::sha(text.as_bytes()).as_str()) { Err("SERVICE_ACTION_CHANGED") } else {
+            let action = shown(action.clone());
+            match action["kind"].as_str() {
+                Some("sync") => issues::apply(self, action["project_id"].as_str().unwrap_or(""), &action["detail"]),
+                _ => Err("SERVICE_UNSUPPORTED"),
+            }
+        };
+        let db = self.inner.db()?;
+        let (status, result, error) = match &outcome { Ok(v) => ("done", v.to_string(), None), Err(code) => ("failed", "{}".into(), Some(*code)) };
+        store::exec(&db, "UPDATE service_actions SET status=?2,result=?3,error=?4,ended_ms=?5 WHERE id=?1", &[&id, &status, &result, &error, &store::now_ms()])?;
+        drop(db);
+        (self.inner.emit)(json!({"type":"changed","conversation_id":null}));
+        outcome
+    }
+}
+fn expire(db: &Connection) -> R<()> {
+    let now = store::now_ms();
+    store::exec(db, "UPDATE service_actions SET status='expired',decided_ms=?1 WHERE status='pending' AND created_ms<?2", &[&now, &(now - OPEN_FOR)]).map(|_| ())
+}
+
+#[cfg(test)]
+pub(super) struct Bench { pub a: Assistant, pub dir: std::path::PathBuf, pub stop: std::sync::Arc<std::sync::atomic::AtomicBool>, pub project: String }
+#[cfg(test)]
+impl Bench {
+    pub fn new() -> Self {
+        let dir = std::fs::canonicalize(std::env::temp_dir()).unwrap().join(format!("dakzo-services-{}", store::id()));
+        std::fs::create_dir_all(dir.join("project")).unwrap();
+        let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let flag = stop.clone();
+        let a = Assistant::new(dir.join("data"), Box::new(move || if flag.load(std::sync::atomic::Ordering::SeqCst) { Err("EMERGENCY_STOP_LATCHED") } else { Ok(()) }), Box::new(|_| {}), None);
+        let mut bench = Self { a, dir, stop, project: String::new() };
+        bench.project = bench.call(json!({"op":"add_project","path":bench.dir.join("project"),"name":"P"})).unwrap()["id"].as_str().unwrap().into();
+        bench
+    }
+    pub fn call(&self, v: Value) -> R<Value> { self.a.call(serde_json::from_value(v).unwrap()) }
+    pub fn ask(&self, v: Value) -> R<Value> { self.call(json!({"op":"services","request":v})) }
+    pub fn sql(&self, text: &str) { self.a.inner.db().unwrap().execute_batch(text).unwrap() }
+}
+#[cfg(test)]
+impl Drop for Bench { fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.dir); } }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn waiting(b: &Bench) -> String { propose(&b.a.inner.db().unwrap(), Some(&b.project), "sync", "s", "T", &json!({"changes":[]})).unwrap() }
+    #[test]
+    fn an_approval_covers_one_exact_change_once() {
+        let b = Bench::new();
+        let (old, new) = (waiting(&b), waiting(&b));
+        let decide = |id: &str, approve: bool| b.ask(json!({"do":"decide","id":id,"approve":approve}));
+        assert_eq!(decide(&old, true), Err("APPROVAL_NOT_PENDING"));
+        decide(&new, true).unwrap();
+        assert_eq!(decide(&new, true), Err("APPROVAL_NOT_PENDING"));
+        // Changed content, a refusal, an old question and the emergency stop.
+        let id = waiting(&b);
+        b.sql(&format!("UPDATE service_actions SET detail='{{\"changes\":[1]}}' WHERE id='{id}'"));
+        assert_eq!(decide(&id, true), Err("SERVICE_ACTION_CHANGED"));
+        let id = waiting(&b);
+        decide(&id, false).unwrap();
+        assert_eq!(decide(&id, true), Err("APPROVAL_NOT_PENDING"));
+        let id = waiting(&b);
+        b.sql("UPDATE service_actions SET created_ms=created_ms-90000000 WHERE status='pending'");
+        assert_eq!(decide(&id, true), Err("APPROVAL_NOT_PENDING"));
+        let id = waiting(&b);
+        b.stop.store(true, std::sync::atomic::Ordering::SeqCst);
+        assert_eq!(decide(&id, true), Err("EMERGENCY_STOP_LATCHED"));
+        assert_eq!(b.ask(json!({"do":"actions","project_id":b.project})).unwrap()[0]["status"], "pending");
+    }
+    #[test]
+    fn a_change_cut_off_by_a_crash_is_unknown_and_never_repeated() {
+        let b = Bench::new();
+        let id = waiting(&b);
+        b.sql("UPDATE service_actions SET status='running'");
+        let again = store::open(&b.dir.join("data/assistant.sqlite")).unwrap();
+        assert_eq!(store::row(&again, "SELECT status FROM service_actions", &[]).unwrap()["status"], "unknown");
+        assert_eq!(b.a.carry_out(&id, "owner"), Err("APPROVAL_NOT_PENDING"));
+    }
+}

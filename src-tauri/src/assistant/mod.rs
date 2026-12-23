@@ -15,6 +15,8 @@ pub(crate) mod lock;
 mod heat;
 mod conflicts;
 mod review;
+mod services;
+mod issues;
 mod unused;
 mod redact;
 mod store;
@@ -241,6 +243,7 @@ pub(crate) enum Request {
     RunCheck { id: String },
     SaveCheck { id: String, every: i64, online: bool, max_lines: i64 },
     IgnoreFinding { id: String, key: String, on: bool },
+    Services { request: services::Request },
 }
 #[derive(Deserialize, Clone, Copy)]
 #[serde(rename_all = "snake_case")]
@@ -693,6 +696,7 @@ impl Assistant {
             Q::RunCheck { id } => self.check(&id, false, &web::service),
             Q::SaveCheck { id, every, online, max_lines } => self.save_check(&id, every, online, max_lines),
             Q::IgnoreFinding { id, key, on } => self.ignore_finding(&id, &key, on),
+            Q::Services { request } => self.services(request),
             Q::Autostart { on } => upkeep::set_autostart(on),
             Q::Health {} => {
                 let models = inner.models();
