@@ -15,11 +15,17 @@ export function suiteIssue(s:Suite):SuiteIssue|null{
  return null;
 }
 
-/** Old records cannot prove that the displayed test definition was executed.
- * Only an explicit native definition match can promote a recorded outcome. */
-export function suiteRunState(last: {definition_matches?:boolean;data?:{failed?:number}} | null | undefined):'none'|'historical'|'passed'|'failed'{
+/** A definition match alone cannot prove that every case actually ran. */
+export function suiteRunState(last: {definition_matches?:boolean;data?:{failed?:unknown;cases?:unknown}} | null | undefined,suite:Suite):'none'|'historical'|'passed'|'failed'{
  if(!last)return 'none';
- const failed=last.data?.failed;
- if(last.definition_matches!==true||typeof failed!=='number'||!Number.isSafeInteger(failed)||failed<0)return 'historical';
+ const failed=last.data?.failed,cases=last.data?.cases;
+ if(last.definition_matches!==true||suiteIssue(suite)||typeof failed!=='number'||!Number.isSafeInteger(failed)||failed<0||!Array.isArray(cases)||cases.length!==suite.cases.length)return 'historical';
+ let failures=0;
+ for(let i=0;i<cases.length;i++){
+  const result=cases[i],expected=suite.cases[i];
+  if(!result||typeof result!=='object'||result.name!==expected.name||result.role!==expected.role||typeof result.passed!=='boolean')return 'historical';
+  if(!result.passed)failures++;
+ }
+ if(failures!==failed)return 'historical';
  return failed===0?'passed':'failed';
 }

@@ -21,17 +21,27 @@ test('rejects ambiguous or empty names, including trimmed duplicates',()=>{
  assert.equal(suiteIssue({roles:[],cases:[]}), 'names');
  assert.equal(suiteIssue({roles:[],cases:[{name:'Public page',role:'',steps:'expect Hello'}]}),null);
 });
+const run=(passed:boolean[]= [true,true])=>({definition_matches:true,data:{failed:passed.filter(x=>!x).length,cases:fixture().cases.map(({name,role},i)=>({name,role,passed:passed[i]}))}});
 test('unbound or explicitly mismatched runs stay historical, even if every case passed',()=>{
- assert.equal(suiteRunState(null),'none');
- assert.equal(suiteRunState({data:{failed:0}}),'historical');
- assert.equal(suiteRunState({definition_matches:false,data:{failed:0}}),'historical');
- assert.equal(suiteRunState({definition_matches:false,data:{failed:2}}),'historical');
+ const s=fixture();assert.equal(suiteRunState(null,s),'none');
+ assert.equal(suiteRunState({...run(),definition_matches:undefined},s),'historical');
+ assert.equal(suiteRunState({...run(),definition_matches:false},s),'historical');
+ assert.equal(suiteRunState({...run([false,false]),definition_matches:false},s),'historical');
 });
-test('a native definition match distinguishes passing and failing recorded outcomes',()=>{
- assert.equal(suiteRunState({definition_matches:true,data:{failed:0}}),'passed');
- assert.equal(suiteRunState({definition_matches:true,data:{failed:2}}),'failed');
+test('a native definition match distinguishes complete passing and failing recorded outcomes',()=>{
+ assert.equal(suiteRunState(run(),fixture()),'passed');
+ assert.equal(suiteRunState(run([false,false]),fixture()),'failed');
 });
-test('incomplete or malformed results cannot become a passing current-definition outcome',()=>{
- for(const failed of [undefined,NaN,Infinity,-1,0.5])assert.equal(suiteRunState({definition_matches:true,data:{failed}}),'historical');
- assert.equal(suiteRunState({definition_matches:true}),'historical');
+test('incomplete or malformed results cannot become a current-definition outcome',()=>{
+ for(const failed of [undefined,NaN,Infinity,-1,0.5,1,3])assert.equal(suiteRunState({...run(),data:{...run().data,failed}},fixture()),'historical');
+ assert.equal(suiteRunState({definition_matches:true},fixture()),'historical');
+ assert.equal(suiteRunState({definition_matches:true,data:{failed:0}},fixture()),'historical');
+ for(const cases of [[],run().data.cases.slice(0,1),[...run().data.cases,...run().data.cases],null,{},[null,null]])assert.equal(suiteRunState({definition_matches:true,data:{failed:0,cases}},fixture()),'historical');
+});
+test('reordered, repeated, wrongly assigned or nonboolean case results are not evidence',()=>{
+ const [a,b]=run().data.cases;
+ for(const cases of [[b,a],[a,a],[a,{...b,role:'staff'}],[a,{...b,name:'Other'}],[a,{...b,passed:'true'}],[a,{...b,passed:undefined}]])assert.equal(suiteRunState({definition_matches:true,data:{failed:0,cases}},fixture()),'historical');
+});
+test('even complete records cannot validate an invalid current suite',()=>{
+ const s=fixture();s.cases[0].steps='click Edit';assert.equal(suiteRunState(run(),s),'historical');
 });
