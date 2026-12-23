@@ -1,6 +1,7 @@
 import React,{useEffect,useState} from 'react';
 import {call,type Backup,type Health,type Prompt} from './api';
 import {bytes} from './logic';
+import {Outside} from './Outside';
 import {date,t} from './i18n';
 import {Button,Dialog,Failed,Field,Icon,Menu,Switch,useAct,useApp,useLoad} from './ui';
 
@@ -52,7 +53,8 @@ export function Backups(){
   <Switch label={t('Back up automatically every day')} hint={t('The seven newest automatic backups are kept.')} on={settings.auto_backup!=='0'} change={on=>void setSetting('auto_backup',on?'1':'0')}/>
   <div className="dz-row"><Button icon="archive" disabled={busy} onClick={()=>void work(async()=>{await call('create_backup');toast(t('Backup created and checked'),'success')})}>{busy?t('Working…'):t('Back up now')}</Button></div>
   {all.error&&<Failed text={all.error} retry={all.reload}/>}
-  <div className="dz-list">{all.data?.map(b=><div className="dz-list-row" key={b.place+b.name}><Icon name="archive"/><span><strong>{date(b.modified_ms)}</strong><small>{bytes(b.size)}{b.sealed&&<> · {t('Protected by a password')}</>} · {b.place==='downloads'?t('In Downloads'):b.name.includes('-auto')?t('Automatic'):b.name.includes('before-restore')?t('Made before a restore'):b.name.includes('before-encryption')?t('Made before encryption'):t('Made by you')}</small></span><Menu label={t('Options')} items={[{label:t('Restore'),icon:'history',disabled:busy,run:()=>setAsked({b,what:'restore'})},...(b.place==='dakzo'?[{label:t('Copy to Downloads'),icon:'download' as const,run:()=>setAsked({b,what:'export'})},null,{label:t('Delete'),icon:'trash' as const,danger:true,run:()=>void confirm({title:t('Delete this backup?'),body:date(b.modified_ms),action:t('Delete'),danger:true}).then(ok=>{if(ok)void work(async()=>{await call('delete_backup',{name:b.name})})})}]:[])]}/></div>)}</div>
+  <div className="dz-list">{all.data?.map(b=><div className="dz-list-row" key={b.place+b.name}><Icon name="archive"/><span><strong>{date(b.modified_ms)}</strong><small>{bytes(b.size)}{b.sealed&&<> · {t('Protected by a password')}</>} · {b.place==='outside'?t('In the second place'):b.place==='downloads'?t('In Downloads'):b.name.includes('-auto')?t('Automatic'):b.name.includes('before-restore')?t('Made before a restore'):b.name.includes('before-encryption')?t('Made before encryption'):t('Made by you')}</small></span><Menu label={t('Options')} items={[{label:t('Restore'),icon:'history',disabled:busy,run:()=>setAsked({b,what:'restore'})},...(b.place==='dakzo'?[{label:t('Copy to Downloads'),icon:'download' as const,run:()=>setAsked({b,what:'export'})},null,{label:t('Delete'),icon:'trash' as const,danger:true,run:()=>void confirm({title:t('Delete this backup?'),body:date(b.modified_ms),action:t('Delete'),danger:true}).then(ok=>{if(ok)void work(async()=>{await call('delete_backup',{name:b.name})})})}]:[])]}/></div>)}</div>
+  <Outside changed={all.reload} seen={all.data}/>
   <Storage/>
   <Retention/>
   <Meaning/>

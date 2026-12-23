@@ -663,6 +663,24 @@ DAKZO opens again under this account.|يفتح DAKZO من جديد تحت هذا
 I no longer have the code|لم يعد الرمز لدي|Je n’ai plus le code
 DAKZO starts with empty data. The encrypted data is moved aside and kept, in case you find the code later.|يبدأ DAKZO ببيانات فارغة. تُنقل البيانات المشفرة جانبًا وتبقى محفوظة تحسبًا لعثورك على الرمز لاحقًا.|DAKZO démarre avec des données vides. Les données chiffrées sont mises de côté et conservées, au cas où vous retrouveriez le code.
 DAKZO started with empty data.|بدأ DAKZO ببيانات فارغة.|DAKZO a démarré avec des données vides.
+Second place for backups|مكان ثانٍ للنسخ الاحتياطية|Deuxième emplacement des sauvegardes
+Choose a folder on another disk, for example a USB drive. Every backup is also copied there, protected by your password. If a cloud program such as OneDrive watches the folder, it uploads the protected copies.|اختر مجلدًا على قرص آخر، مثل محرك USB. تُنسخ كل نسخة احتياطية إليه أيضًا، محمية بكلمة مرورك. إذا كان برنامج سحابي مثل OneDrive يراقب المجلد، فإنه يرفع النسخ المحمية.|Choisissez un dossier sur un autre disque, par exemple une clé USB. Chaque sauvegarde y est aussi copiée, protégée par votre mot de passe. Si un programme cloud comme OneDrive surveille ce dossier, il envoie les copies protégées.
+Copies go to {path}.|تذهب النسخ إلى {path}.|Les copies vont dans {path}.
+Last copy: {time}|آخر نسخة: {time}|Dernière copie : {time}
+Copy now|انسخ الآن|Copier maintenant
+Choose another folder|اختيار مجلد آخر|Choisir un autre dossier
+Choose a folder|اختيار مجلد|Choisir un dossier
+Stop copying|إيقاف النسخ|Arrêter les copies
+Stop copying backups there?|إيقاف نسخ النسخ الاحتياطية إلى هناك؟|Ne plus copier les sauvegardes à cet endroit ?
+Copies that are there already stay. DAKZO forgets the password.|تبقى النسخ الموجودة هناك. وينسى DAKZO كلمة المرور.|Les copies déjà présentes restent. DAKZO oublie le mot de passe.
+The first copy is there and was checked|النسخة الأولى موجودة هناك وتم التحقق منها|La première copie est en place et vérifiée
+The newest backup is there|أحدث نسخة احتياطية موجودة هناك|La sauvegarde la plus récente y est
+DAKZO makes its own folder inside the one you choose and changes nothing else there.|ينشئ DAKZO مجلدًا خاصًا به داخل المجلد الذي تختاره ولا يغير شيئًا آخر هناك.|DAKZO crée son propre dossier dans celui que vous choisissez et n’y change rien d’autre.
+Password for the copies|كلمة مرور النسخ|Mot de passe des copies
+You need this password to restore a copy, also on a new computer. Write it down and keep it away from this computer. Here Windows keeps it for your account, so copies are made by themselves.|تحتاج إلى كلمة المرور هذه لاستعادة نسخة، حتى على كمبيوتر جديد. دوّنها واحفظها بعيدًا عن هذا الكمبيوتر. هنا يحفظها Windows لحسابك، لذلك تُنشأ النسخ تلقائيًا.|Ce mot de passe est nécessaire pour restaurer une copie, même sur un nouvel ordinateur. Notez-le et gardez-le loin de cet ordinateur. Ici, Windows le conserve pour votre compte afin que les copies se fassent toutes seules.
+At least 10 characters. Without it, nobody can open the copies, not even you.|10 أحرف على الأقل. من دونها لا يستطيع أحد فتح النسخ، ولا حتى أنت.|Au moins 10 caractères. Sans lui, personne ne peut ouvrir les copies, pas même vous.
+Start copying|بدء النسخ|Commencer les copies
+In the second place|في المكان الثاني|Dans le deuxième emplacement
 Protected by a password|محمية بكلمة مرور|Protégée par un mot de passe
 Protect the copy with a password|حماية النسخة بكلمة مرور|Protéger la copie par un mot de passe
 Password|كلمة المرور|Mot de passe
@@ -932,6 +950,10 @@ export const ERRORS:Record<string,[string,string,string]>={...SERVICE_ERRORS,...
  VAULT_CHANGING:['DAKZO is still turning encryption off. Finish that first.','ما زال DAKZO يوقف التشفير. أكمل ذلك أولًا.','DAKZO est encore en train de désactiver le chiffrement. Terminez d’abord.'],
  VAULT_NO_ROOM:['There is not enough free disk space for a safe change. Nothing was changed.','لا توجد مساحة حرة كافية لتحويل آمن. لم يتغير شيء.','Il n’y a pas assez d’espace disque pour une conversion sûre. Rien n’a changé.'],
  BACKUP_NEEDS_PASSWORD:['Your data is encrypted. Choose a password for this copy so that another computer can open it.','بياناتك مشفرة. اختر كلمة مرور لهذه النسخة كي يتمكن حاسوب آخر من فتحها.','Vos données sont chiffrées. Choisissez un mot de passe pour cette copie afin qu’un autre ordinateur puisse l’ouvrir.'],
+ OUTSIDE_NOT_THERE:['The folder for the second copies cannot be reached. Connect the disk; DAKZO tries again by itself.','تعذر الوصول إلى مجلد النسخ الثانية. صِل القرص، وسيحاول DAKZO مجددًا تلقائيًا.','Le dossier des deuxièmes copies est inaccessible. Branchez le disque ; DAKZO réessaie tout seul.'],
+ OUTSIDE_FAILED:['The copy could not be written or checked there. Check the free space of that disk.','تعذرت كتابة النسخة هناك أو التحقق منها. تحقق من المساحة الحرة على ذلك القرص.','La copie n’a pas pu y être écrite ou vérifiée. Vérifiez l’espace libre de ce disque.'],
+ OUTSIDE_SAME_PLACE:['This folder belongs to DAKZO itself. Choose one on another disk.','هذا المجلد تابع لـ DAKZO نفسه. اختر مجلدًا على قرص آخر.','Ce dossier appartient à DAKZO. Choisissez-en un sur un autre disque.'],
+ OUTSIDE_OTHER_ACCOUNT:['Windows no longer knows the password for the second copies, for example under a new account. Choose the folder again.','لم يعد Windows يعرف كلمة مرور النسخ الثانية، مثلًا تحت حساب جديد. اختر المجلد من جديد.','Windows ne connaît plus le mot de passe des deuxièmes copies, par exemple sous un nouveau compte. Choisissez de nouveau le dossier.'],
  RESCUE_NOT_NEEDED:['The saved data opens normally.','تُفتح البيانات المحفوظة بشكل طبيعي.','Les données enregistrées s’ouvrent normalement.'],
  ASSISTANT_STORE_NEWER_VERSION:['These chats were saved by a newer version of DAKZO. Install the newer version.','حُفظت هذه المحادثات بإصدار أحدث من DAKZO. ثبّت الإصدار الأحدث.','Ces discussions ont été enregistrées par une version plus récente de DAKZO. Installez cette version.'],
  WORKER_START_FAILED:['The task could not start. Close other apps and try again.','تعذر بدء المهمة. أغلق تطبيقات أخرى وحاول مرة أخرى.','La tâche n’a pas pu démarrer. Fermez d’autres applications et réessayez.'],
@@ -1027,6 +1049,7 @@ A roadmap step was suggested|اقتُرحت خطوة لخارطة الطريق|U
 Searching earlier chats for “*”|البحث في المحادثات السابقة عن «*»|Recherche de « * » dans les discussions précédentes
 Roadmap finished|انتهت خارطة الطريق|Feuille de route terminée
 Roadmap needs you|خارطة الطريق تحتاج إليك|La feuille de route a besoin de vous
+The second place for backups could not be reached for days|تعذر الوصول إلى المكان الثاني للنسخ الاحتياطية منذ أيام|Le deuxième emplacement des sauvegardes est inaccessible depuis des jours
 Automatic backup failed|فشل النسخ الاحتياطي التلقائي|Échec de la sauvegarde automatique
 Left out * contradicting memories|استُبعدت * ذكريات متعارضة|* souvenirs contradictoires écartés
 Choose which one is right on the Memory page.|اختر الصحيحة في صفحة الذاكرة.|Choisissez le bon sur la page Mémoire.

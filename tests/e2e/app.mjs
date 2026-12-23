@@ -5,7 +5,7 @@
 // Usage: node tests/e2e/app.mjs <path-to-dakzo-foundation> [screenshot-directory]
 import assert from 'node:assert/strict';
 import {execFileSync,spawn} from 'node:child_process';
-import {chmodSync,copyFileSync,existsSync,mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync,openSync,writeSync,closeSync} from 'node:fs';
+import {chmodSync,copyFileSync,existsSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,renameSync,rmSync,writeFileSync,openSync,writeSync,closeSync} from 'node:fs';
 import {createServer} from 'node:http';
 import {tmpdir} from 'node:os';
 import {fileURLToPath} from 'node:url';
@@ -231,6 +231,17 @@ try{
   await until('memory gone',`return !document.querySelector('.dz-page').innerText.includes('I prefer short answers')`);
   await click('Settings','.dz-side');await until('restore menu',`const r=[...document.querySelectorAll('.dz-list-row')].find(r=>r.innerText.includes('Protected by a password'));const b=r?.querySelector('[aria-haspopup]');b?.click();return !!b`);await click('Restore','.dz-page [role=menu]');await fill('dialog input[type=password]','wrong password');await click('Restore','dialog footer');await text('The password is wrong','.dz-toasts');await fill('dialog input[type=password]','correct horse');await click('Restore','dialog footer');await text('Backup restored','.dz-toasts');
   await click('Memory','.dz-side');await text('I prefer short answers','.dz-page');
+ });
+ await step('every backup also goes to a second place, sealed, and comes back from there',async()=>{
+  const usb=join(home,'usb');mkdirSync(usb);
+  const when=async(what,check)=>{for(let n=0;n<200;n++){if(check())return;await pause(100)}throw Error(`Timed out: ${what}`)};
+  await click('Settings','.dz-side');await click('Choose a folder','.dz-outside');await fill('dialog [aria-label="Folder path"]',usb);await click('Open','dialog');await text('No subfolders here','dialog');await click('Use this folder','dialog');
+  await fill('dialog .dz-password','a long password');await fill('dialog .dz-again','a long password');await shot('24-outside-password');await click('Start copying','dialog');await text('Copies go to','.dz-outside');
+  const all=()=>readdirSync(join(usb,'DAKZO backups'));assert.equal(all().length,1);assert.equal(readFileSync(join(usb,'DAKZO backups',all()[0])).subarray(0,12).toString(),'DAKZO-SEAL-1');
+  await click('Back up now','.dz-page');await until('two backups',`return [...document.querySelectorAll('.dz-list-row')].filter(r=>r.innerText.includes('Made by you')).length>=2`);await click('Copy now','.dz-outside');await when('the new one is there too',()=>all().length===2);await text('In the second place','.dz-page');
+  await js(`document.querySelector('.dz-outside').scrollIntoView({block:'center'})`);await shot('24-outside');
+  renameSync(usb,usb+'-away');await click('Back up now','.dz-page');await click('Copy now','.dz-outside');await text('cannot be reached','.dz-outside');renameSync(usb+'-away',usb);await click('Copy now','.dz-outside');await until('the warning is gone',`return !document.querySelector('.dz-outside').innerText.includes('cannot be reached')`);
+  await click('Stop copying','.dz-outside');await click('Stop copying','dialog footer');await text('Choose a folder','.dz-outside');assert.equal(all().length,3);
  });
  await step('a cancelled answer is continued from its records',async()=>{
   await click('New chat','.dz-side');await ask('Tell me one long tale');await text('word5 ','.dz-chat');await click('Cancel','.dz-chat');await text('Continue','.dz-stopped');await pause(500);await shot('27-stopped');await click('Continue','.dz-stopped');await text('I went on from where it stopped.','.dz-chat');
