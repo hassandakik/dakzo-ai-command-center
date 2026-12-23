@@ -12,6 +12,11 @@ pub(crate) enum Request {
     Standards { project_id: String },
     SaveStandards { project_id: String, rules: Vec<standards::Rule> },
     SuggestStandards { project_id: String },
+    Triggers {},
+    PreviewTrigger { rule: super::triggers::Rule },
+    SaveTrigger { id: Option<String>, name: String, prompt: String, mode: String, project_id: Option<String>, rule: super::triggers::Rule, catch_up: bool, enabled: bool },
+    StartTrigger { id: String },
+    DeleteTrigger { id: String },
     RouteQuality {},
     Benchmarks {},
     Benchmark { models: Vec<String> },
@@ -189,6 +194,11 @@ impl Assistant {
             Q::StopBenchmark {} => self.stop_benchmark(),
             Q::ChooseModel { role, model } => self.choose_model(&role, model.as_deref()),
             Q::RouteQuality {} => self.route_quality(),
+            Q::Triggers {} => self.triggers(),
+            Q::PreviewTrigger { rule } => self.preview_trigger(&rule),
+            Q::SaveTrigger { id, name, prompt, mode, project_id, rule, catch_up, enabled } => self.save_trigger(id, &name, &prompt, &mode, project_id.as_deref(), &rule, catch_up, enabled),
+            Q::StartTrigger { id } => self.start_trigger(&id),
+            Q::DeleteTrigger { id } => self.delete_trigger(&id),
             Q::SuggestStandards { project_id } => standards::suggest(&self.project_root(&project_id)?),
         }
     }

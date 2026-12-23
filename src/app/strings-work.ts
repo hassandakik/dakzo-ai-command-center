@@ -429,6 +429,35 @@ Enter a name first|أدخل اسمًا أولًا|Saisissez d’abord un nom
 Save as profile|حفظ كملف|Enregistrer comme profil
 Delete profile {name}|حذف الملف {name}|Supprimer le profil {name}
 Only this arrangement of cards is deleted.|يُحذف ترتيب البطاقات هذا فقط.|Seule cette disposition de cartes est supprimée.
+last|الأخير|dernier
+Day {day} of every month at {time}|اليوم {day} من كل شهر في {time}|Le {day} de chaque mois à {time}
+Last day of every month at {time}|آخر يوم من كل شهر في {time}|Le dernier jour de chaque mois à {time}
+Every month: {week} {day} at {time}|كل شهر: {day} {week} في {time}|Chaque mois : {week} {day} à {time}
+By calendar or event|حسب التقويم أو الحدث|Par calendrier ou événement
+New trigger|مشغّل جديد|Nouveau déclencheur
+Several missed times or events start the task only once.|عدة مواعيد أو أحداث فائتة تبدأ المهمة مرة واحدة فقط.|Plusieurs heures ou événements manqués ne lancent la tâche qu’une fois.
+No triggers yet. Example: a review after every new commit, or a report on the last day of the month.|لا مشغّلات بعد. مثال: مراجعة بعد كل إيداع جديد، أو تقرير في آخر يوم من الشهر.|Aucun déclencheur. Exemple : une revue après chaque nouveau commit, ou un rapport le dernier jour du mois.
+Waits for the event|ينتظر الحدث|Attend l’événement
+Start “{name}” now|بدء «{name}» الآن|Lancer « {name} » maintenant
+It has not run yet|لم يعمل بعد|Pas encore exécuté
+Edit “{name}”|تعديل «{name}»|Modifier « {name} »
+Delete “{name}”|حذف «{name}»|Supprimer « {name} »
+Delete this trigger?|حذف هذا المشغّل؟|Supprimer ce déclencheur ?
+Edit trigger|تعديل المشغّل|Modifier le déclencheur
+Starts|يبدأ|Démarre
+Calendar|التقويم|Calendrier
+Event|حدث|Événement
+Day of the month|يوم الشهر|Jour du mois
+Last day|آخر يوم|Dernier jour
+Which one|أيّها|Lequel
+Month|الشهر|Mois
+File in the project|ملف في المشروع|Fichier du projet
+Days|الأيام|Jours
+Dates, such as 2027-01-31|تواريخ، مثل 2027-01-31|Dates, par exemple 2027-01-31
+Not on these dates (optional)|ليس في هذه التواريخ (اختياري)|Pas à ces dates (facultatif)
+Next times|المواعيد التالية|Prochaines heures
+This never happens. Choose other days.|لا يحدث هذا أبدًا. اختر أيامًا أخرى.|Cela n’arrive jamais. Choisissez d’autres jours.
+Make up for it once if DAKZO was closed|التعويض مرة واحدة إذا كان DAKZO مغلقًا|Rattraper une fois si DAKZO était fermé
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -711,6 +740,17 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  part_connections:['The page disappears and the AI cannot ask to open web pages.','تختفي الصفحة ولا يمكن للذكاء الاصطناعي طلب فتح صفحات الويب.','La page disparaît et l’IA ne peut plus demander à ouvrir des pages web.'],
  part_memory:['Saved memories are not used and no new ones are suggested.','لا تُستخدم الذكريات المحفوظة ولا تُقترح ذكريات جديدة.','Les souvenirs enregistrés ne sont pas utilisés et aucun nouveau n’est proposé.'],
  part_dashboard:['Only the page disappears.','تختفي الصفحة فقط.','Seule la page disparaît.'],
+ on_monthly:['A day of the month','يوم من الشهر','Un jour du mois'],
+ on_nth:['A weekday of the month','يوم أسبوع من الشهر','Un jour de semaine du mois'],
+ on_weekdays:['Days of the week','أيام الأسبوع','Jours de la semaine'],
+ on_yearly:['A day of the year','يوم من السنة','Un jour de l’année'],
+ on_dates:['Certain dates','تواريخ معينة','Dates précises'],
+ on_commit:['New commit in the project','إيداع جديد في المشروع','Nouveau commit dans le projet'],
+ on_file:['A file changes','يتغير ملف','Un fichier change'],
+ on_task_failed:['A task fails','تفشل مهمة','Une tâche échoue'],
+ on_task_done:['A task finishes','تنتهي مهمة','Une tâche se termine'],
+ on_check_found:['A project check finds new problems','يجد فحص المشروع مشكلات جديدة','Une vérification trouve de nouveaux problèmes'],
+ on_release_unhealthy:['A release does not answer','إصدار لا يستجيب','Une version ne répond pas'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],
@@ -806,4 +846,7 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  RESEARCH_REJECTED:['The research request was incomplete: a question, two to six addresses, and statements with their quotes are needed.','كان طلب البحث ناقصًا: يلزم سؤال وعنوانان إلى ستة عناوين وعبارات مع اقتباساتها.','La demande de recherche était incomplète : il faut une question, deux à six adresses et des affirmations avec leurs citations.'],
  RESEARCH_WORDS_REJECTED:['Search with a few words, up to 120 characters, without personal data.','ابحث ببضع كلمات، حتى 120 حرفًا، دون بيانات شخصية.','Cherchez avec quelques mots, 120 caractères au plus, sans données personnelles.'],
  MODULE_OFF:['This part of DAKZO is switched off. Switch it on under Settings, Parts of DAKZO.','هذا الجزء من DAKZO متوقف. شغّله من الإعدادات، أجزاء DAKZO.','Cette partie de DAKZO est désactivée. Activez-la dans Réglages, Parties de DAKZO.'],
+ TRIGGER_REJECTED:['This trigger is incomplete or its days do not exist. It can only ask, plan or review.','هذا المشغّل ناقص أو أيامه غير موجودة. يمكنه السؤال أو التخطيط أو المراجعة فقط.','Ce déclencheur est incomplet ou ses jours n’existent pas. Il peut seulement demander, planifier ou relire.'],
+ TRIGGER_NEEDS_PROJECT:['Choose the project in which this happens.','اختر المشروع الذي يحدث فيه هذا.','Choisissez le projet concerné.'],
+ TRIGGER_TOO_MANY:['Fifty triggers are the limit. Delete one first.','الحد الأقصى خمسون مشغّلًا. احذف واحدًا أولًا.','Cinquante déclencheurs au maximum. Supprimez-en un d’abord.'],
 };

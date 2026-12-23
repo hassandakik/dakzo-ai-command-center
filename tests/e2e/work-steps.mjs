@@ -151,4 +151,14 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
   await click('Advanced','.dz-parts');await flip('Memory');await until('everything is back',`const n=[...document.querySelectorAll('.dz-side button')].map(b=>b.innerText);return n.includes('Memory')&&n.includes('Online services')`);await click('Use the usual keys again','.dz-shortcuts');await until('usual keys',`return /Ctrl N/.test(document.querySelector('.dz-new').innerText)`);
   await js(`const s=[...document.querySelectorAll('.dz-page label.dz-field')].find(l=>/^Open DAKZO on/.test(l.innerText)).querySelector('select');Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,'chat');s.dispatchEvent(new Event('change',{bubbles:true}))`);await pause(300);
  });
+ await step('a trigger shows its next days and a changed file starts its task once',async()=>{
+  const choose=(name,value)=>js(`const s=document.querySelector('.dz-dialog [name='+arguments[0]+']');Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,arguments[1]||[...s.options].find(o=>o.text==='shop').value);s.dispatchEvent(new Event('change',{bubbles:true}))`,name,value);
+  writeFileSync(join(project,'WATCH.md'),'one\n');
+  await click('Scheduled tasks','.dz-side');await click('New trigger','.dz-page');await fill('.dz-dialog [name=name]','Watch the notes');await fill('.dz-dialog [name=prompt]','Say what WATCH.md is about');await choose('day','0');
+  await until('five next times',`return document.querySelector('.dz-dialog [data-times]')?.innerText.split('·').length===5`);await shot('73-trigger');
+  await choose('when','file');await until('path field',`return !!document.querySelector('.dz-dialog [name=path]')`);await fill('.dz-dialog [name=path]','WATCH.md');await text('Choose the project in which this happens.','.dz-dialog');await choose('project','');await until('can be saved',`return !document.querySelector('.dz-dialog [type=submit]').disabled`);await click('Save','.dz-dialog');
+  await text('Waits for the event','.dz-triggers');await pause(1000);writeFileSync(join(project,'WATCH.md'),'two\n');await pause(200);writeFileSync(join(project,'WATCH.md'),'three\n');
+  await until('started by the change',`return /Last:/.test(document.querySelector('.dz-triggers').innerText)`);await click('Open results','.dz-triggers');await text('DAKZO started this because of: WATCH.md changed','.dz-page,.dz-chat');await until('finished',`return document.querySelectorAll('.dz-rail').length===1&&/is-completed/.test(document.querySelector('.dz-rail').className)`);await shot('74-triggered');
+  await click('Scheduled tasks','.dz-side');await click('Delete “Watch the notes”','.dz-triggers');await click('Delete','dialog');await text('No triggers yet.','.dz-triggers');rmSync(join(project,'WATCH.md'));
+ });
 }

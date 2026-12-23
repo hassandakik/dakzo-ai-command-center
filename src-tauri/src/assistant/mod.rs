@@ -36,6 +36,7 @@ mod routes;
 mod spoken;
 mod research;
 mod modules;
+mod triggers;
 mod standards;
 mod work;
 mod digest;
@@ -427,7 +428,7 @@ impl Assistant {
                 Err(code) => store::notify(&*self.inner.db()?, "error", "Scheduled task did not start", &format!("{name}: {code}"), Some(&conversation))?,
             }
         }
-        Ok(started)
+        Ok(started + self.trigger_tick(now)?)
     }
 
     fn launch(&self, conversation: &str, parent: &str, mode: &str, model: &str, resume: Option<String>, active: &mut HashMap<String, Arc<RunControl>>) -> R<Value> {

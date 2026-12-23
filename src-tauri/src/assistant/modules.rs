@@ -29,7 +29,7 @@ fn uses(q: &Request) -> Option<&'static str> {
     Some(match q {
         Request::SaveGoal { .. } | Request::RetryStep { .. } | Request::GoalProposal { accept: true, .. } => "roadmaps",
         Request::GoalAction { action, .. } if ["start", "resume"].contains(&action.as_str()) => "roadmaps",
-        Request::SaveSchedule { enabled: true, .. } => "schedules",
+        Request::SaveSchedule { enabled: true, .. } | Request::Work { request: super::work::Request::SaveTrigger { enabled: true, .. } | super::work::Request::StartTrigger { .. } } => "schedules",
         Request::SaveMemory { .. } | Request::RestoreMemory { .. } => "memory",
         Request::Services { request } if !matches!(request, S::Actions { .. } | S::Decide { approve: false, .. } | S::Tracker { .. } | S::Targets { .. } | S::Disconnect { .. } | S::Inspect { .. } | S::Automatic { on: false, .. } | S::PracticeAuto { on: false, .. }
             | S::Rollback { .. } | S::CheckHealth {} | S::Grants { .. } | S::Revoke { .. } | S::Emails { .. } | S::DeleteEmail { .. } | S::Delivery { .. } | S::Releases { .. }) => "services",
