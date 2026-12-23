@@ -13,7 +13,7 @@ R01-10|X|-|Owner must confirm the plan; it does not include API access.
 R02-01|P|ROUTE|Routes among local models only.
 R02-02|P|MAP|Steps run in order and those with an aim are checked before the next starts. The check is another local model, or the same one if only one is installed. Not tried with a real model.
 R02-03|I|REVIEW GATE|Significant changes wait for one good independent review, critical ones for two, unless the owner goes on without them. Reviewers are local models only. Confirm on Windows; independent review.
-R02-04|P|DEV EDIT|Bounded correction exists for isolated changes; no switch to another AI.
+R02-04|I|DEV EDIT ATTEMPTS|A failed answer is tried again in other ways, also with another installed model, and ends with its reason. The owner takes all edits of a task back with one button. Only local models can take over.
 R02-05|X|-|Needs an approved cloud provider.
 R02-06|P|CHAT DEV|Local work runs without any cloud; there is no cloud queue.
 R02-07|P|USAGE MEM|Results and ratings are recorded; routing uses them only through model choice.
@@ -24,7 +24,7 @@ R02-11|P|WEB COMPARED|Several approved pages are compared, quotes checked, confl
 R02-12|P|CHECK FIXER|Broken links between documents and an outdated interface reference are repaired inside a permission; other repairs wait for approval. Only these two kinds count as small.
 R02-13|P|EDIT GIT|Its own source can be a project on a separate branch; installing an update is manual.
 R02-14|I|REVIEW GATE|A reported problem keeps a commit closed until a named test report or a reasoned decision settles it. DAKZO reads the report but does not run the test. Confirm on Windows; independent review.
-R02-15|P|DEV CHAT|Status always comes from recorded runs; no per-task acceptance criteria.
+R02-15|I|DEV CHAT CRITERIA|The owner can name what must be shown. Without evidence, changed files are shown as "Not done" in the chat, the lists and the report.
 R02-16|P|CHAT ART SCHED DOC|Research, documents, schedules and email drafts exist; the outbox is simulated and there is no calendar account and no desktop automation.
 R03-01|I|UI|
 R03-02|I|LANG|
@@ -51,7 +51,7 @@ R04-02|I|EDIT TOOLS|
 R04-03|P|SCHED MAP|Priority, deadline and waiting time order roadmap steps. Schedules start when due, and security findings are not moved ahead.
 R04-04|P|PAR PWR DEV|Tasks can have their own folder and branch, and clashes are shown early; two chats in the same folder are still possible, where stale edits are refused.
 R04-05|I|MAP|
-R04-06|P|DEV MAP REPEAT|Roadmap steps are repeated within a limit, knowing the reason, and the last attempt changes the model. A failed chat answer is still continued or repeated by the owner.
+R04-06|I|DEV MAP REPEAT ATTEMPTS|Chat answers and roadmap steps are repeated within a set limit, each time in another way, with every reason shown.
 R04-07|P|CTRL|Redirect and extra instructions are recorded; roadmaps adapt only by adding steps, and the owner edits the rest while paused.
 R04-08|P|DEV CRASH SAVE|Each step is recorded as it happens, and an unfinished task can continue from there. The model's own working state is not kept.
 R04-09|P|CRASH EDIT CTL|Interrupted work can be continued: finished steps are passed on, changed files and unclear steps are checked first. The owner starts it; it does not restart by itself.
@@ -59,10 +59,10 @@ R04-10|I|EDIT DEV|
 R04-11|I|SCHED TRIGGERS|Confirm on Windows; independent review.
 R04-12|P|CHECK|Projects, builds, releases and models are checked on a schedule. Hosting and private builds are simulated only.
 R04-13|P|EDIT GIT CTL TWICE|Repeated edits and pushes are refused, and the same request running in another chat is noticed by its words. Tasks that are only similar are not merged.
-R04-14|P|DEV PROOF MAP|Every task with changes says whether a test passed after the last one; roadmap steps need their check. Ordinary tasks may still end untested, and only browser and database tests count.
+R04-14|I|DEV PROOF MAP CRITERIA|Points are judged from tests, newer reports, files and reviews; a later change takes evidence back. Reviews come from other local models.
 R04-15|P|CHAT|Relies on instructions to the model.
 R04-16|P|CTRL CRASH LOAD|Pause and resume work by hand; background work also pauses by itself between steps. Nothing was tried across a real Windows restart.
-R04-17|P|PAR DEV CTRL|A task that used its steps asks for more, up to four times the limit. Time and tokens have no limit of their own to extend.
+R04-17|I|PAR DEV CTRL ATTEMPTS|Steps, time, tokens and attempts have limits; only the owner extends them, up to four times. Isolated runs keep fixed limits.
 R04-18|P|PROMPT MAP|Earlier versions of roadmaps and prompts are kept. The AI suggests further steps but no better templates.
 R04-19|I|UI NOTE DAY MILE|Confirm on Windows; independent review.
 R04-20|P|CHAT EDIT GIT REPORTED|Every chat has a report made from records, with what is still open. The owner opens the pull request; finding one on real GitHub was not tried.
@@ -84,7 +84,7 @@ R05-13|I|MEM|
 R05-14|I|MEM|
 R05-15|P|IMPORT DOC|Tested with constructed ChatGPT and Claude exports, not with a real one. Files inside exports are not imported.
 R05-16|P|SEARCH TOOLS INDEX|Text, symbol and meaning search. Meaning search needs an embedding model in Ollama, covers up to 3000 parts per project and was tested only with a stand-in model.
-R05-17|P|SECRET SAVE|Data is not encrypted beyond the Windows account.
+R05-17|P|SECRET SAVE VAULT|Chats, settings, files and local backups can be encrypted under the Windows account; off until the owner turns it on, not tried on real Windows, and without the data of the Engine room. Sensitivity is recognised by patterns only.
 R05-18|P|SAVE|Restore and password-protected copies are tested. The owner moves a copy elsewhere by hand.
 R05-19|P|MEM UI TRUST|Retention covers chats, not files. Repeated memories are found by wording and joined by the owner. Protected-copy restore can leave out what was deleted since.
 R05-20|P|DOCS MAPS|An architecture map, rules and a requirement register are written for each version, with checked links. Dependencies come from import lines, and the commands in the guide are not run.
@@ -98,14 +98,14 @@ R06-05|P|GIT PULL|Opens GitHub's page for a new pull request after a verified pu
 R06-06|P|GIT|Merges into the working branch need approval and can be held by reviews and tests. Protected branches are refused, so a merge there stays with the owner on GitHub.
 R06-07|P|CONFLICT MERGE|Merges are started, checked against both sides and finished in DAKZO, with a test report as evidence if wanted. DAKZO does not run the tests, and lines are compared, not their meaning.
 R06-08|P|CHECK SCHED AUDIT|Checks the code for known security, business, performance and structure mistakes and says what is proven or only suspected. It reads line by line, so mistakes spread over several places are missed.
-R06-09|P|CHECK|Reports size, decisions and copies; refactoring is done by asking in a chat.
+R06-09|I|CHECK STRUCTURE|Limits for size and decisions can be changed; unrelated parts are named. A function is simplified only with a reason and the same passing tests before and after. Not tried with a real model.
 R06-10|P|CHECK UNUSED CLEAN|Removes only names that are certainly unused, after approval. Copied code is reported, not merged. DAKZO does not run the program; coverage comes from a report.
 R06-11|P|CHECK UPDATE|Prepares one npm update at a time with its lock file for approval. Other package systems are only checked. The registry was only simulated here.
-R06-12|P|MAP EDIT|Requirements, plans, tests, documents and reviews by other local models exist; the reviewer is not a person, and no complete feature was built with a real model.
+R06-12|I|MAP EDIT FEATURE CRITERIA|One path leads a requirement through points, plan, tests, code, documents and review, each with evidence. The reviewer is another local model; no feature was built with a real model yet.
 R06-13|P|PROJ WORK|Standards set by the owner block edits and commits in chats. The check is by text, not by full language analysis.
 R06-14|P|MIGRATE|Tested on SQLite only; there is no connection to a real or staging database, so nothing can be executed there.
 R06-15|P|RULES DEV|Tested with a stand-in for the sandbox. The reviewer is another local model, not a person. Rules are text; whether a test covers them is not checked.
-R06-16|P|DEV|Runs existing tests of supported projects in a sandbox and saved browser tests; it does not write missing tests by itself.
+R06-16|P|DEV STRUCTURE|Finds functions without a test and drafts unit tests that must fail without the function. Browser tests can be saved. It does not write integration or business-rule tests by itself.
 R06-17|P|BROWSER|Tests apps on this computer with steps, screenshot, console and network results. Tests can be saved with named roles and made-up data. Not tried with Edge on Windows.
 R06-18|P|CHECK CI|Follows, explains, fixes and reruns checks with a simulated service only. A real one such as GitHub Actions needs the owner's account.
 R06-19|P|HOSTING|Simulated providers only; the request forms were never tried on a real account.
@@ -132,13 +132,13 @@ R07-10|I|WEB COST|
 R07-11|P|BROWSER|Every test uses an empty throw-away profile and reaches only this computer. Signed-in sessions on other sites are not offered.
 R07-12|P|MAIL|The outbox is simulated; no email account is connected.
 R07-13|I|COST|
-R07-14|P|KEYS HOSTING|Simulated services only. Keys lie in a file and must move to the Windows Credential Manager before a real account is connected.
+R07-14|P|KEYS HOSTING VAULT|Simulated services only. Keys are protected by the Windows account; checked under Wine, not on real Windows.
 R07-15|I|EDIT|
 R07-16|I|CTL STANDING|Small edits and commits can be allowed ahead for named files, lines, uses and days; pushes and sending never. Email and rollback have their own permissions, against simulated services. Confirm on Windows; independent review.
 R07-17|X|-|Held by the original F08 gate.
 R07-18|I|LOCK|
-R07-19|P|SECRET|Copies can be encrypted with a password. The live database and the backups beside it are not encrypted.
-R07-20|P|SAVE|Changed copies are refused, also protected ones. Daily backups on this computer are not encrypted.
+R07-19|P|SECRET VAULT|Encryption of the live data and its backups exists, with a recovery code, and is off until the owner turns it on. Tested on Linux and under Wine, not on real Windows. The data of the Engine room is not included.
+R07-20|I|SAVE VAULT|Backups are versioned, checked and restored in tests. Local ones are encrypted once encryption is on; copies for elsewhere can have a password and are moved by the owner.
 R07-21|I|CTL LEDGER|Decisions, permissions and refusals are chained and checked daily. Whoever can rewrite both the database and the file beside it could hide a change. Confirm on Windows; independent review.
 R07-22|I|CTL WATCH|A task that tries several forbidden things is ended, its chat held and permissions withdrawn. It sees what a task tries, with fixed limits. Confirm on Windows; independent review.
 R07-23|P|STOP CTL|Works in the app; an independent guard outside it is an open G02 item.
@@ -184,14 +184,14 @@ R09-02|R|-|Needs an eligible independent reviewer.
 R09-03|R|-|Needs an eligible independent reviewer.
 R09-04|I|TRACE|
 R09-05|I|ALL|
-R09-06|P|ALL|Tests cover new features and found defects; criteria were not recorded first.
+R09-06|I|ALL CRITERIA FEATURE FINDING|A project can require that points are agreed before the work, and a repair needs a test that failed first. This is off until the owner turns it on for a project.
 R09-07|P|ALL|Independent check is open.
 R09-08|P|PATHS SECRET AUDIT|Independent review is open.
 R09-09|P|CRASH CTL DEV|Power loss and Windows crashes were not tried.
 R09-10|P|ROUTING ROUTED|Mode, model and leaving are measured with labelled examples written by the developer of the rules. Cloud use cannot be measured until a cloud model is connected.
 R09-11|X|-|Needs an official provider sign-in.
 R09-12|P|HANDOVER|The owner copies the text by hand; no second AI engine is connected and none was tried. Masking finds recognisable secrets only.
-R09-13|P|DOCS|Kept in documents, not in the app.
+R09-13|I|FINDING|Findings have number, severity, evidence, requirements, steps, disputes and a lasting history; a new scan or another local model looks again after a repair.
 R09-14|R|-|Owner and reviewer decision.
 R09-15|P|ALL CI|GitHub does not start CI because of the account's billing state.
 R09-16|X|KIT|Final test on the owner's laptop.
