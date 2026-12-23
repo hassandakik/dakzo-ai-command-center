@@ -608,8 +608,8 @@
   "labelled_examples_measure_what_a_question_brings_along; a_real_request_keeps_the_rule_and_leaves_out_what_is_unrelated_or_private"
  ],
  "TREES": [
-  "src-tauri/src/assistant/workspaces.rs src/app/Workspaces.tsx",
-  "competing_tasks_get_their_own_folder_and_branch_and_clashes_are_seen_early; a_changing_task_can_get_its_own_workspace_by_itself; submodules_come_along_without_a_download_or_the_workspace_is_refused_with_the_reason"
+  "src-tauri/src/assistant/workspaces.rs src/app/Workspaces.tsx src-tauri/src/assistant/submodules.rs",
+  "competing_tasks_get_their_own_folder_and_branch_and_clashes_are_seen_early; a_changing_task_can_get_its_own_workspace_by_itself; submodules_come_along_without_a_download_or_the_workspace_is_refused_with_the_reason; files_in_a_submodule_are_committed_there_and_the_project_names_the_new_version"
  ],
  "PROCESSES": [
   "src-tauri/src/assistant/processes.rs src/app/Processes.tsx",
@@ -622,5 +622,9 @@
  "TRYOUT": [
   "src-tauri/src/assistant/tryout.rs src-tauri/src/development/isolation.rs src/app/Sandbox.tsx src-tauri/src/assistant/delivery.rs",
   "adapter_commands_go_to_the_sandbox_only_and_as_the_adapter_says; without_a_sandbox_no_command_is_run; adapter_commands_run_nothing_without_the_verified_sandbox; tests_are_read_from_what_the_programs_print; a_test_run_in_the_sandbox_counts_like_a_report"
+ ],
+ "PROGRESS": [
+  "src-tauri/src/assistant/progress.rs src-tauri/src/assistant/tuning.rs src/app/Learning.tsx",
+  "whole_tasks_are_judged_by_what_is_recorded_and_a_harmful_change_can_be_taken_back; a_difference_is_only_named_when_chance_hardly_explains_it"
  ]
 }

@@ -38,12 +38,15 @@ const pause=ms=>new Promise(r=>setTimeout(r,ms));
 let session='';
 async function wd(method,path,body){
  // A window that stops answering ends the test here, with the question it did not answer.
- const r=await fetch(`http://127.0.0.1:4444${path}`,{method,body:body&&JSON.stringify(body),signal:AbortSignal.timeout(120_000)}).catch(e=>{throw e.name==='TimeoutError'?Error(`The window does not answer: ${method} ${path} ${JSON.stringify(body)?.slice(0,400)}`):e}),v=(await r.json()).value;
+ const r=await fetch(`http://127.0.0.1:4444${path}`,{method,body:body&&JSON.stringify(body),signal:AbortSignal.timeout(path==='/session'?30_000:120_000)}).catch(e=>{throw e.name==='TimeoutError'?Error(`The window does not answer: ${method} ${path} ${JSON.stringify(body)?.slice(0,400)}`):e}),v=(await r.json()).value;
  if(!r.ok)throw Error(`${method} ${path}: ${v?.message??r.status}`);
  return v;
 }
+// Which programs wait where, when a window does not come up. Linux only.
+const waiting=()=>{try{return execFileSync('bash',['-c','for p in /proc/[0-9]*; do [ "$(readlink $p/ns/net)" = "$(readlink /proc/self/ns/net)" ] || continue; c=$(tr "\\0" " " <$p/cmdline | cut -c1-120); case "$c" in *dakzo*|*WebKit*|*tauri-driver*) echo "$(basename $p) $(cut -d" " -f4 $p/stat) $c"; for t in $p/task/*; do echo "   $(cat $t/comm) $(cat $t/wchan)"; done | sort | uniq -c | sort -rn | head -12;; esac; done'],{encoding:'utf8',stdio:['ignore','pipe','ignore']})}catch(e){return e.stdout??String(e)}};
 async function open(){
- for(let i=0;;i++){try{session=(await wd('POST','/session',{capabilities:{alwaysMatch:{browserName:'wry','tauri:options':{application:binary}}}})).sessionId;break}catch(e){if(i>40)throw e;await pause(250)}}
+ const since=Date.now();
+ for(let i=0;;i++){try{session=(await wd('POST','/session',{capabilities:{alwaysMatch:{browserName:'wry','tauri:options':{application:binary}}}})).sessionId;break}catch(e){if(Date.now()-since>20_000)console.log(`Slow start, attempt ${i+1}, ${Date.now()-since} ms: ${e.message}\n${win?'':waiting()}`);if(i>40)throw e;await pause(250)}}
 }
 const close=()=>wd('DELETE',`/session/${session}`);
 const js=(script,...args)=>wd('POST',`/session/${session}/execute/sync`,{script,args});

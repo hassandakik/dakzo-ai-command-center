@@ -83,16 +83,16 @@ R05-12|I|MEM KNOW TRUST LESSON|Source, time, project version, linked files, appr
 R05-13|I|MEM|
 R05-14|I|MEM|
 R05-15|P|IMPORT DOC|Files and pictures inside an export come along. Tested with constructed ChatGPT and Claude exports, not with a real one.
-R05-16|P|SEARCH TOOLS INDEX|Text, symbol and meaning search. Meaning search needs an embedding model in Ollama, covers up to 3000 parts per project and was tested only with a stand-in model.
+R05-16|P|SEARCH TOOLS INDEX|Text, symbol and meaning search; large projects are read completely, a little at a time. Meaning search needs an embedding model in Ollama and was tested only with a stand-in model.
 R05-17|P|SECRET SAVE VAULT|Chats, settings, files and local backups can be encrypted under the Windows account; off until the owner turns it on, not tried on real Windows, and without the data of the Engine room. Sensitivity is recognised by patterns only.
 R05-18|I|SAVE OUTSIDE|Backups are automatic, checked and restored in tests. A folder the owner chooses, also one a cloud program uploads, gets a copy sealed with a password. DAKZO has no cloud storage of its own.
 R05-19|I|MEM UI TRUST KEEPFILES|Limits for chats, earlier file versions and undo copies are off until the owner chooses them. The newest version of a file and the security record always stay.
 R05-20|I|DOCS MAPS SCHEMA|Dependencies come from import lines. The documents are in English.
 R05-21|I|KNOW LESSON|Clashes are found by subject and value where given, otherwise by wording. DAKZO suggests which one to keep; the owner decides, and the other is set aside, not lost.
-R05-22|P|TUNING ROUTING|Ways of searching are compared on the files as they were when the question was asked, and only the owner can accept a change. Workflows are not evaluated.
+R05-22|I|TUNING ROUTING PROGRESS|Ways of searching and whole tasks are compared on what is recorded, and only the owner accepts a change or takes it back. At least five judged tasks on each side are needed.
 R06-01|I|PROJ GIT ACCOUNTS|Each repository is allowed separately with its own saved sign-in; others are refused, also after moving the folder. Tested with a local Git server, not real GitHub accounts.
 R06-02|P|PROJ INDEX WORK|Cloning and a project profile were added by the second session and tested with local repositories. Business rules are guessed from wording until the owner confirms them.
-R06-03|I|GIT DEV SPACE RESTRICT TREES|Submodules come along from the copies on this computer. DAKZO does not commit inside a submodule, and submodules were not tried on Windows.
+R06-03|I|GIT DEV SPACE RESTRICT TREES|Submodules come along from the copies on this computer, and commits inside them wait for the same approval. Submodules were not tried on Windows.
 R06-04|I|GIT|
 R06-05|I|GIT PULL PULLTEXT|The text is written from recorded facts, with everything that is still open. DAKZO opens GitHub’s page with it; the owner submits it there.
 R06-06|I|GIT PULLTEXT|An approval belongs to one exact state and ends with a new commit, report, finding or target. Failed tests and added secrets stop it. The merge itself is made by the owner on GitHub.
