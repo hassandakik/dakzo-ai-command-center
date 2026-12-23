@@ -170,6 +170,7 @@ impl Assistant {
                 // Brings an older backup up to date before it goes live.
                 let new = store::open(&staged).map_err(|_| "RESTORE_FAILED")?;
                 new.execute("UPDATE checks SET every=0", []).map_err(|_| "RESTORE_FAILED")?;
+                new.execute_batch(super::services::AFTER_RESTORE).map_err(|_| "RESTORE_FAILED")?;
                 super::lock::carry(held.as_ref().map_err(|e| *e)?, &new).map_err(|_| "RESTORE_FAILED")?;
                 new.close().map_err(|_| "RESTORE_FAILED")?;
             }

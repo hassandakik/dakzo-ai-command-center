@@ -10,7 +10,7 @@ Earlier checkpoints stay valid as history.
 - Registers: `docs/register/requirements.md` (original 235) and `docs/register/ui-requirements.md` (new interface requirements, kept separate). Rebuild them with `python3 docs/register/build.py <commit>`; it checks every ID, file and test name.
 - "Implemented" means built and tested on Linux. **Nothing has run on Windows.** No gate decision or independent review is claimed.
 
-- The saved-data format is now version 4. Older data is upgraded on opening, with a copy kept, and backups from version 2 on can still be restored.
+- The saved-data format is now version 5. Older data is upgraded on opening, with a copy kept, and backups from version 2 on can still be restored.
 
 ## Checks
 

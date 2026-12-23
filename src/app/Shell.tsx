@@ -6,6 +6,7 @@ import {explain,setLanguage,t,title} from './i18n';
 import {Chat} from './Chat';
 import {ChatRow,Connections,Dashboard,Files,History,MemoryView,Notifications,Projects,Schedules,Tasks} from './Views';
 import {Roadmaps} from './Roadmaps';
+import {Services} from './Services';
 import {Onboarding,SettingsView,Shortcuts} from './Settings';
 import {emergencyStop,type StopReport} from './stop';
 import {LockScreen,useLock} from './Lock';
@@ -119,7 +120,7 @@ export function Shell(){
  },[]);
  const app=useMemo<AppState>(()=>({settings,setSetting,conversations:ready?.conversations??[],projects:ready?.projects??[],status,reload,go,toast,confirm,version,lock,refreshLock,lockNow}),[ready,status,version,lock]);
 
- const nav:[Route['view'],IconName,string,number?][]=[['history','history',t('History')],['projects','folder',t('Projects')],['tasks','pulse',t('Active tasks'),status.active.length],['roadmaps','map',t('Roadmaps')],['schedules','clock',t('Scheduled tasks')],['files','file',t('Files & artifacts')],['connections','plug',t('Connected applications')],['memory','brain',t('Memory')],['notifications','bell',t('Notifications'),status.unread],['dashboard','grid',t('Dashboard')]];
+ const nav:[Route['view'],IconName,string,number?][]=[['history','history',t('History')],['projects','folder',t('Projects')],['tasks','pulse',t('Active tasks'),status.active.length],['roadmaps','map',t('Roadmaps')],['services','globe',t('Online services')],['schedules','clock',t('Scheduled tasks')],['files','file',t('Files & artifacts')],['connections','plug',t('Connected applications')],['memory','brain',t('Memory')],['notifications','bell',t('Notifications'),status.unread],['dashboard','grid',t('Dashboard')]];
  if(settings.advanced==='1'||route.view==='engine')nav.push(['engine','engine',t('Engine room')]);
  const commands=[{name:t('New chat'),icon:'plus' as IconName,run:()=>go({view:'chat',id:null})},{name:t('Add a project'),icon:'folder' as IconName,run:()=>go({view:'projects',id:'new'})},...nav.map(([view,icon,name])=>({name,icon,run:()=>go({view} as Route)})),{name:t('Settings'),icon:'gear' as IconName,run:()=>go({view:'settings'})},...(lock?.enabled?[{name:t('Lock now'),icon:'shield' as IconName,run:()=>void lockNow().catch(x=>toast(explain(errorCode(x)),'error'))}]:[]),{name:t('Keyboard shortcuts'),icon:'terminal' as IconName,run:()=>setKeys(true)}];
  const curtain=lock?.locked&&<LockScreen state={lock} stop={()=>void stop()} stopping={stopping} report={report} done={()=>{void refreshLock();void reload()}}/>;
@@ -131,7 +132,7 @@ export function Shell(){
  const chatId=route.view==='chat'?route.id:null;
  const view=()=>{switch(route.view){
   case 'chat':return <Chat key={JSON.stringify([route.id,route.project??null])} id={route.id} project={route.project} openMenu={openMenu}/>;
-  case 'history':return <History/>;case 'projects':return <Projects id={route.id}/>;case 'tasks':return <Tasks/>;case 'roadmaps':return <Roadmaps/>;case 'schedules':return <Schedules/>;
+  case 'history':return <History/>;case 'projects':return <Projects id={route.id}/>;case 'tasks':return <Tasks/>;case 'roadmaps':return <Roadmaps/>;case 'services':return <Services/>;case 'schedules':return <Schedules/>;
   case 'files':return <Files id={route.id}/>;case 'connections':return <Connections/>;case 'memory':return <MemoryView/>;case 'notifications':return <Notifications/>;
   case 'settings':return <SettingsView/>;case 'dashboard':return <Dashboard/>;
   case 'quality':return <Suspense fallback={<p className="dz-page dz-muted">{t('Loading…')}</p>}><Quality/></Suspense>;

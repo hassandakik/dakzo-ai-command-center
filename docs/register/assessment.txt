@@ -112,7 +112,7 @@ R06-19|O|-|
 R06-20|O|-|
 R06-21|O|-|No deployments.
 R06-22|O|-|
-R06-23|O|-|
+R06-23|P|ISSUES|Works with a tracker simulated inside DAKZO only; no real tracker is connected.
 R06-24|P|EDIT GIT|Creates files in an existing folder only.
 R06-25|P|EDIT|On request only.
 R06-26|P|DEV|A fixed set of project types.

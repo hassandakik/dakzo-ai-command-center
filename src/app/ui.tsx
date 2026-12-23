@@ -11,7 +11,7 @@ export type IconName=keyof typeof PATHS;
 export const Icon=({name,size=18}:{name:IconName;size?:number})=><svg className={name==='chevron'?'dz-icon dz-flip':'dz-icon'} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={name==='more'?3:1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PATHS[name]}/></svg>;
 export const Mark=({size=26}:{size?:number})=><svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true"><path d="M8 4h7a12 12 0 0 1 0 24H8z" fill="none" stroke="currentColor" strokeWidth="3.200" strokeLinejoin="round"/><circle cx="8" cy="16" r="3.600" className="dz-mark-node"/></svg>;
 
-export type Route={view:'chat';id:string|null;project?:string|null}|{view:'history'|'quality'|'projects'|'tasks'|'roadmaps'|'schedules'|'files'|'connections'|'memory'|'notifications'|'settings'|'dashboard'|'engine';id?:string|null};
+export type Route={view:'chat';id:string|null;project?:string|null}|{view:'history'|'quality'|'projects'|'tasks'|'roadmaps'|'schedules'|'files'|'connections'|'memory'|'notifications'|'settings'|'dashboard'|'engine'|'services';id?:string|null};
 export type AppState={
  settings:Settings;setSetting:(key:string,value:string)=>Promise<void>;
  conversations:Summary[];projects:Project[];status:Status;reload:()=>Promise<void>;

@@ -16,6 +16,8 @@ mod heat;
 mod conflicts;
 mod migrate;
 mod review;
+mod services;
+mod issues;
 mod routing;
 mod rules;
 mod unused;
@@ -248,6 +250,7 @@ pub(crate) enum Request {
     IgnoreFinding { id: String, key: String, on: bool },
     ProjectRules { id: String },
     SaveRules { id: String, rules: Vec<rules::Rule> },
+    Services { request: services::Request },
 }
 #[derive(Deserialize, Clone, Copy)]
 #[serde(rename_all = "snake_case")]
@@ -702,6 +705,7 @@ impl Assistant {
             Q::IgnoreFinding { id, key, on } => self.ignore_finding(&id, &key, on),
             Q::ProjectRules { id } => Ok(json!(rules::of(&*inner.db()?, &id)?)),
             Q::SaveRules { id, rules } => self.save_rules(&id, rules),
+            Q::Services { request } => self.services(request),
             Q::Autostart { on } => upkeep::set_autostart(on),
             Q::Health {} => {
                 let models = inner.models();

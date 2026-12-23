@@ -40,7 +40,18 @@ CREATE INDEX imports_conversation ON imports(conversation_id);
 PRAGMA user_version=3;", "
 CREATE TABLE checks(project_id TEXT PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE, every INTEGER NOT NULL DEFAULT 0, online INTEGER NOT NULL DEFAULT 0, max_lines INTEGER NOT NULL DEFAULT 800, next_ms INTEGER, checked_ms INTEGER, files INTEGER NOT NULL DEFAULT 0, findings TEXT NOT NULL DEFAULT '[]', ignored TEXT NOT NULL DEFAULT '[]', error TEXT, online_error TEXT) STRICT;
 CREATE TABLE app_lock(id INTEGER PRIMARY KEY CHECK(id=1), passcode TEXT NOT NULL, recovery TEXT NOT NULL, minutes INTEGER NOT NULL, failures INTEGER NOT NULL, until_ms INTEGER NOT NULL) STRICT;
-PRAGMA user_version=4;"];
+PRAGMA user_version=4;", "
+CREATE TABLE service_actions(id TEXT PRIMARY KEY, project_id TEXT REFERENCES projects(id), kind TEXT NOT NULL, subject TEXT NOT NULL, title TEXT NOT NULL, detail TEXT NOT NULL, sha256 TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN('pending','running','done','failed','rejected','expired','unknown')), allowed_by TEXT NOT NULL DEFAULT '', result TEXT NOT NULL DEFAULT '{}', error TEXT, created_ms INTEGER NOT NULL, decided_ms INTEGER, ended_ms INTEGER) STRICT;
+CREATE INDEX service_actions_project ON service_actions(project_id,created_ms);
+CREATE TABLE service_grants(id TEXT PRIMARY KEY, project_id TEXT REFERENCES projects(id), kind TEXT NOT NULL, scope TEXT NOT NULL, uses INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0, until_ms INTEGER NOT NULL, revoked INTEGER NOT NULL DEFAULT 0, created_ms INTEGER NOT NULL) STRICT;
+CREATE TABLE service_links(project_id TEXT NOT NULL REFERENCES projects(id), service TEXT NOT NULL, local_key TEXT NOT NULL, external_id TEXT NOT NULL, data TEXT NOT NULL, synced_ms INTEGER NOT NULL, PRIMARY KEY(project_id,service,local_key), UNIQUE(project_id,service,external_id)) STRICT;
+CREATE TABLE service_targets(id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id), provider TEXT NOT NULL, resource TEXT NOT NULL, name TEXT NOT NULL, environment TEXT NOT NULL CHECK(environment IN('development','staging','production')), branch TEXT NOT NULL DEFAULT '', automatic INTEGER NOT NULL DEFAULT 0, created_ms INTEGER NOT NULL, UNIQUE(provider,resource)) STRICT;
+CREATE TABLE releases(id TEXT PRIMARY KEY, target_id TEXT NOT NULL REFERENCES service_targets(id) ON DELETE CASCADE, action_id TEXT REFERENCES service_actions(id), external_id TEXT NOT NULL, revision TEXT NOT NULL, settings TEXT NOT NULL DEFAULT '{}', status TEXT NOT NULL CHECK(status IN('building','live','failed','replaced','rolled_back')), health TEXT NOT NULL DEFAULT 'unknown' CHECK(health IN('unknown','healthy','unhealthy')), cause TEXT NOT NULL DEFAULT '{}', created_ms INTEGER NOT NULL) STRICT;
+CREATE INDEX releases_target ON releases(target_id,created_ms);
+CREATE TABLE emails(id TEXT PRIMARY KEY, project_id TEXT REFERENCES projects(id), conversation_id TEXT REFERENCES conversations(id) ON DELETE SET NULL, recipients TEXT NOT NULL, subject TEXT NOT NULL, body TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN('draft','sent')), created_ms INTEGER NOT NULL, updated_ms INTEGER NOT NULL, sent_ms INTEGER) STRICT;
+CREATE TABLE deliveries(project_id TEXT PRIMARY KEY REFERENCES projects(id), next_number INTEGER NOT NULL DEFAULT 1, requirements TEXT NOT NULL DEFAULT '[]', evidence TEXT NOT NULL DEFAULT '{}', accepted TEXT, updated_ms INTEGER NOT NULL) STRICT;
+CREATE TABLE simulated(service TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(service,id)) STRICT;
+PRAGMA user_version=5;"];
 pub(crate) const VERSION: i64 = 1 + UPGRADES.len() as i64;
 
 /// The schema of an empty database of one version, used to vet a backup.
@@ -92,6 +103,8 @@ fn recover(db: &mut Connection) -> R<()> {
     let n = t.execute("UPDATE runs SET status='interrupted',error='INTERRUPTED',ended_ms=?1 WHERE ended_ms IS NULL", [now]).map_err(db_err)?;
     // A step whose run was never recorded cannot be known to have started.
     t.execute("UPDATE goal_steps SET status='failed',error='INTERRUPTED' WHERE status='running' AND run_id IS NULL", []).map_err(db_err)?;
+    // A change outside DAKZO may or may not have arrived; it is never repeated by itself.
+    t.execute("UPDATE service_actions SET status='unknown',error='INTERRUPTED',ended_ms=?1 WHERE status='running'", [now]).map_err(db_err)?;
     if n > 0 {
         t.execute("INSERT INTO notifications(severity,title,body,created_ms) VALUES('warning','Interrupted work',?1,?2)",
             params![format!("{n} task(s) were still running when DAKZO closed. Their recorded activity is kept; use Regenerate to run them again."), now]).map_err(db_err)?;
