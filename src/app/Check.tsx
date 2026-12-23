@@ -24,6 +24,7 @@ function describe(f:Finding):[string,string]{
   case 'duplicate_code':return [t('About {n} repeated lines',{n}),t('Also in {path}',{path:f.note})];
   case 'unused_code':return [t('Probably unused: {name}',{name:f.note}),t('Its name appears nowhere else in this project. Check before removing it.')];
   case 'unused_export':return [t('Probably unused: {name}',{name:f.note}),t('Nothing in this project uses it, but it is exported, so another project might.')];
+  case 'standard':{const at=f.note.indexOf(': ');return [t('Breaks a coding standard'),`${label(`std_${f.note.slice(0,at)}`)}: ${f.note.slice(at+2)}`]}
   case 'install_scripts':return [t('Packages that run code when installed: {n}',{n}),f.note];
   case 'other_source':return [t('Packages from outside the public registry: {n}',{n}),f.note];
   default:return [t('Lock file could not be read'),''];

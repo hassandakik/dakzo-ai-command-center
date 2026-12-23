@@ -235,6 +235,8 @@ impl Assistant {
                     }
                 }
             }
+            let standards = super::standards::of(&*self.inner.db()?, project)?;
+            for v in super::standards::check(&root, &standards, &stop)?.0.into_iter().take(100) { s.findings.push(finding("standard", "medium", &v.path, (v.line > 0).then_some(v.line), &format!("{}: {}", v.rule, v.note), None)) }
             if s.cut { online_error = online_error.or(Some("CHECK_TOO_MANY_FILES")) }
             let rank = |f: &Value| match f["level"].as_str() { Some("high") => 0, Some("medium") => 1, _ => 2 };
             s.findings.sort_by_key(|f| (rank(f), f["kind"].to_string(), std::cmp::Reverse(f["count"].as_u64()), f["path"].to_string()));

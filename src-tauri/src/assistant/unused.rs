@@ -18,7 +18,7 @@ fn tested(path: &str) -> bool {
     p.split('/').any(|d| matches!(d, "test" | "tests" | "__tests__" | "spec" | "e2e" | "stories" | "fixtures" | "examples")) || [".test.", ".spec.", ".stories.", ".config.", ".d.ts", "_test.", "conftest"].iter().any(|m| p.contains(m)) || p.rsplit('/').next().is_some_and(|n| n.starts_with("test_"))
 }
 /// The name an unindented line defines, and whether other projects may use it.
-fn definition<'a>(line: &'a str, ext: &str) -> Option<(&'a str, bool)> {
+pub(super) fn definition<'a>(line: &'a str, ext: &str) -> Option<(&'a str, bool)> {
     let (mut rest, mut shared) = (line, false);
     let (skip, starts): (&[&str], &[&str]) = match ext {
         "js" | "jsx" | "ts" | "tsx" | "mjs" | "cjs" => (&["export ", "async ", "declare ", "abstract "], &["function* ", "function ", "class ", "const ", "let ", "var ", "type ", "interface ", "enum "]),

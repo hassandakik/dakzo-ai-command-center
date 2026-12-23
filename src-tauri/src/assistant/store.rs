@@ -51,7 +51,15 @@ CREATE INDEX releases_target ON releases(target_id,created_ms);
 CREATE TABLE emails(id TEXT PRIMARY KEY, project_id TEXT REFERENCES projects(id), conversation_id TEXT REFERENCES conversations(id) ON DELETE SET NULL, recipients TEXT NOT NULL, subject TEXT NOT NULL, body TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN('draft','sent')), created_ms INTEGER NOT NULL, updated_ms INTEGER NOT NULL, sent_ms INTEGER) STRICT;
 CREATE TABLE deliveries(project_id TEXT PRIMARY KEY REFERENCES projects(id), next_number INTEGER NOT NULL DEFAULT 1, requirements TEXT NOT NULL DEFAULT '[]', evidence TEXT NOT NULL DEFAULT '{}', accepted TEXT, updated_ms INTEGER NOT NULL) STRICT;
 CREATE TABLE simulated(service TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(service,id)) STRICT;
-PRAGMA user_version=5;"];
+PRAGMA user_version=5;", "
+CREATE TABLE project_data(project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE, kind TEXT NOT NULL, data TEXT NOT NULL, updated_ms INTEGER NOT NULL, PRIMARY KEY(project_id,kind)) STRICT;
+CREATE TABLE records(id TEXT PRIMARY KEY, project_id TEXT REFERENCES projects(id) ON DELETE CASCADE, conversation_id TEXT REFERENCES conversations(id) ON DELETE SET NULL, kind TEXT NOT NULL, name TEXT NOT NULL, state TEXT NOT NULL DEFAULT '', data TEXT NOT NULL, created_ms INTEGER NOT NULL, updated_ms INTEGER NOT NULL) STRICT;
+CREATE INDEX records_kind ON records(kind,project_id,updated_ms);
+CREATE TABLE audit(seq INTEGER PRIMARY KEY, ms INTEGER NOT NULL, kind TEXT NOT NULL, subject TEXT NOT NULL, detail TEXT NOT NULL, previous TEXT NOT NULL, sha256 TEXT NOT NULL) STRICT;
+CREATE TRIGGER audit_no_change BEFORE UPDATE ON audit BEGIN SELECT RAISE(ABORT,'audit'); END;
+CREATE TRIGGER audit_no_delete BEFORE DELETE ON audit BEGIN SELECT RAISE(ABORT,'audit'); END;
+CREATE TABLE triggers(id TEXT PRIMARY KEY, name TEXT NOT NULL, prompt TEXT NOT NULL, mode TEXT NOT NULL CHECK(mode IN('ask','plan','review')), project_id TEXT REFERENCES projects(id), kind TEXT NOT NULL CHECK(kind IN('calendar','event')), rule TEXT NOT NULL, catch_up INTEGER NOT NULL DEFAULT 1, enabled INTEGER NOT NULL DEFAULT 1, next_ms INTEGER, last_ms INTEGER, seen TEXT NOT NULL DEFAULT '', conversation_id TEXT REFERENCES conversations(id) ON DELETE SET NULL, created_ms INTEGER NOT NULL) STRICT;
+PRAGMA user_version=6;"];
 pub(crate) const VERSION: i64 = 1 + UPGRADES.len() as i64;
 
 /// The schema of an empty database of one version, used to vet a backup.

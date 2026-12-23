@@ -6,6 +6,7 @@ import {Code,Markdown} from './Rich';
 import {RunControls,useNow} from './Activity';
 import {ImportChats} from './Import';
 import {ProjectCheck} from './Check';
+import {ProjectTools} from './ProjectTools';
 import {Delivery} from './Delivery';
 import {ProjectRules} from './Rules';
 
@@ -75,6 +76,7 @@ function ProjectView({p,close}:{p:Project;close:()=>void}){
    {d.git?<><div><dt>{t('Branch')}</dt><dd><bdi>{d.git.branch||t('Detached')}</bdi></dd></div><div><dt>{t('Latest commit')}</dt><dd dir="auto">{d.git.head??'—'}</dd></div><div><dt>{t('Uncommitted files')}</dt><dd>{d.git.changes??'—'}</dd></div><div><dt>{t('Remote')}</dt><dd dir="ltr">{d.git.remote??t('Not connected')}</dd></div></>:<div><dt>Git</dt><dd>{t('This folder is not a Git repository')}</dd></div>}
   </dl>}
   <ProjectCheck p={p}/>
+  <ProjectTools key={`t${p.id}`} p={p}/>
   <Delivery key={`d${p.id}`} p={p}/>
   <ProjectRules key={p.id} p={p}/>
   <section><h2>{t('Chats')}</h2>{chats.length?chats.map(c=><ChatRow key={c.id} c={c}/>):<p className="dz-muted">{t('No chats in this project yet')}</p>}</section>

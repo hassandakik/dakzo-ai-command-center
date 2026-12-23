@@ -11,6 +11,7 @@ import {tmpdir} from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {dirname,join,resolve} from 'node:path';
 import {serviceSteps} from './services-steps.mjs';
+import {workSteps} from './work-steps.mjs';
 
 const built=resolve(process.argv[2]??''),shots=process.argv[3]&&resolve(process.argv[3]);
 assert.ok(existsSync(built),'Pass the path of the built application');
@@ -230,6 +231,7 @@ try{
   assert.equal(await js('return document.documentElement.scrollWidth<=window.innerWidth'),true);await size(1180,820);await key('b',{ctrlKey:true});
  });
  await serviceSteps({step,click,text,until,js,fill,shot,pause,project,git,home});
+ await workSteps({step,click,text,until,js,fill,shot,pause,project,git,home,ask,mode,open,close,key});
  await step('requirement status lists all 235',async()=>{
   await click('Settings','.dz-side');await click('Requirement status','.dz-page');await until('rows',`return document.querySelectorAll('.dz-req').length===235`);await fill('.dz-page input[type=search]','R06-04');await until('one row',`return document.querySelectorAll('.dz-req').length===1`);await js(`document.querySelector('.dz-req').open=true`);await shot('19-quality');
  });

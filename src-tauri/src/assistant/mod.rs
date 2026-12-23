@@ -28,7 +28,9 @@ mod releases;
 mod rollback;
 mod routing;
 mod rules;
+mod standards;
 mod unused;
+mod work;
 mod redact;
 mod store;
 mod tuning;
@@ -269,6 +271,7 @@ pub(crate) enum Request {
     CheckHandover { id: String, text: String },
     SaveRules { id: String, rules: Vec<rules::Rule> },
     Services { request: services::Request },
+    Work { request: work::Request },
 }
 #[derive(Deserialize, Clone, Copy)]
 #[serde(rename_all = "snake_case")]
@@ -748,6 +751,7 @@ impl Assistant {
             Q::CheckHandover { id, text } => self.check_handover(&id, &text),
             Q::SaveRules { id, rules } => self.save_rules(&id, rules),
             Q::Services { request } => self.services(request),
+            Q::Work { request } => self.work(request),
             Q::Autostart { on } => upkeep::set_autostart(on),
             Q::Health {} => {
                 let models = inner.models();

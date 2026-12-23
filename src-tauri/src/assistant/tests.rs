@@ -1038,3 +1038,36 @@ fn a_chat_drafts_emails_and_sends_only_what_a_standing_permission_covers() {
     let sent = super::services::simulated(&lab.a.inner.db().unwrap(), "outbox").unwrap();
     assert_eq!((sent.len(), &sent[0].1["to"]), (1, &json!(["ann@example.com"])));
 }
+#[test]
+fn a_change_that_breaks_a_standard_is_refused_until_it_is_corrected() {
+    let lab = Lab::new(true, 0, |turn, _| match turn {
+        0 => vec![call("create_file", json!({"path":"src/ui/list.js","content":"import db from '../data/db.js';\n"}))],
+        1 => vec![call("create_file", json!({"path":"src/ui/list.js","content":"import api from '../api.js';\n"}))],
+        2 => vec![call("commit_changes", json!({"message":"List"}))],
+        _ => vec![say("done")],
+    });
+    let p = lab.project();
+    git(&lab.dir.join("project"), &["init", "-q", "-b", "work"]);
+    git(&lab.dir.join("project"), &["config", "user.name", "t"]);
+    git(&lab.dir.join("project"), &["config", "user.email", "t@example.invalid"]);
+    git(&lab.dir.join("project"), &["commit", "-q", "--allow-empty", "-m", "x"]);
+    let save = |rules: Value| lab.call(json!({"op":"work","request":{"do":"save_standards","project_id":p,"rules":rules}}));
+    assert_eq!(save(json!([{"kind":"boundary","files":"","value":"x"}])), Err("STANDARD_REJECTED"));
+    save(json!([{"kind":"boundary","files":"src/ui/**","value":"src/data/**"}])).unwrap();
+    let sent = lab.send(None, Some(&p), "execute", "make a list").unwrap();
+    // Only the corrected version is ever offered to the owner.
+    assert!(lab.approve(&sent, true)["detail"].to_string().contains("api.js"));
+    let r = lab.until(&sent, |r| r["approvals"].as_array().unwrap().len() == 2);
+    assert!(run(&r)["activities"].as_array().unwrap().iter().any(|a| a["error"] == "STANDARD_BROKEN"));
+    lab.approve(&sent, true);
+    lab.done(&sent);
+    assert!(lab.server.seen.lock().unwrap()[1].to_string().contains("breaks the owner's coding standards"));
+    // A file changed outside DAKZO fails the whole check until it is corrected.
+    std::fs::write(lab.dir.join("project/src/ui/list.js"), "import db from '../data/db.js';\n").unwrap();
+    let state = || lab.call(json!({"op":"work","request":{"do":"standards","project_id":p}})).unwrap()["violations"].as_array().unwrap().len();
+    assert_eq!(state(), 1);
+    lab.call(json!({"op":"run_check","id":p})).unwrap();
+    assert!(lab.call(json!({"op":"project_check","id":p})).unwrap()["findings"].as_array().unwrap().iter().any(|f| f["kind"] == "standard"));
+    std::fs::write(lab.dir.join("project/src/ui/list.js"), "import api from '../api.js';\n").unwrap();
+    assert_eq!(state(), 0);
+}

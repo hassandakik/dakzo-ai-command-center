@@ -1,0 +1,27 @@
+import React,{useState} from 'react';
+import {call,type Json,type Project} from './api';
+import {drafts} from './Composer';
+import {draftScope} from './composer-state';
+import {t} from './i18n';
+import {Standards} from './Standards';
+import {useApp} from './ui';
+import './work.css';
+
+export const work=<T=null,>(request:Json)=>call<T>('work',{request});
+/** Puts a request into a new chat of the project; the owner reads and sends it. */
+export function useChat(p:Project){
+ const {go}=useApp();
+ return (text:string)=>{const key=draftScope(null,p.id),before=drafts.get(key).text.trimEnd();drafts.write(key,before?`${before}\n\n${text}`:text);go({view:'chat',id:null,project:p.id})};
+}
+export type Tool={p:Project};
+/** Only the chosen tool is loaded, so opening a project stays quick. */
+export function ProjectTools({p}:Tool){
+ const tools:[string,string,(props:Tool)=>React.JSX.Element][]=[
+  ['standards',t('Standards'),Standards],
+ ];
+ const [open,setOpen]=useState('standards'),Shown=(tools.find(x=>x[0]===open)??tools[0])[2];
+ return <section className="dz-tools"><h2>{t('Project tools')}</h2>
+  <nav className="dz-tabs" aria-label={t('Project tools')}>{tools.map(([id,name])=><button type="button" key={id} data-tool={id} aria-current={id===open?'true':undefined} onClick={()=>setOpen(id)}>{name}</button>)}</nav>
+  <div className="dz-tool" data-open={open}><Shown key={open} p={p}/></div>
+ </section>;
+}
