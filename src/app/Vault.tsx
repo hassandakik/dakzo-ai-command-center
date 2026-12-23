@@ -18,7 +18,7 @@ export function VaultSettings(){
  const work=async(op:'vault_off'|'vault_go_on',text:string)=>{setBusy(true);await act(async()=>{await call(op);toast(text,'success')});setBusy(false);found.reload()};
  const off=()=>void confirm({title:t('Turn off encryption?'),body:t('Everything is saved unencrypted again. Nothing is lost. The recovery code is then no longer needed.'),action:t('Turn off encryption'),danger:true}).then(ok=>{if(ok)void work('vault_off',t('Your data is no longer encrypted'))});
  return <section className="dz-settings dz-vault"><h2>{t('Encryption')}</h2>
-  <p className="dz-muted">{t('Encrypts chats, memory, settings, attachments, saved files and the backups kept here. DAKZO still opens by itself under your Windows account. Your project folders, copies in Downloads and the data of the Engine room are not included.')}</p>
+  <p className="dz-muted">{t('Encrypts chats, memory, settings, attachments, saved files and the backups kept here. DAKZO still opens by itself under your Windows account. Your project folders, copies in Downloads, the separate browser profile and the data of the Engine room are not included.')}</p>
   {s&&!s.available&&<p className="dz-muted">{t('Encryption needs Windows.')}</p>}
   {s?.on&&<p className="dz-ok"><Icon name="shield"/>{t('Encryption is on')}</p>}
   {s&&s.left>0&&(s.on||s.leaving)&&<><p className="dz-warn"><Icon name="alert"/>{t('{n} files still have to be changed. Everything stays usable meanwhile.',{n:s.left})}</p><div className="dz-row"><Button kind="primary" disabled={busy} onClick={()=>void work('vault_go_on',t('All files are changed'))}>{busy?t('Working…'):t('Continue now')}</Button></div></>}
