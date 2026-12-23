@@ -1,6 +1,6 @@
 # One line per original requirement: ID|status|evidence keys|what is still missing
 # I implemented and tested here, P partly implemented, O not implemented, X needs something outside the software, R review or release process
-R01-01|P|CHAT EDIT ART WEB|Desktop automation is missing; web search covers Wikipedia and the sites it refers to.
+R01-01|P|CHAT EDIT ART WEB PLACES|Desktop automation is missing. Web search covers six free places and the sites they refer to; there is no general web search without an account.
 R01-02|I|EDIT TOOLS STOP|
 R01-03|I|PROJ APART|Tested with folders on this computer as remote repositories, not GitHub.
 R01-04|P|AUTO CRASH GOON WINTEST|Works in the background, and interrupted tasks go on once by themselves if the owner chose that. Crash recovery passed on the owner’s Windows computer; starting with Windows after a real restart was not tried there.
@@ -11,7 +11,7 @@ R01-08|P|KIT|Single-owner app; licence review before distribution is open.
 R01-09|X|-|Owner must confirm the plan; it does not include API access.
 R01-10|X|-|Owner must confirm the plan; it does not include API access.
 R02-01|P|ROUTE|Routes among local models only.
-R02-02|P|MAP|Steps run in order and those with an aim are checked before the next starts. The check is another local model, or the same one if only one is installed. Not tried with a real model.
+R02-02|I|MAP TRIALS|Steps run in order and those with an aim are checked before the next starts. The check is another local model, or the same one if only one is installed. A small roadmap ran with a real small model; letting a real model write one was not tried. Confirm on Windows; independent review.
 R02-03|I|REVIEW GATE|Significant changes wait for one good independent review, critical ones for two, unless the owner goes on without them. Reviewers are local models only. Confirm on Windows; independent review.
 R02-04|I|DEV EDIT ATTEMPTS|A failed answer is tried again in other ways, also with another installed model, and ends with its reason. The owner takes all edits of a task back with one button. Only local models can take over.
 R02-05|X|-|Needs an approved cloud provider.
@@ -20,7 +20,7 @@ R02-07|P|USAGE MEM|Results and ratings are recorded; routing uses them only thro
 R02-08|P|DEV BENCH|Installed models are measured with fixed tasks and used only after approval. Only a scripted model was measured here; real ones must be measured on the owner's computer.
 R02-09|P|PAR PWR DEV PACE|Task limit, processor limit and a memory reserve apply to all AI work; folders keep changes apart. No subscription limits, as only local AI is connected.
 R02-10|P|EDIT SITES|Files, and websites the owner named, with approval before anything is sent. Other desktop programs are not automated.
-R02-11|P|WEB COMPARED|Several approved pages are compared, quotes checked, conflicts and assumptions marked. Search covers Wikipedia only; no real page was read by the app here.
+R02-11|P|WEB COMPARED PLACES|Several approved pages are compared, quotes checked, conflicts and assumptions marked. Search covers Wikipedia, Stack Overflow, GitHub, MDN, npm and Crossref. The real services were asked, but not by the app itself, because this test computer needs a proxy.
 R02-12|I|CHECK FIXER|Broken links and headings, a mistyped script name, an outdated reference and leftover files are repaired inside a permission; everything else waits for approval.
 R02-13|P|EDIT GIT IMPROVE|Suggests improvements from recorded failures and develops each in its own folder and branch. Independent review, signing and installing stay outside DAKZO.
 R02-14|I|REVIEW GATE|A reported problem keeps a commit closed until a named test report or a reasoned decision settles it. DAKZO reads the report but does not run the test. Confirm on Windows; independent review.
@@ -46,7 +46,7 @@ R03-17|I|ART|
 R03-18|I|CHAT USAGE|
 R03-19|I|REPORT UI|
 R03-20|I|UI PARTS|Confirm on Windows; independent review.
-R04-01|P|MAP|A running step can add up to three reading steps; steps that change files wait for the owner. Not tried with a real model.
+R04-01|P|MAP TRIALS|A running step can add up to three reading steps; steps that change files wait for the owner. A small roadmap ran with a real small model, but without steps found on the way.
 R04-02|I|EDIT TOOLS|
 R04-03|I|SCHED MAP URGENT|Serious security problems go first and long waiting moves up. A running task is not interrupted; it gives way at its next step.
 R04-04|I|PAR PWR DEV TURNS|The number of tasks follows the computer. Tasks can have their own folder and branch; in a shared folder they change files one after another unless the owner lets one go on, and a waiting task is told what changed.
@@ -65,7 +65,7 @@ R04-16|P|CTRL CRASH LOAD|Pause and resume work by hand; background work also pau
 R04-17|I|PAR DEV CTRL ATTEMPTS|Steps, time, tokens and attempts have limits; only the owner extends them, up to four times. Isolated runs keep fixed limits.
 R04-18|I|PROMPT MAP BETTER|Earlier versions of roadmaps and prompts are kept. Better prompt wordings are drafted from results, further roadmap steps are suggested; both need a yes.
 R04-19|I|UI NOTE DAY MILE|Confirm on Windows; independent review.
-R04-20|P|CHAT EDIT GIT REPORTED|Every chat has a report made from records, with what is still open. The owner opens the pull request; finding one on real GitHub was not tried.
+R04-20|P|CHAT EDIT GIT REPORTED CLAIMS|Every chat has a report made from records, with what is still open, and plain false claims of a commit, upload or test are corrected from the records. The owner opens the pull request; finding one on real GitHub was not tried.
 R04-21|I|SCHED PWR EDIT|
 R04-22|I|PAR MAP PLACING|Own folders for roadmap steps are off until the owner switches them on for a project. Four tasks at once is a fixed limit.
 R05-01|I|MEM CHAT|
@@ -74,7 +74,7 @@ R05-03|I|INDEX TOOLS SCHEMA|Tables are read from SQL, Prisma models and changes 
 R05-04|I|INDEX FRESH|The index is kept in memory, so the first search after a start reads everything. A change without a new size, time or commit is noticed after an hour at the latest.
 R05-05|I|MAP HANDOVER|A handover holds the request, required points, decisions, changed files, recorded steps and what remains. An interrupted task continues with the same record.
 R05-06|I|MEM KNOW LESSON|Rules have versions, a source, approval, valid days, linked files and tests. Clashes are found by subject and value where the owner gives them, otherwise by wording. Applying rules show with each change.
-R05-07|P|SEARCH AUTOSUM|A local model summarises chats on request or, if turned on, by itself; tried only with scripted answers. Earlier chats are found by words and, with an embedding model installed, by meaning; the quality of real embedding models was not measured.
+R05-07|I|SEARCH AUTOSUM TRIALS|A local model summarises chats on request or, if turned on, by itself; tried once with a real small model. Earlier chats are found by words and, with an embedding model installed, by meaning. Confirm on Windows; independent review.
 R05-08|I|MEM PROOF LESSON|Problem, cause and failed attempts are separate fields and reach later tasks; test results come from recorded steps. Cause and attempts are the AI’s account until the owner approves them.
 R05-09|I|MEM PROOF SOLUTION|A solution keeps its test result, what it took to find and what came of it later. It is offered only for a matching question, judged by words or, with an embedding model, by meaning.
 R05-10|P|ROUTE2 RISK|Automatic choice uses ratings, results, undone edits, measured speed and the risk of the subject. Only local AI is connected, so no subscription use or allowance is measured.
@@ -83,7 +83,7 @@ R05-12|I|MEM KNOW TRUST LESSON|Source, time, project version, linked files, appr
 R05-13|I|MEM|
 R05-14|I|MEM|
 R05-15|P|IMPORT DOC|Files and pictures inside an export come along. Tested with constructed ChatGPT and Claude exports, not with a real one.
-R05-16|P|SEARCH TOOLS INDEX|Text, symbol and meaning search; large projects are read completely, a little at a time. Meaning search needs an embedding model in Ollama and was tested only with a stand-in model.
+R05-16|I|SEARCH TOOLS INDEX TRIALS|Text, symbol and meaning search; large projects are read completely, a little at a time. A real small embedding model found 7 of 8 answers in English, French and Arabic. Confirm on Windows; independent review.
 R05-17|P|SECRET SAVE VAULT|Chats, settings, files and local backups can be encrypted under the Windows account; off until the owner turns it on, not tried on real Windows, and without the data of the Engine room. Sensitivity is recognised by patterns only.
 R05-18|I|SAVE OUTSIDE|Backups are automatic, checked and restored in tests. A folder the owner chooses, also one a cloud program uploads, gets a copy sealed with a password. DAKZO has no cloud storage of its own.
 R05-19|I|MEM UI TRUST KEEPFILES|Limits for chats, earlier file versions and undo copies are off until the owner chooses them. The newest version of a file and the security record always stay.
@@ -118,7 +118,7 @@ R06-25|I|EDIT WRITTEN|Requests and answers of web addresses are named with their
 R06-26|I|DEV STACK TRYOUT|Commands of an adapter run in the sandbox only; a real run there was not tried, because it needs WSL and Podman. The sandbox holds Node.js and Rust.
 R06-27|P|DEV|WSL sandbox path needs a Windows run.
 R06-28|I|COST|
-R06-29|P|MAP EDIT BUILDER|A small application goes from questions through requirements to tested steps. In the tests the code came from the test, not from a real model.
+R06-29|P|MAP EDIT BUILDER TRIALS|A small application goes from questions through requirements to tested steps. A real small model asked the questions and wrote a design; it did not build a whole application.
 R07-01|I|TOOLS EDIT|
 R07-02|P|PATHS EDIT|Windows junction checks need a Windows run.
 R07-03|P|KIT|Runs without administrator rights; not confirmed on Windows.
@@ -150,7 +150,7 @@ R07-28|I|WEB PERMS|Every personal service is off until it is switched on by itse
 R07-29|I|AUDIT TRIAGE UPDATE REGISTRY|Repairs are prepared for npm, Rust and Python packages, also for those that only came along, and critical ones need other local reviewers. Tried with seven weak packages against the real osv.dev, npm, crates.io and PyPI until none was left. Confirm on Windows; independent review.
 R07-30|I|COST|
 R08-01|P|PWR|Reacts to battery, memory, processor use, a full-screen app and temperature where it is reported. Needs a Windows run.
-R08-02|P|DEV PACE|The owner sets how many processor threads the AI gets, or leaves it to power and time of day. This limits threads, not an exact percentage; the priority of Ollama itself is not changed, and the effect on a real computer was not measured.
+R08-02|P|DEV PACE BEHIND|The owner sets how many processor threads the AI gets, or leaves it to power and time of day, and Ollama steps back for other programs. This limits threads, not an exact percentage. The Windows calls for the priority were not run, and the effect on a real computer was not measured.
 R08-03|P|PWR DEV RESIDENT PACE|A reserve stays free: automatic choice prefers a model that fits, and idle models go first. A model the owner names is still used, with a note. Tested with given memory figures, not under real pressure on Windows.
 R08-04|P|DEV USAGE DOWNLOAD|Models are compared by fixed tasks, speed and memory. Needs a benchmark on the owner’s computer.
 R08-05|I|CHAT RESIDENT|Tested with a stand-in for Ollama, not with a real one under memory pressure.

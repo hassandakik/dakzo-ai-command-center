@@ -90,7 +90,8 @@ mod tests {
         let b = super::super::services::Bench::new();
         let db = b.a.inner.db().unwrap();
         assert!(wanted(&db, false) && !wanted(&db, true));
-        let start = || std::process::Command::new("sleep").arg("20").spawn().unwrap();
+        // Windows has no `sleep`; asking itself once a second lasts as long.
+        let start = || if cfg!(windows) { std::process::Command::new("ping").args(["-n", "21", "127.0.0.1"]).stdout(std::process::Stdio::null()).spawn() } else { std::process::Command::new("sleep").arg("20").spawn() }.unwrap();
         let (mut one, mut other) = (start(), start());
         let list = [(one.id(), 5)];
         arrange(&db, &list, true).unwrap();
@@ -108,6 +109,9 @@ mod tests {
         store::exec(&db, "INSERT OR REPLACE INTO settings VALUES('behind','0')", &[]).unwrap();
         assert!(!wanted(&db, false));
         for c in [&mut one, &mut other] { c.kill().unwrap(); c.wait().unwrap(); }
-        assert_eq!(lowered(one.id()), None);
+        // Windows keeps a process that ended as long as someone holds it.
+        let id = one.id();
+        drop(one);
+        assert_eq!(lowered(id), None);
     }
 }

@@ -587,6 +587,22 @@
   "src-tauri/src/assistant/handover.rs src/app/Handover.tsx",
   "a_handover_leaves_out_what_its_data_level_forbids; a_returned_handover_is_compared_with_what_was_given"
  ],
+ "TRIALS": [
+  "src-tauri/src/assistant/trials.rs src-tauri/src/assistant/reach.rs src-tauri/src/assistant/spoken.rs",
+  "cargo test trial_ -- --ignored (run by the second session with Qwen2.5-Coder 3B, Qwen3 1.7B and all-minilm in Ollama, 2026-12-23); a_named_file_is_read_first_and_a_missed_edit_is_corrected"
+ ],
+ "PLACES": [
+  "src-tauri/src/assistant/lookup.rs src-tauri/src/assistant/research.rs",
+  "a_search_goes_to_the_named_free_place_only_after_approval; real_places_answer_and_their_addresses_can_be_read (run by hand, 2026-12-23)"
+ ],
+ "CLAIMS": [
+  "src-tauri/src/assistant/claims.rs",
+  "only_a_plain_statement_against_the_records_is_corrected; false_statements_are_corrected_and_questions_come_with_lines_of_the_project"
+ ],
+ "BEHIND": [
+  "src-tauri/src/assistant/yielding.rs src/app/Resident.tsx",
+  "only_named_processes_step_back_and_only_what_was_lowered_is_raised; app.mjs with a stand-in process on Linux"
+ ],
  "REGISTRY": [
   "src-tauri/src/assistant/registries.rs",
   "real_crates_give_a_lock_file_cargo_accepts_unchanged; real_npm_packages_give_a_lock_file_npm_accepts_unchanged; real_python_packages_give_a_list_pip_accepts_with_its_checksums; real_weak_packages_are_found_repaired_and_gone_afterwards (run by hand against the public registries and osv.dev, 2026-12-23)"

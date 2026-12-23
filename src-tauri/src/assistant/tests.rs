@@ -3092,7 +3092,9 @@ fn a_project_uses_several_git_sign_ins_and_refuses_what_was_not_allowed() {
         assert_eq!((ask(json!({"do":"add_remote","project_id":p,"name":"new","url":"git@example.com:a/b.git"})), check("new")), (Err("REMOTE_NAME_TAKEN"), Err("REPOSITORY_NOT_ALLOWED")));
         // A moved folder keeps the choice: what was taken back does not come back.
         let there = lab.dir.join("moved-shop");
-        std::fs::rename(&root, &there).unwrap();
+        // Windows refuses this while anything still reads the folder; the owner would try again.
+        let until = Instant::now() + Duration::from_secs(10);
+        while let Err(e) = std::fs::rename(&root, &there) { assert!(cfg!(windows) && Instant::now() < until, "{e}"); std::thread::sleep(Duration::from_millis(100)) }
         lab.call(json!({"op":"relocate","id":p,"path":there,"sure":true})).unwrap();
         assert_eq!((check("origin"), ask(json!({"do":"accounts","project_id":p})).unwrap()["chosen"].clone()), (Err("REPOSITORY_NOT_ALLOWED"), json!(true)));
     }
