@@ -23,8 +23,9 @@ fn transcript(messages: &[Value], room: usize) -> String {
     while from > 0 && rest[from - 1].len() <= left { from -= 1; left -= rest[from].len() }
     format!("{first}{}{}", if from > 0 { "[a part in the middle is left out]\n\n" } else { "" }, rest[from..].concat())
 }
-/// Chats of the same project whose title, summary or messages contain every word.
-pub(super) fn earlier(db: &Connection, project: Option<&str>, here: &str, query: &str, near: &[(String, String)]) -> R<String> {
+/// Chats of the same project whose title, summary or messages contain every word,
+/// and whether text of a careful chat is among what is returned.
+pub(super) fn earlier(db: &Connection, project: Option<&str>, here: &str, query: &str, near: &[(String, String)]) -> R<(String, bool)> {
     let words: Vec<String> = query.to_lowercase().split_whitespace().filter(|w| w.chars().count() > 1).take(8).map(str::to_owned).collect();
     if words.is_empty() && near.is_empty() { return Err("SEARCH_NEEDS_WORDS") }
     let like = |w: &String| format!("%{}%", w.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_"));
@@ -33,8 +34,9 @@ pub(super) fn earlier(db: &Connection, project: Option<&str>, here: &str, query:
         let hits = store::rows(db, "SELECT c.id,c.title,date(c.updated_ms/1000,'unixepoch') AS day,(SELECT json_extract(value,'$.text') FROM settings WHERE key='summary:'||c.id) AS summary FROM conversations c WHERE c.project_id IS ?1 AND c.id<>?2 AND (c.title LIKE ?3 ESCAPE '\\' OR EXISTS(SELECT 1 FROM settings s WHERE s.key='summary:'||c.id AND s.value LIKE ?3 ESCAPE '\\') OR EXISTS(SELECT 1 FROM messages m WHERE m.conversation_id=c.id AND m.content LIKE ?3 ESCAPE '\\')) ORDER BY c.updated_ms DESC", &[&project, &here, &like(w)])?;
         if i == 0 { found = hits } else { found.retain(|f| hits.iter().any(|h| h["id"] == f["id"])) }
     }
-    let mut out = String::new();
+    let (mut out, mut careful) = (String::new(), false);
     for c in found.iter().take(5) {
+        careful |= super::broker::careful(db, c["id"].as_str().unwrap_or(""))?;
         out.push_str(&format!("## {} ({})\n", c["title"].as_str().unwrap_or(""), c["day"].as_str().unwrap_or("")));
         if let Some(s) = c["summary"].as_str() { out.push_str(&format!("Summary: {s}\n")) }
         let hit = store::rows(db, "SELECT role,content FROM messages WHERE conversation_id=?1 AND content LIKE ?2 ESCAPE '\\' ORDER BY created_ms DESC LIMIT 1", &[&c["id"].as_str(), &like(&words[0])])?.pop();
@@ -50,9 +52,10 @@ pub(super) fn earlier(db: &Connection, project: Option<&str>, here: &str, query:
     for (id, message) in near.iter().filter(|(id, _)| id != here && !found.iter().take(5).any(|f| f["id"] == id.as_str())) {
         if out.len() > 6000 { break }
         let Some(c) = store::rows(db, "SELECT c.title,date(c.updated_ms/1000,'unixepoch') AS day,m.role,m.content FROM conversations c JOIN messages m ON m.conversation_id=c.id WHERE c.id=?1 AND m.id=?2 AND c.project_id IS ?3", &[id, message, &project])?.pop() else { continue };
+        careful |= super::broker::careful(db, id)?;
         out.push_str(&format!("## {} ({}), similar in meaning\n{} wrote: {}\n\n", c["title"].as_str().unwrap_or(""), c["day"].as_str().unwrap_or(""), if c["role"] == "user" { "The owner" } else { "DAKZO" }, files::clip(c["content"].as_str().unwrap_or(""), 600)));
     }
-    Ok(if out.is_empty() { "No earlier chat of this project contains all these words.".into() } else { redact(&out) })
+    Ok((if out.is_empty() { "No earlier chat of this project contains all these words.".into() } else { redact(&out) }, careful))
 }
 impl Assistant {
     /// Summaries nobody has to ask for, if the owner turned them on: one chat
