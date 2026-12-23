@@ -1,5 +1,5 @@
 //! Checks a connected project without running any of its code and without AI:
-//! leaked secrets, unfinished merges, large, tangled or duplicated files and
+//! leaked secrets, unfinished merges, large, tangled, copied or unused code and
 //! dependency risks. With the owner's consent per project it also asks osv.dev
 //! about known vulnerabilities and GitHub about public build results.
 use super::{files, redact, store::{self, R}, Assistant};
@@ -77,6 +77,8 @@ pub(super) fn scan(root: &Path, max_lines: usize, stop: &dyn Fn() -> bool) -> R<
     let (mut locked, mut manifests, mut lock_dirs) = (Locked::default(), Vec::<(String, String)>::new(), BTreeSet::<String>::new());
     let mut seen: HashMap<u64, (usize, usize)> = HashMap::new();
     let (mut names, mut copies) = (Vec::<String>::new(), BTreeMap::<(usize, usize), (usize, usize)>::new());
+    // One unread file may hold the only use of a name, so then nothing is called unused.
+    let (mut used, mut complete) = (super::unused::Names::default(), true);
     let cut = files::walk(root, stop, &mut |relative, path, size| {
         let (dir, name) = relative.rsplit_once('/').unwrap_or(("", relative));
         let name = name.to_ascii_lowercase();
@@ -93,12 +95,17 @@ pub(super) fn scan(root: &Path, max_lines: usize, stop: &dyn Fn() -> bool) -> R<
             "yarn.lock" | "pnpm-lock.yaml" | "bun.lock" | "bun.lockb" => { lock_dirs.insert(dir.into()); return true }
             _ => {}
         }
-        if size > files::MAX_READ || [".map", ".min.js", ".min.css", ".svg", ".lock"].iter().any(|e| name.ends_with(e)) { return true }
+        if size > files::MAX_READ || [".map", ".min.js", ".min.css", ".svg", ".lock"].iter().any(|e| name.ends_with(e)) {
+            if size > files::MAX_READ && name.rsplit_once('.').is_some_and(|(_, e)| CODE.contains(&e)) { complete = false }
+            return true;
+        }
         if total > TEXT_LIMIT { return false }
         let Some(text) = std::fs::read(path).ok().filter(|b| !b.contains(&0)).and_then(|b| String::from_utf8(b).ok()) else { return true };
         (read, total) = (read + 1, total + text.len());
         if name.starts_with("requirements") && name.ends_with(".txt") { pinned(&text, &mut locked) }
         if name == "package.json" && serde_json::from_str::<Value>(&text).is_ok_and(|v| ["dependencies", "devDependencies"].iter().any(|k| v[k].as_object().is_some_and(|d| !d.is_empty()))) { manifests.push((dir.into(), relative.into())) }
+
+        used.read(relative, name.rsplit_once('.').map_or("", |(_, e)| e), &text);
 
         let clean = redact::redact(&text);
         if clean != text {
@@ -133,6 +140,9 @@ pub(super) fn scan(root: &Path, max_lines: usize, stop: &dyn Fn() -> bool) -> R<
     for ((a, b), (windows, line)) in copies {
         let count = windows + COPY - 1;
         if count >= 25 { let mut f = finding("duplicate_code", "low", &names[a], Some(line), &names[b], None); f["count"] = count.into(); found.push(f) }
+    }
+    if complete && !cut {
+        for (path, line, name, shared) in used.unused().into_iter().take(100) { found.push(finding(if shared { "unused_export" } else { "unused_code" }, "low", &path, Some(line), &name, None)) }
     }
     for (dir, path) in manifests { if !lock_dirs.contains(&dir) && !lock_dirs.contains("") { found.push(finding("no_lockfile", "medium", &path, None, "", None)) } }
     let mut group = |kind: &str, mut list: Vec<String>| { list.sort(); list.dedup(); if !list.is_empty() { let mut f = finding(kind, "low", "", None, &list.iter().take(12).cloned().collect::<Vec<_>>().join(", "), None); f["count"] = list.len().into(); found.push(f) } };
@@ -301,6 +311,7 @@ mod tests {
         let get = |kind: &str| s.findings.iter().filter(|f| f["kind"] == kind).cloned().collect::<Vec<_>>();
         assert_eq!((get("secret")[0]["path"].clone(), get("secret")[0]["line"].clone()), (json!("src/key.js"), json!(3)));
         assert_eq!((get("merge_marker").len(), get("no_lockfile").len(), get("large_file")[0]["count"].clone()), (1, 1, json!(150)));
+        assert_eq!(get("unused_code").iter().map(|f| f["note"].as_str().unwrap()).collect::<Vec<_>>(), ["apiKey", "password"]);
         assert_eq!((get("duplicate_code").len(), get("duplicate_code")[0]["count"].clone()), (1, json!(40)));
         assert!(!json!(s.findings).to_string().contains("hunter2"));
         assert_eq!(scan(&root, 100, &|| true).err(), Some("CANCELLED"));

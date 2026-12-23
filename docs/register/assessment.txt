@@ -99,7 +99,7 @@ R06-06|P|GIT|DAKZO cannot merge at all; protected branches are refused.
 R06-07|O|-|Conflicts are reported, not solved.
 R06-08|P|CHECK SCHED|Own scan for secrets, packages and maintainability; no deep security analysis of the code itself.
 R06-09|P|CHECK|Reports size, decisions and copies; refactoring is done by asking in a chat.
-R06-10|P|CHECK|Finds copied code. Unused code is not detected.
+R06-10|P|CHECK UNUSED|Finds copied code and names used nowhere else in a project. What really runs is not measured, and DAKZO changes nothing by itself.
 R06-11|P|CHECK|Finds known vulnerabilities, missing lock files and install scripts; updates are not made automatically. The online service was only simulated here.
 R06-12|P|MAP EDIT|Independent review is missing.
 R06-13|P|PROJ|Project instructions are used; rules are not enforced.
@@ -156,14 +156,14 @@ R08-04|P|DEV USAGE|Needs a benchmark on the owner's computer.
 R08-05|P|CHAT|Ollama loads and unloads models.
 R08-06|P|DEV|DAKZO does not download models.
 R08-07|P|PWR PAR|Holds new background work; does not change running work.
-R08-08|O|-|
+R08-08|P|LOAD|New background work waits during lasting high processor use or a full-screen app. Work already running is not slowed. Needs a Windows run.
 R08-09|P|PWR|Quiet hours only.
 R08-10|P|PWR|Holds new work; running work is not paused.
 R08-11|O|-|Windows gives ordinary apps no reliable temperature reading.
 R08-12|P|AUTO CRASH|Needs a Windows restart test.
 R08-13|X|-|Needs a locked Windows session.
 R08-14|P|CRASH CTL|Needs a Windows run.
-R08-15|O|-|DAKZO does not change Windows power settings.
+R08-15|P|POWERPROFILE|Three profiles. Staying awake uses a request that ends with DAKZO and changes no Windows setting. Needs a Windows run.
 R08-16|P|CRASH EDIT|Real power loss was not tried.
 R08-17|I|CHAT COST|
 R08-18|P|CTL|The safety controller is supervised; there is no separate worker.

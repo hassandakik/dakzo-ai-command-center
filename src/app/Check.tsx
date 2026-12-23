@@ -21,6 +21,8 @@ function describe(f:Finding):[string,string]{
   case 'large_file':return [t('Large file: {n} lines',{n}),t('Consider splitting it by responsibility.')];
   case 'complex_file':return [t('Many decisions in one file: {n}',{n}),t('Worth simplifying where it changes often.')];
   case 'duplicate_code':return [t('About {n} repeated lines',{n}),t('Also in {path}',{path:f.note})];
+  case 'unused_code':return [t('Probably unused: {name}',{name:f.note}),t('Its name appears nowhere else in this project. Check before removing it.')];
+  case 'unused_export':return [t('Probably unused: {name}',{name:f.note}),t('Nothing in this project uses it, but it is exported, so another project might.')];
   case 'install_scripts':return [t('Packages that run code when installed: {n}',{n}),f.note];
   case 'other_source':return [t('Packages from outside the public registry: {n}',{n}),f.note];
   default:return [t('Lock file could not be read'),''];

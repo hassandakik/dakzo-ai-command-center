@@ -156,17 +156,22 @@ try{
   await until('flag cleared',`return !document.querySelector('.dz-page').innerText.includes('May be outdated')`);writeFileSync(join(project,'package.json'),before);
  });
  await step('a project check finds a seeded problem and hands it to a chat',async()=>{
-  writeFileSync(join(project,'src','config.js'),'// settings\nexport const password = "hunter2hunter2";\n');
-  await click('Projects','.dz-side');await click('shop','.dz-page');await click('Check now','.dz-page');await text('Possible password or key in a file','.dz-findings');await text('src/config.js:2','.dz-findings');
-  assert.ok(!(await js(`return document.body.innerText`)).includes('hunter2'));await js(`document.querySelector('.dz-findings').scrollIntoView({block:'center'})`);await shot('23-check');
+  writeFileSync(join(project,'src','config.js'),'// settings\nexport const password = "hunter2hunter2";\n');writeFileSync(join(project,'src','use.js'),"import {password} from './config';\nimport {total} from './cart';\nfunction leftOver() {}\n");
+  await click('Projects','.dz-side');await click('shop','.dz-page');await click('Check now','.dz-page');await text('Possible password or key in a file','.dz-findings');await text('src/config.js:2','.dz-findings');await text('Probably unused: leftOver','.dz-findings');await text('src/use.js:3','.dz-findings');
+  assert.ok(!(await js(`return document.body.innerText`)).includes('hunter2'));await js(`document.querySelector('.dz-findings').scrollIntoView({block:'center'})`);await shot('23-check');await click('Options','.dz-findings .dz-list-row');await click('Ignore','.dz-findings [role=menu]');await text('Ignored: 1','.dz-page');rmSync(join(project,'src','use.js'));
   await click('Options','.dz-findings .dz-list-row');await click('Ask DAKZO about it','.dz-findings [role=menu]');await until('question ready',`return document.querySelector('.dz-composer textarea')?.value.includes('src/config.js:2')`);await fill('.dz-composer textarea','');
-  await click('Projects','.dz-side');await click('shop','.dz-page');await click('Options','.dz-findings .dz-list-row');await click('Ignore','.dz-findings [role=menu]');await text('Ignored: 1','.dz-page');await text('No problems found','.dz-page');rmSync(join(project,'src','config.js'));
+  await click('Projects','.dz-side');await click('shop','.dz-page');await click('Options','.dz-findings .dz-list-row');await click('Ignore','.dz-findings [role=menu]');await text('Ignored: 2','.dz-page');await text('No problems found','.dz-page');rmSync(join(project,'src','config.js'));
  });
  await step('the daily summary counts recorded work',async()=>{
   await click('Dashboard','.dz-side');await text('Files changed','.dz-day');
   const facts=()=>js(`return Object.fromEntries([...document.querySelectorAll('.dz-day>div')].map(d=>[d.children[0].innerText,+d.children[1].innerText]))`),f=await facts();
   assert.ok(f.Completed>3&&f['Files changed']===2&&f.Commits===1&&f['Rejected by you']===1&&f['Not finished']>=1,JSON.stringify(f));await shot('22-summary');
   await click('Previous day','.dz-page');await text('No finished tasks on this day','.dz-page');await click('Next day','.dz-page');await until('today again',`return [...document.querySelectorAll('.dz-day>div')].some(d=>d.innerText.startsWith('Completed')&&!d.innerText.endsWith('0'))`);
+ });
+ await step('a power profile is chosen, explained and kept',async()=>{
+  await click('Settings','.dz-side');const pick=v=>js(`const e=[...document.querySelectorAll('.dz-page select')].find(e=>[...e.options].some(o=>o.value==='saver'));e.value=arguments[0];e.dispatchEvent(new Event('change',{bubbles:true}));e.scrollIntoView({block:'center'})`,v);
+  await until('profile',`return [...document.querySelectorAll('.dz-page option')].some(o=>o.value==='saver')`);await pick('unattended');await text('No Windows power setting is changed.','.dz-page');await shot('29-power');
+  await pick('saver');await text('wait until you plug in','.dz-page');await click('Dashboard','.dz-side');await click('Settings','.dz-side');await text('wait until you plug in','.dz-page');await pick('');await text('sleeps as usual','.dz-page');
  });
  await step('a saved prompt is inserted and a backup restores a deleted chat',async()=>{
   await click('New chat','.dz-side');await click('Saved prompts','.dz-composer');await click('New prompt','dialog');await fill('dialog input','Greeting');await fill('dialog textarea','Prompt text here');await click('Save','dialog');await click('Insert','dialog');

@@ -687,3 +687,22 @@ fn larger_commits_get_a_second_review_that_sees_only_the_request_and_the_change(
     assert!(seen.last().unwrap().to_string().contains("Everyone is let in"));
     assert_eq!(git(&root, &["log", "--format=%s"]), "s");
 }
+#[test]
+fn the_computer_stays_awake_only_when_chosen_plugged_in_and_with_work_to_do() {
+    let lab = Lab::new(true, 0, |_, _| vec![say("ok")]);
+    let now = store::now_ms();
+    let on = upkeep::Machine { plugged: Some(true), ..Default::default() };
+    let set = |k: &str, v: &str| lab.call(json!({"op":"save_setting","key":k,"value":v})).unwrap();
+    let schedule = |due: i64| { let db = lab.a.inner.db().unwrap(); store::exec(&db, "UPDATE schedules SET next_ms=?1", &[&due]).unwrap(); };
+    lab.call(json!({"op":"save_schedule","id":null,"name":"S","prompt":"p","mode":"ask","project_id":null,"kind":"daily","at_ms":null,"minutes":0,"weekday":0,"catch_up":true,"enabled":true})).unwrap();
+    schedule(now + 3_600_000);
+    assert_eq!(lab.a.stay_awake(&on, now), Ok(false), "not without the owner's choice");
+    set("power_profile", "unattended");
+    assert_eq!(lab.a.stay_awake(&on, now), Ok(true));
+    for plugged in [Some(false), None] { assert_eq!(lab.a.stay_awake(&upkeep::Machine { plugged, ..Default::default() }, now), Ok(false)) }
+    schedule(now + 24 * 3_600_000);
+    assert_eq!(lab.a.stay_awake(&on, now), Ok(false), "nothing to do soon");
+    schedule(now);
+    lab.stop.store(true, Ordering::SeqCst);
+    assert_eq!(lab.a.stay_awake(&on, now), Ok(false), "never after an emergency stop");
+}

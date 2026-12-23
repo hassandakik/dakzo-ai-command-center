@@ -13,6 +13,7 @@ mod imports;
 mod knowledge;
 pub(crate) mod lock;
 mod review;
+mod unused;
 mod redact;
 mod store;
 #[cfg(test)]
@@ -64,6 +65,9 @@ pub(crate) struct Inner {
     /// Held while a project is being checked.
     checking: Mutex<()>,
     locked: std::sync::atomic::AtomicBool,
+    /// Whether this computer is being kept from sleeping right now.
+    awake: std::sync::atomic::AtomicBool,
+    load: Mutex<upkeep::Load>,
     active: Mutex<HashMap<String, Arc<RunControl>>>,
 }
 pub(crate) struct Db<'a>(MutexGuard<'a, Result<Connection, &'static str>>);
@@ -155,7 +159,7 @@ fn auto_title(text: &str) -> String {
     format!("{}…", cut.rsplit_once(' ').map_or(cut.as_str(), |(head, _)| head))
 }
 
-const SETTINGS: &[(&str, usize)] = &[("theme", 10), ("accent", 10), ("language", 4), ("home", 20), ("default_model", 64), ("default_mode", 10), ("max_parallel", 1), ("context_tokens", 6), ("close_to_tray", 1), ("web", 1), ("second_review", 1), ("auto_backup", 1), ("battery_floor", 3), ("quiet_from", 5), ("quiet_to", 5), ("spoken", 1), ("onboarded", 1), ("daily_summary", 5), ("instructions", 8000), ("quiet", 1), ("advanced", 1), ("dashboard", 200)];
+const SETTINGS: &[(&str, usize)] = &[("theme", 10), ("accent", 10), ("language", 4), ("home", 20), ("default_model", 64), ("default_mode", 10), ("max_parallel", 1), ("context_tokens", 6), ("close_to_tray", 1), ("web", 1), ("second_review", 1), ("auto_backup", 1), ("battery_floor", 3), ("power_profile", 10), ("step_aside", 1), ("quiet_from", 5), ("quiet_to", 5), ("spoken", 1), ("onboarded", 1), ("daily_summary", 5), ("instructions", 8000), ("quiet", 1), ("advanced", 1), ("dashboard", 200)];
 
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
@@ -251,7 +255,7 @@ impl Assistant {
         };
         // Left over only if DAKZO was ended during a browser test.
         if !dir.as_os_str().is_empty() { let _ = std::fs::remove_dir_all(dir.join("browser")); }
-        let a = Self { inner: Arc::new(Inner { dir, store: Mutex::new(opened), fence, emit, coder, endpoint, slots: Mutex::new(0), advancing: Mutex::new(()), checking: Mutex::new(()), locked: Default::default(), active: Mutex::default() }) };
+        let a = Self { inner: Arc::new(Inner { dir, store: Mutex::new(opened), fence, emit, coder, endpoint, slots: Mutex::new(0), advancing: Mutex::new(()), checking: Mutex::new(()), locked: Default::default(), awake: Default::default(), load: Mutex::default(), active: Mutex::default() }) };
         a.lock_at_start();
         a
     }
@@ -268,6 +272,7 @@ impl Assistant {
             std::thread::sleep(Duration::from_secs(1));
             let Some(inner) = weak.upgrade() else { return };
             let a = Assistant { inner };
+            if second % 5 == 0 { a.watch_machine() }
             if second % 5 == 0 { let _ = a.tick(store::now_ms()); }
             else if (a.inner.fence)().is_ok() { let _ = a.defer_background().and_then(|wait| a.advance_goals(wait.is_none())); }
         });
@@ -698,7 +703,7 @@ impl Assistant {
                     "sandbox": inner.coder.as_ref().map(|c| c.status()).map(|v| json!({"status":v["status"],"phase":v["phase"],"error":v["error"]})),
                     "active": inner.active.lock().unwrap_or_else(|e| e.into_inner()).len(),
                     "version": env!("CARGO_PKG_VERSION"), "platform": std::env::consts::OS,
-                    "machine": upkeep::machine_json(), "autostart": upkeep::autostart(),
+                    "machine": upkeep::machine_json(), "autostart": upkeep::autostart(), "awake": upkeep::CAN_STAY_AWAKE.then(|| inner.awake.load(Ordering::Acquire)),
                 }))
             }
         }

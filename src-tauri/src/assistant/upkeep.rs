@@ -197,8 +197,30 @@ impl Assistant {
 
     /// Why background work should wait now. Chats the owner starts never wait.
     pub(super) fn defer_background(&self) -> R<Option<&'static str>> {
-        let floor: u8 = store::setting(&*self.inner.db()?, "battery_floor").and_then(|v| v.parse().ok()).unwrap_or(30);
-        Ok(defer(&machine(), floor))
+        let (floor, saver, aside) = {
+            let db = self.inner.db()?;
+            (store::setting(&db, "battery_floor").and_then(|v| v.parse().ok()).unwrap_or(30u8), store::setting(&db, "power_profile").as_deref() == Some("saver"), store::setting(&db, "step_aside").as_deref() != Some("0"))
+        };
+        if let Some(why) = defer(&machine(), floor, saver) { return Ok(Some(why)) }
+        if aside && full_screen() { return Ok(Some("FULL_SCREEN_APP")) }
+        Ok((aside && self.inner.load.lock().unwrap_or_else(|e| e.into_inner()).busy).then_some("COMPUTER_BUSY"))
+    }
+    /// Runs on the scheduler thread, which owns the request to stay awake: the
+    /// system drops it by itself when that thread or DAKZO ends.
+    pub(super) fn watch_machine(&self) {
+        // DAKZO's own work also uses the processor and must not count against itself.
+        let working = !self.inner.active.lock().unwrap_or_else(|e| e.into_inner()).is_empty();
+        self.inner.load.lock().unwrap_or_else(|e| e.into_inner()).add(processor_times(), working);
+        let want = self.stay_awake(&machine(), store::now_ms()).unwrap_or(false);
+        self.inner.awake.store(keep_awake(want) && want, std::sync::atomic::Ordering::Release);
+    }
+    /// Only if the owner chose it, on mains power, and while there is work that
+    /// can continue without the owner.
+    pub(super) fn stay_awake(&self, m: &Machine, now: i64) -> R<bool> {
+        if m.plugged != Some(true) || (self.inner.fence)().is_err() { return Ok(false) }
+        let db = self.inner.db()?;
+        if store::setting(&db, "power_profile").as_deref() != Some("unattended") { return Ok(false) }
+        db.query_row("SELECT EXISTS(SELECT 1 FROM runs WHERE status IN('queued','running') AND ended_ms IS NULL) OR EXISTS(SELECT 1 FROM schedules WHERE enabled=1 AND next_ms<=?1)", [now + 12 * 3_600_000], |r| r.get(0)).map_err(store::db_err)
     }
     pub(crate) fn quiet_now(&self) -> bool { self.inner.db().is_ok_and(|db| quiet(&db)) }
 
@@ -236,10 +258,67 @@ fn within(now: &str, from: &str, to: &str) -> bool { if from <= to { now >= from
 
 #[derive(Default, Clone, Debug)]
 pub(crate) struct Machine { pub battery: Option<u8>, pub plugged: Option<bool>, pub memory_total: Option<u64>, pub memory_free: Option<u64> }
-fn defer(m: &Machine, floor: u8) -> Option<&'static str> {
+fn defer(m: &Machine, floor: u8, saver: bool) -> Option<&'static str> {
+    if saver && m.plugged == Some(false) { return Some("ON_BATTERY") }
     if m.plugged == Some(false) && m.battery.is_some_and(|b| b < floor) { return Some("LOW_BATTERY") }
     if m.memory_free.is_some_and(|f| f < 1 << 30) { return Some("LOW_MEMORY") }
     None
+}
+/// Busy after half a minute of high use by other programs, free again after one
+/// clearly calmer reading, so short peaks change nothing.
+#[derive(Default)]
+pub(crate) struct Load { last: Option<(u64, u64)>, high: u8, pub busy: bool }
+impl Load {
+    fn add(&mut self, now: Option<(u64, u64)>, own_work: bool) {
+        let before = std::mem::replace(&mut self.last, now);
+        let (Some((idle, all)), Some((idle_before, all_before)), false) = (now, before, own_work) else { (self.high, self.busy) = (0, false); return };
+        let (idle, all) = (idle.saturating_sub(idle_before), all.saturating_sub(all_before));
+        if all == 0 { return }
+        let used = 100 - (idle * 100 / all).min(100);
+        if used >= 80 { self.high = (self.high + 1).min(6); self.busy |= self.high == 6 }
+        else if used < 60 { (self.high, self.busy) = (0, false) }
+        else { self.high = 0 }
+    }
+}
+pub(crate) const CAN_STAY_AWAKE: bool = cfg!(windows);
+#[cfg(windows)]
+fn keep_awake(on: bool) -> bool {
+    #[link(name = "kernel32")]
+    extern "system" { fn SetThreadExecutionState(flags: u32) -> u32; }
+    // SAFETY: takes flags only. Continuous, plus system-required while on; the
+    // screen may still turn off and no Windows setting is changed.
+    unsafe { SetThreadExecutionState(0x8000_0000 | u32::from(on)) != 0 }
+}
+#[cfg(not(windows))]
+fn keep_awake(_: bool) -> bool { false }
+/// A game, video or presentation fills the screen.
+#[cfg(windows)]
+fn full_screen() -> bool {
+    #[link(name = "shell32")]
+    extern "system" { fn SHQueryUserNotificationState(state: *mut i32) -> i32; }
+    let mut state = 0;
+    // SAFETY: only fills the integer passed to it.
+    unsafe { SHQueryUserNotificationState(&mut state) == 0 && (2..=4).contains(&state) }
+}
+#[cfg(not(windows))]
+fn full_screen() -> bool { false }
+/// Idle and total processor time since the computer started.
+#[cfg(windows)]
+fn processor_times() -> Option<(u64, u64)> {
+    #[repr(C)] #[derive(Default)] struct Time { low: u32, high: u32 }
+    #[link(name = "kernel32")]
+    extern "system" { fn GetSystemTimes(idle: *mut Time, kernel: *mut Time, user: *mut Time) -> i32; }
+    let (mut idle, mut kernel, mut user) = (Time::default(), Time::default(), Time::default());
+    // SAFETY: only fills the three structures. Kernel time includes idle time.
+    if unsafe { GetSystemTimes(&mut idle, &mut kernel, &mut user) } == 0 { return None }
+    let n = |t: &Time| u64::from(t.high) << 32 | u64::from(t.low);
+    Some((n(&idle), n(&kernel) + n(&user)))
+}
+#[cfg(not(windows))]
+fn processor_times() -> Option<(u64, u64)> {
+    let stat = std::fs::read_to_string("/proc/stat").ok()?;
+    let n: Vec<u64> = stat.lines().next()?.split_whitespace().skip(1).take(8).filter_map(|v| v.parse().ok()).collect();
+    Some((n.get(3)? + n.get(4)?, n.iter().sum()))
 }
 pub(crate) fn machine_json() -> Value { let m = machine(); json!({"battery":m.battery,"plugged":m.plugged,"memory_total":m.memory_total,"memory_free":m.memory_free}) }
 
@@ -320,11 +399,27 @@ mod tests {
     #[test]
     fn background_work_waits_only_for_real_shortages() {
         let m = |battery, plugged, free| Machine { battery, plugged, memory_total: Some(16 << 30), memory_free: free };
-        assert_eq!(defer(&m(Some(20), Some(false), None), 30), Some("LOW_BATTERY"));
-        assert_eq!(defer(&m(Some(20), Some(true), None), 30), None);
-        assert_eq!(defer(&m(Some(20), Some(false), None), 0), None);
-        assert_eq!(defer(&m(None, None, Some(500 << 20)), 30), Some("LOW_MEMORY"));
-        assert_eq!(defer(&Machine::default(), 30), None);
+        assert_eq!(defer(&m(Some(20), Some(false), None), 30, false), Some("LOW_BATTERY"));
+        assert_eq!(defer(&m(Some(20), Some(true), None), 30, false), None);
+        assert_eq!(defer(&m(Some(20), Some(false), None), 0, false), None);
+        assert_eq!(defer(&m(None, None, Some(500 << 20)), 30, false), Some("LOW_MEMORY"));
+        assert_eq!(defer(&Machine::default(), 30, false), None);
+    }
+    #[test]
+    fn battery_protection_waits_for_mains_power() {
+        let m = |plugged| Machine { battery: Some(95), plugged, ..Default::default() };
+        assert_eq!((defer(&m(Some(false)), 30, true), defer(&m(Some(true)), 30, true), defer(&m(None), 30, true)), (Some("ON_BATTERY"), None, None));
+    }
+    #[test]
+    fn only_lasting_load_from_other_programs_counts_as_busy() {
+        let (mut l, mut at) = (Load::default(), (0u64, 0u64));
+        let mut run = |l: &mut Load, used: u64, times: usize, own: bool| { for _ in 0..times { at = (at.0 + 100 - used, at.1 + 100); l.add(Some(at), own) } l.busy };
+        assert!(!run(&mut l, 95, 6, false), "the first reading has nothing to compare with");
+        assert!(run(&mut l, 95, 1, false) && run(&mut l, 70, 3, false), "stays busy until it is clearly calmer");
+        assert!(!run(&mut l, 20, 1, false) && !run(&mut l, 95, 5, false) && !run(&mut l, 10, 1, false));
+        assert!(!run(&mut l, 100, 20, true), "own work");
+        l.add(None, false);
+        assert!(!l.busy && processor_times().is_some_and(|(idle, all)| idle <= all && all > 0));
     }
     #[test]
     fn quiet_hours_may_cross_midnight() {
