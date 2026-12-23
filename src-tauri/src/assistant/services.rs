@@ -2,7 +2,7 @@
 //! before it happens, is allowed by the owner for that content only, and can be
 //! carried out once. The services behind it are simulated: DAKZO keeps their
 //! records itself, so nothing here reaches the internet.
-use super::{files, hosting, issues, practice, releases, store::{self, R}, Assistant};
+use super::{files, hosting, issues, mail, practice, releases, store::{self, R}, Assistant};
 use rusqlite::Connection;
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -27,16 +27,31 @@ pub(crate) enum Request {
     Automatic { id: String, on: bool },
     Change { id: String, what: String },
     PracticeAuto { id: String, on: bool },
+    RenewKeys { id: String },
     Rollback { id: String },
     Rehearse { id: String },
     CheckHealth {},
     GrantRollback { id: String, uses: i64, days: i64 },
     Grants { project_id: String },
     Revoke { id: String },
+    Emails { project_id: String },
+    SaveEmail { project_id: String, id: Option<String>, to: Vec<String>, subject: String, body: String },
+    DeleteEmail { id: String },
+    SendEmail { id: String },
+    GrantEmail { project_id: String, to: Vec<String>, subject_start: String, uses: i64, days: i64 },
     Releases { id: String },
     Diagnose { id: String, release: String },
     PracticeFault { id: String, fault: String },
     PracticeIssue { project_id: String, id: String, state: String },
+}
+
+/// Proof that an allowed change to one place is being carried out right now.
+/// Only `carry_out` below can make one, so no other code can get a key that
+/// changes something.
+pub(super) struct Permit(String);
+impl Permit {
+    pub(super) fn covers(&self, target: &str) -> bool { !target.is_empty() && self.0 == target }
+    #[cfg(test)] pub(super) fn for_test(target: &str) -> Self { Self(target.into()) }
 }
 
 /// Records a change that waits for the owner. A newer version of the same
@@ -76,19 +91,25 @@ impl Assistant {
             Q::Tracker { project_id } => issues::state(&*self.inner.db()?, &project_id),
             Q::SyncPlan { project_id, roadmaps, findings, overwrite } => issues::plan(&*self.inner.db()?, &project_id, roadmaps, findings, &overwrite),
             Q::Targets { project_id } => hosting::list(&*self.inner.db()?, &project_id),
-            Q::Connect { project_id, provider, resource, name, environment, branch } => hosting::connect(&*self.inner.db()?, &project_id, &provider, &resource, &name, &environment, &branch),
+            Q::Connect { project_id, provider, resource, name, environment, branch } => hosting::connect(&*self.inner.db()?, &self.keys(), &project_id, &provider, &resource, &name, &environment, &branch),
             Q::Disconnect { id } => self.disconnect(&id),
             Q::Inspect { id, what, release } => self.inspect(&id, &what, &release),
             Q::Deploy { id, revision, settings } => self.plan_release(&id, &revision, settings),
             Q::Automatic { id, on } => self.set_automatic(&id, on),
             Q::Change { id, what } => self.plan_change(&id, &what),
             Q::PracticeAuto { id, on } => { let db = self.inner.db()?; let t = hosting::target(&db, &id)?; practice::auto_deploy(&db, &t.provider, &t.resource, on) }
+            Q::RenewKeys { id } => { let db = self.inner.db()?; self.keys().renew(&db, &hosting::target(&db, &id)?)?; Ok(Value::Null) }
             Q::Rollback { id } => self.plan_rollback(&id),
             Q::Rehearse { id } => self.plan_rehearsal(&id),
             Q::CheckHealth {} => Ok(json!({"changed":self.watch_releases()?})),
             Q::GrantRollback { id, uses, days } => self.grant_rollback(&id, uses, days),
             Q::Grants { project_id } => Ok(store::rows(&*self.inner.db()?, "SELECT * FROM service_grants WHERE project_id=?1 AND revoked=0 AND until_ms>?2 ORDER BY created_ms DESC,rowid DESC", &[&project_id, &store::now_ms()])?.into_iter().map(|mut g| { g["scope"] = g["scope"].as_str().and_then(|s| serde_json::from_str(s).ok()).unwrap_or(Value::Null); g }).collect()),
             Q::Revoke { id } => { store::one(&*self.inner.db()?, "UPDATE service_grants SET revoked=1 WHERE id=?1 AND revoked=0", &[&id])?; Ok(Value::Null) }
+            Q::Emails { project_id } => mail::state(&*self.inner.db()?, &project_id),
+            Q::SaveEmail { project_id, id, to, subject, body } => Ok(json!({"id":mail::save(&*self.inner.db()?, &project_id, None, id.as_deref(), &to, &subject, &body)?})),
+            Q::DeleteEmail { id } => mail::delete(&*self.inner.db()?, &id).map(|_| Value::Null),
+            Q::SendEmail { id } => self.send_email(&id),
+            Q::GrantEmail { project_id, to, subject_start, uses, days } => { (self.inner.fence)()?; mail::grant(&*self.inner.db()?, &project_id, &to, &subject_start, uses, days).map(|_| Value::Null) }
             Q::Releases { id } => releases::history(&*self.inner.db()?, &id),
             Q::Diagnose { id, release } => self.diagnose(&id, &release),
             Q::PracticeFault { id, fault } => { let db = self.inner.db()?; let t = hosting::target(&db, &id)?; practice::fault(&db, &t.provider, &t.resource, &fault) }
@@ -114,6 +135,7 @@ impl Assistant {
         match (allowed_by, action["kind"].as_str()) {
             ("automatic", Some("deploy" | "change" | "rehearsal")) => releases::alone(&*self.inner.db()?, &detail),
             (_, Some("rollback")) => self.use_rollback_grant(allowed_by.strip_prefix("grant:").ok_or("GRANT_NOT_VALID")?, &detail),
+            (_, Some("email")) => self.use_email_grant(allowed_by.strip_prefix("grant:").ok_or("GRANT_NOT_VALID")?, &detail),
             _ => Err("SERVICE_UNSUPPORTED"),
         }
     }
@@ -130,12 +152,14 @@ impl Assistant {
         let text = action["detail"].as_str().unwrap_or("");
         let outcome = if action["sha256"].as_str() != Some(files::sha(text.as_bytes()).as_str()) { Err("SERVICE_ACTION_CHANGED") } else if let Err(code) = self.permitted(&action, allowed_by) { Err(code) } else {
             let action = shown(action.clone());
+            let permit = Permit(action["detail"]["target_id"].as_str().unwrap_or("").to_owned());
             match action["kind"].as_str() {
                 Some("sync") => issues::apply(self, action["project_id"].as_str().unwrap_or(""), &action["detail"]),
-                Some("change") => self.change(&action["detail"]),
-                Some("rollback") => self.roll_back(id, &action["detail"]),
-                Some("rehearsal") => self.rehearse(id, &action["detail"]),
-                Some("deploy") => self.release(id, &action["detail"]),
+                Some("email") => self.deliver(&action["detail"]),
+                Some("change") => self.change(&action["detail"], &permit),
+                Some("rollback") => self.roll_back(id, &action["detail"], &permit),
+                Some("rehearsal") => self.rehearse(id, &action["detail"], &permit),
+                Some("deploy") => self.release(id, &action["detail"], &permit),
                 _ => Err("SERVICE_UNSUPPORTED"),
             }
         };

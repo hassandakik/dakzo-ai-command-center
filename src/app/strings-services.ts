@@ -28,7 +28,6 @@ Changed: {names}|تغيّر: {names}|Modifié : {names}
 Create|إنشاء|Créer
 Update|تحديث|Mettre à jour
 Hosting|الاستضافة|Hébergement
-Where this project runs. Looking at it uses a key that cannot change anything.|حيث يعمل هذا المشروع. الاطلاع عليه يستخدم مفتاحًا لا يمكنه تغيير أي شيء.|Là où ce projet fonctionne. La consultation utilise une clé qui ne peut rien modifier.
 Connect a hosting resource|ربط مورد استضافة|Connecter une ressource d’hébergement
 Provider|المزوّد|Fournisseur
 Can do: {names}|يستطيع: {names}|Permet : {names}
@@ -96,6 +95,28 @@ How often|كم مرة|Combien de fois
 For how many days|لكم يوم|Pendant combien de jours
 Allow|السماح|Autoriser
 with your advance permission|بإذنك المسبق|avec votre autorisation préalable
+Replace the keys|استبدال المفاتيح|Remplacer les clés
+Keys replaced. The old ones no longer work.|تم استبدال المفاتيح. لم تعد القديمة تعمل.|Clés remplacées. Les anciennes ne fonctionnent plus.
+Each place has its own two keys. DAKZO and the chat look with one that cannot change anything; the other is used only while a change you allowed is carried out.|لكل موقع مفتاحان خاصان به. ينظر DAKZO والمحادثة بمفتاح لا يستطيع تغيير شيء، ولا يُستخدم الآخر إلا أثناء تنفيذ تغيير سمحت به.|Chaque emplacement a ses deux propres clés. DAKZO et la discussion consultent avec une clé qui ne peut rien modifier ; l’autre ne sert que pendant une modification que vous avez autorisée.
+Email|البريد الإلكتروني|E-mail
+To|إلى|À
+Subject|الموضوع|Objet
+New draft|مسودة جديدة|Nouveau brouillon
+Change the draft|تعديل المسودة|Modifier le brouillon
+Save draft|حفظ المسودة|Enregistrer le brouillon
+Delete this draft?|حذف هذه المسودة؟|Supprimer ce brouillon ?
+written in a chat|كُتبت في محادثة|écrit dans une discussion
+Simulated outbox|صندوق صادر محاكى|Boîte d’envoi simulée
+Sent with your advance permission|أُرسلت بإذنك المسبق|Envoyé avec votre autorisation préalable
+Up to 10 plain addresses, separated by commas.|حتى 10 عناوين بسيطة تفصل بينها فواصل.|Jusqu’à 10 adresses simples, séparées par des virgules.
+This text looks as if it contains a password or key. Read it closely.|يبدو أن هذا النص يحتوي على كلمة مرور أو مفتاح. اقرأه بعناية.|Ce texte semble contenir un mot de passe ou une clé. Lisez-le attentivement.
+The chat can write drafts. Sending needs your approval of the exact text. Sent emails stay in a simulated outbox and reach nobody.|تستطيع المحادثة كتابة المسودات. يحتاج الإرسال إلى موافقتك على النص بعينه. تبقى الرسائل المرسلة في صندوق صادر محاكى ولا تصل إلى أحد.|La discussion peut rédiger des brouillons. L’envoi exige votre accord sur le texte exact. Les e-mails envoyés restent dans une boîte d’envoi simulée et n’atteignent personne.
+Allow certain emails in advance|السماح مسبقًا برسائل معينة|Autoriser certains e-mails à l’avance
+DAKZO may then send matching emails of this project without asking. Texts that look like a password or key still ask.|يستطيع DAKZO عندها إرسال رسائل هذا المشروع المطابقة دون سؤال. أما النصوص التي تبدو ككلمة مرور أو مفتاح فتظل بحاجة إلى سؤالك.|DAKZO peut alors envoyer les e-mails correspondants de ce projet sans demander. Les textes ressemblant à un mot de passe ou une clé demandent toujours.
+Only to|إلى هؤلاء فقط|Uniquement à
+Only if the subject begins with|فقط إذا بدأ الموضوع بـ|Uniquement si l’objet commence par
+At least 5 characters, for example “Weekly report”.|5 أحرف على الأقل، مثل «Weekly report».|Au moins 5 caractères, par exemple « Weekly report ».
+May be sent without asking: to {names}, subject beginning “{text}”, {n} more, until {time}.|يمكن الإرسال دون سؤال: إلى {names}، بموضوع يبدأ بـ«{text}»، {n} مرات أخرى، حتى {time}.|Envoi possible sans demander : à {names}, objet commençant par « {text} », encore {n}, jusqu’au {time}.
 No log lines|لا توجد أسطر في السجل|Aucune ligne de journal
 `);
 export const SERVICE_LABELS:Record<string,[string,string,string]>={
@@ -130,6 +151,12 @@ export const SERVICE_ERRORS:Record<string,[string,string,string]>={
  RELEASE_REVISION_UNKNOWN:['This commit or branch does not exist in the project.','هذا الإيداع أو الفرع غير موجود في المشروع.','Ce commit ou cette branche n’existe pas dans le projet.'],
  RELEASE_SETTINGS_REJECTED:['Setting names use capital letters, digits and underscores, and every setting needs a value.','تُكتب أسماء الإعدادات بأحرف كبيرة وأرقام وشرطات سفلية، ويحتاج كل إعداد إلى قيمة.','Les noms de réglages utilisent des majuscules, des chiffres et des tirets bas, et chacun exige une valeur.'],
  RELEASE_VALUES_GONE:['The typed values are no longer in memory. Prepare the deployment again. Nothing was changed.','لم تعد القيم المكتوبة في الذاكرة. جهّز النشر من جديد. لم يتغير شيء.','Les valeurs saisies ne sont plus en mémoire. Préparez à nouveau le déploiement. Rien n’a été modifié.'],
+ HOSTING_KEY_MISSING:['The keys for this resource are not on this computer, for example after restoring a backup. Choose “Replace the keys” in its options.','مفاتيح هذا المورد غير موجودة على هذا الكمبيوتر، مثلًا بعد استعادة نسخة احتياطية. اختر «استبدال المفاتيح» من خياراته.','Les clés de cette ressource ne sont pas sur cet ordinateur, par exemple après la restauration d’une sauvegarde. Choisissez « Remplacer les clés » dans ses options.'],
+ HOSTING_KEY_NOT_SAVED:['The keys could not be saved. Check the free disk space.','تعذر حفظ المفاتيح. تحقق من المساحة الحرة على القرص.','Les clés n’ont pas pu être enregistrées. Vérifiez l’espace disque libre.'],
+ EMAIL_ADDRESS_REJECTED:['Use 1 to 10 plain addresses such as name@example.com.','استخدم من 1 إلى 10 عناوين بسيطة مثل name@example.com.','Utilisez de 1 à 10 adresses simples comme name@example.com.'],
+ EMAIL_TEXT_REJECTED:['The subject must be one line of at most 200 characters, and neither subject nor text may be empty or contain invisible characters.','يجب أن يكون الموضوع سطرًا واحدًا لا يتجاوز 200 حرف، وألا يكون الموضوع أو النص فارغًا أو محتويًا على أحرف غير مرئية.','L’objet doit tenir sur une ligne de 200 caractères au plus ; ni l’objet ni le texte ne peuvent être vides ou contenir des caractères invisibles.'],
+ EMAIL_ALREADY_SENT:['This email was already sent or no longer exists.','أُرسلت هذه الرسالة من قبل أو لم تعد موجودة.','Cet e-mail a déjà été envoyé ou n’existe plus.'],
+ EMAIL_GRANT_REJECTED:['Name how the subject begins with at least 5 characters, 1 to 20 uses and 1 to 30 days.','حدد بداية الموضوع بخمسة أحرف على الأقل، ومن 1 إلى 20 مرة، ومن 1 إلى 30 يومًا.','Indiquez un début d’objet d’au moins 5 caractères, 1 à 20 utilisations et 1 à 30 jours.'],
  SERVICE_UNSUPPORTED:['This service does not offer that.','هذه الخدمة لا توفر ذلك.','Ce service ne propose pas cela.'],
 };
 export const SERVICE_TITLES=table(`
@@ -142,6 +169,9 @@ Rehearse going back on *|تجربة الرجوع على *|Répéter le retour en
 Went back to the previous release|تم الرجوع إلى الإصدار السابق|Retour à la version précédente effectué
 Going back did not help|لم يفد الرجوع|Le retour en arrière n’a rien résolu
 Going back did not start|لم يبدأ الرجوع|Le retour en arrière n’a pas démarré
+Looking at the hosting, read-only|النظر إلى الاستضافة، للقراءة فقط|Consultation de l’hébergement, en lecture seule
+Send an email to *|إرسال رسالة إلى *|Envoyer un e-mail à *
+Writing an email draft|كتابة مسودة رسالة|Rédaction d’un brouillon d’e-mail
 Deployment failed|فشل النشر|Échec du déploiement
 A release does not answer correctly|إصدار لا يستجيب بشكل صحيح|Une version ne répond pas correctement
 `);

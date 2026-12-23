@@ -3,7 +3,7 @@
 //! staging. Values of settings are never written to DAKZO's database.
 //! Development and staging may be updated without asking where the owner chose
 //! that. No route leads to production without the owner's own decision.
-use super::{files, hosting::{self, adapter, run, setting_name, Key, Operation, Target}, practice, redact::redact, services, store::{self, R}, Assistant};
+use super::{files, hosting::{self, adapter, run, setting_name, Operation, Target}, keys::Keys, practice, redact::redact, services::{self, Permit}, store::{self, R}, Assistant};
 use rusqlite::Connection;
 use serde_json::{json, Map, Value};
 use std::{collections::BTreeMap, sync::Mutex};
@@ -97,11 +97,11 @@ impl Assistant {
         drop(db);
         self.at_once(action)
     }
-    pub(super) fn change(&self, detail: &Value) -> R<Value> {
+    pub(super) fn change(&self, detail: &Value, permit: &Permit) -> R<Value> {
         let db = self.inner.db()?;
         let t = place(&db, detail)?;
         let op = match detail["what"].as_str() { Some("restart") => Operation::Restart, Some("snapshot") => Operation::Snapshot { name: format!("copy-{}", store::now_ms()) }, _ => return Err("HOSTING_UNSUPPORTED") };
-        run(adapter(&t.provider)?, &practice::Providers(&db), &t, &Key { resource: t.resource.clone(), write: true }, &op)?;
+        run(adapter(&t.provider)?, &practice::Providers(&db), &t, &self.keys().write(&t, permit)?, &op)?;
         Ok(json!({"done":detail["what"]}))
     }
     /// Carries out a recorded change without a question where the owner chose
@@ -142,7 +142,7 @@ impl Assistant {
         }).collect()
     }
     /// Carries out an allowed deployment, then checks that the app answers.
-    pub(super) fn release(&self, action: &str, detail: &Value) -> R<Value> {
+    pub(super) fn release(&self, action: &str, detail: &Value, permit: &Permit) -> R<Value> {
         let settings = self.inner.held.lock().unwrap_or_else(|e| e.into_inner()).remove(action).unwrap_or_default();
         let wanted = detail["settings"].as_object().cloned().unwrap_or_default();
         if public(&settings) != wanted { return Err("RELEASE_VALUES_GONE") }
@@ -150,12 +150,12 @@ impl Assistant {
         let t = place(&db, detail)?;
         let revision = text(detail, "revision");
         if t.environment == "production" && proven(&db, &t.project, &revision, &wanted)?.is_none() { return Err("RELEASE_NEEDS_STAGING") }
-        let (provider, service, key) = (adapter(&t.provider)?, practice::Providers(&db), Key { resource: t.resource.clone(), write: true });
+        let (provider, service, key) = (adapter(&t.provider)?, practice::Providers(&db), self.keys().write(&t, permit)?);
         if !settings.is_empty() { run(provider, &service, &t, &key, &Operation::Settings { values: settings })?; }
         let made = run(provider, &service, &t, &key, &Operation::Deploy { revision: revision.clone() })?;
         let mut all: Map<String, Value> = store::rows(&db, "SELECT settings FROM releases WHERE target_id=?1 AND status='live' ORDER BY created_ms DESC,rowid DESC LIMIT 1", &[&t.id])?.first().and_then(|r| serde_json::from_str(r["settings"].as_str()?).ok()).unwrap_or_default();
         all.extend(wanted);
-        let done = note(&db, &t, Some(action), &made, &Value::Object(all).to_string())?;
+        let done = note(&db, &self.keys(), &t, Some(action), &made, &Value::Object(all).to_string())?;
         drop(db);
         if done["health"] == "unhealthy" { self.unhealthy(&t)? }
         Ok(done)
@@ -181,12 +181,12 @@ pub(super) fn alone(db: &Connection, detail: &Value) -> R<()> {
     if t.environment == "production" || !t.automatic || secret { Err("RELEASE_NOT_AUTOMATIC") } else { Ok(()) }
 }
 /// Notes a new release, the settings in force and whether it answers.
-pub(super) fn note(db: &Connection, t: &Target, action: Option<&str>, made: &Value, settings: &str) -> R<Value> {
+pub(super) fn note(db: &Connection, keys: &Keys, t: &Target, action: Option<&str>, made: &Value, settings: &str) -> R<Value> {
     let external = text(made, "id");
     let status = match made["status"].as_str() { Some("live") => "live", Some("failed") => "failed", _ => "building" };
     let health = match status { "live" => if healthy(db, t)? { "healthy" } else { "unhealthy" }, _ => "unknown" };
     let why = if status == "failed" {
-        let log = run(adapter(&t.provider)?, &practice::Providers(db), t, &Key { resource: t.resource.clone(), write: false }, &Operation::Logs { release: external.clone() })?;
+        let log = run(adapter(&t.provider)?, &practice::Providers(db), t, &keys.read(t)?, &Operation::Logs { release: external.clone() })?;
         cause(&serde_json::from_value::<Vec<String>>(log).unwrap_or_default())
     } else { json!({}) };
     if status == "live" { store::exec(db, "UPDATE releases SET status='replaced' WHERE target_id=?1 AND status='live'", &[&t.id])?; }
