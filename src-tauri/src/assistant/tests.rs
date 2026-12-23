@@ -2095,6 +2095,57 @@ fn a_function_is_simplified_only_with_a_reason_and_the_same_tests_before_and_aft
     assert_eq!(ask(json!({"do":"structure","project_id":p})).unwrap()["drafts"][0]["state"], "verified");
 }
 #[test]
+fn a_feature_goes_from_requirement_to_review_and_no_stage_counts_without_evidence() {
+    let lab = Lab::new(true, 0, |_, q| {
+        if q["format"]["properties"].get("steps").is_some() { return vec![say(&json!({"steps":["Add total"],"files":["src/total.js"],"tests":["sums"],"architecture":"Pure function","risks":["none"]}).to_string())] }
+        if q["format"].is_object() { return vec![say(&json!({"verdict":"ok","problems":[]}).to_string())] }
+        let u = q["messages"].as_array().unwrap().iter().rev().find(|m| m["role"] == "user").unwrap()["content"].as_str().unwrap().to_owned();
+        let done = q["messages"].as_array().unwrap().iter().rev().take_while(|m| m["role"] != "user").filter(|m| m["role"] == "tool").count();
+        if done > 0 { return vec![say("Finished.")] }
+        vec![if u.starts_with("tests") { call("create_file", json!({"path":"src/total.test.js","content":"test('REQ-001 sums', () => { total([1]) })\n"})) } else if u.starts_with("code") { call("create_file", json!({"path":"src/total.js","content":"export const total = (a) => a.length;\n"})) } else if u.starts_with("docs") { call("create_file", json!({"path":"CHANGELOG.md","content":"- REQ-001 total\n"})) } else { call("commit_changes", json!({"message":"REQ-001 total"})) }]
+    });
+    let root = lab.dir.join("project");
+    git(&root, &["init", "-q", "-b", "main"]); git(&root, &["config", "user.name", "t"]); git(&root, &["config", "user.email", "t@example.invalid"]);
+    std::fs::write(root.join("README.md"), "# Shop\n").unwrap();
+    git(&root, &["add", "-A"]); git(&root, &["commit", "-qm", "x"]);
+    let p = lab.project();
+    let ask = |v: Value| lab.call(json!({"op":"work","request":v}));
+    assert_eq!(ask(json!({"do":"start_feature","project_id":p,"name":"Total","text":"The cart shows its total","points":[],"report":"report.xml"})), Err("FEATURE_INCOMPLETE"));
+    let f = ask(json!({"do":"start_feature","project_id":p,"name":"Total","text":"The cart shows its total","points":["Empty cart shows zero"],"report":"report.xml"})).unwrap();
+    let (id, chat) = (f["id"].clone(), f["conversation_id"].clone());
+    let look = || ask(json!({"do":"features","project_id":p})).unwrap()["features"][0].clone();
+    assert_eq!((f["number"].clone(), f["next"].clone()), (json!("REQ-001"), json!("plan")));
+    ask(json!({"do":"draft_plan","id":id})).unwrap();
+    job_done(&lab, &p, "features");
+    let f = look();
+    assert!(f["plan"].as_str().unwrap().contains("src/total.js") && f["next"] == "plan" && f["stages"][1]["why"] == "FEATURE_PLAN_WAITS");
+    ask(json!({"do":"approve_plan","id":id,"text":f["plan"]})).unwrap();
+    assert_eq!(look()["next"], "tests");
+    let step = |text: &str| { let s = lab.call(json!({"op":"send","conversation_id":chat,"project_id":null,"text":format!("{text} write it"),"mode":"execute","model":"","attachments":[],"edit_of":null})).unwrap(); lab.approve(&s, true); assert_eq!(run(&lab.done(&s))["status"], "completed") };
+    step("tests");
+    assert_eq!(look()["next"], "code");
+    junit(&lab, &[("REQ-001 sums", true)]);
+    assert_eq!(ask(json!({"do":"tests_failed_first","id":id})), Err("FEATURE_NOT_FAILING"));
+    junit(&lab, &[("REQ-001 sums", false)]);
+    assert_eq!(ask(json!({"do":"tests_failed_first","id":id})).unwrap()["failed_first"]["tests"], json!(["REQ-001 sums"]));
+    step("code");
+    // An older report, or one without this requirement's tests, is not enough.
+    assert_eq!(look()["next"], "code");
+    junit(&lab, &[("other", true)]);
+    assert_eq!(look()["stages"][3]["why"], "FEATURE_OTHER_TESTS");
+    step("docs");
+    junit(&lab, &[("REQ-001 sums", true)]);
+    assert_eq!(look()["next"], "review", "{:#}", look());
+    step("commit");
+    let f = look();
+    assert_eq!((f["next"].clone(), f["done"].clone()), (Value::Null, json!(false)), "the owner's own point is still open: {f:#}");
+    ask(json!({"do":"confirm_criterion","conversation_id":chat,"id":"point-0","note":"Tried it"})).unwrap();
+    assert_eq!(look()["done"], true);
+    // A newer failure takes the evidence back.
+    junit(&lab, &[("REQ-001 sums", false)]);
+    assert_eq!(look()["done"], false);
+}
+#[test]
 fn a_change_that_breaks_a_standard_is_refused_until_it_is_corrected() {
     let lab = Lab::new(true, 0, |turn, _| match turn {
         0 => vec![call("create_file", json!({"path":"src/ui/list.js","content":"import db from '../data/db.js';\n"}))],

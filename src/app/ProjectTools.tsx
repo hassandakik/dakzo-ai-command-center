@@ -8,6 +8,7 @@ import {Checks} from './Checks';
 import {Classes} from './Classes';
 import {Cleanup} from './Cleanup';
 import {Docs} from './Docs';
+import {Features} from './Features';
 import {Merge} from './Merge';
 import {Profile} from './Profile';
 import {Proposals} from './Proposals';
@@ -30,6 +31,7 @@ export type Tool={p:Project};
 export function ProjectTools({p}:Tool){
  const tools:[string,string,(props:Tool)=>React.JSX.Element][]=[
   ['profile',t('Profile'),Profile],
+  ['features',t('Build a feature'),Features],
   ['standards',t('Standards'),Standards],
   ['docs',t('Documents'),Docs],
   ['classes',t('Data classes'),Classes],['standing',t('Standing permissions'),Standing],

@@ -60,7 +60,7 @@ fn read(root: &Path, stop: &dyn Fn() -> bool) -> R<Code> {
     Ok(Code { units, tests, mixed })
 }
 /// The names of the test cases a text defines.
-fn cases(text: &str, ext: &str) -> Vec<String> {
+pub(super) fn cases(text: &str, ext: &str) -> Vec<String> {
     let mut out = Vec::new();
     let lines: Vec<&str> = text.lines().map(str::trim).collect();
     for (n, l) in lines.iter().enumerate() {

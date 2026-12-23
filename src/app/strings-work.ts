@@ -514,6 +514,32 @@ Files with unrelated parts ({n})|ملفات تضم أجزاء غير متراب�
 Your limits|حدودك|Vos limites
 Lines of a function|أسطر الدالة|Lignes d’une fonction
 Decisions in a function|التفرعات في الدالة|Décisions dans une fonction
+Build a feature|بناء ميزة|Créer une fonctionnalité
+Leads one requirement through plan, tests, code, documents and review. A stage counts only with its evidence, and the page shows what comes next.|يقود متطلبًا واحدًا عبر الخطة والاختبارات والكود والمستندات والمراجعة. لا تُحتسب المرحلة إلا بدليلها، وتعرض الصفحة الخطوة التالية.|Mène une exigence du plan aux tests, au code, aux documents et à la revue. Une étape ne compte qu’avec sa preuve, et la page montre la suite.
+New feature|ميزة جديدة|Nouvelle fonctionnalité
+Short name|اسم قصير|Nom court
+What must be possible afterwards?|ما الذي يجب أن يصبح ممكنًا بعد ذلك؟|Que doit-on pouvoir faire ensuite ?
+How will you see that it is right?|كيف ستعرف أنها صحيحة؟|Comment verrez-vous que c’est juste ?
+One point per line, up to eight. They are recorded before the work starts.|نقطة في كل سطر، حتى ثماني نقاط. تُسجَّل قبل بدء العمل.|Un point par ligne, huit au plus. Ils sont enregistrés avant le début du travail.
+Record and start|تسجيل وبدء|Enregistrer et commencer
+Plan|الخطة|Plan
+Change it as you like. The work follows the text you approve.|غيّرها كما تشاء. يتبع العمل النص الذي توافق عليه.|Modifiez-le librement. Le travail suit le texte que vous approuvez.
+Draft a plan|إعداد مسودة خطة|Rédiger un plan
+Approve this plan|الموافقة على هذه الخطة|Approuver ce plan
+Approved plan|الخطة الموافق عليها|Plan approuvé
+Record that the tests fail now|تسجيل أن الاختبارات تفشل الآن|Noter que les tests échouent maintenant
+failed before the code existed|فشلت قبل وجود الكود|échouaient avant l’existence du code
+Continue in the chat|المتابعة في المحادثة|Continuer dans la discussion
+Every stage and every point has its evidence.|لكل مرحلة وكل نقطة دليلها.|Chaque étape et chaque point a sa preuve.
+All stages are done. Confirm your points in the chat.|اكتملت كل المراحل. أكّد نقاطك في المحادثة.|Toutes les étapes sont faites. Confirmez vos points dans la discussion.
+Your points ({n} of {m} confirmed)|نقاطك (تم تأكيد {n} من {m})|Vos points ({n} sur {m} confirmés)
+Remove this path?|إزالة هذا المسار؟|Retirer ce parcours ?
+Remove this path|إزالة هذا المسار|Retirer ce parcours
+The chat, the files and the requirement stay.|تبقى المحادثة والملفات والمتطلب.|La discussion, les fichiers et l’exigence restent.
+Write only the tests for {id}, no other code yet. Each test name starts with {id}. Follow this approved plan:|اكتب اختبارات {id} فقط، دون أي كود آخر بعد. يبدأ اسم كل اختبار بـ {id}. اتبع هذه الخطة الموافق عليها:|Écris seulement les tests pour {id}, pas encore d’autre code. Chaque nom de test commence par {id}. Suis ce plan approuvé:
+Write the code for {id} so that its tests pass. Keep to the approved plan and the architecture. Do not change the tests:|اكتب كود {id} بحيث تنجح اختباراته. التزم بالخطة الموافق عليها وبالبنية. لا تغيّر الاختبارات:|Écris le code de {id} pour que ses tests réussissent. Respecte le plan approuvé et l’architecture. Ne modifie pas les tests:
+Describe {id} in the documents of the project and in the changelog. Name {id} there. Change no code.|صِف {id} في مستندات المشروع وفي سجل التغييرات واذكر {id} فيها. لا تغيّر أي كود.|Décris {id} dans les documents du projet et le journal des modifications, en nommant {id}. Ne change aucun code.
+Commit the finished work for {id}. Name {id} in the commit message.|احفظ العمل المنجز لـ {id} في commit واذكر {id} في رسالته.|Enregistre le travail terminé pour {id} dans un commit, en nommant {id} dans le message.
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -841,6 +867,12 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  fact_refactor_lines:['Lines of the function','أسطر الدالة','Lignes de la fonction'],
  fact_refactor_tests:['Tests that passed before and must pass after','اختبارات نجحت من قبل ويجب أن تنجح بعد التغيير','Tests réussis avant et exigés après'],
  fact_refactor_why:['What the model says about it','ما يقوله النموذج عنه','Ce qu’en dit le modèle'],
+ stage_requirement:['Requirement and points','المتطلب والنقاط','Exigence et points'],
+ stage_plan:['Plan','الخطة','Plan'],
+ stage_tests:['Tests first','الاختبارات أولاً','Tests d’abord'],
+ stage_code:['Code','الكود','Code'],
+ stage_documents:['Documents','المستندات','Documents'],
+ stage_review:['Commit and independent review','الحفظ والمراجعة المستقلة','Commit et revue indépendante'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],
@@ -969,4 +1001,13 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  REFACTOR_TESTS_FAILED:['All tests must pass before the change.','يجب أن تنجح كل الاختبارات قبل التغيير.','Tous les tests doivent réussir avant la modification.'],
  REFACTOR_CHANGES_INTERFACE:['The draft changed how the function is called or lost another one. Nothing was prepared.','غيّرت المسودة طريقة استدعاء الدالة أو أضاعت دالة أخرى. لم يُجهَّز شيء.','Le brouillon change l’appel de la fonction ou en perd une autre. Rien n’a été préparé.'],
  REFACTOR_NOT_SIMPLER:['The draft is not simpler. Nothing was prepared.','المسودة ليست أبسط. لم يُجهَّز شيء.','Le brouillon n’est pas plus simple. Rien n’a été préparé.'],
+ FEATURE_INCOMPLETE:['Give a name, the requirement, at least one point and the test report, and a plan of at least 20 characters.','أدخل الاسم والمتطلب ونقطة واحدة على الأقل وتقرير الاختبار، وخطة من 20 حرفًا على الأقل.','Indiquez un nom, l’exigence, au moins un point et le rapport de tests, et un plan d’au moins 20 caractères.'],
+ FEATURE_NO_PLAN:['There is no plan yet.','لا توجد خطة بعد.','Il n’y a pas encore de plan.'],
+ FEATURE_PLAN_WAITS:['The plan waits for your approval.','تنتظر الخطة موافقتك.','Le plan attend votre accord.'],
+ FEATURE_PLAN_APPROVED:['You approved a plan meanwhile, so the draft was dropped.','وافقتَ على خطة في هذه الأثناء، فأُهملت المسودة.','Vous avez approuvé un plan entre-temps ; le brouillon est abandonné.'],
+ FEATURE_NO_TESTS:['No test carries the number of this requirement yet.','لا يحمل أي اختبار رقم هذا المتطلب بعد.','Aucun test ne porte encore le numéro de cette exigence.'],
+ FEATURE_OTHER_TESTS:['The report does not show all tests of this requirement as passed.','لا يُظهر التقرير نجاح كل اختبارات هذا المتطلب.','Le rapport ne montre pas tous les tests de cette exigence comme réussis.'],
+ FEATURE_NO_DOCUMENT:['No document names this requirement yet.','لا يذكر أي مستند هذا المتطلب بعد.','Aucun document ne nomme encore cette exigence.'],
+ FEATURE_REFERENCE_OLD:['The interface reference no longer fits the code. Update it under Documents.','لم يعد مرجع الواجهات مطابقًا للكود. حدّثه ضمن المستندات.','La référence d’interface ne correspond plus au code. Mettez-la à jour sous Documents.'],
+ FEATURE_NOT_FAILING:['The newest report does not show all new tests as failed.','لا يُظهر أحدث تقرير فشل كل الاختبارات الجديدة.','Le dernier rapport ne montre pas tous les nouveaux tests en échec.'],
 };

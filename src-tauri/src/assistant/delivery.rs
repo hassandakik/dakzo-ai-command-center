@@ -42,7 +42,7 @@ fn wanted(d: &Delivery) -> String { files::sha(json!(active(d)).to_string().as_b
 
 /// The requirement a test proves: `REQ-012` or `req_012` in its name, and
 /// whether it shows the forbidden case: `REQ-012-REFUSED`.
-fn proves(name: &str) -> Vec<(String, bool)> {
+pub(super) fn proves(name: &str) -> Vec<(String, bool)> {
     let low = name.to_ascii_lowercase();
     low.match_indices("req").filter_map(|(at, _)| {
         if low[..at].chars().next_back().is_some_and(|c| c.is_ascii_alphanumeric()) { return None }

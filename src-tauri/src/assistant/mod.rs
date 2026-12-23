@@ -41,6 +41,7 @@ mod criteria;
 mod attempts;
 mod asking;
 mod structure;
+mod feature;
 mod standards;
 mod work;
 mod digest;

@@ -174,4 +174,10 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
   assert.equal(tests(),0);await click('Read the report','.dz-tool');await click('Show that it fails without the function','.dz-tool');await text('Switch shipping off for one test run','.dz-proposals');await click('Approve','.dz-proposals');await seen('The function is switched off.');
   assert.equal(tests(),1);await js(`document.querySelector('.dz-tool').scrollIntoView({block:'start'})`);await click('Read the run without the function','.dz-tool');await seen('Proven: passes with the function, fails without it.');await shot('76-structure');assert.equal(readFileSync(file,'utf8'),before);
  });
+ await step('one requirement is led from its points to a plan, and the chat opens with the next step',async()=>{
+  await tool('features');await fill('.dz-tool [name=feature-name]','Gift wrap');await fill('.dz-tool [name=feature-text]','A customer can have the order wrapped as a gift');await fill('.dz-tool [name=feature-points]','The price is shown before paying');await click('Record and start','.dz-tool');
+  await seen('There is no plan yet.');await click('Draft a plan','.dz-tool');await seen('The plan waits for your approval.');assert.ok((await js(`return document.querySelector('.dz-tool [name=plan]').value`)).includes('src/gift.mjs'));
+  await click('Approve this plan','.dz-tool');await seen('No test carries the number of this requirement yet.');await js(`document.querySelector('.dz-tool').scrollIntoView({block:'start'})`);await shot('77-feature');
+  await click('Continue in the chat','.dz-tool');await until('the request waits in the composer',`return document.querySelector('textarea.dz-composer-input, .dz-composer textarea')?.value.includes('Write only the tests for')`);
+ });
 }

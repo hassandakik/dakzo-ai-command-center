@@ -23,7 +23,7 @@ pub(crate) enum Proof {
 }
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct Criterion { #[serde(default)] id: String, text: String, proof: Proof, #[serde(default)] path: String }
+pub(crate) struct Criterion { #[serde(default)] pub id: String, pub text: String, pub proof: Proof, #[serde(default)] pub path: String }
 
 fn key(conversation: &str) -> String { format!("criteria-{conversation}") }
 fn load(db: &Connection, conversation: &str) -> R<Value> {
