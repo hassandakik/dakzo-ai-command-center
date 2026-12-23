@@ -31,6 +31,7 @@ mod rules;
 mod unused;
 mod redact;
 mod store;
+mod tuning;
 #[cfg(test)]
 mod tests;
 mod upkeep;
@@ -258,6 +259,9 @@ pub(crate) enum Request {
     SaveCheck { id: String, every: i64, online: bool, max_lines: i64 },
     IgnoreFinding { id: String, key: String, on: bool },
     ProjectRules { id: String },
+    Tuning { run: bool },
+    DecideTuning { id: String, accept: bool },
+    ForgetWord { word: String },
     Handover { id: String },
     CheckHandover { id: String, text: String },
     SaveRules { id: String, rules: Vec<rules::Rule> },
@@ -317,6 +321,7 @@ impl Assistant {
         let mut started = self.advance_goals(!waiting)?;
         if waiting { return Ok(started) }
         let _ = self.check_if_due(now);
+        let _ = self.tune_if_due(now);
         let due = store::rows(&*self.inner.db()?, "SELECT * FROM schedules WHERE enabled=1 AND next_ms<=?1 ORDER BY next_ms LIMIT 10", &[&now])?;
         for s in due {
             let id = s["id"].as_str().unwrap_or("").to_owned();
@@ -424,7 +429,7 @@ impl Assistant {
         match request {
             Q::Bootstrap {} => {
                 let db = inner.db()?;
-                let settings: serde_json::Map<_, _> = store::rows(&db, "SELECT key,value FROM settings WHERE key NOT LIKE 'rules:%'", &[])?.into_iter().filter_map(|r| Some((r["key"].as_str()?.to_owned(), r["value"].clone()))).collect();
+                let settings: serde_json::Map<_, _> = store::rows(&db, "SELECT key,value FROM settings WHERE key NOT LIKE 'rules:%' AND key NOT LIKE 'tuning%'", &[])?.into_iter().filter_map(|r| Some((r["key"].as_str()?.to_owned(), r["value"].clone()))).collect();
                 Ok(json!({"settings":settings,"conversations":store::conversations(&db, "")?,"projects":projects(&db)?,"unread":unread(&db)?,"blocked":(inner.fence)().err()}))
             }
             Q::Status {} => {
@@ -716,6 +721,9 @@ impl Assistant {
             Q::SaveCheck { id, every, online, max_lines } => self.save_check(&id, every, online, max_lines),
             Q::IgnoreFinding { id, key, on } => self.ignore_finding(&id, &key, on),
             Q::ProjectRules { id } => Ok(json!(rules::of(&*inner.db()?, &id)?)),
+            Q::Tuning { run } => self.tuning(run),
+            Q::DecideTuning { id, accept } => self.decide_tuning(&id, accept),
+            Q::ForgetWord { word } => self.forget_word(&word),
             Q::Handover { id } => self.handover(&id),
             Q::CheckHandover { id, text } => self.check_handover(&id, &text),
             Q::SaveRules { id, rules } => self.save_rules(&id, rules),
