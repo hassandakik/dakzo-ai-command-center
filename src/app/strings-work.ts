@@ -1035,6 +1035,11 @@ Use the sandbox run of {time}: {passed} passed, {failed} failed|استخدم ت�
 The sandbox run of {time} is used: {passed} passed, {failed} failed|يُستخدم تشغيل البيئة المعزولة في {time}: نجح {passed} وفشل {failed}|L’essai du bac à sable de {time} est utilisé : {passed} réussis, {failed} échoués
 {n} tests were read. This run can be used wherever a test report is asked for.|قُرئ {n} اختبارات. يمكن استخدام هذا التشغيل حيثما يُطلب تقرير اختبارات.|{n} tests ont été lus. Cet essai peut servir partout où un rapport de tests est demandé.
 The output names no single tests, so this run cannot be used as a test report. Some tools need a detailed output, such as --reporter=verbose.|لا يسمّي الناتج اختبارات منفردة، لذلك لا يمكن استخدام هذا التشغيل كتقرير. بعض الأدوات تحتاج إلى ناتج مفصّل مثل --reporter=verbose.|La sortie ne nomme aucun test, cet essai ne peut donc pas servir de rapport. Certains outils ont besoin d’une sortie détaillée, comme --reporter=verbose.
+Git submodules|وحدات Git الفرعية|Sous-modules Git
+The versions named for these submodules are not uploaded yet, so others cannot load them: {names}|النسخ المحددة لهذه الوحدات الفرعية لم تُرفع بعد، لذا لا يستطيع الآخرون تحميلها: {names}|Les versions indiquées pour ces sous-modules ne sont pas encore envoyées ; d’autres ne peuvent donc pas les charger : {names}
+The project will also take in these earlier commits of the submodule:|سيأخذ المشروع أيضًا هذه الإيداعات السابقة من الوحدة الفرعية:|Le projet reprendra aussi ces commits antérieurs du sous-module :
+{done} of {all} files read|قُرئ {done} من {all} ملفات|{done} fichiers lus sur {all}
+too large to read completely|أكبر من أن يُقرأ كاملاً|trop grand pour être lu en entier
 `);
 export const WORK_TITLES=table(`
 The clock was set back|أُرجعت الساعة إلى الوراء|L’horloge a été reculée
@@ -1172,6 +1177,7 @@ Dropped outdated text of changed files|أُزيل نص قديم لملفات ت�
 Correct commands in *|تصحيح الأوامر في *|Corriger les commandes dans *
 Keep downloaded and built files out of Git|إبقاء الملفات المنزّلة والمبنية خارج Git|Garder les fichiers téléchargés et générés hors de Git
 Remove half-written files of DAKZO|حذف ملفات DAKZO غير المكتملة|Supprimer les fichiers inachevés de DAKZO
+Creates a local commit in each submodule named here, then one in the project that names the new versions. Nothing is uploaded.|ينشئ إيداعًا محليًا في كل وحدة فرعية مذكورة هنا، ثم إيداعًا في المشروع يحدد النسخ الجديدة. لا يُرفع شيء.|Crée un commit local dans chaque sous-module nommé ici, puis un dans le projet qui indique les nouvelles versions. Rien n’est envoyé.
 `);
 export const WORK_LABELS:Record<string,[string,string,string]>={
  std_file_names:['File names','أسماء الملفات','Noms de fichiers'],std_function_names:['Function names','أسماء الدوال','Noms de fonctions'],std_forbidden:['Forbidden text','نص ممنوع','Texte interdit'],std_boundary:['Border between folders','حد بين المجلدات','Frontière entre dossiers'],std_max_lines:['Most lines per file','أقصى عدد أسطر للملف','Lignes maximum par fichier'],std_max_width:['Longest line','أطول سطر','Ligne la plus longue'],std_indent:['Indentation','المسافة البادئة','Indentation'],std_clean_ends:['No spaces at line ends, one final line break','لا مسافات في نهاية الأسطر مع سطر أخير واحد','Pas d’espace en fin de ligne, un saut de ligne final'],

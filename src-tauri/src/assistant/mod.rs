@@ -93,6 +93,7 @@ mod tryout;
 mod links;
 mod migrations;
 mod answers;
+mod submodules;
 mod standards;
 mod work;
 mod digest;

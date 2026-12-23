@@ -46,6 +46,8 @@ pub(super) fn cover(inner: &Inner, project: &str, conversation: Option<&str>, wh
 /// The question a task is about to ask, answered by a standing permission.
 pub(super) fn answers(inner: &Inner, conversation: &str, kind: &str, detail: &Value) -> R<Option<String>> {
     if !["edit", "commit"].contains(&kind) { return Ok(None) }
+    // A commit that reaches into other repositories is always asked for.
+    if detail["submodules"].is_string() { return Ok(None) }
     let project = store::rows(&*inner.db()?, "SELECT project_id FROM conversations WHERE id=?1", &[&conversation])?.pop().and_then(|r| r["project_id"].as_str().map(str::to_owned));
     let Some(project) = project else { return Ok(None) };
     let paths: Vec<String> = if kind == "edit" { detail["path"].as_str().map(|p| p.replace('\\', "/")).into_iter().collect() } else { detail["files"].as_array().into_iter().flatten().filter_map(|p| p.as_str().map(str::to_owned)).collect() };

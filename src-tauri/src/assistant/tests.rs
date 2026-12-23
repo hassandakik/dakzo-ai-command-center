@@ -3669,6 +3669,104 @@ fn a_test_run_in_the_sandbox_counts_like_a_report() {
     assert_eq!(read(&second), Err("PROPOSAL_REPORT_OLD"));
 }
 #[test]
+fn files_in_a_submodule_are_committed_there_and_the_project_names_the_new_version() {
+    let lab = Lab::new(true, 0, |_, q| {
+        let u = q["messages"].as_array().unwrap().iter().rev().find(|m| m["role"] == "user").unwrap()["content"].as_str().unwrap_or("").to_owned();
+        let n = q["messages"].as_array().unwrap().iter().rev().take_while(|m| m["role"] != "user").filter(|m| m["role"] == "tool").count();
+        match (u.contains("both"), n) {
+            (true, 0) => vec![call("create_file", json!({"path":"vendor/lib/in/deep/new.txt","content":"deep\n"}))],
+            (true, 1) => vec![call("create_file", json!({"path":"top.txt","content":"top\n"}))],
+            (true, 2) => vec![call("commit_changes", json!({"message":"Change both"}))],
+            (false, 0) => vec![call("create_file", json!({"path":"vendor/lib/second.txt","content":"second\n"}))],
+            (false, 1) => vec![call("commit_changes", json!({"message":"Second"}))],
+            (false, 2) => vec![call("push_branch", json!({}))],
+            _ => vec![say("done")],
+        }
+    });
+    let project = lab.dir.join("project");
+    let owner = |at: &std::path::Path, args: &[&str]| git(at, &[&["-c", "user.name=T", "-c", "user.email=t@localhost.invalid", "-c", "protocol.file.allow=always"], args].concat());
+    let repo = |name: &str| { let at = lab.dir.join(name); std::fs::create_dir_all(&at).unwrap(); owner(&at, &["init", "-qb", "main"]); std::fs::write(at.join("one.txt"), "one\n").unwrap(); owner(&at, &["add", "."]); owner(&at, &["commit", "-qm", "1"]); at };
+    let (deep, lib) = (repo("deep"), repo("lib"));
+    owner(&lib, &["submodule", "add", "--quiet", &plain(&deep), "in/deep"]);
+    owner(&lib, &["commit", "-qm", "with deep"]);
+    owner(&project, &["init", "-qb", "main"]);
+    owner(&project, &["submodule", "add", "--quiet", &plain(&lib), "vendor/lib"]);
+    owner(&project, &["submodule", "update", "--quiet", "--init", "--recursive"]);
+    owner(&project, &["add", "-A"]);
+    owner(&project, &["commit", "-qm", "base"]);
+    let (sub, inner) = (project.join("vendor/lib"), project.join("vendor/lib/in/deep"));
+    owner(&sub, &["checkout", "-q", "--detach"]);
+    // The owner moved the submodule on; the project has not followed yet.
+    std::fs::write(sub.join("owner.txt"), "x\n").unwrap();
+    owner(&sub, &["add", "owner.txt"]);
+    owner(&sub, &["commit", "-qm", "By the owner"]);
+    std::fs::write(sub.join("one.txt"), "unfinished\n").unwrap();
+    let p = lab.project();
+    let sent = lab.send(None, Some(&p), "execute", "change both").unwrap();
+    for _ in 0..2 { lab.approve(&sent, true); }
+    let q = lab.approve(&sent, true);
+    let d = &q["detail"];
+    assert!(d["submodules"].as_str().unwrap().contains("vendor/lib/in/deep → dakzo/") && d["submodules"].as_str().unwrap().contains("vendor/lib → dakzo/"), "{d}");
+    assert!(d["commits"].as_str().unwrap().contains("vendor/lib: ") && d["commits"].as_str().unwrap().contains("By the owner") && d["diff"].as_str().unwrap().contains("b/vendor/lib/in/deep/new.txt"), "{d}");
+    let v = lab.done(&sent);
+    assert_eq!(run(&v)["status"], "completed", "{v:#}");
+    assert_eq!(git(&inner, &["show", "--name-only", "--format=%s", "HEAD"]).split_whitespace().collect::<Vec<_>>(), ["Change", "both", "new.txt"]);
+    // Each repository names the new version of the one inside it.
+    assert_eq!(git(&sub, &["ls-tree", "HEAD", "in/deep"]).split_whitespace().nth(2).unwrap(), git(&inner, &["rev-parse", "HEAD"]));
+    assert_eq!(git(&project, &["ls-tree", "HEAD", "vendor/lib"]).split_whitespace().nth(2).unwrap(), git(&sub, &["rev-parse", "HEAD"]));
+    assert_eq!(git(&project, &["show", "--name-only", "--format=", "HEAD"]).split_whitespace().collect::<Vec<_>>(), ["top.txt", "vendor/lib"]);
+    // What the owner had not finished stays as it was.
+    assert_eq!(git(&sub, &["status", "--short"]), "M one.txt");
+    for at in [&project, &sub, &inner] { assert!(git(at, &["branch", "--show-current"]).starts_with("dakzo/")); }
+    // Uploading the project names what others could not load.
+    git(&lab.dir, &["init", "-q", "--bare", "remote.git"]);
+    git(&project, &["remote", "add", "origin", &plain(&lab.dir.join("remote.git"))]);
+    let sent = lab.send(None, Some(&p), "execute", "second").unwrap();
+    for _ in 0..2 { lab.approve(&sent, true); }
+    let q = lab.approve(&sent, false);
+    assert_eq!((q["kind"].as_str().unwrap(), q["detail"]["unsent"].as_str().unwrap()), ("push", "vendor/lib"), "{q}");
+    lab.done(&sent);
+    // A repository Git was not told about is left alone.
+    let other = repo("project/other");
+    assert!(super::submodules::split(&project, &["other/a.txt".into()]).is_err() && other.exists());
+}
+#[test]
+fn a_large_project_is_read_completely_and_goes_on_where_it_stopped() {
+    let lab = Lab::new(true, 0, |_, q| if q["messages"].as_array().unwrap().iter().any(|m| m["role"] == "tool") || !q["messages"].to_string().contains("Find it") { vec![say("ok")] } else { vec![call("search_by_meaning", json!({"question":"how people sign in"}))] });
+    let root = lab.dir.join("project");
+    // 3,600 parts in 90 files, the one that matters is the oldest.
+    std::fs::write(root.join("src/door.txt"), "This part checks the login of a visitor.\n").unwrap();
+    let old = std::time::SystemTime::now() - Duration::from_secs(9000);
+    std::fs::File::options().write(true).open(root.join("src/door.txt")).unwrap().set_modified(old).unwrap();
+    for n in 0..90 { let p = root.join(format!("src/part{n}.txt")); std::fs::write(&p, (0..1600).map(|l| format!("plain words {n} {l}\n")).collect::<String>()).unwrap(); std::fs::File::options().write(true).open(&p).unwrap().set_modified(old + Duration::from_secs(60 + n)).unwrap(); }
+    let p = lab.project();
+    lab.done(&lab.send(None, Some(&p), "ask", "Hello").unwrap());
+    // The emergency stop comes while it reads.
+    let (a, stop) = (super::Assistant { inner: lab.a.inner.clone() }, lab.stop.clone());
+    let reader = std::thread::spawn(move || a.read_meaning(true, true));
+    let state = || lab.call(json!({"op":"meaning"})).unwrap();
+    let from = Instant::now();
+    while state()["projects"][0]["done"].as_i64().unwrap_or(0) < 3 { assert!(from.elapsed().as_secs() < 30, "{}", state()); std::thread::sleep(Duration::from_millis(5)) }
+    stop.store(true, Ordering::SeqCst);
+    let end = reader.join().unwrap();
+    lab.stop.store(false, Ordering::SeqCst);
+    let part = state()["projects"][0].clone();
+    assert!(end == Err("EMERGENCY_STOP_LATCHED") && part["done"].as_i64() < part["all"].as_i64() && part["done"].as_i64().unwrap() >= 3, "{end:?} {part}");
+    let ask = || lab.done(&lab.send(None, Some(&p), "ask", "Find it").unwrap()).to_string();
+    assert!(ask().contains("files have been read for this so far"));
+    let before = state()["pieces"].as_u64().unwrap();
+    let rest = lab.a.read_meaning(true, true).unwrap() as u64;
+    let s = state();
+    assert!(s["pieces"].as_u64().unwrap() > 3600 && rest <= s["pieces"].as_u64().unwrap() - before + 10, "nothing is read twice: {rest} {s}");
+    assert_eq!((s["projects"][0]["done"].clone(), s["projects"][0]["cut"].clone()), (s["projects"][0]["all"].clone(), json!(false)));
+    let v = ask();
+    assert!(v.contains("src/door.txt from line 1") && !v.contains("have been read for this so far"));
+    // A file that is gone is forgotten.
+    std::fs::remove_file(root.join("src/part7.txt")).unwrap();
+    lab.a.read_meaning(true, true).unwrap();
+    assert!(state()["pieces"].as_u64().unwrap() <= s["pieces"].as_u64().unwrap() - 30, "{}", state());
+}
+#[test]
 fn a_change_that_breaks_a_standard_is_refused_until_it_is_corrected() {
     let lab = Lab::new(true, 0, |turn, _| match turn {
         0 => vec![call("create_file", json!({"path":"src/ui/list.js","content":"import db from '../data/db.js';\n"}))],
