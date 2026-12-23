@@ -24,6 +24,9 @@ pub(crate) enum Request {
     Disconnect { id: String },
     Inspect { id: String, what: String, release: String },
     Deploy { id: String, revision: String, settings: serde_json::Map<String, Value> },
+    Automatic { id: String, on: bool },
+    Change { id: String, what: String },
+    PracticeAuto { id: String, on: bool },
     Releases { id: String },
     Diagnose { id: String, release: String },
     PracticeFault { id: String, fault: String },
@@ -71,6 +74,9 @@ impl Assistant {
             Q::Disconnect { id } => self.disconnect(&id),
             Q::Inspect { id, what, release } => self.inspect(&id, &what, &release),
             Q::Deploy { id, revision, settings } => self.plan_release(&id, &revision, settings),
+            Q::Automatic { id, on } => self.set_automatic(&id, on),
+            Q::Change { id, what } => self.plan_change(&id, &what),
+            Q::PracticeAuto { id, on } => { let db = self.inner.db()?; let t = hosting::target(&db, &id)?; practice::auto_deploy(&db, &t.provider, &t.resource, on) }
             Q::Releases { id } => releases::history(&*self.inner.db()?, &id),
             Q::Diagnose { id, release } => self.diagnose(&id, &release),
             Q::PracticeFault { id, fault } => { let db = self.inner.db()?; let t = hosting::target(&db, &id)?; practice::fault(&db, &t.provider, &t.resource, &fault) }
@@ -89,6 +95,15 @@ impl Assistant {
         }
         self.carry_out(id, "owner")
     }
+    /// Anything not decided by the owner in person needs its own permission.
+    fn permitted(&self, action: &Value, allowed_by: &str) -> R<()> {
+        if allowed_by == "owner" { return Ok(()) }
+        let detail = shown(action.clone())["detail"].take();
+        match (allowed_by, action["kind"].as_str()) {
+            ("automatic", Some("deploy" | "change")) => releases::alone(&*self.inner.db()?, &detail),
+            _ => Err("SERVICE_UNSUPPORTED"),
+        }
+    }
     /// Carries out one recorded change. Taking it from pending to running comes
     /// first, so it cannot happen twice, not even after a crash.
     pub(super) fn carry_out(&self, id: &str, allowed_by: &str) -> R<Value> {
@@ -100,10 +115,11 @@ impl Assistant {
             store::row(&db, "SELECT * FROM service_actions WHERE id=?1", &[&id])?
         };
         let text = action["detail"].as_str().unwrap_or("");
-        let outcome = if action["sha256"].as_str() != Some(files::sha(text.as_bytes()).as_str()) { Err("SERVICE_ACTION_CHANGED") } else {
+        let outcome = if action["sha256"].as_str() != Some(files::sha(text.as_bytes()).as_str()) { Err("SERVICE_ACTION_CHANGED") } else if let Err(code) = self.permitted(&action, allowed_by) { Err(code) } else {
             let action = shown(action.clone());
             match action["kind"].as_str() {
                 Some("sync") => issues::apply(self, action["project_id"].as_str().unwrap_or(""), &action["detail"]),
+                Some("change") => self.change(&action["detail"]),
                 Some("deploy") => self.release(id, &action["detail"]),
                 _ => Err("SERVICE_UNSUPPORTED"),
             }

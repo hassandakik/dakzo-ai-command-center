@@ -33,4 +33,11 @@ export async function serviceSteps({step,click,text,until,js,fill,shot,pause,pro
   assert.ok(!(await js(`return [...document.querySelectorAll('.dz-target')].find(e=>e.innerText.includes('Shop live')).innerText`)).includes('Live\n'));
   await approve();await inCard('Shop live','answers correctly');await shot('36-released');
  });
+ await step('staging deploys without asking once chosen, production still asks',async()=>{
+  await card('Shop staging','Practice a failure');await card('Shop staging','No failure');
+  await click('Deploy confirmed pushes without asking','.dz-hosting');await until('switched on',`return !!document.querySelector('.dz-releases [role=switch][aria-checked=true]')`);
+  await card('Shop staging','Deploy');await click('Prepare deployment','.dz-dialog');await text('Deployed without asking','.dz-toasts');assert.equal(await count('.dz-approval.is-pending'),0);
+  await card('Shop live','Deploy');await click('Prepare deployment','.dz-dialog');await text('Production','.dz-approval.is-pending');await click('Reject','.dz-approval.is-pending');await until('decided',`return !document.querySelector('.dz-approval.is-pending')`);
+  await card('Shop live','Provider: deploy every push');await inCard('Shop live','DAKZO refuses such pushes');await shot('37-automatic');await card('Shop live','Provider: stop deploying pushes');
+ });
 }

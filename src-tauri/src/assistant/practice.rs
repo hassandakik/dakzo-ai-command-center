@@ -24,6 +24,13 @@ pub(super) fn fault(db: &Connection, provider: &str, resource: &str, kind: &str)
     save(db, provider, resource, &s)?;
     Ok(Value::Null)
 }
+/// The provider's own switch that deploys every push to its branch.
+pub(super) fn auto_deploy(db: &Connection, provider: &str, resource: &str, on: bool) -> R<Value> {
+    let mut s = load(db, provider, resource)?.ok_or("HOSTING_NOT_FOUND")?;
+    s["auto_deploy"] = on.into();
+    save(db, provider, resource, &s)?;
+    Ok(Value::Null)
+}
 /// A visit to the app itself: the status code it answers with.
 pub(super) fn visit(db: &Connection, provider: &str, resource: &str) -> R<u16> {
     let s = load(db, provider, resource)?.ok_or("HOSTING_NOT_FOUND")?;

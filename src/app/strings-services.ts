@@ -68,6 +68,16 @@ Fix it in a chat|إصلاحه في محادثة|Corriger dans une discussion
 Practice a failure|محاكاة عطل|Simuler une panne
 No failure|بلا عطل|Aucune panne
 Remove|إزالة|Retirer
+One name, or for example {text} for all branches below it.|اسم واحد، أو مثلًا {text} لكل الفروع تحته.|Un nom, ou par exemple {text} pour toutes les branches en dessous.
+Restart|إعادة التشغيل|Redémarrer
+Copy the database|نسخ قاعدة البيانات|Copier la base de données
+Provider: stop deploying pushes|المزوّد: إيقاف نشر الدفعات|Fournisseur : ne plus déployer les envois
+Provider: deploy every push|المزوّد: نشر كل دفعة|Fournisseur : déployer chaque envoi
+The provider itself deploys every push to this branch to production. DAKZO refuses such pushes, because they would skip your approval.|ينشر المزوّد نفسه كل دفعة إلى هذا الفرع في الإنتاج. يرفض DAKZO هذه الدفعات لأنها تتجاوز موافقتك.|Le fournisseur déploie lui-même en production chaque envoi vers cette branche. DAKZO refuse ces envois, car ils contourneraient votre approbation.
+Deploy confirmed pushes without asking|نشر الدفعات المؤكدة دون سؤال|Déployer les envois confirmés sans demander
+Only here, only for {branch}. Secret settings are still asked for. Production always asks.|هنا فقط، وللفرع {branch} فقط. يُسأل دائمًا عن الإعدادات السرية. الإنتاج يسأل دائمًا.|Seulement ici et pour {branch}. Les réglages secrets restent soumis à approbation. La production demande toujours.
+Deployed without asking, as you chose for this place.|نُشر دون سؤال، كما اخترت لهذا المكان.|Déployé sans demander, comme vous l’avez choisi pour cet endroit.
+without asking, as you chose|دون سؤال، كما اخترت|sans demander, comme choisi
 No log lines|لا توجد أسطر في السجل|Aucune ligne de journal
 `);
 export const SERVICE_LABELS:Record<string,[string,string,string]>={
@@ -90,6 +100,7 @@ export const SERVICE_ERRORS:Record<string,[string,string,string]>={
  HOSTING_ENVIRONMENT_DIFFERS:['The provider lists this resource under another environment. Choose that one.','يصنّف المزوّد هذا المورد ضمن بيئة أخرى. اختر تلك البيئة.','Le fournisseur classe cette ressource dans un autre environnement. Choisissez celui-là.'],
  HOSTING_NOT_FOUND:['The provider does not know this resource or release.','لا يعرف المزوّد هذا المورد أو الإصدار.','Le fournisseur ne connaît pas cette ressource ou cette version.'],
  HOSTING_ANSWER_UNREADABLE:['The provider gave an answer DAKZO does not understand.','أعطى المزوّد إجابة لا يفهمها DAKZO.','Le fournisseur a donné une réponse que DAKZO ne comprend pas.'],
+ RELEASE_NOT_AUTOMATIC:['This always needs your approval, or a branch to follow first. Nothing was changed.','يحتاج هذا دائمًا إلى موافقتك، أو إلى فرع يتبعه أولًا. لم يتغير شيء.','Cela exige toujours votre approbation, ou d’abord une branche à suivre. Rien n’a été modifié.'],
  RELEASE_NEEDS_STAGING:['Production needs a release with the same commit and settings that ran healthy in staging first.','يحتاج الإنتاج أولًا إلى إصدار بالإيداع والإعدادات نفسها عمل بسلامة في البيئة التجريبية.','La production exige d’abord une version avec le même commit et les mêmes réglages, éprouvée en préproduction.'],
  RELEASE_REVISION_UNKNOWN:['This commit or branch does not exist in the project.','هذا الإيداع أو الفرع غير موجود في المشروع.','Ce commit ou cette branche n’existe pas dans le projet.'],
  RELEASE_SETTINGS_REJECTED:['Setting names use capital letters, digits and underscores, and every setting needs a value.','تُكتب أسماء الإعدادات بأحرف كبيرة وأرقام وشرطات سفلية، ويحتاج كل إعداد إلى قيمة.','Les noms de réglages utilisent des majuscules, des chiffres et des tirets bas, et chacun exige une valeur.'],
@@ -99,6 +110,8 @@ export const SERVICE_ERRORS:Record<string,[string,string,string]>={
 export const SERVICE_TITLES=table(`
 Update the issue tracker: * change(s)|تحديث متتبع المهام: * من التغييرات|Mettre à jour le suivi des tickets : * modification(s)
 Deploy * to *|نشر * إلى *|Déployer * sur *
+Restart *|إعادة تشغيل *|Redémarrer *
+Copy the database *|نسخ قاعدة البيانات *|Copier la base de données *
 Deployment failed|فشل النشر|Échec du déploiement
 A release does not answer correctly|إصدار لا يستجيب بشكل صحيح|Une version ne répond pas correctement
 `);
