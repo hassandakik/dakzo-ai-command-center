@@ -4,6 +4,7 @@ import {drafts} from './Composer';
 import {draftScope} from './composer-state';
 import {t} from './i18n';
 import {BrowserTests} from './BrowserTests';
+import {Checks} from './Checks';
 import {Cleanup} from './Cleanup';
 import {Merge} from './Merge';
 import {Profile} from './Profile';
@@ -28,6 +29,7 @@ export function ProjectTools({p}:Tool){
   ['updates',t('Updates'),Updates],
   ['merge',t('Merge'),Merge],
   ['cleanup',t('Unused code'),Cleanup],
+  ['ci',t('Checks (practice)'),Checks],
   ['browser',t('Browser tests'),BrowserTests],
  ];
  const [open,setOpen]=useState('profile'),Shown=(tools.find(x=>x[0]===open)??tools[0])[2];

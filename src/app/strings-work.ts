@@ -134,6 +134,19 @@ Nothing unused was found.|لم يُعثر على شيء غير مستخدم.|Rie
 Can be removed|يمكن حذفه|Peut être supprimé
 Prepare the removal|تحضير الحذف|Préparer la suppression
 Stays ({n})|يبقى ({n})|Reste ({n})
+Checks (practice)|الفحوص (تجريبية)|Contrôles (exercice)
+A practice service checks every commit: data files, packages and imports. It is simulated on this computer and does not run your own tests.|خدمة تجريبية تفحص كل commit: ملفات البيانات والحزم والاستيرادات. هي محاكاة على هذا الحاسوب ولا تشغّل اختباراتك.|Un service d’exercice contrôle chaque commit : fichiers de données, paquets et imports. Il est simulé sur cet ordinateur et n’exécute pas vos propres tests.
+Check every new commit by itself|فحص كل commit جديد تلقائيًا|Contrôler automatiquement chaque nouveau commit
+Check {name} now|فحص {name} الآن|Contrôler {name} maintenant
+The fix is in the files|الإصلاح موجود في الملفات|La correction est dans les fichiers
+Commit it on {name} and run the checks again. Only these files are committed:|احفظه في commit على {name} وأعد الفحوص. تُحفظ هذه الملفات فقط:|Validez-la sur {name} et relancez les contrôles. Seuls ces fichiers sont validés :
+This branch is protected. Switch to a working branch first.|هذا الفرع محمي. انتقل إلى فرع عمل أولًا.|Cette branche est protégée. Passez d’abord à une branche de travail.
+Commit the fix on {name}?|حفظ الإصلاح في {name}؟|Valider la correction sur {name} ?
+Commit and check again|حفظ وإعادة الفحص|Valider et contrôler à nouveau
+Work on it in a chat|العمل عليه في محادثة|Y travailler dans une discussion
+Find the cause of these failed checks and propose a fix:|اعثر على سبب فشل هذه الفحوص واقترح إصلاحًا:|Trouve la cause de ces contrôles échoués et propose une correction :
+There are newer commits than this result.|توجد commits أحدث من هذه النتيجة.|Il y a des commits plus récents que ce résultat.
+No checks have run yet.|لم تُجرَ أي فحوص بعد.|Aucun contrôle n’a encore été lancé.
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -142,6 +155,10 @@ Running saved browser tests|تشغيل اختبارات المتصفح المح�
 Update * to *|تحديث * إلى *|Mettre à jour * vers *
 Solve merge conflicts|حل تعارضات الدمج|Résoudre les conflits de fusion
 Remove unused code: *|حذف كود غير مستخدم: *|Supprimer le code inutilisé : *
+Fix the failed checks|إصلاح الفحوص الفاشلة|Corriger les contrôles échoués
+The checks of a branch failed|فشلت فحوص أحد الفروع|Les contrôles d’une branche ont échoué
+The checks of a branch pass again|نجحت فحوص أحد الفروع من جديد|Les contrôles d’une branche réussissent à nouveau
+Reading the check results|قراءة نتائج الفحوص|Lecture des résultats des contrôles
 `);
 export const WORK_LABELS:Record<string,[string,string,string]>={
  std_file_names:['File names','أسماء الملفات','Noms de fichiers'],std_function_names:['Function names','أسماء الدوال','Noms de fonctions'],std_forbidden:['Forbidden text','نص ممنوع','Texte interdit'],std_boundary:['Border between folders','حد بين المجلدات','Frontière entre dossiers'],std_max_lines:['Most lines per file','أقصى عدد أسطر للملف','Lignes maximum par fichier'],std_max_width:['Longest line','أطول سطر','Ligne la plus longue'],std_indent:['Indentation','المسافة البادئة','Indentation'],std_clean_ends:['No spaces at line ends, one final line break','لا مسافات في نهاية الأسطر مع سطر أخير واحد','Pas d’espace en fin de ligne, un saut de ligne final'],
@@ -225,6 +242,16 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  fact_unused_static:['Checked by reading all files: no other mention','فُحص بقراءة كل الملفات: لا ذكر آخر','Vérifié en lisant tous les fichiers : aucune autre mention'],
  fact_unused_covered:['Checked by reading all files and with the coverage report','فُحص بقراءة كل الملفات وبتقرير التغطية','Vérifié en lisant tous les fichiers et avec le rapport de couverture'],
  fact_tests_after:['Run your tests afterwards and name the report here','شغّل اختباراتك بعدها واذكر التقرير هنا','Lancez ensuite vos tests et indiquez le rapport ici'],
+ ci_passed:['Passed','نجح','Réussi'],
+ ci_failed:['Failed','فشل','Échoué'],
+ ci_why_bad_json:['A data file cannot be read','تعذرت قراءة ملف بيانات','Un fichier de données est illisible'],
+ ci_why_missing_file:['An import points to a file that is not there','استيراد يشير إلى ملف غير موجود','Un import pointe vers un fichier absent'],
+ ci_why_lock_behind:['The lock file is older than package.json. Run npm install yourself.','ملف القفل أقدم من package.json. شغّل npm install بنفسك.','Le fichier de verrouillage est plus ancien que package.json. Lancez npm install vous-même.'],
+ ci_why_conflict_marker:['A merge was not finished','لم يكتمل دمج ما','Une fusion n’est pas terminée'],
+ ci_why_unknown:['The cause is unknown','السبب غير معروف','La cause est inconnue'],
+ ci_why_missing_module:['A package is missing','حزمة مفقودة','Un paquet manque'],
+ fact_ci_run:['Failed run','الفحص الفاشل','Contrôle échoué'],
+ fact_ci_log:['What the log says','ما يقوله السجل','Ce que dit le journal'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],
@@ -264,4 +291,8 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  CLEANUP_REPORT_UNREADABLE:['This is not an lcov or Cobertura coverage report.','هذا ليس تقرير تغطية lcov أو Cobertura.','Ce n’est pas un rapport de couverture lcov ou Cobertura.'],
  CLEANUP_NOT_COMPLETE:['Not every code file could be read, so nothing can be called unused.','تعذرت قراءة بعض ملفات الكود، لذلك لا يمكن وصف شيء بأنه غير مستخدم.','Tous les fichiers de code n’ont pas pu être lus ; rien ne peut donc être dit inutilisé.'],
  CLEANUP_NOT_CONFIRMED:['This is no longer certainly unused. Look again.','لم يعد مؤكدًا أن هذا غير مستخدم. ابحث من جديد.','Il n’est plus certain que ce soit inutilisé. Cherchez à nouveau.'],
+ CI_GIT_FAILED:['Git could not read this branch. Is there a commit yet?','تعذر على Git قراءة هذا الفرع. هل يوجد commit بعد؟','Git n’a pas pu lire cette branche. Y a-t-il déjà un commit ?'],
+ CI_BRANCH_PROTECTED:['DAKZO does not change protected branches. Switch to a working branch first.','لا يغيّر DAKZO الفروع المحمية. انتقل إلى فرع عمل أولًا.','DAKZO ne modifie pas les branches protégées. Passez d’abord à une branche de travail.'],
+ CI_OUTDATED:['The branch moved on since this result. Run the checks again.','تقدّم الفرع منذ هذه النتيجة. أعد الفحوص.','La branche a avancé depuis ce résultat. Relancez les contrôles.'],
+ CI_NO_SURE_FIX:['There is no single sure fix for this. Work on it in a chat.','لا يوجد إصلاح واحد مؤكد لذلك. اعمل عليه في محادثة.','Il n’y a pas de correction unique et sûre. Travaillez-y dans une discussion.'],
 };

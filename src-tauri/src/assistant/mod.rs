@@ -13,6 +13,7 @@ mod updates;
 mod audit;
 mod merging;
 mod cleanup;
+mod ci;
 mod standards;
 mod work;
 mod digest;
@@ -328,7 +329,7 @@ impl Assistant {
             let a = Assistant { inner };
             if second % 5 == 0 { a.watch_machine() }
             if second % 15 == 0 { a.watch_heat() }
-            if second % 60 == 0 { let _ = a.watch_releases(); }
+            if second % 60 == 0 { let _ = a.watch_releases(); a.work_tick(); }
             if second % 5 == 0 { let _ = a.tick(store::now_ms()); }
             else if (a.inner.fence)().is_ok() { let _ = a.defer_background().and_then(|wait| a.advance_goals(wait.is_none())); }
         });

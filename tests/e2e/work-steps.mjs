@@ -53,4 +53,9 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
   await tool('cleanup');await click('Look for unused code','.dz-tool');await seen('forgotten_helper');await js(`[...document.querySelectorAll('.dz-tool [name=unused]')].find(e=>e.closest('label').innerText.includes('forgotten_helper')).click()`);await click('Prepare the removal','.dz-tool');await text('Remove unused code: forgotten_helper','.dz-proposals');
   assert.equal(readFileSync(file,'utf8'),before);await js(`document.querySelector('.dz-tools').scrollIntoView({block:'start'})`);await shot('53-cleanup');await click('Approve','.dz-proposals');await when('the code is removed',()=>!readFileSync(file,'utf8').includes('forgotten_helper'));assert.ok(readFileSync(file,'utf8').startsWith('def used_helper'));rmSync(file);
  });
+ await step('failed practice checks are explained, fixed after approval and run again',async()=>{
+  const from=git('branch','--show-current');git('checkout','-qb','repair');writeFileSync(join(project,'limits.json'),'{"most": 5,}\n');git('add','limits.json');git('commit','-qm','Limits');
+  await tool('ci');await click('Check repair now','.dz-tool');await seen('A data file cannot be read');await click('Prepare the fix','.dz-tool');await text('Fix the failed checks','.dz-proposals');await js(`document.querySelector('.dz-tools').scrollIntoView({block:'start'})`);await shot('54-checks');await click('Approve','.dz-proposals');
+  await click('Commit and check again','.dz-tool');await click('Commit and check again','.dz-dialog');await seen('#2');await until('passed',`return document.querySelector('.dz-tool details').innerText.includes('Passed')`);assert.equal(git('show','HEAD:limits.json').trim(),'{"most": 5}');git('checkout','-q',from);
+ });
 }
