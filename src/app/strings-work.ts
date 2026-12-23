@@ -1198,6 +1198,9 @@ Correct commands in *|تصحيح الأوامر في *|Corriger les commandes da
 Keep downloaded and built files out of Git|إبقاء الملفات المنزّلة والمبنية خارج Git|Garder les fichiers téléchargés et générés hors de Git
 Remove half-written files of DAKZO|حذف ملفات DAKZO غير المكتملة|Supprimer les fichiers inachevés de DAKZO
 Creates a local commit in each submodule named here, then one in the project that names the new versions. Nothing is uploaded.|ينشئ إيداعًا محليًا في كل وحدة فرعية مذكورة هنا، ثم إيداعًا في المشروع يحدد النسخ الجديدة. لا يُرفع شيء.|Crée un commit local dans chaque sous-module nommé ici, puis un dans le projet qui indique les nouvelles versions. Rien n’est envoyé.
+The change was not made yet|لم يُجرَ التغيير بعد|La modification n’est pas encore faite
+Not every named file was changed|لم تتغير كل الملفات المذكورة|Tous les fichiers nommés n’ont pas été modifiés
+The model asked for a tool that does not exist|طلب النموذج أداة غير موجودة|Le modèle a demandé un outil qui n’existe pas
 `);
 export const WORK_LABELS:Record<string,[string,string,string]>={
  std_file_names:['File names','أسماء الملفات','Noms de fichiers'],std_function_names:['Function names','أسماء الدوال','Noms de fonctions'],std_forbidden:['Forbidden text','نص ممنوع','Texte interdit'],std_boundary:['Border between folders','حد بين المجلدات','Frontière entre dossiers'],std_max_lines:['Most lines per file','أقصى عدد أسطر للملف','Lignes maximum par fichier'],std_max_width:['Longest line','أطول سطر','Ligne la plus longue'],std_indent:['Indentation','المسافة البادئة','Indentation'],std_clean_ends:['No spaces at line ends, one final line break','لا مسافات في نهاية الأسطر مع سطر أخير واحد','Pas d’espace en fin de ligne, un saut de ligne final'],

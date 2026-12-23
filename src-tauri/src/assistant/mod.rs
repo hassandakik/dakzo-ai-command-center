@@ -13,6 +13,8 @@ mod updates;
 mod warm;
 #[cfg(test)]
 mod registries;
+#[cfg(test)]
+mod trials;
 mod resident;
 mod pace;
 mod solutions;
@@ -97,6 +99,8 @@ mod migrations;
 mod answers;
 mod submodules;
 mod progress;
+mod reach;
+mod claims;
 mod standards;
 mod work;
 mod digest;

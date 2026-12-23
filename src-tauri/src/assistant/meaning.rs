@@ -68,7 +68,7 @@ impl Inner {
         names.sort_by_key(|m| used.as_ref() != Some(&m.name));
         Ok(names.into_iter().take(6).map(|m| m.name).find(|m| self.capabilities(m).is_ok_and(|(c, _)| c.iter().any(|c| c == "embedding"))))
     }
-    fn embed(&self, model: &str, texts: &[String], question: bool, stop: Stop) -> R<Vec<Vec<f32>>> {
+    pub(super) fn embed(&self, model: &str, texts: &[String], question: bool, stop: Stop) -> R<Vec<Vec<f32>>> {
         // Nomic models are trained with a word that tells questions from contents.
         let texts: Vec<String> = texts.iter().map(|t| if model.contains("nomic") { format!("{}: {t}", if question { "search_query" } else { "search_document" }) } else { t.clone() }).collect();
         let found = chat_http::embed(self.endpoint, &json!({"model":model,"input":texts,"truncate":true,"keep_alive":self.stay(model)}), stop)?;
