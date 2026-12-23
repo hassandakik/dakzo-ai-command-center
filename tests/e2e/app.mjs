@@ -150,10 +150,17 @@ try{
   await click('Settings','.dz-side');await until('budget',`return !!document.querySelector('select.dz-budget')`);await choose('select.dz-budget','gentle');await text('threads on a computer with','.dz-page');await choose('select.dz-reserve','1');
   await until('switch',`return [...document.querySelectorAll('.dz-page [role=switch]')].some(b=>(b.closest('label')??b.parentElement).innerText.includes('Work harder at night'))`);assert(await night());
   await until('hours',`return [...document.querySelectorAll('.dz-night input')].map(i=>i.value).join()==='23:00,07:00'`);await js(`document.querySelector('.dz-night').scrollIntoView({block:'center'})`);await shot('07-night');await night();await until('off',`return !document.querySelector('.dz-night')`);
+  // A process with Ollama's name stands for the real one; only its priority changes.
+  const {copyFileSync,mkdtempSync,readFileSync,rmSync}=await import('node:fs'),{spawn}=await import('node:child_process'),{tmpdir}=await import('node:os');
+  const place=mkdtempSync(tmpdir()+'/stand-in-');copyFileSync('/bin/sleep',place+'/ollama');const stand=spawn(place+'/ollama',['300']);
+  const nice=()=>Number(readFileSync(`/proc/${stand.pid}/stat`,'utf8').split(') ')[1].split(' ')[16]);assert.equal(nice(),0);
   await click('New chat','.dz-side');await pause(200);await fill('.dz-composer textarea','With a gentle limit');await js(`document.querySelector('.dz-composer button[type=submit],.dz-composer .dz-send').click()`);
   let sent;for(let i=0;i<100&&!sent;i++){sent=(await (await fetch('http://127.0.0.1:11434/log')).json()).find(r=>JSON.stringify(r.messages??[]).includes('With a gentle limit'));await pause(100)}
   assert(sent?.options.num_thread>=1);
-  await click('Settings','.dz-side');await until('budget',`return !!document.querySelector('select.dz-budget')`);await choose('select.dz-budget','');await choose('select.dz-reserve','');await text('Ollama decides by itself','.dz-page');
+  for(let i=0;i<50&&nice()===0;i++)await pause(100);assert.equal(nice(),10,'Ollama steps back for other programs');
+  await click('Settings','.dz-side');await until('budget',`return !!document.querySelector('select.dz-budget')`);await text('Now: Ollama steps back for other programs.','.dz-behind');await choose('select.dz-budget','');await choose('select.dz-reserve','');await text('Ollama decides by itself','.dz-page');
+  const first=()=>js(`const b=[...document.querySelectorAll('.dz-page [role=switch]')].find(b=>(b.closest('label')??b.parentElement).innerText.includes('Other programs come first'));b?.scrollIntoView({block:'center'});b?.click();return !!b`);
+  await shot('07-first');assert(await first());await until('changed',`return document.querySelector('.dz-behind').textContent.match(/still steps back|every other program/)`);await first();await text('Now: Ollama steps back','.dz-behind');stand.kill();rmSync(place,{recursive:true});
  });
  await step('text and files typed first follow the chosen project, and stay with it',async()=>{
   const state=()=>js(`return [document.querySelector('.dz-composer textarea').value,document.querySelectorAll('.dz-composer .dz-chip').length]`);

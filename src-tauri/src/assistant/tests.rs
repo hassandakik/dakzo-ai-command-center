@@ -3889,6 +3889,30 @@ fn a_second_named_file_is_not_forgotten_and_an_invented_tool_is_no_answer() {
     assert_eq!(git(&lab.dir.join("project"), &["log", "--format=%s", "--all"]), "Start", "half of the work is not committed");
 }
 #[test]
+fn a_search_goes_to_the_named_free_place_only_after_approval() {
+    fn pages(url: &str) -> store::R<super::web::Page> {
+        use super::web::Page;
+        Ok(Page::Text(if url.starts_with("https://api.stackexchange.com/2.3/search/advanced?") { json!({"items":[{"question_id":7,"title":"Closure in a loop","answer_count":1}]}) } else if url.contains("/questions/7/answers") { json!({"items":[{"score":4,"is_accepted":true,"body":"<p>Name the type of the argument.</p>"}]}) } else { return Err("WEB_PAGE_UNREACHABLE") }.to_string(), None))
+    }
+    let lab = Lab::new(true, 0, |turn, _| vec![match turn {
+        0 => call("find_sources", json!({"words":"borrow checker closure","place":"programming"})),
+        1 => call("open_web_page", json!({"url":"https://api.stackexchange.com/2.3/questions/7/answers?order=desc&sort=votes&site=stackoverflow&pagesize=3&filter=withbody"})),
+        2 => call("find_sources", json!({"words":super::picked::key(),"place":"code"})),
+        _ => say("Name the type."),
+    }]);
+    *lab.a.inner.reader.lock().unwrap() = pages;
+    lab.call(json!({"op":"save_setting","key":"web","value":"1"})).unwrap();
+    let sent = lab.send(None, None, "ask", "Why does the closure fail?").unwrap();
+    let a = lab.approve(&sent, true);
+    assert!(a["title"] == "Search Stack Overflow" && a["detail"]["address"].as_str().unwrap().ends_with("q=borrow+checker+closure"), "{a}");
+    lab.approve(&sent, true);
+    let v = lab.done(&sent);
+    let seen = lab.server.seen.lock().unwrap();
+    let last = |n: usize| seen[n]["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap().to_owned();
+    assert!(last(1).contains("Closure in a loop (1 answers)") && last(2).contains("accepted by the one who asked:\nName the type of the argument.") && !last(2).contains("<p>"), "{}", last(2));
+    assert!(seen.len() == 3 && run(&v)["approvals"].as_array().unwrap().len() == 2 && run(&v)["status"] != "completed", "a key ends the task and never reaches a card: {v:#}");
+}
+#[test]
 fn a_change_that_breaks_a_standard_is_refused_until_it_is_corrected() {
     let lab = Lab::new(true, 0, |turn, _| match turn {
         0 => vec![call("create_file", json!({"path":"src/ui/list.js","content":"import db from '../data/db.js';\n"}))],

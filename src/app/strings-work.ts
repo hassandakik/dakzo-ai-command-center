@@ -392,7 +392,7 @@ Proven by a commit or test|مُثبت بإيداع أو اختبار|Prouvé par
 Tokens|الرموز|Jetons
 Tokens for each proven task|الرموز لكل مهمة مُثبتة|Jetons par tâche prouvée
 No finished task yet|لا مهمة منتهية بعد|Aucune tâche terminée
-Lets DAKZO read a public web page after you approve its exact address. It can also search Wikipedia and compare several pages. It sends no cookies, files or chat text. There is no general web search.|يتيح لـ DAKZO قراءة صفحة ويب عامة بعد موافقتك على عنوانها الدقيق. ويمكنه أيضًا البحث في ويكيبيديا ومقارنة عدة صفحات. لا يرسل ملفات تعريف ارتباط أو ملفات أو نص المحادثة. لا يوجد بحث عام في الويب.|Permet à DAKZO de lire une page web publique après votre accord sur son adresse exacte. Il peut aussi chercher dans Wikipédia et comparer plusieurs pages. Aucun cookie, fichier ou texte de discussion n’est envoyé. Il n’y a pas de recherche web générale.
+Lets DAKZO read a public web page after you approve its exact address. It can also search Wikipedia, Stack Overflow, GitHub, MDN, npm and Crossref, and compare several pages. It sends no cookies, files or chat text. There is no general web search.|يتيح لـ DAKZO قراءة صفحة ويب عامة بعد موافقتك على عنوانها الدقيق. ويمكنه أيضًا البحث في ويكيبيديا وStack Overflow وGitHub وMDN وnpm وCrossref ومقارنة عدة صفحات. لا يرسل ملفات تعريف ارتباط أو ملفات أو نص المحادثة. لا يوجد بحث عام في الويب.|Permet à DAKZO de lire une page web publique après votre accord sur son adresse exacte. Il peut aussi chercher dans Wikipédia, Stack Overflow, GitHub, MDN, npm et Crossref et comparer plusieurs pages. Aucun cookie, fichier ou texte de discussion n’est envoyé. Il n’y a pas de recherche web générale.
 Research|بحث|Recherche documentaire
 not found on that page|غير موجود في تلك الصفحة|introuvable sur cette page
 DAKZO checked that the quotes stand on the pages and how many separate sites say so. Whether a quote proves the statement is for you to judge.|تحقّق DAKZO من وجود الاقتباسات في الصفحات ومن عدد المواقع المنفصلة التي تقول ذلك. أما هل يثبت الاقتباس العبارة فالحكم لك.|DAKZO a vérifié que les citations figurent sur les pages et combien de sites distincts le disent. C’est à vous de juger si une citation prouve l’affirmation.
@@ -1060,6 +1060,13 @@ Before and after a change|قبل التغيير وبعده|Avant et après un ch
 after it {n} of {all} went well, before it {m} of {was}|بعده نجح {n} من {all}، وقبله {m} من {was}|après, {n} sur {all} ont réussi ; avant, {m} sur {was}
 Take back what you accepted earlier: {what}?|هل تتراجع عمّا قبلته سابقًا: {what}؟|Revenir sur ce que vous aviez accepté : {what} ?
 Since then {n} of {all} judged tasks went well, before it {m} of {was}.|منذ ذلك الحين نجح {n} من {all} مهام محكوم عليها، وقبله {m} من {was}.|Depuis, {n} des {all} tâches jugées ont réussi ; avant, {m} sur {was}.
+DAKZO cannot see an Ollama process on this computer now.|لا يرى DAKZO الآن عملية Ollama على هذا الحاسوب.|DAKZO ne voit actuellement aucun processus Ollama sur cet ordinateur.
+Now: Ollama steps back for other programs.|الآن: يفسح Ollama المجال للبرامج الأخرى.|Actuellement : Ollama laisse passer les autres programmes.
+It takes effect with the next answer. At night it is not used.|يسري مع الإجابة التالية. ولا يُستخدم ليلًا.|Effectif à la prochaine réponse. Non utilisé la nuit.
+Ollama still steps back until it is started again.|يبقى Ollama مفسحًا المجال إلى أن يُشغَّل من جديد.|Ollama reste en retrait jusqu’à son prochain démarrage.
+Now: Ollama is treated like every other program.|الآن: يُعامل Ollama كأي برنامج آخر.|Actuellement : Ollama est traité comme les autres programmes.
+Other programs come first|البرامج الأخرى أولًا|Les autres programmes d’abord
+Ollama gets the processor only when nothing else needs it, so your other programs stay quick. A free computer answers as fast as before.|يحصل Ollama على المعالج فقط حين لا يحتاجه غيره، فتبقى برامجك الأخرى سريعة. والحاسوب غير المشغول يجيب بالسرعة نفسها.|Ollama n’utilise le processeur que si rien d’autre n’en a besoin : vos autres programmes restent rapides. Un ordinateur libre répond aussi vite qu’avant.
 `);
 export const WORK_TITLES=table(`
 The clock was set back|أُرجعت الساعة إلى الوراء|L’horloge a été reculée
@@ -1201,6 +1208,9 @@ Creates a local commit in each submodule named here, then one in the project tha
 The change was not made yet|لم يُجرَ التغيير بعد|La modification n’est pas encore faite
 Not every named file was changed|لم تتغير كل الملفات المذكورة|Tous les fichiers nommés n’ont pas été modifiés
 The model asked for a tool that does not exist|طلب النموذج أداة غير موجودة|Le modèle a demandé un outil qui n’existe pas
+Search *|البحث في *|Chercher dans *
+Sends these search words to *. No cookies, files or chat text are sent.|يرسل كلمات البحث هذه إلى *. لا تُرسل ملفات تعريف ارتباط ولا ملفات ولا نص المحادثة.|Envoie ces mots à *. Aucun cookie, fichier ni texte de discussion n’est envoyé.
+Searching * for “*”|البحث في * عن «*»|Recherche dans * : « * »
 `);
 export const WORK_LABELS:Record<string,[string,string,string]>={
  std_file_names:['File names','أسماء الملفات','Noms de fichiers'],std_function_names:['Function names','أسماء الدوال','Noms de fonctions'],std_forbidden:['Forbidden text','نص ممنوع','Texte interdit'],std_boundary:['Border between folders','حد بين المجلدات','Frontière entre dossiers'],std_max_lines:['Most lines per file','أقصى عدد أسطر للملف','Lignes maximum par fichier'],std_max_width:['Longest line','أطول سطر','Ligne la plus longue'],std_indent:['Indentation','المسافة البادئة','Indentation'],std_clean_ends:['No spaces at line ends, one final line break','لا مسافات في نهاية الأسطر مع سطر أخير واحد','Pas d’espace en fin de ligne, un saut de ligne final'],

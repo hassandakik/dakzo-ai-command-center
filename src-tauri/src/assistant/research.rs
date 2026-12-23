@@ -93,12 +93,12 @@ impl Run {
             match rx.recv_timeout(Duration::from_millis(50)) { Ok(v) => break v, Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {} Err(_) => break Err("WEB_PAGE_UNREACHABLE") }
         };
         match page {
-            Ok(p) => { self.end(a, Ok(&p.told(address)))?; Ok(p) }
+            Ok(p) => { let p = match p { web::Page::Text(t, d) => web::Page::Text(super::lookup::readable(address, &t).unwrap_or(t), d), moved => moved }; self.end(a, Ok(&p.told(address)))?; Ok(p) }
             Err(code) => { self.end(a, Err(code))?; Err(code.into()) }
         }
     }
     pub(super) fn research_tool(&mut self, name: &str, args: &Value) -> Result<String, String> {
-        match name { "find_sources" => self.find(args["words"].as_str().unwrap_or(""), args["language"].as_str().unwrap_or("en")), "research" => self.compare(args), _ => self.findings(args) }
+        match name { "find_sources" => { let (words, language) = (args["words"].as_str().unwrap_or(""), args["language"].as_str().unwrap_or("en")); match args["place"].as_str().and_then(|p| super::lookup::PLACES.iter().skip(1).find(|x| x.key == p)) { Some(p) => self.look_up(p, words, language), None => self.find(words, language) } } "research" => self.compare(args), _ => self.findings(args) }
     }
     fn refuse(&self, detail: &str, code: &'static str) -> Result<String, String> { let a = self.begin("web", "Web", "Refusing a web address", detail)?; self.end(a, Err(code))?; Err(code.into()) }
     /// Wikipedia answers searches without an account. Its articles name other
@@ -128,6 +128,17 @@ impl Run {
             }
             if out.is_empty() { "Nothing was found.".into() } else { format!("{out}Read several of these from different sites with research.") }
         }))
+    }
+    /// The same search at another free place, with an approval of its own.
+    fn look_up(&mut self, place: &super::lookup::Place, words: &str, language: &str) -> Result<String, String> {
+        let words = words.trim();
+        if let Err(code) = speakable(words) { return self.refuse(&redact(words), code) }
+        let address = match super::lookup::address(place.key, words, language).ok_or("WEB_ADDRESS_REJECTED").and_then(|a| web::address(&a)).and_then(watchdog::harmless) { Ok(v) => v, Err(code) => return self.refuse(words, code) };
+        self.approval("web", &format!("Search {}", place.name), &format!("Sends these search words to {}. No cookies, files or chat text are sent.", place.name), json!({"address":address,"objective":words}))?;
+        let a = self.begin("search", "Web", &format!("Searching {} for “{}”", place.name, files::clip(words, 80)), &address)?;
+        let read = *self.inner.reader.lock().unwrap_or_else(|e| e.into_inner());
+        let found = match read(&address) { Ok(web::Page::Text(t, _)) => serde_json::from_str::<Value>(&t).map_err(|_| "WEB_PAGE_NOT_TEXT"), Ok(_) => Err("WEB_PAGE_REFUSED"), Err(code) => Err(code) };
+        self.close(a, found.map(|v| { let t = super::lookup::told(place.key, &v); if t.is_empty() { "Nothing was found. Try fewer words.".into() } else { format!("{t}Read one with open_web_page, or several with research.") } }))
     }
     /// Reads two to six pages after one approval that shows every address.
     fn compare(&mut self, args: &Value) -> Result<String, String> {
@@ -165,7 +176,7 @@ pub(super) fn tools() -> Vec<Value> {
     let quote = json!({"type":"array","items":{"type":"object","properties":{"source":{"type":"integer","description":"Number of the page"},"quote":{"type":"string","description":"Exact words from that page, at least three words"}},"required":["source","quote"]}});
     let tool = |name: &str, description: &str, properties: Value, required: &[&str]| json!({"type":"function","function":{"name":name,"description":description,"parameters":{"type":"object","properties":properties,"required":required}}});
     vec![
-        tool("find_sources", "Search Wikipedia for articles and the sites they refer to. The owner approves the search words first.", json!({"words":{"type":"string","description":"One to eight search words, nothing private"},"language":{"type":"string","enum":["en","ar","fr"]}}), &["words"]),
+        tool("find_sources", "Search one free place: encyclopedia (Wikipedia), programming (Stack Overflow), code (GitHub), web_docs (MDN), packages (npm) or science. The owner approves the words first.", json!({"words":{"type":"string","description":"One to eight search words, nothing private"},"language":{"type":"string","enum":["en","ar","fr"]},"place":{"type":"string","enum":["encyclopedia","programming","code","web_docs","packages","science"]}}), &["words"]),
         tool("research", "Read two to six public web pages from different sites to compare them. The owner approves the addresses first.", json!({"question":{"type":"string","description":"What is to be found out"},"urls":{"type":"array","items":{"type":"string"},"description":"Complete https addresses"}}), &["question", "urls"]),
         tool("report_findings", "Hand in what the pages say before answering. DAKZO checks every quote.", json!({"question":{"type":"string"},"findings":{"type":"array","items":{"type":"object","properties":{"claim":{"type":"string","description":"One statement"},"kind":{"type":"string","enum":["fact","assumption"]},"supports":quote,"contradicts":quote},"required":["claim","kind"]}}}), &["question", "findings"]),
     ]
