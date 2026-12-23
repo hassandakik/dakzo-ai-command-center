@@ -27,7 +27,8 @@ const oneLine=(v:string,most:number)=>plain(v).replace(/[\u0000-\u001f\u007f]+/g
 /** Milliseconds, whether it is a whole day, or null when it is no date. */
 function when(l:Line,zone:string,missing:Set<string>):{ms:number;day:boolean}|null{
  const m=/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z?))?$/.exec(l.value.trim());if(!m)return null;
- const clock=Date.UTC(+m[1],+m[2]-1,+m[3],+(m[4]??0),+(m[5]??0),+(m[6]??0));if(new Date(clock).getUTCDate()!==+m[3])return null;
+ const clock=Date.UTC(+m[1],+m[2]-1,+m[3],+(m[4]??0),+(m[5]??0),+(m[6]??0)),d=new Date(clock);
+ if(d.getUTCFullYear()!==+m[1]||d.getUTCMonth()!==+m[2]-1||d.getUTCDate()!==+m[3]||d.getUTCHours()!==+(m[4]??0)||d.getUTCMinutes()!==+(m[5]??0)||d.getUTCSeconds()!==+(m[6]??0))return null;
  if(!m[4])return {ms:moment(clock,zone),day:true};if(m[7])return {ms:clock,day:false};
  let own=zone;if(l.params.TZID){const k=known(l.params.TZID);if(k)own=k;else missing.add(l.params.TZID)}
  return {ms:moment(clock,own),day:false};
@@ -58,6 +59,7 @@ export function readCalendar(text:string,zone=here()):Read{
   const got=mine;mine=null;const one=(n:string)=>got.find(x=>x.name===n);
   const start=one('DTSTART')&&when(one('DTSTART')!,zone,missing);if(!start||one('STATUS')?.value.trim().toUpperCase()==='CANCELLED'){const r=one('RECURRENCE-ID'),at=r&&when(r,zone,missing);if(at&&one('UID'))moved.push({uid:one('UID')!.value.trim(),at:at.ms});skipped++;continue}
   const end=one('DTEND')&&when(one('DTEND')!,zone,missing),long=one('DURATION')?length(one('DURATION')!.value):null;
+  if((one('DTEND')&&(!end||end.day!==start.day))||(one('DURATION')&&long===null)){skipped++;continue}
   let end_ms=end?end.ms:start.ms+(long??(start.day?86_400_000:0));if(end_ms<start.ms||end_ms-start.ms>366*86_400_000){skipped++;continue}
   if(start.day&&end_ms===start.ms)end_ms+=86_400_000;
   const uid=one('UID')?.value.trim().slice(0,400)||`${start.ms}-${oneLine(one('SUMMARY')?.value??'',80)}`,instead=one('RECURRENCE-ID')&&when(one('RECURRENCE-ID')!,zone,missing);
