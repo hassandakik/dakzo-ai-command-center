@@ -57,6 +57,7 @@ Create the new folder in|إنشاء المجلد الجديد داخل|Créer le
 Cloning…|جارٍ الاستنساخ…|Clonage…
 Clone|استنساخ|Cloner
 Browser tests|اختبارات المتصفح|Tests de navigateur
+These points have invalid or conflicting IDs. Remove the affected points and add them again.|تحتوي هذه النقاط على معرّفات غير صالحة أو متعارضة. أزل النقاط المتأثرة وأضفها من جديد.|Ces points ont des identifiants invalides ou en conflit. Supprimez les points concernés et ajoutez-les de nouveau.
 Steps, one per line|الخطوات، واحدة في كل سطر|Étapes, une par ligne
 Address on this computer|عنوان على هذا الجهاز|Adresse sur cet ordinateur
 Steps begin with fill, click, expect or absent. Made-up values:|تبدأ الخطوات بإحدى الكلمات fill أو click أو expect أو absent. القيم المختلقة:|Les étapes commencent par fill, click, expect ou absent. Valeurs inventées :
@@ -1035,6 +1036,29 @@ Use the sandbox run of {time}: {passed} passed, {failed} failed|استخدم ت�
 The sandbox run of {time} is used: {passed} passed, {failed} failed|يُستخدم تشغيل البيئة المعزولة في {time}: نجح {passed} وفشل {failed}|L’essai du bac à sable de {time} est utilisé : {passed} réussis, {failed} échoués
 {n} tests were read. This run can be used wherever a test report is asked for.|قُرئ {n} اختبارات. يمكن استخدام هذا التشغيل حيثما يُطلب تقرير اختبارات.|{n} tests ont été lus. Cet essai peut servir partout où un rapport de tests est demandé.
 The output names no single tests, so this run cannot be used as a test report. Some tools need a detailed output, such as --reporter=verbose.|لا يسمّي الناتج اختبارات منفردة، لذلك لا يمكن استخدام هذا التشغيل كتقرير. بعض الأدوات تحتاج إلى ناتج مفصّل مثل --reporter=verbose.|La sortie ne nomme aucun test, cet essai ne peut donc pas servir de rapport. Certains outils ont besoin d’une sortie détaillée, comme --reporter=verbose.
+Git submodules|وحدات Git الفرعية|Sous-modules Git
+The versions named for these submodules are not uploaded yet, so others cannot load them: {names}|النسخ المحددة لهذه الوحدات الفرعية لم تُرفع بعد، لذا لا يستطيع الآخرون تحميلها: {names}|Les versions indiquées pour ces sous-modules ne sont pas encore envoyées ; d’autres ne peuvent donc pas les charger : {names}
+The project will also take in these earlier commits of the submodule:|سيأخذ المشروع أيضًا هذه الإيداعات السابقة من الوحدة الفرعية:|Le projet reprendra aussi ces commits antérieurs du sous-module :
+{done} of {all} files read|قُرئ {done} من {all} ملفات|{done} fichiers lus sur {all}
+too large to read completely|أكبر من أن يُقرأ كاملاً|trop grand pour être lu en entier
+Do whole tasks turn out better?|هل تصبح نتائج المهام الكاملة أفضل؟|Les tâches entières réussissent-elles mieux ?
+A task counts as good if its tests passed after the last change or you rated it well, and as bad if you took it back, asked again, rated it badly or it did not finish. Everything else is not judged.|تُعد المهمة ناجحة إذا نجحت اختباراتها بعد آخر تغيير أو قيّمتها جيدًا، وفاشلة إذا تراجعت عنها أو طلبتها مجددًا أو قيّمتها سيئًا أو لم تكتمل. وما عدا ذلك لا يُحكم عليه.|Une tâche est réussie si ses tests ont réussi après la dernière modification ou si vous l’avez bien notée ; elle est ratée si vous l’avez annulée, redemandée, mal notée ou si elle n’a pas abouti. Le reste n’est pas jugé.
+No finished tasks yet.|لا توجد مهام منتهية بعد.|Aucune tâche terminée pour l’instant.
+{n} of the last {all} judged tasks went well.|نجحت {n} من آخر {all} مهام محكوم عليها.|{n} des {all} dernières tâches jugées ont réussi.
+None of them was judged.|لم يُحكم على أي منها.|Aucune n’a été jugée.
+Before that: {n} of {all}.|قبل ذلك: {n} من {all}.|Avant cela : {n} sur {all}.
+Before that: {n}.|قبل ذلك: {n}.|Avant cela : {n}.
+Better than before.|أفضل من السابق.|Mieux qu’avant.
+Worse than before.|أسوأ من السابق.|Moins bien qu’avant.
+No clear difference.|لا فرق واضح.|Pas de différence nette.
+Too few judged tasks to compare.|المهام المحكوم عليها أقل من أن تُقارن.|Trop peu de tâches jugées pour comparer.
+What went wrong|ما الذي لم ينجح|Ce qui n’a pas marché
+A good one takes about {n} minutes.|تستغرق المهمة الناجحة نحو {n} دقائق.|Une tâche réussie prend environ {n} minutes.
+{n} not judged|{n} دون حكم|{n} non jugées
+Before and after a change|قبل التغيير وبعده|Avant et après un changement
+after it {n} of {all} went well, before it {m} of {was}|بعده نجح {n} من {all}، وقبله {m} من {was}|après, {n} sur {all} ont réussi ; avant, {m} sur {was}
+Take back what you accepted earlier: {what}?|هل تتراجع عمّا قبلته سابقًا: {what}؟|Revenir sur ce que vous aviez accepté : {what} ?
+Since then {n} of {all} judged tasks went well, before it {m} of {was}.|منذ ذلك الحين نجح {n} من {all} مهام محكوم عليها، وقبله {m} من {was}.|Depuis, {n} des {all} tâches jugées ont réussi ; avant, {m} sur {was}.
 `);
 export const WORK_TITLES=table(`
 The clock was set back|أُرجعت الساعة إلى الوراء|L’horloge a été reculée
@@ -1172,6 +1196,7 @@ Dropped outdated text of changed files|أُزيل نص قديم لملفات ت�
 Correct commands in *|تصحيح الأوامر في *|Corriger les commandes dans *
 Keep downloaded and built files out of Git|إبقاء الملفات المنزّلة والمبنية خارج Git|Garder les fichiers téléchargés et générés hors de Git
 Remove half-written files of DAKZO|حذف ملفات DAKZO غير المكتملة|Supprimer les fichiers inachevés de DAKZO
+Creates a local commit in each submodule named here, then one in the project that names the new versions. Nothing is uploaded.|ينشئ إيداعًا محليًا في كل وحدة فرعية مذكورة هنا، ثم إيداعًا في المشروع يحدد النسخ الجديدة. لا يُرفع شيء.|Crée un commit local dans chaque sous-module nommé ici, puis un dans le projet qui indique les nouvelles versions. Rien n’est envoyé.
 `);
 export const WORK_LABELS:Record<string,[string,string,string]>={
  std_file_names:['File names','أسماء الملفات','Noms de fichiers'],std_function_names:['Function names','أسماء الدوال','Noms de fonctions'],std_forbidden:['Forbidden text','نص ممنوع','Texte interdit'],std_boundary:['Border between folders','حد بين المجلدات','Frontière entre dossiers'],std_max_lines:['Most lines per file','أقصى عدد أسطر للملف','Lignes maximum par fichier'],std_max_width:['Longest line','أطول سطر','Ligne la plus longue'],std_indent:['Indentation','المسافة البادئة','Indentation'],std_clean_ends:['No spaces at line ends, one final line break','لا مسافات في نهاية الأسطر مع سطر أخير واحد','Pas d’espace en fin de ligne, un saut de ligne final'],
@@ -1572,6 +1597,21 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  fact_test_rule_none:['No case names this rule','لا حالة تذكر هذه القاعدة','Aucun cas ne nomme cette règle'],
  fact_update_within:['Removes the weak version','يزيل النسخة الضعيفة','Retire la version vulnérable'],
  fact_update_lifted:['Only the lock file changes; every package that uses it accepts this version','يتغيّر ملف القفل فقط، وكل حزمة تستخدمها تقبل هذه النسخة','Seul le fichier de verrouillage change ; chaque paquet qui l’utilise accepte cette version'],
+ task_change:['Changes to files','تغييرات في الملفات','Modifications de fichiers'],
+ task_answer:['Questions, plans and reviews','أسئلة وخطط ومراجعات','Questions, plans et revues'],
+ task_act:['Other actions','إجراءات أخرى','Autres actions'],
+ task_prepared:['Changes DAKZO prepared','تغييرات أعدّها DAKZO','Modifications préparées par DAKZO'],
+ task_repair:['Repaired findings','مشكلات تم إصلاحها','Constats réparés'],
+ went_undone:['taken back','تم التراجع عنها','annulée'],
+ went_asked_again:['asked again','طُلبت مجددًا','redemandée'],
+ went_rated_bad:['rated badly','تقييم سيئ','mal notée'],
+ went_not_finished:['not finished','لم تكتمل','non terminée'],
+ went_tests_failed:['tests failed','فشلت الاختبارات','tests échoués'],
+ went_refused:['refused by you','رفضتها','refusée par vous'],
+ mark_version:['DAKZO version','إصدار DAKZO','Version de DAKZO'],
+ mark_finder:['the other way of searching','الطريقة الأخرى للبحث','l’autre façon de chercher'],
+ mark_routing:['mode for requests beginning with','الوضع للطلبات التي تبدأ بـ','mode pour les demandes commençant par'],
+ mark_back:['an earlier change was taken back','تم التراجع عن تغيير سابق','un changement antérieur a été annulé'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],

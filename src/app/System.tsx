@@ -32,10 +32,11 @@ function BackupDialog({b,what,close,done}:{b:Backup;what:'restore'|'export';clos
   <footer className="dz-actions"><Button onClick={close}>{t('Cancel')}</Button><Button kind={out?'primary':'danger'} type="submit" disabled={busy||different}>{busy?t('Working…'):out?t('Copy'):t('Restore')}</Button></footer></form></Dialog>;
 }
 function Meaning(){
- const {settings,setSetting}=useApp(),found=useLoad(()=>call<{on:boolean;model:string|null;pieces:number;reading:boolean}>('meaning'),[settings.meaning]),s=found.data;
+ const {settings,setSetting}=useApp(),found=useLoad(()=>call<{on:boolean;model:string|null;pieces:number;reading:boolean;projects:{name:string;done:number;all:number;cut:boolean}[]}>('meaning'),[settings.meaning]),s=found.data;
  useEffect(()=>{if(!s?.reading)return;const timer=setTimeout(found.reload,1000);return()=>clearTimeout(timer)},[s]);
  return <><Switch label={t('Find by meaning')} hint={t('Chats, memories and files of recent projects are read by a small model on this computer. Turning it off deletes what was kept for it.')} on={settings.meaning!=='0'} change={v=>void setSetting('meaning',v?'1':'0')}/>
-  {s?.on&&<p className="dz-muted dz-meaning">{s.model?t('{model} is used. {n} parts are ready.',{model:s.model,n:s.pieces})+(s.reading?` ${t('Reading…')}`:''):t('No embedding model is installed in Ollama, so only words are searched. A small one such as nomic-embed-text is enough.')}</p>}</>;
+  {s?.on&&<p className="dz-muted dz-meaning">{s.model?t('{model} is used. {n} parts are ready.',{model:s.model,n:s.pieces})+(s.reading?` ${t('Reading…')}`:''):t('No embedding model is installed in Ollama, so only words are searched. A small one such as nomic-embed-text is enough.')}</p>}
+  {s?.on&&s.projects.length>0&&<ul className="dz-muted">{s.projects.map((p,i)=><li key={i}><bdi>{p.name}</bdi>: {t('{done} of {all} files read',{done:p.done,all:p.all})}{p.cut&&<> · {t('too large to read completely')}</>}</li>)}</ul>}</>;
 }
 function FileRetention(){
  const {settings,setSetting,confirm}=useApp(),act=useAct();

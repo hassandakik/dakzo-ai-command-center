@@ -2,7 +2,7 @@
 //! possible improvement, on fixed examples and on the owner's own corrections.
 //! A better version is only suggested; the owner accepts it. What is allowed,
 //! and what needs approval, is no part of this and cannot be learned.
-use super::{files::{self, Hit}, routing, store::{self, R}, Assistant};
+use super::{files::{self, Hit}, progress, routing, store::{self, R}, Assistant};
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -147,10 +147,23 @@ impl Assistant {
         let mut ideas: Vec<Value> = routing_idea(&cases, &policy).into_iter().collect();
         let (mine, other) = if policy.finder == 1 { (found[0], found[1]) } else { (found[1], found[0]) };
         if found[2] >= 3 && other > mine { ideas.push(json!({"kind":"finder","own":[mine,other,found[2]],"next":Policy { finder: 3 - policy.finder, ..policy.clone() }})) }
+        // What the owner accepted earlier is judged by the tasks after it.
+        let (tasks, marks) = { let db = self.inner.db()?; progress::version(&db, now)?; (progress::all(&db)?, progress::marks(&db)) };
+        for m in marks.iter().rev() {
+            let (what, value, old) = (m["what"].as_str().unwrap_or(""), m["value"].as_str().unwrap_or(""), serde_json::from_value::<Policy>(m["before"].clone()).unwrap_or_default());
+            let mut next = policy.clone();
+            match what {
+                "finder" if policy.finder.to_string() == value => next.finder = old.finder,
+                "routing" if policy.words.contains_key(value) => match old.words.get(value) { Some(mode) => { next.words.insert(value.into(), mode.clone()); } None => { next.words.remove(value); } },
+                _ => continue,
+            }
+            let (verdict, count) = progress::around(&tasks, m["ms"].as_i64().unwrap_or(0));
+            if verdict == "worse" && next != policy { ideas.push(json!({"kind":"back","what":what,"word":value,"tasks":count,"next":next})); break }
+        }
         for i in &mut ideas { i["base"] = digest(&policy).into(); i["id"] = digest(&json!([i["kind"], i["next"]])).into() }
         ideas.retain(|i| !refused.iter().any(|r| i["id"] == r.as_str()));
         let fixed = routing::fixed(&policy.words);
-        let report = json!({"at_ms":now,"routing":{"own":[understood(&cases, &policy.words),cases.len()],"corrected":cases.iter().filter(|c| c.corrected).count(),"fixed":[fixed.0,fixed.1]},"finder":{"own":[mine,found[2]],"then":found[3]},"context":super::picked::measure(policy.finder, 4000)?,"ideas":ideas});
+        let report = json!({"at_ms":now,"routing":{"own":[understood(&cases, &policy.words),cases.len()],"corrected":cases.iter().filter(|c| c.corrected).count(),"fixed":[fixed.0,fixed.1]},"finder":{"own":[mine,found[2]],"then":found[3]},"context":super::picked::measure(policy.finder, 4000)?,"progress":progress::report(&*self.inner.db()?, &tasks)?,"ideas":ideas});
         put(&*self.inner.db()?, REPORT, &report.to_string())?;
         Ok(report)
     }
@@ -168,7 +181,13 @@ impl Assistant {
         if accept {
             if idea["base"] != digest(&policy(&db)).as_str() { return Err("TUNING_NOT_OFFERED") }
             let next: Policy = serde_json::from_value(idea["next"].clone()).map_err(|_| "TUNING_NOT_OFFERED")?;
+            let was = policy(&db);
             put(&db, POLICY, &serde_json::to_string(&next).map_err(|_| "TUNING_NOT_OFFERED")?)?;
+            let kind = idea["kind"].as_str().unwrap_or("");
+            // Later tasks show whether it was a good idea.
+            progress::mark(&db, kind, &match kind { "finder" => next.finder.to_string(), "back" => idea["what"].as_str().unwrap_or("").to_owned(), _ => idea["word"].as_str().unwrap_or("").to_owned() }, serde_json::to_value(&was).unwrap_or_default(), store::now_ms())?;
+            // What did harm is not suggested again.
+            if kind == "back" { let mut all = declined(&db); all.push(digest(&json!([idea["what"], was]))); put(&db, "tuning_declined", &json!(all).to_string())?; }
             // The other suggestions were measured against the old version.
             report["ideas"] = json!([]);
         } else {

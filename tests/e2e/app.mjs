@@ -281,6 +281,7 @@ try{
    await mode('Plan');await js(`[...document.querySelectorAll('.dz-chat button[aria-label="Regenerate"]')].at(-1).click()`);await pause(300);await answered();
   }
   const learned='.dz-idea';await click('Settings','.dz-side');await click('Compare versions now','.dz-page');await text('begin with “sketch”',learned);await text('Fixed examples: 59 of 59, before 59',learned);
+  await text('Do whole tasks turn out better?','.dz-whole');await text('Questions, plans and reviews','.dz-whole');await text('asked again (','.dz-whole');await js(`document.querySelector('.dz-whole').scrollIntoView({block:'center'})`);await pause(300);await shot('112-whole-tasks');
   await js(`document.querySelector('.dz-idea').scrollIntoView({block:'center'})`);await pause(400);await shot('23-learning');
   await click('Accept',learned);await until('accepted',`return !document.querySelector('.dz-idea')&&!!document.querySelector('button[aria-label="Forget “sketch”"]')`);
   await click('New chat','.dz-side');await mode('Automatic');await ask('Sketch the menu');await text('Automatic mode chose Plan','.dz-chat');await answered();
@@ -329,7 +330,7 @@ try{
   await click('Chat options','.dz-chat-head');await click('Summarise','.dz-chat-head');await text('You asked for an overview of the shop.','.dz-summary');await until('the summary is in view',`const r=document.querySelector('.dz-summary').getBoundingClientRect(),s=document.querySelector('.dz-scroll').getBoundingClientRect();return r.top>=s.top&&r.bottom<=s.bottom`);await shot('25-summary');
   await click('History','.dz-side');await fill('.dz-search','You asked for');await text('You asked for an overview of the shop.','.dz-row-summary');await until('only the matching chat',`return document.querySelectorAll('.dz-page .dz-chat-row').length===1`);await fill('.dz-history-project','-');await text('You asked for an overview','.dz-row-summary');await shot('26-history');
   const toggle=()=>js(`const b=document.querySelector('.dz-page [role=switch][aria-label="Find by meaning"]');b.scrollIntoView({block:'center'});b.click()`);
-  await click('Settings','.dz-side');await text('embed-double:latest is used.','.dz-meaning');await toggle();await until('it is off',`return !document.querySelector('.dz-meaning')`);await toggle();await until('everything was read',`const e=document.querySelector('.dz-meaning');return !!e&&!e.innerText.includes('Reading')&&!/ 0 parts/.test(e.innerText)`);await shot('29-meaning-setting');
+  await click('Settings','.dz-side');await text('embed-double:latest is used.','.dz-meaning');await toggle();await until('it is off',`return !document.querySelector('.dz-meaning')`);await toggle();await until('everything was read',`const e=document.querySelector('.dz-meaning');return !!e&&!e.innerText.includes('Reading')&&!/ 0 parts/.test(e.innerText)`);await until('how much of each project was read',`return /\\d+ of \\d+ files read/.test(document.querySelector('.dz-page').innerText)`);await shot('29-meaning-setting');
   await click('History','.dz-side');await fill('.dz-search','A holiday in Portugal');await text('Trip to Lisbon','.dz-related');await shot('28-meaning');
  });
  await step('Arabic is right to left, French and dark theme apply',async()=>{
