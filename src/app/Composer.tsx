@@ -1,51 +1,57 @@
-import React,{useEffect,useImperativeHandle,useRef,useState} from 'react';
+import React,{useEffect,useImperativeHandle,useRef,useState,useSyncExternalStore} from 'react';
 import {call,type Attachment,type Mode,type Model,type Run} from './api';
 import {bytes} from './logic';
 import {label,t} from './i18n';
 import {Prompts} from './System';
 import {Button,Icon,Menu,useAct,useApp} from './ui';
+import {createDraftStore,createAttachmentQueue} from './composer-state';
 
 export const MODES:Mode[]=['auto','ask','plan','execute','review'];
 export const modeHint=(m:Mode)=>({auto:t('Chooses the mode from your request'),ask:t('Answers questions; changes nothing'),plan:t('Writes a plan; changes nothing'),execute:t('Makes changes after your approval'),review:t('Checks work; changes nothing')})[m];
 export type ComposerHandle={focus:()=>void;add:(files:FileList|File[])=>void;fill:(text:string)=>void};
-const drafts=new Map<string,string>();
+const drafts=createDraftStore();
 
 const encode=(file:File)=>new Promise<string>((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]??'');r.onerror=()=>reject(r.error);r.readAsDataURL(file)});
 
 export const Composer=React.forwardRef<ComposerHandle,{draftKey:string;run:Run|null;mode:Mode;setMode:(m:Mode)=>void;model:string;setModel:(m:string)=>void;models:Model[]|null;modelError:string;canAct:boolean;send:(text:string,attachments:string[])=>Promise<boolean>;instruct:(text:string,redirect:boolean)=>Promise<boolean>}>(function Composer(p,ref){
  const {status,toast,go}=useApp(),act=useAct();
- const [text,setText]=useState(drafts.get(p.draftKey)??''),[files,setFiles]=useState<Attachment[]>([]),[uploading,setUploading]=useState(0),[busy,setBusy]=useState(false),[prompts,setPrompts]=useState(false);
+ const {text}=useSyncExternalStore(drafts.subscribe,()=>drafts.get(p.draftKey));
+ const [queue]=useState(()=>createAttachmentQueue<Attachment>());
+ const {files,pending:uploading}=useSyncExternalStore(queue.subscribe,queue.get);
+ const [busy,setBusy]=useState(false),[prompts,setPrompts]=useState(false),submitting=useRef(false);
  const area=useRef<HTMLTextAreaElement>(null),picker=useRef<HTMLInputElement>(null);
- const change=(v:string)=>{setText(v);if(v)drafts.set(p.draftKey,v);else drafts.delete(p.draftKey)};
+ const change=(v:string)=>drafts.write(p.draftKey,v);
  // Chat gives each draft its own composer. Setting state here would redraw it and erase text typed at that moment.
  useEffect(()=>area.current?.focus(),[]);
  useEffect(()=>{const el=area.current;if(!el)return;el.style.height='auto';el.style.height=`${Math.min(el.scrollHeight,260)}px`},[text]);
  const add=async(list:FileList|File[])=>{
-  const chosen=[...list].slice(0,Math.max(0,10-files.length));
+  if(p.run||submitting.current||!area.current)return;
+  const chosen=queue.reserve(list);
   if(chosen.length<list.length)toast(t('You can attach up to 10 files to a message.'),'error');
-  setUploading(n=>n+chosen.length);
-  for(const file of chosen){
-   const saved=file.size>10*1024*1024?(toast(t('{name} is larger than 10 MB.',{name:file.name}),'error'),undefined):await act(async()=>call<Attachment>('upload',{name:file.name||'pasted.png',data:await encode(file)}));
-   if(saved){
-    setFiles(f=>[...f,saved]);
-    if(saved.kind==='other'&&!/\.(pdf|docx|xlsx|pptx|zip)$/i.test(saved.name))toast(t('{name} is attached, but DAKZO cannot read this format. It reads text, images, PDF, Word, Excel, PowerPoint and ZIP files.',{name:saved.name}),'info');
-   }
-   setUploading(n=>n-1);
+  for(const slot of chosen){
+   let saved:Attachment|undefined;
+   try{
+    if(!area.current)continue;
+    const file=slot.file;
+    saved=file.size>10*1024*1024?(toast(t('{name} is larger than 10 MB.',{name:file.name}),'error'),undefined):await act(async()=>call<Attachment>('upload',{name:file.name||'pasted.png',data:await encode(file)}));
+    if(area.current&&saved&&saved.kind==='other'&&!/\.(pdf|docx|xlsx|pptx|zip)$/i.test(saved.name))toast(t('{name} is attached, but DAKZO cannot read this format. It reads text, images, PDF, Word, Excel, PowerPoint and ZIP files.',{name:saved.name}),'info');
+   }finally{slot.settle(area.current?saved:undefined)}
   }
  };
  useImperativeHandle(ref,()=>({focus:()=>area.current?.focus(),add:list=>void add(list),fill:v=>{change(v);area.current?.focus()}}));
  const blocked=status.blocked;
  const ready=!busy&&!uploading&&!blocked&&(!!text.trim()||(!p.run&&files.length>0));
  const submit=async(redirect=false)=>{
-  if(!ready)return;
-  setBusy(true);
-  const ok=p.run?await p.instruct(text,redirect):await p.send(text,files.map(f=>f.id));
-  setBusy(false);
-  if(ok){change('');setFiles([])}
-  area.current?.focus();
+  const submitted=drafts.get(p.draftKey),current=queue.get();
+  if(submitting.current||current.pending||blocked||(!submitted.text.trim()&&(p.run||!current.files.length)))return;
+  submitting.current=true;setBusy(true);
+  try{
+   const ok=p.run?await p.instruct(submitted.text,redirect):await p.send(submitted.text,current.files.map(f=>f.id));
+   if(ok){drafts.clearIfCurrent(p.draftKey,submitted);if(!p.run)queue.clear()}
+  }finally{submitting.current=false;setBusy(false);area.current?.focus()}
  };
  return <div className="dz-composer">
-  {files.length>0&&<div className="dz-chips">{files.map(f=><span key={f.id} className="dz-chip"><Icon name={f.kind==='image'?'image':'file'} size={15}/><bdi>{f.name}</bdi><small>{bytes(f.size)}</small><button type="button" aria-label={t('Remove {name}',{name:f.name})} onClick={()=>setFiles(files.filter(x=>x.id!==f.id))}><Icon name="x" size={13}/></button></span>)}</div>}
+  {files.length>0&&<div className="dz-chips">{files.map(f=><span key={f.id} className="dz-chip"><Icon name={f.kind==='image'?'image':'file'} size={15}/><bdi>{f.name}</bdi><small>{bytes(f.size)}</small><button type="button" aria-label={t('Remove {name}',{name:f.name})} onClick={()=>queue.remove(f.id)}><Icon name="x" size={13}/></button></span>)}</div>}
   <textarea ref={area} dir="auto" rows={1} value={text} aria-label={t('Message')} placeholder={blocked?t('Execution is blocked. You can still read your history.'):p.run?t('Add an instruction while DAKZO works…'):t('Message DAKZO')} onChange={e=>change(e.target.value)}
    onPaste={e=>{if(e.clipboardData.files.length&&!p.run){e.preventDefault();void add(e.clipboardData.files)}}}
    onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();void submit(e.ctrlKey&&!!p.run)}}}/>
