@@ -373,6 +373,34 @@ No measured model is clearly better.|لا نموذج مُقاس أفضل بوض�
 Measure this model and others to get a recommendation.|قِس هذا النموذج وغيره للحصول على توصية.|Mesurez ce modèle et d’autres pour obtenir une recommandation.
 Back to automatic|العودة إلى التلقائي|Revenir à l’automatique
 Size|الحجم|Taille
+How well requests are directed|جودة توجيه الطلبات|Qualité de l’orientation des demandes
+Fixed examples, written by the developer of the rules, checked against the rules in force now. They show mistakes, not general quality.|أمثلة ثابتة كتبها مطوّر القواعد وتُفحص وفق القواعد السارية الآن. تُظهر الأخطاء لا الجودة العامة.|Exemples fixes, écrits par le développeur des règles, vérifiés avec les règles actuelles. Ils montrent les erreurs, pas la qualité générale.
+Right mode|الوضع الصحيح|Bon mode
+Right model|النموذج الصحيح|Bon modèle
+Right decision whether something may leave|القرار الصحيح بشأن ما يجوز أن يخرج|Bonne décision sur ce qui peut sortir
+Tasks sent to a cloud model|مهام أُرسلت إلى نموذج سحابي|Tâches envoyées à un modèle dans le cloud
+0, none is connected|0، لا يوجد أي اتصال|0, aucun n’est relié
+No private example would leave this computer.|لن يغادر أي مثال خاص هذا الكمبيوتر.|Aucun exemple privé ne quitterait cet ordinateur.
+Private examples would leave this computer. Report this mistake.|ستغادر أمثلة خاصة هذا الكمبيوتر. أبلغ عن هذا الخطأ.|Des exemples privés quitteraient cet ordinateur. Signalez cette erreur.
+What came of your tasks|ما نتج عن مهامك|Ce qu’ont donné vos tâches
+Proven by a commit or test|مُثبت بإيداع أو اختبار|Prouvé par un commit ou un test
+Tokens|الرموز|Jetons
+Tokens for each proven task|الرموز لكل مهمة مُثبتة|Jetons par tâche prouvée
+No finished task yet|لا مهمة منتهية بعد|Aucune tâche terminée
+Lets DAKZO read a public web page after you approve its exact address. It can also search Wikipedia and compare several pages. It sends no cookies, files or chat text. There is no general web search.|يتيح لـ DAKZO قراءة صفحة ويب عامة بعد موافقتك على عنوانها الدقيق. ويمكنه أيضًا البحث في ويكيبيديا ومقارنة عدة صفحات. لا يرسل ملفات تعريف ارتباط أو ملفات أو نص المحادثة. لا يوجد بحث عام في الويب.|Permet à DAKZO de lire une page web publique après votre accord sur son adresse exacte. Il peut aussi chercher dans Wikipédia et comparer plusieurs pages. Aucun cookie, fichier ou texte de discussion n’est envoyé. Il n’y a pas de recherche web générale.
+Research|بحث|Recherche documentaire
+not found on that page|غير موجود في تلك الصفحة|introuvable sur cette page
+DAKZO checked that the quotes stand on the pages and how many separate sites say so. Whether a quote proves the statement is for you to judge.|تحقّق DAKZO من وجود الاقتباسات في الصفحات ومن عدد المواقع المنفصلة التي تقول ذلك. أما هل يثبت الاقتباس العبارة فالحكم لك.|DAKZO a vérifié que les citations figurent sur les pages et combien de sites distincts le disent. C’est à vous de juger si une citation prouve l’affirmation.
+A number in this statement is not in the quotes.|رقم في هذه العبارة غير موجود في الاقتباسات.|Un nombre de cette affirmation ne figure pas dans les citations.
+Supports it|يؤيدها|En faveur
+Contradicts it|يناقضها|Contre
+No source was given.|لم يُذكر مصدر.|Aucune source n’a été donnée.
+Page dated {date}|تاريخ الصفحة {date}|Page datée du {date}
+The page gives no date|لا تذكر الصفحة تاريخًا|La page n’indique pas de date
+Read {date}|قُرئت {date}|Lue le {date}
+Read but not used|قُرئت ولم تُستخدم|Lue mais non utilisée
+No page could be read, so nothing here is proven.|تعذرت قراءة أي صفحة، لذا لا شيء هنا مُثبت.|Aucune page n’a pu être lue, donc rien ici n’est prouvé.
+Sources|المصادر|Sources
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -441,6 +469,12 @@ Switched automatic fixing off|إيقاف الإصلاح التلقائي|Correct
 Milestone reached|بُلغت مرحلة|Étape atteinte
 Something DAKZO depends on changed|تغيّر شيء يعتمد عليه DAKZO|Quelque chose dont DAKZO dépend a changé
 Chose the model for a kind of work|اختيار نموذج لنوع من العمل|Modèle choisi pour un type de travail
+Search Wikipedia|البحث في ويكيبيديا|Chercher dans Wikipédia
+Sends these search words to Wikipedia. No cookies, files or chat text are sent.|يرسل كلمات البحث هذه إلى ويكيبيديا. لا تُرسل ملفات تعريف ارتباط أو ملفات أو نص المحادثة.|Envoie ces mots de recherche à Wikipédia. Aucun cookie, fichier ou texte de discussion n’est envoyé.
+Searching Wikipedia for “*”|البحث في ويكيبيديا عن «*»|Recherche de « * » dans Wikipédia
+Read several web pages|قراءة عدة صفحات ويب|Lire plusieurs pages web
+Sends each address to its website. No cookies, files or chat text are sent.|يرسل كل عنوان إلى موقعه. لا تُرسل ملفات تعريف ارتباط أو ملفات أو نص المحادثة.|Envoie chaque adresse à son site. Aucun cookie, fichier ou texte de discussion n’est envoyé.
+Checking the statements against the pages|مقارنة العبارات بالصفحات|Vérification des affirmations avec les pages
 `);
 export const WORK_LABELS:Record<string,[string,string,string]>={
  std_file_names:['File names','أسماء الملفات','Noms de fichiers'],std_function_names:['Function names','أسماء الدوال','Noms de fonctions'],std_forbidden:['Forbidden text','نص ممنوع','Texte interdit'],std_boundary:['Border between folders','حد بين المجلدات','Frontière entre dossiers'],std_max_lines:['Most lines per file','أقصى عدد أسطر للملف','Lignes maximum par fichier'],std_max_width:['Longest line','أطول سطر','Ligne la plus longue'],std_indent:['Indentation','المسافة البادئة','Indentation'],std_clean_ends:['No spaces at line ends, one final line break','لا مسافات في نهاية الأسطر مع سطر أخير واحد','Pas d’espace en fin de ligne, un saut de ligne final'],
@@ -636,6 +670,11 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  model_default:['Default model from the settings','النموذج الافتراضي من الإعدادات','Modèle par défaut des réglages'],
  model_approved:['Approved by you','بموافقتك','Approuvé par vous'],
  model_automatic:['Chosen automatically, used last','اختير تلقائيًا، آخر ما استُخدم','Choisi automatiquement, utilisé en dernier'],
+ found_confirmed:['Said by several sites','تقوله عدة مواقع','Dit par plusieurs sites'],
+ found_single:['Said by one site','يقوله موقع واحد','Dit par un seul site'],
+ found_disputed:['Sources disagree','المصادر متعارضة','Les sources se contredisent'],
+ found_unfounded:['Not on the page','غير موجود في الصفحة','Absent de la page'],
+ found_assumption:['Assumption','افتراض','Supposition'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],
@@ -727,4 +766,7 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  BENCH_NOT_MEASURED:['Measure this model first. It is new or was changed since.','قِس هذا النموذج أولًا. إنه جديد أو تغيّر منذ ذلك الحين.','Mesurez d’abord ce modèle. Il est nouveau ou a changé depuis.'],
  BENCH_ROLE_REJECTED:['This kind of work does not exist.','هذا النوع من العمل غير موجود.','Ce type de travail n’existe pas.'],
  MODEL_NO_TOOLS:['This model cannot use tools.','لا يستطيع هذا النموذج استخدام الأدوات.','Ce modèle ne sait pas utiliser les outils.'],
+ CLOUD_NOT_CONNECTED:['No cloud model is connected. Nothing was sent.','لا يوجد نموذج سحابي متصل. لم يُرسل شيء.','Aucun modèle cloud n’est relié. Rien n’a été envoyé.'],
+ RESEARCH_REJECTED:['The research request was incomplete: a question, two to six addresses, and statements with their quotes are needed.','كان طلب البحث ناقصًا: يلزم سؤال وعنوانان إلى ستة عناوين وعبارات مع اقتباساتها.','La demande de recherche était incomplète : il faut une question, deux à six adresses et des affirmations avec leurs citations.'],
+ RESEARCH_WORDS_REJECTED:['Search with a few words, up to 120 characters.','ابحث ببضع كلمات، حتى 120 حرفًا.','Cherchez avec quelques mots, 120 caractères au plus.'],
 };

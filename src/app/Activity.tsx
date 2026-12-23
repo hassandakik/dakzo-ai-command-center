@@ -4,6 +4,7 @@ import {FINISHED,bytes,diffStat,duration,isActive} from './logic';
 import {clock,explain,label,t,title} from './i18n';
 import {Diff} from './Rich';
 import {Button,CopyButton,Icon,useAct,useApp,type IconName} from './ui';
+import {Research} from './Research';
 import {doubted,passed} from './Reviewed';
 import {missing} from './review-completeness';
 import {Settle,useSettlement} from './Settle';
@@ -13,7 +14,7 @@ export function useNow(active:boolean){
  useEffect(()=>{if(!active)return;setNow(Date.now());const timer=setInterval(()=>setNow(Date.now()),500);return()=>clearInterval(timer)},[active]);
  return now;
 }
-const ICONS:Record<string,IconName>={browser:'globe',hosting:'globe',mail:'edit',queue:'clock',pause:'pause',project:'folder',understand:'spark',git:'git',generate:'spark',route:'brain',memory:'brain',search:'search',read:'file',files:'folder',edit:'edit',artifact:'file',approval:'shield',instruction:'edit',isolate:'terminal',context:'archive',tool:'gear'};
+const ICONS:Record<string,IconName>={browser:'globe',hosting:'globe',mail:'edit',queue:'clock',research:'check',web:'globe',pause:'pause',project:'folder',understand:'spark',git:'git',generate:'spark',route:'brain',memory:'brain',search:'search',read:'file',files:'folder',edit:'edit',artifact:'file',approval:'shield',instruction:'edit',isolate:'terminal',context:'archive',tool:'gear'};
 function Step({a,now}:{a:Activity;now:number}){
  const [open,setOpen]=useState(false),act=useAct();
  const pull=a.kind==='git'&&a.status==='done'?/https:\/\/github\.com\/\S+\/pull\/new\/\S+/.exec(a.result)?.[0]:undefined;
@@ -107,6 +108,7 @@ export function Timeline({run,openFile}:{run:Run;openFile?:()=>void}){
   {active&&<RunControls run={run}/>}
   {run.approvals.filter(a=>a.status==='pending').map(a=><ApprovalCard key={a.id} a={a}/>)}
   {applied.length>0&&<div className="dz-changes"><h4>{t('Changed files')}</h4>{!active&&run.proof&&<p className={`dz-proof is-${run.proof}`}><Icon name={run.proof==='passed'?'check':'alert'} size={15}/>{label(`tested_${run.proof}`)}</p>}{applied.map(e=>{const s=diffStat(e.diff);return <details key={e.id}><summary><Icon name="file" size={15}/><bdi dir="ltr">{e.path}</bdi><span className="add">+{s.added}</span><span className="del">−{s.removed}</span>{e.state==='undone'&&<span className="dz-tag">{label('undone')}</span>}</summary><Diff text={e.diff}/>{e.state==='applied'&&FINISHED.has(run.status)&&<Button icon="retry" onClick={()=>void act(async()=>{await call('undo_edit',{edit_id:e.id});toast(t('Change undone'),'success');openFile?.()})}>{t('Undo this change')}</Button>}</details>})}</div>}
+  <Research run={run}/>
   {run.artifacts.length>0&&<div className="dz-changes"><h4>{t('Files created')}</h4>{run.artifacts.map(f=><ArtifactRow key={f.id} id={f.id} name={f.name} size={f.size} version={f.version}/>)}</div>}
  </section>;
 }
