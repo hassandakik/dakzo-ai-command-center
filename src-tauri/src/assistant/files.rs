@@ -274,10 +274,9 @@ pub(crate) struct GitOutput { pub ok: bool, pub text: String }
 /// filesystem monitors disabled. `network` keeps the owner's credential helper.
 pub(crate) fn git(root: &Path, args: &[&str], network: bool, stop: &dyn Fn() -> bool) -> R<GitOutput> {
     let mut command = access::git_command(root)?;
-    command.args(["--no-pager", "-c", "core.fsmonitor=false", "-c", "commit.gpgsign=false", "-c",
+    // Without optional locks, only looking never gets in the way of the owner's own commit.
+    command.args(["--no-pager", "--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "commit.gpgsign=false", "-c",
         if cfg!(windows) { "core.hooksPath=NUL" } else { "core.hooksPath=/dev/null" }]);
-    // Only looking must not lock the repository while the owner commits.
-    command.env("GIT_OPTIONAL_LOCKS", "0");
     command.args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     let mut child = command.spawn().map_err(|_| "GIT_UNAVAILABLE")?;
     let read = |stream: Option<Box<dyn Read + Send>>| std::thread::spawn(move || {
