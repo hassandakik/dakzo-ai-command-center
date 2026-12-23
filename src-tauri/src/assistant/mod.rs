@@ -1,6 +1,7 @@
 //! Chat-first assistant: the everyday interface to DAKZO.
 //! The WebView sends one validated request type. Every run needs a currently
 //! verified controller journal and no emergency stop, checked continuously.
+mod browser;
 mod chat_http;
 mod checks;
 mod digest;
@@ -247,6 +248,8 @@ impl Assistant {
         let opened = if dir.as_os_str().is_empty() { Err("ASSISTANT_STORE_FAILED") } else {
             std::fs::create_dir_all(&dir).map_err(|_| "ASSISTANT_STORE_FAILED").and_then(|_| store::open(&dir.join("assistant.sqlite")))
         };
+        // Left over only if DAKZO was ended during a browser test.
+        if !dir.as_os_str().is_empty() { let _ = std::fs::remove_dir_all(dir.join("browser")); }
         let a = Self { inner: Arc::new(Inner { dir, store: Mutex::new(opened), fence, emit, coder, endpoint, slots: Mutex::new(0), advancing: Mutex::new(()), checking: Mutex::new(()), locked: Default::default(), active: Mutex::default() }) };
         a.lock_at_start();
         a
@@ -688,6 +691,7 @@ impl Assistant {
                     "execution": (inner.fence)().err(),
                     "ollama": models.as_ref().err(),
                     "models": models.unwrap_or_default(),
+                    "browser": browser::find().map(|(name, _)| name),
                     "git": git.ok().filter(|o| o.ok).map(|o| o.text),
                     "store": inner.db().err(),
                     "sandbox": inner.coder.as_ref().map(|c| c.status()).map(|v| json!({"status":v["status"],"phase":v["phase"],"error":v["error"]})),

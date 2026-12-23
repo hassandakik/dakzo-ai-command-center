@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import {execFileSync,spawn} from 'node:child_process';
 import {chmodSync,copyFileSync,existsSync,mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
+import {createServer} from 'node:http';
 import {tmpdir} from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {dirname,join,resolve} from 'node:path';
@@ -108,6 +109,17 @@ try{
  });
  await step('every page opens',async()=>{
   for(const [name,expected] of [['History','Search titles'],['Scheduled tasks','No scheduled tasks'],['Files & artifacts','No files yet'],['Connected applications','127.0.0.1:11434'],['Memory','Nothing remembered yet'],['Notifications','Interrupted work'],['Dashboard','Recent chats'],['Settings','Accent colour']]){await click(name,'.dz-side');await text(expected,'.dz-page');await pause(150);await shot(`09-${name.toLowerCase().replace(/\W+/g,'-')}`)}
+ });
+ await step('an app on this computer is tested in a real browser after approval',async()=>{
+  const app=createServer((q,r)=>r.setHeader('content-type','text/html').end('<title>Greeter</title><body style="font:20px sans-serif;padding:40px"><label>Name <input></label> <button onclick="out.textContent=\'Hello \'+document.querySelector(\'input\').value">Greet</button><p id=out></p>'));
+  await new Promise(done=>app.listen(0,'127.0.0.1',done));
+  try{
+   await click('Projects','.dz-side');await click('shop','.dz-page');await click('New chat in this project','.dz-page');
+   await mode('Execute');await ask(`Test the page http://127.0.0.1:${app.address().port}/`);
+   await text('2. Click “Greet”','.dz-approval');await shot('25-browser-approval');await click('Approve','.dz-approval.is-pending');
+   await text('The form works.','.dz-md');await text('browser-test.png','.dz-changes');await shot('26-browser-done');
+   await click('browser-test.png','.dz-changes');await until('screenshot shown',`return [...document.querySelectorAll('.dz-page img')].some(i=>i.naturalWidth>1000)`);await shot('27-browser-shot');
+  }finally{app.close()}
  });
  await step('a schedule and a memory are saved',async()=>{
   await click('Scheduled tasks','.dz-side');await click('New schedule','.dz-page');await fill('dialog input[maxlength]','Evening review');await fill('dialog textarea','Review my changes');await click('Save','dialog');await text('Every day at 09:00');

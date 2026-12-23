@@ -11,6 +11,7 @@
 "KNOW":["src-tauri/src/assistant/knowledge.rs src/app/Views.tsx","contradicting_memories_wait_for_a_decision_and_changed_files_are_flagged; a_suggested_memory_cannot_switch_off_an_approved_one; app.mjs: contradicting memories"],
 "CHECK":["src-tauri/src/assistant/checks.rs src/app/Check.tsx","a_project_check_reports_new_problems_once_and_goes_online_only_with_consent; checks.rs unit tests; app.mjs: a project check finds"],
 "LOCK":["src-tauri/src/assistant/lock.rs src/app/Lock.tsx src-tauri/src/main.rs","a_locked_window_shows_nothing_private_while_work_continues; lock.rs unit tests; app.mjs: the lock hides everything"],
+"BROWSER":["src-tauri/src/assistant/browser.rs src-tauri/src/assistant/engine.rs","a_real_browser_runs_the_steps_and_cannot_leave_this_computer; a_browser_test_needs_approval_and_only_opens_this_computer; app.mjs: an app on this computer is tested"],
 "IMPORT":["src-tauri/src/assistant/imports.rs src/app/Import.tsx","an_export_imported_twice_is_added_once_and_a_continued_chat_again; imports.rs unit tests; app.mjs: chats are imported once"],
 "DAY":["src-tauri/src/assistant/digest.rs src/app/Views.tsx","the_daily_summary_counts_recorded_work_and_is_announced_once; app.mjs: the daily summary"],
 "SCHED":["src-tauri/src/assistant/mod.rs src/app/Views.tsx","memory_needs_approval_schedules_run_once_and_fork_copies_the_branch"],

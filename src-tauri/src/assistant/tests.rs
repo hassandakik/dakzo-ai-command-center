@@ -636,3 +636,19 @@ fn a_locked_window_shows_nothing_private_while_work_continues() {
     ask(json!({"op":"set_lock","current":"open sesame","passcode":null})).unwrap();
     assert_eq!(ask(json!({"op":"lock"})), Err("LOCK_NOT_SET"));
 }
+#[test]
+fn a_browser_test_needs_approval_and_only_opens_this_computer() {
+    let lab = Lab::new(true, 0, |turn, _| match turn {
+        0 => vec![call("test_local_page", json!({"url":"https://example.com/"}))],
+        1 => vec![call("test_local_page", json!({"url":"http://localhost:1/","steps":[{"action":"click","target":"Pay"}]}))],
+        _ => vec![say("Done.")],
+    });
+    let p = lab.project();
+    let sent = lab.send(None, Some(&p), "execute", "Test it").unwrap();
+    if browser::find().is_none() { return }
+    let a = lab.approve(&sent, false);
+    assert_eq!((a["kind"].clone(), a["detail"]["address"].clone(), a["detail"]["files"].clone()), (json!("browser"), json!("http://localhost:1/"), json!(["1. Click “Pay”"])));
+    let v = lab.done(&sent);
+    assert!(run(&v)["activities"].to_string().contains("BROWSER_ADDRESS_REJECTED") && !run(&v)["activities"].to_string().contains("Testing a page"));
+    assert_eq!(run(&v)["approvals"].as_array().unwrap().len(), 1);
+}

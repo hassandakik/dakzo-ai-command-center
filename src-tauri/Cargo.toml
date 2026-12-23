@@ -14,13 +14,14 @@ serde_json = "1"
 cargo_toml = "1.0.1"
 rusqlite = { version = "0.32", features = ["bundled"] }
 sha2 = "0.10"
-base64 = "0.23"
+base64 = "0.21"
 uuid = { version = "1", features = ["v4"] }
 zip = { version = "9.10", default-features = false, features = ["deflate"] }
 quick-xml = "0.42"
 pdf-extract = "0.12"
 ureq = { version = "3.6", default-features = false, features = ["rustls"] }
 argon2 = "0.5"
+tungstenite = { version = "0.30.0", default-features = false, features = ["handshake"] }
 [target."cfg(windows)".dependencies]
 tauri-plugin-single-instance = "2.5"
 tauri-plugin-notification = "2"

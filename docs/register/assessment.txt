@@ -106,7 +106,7 @@ R06-13|P|PROJ|Project instructions are used; rules are not enforced.
 R06-14|O|-|
 R06-15|O|-|
 R06-16|P|DEV|Runs existing tests of supported projects in a sandbox.
-R06-17|O|-|No browser automation.
+R06-17|P|BROWSER|Tests apps on this computer with steps, screenshot, console and network results. Saved test suites and named roles are missing. Not tried with Edge on Windows.
 R06-18|P|CHECK|Reports failed checks of public GitHub projects; it cannot read build logs or rerun them.
 R06-19|O|-|
 R06-20|O|-|
@@ -129,7 +129,7 @@ R07-07|P|SECRET|Detects secrets; no classification levels.
 R07-08|P|SECRET COST|Nothing goes to a cloud; approved sharing needs a provider.
 R07-09|P|WEB TOOLS EDIT|Rules hold whatever a page says; no adversarial test set.
 R07-10|I|WEB COST|
-R07-11|O|-|No browser automation.
+R07-11|P|BROWSER|Every test uses an empty throw-away profile and reaches only this computer. Signed-in sessions on other sites are not offered.
 R07-12|O|-|No email.
 R07-13|I|COST|
 R07-14|O|-|No production access exists.

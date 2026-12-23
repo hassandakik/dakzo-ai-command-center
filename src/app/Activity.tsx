@@ -10,7 +10,7 @@ export function useNow(active:boolean){
  useEffect(()=>{if(!active)return;setNow(Date.now());const timer=setInterval(()=>setNow(Date.now()),500);return()=>clearInterval(timer)},[active]);
  return now;
 }
-const ICONS:Record<string,IconName>={queue:'clock',pause:'pause',project:'folder',understand:'spark',git:'git',generate:'spark',route:'brain',memory:'brain',search:'search',read:'file',files:'folder',edit:'edit',artifact:'file',approval:'shield',instruction:'edit',isolate:'terminal',context:'archive',tool:'gear'};
+const ICONS:Record<string,IconName>={browser:'globe',queue:'clock',pause:'pause',project:'folder',understand:'spark',git:'git',generate:'spark',route:'brain',memory:'brain',search:'search',read:'file',files:'folder',edit:'edit',artifact:'file',approval:'shield',instruction:'edit',isolate:'terminal',context:'archive',tool:'gear'};
 function Step({a,now}:{a:Activity;now:number}){
  const [open,setOpen]=useState(false),act=useAct();
  const pull=a.kind==='git'&&a.status==='done'?/https:\/\/github\.com\/\S+\/pull\/new\/\S+/.exec(a.result)?.[0]:undefined;
@@ -44,7 +44,7 @@ export function ApprovalCard({a,compact}:{a:Approval;compact?:boolean}){
  return <section className={`dz-approval is-${a.status}`} aria-label={t('Approval needed')}>
   <header><Icon name="shield"/><div><strong>{title(a.title)}</strong><p>{title(a.risk)}</p></div>{a.status!=='pending'&&<span className="dz-tag">{label(a.status)}</span>}</header>
   {!compact&&<><dl>{rows.map(([name,key])=><React.Fragment key={key}><dt>{t(name)}</dt><dd dir="auto">{text(a.detail,key)}</dd></React.Fragment>)}</dl>
-  {files.length>0&&<ul className="dz-files">{files.map(f=><li key={f} dir="ltr">{f}</li>)}</ul>}
+  {files.length>0&&<ul className={a.kind==='browser'?'dz-files is-steps':'dz-files'}>{files.map(f=><li key={f} dir="ltr">{f}</li>)}</ul>}
   {commits&&<pre dir="ltr">{commits}</pre>}
   {text(a.detail,'diff')&&<details open={a.status==='pending'}><summary>{t('Review the exact change')}</summary><Diff text={text(a.detail,'diff')}/></details>}
   {a.kind==='isolated'&&<details><summary>{t('Checks and environment')}</summary><pre dir="ltr">{JSON.stringify({checks:a.detail?.checks,image:a.detail?.image},null,2)}</pre></details>}</>}

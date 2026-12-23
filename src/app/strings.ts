@@ -1,5 +1,8 @@
 /** English text | Arabic | French. tests/frontend/app-strings.test.ts checks completeness. */
 export const STRINGS:[string,string,string][]=`
+Browser testing|اختبار المتصفح|Test dans le navigateur
+In Execute mode, DAKZO can test an app that runs on this computer in {browser}. You approve the steps. The browser starts empty, without your sign-ins, and cannot reach other sites.|في وضع التنفيذ يستطيع DAKZO اختبار تطبيق يعمل على هذا الكمبيوتر في {browser}. أنت توافق على الخطوات. يبدأ المتصفح فارغًا دون تسجيلات دخولك ولا يستطيع الوصول إلى مواقع أخرى.|En mode Exécuter, DAKZO peut tester dans {browser} une application qui tourne sur cet ordinateur. Vous approuvez les étapes. Le navigateur démarre vide, sans vos connexions, et ne peut pas atteindre d’autres sites.
+Install Microsoft Edge or Google Chrome to test your apps in a browser.|ثبّت Microsoft Edge أو Google Chrome لاختبار تطبيقاتك في المتصفح.|Installez Microsoft Edge ou Google Chrome pour tester vos applications dans un navigateur.
 App lock|قفل التطبيق|Verrouillage
 Asks for a passcode when DAKZO starts, and after a pause. It protects this window, not the files on this computer: also lock Windows and use disk encryption.|يطلب رمز مرور عند بدء DAKZO وبعد فترة توقف. يحمي هذه النافذة وليس الملفات على هذا الكمبيوتر: اقفل Windows أيضًا واستخدم تشفير القرص.|Demande un code au démarrage de DAKZO et après une pause. Protège cette fenêtre, pas les fichiers de cet ordinateur : verrouillez aussi Windows et chiffrez le disque.
 At least 6 characters.|6 أحرف على الأقل.|Au moins 6 caractères.
@@ -651,6 +654,13 @@ export const ERRORS:Record<string,[string,string,string]>={
  IMPORT_FAILED:['A chat could not be stored correctly and was not kept. Chats imported before it are kept.','تعذر حفظ محادثة بشكل صحيح ولم تُحفظ. تبقى المحادثات المستوردة قبلها.','Une discussion n’a pas pu être enregistrée correctement et n’a pas été gardée. Celles importées avant sont conservées.'],
  MEMORY_FILE_NOT_FOUND:['A listed file was not found in the project, or DAKZO may not read it. Check the path.','لم يُعثر على ملف مذكور في المشروع، أو لا يُسمح لـ DAKZO بقراءته. تحقق من المسار.','Un fichier indiqué est introuvable dans le projet, ou DAKZO ne peut pas le lire. Vérifiez le chemin.'],
  MEMORY_NEEDS_PROJECT:['Choose a project before linking files.','اختر مشروعًا قبل ربط الملفات.','Choisissez un projet avant de lier des fichiers.'],
+ BROWSER_NOT_FOUND:['Microsoft Edge or Google Chrome was not found on this computer.','لم يُعثر على Microsoft Edge أو Google Chrome في هذا الكمبيوتر.','Microsoft Edge ou Google Chrome est introuvable sur cet ordinateur.'],
+ BROWSER_ADDRESS_REJECTED:['Browser tests open only apps on this computer, such as http://localhost:5173.','اختبارات المتصفح تفتح فقط تطبيقات على هذا الكمبيوتر، مثل http://localhost:5173.','Les tests n’ouvrent que des applications de cet ordinateur, comme http://localhost:5173.'],
+ BROWSER_STEP_REJECTED:['A test step was not usable. At most 20 steps to fill, click or expect text are allowed.','خطوة اختبار غير صالحة. يُسمح بـ 20 خطوة كحد أقصى للتعبئة أو النقر أو توقع نص.','Une étape est inutilisable. 20 étapes au plus : remplir, cliquer ou attendre un texte.'],
+ BROWSER_START_FAILED:['The browser did not start.','لم يبدأ المتصفح.','Le navigateur n’a pas démarré.'],
+ BROWSER_FAILED:['The browser stopped answering during the test.','توقف المتصفح عن الاستجابة أثناء الاختبار.','Le navigateur a cessé de répondre pendant le test.'],
+ BROWSER_TIMEOUT:['The page took too long to answer.','استغرقت الصفحة وقتًا طويلًا للاستجابة.','La page a mis trop de temps à répondre.'],
+ BROWSER_PAGE_UNREACHABLE:['Nothing answered at that address. Start the app first, then test again.','لا رد من هذا العنوان. شغّل التطبيق أولًا ثم أعد الاختبار.','Rien n’a répondu à cette adresse. Lancez d’abord l’application, puis recommencez.'],
  APP_LOCKED:['DAKZO is locked. Unlock it first.','DAKZO مقفل. افتح القفل أولًا.','DAKZO est verrouillé. Déverrouillez-le d’abord.'],
  LOCK_WRONG:['That passcode is not right.','رمز المرور غير صحيح.','Ce code n’est pas correct.'],
  LOCK_WAIT:['Too many wrong tries. Wait a moment.','محاولات خاطئة كثيرة. انتظر قليلًا.','Trop d’essais erronés. Patientez un instant.'],
@@ -724,6 +734,10 @@ Scheduled task did not start|لم تبدأ المهمة المجدولة|La tâc
 * was due while DAKZO was closed.|حان موعد * أثناء إغلاق DAKZO.|* devait s’exécuter pendant que DAKZO était fermé.
 * task(s) were still running when DAKZO closed. Their recorded activity is kept; use Regenerate to run them again.|كانت * من المهام قيد التشغيل عند إغلاق DAKZO. احتُفظ بنشاطها المسجل؛ استخدم إعادة الإنشاء لتشغيلها مرة أخرى.|* tâche(s) étaient en cours à la fermeture de DAKZO. Leur activité est conservée ; utilisez Régénérer pour les relancer.
 Suggested by the assistant|اقترحها المساعد|Suggéré par l’assistant
+Test a page in the browser|اختبار صفحة في المتصفح|Tester une page dans le navigateur
+Testing a page in the browser|جارٍ اختبار صفحة في المتصفح|Test d’une page dans le navigateur
+Refusing a browser test|رفض اختبار متصفح|Refus d’un test dans le navigateur
+Runs these steps on an app on this computer, which may change that app's own data. The browser has an empty profile and cannot reach other sites.|ينفذ هذه الخطوات على تطبيق في هذا الكمبيوتر، وقد يغيّر ذلك بيانات ذلك التطبيق. للمتصفح ملف شخصي فارغ ولا يستطيع الوصول إلى مواقع أخرى.|Exécute ces étapes sur une application de cet ordinateur, ce qui peut modifier ses données. Le navigateur a un profil vide et ne peut pas atteindre d’autres sites.
 Open a web page|فتح صفحة ويب|Ouvrir une page web
 Reading a web page|قراءة صفحة ويب|Lecture d’une page web
 Refusing a web address|رفض عنوان ويب|Refus d’une adresse web

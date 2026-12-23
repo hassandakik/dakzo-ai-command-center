@@ -23,6 +23,7 @@ DAKZO uses only AI on your own computer. A ChatGPT or Claude subscription does n
 - **Activity:** open any line under an answer to see what really ran, how long it took and its result.
 - **Pull requests:** after a push to GitHub, the activity shows a button that opens GitHub's page for a new pull request.
 - **Web pages:** off by default. Turn it on in Connected applications. You approve each address. There is no web search.
+- **Browser testing:** start your app, then ask in Execute mode, for example: *Test the sign-up form at http://localhost:5173*. You approve the steps. DAKZO uses Edge or Chrome with an empty profile that cannot reach other sites, and saves a screenshot. The steps really run, so they can change your app's own test data.
 - **Import chats:** export your data in ChatGPT or Claude and save the file in Downloads. Open History, select **Import chats** and choose what to add. Recognised keys and passwords are hidden. Files inside the export are not imported.
 - **Memory:** link a memory to project files, and DAKZO tells you when one of them changes. If two approved memories contradict each other, neither is used until you choose.
 - **Daily summary:** on the Dashboard. Settings can also send it as one notification a day.
