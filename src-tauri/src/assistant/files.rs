@@ -66,20 +66,21 @@ pub(crate) fn resolve(root: &Path, relative: &str) -> R<PathBuf> {
     Ok(full)
 }
 
-pub(crate) fn read_bytes(root: &Path, relative: &str) -> R<Vec<u8>> {
+pub(crate) fn read_bytes(root: &Path, relative: &str) -> R<Vec<u8>> { read_upto(root, relative, MAX_READ) }
+pub(crate) fn read_upto(root: &Path, relative: &str, most: u64) -> R<Vec<u8>> {
     let path = resolve(root, relative)?;
     let meta = fs::symlink_metadata(&path).map_err(|_| "FILE_NOT_FOUND")?;
     if !meta.is_file() {
         return Err("NOT_A_FILE");
     }
-    if meta.len() > MAX_READ {
+    if meta.len() > most {
         return Err("FILE_TOO_LARGE");
     }
     let mut bytes = Vec::new();
     fs::File::open(&path)
-        .and_then(|f| f.take(MAX_READ + 1).read_to_end(&mut bytes))
+        .and_then(|f| f.take(most + 1).read_to_end(&mut bytes))
         .map_err(|_| "FILE_READ_FAILED")?;
-    if bytes.len() as u64 > MAX_READ {
+    if bytes.len() as u64 > most {
         return Err("FILE_TOO_LARGE");
     }
     Ok(bytes)
@@ -203,7 +204,7 @@ pub(crate) fn each_text(root: &Path, stop: &dyn Fn() -> bool, each: &mut dyn FnM
 pub(crate) fn write_checked(root: &Path, relative: &str, expected: Option<&str>, bytes: &[u8]) -> R<()> {
     let path = resolve(root, relative)?;
     let current = match fs::symlink_metadata(&path) {
-        Ok(meta) if meta.is_file() => Some(sha(&read_bytes(root, relative)?)),
+        Ok(meta) if meta.is_file() => Some(sha(&read_upto(root, relative, 16 << 20)?)),
         Ok(_) => return Err("NOT_A_FILE"),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
         Err(_) => return Err("FILE_READ_FAILED"),

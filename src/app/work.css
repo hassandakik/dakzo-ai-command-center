@@ -1,3 +1,4 @@
 .dz-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 14px}.dz-tabs button{padding:6px 13px;border-radius:20px;border:1px solid var(--line);background:none;color:inherit;font:inherit;cursor:pointer}.dz-tabs button[aria-current]{background:var(--hover);border-color:currentColor;font-weight:600}
 .dz-tool h3{margin:0 0 6px;font-size:15px}.dz-tool>.dz-row{margin:10px 0}.dz-tool h4{margin:16px 0 4px;font-size:13.5px}
 .dz-suite fieldset{border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:8px 0}.dz-suite h3{margin:16px 0 4px}.dz-page-shot{max-width:100%;border:1px solid var(--line);border-radius:9px}.dz-target button.dz-list-row{width:100%;text-align:start;background:none;border-inline:0;border-bottom:0;font:inherit;color:inherit;cursor:pointer}
+.dz-proposals .dz-approval{margin-bottom:14px}.dz-warned dt,.dz-warned dd{color:var(--amber)}

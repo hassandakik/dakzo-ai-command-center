@@ -76,11 +76,33 @@ Run tests|تشغيل الاختبارات|Lancer les tests
 Delete these browser tests?|هل تريد حذف اختبارات المتصفح هذه؟|Supprimer ces tests de navigateur ?
 Passed|نجح|Réussi
 The page at the end of this test|الصفحة في نهاية هذا الاختبار|La page à la fin de ce test
+is removed|يُحذف|est supprimé
+is new|جديد|est nouveau
+Tests afterwards: {passed} passed, {failed} failed|الاختبارات بعد التغيير: نجح {passed} وفشل {failed}|Tests après : {passed} réussis, {failed} échoués
+Run the tests of the project yourself, let them write a JUnit file, and name it here. It must be newer than the change.|شغّل اختبارات المشروع بنفسك ودعها تكتب ملف JUnit ثم اذكر اسمه هنا. يجب أن يكون أحدث من التغيير.|Lancez vous-même les tests du projet, faites-leur écrire un fichier JUnit et indiquez-le ici. Il doit être plus récent que la modification.
+File in this project|ملف في هذا المشروع|Fichier de ce projet
+Updates|التحديثات|Mises à jour
+Updates work for projects with a package.json in their main folder. Ask in a chat for other technologies.|تعمل التحديثات للمشاريع التي تحتوي على package.json في مجلدها الرئيسي. اطلب التقنيات الأخرى في محادثة.|Les mises à jour fonctionnent pour les projets avec un package.json dans leur dossier principal. Pour les autres technologies, demandez dans une conversation.
+The change waits for your approval above.|ينتظر التغيير موافقتك في الأعلى.|La modification attend votre approbation ci-dessus.
+One package at a time. DAKZO works out the new lock file itself, so no package code runs. Packages that run scripts when installed, or have known vulnerabilities, are refused.|حزمة واحدة في كل مرة. يحسب DAKZO ملف القفل الجديد بنفسه، لذا لا يُشغَّل أي كود من الحزم. تُرفض الحزم التي تشغّل نصوصًا برمجية عند تثبيتها أو التي لها ثغرات معروفة.|Un paquet à la fois. DAKZO calcule lui-même le nouveau fichier de verrouillage, donc aucun code de paquet n’est exécuté. Les paquets qui lancent des scripts à l’installation ou ont des vulnérabilités connues sont refusés.
+Look for updates online?|هل تريد البحث عن تحديثات عبر الإنترنت؟|Chercher des mises à jour en ligne ?
+The names of this project’s public packages are sent to registry.npmjs.org, and before an update their versions to osv.dev. Nothing else is sent. It is free.|تُرسل أسماء الحزم العامة لهذا المشروع إلى registry.npmjs.org، وقبل التحديث تُرسل إصداراتها إلى osv.dev. لا يُرسل شيء آخر. هذا مجاني.|Les noms des paquets publics de ce projet sont envoyés à registry.npmjs.org et, avant une mise à jour, leurs versions à osv.dev. Rien d’autre n’est envoyé. C’est gratuit.
+Looking…|جارٍ البحث…|Recherche…
+Look for updates|البحث عن تحديثات|Chercher des mises à jour
+There is no package-lock.json. Create one with npm first.|لا يوجد package-lock.json. أنشئه أولًا باستخدام npm.|Il n’y a pas de package-lock.json. Créez-en d’abord un avec npm.
+for development|للتطوير|pour le développement
+known vulnerability|ثغرة معروفة|vulnérabilité connue
+runs a script when installed|تشغّل نصًا برمجيًا عند التثبيت|lance un script à l’installation
+Preparing…|جارٍ التحضير…|Préparation…
+Update to {version}|التحديث إلى {version}|Mettre à jour vers {version}
+A new main version may need changes in your code.|قد يتطلب الإصدار الرئيسي الجديد تغييرات في كودك.|Une nouvelle version majeure peut exiger des changements dans votre code.
+New main version {version}|إصدار رئيسي جديد {version}|Nouvelle version majeure {version}
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
 Run saved browser tests|تشغيل اختبارات المتصفح المحفوظة|Lancer les tests de navigateur enregistrés
 Running saved browser tests|تشغيل اختبارات المتصفح المحفوظة|Lancement des tests de navigateur enregistrés
+Update * to *|تحديث * إلى *|Mettre à jour * vers *
 `);
 export const WORK_LABELS:Record<string,[string,string,string]>={
  std_file_names:['File names','أسماء الملفات','Noms de fichiers'],std_function_names:['Function names','أسماء الدوال','Noms de fonctions'],std_forbidden:['Forbidden text','نص ممنوع','Texte interdit'],std_boundary:['Border between folders','حد بين المجلدات','Frontière entre dossiers'],std_max_lines:['Most lines per file','أقصى عدد أسطر للملف','Lignes maximum par fichier'],std_max_width:['Longest line','أطول سطر','Ligne la plus longue'],std_indent:['Indentation','المسافة البادئة','Indentation'],std_clean_ends:['No spaces at line ends, one final line break','لا مسافات في نهاية الأسطر مع سطر أخير واحد','Pas d’espace en fin de ligne, un saut de ligne final'],
@@ -93,6 +115,22 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  risk_no_ci:['No automatic builds found','لم توجد عمليات بناء تلقائية','Aucune intégration automatique trouvée'],
  risk_no_readme:['No README','لا يوجد README','Pas de README'],
  risk_no_git:['Not a Git repository','ليس مستودع Git','N’est pas un dépôt Git'],
+ fact_update_from:['Installed now','المثبت الآن','Installé actuellement'],
+ fact_update_to:['New version','الإصدار الجديد','Nouvelle version'],
+ fact_update_compatible:['The publisher calls this version compatible','يصف الناشر هذا الإصدار بأنه متوافق','L’éditeur indique que cette version est compatible'],
+ fact_update_breaking:['A new main version: your code may need changes','إصدار رئيسي جديد: قد يحتاج كودك إلى تغييرات','Nouvelle version majeure : votre code peut nécessiter des changements'],
+ fact_update_packages:['Packages that change','الحزم التي تتغير','Paquets modifiés'],
+ fact_update_safe:['None of them runs a script when installed, and osv.dev knows no vulnerability. Install afterwards with: npm ci --ignore-scripts','لا تشغّل أي منها نصًا برمجيًا عند التثبيت، ولا يعرف osv.dev أي ثغرة فيها. ثبّت بعد ذلك باستخدام: npm ci --ignore-scripts','Aucun n’exécute de script à l’installation et osv.dev n’y connaît aucune vulnérabilité. Installez ensuite avec : npm ci --ignore-scripts'],
+ fact_update_peer:['Does not fit another package','لا يتوافق مع حزمة أخرى','Ne convient pas à un autre paquet'],
+ fact_update_peer_missing:['Expects a package that is not installed','يتوقع حزمة غير مثبتة','Attend un paquet non installé'],
+ fact_update_node:['Needs another Node.js version than this project names','يحتاج إلى إصدار Node.js غير المذكور في هذا المشروع','Exige une autre version de Node.js que celle du projet'],
+ proposal_applying:['Interrupted. Undo puts the originals back','انقطع التغيير. يعيد التراجع الملفات الأصلية','Interrompue. Annuler remet les originaux'],
+ proposal_applied:['Done, not checked by tests yet','تم، ولم تتحقق منه الاختبارات بعد','Faite, pas encore vérifiée par des tests'],
+ proposal_verified:['Done, tests passed afterwards','تم، ونجحت الاختبارات بعده','Faite, tests réussis ensuite'],
+ proposal_rejected:['Rejected','مرفوض','Rejetée'],
+ proposal_undone:['Undone','تم التراجع عنه','Annulée'],
+ proposal_failed:['Not done','لم يتم','Non effectuée'],
+ proposal_expired:['Expired','انتهت صلاحيته','Expirée'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],
@@ -105,4 +143,18 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  SUITE_REJECTED:['Every role and case needs a name, and there can be at most 10 roles and 30 cases.','يحتاج كل دور وكل حالة إلى اسم، بحد أقصى 10 أدوار و30 حالة.','Chaque rôle et chaque cas a besoin d’un nom, avec au maximum 10 rôles et 30 cas.'],
  SUITE_HAS_SECRET:['A step contains what looks like a real password or key. Use made-up values such as {{password}}.','تحتوي إحدى الخطوات على ما يبدو أنه كلمة مرور أو مفتاح حقيقي. استخدم قيمًا مختلقة مثل {{password}}.','Une étape contient ce qui ressemble à un vrai mot de passe ou une vraie clé. Utilisez des valeurs inventées comme {{password}}.'],
  SUITE_NAME_TAKEN:['Browser tests with this name already exist in this project.','توجد اختبارات متصفح بهذا الاسم في هذا المشروع بالفعل.','Des tests de navigateur portent déjà ce nom dans ce projet.'],
+ PROPOSAL_DECIDED:['This change was already decided, or a newer version replaced it.','سبق البت في هذا التغيير أو حلت محله نسخة أحدث.','Cette modification a déjà été décidée ou remplacée par une version plus récente.'],
+ PROPOSAL_EMPTY:['There is nothing to change.','لا يوجد ما يمكن تغييره.','Il n’y a rien à modifier.'],
+ PROPOSAL_TOO_LARGE:['The change covers too many files at once.','يشمل التغيير ملفات كثيرة جدًا دفعة واحدة.','La modification concerne trop de fichiers à la fois.'],
+ PROPOSAL_HAS_SECRET:['The new text contains what looks like a password or key.','يحتوي النص الجديد على ما يبدو أنه كلمة مرور أو مفتاح.','Le nouveau texte contient ce qui ressemble à un mot de passe ou une clé.'],
+ PROPOSAL_REPORT_OLD:['This test report is older than the change. Run the tests again.','تقرير الاختبار هذا أقدم من التغيير. شغّل الاختبارات من جديد.','Ce rapport de tests est antérieur à la modification. Relancez les tests.'],
+ UPDATE_NO_MANIFEST:['package.json could not be read, or names this package in an unusual way.','تعذرت قراءة package.json أو أنه يذكر هذه الحزمة بطريقة غير معتادة.','package.json est illisible ou nomme ce paquet de façon inhabituelle.'],
+ UPDATE_LOCK_FORMAT:['Only package-lock.json files of npm 7 or newer (lock version 3) can be updated here.','يمكن هنا تحديث ملفات package-lock.json الخاصة بـ npm 7 أو أحدث فقط (إصدار القفل 3).','Seuls les fichiers package-lock.json de npm 7 ou plus récent (version de verrou 3) peuvent être mis à jour ici.'],
+ UPDATE_NOT_PUBLIC:['This package does not come from the public registry, so it is not looked up.','لا تأتي هذه الحزمة من السجل العام، لذا لا يُبحث عنها.','Ce paquet ne vient pas du registre public, il n’est donc pas recherché.'],
+ UPDATE_INSTALL_SCRIPT:['The new version, or a package it brings along, runs its own code when installed. The update was refused.','يشغّل الإصدار الجديد أو حزمة يجلبها معه كودًا خاصًا عند التثبيت. رُفض التحديث.','La nouvelle version, ou un paquet qu’elle amène, exécute son propre code à l’installation. La mise à jour a été refusée.'],
+ UPDATE_VULNERABLE:['The new version, or a package it brings along, has a known vulnerability. The update was refused.','للإصدار الجديد أو لحزمة يجلبها معه ثغرة معروفة. رُفض التحديث.','La nouvelle version, ou un paquet qu’elle amène, a une vulnérabilité connue. La mise à jour a été refusée.'],
+ UPDATE_UNVERIFIED_FILE:['The registry gives no strong checksum for this version. The update was refused.','لا يقدم السجل بصمة تحقق قوية لهذا الإصدار. رُفض التحديث.','Le registre ne fournit pas d’empreinte forte pour cette version. La mise à jour a été refusée.'],
+ UPDATE_UNRESOLVED:['The packages it needs do not fit together. Nothing was changed.','لا تتوافق الحزم التي يحتاجها معًا. لم يتغير شيء.','Les paquets nécessaires ne vont pas ensemble. Rien n’a été modifié.'],
+ UPDATE_TOO_LARGE:['The update would change more than 150 packages.','سيغير التحديث أكثر من 150 حزمة.','La mise à jour modifierait plus de 150 paquets.'],
+ UPDATE_NEEDS_CONSENT:['Look for updates first and allow the online request for this project.','ابحث عن التحديثات أولًا واسمح بالطلب عبر الإنترنت لهذا المشروع.','Cherchez d’abord les mises à jour et autorisez la requête en ligne pour ce projet.'],
 };

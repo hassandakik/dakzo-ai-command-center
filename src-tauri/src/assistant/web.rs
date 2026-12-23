@@ -65,13 +65,13 @@ pub(crate) fn read(url: &str) -> R<Page> {
 
 /// One JSON request to a fixed service, with the same address protection.
 pub(crate) fn service(url: &str, body: Option<&serde_json::Value>) -> R<(u16, serde_json::Value)> {
-    if !["https://api.osv.dev/", "https://api.github.com/"].iter().any(|h| url.starts_with(h)) { return Err("WEB_ADDRESS_REJECTED") }
+    if !["https://api.osv.dev/", "https://api.github.com/", "https://registry.npmjs.org/"].iter().any(|h| url.starts_with(h)) { return Err("WEB_ADDRESS_REJECTED") }
     let config = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(40))).max_redirects(0).max_redirects_will_error(false)
         .http_status_as_error(false).https_only(true).proxy(None).user_agent("DAKZO").build();
     let agent = ureq::Agent::with_parts(config, DefaultConnector::default(), PublicOnly(DefaultResolver::default()));
     let sent = match body {
         Some(b) => agent.post(url).header("Content-Type", "application/json").send(b.to_string()),
-        None => agent.get(url).header("Accept", "application/json").call(),
+        None => agent.get(url).header("Accept", if url.starts_with("https://registry.npmjs.org/") { "application/vnd.npm.install-v1+json" } else { "application/json" }).call(),
     };
     let mut answer = sent.map_err(|_| "CHECK_SERVICE_UNREACHABLE")?;
     let bytes = answer.body_mut().with_config().limit(4 * MAX_BODY).read_to_vec().map_err(|_| "CHECK_SERVICE_UNREACHABLE")?;

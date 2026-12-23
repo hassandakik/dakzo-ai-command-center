@@ -28,4 +28,10 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
    await click('Run tests','.dz-tool');await until('result',`return /Passed|Failed/.test(document.querySelector('.dz-tool').innerText)`);await seen('Passed');await until('open result',`const b=[...document.querySelectorAll('.dz-tool .dz-target button.dz-list-row')][0];b?.click();return !!b`);await text('PASS 1.','.dz-dialog');await until('picture',`return document.querySelector('.dz-page-shot')?.naturalWidth>0`);await shot('48-suite-result');await key('Escape');await js(`document.querySelector('dialog')?.dispatchEvent(new Event('cancel',{cancelable:true}))`);
   }finally{app.close()}
  });
+ await step('packages are listed, and looking online needs consent and says plainly when it fails',async()=>{
+  writeFileSync(join(project,'package.json'),'{\n  "name": "shop",\n  "dependencies": {\n    "left": "^1.0.0"\n  }\n}\n');
+  writeFileSync(join(project,'package-lock.json'),'{\n  "name": "shop",\n  "lockfileVersion": 3,\n  "requires": true,\n  "packages": {\n    "": {\n      "name": "shop",\n      "dependencies": {\n        "left": "^1.0.0"\n      }\n    },\n    "node_modules/left": {\n      "version": "1.0.0",\n      "resolved": "https://example.com/left.tgz"\n    }\n  }\n}\n');
+  await tool('updates');await seen('left 1.0.0');await click('Look for updates','.dz-tool');await text('registry.npmjs.org','.dz-dialog');await shot('49-updates-consent');await click('Allow for this project','.dz-dialog');await seen('does not come from the public registry');await shot('50-updates');
+  rmSync(join(project,'package.json'));rmSync(join(project,'package-lock.json'));
+ });
 }

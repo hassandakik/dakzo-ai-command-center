@@ -8,6 +8,8 @@ mod delivery;
 mod onboard;
 mod stacks;
 mod suites;
+mod proposals;
+mod updates;
 mod standards;
 mod work;
 mod digest;
