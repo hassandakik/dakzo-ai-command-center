@@ -216,6 +216,9 @@ pub(crate) struct Inner {
     ours: Mutex<std::collections::HashSet<String>>,
     #[cfg(test)]
     pretend: Mutex<upkeep::Machine>,
+    /// Free space for models in tests, so that they do not depend on this computer's disk.
+    #[cfg(test)]
+    pretend_room: Mutex<u64>,
     unsummed: Mutex<std::collections::HashSet<String>>,
     held: releases::Held,
     /// Which task changes which folder now.
@@ -458,7 +461,9 @@ pub(crate) enum Action { Pause, Resume, Cancel }
 pub(crate) struct Assistant { inner: Arc<Inner> }
 impl Assistant {
     pub(crate) fn new(dir: PathBuf, fence: Fence, emit: Box<dyn Fn(Value) + Send + Sync>, coder: Option<Arc<dyn Coder>>) -> Self {
-        Self::at(dir, fence, emit, coder, chat_http::ENDPOINT)
+        // Tests must never reach an Ollama that really runs here, with the owner's models.
+        let to = if cfg!(test) { SocketAddrV4::new(std::net::Ipv4Addr::LOCALHOST, 9) } else { chat_http::ENDPOINT };
+        Self::at(dir, fence, emit, coder, to)
     }
     fn at(dir: PathBuf, fence: Fence, emit: Box<dyn Fn(Value) + Send + Sync>, coder: Option<Arc<dyn Coder>>, endpoint: SocketAddrV4) -> Self {
         let opened = if dir.as_os_str().is_empty() { Err("ASSISTANT_STORE_FAILED") } else {
@@ -466,7 +471,7 @@ impl Assistant {
         };
         // Left over only if DAKZO was ended during a browser test.
         if !dir.as_os_str().is_empty() { let _ = std::fs::remove_dir_all(dir.join("browser")); }
-        let a = Self { inner: Arc::new(Inner { dir, store: Mutex::new(opened), fence, emit, coder, endpoint, slots: Mutex::new(0), line: Default::default(), ours: Default::default(), #[cfg(test)] pretend: Default::default(), advancing: Mutex::new(()), checking: Mutex::new(()), locked: Default::default(), reading: Default::default(), disk: Default::default(), cut_off: Mutex::default(), unsaved: Mutex::default(), summing: Default::default(), warming: Default::default(), unsummed: Default::default(), awake: Default::default(), load: Mutex::default(), heat: Mutex::default(), held: Mutex::default(), turns: Mutex::default(), browsing: Default::default(), bench: Mutex::default(), reader: Mutex::new(web::read), registry: Mutex::new(web::registry), active: Mutex::default() }) };
+        let a = Self { inner: Arc::new(Inner { dir, store: Mutex::new(opened), fence, emit, coder, endpoint, slots: Mutex::new(0), line: Default::default(), ours: Default::default(), #[cfg(test)] pretend: Default::default(), #[cfg(test)] pretend_room: Mutex::new(500 << 30), advancing: Mutex::new(()), checking: Mutex::new(()), locked: Default::default(), reading: Default::default(), disk: Default::default(), cut_off: Mutex::default(), unsaved: Mutex::default(), summing: Default::default(), warming: Default::default(), unsummed: Default::default(), awake: Default::default(), load: Mutex::default(), heat: Mutex::default(), held: Mutex::default(), turns: Mutex::default(), browsing: Default::default(), bench: Mutex::default(), reader: Mutex::new(web::read), registry: Mutex::new(web::registry), active: Mutex::default() }) };
         a.lock_at_start();
         a.note_cut_off();
         a.settle_after_start();

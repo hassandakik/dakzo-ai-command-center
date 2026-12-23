@@ -7,9 +7,9 @@ use std::{path::{Path, PathBuf}, process::Command};
 
 /// The app itself connects directly and refuses a proxy; here curl fetches, the rest is the same.
 fn fetch(url: &str, body: Option<&Value>) -> R<(u16, Value)> {
-    assert!(body.is_none(), "osv.dev is not asked here");
     let kind = if url.starts_with("https://registry.npmjs.org/") { "application/vnd.npm.install-v1+json" } else { "application/json" };
-    let o = Command::new("curl").args(["-sS", "-m", "40", "--retry", "2", "-A", "DAKZO", "-H", &format!("Accept: {kind}"), "-w", "%{http_code}", url]).output().map_err(|_| "CHECK_SERVICE_UNREACHABLE")?;
+    let sent = body.map(Value::to_string);
+    let o = Command::new("curl").args(["-sS", "-m", "40", "--retry", "2", "-A", "DAKZO", "-H", &format!("Accept: {kind}"), "-w", "%{http_code}", url]).args(sent.iter().flat_map(|b| ["-H", "Content-Type: application/json", "-d", b.as_str()])).output().map_err(|_| "CHECK_SERVICE_UNREACHABLE")?;
     let at = o.stdout.len().checked_sub(3).ok_or("CHECK_SERVICE_UNREACHABLE")?;
     let status = std::str::from_utf8(&o.stdout[at..]).ok().and_then(|s| s.parse().ok()).ok_or("CHECK_SERVICE_UNREACHABLE")?;
     Ok((status, web::shaped(url, &o.stdout[..at])))
@@ -101,4 +101,45 @@ fn real_python_packages_give_a_list_pip_accepts_with_its_checksums() {
         list = p.pins;
     }
     std::fs::remove_dir_all(at).unwrap();
+}
+#[test]
+#[ignore = "needs the internet, npm, cargo and curl"]
+fn real_weak_packages_are_found_repaired_and_gone_afterwards() {
+    let b = super::services::Bench::new();
+    let root = b.dir.join("project");
+    std::fs::create_dir_all(root.join("src")).unwrap();
+    let write = |f: &str, t: &str| std::fs::write(root.join(f), t).unwrap();
+    // `minimist` only comes along with `mkdirp`, which names it exactly.
+    write("package.json", "{\n  \"name\": \"probe\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"lodash\": \"4.17.20\",\n    \"mkdirp\": \"0.5.1\"\n  }\n}\n");
+    write("src/index.js", "import {pick} from 'lodash';\nexport const one = pick({a: 1}, 'a');\n");
+    write("Cargo.toml", "[package]\nname = \"probe\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\nsmallvec = \"1.6.0\"\n");
+    write("src/lib.rs", "pub fn one() -> smallvec::SmallVec<[u8; 4]> { smallvec::SmallVec::new() }\n");
+    write("requirements.txt", "certifi==2024.8.30\ncharset-normalizer==3.3.2\nidna==3.10\nrequests==2.31.0\nurllib3==2.0.4\n");
+    assert!(run(&root, "npm", &["install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund"]).0);
+    assert!(run(&root, "cargo", &["generate-lockfile"]).0 && run(&root, "cargo", &["update", "-p", "smallvec", "--precise", "1.6.0"]).0);
+    b.a.look_for_updates(&b.project, &fetch).unwrap();
+    b.call(json!({"op":"save_check","id":b.project,"every":0,"online":true,"max_lines":800})).unwrap();
+    let weak = || -> Vec<Value> { b.a.check(&b.project, false, &fetch).unwrap(); b.a.check_state(&b.project).unwrap()["findings"].as_array().unwrap().iter().filter(|f| f["kind"] == "vulnerable").cloned().collect() };
+    let named = |all: &[Value]| all.iter().map(|f| f["path"].as_str().unwrap().to_owned()).collect::<Vec<_>>();
+    let first = weak();
+    for f in &first { println!("{} {} {} fixed {} used {} direct {} {}", f["path"], f["severity"], f["certainty"], f["fixed"], f["used"], f["direct"], f["note"]) }
+    for (name, uses) in [("lodash 4.17.20", true), ("minimist 0.0.8", false), ("smallvec 1.6.0", true), ("requests 2.31.0", false), ("urllib3 2.0.4", false)] {
+        let f = first.iter().find(|f| f["path"] == name).unwrap_or_else(|| panic!("{name} is not among {:?}", named(&first)));
+        assert!(f["certainty"] == "confirmed" && f["fixed"].is_string() && f["used"] == uses, "{f}");
+    }
+    // The owner approves what still fits; what another repair overtook is prepared again.
+    for turn in 0..6 {
+        let said = b.a.mend(&b.project, &fetch).unwrap();
+        println!("{turn}: {said}");
+        let open: Vec<Value> = b.a.proposals(&b.project).unwrap().as_array().unwrap().iter().filter(|p| p["state"] == "open").cloned().collect();
+        if open.is_empty() { break }
+        for p in &open {
+            if b.a.proposals(&b.project).unwrap().as_array().unwrap().iter().any(|x| x["id"] == p["id"] && x["stale"] == true) { continue }
+            b.a.decide_proposal(p["id"].as_str().unwrap(), true, true).unwrap();
+        }
+        println!("   left {:?}", named(&weak()));
+    }
+    let left = weak();
+    assert!(left.is_empty(), "{:?}", named(&left));
+    assert!(run(&root, "npm", &["ci", "--dry-run", "--ignore-scripts", "--no-audit", "--no-fund"]).0 && run(&root, "cargo", &["metadata", "--locked", "--format-version", "1"]).0);
 }

@@ -2613,6 +2613,9 @@ fn a_model_is_downloaded_only_in_the_version_that_was_approved_and_can_be_taken_
     assert_eq!((v["size"].clone(), v["state"].clone(), v["digest"].clone()), (json!(1_000_030), json!("new"), json!(files::sha(MANIFEST))));
     assert_eq!(v["licence"], Value::Null, "a licence with another fingerprint is not shown as the licence");
     assert_eq!((load(&json!("0".repeat(64))), pulls()), (Err("MODEL_CHANGED"), 0));
+    *lab.a.inner.pretend_room.lock().unwrap() = 2_000_000;
+    assert_eq!((look().unwrap()["room"].clone(), load(&v["digest"]), pulls()), (json!(false), Err("MODEL_NO_ROOM"), 0));
+    *lab.a.inner.pretend_room.lock().unwrap() = 500 << 30;
     load(&v["digest"]).unwrap();
     let o = end();
     // The line broke once; Ollama went on, and the result is the approved version.
@@ -3063,7 +3066,9 @@ fn a_project_uses_several_git_sign_ins_and_refuses_what_was_not_allowed() {
         if spoken { continue }
         // Two accounts on one site: each repository gets its own sign-in from Git's store.
         let (port, seen) = guarded_git();
-        git(&root, &["config", "credential.helper", "!f() { u=$(sed -n s/^username=//p); echo username=$u; echo password=key-$u; }; f"]);
+        // An empty entry switches off the helpers of this computer, which could open a window.
+        git(&root, &["config", "credential.helper", ""]);
+        git(&root, &["config", "--add", "credential.helper", "!f() { u=$(sed -n s/^username=//p); echo username=$u; echo password=key-$u; }; f"]);
         git(&root, &["config", "--add", &format!("credential.http://127.0.0.1:{port}.username"), "ben"]);
         for (n, at) in [("firm", "acme/shop.git"), ("club", "club/site.git")] { git(&root, &["remote", "add", n, &format!("http://127.0.0.1:{port}/{at}")]); }
         allow("firm", json!("anna"), true).unwrap();

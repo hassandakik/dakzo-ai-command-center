@@ -44,8 +44,8 @@ jobs:
       - run: .github/check.sh "Rust tests" cargo test --locked --manifest-path src-tauri/Cargo.toml
       - run: .github/check.sh "Final test program" bash -c 'cargo test --locked --manifest-path tools/windows-test/Cargo.toml && cargo build --locked --manifest-path tools/windows-test/Cargo.toml'
       - run: command -v tauri-driver || cargo install tauri-driver --locked --root ~/.cargo --target-dir "$RUNNER_TEMP/driver"
-      - run: .github/check.sh "App end to end" timeout 300 xvfb-run -a -s "-screen 0 1400x1000x24" node tests/e2e/app.mjs target/debug/dakzo-foundation shots
-      - run: .github/check.sh "Final test end to end" timeout 200 xvfb-run -a node tests/e2e/final-test.mjs target/debug/dakzo-final-test target/debug/dakzo-foundation
+      - run: .github/check.sh "App end to end" timeout 300 xvfb-run -a -s "-screen 0 1400x1000x24 -noreset" node tests/e2e/app.mjs target/debug/dakzo-foundation shots
+      - run: .github/check.sh "Final test end to end" timeout 200 xvfb-run -a -s "-noreset" node tests/e2e/final-test.mjs target/debug/dakzo-final-test target/debug/dakzo-foundation
       - if: failure()
         uses: actions/upload-artifact@v4
         with: {name: screenshots, path: shots, retention-days: 3, if-no-files-found: ignore}

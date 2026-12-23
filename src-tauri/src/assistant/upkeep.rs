@@ -508,6 +508,14 @@ mod tests {
         assert_eq!(defer(&m(None, None, Some(500 << 20)), 30, false), Some("LOW_MEMORY"));
         assert_eq!(defer(&Machine::default(), 30, false), None);
     }
+    /// Run by the guided Windows test: what this computer really reports.
+    #[test]
+    #[ignore = "prints the readings of the computer it runs on"]
+    fn readings_of_this_computer() {
+        let (m, heat) = (machine(), super::super::heat::read(true));
+        let awake = keep_awake(true) && keep_awake(false);
+        println!("READING {}", json!({"battery":m.battery,"plugged":m.plugged,"memory_gb":m.memory_total.map(|b| b >> 30),"free_gb":m.memory_free.map(|b| b >> 30),"celsius":heat.map(|h| h.0),"sensor":heat.map(|h| h.1),"full_screen":full_screen(),"stays_awake":awake,"browser":super::super::browser::find().map(|b| b.0)}));
+    }
     #[test]
     fn battery_protection_waits_for_mains_power() {
         let m = |plugged| Machine { battery: Some(95), plugged, ..Default::default() };

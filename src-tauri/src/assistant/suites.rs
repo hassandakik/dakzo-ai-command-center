@@ -81,6 +81,8 @@ pub(super) fn drafted(goal: &str, url: &str, cases: &Value, page: &str) -> R<Sui
 }
 /// What a run will do, for the owner to read before a chat may start it.
 pub(super) fn plan(s: &Suite) -> Vec<String> { s.cases.iter().map(|c| format!("{}{} — {}: {}", c.name, if c.role.is_empty() { String::new() } else { format!(" ({})", c.role) }, if c.path.is_empty() { "/" } else { &c.path }, steps(&c.steps).unwrap_or_default().iter().map(ToString::to_string).collect::<Vec<_>>().join(", "))).collect() }
+/// A result counts only for the tests exactly as they were run.
+fn definition(s: &Suite) -> String { files::sha(json!(s).to_string().as_bytes()) }
 /// Runs every case and keeps the results with a picture of each last page.
 pub(super) fn run(inner: &Inner, project: &str, id: &str, s: &Suite, stop: &dyn Fn() -> bool) -> R<Value> {
     let (browser, program) = browser::find().ok_or("BROWSER_NOT_FOUND")?;
@@ -101,7 +103,7 @@ pub(super) fn run(inner: &Inner, project: &str, id: &str, s: &Suite, stop: &dyn 
     }
     let failed = out.iter().filter(|c| c["passed"] == false).count();
     let (db, now) = (inner.db()?, store::now_ms());
-    let result = json!({"browser":browser,"cases":out,"failed":failed});
+    let result = json!({"browser":browser,"cases":out,"failed":failed,"definition":definition(s)});
     store::exec(&db, "INSERT INTO records VALUES(?1,?2,NULL,'suite_run',?3,?4,?5,?6,?6)", &[&store::id(), &project, &id, &if failed == 0 { "passed" } else { "failed" }, &result.to_string(), &now])?;
     store::exec(&db, "DELETE FROM records WHERE kind='suite_run' AND name=?1 AND id NOT IN(SELECT id FROM records WHERE kind='suite_run' AND name=?1 ORDER BY created_ms DESC,rowid DESC LIMIT 10)", &[&id])?;
     Ok(result)
@@ -115,6 +117,10 @@ impl Assistant {
             work::unpack(s, "data");
             let mut runs = store::rows(&db, "SELECT data,state,created_ms FROM records WHERE kind='suite_run' AND name=?1 ORDER BY created_ms DESC,rowid DESC LIMIT 10", &[&s["id"].as_str().unwrap_or("")])?;
             if let Some(r) = runs.first_mut() { work::unpack(r, "data") }
+            if let Some(r) = runs.first_mut() {
+                let now = serde_json::from_value::<Suite>(s["data"].clone()).ok().map(|s| definition(&s));
+                r["definition_matches"] = (now.is_some() && r["data"]["definition"].as_str() == now.as_deref()).into();
+            }
             s["last"] = runs.first().cloned().unwrap_or_default();
             s["history"] = runs.iter().map(|r| r["state"].clone()).collect::<Vec<_>>().into();
         }
@@ -191,6 +197,17 @@ pub(super) mod tests {
         assert!(r["cases"][0]["text"].as_str().unwrap().contains("error: slow query"));
         let seen = ask(json!({"do":"suites","project_id":b.project})).unwrap()["suites"][0].clone();
         assert_eq!((seen["history"].clone(), seen["last"]["data"]["failed"].clone()), (json!(["failed"]), json!(1)));
+        // The result belongs to the tests as they were run, not to a later version of them.
+        let matches = || ask(json!({"do":"suites","project_id":b.project})).unwrap()["suites"][0]["last"]["definition_matches"].clone();
+        let keep = |path: &str| ask(json!({"do":"save_suite","project_id":b.project,"id":id,"suite":suite(&url, path, "")})).unwrap();
+        assert_eq!(matches(), true);
+        keep("/other");
+        assert_eq!(matches(), false);
+        keep("/orders");
+        assert_eq!(matches(), true);
+        // A run from before this was recorded proves nothing about the tests of today.
+        store::exec(&b.a.inner.db().unwrap(), "UPDATE records SET data=json_remove(data,'$.definition') WHERE kind='suite_run'", &[]).unwrap();
+        assert_eq!(matches(), false);
         let shot = &r["cases"][0]["screenshot"];
         assert!(b.call(json!({"op":"artifact","id":shot})).unwrap()["data_url"].as_str().unwrap().starts_with("data:image/png"));
         b.stop.store(true, std::sync::atomic::Ordering::SeqCst);

@@ -147,7 +147,7 @@ R07-25|R|-|Needs an independent reviewer.
 R07-26|I|CTL POLICY|Versions with date and reason; every looser point needs its own yes, and restoring a backup keeps the present policy. Versions are not signed with a key.
 R07-27|I|CTL ROLES|Every request passes one check for person, role and project. Only the owner exists; sign-in for others is not built.
 R07-28|I|WEB PERMS|Every personal service is off until it is switched on by itself, shows its last use and can be withdrawn. The microphone is not used. Services are simulated.
-R07-29|P|AUDIT TRIAGE UPDATE REGISTRY|Repairs are prepared for npm, Rust and Python packages, also for those that only came along, and critical ones need other local reviewers. The answers of osv.dev were simulated in the tests.
+R07-29|I|AUDIT TRIAGE UPDATE REGISTRY|Repairs are prepared for npm, Rust and Python packages, also for those that only came along, and critical ones need other local reviewers. Tried with seven weak packages against the real osv.dev, npm, crates.io and PyPI until none was left. Confirm on Windows; independent review.
 R07-30|I|COST|
 R08-01|P|PWR|Reacts to battery, memory, processor use, a full-screen app and temperature where it is reported. Needs a Windows run.
 R08-02|P|DEV PACE|The owner sets how many processor threads the AI gets, or leaves it to power and time of day. This limits threads, not an exact percentage; the priority of Ollama itself is not changed, and the effect on a real computer was not measured.
