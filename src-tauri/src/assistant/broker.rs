@@ -23,7 +23,8 @@ pub(super) fn tainted(db: &Connection, conversation: &str) -> R<bool> {
 impl Run {
     /// Called with every answer of a tool before the model sees it.
     pub(super) fn taken_in(&mut self, tool: &str, subject: &str, answer: String) -> R<String> {
-        let (far, loud) = (FAR.contains(&tool), orders(&answer));
+        self.look()?;
+        let (far, loud) = (FAR.contains(&tool) && !answer.starts_with("ERROR: "), orders(&answer));
         if !far && !loud { return Ok(answer) }
         let known = tainted(&*self.inner.db()?, &self.conversation)?;
         if loud || !known { self.note("security", "DAKZO", if loud { TITLE } else { "Text from outside was read" }, &format!("{tool} {subject}\nFrom here on every change in this chat is asked one by one.")).map_err(|_| "ASSISTANT_STORE_DAMAGED")?; }

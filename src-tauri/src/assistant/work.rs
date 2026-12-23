@@ -12,6 +12,9 @@ pub(crate) enum Request {
     Standards { project_id: String },
     SaveStandards { project_id: String, rules: Vec<standards::Rule> },
     SuggestStandards { project_id: String },
+    Incidents {},
+    ReleaseIncident { id: String },
+    Audit { kind: String },
     Classes { project_id: String },
     SaveClasses { project_id: String, classes: super::classify::Classes },
     Adapters {},
@@ -84,7 +87,7 @@ impl super::Inner {
 }
 impl Assistant {
     /// Regular work of these modules, once a minute.
-    pub(super) fn work_tick(&self) { let _ = self.follow_ci(); }
+    pub(super) fn work_tick(&self) { let _ = self.follow_ci(); let _ = self.watch_audit(); }
     pub(super) fn work(&self, request: Request) -> R<Value> {
         use Request as Q;
         match request {
@@ -131,6 +134,9 @@ impl Assistant {
             Q::SaveAdapters { adapters } => super::stacks::save(&*self.inner.db()?, adapters).map(|()| Value::Null),
             Q::Classes { project_id } => self.classes(&project_id),
             Q::SaveClasses { project_id, classes } => self.save_classes(&project_id, classes),
+            Q::Incidents {} => self.incidents(),
+            Q::ReleaseIncident { id } => self.release_incident(&id),
+            Q::Audit { kind } => self.audit(&kind),
             Q::SuggestStandards { project_id } => standards::suggest(&self.project_root(&project_id)?),
         }
     }
