@@ -2,7 +2,7 @@
 
 Development status on Linux. Nothing here is a gate decision, an independent review or proof on Windows.
 
-Commit `2faf398f242c317a3f278d4b613c63da116de033`. implemented: 55, partial: 147, not implemented: 0, needs outside input: 20, review or release: 13.
+Commit `2e632208285af0bc40a105a6f40fd23446e0d5b1`. implemented: 55, partial: 147, not implemented: 0, needs outside input: 20, review or release: 13.
 
 | ID | Requirement | Status | Tests | Still missing |
 | --- | --- | --- | --- | --- |
@@ -34,7 +34,7 @@ Commit `2faf398f242c317a3f278d4b613c63da116de033`. implemented: 55, partial: 147
 | R02-16 | Full personal assistant — chat, research, documents, spreadsheets, browser tasks, scheduling, email and extensible integrations with appropriate permissions. | partial | streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing; app.mjs: every page opens; memory_needs_approval_schedules_run_once_and_fork_copies_the_branch; attachments_are_sniffed_and_unreadable_ones_are_reported; documents.rs unit tests | No email or calendar. |
 | R03-01 | Modern premium command center combining ChatGPT, an IDE and a management dashboard. | implemented | app.mjs: 20 flows in the real app on Linux | Confirm on Windows; independent review. |
 | R03-02 | Dark, light and automatic system themes with customizable accent colors. | implemented | app-strings.test.ts; app.mjs: Arabic, French and dark theme | Confirm on Windows; independent review. |
-| R03-03 | Dashboard by default, with the ability to choose any module as the home screen. | implemented | app.mjs: 20 flows in the real app on Linux; a_part_that_is_off_does_nothing_and_hiding_allows_nothing; a_change_still_waits_for_approval_in_every_view; saved_choices_keep_a_way_back; work-steps.mjs | Confirm on Windows; independent review. |
+| R03-03 | Dashboard by default, with the ability to choose any module as the home screen. | implemented | app.mjs: 20 flows in the real app on Linux; a_part_that_is_off_does_nothing_and_hiding_allows_nothing; a_change_still_waits_for_approval_in_every_view; saved_choices_keep_a_way_back; work-steps.mjs | The owner later asked for the chat as the first page, so the dashboard is a choice and not the default. Confirm on Windows; independent review. |
 | R03-04 | One universal chat with Ask, Plan, Execute and Review modes, plus intelligent intent detection. | implemented | tools_are_limited_by_mode_and_models_without_tools_get_search_excerpts; automatic_mode_covers_three_languages | Confirm on Windows; independent review. |
 | R03-05 | Automatic routing by default, with manual engine selection and multi-AI collaboration available. | partial | assistant whole-run tests; provider.rs tests | Manual model choice works; no multi-AI collaboration. |
 | R03-06 | Unlimited conversations, project folders, searchable history, pinned chats and reusable instructions. | implemented | streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing; chats_files_and_memories_are_found_by_meaning_and_nothing_stays_after_turning_it_off; a_chat_finds_earlier_chats_of_its_own_project_only; a_summary_is_marked_old_when_the_chat_goes_on_and_goes_with_it; old_chats_go_only_when_chosen_and_never_pinned_ones; search_lists_title_matches_before_text_matches; app.mjs: search; an_earlier_wording_of_a_saved_prompt_is_kept; app.mjs: a saved prompt | Confirm on Windows; independent review. |
