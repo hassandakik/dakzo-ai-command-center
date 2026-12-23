@@ -675,6 +675,21 @@ Add these events?|إضافة هذه المواعيد؟|Ajouter ces événements 
 {n} events repeat in a way DAKZO cannot follow. Only their first date is added.|{n} مواعيد تتكرر بطريقة لا يدعمها DAKZO. يُضاف تاريخها الأول فقط.|{n} événements se répètent d’une façon que DAKZO ne suit pas. Seule leur première date est ajoutée.
 Unknown time zones: {list}. Their times are read as times of this computer.|مناطق زمنية غير معروفة: {list}. تُقرأ أوقاتها كأوقات هذا الحاسوب.|Fuseaux inconnus : {list}. Leurs heures sont lues comme celles de cet ordinateur.
 Add them|إضافتها|Les ajouter
+Allow this website?|السماح بهذا الموقع؟|Autoriser ce site ?
+{site}: chats may open its pages and prepare clicks and entries there. You still approve everything that is sent.|{site}: يمكن للمحادثات فتح صفحاته وتحضير النقرات والإدخالات فيه. تبقى الموافقة على كل ما يُرسل لك.|{site} : les discussions peuvent ouvrir ses pages et y préparer des clics et des saisies. Vous approuvez toujours tout ce qui est envoyé.
+Websites for the browser|مواقع للمتصفح|Sites pour le navigateur
+{browser} opens them with a profile of its own. It has none of your cookies or passwords and reaches only the sites below.|يفتحها {browser} بملف تعريف خاص به. لا يملك أيًا من ملفات ارتباطك أو كلمات مرورك ولا يصل إلا إلى المواقع أدناه.|{browser} les ouvre avec un profil à part. Il n’a aucun de vos cookies ni mots de passe et n’atteint que les sites ci-dessous.
+No Edge or Chrome was found on this computer.|لم يُعثر على Edge أو Chrome على هذا الحاسوب.|Ni Edge ni Chrome n’a été trouvé sur cet ordinateur.
+Its page also asked for {site}, which was not loaded.|طلبت صفحته أيضًا {site} ولم يُحمَّل.|Sa page a aussi demandé {site}, qui n’a pas été chargé.
+Allow it too|السماح به أيضًا|L’autoriser aussi
+The browser is in use. Close its window first.|المتصفح قيد الاستخدام. أغلق نافذته أولًا.|Le navigateur est utilisé. Fermez d’abord sa fenêtre.
+Open to sign in|فتح لتسجيل الدخول|Ouvrir pour se connecter
+Name of the website|اسم الموقع|Nom du site
+Allow a website|السماح بموقع|Autoriser un site
+Forget all sign-ins of this browser?|نسيان كل تسجيلات الدخول لهذا المتصفح؟|Oublier toutes les connexions de ce navigateur ?
+Forget all sign-ins of this browser|نسيان كل تسجيلات الدخول لهذا المتصفح|Oublier toutes les connexions de ce navigateur
+Its separate profile is deleted. Your own browser is not touched.|يُحذف ملف تعريفه المنفصل. لا يُمس متصفحك الخاص.|Son profil à part est supprimé. Votre propre navigateur n’est pas touché.
+Forget them|نسيانها|Les oublier
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -770,6 +785,14 @@ Adding an event|إضافة موعد|Ajout d’un événement
 Add an event to the calendar|إضافة موعد إلى التقويم|Ajouter un événement au calendrier
 It stays on this computer. Nobody is invited.|يبقى على هذا الحاسوب. لا يُدعى أحد.|Il reste sur cet ordinateur. Personne n’est invité.
 An event starts soon|يبدأ موعد قريبًا|Un événement commence bientôt
+Refusing a website|رفض موقع|Refus d’un site
+Open a website in the browser|فتح موقع في المتصفح|Ouvrir un site dans le navigateur
+Sends this address to that website, with the sign-in kept in the separate browser profile, if there is one.|يرسل هذا العنوان إلى ذلك الموقع مع تسجيل الدخول المحفوظ في ملف المتصفح المنفصل إن وُجد.|Envoie cette adresse à ce site, avec la connexion gardée dans le profil à part du navigateur, s’il y en a une.
+Using a website|استخدام موقع|Utilisation d’un site
+Send this to a website?|إرسال هذا إلى موقع؟|Envoyer ceci à un site ?
+This leaves your computer. It is sent exactly once, with the sign-in kept in the separate browser profile, if there is one.|يغادر هذا حاسوبك. يُرسل مرة واحدة فقط مع تسجيل الدخول المحفوظ في ملف المتصفح المنفصل إن وُجد.|Ceci quitte votre ordinateur. C’est envoyé une seule fois, avec la connexion gardée dans le profil à part du navigateur, s’il y en a une.
+Allowed a website for the browser|سُمح بموقع للمتصفح|Site autorisé pour le navigateur
+No longer allows a website for the browser|لم يعد الموقع مسموحًا للمتصفح|Site retiré du navigateur
 `);
 export const WORK_LABELS:Record<string,[string,string,string]>={
  std_file_names:['File names','أسماء الملفات','Noms de fichiers'],std_function_names:['Function names','أسماء الدوال','Noms de fonctions'],std_forbidden:['Forbidden text','نص ممنوع','Texte interdit'],std_boundary:['Border between folders','حد بين المجلدات','Frontière entre dossiers'],std_max_lines:['Most lines per file','أقصى عدد أسطر للملف','Lignes maximum par fichier'],std_max_width:['Longest line','أطول سطر','Ligne la plus longue'],std_indent:['Indentation','المسافة البادئة','Indentation'],std_clean_ends:['No spaces at line ends, one final line break','لا مسافات في نهاية الأسطر مع سطر أخير واحد','Pas d’espace en fin de ligne, un saut de ligne final'],
@@ -1062,6 +1085,8 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  repeat_week:['Every week','كل أسبوع','Chaque semaine'],
  repeat_month:['Every month','كل شهر','Chaque mois'],
  repeat_year:['Every year','كل سنة','Chaque année'],
+ perm_browser:['Browser tasks on chosen websites','مهام المتصفح على مواقع مختارة','Tâches de navigateur sur des sites choisis'],
+ perm_browser_why:['Chats may use a separate browser on the sites you name below. Before anything is sent, you see it and approve it.','يمكن للمحادثات استخدام متصفح منفصل على المواقع التي تسميها أدناه. قبل إرسال أي شيء تراه وتوافق عليه.','Les discussions peuvent utiliser un navigateur à part sur les sites que vous nommez plus bas. Avant tout envoi, vous le voyez et l’approuvez.'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],
@@ -1227,4 +1252,10 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  EVENT_TIME_UNCLEAR:['The time of the event is not clear. It needs a date and a time.','وقت الموعد غير واضح. يلزم تاريخ ووقت.','L’heure de l’événement n’est pas claire. Il faut une date et une heure.'],
  CALENDAR_FILE_REJECTED:['This is not a calendar file (.ics).','هذا ليس ملف تقويم (.ics).','Ce n’est pas un fichier de calendrier (.ics).'],
  OFFICE_REJECTED:['This content cannot become a Word or Excel file.','لا يمكن تحويل هذا المحتوى إلى ملف Word أو Excel.','Ce contenu ne peut pas devenir un fichier Word ou Excel.'],
+ SITE_NAME_REJECTED:['Give the name of a public website, such as example.com.','أعطِ اسم موقع عام مثل example.com.','Donnez le nom d’un site public, par exemple example.com.'],
+ SITE_NOT_APPROVED:['This website is not on your list for the browser. You can add it on the Security page.','هذا الموقع ليس في قائمتك للمتصفح. يمكنك إضافته في صفحة الأمان.','Ce site n’est pas dans votre liste pour le navigateur. Vous pouvez l’ajouter dans la page Sécurité.'],
+ SITE_ALREADY_THERE:['This website is already on the list.','هذا الموقع موجود في القائمة.','Ce site est déjà dans la liste.'],
+ BROWSER_IN_USE:['The separate browser is in use. Close its window or wait for the other task.','المتصفح المنفصل قيد الاستخدام. أغلق نافذته أو انتظر المهمة الأخرى.','Le navigateur à part est utilisé. Fermez sa fenêtre ou attendez l’autre tâche.'],
+ BROWSER_NOT_SENT:['It was not sent.','لم يُرسل.','Ce n’a pas été envoyé.'],
+ BROWSER_CANNOT_SHOW:['The page wanted to send something that cannot be shown to you first, such as a file. It was not sent.','أرادت الصفحة إرسال شيء لا يمكن عرضه عليك أولًا مثل ملف. لم يُرسل.','La page voulait envoyer quelque chose qui ne peut pas vous être montré d’abord, comme un fichier. Ce n’a pas été envoyé.'],
 };

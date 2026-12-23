@@ -12,6 +12,11 @@ pub(crate) enum Request {
     Standards { project_id: String },
     SaveStandards { project_id: String, rules: Vec<standards::Rule> },
     SuggestStandards { project_id: String },
+    Sites,
+    AddSite { name: String },
+    RemoveSite { id: String },
+    OpenSite { id: String },
+    ForgetSites,
     Calendar { from_ms: i64, to_ms: i64 },
     SaveEvent { id: Option<String>, event: super::calendar::Event },
     DeleteEvent { id: String },
@@ -281,6 +286,11 @@ impl Assistant {
             Q::ImportEvents { events } => self.import_events(events),
             Q::AllEvents => self.all_events(),
             Q::SaveCalendarFile { text } => self.save_calendar_file(&text),
+            Q::Sites => self.sites(),
+            Q::AddSite { name } => self.add_site(&name),
+            Q::RemoveSite { id } => self.remove_site(&id),
+            Q::OpenSite { id } => self.open_site(&id),
+            Q::ForgetSites => self.forget_sites(),
             Q::SuggestStandards { project_id } => standards::suggest(&self.project_root(&project_id)?),
         }
     }

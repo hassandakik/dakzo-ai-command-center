@@ -1,7 +1,7 @@
 //! A calendar on this computer. Events come from the owner, from an .ics file
 //! the owner chose, or from a chat after approval. Nothing is sent anywhere.
 //! Repeats are counted in local time, so 9:00 stays 9:00 when clocks change.
-use super::{permissions, redact::redact, store::{self, R}, upkeep, work, Assistant};
+use super::{permissions, redact::redact, store::{self, R}, upkeep, Assistant};
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};

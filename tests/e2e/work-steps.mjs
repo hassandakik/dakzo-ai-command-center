@@ -207,4 +207,10 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
   await text('1 events were read.','dialog');await click('Add them','dialog');await text('Team meeting','.dz-calendar');await js(`document.querySelector('.dz-calendar').scrollIntoView({block:'start'})`);await shot('82-calendar');
   await click('Save as an .ics file','.dz-calendar');await text('dakzo-calendar');
  });
+ await step('a website is named for the separate browser and taken back again',async()=>{
+  await click('Security','.dz-side');await until('switch',`const r=[...document.querySelectorAll('.dz-perms .dz-perm')].find(r=>r.innerText.includes('separate browser'));if(r)r.querySelector('[role=switch]').click();return !!r`);await click('Switch on','.dz-dialog');
+  await fill('.dz-sites [name=site]','localhost');await click('Allow a website','.dz-sites');await click('Allow','.dz-dialog');await text('Give the name of a public website');
+  await fill('.dz-sites [name=site]','https://www.example.com/page');await click('Allow a website','.dz-sites');await click('Allow','.dz-dialog');await text('Never used','.dz-sites');await js(`document.querySelector('.dz-sites').scrollIntoView({block:'center'})`);await shot('83-sites');
+  await click('Remove','.dz-sites');await until('gone',`return !document.querySelector('.dz-sites .dz-list-row')`);
+ });
 }

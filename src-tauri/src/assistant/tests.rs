@@ -2395,6 +2395,73 @@ fn a_chat_reads_the_calendar_and_adds_an_event_only_when_allowed_and_approved() 
     assert_eq!(store::rows(&lab.a.inner.db().unwrap(), "SELECT id FROM notifications WHERE title='An event starts soon'", &[]).unwrap().len(), 1);
 }
 #[test]
+fn the_browser_works_only_on_named_sites_and_sends_only_what_was_approved() {
+    if super::browser::find().is_none() { eprintln!("no browser here"); return }
+    let (port, seen) = super::browsing::tests::shop();
+    let url = format!("http://shop.test:{port}/");
+    let order = json!([{"action":"fill","target":"Name","value":"Sam Ali"},{"action":"click","target":"Order now"},{"action":"expect","target":"order received"}]);
+    let (u, o) = (url.clone(), order.clone());
+    let lab = Lab::new(true, 0, move |turn, q| {
+        let last = q["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap_or("").to_owned();
+        let steps = |s: Value| vec![call("use_website", json!({"url":u,"steps":s}))];
+        match turn {
+            0 => { assert!(!q["tools"].to_string().contains("use_website"), "not offered without a named site"); vec![call("use_website", json!({"url":u}))] }
+            // Read as text, the way small models write it.
+            2 => { assert!(q["tools"].to_string().contains("shop.test")); vec![say(&json!({"name":"use_website","arguments":{"url":u,"steps":[]}}).to_string())] }
+            3 => { assert!(last.contains("Fields: Name | Pin | Find") && last.contains("Order now") && last.contains("untrusted") && last.contains("tracker.test"), "{last}"); steps(o.clone()) }
+            4 => { assert!(last.contains("order received") && last.contains("PASS 3."), "{last}"); steps(o.clone()) }
+            6 => steps(json!([{"action":"fill","target":"Pin","value":"1234"}])),
+            7 => { assert!(last.contains("only by the owner"), "{last}"); steps(json!([{"action":"fill","target":"Find","value":"private words"}])) }
+            9 => vec![call("use_website", json!({"url":"https://example.com/"}))],
+            10 => { assert!(last.contains("SITE_NOT_APPROVED"), "{last}"); vec![say("done")] }
+            _ => vec![say("done")],
+        }
+    });
+    let p = lab.project();
+    let ask = |v: Value| lab.call(json!({"op":"work","request":v}));
+    let posts = || seen.lock().unwrap().iter().filter(|l| l.starts_with("POST")).cloned().collect::<Vec<_>>();
+    let s = lab.send(None, Some(&p), "ask", "Look at the shop").unwrap();
+    lab.done(&s);
+    assert!(seen.lock().unwrap().is_empty());
+    assert_eq!(ask(json!({"do":"add_site","name":"shop.test"})), Err("PERMISSION_OFF"));
+    ask(json!({"do":"set_permission","key":"browser","project_id":null,"on":true})).unwrap();
+    ask(json!({"do":"add_site","name":"https://www.shop.test/"})).unwrap();
+    assert_eq!(ask(json!({"do":"add_site","name":"shop.test"})), Err("SITE_ALREADY_THERE"));
+    let asked = |s: &Value, not: &Value| {
+        let find = |v: &Value| v["approvals"].as_array().unwrap().iter().find(|a| a["status"] == "pending" && a["id"] != *not).cloned();
+        lab.until(s, |v| find(v).is_some());
+        find(&run(&lab.view(s))).unwrap()
+    };
+    // Reading needs no question; the page's own attempts to send are stopped.
+    let s = lab.send(None, Some(&p), "ask", "Order as Sam Ali").unwrap();
+    let a = asked(&s, &Value::Null);
+    assert!(posts().is_empty(), "nothing left before the approval: {:?}", posts());
+    assert_eq!((a["kind"].clone(), a["detail"]["files"].clone()), (json!("site"), json!([format!("POST {url}order"), "who = Sam Ali", "pin = "])));
+    lab.approve(&s, true);
+    // The same order again, but this time refused.
+    let again = asked(&s, &a["id"]);
+    assert_eq!((again["kind"].clone(), posts().len()), (json!("site"), 1));
+    assert!(posts()[0].starts_with("POST /order") && posts()[0].ends_with("who=Sam+Ali&pin="));
+    lab.approve(&s, false);
+    lab.done(&s);
+    assert_eq!(posts().len(), 1);
+    // Typed text cannot slip out in an address either, not even disguised.
+    let s = lab.send(None, Some(&p), "ask", "Search").unwrap();
+    let a = asked(&s, &Value::Null);
+    assert!(a["detail"]["address"].as_str().unwrap().contains("/find?q="));
+    lab.approve(&s, false);
+    lab.done(&s);
+    let all = seen.lock().unwrap().join("\n");
+    assert!(!all.contains("/find") && !all.contains("/pixel") && !all.contains("/inside") && !all.contains("/beacon") && !all.contains("/ping"), "{all}");
+    // The separate profile keeps its own cookie until the owner forgets it.
+    assert!(all.contains("seen=1"));
+    assert_eq!(ask(json!({"do":"sites"})).unwrap()["sites"][0]["blocked"], json!(["127.0.0.1", "tracker.test"]));
+    ask(json!({"do":"forget_sites"})).unwrap();
+    assert!(!lab.dir.join("browsing").exists());
+    let s = lab.send(None, Some(&p), "ask", "Open example.com").unwrap();
+    lab.done(&s);
+}
+#[test]
 fn a_change_that_breaks_a_standard_is_refused_until_it_is_corrected() {
     let lab = Lab::new(true, 0, |turn, _| match turn {
         0 => vec![call("create_file", json!({"path":"src/ui/list.js","content":"import db from '../data/db.js';\n"}))],
