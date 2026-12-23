@@ -542,6 +542,48 @@ Describe {id} in the documents of the project and in the changelog. Name {id} th
 Commit the finished work for {id}. Name {id} in the commit message.|احفظ العمل المنجز لـ {id} في commit واذكر {id} في رسالته.|Enregistre le travail terminé pour {id} dans un commit, en nommant {id} dans le message.
 Every task that changes files first agrees with me on when it is done|كل مهمة تغيّر الملفات تتفق معي أولاً على متى تُعد منجزة|Chaque tâche qui modifie des fichiers convient d’abord avec moi de ce qui la termine
 The AI suggests points and changes nothing before you agree. This costs one more answer per task.|يقترح الذكاء الاصطناعي نقاطًا ولا يغيّر شيئًا قبل موافقتك. يكلف ذلك إجابة إضافية لكل مهمة.|L’IA propose des points et ne change rien avant votre accord. Cela coûte une réponse de plus par tâche.
+Findings|المشكلات المسجلة|Constats
+Every problem keeps its number, evidence, disputes and repair. It closes only after a test failed before and passed after the repair, and someone other than the repairing model checked it.|تحتفظ كل مشكلة برقمها وأدلتها واعتراضاتها وإصلاحها. لا تُغلق إلا بعد أن يفشل اختبار قبل الإصلاح وينجح بعده، ويفحصها غير النموذج الذي أصلحها.|Chaque problème garde son numéro, ses preuves, ses contestations et sa réparation. Il se ferme seulement quand un test a échoué avant et réussi après, et qu’un autre que le modèle réparateur l’a vérifié.
+How to see it|كيف تظهر|Comment le voir
+Disputed|معترض عليها|Contesté
+Answer|الجواب|Réponse
+Reason|السبب|Raison
+A test showed the problem.|أظهر اختبار المشكلة.|Un test a montré le problème.
+A test with this number exists. Run it and read the report; it should fail now.|يوجد اختبار بهذا الرقم. شغّله واقرأ التقرير؛ يجب أن يفشل الآن.|Un test porte ce numéro. Lancez-le et lisez le rapport ; il doit échouer maintenant.
+There is no test with this number yet.|لا يوجد اختبار بهذا الرقم بعد.|Aucun test ne porte encore ce numéro.
+Repaired without a test|أُصلحت دون اختبار|Réparé sans test
+Checked again by the project check|أعاد فحص المشروع التحقق منها|Revérifié par le contrôle du projet
+Checked again by {model}|أعاد {model} التحقق منها|Revérifié par {model}
+repaired|أُصلحت|réparé
+not repaired|لم تُصلح|pas réparé
+Evidence ({n})|الأدلة ({n})|Preuves ({n})
+Dispute|اعتراض|Contester
+Repair in a chat|إصلاح في محادثة|Réparer dans une discussion
+It is no problem|ليست مشكلة|Ce n’est pas un problème
+It stays a problem|تبقى مشكلة|Cela reste un problème
+No test is possible|لا يمكن اختبارها|Aucun test possible
+Check the project again|فحص المشروع مجددًا|Contrôler à nouveau le projet
+Let another model check it|دع نموذجًا آخر يفحصها|Faire vérifier par un autre modèle
+Add evidence|إضافة دليل|Ajouter une preuve
+Why is this no problem?|لماذا ليست مشكلة؟|Pourquoi n’est-ce pas un problème ?
+Why can no test show it?|لماذا لا يمكن لاختبار إظهارها؟|Pourquoi aucun test ne peut-il le montrer ?
+Answer the dispute|الرد على الاعتراض|Répondre à la contestation
+This stays readable in the history.|يبقى هذا مقروءًا في السجل.|Cela reste lisible dans l’historique.
+What does it show?|ماذا يُظهر؟|Que montre-t-elle ?
+File in this project (optional)|ملف في هذا المشروع (اختياري)|Fichier de ce projet (facultatif)
+Checking the repair again…|جارٍ إعادة فحص الإصلاح…|Nouvelle vérification de la réparation…
+No open finding.|لا توجد مشكلة مفتوحة.|Aucun constat ouvert.
+From the project check ({n})|من فحص المشروع ({n})|Du contrôle du projet ({n})
+Track it|تسجيلها|Suivre
+Note a problem|تسجيل مشكلة|Noter un problème
+What is wrong?|ما الخطأ؟|Qu’est-ce qui ne va pas ?
+Severity|الخطورة|Gravité
+Details|التفاصيل|Détails
+Affected requirements (optional)|المتطلبات المتأثرة (اختياري)|Exigences concernées (facultatif)
+Numbers such as REQ-001, from Requirements and acceptance.|أرقام مثل REQ-001 من المتطلبات والقبول.|Des numéros comme REQ-001, dans Exigences et acceptation.
+Closed ({n})|مغلقة ({n})|Fermés ({n})
+First write a test whose name starts with {id} and that fails because of this problem. Change nothing else yet:|اكتب أولاً اختبارًا يبدأ اسمه بـ {id} ويفشل بسبب هذه المشكلة. لا تغيّر أي شيء آخر بعد:|Écris d’abord un test dont le nom commence par {id} et qui échoue à cause de ce problème. Ne change rien d’autre pour l’instant :
+Now repair the problem of {id} so that its test passes. Do not change the test:|أصلح الآن مشكلة {id} بحيث ينجح اختبارها. لا تغيّر الاختبار:|Répare maintenant le problème de {id} pour que son test réussisse. Ne modifie pas le test :
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -877,6 +919,28 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  stage_code:['Code','الكود','Code'],
  stage_documents:['Documents','المستندات','Documents'],
  stage_review:['Commit and independent review','الحفظ والمراجعة المستقلة','Commit et revue indépendante'],
+ finding_critical:['Critical','حرجة','Critique'],
+ finding_high:['High','عالية','Élevée'],
+ finding_medium:['Medium','متوسطة','Moyenne'],
+ finding_low:['Low','منخفضة','Faible'],
+ case_open:['Open','مفتوحة','Ouvert'],
+ case_disputed:['Disputed','معترض عليها','Contesté'],
+ case_repairing:['Being repaired','قيد الإصلاح','En réparation'],
+ case_repaired:['Repaired, waits for the second look','أُصلحت وتنتظر الفحص الثاني','Réparé, attend la seconde vérification'],
+ case_closed:['Closed after a second look','أُغلقت بعد فحص ثانٍ','Fermé après une seconde vérification'],
+ case_dismissed:['No problem','ليست مشكلة','Pas un problème'],
+ did_noted:['Noted','سُجلت','Noté'],
+ did_evidence:['Evidence added','أُضيف دليل','Preuve ajoutée'],
+ did_disputed:['Disputed','اعتُرض عليها','Contesté'],
+ did_stands:['Stays a problem','تبقى مشكلة','Reste un problème'],
+ did_dismissed:['Dismissed','رُفضت','Écarté'],
+ did_repairing:['Repair started','بدأ الإصلاح','Réparation commencée'],
+ did_test_failed:['The test showed the problem','أظهر الاختبار المشكلة','Le test a montré le problème'],
+ did_test_passed:['The test passes after the repair','ينجح الاختبار بعد الإصلاح','Le test réussit après la réparation'],
+ did_no_test:['Repaired without a test','أُصلحت دون اختبار','Réparé sans test'],
+ did_recheck_ok:['Second look: repaired','الفحص الثاني: أُصلحت','Seconde vérification : réparé'],
+ did_recheck_failed:['Second look: not repaired','الفحص الثاني: لم تُصلح','Seconde vérification : pas réparé'],
+ did_came_back:['The project check found it again','وجدها فحص المشروع مجددًا','Le contrôle du projet l’a retrouvé'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],
@@ -1014,4 +1078,13 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  FEATURE_NO_DOCUMENT:['No document names this requirement yet.','لا يذكر أي مستند هذا المتطلب بعد.','Aucun document ne nomme encore cette exigence.'],
  FEATURE_REFERENCE_OLD:['The interface reference no longer fits the code. Update it under Documents.','لم يعد مرجع الواجهات مطابقًا للكود. حدّثه ضمن المستندات.','La référence d’interface ne correspond plus au code. Mettez-la à jour sous Documents.'],
  FEATURE_NOT_FAILING:['The newest report does not show all new tests as failed.','لا يُظهر أحدث تقرير فشل كل الاختبارات الجديدة.','Le dernier rapport ne montre pas tous les nouveaux tests en échec.'],
+ FINDING_REJECTED:['Give a short name; details may be at most 8,000 characters.','أدخل اسمًا قصيرًا؛ التفاصيل 8000 حرف على الأكثر.','Donnez un nom court ; détails de 8 000 caractères au plus.'],
+ FINDING_UNKNOWN_REQUIREMENT:['One of these requirements is not known in this project.','أحد هذه المتطلبات غير معروف في هذا المشروع.','L’une de ces exigences est inconnue dans ce projet.'],
+ FINDING_EXISTS:['This problem is already tracked.','هذه المشكلة مسجلة بالفعل.','Ce problème est déjà suivi.'],
+ FINDING_MOVED_ON:['This finding changed meanwhile. Look at its current state.','تغيّرت حالة هذه المشكلة. راجع حالتها الحالية.','Ce constat a changé entre-temps. Voyez son état actuel.'],
+ FINDING_NEEDS_REASON:['Write a short reason.','اكتب سببًا قصيرًا.','Écrivez une courte raison.'],
+ FINDING_NO_TEST:['The report has no test with the number of this finding.','لا يحتوي التقرير على اختبار برقم هذه المشكلة.','Le rapport ne contient aucun test portant ce numéro.'],
+ FINDING_TEST_NEVER_FAILED:['The test passes, but it never failed. Run it before the repair, so it shows the problem.','ينجح الاختبار لكنه لم يفشل قط. شغّله قبل الإصلاح ليُظهر المشكلة.','Le test réussit, mais n’a jamais échoué. Lancez-le avant la réparation pour montrer le problème.'],
+ FINDING_NOTHING_CHANGED:['The repair chat changed no file, so there is nothing to check.','لم تغيّر محادثة الإصلاح أي ملف، فلا شيء لفحصه.','La discussion de réparation n’a changé aucun fichier ; rien à vérifier.'],
+ REVIEW_PART_ONLY:['The change is too long for the checking model to see whole.','التغيير أطول من أن يراه نموذج الفحص كاملاً.','La modification est trop longue pour être vue en entier par le modèle vérificateur.'],
 };

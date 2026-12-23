@@ -9,6 +9,7 @@ import {Classes} from './Classes';
 import {Cleanup} from './Cleanup';
 import {Docs} from './Docs';
 import {Features} from './Features';
+import {Findings} from './Findings';
 import {Merge} from './Merge';
 import {Profile} from './Profile';
 import {Proposals} from './Proposals';
@@ -26,12 +27,18 @@ export function useChat(p:Project){
  const {go}=useApp();
  return (text:string)=>{const key=draftScope(null,p.id),before=drafts.get(key).text.trimEnd();drafts.write(key,before?`${before}\n\n${text}`:text);go({view:'chat',id:null,project:p.id})};
 }
+/** The same for a chat of this project that already exists. */
+export function useChatIn(p:Project){
+ const {go}=useApp();
+ return (id:string,text='')=>{if(text)drafts.write(draftScope(id,p.id),text);go({view:'chat',id})};
+}
 export type Tool={p:Project};
 /** Only the chosen tool is loaded, so opening a project stays quick. */
 export function ProjectTools({p}:Tool){
  const tools:[string,string,(props:Tool)=>React.JSX.Element][]=[
   ['profile',t('Profile'),Profile],
   ['features',t('Build a feature'),Features],
+  ['findings',t('Findings'),Findings],
   ['standards',t('Standards'),Standards],
   ['docs',t('Documents'),Docs],
   ['classes',t('Data classes'),Classes],['standing',t('Standing permissions'),Standing],

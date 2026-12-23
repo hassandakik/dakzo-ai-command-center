@@ -105,6 +105,11 @@ pub(super) fn tested(root: &Path, path: &str, since: i64) -> R<(usize, Vec<Strin
     if written < since { return Err("PROPOSAL_REPORT_OLD") }
     Ok((cases.iter().filter(|c| c.outcome == "passed").count(), cases.into_iter().filter(|c| c.outcome == "failed").map(|c| c.name).collect()))
 }
+/// Every test of a newer report that ran, and whether it passed.
+pub(super) fn results(root: &Path, path: &str, since: i64) -> R<Vec<(String, bool)>> {
+    tested(root, path, since)?;
+    Ok(junit(&files::read_text(root, path)?)?.into_iter().filter(|c| c.outcome == "passed" || c.outcome == "failed").map(|c| (c.name, c.outcome == "passed")).collect())
+}
 /// Names of all passed tests of a newer report in which none failed.
 pub(super) fn names(root: &Path, path: &str, since: i64) -> R<Vec<String>> {
     let (passed, failed) = tested(root, path, since)?;

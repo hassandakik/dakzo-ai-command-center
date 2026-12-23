@@ -1,8 +1,6 @@
 import React,{useState} from 'react';
-import {drafts} from './Composer';
-import {draftScope} from './composer-state';
 import {explain,label,t} from './i18n';
-import {work,type Tool} from './ProjectTools';
+import {useChatIn,work,type Tool} from './ProjectTools';
 import {Button,Failed,Field,Icon,Switch,useAct,useApp,useLoad} from './ui';
 
 type Stage='requirement'|'plan'|'tests'|'code'|'documents'|'review';
@@ -17,9 +15,9 @@ const request=(f:Feature)=>({
  review:t('Commit the finished work for {id}. Name {id} in the commit message.',{id:f.number}),
 }) as Partial<Record<Stage,string>>;
 
-function Path({f,busy,job,run}:{f:Feature;busy:boolean;job:boolean;run:(r:Record<string,unknown>)=>Promise<boolean>}){
- const {go,confirm}=useApp(),[plan,setPlan]=useState<string|null>(null),text=plan??f.plan??'',ask=f.next?request(f)[f.next]:undefined;
- const open=()=>{if(!f.conversation_id)return;if(ask)drafts.write(draftScope(f.conversation_id,null),ask);go({view:'chat',id:f.conversation_id})};
+function Path({p,f,busy,job,run}:Tool&{f:Feature;busy:boolean;job:boolean;run:(r:Record<string,unknown>)=>Promise<boolean>}){
+ const {confirm}=useApp(),chat=useChatIn(p),[plan,setPlan]=useState<string|null>(null),text=plan??f.plan??'',ask=f.next?request(f)[f.next]:undefined;
+ const open=()=>{if(!f.conversation_id)return;chat(f.conversation_id,ask)};
  return <article className="dz-target dz-feature"><h3><bdi>{f.number}</bdi> {f.name}</h3><p dir="auto">{f.text}</p>
   <ol className="dz-stages">{f.stages.map(s=><li key={s.id} data-stage={s.id} className={s.met?'is-met':s.id===f.next?'is-next':undefined} aria-current={s.id===f.next?'step':undefined}><Icon name={s.met?'check':'file'}/><span><strong>{label(`stage_${s.id}`)}</strong>{!s.met&&<small>{explain(s.why)}</small>}
    {s.id==='tests'&&!!f.tests.length&&<small dir="auto">{f.tests.join(', ')}{f.failed_first?` · ${t('failed before the code existed')}`:''}</small>}{s.id==='documents'&&!!f.documents.length&&<small dir="ltr">{f.documents.join(', ')}</small>}</span></li>)}</ol>
@@ -29,7 +27,7 @@ function Path({f,busy,job,run}:{f:Feature;busy:boolean;job:boolean;run:(r:Record
   {!f.next&&<p className={f.done?'dz-ok':'dz-warn'}><Icon name={f.done?'check':'alert'}/><span>{f.done?t('Every stage and every point has its evidence.'):t('All stages are done. Confirm your points in the chat.')}</span></p>}
   {!!f.points.length&&<details><summary>{t('Your points ({n} of {m} confirmed)',{n:f.points.filter(p=>p.state==='met').length,m:f.points.length})}</summary><ul>{f.points.map(p=><li key={p.id} dir="auto">{p.text}</li>)}</ul></details>}
   {f.plan&&f.next!=='plan'&&<details><summary>{t('Approved plan')}</summary><pre className="dz-letter" dir="auto">{f.plan}</pre></details>}
-  <div className="dz-actions">{f.conversation_id&&<Button kind="ghost" onClick={()=>go({view:'chat',id:f.conversation_id!})}>{t('Open the chat')}</Button>}<Button kind="ghost" disabled={busy} onClick={()=>void confirm({title:t('Remove this path?'),body:t('The chat, the files and the requirement stay.'),action:t('Remove')}).then(ok=>{if(ok)void run({do:'close_feature',id:f.id})})}>{t('Remove this path')}</Button></div></article>;
+  <div className="dz-actions">{f.conversation_id&&<Button kind="ghost" onClick={()=>chat(f.conversation_id!)}>{t('Open the chat')}</Button>}<Button kind="ghost" disabled={busy} onClick={()=>void confirm({title:t('Remove this path?'),body:t('The chat, the files and the requirement stay.'),action:t('Remove')}).then(ok=>{if(ok)void run({do:'close_feature',id:f.id})})}>{t('Remove this path')}</Button></div></article>;
 }
 export function Features({p}:Tool){
  const {version}=useApp(),act=useAct(),state=useLoad(()=>work<State>({do:'features',project_id:p.id}),[p.id,version]),s=state.data,first=useLoad(()=>work<{on:boolean}>({do:'points_first',project_id:p.id}),[p.id]);
@@ -39,7 +37,7 @@ export function Features({p}:Tool){
  return <><p className="dz-muted">{t('Leads one requirement through plan, tests, code, documents and review. A stage counts only with its evidence, and the page shows what comes next.')}</p>
   {first.data&&<Switch label={t('Every task that changes files first agrees with me on when it is done')} hint={t('The AI suggests points and changes nothing before you agree. This costs one more answer per task.')} on={first.data.on} change={on=>void run({do:'save_points_first',project_id:p.id,on}).then(first.reload)}/>}
   {s.job?.running&&<p role="status" className="dz-ok"><Icon name="retry"/><span>{t('Drafting: {what}. This can take minutes on a slow computer.',{what:s.job.what??''})}</span></p>}{s.job?.error&&<p className="dz-warn"><Icon name="alert"/><span>{explain(s.job.error)}</span></p>}
-  {s.features.map(f=><Path key={f.id} f={f} busy={busy} job={!!s.job?.running} run={run}/>)}
+  {s.features.map(f=><Path key={f.id} p={p} f={f} busy={busy} job={!!s.job?.running} run={run}/>)}
   <details open={!s.features.length}><summary>{t('New feature')}</summary><form onSubmit={e=>{e.preventDefault();void run({do:'start_feature',project_id:p.id,name,text,points:points.split('\n').map(l=>l.trim()).filter(Boolean),report}).then(ok=>{if(ok){setName('');setText('');setPoints('')}})}}>
    <Field label={t('Short name')}><input className="dz-input" name="feature-name" required maxLength={120} value={name} onChange={e=>setName(e.target.value)}/></Field>
    <Field label={t('What must be possible afterwards?')}><textarea className="dz-input" name="feature-text" required minLength={5} rows={3} value={text} onChange={e=>setText(e.target.value)}/></Field>

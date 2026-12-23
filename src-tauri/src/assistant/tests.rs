@@ -2165,6 +2165,80 @@ fn work_starts_only_after_the_owner_agreed_on_its_points() {
     }
 }
 #[test]
+fn a_finding_closes_only_after_its_test_failed_and_passed_and_another_model_looked() {
+    let bad = Arc::new(AtomicBool::new(true));
+    let answer = bad.clone();
+    let count = std::sync::atomic::AtomicUsize::new(0);
+    let lab = Lab::new(true, 0, move |_, q| {
+        if q["format"].is_object() { assert_eq!(q["model"], "small:1b", "not the model that repaired it"); return vec![say(&if answer.load(Ordering::SeqCst) { json!({"verdict":"problems","problems":[{"file":"src/a.js","problem":"Zero is still wrong"}]}) } else { json!({"verdict":"ok","problems":[]}) }.to_string())] }
+        if q["messages"].as_array().unwrap().iter().rev().take_while(|m| m["role"] != "user").any(|m| m["role"] == "tool") { return vec![say("Repaired.")] }
+        vec![call("create_file", json!({"path":format!("src/fix{}.js", count.fetch_add(1, Ordering::SeqCst)),"content":"export const a = 1;\n"}))]
+    });
+    let p = lab.project();
+    let ask = |v: Value| lab.call(json!({"op":"work","request":v}));
+    let note = |needs: Value| ask(json!({"do":"save_finding","project_id":p,"name":"Wrong total","severity":"high","detail":"Zero items give NaN","steps":"Open an empty cart","requirements":needs,"key":null}));
+    assert_eq!(note(json!(["REQ-009"])), Err("FINDING_UNKNOWN_REQUIREMENT"));
+    let id = note(json!([])).unwrap()["id"].clone();
+    let get = || ask(json!({"do":"findings","project_id":p})).unwrap()["findings"][0].clone();
+    // A dispute needs reasons on both sides and hides nothing.
+    assert_eq!(ask(json!({"do":"dispute","id":id,"reason":"no"})), Err("FINDING_NEEDS_REASON"));
+    ask(json!({"do":"dispute","id":id,"reason":"Nobody has an empty cart"})).unwrap();
+    assert_eq!(ask(json!({"do":"repair_finding","id":id,"report":"report.xml"})), Err("FINDING_MOVED_ON"));
+    ask(json!({"do":"answer_dispute","id":id,"stands":true,"answer":"Every cart starts empty"})).unwrap();
+    let repair = || {
+        let chat = ask(json!({"do":"repair_finding","id":id,"report":"report.xml"})).unwrap()["conversation_id"].as_str().unwrap().to_owned();
+        let read = || ask(json!({"do":"finding_tests","id":id}));
+        junit(&lab, &[("other", true)]);
+        assert_eq!(read(), Err("FINDING_NO_TEST"));
+        junit(&lab, &[("FIND-001 empty cart", true)]);
+        assert_eq!(read(), Err("FINDING_TEST_NEVER_FAILED"));
+        junit(&lab, &[("FIND-001 empty cart", false)]);
+        assert_eq!(read().unwrap()["passed"], false);
+        let s = lab.send(Some(&chat), None, "execute", "Repair the total and write the file").unwrap();
+        lab.approve(&s, true);
+        lab.done(&s);
+        assert_eq!(read(), Err("PROPOSAL_REPORT_OLD"));
+        junit(&lab, &[("FIND-001 empty cart", true)]);
+        assert_eq!(read().unwrap()["passed"], true);
+        assert_eq!(get()["state"], "repaired");
+        ask(json!({"do":"recheck_finding","id":id})).unwrap();
+        job_done(&lab, &p, "findings");
+        get()
+    };
+    let f = repair();
+    assert_eq!((f["state"].clone(), f["data"]["recheck"]["text"].clone()), (json!("open"), json!("src/a.js: Zero is still wrong")));
+    bad.store(false, Ordering::SeqCst);
+    let f = repair();
+    assert_eq!((f["state"].clone(), f["data"]["recheck"]["by"].clone()), (json!("closed"), json!("small:1b")));
+    let did: Vec<&str> = f["data"]["history"].as_array().unwrap().iter().map(|h| h["what"].as_str().unwrap()).collect();
+    assert_eq!(did, ["noted", "disputed", "stands", "repairing", "test_failed", "test_passed", "recheck_failed", "repairing", "test_failed", "test_passed", "recheck_ok"]);
+    assert_eq!(note(json!([])).unwrap()["number"], "FIND-002");
+}
+#[test]
+fn a_problem_from_the_project_check_closes_when_it_is_gone_and_opens_when_it_returns() {
+    let lab = Lab::new(true, 0, |_, _| vec![say("-")]);
+    let p = lab.project();
+    let doc = lab.dir.join("project/README.md");
+    std::fs::write(&doc, "[a](gone.md)\n").unwrap();
+    let ask = |v: Value| lab.call(json!({"op":"work","request":v}));
+    let check = || lab.a.check(&p, false, &|_, _| Err("OFFLINE")).unwrap();
+    check();
+    let s = ask(json!({"do":"findings","project_id":p})).unwrap();
+    let f = &s["from_check"][0];
+    let save = || ask(json!({"do":"save_finding","project_id":p,"name":"Broken link","severity":f["level"],"detail":"","steps":"","requirements":[],"key":f["key"]}));
+    let id = save().unwrap()["id"].clone();
+    assert_eq!(save(), Err("FINDING_EXISTS"));
+    let state = || ask(json!({"do":"findings","project_id":p})).unwrap()["findings"][0]["state"].clone();
+    let recheck = || { ask(json!({"do":"repair_finding","id":id,"report":"r.xml"})).unwrap(); ask(json!({"do":"repaired_without_test","id":id,"reason":"A link has no test of its own"})).unwrap(); ask(json!({"do":"recheck_finding","id":id})).unwrap(); job_done(&lab, &p, "findings"); state() };
+    assert_eq!(recheck(), "open", "the link is still broken");
+    std::fs::write(&doc, "[a](README.md)\n").unwrap();
+    assert_eq!(recheck(), "closed");
+    std::fs::write(&doc, "[a](gone.md)\n").unwrap();
+    std::thread::sleep(Duration::from_millis(5));
+    check();
+    assert_eq!(state(), "open");
+}
+#[test]
 fn a_change_that_breaks_a_standard_is_refused_until_it_is_corrected() {
     let lab = Lab::new(true, 0, |turn, _| match turn {
         0 => vec![call("create_file", json!({"path":"src/ui/list.js","content":"import db from '../data/db.js';\n"}))],

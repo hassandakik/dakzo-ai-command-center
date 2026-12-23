@@ -178,6 +178,12 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
   await tool('features');await fill('.dz-tool [name=feature-name]','Gift wrap');await fill('.dz-tool [name=feature-text]','A customer can have the order wrapped as a gift');await fill('.dz-tool [name=feature-points]','The price is shown before paying');await click('Record and start','.dz-tool');
   await seen('There is no plan yet.');await click('Draft a plan','.dz-tool');await seen('The plan waits for your approval.');assert.ok((await js(`return document.querySelector('.dz-tool [name=plan]').value`)).includes('src/gift.mjs'));
   await click('Approve this plan','.dz-tool');await seen('No test carries the number of this requirement yet.');await js(`document.querySelector('.dz-tool').scrollIntoView({block:'start'})`);await shot('77-feature');
-  await click('Continue in the chat','.dz-tool');await until('the request waits in the composer',`return document.querySelector('textarea.dz-composer-input, .dz-composer textarea')?.value.includes('Write only the tests for')`);
+  await click('Continue in the chat','.dz-tool');await until('the request waits in the composer',`return document.querySelector('.dz-composer textarea')?.value.includes('Write only the tests for')`);
+ });
+ await step('a problem is noted, disputed, kept, and opens a chat for its repair',async()=>{
+  await tool('findings');await js(`[...document.querySelectorAll('.dz-tool details')].find(d=>d.innerText.includes('Note a problem')).open=true`);await fill('.dz-tool [name=finding-name]','The total is wrong for an empty cart');await fill('.dz-tool [name=finding-steps]','Open the cart without items');await click('Save','.dz-tool');
+  await seen('FIND-001');await click('Dispute','.dz-tool');await fill('.dz-dialog [name=reason]','Nobody opens an empty cart');await click('Save','.dz-dialog');await seen('Nobody opens an empty cart');
+  await click('It stays a problem','.dz-tool');await fill('.dz-dialog [name=reason]','Every new customer has an empty cart');await click('Save','.dz-dialog');await seen('Every new customer has an empty cart');await js(`document.querySelector('.dz-tool').scrollIntoView({block:'start'})`);await shot('78-findings');
+  await click('Repair in a chat','.dz-tool');await until('the first step waits in the composer',`return document.querySelector('.dz-composer textarea')?.value.includes('FIND-001')`);
  });
 }
