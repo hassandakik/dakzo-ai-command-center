@@ -68,7 +68,7 @@ export function Shell(){
  const go=useCallback((next:Route)=>{setRoute(next);if(window.innerWidth<=820)setSidebar(false)},[]);
  const confirm=useCallback<AppState['confirm']>(options=>new Promise(answer=>setQuestion({...options,answer})),[]);
  useEffect(()=>{void reload()},[reload]);
- // Status and notification reads share one bounded queue; bootstrap cannot
+ // Status and notification reads have independent bounded queues; bootstrap cannot
  // overwrite the controller observation or clear a local stop request.
  useEffect(()=>{
   let queued=0;
