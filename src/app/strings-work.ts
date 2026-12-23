@@ -1211,6 +1211,7 @@ The model asked for a tool that does not exist|طلب النموذج أداة غ
 Search *|البحث في *|Chercher dans *
 Sends these search words to *. No cookies, files or chat text are sent.|يرسل كلمات البحث هذه إلى *. لا تُرسل ملفات تعريف ارتباط ولا ملفات ولا نص المحادثة.|Envoie ces mots à *. Aucun cookie, fichier ni texte de discussion n’est envoyé.
 Searching * for “*”|البحث في * عن «*»|Recherche dans * : « * »
+Update * together with *|تحديث * مع *|Mettre à jour * avec *
 `);
 export const WORK_LABELS:Record<string,[string,string,string]>={
  std_file_names:['File names','أسماء الملفات','Noms de fichiers'],std_function_names:['Function names','أسماء الدوال','Noms de fonctions'],std_forbidden:['Forbidden text','نص ممنوع','Texte interdit'],std_boundary:['Border between folders','حد بين المجلدات','Frontière entre dossiers'],std_max_lines:['Most lines per file','أقصى عدد أسطر للملف','Lignes maximum par fichier'],std_max_width:['Longest line','أطول سطر','Ligne la plus longue'],std_indent:['Indentation','المسافة البادئة','Indentation'],std_clean_ends:['No spaces at line ends, one final line break','لا مسافات في نهاية الأسطر مع سطر أخير واحد','Pas d’espace en fin de ligne, un saut de ligne final'],
@@ -1610,6 +1611,7 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  fact_test_rule_cases:['Cases that name the rule','الحالات التي تذكر القاعدة','Cas qui nomment la règle'],
  fact_test_rule_none:['No case names this rule','لا حالة تذكر هذه القاعدة','Aucun cas ne nomme cette règle'],
  fact_update_within:['Removes the weak version','يزيل النسخة الضعيفة','Retire la version vulnérable'],
+ fact_update_together:['These packages change together; one alone would not help','تتغيّر هذه الحزم معًا؛ واحدة وحدها لا تكفي','Ces paquets changent ensemble ; un seul ne suffirait pas'],
  fact_update_lifted:['Only the lock file changes; every package that uses it accepts this version','يتغيّر ملف القفل فقط، وكل حزمة تستخدمها تقبل هذه النسخة','Seul le fichier de verrouillage change ; chaque paquet qui l’utilise accepte cette version'],
  task_change:['Changes to files','تغييرات في الملفات','Modifications de fichiers'],
  task_answer:['Questions, plans and reviews','أسئلة وخطط ومراجعات','Questions, plans et revues'],

@@ -196,6 +196,17 @@ fn pick(info: &Value, ranges: &[&str], retired: bool) -> Option<String> {
     all.sort_by(|a, b| order(&a.0, &b.0));
     all.pop().map(|(_, k)| k.clone())
 }
+/// The range for a new version in the way the owner wrote it, and the manifest with it.
+pub(super) fn renewed(text: &str, manifest: &Value, name: &str, to: &str) -> R<(String, String)> {
+    let was = ["dependencies", "devDependencies"].iter().find_map(|k| manifest[k][name].as_str()).ok_or("NOT_FOUND")?;
+    let sign = if was.starts_with('~') { "~" } else if was.starts_with(|c: char| c.is_ascii_digit()) { "" } else { "^" };
+    let range = format!("{sign}{to}");
+    let quoted = |v: &str| (format!("{}: {}", json!(name), json!(v)), format!("{}:{}", json!(name), json!(v)));
+    let (spaced, tight) = quoted(was);
+    let (new_spaced, new_tight) = quoted(&range);
+    let after = match (text.matches(&spaced).count(), text.matches(&tight).count()) { (1, 0) => text.replacen(&spaced, &new_spaced, 1), (0, 1) => text.replacen(&tight, &new_tight, 1), _ => return Err("UPDATE_NO_MANIFEST") };
+    Ok((range, after))
+}
 /// Works out the new lock file for `name` at version `to`.
 pub(super) fn plan(manifest: &Value, lock_text: &str, name: &str, to: &str, range: &str, fetch: Fetch, stop: &dyn Fn() -> bool) -> R<Plan> {
     let mut lock = Lock::read(lock_text)?;
@@ -399,13 +410,7 @@ impl Assistant {
         if saved["online"] != true { return Err("UPDATE_NEEDS_CONSENT") }
         let lock = lock.ok_or("UPDATE_LOCK_FORMAT")?;
         if version(to).is_none() { return Err("NOT_FOUND") }
-        let was = ["dependencies", "devDependencies"].iter().find_map(|k| manifest[k][name].as_str()).ok_or("NOT_FOUND")?;
-        let sign = if was.starts_with('~') { "~" } else if was.starts_with(|c: char| c.is_ascii_digit()) { "" } else { "^" };
-        let range = format!("{sign}{to}");
-        let quoted = |v: &str| (format!("{}: {}", json!(name), json!(v)), format!("{}:{}", json!(name), json!(v)));
-        let (spaced, tight) = quoted(was);
-        let (new_spaced, new_tight) = quoted(&range);
-        let after = match (text.matches(&spaced).count(), text.matches(&tight).count()) { (1, 0) => text.replacen(&spaced, &new_spaced, 1), (0, 1) => text.replacen(&tight, &new_tight, 1), _ => return Err("UPDATE_NO_MANIFEST") };
+        let (range, after) = renewed(&text, &manifest, name, to)?;
         let p = plan(&manifest, &lock, name, to, &range, fetch, &|| (self.inner.fence)().is_err())?;
         if goal.is_some_and(|(n, v)| holds(&p.lock, n, v)) { return Err("UPDATE_STILL_THERE") }
         if !known_problems(&p.changed, fetch)?.is_empty() { return Err("UPDATE_VULNERABLE") }
@@ -429,7 +434,7 @@ impl Assistant {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use super::super::services::Bench;
     #[test]
@@ -441,11 +446,11 @@ mod tests {
         for odd in ["latest", "git+ssh://x", "file:../a", "npm:a@1"] { assert_eq!(satisfies(odd, &version("1.0.0").unwrap()), None, "{odd}") }
     }
     fn entry(name: &str, v: &str, more: &str) -> String { format!("    \"node_modules/{name}\": {{\n      \"version\": \"{v}\",\n      \"resolved\": \"https://registry.npmjs.org/{name}/-/{name}-{v}.tgz\",\n      \"integrity\": \"sha512-old\"{more}\n    }}") }
-    fn lock() -> String {
+    pub(in super::super) fn lock() -> String {
         format!("{{\n  \"name\": \"shop\",\n  \"lockfileVersion\": 3,\n  \"requires\": true,\n  \"packages\": {{\n    \"\": {{\n      \"name\": \"shop\",\n      \"dependencies\": {{\n        \"list\": \"^1.0.0\",\n        \"view\": \"^3.0.0\"\n      }}\n    }},\n{},\n{},\n{},\n{}\n  }}\n}}\n",
             entry("base", "1.0.0", ""), entry("list", "1.0.0", ",\n      \"dependencies\": {\n        \"base\": \"^1.0.0\",\n        \"old\": \"^1.0.0\"\n      }"), entry("old", "1.0.0", ""), entry("view", "3.0.0", ",\n      \"dependencies\": {\n        \"base\": \"^1.0.0\"\n      },\n      \"peerDependencies\": {\n        \"list\": \"^1.0.0\"\n      }"))
     }
-    fn registry(url: &str, body: Option<&Value>) -> R<(u16, Value)> {
+    pub(in super::super) fn registry(url: &str, body: Option<&Value>) -> R<(u16, Value)> {
         let v = |deps: Value, script: bool| json!({"dependencies":deps,"hasInstallScript":script,"dist":{"tarball":"https://registry.npmjs.org/x.tgz","integrity":"sha512-new"},"engines":{"node":">=18"}});
         if let Some(b) = body { return Ok((200, json!({"results":vec![json!({}); b["queries"].as_array().unwrap().len()]}))) }
         Ok((200, match url {

@@ -42,7 +42,7 @@ fn list(t: &str, between: &str) -> Vec<(String, String)> { t.trim().trim_matches
 /// What a file takes from others (name here → place) and what it hands on
 /// (name for others → place).
 #[derive(Default)]
-struct Names { taken: BTreeMap<String, Place>, passed: BTreeMap<String, Place>, all: Vec<String>, main: Option<String> }
+struct Names { types: BTreeMap<String, Place>, taken: BTreeMap<String, Place>, passed: BTreeMap<String, Place>, all: Vec<String>, main: Option<String> }
 fn names(path: &str, f: &Flow, has: &dyn Fn(&str) -> bool) -> Names {
     let (e, mut out) = (ext(path), Names::default());
     for (n, l) in f.lines.iter().enumerate() {
@@ -76,7 +76,8 @@ fn names(path: &str, f: &Flow, has: &dyn Fn(&str) -> bool) -> Names {
                 continue;
             }
             let left = left.trim_start_matches("import").trim();
-            if left.starts_with("type ") { continue }
+            // Types are kept apart: no value comes this way.
+            if let Some(r) = left.strip_prefix("type ") { for (a, b) in list(r, " as ") { out.types.insert(b, (at.clone(), a)); } continue }
             let (main, rest) = match left.find(['{', '*']) { Some(i) => (left[..i].trim().trim_end_matches(',').trim(), &left[i..]), None => (left, "") };
             if plain(main) { out.taken.insert(main.into(), (at.clone(), "default".into())); }
             if let Some((_, b)) = rest.strip_prefix('*').and_then(|r| r.split_once("as ")) { out.taken.insert(b.trim().into(), (at, "*".into())); } else { for (a, b) in list(rest, " as ") { out.taken.insert(b, (at.clone(), a)); } }
@@ -85,7 +86,9 @@ fn names(path: &str, f: &Flow, has: &dyn Fn(&str) -> bool) -> Names {
             let left = left.trim().trim_end_matches('=').trim().trim_start_matches("const ").trim_start_matches("let ").trim_start_matches("var ").trim();
             if plain(left) { out.taken.insert(left.into(), (at, "*".into())); } else if left.starts_with('{') { for (a, b) in list(left, ":") { out.taken.insert(b, (at.clone(), a)); } }
         } else if let Some(r) = t.strip_prefix("export default ").or_else(|| t.strip_prefix("module.exports =").filter(|r| !r.trim().starts_with('{'))) {
-            let r = r.trim().trim_start_matches("async ").trim_start_matches("function").trim();
+            let r = r.trim().trim_start_matches("async ").trim_start_matches("function").trim_start_matches("abstract ").trim_start_matches("class ").trim();
+            // An object made here and handed on: its class is what counts.
+            if let Some(c) = r.strip_prefix("new ") { let c: String = c.chars().take_while(|c| c.is_alphanumeric() || *c == '_' || *c == '$').collect(); out.main = Some(format!("new {c}")); continue }
             let name: String = r.chars().take_while(|c| c.is_alphanumeric() || *c == '_' || *c == '$').collect();
             if plain(&name) { out.main = Some(name) }
         }
@@ -118,24 +121,46 @@ impl Links {
         while let Some(f) = walk.pop() { if !seen.insert(f.clone()) { continue } for a in self.files.get(&f).into_iter().flat_map(|n| &n.all) { let p = self.end(&(a.clone(), end.1.clone())); if defines(&p) { hits.insert(p); } walk.push(a.clone()) } }
         if hits.len() == 1 { hits.pop_first() } else { None }
     }
+    /// The methods of a class with the file that defines each, also those of
+    /// classes it extends in other files.
+    fn methods(&self, (file, class): &Place, flows: &BTreeMap<String, Flow>, deep: usize) -> BTreeMap<String, Place> {
+        let mut out = BTreeMap::new();
+        let Some(f) = flows.get(file) else { return out };
+        let Some((own, parent)) = f.methods(class) else {
+            // Taken in from another file before it was used here.
+            let far = self.end(&(file.clone(), class.clone()));
+            return if deep < 5 && far.0 != *file { self.methods(&(far.0.clone(), flows.get(&far.0).and_then(|f| f.class_of(&far.1)).unwrap_or(far.1)), flows, deep + 1) } else { out };
+        };
+        if let Some(p) = parent.filter(|_| deep < 5) { out = self.methods(&(file.clone(), p.to_owned()), flows, deep + 1) }
+        for m in own { out.insert(m.into(), (file.clone(), format!("{class}$${m}"))); }
+        out
+    }
     /// Functions a file can call that are defined elsewhere: `find`, or
     /// `db.find` for a whole file taken in as `db`.
     pub(super) fn functions(&self, path: &str, flows: &BTreeMap<String, Flow>) -> BTreeMap<String, Place> {
-        let defines = |p: &Place| flows.get(&p.0).is_some_and(|f| f.open(&p.1));
+        let defines = |p: &Place| flows.get(&p.0).is_some_and(|f| f.open(&p.1) || f.class_of(&p.1).is_some());
         let mut out = BTreeMap::new();
         let (Some(names), Some(me)) = (self.files.get(path), flows.get(path)) else { return out };
         for (here, place) in &names.taken {
-            if place.1 != "*" { if let Some(p) = self.through(place, &defines) { if p.1 != "*" { out.insert(here.clone(), p); continue } } if self.end(place).1 != "*" { continue } }
+            if place.1 != "*" { if let Some(p) = self.through(place, &defines) { if p.1 != "*" {
+                match flows.get(&p.0).and_then(|f| f.class_of(&p.1)) {
+                    Some(class) => for (m, at) in self.methods(&(p.0.clone(), class), flows, 0) { if flows.get(&at.0).is_some_and(|f| f.open(&at.1)) { out.insert(format!("{here}.{m}"), at); } },
+                    None => { out.insert(here.clone(), p); }
+                }
+                continue;
+            } } if self.end(place).1 != "*" { continue } }
             let at = self.end(place);
             for l in &me.lines { for (i, _) in l.match_indices(&format!("{here}.")) {
                 if l[..i].ends_with(|c: char| c.is_alphanumeric() || c == '_' || c == '$' || c == '.') { continue }
                 let rest = &l[i + here.len() + 1..];
                 let name: String = rest.chars().take_while(|c| c.is_alphanumeric() || *c == '_' || *c == '$').collect();
-                if rest[name.len()..].starts_with(['(', ')', ',', ';']) || rest.len() == name.len() { if let Some(p) = self.through(&(at.0.clone(), name.clone()), &defines) { out.insert(format!("{here}.{name}"), p); } }
+                if rest[name.len()..].starts_with(['(', ')', ',', ';']) || rest.len() == name.len() { if let Some(p) = self.through(&(at.0.clone(), name.clone()), &defines) { if flows.get(&p.0).is_some_and(|f| f.open(&p.1)) { out.insert(format!("{here}.{name}"), p); } } }
             } }
         }
         out
     }
+    /// Where a type used in a file is described.
+    pub(super) fn typed(&self, path: &str, name: &str) -> Option<Place> { let f = self.files.get(path)?; f.types.get(name).or_else(|| f.taken.get(name)).map(|p| self.end(p)) }
     /// Where the names of a file come from in the end, with the first step.
     pub(super) fn origins(&self, path: &str) -> Vec<(String, Place, Place)> { self.files.get(path).into_iter().flat_map(|n| &n.taken).map(|(here, p)| (here.clone(), p.clone(), self.end(p))).collect() }
 }
@@ -147,6 +172,7 @@ pub(super) fn connect(flows: &mut BTreeMap<String, Flow>) {
     let known: BTreeMap<String, BTreeMap<String, Place>> = flows.keys().map(|p| (p.clone(), links.functions(p, flows))).filter(|(_, k)| !k.is_empty()).collect();
     let bodies: Vec<(String, String, String)> = known.iter().flat_map(|(p, all)| all.iter().map(move |(here, at)| (p, here, at))).filter_map(|(p, here, at)| Some((p.clone(), here.clone(), flows[&at.0].body(&at.1)?))).collect();
     for (p, here, body) in bodies { if let Some(f) = flows.get_mut(&p) { f.far_bodies.insert(here, body); } }
+    for p in known.keys() { if let Some(f) = flows.get_mut(p) { f.ready() } }
     // Three rounds, as within one file.
     for _ in 0..3 {
         let (mut given, mut back): (BTreeMap<String, Vec<(String, usize, flow::Value)>>, Vec<(String, String, flow::Value)>) = Default::default();
@@ -159,7 +185,7 @@ pub(super) fn connect(flows: &mut BTreeMap<String, Flow>) {
             }
         }
         let mut moved = false;
-        for (path, here, v) in back { if let Some(f) = flows.get_mut(&path) { moved |= f.far.insert(here, v.clone()) != Some(v) } }
+        for (path, here, v) in back { if let Some(f) = flows.get_mut(&path) { moved |= f.learn(here, v) } }
         for (path, all) in given { if let Some(f) = flows.get_mut(&path) { moved |= f.receive(all) } }
         if !moved { break }
     }
@@ -202,5 +228,22 @@ mod tests {
         assert_eq!(f["db.js"].of(6, "id"), flow::Value::Unknown);
         assert_eq!(f["web.js"].of(4, "n"), out("help.js: req.query.name (1) → who() → n (4)"));
         assert_eq!(f["web.js"].of(5, "help.fixed()"), flow::Value::Fixed);
+    }
+    #[test]
+    fn methods_are_followed_into_the_file_of_their_class() {
+        let mut f = all(&[
+            ("web.ts", "import { Store } from './store.js';\nimport shared, { users } from './all.js';\nconst s = new Store();\ns.find(req.query.id);\nshared.find(req.query.a);\nusers.list(req.query.b);\nconst n = users.who();\nrun(n);\n"),
+            ("store.ts", "import { Base } from './base.js';\nexport class Store extends Base {\n  find(id: string) {\n    this.ask(id);\n  }\n}\n"),
+            ("base.ts", "export abstract class Base {\n  ask(q) {\n    run(q);\n  }\n}\n"),
+            ("all.ts", "import { Store } from './store.js';\nexport default new Store();\nexport const users = new Users();\nclass Users {\n  list(p) {\n    run(p);\n  }\n  who() {\n    return req.query.name;\n  }\n}\n"),
+        ]);
+        connect(&mut f);
+        let out = |s: &str| flow::Value::Outside(s.into());
+        assert_eq!(f["store.ts"].of(3, "id"), out("web.ts: req.query.id (4) → id (3)"));
+        assert_eq!(f["base.ts"].of(2, "q"), out("web.ts: req.query.id (4) → id (3) → q (2)"));
+        assert_eq!(f["all.ts"].of(5, "p"), out("web.ts: req.query.b (6) → p (5)"));
+        assert_eq!(f["web.ts"].of(7, "n"), out("all.ts: req.query.name (9) → Users.who() → n (7)"));
+        let l = Links::read(&f);
+        assert_eq!(l.functions("web.ts", &f)["shared.find"], ("store.ts".to_owned(), "Store$$find".to_owned()));
     }
 }

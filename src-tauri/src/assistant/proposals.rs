@@ -22,6 +22,7 @@ pub(super) fn propose(inner: &Inner, project: &str, kind: &str, title: &str, why
     let root = files::root(&path)?;
     let (protected, wanted) = { let db = inner.db()?; (rules::of(&db, project)?, standards::of(&db, project)?) };
     let mut all = Vec::new();
+    let _shortcuts = super::aliases::of(&root);
     for (path, after) in changes {
         if !rules::covering(&root, &protected, &path)?.is_empty() { return Err("RULE_PROTECTED") }
         let before = if files::resolve(&root, &path)?.exists() { Some(String::from_utf8(files::read_upto(&root, &path, LARGE)?).map_err(|_| "NOT_TEXT")?) } else { None };

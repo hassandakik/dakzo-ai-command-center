@@ -69,7 +69,7 @@ fn read(ext: &str, text: &str, values: &Flow) -> Vec<Hit> {
         if route {
             let near = lines[n.saturating_sub(3)..(n + 8).min(lines.len())].join(" ").to_lowercase();
             // The check may stand in a function of this file that the route names.
-            let inside = values.calls(l).into_iter().chain((n + 1..(n + 3).min(lines.len())).filter(|m| values.starts(*m)).flat_map(|m| values.calls(&values.lines[m]))).filter_map(|f| values.body(f)).map(|b| b.to_lowercase()).collect::<String>();
+            let inside = values.calls(n).into_iter().chain((n + 1..(n + 3).min(lines.len())).filter(|m| values.starts(*m)).flat_map(|m| values.calls(m))).filter_map(|f| values.body(f)).map(|b| b.to_lowercase()).collect::<String>();
             if guarded.is_none_or(|g| g > n) && !GUARDS.iter().any(|k| near.contains(k) || inside.contains(k)) { add("access", "business", "high", false) }
         }
         for name in ["amount", "price", "quantity", "discount", "refund"] {
@@ -79,7 +79,7 @@ fn read(ext: &str, text: &str, values: &Flow) -> Vec<Hit> {
 
         let asking = |t: &str| ["await fetch(", ".query(", ".execute(", ".findone(", ".findunique(", ".findall(", "requests.get(", "axios.", "cursor.execute(", ".query_row("].iter().any(|k| t.contains(k));
         // The question may stand in a function of this file that the loop calls.
-        let asks = asking(&low) || !loops.is_empty() && !values.starts(n) && values.calls(l).into_iter().filter_map(|f| values.body(f)).any(|b| asking(&b.to_lowercase()));
+        let asks = asking(&low) || !loops.is_empty() && !values.starts(n) && values.calls(n).into_iter().filter_map(|f| values.body(f)).any(|b| asking(&b.to_lowercase()));
         if asks && !loops.is_empty() { add("query_loop", "performance", "medium", false) }
         if ["readfilesync(", "writefilesync(", "execsync("].iter().any(|k| low.contains(k)) && (all.contains("express") || all.contains("createserver(")) && indent > 0 { add("sync", "performance", "low", false) }
         if low.contains("select * from") { add("select_all", "performance", "low", false) }
@@ -138,6 +138,7 @@ pub(super) fn scan(root: &Path, confirmed: &[Value], tests: &[super::stacks::Sta
         *c += 1;
         if *c <= PER_RULE { out.push(json!({"key":files::sha(format!("audit_{rule}\n{path}\n{note}").as_bytes())[..24],"kind":format!("audit_{rule}"),"area":area,"certainty":if sure { "confirmed" } else { "suspected" },"level":level,"path":path,"line":line,"note":note,"way":if way.is_empty() { Value::Null } else { redact::redact(&files::clip(way, 300)).into() },"link":null})) }
     };
+    let _shortcuts = super::aliases::of(root);
     let mut uses: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     let mut flows = BTreeMap::new();
     for (path, text) in &texts { if stop() { return Err("CANCELLED") } flows.insert(path.clone(), Flow::read(links::ext(path), text)); }
@@ -149,9 +150,9 @@ pub(super) fn scan(root: &Path, confirmed: &[Value], tests: &[super::stacks::Sta
         for h in read(ext, text, &flows[path]) { add(h.rule, h.area, h.level, h.sure, path, Some(h.line), &redact::redact(&files::clip(lines[h.line - 1].trim(), 160)), &h.way) }
         let mut mine = BTreeSet::new();
         for l in &lines {
-            // Only paths relative to the file are certain enough for a circle.
-            if !["js", "jsx", "ts", "tsx", "mjs", "cjs", "vue", "svelte"].contains(&ext) || !(l.contains("'.") || l.contains("\".")) || l.trim_start().starts_with("import type") { continue }
-            let Some(to) = standards::import(path, l) else { continue };
+            // Only paths relative to the file and shortcuts that lead to a file are certain enough for a circle.
+            if !["js", "jsx", "ts", "tsx", "mjs", "cjs", "vue", "svelte"].contains(&ext) || l.trim_start().starts_with("import type") { continue }
+            let Some(to) = (if l.contains("'.") || l.contains("\".") { standards::import(path, l) } else { standards::target(path, l).and_then(|t| super::aliases::place(path, t)) }) else { continue };
             let bare = to.trim_end_matches(".js").to_owned();
             if let Some(found) = [to.clone(), format!("{bare}.ts"), format!("{bare}.tsx"), format!("{to}.js"), format!("{to}.jsx"), format!("{to}.mjs"), format!("{to}.vue"), format!("{to}/index.ts"), format!("{to}/index.tsx"), format!("{to}/index.js")].into_iter().find(|p| texts.contains_key(p)) { mine.insert(found); }
         }
@@ -220,5 +221,23 @@ mod tests {
         assert_eq!(of("src/db.js"), [(2, "confirmed".to_owned(), true), (5, "suspected".to_owned(), false)], "{found:?}");
         assert!(of("src/web.js").is_empty(), "a fixed text of another file is no danger: {found:?}");
         let _ = std::fs::remove_dir_all(root);
+    }
+    #[test]
+    fn a_weak_place_behind_a_shortcut_and_a_class_is_confirmed() {
+        let dir = std::env::temp_dir().join(format!("audit-{}", super::super::store::id()));
+        for (p, t) in [("tsconfig.json", "{\n  // short names\n  \"compilerOptions\": { \"paths\": { \"@data/*\": [\"./src/data/*\"] } },\n}"),
+            ("src/web/users.ts", "import { Users } from '@data/users';\nconst users = new Users();\nexport const show = (req, res) => res.json(users.find(req.query.id));\n"),
+            ("src/data/users.ts", "import { show } from '../web/users';\nexport class Users {\n  find(id: string) {\n    return this.db.query(`SELECT name FROM users WHERE id=${id}`);\n  }\n  one(id: string) {\n    return this.db.query(`SELECT name FROM users WHERE id=${id}`);\n  }\n}\n")] {
+            let f = dir.join(p); std::fs::create_dir_all(f.parent().unwrap()).unwrap(); std::fs::write(f, t).unwrap();
+        }
+        let v = scan(&dir, &[], &[], &|| false).unwrap();
+        let of = |kind: &str| v.iter().filter(|f| f["kind"] == kind).map(|f| format!("{} {}:{}", f["certainty"].as_str().unwrap(), f["path"].as_str().unwrap(), f["line"])).collect::<Vec<_>>();
+        assert_eq!(of("audit_sql"), ["confirmed src/data/users.ts:4", "suspected src/data/users.ts:7"], "{v:#?}");
+        assert_eq!(of("audit_circle").len(), 1, "a circle through the shortcut");
+        // A border between folders holds for the shortcut too.
+        let rule: super::standards::Rule = serde_json::from_value(json!({"kind":"boundary","files":"src/web/**","value":"src/data/**"})).unwrap();
+        let (found, _) = standards::check(&dir, &[rule], &|| false).unwrap();
+        assert!(found.iter().any(|f| f.path == "src/web/users.ts" && f.line == 1), "{}", standards::listed(&found));
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

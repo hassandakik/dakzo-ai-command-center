@@ -170,9 +170,10 @@ fn licence(info: &Value) -> String {
     if !class.is_empty() { return class.into() }
     match info["license"].as_str().unwrap_or("").trim() { "" => "?".into(), "Apache 2.0" | "Apache License 2.0" | "Apache Software License" => "Apache-2.0".into(), "BSD" | "BSD-3" => "BSD-3-Clause".into(), "MIT License" => "MIT".into(), l => super::files::clip(l.lines().next().unwrap_or("?"), 60) }
 }
-pub(super) fn plan(asked_text: Option<&str>, text: &str, name: &str, to: &str, python: Option<&str>, net: &mut Net) -> R<Plan> {
-    let list = asked_text.map(|t| changed_list(t, &plain(name), to)).transpose()?;
-    settle(list, text, name, to, python, net)
+pub(super) fn plan(asked_text: Option<&str>, text: &str, goals: &[(String, String)], python: Option<&str>, net: &mut Net) -> R<Plan> {
+    let mut list = asked_text.map(str::to_owned);
+    for (name, to) in goals { list = list.map(|t| changed_list(&t, &plain(name), to)).transpose()? }
+    settle(list, text, goals, python, net)
 }
 /// Packages of the list that ask for `name`, with what they accept.
 fn users(pins: &Pins, name: &str, net: &mut Net) -> R<Vec<(String, String)>> {
@@ -186,7 +187,7 @@ pub(super) fn lift(asked_text: Option<&str>, text: &str, name: &str, safe: &str,
     let mut specs: Vec<String> = users(&Pins::read(text)?, &name, net)?.into_iter().map(|u| u.1).collect();
     specs.push(format!(">={safe}"));
     let to = net.newest(&name, &specs)?.ok_or("UPDATE_UNRESOLVED")?;
-    settle(asked_text.map(str::to_owned), text, &name, &to, python, net)
+    settle(asked_text.map(str::to_owned), text, &[(name, to)], python, net)
 }
 /// Packages of the owner's own list that lead to `name`.
 pub(super) fn leads(asked_text: &str, text: &str, name: &str, net: &mut Net) -> R<Vec<String>> {
@@ -195,22 +196,22 @@ pub(super) fn leads(asked_text: &str, text: &str, name: &str, net: &mut Net) -> 
     while let Some(n) = walk.pop() { for (u, _) in users(&pins, &n, net)? { if seen.insert(u.clone()) { walk.push(u) } } }
     Ok(asked(asked_text).into_iter().map(|n| n.name).filter(|n| *n != name && seen.contains(n)).collect())
 }
-fn settle(list: Option<String>, text: &str, name: &str, to: &str, python: Option<&str>, net: &mut Net) -> R<Plan> {
+fn settle(list: Option<String>, text: &str, goals: &[(String, String)], python: Option<&str>, net: &mut Net) -> R<Plan> {
     let mut pins = Pins::read(text)?;
-    let name = plain(name);
+    let goals: Vec<(String, String)> = goals.iter().map(|(n, v)| (plain(n), v.clone())).collect();
     let direct = list.as_deref().map(asked).unwrap_or_default();
     let before: BTreeMap<String, String> = pins.all().into_iter().collect();
     let mut now = before.clone();
     // Extras somebody asked for, by package.
     let mut extras: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     for n in direct.iter().chain(pins.entries.iter().filter_map(|e| e.need.as_ref())) { extras.entry(n.name.clone()).or_default().extend(n.extras.iter().cloned()) }
-    now.insert(name.clone(), to.into());
+    now.extend(goals.iter().cloned());
     let of = |net: &mut Net, n: &str, v: &str, extras: &BTreeMap<String, BTreeSet<String>>| -> R<Vec<(Need, bool)>> {
         let m = net.release(n, v)?;
         let on: Vec<String> = extras.get(n).into_iter().flatten().cloned().collect();
         Ok(m["info"]["requires_dist"].as_array().into_iter().flatten().filter_map(Value::as_str).filter_map(need).filter_map(|x| match holds(&x.marker, &on, python) { Some(false) => None, Some(true) => Some((x, true)), None => Some((x, false)) }).collect())
     };
-    let (mut open, mut turns, mut markers) = (VecDeque::from([name.clone()]), 0, BTreeMap::<String, String>::new());
+    let (mut open, mut turns, mut markers) = (goals.iter().map(|g| g.0.clone()).collect::<VecDeque<_>>(), 0, BTreeMap::<String, String>::new());
     if now.len() > 300 { return Err("UPDATE_TOO_LARGE") }
     while let Some(n) = open.pop_front() {
         turns += 1;
@@ -224,7 +225,7 @@ fn settle(list: Option<String>, text: &str, name: &str, to: &str, python: Option
             if have.as_deref().is_some_and(|h| meets(&d.spec, h) == Some(true)) { if more { open.push_back(d.name) } continue }
             // Everyone who needs it must be able to live with the new version.
             let mut specs: Vec<String> = direct.iter().filter(|x| x.name == d.name).map(|x| x.spec.clone()).collect();
-            if d.name == name { return Err("UPDATE_UNRESOLVED") }
+            if goals.iter().any(|g| g.0 == d.name) { return Err("UPDATE_UNRESOLVED") }
             for (o, ov) in now.clone() { for (x, _) in of(net, &o, &ov, &extras)? { if x.name == d.name { specs.push(x.spec) } } }
             let pick = net.newest(&d.name, &specs)?.ok_or("UPDATE_UNRESOLVED")?;
             if have.is_none() && !sure && !d.marker.contains("extra") { markers.insert(d.name.clone(), d.marker.clone()); }
@@ -299,7 +300,7 @@ pub(super) mod tests {
         Ok((200, json!({"info":{"requires_dist":m.2,"license":"MIT","requires_python":">=3.9"},"urls":file(m.1, m.3),"releases":mine.iter().map(|a| (a.1.to_owned(), file(a.1, a.3))).collect::<serde_json::Map<_, _>>()})))
     }
     pub(in super::super) fn pinned() -> String { format!("#\n# made by pip-compile\n#\nparts==1.5 \\\n    --hash=sha256:{}\n    # via web\nweb==1.0 \\\n    --hash=sha256:{}\n    # via -r requirements.in\n", sha("parts1.5"), sha("web1.0")) }
-    fn go(asked: Option<&str>, text: &str, name: &str, to: &str) -> R<Plan> { plan(asked, text, name, to, Some("3.12"), &mut Net::new(&index, &|| false)) }
+    fn go(asked: Option<&str>, text: &str, name: &str, to: &str) -> R<Plan> { plan(asked, text, &[(name.to_owned(), to.to_owned())], Some("3.12"), &mut Net::new(&index, &|| false)) }
     #[test]
     fn versions_and_ranges_mean_what_python_means() {
         let sorted = ["1.0.dev1", "1.0a1", "1.0b2", "1.0rc1", "1.0", "1.0.post1", "1.1.dev1", "1.1", "1!0.5"];

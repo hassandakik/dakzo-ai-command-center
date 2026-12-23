@@ -42,14 +42,23 @@ fn styled(name: &str, style: &str) -> bool {
         _ => first.is_some_and(|c| c.is_ascii_uppercase()) && only(|c| c.is_ascii_alphabetic(), ""),
     }
 }
+/// The last text in quotes of a line.
+fn last(line: &str) -> Option<&str> { let at = line.rfind(['"', '\''])?; let q = line[at..].chars().next()?; let from = line[..at].rfind(q)?; Some(&line[from + 1..at]) }
+/// What an import of JavaScript or TypeScript names, as written.
+pub(super) fn target<'a>(path: &str, line: &'a str) -> Option<&'a str> {
+    let line = line.trim();
+    if !matches!(path.rsplit_once('.').map_or("", |(_, e)| e), "js" | "jsx" | "ts" | "tsx" | "mjs" | "cjs" | "vue" | "svelte") { return None }
+    if line.starts_with("import ") || line.starts_with("export ") && line.contains(" from ") || line.starts_with('}') && line.contains(" from ") || line.contains("require(") || line.contains("import(") { last(line) } else { None }
+}
 /// The project path an import line leads to, if it names one.
 pub(super) fn import(path: &str, line: &str) -> Option<String> {
     let line = line.trim();
     let ext = path.rsplit_once('.').map_or("", |(_, e)| e);
-    let quoted = || { let at = line.rfind(['"', '\''])?; let q = line[at..].chars().next()?; let from = line[..at].rfind(q)?; Some(&line[from + 1..at]) };
+    let quoted = || last(line);
     match ext {
-        "js" | "jsx" | "ts" | "tsx" | "mjs" | "cjs" | "vue" | "svelte" if line.starts_with("import ") || line.starts_with("export ") && line.contains(" from ") || line.starts_with('}') && line.contains(" from ") || line.contains("require(") || line.contains("import(") => {
-            let target = quoted()?;
+        "js" | "jsx" | "ts" | "tsx" | "mjs" | "cjs" | "vue" | "svelte" => {
+            let target = target(path, line)?;
+            if let Some(p) = super::aliases::place(path, target) { return Some(p) }
             if !target.starts_with('.') { return Some(target.trim_start_matches("@/").trim_start_matches("~/").to_owned()) }
             let mut parts: Vec<&str> = path.split('/').collect();
             parts.pop();
@@ -167,6 +176,7 @@ pub(super) fn prompt(db: &Connection, project: &str) -> R<String> {
 }
 /// Forbidden places reached through a file that only hands names on.
 fn through(root: &Path, rules: &[Rule], stop: &dyn Fn() -> bool, out: &mut Vec<Violation>) -> R<()> {
+    let _shortcuts = super::aliases::of(root);
     let mut flows = std::collections::BTreeMap::new();
     files::each_text(root, stop, &mut |path, text| { if ["js", "jsx", "ts", "tsx", "mjs", "cjs", "vue", "svelte", "py"].contains(&links::ext(path)) { flows.insert(path.to_owned(), flow::Flow::read(links::ext(path), text)); } })?;
     let all = links::Links::read(&flows);
@@ -184,6 +194,7 @@ fn through(root: &Path, rules: &[Rule], stop: &dyn Fn() -> bool, out: &mut Vec<V
     Ok(())
 }
 pub(super) fn check(root: &Path, rules: &[Rule], stop: &dyn Fn() -> bool) -> R<(Vec<Violation>, bool)> {
+    let _shortcuts = super::aliases::of(root);
     let (mut out, mut total) = (Vec::new(), 0usize);
     if rules.is_empty() { return Ok((out, false)) }
     let cut = files::walk(root, stop, &mut |path, full, size| {
@@ -197,6 +208,7 @@ pub(super) fn check(root: &Path, rules: &[Rule], stop: &dyn Fn() -> bool) -> R<(
 }
 /// Rules nearly every file already follows, so they cost nothing to keep.
 pub(super) fn suggest(root: &Path) -> R<Value> {
+    let _shortcuts = super::aliases::of(root);
     let mut kinds: HashMap<String, (usize, HashMap<(&str, String), usize>)> = HashMap::new();
     files::walk(root, &|| false, &mut |path, full, size| {
         let Some((_, ext)) = path.rsplit_once('.') else { return true };
