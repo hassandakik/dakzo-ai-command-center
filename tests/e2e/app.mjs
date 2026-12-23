@@ -50,8 +50,10 @@ async function open(){
 }
 const close=()=>wd('DELETE',`/session/${session}`);
 const js=(script,...args)=>wd('POST',`/session/${session}/execute/sync`,{script,args});
-// The last clicks and inputs, printed only when a wait fails: which view and box really received them.
-const trace=`window.__trace??=(()=>{const log=[],add=e=>{log.push([Math.round(performance.now()),e.type,document.querySelector('.dz-chat-head h1')?.innerText??'new',e.target.tagName,String(e.target.value??'').slice(0,40)]);if(log.length>12)log.shift()};for(const k of ['click','input'])document.addEventListener(k,add,true);return log})();`;
+// The last clicks, inputs and messages, printed only when a wait fails.
+const trace=`window.__trace??=(()=>{const log=[],add=e=>{log.push([Math.round(performance.now()),e.type,document.querySelector('.dz-chat-head h1')?.innerText??'new',e.target.tagName,String(e.target.value??'').slice(0,40)]);if(log.length>24)log.shift()};for(const k of ['click','input'])document.addEventListener(k,add,true);
+ new MutationObserver(all=>{for(const m of all)for(const n of m.addedNodes)if(n.classList?.contains('dz-toast')){log.push([Math.round(performance.now()),'message',n.innerText.slice(0,200)]);if(log.length>24)log.shift()}}).observe(document.body,{childList:true,subtree:true});
+ return log})();`;
 // Whether the program behind the window still answers, and what it has really saved.
 const probe=async()=>{await js(`window.__probe='no answer';window.__TAURI_INTERNALS__.invoke('assistant',{request:{op:'bootstrap'}}).then(b=>window.__probe=b.settings,e=>window.__probe=e)`).catch(()=>{});await pause(3000);console.error('Saved settings',JSON.stringify(await js('return window.__probe').catch(e=>String(e))))};
 const until=async(what,script,...args)=>{const from=Date.now();for(;;){const v=await js(trace+script,...args);if(v)return v;if(Date.now()-from>20_000){await shot('failure');console.error('Trace',JSON.stringify(await js('return [Math.round(performance.now()),window.__trace]')));await probe();throw Error(`Timed out: ${what}\n${await js('return document.body.innerText.slice(0,3000)')}\n[…]\n${await js(`const r=document.querySelector('.dz-record')??document.querySelector('.dz-page'),v=r?.innerText??'';return [...(r?.querySelectorAll('select')??[])].map(s=>s.name+'='+s.value).join(' ')+'\\n'+v.slice(0,700)+'\\n[…]\\n'+v.slice(-1200)`)}`)}await pause(80)}};
