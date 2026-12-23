@@ -37,6 +37,7 @@ impl Run {
         let edits = store::rows(&db, "SELECT path,state,created_ms FROM edits WHERE run_id=?1", &[&self.id])?;
         let now = store::now_ms();
         let grants = store::exec(&db, "UPDATE service_grants SET revoked=1 WHERE revoked=0 AND project_id=?1", &[&project])?;
+        let grants = grants + store::exec(&db, &format!("{} AND project_id=?1", super::standing::END), &[&project])?;
         let waiting = store::exec(&db, "UPDATE service_actions SET status='expired',decided_ms=?2 WHERE status='pending' AND project_id=?1", &[&project, &now])?;
         let mut proof = json!({"why":why,"run":self.id,"model":run["model"],"mode":run["mode"],"tried":tried,"steps":steps,"edits":edits,"grants":grants,"waiting":waiting});
         for s in proof["steps"].as_array_mut().into_iter().flatten() { if let Some(d) = s["detail"].as_str() { s["detail"] = files::clip(&redact(d), 1000).into() } }

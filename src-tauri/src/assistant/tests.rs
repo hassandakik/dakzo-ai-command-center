@@ -1489,6 +1489,41 @@ fn an_address_that_carries_a_secret_ends_the_task_at_once() {
     assert!(!lab.call(json!({"op":"work","request":{"do":"incidents"}})).unwrap().to_string().contains("hunter2"));
 }
 #[test]
+fn a_standing_permission_answers_small_edits_until_it_is_withdrawn() {
+    let lab = Lab::new(true, 0, |turn, _| vec![match turn { 0 => call("create_file", json!({"path":"docs/a.md","content":"one\n"})), 1 => call("commit_changes", json!({"message":"Add a"})), 3 => call("create_file", json!({"path":"docs/b.md","content":"one\n"})), _ => say("Done.") }]);
+    let (p, root) = (lab.project(), lab.dir.join("project"));
+    std::fs::write(root.join("x.txt"), "x").unwrap();
+    git(&root, &["init", "-q", "-b", "dev"]);
+    git(&root, &["add", "-A"]);
+    git(&root, &["commit", "-qm", "s"]);
+    git(&root, &["config", "user.name", "t"]);
+    git(&root, &["config", "user.email", "t@example.invalid"]);
+    let work = |v: Value| lab.call(json!({"op":"work","request":v}));
+    let mut ids = Vec::new();
+    for (what, branch) in [("edit", ""), ("commit", "dev")] { ids.push(work(json!({"do":"grant_standing","project_id":p,"what":what,"paths":["docs/"],"branch":branch,"most_lines":10,"uses":5,"days":2})).unwrap()["id"].clone()) }
+    let r = run(&lab.done(&lab.send(None, Some(&p), "execute", "Write a note").unwrap()));
+    assert!(r["approvals"].as_array().unwrap().iter().all(|a| a["note"] == "Covered by a standing permission"), "{r:#}");
+    assert_eq!((r["approvals"].as_array().unwrap().len(), git(&root, &["log", "-1", "--format=%s"])), (2, "Add a".into()));
+    assert_eq!(work(json!({"do":"standing","project_id":p})).unwrap()[1]["data"]["used"], 1);
+    // Every use is on record, and once withdrawn the same step asks again.
+    assert_eq!(work(json!({"do":"audit","kind":"permission"})).unwrap()["entries"].as_array().unwrap().iter().filter(|e| e["detail"].as_str().unwrap().contains("Allowed by your standing permission")).count(), 2);
+    for id in ids { work(json!({"do":"revoke_standing","id":id})).unwrap(); }
+    let sent = lab.send(None, Some(&p), "execute", "Write another note").unwrap();
+    assert_eq!(lab.approve(&sent, false)["kind"], "edit");
+    lab.done(&sent);
+    assert!(!root.join("docs/b.md").exists());
+}
+#[test]
+fn a_chat_can_only_ask_for_system_software() {
+    let lab = Lab::new(true, 0, |turn, _| vec![match turn { 0 => call("request_software", json!({"name":"docker","why":"To start the database"})), 1 => call("add_package", json!({"name":"dates"})), _ => say("Done.") }]);
+    let p = lab.project();
+    let r = run(&lab.done(&lab.send(None, Some(&p), "execute", "Set it up").unwrap()));
+    let text = r["activities"].to_string();
+    assert!(text.contains("Nothing was installed") && text.contains("UPDATE_NEEDS_CONSENT"), "{text}");
+    let s = lab.call(json!({"op":"work","request":{"do":"software","project_id":p}})).unwrap();
+    assert_eq!((s[0]["name"].clone(), s[0]["state"].clone()), (json!("Docker Desktop"), json!("open")));
+}
+#[test]
 fn a_change_that_breaks_a_standard_is_refused_until_it_is_corrected() {
     let lab = Lab::new(true, 0, |turn, _| match turn {
         0 => vec![call("create_file", json!({"path":"src/ui/list.js","content":"import db from '../data/db.js';\n"}))],

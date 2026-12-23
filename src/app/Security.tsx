@@ -1,6 +1,7 @@
 import React,{useState} from 'react';
 import {date,explain,label,t,title} from './i18n';
 import {work} from './ProjectTools';
+import {StandingList} from './Standing';
 import {Button,Failed,Icon,Page,useAct,useApp,useLoad} from './ui';
 
 type Step={kind:string;title:string;status:string;error:string|null;started_ms:number};
@@ -31,4 +32,4 @@ function Record(){
   <div className="dz-list">{s?.entries.map(e=><div className="dz-list-row" key={e.seq}><Icon name={e.kind==='violation'||e.kind==='security'?'alert':'check'}/><span><strong>{title(e.subject)}</strong><small dir="auto">{e.detail.split('\n').filter(l=>l&&!l.startsWith('task ')).map(l=>/^[A-Z][A-Z_]+$/.test(l)?explain(l):l).join(' · ')}</small></span><small>{label(`audit_kind_${e.kind}`)} · {date(e.ms)} · <code dir="ltr">{e.mark}</code></small></div>)}</div>
   {s&&!s.entries.length&&<p className="dz-muted">{t('Nothing recorded yet')}</p>}</section>;
 }
-export function Security(){return <Page title={t('Security')} intro={t('What was allowed, refused and stopped.')}><Incidents/><Record/></Page>}
+export function Security(){return <Page title={t('Security')} intro={t('What was allowed, refused and stopped.')}><Incidents/><section><h2>{t('Standing permissions')}</h2><StandingList/></section><Record/></Page>}

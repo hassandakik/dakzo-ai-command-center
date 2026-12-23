@@ -103,7 +103,7 @@ impl Session<'_> {
         match self.socket.read() {
             Ok(Message::Text(t)) => { let v: Value = serde_json::from_str(&t).map_err(|e| broke("message", &e))?; self.note(&v)?; Ok(Some(v)) }
             Ok(_) => Ok(None),
-            Err(tungstenite::Error::Io(e)) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => Ok(None),
+            Err(tungstenite::Error::Io(e)) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut | std::io::ErrorKind::Interrupted) => Ok(None),
             Err(e) => Err(broke("reading", &e)),
         }
     }
@@ -170,17 +170,20 @@ pub(super) fn test(program: &Path, profiles: &Path, url: &str, steps: &[Step], s
     let child = match command.spawn() { Ok(c) => c, Err(_) => { let _ = std::fs::remove_dir_all(&profile); return Err("BROWSER_START_FAILED") } };
     let browser = Browser { child, profile };
     let end = Instant::now() + LOAD;
-    let (port, path) = loop {
+    let socket = loop {
         if stop() { return Err("CANCELLED") }
         let text = std::fs::read_to_string(browser.profile.join("DevToolsActivePort")).unwrap_or_default();
-        if let Some((port, path)) = text.split_once('\n').and_then(|(a, b)| Some((a.trim().parse::<u16>().ok()?, b.trim().to_owned()))).filter(|(_, p)| p.starts_with('/')) { break (port, path) }
-        if Instant::now() > end { return Err("BROWSER_START_FAILED") }
+        let place = text.split_once('\n').and_then(|(a, b)| Some((a.trim().parse::<u16>().ok()?, b.trim().to_owned()))).filter(|(_, p)| p.starts_with('/'));
+        // On a busy computer the file can be half written, or the browser slow to answer: try again.
+        if let Some(socket) = place.as_ref().and_then(|(port, path)| {
+            let stream = TcpStream::connect_timeout(&([127, 0, 0, 1], *port).into(), Duration::from_secs(5)).ok()?;
+            stream.set_read_timeout(Some(Duration::from_secs(5))).ok()?;
+            stream.set_write_timeout(Some(Duration::from_secs(5))).ok()?;
+            tungstenite::client(format!("ws://127.0.0.1:{port}{path}"), stream).map_err(|e| broke("greeting", &e)).ok().map(|(socket, _)| socket)
+        }) { break socket }
+        if Instant::now() > end { return Err(if place.is_some() { "BROWSER_FAILED" } else { "BROWSER_START_FAILED" }) }
         std::thread::sleep(Duration::from_millis(50));
     };
-    let stream = TcpStream::connect_timeout(&([127, 0, 0, 1], port).into(), Duration::from_secs(5)).map_err(|e| broke("connecting", &e))?;
-    stream.set_read_timeout(Some(Duration::from_secs(5))).map_err(|e| broke("read limit", &e))?;
-    stream.set_write_timeout(Some(Duration::from_secs(5))).map_err(|e| broke("write limit", &e))?;
-    let (socket, _) = tungstenite::client(format!("ws://127.0.0.1:{port}{path}"), stream).map_err(|e| broke("greeting", &e))?;
     socket.get_ref().set_read_timeout(Some(Duration::from_millis(50))).map_err(|e| broke("short read limit", &e))?;
     let mut s = Session { socket, id: None, next: 0, seen: Seen::default(), stop };
     let result = drive(&mut s, url, steps);

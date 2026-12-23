@@ -123,8 +123,19 @@ fn place(lock: &Lock, from: &str, name: &str) -> Option<String> {
 fn pairs(v: &Value) -> Vec<(String, String)> { v.as_object().into_iter().flatten().map(|(k, w)| (k.clone(), w.as_str().unwrap_or("").to_owned())).collect() }
 
 pub(super) struct Plan { pub to: String, pub lock: String, pub changed: Vec<Value>, pub notes: Vec<Value> }
+/// A lock file that already names a package, so that `plan` can fill it in.
+pub(super) fn with(text: &str, name: &str, to: &str, dev: bool, root: &dyn Fn(&str) -> R<String>) -> R<String> {
+    let mut lock = Lock::read(text)?;
+    let old = lock.entries.get("").map(|e| e.1.clone()).ok_or("UPDATE_LOCK_FORMAT")?;
+    if let Some(e) = lock.entries.get_mut("") { e.1 = root(&old)? }
+    // Something else may already bring it along; then it is only named as well.
+    if lock.entries.contains_key(&at_top(name)) { return Ok(lock.text()) }
+    let mark = if dev { ",\n      \"dev\": true" } else { "" };
+    lock.entries.insert(at_top(name), (0, format!("    {}: {{\n      \"version\": {},\n      \"resolved\": \"https://registry.npmjs.org/\"{mark}\n    }}", json!(at_top(name)), json!(to))));
+    Ok(lock.text())
+}
 /// Asks the registry for one package. Only its name leaves this computer.
-fn ask(name: &str, fetch: Fetch, known: &mut BTreeMap<String, Value>) -> R<Value> {
+pub(super) fn ask(name: &str, fetch: Fetch, known: &mut BTreeMap<String, Value>) -> R<Value> {
     if let Some(v) = known.get(name) { return Ok(v.clone()) }
     let plain = name.strip_prefix('@').unwrap_or(name);
     if name.len() > 214 || plain.is_empty() || !plain.chars().all(|c| c.is_ascii_alphanumeric() || "-_./".contains(c)) || name.contains("..") || plain.matches('/').count() > usize::from(name.starts_with('@')) { return Err("UPDATE_NOT_PUBLIC") }
@@ -134,7 +145,7 @@ fn ask(name: &str, fetch: Fetch, known: &mut BTreeMap<String, Value>) -> R<Value
     known.insert(name.into(), answer.clone());
     Ok(answer)
 }
-fn best(info: &Value, ranges: &[&str]) -> Option<String> {
+pub(super) fn best(info: &Value, ranges: &[&str]) -> Option<String> {
     let mut all: Vec<(Version, &String)> = info["versions"].as_object()?.iter().filter(|(_, m)| m["deprecated"].is_null()).filter_map(|(k, _)| Some((version(k)?, k))).filter(|(v, _)| ranges.iter().all(|r| satisfies(r, v) == Some(true))).collect();
     all.sort_by(|a, b| order(&a.0, &b.0));
     all.pop().map(|(_, k)| k.clone())
@@ -216,7 +227,7 @@ pub(super) fn plan(manifest: &Value, lock_text: &str, name: &str, to: &str, rang
 }
 
 /// Asks osv.dev about exactly the versions that would come in.
-fn known_problems(changed: &[Value], fetch: Fetch) -> R<Vec<String>> {
+pub(super) fn known_problems(changed: &[Value], fetch: Fetch) -> R<Vec<String>> {
     let all: Vec<&Value> = changed.iter().filter(|c| c["version"].is_string()).collect();
     let (status, answer) = fetch("https://api.osv.dev/v1/querybatch", Some(&json!({"queries":all.iter().map(|c| json!({"package":{"name":c["name"],"ecosystem":"npm"},"version":c["version"]})).collect::<Vec<_>>()})))?;
     let results = answer["results"].as_array().filter(|r| status == 200 && r.len() == all.len()).ok_or("CHECK_SERVICE_UNREACHABLE")?;
@@ -224,7 +235,7 @@ fn known_problems(changed: &[Value], fetch: Fetch) -> R<Vec<String>> {
 }
 
 impl Assistant {
-    fn npm_files(&self, project: &str) -> R<(std::path::PathBuf, Value, String, Option<String>)> {
+    pub(super) fn npm_files(&self, project: &str) -> R<(std::path::PathBuf, Value, String, Option<String>)> {
         let root = self.project_root(project)?;
         let manifest = files::read_text(&root, "package.json").map_err(|_| "UPDATE_NO_MANIFEST")?;
         let lock = if root.join("package-lock.json").is_file() { Some(String::from_utf8(files::read_upto(&root, "package-lock.json", proposals::LARGE)?).map_err(|_| "UPDATE_LOCK_FORMAT")?) } else { None };

@@ -12,6 +12,13 @@ pub(crate) enum Request {
     Standards { project_id: String },
     SaveStandards { project_id: String, rules: Vec<standards::Rule> },
     SuggestStandards { project_id: String },
+    AddPackage { project_id: String, name: String, version: String, dev: bool },
+    Software { project_id: String },
+    RequestSoftware { project_id: String, name: String, why: String },
+    DecideSoftware { id: String, state: String },
+    Standing { project_id: Option<String> },
+    GrantStanding { project_id: String, what: String, paths: Vec<String>, branch: String, most_lines: i64, uses: i64, days: i64 },
+    RevokeStanding { id: String },
     Incidents {},
     ReleaseIncident { id: String },
     Audit { kind: String },
@@ -137,6 +144,13 @@ impl Assistant {
             Q::Incidents {} => self.incidents(),
             Q::ReleaseIncident { id } => self.release_incident(&id),
             Q::Audit { kind } => self.audit(&kind),
+            Q::Standing { project_id } => self.standing(project_id.as_deref()),
+            Q::GrantStanding { project_id, what, paths, branch, most_lines, uses, days } => self.grant_standing(&project_id, &what, &paths, &branch, most_lines, uses, days),
+            Q::RevokeStanding { id } => self.revoke_standing(&id),
+            Q::AddPackage { project_id, name, version, dev } => self.add_package(&project_id, None, &name, &version, dev, &super::web::service),
+            Q::Software { project_id } => self.software(&project_id),
+            Q::RequestSoftware { project_id, name, why } => self.request_software(&project_id, None, &name, &why),
+            Q::DecideSoftware { id, state } => self.decide_software(&id, &state),
             Q::SuggestStandards { project_id } => standards::suggest(&self.project_root(&project_id)?),
         }
     }
@@ -149,6 +163,10 @@ pub(super) fn tools(mode: &str, _project: &Project) -> Vec<Value> {
     if mode != "ask" { all.push(tool("check_standards", "Check the project against the owner's coding standards and architecture rules.", json!({}), &[])) }
     if mode == "execute" { all.push(tool("run_browser_tests", "Run a browser test suite the owner saved for this project. Give its name; without one the names are listed. Needs the owner's approval.", json!({"name":{"type":"string"}}), &[])) }
     all.push(tool("read_checks", "Read the newest result and log of the project's practice checks (simulated CI), with the diagnosis.", json!({}), &[]));
+    if mode == "execute" {
+        all.push(tool("add_package", "Prepare adding one public npm package. It is verified first and then waits for the owner, unless the owner named it in advance.", json!({"name":{"type":"string"},"version":{"type":"string","description":"npm range, empty for the newest"},"dev":{"type":"boolean"}}), &["name"]));
+        all.push(tool("request_software", "Tell the owner that software is missing on this computer. DAKZO never installs it.", json!({"name":{"type":"string"},"why":{"type":"string"}}), &["name", "why"]));
+    }
     all
 }
 impl Run {
@@ -171,6 +189,17 @@ impl Run {
                 self.close(a, suites::run(&self.inner, &p.id, &id, &suite, &|| self.stopped().is_some()).map(|r| r["cases"].as_array().into_iter().flatten().map(|c| format!("{} {}\n{}\n", if c["passed"] == true { "PASSED" } else { "FAILED" }, c["name"].as_str().unwrap_or(""), super::files::clip(c["text"].as_str().unwrap_or(""), 2500))).collect()))
             }
             "read_checks" => { let a = self.begin("review", "DAKZO", "Reading the check results", "")?; self.close(a, super::ci::told(&self.inner, &p.id)) }
+            "add_package" => {
+                let (name, version) = (args["name"].as_str().unwrap_or(""), args["version"].as_str().unwrap_or(""));
+                let a = self.begin("review", "npm", &format!("Verifying the package {}", super::files::clip(name, 100)), "")?;
+                let me = Assistant { inner: self.inner.clone() };
+                self.close(a, me.add_package(&p.id, Some(&self.conversation), name, version, args["dev"] == true, &super::web::service).map(|r| if r["applied"] == true { "Verified and added to package.json and package-lock.json under the owner's standing permission.".to_owned() } else { "Verified and prepared. It waits for the owner's approval under Project tools; nothing was changed yet.".to_owned() }))
+            }
+            "request_software" => {
+                let a = self.begin("review", "DAKZO", "Asking for software on this computer", args["name"].as_str().unwrap_or(""))?;
+                let me = Assistant { inner: self.inner.clone() };
+                self.close(a, me.request_software(&p.id, Some(&self.conversation), args["name"].as_str().unwrap_or(""), args["why"].as_str().unwrap_or("")).map(|_| "Noted for the owner. Nothing was installed. Continue without it or stop.".to_owned()))
+            }
             _ => Err("Unknown tool.".into()),
         }
     }
