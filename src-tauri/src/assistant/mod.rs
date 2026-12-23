@@ -46,6 +46,8 @@ mod findings;
 mod pulls;
 mod council;
 mod permissions;
+mod calendar;
+mod office;
 mod standards;
 mod work;
 mod digest;
@@ -217,7 +219,7 @@ fn file_name(name: &str) -> R<String> {
 fn mime(name: &str) -> &'static str {
     match name.rsplit('.').next().unwrap_or("").to_ascii_lowercase().as_str() {
         "md" => "text/markdown", "html" => "text/html", "csv" => "text/csv", "json" => "application/json", "svg" => "image/svg+xml",
-        "png" => "image/png", "jpg" | "jpeg" => "image/jpeg", "gif" => "image/gif", "webp" => "image/webp", "pdf" => "application/pdf",
+        "png" => "image/png", "jpg" | "jpeg" => "image/jpeg", "gif" => "image/gif", "webp" => "image/webp", "pdf" => "application/pdf", "docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         _ => "text/plain",
     }
 }
@@ -395,6 +397,7 @@ impl Assistant {
             if !db.query_row("SELECT EXISTS(SELECT 1 FROM notifications WHERE title='Automatic backup failed' AND created_ms>?1)", [now - 86_400_000], |r| r.get(0)).map_err(store::db_err)? { store::notify(&db, "error", "Automatic backup failed", code, None)? }
         }
         let _ = self.summary_if_due(now);
+        let _ = self.remind_events(now);
         if (self.inner.fence)().is_err() { return Ok(0) }
         let waiting = self.defer_background()?.is_some();
         let mut started = self.advance_goals(!waiting && !modules::off(&*self.inner.db()?, "roadmaps"))?;

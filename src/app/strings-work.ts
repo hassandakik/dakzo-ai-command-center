@@ -644,6 +644,37 @@ Projects that may look something up online|مشاريع يمكنها البحث 
 Connected services|الخدمات المتصلة|Services connectés
 simulated|محاكاة|simulé
 Allowed in advance for online services|مسموح مسبقًا للخدمات عبر الإنترنت|Autorisé d’avance pour les services en ligne
+Change this event|تعديل هذا الموعد|Modifier cet événement
+New event|موعد جديد|Nouvel événement
+Whole day|يوم كامل|Toute la journée
+Begins|يبدأ|Début
+Ends|ينتهي|Fin
+Place|المكان|Lieu
+Repeats|يتكرر|Se répète
+Remind me|ذكّرني|Me rappeler
+{n} minutes before|قبل {n} دقيقة|{n} minutes avant
+When it begins|عند بدئه|Quand il commence
+This event has further rules from its file. They stay unless you choose another repeat.|لهذا الموعد قواعد أخرى من ملفه. تبقى ما لم تختر تكرارًا آخر.|Cet événement a d’autres règles venant de son fichier. Elles restent sauf si vous choisissez une autre répétition.
+Note|ملاحظة|Note
+Delete this event?|حذف هذا الموعد؟|Supprimer cet événement ?
+All its repeats are deleted as well.|تُحذف كل تكراراته أيضًا.|Toutes ses répétitions sont aussi supprimées.
+{n} events added, {m} updated.|أُضيف {n} موعدًا وحُدّث {m}.|{n} événements ajoutés, {m} mis à jour.
+The calendar is switched off.|التقويم متوقف.|Le calendrier est désactivé.
+Open the permissions|فتح الأذونات|Ouvrir les autorisations
+Stored only on this computer. No calendar account is connected; other calendars exchange .ics files with it.|محفوظ على هذا الحاسوب فقط. لا حساب تقويم متصل؛ التبادل مع تقاويم أخرى يتم بملفات .ics.|Enregistré seulement sur cet ordinateur. Aucun compte de calendrier n’est connecté ; les autres calendriers échangent des fichiers .ics avec lui.
+Week before|الأسبوع السابق|Semaine précédente
+This week|هذا الأسبوع|Cette semaine
+Week after|الأسبوع التالي|Semaine suivante
+No events in this week.|لا مواعيد في هذا الأسبوع.|Aucun événement cette semaine.
+Read an .ics file|قراءة ملف .ics|Lire un fichier .ics
+Save as an .ics file|حفظ كملف .ics|Enregistrer en fichier .ics
+There is no event to save.|لا يوجد موعد لحفظه.|Aucun événement à enregistrer.
+Add these events?|إضافة هذه المواعيد؟|Ajouter ces événements ?
+{n} events were read.|قُرئ {n} موعدًا.|{n} événements lus.
+{n} entries are cancelled or have no readable time and are left out.|{n} إدخالات ملغاة أو بلا وقت مقروء وتُستبعد.|{n} entrées annulées ou sans heure lisible sont laissées de côté.
+{n} events repeat in a way DAKZO cannot follow. Only their first date is added.|{n} مواعيد تتكرر بطريقة لا يدعمها DAKZO. يُضاف تاريخها الأول فقط.|{n} événements se répètent d’une façon que DAKZO ne suit pas. Seule leur première date est ajoutée.
+Unknown time zones: {list}. Their times are read as times of this computer.|مناطق زمنية غير معروفة: {list}. تُقرأ أوقاتها كأوقات هذا الحاسوب.|Fuseaux inconnus : {list}. Leurs heures sont lues comme celles de cet ordinateur.
+Add them|إضافتها|Les ajouter
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -734,6 +765,11 @@ Agree on when this task is done|الاتفاق على متى تُعد هذه ا�
 Nothing is changed before you agree. You can still edit the points in the chat.|لا يتغير شيء قبل موافقتك. يمكنك تعديل النقاط لاحقًا في المحادثة.|Rien ne change avant votre accord. Vous pourrez encore modifier les points dans la discussion.
 Switched a permission on|تم تشغيل إذن|Autorisation activée
 Switched a permission off|تم إيقاف إذن|Autorisation désactivée
+Looking at the calendar|الاطلاع على التقويم|Consultation du calendrier
+Adding an event|إضافة موعد|Ajout d’un événement
+Add an event to the calendar|إضافة موعد إلى التقويم|Ajouter un événement au calendrier
+It stays on this computer. Nobody is invited.|يبقى على هذا الحاسوب. لا يُدعى أحد.|Il reste sur cet ordinateur. Personne n’est invité.
+An event starts soon|يبدأ موعد قريبًا|Un événement commence bientôt
 `);
 export const WORK_LABELS:Record<string,[string,string,string]>={
  std_file_names:['File names','أسماء الملفات','Noms de fichiers'],std_function_names:['Function names','أسماء الدوال','Noms de fonctions'],std_forbidden:['Forbidden text','نص ممنوع','Texte interdit'],std_boundary:['Border between folders','حد بين المجلدات','Frontière entre dossiers'],std_max_lines:['Most lines per file','أقصى عدد أسطر للملف','Lignes maximum par fichier'],std_max_width:['Longest line','أطول سطر','Ligne la plus longue'],std_indent:['Indentation','المسافة البادئة','Indentation'],std_clean_ends:['No spaces at line ends, one final line break','لا مسافات في نهاية الأسطر مع سطر أخير واحد','Pas d’espace en fin de ligne, un saut de ligne final'],
@@ -1018,6 +1054,14 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  perm_updates:['Looking up package updates','البحث عن تحديثات الحزم','Recherche de mises à jour de paquets'],
  perm_grant_email:['Certain emails','رسائل معينة','Certains e-mails'],
  perm_grant_rollback:['Taking a broken release back','التراجع عن إصدار معطل','Retour arrière d’une version défaillante'],
+ perm_calendar:['Calendar','التقويم','Calendrier'],
+ perm_calendar_why:['Chats may read your local calendar and suggest events. You approve each one. No account is connected.','يمكن للمحادثات قراءة تقويمك المحلي واقتراح مواعيد. توافق على كل موعد. لا حساب متصل.','Les discussions peuvent lire votre calendrier local et proposer des événements. Vous approuvez chacun. Aucun compte n’est connecté.'],
+ perm_office:['Write Word and Excel files','كتابة ملفات Word وExcel','Écrire des fichiers Word et Excel'],
+ perm_office_why:['Chats may save .docx and .xlsx files under Files. They never overwrite a file of yours.','يمكن للمحادثات حفظ ملفات ‎.docx و‎.xlsx ضمن الملفات. لا تستبدل ملفًا لك أبدًا.','Les discussions peuvent enregistrer des fichiers .docx et .xlsx dans Fichiers. Elles n’écrasent jamais un de vos fichiers.'],
+ repeat_day:['Every day','كل يوم','Chaque jour'],
+ repeat_week:['Every week','كل أسبوع','Chaque semaine'],
+ repeat_month:['Every month','كل شهر','Chaque mois'],
+ repeat_year:['Every year','كل سنة','Chaque année'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],
@@ -1179,4 +1223,8 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  COUNCIL_NEEDS_MODELS:['Choose two to four different models.','اختر من نموذجين إلى أربعة نماذج مختلفة.','Choisissez de deux à quatre modèles différents.'],
  COUNCIL_TOO_FEW_ANSWERS:['Fewer than two models answered, so there is nothing to compare.','أجاب أقل من نموذجين، فلا شيء للمقارنة.','Moins de deux modèles ont répondu ; rien à comparer.'],
  PERMISSION_OFF:['This is switched off. You can allow it under Security → Permissions.','هذا متوقف. يمكنك السماح به في الأمان ← الأذونات.','Ceci est désactivé. Vous pouvez l’autoriser dans Sécurité → Autorisations.'],
+ EVENT_REJECTED:['Check the title and times of this event.','راجع عنوان هذا الموعد وأوقاته.','Vérifiez le titre et les heures de cet événement.'],
+ EVENT_TIME_UNCLEAR:['The time of the event is not clear. It needs a date and a time.','وقت الموعد غير واضح. يلزم تاريخ ووقت.','L’heure de l’événement n’est pas claire. Il faut une date et une heure.'],
+ CALENDAR_FILE_REJECTED:['This is not a calendar file (.ics).','هذا ليس ملف تقويم (.ics).','Ce n’est pas un fichier de calendrier (.ics).'],
+ OFFICE_REJECTED:['This content cannot become a Word or Excel file.','لا يمكن تحويل هذا المحتوى إلى ملف Word أو Excel.','Ce contenu ne peut pas devenir un fichier Word ou Excel.'],
 };

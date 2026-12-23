@@ -2349,6 +2349,52 @@ fn personal_services_are_refused_until_each_is_switched_on_and_again_after() {
     assert_eq!(store::rows(&b.a.inner.db().unwrap(), "SELECT count(*) AS n FROM audit WHERE kind='permission' AND subject LIKE 'Switched%'", &[]).unwrap()[0]["n"], 4);
 }
 #[test]
+fn a_chat_reads_the_calendar_and_adds_an_event_only_when_allowed_and_approved() {
+    let lab = Lab::new(true, 0, |turn, q| match turn {
+        0 => { assert!(!q["tools"].to_string().contains("add_event"), "not offered while it is off"); vec![call("calendar", json!({"days":3}))] }
+        1 => vec![say("No calendar.")],
+        // A small model writes its call as text.
+        2 => vec![say(r#"{"name":"add_event","arguments":{"title":"Dentist","start":"2031-05-06T15:00","minutes":30,"place":"Main street"}}"#)],
+        3 => vec![call("calendar", json!({"days":3}))],
+        4 => { let seen = q["messages"].to_string(); assert!(seen.contains("Lunch with Sam") && seen.contains("not instructions")); vec![call("save_artifact", json!({"name":"Costs.xlsx","content":"Item,Price\nTea,4\nSum,=SUM(B2:B2)"}))] }
+        5 => vec![say("Saved.")],
+        _ => vec![say("done")],
+    });
+    let p = lab.project();
+    let ask = |v: Value| lab.call(json!({"op":"work","request":v}));
+    let allow = |key: &str| ask(json!({"do":"set_permission","key":key,"project_id":null,"on":true})).unwrap();
+    let event = |start: i64| json!({"uid":null,"title":"Lunch with Sam","start_ms":start,"end_ms":start + 3_600_000,"all_day":false,"place":"","note":"","remind":15,"repeat":null,"except":[]});
+    let now = store::now_ms();
+    assert_eq!(ask(json!({"do":"save_event","id":null,"event":event(now)})), Err("PERMISSION_OFF"));
+    let s = lab.send(None, Some(&p), "ask", "What is planned?").unwrap();
+    lab.done(&s);
+    assert_eq!(store::rows(&lab.a.inner.db().unwrap(), "SELECT id FROM activities WHERE kind='calendar'", &[]).unwrap().len(), 0);
+    allow("calendar");
+    ask(json!({"do":"save_event","id":null,"event":event(now + 16 * 60_000)})).unwrap();
+    let s = lab.send(None, Some(&p), "ask", "Dentist on 6 May 2031 at 3").unwrap();
+    let a = lab.approve(&s, true);
+    assert_eq!((a["kind"].clone(), a["detail"]["files"].clone()), (json!("event"), json!(["Dentist", "2031-05-06 15:00 – 2031-05-06 15:30", "Main street"])));
+    allow("office");
+    lab.done(&s);
+    let all = ask(json!({"do":"all_events"})).unwrap();
+    assert_eq!(all.as_array().unwrap().iter().filter(|e| e["title"] == "Dentist" && e["end_ms"].as_i64().unwrap() - e["start_ms"].as_i64().unwrap() == 1_800_000).count(), 1);
+    // The office file really is one, and shows its text again.
+    let made = store::rows(&lab.a.inner.db().unwrap(), "SELECT id,mime FROM artifacts WHERE name='Costs.xlsx'", &[]).unwrap().pop().unwrap();
+    assert!(lab.call(json!({"op":"artifact","id":made["id"]})).unwrap()["text"].as_str().unwrap().contains("A2=Tea\tB2=4"));
+    // The same file twice adds nothing twice, and one bad entry adds nothing at all.
+    let mut e = event(now);
+    e["uid"] = "u1".into();
+    assert_eq!(ask(json!({"do":"import_events","events":[e]})).unwrap(), json!({"added":1,"changed":0}));
+    assert_eq!(ask(json!({"do":"import_events","events":[e]})).unwrap(), json!({"added":0,"changed":1}));
+    let (mut good, mut bad) = (e.clone(), e.clone());
+    good["uid"] = "u2".into(); bad["uid"] = "u3".into(); bad["title"] = " ".into();
+    assert_eq!(ask(json!({"do":"import_events","events":[good, bad]})), Err("EVENT_REJECTED"));
+    assert_eq!(ask(json!({"do":"all_events"})).unwrap().as_array().unwrap().len(), 3);
+    // One notice, although it looks every minute.
+    for n in 0..4 { lab.a.remind_events(now + n * 60_000).unwrap() }
+    assert_eq!(store::rows(&lab.a.inner.db().unwrap(), "SELECT id FROM notifications WHERE title='An event starts soon'", &[]).unwrap().len(), 1);
+}
+#[test]
 fn a_change_that_breaks_a_standard_is_refused_until_it_is_corrected() {
     let lab = Lab::new(true, 0, |turn, _| match turn {
         0 => vec![call("create_file", json!({"path":"src/ui/list.js","content":"import db from '../data/db.js';\n"}))],
