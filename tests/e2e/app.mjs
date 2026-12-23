@@ -64,7 +64,7 @@ let failed=false;
 try{
  await open();await size(1180,820);
  await step('introduction reports the real AI connection',async()=>{
-  await text('Welcome to DAKZO');assert.equal(await js(`return document.querySelector('.dz-side [aria-current=page]')?.innerText.trim()`),'Dashboard');await shot('01-welcome');await click('Next','dialog');await text('Installed models: 1','dialog');await click('Next','dialog');await click('Next','dialog');await text('Every file edit','dialog');await click('Start chatting','dialog');await until('dialog closed',`return !document.querySelector('dialog')`);await text('What should we work on?');await shot('02-home');
+  await text('Welcome to DAKZO');await shot('01-welcome');await click('Next','dialog');await text('Installed models: 1','dialog');await click('Next','dialog');await click('Next','dialog');await text('Every file edit','dialog');await click('Start chatting','dialog');await until('dialog closed',`return !document.querySelector('dialog')`);await text('What should we work on?');await shot('02-home');
  });
  await step('chat streams, renders Markdown and records activity',async()=>{
   await ask('Give me an overview of the shop');
@@ -134,7 +134,7 @@ try{
   await click('Cancel','.dz-page > .dz-task');await until('one left',`return [...document.querySelectorAll('.dz-task')].filter(e=>e.innerText.includes('Running')).length===1`);
  });
  await step('closing the app during a task reports it as interrupted and keeps its text',async()=>{
-  await close();await open();await size(1180,820);await until('dashboard first',`return document.querySelector('.dz-side [aria-current=page]')?.innerText.trim()==='Dashboard'`);
+  await close();await open();await size(1180,820);await text('What should we work on?');
   await until('row',`const b=[...document.querySelectorAll('.dz-side .dz-chat-row button')].find(b=>/long text/i.test(b.innerText));if(b)b.click();return !!b`);
   await text('word3','.dz-md');
   await click('Active tasks','.dz-side');await text('Interrupted','.dz-task');

@@ -28,7 +28,7 @@ R02-15|P|DEV CHAT|Status always comes from recorded runs; no per-task acceptance
 R02-16|P|CHAT ART SCHED DOC|No email or calendar.
 R03-01|I|UI|
 R03-02|I|LANG|
-R03-03|I|UI PARTS|Confirm on Windows; independent review.
+R03-03|I|UI PARTS|The owner later asked for the chat as the first page, so the dashboard is a choice and not the default. Confirm on Windows; independent review.
 R03-04|I|TOOLS MODE|
 R03-05|P|ROUTE|Manual model choice works; no multi-AI collaboration.
 R03-06|I|CHAT SEARCH PROMPT|
