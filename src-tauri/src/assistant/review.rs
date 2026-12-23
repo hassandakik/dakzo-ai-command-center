@@ -58,7 +58,7 @@ impl super::Inner {
     /// Other installed models first, coding models before general ones.
     pub(super) fn reviewers(&self, author: &str) -> R<Vec<(String, usize)>> {
         let mut models = self.models()?;
-        models.retain(|m| m.name != author && !m.name.to_ascii_lowercase().contains("embed") && m.size <= 10 << 30);
+        models.retain(|m| m.name != author && !super::meaning::reads_only(&m.name) && m.size <= 10 << 30);
         models.sort_by_key(|m| std::cmp::Reverse((m.name.to_ascii_lowercase().contains("cod"), m.size)));
         Ok(models.iter().take(6).filter_map(|m| self.capabilities(&m.name).ok().filter(|(c, _)| c.iter().any(|c| c == "completion")).map(|(_, max)| (m.name.clone(), max))).take(2).collect())
     }

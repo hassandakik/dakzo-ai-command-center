@@ -76,6 +76,8 @@ const ACT: &str = r#"(kind,name,value)=>{
  e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));return 'ok'
 }"#;
 
+/// The connection to the browser broke. Tests also say where, because it is rare.
+fn broke(at: &str, why: &dyn std::fmt::Debug) -> &'static str { if cfg!(test) { eprintln!("browser connection broke at {at}: {why:?}") } "BROWSER_FAILED" }
 #[derive(Default)]
 pub(super) struct Report { pub text: String, pub screenshot: Option<Vec<u8>>, pub passed: bool }
 #[derive(Default)]
@@ -99,23 +101,23 @@ impl Session<'_> {
     fn read(&mut self) -> R<Option<Value>> {
         if (self.stop)() { return Err("CANCELLED") }
         match self.socket.read() {
-            Ok(Message::Text(t)) => { let v: Value = serde_json::from_str(&t).map_err(|_| "BROWSER_FAILED")?; self.note(&v)?; Ok(Some(v)) }
+            Ok(Message::Text(t)) => { let v: Value = serde_json::from_str(&t).map_err(|e| broke("message", &e))?; self.note(&v)?; Ok(Some(v)) }
             Ok(_) => Ok(None),
             Err(tungstenite::Error::Io(e)) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => Ok(None),
-            Err(_) => Err("BROWSER_FAILED"),
+            Err(e) => Err(broke("reading", &e)),
         }
     }
     fn send(&mut self, method: &str, params: Value) -> R<u64> {
         self.next += 1;
         let mut m = json!({"id":self.next,"method":method,"params":params});
         if let Some(id) = &self.id { m["sessionId"] = json!(id) }
-        self.socket.send(Message::text(m.to_string())).map_err(|_| "BROWSER_FAILED")?;
+        self.socket.send(Message::text(m.to_string())).map_err(|e| broke("sending", &e))?;
         Ok(self.next)
     }
     fn ask(&mut self, method: &str, params: Value) -> R<Value> {
         let (id, end) = (self.send(method, params)?, Instant::now() + LOAD);
         while Instant::now() < end {
-            if let Some(mut v) = self.read()? { if v["id"] == id { return if v["error"].is_null() { Ok(v["result"].take()) } else { Err("BROWSER_FAILED") } } }
+            if let Some(mut v) = self.read()? { if v["id"] == id { return if v["error"].is_null() { Ok(v["result"].take()) } else { Err(broke(method, &v["error"])) } } }
         }
         Err("BROWSER_TIMEOUT")
     }
@@ -175,11 +177,11 @@ pub(super) fn test(program: &Path, profiles: &Path, url: &str, steps: &[Step], s
         if Instant::now() > end { return Err("BROWSER_START_FAILED") }
         std::thread::sleep(Duration::from_millis(50));
     };
-    let stream = TcpStream::connect_timeout(&([127, 0, 0, 1], port).into(), Duration::from_secs(5)).map_err(|_| "BROWSER_FAILED")?;
-    stream.set_read_timeout(Some(Duration::from_secs(5))).map_err(|_| "BROWSER_FAILED")?;
-    stream.set_write_timeout(Some(Duration::from_secs(5))).map_err(|_| "BROWSER_FAILED")?;
-    let (socket, _) = tungstenite::client(format!("ws://127.0.0.1:{port}{path}"), stream).map_err(|_| "BROWSER_FAILED")?;
-    socket.get_ref().set_read_timeout(Some(Duration::from_millis(50))).map_err(|_| "BROWSER_FAILED")?;
+    let stream = TcpStream::connect_timeout(&([127, 0, 0, 1], port).into(), Duration::from_secs(5)).map_err(|e| broke("connecting", &e))?;
+    stream.set_read_timeout(Some(Duration::from_secs(5))).map_err(|e| broke("read limit", &e))?;
+    stream.set_write_timeout(Some(Duration::from_secs(5))).map_err(|e| broke("write limit", &e))?;
+    let (socket, _) = tungstenite::client(format!("ws://127.0.0.1:{port}{path}"), stream).map_err(|e| broke("greeting", &e))?;
+    socket.get_ref().set_read_timeout(Some(Duration::from_millis(50))).map_err(|e| broke("short read limit", &e))?;
     let mut s = Session { socket, id: None, next: 0, seen: Seen::default(), stop };
     let result = drive(&mut s, url, steps);
     s.id = None;

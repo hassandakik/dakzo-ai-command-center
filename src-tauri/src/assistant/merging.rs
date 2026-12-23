@@ -43,7 +43,7 @@ fn current(root: &Path) -> R<Option<Merge>> {
 /// One look at every file both sides changed. `seal` names what was seen.
 fn look(root: &Path, m: &Merge) -> R<Value> {
     let mut out = Vec::new();
-    for path in m.both.iter().take(200) {
+    for path in &m.both {
         let text = files::read_text(root, path).ok();
         let marked = text.as_deref().is_some_and(|t| t.lines().any(|l| l.starts_with("<<<<<<< ")) && t.lines().any(|l| l.starts_with(">>>>>>> ")));
         if marked {
@@ -182,6 +182,23 @@ mod tests {
         assert_eq!(g(&["rev-parse", "HEAD^1"]), before);
         let text = g(&["show", "HEAD:list.js"]);
         assert!(text.contains("ours = 2") && text.contains("theirs = 3"));
+    }
+    #[test]
+    fn every_file_of_a_very_large_merge_is_looked_at() {
+        let b = Bench::new();
+        let root = b.dir.join("project");
+        let g = |args: &[&str]| { let o = std::process::Command::new("git").current_dir(&root).args(["-c", "user.name=t", "-c", "user.email=t@example.invalid"]).args(args).output().unwrap(); assert!(o.status.success(), "{args:?}"); };
+        let all = |t: &str, n: usize| for i in 0..n { std::fs::write(root.join(format!("f{i:03}.txt")), t).unwrap() };
+        all("1\n", 203);
+        g(&["init", "-q", "-b", "work"]); g(&["add", "-A"]); g(&["commit", "-qm", "x"]); g(&["checkout", "-qb", "o"]);
+        all("2\n", 203); g(&["commit", "-qam", "y"]); g(&["checkout", "-q", "work"]);
+        all("3\n", 203); g(&["commit", "-qam", "z"]);
+        let ask = |v: Value| b.call(json!({"op":"work","request":v}));
+        ask(json!({"do":"start_merge","project_id":b.project,"branch":"o"})).unwrap();
+        all("3\n", 202);
+        let s = ask(json!({"do":"merge","project_id":b.project})).unwrap();
+        assert_eq!(s["merging"]["files"].as_array().unwrap().len(), 203);
+        assert_eq!(ask(json!({"do":"finish_merge","project_id":b.project,"seal":s["merging"]["seal"],"accept_doubts":true,"report":""})), Err("MERGE_OPEN"), "one conflict is left in the last file");
     }
     #[test]
     fn a_merge_can_be_given_up_without_a_trace() {
