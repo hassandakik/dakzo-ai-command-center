@@ -17,6 +17,7 @@ mod ci;
 mod workspaces;
 mod scaffold;
 mod docs;
+mod classify;
 mod standards;
 mod work;
 mod digest;

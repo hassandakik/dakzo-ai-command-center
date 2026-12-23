@@ -82,4 +82,8 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
   for(const [k,v] of [['name','Zig'],['files','build.zig'],['build','zig build'],['test','zig build test']])await fill(`.dz-dialog [name=${k}]`,v);await click('Save','.dz-dialog');
   await until('saved',`return !document.querySelector('.dz-dialog')&&document.querySelector('.dz-adapters').innerText.includes('Zig')`);await until('made',`const b=[...document.querySelectorAll('.dz-tool button')].find(b=>/Make/.test(b.innerText)&&!b.disabled);b?.click();return !!b`);await until('found',`return [...document.querySelectorAll('.dz-tool > .dz-list .dz-list-row')].some(r=>r.innerText.includes('Zig')&&r.innerText.includes('zig build test'))`);await shot('58-adapters');rmSync(join(project,'build.zig'));
  });
+ await step('files get a data level and the owner can change it',async()=>{
+  writeFileSync(join(project,'people.csv'),'name,phone\nAnna,123\n');await tool('classes');await until('level',`return [...document.querySelectorAll('.dz-classes .dz-list-row')].some(r=>r.innerText.includes('people.csv')&&r.querySelector('select').value==='confidential')`);
+  await fill('.dz-tool [name=class_path]','plans/**');await js(`const s=document.querySelector('.dz-tool [name=class_level]');Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,'restricted');s.dispatchEvent(new Event('change',{bubbles:true}))`);await click('Set level','.dz-tool');await seen('Restricted · set by you');await js(`document.querySelector('.dz-tools').scrollIntoView({block:'start'})`);await shot('59-classes');rmSync(join(project,'people.csv'));
+ });
 }

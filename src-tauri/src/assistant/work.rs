@@ -12,6 +12,8 @@ pub(crate) enum Request {
     Standards { project_id: String },
     SaveStandards { project_id: String, rules: Vec<standards::Rule> },
     SuggestStandards { project_id: String },
+    Classes { project_id: String },
+    SaveClasses { project_id: String, classes: super::classify::Classes },
     Adapters {},
     SaveAdapters { adapters: Vec<super::stacks::Stack> },
     Docs { project_id: String },
@@ -125,6 +127,8 @@ impl Assistant {
             Q::WriteDecision { project_id, title, context, decision, consequences } => self.write_decision(&project_id, &title, &context, &decision, &consequences),
             Q::Adapters {} => Ok(json!({"own":super::stacks::own(&*self.inner.db()?)?,"built_in":super::stacks::built_in()})),
             Q::SaveAdapters { adapters } => super::stacks::save(&*self.inner.db()?, adapters).map(|()| Value::Null),
+            Q::Classes { project_id } => self.classes(&project_id),
+            Q::SaveClasses { project_id, classes } => self.save_classes(&project_id, classes),
             Q::SuggestStandards { project_id } => standards::suggest(&self.project_root(&project_id)?),
         }
     }

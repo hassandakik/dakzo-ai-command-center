@@ -71,6 +71,9 @@ pub(super) fn grant(db: &Connection, project: &str, to: &[String], subject: &str
 /// The standing permissions that cover this exact email now.
 fn covering(db: &Connection, e: &Value) -> R<Vec<String>> {
     if detail(e)["looks_secret"] == true { return Ok(vec![]) }
+    // A chat that opened confidential files always asks the owner.
+    if let (Some(p), Some(c)) = (e["project_id"].as_str(), e["conversation_id"].as_str()) { if super::classify::touched(db, p, c)? >= super::classify::Level::Confidential { return Ok(vec![]) } }
+    if super::classify::value(&detail(e)) >= super::classify::Level::Confidential { return Ok(vec![]) }
     let (to, subject) = (e["recipients"].as_array().cloned().unwrap_or_default(), e["subject"].as_str().unwrap_or(""));
     Ok(store::rows(db, "SELECT id,scope FROM service_grants WHERE kind='email' AND project_id=?1 AND revoked=0 AND used<uses AND until_ms>?2 ORDER BY until_ms", &[&e["project_id"].as_str(), &store::now_ms()])?.into_iter().filter(|g| {
         let s: Value = g["scope"].as_str().and_then(|s| serde_json::from_str(s).ok()).unwrap_or(Value::Null);
@@ -158,7 +161,8 @@ mod tests {
         let go = |to: &[&str], subject: &str, body: &str| send(&b, &draft(&b, to, subject, body).unwrap()).unwrap().is_none();
         assert!(!go(&["ann@example.com", "eve@example.com"], "Weekly report 1", "text"));
         assert!(!go(&["ann@example.com"], "Invoice", "text"));
-        assert!(!go(&["ann@example.com"], "Weekly report 1", "password = \"hunter2hunter2\""));
+        assert_eq!(send(&b, &draft(&b, &["ann@example.com"], "Weekly report 1", "password = \"hunter2hunter2\"").unwrap()), Err("CLASS_RESTRICTED"), "not even with the owner's approval");
+        assert!(!go(&["ann@example.com"], "Weekly report 1", "name,phone\nAnna,123"), "confidential words always ask");
         assert!(outbox(&b).is_empty());
         // Emergency stop is stronger than any permission.
         let waiting = draft(&b, &["bo@example.com"], "Weekly report 1", "text").unwrap();
