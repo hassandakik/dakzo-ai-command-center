@@ -7,6 +7,7 @@ import {RunControls,useNow} from './Activity';
 import {ImportChats} from './Import';
 import {ProjectCheck} from './Check';
 import {CloneDialog} from './Profile';
+import {NewApp} from './NewApp';
 import {ProjectTools} from './ProjectTools';
 import {Delivery} from './Delivery';
 import {ProjectRules} from './Rules';
@@ -95,12 +96,13 @@ function ProjectView({p,close}:{p:Project;close:()=>void}){
  </Page>;
 }
 export function Projects({id}:{id?:string|null}){
- const {projects,go,reload}=useApp(),[clone,setClone]=useState(false);
+ const {projects,go,reload}=useApp(),[clone,setClone]=useState(false),[create,setCreate]=useState(false);
  const project=projects.find(p=>p.id===id);
  if(project)return <ProjectView key={project.id} p={project} close={()=>go({view:'projects'})}/>;
- return <Page title={t('Projects')} intro={t('Connect a folder so DAKZO can read, search, review and change its files with you.')} actions={<><Button onClick={()=>setClone(true)}>{t('Clone a repository')}</Button><Button kind="primary" icon="plus" onClick={()=>go({view:'projects',id:'new'})}>{t('Add a project')}</Button></>}>
+ return <Page title={t('Projects')} intro={t('Connect a folder so DAKZO can read, search, review and change its files with you.')} actions={<><Button onClick={()=>setCreate(true)}>{t('Create a new application')}</Button><Button onClick={()=>setClone(true)}>{t('Clone a repository')}</Button><Button kind="primary" icon="plus" onClick={()=>go({view:'projects',id:'new'})}>{t('Add a project')}</Button></>}>
   {!projects.length&&<Empty icon="folder" title={t('No projects yet')}><p>{t('Add a folder to start. Nothing in it is changed.')}</p></Empty>}
   <div className="dz-list">{projects.map(p=><button type="button" className="dz-list-row" key={p.id} onClick={()=>go({view:'projects',id:p.id})}><Icon name="folder"/><span><strong>{p.name}</strong><small dir="ltr">{p.path}</small></span><Icon name="chevron"/></button>)}</div>
+  {create&&<NewApp close={()=>setCreate(false)} done={p=>{setCreate(false);void reload().then(()=>go({view:'projects',id:p.id}))}}/>}
   {clone&&<CloneDialog close={()=>setClone(false)} done={p=>{setClone(false);void reload().then(()=>go({view:'projects',id:p.id}))}}/>}
   {id==='new'&&<FolderPicker close={()=>go({view:'projects'})} done={p=>{void reload().then(()=>go({view:'projects',id:p.id}))}}/>}
  </Page>;
