@@ -210,6 +210,34 @@ fn conversations_run_in_parallel_up_to_the_limit_and_cancel_independently() {
 }
 
 #[test]
+fn a_task_shows_whether_its_change_was_tested() {
+    let lab = Lab::new(true, 0, |turn, q| {
+        let late = q["messages"].as_array().unwrap().iter().any(|m| m["content"].as_str().is_some_and(|t| t.contains("and change it again")));
+        vec![match turn {
+            0 => call("create_file", json!({"path":"up.sql","content":"CREATE TABLE a(id INTEGER PRIMARY KEY);\n"})),
+            1 => call("test_migration", json!({"up_path":"up.sql","down_path":"down.sql","schema_paths":["now.sql"],"sample_sql":"INSERT INTO b VALUES(1);"})),
+            2 => call("remember", json!({"kind":"solution","content":"Create the table before filling it"})),
+            3 if late => call("create_file", json!({"path":"later.txt","content":"x"})),
+            _ => say("done"),
+        }]
+    });
+    let p = lab.project();
+    for (f, sql) in [("now.sql", "CREATE TABLE b(id INTEGER PRIMARY KEY);"), ("down.sql", "DROP TABLE a;")] { std::fs::write(lab.dir.join("project").join(f), sql).unwrap() }
+    let sent = lab.send(None, Some(&p), "execute", "Create a table").unwrap();
+    lab.approve(&sent, true);
+    let r = run(&lab.done(&sent));
+    assert_eq!(r["proof"], "passed", "{:#}", r["activities"]);
+    let m = lab.call(json!({"op":"memories"})).unwrap()[0].clone();
+    assert_eq!(m["source"], knowledge::TESTED);
+    lab.call(json!({"op":"save_memory","id":m["id"],"project_id":m["project_id"],"kind":m["kind"],"content":m["content"],"files":[]})).unwrap();
+    assert_eq!(lab.call(json!({"op":"memories"})).unwrap()[0]["trust"]["why"], "tested");
+    std::fs::remove_file(lab.dir.join("project/up.sql")).unwrap();
+    let sent = lab.send(None, Some(&p), "execute", "Create a table and change it again").unwrap();
+    lab.approve(&sent, true);
+    lab.approve(&sent, true);
+    assert_eq!(run(&lab.done(&sent))["proof"], "older");
+}
+#[test]
 fn the_same_task_is_not_started_twice_by_accident() {
     let lab = Lab::new(true, 40, |_, _| (0..100).map(|_| say("x")).collect());
     let p = lab.project();

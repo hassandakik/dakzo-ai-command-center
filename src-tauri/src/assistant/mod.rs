@@ -19,6 +19,7 @@ mod scaffold;
 mod docs;
 mod classify;
 mod broker;
+mod proof;
 mod triage;
 mod gate;
 mod ledger;

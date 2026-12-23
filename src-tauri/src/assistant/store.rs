@@ -215,6 +215,7 @@ pub(crate) fn runs(db: &Connection, conversation: &str) -> R<Vec<Value>> {
         run["activities"] = rows(db, "SELECT * FROM activities WHERE run_id=?1 ORDER BY id", &[&id])?.into();
         run["approvals"] = rows(db, "SELECT * FROM approvals WHERE run_id=?1 ORDER BY created_ms,rowid", &[&id])?.into_iter().map(parse_detail).collect();
         run["edits"] = rows(db, "SELECT id,path,diff,state,created_ms FROM edits WHERE run_id=?1 ORDER BY created_ms,rowid", &[&id])?.into();
+        run["proof"] = super::proof::of(run["activities"].as_array().map(Vec::as_slice).unwrap_or_default(), run["edits"].as_array().map(Vec::as_slice).unwrap_or_default());
         run["artifacts"] = rows(db, "SELECT id,name,version,mime,size FROM artifacts WHERE run_id=?1 ORDER BY created_ms,rowid", &[&id])?.into();
     }
     Ok(all)

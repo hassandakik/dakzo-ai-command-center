@@ -59,7 +59,7 @@ R04-10|I|EDIT DEV|
 R04-11|P|SCHED|No calendar or event triggers.
 R04-12|P|CHECK|Projects and builds of public GitHub projects are checked on a schedule. Deployments and private builds are not.
 R04-13|P|EDIT GIT CTL TWICE|Repeated edits and pushes are refused, and the same request running in another chat is noticed by its words. Tasks that are only similar are not merged.
-R04-14|P|DEV|Only isolated changes must pass tests.
+R04-14|P|DEV PROOF MAP|Every task with changes says whether a test passed after the last one; roadmap steps need their check. Ordinary tasks may still end untested, and only browser and database tests count.
 R04-15|P|CHAT|Relies on instructions to the model.
 R04-16|P|CTRL CRASH LOAD|Pause and resume work by hand; background work also pauses by itself between steps. Nothing was tried across a real Windows restart.
 R04-17|P|PAR DEV CTRL|A task that used its steps asks for more, up to four times the limit. Time and tokens have no limit of their own to extend.
@@ -75,8 +75,8 @@ R05-04|P|INDEX|Applies to isolated changes; chat reads files directly.
 R05-05|P|MAP HANDOVER|Passed on by hand; resuming an interrupted task does not use it by itself.
 R05-06|P|MEM KNOW|Conflicts are found by wording only.
 R05-07|P|SEARCH AUTOSUM|A local model summarises chats on request or, if turned on, by itself; tried only with scripted answers. Earlier chats are found by words and, with an embedding model installed, by meaning; the quality of real embedding models was not measured.
-R05-08|P|MEM|Lessons are saved as approved notes.
-R05-09|P|MEM|Solutions are saved as approved notes without test links.
+R05-08|P|MEM PROOF|Lessons are approved notes that say whether a test had passed. Causes and failed attempts are not separate fields.
+R05-09|P|MEM PROOF|Solutions are approved notes that say whether a test had passed in their task. No performance results.
 R05-10|P|ROUTE2|Automatic choice uses ratings, results, undone edits and measured speed. Risk is not weighed, and there is only local AI, so no allowance applies.
 R05-11|P|TOOLS SECRET|Limits what is sent to the model; no measured quality.
 R05-12|P|MEM KNOW TRUST|Each memory shows how reliable it is and why. Only linked files are checked, and conflicts are found by wording only.
