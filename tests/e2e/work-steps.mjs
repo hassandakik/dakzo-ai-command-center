@@ -192,4 +192,11 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
   await click('Approve this state','.dz-tool');await click('Approve anyway','.dz-dialog');await seen('You approved exactly this state.');await js(`document.querySelector('.dz-tool').scrollIntoView({block:'start'})`);await shot('79-pull');
   writeFileSync(join(project,'pull.txt'),'two\n');git('commit','-qam','Change the pull note');await click('Read again','.dz-tool');await seen('no longer counts');git('checkout','-q',from);
  });
+ await step('two local models answer one question and their difference is shown',async()=>{
+  await fetch('http://127.0.0.1:11434/second');
+  try{
+   await click('New chat');await fill('.dz-composer textarea','When was the pier built?');await click('AI model','.dz-composer');await click('Ask several models…','.dz-composer');await click('Ask them','.dz-dialog');
+   await seen('Before 1900; the year is unsure.');await seen('1896 · 1899');await shot('80-council');await click('Continue with it in the chat','.dz-dialog');await until('draft',`return document.querySelector('.dz-composer textarea').value.includes('not checked')`);await fill('.dz-composer textarea','');
+  }finally{await fetch('http://127.0.0.1:11434/second')}
+ });
 }

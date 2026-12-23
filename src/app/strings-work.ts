@@ -609,6 +609,32 @@ Copy the text|نسخ النص|Copier le texte
 Open on GitHub with this text|فتح في GitHub بهذا النص|Ouvrir sur GitHub avec ce texte
 Approve this state|الموافقة على هذه الحالة|Approuver cet état
 Long texts do not fit into the address. Then copy the text and paste it on GitHub.|النصوص الطويلة لا تتسع في العنوان. انسخ النص حينها والصقه في GitHub.|Les longs textes ne tiennent pas dans l’adresse. Copiez alors le texte et collez-le sur GitHub.
+Ask several models…|اسأل عدة نماذج…|Interroger plusieurs modèles…
+Ask several models|اسأل عدة نماذج|Interroger plusieurs modèles
+{model} compares the answers…|{model} يقارن الإجابات…|{model} compare les réponses…
+{model} is answering ({n} of {m})…|{model} يجيب ({n} من {m})…|{model} répond ({n} sur {m})…
+The answers were not compared|لم تُقارن الإجابات|Les réponses n’ont pas été comparées
+Comparison by {model}|مقارنة أجراها {model}|Comparaison par {model}
+They agree|يتفقون على|Ils sont d’accord
+They differ|يختلفون في|Ils diffèrent
+The model named no difference.|لم يذكر النموذج أي اختلاف.|Le modèle n’a nommé aucune différence.
+Numbers that are not in every answer: {list}|أرقام ليست في كل الإجابات: {list}|Nombres absents d’au moins une réponse : {list}
+Long answers were shortened for the comparison.|اختُصرت الإجابات الطويلة للمقارنة.|Les longues réponses ont été raccourcies pour la comparaison.
+Joint answer|الإجابة المشتركة|Réponse commune
+This is the opinion of one model. Agreement is no proof.|هذا رأي نموذج واحد. الاتفاق ليس دليلاً.|C’est l’avis d’un seul modèle. Un accord n’est pas une preuve.
+Several local models answered. Their joint answer, not checked:|أجابت عدة نماذج محلية. إجابتها المشتركة، غير متحقق منها:|Plusieurs modèles locaux ont répondu. Leur réponse commune, non vérifiée :
+Continue with it in the chat|المتابعة بها في المحادثة|Continuer avec elle dans la discussion
+{n} seconds|{n} ثانية|{n} secondes
+Best for you|الأفضل لك|La meilleure pour vous
+This one is best|هذه هي الأفضل|Celle-ci est la meilleure
+Another question|سؤال آخر|Autre question
+Each model answers alone and sees only this question, not the chat or your files. Then the largest one compares. Everything stays on this computer. Each model takes as long as a normal answer.|يجيب كل نموذج وحده ولا يرى سوى هذا السؤال، لا المحادثة ولا ملفاتك. ثم يقارن أكبرها. يبقى كل شيء على هذا الحاسوب. يستغرق كل نموذج وقت إجابة عادية.|Chaque modèle répond seul et ne voit que cette question, ni la discussion ni vos fichiers. Puis le plus grand compare. Tout reste sur cet ordinateur. Chaque modèle prend le temps d’une réponse normale.
+This needs two installed models that can answer. There is {n}.|يتطلب هذا نموذجين مثبتين قادرين على الإجابة. يوجد {n}.|Il faut deux modèles installés capables de répondre. Il y en a {n}.
+Question|السؤال|Question
+Models (2 to 4)|النماذج (2 إلى 4)|Modèles (2 à 4)
+Ask them|اسألها|Les interroger
+Earlier questions|أسئلة سابقة|Questions précédentes
+Stop|إيقاف|Arrêter
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -969,6 +995,10 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  pull_simple:['Small change','تغيير صغير','Petite modification'],
  pull_significant:['Significant change: one independent review','تغيير مهم: مراجعة مستقلة واحدة','Modification importante : une revue indépendante'],
  pull_critical:['Critical change: two independent reviews','تغيير حرج: مراجعتان مستقلتان','Modification critique : deux revues indépendantes'],
+ council_running:['Running','قيد العمل','En cours'],
+ council_done:['Compared','تمت المقارنة','Comparé'],
+ council_failed:['Failed','فشل','Échec'],
+ council_stopped:['Stopped','متوقف','Arrêté'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],
@@ -1126,4 +1156,7 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  PULL_HAS_GAPS:['Tests, reviews or important findings are still open.','ما زالت اختبارات أو مراجعات أو مشكلات مهمة مفتوحة.','Des tests, revues ou constats importants restent ouverts.'],
  PULL_NOT_PUSHED:['Push the branch first, for example with “Push” in a chat.','ارفع الفرع أولاً، مثلاً بطلب الرفع في محادثة.','Envoyez d’abord la branche, par exemple en le demandant dans une discussion.'],
  PULL_NOT_GITHUB:['The remote is not on GitHub. Copy the text and use the page of your provider.','المستودع البعيد ليس على GitHub. انسخ النص واستخدم صفحة مزودك.','Le dépôt distant n’est pas sur GitHub. Copiez le texte et utilisez la page de votre fournisseur.'],
+ COUNCIL_REJECTED:['Write a question of at most 8,000 characters.','اكتب سؤالاً لا يتجاوز 8000 حرف.','Écrivez une question de 8 000 caractères au plus.'],
+ COUNCIL_NEEDS_MODELS:['Choose two to four different models.','اختر من نموذجين إلى أربعة نماذج مختلفة.','Choisissez de deux à quatre modèles différents.'],
+ COUNCIL_TOO_FEW_ANSWERS:['Fewer than two models answered, so there is nothing to compare.','أجاب أقل من نموذجين، فلا شيء للمقارنة.','Moins de deux modèles ont répondu ; rien à comparer.'],
 };

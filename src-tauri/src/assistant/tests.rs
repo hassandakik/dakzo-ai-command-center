@@ -2283,6 +2283,39 @@ fn a_pull_request_names_what_is_open_and_its_approval_ends_with_any_change() {
     assert_eq!(approve(&look(""), "", true), Err("PULL_HAS_ALARM"));
 }
 #[test]
+fn several_models_answer_alone_and_their_answers_are_compared_without_names() {
+    let lab = Lab::new(true, 0, |_, q| {
+        let text = q["messages"][1]["content"].as_str().unwrap_or("").to_owned();
+        if q["format"].is_object() { assert!(text.contains("Answer A:") && text.contains("Answer B:") && !text.contains("small:1b") && !text.contains("coder:7b")); return vec![say(&json!({"agree":["It is a bridge"],"differ":["A says 1998, B says 1996"],"joint":"Built in the nineties"}).to_string())] }
+        if text.contains("fail") && q["model"] == "small:1b" { return vec![] }
+        if text.contains("slow") { std::thread::sleep(Duration::from_millis(400)) }
+        vec![say(if q["model"] == "small:1b" { "A bridge from 1996" } else { "A bridge from 1998" })]
+    });
+    let ask = |v: Value| lab.call(json!({"op":"work","request":v}));
+    let start = |q: &str, m: Value| ask(json!({"do":"ask_council","question":q,"models":m}));
+    assert_eq!(start("When?", json!(["coder:7b"])), Err("COUNCIL_NEEDS_MODELS"));
+    assert_eq!(start("When?", json!(["coder:7b", "coder:7b"])), Err("COUNCIL_NEEDS_MODELS"));
+    assert_eq!(start("When?", json!(["coder:7b", "gpt-cloud"])), Err("MODEL_UNAVAILABLE"), "nothing that is not on this computer");
+    let end = |id: &Value| { for _ in 0..600 { let l = ask(json!({"do":"councils"})).unwrap(); let q = l["questions"].as_array().unwrap().iter().find(|q| q["id"] == *id).unwrap().clone(); if q["state"] != "running" { return q } std::thread::sleep(Duration::from_millis(20)) } panic!("no end") };
+    // The register of running questions is shared, so another start may have to wait.
+    let begin = |q: &str| start(q, json!(["small:1b", "coder:7b"])).unwrap()["id"].clone();
+    let id = begin("When was it built?");
+    let q = end(&id);
+    assert_eq!((q["state"].clone(), q["data"]["numbers"].clone(), q["data"]["compared"]["joint"].clone()), (json!("done"), json!(["1996", "1998"]), json!("Built in the nineties")));
+    ask(json!({"do":"best_answer","id":id,"model":"small:1b"})).unwrap();
+    assert_eq!(end(&id)["data"]["best"], "small:1b");
+    let ready = || while start("", json!([])) == Err("JOB_RUNNING") { std::thread::sleep(Duration::from_millis(5)) };
+    ready();
+    let q = loop { match start("fail please", json!(["small:1b", "coder:7b"])) { Err("JOB_RUNNING") => std::thread::sleep(Duration::from_millis(5)), x => break end(&x.unwrap()["id"].clone()) } };
+    assert_eq!((q["state"].clone(), q["data"]["error"].clone()), (json!("failed"), json!("COUNCIL_TOO_FEW_ANSWERS")));
+    let id = loop { match start("slow one", json!(["small:1b", "coder:7b"])) { Err("JOB_RUNNING") => std::thread::sleep(Duration::from_millis(5)), x => break x.unwrap()["id"].clone() } };
+    assert_eq!(start("second", json!(["small:1b", "coder:7b"])), Err("JOB_RUNNING"));
+    lab.stop.store(true, Ordering::SeqCst);
+    let q = end(&id);
+    assert_eq!((q["state"].clone(), q["data"]["error"].clone()), (json!("stopped"), json!("EMERGENCY_STOP_LATCHED")));
+    assert_eq!(start("again", json!(["small:1b", "coder:7b"])), Err("EMERGENCY_STOP_LATCHED"));
+}
+#[test]
 fn a_change_that_breaks_a_standard_is_refused_until_it_is_corrected() {
     let lab = Lab::new(true, 0, |turn, _| match turn {
         0 => vec![call("create_file", json!({"path":"src/ui/list.js","content":"import db from '../data/db.js';\n"}))],

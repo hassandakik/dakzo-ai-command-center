@@ -12,6 +12,11 @@ pub(crate) enum Request {
     Standards { project_id: String },
     SaveStandards { project_id: String, rules: Vec<standards::Rule> },
     SuggestStandards { project_id: String },
+    Councils,
+    AskCouncil { question: String, models: Vec<String> },
+    StopCouncil { id: String },
+    BestAnswer { id: String, model: String },
+    ForgetCouncil { id: String },
     Pull { project_id: String, base: Option<String>, report: Option<String> },
     ApprovePull { project_id: String, base: String, report: String, seal: String, title: String, text: String, anyway: bool },
     OpenPull { project_id: String },
@@ -255,6 +260,11 @@ impl Assistant {
             Q::Pull { project_id, base, report } => self.pull(&project_id, base.as_deref(), report.as_deref()),
             Q::ApprovePull { project_id, base, report, seal, title, text, anyway } => self.approve_pull(&project_id, &base, &report, &seal, &title, &text, anyway),
             Q::OpenPull { project_id } => self.open_pull(&project_id),
+            Q::Councils => self.councils(),
+            Q::AskCouncil { question, models } => self.ask_council(&question, &models),
+            Q::StopCouncil { id } => self.stop_council(&id),
+            Q::BestAnswer { id, model } => self.best_answer(&id, &model),
+            Q::ForgetCouncil { id } => self.forget_council(&id),
             Q::SuggestStandards { project_id } => standards::suggest(&self.project_root(&project_id)?),
         }
     }
