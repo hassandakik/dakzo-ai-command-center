@@ -28,4 +28,23 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
    await click('Run tests','.dz-tool');await until('result',`return /Passed|Failed/.test(document.querySelector('.dz-tool').innerText)`);await seen('Passed');await until('open result',`const b=[...document.querySelectorAll('.dz-tool .dz-target button.dz-list-row')][0];b?.click();return !!b`);await text('PASS 1.','.dz-dialog');await until('picture',`return document.querySelector('.dz-page-shot')?.naturalWidth>0`);await shot('48-suite-result');await key('Escape');await js(`document.querySelector('dialog')?.dispatchEvent(new Event('cancel',{cancelable:true}))`);
   }finally{app.close()}
  });
+ await step('packages are listed, and looking online needs consent and says plainly when it fails',async()=>{
+  writeFileSync(join(project,'package.json'),'{\n  "name": "shop",\n  "dependencies": {\n    "left": "^1.0.0"\n  }\n}\n');
+  writeFileSync(join(project,'package-lock.json'),'{\n  "name": "shop",\n  "lockfileVersion": 3,\n  "requires": true,\n  "packages": {\n    "": {\n      "name": "shop",\n      "dependencies": {\n        "left": "^1.0.0"\n      }\n    },\n    "node_modules/left": {\n      "version": "1.0.0",\n      "resolved": "https://example.com/left.tgz"\n    }\n  }\n}\n');
+  await tool('updates');await seen('left 1.0.0');await click('Look for updates','.dz-tool');await text('registry.npmjs.org','.dz-dialog');await shot('49-updates-consent');await click('Allow for this project','.dz-dialog');await seen('does not come from the public registry');await shot('50-updates');
+  rmSync(join(project,'package.json'));rmSync(join(project,'package-lock.json'));
+ });
+ await step('the project check tells proven mistakes from suspected ones',async()=>{
+  writeFileSync(join(project,'src/pay.js'),"import {a} from './circle.js';\ndb.query(\"DELETE FROM orders WHERE id=\" + req.query.id);\nexport const price = parseFloat(a);\n");writeFileSync(join(project,'src/circle.js'),"import {price} from './pay.js';\nexport const a = price;\n");
+  await openProject();await click('Check now','.dz-page');await text('Database command built from text','.dz-findings');await text('Files import each other in a circle','.dz-findings');
+  assert.ok(await js(`const row=n=>[...document.querySelectorAll('.dz-findings .dz-list-row')].find(e=>e.innerText.includes(n))?.querySelector('.dz-certainty')?.innerText;return row('Database command')==='confirmed'&&row('Money as')==='suspected'`));
+  await js(`document.querySelector('.dz-findings').scrollIntoView({block:'start'})`);await shot('51-audit');rmSync(join(project,'src/pay.js'));rmSync(join(project,'src/circle.js'));
+ });
+ await step('a merge keeps both changes after approval and is finished by the owner',async()=>{
+  const home=git('branch','--show-current');writeFileSync(join(project,'src/both.js'),'export const start = 1;\n');git('add','-A');git('commit','-qm','Start');git('checkout','-qb','second');
+  writeFileSync(join(project,'src/both.js'),'export const start = 1;\nexport const evening = 2;\n');git('commit','-qam','Evening');git('checkout','-q',home);writeFileSync(join(project,'src/both.js'),'export const start = 1;\nexport const morning = 3;\n');git('commit','-qam','Morning');
+  await tool('merge');await fill('.dz-tool [name=branch]','second');await click(`Start merging into ${home}`,'.dz-tool');await seen('Both changes can stay');await click('Keep both changes','.dz-tool');await text('Solve merge conflicts','.dz-proposals');
+  assert.ok(readFileSync(join(project,'src/both.js'),'utf8').includes('<<<<<<<'));await js(`document.querySelector('.dz-tools').scrollIntoView({block:'start'})`);await shot('52-merge');await click('Approve','.dz-proposals');
+  await seen('Contains everything from both sides');await click('Finish the merge','.dz-tool');await seen('Last merge');const merged=git('show','HEAD:src/both.js');assert.ok(merged.includes('evening')&&merged.includes('morning'));git('branch','-D','second');
+ });
 }

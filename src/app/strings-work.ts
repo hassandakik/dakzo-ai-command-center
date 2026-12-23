@@ -76,11 +76,62 @@ Run tests|تشغيل الاختبارات|Lancer les tests
 Delete these browser tests?|هل تريد حذف اختبارات المتصفح هذه؟|Supprimer ces tests de navigateur ?
 Passed|نجح|Réussi
 The page at the end of this test|الصفحة في نهاية هذا الاختبار|La page à la fin de ce test
+is removed|يُحذف|est supprimé
+is new|جديد|est nouveau
+Tests afterwards: {passed} passed, {failed} failed|الاختبارات بعد التغيير: نجح {passed} وفشل {failed}|Tests après : {passed} réussis, {failed} échoués
+Run the tests of the project yourself, let them write a JUnit file, and name it here. It must be newer than the change.|شغّل اختبارات المشروع بنفسك ودعها تكتب ملف JUnit ثم اذكر اسمه هنا. يجب أن يكون أحدث من التغيير.|Lancez vous-même les tests du projet, faites-leur écrire un fichier JUnit et indiquez-le ici. Il doit être plus récent que la modification.
+File in this project|ملف في هذا المشروع|Fichier de ce projet
+Updates|التحديثات|Mises à jour
+Updates work for projects with a package.json in their main folder. Ask in a chat for other technologies.|تعمل التحديثات للمشاريع التي تحتوي على package.json في مجلدها الرئيسي. اطلب التقنيات الأخرى في محادثة.|Les mises à jour fonctionnent pour les projets avec un package.json dans leur dossier principal. Pour les autres technologies, demandez dans une conversation.
+The change waits for your approval above.|ينتظر التغيير موافقتك في الأعلى.|La modification attend votre approbation ci-dessus.
+One package at a time. DAKZO works out the new lock file itself, so no package code runs. Packages that run scripts when installed, or have known vulnerabilities, are refused.|حزمة واحدة في كل مرة. يحسب DAKZO ملف القفل الجديد بنفسه، لذا لا يُشغَّل أي كود من الحزم. تُرفض الحزم التي تشغّل نصوصًا برمجية عند تثبيتها أو التي لها ثغرات معروفة.|Un paquet à la fois. DAKZO calcule lui-même le nouveau fichier de verrouillage, donc aucun code de paquet n’est exécuté. Les paquets qui lancent des scripts à l’installation ou ont des vulnérabilités connues sont refusés.
+Look for updates online?|هل تريد البحث عن تحديثات عبر الإنترنت؟|Chercher des mises à jour en ligne ?
+The names of this project’s public packages are sent to registry.npmjs.org, and before an update their versions to osv.dev. Nothing else is sent. It is free.|تُرسل أسماء الحزم العامة لهذا المشروع إلى registry.npmjs.org، وقبل التحديث تُرسل إصداراتها إلى osv.dev. لا يُرسل شيء آخر. هذا مجاني.|Les noms des paquets publics de ce projet sont envoyés à registry.npmjs.org et, avant une mise à jour, leurs versions à osv.dev. Rien d’autre n’est envoyé. C’est gratuit.
+Looking…|جارٍ البحث…|Recherche…
+Look for updates|البحث عن تحديثات|Chercher des mises à jour
+There is no package-lock.json. Create one with npm first.|لا يوجد package-lock.json. أنشئه أولًا باستخدام npm.|Il n’y a pas de package-lock.json. Créez-en d’abord un avec npm.
+for development|للتطوير|pour le développement
+known vulnerability|ثغرة معروفة|vulnérabilité connue
+runs a script when installed|تشغّل نصًا برمجيًا عند التثبيت|lance un script à l’installation
+Preparing…|جارٍ التحضير…|Préparation…
+Update to {version}|التحديث إلى {version}|Mettre à jour vers {version}
+A new main version may need changes in your code.|قد يتطلب الإصدار الرئيسي الجديد تغييرات في كودك.|Une nouvelle version majeure peut exiger des changements dans votre code.
+New main version {version}|إصدار رئيسي جديد {version}|Nouvelle version majeure {version}
+Looks for leaked secrets, unsafe or slow code, doubtful business logic, circles between files, unfinished merges, risky packages and code that is hard to maintain. It reads files only: no AI, and no project code is run. “Confirmed” is proven by the text, “suspected” needs your look.|يبحث عن الأسرار المسرّبة والكود غير الآمن أو البطيء ومنطق العمل المشكوك فيه والحلقات بين الملفات والدمج غير المكتمل والحزم الخطرة والكود الصعب الصيانة. يقرأ الملفات فقط: بلا ذكاء اصطناعي ودون تشغيل كود المشروع. «مؤكد» يعني أن النص يثبته، و«محتمل» يحتاج إلى نظرك.|Cherche les secrets divulgués, le code dangereux ou lent, la logique métier douteuse, les boucles entre fichiers, les fusions inachevées, les paquets à risque et le code difficile à maintenir. Les fichiers sont seulement lus : aucune IA, aucun code du projet exécuté. « Confirmé » est prouvé par le texte, « supposé » demande votre regard.
+confirmed|مؤكد|confirmé
+suspected|محتمل|supposé
+Merge|الدمج|Fusion
+Brings another branch into the current one. Where both changes can stay, DAKZO prepares that; everything else is yours to decide. Nothing is committed before you finish the merge.|يدمج فرعًا آخر في الفرع الحالي. حيث يمكن الإبقاء على التغييرين يحضّر DAKZO ذلك، وكل ما عداه قرارك. لا يُنشأ أي commit قبل أن تنهي الدمج.|Intègre une autre branche dans la branche actuelle. Quand les deux modifications peuvent rester, DAKZO le prépare ; tout le reste est votre décision. Aucun commit n’est créé avant que vous terminiez la fusion.
+Branch to bring in|الفرع المراد دمجه|Branche à intégrer
+Start merging into {name}|بدء الدمج في {name}|Commencer la fusion dans {name}
+There is no other branch.|لا يوجد فرع آخر.|Il n’y a pas d’autre branche.
+Last merge: commit {id}, {n} files changed on both sides|آخر دمج: commit {id}، {n} ملفات تغيرت في الجانبين|Dernière fusion : commit {id}, {n} fichiers modifiés des deux côtés
+{n} tests passed|نجح {n} اختبارات|{n} tests réussis
+without a test report|بدون تقرير اختبار|sans rapport de tests
+Merging {id} into {name}|دمج {id} في {name}|Fusion de {id} dans {name}
+Gone from this branch:|فُقد من هذا الفرع:|Disparu de cette branche :
+Gone from the other branch:|فُقد من الفرع الآخر:|Disparu de l’autre branche :
+Defined twice:|معرّف مرتين:|Défini deux fois :
+No file was changed on both sides.|لم يتغير أي ملف في الجانبين.|Aucun fichier n’a été modifié des deux côtés.
+Keep both changes|الإبقاء على التغييرين|Garder les deux modifications
+Explain what each side wanted in these merge conflicts and what speaks for either. Do not change anything:|اشرح ما أراده كل جانب في تعارضات الدمج هذه وما يدعم كلًا منهما. لا تغيّر شيئًا:|Explique ce que chaque côté voulait dans ces conflits de fusion et ce qui parle pour chacun. Ne modifie rien :
+Look again|النظر من جديد|Regarder à nouveau
+Give up this merge?|هل تريد التخلي عن هذا الدمج؟|Abandonner cette fusion ?
+The files return to how they were before the merge. Solutions made since then are lost.|تعود الملفات إلى ما كانت عليه قبل الدمج. تُفقد الحلول التي تمت منذ ذلك الحين.|Les fichiers reviennent à leur état d’avant la fusion. Les solutions apportées depuis sont perdues.
+Give up|التخلي|Abandonner
+Decide these files in your editor by removing the markers, then look again.|احسم هذه الملفات في محررك بإزالة العلامات، ثم انظر من جديد.|Tranchez ces fichiers dans votre éditeur en retirant les marqueurs, puis regardez à nouveau.
+I have seen what is gone and accept it|رأيت ما فُقد وأوافق عليه|J’ai vu ce qui a disparu et je l’accepte
+Test report (optional)|تقرير الاختبار (اختياري)|Rapport de tests (facultatif)
+Run your tests now and name the JUnit file. Failed tests keep the merge open.|شغّل اختباراتك الآن واذكر ملف JUnit. تُبقي الاختبارات الفاشلة الدمج مفتوحًا.|Lancez vos tests maintenant et indiquez le fichier JUnit. Des tests échoués laissent la fusion ouverte.
+Merged|تم الدمج|Fusionné
+Finish the merge|إنهاء الدمج|Terminer la fusion
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
 Run saved browser tests|تشغيل اختبارات المتصفح المحفوظة|Lancer les tests de navigateur enregistrés
 Running saved browser tests|تشغيل اختبارات المتصفح المحفوظة|Lancement des tests de navigateur enregistrés
+Update * to *|تحديث * إلى *|Mettre à jour * vers *
+Solve merge conflicts|حل تعارضات الدمج|Résoudre les conflits de fusion
 `);
 export const WORK_LABELS:Record<string,[string,string,string]>={
  std_file_names:['File names','أسماء الملفات','Noms de fichiers'],std_function_names:['Function names','أسماء الدوال','Noms de fonctions'],std_forbidden:['Forbidden text','نص ممنوع','Texte interdit'],std_boundary:['Border between folders','حد بين المجلدات','Frontière entre dossiers'],std_max_lines:['Most lines per file','أقصى عدد أسطر للملف','Lignes maximum par fichier'],std_max_width:['Longest line','أطول سطر','Ligne la plus longue'],std_indent:['Indentation','المسافة البادئة','Indentation'],std_clean_ends:['No spaces at line ends, one final line break','لا مسافات في نهاية الأسطر مع سطر أخير واحد','Pas d’espace en fin de ligne, un saut de ligne final'],
@@ -93,6 +144,67 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  risk_no_ci:['No automatic builds found','لم توجد عمليات بناء تلقائية','Aucune intégration automatique trouvée'],
  risk_no_readme:['No README','لا يوجد README','Pas de README'],
  risk_no_git:['Not a Git repository','ليس مستودع Git','N’est pas un dépôt Git'],
+ fact_update_from:['Installed now','المثبت الآن','Installé actuellement'],
+ fact_update_to:['New version','الإصدار الجديد','Nouvelle version'],
+ fact_update_compatible:['The publisher calls this version compatible','يصف الناشر هذا الإصدار بأنه متوافق','L’éditeur indique que cette version est compatible'],
+ fact_update_breaking:['A new main version: your code may need changes','إصدار رئيسي جديد: قد يحتاج كودك إلى تغييرات','Nouvelle version majeure : votre code peut nécessiter des changements'],
+ fact_update_packages:['Packages that change','الحزم التي تتغير','Paquets modifiés'],
+ fact_update_safe:['None of them runs a script when installed, and osv.dev knows no vulnerability. Install afterwards with: npm ci --ignore-scripts','لا تشغّل أي منها نصًا برمجيًا عند التثبيت، ولا يعرف osv.dev أي ثغرة فيها. ثبّت بعد ذلك باستخدام: npm ci --ignore-scripts','Aucun n’exécute de script à l’installation et osv.dev n’y connaît aucune vulnérabilité. Installez ensuite avec : npm ci --ignore-scripts'],
+ fact_update_peer:['Does not fit another package','لا يتوافق مع حزمة أخرى','Ne convient pas à un autre paquet'],
+ fact_update_peer_missing:['Expects a package that is not installed','يتوقع حزمة غير مثبتة','Attend un paquet non installé'],
+ fact_update_node:['Needs another Node.js version than this project names','يحتاج إلى إصدار Node.js غير المذكور في هذا المشروع','Exige une autre version de Node.js que celle du projet'],
+ proposal_applying:['Interrupted. Undo puts the originals back','انقطع التغيير. يعيد التراجع الملفات الأصلية','Interrompue. Annuler remet les originaux'],
+ proposal_applied:['Done, not checked by tests yet','تم، ولم تتحقق منه الاختبارات بعد','Faite, pas encore vérifiée par des tests'],
+ proposal_verified:['Done, tests passed afterwards','تم، ونجحت الاختبارات بعده','Faite, tests réussis ensuite'],
+ proposal_rejected:['Rejected','مرفوض','Rejetée'],
+ proposal_undone:['Undone','تم التراجع عنه','Annulée'],
+ proposal_failed:['Not done','لم يتم','Non effectuée'],
+ proposal_expired:['Expired','انتهت صلاحيته','Expirée'],
+ audit_sql:['Database command built from text','أمر قاعدة بيانات مبني من نص','Commande de base de données construite par texte'],
+ audit_sql_why:['Someone could change the command. Pass values separately.','يمكن لأحد تغيير الأمر. مرر القيم منفصلة.','Quelqu’un pourrait modifier la commande. Passez les valeurs séparément.'],
+ audit_command:['System command built from text','أمر نظام مبني من نص','Commande système construite par texte'],
+ audit_command_why:['A value could start another program.','قد تشغّل قيمة ما برنامجًا آخر.','Une valeur pourrait lancer un autre programme.'],
+ audit_eval:['Text is run as code','نص يُشغَّل ككود','Du texte est exécuté comme code'],
+ audit_eval_why:['Whoever controls the text controls the program.','من يتحكم في النص يتحكم في البرنامج.','Qui contrôle le texte contrôle le programme.'],
+ audit_html:['Text is put into the page as HTML','نص يوضع في الصفحة كـ HTML','Du texte est inséré comme HTML'],
+ audit_html_why:['It could bring its own script along.','قد يجلب معه نصًا برمجيًا.','Il pourrait apporter son propre script.'],
+ audit_tls:['Certificate check is switched off','التحقق من الشهادة معطل','La vérification du certificat est désactivée'],
+ audit_tls_why:['Others on the network can read and change the traffic.','يمكن لآخرين على الشبكة قراءة البيانات وتغييرها.','D’autres sur le réseau peuvent lire et modifier les échanges.'],
+ audit_hash:['Weak protection for passwords','حماية ضعيفة لكلمات المرور','Protection faible des mots de passe'],
+ audit_hash_why:['MD5 and SHA-1 can be guessed quickly. Use Argon2 or bcrypt.','يمكن تخمين MD5 وSHA-1 بسرعة. استخدم Argon2 أو bcrypt.','MD5 et SHA-1 se devinent vite. Utilisez Argon2 ou bcrypt.'],
+ audit_random:['Predictable random value used as a secret','قيمة عشوائية يمكن توقعها تُستخدم كسر','Valeur aléatoire prévisible utilisée comme secret'],
+ audit_random_why:['Use the secure random source of the platform.','استخدم مصدر العشوائية الآمن في النظام.','Utilisez la source aléatoire sûre de la plateforme.'],
+ audit_unpack:['Untrusted data may create objects','بيانات غير موثوقة قد تنشئ كائنات','Des données non fiables peuvent créer des objets'],
+ audit_unpack_why:['Reading such data can run code.','قد تؤدي قراءة هذه البيانات إلى تشغيل كود.','Lire ces données peut exécuter du code.'],
+ audit_debug:['Debug mode is switched on','وضع التصحيح مفعّل','Le mode débogage est activé'],
+ audit_debug_why:['Visitors could see internals or run code.','قد يرى الزوار تفاصيل داخلية أو يشغّلون كودًا.','Les visiteurs pourraient voir l’intérieur ou exécuter du code.'],
+ audit_cors:['Every website may read the answers','يمكن لأي موقع قراءة الردود','Tout site peut lire les réponses'],
+ audit_cors_why:['Fine for public data only.','مناسب للبيانات العامة فقط.','Convient uniquement aux données publiques.'],
+ audit_access:['No permission check seen','لم يظهر تحقق من الصلاحية','Aucun contrôle d’autorisation visible'],
+ audit_access_why:['Deleting or managing should first ask who is there.','يجب أن يتحقق الحذف أو الإدارة أولًا من هوية المستخدم.','Supprimer ou administrer devrait d’abord vérifier qui est là.'],
+ audit_amount:['Amount from outside without limits','مبلغ من الخارج بلا حدود','Montant externe sans limites'],
+ audit_amount_why:['Negative or huge values may slip through.','قد تمر قيم سالبة أو ضخمة.','Des valeurs négatives ou énormes peuvent passer.'],
+ audit_money:['Money as a floating-point number','مال كعدد عشري عائم','Argent en nombre à virgule flottante'],
+ audit_money_why:['Sums can be off by a cent. Count in the smallest unit.','قد تختلف المجاميع بسنت. احسب بأصغر وحدة.','Les sommes peuvent différer d’un centime. Comptez dans la plus petite unité.'],
+ audit_query_loop:['A request for every item in a loop','طلب لكل عنصر داخل حلقة','Une requête par élément dans une boucle'],
+ audit_query_loop_why:['Many items mean many waits. Ask for all at once.','عناصر كثيرة تعني انتظارات كثيرة. اطلبها دفعة واحدة.','Beaucoup d’éléments, beaucoup d’attentes. Demandez tout d’un coup.'],
+ audit_sync:['The server waits for a file','الخادم ينتظر ملفًا','Le serveur attend un fichier'],
+ audit_sync_why:['Every other request waits too.','وتنتظر كل الطلبات الأخرى أيضًا.','Toutes les autres requêtes attendent aussi.'],
+ audit_select_all:['All columns are loaded','تُحمَّل كل الأعمدة','Toutes les colonnes sont chargées'],
+ audit_select_all_why:['Name only the needed ones.','اذكر الأعمدة المطلوبة فقط.','Nommez seulement celles nécessaires.'],
+ audit_swallowed:['An error is silently ignored','خطأ يُتجاهل بصمت','Une erreur est ignorée en silence'],
+ audit_swallowed_why:['Nobody learns that something failed.','لن يعلم أحد أن شيئًا ما فشل.','Personne n’apprend qu’il y a eu un échec.'],
+ audit_circle:['Files import each other in a circle','ملفات يستورد بعضها بعضًا في حلقة','Des fichiers s’importent en boucle'],
+ audit_circle_why:['Changes spread and loading order matters.','تنتشر التغييرات ويصبح ترتيب التحميل مهمًا.','Les changements se propagent et l’ordre de chargement compte.'],
+ audit_rule_gone:['A confirmed business rule is no longer in this file','قاعدة عمل مؤكدة لم تعد في هذا الملف','Une règle métier confirmée n’est plus dans ce fichier'],
+ audit_rule_gone_why:['Check that it still holds, or judge it again in the profile.','تحقق من أنها ما زالت سارية، أو احكم عليها من جديد في الملف التعريفي.','Vérifiez qu’elle tient toujours, ou réévaluez-la dans le profil.'],
+ merge_solvable:['Both changes can stay','يمكن الإبقاء على التغييرين','Les deux modifications peuvent rester'],
+ merge_choose:['Needs your decision','يحتاج إلى قرارك','Demande votre décision'],
+ merge_whole:['Contains everything from both sides','يحتوي على كل ما في الجانبين','Contient tout des deux côtés'],
+ merge_doubt:['Something from one side is gone or doubled','فُقد شيء من أحد الجانبين أو تكرر','Quelque chose d’un côté a disparu ou est en double'],
+ merge_removed:['Removed on one side','حُذف في أحد الجانبين','Supprimé d’un côté'],
+ merge_kept:['Kept from one side','أُبقي عليه من أحد الجانبين','Gardé d’un côté'],
+ fact_merge_both:['Conflicts solved by keeping both changes','تعارضات حُلت بالإبقاء على التغييرين','Conflits résolus en gardant les deux modifications'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],
@@ -105,4 +217,28 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  SUITE_REJECTED:['Every role and case needs a name, and there can be at most 10 roles and 30 cases.','يحتاج كل دور وكل حالة إلى اسم، بحد أقصى 10 أدوار و30 حالة.','Chaque rôle et chaque cas a besoin d’un nom, avec au maximum 10 rôles et 30 cas.'],
  SUITE_HAS_SECRET:['A step contains what looks like a real password or key. Use made-up values such as {{password}}.','تحتوي إحدى الخطوات على ما يبدو أنه كلمة مرور أو مفتاح حقيقي. استخدم قيمًا مختلقة مثل {{password}}.','Une étape contient ce qui ressemble à un vrai mot de passe ou une vraie clé. Utilisez des valeurs inventées comme {{password}}.'],
  SUITE_NAME_TAKEN:['Browser tests with this name already exist in this project.','توجد اختبارات متصفح بهذا الاسم في هذا المشروع بالفعل.','Des tests de navigateur portent déjà ce nom dans ce projet.'],
+ PROPOSAL_DECIDED:['This change was already decided, or a newer version replaced it.','سبق البت في هذا التغيير أو حلت محله نسخة أحدث.','Cette modification a déjà été décidée ou remplacée par une version plus récente.'],
+ PROPOSAL_EMPTY:['There is nothing to change.','لا يوجد ما يمكن تغييره.','Il n’y a rien à modifier.'],
+ PROPOSAL_TOO_LARGE:['The change covers too many files at once.','يشمل التغيير ملفات كثيرة جدًا دفعة واحدة.','La modification concerne trop de fichiers à la fois.'],
+ PROPOSAL_HAS_SECRET:['The new text contains what looks like a password or key.','يحتوي النص الجديد على ما يبدو أنه كلمة مرور أو مفتاح.','Le nouveau texte contient ce qui ressemble à un mot de passe ou une clé.'],
+ PROPOSAL_REPORT_OLD:['This test report is older than the change. Run the tests again.','تقرير الاختبار هذا أقدم من التغيير. شغّل الاختبارات من جديد.','Ce rapport de tests est antérieur à la modification. Relancez les tests.'],
+ UPDATE_NO_MANIFEST:['package.json could not be read, or names this package in an unusual way.','تعذرت قراءة package.json أو أنه يذكر هذه الحزمة بطريقة غير معتادة.','package.json est illisible ou nomme ce paquet de façon inhabituelle.'],
+ UPDATE_LOCK_FORMAT:['Only package-lock.json files of npm 7 or newer (lock version 3) can be updated here.','يمكن هنا تحديث ملفات package-lock.json الخاصة بـ npm 7 أو أحدث فقط (إصدار القفل 3).','Seuls les fichiers package-lock.json de npm 7 ou plus récent (version de verrou 3) peuvent être mis à jour ici.'],
+ UPDATE_NOT_PUBLIC:['This package does not come from the public registry, so it is not looked up.','لا تأتي هذه الحزمة من السجل العام، لذا لا يُبحث عنها.','Ce paquet ne vient pas du registre public, il n’est donc pas recherché.'],
+ UPDATE_INSTALL_SCRIPT:['The new version, or a package it brings along, runs its own code when installed. The update was refused.','يشغّل الإصدار الجديد أو حزمة يجلبها معه كودًا خاصًا عند التثبيت. رُفض التحديث.','La nouvelle version, ou un paquet qu’elle amène, exécute son propre code à l’installation. La mise à jour a été refusée.'],
+ UPDATE_VULNERABLE:['The new version, or a package it brings along, has a known vulnerability. The update was refused.','للإصدار الجديد أو لحزمة يجلبها معه ثغرة معروفة. رُفض التحديث.','La nouvelle version, ou un paquet qu’elle amène, a une vulnérabilité connue. La mise à jour a été refusée.'],
+ UPDATE_UNVERIFIED_FILE:['The registry gives no strong checksum for this version. The update was refused.','لا يقدم السجل بصمة تحقق قوية لهذا الإصدار. رُفض التحديث.','Le registre ne fournit pas d’empreinte forte pour cette version. La mise à jour a été refusée.'],
+ UPDATE_UNRESOLVED:['The packages it needs do not fit together. Nothing was changed.','لا تتوافق الحزم التي يحتاجها معًا. لم يتغير شيء.','Les paquets nécessaires ne vont pas ensemble. Rien n’a été modifié.'],
+ UPDATE_TOO_LARGE:['The update would change more than 150 packages.','سيغير التحديث أكثر من 150 حزمة.','La mise à jour modifierait plus de 150 paquets.'],
+ UPDATE_NEEDS_CONSENT:['Look for updates first and allow the online request for this project.','ابحث عن التحديثات أولًا واسمح بالطلب عبر الإنترنت لهذا المشروع.','Cherchez d’abord les mises à jour et autorisez la requête en ligne pour ce projet.'],
+ MERGE_GIT_FAILED:['Git could not do this. Look at the repository with your Git program.','تعذر على Git القيام بذلك. افحص المستودع ببرنامج Git لديك.','Git n’a pas pu le faire. Regardez le dépôt avec votre programme Git.'],
+ MERGE_RUNNING:['A merge is already open in this project. Finish it or give it up first.','يوجد دمج مفتوح في هذا المشروع بالفعل. أنهِه أو تخلَّ عنه أولًا.','Une fusion est déjà en cours dans ce projet. Terminez-la ou abandonnez-la d’abord.'],
+ MERGE_UNCOMMITTED:['Commit or undo your changed files first, so the merge cannot mix with them.','احفظ ملفاتك المتغيرة في commit أو تراجع عنها أولًا حتى لا يختلط بها الدمج.','Validez ou annulez d’abord vos fichiers modifiés, pour que la fusion ne s’y mêle pas.'],
+ MERGE_NOTHING:['That branch brings nothing new.','لا يضيف ذلك الفرع شيئًا جديدًا.','Cette branche n’apporte rien de nouveau.'],
+ MERGE_NONE:['No merge is open in this project.','لا يوجد دمج مفتوح في هذا المشروع.','Aucune fusion n’est en cours dans ce projet.'],
+ MERGE_NOTHING_SOLVABLE:['No conflict here can keep both changes. Decide them yourself.','لا يوجد هنا تعارض يمكن فيه الإبقاء على التغييرين. احسمها بنفسك.','Aucun conflit ne permet de garder les deux modifications. Tranchez vous-même.'],
+ MERGE_CHANGED:['The files changed since you looked. Look again.','تغيرت الملفات منذ أن نظرت إليها. انظر من جديد.','Les fichiers ont changé depuis votre consultation. Regardez à nouveau.'],
+ MERGE_OPEN:['Some conflicts are still open.','ما زالت هناك تعارضات مفتوحة.','Des conflits sont encore ouverts.'],
+ MERGE_DOUBT:['Something from one side is missing. Restore it, or say that you accept it.','هناك شيء ناقص من أحد الجانبين. استعده أو أكد أنك توافق على ذلك.','Il manque quelque chose d’un côté. Rétablissez-le ou indiquez que vous l’acceptez.'],
+ MERGE_TESTS_FAILED:['The test report shows failed tests, or none that passed. The merge stays open.','يُظهر تقرير الاختبار اختبارات فاشلة أو لا يوجد فيه أي اختبار ناجح. يبقى الدمج مفتوحًا.','Le rapport de tests montre des échecs, ou aucun test réussi. La fusion reste ouverte.'],
 };

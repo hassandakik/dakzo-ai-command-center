@@ -98,6 +98,13 @@ fn commit(root: &Path) -> R<String> {
     }
     Ok(head)
 }
+/// Passed tests and names of failed ones from a report written after `since`.
+pub(super) fn tested(root: &Path, path: &str, since: i64) -> R<(usize, Vec<String>)> {
+    let cases = junit(&files::read_text(root, path)?)?;
+    let written = std::fs::metadata(files::resolve(root, path)?).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(SystemTime::UNIX_EPOCH).ok()).map_or(0, |d| d.as_millis() as i64);
+    if written < since { return Err("PROPOSAL_REPORT_OLD") }
+    Ok((cases.iter().filter(|c| c.outcome == "passed").count(), cases.into_iter().filter(|c| c.outcome == "failed").map(|c| c.name).collect()))
+}
 /// True if no tracked file was changed after the report was written.
 fn fresh(root: &Path, path: &str) -> R<bool> {
     let time = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).unwrap_or(SystemTime::UNIX_EPOCH);

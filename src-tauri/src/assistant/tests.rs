@@ -1182,6 +1182,22 @@ fn a_change_that_breaks_a_standard_is_refused_until_it_is_corrected() {
     std::fs::write(lab.dir.join("project/src/ui/list.js"), "import api from '../api.js';\n").unwrap();
     assert_eq!(state(), 0);
 }
+#[test]
+fn a_scheduled_check_labels_what_is_proven_and_what_is_only_suspected() {
+    let lab = Lab::new(true, 0, |_, _| vec![]);
+    let p = lab.project();
+    std::fs::write(lab.dir.join("project/src/shop.js"), "db.query(\"DELETE FROM orders WHERE id=\" + req.query.id);\nconst price = parseFloat(text);\nfetch(url, {rejectUnauthorized: false});\nfor (const o of all) {\n  await db.query('x');\n}\n").unwrap();
+    lab.call(json!({"op":"save_check","id":p,"every":60,"online":false,"max_lines":800})).unwrap();
+    assert!(lab.a.check_if_due(store::now_ms() + 61 * 60_000).unwrap());
+    // The check runs beside the scheduler; wait for its result.
+    let from = Instant::now();
+    while lab.call(json!({"op":"project_check","id":p})).unwrap()["checked_ms"].is_null() { assert!(from.elapsed() < Duration::from_secs(20)); std::thread::sleep(Duration::from_millis(20)) }
+    let found = lab.call(json!({"op":"project_check","id":p})).unwrap()["findings"].clone();
+    let sure = |k: &str| found.as_array().unwrap().iter().find(|f| f["kind"] == k).unwrap_or_else(|| panic!("{k} {found:#}"))["certainty"].clone();
+    assert_eq!((sure("audit_sql"), sure("audit_tls"), sure("audit_money"), sure("audit_query_loop")), (json!("confirmed"), json!("confirmed"), json!("suspected"), json!("suspected")));
+    let notices = lab.call(json!({"op":"notifications"})).unwrap();
+    assert!(notices.to_string().contains("New problems in P"));
+}
 
 #[test]
 fn continuing_uses_the_recorded_steps_and_checks_changed_files() {

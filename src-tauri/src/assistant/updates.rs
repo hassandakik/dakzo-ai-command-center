@@ -1,0 +1,377 @@
+//! Updates one npm package at a time: works out the new lock file itself, so no
+//! package code runs, checks that everything still fits together, refuses
+//! packages that run scripts when installed or have known vulnerabilities, and
+//! hands the exact change to the owner.
+use super::{checks::Fetch, files, proposals, store::R, work, Assistant};
+use serde_json::{json, Map, Value};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
+
+type Version = (u64, u64, u64, String);
+pub(super) fn version(text: &str) -> Option<Version> {
+    let t = text.trim().trim_start_matches(['v', '=']).split('+').next()?;
+    let (core, pre) = t.split_once('-').map_or((t, ""), |(a, b)| (a, b));
+    let mut p = core.split('.').map(|n| n.parse::<u64>().ok());
+    let v = (p.next()??, p.next()??, p.next()??, pre.to_owned());
+    p.next().is_none().then_some(v)
+}
+/// Order of versions; a pre-release comes before its release.
+fn order(a: &Version, b: &Version) -> std::cmp::Ordering { (a.0, a.1, a.2, a.3.is_empty(), &a.3).cmp(&(b.0, b.1, b.2, b.3.is_empty(), &b.3)) }
+/// npm's ranges: `^1.2`, `~1.2.3`, `1.x`, `>=1 <3`, `1 - 2`, `a || b`.
+/// Anything else (addresses, tags) is not understood and gives `None`.
+pub(super) fn satisfies(range: &str, v: &Version) -> Option<bool> {
+    let mut any = false;
+    for part in range.split("||") {
+        let part = part.trim().replace(" - ", " ~TO~ ");
+        let mut words: Vec<String> = Vec::new();
+        for w in part.split_whitespace() { if words.last().is_some_and(|l| l.chars().all(|c| "<>=^~".contains(c))) { let l = words.pop()?; words.push(l + w) } else { words.push(w.into()) } }
+        let (mut all, mut pre_ok) = (true, v.3.is_empty());
+        let mut i = 0;
+        while i < words.len() {
+            let mut rules: Vec<(&str, Version)> = Vec::new();
+            let part = |w: &str| -> Option<(Vec<u64>, String)> {
+                let t = w.trim_start_matches(['v', '=']);
+                if ["", "*", "x", "X", "latest"].contains(&t) { return if t == "latest" { None } else { Some((vec![], String::new())) } }
+                let t = t.split('+').next()?;
+                let (core, pre) = t.split_once('-').map_or((t, ""), |(a, b)| (a, b));
+                let mut n = Vec::new();
+                for x in core.split('.') { if ["x", "X", "*"].contains(&x) { break } n.push(x.parse().ok()?) }
+                (n.len() <= 3).then_some((n, pre.to_owned()))
+            };
+            let full = |n: &[u64], pre: &str| (n.first().copied().unwrap_or(0), n.get(1).copied().unwrap_or(0), n.get(2).copied().unwrap_or(0), pre.to_owned());
+            // The first version above everything the written part stands for.
+            let above = |n: &[u64]| match n { [] => (u64::MAX, 0, 0, String::new()), [a] => (a + 1, 0, 0, "0".into()), [a, b] => (*a, b + 1, 0, "0".into()), [a, b, c, ..] => (*a, *b, c + 1, "0".into()) };
+            let w = &words[i];
+            if words.get(i + 1).is_some_and(|x| x == "~TO~") {
+                let (a, b) = (part(w)?, part(words.get(i + 2)?)?);
+                rules.push((">=", full(&a.0, &a.1)));
+                if b.0.len() == 3 { rules.push(("<=", full(&b.0, &b.1))) } else { rules.push(("<", above(&b.0))) }
+                i += 2;
+            } else {
+                let op: String = w.chars().take_while(|c| "<>=^~".contains(*c)).collect();
+                let (n, pre) = part(&w[op.len()..])?;
+                let low = full(&n, &pre);
+                match op.as_str() {
+                    ">" => if n.len() == 3 { rules.push((">", low)) } else { rules.push((">=", { let mut a = above(&n); a.3.clear(); a })) },
+                    ">=" => rules.push((">=", low)),
+                    "<" => rules.push(("<", low)),
+                    "<=" => if n.len() == 3 { rules.push(("<=", low)) } else { rules.push(("<", above(&n))) },
+                    "" | "=" => { rules.push((">=", low.clone())); if n.len() == 3 { rules.push(("<=", low)) } else { rules.push(("<", above(&n))) } }
+                    "~" => { rules.push((">=", low)); rules.push(("<", above(&n[..n.len().min(2)]))) }
+                    "^" => { rules.push((">=", low)); let zeros = n.iter().take_while(|x| **x == 0).count(); let keep = if zeros >= n.len() { n.len() } else { zeros + 1 }; rules.push(("<", above(&n[..keep.min(n.len())]))) }
+                    _ => return None,
+                }
+            }
+            for (op, r) in rules {
+                let o = order(v, &r);
+                all &= match op { ">" => o.is_gt(), ">=" => o.is_ge(), "<" => o.is_lt(), _ => o.is_le() };
+                // A pre-release only counts where the range itself names one of the same version.
+                pre_ok |= !r.3.is_empty() && r.3 != "0" && (r.0, r.1, r.2) == (v.0, v.1, v.2);
+            }
+            i += 1;
+        }
+        any |= all && pre_ok;
+    }
+    Some(any)
+}
+
+/// The text of a lock file as separate entries, so that untouched ones keep
+/// every byte.
+struct Lock { head: String, entries: BTreeMap<String, (usize, String)>, tail: String, order: Vec<String> }
+impl Lock {
+    fn read(text: &str) -> R<Self> {
+        const BAD: &str = "UPDATE_LOCK_FORMAT";
+        let v: Value = serde_json::from_str(text).map_err(|_| BAD)?;
+        if v["lockfileVersion"] != 3 || !v["packages"].is_object() || text.contains("\r\n") { return Err(BAD) }
+        let start = text.find("\n  \"packages\": {\n").ok_or(BAD)? + "\n  \"packages\": {\n".len();
+        let (mut entries, mut order, mut at) = (BTreeMap::new(), Vec::new(), start);
+        loop {
+            let rest = &text[at..];
+            if rest.starts_with("  }") { break }
+            // npm writes each entry as `    "key": {` … `    }`.
+            let open = rest.find("\": {").ok_or(BAD)?;
+            let key: String = serde_json::from_str(&format!("{}\"", rest[..open].trim_start())).map_err(|_| BAD)?;
+            let end = if rest[open..].starts_with("\": {}") { open + 5 } else { rest.find("\n    }").ok_or(BAD)? + 6 };
+            entries.insert(key.clone(), (order.len(), rest[..end].to_owned()));
+            order.push(key);
+            at += end;
+            let next = &text[at..];
+            if next.starts_with(",\n") { at += 2 } else if next.starts_with('\n') { at += 1 } else { return Err(BAD) }
+        }
+        let lock = Self { head: text[..start].into(), entries, tail: text[at..].into(), order };
+        if lock.text() == text { Ok(lock) } else { Err(BAD) }
+    }
+    fn text(&self) -> String {
+        // Known entries keep their place; new ones go where npm's sorting puts them.
+        let mut keys = self.order.clone();
+        keys.retain(|k| self.entries.contains_key(k));
+        for k in self.entries.keys().filter(|k| !self.order.contains(k)) { let at = keys.iter().position(|o| o.as_str() > k.as_str()).unwrap_or(keys.len()); keys.insert(at, k.clone()) }
+        format!("{}{}\n{}", self.head, keys.iter().map(|k| self.entries[k].1.as_str()).collect::<Vec<_>>().join(",\n"), self.tail)
+    }
+    fn get(&self, key: &str) -> Value { self.entries.get(key).and_then(|(_, t)| serde_json::from_str::<Value>(&format!("{{{}}}", t)).ok()).map(|v| v[key].clone()).unwrap_or_default() }
+}
+fn at_top(name: &str) -> String { format!("node_modules/{name}") }
+/// Where a package at `from` finds `name`, as Node.js looks it up.
+fn place(lock: &Lock, from: &str, name: &str) -> Option<String> {
+    let mut base = from.to_owned();
+    loop {
+        let key = if base.is_empty() { at_top(name) } else { format!("{base}/{}", at_top(name)) };
+        if lock.entries.contains_key(&key) { return Some(key) }
+        if base.is_empty() { return None }
+        base = base.rfind("/node_modules/").map_or(String::new(), |i| base[..i].to_owned());
+    }
+}
+fn pairs(v: &Value) -> Vec<(String, String)> { v.as_object().into_iter().flatten().map(|(k, w)| (k.clone(), w.as_str().unwrap_or("").to_owned())).collect() }
+
+pub(super) struct Plan { pub to: String, pub lock: String, pub changed: Vec<Value>, pub notes: Vec<Value> }
+/// Asks the registry for one package. Only its name leaves this computer.
+fn ask(name: &str, fetch: Fetch, known: &mut BTreeMap<String, Value>) -> R<Value> {
+    if let Some(v) = known.get(name) { return Ok(v.clone()) }
+    let plain = name.strip_prefix('@').unwrap_or(name);
+    if name.len() > 214 || plain.is_empty() || !plain.chars().all(|c| c.is_ascii_alphanumeric() || "-_./".contains(c)) || name.contains("..") || plain.matches('/').count() > usize::from(name.starts_with('@')) { return Err("UPDATE_NOT_PUBLIC") }
+    let (status, answer) = fetch(&format!("https://registry.npmjs.org/{}", name.replace('/', "%2F")), None)?;
+    if status == 404 { return Err("UPDATE_NOT_PUBLIC") }
+    if status != 200 || !answer["versions"].is_object() { return Err("CHECK_SERVICE_UNREACHABLE") }
+    known.insert(name.into(), answer.clone());
+    Ok(answer)
+}
+fn best(info: &Value, ranges: &[&str]) -> Option<String> {
+    let mut all: Vec<(Version, &String)> = info["versions"].as_object()?.iter().filter(|(_, m)| m["deprecated"].is_null()).filter_map(|(k, _)| Some((version(k)?, k))).filter(|(v, _)| ranges.iter().all(|r| satisfies(r, v) == Some(true))).collect();
+    all.sort_by(|a, b| order(&a.0, &b.0));
+    all.pop().map(|(_, k)| k.clone())
+}
+/// Works out the new lock file for `name` at version `to`.
+pub(super) fn plan(manifest: &Value, lock_text: &str, name: &str, to: &str, range: &str, fetch: Fetch, stop: &dyn Fn() -> bool) -> R<Plan> {
+    let mut lock = Lock::read(lock_text)?;
+    let (mut known, mut changed, mut notes) = (BTreeMap::new(), Vec::new(), Vec::new());
+    let top = at_top(name);
+    let old = lock.get(&top);
+    if !old["resolved"].as_str().is_some_and(|r| r.starts_with("https://registry.npmjs.org/")) { return Err("UPDATE_NOT_PUBLIC") }
+    // Everything nested below the old version belongs to it.
+    let nested: Vec<String> = lock.entries.keys().filter(|k| k.starts_with(&format!("{top}/"))).cloned().collect();
+    lock.entries.retain(|k, _| *k != top && !nested.contains(k));
+    let root_text = lock.entries.get("").map(|e| e.1.clone()).ok_or("UPDATE_LOCK_FORMAT")?;
+    let mut root = lock.get("");
+    for key in ["dependencies", "devDependencies", "optionalDependencies"] { if let Some(v) = root[key].get_mut(name) { *v = range.into() } }
+    let line = |v: &str| format!("\"{name}\": {}", json!(v));
+    let was = ["dependencies", "devDependencies", "optionalDependencies"].iter().find_map(|k| manifest[k][name].as_str()).ok_or("NOT_FOUND")?;
+    if root_text.matches(&line(was)).count() != 1 { return Err("UPDATE_LOCK_FORMAT") }
+    if let Some(e) = lock.entries.get_mut("") { e.1 = root_text.replacen(&line(was), &line(range), 1) }
+    let mut todo: VecDeque<(String, String, String)> = VecDeque::from([(top.clone(), name.to_owned(), to.to_owned())]);
+    while let Some((key, name, to)) = todo.pop_front() {
+        if stop() { return Err("CANCELLED") }
+        if changed.len() > 150 { return Err("UPDATE_TOO_LARGE") }
+        let info = ask(&name, fetch, &mut known)?;
+        let m = info["versions"][&to].clone();
+        let (tarball, integrity) = (m["dist"]["tarball"].as_str().unwrap_or(""), m["dist"]["integrity"].as_str().unwrap_or(""));
+        if !tarball.starts_with("https://registry.npmjs.org/") || !integrity.starts_with("sha512-") { return Err("UPDATE_UNVERIFIED_FILE") }
+        if m["hasInstallScript"] == true { return Err("UPDATE_INSTALL_SCRIPT") }
+        // Written in the order npm uses.
+        let mut e = vec![("version", json!(to)), ("resolved", json!(tarball)), ("integrity", json!(integrity))];
+        if old["dev"] == true { e.push(("dev", json!(true))) }
+        for k in ["license", "bin", "dependencies", "engines", "peerDependencies", "peerDependenciesMeta", "optionalDependencies", "os", "cpu"] { if !m[k].is_null() && m[k] != json!({}) { e.push((k, m[k].clone())) } }
+        let body = e.iter().map(|(k, v)| format!("      {}: {}", json!(k), serde_json::to_string_pretty(v).unwrap_or_default().replace('\n', "\n      "))).collect::<Vec<_>>().join(",\n");
+        lock.entries.insert(key.clone(), (0, format!("    {}: {{\n{body}\n    }}", json!(key))));
+        changed.push(json!({"name":name,"version":to}));
+        if let Some(node) = manifest["engines"]["node"].as_str().and_then(|n| version(&n.trim_start_matches(['>', '=', '^', '~', ' ']).split([' ', '|']).next().unwrap_or("").split('.').chain(["0", "0"]).take(3).collect::<Vec<_>>().join("."))) {
+            if let Some(want) = m["engines"]["node"].as_str() { if satisfies(want, &node) == Some(false) { notes.push(json!({"kind":"node","package":name,"wants":want})) } }
+        }
+        for (dep, want) in pairs(&m["dependencies"]) {
+            let there = place(&lock, &key, &dep);
+            let fits = there.as_ref().and_then(|k| version(lock.get(k)["version"].as_str()?)).and_then(|v| satisfies(&want, &v));
+            if fits == Some(true) { continue }
+            let pick = best(&ask(&dep, fetch, &mut known)?, &[&want]).ok_or("UPDATE_UNRESOLVED")?;
+            // The first free place, or below the package that needs another version.
+            let spot = if there.is_none() { at_top(&dep) } else { format!("{key}/{}", at_top(&dep)) };
+            // Reserved at once, so that two packages do not both claim it.
+            lock.entries.insert(spot.clone(), (0, format!("    {}: {{\n      \"version\": {}\n    }}", json!(spot), json!(pick))));
+            todo.push_back((spot, dep, pick));
+        }
+    }
+    // Whatever nothing needs any more goes; whatever is needed must fit.
+    let (mut used, mut walk) = (BTreeSet::from([String::new()]), vec![String::new()]);
+    while let Some(key) = walk.pop() {
+        let e = lock.get(&key);
+        let optional = |n: &str| e["peerDependenciesMeta"][n]["optional"] == true;
+        let mut needs: Vec<(String, String, bool, bool)> = Vec::new();
+        for (k, must, peer) in [("dependencies", true, false), ("devDependencies", key.is_empty(), false), ("optionalDependencies", false, false), ("peerDependencies", true, true)] { for (n, w) in pairs(&e[k]) { let must = must && !optional(&n); needs.push((n, w, must, peer)) } }
+        for (n, want, must, peer) in needs {
+            let Some(at) = place(&lock, &key, &n) else { if must && peer { notes.push(json!({"kind":"peer_missing","package":key.rsplit("node_modules/").next().unwrap_or(""),"needs":format!("{n} {want}")})) } else if must { return Err("UPDATE_UNRESOLVED") } continue };
+            if let Some(false) = version(lock.get(&at)["version"].as_str().unwrap_or("")).and_then(|v| satisfies(&want, &v)) {
+                if peer { notes.push(json!({"kind":"peer","package":key.rsplit("node_modules/").next().unwrap_or(""),"needs":format!("{n} {want}")})) } else if must { return Err("UPDATE_UNRESOLVED") }
+            }
+            if used.insert(at.clone()) { walk.push(at) }
+        }
+    }
+    let mut gone: Vec<String> = lock.entries.keys().filter(|k| k.starts_with("node_modules/") && !used.contains(*k) && lock.get(k)["link"].is_null() && lock.get(k)["extraneous"].is_null()).cloned().collect();
+    for k in &gone { lock.entries.remove(k); }
+    gone.extend(nested.into_iter().filter(|k| !lock.entries.contains_key(k)));
+    for k in gone { changed.push(json!({"name":k.rsplit("node_modules/").next().unwrap_or(""),"version":null})) }
+    let text = lock.text();
+    let before: Value = serde_json::from_str(lock_text).map_err(|_| "UPDATE_LOCK_FORMAT")?;
+    let after: Value = serde_json::from_str(&text).map_err(|_| "UPDATE_LOCK_FORMAT")?;
+    // The old and new trees must agree on everything outside the plan.
+    let names: BTreeSet<&str> = changed.iter().filter_map(|c| c["name"].as_str()).collect();
+    for (k, v) in before["packages"].as_object().into_iter().flatten() { if !k.is_empty() && !names.contains(k.rsplit("node_modules/").next().unwrap_or("")) && after["packages"][k] != *v { return Err("UPDATE_LOCK_FORMAT") } }
+    Ok(Plan { to: to.into(), lock: text, changed, notes })
+}
+
+/// Asks osv.dev about exactly the versions that would come in.
+fn known_problems(changed: &[Value], fetch: Fetch) -> R<Vec<String>> {
+    let all: Vec<&Value> = changed.iter().filter(|c| c["version"].is_string()).collect();
+    let (status, answer) = fetch("https://api.osv.dev/v1/querybatch", Some(&json!({"queries":all.iter().map(|c| json!({"package":{"name":c["name"],"ecosystem":"npm"},"version":c["version"]})).collect::<Vec<_>>()})))?;
+    let results = answer["results"].as_array().filter(|r| status == 200 && r.len() == all.len()).ok_or("CHECK_SERVICE_UNREACHABLE")?;
+    Ok(all.iter().zip(results).filter(|(_, r)| r["vulns"].as_array().is_some_and(|v| !v.is_empty())).map(|(c, _)| format!("{} {}", c["name"].as_str().unwrap_or(""), c["version"].as_str().unwrap_or(""))).collect())
+}
+
+impl Assistant {
+    fn npm_files(&self, project: &str) -> R<(std::path::PathBuf, Value, String, Option<String>)> {
+        let root = self.project_root(project)?;
+        let manifest = files::read_text(&root, "package.json").map_err(|_| "UPDATE_NO_MANIFEST")?;
+        let lock = if root.join("package-lock.json").is_file() { Some(String::from_utf8(files::read_upto(&root, "package-lock.json", proposals::LARGE)?).map_err(|_| "UPDATE_LOCK_FORMAT")?) } else { None };
+        Ok((root, serde_json::from_str(&manifest).map_err(|_| "UPDATE_NO_MANIFEST")?, manifest, lock))
+    }
+    /// Direct packages with their installed version, the riskiest first.
+    pub(super) fn updates(&self, project: &str) -> R<Value> {
+        let (_, manifest, _, lock) = match self.npm_files(project) { Ok(v) => v, Err("UPDATE_NO_MANIFEST") => return Ok(Value::Null), Err(code) => return Err(code) };
+        let locked: Value = lock.as_deref().and_then(|t| serde_json::from_str(t).ok()).unwrap_or_default();
+        let saved = work::data(&*self.inner.db()?, project, "updates")?;
+        let check = self.check_state(project)?;
+        let risky = |n: &str, v: &str| check["findings"].as_array().into_iter().flatten().any(|f| f["kind"] == "vulnerable" && f["path"] == format!("{n} {v}"));
+        let mut all = Vec::new();
+        for (key, dev) in [("dependencies", false), ("devDependencies", true)] {
+            for (name, wanted) in pairs(&manifest[key]) {
+                let p = &locked["packages"][at_top(&name)];
+                let now = p["version"].as_str().unwrap_or("");
+                let found = &saved["found"][&name];
+                let newer = |v: &Value| v.as_str().and_then(version).zip(version(now)).is_some_and(|(a, b)| order(&a, &b).is_gt());
+                all.push(json!({"name":name,"wanted":wanted,"installed":now,"dev":dev,"scripts":p["hasInstallScript"] == true,"vulnerable":risky(&name, now),"compatible":if newer(&found["compatible"]) { found["compatible"].clone() } else { Value::Null },"newest":if newer(&found["newest"]) { found["newest"].clone() } else { Value::Null },"error":found["error"]}));
+            }
+        }
+        all.sort_by_key(|p| (p["vulnerable"] != true, p["compatible"].is_null() && p["newest"].is_null(), p["name"].as_str().unwrap_or("").to_owned()));
+        Ok(json!({"packages":all,"online":saved["online"] == true,"looked_ms":saved["looked_ms"],"lock":match (&lock, Lock::read(lock.as_deref().unwrap_or(""))) { (None, _) => json!("missing"), (_, Err(_)) => json!("unsupported"), _ => json!("ok") }}))
+    }
+    /// Looks up newer versions. The owner agreed that package names are sent.
+    pub(super) fn look_for_updates(&self, project: &str, fetch: Fetch) -> R<Value> {
+        (self.inner.fence)()?;
+        let (_, manifest, _, lock) = self.npm_files(project)?;
+        let locked: Value = lock.as_deref().and_then(|t| serde_json::from_str(t).ok()).unwrap_or_default();
+        let (mut found, mut known) = (Map::new(), BTreeMap::new());
+        for key in ["dependencies", "devDependencies"] {
+            for (name, _) in pairs(&manifest[key]).into_iter().take(200) {
+                let p = &locked["packages"][at_top(&name)];
+                // Only packages that came from the public registry are named there.
+                if !p["resolved"].as_str().is_some_and(|r| r.starts_with("https://registry.npmjs.org/")) { found.insert(name, json!({"error":"UPDATE_NOT_PUBLIC"})); continue }
+                match ask(&name, fetch, &mut known) {
+                    Ok(info) => { let now = p["version"].as_str().unwrap_or("0.0.0"); found.insert(name, json!({"compatible":best(&info, &[&format!("^{now}")]),"newest":best(&info, &["*"])})); }
+                    Err("UPDATE_NOT_PUBLIC") => { found.insert(name, json!({"error":"UPDATE_NOT_PUBLIC"})); }
+                    Err(code) => return Err(code),
+                }
+            }
+        }
+        work::put(&*self.inner.db()?, project, "updates", &json!({"online":true,"found":found,"looked_ms":super::store::now_ms()}))?;
+        self.updates(project)
+    }
+    /// Prepares the exact change of manifest and lock file for approval.
+    pub(super) fn prepare_update(&self, project: &str, name: &str, to: &str, fetch: Fetch) -> R<Value> {
+        (self.inner.fence)()?;
+        let (_, manifest, text, lock) = self.npm_files(project)?;
+        let saved = work::data(&*self.inner.db()?, project, "updates")?;
+        if saved["online"] != true { return Err("UPDATE_NEEDS_CONSENT") }
+        let lock = lock.ok_or("UPDATE_LOCK_FORMAT")?;
+        if version(to).is_none() { return Err("NOT_FOUND") }
+        let was = ["dependencies", "devDependencies"].iter().find_map(|k| manifest[k][name].as_str()).ok_or("NOT_FOUND")?;
+        let sign = if was.starts_with('~') { "~" } else if was.starts_with(|c: char| c.is_ascii_digit()) { "" } else { "^" };
+        let range = format!("{sign}{to}");
+        let quoted = |v: &str| (format!("{}: {}", json!(name), json!(v)), format!("{}:{}", json!(name), json!(v)));
+        let (spaced, tight) = quoted(was);
+        let (new_spaced, new_tight) = quoted(&range);
+        let after = match (text.matches(&spaced).count(), text.matches(&tight).count()) { (1, 0) => text.replacen(&spaced, &new_spaced, 1), (0, 1) => text.replacen(&tight, &new_tight, 1), _ => return Err("UPDATE_NO_MANIFEST") };
+        let p = plan(&manifest, &lock, name, to, &range, fetch, &|| (self.inner.fence)().is_err())?;
+        if !known_problems(&p.changed, fetch)?.is_empty() { return Err("UPDATE_VULNERABLE") }
+        let old = serde_json::from_str::<Value>(&lock).unwrap_or_default()["packages"][at_top(name)]["version"].as_str().unwrap_or("").to_owned();
+        let major = |v: &str| version(v).map(|v| if v.0 == 0 { (0, v.1) } else { (v.0, 0) });
+        let fact = |k: &str, v: &str| json!({"fact":format!("update_{k}"),"value":v});
+        let list = p.changed.iter().map(|c| match c["version"].as_str() { Some(v) => format!("{} {v}", c["name"].as_str().unwrap_or("")), None => format!("− {}", c["name"].as_str().unwrap_or("")) }).collect::<Vec<_>>().join(", ");
+        let mut why = vec![fact("from", &old), fact("to", &p.to), fact(if major(&old) == major(to) { "compatible" } else { "breaking" }, ""), fact("packages", &list), fact("safe", "")];
+        for n in &p.notes { let mut f = fact(n["kind"].as_str().unwrap_or(""), &format!("{} → {}", n["package"].as_str().unwrap_or(""), n["needs"].as_str().or(n["wants"].as_str()).unwrap_or(""))); f["warn"] = true.into(); why.push(f) }
+        let why = json!(why);
+        let id = proposals::propose(&self.inner, project, "update", &format!("Update {name} to {to}"), &why, vec![("package.json".into(), Some(after)), ("package-lock.json".into(), Some(p.lock))])?;
+        Ok(json!({"id":id}))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use super::super::services::Bench;
+    #[test]
+    fn ranges_mean_what_npm_means() {
+        for (r, yes, no) in [("^1.2.3", "1.9.0 1.2.3", "2.0.0 1.2.2 2.0.0-beta.1"), ("^0.2.3", "0.2.9", "0.3.0"), ("^0.0.3", "0.0.3", "0.0.4"), ("~1.2", "1.2.9", "1.3.0"), ("1.x || >=3 <4", "1.0.0 3.9.9", "2.0.0 4.0.0"), ("*", "7.0.0", "7.0.0-rc.1"), ("1 - 2", "2.9.9", "3.0.0"), (">= 1.0.0-rc.1", "1.0.0-rc.2 1.0.0", "1.1.0-rc.1"), (">1.2", "1.3.0", "1.2.9"), ("<=2", "2.5.0", "3.0.0"), ("2.1.0", "2.1.0", "2.1.1"), ("^0", "0.9.0", "1.0.0"), ("", "1.0.0", "1.0.0-a")] {
+            for v in yes.split(' ') { assert_eq!(satisfies(r, &version(v).unwrap()), Some(true), "{r} {v}") }
+            for v in no.split(' ') { assert_eq!(satisfies(r, &version(v).unwrap()), Some(false), "{r} {v}") }
+        }
+        for odd in ["latest", "git+ssh://x", "file:../a", "npm:a@1"] { assert_eq!(satisfies(odd, &version("1.0.0").unwrap()), None, "{odd}") }
+    }
+    fn entry(name: &str, v: &str, more: &str) -> String { format!("    \"node_modules/{name}\": {{\n      \"version\": \"{v}\",\n      \"resolved\": \"https://registry.npmjs.org/{name}/-/{name}-{v}.tgz\",\n      \"integrity\": \"sha512-old\"{more}\n    }}") }
+    fn lock() -> String {
+        format!("{{\n  \"name\": \"shop\",\n  \"lockfileVersion\": 3,\n  \"requires\": true,\n  \"packages\": {{\n    \"\": {{\n      \"name\": \"shop\",\n      \"dependencies\": {{\n        \"list\": \"^1.0.0\",\n        \"view\": \"^3.0.0\"\n      }}\n    }},\n{},\n{},\n{},\n{}\n  }}\n}}\n",
+            entry("base", "1.0.0", ""), entry("list", "1.0.0", ",\n      \"dependencies\": {\n        \"base\": \"^1.0.0\",\n        \"old\": \"^1.0.0\"\n      }"), entry("old", "1.0.0", ""), entry("view", "3.0.0", ",\n      \"dependencies\": {\n        \"base\": \"^1.0.0\"\n      },\n      \"peerDependencies\": {\n        \"list\": \"^1.0.0\"\n      }"))
+    }
+    fn registry(url: &str, body: Option<&Value>) -> R<(u16, Value)> {
+        let v = |deps: Value, script: bool| json!({"dependencies":deps,"hasInstallScript":script,"dist":{"tarball":"https://registry.npmjs.org/x.tgz","integrity":"sha512-new"},"engines":{"node":">=18"}});
+        if let Some(b) = body { return Ok((200, json!({"results":vec![json!({}); b["queries"].as_array().unwrap().len()]}))) }
+        Ok((200, match url {
+            "https://registry.npmjs.org/list" => json!({"versions":{"1.0.0":v(json!({}), false),"1.4.0":v(json!({"base":"^1.0.0","fresh":"^2.0.0"}), false),"2.0.0":v(json!({"base":"^2.0.0"}), false),"1.5.0":v(json!({"evil":"1.0.0"}), false),"3.0.0-beta.1":v(json!({}), false)}}),
+            "https://registry.npmjs.org/base" => json!({"versions":{"1.0.0":v(json!({}), false),"2.3.0":v(json!({}), false)}}),
+            "https://registry.npmjs.org/fresh" => json!({"versions":{"2.0.0":v(json!({}), false),"2.1.0":v(json!({}), false)}}),
+            "https://registry.npmjs.org/evil" => json!({"versions":{"1.0.0":v(json!({}), true)}}),
+            "https://registry.npmjs.org/view" => json!({"versions":{"3.0.0":v(json!({}), false)}}),
+            _ => return Ok((404, Value::Null)),
+        }))
+    }
+    #[test]
+    fn a_new_lock_file_fits_together_and_scripts_are_refused() {
+        let manifest = json!({"dependencies":{"list":"^1.0.0","view":"^3.0.0"},"engines":{"node":">=16"}});
+        let make = |to: &str| plan(&manifest, &lock(), "list", to, &format!("^{to}"), &registry, &|| false);
+        let p = make("1.4.0").unwrap();
+        let v: Value = serde_json::from_str(&p.lock).unwrap();
+        let has = |k: &str| v["packages"][format!("node_modules/{k}")]["version"].as_str().map(str::to_owned);
+        assert_eq!((has("list").as_deref(), has("fresh").as_deref(), has("base").as_deref(), has("old")), (Some("1.4.0"), Some("2.1.0"), Some("1.0.0"), None));
+        assert_eq!(v["packages"][""]["dependencies"]["list"], "^1.4.0");
+        assert!(p.lock.contains(&entry("view", "3.0.0", "")[..60]) && p.notes.iter().any(|n| n["kind"] == "node") && !p.notes.iter().any(|n| n["kind"] == "peer"));
+        // Two versions of one package live side by side; a peer that no longer fits is named.
+        let p = make("2.0.0").unwrap();
+        let v: Value = serde_json::from_str(&p.lock).unwrap();
+        assert_eq!((v["packages"]["node_modules/base"]["version"].clone(), v["packages"]["node_modules/list/node_modules/base"]["version"].clone()), (json!("1.0.0"), json!("2.3.0")));
+        assert!(p.notes.iter().any(|n| n["kind"] == "peer" && n["package"] == "view"));
+        assert_eq!(make("1.5.0").err(), Some("UPDATE_INSTALL_SCRIPT"));
+        assert_eq!(plan(&manifest, &lock().replace("\"lockfileVersion\": 3", "\"lockfileVersion\": 1"), "list", "1.4.0", "^1.4.0", &registry, &|| false).err(), Some("UPDATE_LOCK_FORMAT"));
+    }
+    #[test]
+    fn an_update_needs_consent_then_approval_and_is_undone() {
+        let b = Bench::new();
+        let root = b.dir.join("project");
+        let manifest = "{\n  \"dependencies\": {\n    \"list\": \"^1.0.0\",\n    \"view\": \"^3.0.0\"\n  }\n}\n";
+        std::fs::write(root.join("package.json"), manifest).unwrap();
+        std::fs::write(root.join("package-lock.json"), lock()).unwrap();
+        assert_eq!(b.a.prepare_update(&b.project, "list", "1.4.0", &registry), Err("UPDATE_NEEDS_CONSENT"));
+        let seen = b.a.look_for_updates(&b.project, &registry).unwrap();
+        assert_eq!((seen["packages"][0]["name"].clone(), seen["packages"][0]["compatible"].clone(), seen["packages"][0]["newest"].clone()), (json!("list"), json!("1.5.0"), json!("2.0.0")));
+        assert_eq!(b.a.prepare_update(&b.project, "list", "1.5.0", &registry), Err("UPDATE_INSTALL_SCRIPT"));
+        let bad = |u: &str, body: Option<&Value>| if u.contains("osv") { Ok((200, json!({"results":[{"vulns":[{"id":"X"}]},{}]}))) } else { registry(u, body) };
+        assert_eq!(b.a.prepare_update(&b.project, "list", "1.4.0", &bad), Err("UPDATE_VULNERABLE"));
+        let id = b.a.prepare_update(&b.project, "list", "1.4.0", &registry).unwrap()["id"].as_str().unwrap().to_owned();
+        assert_eq!(std::fs::read_to_string(root.join("package.json")).unwrap(), manifest);
+        b.a.decide_proposal(&id, true).unwrap();
+        assert!(std::fs::read_to_string(root.join("package.json")).unwrap().contains("\"list\": \"^1.4.0\""));
+        assert_eq!(b.a.updates(&b.project).unwrap()["packages"].as_array().unwrap().iter().find(|p| p["name"] == "list").unwrap()["installed"], "1.4.0");
+        b.a.undo_proposal(&id).unwrap();
+        assert_eq!(std::fs::read_to_string(root.join("package-lock.json")).unwrap(), lock());
+    }
+    #[test]
+    fn this_repositorys_own_lock_file_is_read_without_losing_a_byte() {
+        let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../package-lock.json")).unwrap();
+        let l = Lock::read(&text).unwrap();
+        assert!(l.entries.len() > 50 && l.text() == text);
+    }
+}

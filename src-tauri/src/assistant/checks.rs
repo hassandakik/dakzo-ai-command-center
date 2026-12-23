@@ -237,9 +237,12 @@ impl Assistant {
                     }
                 }
             }
-            let standards = super::standards::of(&*self.inner.db()?, project)?;
+            let (standards, rules) = { let db = self.inner.db()?; (super::standards::of(&db, project)?, super::work::data(&db, project, "profile")?["confirmed"].as_array().cloned().unwrap_or_default()) };
+            s.findings.extend(super::audit::scan(&root, &rules, &stop)?);
             for v in super::standards::check(&root, &standards, &stop)?.0.into_iter().take(100) { s.findings.push(finding("standard", "medium", &v.path, (v.line > 0).then_some(v.line), &format!("{}: {}", v.rule, v.note), None)) }
             if s.cut { online_error = online_error.or(Some("CHECK_TOO_MANY_FILES")) }
+            // Says for every finding whether the files prove it or a person must look.
+            for f in &mut s.findings { if f["certainty"].is_null() { f["certainty"] = if matches!(f["kind"].as_str(), Some("secret" | "secret_file" | "unused_code" | "unused_export" | "complex_file")) { "suspected" } else { "confirmed" }.into() } }
             let rank = |f: &Value| match f["level"].as_str() { Some("high") => 0, Some("medium") => 1, _ => 2 };
             s.findings.sort_by_key(|f| (rank(f), f["kind"].to_string(), std::cmp::Reverse(f["count"].as_u64()), f["path"].to_string()));
             s.findings.truncate(500);
