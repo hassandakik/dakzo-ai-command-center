@@ -12,6 +12,9 @@ pub(crate) enum Request {
     Standards { project_id: String },
     SaveStandards { project_id: String, rules: Vec<standards::Rule> },
     SuggestStandards { project_id: String },
+    Docs { project_id: String },
+    WriteDocs { project_id: String, version: String },
+    WriteDecision { project_id: String, title: String, context: String, decision: String, consequences: String },
     PlanApp { kind: String, name: String, into: String, requirements: Vec<String> },
     CreateApp { kind: String, name: String, into: String, requirements: Vec<String>, approved: String },
     Workspaces { project_id: String },
@@ -115,6 +118,9 @@ impl Assistant {
             Q::CloseWorkspace { id } => self.close_workspace(&id),
             Q::PlanApp { kind, name, into, requirements } => self.plan_app(&kind, &name, &into, &requirements),
             Q::CreateApp { kind, name, into, requirements, approved } => self.create_app(&kind, &name, &into, &requirements, &approved),
+            Q::Docs { project_id } => self.docs(&project_id),
+            Q::WriteDocs { project_id, version } => self.write_docs(&project_id, &version),
+            Q::WriteDecision { project_id, title, context, decision, consequences } => self.write_decision(&project_id, &title, &context, &decision, &consequences),
             Q::SuggestStandards { project_id } => standards::suggest(&self.project_root(&project_id)?),
         }
     }

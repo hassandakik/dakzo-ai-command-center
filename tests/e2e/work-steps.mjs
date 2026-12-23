@@ -71,4 +71,10 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
   const report=readFileSync(join(at,'report.xml'),'utf8');assert.equal(run.status,1);assert.equal((report.match(/<failure/g)??[]).length,2);assert.ok(report.includes('the health check answers'));
   await click('Remove project','.dz-page');await click('Remove project','.dz-dialog');await text('Add a project','.dz-page');
  });
+ await step('a changed interface reaches the reference, the changelog and the release notes',async()=>{
+  const file=join(project,'src/api.js');writeFileSync(file,'export function price(item) {\n  return item;\n}\n');await tool('docs');await fill('.dz-tool [name=version]','1.0.0');await click('Write reference, changelog and release notes','.dz-tool');await text('Documents for version 1.0.0','.dz-proposals');await click('Approve','.dz-proposals');await seen('The reference fits the code.');
+  writeFileSync(file,'export function price(item, currency) {\n  return item;\n}\n');await tool('docs');await seen('The reference no longer fits the code.');await seen('price(item, currency)');await js(`document.querySelector('.dz-tools').scrollIntoView({block:'start'})`);await shot('57-docs');
+  await fill('.dz-tool [name=version]','2.0.0');await click('Write reference, changelog and release notes','.dz-tool');await text('Documents for version 2.0.0','.dz-proposals');await click('Approve','.dz-proposals');await seen('The reference fits the code.');
+  for(const f of ['CHANGELOG.md','docs/releases/2.0.0.md'])assert.ok(readFileSync(join(project,f),'utf8').includes('`export function price(item)` is now `export function price(item, currency)`'));
+ });
 }
