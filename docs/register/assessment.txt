@@ -127,7 +127,7 @@ R07-05|I|DEV PATHS|
 R07-06|P|SECRET COST|No provider sign-in exists yet.
 R07-07|P|SECRET CLASS|Four data levels, and restricted content is refused by services and chats. Detection knows patterns, not meaning; Git differences and handovers are redacted but not checked for levels.
 R07-08|P|SECRET COST|Nothing goes to a cloud; approved sharing needs a provider.
-R07-09|P|WEB TOOLS EDIT BROKER|Outside text is marked as data and ends standing permissions in its chat, copies of it and later roadmap steps. The attack set was written by the developers. Text found again through chat search or a summary is only checked for known phrases.
+R07-09|P|WEB TOOLS EDIT BROKER|Outside text is marked as data and ends standing permissions in its chat, in copies, later roadmap steps and chats that find it again by search. The attack set was written by the developers, not by an independent tester.
 R07-10|I|WEB COST|
 R07-11|P|BROWSER|Every test uses an empty throw-away profile and reaches only this computer. Signed-in sessions on other sites are not offered.
 R07-12|P|MAIL|The outbox is simulated; no email account is connected.
