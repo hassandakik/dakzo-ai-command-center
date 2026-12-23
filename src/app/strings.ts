@@ -508,6 +508,10 @@ Tasks you start in a chat appear here.|تظهر هنا المهام التي ت�
 Text|نص|Texte
 The activity rail shows only operations that really happened.|يعرض مسار النشاط العمليات التي حدثت فعلًا فقط.|Le fil d’activité ne montre que les opérations réellement effectuées.
 The controller confirmed the stop. All AI work is blocked.|أكدت وحدة التحكم الإيقاف. كل عمل الذكاء الاصطناعي محظور.|Le contrôleur a confirmé l’arrêt. Tout le travail de l’IA est bloqué.
+The controller acknowledged the stop. This does not prove that workers have exited.|أقرت وحدة التحكم بطلب الإيقاف. لا يثبت ذلك انتهاء عمليات العاملين.|Le contrôleur a accusé réception de l’arrêt. Cela ne prouve pas que les processus de travail sont terminés.
+The stop receipt reports saved storage. Restart behavior has not been verified by this receipt.|يشير إيصال الإيقاف إلى حفظ حالته. لا يثبت هذا الإيصال سلوك التطبيق بعد إعادة التشغيل.|Le reçu d’arrêt indique un enregistrement. Ce reçu ne vérifie pas le comportement après redémarrage.
+Development cancellation was acknowledged.|تم الإقرار بطلب إلغاء التطوير.|L’annulation du développement a été prise en compte.
+Development cancellation is unconfirmed. Use Emergency stop again.|لم يتم تأكيد إلغاء التطوير. استخدم الإيقاف الطارئ مرة أخرى.|L’annulation du développement n’est pas confirmée. Utilisez à nouveau l’arrêt d’urgence.
 The folder and its files are not touched. Chats are kept. You can add the folder again later.|لا يُمس المجلد وملفاته. تُحفظ المحادثات. يمكنك إضافة المجلد مرة أخرى لاحقًا.|Le dossier et ses fichiers ne sont pas touchés. Les discussions sont conservées. Vous pourrez rajouter le dossier plus tard.
 The original control panel: isolated development, supervisor, recovery and diagnostics.|لوحة التحكم الأصلية: التطوير المعزول والمشرف والاستعادة والتشخيص.|Le panneau de contrôle d’origine : développement isolé, superviseur, récupération et diagnostics.
 The stop is saved and stays on after a restart.|تم حفظ الإيقاف ويبقى مفعّلًا بعد إعادة التشغيل.|L’arrêt est enregistré et reste actif après un redémarrage.

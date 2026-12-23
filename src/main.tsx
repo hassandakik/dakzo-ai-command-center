@@ -4,6 +4,7 @@ import './style.css';
 import './development.css';
 import {beginStatusMutation,currentStatusMutation,coordinateReads,runStatusPoll,observationNow,type ControllerReads} from './status-poll';
 import {connectionHealth,controllerActionCurrent,controllerMutationAllowed,requestDevelopmentCancellation,type ControllerObservation} from './command-center';
+import {interpretStopReceipt} from './stop-receipt';
 import {controllerStopConfirmed,requestEmergencyStops,requireDevelopmentStatusObservation,developmentStatusObservationCurrent,boundedDevelopmentLogs,changeFallbackModel,developmentArtifactControls,developmentControls,developmentErrorMessage,developmentPollError,developmentRunFailureMessage,emergencyStopEnabled,emergencyStopLatched,fallbackAuthorizationMessage,selectDevelopmentModel,developmentModelRequest,type InstalledDevelopmentModel} from './development';
 type Task={id:string,state:string,blocker:string|null,version:number};
 type Supervisor={stop_state:"STARTUP_DENY"|"EMERGENCY_STOPPED",stop_latched:boolean,stop_generation:number,dispatch_allowed:boolean,active_leases:number,unresolved_operations:number,controller_pid:number};
@@ -521,9 +522,9 @@ function App(){
    let storage:string="unconfirmed";
    const result=await requestEmergencyStops(
     async()=>{
-     const receipt=await invoke<{saved:string,status:Supervisor|null}>('supervisor_stop');
-     storage=receipt.saved;
-     if(!receipt.status||!controllerStopConfirmed(receipt.status))throw Error('Stop state unconfirmed');
+     const receipt=interpretStopReceipt(await invoke<unknown>('supervisor_stop'));
+     storage=receipt.storage==='unknown'?'unconfirmed':receipt.storage;
+     if(!receipt.confirmed)throw Error('Stop state unconfirmed');
     },
     developmentActive?async()=>{await requestDevelopmentCancellation(()=>invoke<DevelopmentView>('development_cancel'))}:undefined,
    );
