@@ -14,7 +14,11 @@ http.createServer((req,res)=>{let b='';req.on('data',d=>b+=d);req.on('end',()=>{
  if(req.url==='/api/version')return json({version:'0.12.0'});
  if(req.url==='/api/tags')return json({models:[{name:'embed-double:latest',model:'embed-double:latest',size:274302450,modified_at:'2026-01-01T00:00:00Z',digest:'b'.repeat(64),details:{family:'bert',parameter_size:'137M',quantization_level:'F16'}},{name:'test-double:7b',model:'test-double:7b',size:4683087332,modified_at:'2026-01-01T00:00:00Z',digest:'a'.repeat(64),details:{family:'qwen2',parameter_size:'7B',quantization_level:'Q4_K_M'}},...(second?[{name:'test-double:1b',model:'test-double:1b',size:1383087332,modified_at:'2026-01-01T00:00:00Z',digest:'c'.repeat(64),details:{family:'qwen2',parameter_size:'1B',quantization_level:'Q4_K_M'}}]:[])]});
  if(req.url==='/api/show'&&/embed-double/.test(b))return json({capabilities:['embedding'],details:{family:'bert'},model_info:{'general.architecture':'bert','bert.context_length':2048}});
- if(req.url==='/api/embed')return json({model:'embed-double:latest',embeddings:[].concat(JSON.parse(b).input).map(x=>[/lisbon|portugal/i.test(x)?1:0,0.05])});
+ if(req.url==='/api/embed')return json({model:'embed-double:latest',embeddings:[].concat(JSON.parse(b).input).map(x=>{
+  // One subject has a meaning of its own; any other text is as close as the words it shares.
+  const v=Array(66).fill(0);v[0]=/lisbon|portugal/i.test(x)?1:0;v[1]=0.02;
+  const w=[...new Set(x.toLowerCase().match(/[\p{L}\d]+/gu)??[])];for(const one of w){let h=7;for(const c of one)h=(h*31+c.codePointAt(0))%64;v[2+h]+=0.3/Math.sqrt(w.length)}
+  return v})});
  if(req.url==='/api/show')return json({capabilities:['completion','tools'],details:{family:'qwen2'},model_info:{'general.architecture':'qwen2','qwen2.context_length':32768}});
  if(req.url==='/api/ps')return json({models:[]});
  if(req.url==='/api/chat'){

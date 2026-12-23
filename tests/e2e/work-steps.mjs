@@ -232,4 +232,8 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
   await openProject();await click('Check now','.dz-page');await text('A file for secrets is stored in Git');await click('Active tasks','.dz-side');await text('A file for secrets is stored in Git','.dz-urgent');await click('Let other work go on','.dz-urgent');await text('other work goes on','.dz-urgent');await shot('87-urgent');
   git('rm','-q','-f','--cached','.env');rmSync(join(project,'.env'));await openProject();await click('Check now','.dz-page');await click('Active tasks','.dz-side');await until('the problem is gone',`return !document.querySelector('.dz-urgent')`);
  });
+ await step('a request like a running task can join it',async()=>{
+  await click('New chat','.dz-side');await ask('Tell me one long fable about the fox');await text('word3 ','.dz-chat');await click('New chat','.dz-side');await ask('Please tell me a long fable about a fox');
+  await text('There is a similar open task');await text('Noticed by its words','dialog');await shot('88-similar');await click('Join them','dialog');await text('Added to the running task');await text('word3 ','.dz-chat');await click('Cancel','.dz-chat');await text('Continue','.dz-stopped');
+ });
 }

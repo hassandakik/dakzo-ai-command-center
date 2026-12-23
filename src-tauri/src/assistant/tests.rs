@@ -2659,6 +2659,31 @@ fn a_serious_security_problem_goes_ahead_of_other_work() {
     assert_eq!((told(), ask(json!({"do":"urgent"})).unwrap()[0]["passed"].clone()), (2, json!(false)));
 }
 #[test]
+fn a_request_like_an_open_task_is_noticed_and_can_join_it() {
+    let lab = Lab::new(true, 40, |_, _| (0..60).map(|_| say("x")).collect());
+    let p = lab.project();
+    let near = |project: Value, text: &str| lab.call(json!({"op":"work","request":{"do":"similar","project_id":project,"text":text}}));
+    assert_eq!(near(json!(p), "Repair the rounding bug in the cart total"), Ok(Value::Null));
+    let first = lab.send(None, Some(&p), "ask", "Fix the rounding error in the cart total").unwrap();
+    let found = near(json!(p), "Please repair the rounding bug in my cart total").unwrap();
+    assert_eq!((found["run_id"].clone(), found["running"].clone(), found["how"].clone()), (first["run_id"].clone(), json!(true), json!("words")));
+    // Another project, another file or a greeting is something else.
+    assert_eq!(near(Value::Null, "Please repair the rounding bug in my cart total"), Ok(Value::Null));
+    assert_eq!(near(json!(p), "Repair the rounding bug in the cart total of order.js"), Ok(Value::Null));
+    assert_eq!(near(json!(p), "Hello, how are you today?"), Ok(Value::Null));
+    assert_eq!(near(json!("nowhere"), "Please repair the rounding bug"), Err("NOT_FOUND"));
+    // Joined, the words reach the running task; no second one exists.
+    lab.call(json!({"op":"instruct","run_id":found["run_id"],"text":"Mind the discount","redirect":false})).unwrap();
+    lab.call(json!({"op":"control","run_id":first["run_id"],"action":"cancel"})).unwrap();
+    lab.done(&first);
+    let ended = near(json!(p), "Repair the rounding bug in the cart total").unwrap();
+    assert_eq!((ended["running"].clone(), ended["conversation_id"].clone()), (json!(false), first["conversation_id"].clone()));
+    let again = lab.send(first["conversation_id"].as_str(), None, "ask", "Repair the rounding bug in the cart total").unwrap();
+    lab.done(&again);
+    assert_eq!(near(json!(p), "Repair the rounding bug in the cart total"), Ok(Value::Null), "what is done is not open");
+    assert_eq!(store::rows(&lab.a.inner.db().unwrap(), "SELECT id FROM conversations", &[]).unwrap().len(), 1);
+}
+#[test]
 fn a_change_that_breaks_a_standard_is_refused_until_it_is_corrected() {
     let lab = Lab::new(true, 0, |turn, _| match turn {
         0 => vec![call("create_file", json!({"path":"src/ui/list.js","content":"import db from '../data/db.js';\n"}))],

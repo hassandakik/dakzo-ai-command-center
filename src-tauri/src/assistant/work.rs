@@ -12,6 +12,7 @@ pub(crate) enum Request {
     Standards { project_id: String },
     SaveStandards { project_id: String, rules: Vec<standards::Rule> },
     SuggestStandards { project_id: String },
+    Similar { project_id: Option<String>, text: String },
     Urgent,
     RepairFirst { project_id: String, key: String, text: String },
     PassUrgent { project_id: String, key: String, on: bool },
@@ -329,6 +330,7 @@ impl Assistant {
             Q::Urgent => self.urgent(),
             Q::RepairFirst { project_id, key, text } => self.repair_first(&project_id, &key, &text),
             Q::PassUrgent { project_id, key, on } => self.pass_urgent(&project_id, &key, on),
+            Q::Similar { project_id, text } => self.similar(project_id.as_deref().filter(|p| !p.is_empty()), &text),
             Q::SuggestStandards { project_id } => standards::suggest(&self.project_root(&project_id)?),
         }
     }

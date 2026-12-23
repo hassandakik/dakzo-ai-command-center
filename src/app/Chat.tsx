@@ -7,6 +7,7 @@ import {clock,date,explain,language,t} from './i18n';
 import {Composer,drafts,type ComposerHandle} from './Composer';
 import {Handover} from './Handover';
 import {Report} from './Report';
+import {Similar,type Choice,type Near} from './Similar';
 import {CriteriaDialog,type Criterion} from './Criteria';
 import {work} from './ProjectTools';
 import {draftScope} from './composer-state';
@@ -70,7 +71,7 @@ export function Chat({id,project,openMenu}:{id:string|null;project?:string|null;
  const [assignment]=useState(createProjectAssignment);
  const mutationBusy=useSyncExternalStore(assignment.subscribe,assignment.getBusy);
  const projectId=id?chat?.project_id??'':newProjectId;
- const [drop,setDrop]=useState(false),[away,setAway]=useState(false),[renaming,setRenaming]=useState<string|null>(null),[handing,setHanding]=useState(false),[reporting,setReporting]=useState(false),[points,setPoints]=useState(false),[wanted,setWanted]=useState<Criterion[]>([]),[summingId,setSummingId]=useState<string|null>(null),summing=!!id&&summingId===id;
+ const [near,setNear]=useState<{near:Near;text:string;answer:(c:Choice)=>void}|null>(null),[drop,setDrop]=useState(false),[away,setAway]=useState(false),[renaming,setRenaming]=useState<string|null>(null),[handing,setHanding]=useState(false),[reporting,setReporting]=useState(false),[points,setPoints]=useState(false),[wanted,setWanted]=useState<Criterion[]>([]),[summingId,setSummingId]=useState<string|null>(null),summing=!!id&&summingId===id;
  const composer=useRef<ComposerHandle>(null),scroller=useRef<HTMLDivElement>(null),stick=useRef(true),latest=useRef<Conversation|null>(null),spoken=useRef('');
  latest.current=chat;
 
@@ -129,6 +130,15 @@ export function Chat({id,project,openMenu}:{id:string|null;project?:string|null;
   const selection=selectionVersion.current;
   const start=(again:boolean)=>call<{conversation_id:string}>('send',{conversation_id:id,project_id:id?null:projectId||null,text,mode,model,attachments,edit_of:editOf,again,criteria:id?[]:wanted});
   const sent=await act(async()=>{
+   // Only a new chat can double a task; looking for one never keeps a message from being sent.
+   const like=id||editOf||attachments.length||wanted.length?null:await work<Near|null>({do:'similar',project_id:projectId||null,text}).catch(()=>null);
+   if(like&&active.current){
+    const choice=await new Promise<Choice>(done=>setNear({near:like,text,answer:done}));setNear(null);
+    if(!choice||!active.current)return undefined;
+    if(choice==='own')return await start(true);
+    if(like.running)try{await call('instruct',{run_id:like.run_id,text,redirect:false});toast(t('Added to the running task'),'success');return{conversation_id:like.conversation_id}}catch(error){if(errorCode(error)!=='TASK_NOT_RUNNING')throw error}
+    return await call<{conversation_id:string}>('send',{conversation_id:like.conversation_id,project_id:null,text,mode,model,attachments,edit_of:null,again:true,criteria:[]});
+   }
    try{return await start(false)}catch(error){
     if(errorCode(error)!=='SAME_TASK_RUNNING')throw error;
     if(!await confirm({title:t('This task is already running'),body:t('Another chat is working on the same request. You find it under Active tasks.'),action:t('Start it again')})||!active.current)return undefined;
@@ -202,6 +212,7 @@ export function Chat({id,project,openMenu}:{id:string|null;project?:string|null;
     {label:t('Delete chat'),icon:'trash',danger:true,disabled:!!run,run:()=>void confirm({title:t('Delete this chat?'),body:t('Its messages, activity and attachments are removed from this computer. Saved files stay in Files.'),action:t('Delete chat'),danger:true}).then(ok=>{if(ok&&active.current)void act(async()=>{await call('delete_conversation',{id});await reload();if(active.current)go({view:'chat',id:null})})})},
    ]}/>}
   </header>
+  {near&&<Similar {...near}/>}
   {points&&<CriteriaDialog now={id?chat?.criteria??[]:wanted} close={()=>setPoints(false)} save={async all=>id?!!await act(async()=>{await work({do:'save_criteria',conversation_id:id,criteria:all});await load();return true}):(setWanted(all),true)}/>}
   {reporting&&id&&<Report key={id} id={id} close={()=>setReporting(false)}/>}
   {handing&&id&&<Handover key={JSON.stringify([id,projectId])} id={id} close={()=>setHanding(false)} use={answer=>{setHanding(false);const key=draftScope(id,projectId),old=drafts.get(key).text.trimEnd();composer.current?.fill(`${old&&`${old}\n\n`}${t('Another AI worked on this. Check its claims against the files, then continue:')}\n\n${answer}`)}}/>}

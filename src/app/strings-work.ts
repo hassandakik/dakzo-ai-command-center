@@ -774,6 +774,17 @@ Repair again|الإصلاح مجددًا|Réparer à nouveau
 Repair first|الإصلاح أولًا|Réparer d’abord
 Hold other work again|إيقاف العمل الآخر مجددًا|Retenir à nouveau l’autre travail
 Let other work go on|دع العمل الآخر يستمر|Laisser l’autre travail continuer
+There is a similar open task|توجد مهمة مفتوحة مشابهة|Une tâche ouverte semblable existe
+It is running now. Your text can be added there and applies at its next step.|تعمل الآن. يمكن إضافة نصك إليها ويسري في خطوتها التالية.|Elle est en cours. Votre texte peut y être ajouté et s’applique à sa prochaine étape.
+It ended without being done. Your text can go on there, with everything it already knows.|انتهت دون إنجاز. يمكن لنصك المتابعة هناك مع كل ما تعرفه.|Elle s’est terminée sans être faite. Votre texte peut y continuer, avec tout ce qu’elle sait déjà.
+Open task|المهمة المفتوحة|Tâche ouverte
+Your new text|نصك الجديد|Votre nouveau texte
+Noticed by its words.|لوحظت من كلماتها.|Remarquée par ses mots.
+Noticed by its meaning.|لوحظت من معناها.|Remarquée par son sens.
+Nothing is joined unless you say so.|لا يُضم شيء إلا بقولك.|Rien n’est réuni sans votre accord.
+Start a task of its own|بدء مهمة مستقلة|Commencer une tâche à part
+Join them|ضمّهما|Les réunir
+Added to the running task|أضيف إلى المهمة الجارية|Ajouté à la tâche en cours
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code

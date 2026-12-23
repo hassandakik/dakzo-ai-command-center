@@ -54,6 +54,7 @@ mod cloud;
 mod downloads;
 mod better;
 mod urgent;
+mod similar;
 mod standards;
 mod work;
 mod digest;
