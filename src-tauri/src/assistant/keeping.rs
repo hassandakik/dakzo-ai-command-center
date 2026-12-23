@@ -48,6 +48,7 @@ pub(super) fn after_restore(now: &Connection, restored: &Connection, again: bool
 }
 fn forget(db: &Connection, id: &str) -> R<usize> {
     store::exec(db, "DELETE FROM settings WHERE key=?1", &[&format!("memory:{id}")])?;
+    store::exec(db, "DELETE FROM settings WHERE key=?1", &[&super::lessons::key(id)])?;
     store::exec(db, "DELETE FROM memory_pairs WHERE a=?1 OR b=?1", &[&id])?;
     store::exec(db, "DELETE FROM memories WHERE id=?1", &[&id])
 }

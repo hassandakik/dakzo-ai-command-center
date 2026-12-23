@@ -681,6 +681,27 @@ You need this password to restore a copy, also on a new computer. Write it down 
 At least 10 characters. Without it, nobody can open the copies, not even you.|10 أحرف على الأقل. من دونها لا يستطيع أحد فتح النسخ، ولا حتى أنت.|Au moins 10 caractères. Sans lui, personne ne peut ouvrir les copies, pas même vous.
 Start copying|بدء النسخ|Commencer les copies
 In the second place|في المكان الثاني|Dans le deuxième emplacement
+Details of the rule (optional)|تفاصيل القاعدة (اختياري)|Détails de la règle (facultatif)
+What it is about|موضوعها|Son sujet
+For example: VAT rate|مثال: نسبة الضريبة|Par exemple : taux de TVA
+Its value|قيمتها|Sa valeur
+For example: 21 %|مثال: 21 %|Par exemple : 21 %
+Two rules about the same thing with different values are reported, whatever their wording.|يُبلَّغ عن قاعدتين حول الموضوع نفسه بقيمتين مختلفتين مهما كانت صياغتهما.|Deux règles sur le même sujet avec des valeurs différentes sont signalées, quelle que soit leur formulation.
+Where it comes from|مصدرها|Son origine
+For example a contract, a law or a person.|مثل عقد أو قانون أو شخص.|Par exemple un contrat, une loi ou une personne.
+Holds from|تسري من|Valable à partir du
+Holds until|تسري حتى|Valable jusqu’au
+Tests that guard it|الاختبارات التي تحميها|Tests qui la protègent
+One path per line. DAKZO warns you when one of them changes.|مسار واحد في كل سطر. ينبهك DAKZO عندما يتغير أحدها.|Un chemin par ligne. DAKZO vous avertit quand l’un d’eux change.
+What happened (optional)|ما الذي حدث (اختياري)|Ce qui s’est passé (facultatif)
+The problem|المشكلة|Le problème
+Its cause|سببها|Sa cause
+What did not help|ما لم ينفع|Ce qui n’a pas aidé
+One attempt per line.|محاولة واحدة في كل سطر.|Une tentative par ligne.
+Not in force yet, so it is not used.|لم تسرِ بعد، لذلك لا تُستخدم.|Pas encore en vigueur, donc pas utilisée.
+No longer in force, so it is not used.|لم تعد سارية، لذلك لا تُستخدم.|N’est plus en vigueur, donc pas utilisée.
+Recorded by DAKZO while it worked, not taken from an answer:|سجله DAKZO أثناء العمل، وليس مأخوذًا من إجابة:|Enregistré par DAKZO pendant le travail, pas repris d’une réponse :
+Your rules for this file|قواعدك لهذا الملف|Vos règles pour ce fichier
 Protected by a password|محمية بكلمة مرور|Protégée par un mot de passe
 Protect the copy with a password|حماية النسخة بكلمة مرور|Protéger la copie par un mot de passe
 Password|كلمة المرور|Mot de passe
@@ -954,6 +975,8 @@ export const ERRORS:Record<string,[string,string,string]>={...SERVICE_ERRORS,...
  OUTSIDE_FAILED:['The copy could not be written or checked there. Check the free space of that disk.','تعذرت كتابة النسخة هناك أو التحقق منها. تحقق من المساحة الحرة على ذلك القرص.','La copie n’a pas pu y être écrite ou vérifiée. Vérifiez l’espace libre de ce disque.'],
  OUTSIDE_SAME_PLACE:['This folder belongs to DAKZO itself. Choose one on another disk.','هذا المجلد تابع لـ DAKZO نفسه. اختر مجلدًا على قرص آخر.','Ce dossier appartient à DAKZO. Choisissez-en un sur un autre disque.'],
  OUTSIDE_OTHER_ACCOUNT:['Windows no longer knows the password for the second copies, for example under a new account. Choose the folder again.','لم يعد Windows يعرف كلمة مرور النسخ الثانية، مثلًا تحت حساب جديد. اختر المجلد من جديد.','Windows ne connaît plus le mot de passe des deuxièmes copies, par exemple sous un nouveau compte. Choisissez de nouveau le dossier.'],
+ RULE_NEEDS_VALUE:['Say both what the rule is about and its value, or leave both empty.','اذكر موضوع القاعدة وقيمتها معًا، أو اترك كليهما فارغين.','Indiquez à la fois le sujet de la règle et sa valeur, ou laissez les deux vides.'],
+ RULE_DAYS_WRONG:['Check the days of the rule. The last day must not be before the first.','تحقق من أيام القاعدة. يجب ألا يسبق اليوم الأخير اليوم الأول.','Vérifiez les dates de la règle. La dernière ne peut pas précéder la première.'],
  RESCUE_NOT_NEEDED:['The saved data opens normally.','تُفتح البيانات المحفوظة بشكل طبيعي.','Les données enregistrées s’ouvrent normalement.'],
  ASSISTANT_STORE_NEWER_VERSION:['These chats were saved by a newer version of DAKZO. Install the newer version.','حُفظت هذه المحادثات بإصدار أحدث من DAKZO. ثبّت الإصدار الأحدث.','Ces discussions ont été enregistrées par une version plus récente de DAKZO. Installez cette version.'],
  WORKER_START_FAILED:['The task could not start. Close other apps and try again.','تعذر بدء المهمة. أغلق تطبيقات أخرى وحاول مرة أخرى.','La tâche n’a pas pu démarrer. Fermez d’autres applications et réessayez.'],

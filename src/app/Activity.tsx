@@ -59,7 +59,7 @@ export function ApprovalCard({a,compact}:{a:Approval;compact?:boolean}){
  const act=useAct(),{reload,confirm}=useApp(),review=a.kind==='commit'?a.detail?.review as ReviewResult|undefined:undefined,settled=useSettlement(a.id,a.status==='pending'&&doubted(review)),open=a.kind!=='commit'||passed(review?.level??'critical',review,settled.data);
  const [note,setNote]=useState(''),[all,setAll]=useState(false),[busy,setBusy]=useState(false);
  const decide=async(approve:boolean)=>{const without=approve&&!open;if(without&&!await confirm({title:t('Approve without the required review?'),body:t('This change needs independent reviews that are missing or reported problems. Your decision is recorded.'),action:t('Approve without review')}))return;setBusy(true);await act(()=>call('decide',{approval_id:a.id,approve,note,allow_edits:approve&&all,without_review:without}));setBusy(false);void reload()};
- const files=Array.isArray(a.detail?.files)?a.detail.files as string[]:[],commits=text(a.detail,'commits');
+ const files=Array.isArray(a.detail?.files)?a.detail.files as string[]:[],commits=text(a.detail,'commits'),rules=Array.isArray(a.detail?.rules)?a.detail.rules as {rule:string;tests:string[]}[]:[];
  const rows=[['Project','project'],['File','path'],['Address','address'],['Question','question'],['Suggested answer','choice'],['Reason','reason'],['Branch','branch'],['Remote','remote'],['Commit','head'],['Commit message','message'],['Goal','objective'],['Model','model'],['Limit','limit']].filter(([,k])=>text(a.detail,k)&&!(a.kind==='isolated'&&k==='path'));
  return <section className={`dz-approval is-${a.status}`} aria-label={t('Approval needed')}>
   <header><Icon name="shield"/><div><strong>{title(a.title)}</strong><p>{title(a.risk)}</p></div>{a.status!=='pending'&&<span className="dz-tag">{label(a.status)}</span>}</header>
@@ -68,6 +68,7 @@ export function ApprovalCard({a,compact}:{a:Approval;compact?:boolean}){
   {a.status==='pending'&&doubted(review)&&<Settle id={a.id} test state={settled}/>}
   {files.length>0&&<ul className={a.kind==='browser'?'dz-files is-steps':'dz-files'}>{files.map(f=><li key={f} dir={a.kind==='criteria'||a.kind==='event'||a.kind==='site'?'auto':'ltr'}>{f}</li>)}</ul>}
   {commits&&<pre dir="ltr">{commits}</pre>}
+  {rules.length>0&&<div className="dz-warn"><Icon name="shield"/><span><b>{t('Your rules for this file')}</b>{rules.map(r=><span className="dz-rule" key={r.rule} dir="auto">{r.rule}{r.tests.length>0&&<> · {t('Tests that guard it')}: <bdi dir="ltr">{r.tests.join(', ')}</bdi></>}</span>)}</span></div>}
   {text(a.detail,'diff')&&<details open={a.status==='pending'}><summary>{t('Review the exact change')}</summary><Diff text={text(a.detail,'diff')}/></details>}
   {a.kind==='isolated'&&<details><summary>{t('Checks and environment')}</summary><pre dir="ltr">{JSON.stringify({checks:a.detail?.checks,image:a.detail?.image},null,2)}</pre></details>}</>}
   {a.status==='pending'&&<footer>
