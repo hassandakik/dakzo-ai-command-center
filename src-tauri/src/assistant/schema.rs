@@ -1,15 +1,13 @@
 //! What the data of a project looks like and which functions carry it: tables
-//! from SQL files, migrations in their order, SQL inside code, and Prisma
-//! models; and which functions are called from where. Everything is read from
+//! from SQL files, migrations in their order (SQL, Rails, Django, Knex), SQL
+//! inside code, and Prisma models; and which functions are called from where. Everything is read from
 //! the files. No database is opened.
-use super::{files, joint, stacks, store::R, structure::{self, family}};
+use super::{files, joint, migrations::{self, Column, Step, Way}, stacks, store::R, structure::{self, family}};
 use serde_json::{json, Value};
 use std::{collections::{BTreeMap, BTreeSet, HashMap}, path::Path};
 
-#[derive(Default, Clone, Debug, PartialEq)]
-struct Column { name: String, kind: String, key: bool, required: bool, to: Option<String> }
 #[derive(Default, Clone, Debug)]
-struct Table { path: String, line: usize, columns: Vec<Column> }
+struct Table { path: String, line: usize, columns: Vec<Column>, model: Option<String> }
 #[derive(Default)]
 struct Schema { tables: BTreeMap<String, Table> }
 
@@ -88,7 +86,7 @@ impl Schema {
                 let Some((n, r)) = name(maybe(r, &["if", "not", "exists"])) else { continue };
                 let r = r.trim_start_matches('\\').trim_start();
                 let Some(all) = r.starts_with('(').then(|| parts(r)).flatten() else { continue };
-                let mut new = Table { path: path.into(), line, columns: vec![] };
+                let mut new = Table { path: path.into(), line, ..Table::default() };
                 let mut rules = Vec::new();
                 for p in all { if Self::rule(&mut new.clone(), p.trim()) { rules.push(p) } else if let Some(c) = column(p) { new.columns.push(c) } }
                 for p in rules { Self::rule(&mut new, p.trim()); }
@@ -111,12 +109,31 @@ impl Schema {
             }
         }
     }
+    /// Changes written in Rails, Django or Knex.
+    fn steps(&mut self, path: &str, all: migrations::Steps) {
+        for (line, step) in all {
+            let same = |x: &Column, n: &str| x.name.eq_ignore_ascii_case(n);
+            match step {
+                Step::Create { table, model, columns } => { self.tables.retain(|k, _| !k.eq_ignore_ascii_case(&table)); self.tables.insert(table, Table { path: path.into(), line, columns, model }); }
+                Step::Sql(t) => self.sql(path, &format!("{}{t}", "\n".repeat(line - 1))),
+                Step::Gone(t) => self.tables.retain(|k, _| !k.eq_ignore_ascii_case(&t)),
+                Step::Moved(a, b) => { if let Some(k) = self.tables.keys().find(|k| k.eq_ignore_ascii_case(&a)).cloned() { if let Some(t) = self.tables.remove(&k) { self.tables.insert(b.clone(), t); } } for c in self.tables.values_mut().flat_map(|t| &mut t.columns) { if c.to.as_ref().is_some_and(|t| t.eq_ignore_ascii_case(&a)) { c.to = Some(b.clone()) } } }
+                Step::Add(t, c) => if let Some(t) = self.at(&t) { t.columns.retain(|x| !same(x, &c.name)); t.columns.push(c) },
+                Step::Change(t, c) => if let Some(x) = self.at(&t).and_then(|t| t.columns.iter_mut().find(|x| same(x, &c.name))) { let (key, to) = (x.key || c.key, c.to.clone().or(x.to.take())); *x = Column { key, to, ..c } },
+                Step::Need(t, n, yes) => if let Some(x) = self.at(&t).and_then(|t| t.columns.iter_mut().find(|x| same(x, &n))) { x.required = yes },
+                Step::Lead(t, n, to) => if let Some(x) = self.at(&t).and_then(|t| t.columns.iter_mut().find(|x| same(x, &n))) { x.to = Some(to) },
+                Step::Key(t, n) => if let Some(x) = self.at(&t).and_then(|t| t.columns.iter_mut().find(|x| same(x, &n))) { x.key = true; x.required = true },
+                Step::Remove(t, n) => if let Some(t) = self.at(&t) { t.columns.retain(|x| !same(x, &n)) },
+                Step::Rename(t, a, b) => if let Some(x) = self.at(&t).and_then(|t| t.columns.iter_mut().find(|x| same(x, &a))) { x.name = b },
+            }
+        }
+    }
     fn prisma(&mut self, path: &str, text: &str) {
         let models: BTreeSet<&str> = text.lines().filter_map(|l| l.trim().strip_prefix("model ")?.split([' ', '{']).next()).collect();
         let mut open: Option<(String, Table)> = None;
         for (n, l) in text.lines().enumerate() {
             let l = l.split("//").next().unwrap_or("").trim();
-            if let Some(r) = l.strip_prefix("model ") { open = Some((r.trim_end_matches('{').trim().into(), Table { path: path.into(), line: n + 1, columns: vec![] })); continue }
+            if let Some(r) = l.strip_prefix("model ") { open = Some((r.trim_end_matches('{').trim().into(), Table { path: path.into(), line: n + 1, ..Table::default() })); continue }
             let Some((called, t)) = &mut open else { continue };
             if l == "}" { if let Some((n, t)) = open.take() { self.tables.insert(n, t); } continue }
             if let Some(m) = l.strip_prefix("@@map(\"") { *called = m.split('"').next().unwrap_or("").into(); continue }
@@ -138,6 +155,8 @@ impl Schema {
 fn rank(path: &str) -> String { let mut out = String::new(); let mut digits = String::new(); for c in path.chars().chain(['\0']) { if c.is_ascii_digit() { digits.push(c); continue } if !digits.is_empty() { out.push_str(&format!("{digits:0>20}")); digits.clear() } out.push(c) } out }
 fn back(path: &str) -> bool { let p = path.to_lowercase(); p.contains(".down.") || p.contains("/down/") || p.ends_with("_down.sql") || p.ends_with("/down.sql") || p.contains("rollback") }
 
+/// Knex names a table in a call.
+const ORMS: &[(&str, &str)] = &[("('", "')"), ("(\"", "\")")];
 const WORDS: &[&str] = &["from ", "join ", "into ", "update ", "table ", "exists "];
 /// Tables with their columns, and where the code uses them.
 pub(super) fn tables(root: &Path, adapters: &[stacks::Stack], stop: &dyn Fn() -> bool) -> R<Vec<Value>> {
@@ -145,24 +164,37 @@ pub(super) fn tables(root: &Path, adapters: &[stacks::Stack], stop: &dyn Fn() ->
     files::each_text(root, stop, &mut |path, text| {
         if stacks::is_test(adapters, path) { return }
         if path.ends_with(".sql") { if !back(path) { sql.push((path.into(), text.into())) } }
+        else if migrations::way(path, text).is_some() { if !back(path) { sql.push((path.into(), text.into())) } }
         else if path.ends_with(".prisma") { prisma.push((path.into(), text.into())) }
         else if !path.ends_with(".md") {
             let own = if path.ends_with(".rs") { text.find("#[cfg(test)]").map_or(text, |i| &text[..i]) } else { text };
             let low = own.to_ascii_lowercase();
-            if WORDS.iter().any(|w| low.contains(w)) || low.contains("prisma") { code.push((path.into(), own.into())) }
+            if WORDS.iter().any(|w| low.contains(w)) || ["prisma", "knex", ".objects", "db("].iter().any(|k| low.contains(k)) || path.ends_with(".rb") { code.push((path.into(), own.into())) }
         }
     })?;
     sql.sort_by_key(|x| rank(&x.0));
     code.sort();
     let mut s = Schema::default();
-    for (p, t) in &sql { s.sql(p, t) }
+    // `db/schema.rb` is the state after all migrations beside it.
+    let whole: Vec<String> = sql.iter().filter(|(p, t)| matches!(migrations::way(p, t), Some(Way::Overview))).filter_map(|x| Some(format!("{}migrate/", x.0.strip_suffix("schema.rb")?))).collect();
+    let mut models = BTreeMap::new();
+    for (p, t) in &sql {
+        if stop() { return Err("CANCELLED") }
+        match migrations::way(p, t) {
+            None => s.sql(p, t),
+            Some(Way::Overview) => s.steps(p, migrations::rails(t)),
+            Some(Way::Rails) => if !whole.iter().any(|w| p.starts_with(w.as_str())) { s.steps(p, migrations::rails(t)) },
+            Some(Way::Django) => s.steps(p, migrations::django(p, t, &mut models)),
+            Some(Way::Knex) => s.steps(p, migrations::knex(t)),
+        }
+    }
     for (p, t) in &prisma { s.prisma(p, t) }
     for (p, t) in &code { if t.to_ascii_lowercase().contains("create table") { s.sql(p, t) } }
     let lows: Vec<(&String, String)> = code.iter().map(|(p, t)| (p, t.to_ascii_lowercase())).collect();
     Ok(s.tables.iter().take(200).map(|(n, t)| {
         let low = n.to_ascii_lowercase();
         let model = { let mut c = n.chars(); c.next().map_or(String::new(), |f| format!("prisma.{}{}.", f.to_lowercase(), c.as_str())).to_ascii_lowercase() };
-        let used: Vec<&String> = lows.iter().filter(|(_, x)| WORDS.iter().any(|w| ["", "\"", "`"].iter().any(|q| x.match_indices(&format!("{w}{q}{low}")).any(|(i, m)| !x[i + m.len()..].starts_with(word)))) || x.contains(&model)).map(|x| x.0).take(12).collect();
+        let used: Vec<&String> = lows.iter().filter(|(_, x)| WORDS.iter().any(|w| ["", "\"", "`"].iter().any(|q| x.match_indices(&format!("{w}{q}{low}")).any(|(i, m)| !x[i + m.len()..].starts_with(word)))) || x.contains(&model) || ORMS.iter().any(|(a, b)| x.contains(&format!("{a}{low}{b}"))) || t.model.as_ref().is_some_and(|m| { let m = m.to_ascii_lowercase(); [".objects", ".where", ".find", ".create", ".new", ".all", ".joins", ".order"].iter().any(|e| x.match_indices(&format!("{m}{e}")).any(|(i, _)| !x[..i].ends_with(word))) })).map(|x| x.0).take(12).collect();
         json!({"name":n,"path":t.path,"line":t.line,"used":used,"columns":t.columns.iter().take(80).map(|c| json!({"name":c.name,"type":c.kind,"key":c.key,"required":c.required,"to":c.to})).collect::<Vec<_>>()})
     }).collect())
 }
@@ -225,6 +257,34 @@ mod tests {
         assert_eq!(t.iter().map(|t| (t["name"].as_str().unwrap(), t["columns"].as_array().unwrap().len(), t["used"].clone())).collect::<Vec<_>>(), [("log", 2, json!(["src/db.rs"])), ("orders", 2, json!(["src/b.js"]))]);
         let c = calls(&root, &stacks::built_in(), &|| false).unwrap();
         assert_eq!(c.iter().map(|c| (c["name"].as_str().unwrap(), c["path"].as_str().unwrap(), c["count"].as_u64().unwrap())).collect::<Vec<_>>(), [("load", "src/b.js", 2), ("load", "src/c.js", 1)]);
+        let _ = std::fs::remove_dir_all(root);
+    }
+    #[test]
+    fn changes_written_in_rails_django_and_knex_are_read_in_their_order() {
+        let root = std::env::temp_dir().join(format!("dakzo-migrations-{}", super::super::store::id()));
+        let put = |p: &str, t: &str| { let p = root.join(p); std::fs::create_dir_all(p.parent().unwrap()).unwrap(); std::fs::write(p, t).unwrap() };
+        let read = || tables(&root, &stacks::built_in(), &|| false).unwrap().iter().map(|t| format!("{} [{}]: {}", t["name"].as_str().unwrap(), t["used"].as_array().unwrap().iter().filter_map(Value::as_str).collect::<Vec<_>>().join(" "), t["columns"].as_array().unwrap().iter().map(|c| format!("{} {}{}{}{}", c["name"].as_str().unwrap(), c["type"].as_str().unwrap(), if c["key"] == true { " key" } else { "" }, if c["required"] == true { "!" } else { "" }, c["to"].as_str().map_or(String::new(), |t| format!(" >{t}")))).collect::<Vec<_>>().join(", "))).collect::<Vec<_>>();
+        // Rails, with a way back that must not count.
+        put("db/migrate/20200101000000_start.rb", "class Start < ActiveRecord::Migration[7.0]\n  def change\n    create_table :users do |t|\n      t.string :name, :nick, null: false # both\n      t.references :company, null: false, foreign_key: true\n      t.references :boss, foreign_key: { to_table: :users }\n      t.index :name\n      t.timestamps\n    end\n    create_table :notes, id: :uuid do |t|\n      t.text :body\n    end\n  end\nend\n");
+        put("db/migrate/20210101000000_more.rb", "class More < ActiveRecord::Migration[7.0]\n  def up\n    add_column :users, :age,\n      :integer\n    remove_column :users, :nick\n    rename_column :users, :name, :full_name\n    change_column_null :users, :age, false\n    drop_table :notes\n    execute <<~SQL\n      ALTER TABLE users ADD COLUMN mail TEXT;\n    SQL\n  end\n  def down\n    drop_table :users\n  end\nend\n");
+        put("app/models/user.rb", "class User < ApplicationRecord\nend\n");
+        put("app/a.rb", "User.where(age: 3)\n");
+        assert_eq!(read(), ["users [app/a.rb]: id bigint key!, full_name string!, company_id bigint! >companies, boss_id bigint >users, created_at datetime!, updated_at datetime!, age integer!, mail TEXT"]);
+        // The overview file wins over the single changes.
+        put("db/schema.rb", "ActiveRecord::Schema[7.0].define(version: 2021) do\n  create_table \"users\", force: :cascade do |t|\n    t.string \"full_name\"\n    t.bigint \"company_id\"\n  end\n  add_foreign_key \"users\", \"companies\"\nend\n");
+        assert_eq!(read(), ["users [app/a.rb]: id bigint key!, full_name string, company_id bigint >companies"]);
+        std::fs::remove_dir_all(&root).unwrap();
+        // Django.
+        put("shop/migrations/0001_initial.py", "from django.db import migrations, models\nclass Migration(migrations.Migration):\n    operations = [\n        migrations.CreateModel(\n            name='Team',\n            fields=[('id', models.AutoField(primary_key=True)), ('name', models.CharField(max_length=20, null=True))],\n            options={'db_table': 'teams', 'ordering': ['name']},\n        ),\n        migrations.CreateModel(\n            name='Order',\n            fields=[\n                ('id', models.BigAutoField(primary_key=True, serialize=False)),\n                ('note', models.TextField()),\n                ('team', models.ForeignKey(null=True, on_delete=models.CASCADE, to='shop.team')),\n                ('tags', models.ManyToManyField(to='shop.Tag')),\n            ],\n        ),\n    ]\n");
+        put("shop/migrations/0002_more.py", "class Migration(migrations.Migration):\n    operations = [\n        migrations.AddField(model_name='order', name='buyer', field=models.ForeignKey(on_delete=models.CASCADE, to=settings.AUTH_USER_MODEL)),\n        migrations.RenameField(model_name='order', old_name='note', new_name='text'),\n        migrations.RenameField('order', 'team', 'group'),\n        migrations.AlterField(model_name='team', name='name', field=models.CharField(max_length=50)),\n        migrations.RenameModel(old_name='Order', new_name='Sale'),\n        migrations.RunPython(forwards),\n        migrations.RunSQL('ALTER TABLE teams ADD COLUMN rank INT', reverse_sql='ALTER TABLE teams DROP COLUMN rank'),\n    ]\n");
+        put("shop/views.py", "def all():\n    return Team.objects.all()\n");
+        assert_eq!(read(), ["shop_order_tags []: id AutoField key!, order_id ForeignKey! >shop_sale, tag_id ForeignKey! >shop_tag", "shop_sale []: id BigAutoField key!, text TextField!, group_id ForeignKey >teams, buyer_id ForeignKey! >auth_user", "teams [shop/views.py]: id AutoField key!, name CharField!, rank INT"]);
+        std::fs::remove_dir_all(&root).unwrap();
+        // Knex, with plain SQL in between.
+        put("migrations/2_more.js", "exports.up = async (knex) => {\n  await knex.schema.alterTable('users', (t) => {\n    t.dropColumn('nick');\n    t.integer('age').notNullable();\n    t.string('name', 200).notNullable().alter();\n  });\n  await knex.schema.renameTable('teams', 'groups');\n  await knex.raw('ALTER TABLE users ADD COLUMN mail TEXT');\n};\nexports.down = (knex) => knex.schema.dropTable('users');\n");
+        put("migrations/1_start.js", "exports.up = function (knex) {\n  return knex.schema\n    .createTable('teams', function (table) {\n      table.increments();\n    })\n    .createTable('users', (table) => {\n      table.uuid('id').primary();\n      table.string('name');\n      table.string('nick'); // old\n      table\n        .integer('team_id')\n        .references('id')\n        .inTable('teams');\n      table.timestamps(true, true);\n    });\n};\nexports.down = (knex) => knex.schema.dropTable('users').dropTable('teams');\n");
+        put("src/a.js", "export const all = () => db('users').select();\n");
+        assert_eq!(read(), ["groups []: id increments key!", "users [src/a.js]: id uuid key!, name string!, team_id integer >groups, created_at timestamp!, updated_at timestamp!, age integer!, mail TEXT"]);
         let _ = std::fs::remove_dir_all(root);
     }
 }

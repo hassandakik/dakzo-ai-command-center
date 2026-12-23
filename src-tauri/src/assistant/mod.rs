@@ -90,6 +90,8 @@ mod picked;
 mod processes;
 mod ends;
 mod tryout;
+mod links;
+mod migrations;
 mod standards;
 mod work;
 mod digest;

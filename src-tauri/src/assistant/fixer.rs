@@ -223,11 +223,13 @@ impl Assistant {
         }
         // Known weaknesses are never small: the repair is prepared, not made.
         if work::data(&*self.inner.db()?, project, "updates")?["online"] == true {
-            for w in self.check_state(project)?["findings"].as_array().into_iter().flatten().filter(|w| w["kind"] == "vulnerable" && w["certainty"] == "confirmed" && w["direct"] == true).take(5) {
+            for w in self.check_state(project)?["findings"].as_array().into_iter().flatten().filter(|w| w["kind"] == "vulnerable" && w["certainty"] == "confirmed").take(8) {
                 let (Some((name, now)), Some(to)) = (w["path"].as_str().and_then(|p| p.rsplit_once(' ')), w["fixed"].as_str()) else { continue };
                 let title = format!("Update {name} to {to}");
-                if !store::rows(&*self.inner.db()?, "SELECT id FROM records WHERE project_id=?1 AND kind='proposal' AND name=?2 AND state IN('open','rejected')", &[&project, &title])?.is_empty() { continue }
-                match self.repair(project, w["ecosystem"].as_str().unwrap_or("npm"), name, now, to, fetch) { Ok(_) => proposed.push(title), Err(code) => failed.push(format!("{title}: {code}")) }
+                // A package that came along may be repaired under another name.
+                let within = format!("{{\"fact\":\"update_within\",\"value\":\"{name} {now}\"}}");
+                if !store::rows(&*self.inner.db()?, "SELECT id FROM records WHERE project_id=?1 AND kind='proposal' AND (name=?2 OR instr(data,?3)>0) AND state IN('open','rejected')", &[&project, &title, &within])?.is_empty() { continue }
+                match self.repair(project, w["ecosystem"].as_str().unwrap_or("npm"), name, now, to, fetch) { Ok(v) => proposed.push(store::row(&*self.inner.db()?, "SELECT name FROM records WHERE id=?1", &[&v["id"].as_str()])?["name"].as_str().unwrap_or(&title).to_owned()), Err(code) => failed.push(format!("{title}: {code}")) }
             }
         }
         let result = json!({"fixed":fixed,"proposed":proposed,"failed":failed,"ms":store::now_ms()});

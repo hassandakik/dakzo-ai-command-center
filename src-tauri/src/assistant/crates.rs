@@ -219,7 +219,48 @@ pub(super) fn plan(manifest: &str, lock_text: &str, name: &str, to: &str, req: &
     lock.packs[root].deps.push((name.into(), to.into()));
     let mut features: BTreeSet<String> = want.features.iter().cloned().collect();
     if want.default { features.insert("default".into()); }
-    let mut open = VecDeque::from([(name.to_owned(), to.to_owned(), features)]);
+    settle(after, direct, me, rust, before, lock, (name.to_owned(), to.to_owned(), features), net)
+}
+/// Lifts a package that came along with others to a version all of them
+/// accept. The manifest stays as it is.
+pub(super) fn lift(manifest: &str, lock_text: &str, name: &str, bad: &str, safe: &str, net: &mut Net) -> R<Plan> {
+    let lock = Lock::read(lock_text)?;
+    lock.find(name, bad).filter(|at| lock.packs[*at].source.is_some()).ok_or("NOT_FOUND")?;
+    let ((me, rust), direct) = (own(manifest)?, wanted(manifest));
+    // Cargo swaps a version only for one that can stand in for it.
+    let (mut reqs, mut features) = (vec![format!("^{bad}"), format!(">={safe}")], BTreeSet::new());
+    for p in lock.packs.iter().filter(|p| p.deps.iter().any(|d| d.0 == name && d.1 == bad)) {
+        if p.source.is_none() {
+            if p.name != me { return Err("UPDATE_UNRESOLVED") }
+            for w in direct.iter().filter(|w| w.name == name) { reqs.push(w.req.clone()); features.extend(w.features.iter().cloned()); if w.default { features.insert("default".into()); } }
+            continue;
+        }
+        for d in net.release(&p.name, &p.version)?["deps"].as_array().into_iter().flatten().filter(|d| d["kind"] != "dev" && d["package"].as_str().or(d["name"].as_str()) == Some(name)) {
+            reqs.push(d["req"].as_str().unwrap_or("*").into());
+            features.extend(d["features"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_owned));
+            if d["default_features"] != false { features.insert("default".into()); }
+        }
+    }
+    let to = net.newest(name, &reqs.join(", "))?.ok_or("UPDATE_UNRESOLVED")?;
+    let p = settle(manifest.into(), direct, me, rust, lock.packs.clone(), lock, (name.into(), to, features), net)?;
+    if Lock::read(&p.lock)?.find(name, bad).is_some() { return Err("UPDATE_STILL_THERE") }
+    Ok(p)
+}
+impl Lock {
+    pub(super) fn has(&self, name: &str, v: &str) -> bool { self.find(name, v).is_some() }
+    /// Packages the manifest names that lead to this version of another.
+    pub(super) fn leads(&self, me: &str, name: &str, v: &str) -> Vec<String> {
+        let Some(root) = self.packs.iter().find(|p| p.name == me && p.source.is_none()) else { return vec![] };
+        root.deps.iter().filter(|d| {
+            let (mut seen, mut walk) = (BTreeSet::new(), vec![(*d).clone()]);
+            while let Some(k) = walk.pop() { if k.0 == name && k.1 == v { return true } if seen.insert(k.clone()) { if let Some(at) = self.find(&k.0, &k.1) { walk.extend(self.packs[at].deps.iter().cloned()) } } }
+            false
+        }).map(|d| d.0.clone()).collect()
+    }
+}
+#[allow(clippy::too_many_arguments)]
+fn settle(after: String, direct: Vec<Wanted>, me: String, rust: Option<String>, before: Vec<Pack>, mut lock: Lock, first: (String, String, BTreeSet<String>), net: &mut Net) -> R<Plan> {
+    let mut open = VecDeque::from([first]);
     let mut done: BTreeMap<(String, String), BTreeSet<String>> = BTreeMap::new();
     let mut fresh: BTreeSet<(String, String)> = BTreeSet::new();
     while let Some((n, v, mut features)) = open.pop_front() {

@@ -147,6 +147,15 @@ the event and put the old choice back. Real choices come as events of their own 
 The shared helper `fill` already avoided this for text; now all choices from lists use it. No check was
 removed. A click without effect and a window that stops answering were not seen in these runs.
 
+## Fifth list: eight improvements the owner asked for after the fourth
+
+| ID | What works now | Where | Tests | Still open |
+| --- | --- | --- | --- | --- |
+| R07-29 | A weak package that came along with another one is repaired too, for npm, Rust and Python. First only this package is lifted in the lock file, if everyone who uses it accepts a safe version. Otherwise the package of the project that brings it along is updated, but only if the weak version is really gone afterwards. If neither works, DAKZO says so. Every repair is a proposal; critical ones need other reviewers, as before. | `updates.rs`, `crates.rs`, `pypi.rs`, `systems.rs`, `fixer.rs` | `a_weak_package_that_came_along_is_lifted_or_leaves_with_the_one_that_brought_it`, `weak_crates_and_python_packages_that_came_along_are_repaired_too` | The registries and osv.dev were simulated. At most three packages that bring it along are tried. If two of them must be updated together, nothing is offered. For Python without `requirements.in` every package counts as named by the owner. |
+| R06-08, R06-13 | Values are followed from one file into another, for JavaScript, TypeScript and Python: what a file hands to an imported function, and what that function gives back. Names handed on by a third file are followed. The way shown names the file. A border between folders is also reported when it is crossed through a file that only hands names on. | `links.rs`, `flow.rs`, `audit.rs`, `standards.rs` | `names_are_followed_to_the_file_that_defines_them`, `values_are_followed_from_one_file_into_another`, `weak_places_reached_from_another_file_are_confirmed`, `a_border_is_not_passed_through_a_file_that_hands_names_on` | Three steps deep. Path aliases from tsconfig, methods of objects and classes, and functions handed on as values are not followed; such places stay "suspected". A border crossed through a third file shows in the check, not when a single change is applied. |
+| R05-03, R05-20 | The database part of the project overview and the architecture document also read changes written in Rails, Django and Knex, in their order and only forward. `db/schema.rb` counts before single changes. Places that use the tables through these tools are named. | `migrations.rs`, `schema.rs`, `maps.rs` | `changes_written_in_rails_django_and_knex_are_read_in_their_order`, window step "tables from Knex" | Changes worked out while the program runs (loops, own helper functions, RunPython) are not visible. The order between Django apps follows the file names, not `dependencies`. |
+<!-- fifth list ends -->
+
 The first eight requirements are finished.
 
 **The second list is worked through.**

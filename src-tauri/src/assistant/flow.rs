@@ -1,4 +1,5 @@
-//! Follows values across the lines and functions of one file: where a value
+//! Follows values across the lines and functions of one file, and with
+//! `links.rs` between files: where a value
 //! comes from decides whether a dangerous use of it is proven, harmless or
 //! only suspected. Text alone is read and nothing runs. When the way of a
 //! value is not certain, the answer is "unknown", never a guess.
@@ -110,13 +111,13 @@ fn entries(e: &str) -> Vec<&str> { let (mut out, mut rest) = (Vec::new(), e); lo
 
 struct Function { name: String, params: Vec<String>, from: usize, to: usize, shared: bool }
 struct Given { name: String, line: usize, indent: usize, value: String, adds: bool }
-pub(super) struct Flow { ext: String, pub lines: Vec<String>, functions: Vec<Function>, given: Vec<Given>, params: BTreeMap<(usize, String), Value> }
+pub(super) struct Flow { ext: String, pub lines: Vec<String>, functions: Vec<Function>, given: Vec<Given>, params: BTreeMap<(usize, String), Value>, pub far: BTreeMap<String, Value>, pub far_bodies: BTreeMap<String, String>, far_params: BTreeMap<(usize, String), Value> }
 fn indent(l: &str) -> usize { l.len() - l.trim_start().len() }
 
 impl Flow {
     pub(super) fn read(ext: &str, text: &str) -> Self {
         let lines = code(ext, text);
-        let mut f = Self { ext: ext.into(), functions: vec![], given: vec![], params: BTreeMap::new(), lines };
+        let mut f = Self { ext: ext.into(), functions: vec![], given: vec![], params: BTreeMap::new(), far: BTreeMap::new(), far_bodies: BTreeMap::new(), far_params: BTreeMap::new(), lines };
         for n in 0..f.lines.len() {
             let l = f.lines[n].trim().to_owned();
             if let Some((name, params)) = head(ext, &l) {
@@ -130,9 +131,14 @@ impl Flow {
                 for name in names { f.given.push(Given { name, line: n, indent: indent(&f.lines[n]), value: whole.clone(), adds }) }
             }
         }
-        // What callers in this file hand over; three rounds reach through helpers.
+        f.settle();
+        f
+    }
+    /// What callers hand over; three rounds reach through helpers.
+    fn settle(&mut self) {
+        let f = self;
         for _ in 0..3 {
-            let mut next: BTreeMap<(usize, String), Value> = BTreeMap::new();
+            let mut next = f.far_params.clone();
             for n in 0..f.lines.len() {
                 for (k, g) in f.functions.iter().enumerate() {
                     if n == g.from || g.params.is_empty() { continue }
@@ -149,7 +155,33 @@ impl Flow {
             if next == f.params { break }
             f.params = next;
         }
-        f
+    }
+    /// Whether other files can mean exactly one function by this name.
+    pub(super) fn open(&self, name: &str) -> bool { let mut hit = self.functions.iter().filter(|f| f.name == name && indent(&self.lines[f.from]) == 0); hit.next().is_some() && hit.next().is_none() }
+    pub(super) fn gives(&self, name: &str) -> Value { self.result(name, 0) }
+    /// The parameters of a function and the lines it covers.
+    pub(super) fn about(&self, name: &str) -> Option<(Vec<String>, usize, usize)> { self.functions.iter().find(|f| f.name == name).map(|f| (f.params.clone(), f.from, f.to.min(self.lines.len() - 1))) }
+    /// What is handed to a function of another file, call by call.
+    pub(super) fn handed(&self, name: &str) -> Vec<(usize, Vec<String>)> {
+        let mut out = Vec::new();
+        for (n, l) in self.lines.iter().enumerate() { for (i, _) in l.match_indices(&format!("{name}(")) {
+            if l[..i].ends_with(|c: char| word(c) || c == '.') { continue }
+            out.push((n, entries(first(&self.statement(n, &l[i + name.len() + 1..]), true)).into_iter().map(str::to_owned).collect()));
+        } }
+        out
+    }
+    /// Takes what other files hand over; says whether that changed anything.
+    pub(super) fn receive(&mut self, all: Vec<(String, usize, Value)>) -> bool {
+        let mut new: BTreeMap<(usize, String), Value> = BTreeMap::new();
+        for (name, i, v) in all {
+            let Some((k, p)) = self.functions.iter().position(|f| f.name == name).and_then(|k| Some((k, self.functions[k].params.get(i)?.clone()))) else { continue };
+            // Safe values prove nothing here: callers may have been missed.
+            if matches!(v, Value::Outside(_)) { new.entry((k, p)).or_insert(v); }
+        }
+        if new == self.far_params { return false }
+        self.far_params = new;
+        self.settle();
+        true
     }
     /// The rest of a statement that goes on over the next lines.
     pub(super) fn statement(&self, n: usize, start: &str) -> String {
@@ -177,7 +209,10 @@ impl Flow {
         let low = t.to_lowercase();
         if let Some(k) = outside(&low) { let i = low.find(k).unwrap_or(0); let end = low[i..].find(|c: char| !(word(c) || ".[]'\"".contains(c))).map_or(low.len(), |x| x + i); return Value::Outside(format!("{} ({})", t.get(i..end).unwrap_or(k).trim_end_matches(['.', '[']), n + 1)) }
         let mut all = Value::Fixed;
-        for name in reads(&self.ext, t) {
+        // `db.find(` of another file is read as one name.
+        let mut near = t.to_owned();
+        for k in self.far.keys().filter(|k| k.contains('.')) { near = near.replace(&format!("{k}("), &format!("{}(", k.replace('.', "$$"))) }
+        for name in reads(&self.ext, &near) {
             all = all.join(match name.strip_suffix('(') {
                 Some("format" | "join" | "concat" | "trim" | "replace") => Value::Fixed,
                 Some(f) => self.result(f, depth),
@@ -190,7 +225,7 @@ impl Flow {
     /// What a function of this file gives back.
     fn result(&self, name: &str, depth: usize) -> Value {
         let mut hit = self.functions.iter().filter(|f| f.name == name);
-        let (Some(f), None) = (hit.next(), hit.next()) else { return Value::Unknown };
+        let (Some(f), None) = (hit.next(), hit.next()) else { return self.far.get(&name.replace("$$", ".")).filter(|_| !self.functions.iter().any(|f| f.name == name)).cloned().unwrap_or(Value::Unknown) };
         let mut out = None::<Value>;
         for n in f.from..=f.to.min(self.lines.len() - 1) {
             let l = self.lines[n].trim();
@@ -237,8 +272,8 @@ impl Flow {
         match (given.next(), given.next()) { (Some(g), None) if !g.adds => Some(g.value.clone()), _ => None }
     }
     /// Lines of a function of this file.
-    pub(super) fn body(&self, name: &str) -> Option<String> { let f = self.functions.iter().find(|f| f.name == name)?; Some(self.lines[f.from..=f.to.min(self.lines.len() - 1)].join("\n")) }
-    pub(super) fn calls(&self, l: &str) -> BTreeSet<&str> { self.functions.iter().filter(|f| l.match_indices(&f.name).any(|(i, _)| !l[..i].ends_with(|c: char| word(c) || c == '.') && !l[i + f.name.len()..].starts_with(word))).map(|f| f.name.as_str()).collect() }
+    pub(super) fn body(&self, name: &str) -> Option<String> { let Some(f) = self.functions.iter().find(|f| f.name == name) else { return self.far_bodies.get(name).cloned() }; Some(self.lines[f.from..=f.to.min(self.lines.len() - 1)].join("\n")) }
+    pub(super) fn calls(&self, l: &str) -> BTreeSet<&str> { self.functions.iter().filter(|f| l.match_indices(&f.name).any(|(i, _)| !l[..i].ends_with(|c: char| word(c) || c == '.') && !l[i + f.name.len()..].starts_with(word))).map(|f| f.name.as_str()).chain(self.far_bodies.keys().map(String::as_str).filter(|k| l.match_indices(*k).any(|(i, _)| !l[..i].ends_with(|c: char| word(c) || c == '.') && !l[i + k.len()..].starts_with(word)))).collect() }
     pub(super) fn starts(&self, n: usize) -> bool { self.functions.iter().any(|f| f.from == n) }
 }
 /// Name and parameters if this line begins a function.

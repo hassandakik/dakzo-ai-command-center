@@ -171,9 +171,33 @@ fn licence(info: &Value) -> String {
     match info["license"].as_str().unwrap_or("").trim() { "" => "?".into(), "Apache 2.0" | "Apache License 2.0" | "Apache Software License" => "Apache-2.0".into(), "BSD" | "BSD-3" => "BSD-3-Clause".into(), "MIT License" => "MIT".into(), l => super::files::clip(l.lines().next().unwrap_or("?"), 60) }
 }
 pub(super) fn plan(asked_text: Option<&str>, text: &str, name: &str, to: &str, python: Option<&str>, net: &mut Net) -> R<Plan> {
+    let list = asked_text.map(|t| changed_list(t, &plain(name), to)).transpose()?;
+    settle(list, text, name, to, python, net)
+}
+/// Packages of the list that ask for `name`, with what they accept.
+fn users(pins: &Pins, name: &str, net: &mut Net) -> R<Vec<(String, String)>> {
+    let mut out = Vec::new();
+    for (n, v) in pins.all() { if n == name { continue } for d in net.release(&n, &v)?["info"]["requires_dist"].as_array().into_iter().flatten().filter_map(Value::as_str).filter_map(need) { if d.name == name && !d.marker.contains("extra") { out.push((n.clone(), d.spec)) } } }
+    Ok(out)
+}
+/// Lifts a package that came along with others; the owner's own list stays.
+pub(super) fn lift(asked_text: Option<&str>, text: &str, name: &str, safe: &str, python: Option<&str>, net: &mut Net) -> R<Plan> {
+    let name = plain(name);
+    let mut specs: Vec<String> = users(&Pins::read(text)?, &name, net)?.into_iter().map(|u| u.1).collect();
+    specs.push(format!(">={safe}"));
+    let to = net.newest(&name, &specs)?.ok_or("UPDATE_UNRESOLVED")?;
+    settle(asked_text.map(str::to_owned), text, &name, &to, python, net)
+}
+/// Packages of the owner's own list that lead to `name`.
+pub(super) fn leads(asked_text: &str, text: &str, name: &str, net: &mut Net) -> R<Vec<String>> {
+    let (pins, name) = (Pins::read(text)?, plain(name));
+    let (mut seen, mut walk) = (BTreeSet::from([name.clone()]), vec![name.clone()]);
+    while let Some(n) = walk.pop() { for (u, _) in users(&pins, &n, net)? { if seen.insert(u.clone()) { walk.push(u) } } }
+    Ok(asked(asked_text).into_iter().map(|n| n.name).filter(|n| *n != name && seen.contains(n)).collect())
+}
+fn settle(list: Option<String>, text: &str, name: &str, to: &str, python: Option<&str>, net: &mut Net) -> R<Plan> {
     let mut pins = Pins::read(text)?;
     let name = plain(name);
-    let list = asked_text.map(|t| changed_list(t, &name, to)).transpose()?;
     let direct = list.as_deref().map(asked).unwrap_or_default();
     let before: BTreeMap<String, String> = pins.all().into_iter().collect();
     let mut now = before.clone();

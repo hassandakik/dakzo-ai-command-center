@@ -1,7 +1,7 @@
 //! Coding standards and architecture rules of one project. The owner sets
 //! them; a plain check finds violations without running project code. A chat
 //! cannot save or commit a file that would add a new violation.
-use super::{files, flow, store::R, unused, work, Assistant};
+use super::{files, flow, links, store::R, unused, work, Assistant};
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -165,6 +165,24 @@ pub(super) fn prompt(db: &Connection, project: &str) -> R<String> {
     if rules.is_empty() { return Ok(String::new()) }
     Ok(format!("Coding standards set by the owner. A change that breaks one is refused:\n{}", rules.iter().map(|r| format!("- {} for {}: {}\n", r.kind, r.files, r.value)).collect::<String>()))
 }
+/// Forbidden places reached through a file that only hands names on.
+fn through(root: &Path, rules: &[Rule], stop: &dyn Fn() -> bool, out: &mut Vec<Violation>) -> R<()> {
+    let mut flows = std::collections::BTreeMap::new();
+    files::each_text(root, stop, &mut |path, text| { if ["js", "jsx", "ts", "tsx", "mjs", "cjs", "vue", "svelte", "py"].contains(&links::ext(path)) { flows.insert(path.to_owned(), flow::Flow::read(links::ext(path), text)); } })?;
+    let all = links::Links::read(&flows);
+    for (path, f) in &flows {
+        for (name, first, end) in all.origins(path) {
+            if first.0 == end.0 || end.0 == *path { continue }
+            for r in rules.iter().filter(|r| r.kind == "boundary" && matches(&r.files, path)) {
+                let hit = |p: &str| matches(&r.value, p) || matches(&r.value, p.rsplit_once('.').map_or(p, |x| x.0));
+                if !hit(&end.0) || hit(&first.0) { continue }
+                let line = f.lines.iter().position(|l| mentions(l, &name)).map_or(0, |n| n + 1);
+                out.push(Violation { rule: r.kind.clone(), path: path.clone(), line, note: format!("{name} → {} → {} ({})", first.0, end.0, r.value), key: format!("{}\n{}\n{}\n{} {}", r.kind, r.files, r.value, first.0, end.0) });
+            }
+        }
+    }
+    Ok(())
+}
 pub(super) fn check(root: &Path, rules: &[Rule], stop: &dyn Fn() -> bool) -> R<(Vec<Violation>, bool)> {
     let (mut out, mut total) = (Vec::new(), 0usize);
     if rules.is_empty() { return Ok((out, false)) }
@@ -173,6 +191,7 @@ pub(super) fn check(root: &Path, rules: &[Rule], stop: &dyn Fn() -> bool) -> R<(
         if let Some(text) = std::fs::read(full).ok().and_then(|b| String::from_utf8(b).ok()).filter(|t| !t.contains('\0')) { total += text.len(); out.extend(of_file(rules, path, &text)) }
         out.len() < LIMIT && total < 64 << 20
     })?;
+    if rules.iter().any(|r| r.kind == "boundary") { through(root, rules, stop, &mut out)? }
     out.truncate(LIMIT);
     Ok((out, cut))
 }
@@ -285,5 +304,14 @@ mod tests {
         assert!(added(&rules, "a.js", Some(old), "b()\nconsole.log(1)\na()\n").is_empty());
         assert_eq!(added(&rules, "a.js", Some(old), "console.log(1)\nconsole.log(2)\n").len(), 1);
         assert_eq!(added(&rules, "a.js", None, old).len(), 1);
+    }
+    #[test]
+    fn a_border_is_not_passed_through_a_file_that_hands_names_on() {
+        let root = std::env::temp_dir().join(format!("dakzo-border-{}", super::super::store::id()));
+        for d in ["ui", "data", "shared"] { std::fs::create_dir_all(root.join(d)).unwrap() }
+        for (p, t) in [("ui/a.js", "import { load, tidy } from '../shared/all.js';\nload();\n"), ("shared/all.js", "export { load } from '../data/db.js';\nexport { tidy } from './tidy.js';\n"), ("shared/tidy.js", "export function tidy() {\n  return 1;\n}\n"), ("data/db.js", "export function load() {\n  return 1;\n}\n")] { std::fs::write(root.join(p), t).unwrap() }
+        let (found, _) = check(&root, &[rule("boundary", "ui/**", "data/**")], &|| false).unwrap();
+        assert_eq!(found.iter().map(|v| (v.path.as_str(), v.line, v.note.as_str())).collect::<Vec<_>>(), [("ui/a.js", 1, "load → shared/all.js → data/db.js (data/**)")]);
+        let _ = std::fs::remove_dir_all(root);
     }
 }
