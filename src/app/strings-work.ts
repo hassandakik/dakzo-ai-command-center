@@ -948,6 +948,26 @@ Close the open window first.|أغلق النافذة المفتوحة أولًا
 Open a chat for this command.|افتح محادثة لهذا الأمر.|Ouvrez une discussion pour cette commande.
 No task is running in this chat.|لا توجد مهمة جارية في هذه المحادثة.|Aucune tâche n’est en cours dans cette discussion.
 There is no answer to read yet.|لا يوجد جواب لقراءته بعد.|Il n’y a pas encore de réponse à lire.
+Own folder|مجلد خاص|Dossier propre
+This also counts for roadmap steps that change files. A later step goes on in the folder of the step before it.|ينطبق هذا أيضًا على خطوات خارطة الطريق التي تغيّر الملفات. وتتابع الخطوة اللاحقة العمل في مجلد الخطوة التي قبلها.|Cela vaut aussi pour les étapes de feuille de route qui modifient des fichiers. Une étape suivante continue dans le dossier de la précédente.
+Tests this project already has|الاختبارات الموجودة في هذا المشروع|Tests déjà présents dans ce projet
+Without Git DAKZO cannot tell what changed, so all of them apply.|من دون Git لا يعرف DAKZO ما الذي تغيّر، لذا تنطبق جميعها.|Sans Git, DAKZO ne sait pas ce qui a changé ; tous s’appliquent donc.
+{n} files changed since the last commit.|تغيّر {n} ملفات منذ آخر commit.|{n} fichiers modifiés depuis le dernier commit.
+Nothing is open; the last commit changed {n} files.|لا شيء معلّق؛ غيّر آخر commit عدد {n} ملفات.|Rien en attente ; le dernier commit a modifié {n} fichiers.
+No tests were found.|لم يُعثر على اختبارات.|Aucun test trouvé.
+{n} cases|{n} حالات|{n} cas
+{n} files|{n} ملفات|{n} fichiers
+applies|ينطبق|s’applique
+{n} apply to the change|{n} تنطبق على التغيير|{n} concernent la modification
+not touched by the change|لا يمسّه التغيير|non concerné par la modification
+Run it under Browser tests|شغّله من اختبارات المتصفح|À lancer dans Tests du navigateur
+no command of its own|بلا أمر خاص به|sans commande propre
+Functions that work together without a test|دوال تعمل معًا بلا اختبار|Fonctions qui travaillent ensemble sans test
+Draft an integration test|صياغة اختبار تكامل|Rédiger un test d’intégration
+Let the local model draft them|دع النموذج المحلي يصوغها|Laisser le modèle local les rédiger
+A draft with {n} cases is ready. It is not saved until you looked at it.|مسودة من {n} حالات جاهزة. لن تُحفظ قبل أن تراجعها.|Un brouillon de {n} cas est prêt. Il n’est pas enregistré tant que vous ne l’avez pas lu.
+Look at the draft|راجع المسودة|Voir le brouillon
+DAKZO opens this page once in an empty browser and shows its text, fields and buttons to the local model.|يفتح DAKZO هذه الصفحة مرة واحدة في متصفح فارغ ويعرض نصها وحقولها وأزرارها على النموذج المحلي.|DAKZO ouvre cette page une fois dans un navigateur vide et montre son texte, ses champs et ses boutons au modèle local.
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -1031,6 +1051,7 @@ Let this task work longer|السماح لهذه المهمة بالعمل مدة
 It has used its allowed working time. Waiting for you does not count. Its other permissions stay the same.|استخدمت وقت العمل المسموح به. لا يُحتسب انتظارك. تبقى أذوناتها الأخرى كما هي.|Elle a utilisé son temps de travail. L’attente de votre réponse ne compte pas. Ses autres permissions restent les mêmes.
 Let this task use more tokens|السماح لهذه المهمة باستخدام رموز أكثر|Laisser cette tâche utiliser plus de jetons
 It has used its allowed tokens. Its other permissions stay the same.|استخدمت الرموز المسموح بها. تبقى أذوناتها الأخرى كما هي.|Elle a utilisé ses jetons autorisés. Ses autres permissions restent les mêmes.
+Add tests for * with *|إضافة اختبارات لـ * مع *|Ajouter des tests pour * avec *
 Add tests for *|إضافة اختبارات لـ *|Ajouter des tests pour *
 Switch * off for one test run|تعطيل * لتشغيل اختبار واحد|Désactiver * pour une exécution de tests
 Simplify *|تبسيط *|Simplifier *
@@ -1442,6 +1463,9 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  perm_voice:['Hands-free commands','أوامر بلا يدين','Commandes mains libres'],
  perm_voice_why:['You may start listening in Settings. Windows recognises a fixed list of phrases on this computer. No phrase can approve anything.','يمكنك بدء الاستماع في الإعدادات. يتعرف Windows على قائمة ثابتة من العبارات على هذا الحاسوب. لا يمكن لأي عبارة الموافقة على شيء.','Vous pouvez lancer l’écoute dans les réglages. Windows reconnaît une liste fixe de phrases sur cet ordinateur. Aucune ne peut approuver quoi que ce soit.'],
  policy_voice:['Hands-free commands may be switched on','يمكن تشغيل الأوامر بلا يدين','Les commandes mains libres peuvent être activées'],
+ suite_unit:['Unit tests','اختبارات الوحدات','Tests unitaires'],
+ suite_integration:['Integration tests','اختبارات التكامل','Tests d’intégration'],
+ suite_browser:['Browser tests','اختبارات المتصفح','Tests du navigateur'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],
@@ -1672,4 +1696,9 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  VOICE_LANGUAGE_MISSING:['Windows has no speech recognition for this language installed. Add it under Windows Settings › Time & language › Speech, or dictate the command with Windows key + H.','لا يوجد في Windows تعرف على الكلام لهذه اللغة. أضفه من إعدادات Windows › الوقت واللغة › الكلام، أو أملِ الأمر بمفتاح Windows + H.','Windows n’a pas de reconnaissance vocale pour cette langue. Ajoutez-la dans Paramètres Windows › Heure et langue › Voix, ou dictez la commande avec Windows + H.'],
  VOICE_NO_MICROPHONE:['No microphone could be used. Check that one is connected and that Windows lets desktop apps use it.','تعذر استخدام أي ميكروفون. تأكد من توصيله ومن سماح Windows لتطبيقات سطح المكتب باستخدامه.','Aucun micro utilisable. Vérifiez qu’il est branché et que Windows l’autorise pour les applications de bureau.'],
  VOICE_NOT_STARTED:['The speech recognition of Windows did not start or ended by itself.','لم يبدأ التعرف على الكلام في Windows أو انتهى من تلقاء نفسه.','La reconnaissance vocale de Windows n’a pas démarré ou s’est arrêtée d’elle-même.'],
+ WORKSPACE_JOIN_OPEN:['The steps before this one worked in several folders. Commit their work first, then try this step again.','عملت الخطوات السابقة في عدة مجلدات. احفظ عملها في commit أولًا، ثم أعد محاولة هذه الخطوة.','Les étapes précédentes ont travaillé dans plusieurs dossiers. Validez d’abord leur travail, puis relancez cette étape.'],
+ WORKSPACE_JOIN_CLASH:['The work of the steps before this one does not fit together. Merge it in the project, close those workspaces, then try this step again.','عمل الخطوات السابقة لا يتوافق معًا. ادمجه في المشروع وأغلق مساحات العمل تلك، ثم أعد محاولة هذه الخطوة.','Le travail des étapes précédentes est incompatible. Fusionnez-le dans le projet, fermez ces espaces, puis relancez cette étape.'],
+ TEST_DRAFT_MOCKS:['The drafted test replaces a function instead of using it. Nothing was prepared.','الاختبار المقترح يستبدل دالة بدل استخدامها. لم يُجهَّز شيء.','Le test rédigé remplace une fonction au lieu de l’utiliser. Rien n’a été préparé.'],
+ SUITE_DRAFT_EMPTY:['The model named fields or buttons the page does not show, or checked nothing. Nothing was prepared.','ذكر النموذج حقولًا أو أزرارًا لا تعرضها الصفحة، أو لم يتحقق من شيء. لم يُجهَّز شيء.','Le modèle a cité des champs ou boutons absents de la page, ou n’a rien vérifié. Rien n’a été préparé.'],
+ SUITE_PAGE_SECRET:['The page shows something that looks like a password, key or card number. It was not given to the model.','تعرض الصفحة ما يشبه كلمة مرور أو مفتاحًا أو رقم بطاقة. لم تُعطَ للنموذج.','La page montre ce qui ressemble à un mot de passe, une clé ou un numéro de carte. Elle n’a pas été donnée au modèle.'],
 };

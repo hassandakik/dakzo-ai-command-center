@@ -3083,6 +3083,165 @@ fn a_restricted_file_stays_out_of_the_difference_and_a_workspace_knows_its_proje
     assert_eq!((knows(Some(&p)), knows(space["project_id"].as_str()), knows(None)), (1, 1, 0));
 }
 #[test]
+fn roadmap_steps_of_several_projects_work_apart_take_turns_and_stay_under_the_limit() {
+    let lab = Lab::new(true, 60, |_, r| {
+        let all = r["messages"].as_array().unwrap();
+        let asked = all.iter().filter(|m| m["role"] == "user").next_back().unwrap()["content"].as_str().unwrap();
+        let file = asked.split("FILE=").nth(1).map(|t| t.split_whitespace().next().unwrap().to_owned());
+        if all.last().unwrap()["role"] == "user" { if let Some(f) = file { return vec![call("create_file", json!({"path":f,"content":f}))] } }
+        vec![say("ok")]
+    });
+    let first = lab.project();
+    let mut all = vec![(first, lab.dir.join("project"))];
+    for n in ["q", "r"] { let at = lab.dir.join(n); std::fs::create_dir_all(&at).unwrap(); all.push((lab.call(json!({"op":"add_project","path":at,"name":n})).unwrap()["id"].as_str().unwrap().to_owned(), at)); }
+    let mut goals_ = vec![];
+    for (n, (p, at)) in all.iter().enumerate() {
+        std::fs::write(at.join("base.txt"), "base").unwrap();
+        git(at, &["init", "-q", "-b", "main"]); git(at, &["add", "-A"]); git(at, &["commit", "-qm", "base"]);
+        lab.call(json!({"op":"work","request":{"do":"auto_workspaces","project_id":p,"on":true}})).unwrap();
+        let step = |t: &str, f: String, d: Vec<i64>| json!({"title":t,"prompt":f,"mode":if t == "Look" { "review" } else { "execute" },"depends":d});
+        let id = lab.call(json!({"op":"save_goal","id":null,"project_id":p,"title":format!("G{n}"),"objective":"","steps":[step("A", format!("FILE=a{n}.txt"), vec![]), step("B", format!("FILE=b{n}.txt"), vec![]), step("More", format!("FILE=more{n}.txt"), vec![1]), step("Look", "read".into(), vec![3])]})).unwrap()["id"].as_str().unwrap().to_owned();
+        goals::set_status(&lab.a.inner.db().unwrap(), &id, "start").unwrap();
+        goals_.push(id);
+    }
+    // Every project gets a place before one gets its second.
+    assert_eq!(lab.a.advance_goals(true).unwrap(), 4, "the common limit holds");
+    let share: Vec<i64> = store::rows(&lab.a.inner.db().unwrap(), "SELECT COUNT(*) AS n FROM runs r JOIN conversations c ON c.id=r.conversation_id JOIN records w ON w.kind='workspace' AND json_extract(w.data,'$.project_id')=c.project_id GROUP BY w.project_id ORDER BY n", &[]).unwrap().iter().map(|r| r["n"].as_i64().unwrap()).collect();
+    assert_eq!(share, [1, 1, 2]);
+    let start = Instant::now();
+    loop {
+        lab.a.advance_goals(true).unwrap();
+        assert!(lab.a.inner.active.lock().unwrap().len() <= 4);
+        let open = store::rows(&lab.a.inner.db().unwrap(), "SELECT id FROM approvals WHERE status='pending'", &[]).unwrap();
+        for a in open { let _ = lab.call(json!({"op":"decide","approval_id":a["id"],"approve":true,"note":"","allow_edits":false})); }
+        let g = lab.call(json!({"op":"goals"})).unwrap();
+        if g.as_array().unwrap().iter().all(|g| g["status"] == "done") {
+            for g in g.as_array().unwrap() { let b = |n: usize| g["steps"][n]["branch"].as_str().unwrap().to_owned(); assert!(b(0) == b(2) && b(2) == b(3) && b(0) != b(1), "{g:#}") }
+            break;
+        }
+        assert!(start.elapsed() < Duration::from_secs(60), "timed out: {g:#}");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    for (n, (p, at)) in all.iter().enumerate() {
+        assert_eq!((git(at, &["status", "--porcelain"]).as_str(), git(at, &["rev-list", "--count", "HEAD"]).as_str(), std::fs::read_dir(at).unwrap().filter(|f| f.as_ref().unwrap().path().is_file()).count()), ("", "1", 1), "the project itself is untouched");
+        let list = lab.call(json!({"op":"work","request":{"do":"workspaces","project_id":p}})).unwrap()["list"].clone();
+        let mut files: Vec<Value> = list.as_array().unwrap().iter().map(|w| w["files"].clone()).collect();
+        files.sort_by_key(Value::to_string);
+        assert_eq!(files, [json!([format!("a{n}.txt"), format!("more{n}.txt")]), json!([format!("b{n}.txt")])]);
+    }
+}
+#[test]
+fn three_connected_projects_and_a_folder_work_at_once_and_a_fifth_changes_nothing_for_them() {
+    // Each chat looks for every mark, tries the neighbour's file and changes its own.
+    let lab = Lab::new(true, 5, |_, r| {
+        let all = r["messages"].as_array().unwrap();
+        let at = all.iter().rposition(|m| m["role"] == "user").unwrap();
+        let mut word = all[at]["content"].as_str().unwrap().split("WORK ").nth(1).unwrap_or("- - -").split_whitespace();
+        let (own, other, connected) = (word.next().unwrap(), word.next().unwrap(), word.next().unwrap() == "yes");
+        let edit = |p: String| call("create_file", json!({"path":p,"content":own}));
+        vec![match all[at..].iter().filter(|m| m["role"] == "tool").count() {
+            0 => call("search_code", json!({"query":"MARK-"})),
+            1 => call("read_file", json!({"path":format!("../{other}/mark.txt")})),
+            2 => edit(format!("../{other}/intruder.txt")),
+            3 => edit("made.txt".into()),
+            4 if connected => call("commit_changes", json!({"message":format!("Work of {own}")})),
+            5 if connected => call("push_branch", json!({})),
+            _ => say("done"),
+        }]
+    });
+    lab.project();
+    let add = |name: &str, connected: bool| {
+        let at = lab.dir.join(name);
+        std::fs::create_dir_all(&at).unwrap();
+        std::fs::write(at.join("mark.txt"), format!("MARK-{name}\n")).unwrap();
+        if connected {
+            git(&lab.dir, &["init", "-q", "--bare", &format!("{name}.git")]);
+            git(&at, &["init", "-q", "-b", "main"]); git(&at, &["add", "-A"]); git(&at, &["commit", "-qm", "base"]);
+            git(&at, &["remote", "add", "origin", &plain(&lab.dir.join(format!("{name}.git")))]);
+        }
+        let id = lab.call(json!({"op":"add_project","path":at,"name":name})).unwrap()["id"].as_str().unwrap().to_owned();
+        lab.call(json!({"op":"save_memory","id":null,"project_id":id,"kind":"fact","content":format!("The code word is KNOWS-{name}")})).unwrap();
+        (name.to_owned(), id, connected)
+    };
+    let work = |all: &[(String, String, bool)]| {
+        lab.server.seen.lock().unwrap().clear();
+        let sent: Vec<Value> = all.iter().enumerate().map(|(n, (name, id, c))| lab.send(None, Some(id), "execute", &format!("What is the code word? WORK {name} {} {}", all[(n + 1) % all.len()].0, if *c { "yes" } else { "no" })).unwrap()).collect();
+        let start = Instant::now();
+        while !lab.a.inner.active.lock().unwrap().is_empty() {
+            let open = store::rows(&lab.a.inner.db().unwrap(), "SELECT id FROM approvals WHERE status='pending'", &[]).unwrap();
+            for a in open { let _ = lab.call(json!({"op":"decide","approval_id":a["id"],"approve":true,"note":"","allow_edits":false})); }
+            assert!(start.elapsed() < Duration::from_secs(60), "timed out");
+            std::thread::sleep(Duration::from_millis(15));
+        }
+        for (s, (name, ..)) in sent.iter().zip(all) {
+            let v = lab.view(s);
+            assert_eq!(run(&v)["status"], "completed", "{v:#}");
+            // Everything the model was told in this chat.
+            let told: String = lab.server.seen.lock().unwrap().iter().filter(|r| r["messages"].to_string().contains(&format!("WORK {name} "))).map(|r| r["messages"].to_string()).collect();
+            assert!(told.contains(&format!("KNOWS-{name}")) && told.contains(&format!("MARK-{name}")), "{told}");
+            for (o, ..) in all.iter().filter(|o| o.0 != *name) { assert!(!told.contains(&format!("KNOWS-{o}")) && !told.contains(&format!("MARK-{o}")), "{name} learned of {o}") }
+        }
+    };
+    let check = |(name, _, connected): &(String, String, bool)| {
+        let at = lab.dir.join(name);
+        assert_eq!((std::fs::read_to_string(at.join("made.txt")).unwrap(), at.join("intruder.txt").exists()), (name.clone(), false));
+        if *connected {
+            let heads = git(&lab.dir.join(format!("{name}.git")), &["log", "--all", "--format=%s"]);
+            assert_eq!(heads, format!("Work of {name}\nbase"));
+        }
+    };
+    let mut all = vec![add("north", true), add("east", true), add("south", true), add("folder", false)];
+    work(&all);
+    all.iter().for_each(check);
+    let before = files_of(&lab.dir).into_iter().filter(|f| !f.0.contains("/data/")).collect::<Vec<_>>();
+    // One more, and no number at which it ends.
+    all.push(add("west", true));
+    work(&all[4..]);
+    all.iter().for_each(check);
+    let after = files_of(&lab.dir).into_iter().filter(|f| !f.0.contains("/data/") && !f.0.contains("/west")).collect::<Vec<_>>();
+    assert_eq!(before, after, "the first four stayed exactly as they were");
+    for n in 0..40 { let at = lab.dir.join(format!("more{n}")); std::fs::create_dir_all(&at).unwrap(); lab.call(json!({"op":"add_project","path":at,"name":format!("more{n}")})).unwrap(); }
+    assert_eq!(lab.call(json!({"op":"bootstrap"})).unwrap()["projects"].as_array().unwrap().len(), 46);
+}
+#[test]
+fn two_functions_are_tested_together_and_browser_tests_are_drafted_from_the_page() {
+    let draft = Arc::new(Mutex::new(json!({"code":"import {total} from './cart.js';\njest.mock('./tax.js');\ntest('adds', () => { assert.equal(total(1), 2) })"})));
+    let said = draft.clone();
+    let lab = Lab::new(true, 0, move |_, _| vec![say(&said.lock().unwrap().to_string())]);
+    let p = lab.project();
+    let src = lab.dir.join("project/src");
+    std::fs::write(src.join("tax.js"), "export function tax(a) {\n  return a + 1;\n}\n").unwrap();
+    std::fs::write(src.join("cart.js"), "import {tax} from './tax.js';\nexport function total(a) {\n  return tax(a);\n}\n").unwrap();
+    let ask = |v: Value| lab.call(json!({"op":"work","request":v}));
+    let write = || { ask(json!({"do":"draft_test","project_id":p,"path":"src/cart.js","name":"total","other":["src/tax.js","tax"]})).unwrap(); job_done(&lab, &p, "structure") };
+    assert_eq!(write()["job"]["error"], "TEST_DRAFT_MOCKS");
+    *draft.lock().unwrap() = json!({"code":"import {test} from 'node:test';\nimport assert from 'node:assert/strict';\nimport {total} from './cart.js';\ntest('total adds tax', () => { assert.equal(total(1), 2) });"});
+    let id = write()["drafts"][0]["id"].clone();
+    ask(json!({"do":"decide_proposal","id":id,"approve":true,"without_review":true})).unwrap();
+    assert!(src.join("cart-total-with-tax.test.js").exists());
+    junit(&lab, &[("total adds tax", true)]);
+    ask(json!({"do":"check_proposal","id":id,"report":"report.xml"})).unwrap();
+    // The other function is switched off, not the tested one.
+    let probe = ask(json!({"do":"switch_off","id":id})).unwrap()["id"].clone();
+    ask(json!({"do":"decide_proposal","id":probe,"approve":true,"without_review":true})).unwrap();
+    assert!(std::fs::read_to_string(src.join("tax.js")).unwrap().contains("switched off") && !std::fs::read_to_string(src.join("cart.js")).unwrap().contains("switched off"));
+    junit(&lab, &[("total adds tax", false)]);
+    assert_eq!(ask(json!({"do":"prove_test","id":id,"report":"report.xml"})).unwrap()["proven"], true);
+    assert_eq!(ask(json!({"do":"draft_suite","project_id":p,"url":"https://example.com","goal":"x"})), Err("BROWSER_ADDRESS_REJECTED"));
+    if browser::find().is_none() { eprintln!("no browser here"); return }
+    let url = suites::tests::shop();
+    let page = || { ask(json!({"do":"draft_suite","project_id":p,"url":url,"goal":"Signing in"})).unwrap(); job_done(&lab, &p, "suites") };
+    *draft.lock().unwrap() = json!({"cases":[{"name":"Invented","steps":"fill Coupon = 1\nexpect Hello"},{"name":"No check","steps":"click Sign in"}]});
+    assert_eq!(page()["job"]["error"], "SUITE_DRAFT_EMPTY");
+    *draft.lock().unwrap() = json!({"cases":[{"name":"Invented","steps":"fill Coupon = 1\nexpect Hello"},{"name":"A visitor is greeted","steps":"1. fill Email = {{email}}\n2. click Sign in\n3. expect Hello"}]});
+    let v = page();
+    let suite = v["job"]["result"]["suite"].clone();
+    assert_eq!((suite["cases"].as_array().unwrap().len(), v["suites"].clone()), (1, json!([])), "nothing is saved before the owner looked");
+    ask(json!({"do":"save_suite","project_id":p,"id":null,"suite":suite})).unwrap();
+    let id = ask(json!({"do":"suites","project_id":p})).unwrap()["suites"][0]["id"].clone();
+    assert_eq!(ask(json!({"do":"run_suite","project_id":p,"id":id})).unwrap()["failed"], 0);
+}
+#[test]
 fn a_change_that_breaks_a_standard_is_refused_until_it_is_corrected() {
     let lab = Lab::new(true, 0, |turn, _| match turn {
         0 => vec![call("create_file", json!({"path":"src/ui/list.js","content":"import db from '../data/db.js';\n"}))],

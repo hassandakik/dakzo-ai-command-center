@@ -34,6 +34,7 @@ http.createServer((req,res)=>{let b='';req.on('data',d=>b+=d);req.on('end',()=>{
   if(q.format?.properties?.questions)return send(res,[{message:{role:'assistant',content:JSON.stringify({questions:[{question:'How many seats may one guest book?',options:['4','8']}]})},done:false}],5);
   if(q.format?.properties?.requirements)return send(res,[{message:{role:'assistant',content:JSON.stringify({name:'Seat book',rules:['A guest books at most 4 seats'],requirements:['A guest books up to 4 seats','More than 4 seats are refused'],architecture:'src/app.js decides, src/server.js speaks HTTP.',path:['Book two seats'],assumed:['Bookings are kept in memory']})},done:false}],5);
   if(q.format?.properties?.steps)return send(res,[{message:{role:'assistant',content:JSON.stringify({steps:['Add a function for the gift price'],files:['src/gift.mjs'],tests:['REQ-001 wraps a gift'],architecture:'A pure function next to the cart.',risks:['Rounding']})},done:false}],5);
+  if(q.format?.properties?.cases)return send(res,[{message:{role:'assistant',content:JSON.stringify({cases:[{name:'A guest is greeted',steps:'fill Email = {{email}}\nclick Sign in\nexpect Hello'},{name:'Invented',steps:'fill Coupon = 5\nexpect Hello'}]})},done:false}],5);
   if(q.format?.properties?.code)return send(res,[{message:{role:'assistant',content:JSON.stringify({code:"import {test} from 'node:test';\nimport assert from 'node:assert/strict';\nimport {shipping} from './shipping.mjs';\ntest('shipping is free from fifty', () => {\n  assert.equal(shipping(50), 0);\n  assert.equal(shipping(49), 5);\n});"})},done:false}],5);
   if(q.format)return send(res,[JSON.stringify({verdict:'problems',problems:[{file:'src/login.js',problem:'Any password is accepted.'}]})].map(content=>({message:{role:'assistant',content},done:false})),20);
   if(/^Summarise a chat/.test(q.messages[0].content))return send(res,words('You asked for an overview of the shop.'),20);
@@ -43,6 +44,7 @@ http.createServer((req,res)=>{let b='';req.on('data',d=>b+=d);req.on('end',()=>{
    const steps=[()=>tool('create_file',{path:'src/login.js',content:'export const login = () => true;\n'}),()=>tool('commit_changes',{message:'Add login'})];
    return send(res,after<steps.length?steps[after]():words('I will correct it.'),20);
   }
+  if(/Write the notice/.test(u)&&q.tools?.some(t=>t.function.name==='create_file'))return send(res,after?words('The notice is written.'):tool('create_file',{path:'NOTICE.txt',content:'Members only.\n'}),20);
   const page=/Test the page (\S+)/.exec(u)?.[1];
   if(page&&q.tools?.some(t=>t.function.name==='test_local_page')){
    if(!after)return send(res,tool('test_local_page',{url:page,steps:[{action:'fill',target:'Name',value:'Sam'},{action:'click',target:'Greet'},{action:'expect',target:'Hello Sam'}]}),20);

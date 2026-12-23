@@ -15,10 +15,10 @@ pub(crate) struct Limits { lines: usize, decisions: usize }
 fn limits(db: &rusqlite::Connection, project: &str) -> R<Limits> { let d = work::data(db, project, "structure")?; Ok(serde_json::from_value(d).unwrap_or(Limits { lines: 60, decisions: 12 })) }
 
 #[derive(Clone)]
-struct Unit { path: String, ext: String, name: String, line: usize, from: usize, to: usize, decisions: usize, reachable: bool, tests: Vec<String> }
-struct Code { units: Vec<Unit>, tests: BTreeMap<String, String>, mixed: Vec<Value> }
+pub(super) struct Unit { pub path: String, ext: String, pub name: String, pub line: usize, from: usize, to: usize, pub decisions: usize, pub reachable: bool, pub tests: Vec<String> }
+pub(super) struct Code { pub units: Vec<Unit>, tests: BTreeMap<String, String>, mixed: Vec<Value> }
 fn words(t: &str) -> HashSet<&str> { t.split(|c: char| !(c.is_alphanumeric() || c == '_' || c == '$')).filter(|w| w.len() > 2).collect() }
-fn family(ext: &str) -> &str { match ext { "js" | "jsx" | "ts" | "tsx" | "mjs" | "cjs" => "js", e => e } }
+pub(super) fn family(ext: &str) -> &str { match ext { "js" | "jsx" | "ts" | "tsx" | "mjs" | "cjs" => "js", e => e } }
 /// Unindented functions of one text, with their whole extent.
 fn functions(path: &str, text: &str) -> Vec<Unit> {
     let ext = path.rsplit_once('.').map_or("", |(_, e)| e).to_owned();
@@ -44,7 +44,7 @@ fn parts(text: &str, units: &[Unit]) -> Vec<Vec<String>> {
     for (n, u) in units.iter().enumerate() { out.entry(group[n]).or_default().push(u.name.clone()) }
     out.into_values().filter(|p| p.len() > 1).collect()
 }
-fn read(root: &Path, stop: &dyn Fn() -> bool) -> R<Code> {
+pub(super) fn read(root: &Path, stop: &dyn Fn() -> bool) -> R<Code> {
     let (mut units, mut tests, mut mixed) = (Vec::new(), BTreeMap::new(), Vec::new());
     files::each_text(root, stop, &mut |path, text| {
         if !["js", "py", "rs", "go"].contains(&family(path.rsplit_once('.').map_or("", |(_, e)| e))) || path.ends_with(".min.js") { return }
@@ -97,9 +97,11 @@ fn plan(root: &Path, code: &Code, u: &Unit) -> (String, String) {
         _ => (u.path.clone(), format!("Write only the inside of a Rust module `mod {}_tests` that already has `use super::*;`. Each case is a function with #[test].", u.name)),
     }
 }
+/// A test of two functions together must use both for real.
+const STANDING_IN: &[&str] = &["mock", "Mock", "stub", "spyOn", "patch(", "sinon", "fake"];
 /// Generated tests only calculate; they reach no files, programs or network.
 const REACHING: &[&str] = &["child_process", "subprocess", "os.system", "exec(", "eval(", "fetch(", "http://", "https://", "socket", "unlink", "rmSync", "remove_", "os.remove", "rmtree", "writeFile", "std::process", "std::fs", "os/exec", "net/http", "process.env", "os.environ"];
-fn cut(text: &str, u: &Unit) -> String { text.lines().skip(u.from - 1).take(u.to + 1 - u.from).collect::<Vec<_>>().join("\n") }
+pub(super) fn cut(text: &str, u: &Unit) -> String { text.lines().skip(u.from - 1).take(u.to + 1 - u.from).collect::<Vec<_>>().join("\n") }
 fn with(text: &str, u: &Unit, new: &str) -> String {
     let lines: Vec<&str> = text.split_inclusive('\n').collect();
     format!("{}{}\n{}", lines[..u.from - 1].concat(), new.trim_end(), lines[u.to.min(lines.len())..].concat())
@@ -151,13 +153,24 @@ impl Assistant {
         let text = files::read_text(root, path)?;
         Ok((code, u, text))
     }
-    pub(super) fn draft_test(&self, project: &str, path: &str, name: &str) -> R<Value> {
+    /// With `other`, a function of another file it calls, both are tested together.
+    pub(super) fn draft_test(&self, project: &str, path: &str, name: &str, other: Option<(String, String)>) -> R<Value> {
         let root = self.project_root(project)?;
         let (code, u, text) = Self::unit(&root, path, name)?;
         if !u.reachable { return Err("TEST_NOT_REACHABLE") }
-        let (target, how) = plan(&root, &code, &u);
+        let (mut target, mut how) = plan(&root, &code, &u);
+        let mate = match &other {
+            None => None,
+            Some((p, n)) => {
+                let v = code.units.iter().find(|v| v.path == *p && v.name == *n).cloned().ok_or("NOT_FOUND")?;
+                let label = format!("{}{}{n}", u.name, if family(&u.ext) == "js" { "-with-" } else { "_with_" });
+                if u.ext != "rs" { target = target.replacen(&if u.ext == "go" { u.name.to_lowercase() } else { u.name.clone() }, &label, 1); how = how.replacen("Use pytest.", "Use pytest, no mocks.", 1); }
+                how.push_str(&format!("\n\nTest {} together with the real {n} it calls. Never replace {n} by a stand-in. Choose values where the result of {n} changes the result of {}.\nIn {p}:\n{}", u.name, u.name, cut(&files::read_text(&root, p)?, &v)));
+                Some((v, label))
+            }
+        };
         if u.ext != "rs" && files::resolve(&root, &target)?.exists() { return Err("TEST_FILE_EXISTS") }
-        let (p, what) = (project.to_owned(), format!("{name} · {path}"));
+        let (p, what) = (project.to_owned(), format!("{name}{} · {path}", mate.as_ref().map_or(String::new(), |m| format!(" + {}", m.0.name))));
         self.draft_later(project, "structure", &what, move |me, stop| {
             let (model, max) = me.inner.writer(true)?;
             let v = me.inner.ask_model(&model, max, "You write tests for one existing function. Test what it does now: normal values, limits and errors. The tests only calculate: no files, network or programs.",
@@ -167,9 +180,12 @@ impl Assistant {
             let names = cases(&draft, &u.ext);
             if names.is_empty() || !words(&draft).contains(u.name.as_str()) || !["assert", "expect(", "t.Error", "t.Fatal"].iter().any(|a| draft.contains(a)) { return Err("TEST_DRAFT_EMPTY") }
             if REACHING.iter().any(|w| draft.contains(w)) { return Err("TEST_DRAFT_REACHES") }
-            let new = if u.ext == "rs" { let inside = draft.lines().filter(|l| l.trim() != "use super::*;").map(|l| if l.is_empty() { String::new() } else { format!("    {l}") }).collect::<Vec<_>>().join("\n"); format!("{}\n\n#[cfg(test)]\nmod {}_tests {{\n    use super::*;\n{inside}\n}}\n", files::read_text(&root, &u.path)?.trim_end(), u.name) } else { format!("{draft}\n") };
-            let id = proposals::propose(&me.inner, &p, "test", &format!("Add tests for {}", u.name), &json!([{"fact":"test_for","value":format!("{} · {}:{}", u.name, u.path, u.line)},{"fact":"test_cases","value":names.join("; ")},{"fact":"written_by","value":model}]), vec![(target, Some(new))])?;
-            about(&*me.inner.db()?, &id, &json!({"path":u.path,"name":u.name,"cases":names}))?;
+            if mate.is_some() && STANDING_IN.iter().any(|w| draft.contains(w)) { return Err("TEST_DRAFT_MOCKS") }
+            // The function that is switched off later: the other one, if two work together.
+            let (off, label) = match &mate { Some((v, l)) => (v, l.clone()), None => (&u, u.name.clone()) };
+            let new = if u.ext == "rs" { let inside = draft.lines().filter(|l| l.trim() != "use super::*;").map(|l| if l.is_empty() { String::new() } else { format!("    {l}") }).collect::<Vec<_>>().join("\n"); format!("{}\n\n#[cfg(test)]\nmod {}_tests {{\n    use super::*;\n{inside}\n}}\n", files::read_text(&root, &u.path)?.trim_end(), label) } else { format!("{draft}\n") };
+            let id = proposals::propose(&me.inner, &p, "test", &match &mate { Some((v, _)) => format!("Add tests for {} with {}", u.name, v.name), None => format!("Add tests for {}", u.name) }, &json!([{"fact":"test_for","value":format!("{} · {}:{}{}", u.name, u.path, u.line, mate.as_ref().map_or(String::new(), |(v, _)| format!(" + {} · {}:{}", v.name, v.path, v.line)))},{"fact":"test_cases","value":names.join("; ")},{"fact":"written_by","value":model}]), vec![(target, Some(new))])?;
+            about(&*me.inner.db()?, &id, &json!({"path":off.path,"name":off.name,"with":mate.is_some(),"cases":names}))?;
             Ok(json!({"id":id}))
         })
     }

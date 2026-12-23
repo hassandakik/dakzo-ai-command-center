@@ -58,6 +58,27 @@ pub(super) fn find(inner: &Inner, project: &str, name: &str) -> R<(String, Suite
     let row = store::rows(&*inner.db()?, "SELECT id,data FROM records WHERE project_id=?1 AND kind='suite' AND (id=?2 OR name=?2) LIMIT 1", &[&project, &name])?.pop().ok_or("NOT_FOUND")?;
     Ok((row["id"].as_str().unwrap_or("").into(), serde_json::from_str(row["data"].as_str().unwrap_or("")).map_err(|_| "ASSISTANT_STORE_DAMAGED")?))
 }
+/// Turns what a model wrote into a suite. Cases that check nothing, or whose
+/// first steps name what the page does not show, are left out.
+pub(super) fn drafted(goal: &str, url: &str, cases: &Value, page: &str) -> R<Suite> {
+    let line = |k: &str| page.lines().find_map(|l| l.strip_prefix(k)).unwrap_or("").to_lowercase();
+    let (fields, buttons) = (line("Fields: "), line("Buttons and links: "));
+    let mut out: Vec<Case> = Vec::new();
+    for c in cases.as_array().into_iter().flatten().take(8) {
+        let (name, text) = (files::clip(c["name"].as_str().unwrap_or("").trim(), 100), c["steps"].as_str().unwrap_or("").lines().map(|l| l.trim().trim_start_matches(|c: char| c.is_ascii_digit() || ".-*) ".contains(c))).filter(|l| !l.is_empty()).collect::<Vec<_>>().join("\n"));
+        let Ok(list) = steps(&text) else { continue };
+        let checks = list.iter().any(|s| matches!(s, Step::Expect(_) | Step::Absent(_)));
+        let mut known = true;
+        for s in &list {
+            match s { Step::Fill(n, _) => known &= fields.contains(&n.to_lowercase()), Step::Click(n) => { known &= buttons.contains(&n.to_lowercase()); break } _ => {} }
+        }
+        if checks && known && !name.is_empty() && !out.iter().any(|o| o.name == name) { out.push(Case { name, role: String::new(), path: String::new(), steps: text }) }
+    }
+    let suite = Suite { name: files::clip(goal.lines().next().unwrap_or(""), 90), url: url.into(), roles: vec![], cases: out };
+    if suite.cases.is_empty() { return Err("SUITE_DRAFT_EMPTY") }
+    check(&suite)?;
+    Ok(suite)
+}
 /// What a run will do, for the owner to read before a chat may start it.
 pub(super) fn plan(s: &Suite) -> Vec<String> { s.cases.iter().map(|c| format!("{}{} — {}: {}", c.name, if c.role.is_empty() { String::new() } else { format!(" ({})", c.role) }, if c.path.is_empty() { "/" } else { &c.path }, steps(&c.steps).unwrap_or_default().iter().map(ToString::to_string).collect::<Vec<_>>().join(", "))).collect() }
 /// Runs every case and keeps the results with a picture of each last page.
@@ -97,7 +118,7 @@ impl Assistant {
             s["last"] = runs.first().cloned().unwrap_or_default();
             s["history"] = runs.iter().map(|r| r["state"].clone()).collect::<Vec<_>>().into();
         }
-        Ok(json!({"suites":all,"browser":browser::find().map(|b| b.0)}))
+        Ok(json!({"suites":all,"browser":browser::find().map(|b| b.0),"job":super::asking::job(&db, project, "suites")?}))
     }
     pub(super) fn save_suite(&self, project: &str, id: Option<String>, suite: Suite) -> R<Value> {
         check(&suite)?;
@@ -123,7 +144,7 @@ impl Assistant {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use super::super::services::Bench;
     use std::io::{Read, Write};
