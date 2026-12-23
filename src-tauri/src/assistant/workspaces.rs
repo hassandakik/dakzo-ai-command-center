@@ -16,6 +16,8 @@ fn slug(task: &str) -> String {
     let out = out.trim_matches('-').to_owned();
     if out.is_empty() { "task".into() } else { out }
 }
+/// The project a working copy was made from.
+pub(super) fn origin(db: &rusqlite::Connection, project: &str) -> R<Option<String>> { Ok(store::rows(db, "SELECT project_id FROM records WHERE kind='workspace' AND state='open' AND json_extract(data,'$.project_id')=?1", &[&project])?.pop().and_then(|r| r["project_id"].as_str().map(str::to_owned))) }
 struct Space { id: String, project: String, parent: String, name: String, root: PathBuf, branch: String, base: String }
 /// The state of a workspace including uncommitted work, as a tree in Git's
 /// own store. Neither files nor the workspace's index change.

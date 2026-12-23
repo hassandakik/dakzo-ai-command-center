@@ -67,9 +67,19 @@ impl Inner {
         Err("RESPONSE_INCOMPLETE")
     }
 }
+/// The folder Ollama uses for models, by its own setting or its usual place.
+fn place(set: Option<std::ffi::OsString>, home: Option<std::ffi::OsString>) -> Option<std::path::PathBuf> {
+    set.filter(|s| !s.is_empty()).map(std::path::PathBuf::from).or_else(|| home.filter(|h| !h.is_empty()).map(|h| std::path::PathBuf::from(h).join(".ollama").join("models"))).filter(|p| p.is_absolute())
+}
+/// Free space where a model would land. A folder that is not there yet counts as its parent.
+fn room(fallback: &std::path::Path) -> Option<u64> {
+    let models = place(std::env::var_os("OLLAMA_MODELS"), std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }));
+    let there = models.as_deref().and_then(|p| p.ancestors().find(|a| a.is_dir())).unwrap_or(fallback);
+    super::keeping::free_space(there)
+}
 impl Assistant {
     pub(super) fn offers(&self) -> R<Value> {
-        let (machine, free) = (upkeep::machine(), self.storage()?["free"].as_u64());
+        let (machine, free) = (upkeep::machine(), room(&self.inner.dir));
         let installed = self.inner.digests();
         let have = installed.clone().unwrap_or_default();
         let sizes = self.inner.models().unwrap_or_default();
@@ -94,7 +104,7 @@ impl Assistant {
         permissions::used(&*self.inner.db()?, "models")?;
         let mut v = self.inner.looked(name)?;
         let have = self.inner.digests()?.into_iter().find(|h| v["name"] == h.0.as_str());
-        let (size, free) = (v["size"].as_u64().unwrap_or(0), self.storage()?["free"].as_u64());
+        let (size, free) = (v["size"].as_u64().unwrap_or(0), room(&self.inner.dir));
         v["state"] = match have { None => "new", Some((_, d)) if v["digest"] == d.as_str() => "same", _ => "other" }.into();
         v["free"] = json!(free);
         v["room"] = json!(free.is_none_or(|f| f > size.saturating_add(SPARE)));
@@ -149,6 +159,14 @@ impl Assistant {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn free_space_is_read_where_ollama_keeps_its_models() {
+        let base = std::env::temp_dir();
+        assert_eq!(place(Some(base.clone().into()), Some("/elsewhere".into())), Some(base.clone()));
+        assert_eq!(place(Some("".into()), Some(base.clone().into())), Some(base.join(".ollama").join("models")));
+        assert_eq!((place(Some("relative".into()), None), place(None, None)), (None, None));
+        assert!(room(&base).is_some_and(|b| b > 0));
+    }
     #[test]
     fn the_fit_leaves_room_for_other_programs_and_odd_names_are_refused() {
         let gb = |n: u64| Some(n << 30);

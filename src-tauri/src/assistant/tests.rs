@@ -3045,6 +3045,26 @@ fn a_project_uses_several_git_sign_ins_and_refuses_what_was_not_allowed() {
     }
 }
 #[test]
+fn a_restricted_file_stays_out_of_the_difference_and_a_workspace_knows_its_project() {
+    let lab = Lab::new(true, 0, |turn, _| if turn == 0 { vec![call("git_diff", json!({}))] } else { vec![say("done")] });
+    let root = lab.dir.join("project");
+    std::fs::create_dir_all(root.join("own")).unwrap();
+    for f in ["own/büro.txt", "open.txt"] { std::fs::write(root.join(f), "old\n").unwrap(); }
+    git(&root, &["init", "-q", "-b", "work"]); git(&root, &["add", "-A"]); git(&root, &["-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "base"]);
+    std::fs::write(root.join("own/büro.txt"), "HIDDENLINE\n").unwrap();
+    std::fs::write(root.join("open.txt"), "OPENLINE\n").unwrap();
+    let p = lab.project();
+    lab.call(json!({"op":"work","request":{"do":"save_classes","project_id":p,"classes":{"default":"internal","marks":[{"path":"own/büro.txt","level":"restricted"}]}}})).unwrap();
+    lab.done(&lab.send(None, Some(&p), "ask", "what changed?").unwrap());
+    let told = lab.server.seen.lock().unwrap().last().unwrap()["messages"].to_string();
+    assert!(told.contains("OPENLINE") && !told.contains("HIDDENLINE") && told.contains("1 changed file(s) are left out"), "{told}");
+    // Memories of the project reach its working copy, but not another project.
+    lab.call(json!({"op":"save_memory","id":null,"project_id":p,"kind":"fact","content":"Seats are numbered from the stage"})).unwrap();
+    let space = lab.call(json!({"op":"work","request":{"do":"new_workspace","project_id":p,"task":"side"}})).unwrap();
+    let knows = |id: Option<&str>| { lab.done(&lab.send(None, id, "ask", &format!("how are seats numbered {}?", store::id())).unwrap()); lab.server.seen.lock().unwrap().last().unwrap()["messages"].to_string().matches("Seats are numbered from the stage").count() };
+    assert_eq!((knows(Some(&p)), knows(space["project_id"].as_str()), knows(None)), (1, 1, 0));
+}
+#[test]
 fn a_change_that_breaks_a_standard_is_refused_until_it_is_corrected() {
     let lab = Lab::new(true, 0, |turn, _| match turn {
         0 => vec![call("create_file", json!({"path":"src/ui/list.js","content":"import db from '../data/db.js';\n"}))],
