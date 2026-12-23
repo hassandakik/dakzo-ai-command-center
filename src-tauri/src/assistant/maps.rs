@@ -19,7 +19,7 @@ pub(super) fn dead(root: &Path, from: &str, text: &str) -> Vec<String> {
         at.pop();
         for p in path.replace("%20", " ").replace("%28", "(").replace("%29", ")").replace("%25", "%").split('/') { match p { ".." => { at.pop(); } "." | "" => {} p => at.push(p.into()) } }
         let at = at.join("/");
-        !root.join(&at).exists() || line.is_some_and(|n| files::read_text(root, &at).map_or(true, |t| n == 0 || t.lines().count().max(1) < n))
+        !files::inside(root, &at).is_some_and(|f| f.exists()) || line.is_some_and(|n| files::read_text(root, &at).map_or(true, |t| n == 0 || t.lines().count().max(1) < n))
     }).map(str::to_owned).collect()
 }
 

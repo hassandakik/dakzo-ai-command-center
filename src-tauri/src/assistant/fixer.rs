@@ -46,7 +46,7 @@ pub(super) fn broken(root: &Path, stop: &dyn Fn() -> bool) -> R<Vec<Broken>> {
                 // Only plain links to files; spaces, titles and codes are left alone.
                 if file.is_empty() || file.contains([':', ' ', '%', '<', '?']) || file.starts_with('/') || file.ends_with('/') || !file.rsplit('/').next().unwrap_or("").contains('.') { continue }
                 let Some(at) = place(path, file) else { continue };
-                if all.contains(&at) || root.join(&at).exists() { continue }
+                if all.contains(&at) || files::inside(root, &at).is_none_or(|f| f.exists()) { continue }
                 let same = names.get(at.rsplit('/').next().unwrap_or("")).filter(|v| v.len() == 1).map(|v| relative(path, &v[0]));
                 out.push(Broken { path: path.into(), line: n + 1, to: file.into(), right: same });
             }

@@ -278,7 +278,33 @@ pub(crate) fn diff(before: &str, after: &str) -> String {
 pub(crate) struct GitOutput { pub ok: bool, pub text: String }
 /// Runs one fixed-shape Git command with hooks, pagers, external diff and
 /// filesystem monitors disabled. `network` keeps the owner's credential helper.
+/// A place in the project named by a text that anyone may have written, such as
+/// a link or a configuration. Windows contacts another computer, and offers it
+/// the sign-in, as soon as a path like `\\server\share` is only looked at.
+pub(crate) fn inside(root: &Path, path: &str) -> Option<PathBuf> {
+    (!path.starts_with('/') && !path.contains(['\\', ':', '\0']) && !path.split('/').any(|p| p == "..")).then(|| root.join(path))
+}
+/// A path that names another computer.
+fn remote(path: &str) -> bool { let mut c = path.trim().chars(); let slash = |c: Option<char>| matches!(c, Some('/' | '\\')); slash(c.next()) && slash(c.next()) }
+/// Whether the Git data of this folder sends Git to another computer, which
+/// only happens in a folder that was prepared for it. A project that lies on
+/// the network itself may do so.
+pub(crate) fn git_elsewhere(root: &Path) -> bool {
+    if remote(crate::assistant::plain(root).as_str()) { return false }
+    let git = root.join(".git");
+    let first = |p: PathBuf| fs::metadata(&p).ok().filter(|m| m.is_file() && m.len() < 1 << 16).and_then(|_| fs::read_to_string(p).ok());
+    let mut dir = git.clone();
+    if let Some(t) = first(git) {
+        let to = t.trim().strip_prefix("gitdir:").unwrap_or("").trim().to_owned();
+        if remote(&to) { return true }
+        dir = root.join(to);
+    }
+    let shared = first(dir.join("commondir")).unwrap_or_default();
+    if remote(&shared) { return true }
+    first(dir.join(shared.trim()).join("objects/info/alternates")).is_some_and(|t| t.lines().any(remote))
+}
 pub(crate) fn git(root: &Path, args: &[&str], network: bool, stop: &dyn Fn() -> bool) -> R<GitOutput> {
+    if git_elsewhere(root) { return Err("GIT_ELSEWHERE") }
     let mut command = access::git_command(root)?;
     // Without optional locks, only looking never gets in the way of the owner's own commit.
     command.args(["--no-pager", "--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "commit.gpgsign=false", "-c",
@@ -335,6 +361,25 @@ mod tests {
         let p = std::env::temp_dir().join(format!("dakzo-files-{}", uuid::Uuid::new_v4()));
         fs::create_dir_all(p.join("src")).unwrap();
         fs::canonicalize(p).unwrap()
+    }
+    /// On Windows a look is enough to offer the owner's sign-in to that computer.
+    #[test]
+    fn no_text_of_a_project_leads_to_another_computer() {
+        let root = temp();
+        for p in ["\\\\evil\\share\\a.md", "//evil/share", "/etc/passwd", "C:/a", "C:a", "a\\..\\b", "../a", "a/../../b", "a\0"] { assert_eq!(inside(&root, p), None, "{p}") }
+        assert_eq!(inside(&root, "docs/a b.md"), Some(root.join("docs/a b.md")));
+        let run = |args: &[&str]| git(&root, args, false, &|| false).map(|o| o.ok);
+        assert_eq!(run(&["init", "-q"]), Ok(true));
+        let kept = root.join(".git/objects/info/alternates");
+        for (file, text) in [(kept.clone(), "/here\n//evil/share\n"), (root.join(".git/commondir"), "\\\\evil\\share\n")] {
+            fs::write(&file, text).unwrap();
+            assert_eq!(run(&["status"]), Err("GIT_ELSEWHERE"));
+            fs::remove_file(file).unwrap();
+        }
+        assert_eq!(run(&["status"]), Ok(true));
+        fs::rename(root.join(".git"), root.join("kept")).unwrap();
+        for (text, ok) in [("gitdir: kept\n", Ok(true)), ("gitdir: //evil/share/.git\n", Err("GIT_ELSEWHERE")), ("gitdir: \\\\evil\\share\n", Err("GIT_ELSEWHERE"))] { fs::write(root.join(".git"), text).unwrap(); assert_eq!(run(&["status"]), ok) }
+        fs::remove_dir_all(root).unwrap();
     }
     #[test]
     fn a_commit_works_without_a_name_in_git_and_keeps_the_owners() {

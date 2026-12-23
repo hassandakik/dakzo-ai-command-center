@@ -47,10 +47,12 @@ fn bits(text: &str) -> Box<[u64]> {
 fn maybe(e: &Entry, word: &HashSet<[u64; 2]>) -> bool { let most = e.bits.len() as u64 * 64; word.iter().flatten().all(|s| { let s = s % most; e.bits[(s / 64) as usize] >> (s % 64) & 1 == 1 }) }
 /// The commit the folder stands on, read without starting Git.
 fn head(root: &Path) -> String {
+    if files::git_elsewhere(root) { return String::new() }
     let dir = root.join(".git");
     let dir = if dir.is_file() { fs::read_to_string(&dir).ok().and_then(|t| t.strip_prefix("gitdir:").map(|p| root.join(p.trim()))).unwrap_or(dir) } else { dir };
     let head = fs::read_to_string(dir.join("HEAD")).unwrap_or_default();
     let Some(name) = head.trim().strip_prefix("ref: ") else { return head.trim().into() };
+    if files::inside(&dir, name).is_none() { return String::new() }
     let shared = fs::read_to_string(dir.join("commondir")).map(|p| dir.join(p.trim())).unwrap_or_else(|_| dir.clone());
     let at = [&dir, &shared].iter().find_map(|d| fs::read_to_string(d.join(name)).ok()).or_else(|| fs::read_to_string(shared.join("packed-refs")).ok()?.lines().find(|l| l.ends_with(&format!(" {name}"))).and_then(|l| l.split(' ').next()).map(str::to_owned));
     format!("{name} {}", at.unwrap_or_default().trim())

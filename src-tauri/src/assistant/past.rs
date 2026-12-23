@@ -13,7 +13,7 @@ pub(super) fn at(root: &Path, ms: i64, stop: &dyn Fn() -> bool) -> Option<String
     let c = o.text.trim().to_owned();
     (c.len() >= 40 && c.bytes().all(|b| b.is_ascii_hexdigit())).then_some(c)
 }
-fn start(root: &Path, args: &[&str]) -> R<std::process::Child> { access::git_command(root)?.args(["--no-pager", "--no-optional-locks", "-c", "core.fsmonitor=false"]).args(args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(|_| "GIT_UNAVAILABLE") }
+fn start(root: &Path, args: &[&str]) -> R<std::process::Child> { if super::files::git_elsewhere(root) { return Err("GIT_ELSEWHERE") } access::git_command(root)?.args(["--no-pager", "--no-optional-locks", "-c", "core.fsmonitor=false"]).args(args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(|_| "GIT_UNAVAILABLE") }
 /// Every text file of that commit that a search may see today.
 pub(super) fn each(root: &Path, commit: &str, stop: &dyn Fn() -> bool, visit: &mut dyn FnMut(&str, &str)) -> R<usize> {
     let mut list = start(root, &["ls-tree", "-r", "-z", "--long", commit])?;

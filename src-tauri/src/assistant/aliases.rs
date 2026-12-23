@@ -3,7 +3,7 @@
 //! Vite, Webpack or Svelte configuration written out as text, and packages of
 //! the same workspace. Configurations are read, never run; what is computed
 //! in them is left out.
-use super::flow;
+use super::{files, flow};
 use serde_json::Value;
 use std::{cell::RefCell, collections::HashMap, path::{Path, PathBuf}, rc::Rc};
 
@@ -26,7 +26,7 @@ fn join(dir: &str, to: &str) -> Option<String> {
     Some(parts.join("/"))
 }
 fn text(root: &Path, path: &str) -> Option<String> {
-    let full = root.join(path);
+    let full = files::inside(root, path)?;
     // A link could lead out of the project.
     if std::fs::symlink_metadata(&full).ok().filter(|m| m.is_file() && m.len() < 1 << 20).is_none() { return None }
     std::fs::read_to_string(full).ok()
@@ -124,7 +124,7 @@ impl Here {
         for w in wanted.iter().filter(|w| !w.is_empty() && !w.starts_with('!')).take(40) {
             let w = w.trim_start_matches("./").trim_end_matches('/');
             match w.trim_end_matches("/**").strip_suffix("/*").or_else(|| w.strip_suffix("/**")) {
-                Some(up) => dirs.extend(std::fs::read_dir(self.root.join(up)).into_iter().flatten().flatten().filter(|e| e.file_type().is_ok_and(|t| t.is_dir())).filter_map(|e| Some(format!("{up}/{}", e.file_name().to_str()?))).take(300)),
+                Some(up) => dirs.extend(files::inside(&self.root, up).and_then(|d| std::fs::read_dir(d).ok()).into_iter().flatten().flatten().filter(|e| e.file_type().is_ok_and(|t| t.is_dir())).filter_map(|e| Some(format!("{up}/{}", e.file_name().to_str()?))).take(300)),
                 None => dirs.push(w.to_owned()),
             }
         }
@@ -142,8 +142,9 @@ impl Here {
         out
     }
     fn there(&self, p: &str) -> bool {
-        ["", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".vue", ".svelte", "/index.ts", "/index.tsx", "/index.js", "/index.mjs"].iter().any(|e| self.root.join(format!("{p}{e}")).is_file())
-            || p.strip_suffix(".js").is_some_and(|b| [".ts", ".tsx"].iter().any(|e| self.root.join(format!("{b}{e}")).is_file()))
+        let is = |p: &str| files::inside(&self.root, p).is_some_and(|f| f.is_file());
+        ["", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".vue", ".svelte", "/index.ts", "/index.tsx", "/index.js", "/index.mjs"].iter().any(|e| is(&format!("{p}{e}")))
+            || p.strip_suffix(".js").is_some_and(|b| [".ts", ".tsx"].iter().any(|e| is(&format!("{b}{e}"))))
     }
     fn place(&mut self, path: &str, target: &str) -> Option<String> {
         let mut dir = path.rsplit_once('/').map_or("", |x| x.0).to_owned();
@@ -187,6 +188,9 @@ mod tests {
             assert_eq!(at("src/a.ts", "@db/users"), "src/data/users", "the outer project counts again");
         }
         assert_eq!(at("src/a.ts", "@db/users"), "");
+        // Neither a workspace nor a shortcut names another computer or drive.
+        put("package.json", r##"{"workspaces":["//evil/share/*","\\\\evil\\share\\*","C:/x"],"imports":{"#a":"./\\\\evil\\share\\a.js","#b":"./C:/a.js"}}"##);
+        { let _here = of(&dir); assert_eq!((at("src/a.ts", "#a"), at("src/a.ts", "#b"), at("src/a.ts", "\\\\evil\\share\\a")), Default::default()) }
         std::fs::remove_dir_all(dir).unwrap();
     }
 }
