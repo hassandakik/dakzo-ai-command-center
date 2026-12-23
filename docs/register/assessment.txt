@@ -2,7 +2,7 @@
 # I implemented and tested here, P partly implemented, O not implemented, X needs something outside the software, R review or release process
 R01-01|P|CHAT EDIT ART WEB|Desktop automation is missing; web search covers Wikipedia and the sites it refers to.
 R01-02|I|EDIT TOOLS STOP|
-R01-03|P|PROJ|No fixed limit in the code; three connected projects were not tried together.
+R01-03|I|PROJ APART|Tested with folders on this computer as remote repositories, not GitHub.
 R01-04|P|AUTO CRASH GOON WINTEST|Works in the background, and interrupted tasks go on once by themselves if the owner chose that. Crash recovery passed on the owner’s Windows computer; starting with Windows after a real restart was not tried there.
 R01-05|X|-|Remote use is held by the original F08 gate and needs a private network the owner sets up.
 R01-06|P|GIT|Branches, commits and approved pushes work. The owner submits the pull request on GitHub's page.
@@ -67,7 +67,7 @@ R04-18|I|PROMPT MAP BETTER|Earlier versions of roadmaps and prompts are kept. Be
 R04-19|I|UI NOTE DAY MILE|Confirm on Windows; independent review.
 R04-20|P|CHAT EDIT GIT REPORTED|Every chat has a report made from records, with what is still open. The owner opens the pull request; finding one on real GitHub was not tried.
 R04-21|I|SCHED PWR EDIT|
-R04-22|P|PAR MAP|Projects take turns for roadmap steps under one shared limit. A separate folder for a task is chosen by the owner, not given automatically.
+R04-22|I|PAR MAP PLACING|Own folders for roadmap steps are off until the owner switches them on for a project. Four tasks at once is a fixed limit.
 R05-01|I|MEM CHAT|
 R05-02|I|MEM|
 R05-03|P|INDEX TOOLS|Structure, dependencies, security and business rules are found; rules are guessed from wording until the owner confirms them, and there is no reading of a live database.
@@ -105,7 +105,7 @@ R06-12|I|MAP EDIT FEATURE CRITERIA|One path leads a requirement through points, 
 R06-13|P|PROJ WORK|Standards set by the owner block edits and commits in chats. The check is by text, not by full language analysis.
 R06-14|I|MIGRATE STAGING|Rehearsed, approved, executed and taken back on simulated staging and production databases with SQLite. There is no connection to a real database server.
 R06-15|P|RULES DEV|Tested with a stand-in for the sandbox. The reviewer is another local model, not a person. Rules are text; whether a test covers them is not checked.
-R06-16|P|DEV STRUCTURE|Finds functions without a test and drafts unit tests that must fail without the function. Browser tests can be saved. It does not write integration or business-rule tests by itself.
+R06-16|P|DEV STRUCTURE JOINT|Lists the tests a project has, names those a change reaches, and drafts unit, integration and browser tests. The owner still runs unit and integration tests; business-rule tests are not written by themselves.
 R06-17|P|BROWSER|Tests apps on this computer with steps, screenshot, console and network results. Tests can be saved with named roles and made-up data. Not tried with Edge on Windows.
 R06-18|P|CHECK CI|Follows, explains, fixes and reruns checks with a simulated service only. A real one such as GitHub Actions needs the owner's account.
 R06-19|P|HOSTING|Simulated providers only; the request forms were never tried on a real account.

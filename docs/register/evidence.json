@@ -138,4 +138,7 @@
 "RESIDENT":["src-tauri/src/assistant/resident.rs src/app/Resident.tsx","a_model_is_loaded_on_demand_reused_and_let_go_when_memory_is_short; a_model_in_use_is_not_let_go"],
 "SOLUTION":["src-tauri/src/assistant/solutions.rs src/app/MemoryMore.tsx","a_solution_is_reused_only_for_its_problem_and_learns_what_came_of_it"],
 "RISK":["src-tauri/src/assistant/routes.rs src-tauri/src/assistant/review.rs","a_critical_subject_goes_to_the_model_that_proved_itself"],
-"KEEPFILES":["src-tauri/src/assistant/keeping.rs src/app/System.tsx","old_versions_and_undo_copies_go_only_when_chosen_and_the_newest_stays"]}
+"KEEPFILES":["src-tauri/src/assistant/keeping.rs src/app/System.tsx","old_versions_and_undo_copies_go_only_when_chosen_and_the_newest_stays"],
+"APART":["src-tauri/src/assistant/tests.rs","three_connected_projects_and_a_folder_work_at_once_and_a_fifth_changes_nothing_for_them; four projects stand side by side and a fifth is added"],
+"PLACING":["src-tauri/src/assistant/placing.rs src-tauri/src/assistant/goals.rs src/app/Roadmaps.tsx","roadmap_steps_of_several_projects_work_apart_take_turns_and_stay_under_the_limit; a_step_goes_on_where_its_steps_worked_and_joins_only_committed_fitting_work; a roadmap step that changes files gets its own folder"],
+"JOINT":["src-tauri/src/assistant/joint.rs src/app/Structure.tsx src/app/BrowserTests.tsx","existing_suites_are_listed_and_a_change_names_the_tests_that_reach_it; two_functions_are_tested_together_and_browser_tests_are_drafted_from_the_page"]}
