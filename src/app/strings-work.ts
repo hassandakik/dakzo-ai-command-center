@@ -57,6 +57,7 @@ Create the new folder in|إنشاء المجلد الجديد داخل|Créer le
 Cloning…|جارٍ الاستنساخ…|Clonage…
 Clone|استنساخ|Cloner
 Browser tests|اختبارات المتصفح|Tests de navigateur
+These points have invalid or conflicting IDs. Remove the affected points and add them again.|تحتوي هذه النقاط على معرّفات غير صالحة أو متعارضة. أزل النقاط المتأثرة وأضفها من جديد.|Ces points ont des identifiants invalides ou en conflit. Supprimez les points concernés et ajoutez-les de nouveau.
 Steps, one per line|الخطوات، واحدة في كل سطر|Étapes, une par ligne
 Address on this computer|عنوان على هذا الجهاز|Adresse sur cet ordinateur
 Steps begin with fill, click, expect or absent. Made-up values:|تبدأ الخطوات بإحدى الكلمات fill أو click أو expect أو absent. القيم المختلقة:|Les étapes commencent par fill, click, expect ou absent. Valeurs inventées :

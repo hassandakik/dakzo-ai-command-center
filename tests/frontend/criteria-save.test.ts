@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {criteriaWriter} from '../../src/app/criteria-save.ts';
+import {criteriaWriter,validCriterionIds,validVerdictIds,criterionVerdictState} from '../../src/app/criteria-save.ts';
 
 test('one criterion submission owns the editor until the write finishes',async()=>{
  const writer=criteriaWriter();const busy:boolean[]=[];writer.mount(v=>busy.push(v));
@@ -32,4 +32,34 @@ test('a disposed editor cannot close a new mount or leave its busy state stuck',
  assert.deepEqual([old,fresh,closed,writer.busy],[[false,true],[true,false],0,false]);
  assert.equal(await writer.run(async()=>true,()=>closed++),true);
  assert.deepEqual([fresh,closed],[[true,false,true,false],1]);
+});
+
+test('draft points permit fresh IDs but reject duplicate and reserved persisted IDs',()=>{
+ assert.equal(validCriterionIds([{id:''},{id:''},{id:'first'}],true),true);
+ assert.equal(validCriterionIds([{id:'same'},{id:'same'}],true),false);
+ assert.equal(validCriterionIds([{id:'tests'}],true),false);
+ assert.equal(validCriterionIds([{id:''}]),false);
+ assert.equal(validCriterionIds([{id:'é'.repeat(21)}],true),false);
+ assert.equal(validCriterionIds([{id:'a'},{id:'b'}]),true);
+});
+
+test('duplicate IDs or a forged reserved ID cannot present a completed verdict',()=>{
+ const c={id:'same',text:'First point',proof:'owner',path:'',state:'met' as const};
+ const v={own:true,state:'done' as const,criteria:[c,{...c,text:'Second point'}]};
+ assert.equal(validVerdictIds(v),false);
+ assert.equal(criterionVerdictState(v),'open');
+ assert.equal(criterionVerdictState({...v,own:false,criteria:[{...c,id:'tests'}]}),'open');
+ assert.equal(criterionVerdictState({...v,criteria:[{...c,state:'failed'}]}),'failed');
+ assert.equal(criterionVerdictState({...v,criteria:[{...c,state:'open'}]}),'open');
+ assert.equal(criterionVerdictState({...v,criteria:[]}),'open');
+ assert.equal(criterionVerdictState({...v,criteria:[c]}),'done');
+});
+
+test('the actual implicit test point remains supported',()=>{
+ const c={id:'tests',text:'',proof:'tests',path:'',state:'met' as const};
+ const v={own:false,state:'done' as const,criteria:[c]};
+ assert.equal(validVerdictIds(v),true);
+ assert.equal(criterionVerdictState(v),'done');
+ assert.equal(criterionVerdictState({...v,own:true}),'open');
+ assert.equal(criterionVerdictState({...v,criteria:[{...c,state:'open'}]}),'open');
 });

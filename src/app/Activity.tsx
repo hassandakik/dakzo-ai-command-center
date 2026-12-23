@@ -9,6 +9,7 @@ import {Research} from './Research';
 import {doubted,passed} from './Reviewed';
 import {missing} from './review-completeness';
 import {VerdictBox} from './Criteria';
+import {criterionVerdictState} from './criteria-save';
 import {Settle,useSettlement} from './Settle';
 
 export function useNow(active:boolean){
@@ -100,7 +101,8 @@ export function Timeline({run,openFile,spoken}:{run:Run;openFile?:()=>void;spoke
  const current=[...run.activities].reverse().find(a=>!a.ended_ms)??run.activities[run.activities.length-1];
  const failures=run.activities.filter(a=>a.status==='failed').length;
  const elapsed=run.started_ms?duration((run.ended_ms??now)-run.started_ms):'';
- const unproven=run.status==='completed'&&!!run.verdict&&run.verdict.state!=='done',headline=active?current?title(current.title):label(run.status):unproven?label(`verdict_${run.verdict!.state}`):label(run.status);
+ const verdict=run.verdict?criterionVerdictState(run.verdict):null;
+ const unproven=run.status==='completed'&&verdict!==null&&verdict!=='done',headline=active?current?title(current.title):label(run.status):unproven?label(`verdict_${verdict}`):label(run.status);
  const applied=run.edits.filter(e=>e.state==='applied'||e.state==='undone');
  return <section className={`dz-rail is-${run.status}${unproven?' is-unproven':''}`} aria-label={t('Activity')}>
   <button type="button" className="dz-rail-head" aria-expanded={shown} onClick={()=>setOpen(!shown)}>
