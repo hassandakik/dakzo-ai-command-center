@@ -119,4 +119,39 @@ fn free_space(dir: &std::path::Path) -> Option<u64> {
     (unsafe { GetDiskFreeSpaceExW(wide.as_ptr(), &mut free, std::ptr::null_mut(), std::ptr::null_mut()) } != 0).then_some(free)
 }
 #[cfg(not(windows))]
-fn free_space(_: &std::path::Path) -> Option<u64> { None }
+fn free_space(dir: &std::path::Path) -> Option<u64> {
+    let o = std::process::Command::new("df").arg("-Pk").arg(dir).output().ok().filter(|o| o.status.success())?;
+    String::from_utf8(o.stdout).ok()?.lines().nth(1)?.split_whitespace().nth(3)?.parse::<u64>().ok().map(|k| k * 1024)
+}
+/// Free space on the disk with DAKZO's data. A full disk cannot save chats,
+/// so background work waits early and starts again with some room to spare.
+#[derive(Default)]
+pub(crate) struct Disk { pub free: Option<u64>, pub short: bool }
+impl Disk {
+    /// Whether it just became short.
+    fn add(&mut self, free: Option<u64>) -> bool {
+        let was = self.short;
+        self.free = free;
+        self.short = free.is_some_and(|f| f < if was { 2 << 30 } else { 1 << 30 });
+        self.short && !was
+    }
+}
+impl Assistant {
+    pub(super) fn watch_disk(&self) {
+        let free = free_space(&self.inner.dir);
+        let new = self.inner.disk.lock().unwrap_or_else(|e| e.into_inner()).add(free);
+        if new { if let Ok(db) = self.inner.db() { let _ = store::notify(&db, "warning", "Little disk space is left", "Schedules and roadmaps wait until more is free.", None); } }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn a_short_disk_is_told_once_and_needs_room_to_recover() {
+        let mut d = Disk::default();
+        let gb = |n: u64| Some(n << 30);
+        assert_eq!([gb(5), Some(900 << 20), Some(1500 << 20), gb(3), None].map(|f| (d.add(f), d.short)), [(false, false), (true, true), (false, true), (false, false), (false, false)]);
+        assert!(free_space(&std::env::temp_dir()).is_some_and(|f| f > 0));
+    }
+}

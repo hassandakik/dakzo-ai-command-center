@@ -247,6 +247,7 @@ impl Assistant {
             (store::setting(&db, "battery_floor").and_then(|v| v.parse().ok()).unwrap_or(30u8), store::setting(&db, "power_profile").as_deref() == Some("saver"), store::setting(&db, "step_aside").as_deref() != Some("0"))
         };
         if let Some(why) = defer(&machine(), floor, saver) { return Ok(Some(why)) }
+        if self.inner.disk.lock().unwrap_or_else(|e| e.into_inner()).short { return Ok(Some("LOW_DISK")) }
         if self.inner.heat.lock().unwrap_or_else(|e| e.into_inner()).hot { return Ok(Some("TOO_HOT")) }
         if aside && full_screen() { return Ok(Some("FULL_SCREEN_APP")) }
         Ok((aside && self.inner.load.lock().unwrap_or_else(|e| e.into_inner()).busy).then_some("COMPUTER_BUSY"))
@@ -285,7 +286,7 @@ impl Assistant {
         let counts: serde_json::Map<String, Value> = ["projects", "conversations", "runs", "memories", "schedules", "artifacts", "goals"].iter().map(|t| ((*t).to_owned(), count(t).into())).collect();
         let report = json!({
             "report": "DAKZO support report", "created_ms": store::now_ms(), "version": env!("CARGO_PKG_VERSION"), "platform": std::env::consts::OS, "store_version": store::VERSION,
-            "execution": health["execution"], "ollama": health["ollama"], "sandbox": health["sandbox"], "git": health["git"], "machine": machine_json(),
+            "execution": health["execution"], "ollama": health["ollama"], "sandbox": health["sandbox"], "git": health["git"], "machine": self.vitals(),
             "models": health["models"].as_array().map(|m| m.iter().map(|m| json!({"name":m["name"],"size":m["size"]})).collect::<Vec<_>>()),
             "settings": settings,
             "counts": counts,
@@ -319,10 +320,11 @@ fn defer(m: &Machine, floor: u8, saver: bool) -> Option<&'static str> {
 /// Busy after half a minute of high use by other programs, free again after one
 /// clearly calmer reading, so short peaks change nothing.
 #[derive(Default)]
-pub(crate) struct Load { last: Option<(u64, u64)>, high: u8, pub busy: bool }
+pub(crate) struct Load { last: Option<(u64, u64)>, pub used: Option<u64>, high: u8, pub busy: bool }
 impl Load {
     fn add(&mut self, now: Option<(u64, u64)>, own_work: bool) {
         let before = std::mem::replace(&mut self.last, now);
+        if let (Some((i, a)), Some((ib, ab))) = (now, before) { let all = a.saturating_sub(ab); if all > 0 { self.used = Some(100 - (i.saturating_sub(ib) * 100 / all).min(100)) } }
         let (Some((idle, all)), Some((idle_before, all_before)), false) = (now, before, own_work) else { (self.high, self.busy) = (0, false); return };
         let (idle, all) = (idle.saturating_sub(idle_before), all.saturating_sub(all_before));
         if all == 0 { return }
@@ -372,7 +374,13 @@ fn processor_times() -> Option<(u64, u64)> {
     let n: Vec<u64> = stat.lines().next()?.split_whitespace().skip(1).take(8).filter_map(|v| v.parse().ok()).collect();
     Some((n.get(3)? + n.get(4)?, n.iter().sum()))
 }
-pub(crate) fn machine_json() -> Value { let m = machine(); json!({"battery":m.battery,"plugged":m.plugged,"memory_total":m.memory_total,"memory_free":m.memory_free}) }
+impl Assistant {
+    pub(super) fn vitals(&self) -> Value {
+        let m = machine();
+        let (used, free) = (self.inner.load.lock().unwrap_or_else(|e| e.into_inner()).used, self.inner.disk.lock().unwrap_or_else(|e| e.into_inner()).free);
+        json!({"battery":m.battery,"plugged":m.plugged,"memory_total":m.memory_total,"memory_free":m.memory_free,"processor":used,"disk_free":free})
+    }
+}
 
 #[cfg(windows)]
 pub(crate) fn machine() -> Machine {

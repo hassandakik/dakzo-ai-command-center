@@ -196,6 +196,14 @@ Secrets were hidden|أُخفيت الأسرار|Les secrets ont été masqués
 Secrets will be hidden|ستُخفى الأسرار|Les secrets seront masqués
 Select all|تحديد الكل|Tout sélectionner
 Showing 300 of {n}. Search to find others.|يُعرض 300 من {n}. ابحث للعثور على غيرها.|300 sur {n} affichées. Cherchez pour trouver les autres.
+These say the same|هذه تقول الشيء نفسه|Ceux-ci disent la même chose
+Only one of them is sent to the AI.|تُرسل واحدة منها فقط إلى الذكاء الاصطناعي.|Un seul d’entre eux est envoyé à l’IA.
+Keep this one|الاحتفاظ بهذه|Garder celui-ci
+Keep both|الاحتفاظ بالاثنتين|Garder les deux
+Summarise chats by itself|تلخيص المحادثات تلقائيًا|Résumer les discussions automatiquement
+A local model writes a short summary of longer chats half an hour after their last message, while nothing else runs. History shows and searches it.|يكتب نموذج محلي ملخصًا قصيرًا للمحادثات الأطول بعد نصف ساعة من آخر رسالة، عندما لا يعمل شيء آخر. يعرضه السجل ويبحث فيه.|Un modèle local écrit un court résumé des longues discussions une demi-heure après leur dernier message, quand rien d’autre ne tourne. L’historique l’affiche et y cherche.
+Processor {n}% busy|المعالج مشغول بنسبة {n}%|Processeur occupé à {n} %
+{n} free on this disk|{n} متاحة على هذا القرص|{n} libres sur ce disque
 Still right|ما زالت صحيحة|Toujours juste
 Suggested choice|الاختيار المقترح|Choix suggéré
 These may contradict each other|قد تتعارض هذه|Ceux-ci peuvent se contredire
@@ -710,6 +718,8 @@ Rating|التقييم|Évaluation
 /** Stored status and option codes. */
 export const LABELS:Record<string,[string,string,string]>={...SERVICE_LABELS,...WORK_LABELS,
  req_implemented:['Implemented','منفّذ','Réalisé'],req_partial:['Partly','جزئي','En partie'],req_not_implemented:['Not yet','ليس بعد','Pas encore'],req_needs_outside_input:['Needs outside input','يحتاج إلى جهة خارجية','Dépend de l’extérieur'],req_review_or_release:['Review or release','مراجعة أو إصدار','Revue ou publication'],
+ trust_high:['Reliable','موثوقة','Fiable'],trust_medium:['Probably right','صحيحة على الأرجح','Sans doute juste'],trust_low:['Check first','تحقق أولًا','À vérifier'],
+ why_owner:['you said so','أنت قلت ذلك','vous l’avez dit'],why_approved:['suggested by a chat, approved by you','اقترحتها محادثة ووافقت عليها','suggéré par une discussion, approuvé par vous'],why_files:['its files are unchanged','ملفاتها لم تتغير','ses fichiers n’ont pas changé'],why_changed:['its files changed','تغيرت ملفاتها','ses fichiers ont changé'],why_contradicted:['another memory disagrees','ذاكرة أخرى تخالفها','un autre souvenir le contredit'],why_suggested:['not approved yet','لم تتم الموافقة عليها بعد','pas encore approuvé'],why_old:['not confirmed for half a year','لم تُؤكد منذ نصف عام','pas confirmé depuis six mois'],
  priority_1:['High','عالية','Haute'],'priority_0':['Normal','عادية','Normale'],'priority_-1':['Low','منخفضة','Basse'],
  goal_draft:['Not started','لم تبدأ','Non démarrée'],goal_running:['Running','قيد التشغيل','En cours'],goal_paused:['Paused','متوقفة مؤقتًا','En pause'],goal_blocked:['Needs you','تحتاج إليك','Action requise'],goal_done:['Finished','انتهت','Terminée'],
  queued:['Queued','في الانتظار','En attente'],running:['Running','قيد التشغيل','En cours'],pausing:['Pausing after this step','سيتوقف مؤقتًا بعد هذه الخطوة','Pause après cette étape'],paused:['Paused','متوقف مؤقتًا','En pause'],waiting_approval:['Waiting for your approval','بانتظار موافقتك','En attente de votre approbation'],completed:['Completed','مكتمل','Terminé'],failed:['Failed','فشل','Échec'],cancelled:['Cancelled','ملغى','Annulé'],interrupted:['Interrupted','انقطع','Interrompu'],
@@ -751,6 +761,7 @@ export const ERRORS:Record<string,[string,string,string]>={...SERVICE_ERRORS,...
  FULL_SCREEN_APP:['Schedules and roadmap steps are waiting while a full-screen app is open.','تنتظر الجداول وخطوات خرائط الطريق أثناء فتح تطبيق بملء الشاشة.','Les planifications et étapes attendent tant qu’une application est en plein écran.'],
  COMPUTER_BUSY:['Schedules and roadmap steps are waiting because other programs are using the processor heavily.','تنتظر الجداول وخطوات خرائط الطريق لأن برامج أخرى تستخدم المعالج بكثافة.','Les planifications et étapes attendent car d’autres programmes sollicitent fortement le processeur.'],
  LOW_BATTERY:['Schedules and roadmap steps are waiting because the battery is low. Plug in to continue.','تنتظر الجداول وخطوات خرائط الطريق لأن البطارية منخفضة. صِل الشاحن للمتابعة.','Les planifications et étapes attendent car la batterie est faible. Branchez l’ordinateur pour continuer.'],
+ LOW_DISK:['Schedules and roadmap steps are waiting because less than 1 GB is free on this disk.','تنتظر الجداول وخطوات خرائط الطريق لأن المساحة الحرة على هذا القرص أقل من 1 غيغابايت.','Les planifications et les étapes attendent, car il reste moins de 1 Go sur ce disque.'],
  LOW_MEMORY:['Schedules and roadmap steps are waiting because less than 1 GB of memory is free.','تنتظر الجداول وخطوات خرائط الطريق لأن الذاكرة المتاحة أقل من 1 غيغابايت.','Les planifications et étapes attendent car moins de 1 Go de mémoire est libre.'],
  ROADMAP_REJECTED:['Every roadmap needs a name and 1 to 30 steps, each with a name and instructions.','تحتاج كل خارطة طريق إلى اسم ومن 1 إلى 30 خطوة، ولكل خطوة اسم وتعليمات.','Une feuille de route a besoin d’un nom et de 1 à 30 étapes, chacune avec un nom et des instructions.'],
  ROADMAP_ORDER_REJECTED:['A step can only wait for steps before it.','لا يمكن للخطوة أن تنتظر إلا خطوات قبلها.','Une étape ne peut attendre que des étapes précédentes.'],
@@ -933,6 +944,8 @@ Covered by your permission for all edits in this task|مشمول بإذنك لج
 Approval needed|الموافقة مطلوبة|Approbation requise
 Task failed|فشلت المهمة|Échec de la tâche
 Task finished|انتهت المهمة|Tâche terminée
+Little disk space is left|بقيت مساحة قليلة على القرص|Il reste peu d’espace disque
+Schedules and roadmaps wait until more is free.|تنتظر الجداول وخرائط الطريق حتى تتوفر مساحة أكبر.|Les planifications et feuilles de route attendent plus d’espace.
 Interrupted work|عمل متقطع|Travail interrompu
 Saved data was rescued|أُنقذت البيانات المحفوظة|Les données enregistrées ont été sauvées
 Everything could be read.|أمكنت قراءة كل شيء.|Tout a pu être lu.

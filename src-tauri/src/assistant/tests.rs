@@ -827,6 +827,54 @@ fn a_suggested_memory_cannot_switch_off_an_approved_one() {
     assert!(lab.server.seen.lock().unwrap().last().unwrap().to_string().contains("VAT is 19 percent"));
 }
 #[test]
+fn quiet_chats_are_summarised_only_when_wanted_and_give_way_to_the_owner() {
+    let slow = Arc::new(AtomicBool::new(false));
+    let flag = slow.clone();
+    let lab = Lab::new(true, 40, move |_, r| if r["messages"][0]["content"].as_str().unwrap().starts_with("Summarise a chat") { if flag.load(Ordering::SeqCst) { (0..200).map(|_| say("slow ")).collect() } else { vec![say("About zebras.")] } } else { vec![say("Answer")] });
+    let sent = lab.send(None, None, "ask", "Zebras?").unwrap();
+    lab.done(&sent);
+    let c = sent["conversation_id"].as_str().unwrap().to_owned();
+    let later = store::now_ms() + 3_600_000;
+    let on = |v: &str| lab.call(json!({"op":"save_setting","key":"auto_summary","value":v})).unwrap();
+    on("1");
+    assert_eq!(lab.a.next_summary(later), Ok(None), "one question is no long chat");
+    lab.done(&lab.send(Some(&c), None, "ask", "More?").unwrap());
+    on("0");
+    assert_eq!(lab.a.next_summary(later), Ok(None), "off");
+    on("1");
+    assert_eq!(lab.a.next_summary(store::now_ms()), Ok(None), "still in use");
+    assert_eq!(lab.a.next_summary(later).unwrap().unwrap().0, c);
+    // The owner's own work ends a summary that is being written.
+    slow.store(true, Ordering::SeqCst);
+    let other = std::thread::scope(|s| {
+        let writing = s.spawn(|| lab.a.write_summary(&c, true));
+        std::thread::sleep(Duration::from_millis(300));
+        let other = lab.send(None, None, "ask", "Something else").unwrap();
+        assert_eq!(writing.join().unwrap(), Err("CONVERSATION_BUSY"));
+        other
+    });
+    lab.done(&other);
+    slow.store(false, Ordering::SeqCst);
+    assert_eq!(lab.a.next_summary(later).unwrap().unwrap().0, c, "tried again later");
+    lab.a.write_summary(&c, true).unwrap();
+    assert_eq!((lab.view(&sent)["summary"]["text"].clone(), lab.a.next_summary(later)), (json!("About zebras."), Ok(None)));
+}
+#[test]
+fn a_memory_said_twice_is_sent_once_and_can_be_joined() {
+    let lab = Lab::new(true, 0, |_, _| vec![say("ok")]);
+    let add = |t: &str| lab.call(json!({"op":"save_memory","id":null,"project_id":null,"kind":"fact","content":t,"files":[]})).unwrap()["id"].clone();
+    let (one, two) = (add("The default branch is main"), add("Default branch is main."));
+    let all = lab.call(json!({"op":"memories"})).unwrap();
+    let kept = all.as_array().unwrap().iter().find(|m| m["twins"][0]["preferred"] == true).unwrap().clone();
+    assert_eq!(kept["trust"], json!({"level":"high","why":"owner"}));
+    lab.done(&lab.send(None, None, "ask", "hi").unwrap());
+    let sent = lab.server.seen.lock().unwrap().last().unwrap()["messages"][0]["content"].as_str().unwrap().to_lowercase();
+    assert_eq!(sent.matches("default branch is main").count(), 1);
+    let other = if kept["id"] == one { &two } else { &one };
+    lab.call(json!({"op":"resolve_memory","keep":kept["id"],"other":other,"both":false})).unwrap();
+    assert!(lab.call(json!({"op":"memories"})).unwrap().as_array().unwrap().iter().filter(|m| m["superseded_by"].is_null()).all(|m| m["twins"] == json!([])));
+}
+#[test]
 fn the_daily_summary_counts_recorded_work_and_is_announced_once() {
     let lab = Lab::new(true, 0, |_, _| vec![say("ok")]);
     let sent = lab.send(None, None, "ask", "Count me").unwrap();
