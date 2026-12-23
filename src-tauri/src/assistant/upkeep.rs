@@ -40,7 +40,9 @@ fn write_backup(inner: &Inner, label: &str) -> R<PathBuf> {
     std::fs::create_dir_all(&dir).map_err(|_| "BACKUP_FAILED")?;
     let (name, partial) = {
         let db = inner.db()?;
-        let name = format!("dakzo-{}-{label}.dakzo", stamp(&db)?);
+        // Two in the same second must not collide.
+        let at = stamp(&db)?;
+        let name = (1..100).map(|n| if n == 1 { format!("dakzo-{at}-{label}.dakzo") } else { format!("dakzo-{at}.{n}-{label}.dakzo") }).find(|n| !dir.join(n).exists()).ok_or("BACKUP_FAILED")?;
         let partial = dir.join(format!("{}.partial", store::id()));
         db.execute("VACUUM INTO ?1", [partial.to_string_lossy()]).map_err(|_| "BACKUP_FAILED")?;
         (name, partial)
@@ -99,6 +101,7 @@ impl Assistant {
             let mut old: Vec<PathBuf> = std::fs::read_dir(self.inner.dir.join("saves")).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.to_string_lossy().ends_with("-auto.dakzo")).collect();
             old.sort();
             for extra in old.iter().rev().skip(KEEP) { let _ = std::fs::remove_file(extra); }
+            self.trim_saves()?;
         }
         Ok(json!({"name":path.file_name().map(|n| n.to_string_lossy().into_owned())}))
     }
@@ -119,7 +122,7 @@ impl Assistant {
                 let name = e.file_name().to_string_lossy().into_owned();
                 let Some(meta) = e.metadata().ok().filter(|m| m.is_file() && backup_name(&name)) else { continue };
                 let modified = meta.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_millis() as i64);
-                all.push(json!({"name":name,"place":place,"size":meta.len(),"modified_ms":modified}));
+                all.push(json!({"name":name,"place":place,"size":meta.len(),"modified_ms":modified,"sealed":super::sealed::is(&e.path())}));
             }
         }
         all.sort_by_key(|b| std::cmp::Reverse(b["modified_ms"].as_i64()));
@@ -130,8 +133,22 @@ impl Assistant {
         let path = match place { "dakzo" => self.inner.dir.join("saves"), "downloads" => downloads()?, _ => return Err("NOT_FOUND") }.join(name);
         if std::fs::symlink_metadata(&path).is_ok_and(|m| m.is_file()) { Ok(path) } else { Err("NOT_FOUND") }
     }
-    pub(super) fn export_backup(&self, name: &str) -> R<Value> {
+    /// A copy for another disk, normally protected by a password.
+    pub(super) fn export_backup(&self, name: &str, password: Option<&str>) -> R<Value> {
         let mut from = std::fs::File::open(self.backup_path("dakzo", name)?).map_err(|_| "NOT_FOUND")?;
+        if let Some(password) = password {
+            // Written beside the data first: Downloads never holds a half or unchecked copy.
+            let partial = self.inner.dir.join("saves").join(format!("{}.partial", store::id()));
+            let result = (|| {
+                let out = std::fs::File::create(&partial).map_err(|_| "BACKUP_FAILED")?;
+                super::sealed::seal(&mut from, &out, password)?;
+                super::sealed::open(std::fs::File::open(&partial).map_err(|_| "BACKUP_FAILED")?, std::io::sink(), password)?;
+                let mut done = std::fs::File::open(&partial).map_err(|_| "BACKUP_FAILED")?;
+                to_downloads(&name.replace(".dakzo", "-protected.dakzo"), |mut f| std::io::copy(&mut done, &mut f).and_then(|_| f.sync_all()))
+            })();
+            let _ = std::fs::remove_file(&partial);
+            return result;
+        }
         to_downloads(name, |mut f| std::io::copy(&mut from, &mut f).and_then(|_| f.sync_all()))
     }
     pub(super) fn delete_backup(&self, name: &str) -> R<Value> {
@@ -140,7 +157,7 @@ impl Assistant {
     }
     /// Replaces chats, memory, files and settings with a verified backup. The
     /// current data is backed up first, and is put back if anything fails.
-    pub(super) fn restore(&self, place: &str, name: &str) -> R<Value> {
+    pub(super) fn restore(&self, place: &str, name: &str, password: &str, delete_again: bool) -> R<Value> {
         let inner = &self.inner;
         // Held throughout, so no task can start on data that is being replaced.
         let active = inner.active.lock().unwrap_or_else(|e| e.into_inner());
@@ -149,10 +166,14 @@ impl Assistant {
         let staged = inner.dir.join("restore.partial");
         let _ = std::fs::remove_file(&staged);
         let result = (|| -> R<Value> {
-            std::fs::copy(&source, &staged).map_err(|_| "RESTORE_FAILED")?;
+            if super::sealed::is(&source) {
+                let (from, to) = (std::fs::File::open(&source).map_err(|_| "NOT_FOUND")?, std::fs::File::create(&staged).map_err(|_| "RESTORE_FAILED")?);
+                super::sealed::open(from, to, password)?;
+            } else { std::fs::copy(&source, &staged).map_err(|_| "RESTORE_FAILED")?; }
             let new = verify(&staged)?;
             let safety = write_backup(inner, "before-restore")?;
             let mut held = inner.store.lock().unwrap_or_else(|e| e.into_inner());
+            super::keeping::after_restore(held.as_ref().map_err(|e| *e)?, &new, delete_again).map_err(|_| "RESTORE_FAILED")?;
             {
                 let mut all = new.prepare("SELECT kind,id,data FROM bundle").map_err(|_| "RESTORE_FAILED")?;
                 let mut found = all.query([]).map_err(|_| "RESTORE_FAILED")?;
@@ -237,7 +258,7 @@ impl Assistant {
         let health = self.call(super::Request::Health {})?;
         let db = self.inner.db()?;
         let count = |t: &str| db.query_row(&format!("SELECT count(*) FROM {t}"), [], |r| r.get::<_, i64>(0)).unwrap_or(-1);
-        let settings: serde_json::Map<_, _> = store::rows(&db, "SELECT key,value FROM settings WHERE key NOT IN('instructions','dashboard') AND key NOT LIKE 'rules:%' AND key NOT LIKE 'tuning%' AND key NOT LIKE 'goal:%' AND key NOT LIKE 'prompt:%'", &[])?.into_iter().filter_map(|r| Some((r["key"].as_str()?.to_owned(), r["value"].clone()))).collect();
+        let settings: serde_json::Map<_, _> = store::rows(&db, &format!("SELECT key,value FROM settings WHERE key NOT IN('instructions','dashboard') AND {}", super::keeping::INTERNAL), &[])?.into_iter().filter_map(|r| Some((r["key"].as_str()?.to_owned(), r["value"].clone()))).collect();
         let counts: serde_json::Map<String, Value> = ["projects", "conversations", "runs", "memories", "schedules", "artifacts", "goals"].iter().map(|t| ((*t).to_owned(), count(t).into())).collect();
         let report = json!({
             "report": "DAKZO support report", "created_ms": store::now_ms(), "version": env!("CARGO_PKG_VERSION"), "platform": std::env::consts::OS, "store_version": store::VERSION,

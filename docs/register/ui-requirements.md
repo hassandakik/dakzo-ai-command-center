@@ -2,7 +2,7 @@
 
 Development status on Linux. Nothing here is a gate decision, an independent review or proof on Windows.
 
-Commit `5d99595a8f0cd90467c02bff8040ffe9049dba91`. implemented: 28, partial: 9, not implemented: 0, needs outside input: 2, review or release: 0.
+Commit `b5eaf5085d81ceb0afa60ac2c3a5e3984ec97e89`. implemented: 28, partial: 9, not implemented: 0, needs outside input: 2, review or release: 0.
 
 | ID | Requirement | Status | Tests | Still missing |
 | --- | --- | --- | --- | --- |
@@ -14,7 +14,7 @@ Commit `5d99595a8f0cd90467c02bff8040ffe9049dba91`. implemented: 28, partial: 9, 
 | UI-06 | Drag and drop, several attachments | partial | attachments_are_sniffed_and_unreadable_ones_are_reported; documents.rs unit tests | Dropping was not tried with a real mouse. |
 | UI-07 | Voice input | partial | app.mjs: 20 flows in the real app on Linux | Shows how to use Windows dictation; no built-in recording. |
 | UI-08 | Optional spoken answers | partial | app.mjs: 20 flows in the real app on Linux | Uses installed voices; not heard on Windows. |
-| UI-09 | Edit, regenerate, retry and branch | implemented | streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing; memory_needs_approval_schedules_run_once_and_fork_copies_the_branch |  |
+| UI-09 | Edit, regenerate, retry and branch | implemented | streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing; a_protected_copy_needs_its_password_and_deleted_things_can_stay_deleted; memory_needs_approval_schedules_run_once_and_fork_copies_the_branch |  |
 | UI-10 | Lasting history and automatic titles | implemented | streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing; app.mjs: closing the app during a task; final-test.mjs |  |
 | UI-11 | Project conversations | implemented | app.mjs: a project is added through the folder browser |  |
 | UI-12 | English, Arabic right to left, French | implemented | app-strings.test.ts; app.mjs: Arabic, French and dark theme |  |
@@ -42,6 +42,6 @@ Commit `5d99595a8f0cd90467c02bff8040ffe9049dba91`. implemented: 28, partial: 9, 
 | UI-34 | Phone use | needs outside input |  | Held by the original F08 gate. Narrow layout exists. |
 | UI-35 | Every button works or explains why not | implemented | app.mjs: 20 flows in the real app on Linux |  |
 | UI-36 | Settings are kept | implemented | app.mjs: 20 flows in the real app on Linux |  |
-| UI-37 | Roadmaps, saved prompts, backups, quiet hours, battery limit | implemented | roadmap_runs_steps_in_order_and_passes_results_on; failed_step_blocks_only_its_dependents_until_retried; a_step_counts_only_after_its_check_and_a_retry_knows_what_was_missing; a_paused_roadmap_can_change_except_for_what_is_done; a_step_adds_reading_by_itself_and_asks_before_adding_changes; urgent_roadmaps_go_first_projects_take_turns_and_waiting_counts; app.mjs: a roadmap; an_earlier_wording_of_a_saved_prompt_is_kept; app.mjs: a saved prompt; backup_restores_chats_files_and_leaves_automation_off; changed_or_foreign_backups_are_refused_and_nothing_is_lost; app.mjs: backup; upkeep.rs unit tests |  |
+| UI-37 | Roadmaps, saved prompts, backups, quiet hours, battery limit | implemented | roadmap_runs_steps_in_order_and_passes_results_on; failed_step_blocks_only_its_dependents_until_retried; a_step_counts_only_after_its_check_and_a_retry_knows_what_was_missing; a_paused_roadmap_can_change_except_for_what_is_done; a_step_adds_reading_by_itself_and_asks_before_adding_changes; urgent_roadmaps_go_first_projects_take_turns_and_waiting_counts; app.mjs: a roadmap; an_earlier_wording_of_a_saved_prompt_is_kept; app.mjs: a saved prompt; a_sealed_copy_opens_only_whole_and_with_its_password; a_protected_copy_needs_its_password_and_deleted_things_can_stay_deleted; a_backup_limit_removes_only_old_automatic_ones; backup_restores_chats_files_and_leaves_automation_off; changed_or_foreign_backups_are_refused_and_nothing_is_lost; app.mjs: backup; upkeep.rs unit tests |  |
 | UI-39 | Requirement status inside the app | implemented | docs/register/build.py checks all 235 IDs |  |
 | UI-38 | One guided final Windows test with one results file | partial | cargo test in tools/windows-test; final-test.mjs on Linux; not run on Windows | Not yet run on Windows. |

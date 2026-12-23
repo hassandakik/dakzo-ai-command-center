@@ -153,13 +153,14 @@ pub(crate) fn one(db: &Connection, sql: &str, args: &[&dyn ToSql]) -> R<()> {
 
 pub(crate) fn conversations(db: &Connection, query: &str) -> R<Vec<Value>> {
     const COLUMNS: &str = "SELECT c.id,c.project_id,c.title,c.pinned,c.archived,c.mode,c.model,c.updated_ms,
-        (SELECT status FROM runs r WHERE r.conversation_id=c.id ORDER BY r.created_ms DESC,r.rowid DESC LIMIT 1) AS run_status FROM conversations c";
+        (SELECT status FROM runs r WHERE r.conversation_id=c.id ORDER BY r.created_ms DESC,r.rowid DESC LIMIT 1) AS run_status,
+        (SELECT substr(json_extract(value,'$.text'),1,300) FROM settings WHERE key='summary:'||c.id) AS summary FROM conversations c";
     let query = query.trim();
     if query.is_empty() {
         return rows(db, &format!("{COLUMNS} WHERE c.archived=0 ORDER BY c.pinned DESC,c.updated_ms DESC LIMIT 1000"), &[]);
     }
     let like = format!("%{}%", query.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_"));
-    rows(db, &format!("{COLUMNS} WHERE c.title LIKE ?1 ESCAPE '\\' OR EXISTS(SELECT 1 FROM messages m WHERE m.conversation_id=c.id AND m.content LIKE ?1 ESCAPE '\\') ORDER BY c.title LIKE ?1 ESCAPE '\\' DESC,c.updated_ms DESC LIMIT 200"), &[&like])
+    rows(db, &format!("{COLUMNS} WHERE c.title LIKE ?1 ESCAPE '\\' OR summary LIKE ?1 ESCAPE '\\' OR EXISTS(SELECT 1 FROM messages m WHERE m.conversation_id=c.id AND m.content LIKE ?1 ESCAPE '\\') ORDER BY c.title LIKE ?1 ESCAPE '\\' DESC,c.updated_ms DESC LIMIT 200"), &[&like])
 }
 
 pub(crate) fn new_conversation(db: &Connection, project: Option<&str>, mode: &str, model: &str) -> R<String> {

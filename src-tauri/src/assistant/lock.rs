@@ -16,7 +16,7 @@ struct Row { passcode: String, recovery: String, minutes: i64, failures: i64, un
 fn row(db: &Connection) -> R<Option<Row>> {
     db.query_row("SELECT passcode,recovery,minutes,failures,until_ms FROM app_lock WHERE id=1", [], |r| Ok(Row { passcode: r.get(0)?, recovery: r.get(1)?, minutes: r.get(2)?, failures: r.get(3)?, until_ms: r.get(4)? })).optional().map_err(store::db_err)
 }
-fn random() -> [u8; 32] {
+pub(super) fn random() -> [u8; 32] {
     let mut out = [0; 32];
     out[..16].copy_from_slice(uuid::Uuid::new_v4().as_bytes());
     out[16..].copy_from_slice(uuid::Uuid::new_v4().as_bytes());

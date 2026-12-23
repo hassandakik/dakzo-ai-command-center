@@ -22,22 +22,23 @@ export function useChatActions(){
   {label:t('Delete chat'),icon:'trash' as IconName,danger:true,disabled:isActive(c.run_status),run:()=>void confirm({title:t('Delete this chat?'),body:t('Its messages, activity and attachments are removed from this computer. Saved files stay in Files.'),action:t('Delete chat'),danger:true}).then(ok=>{if(ok)void act(async()=>{await call('delete_conversation',{id:c.id});await reload();go({view:'history'})})})},
  ];
 }
-export function ChatRow({c,active,project}:{c:Summary;active?:boolean;project?:string}){
+export function ChatRow({c,active,project,detail}:{c:Summary;active?:boolean;project?:string;detail?:boolean}){
  const {go}=useApp(),actions=useChatActions();
- return <div className={active?'dz-chat-row is-on':'dz-chat-row'}><button type="button" aria-current={active?'page':undefined} onClick={()=>go({view:'chat',id:c.id})}>{isActive(c.run_status)&&<i className={`dz-dot is-${c.run_status}`} title={label(c.run_status!)}/>}<bdi>{c.title}</bdi>{project&&<small>{project}</small>}</button><Menu label={t('Chat options')} items={actions(c)}/></div>;
+ return <div className={active?'dz-chat-row is-on':'dz-chat-row'}><button type="button" aria-current={active?'page':undefined} onClick={()=>go({view:'chat',id:c.id})}>{isActive(c.run_status)&&<i className={`dz-dot is-${c.run_status}`} title={label(c.run_status!)}/>}<bdi>{c.title}</bdi>{project&&<small>{project}</small>}{detail&&c.summary&&<small className="dz-row-summary" dir="auto">{c.summary}</small>}</button><Menu label={t('Chat options')} items={actions(c)}/></div>;
 }
 export function History(){
  const {conversations,projects,version}=useApp();
- const [query,setQuery]=useState(''),[text,setText]=useState(''),[importing,setImporting]=useState(false);
+ const [query,setQuery]=useState(''),[text,setText]=useState(''),[importing,setImporting]=useState(false),[only,setOnly]=useState('');
  useEffect(()=>{const timer=setTimeout(()=>setQuery(text),200);return()=>clearTimeout(timer)},[text]);
  const found=useLoad(()=>query.trim()?call<Summary[]>('conversations',{query}):Promise.resolve(conversations),[query,version]);
- const list=found.data??[];
+ const list=(found.data??[]).filter(c=>!only||(only==='-'?!c.project_id:c.project_id===only));
  return <Page title={t('History')} intro={t('Search titles and message text. Archived chats appear in search results.')} actions={<Button icon="download" onClick={()=>setImporting(true)}>{t('Import chats')}</Button>}>
   {importing&&<ImportChats close={()=>setImporting(false)}/>}
   <input className="dz-input dz-search" type="search" autoFocus value={text} onChange={e=>setText(e.target.value)} placeholder={t('Search chats')} aria-label={t('Search chats')}/>
+  {projects.length>0&&<select className="dz-input dz-history-project" aria-label={t('Project')} value={only} onChange={e=>setOnly(e.target.value)}><option value="">{t('All projects')}</option><option value="-">{t('No project')}</option>{projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select>}
   {found.error&&<Failed text={found.error} retry={found.reload}/>}
   {!found.loading&&!list.length&&<Empty icon="history" title={query?t('No chats match your search'):t('No chats yet')}/>}
-  {groupByDay(list,new Date()).map(([period,items])=><section key={period}><h2 className="dz-group">{t(period)}</h2>{items.map(c=><ChatRow key={c.id} c={c} project={projects.find(p=>p.id===c.project_id)?.name}/>)}</section>)}
+  {groupByDay(list,new Date()).map(([period,items])=><section key={period}><h2 className="dz-group">{t(period)}</h2>{items.map(c=><ChatRow key={c.id} c={c} detail project={projects.find(p=>p.id===c.project_id)?.name}/>)}</section>)}
  </Page>;
 }
 
@@ -190,7 +191,7 @@ type MemoryDraft={id?:string;project_id:string|null;kind:string;content:string;f
 export function MemoryView(){
  const {projects,confirm,toast,version}=useApp(),act=useAct();
  const all=useLoad(()=>call<Memory[]>('memories'),[version]);
- const [draft,setDraft]=useState<MemoryDraft|null>(null);
+ const [draft,setDraft]=useState<MemoryDraft|null>(null),[old,setOld]=useState<Memory|null>(null);
  const edit=(m:Memory)=>setDraft({id:m.id,project_id:m.project_id,kind:m.kind,content:m.content,files:m.files.join('\n')});
  const save=(m:MemoryDraft)=>act(async()=>{await call('save_memory',{id:m.id??null,project_id:m.project_id,kind:m.kind,content:m.content,files:m.project_id?m.files.split('\n'):[]});setDraft(null);all.reload();toast(t('Saved'),'success')});
  // Saving again records the files as they are now. A deleted file is dropped.
@@ -207,8 +208,9 @@ export function MemoryView(){
   {pairs.length>0&&<section><h2>{t('These may contradict each other')}</h2><p className="dz-muted">{t('Approved memories that contradict each other are not used until you choose.')}</p>{pairs.map(pair=><div className="dz-conflict" key={pair[0].id+pair[1].id}>{pair.map((m,i)=><div className="dz-list-row" key={m.id}><Icon name="alert"/><span><strong dir="auto">{m.content}</strong>{meta(m)}{i===0&&<small>{t('Suggested choice')}</small>}{doubt(m)}</span><Button kind={i===0?'primary':'plain'} onClick={()=>change('resolve_memory',{keep:m.id,other:pair[1-i].id,both:false})}>{t('Use this one')}</Button></div>)}<div className="dz-actions"><Button onClick={()=>change('resolve_memory',{keep:pair[0].id,other:pair[1].id,both:true})}>{t('Both are right')}</Button></div></div>)}</section>}
   {proposed.length>0&&<section><h2>{t('Suggested by DAKZO')}</h2><div className="dz-list">{proposed.map(m=><div className="dz-list-row" key={m.id}><Icon name="spark"/><span><strong dir="auto">{m.content}</strong>{meta(m)}</span><Button onClick={()=>change('delete_memory',{id:m.id})}>{t('Dismiss')}</Button><Button kind="primary" onClick={()=>void confirmed(m)}>{t('Remember')}</Button></div>)}</div></section>}
   {all.data?.length===0&&<Empty icon="brain" title={t('Nothing remembered yet')}><p>{t('Add preferences or facts you do not want to repeat.')}</p></Empty>}
-  <div className="dz-list">{approved.map(m=><div className="dz-list-row" key={m.id}><Icon name="brain"/><span><strong dir="auto">{m.content}</strong>{meta(m)}{doubt(m)}</span>{m.stale.length>0&&<Button onClick={()=>void confirmed(m)}>{t('Still right')}</Button>}<Menu label={t('Options')} items={[{label:t('Edit'),icon:'edit',run:()=>edit(m)},{label:t('Forget'),icon:'trash',danger:true,run:()=>forget(m)}]}/></div>)}</div>
+  <div className="dz-list">{approved.map(m=><div className="dz-list-row" key={m.id}><Icon name="brain"/><span><strong dir="auto">{m.content}</strong>{meta(m)}{doubt(m)}</span>{m.stale.length>0&&<Button onClick={()=>void confirmed(m)}>{t('Still right')}</Button>}<Menu label={t('Options')} items={[{label:t('Edit'),icon:'edit',run:()=>edit(m)},{label:t('Earlier versions'),icon:'history',disabled:!m.versions.length,run:()=>setOld(m)},{label:t('Forget'),icon:'trash',danger:true,run:()=>forget(m)}]}/></div>)}</div>
   {replaced.length>0&&<details><summary>{t('Replaced')} ({replaced.length})</summary><div className="dz-list">{replaced.map(m=><div className="dz-list-row" key={m.id}><Icon name="history"/><span><strong dir="auto">{m.content}</strong>{meta(m)}</span><Menu label={t('Options')} items={[{label:t('Use again'),icon:'history',run:()=>change('restore_memory',{id:m.id})},{label:t('Forget'),icon:'trash',danger:true,run:()=>forget(m)}]}/></div>)}</div></details>}
+  {old&&<Dialog title={t('Earlier versions')} onClose={()=>setOld(null)}><div className="dz-list">{old.versions.map((v,i)=><div className="dz-list-row" key={i}><span><strong dir="auto">{v.content}</strong><small>{label(v.kind)} · {date(v.updated_ms)}</small></span><Button onClick={()=>{edit({...old,kind:v.kind,content:v.content});setOld(null)}}>{t('Use this version')}</Button></div>)}</div></Dialog>}
   {draft&&<Dialog title={draft.id?t('Edit memory'):t('Add memory')} onClose={()=>setDraft(null)}><form onSubmit={e=>{e.preventDefault();void save(draft)}}><Field label={t('What should DAKZO remember?')} hint={t('Do not store passwords or keys.')}><textarea className="dz-input" rows={3} required maxLength={1500} dir="auto" value={draft.content} onChange={e=>setDraft({...draft,content:e.target.value})}/></Field><div className="dz-columns"><Field label={t('Type')}><select className="dz-input" value={draft.kind} onChange={e=>setDraft({...draft,kind:e.target.value})}>{['preference','fact','rule','lesson','solution'].map(k=><option key={k} value={k}>{label(k)}</option>)}</select></Field><Field label={t('Use in')}><select className="dz-input" value={draft.project_id??''} onChange={e=>setDraft({...draft,project_id:e.target.value||null})}><option value="">{t('All chats')}</option>{projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></Field></div>
    {draft.project_id&&<Field label={t('Files and tests it depends on')} hint={t('Optional, one path per line. DAKZO warns you when one of them changes.')}><textarea className="dz-input dz-paths" rows={2} dir="ltr" value={draft.files} onChange={e=>setDraft({...draft,files:e.target.value})}/></Field>}
    <footer className="dz-actions"><Button onClick={()=>setDraft(null)}>{t('Cancel')}</Button><Button kind="primary" type="submit">{t('Save')}</Button></footer></form></Dialog>}

@@ -12,15 +12,44 @@ export function Prompts({close,use}:{close:()=>void;use?:(text:string)=>void}){
   <div className="dz-list">{all.data?.map(p=><div className="dz-list-row" key={p.id}><span><strong dir="auto">{p.name}</strong><small dir="auto">{p.content.slice(0,120)}</small></span>{use&&<Button onClick={()=>{use(p.content);close()}}>{t('Insert')}</Button>}<Menu label={t('Options')} items={[{label:t('Edit'),icon:'edit',run:()=>setDraft(p)},{label:t('Earlier versions'),icon:'history',run:()=>void act(async()=>setOld({id:p.id,all:await call('prompt_versions',{id:p.id})}))},{label:t('Delete'),icon:'trash',danger:true,run:()=>void act(async()=>{await call('delete_prompt',{id:p.id});all.reload()})}]}/></div>)}</div>
   <footer className="dz-actions"><Button kind="primary" icon="plus" onClick={()=>setDraft({id:null,name:'',content:''})}>{t('New prompt')}</Button></footer></Dialog>;
 }
+/** Asks for a password where one is needed, and what a restore should bring back. */
+function BackupDialog({b,what,close,done}:{b:Backup;what:'restore'|'export';close:()=>void;done:(text:string)=>void}){
+ const {reload}=useApp(),act=useAct(),[locked,setLocked]=useState(true),[password,setPassword]=useState(''),[again,setAgain]=useState(''),[gone,setGone]=useState(false),[busy,setBusy]=useState(false);
+ const out=what==='export',different=out&&locked&&!!again&&again!==password;
+ const run=async()=>{setBusy(true);await act(async()=>{if(out){const r=await call<{path:string}>('export_backup',{name:b.name,password:locked?password:null});done(t('Saved to {path}',{path:r.path}))}else{await call('restore_backup',{place:b.place,name:b.name,password,delete_again:gone});await reload();done(t('Backup restored'))}});setBusy(false)};
+ const field=(label:string,value:string,change:(v:string)=>void,hint?:string)=><Field label={label} hint={hint}><input className={`dz-input ${label===t('Password again')?'dz-again':'dz-password'}`} type="password" autoComplete="off" required minLength={out?10:1} maxLength={256} value={value} onChange={e=>change(e.target.value)}/></Field>;
+ return <Dialog title={out?t('Copy to Downloads'):t('Replace your data with this backup?')} onClose={close}><form onSubmit={e=>{e.preventDefault();if(!different)void run()}}>
+  {out?<><label className="dz-check"><input type="checkbox" checked={locked} onChange={e=>setLocked(e.target.checked)}/>{t('Protect the copy with a password')}</label>
+   {locked?<>{field(t('Password'),password,setPassword,t('At least 10 characters. DAKZO does not store it. Without it, nobody can open the copy, not even you.'))}{field(t('Password again'),again,setAgain)}{different&&<p className="dz-warn"><Icon name="alert"/>{t('The two passwords differ.')}</p>}</>:<p className="dz-warn"><Icon name="alert"/>{t('Anyone who gets this file can read your chats and memory.')}</p>}</>
+  :<><p>{t('Chats, files, memory and settings return to {time}. Your current data is backed up first. Schedules are turned off and roadmaps paused. The emergency stop is not changed.',{time:date(b.modified_ms)})}</p>{b.sealed&&field(t('Password'),password,setPassword)}
+   <label className="dz-check"><input type="checkbox" checked={gone} onChange={e=>setGone(e.target.checked)}/>{t('Do not bring back chats and memories I deleted since then')}</label></>}
+  <footer className="dz-actions"><Button onClick={close}>{t('Cancel')}</Button><Button kind={out?'primary':'danger'} type="submit" disabled={busy||different}>{busy?t('Working…'):out?t('Copy'):t('Restore')}</Button></footer></form></Dialog>;
+}
+type Space={chats:number;attachments:number;artifacts:number;undo:number;saves:number;free:number|null};
+function Storage(){
+ const {settings,setSetting}=useApp(),found=useLoad(()=>call<Space>('storage'),[]),s=found.data;
+ return <><Field label={t('Space for automatic backups')} hint={t('The oldest automatic ones go first. The two newest and those you made always stay.')}><select className="dz-input dz-backup-mb" value={settings.backup_mb||'0'} onChange={e=>void setSetting('backup_mb',e.target.value)}><option value="0">{t('No limit')}</option>{['500','2000','10000'].map(m=><option key={m} value={m}>{bytes(Number(m)*1048576)}</option>)}</select></Field>
+  {s&&<dl className="dz-facts">{([['Chats, memory and settings',s.chats],['Attachments',s.attachments],['Saved files',s.artifacts],['Copies for undo',s.undo],['Backups',s.saves],['Free on this disk',s.free]] as const).map(([name,n])=>n!==null&&<div key={name}><dt>{t(name)}</dt><dd>{bytes(n)}</dd></div>)}</dl>}</>;
+}
+function Retention(){
+ const {settings,setSetting,confirm}=useApp(),act=useAct(),days=settings.chat_days||'0';
+ const choose=(v:string)=>void act(async()=>{
+  if(v!=='0'){const {count}=await call<{count:number}>('old_chats',{days:Number(v)});if(!await confirm({title:t('Delete old chats automatically?'),body:t('Chats unused for {days} days are deleted with their attachments, now {count} of them. Saved files, memories, pinned chats and chats of unfinished roadmaps stay.',{days:v,count}),action:t('Delete old chats'),danger:true}))return}
+  await setSetting('chat_days',v)});
+ return <Field label={t('Delete unused chats after')} hint={t('Pinned chats always stay.')}><select className="dz-input dz-chat-days" value={days} onChange={e=>choose(e.target.value)}><option value="0">{t('Never')}</option>{['30','90','180','365'].map(d=><option key={d} value={d}>{t('{n} days',{n:d})}</option>)}</select></Field>;
+}
 export function Backups(){
- const {settings,setSetting,confirm,toast,reload}=useApp(),act=useAct(),all=useLoad(()=>call<Backup[]>('backups'),[]),[busy,setBusy]=useState(false);
+ const {settings,setSetting,confirm,toast}=useApp(),act=useAct(),all=useLoad(()=>call<Backup[]>('backups'),[]),[busy,setBusy]=useState(false);
  const work=async(run:()=>Promise<void>)=>{setBusy(true);await act(run);setBusy(false);all.reload()};
- const restore=(b:Backup)=>void confirm({title:t('Replace your data with this backup?'),body:t('Chats, files, memory and settings return to {time}. Your current data is backed up first. Schedules are turned off and roadmaps paused. The emergency stop is not changed.',{time:date(b.modified_ms)}),action:t('Restore'),danger:true}).then(ok=>{if(ok)void work(async()=>{await call('restore_backup',{place:b.place,name:b.name});await reload();toast(t('Backup restored'),'success')})});
- return <section className="dz-settings"><h2>{t('Backups')}</h2><p className="dz-muted">{t('A backup holds your chats, files, memory and settings, not your project folders. It is not encrypted, so keep copies somewhere private.')}</p>
+ const [asked,setAsked]=useState<{b:Backup;what:'restore'|'export'}|null>(null);
+ return <section className="dz-settings"><h2>{t('Backups')}</h2><p className="dz-muted">{t('A backup holds your chats, files, memory and settings, not your project folders. Those kept here are not encrypted; copies for another place can have a password.')}</p>
   <Switch label={t('Back up automatically every day')} hint={t('The seven newest automatic backups are kept.')} on={settings.auto_backup!=='0'} change={on=>void setSetting('auto_backup',on?'1':'0')}/>
   <div className="dz-row"><Button icon="archive" disabled={busy} onClick={()=>void work(async()=>{await call('create_backup');toast(t('Backup created and checked'),'success')})}>{busy?t('Working…'):t('Back up now')}</Button></div>
   {all.error&&<Failed text={all.error} retry={all.reload}/>}
-  <div className="dz-list">{all.data?.map(b=><div className="dz-list-row" key={b.place+b.name}><Icon name="archive"/><span><strong>{date(b.modified_ms)}</strong><small>{bytes(b.size)} · {b.place==='downloads'?t('In Downloads'):b.name.includes('-auto')?t('Automatic'):b.name.includes('before-restore')?t('Made before a restore'):t('Made by you')}</small></span><Menu label={t('Options')} items={[{label:t('Restore'),icon:'history',disabled:busy,run:()=>restore(b)},...(b.place==='dakzo'?[{label:t('Copy to Downloads'),icon:'download' as const,run:()=>void work(async()=>{const r=await call<{path:string}>('export_backup',{name:b.name});toast(t('Saved to {path}',{path:r.path}),'success')})},null,{label:t('Delete'),icon:'trash' as const,danger:true,run:()=>void confirm({title:t('Delete this backup?'),body:date(b.modified_ms),action:t('Delete'),danger:true}).then(ok=>{if(ok)void work(async()=>{await call('delete_backup',{name:b.name})})})}]:[])]}/></div>)}</div>
+  <div className="dz-list">{all.data?.map(b=><div className="dz-list-row" key={b.place+b.name}><Icon name="archive"/><span><strong>{date(b.modified_ms)}</strong><small>{bytes(b.size)}{b.sealed&&<> · {t('Protected by a password')}</>} · {b.place==='downloads'?t('In Downloads'):b.name.includes('-auto')?t('Automatic'):b.name.includes('before-restore')?t('Made before a restore'):t('Made by you')}</small></span><Menu label={t('Options')} items={[{label:t('Restore'),icon:'history',disabled:busy,run:()=>setAsked({b,what:'restore'})},...(b.place==='dakzo'?[{label:t('Copy to Downloads'),icon:'download' as const,run:()=>setAsked({b,what:'export'})},null,{label:t('Delete'),icon:'trash' as const,danger:true,run:()=>void confirm({title:t('Delete this backup?'),body:date(b.modified_ms),action:t('Delete'),danger:true}).then(ok=>{if(ok)void work(async()=>{await call('delete_backup',{name:b.name})})})}]:[])]}/></div>)}</div>
+  <Storage/>
+  <Retention/>
+  {asked&&<BackupDialog {...asked} close={()=>setAsked(null)} done={text=>{setAsked(null);all.reload();toast(text,'success')}}/>}
  </section>;
 }
 export function Background({health,refresh}:{health:Health|null;refresh:()=>void}){
