@@ -73,8 +73,8 @@ R05-02|I|MEM|
 R05-03|P|INDEX TOOLS|Search and structure for isolated changes; no business-rule discovery.
 R05-04|P|INDEX|Applies to isolated changes; chat reads files directly.
 R05-05|P|MAP HANDOVER|Passed on by hand; resuming an interrupted task does not use it by itself.
-R05-06|P|MEM KNOW|Earlier wordings of a rule are not kept. Conflicts are found by wording only.
-R05-07|P|SEARCH|No summaries or automatic deletion.
+R05-06|P|MEM KNOW|Conflicts are found by wording only.
+R05-07|P|SEARCH|Unused chats can be deleted after a chosen time. No summaries.
 R05-08|P|MEM|Lessons are saved as approved notes.
 R05-09|P|MEM|Solutions are saved as approved notes without test links.
 R05-10|P|ROUTE2|Automatic choice uses ratings, results, undone edits and measured speed. Risk is not weighed, and there is only local AI, so no allowance applies.
@@ -85,8 +85,8 @@ R05-14|I|MEM|
 R05-15|P|IMPORT DOC|Tested with constructed ChatGPT and Claude exports, not with a real one. Files inside exports are not imported.
 R05-16|P|SEARCH TOOLS INDEX|Text and symbol search; no semantic search.
 R05-17|P|SECRET SAVE|Data is not encrypted beyond the Windows account.
-R05-18|P|SAVE|Tested restore; no encrypted or remote copy.
-R05-19|P|MEM UI|Deletion is explicit; no retention period.
+R05-18|P|SAVE|Restore and password-protected copies are tested. The owner moves a copy elsewhere by hand.
+R05-19|P|MEM UI|Retention covers chats, not memories or files. Protected-copy restore can leave out what was deleted since.
 R05-20|P|DOCS|Kept for DAKZO itself; not generated for other projects.
 R05-21|P|KNOW|Conflicts are found by wording, so differently phrased ones are missed. The owner decides each one.
 R05-22|P|TUNING ROUTING|Learns the mode for single first words and compares two ways of searching. Search is judged on files as they are now, not as they were. Workflows are not evaluated.
@@ -137,8 +137,8 @@ R07-15|I|EDIT|
 R07-16|P|CTL|No standing approvals in chat; every change asks.
 R07-17|X|-|Held by the original F08 gate.
 R07-18|I|LOCK|
-R07-19|P|SECRET|No encryption at rest or separate keys.
-R07-20|P|SAVE|Changed copies are refused; not encrypted.
+R07-19|P|SECRET|Copies can be encrypted with a password. The live database and the backups beside it are not encrypted.
+R07-20|P|SAVE|Changed copies are refused, also protected ones. Daily backups on this computer are not encrypted.
 R07-21|P|CTL CHAT|Chat activity is not tamper-evident; the safety journal is.
 R07-22|P|STOP CTL|No detection of suspicious behaviour.
 R07-23|P|STOP CTL|Works in the app; an independent guard outside it is an open G02 item.
@@ -172,7 +172,7 @@ R08-20|X|-|Held by the original F08 gate.
 R08-21|X|-|Held by the original F08 gate.
 R08-22|X|-|Needs the owner's hardware.
 R08-23|P|SAVE|Old automatic backups are removed; no storage limit.
-R08-24|P|SAVE|No encrypted external copy.
+R08-24|P|SAVE|Password-protected copies are made on request and moved by the owner; not tried on Windows.
 R08-25|P|PWR UI|Battery, memory and AI connection only.
 R08-26|X|-|Verified updates need a signing key that only the owner can create, and a published release.
 R08-27|P|CTL|No remote workers.

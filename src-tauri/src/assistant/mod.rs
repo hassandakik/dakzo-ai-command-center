@@ -18,9 +18,11 @@ mod conflicts;
 mod handover;
 mod migrate;
 mod review;
+mod sealed;
 mod services;
 mod issues;
 mod hosting;
+mod keeping;
 mod keys;
 mod mail;
 mod practice;
@@ -179,7 +181,7 @@ fn auto_title(text: &str) -> String {
     format!("{}…", cut.rsplit_once(' ').map_or(cut.as_str(), |(head, _)| head))
 }
 
-const SETTINGS: &[(&str, usize)] = &[("theme", 10), ("accent", 10), ("language", 4), ("home", 20), ("default_model", 64), ("default_mode", 10), ("max_parallel", 1), ("context_tokens", 6), ("close_to_tray", 1), ("web", 1), ("second_review", 1), ("auto_backup", 1), ("battery_floor", 3), ("power_profile", 10), ("step_aside", 1), ("heat_limit", 3), ("quiet_from", 5), ("quiet_to", 5), ("spoken", 1), ("onboarded", 1), ("daily_summary", 5), ("instructions", 8000), ("quiet", 1), ("advanced", 1), ("dashboard", 200)];
+const SETTINGS: &[(&str, usize)] = &[("theme", 10), ("accent", 10), ("language", 4), ("home", 20), ("default_model", 64), ("default_mode", 10), ("max_parallel", 1), ("context_tokens", 6), ("close_to_tray", 1), ("web", 1), ("second_review", 1), ("auto_backup", 1), ("chat_days", 3), ("battery_floor", 3), ("power_profile", 10), ("step_aside", 1), ("heat_limit", 3), ("quiet_from", 5), ("quiet_to", 5), ("spoken", 1), ("onboarded", 1), ("daily_summary", 5), ("instructions", 8000), ("quiet", 1), ("advanced", 1), ("dashboard", 200)];
 
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
@@ -242,9 +244,10 @@ pub(crate) enum Request {
     GoalProposal { id: String, proposal: String, accept: bool },
     Backups {},
     CreateBackup {},
-    ExportBackup { name: String },
+    ExportBackup { name: String, #[serde(default)] password: Option<String> },
     DeleteBackup { name: String },
-    RestoreBackup { place: String, name: String },
+    RestoreBackup { place: String, name: String, #[serde(default)] password: String, #[serde(default)] delete_again: bool },
+    OldChats { days: i64 },
     SupportReport {},
     Autostart { on: bool },
     Health {},
@@ -276,8 +279,6 @@ pub(crate) enum Action { Pause, Resume, Cancel }
 
 #[derive(Clone)]
 pub(crate) struct Assistant { inner: Arc<Inner> }
-/// Earlier wordings of a saved prompt, newest first.
-fn prompt_versions(db: &rusqlite::Connection, id: &str) -> Vec<Value> { store::setting(db, &format!("prompt:{id}")).and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default() }
 impl Assistant {
     pub(crate) fn new(dir: PathBuf, fence: Fence, emit: Box<dyn Fn(Value) + Send + Sync>, coder: Option<Arc<dyn Coder>>) -> Self {
         Self::at(dir, fence, emit, coder, chat_http::ENDPOINT)
@@ -327,6 +328,7 @@ impl Assistant {
         if waiting { return Ok(started) }
         let _ = self.check_if_due(now);
         let _ = self.tune_if_due(now);
+        let _ = self.tidy(now);
         let due = store::rows(&*self.inner.db()?, "SELECT * FROM schedules WHERE enabled=1 AND next_ms<=?1 ORDER BY next_ms LIMIT 10", &[&now])?;
         for s in due {
             let id = s["id"].as_str().unwrap_or("").to_owned();
@@ -434,7 +436,7 @@ impl Assistant {
         match request {
             Q::Bootstrap {} => {
                 let db = inner.db()?;
-                let settings: serde_json::Map<_, _> = store::rows(&db, "SELECT key,value FROM settings WHERE key NOT LIKE 'rules:%' AND key NOT LIKE 'tuning%' AND key NOT LIKE 'goal:%' AND key NOT LIKE 'prompt:%'", &[])?.into_iter().filter_map(|r| Some((r["key"].as_str()?.to_owned(), r["value"].clone()))).collect();
+                let settings: serde_json::Map<_, _> = store::rows(&db, &format!("SELECT key,value FROM settings WHERE {}", keeping::INTERNAL), &[])?.into_iter().filter_map(|r| Some((r["key"].as_str()?.to_owned(), r["value"].clone()))).collect();
                 Ok(json!({"settings":settings,"conversations":store::conversations(&db, "")?,"projects":projects(&db)?,"unread":unread(&db)?,"blocked":(inner.fence)().err()}))
             }
             Q::Status {} => {
@@ -470,11 +472,7 @@ impl Assistant {
                 Ok(Value::Null)
             }
             Q::DeleteConversation { id } => {
-                self.idle(&id)?;
-                let db = inner.db()?;
-                let stored = store::rows(&db, "SELECT id FROM attachments WHERE conversation_id=?1", &[&id])?;
-                store::one(&db, "DELETE FROM conversations WHERE id=?1", &[&id])?;
-                for a in stored { let _ = std::fs::remove_file(inner.dir.join("attachments").join(a["id"].as_str().unwrap_or("-"))); }
+                self.delete_conversation(&id)?;
                 Ok(Value::Null)
             }
             Q::ForkConversation { id, message_id } => {
@@ -644,7 +642,8 @@ impl Assistant {
             Q::DeleteArtifact { id } => { store::one(&*inner.db()?, "DELETE FROM artifacts WHERE id=?1", &[&id])?; let _ = std::fs::remove_file(inner.dir.join("artifacts").join(uuid(&id)?)); Ok(Value::Null) }
             Q::Memories {} => {
                 let mut all = knowledge::review(inner, None)?;
-                all.extend(store::rows(&*inner.db()?, "SELECT m.*,p.name AS project FROM memories m LEFT JOIN projects p ON p.id=m.project_id WHERE m.superseded_by IS NOT NULL ORDER BY m.updated_ms DESC", &[])?.into_iter().map(|mut m| { for k in ["files", "stale", "conflicts"] { m[k] = json!([]) } m }));
+                { let db = inner.db()?; for m in &mut all { let v = keeping::versions(&db, &format!("memory:{}", m["id"].as_str().unwrap_or(""))); m["versions"] = json!(v); } }
+                all.extend(store::rows(&*inner.db()?, "SELECT m.*,p.name AS project FROM memories m LEFT JOIN projects p ON p.id=m.project_id WHERE m.superseded_by IS NOT NULL ORDER BY m.updated_ms DESC", &[])?.into_iter().map(|mut m| { for k in ["files", "stale", "conflicts", "versions"] { m[k] = json!([]) } m }));
                 Ok(all.into())
             }
             Q::SaveMemory { id, project_id, kind, content, files } => {
@@ -653,6 +652,7 @@ impl Assistant {
                 let Some(id) = id else { return Ok(json!({"id":inner.add_memory(&db, project_id.as_deref(), &kind, &content, "Added by you", "approved", &links)?})) };
                 let content = redact::redact(content.trim());
                 if content.is_empty() || content.len() > 2000 || !["preference", "fact", "rule", "lesson", "solution"].contains(&kind.as_str()) { return Err("MEMORY_REJECTED") }
+                if let Some(old) = store::rows(&db, "SELECT kind,content,source,updated_ms FROM memories WHERE id=?1 AND (content<>?2 OR kind<>?3)", &[&id, &content, &kind])?.pop() { keeping::remember(&db, &format!("memory:{id}"), old)? }
                 // New wording must be compared with the others again.
                 store::exec(&db, "DELETE FROM memory_pairs WHERE (a=?1 OR b=?1) AND EXISTS(SELECT 1 FROM memories WHERE id=?1 AND content<>?2)", &[&id, &content])?;
                 store::one(&db, "UPDATE memories SET project_id=?2,kind=?3,content=?4,status='approved',superseded_by=NULL,files=?5,revision=?6,updated_ms=?7 WHERE id=?1", &[&id, &project_id, &kind, &content, &links.0, &links.1, &store::now_ms()])?;
@@ -660,7 +660,7 @@ impl Assistant {
             }
             Q::ResolveMemory { keep, other, both } => { knowledge::resolve(&*inner.db()?, &keep, &other, both)?; Ok(Value::Null) }
             Q::RestoreMemory { id } => { store::one(&*inner.db()?, "UPDATE memories SET superseded_by=NULL WHERE id=?1", &[&id])?; Ok(Value::Null) }
-            Q::DeleteMemory { id } => { store::one(&*inner.db()?, "DELETE FROM memories WHERE id=?1", &[&id])?; Ok(Value::Null) }
+            Q::DeleteMemory { id } => { keeping::forget_memory(&*inner.db()?, &id)?; Ok(Value::Null) }
             Q::Schedules {} => Ok(store::rows(&*inner.db()?, "SELECT s.*,p.name AS project FROM schedules s LEFT JOIN projects p ON p.id=s.project_id ORDER BY s.enabled DESC,s.next_ms", &[])?.into()),
             Q::SaveSchedule { id, name, prompt, mode, project_id, kind, at_ms, minutes, weekday, catch_up, enabled } => {
                 if name.trim().is_empty() || name.len() > 200 || prompt.trim().is_empty() || prompt.len() > 20_000 || !["ask", "plan", "review"].contains(&mode.as_str()) { return Err("SCHEDULE_REJECTED") }
@@ -690,10 +690,7 @@ impl Assistant {
                 let id = id.unwrap_or_else(store::id);
                 let db = inner.db()?;
                 if let Some(old) = store::rows(&db, "SELECT name,content,updated_ms FROM prompts WHERE id=?1", &[&id])?.pop().filter(|o| o["name"] != name.trim() || o["content"] != content.trim()) {
-                    let mut all = prompt_versions(&db, &id);
-                    all.insert(0, old);
-                    all.truncate(20);
-                    store::exec(&db, "INSERT INTO settings(key,value) VALUES(?1,?2) ON CONFLICT(key) DO UPDATE SET value=?2", &[&format!("prompt:{id}"), &json!(all).to_string()])?;
+                    keeping::remember(&db, &format!("prompt:{id}"), old)?;
                 }
                 store::exec(&db, "INSERT INTO prompts VALUES(?1,?2,?3,?4) ON CONFLICT(id) DO UPDATE SET name=?2,content=?3,updated_ms=?4", &[&id, &name.trim(), &content.trim(), &store::now_ms()])?;
                 Ok(json!({"id":id}))
@@ -704,7 +701,7 @@ impl Assistant {
                 store::exec(&db, "DELETE FROM settings WHERE key=?1", &[&format!("prompt:{id}")])?;
                 Ok(Value::Null)
             }
-            Q::PromptVersions { id } => Ok(prompt_versions(&*inner.db()?, &id).into()),
+            Q::PromptVersions { id } => Ok(keeping::versions(&*inner.db()?, &format!("prompt:{id}")).into()),
             Q::Goals {} => goals::list(&*inner.db()?),
             Q::SaveGoal { id, project_id, title, objective, steps } => Ok(json!({"id":inner.with_roadmaps(|db| goals::save(db, id, project_id.as_deref(), &title, &objective, &steps))?})),
             Q::GoalAction { id, action } => {
@@ -723,9 +720,10 @@ impl Assistant {
             Q::GoalProposal { id, proposal, accept } => { inner.with_roadmaps(|db| goals::decide(db, &id, &proposal, accept))?; Ok(Value::Null) }
             Q::Backups {} => Ok(self.backups()?.into()),
             Q::CreateBackup {} => self.backup("manual"),
-            Q::ExportBackup { name } => self.export_backup(&name),
+            Q::ExportBackup { name, password } => self.export_backup(&name, password.as_deref()),
             Q::DeleteBackup { name } => self.delete_backup(&name),
-            Q::RestoreBackup { place, name } => self.restore(&place, &name),
+            Q::RestoreBackup { place, name, password, delete_again } => self.restore(&place, &name, &password, delete_again),
+            Q::OldChats { days } => self.old_chats(days),
             Q::SupportReport {} => self.report(),
             Q::ImportFiles {} => self.import_files(),
             Q::ImportPreview { name } => self.import_preview(&name),

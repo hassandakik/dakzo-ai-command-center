@@ -183,3 +183,4 @@ summary{cursor:pointer;font-size:13px}
 .dz-review{margin:10px 0;padding:10px 12px;border-radius:10px;background:var(--hover)}.dz-review.is-bad{background:var(--amber-tint)}.dz-review h4{margin:0 0 4px}.dz-review ul{margin:0;padding-inline-start:18px}
 .dz-idea{border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:12px 0;background:var(--raised)}
 .dz-late{color:var(--red)}.dz-goal .dz-idea{margin-top:12px}
+dialog .dz-check{display:flex;margin:0 0 12px}dialog .dz-check input{margin:0;flex:none}

@@ -579,7 +579,21 @@ Replace your data with this backup?|استبدال بياناتك بهذه ال�
 Chats, files, memory and settings return to {time}. Your current data is backed up first. Schedules are turned off and roadmaps paused. The emergency stop is not changed.|تعود المحادثات والملفات والذاكرة والإعدادات إلى {time}. تُنسخ بياناتك الحالية احتياطيًا أولًا. تُوقف الجداول وتُعلّق خرائط الطريق. لا يتغير الإيقاف الطارئ.|Les discussions, fichiers, mémoire et réglages reviennent au {time}. Vos données actuelles sont d’abord sauvegardées. Les planifications sont désactivées et les feuilles de route mises en pause. L’arrêt d’urgence ne change pas.
 Restore|استعادة|Restaurer
 Backup restored|تمت استعادة النسخة|Sauvegarde restaurée
-A backup holds your chats, files, memory and settings, not your project folders. It is not encrypted, so keep copies somewhere private.|تحتوي النسخة على محادثاتك وملفاتك وذاكرتك وإعداداتك، لا على مجلدات مشاريعك. وهي غير مشفرة، فاحتفظ بها في مكان خاص.|Une sauvegarde contient vos discussions, fichiers, mémoire et réglages, pas vos dossiers de projet. Elle n’est pas chiffrée : gardez les copies en lieu privé.
+A backup holds your chats, files, memory and settings, not your project folders. Those kept here are not encrypted; copies for another place can have a password.|تحتوي النسخة على محادثاتك وملفاتك وذاكرتك وإعداداتك، لا على مجلدات مشاريعك. النسخ المحفوظة هنا غير مشفرة، ويمكن حماية النسخ المنقولة إلى مكان آخر بكلمة مرور.|Une sauvegarde contient vos discussions, fichiers, mémoire et réglages, pas vos dossiers de projet. Celles gardées ici ne sont pas chiffrées ; les copies destinées à un autre endroit peuvent avoir un mot de passe.
+Protected by a password|محمية بكلمة مرور|Protégée par un mot de passe
+Protect the copy with a password|حماية النسخة بكلمة مرور|Protéger la copie par un mot de passe
+Password|كلمة المرور|Mot de passe
+Password again|كلمة المرور مرة أخرى|Mot de passe à nouveau
+At least 10 characters. DAKZO does not store it. Without it, nobody can open the copy, not even you.|10 أحرف على الأقل. لا يحفظها DAKZO. بدونها لا يمكن لأحد فتح النسخة، ولا حتى أنت.|Au moins 10 caractères. DAKZO ne le conserve pas. Sans lui, personne ne peut ouvrir la copie, pas même vous.
+The two passwords differ.|كلمتا المرور مختلفتان.|Les deux mots de passe diffèrent.
+Anyone who gets this file can read your chats and memory.|يمكن لأي شخص يحصل على هذا الملف قراءة محادثاتك وذاكرتك.|Toute personne qui obtient ce fichier peut lire vos discussions et votre mémoire.
+Do not bring back chats and memories I deleted since then|عدم إعادة المحادثات والذكريات التي حذفتها منذ ذلك الحين|Ne pas ramener les discussions et souvenirs supprimés depuis
+Delete old chats automatically?|حذف المحادثات القديمة تلقائيًا؟|Supprimer automatiquement les anciennes discussions ?
+Chats unused for {days} days are deleted with their attachments, now {count} of them. Saved files, memories, pinned chats and chats of unfinished roadmaps stay.|تُحذف المحادثات غير المستخدمة منذ {days} يومًا مع مرفقاتها، وعددها الآن {count}. تبقى الملفات المحفوظة والذكريات والمحادثات المثبتة ومحادثات خرائط الطريق غير المكتملة.|Les discussions inutilisées depuis {days} jours sont supprimées avec leurs pièces jointes, {count} actuellement. Les fichiers enregistrés, souvenirs, discussions épinglées et celles des feuilles de route inachevées restent.
+Delete old chats|حذف المحادثات القديمة|Supprimer les anciennes discussions
+Delete unused chats after|حذف المحادثات غير المستخدمة بعد|Supprimer les discussions inutilisées après
+Pinned chats always stay.|تبقى المحادثات المثبتة دائمًا.|Les discussions épinglées restent toujours.
+{n} days|{n} يومًا|{n} jours
 Back up automatically every day|نسخ احتياطي تلقائي كل يوم|Sauvegarder automatiquement chaque jour
 The seven newest automatic backups are kept.|يُحتفظ بأحدث سبع نسخ تلقائية.|Les sept sauvegardes automatiques les plus récentes sont conservées.
 Backup created and checked|تم إنشاء النسخة والتحقق منها|Sauvegarde créée et vérifiée
@@ -705,6 +719,8 @@ export const ERRORS:Record<string,[string,string,string]>={...SERVICE_ERRORS,
  ROADMAP_ORDER_REJECTED:['A step can only wait for steps before it.','لا يمكن للخطوة أن تنتظر إلا خطوات قبلها.','Une étape ne peut attendre que des étapes précédentes.'],
  ROADMAP_NEEDS_PROJECT:['Steps in Execute mode change files, so choose a project first.','خطوات وضع التنفيذ تغيّر الملفات، لذا اختر مشروعًا أولًا.','Les étapes en mode Exécuter modifient des fichiers : choisissez d’abord un projet.'],
  ROADMAP_ALREADY_STARTED:['Pause this roadmap before editing it. A finished one can be used again as a new one.','أوقف خارطة الطريق مؤقتًا قبل تعديلها. يمكن استخدام المكتملة مجددًا كخارطة جديدة.','Mettez cette feuille de route en pause avant de la modifier. Une fois terminée, elle peut être réutilisée comme nouvelle.'],
+ BACKUP_PASSWORD_WRONG:['The password is wrong, or this copy was changed.','كلمة المرور خاطئة أو تم تغيير هذه النسخة.','Le mot de passe est faux, ou cette copie a été modifiée.'],
+ BACKUP_PASSWORD_SHORT:['Use a password of 10 to 256 characters.','استخدم كلمة مرور من 10 إلى 256 حرفًا.','Utilisez un mot de passe de 10 à 256 caractères.'],
  ROADMAP_STEP_FIXED:['Finished and running steps, and the project they used, cannot change. Edit only later steps.','لا يمكن تغيير الخطوات المكتملة والجارية ولا المشروع الذي استخدمته. عدّل الخطوات اللاحقة فقط.','Les étapes terminées ou en cours, et leur projet, ne peuvent pas changer. Modifiez seulement les étapes suivantes.'],
  ROADMAP_NOT_RUNNING:['This task does not belong to a running roadmap step.','لا تنتمي هذه المهمة إلى خطوة جارية في خارطة طريق.','Cette tâche n’appartient pas à une étape en cours.'],
  ROADMAP_UNREADABLE:['The saved details of this roadmap cannot be read. Restore a backup, or delete it.','تعذرت قراءة تفاصيل خارطة الطريق هذه. استعد نسخة احتياطية أو احذفها.','Les détails de cette feuille de route sont illisibles. Restaurez une sauvegarde ou supprimez-la.'],

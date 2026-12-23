@@ -512,6 +512,55 @@ fn backup_restores_chats_files_and_leaves_automation_off() {
     assert_eq!(lab.call(json!({"op":"schedules"})).unwrap()[0]["enabled"], 0);
 }
 #[test]
+fn a_protected_copy_needs_its_password_and_deleted_things_can_stay_deleted() {
+    let lab = Lab::new(true, 0, |_, _| vec![say("Answer")]);
+    let sent = lab.send(None, None, "ask", "Keep me").unwrap();
+    lab.done(&sent);
+    let memory = |id: Value, text: &str| lab.call(json!({"op":"save_memory","id":id,"project_id":null,"kind":"fact","content":text})).unwrap()["id"].clone();
+    let id = memory(Value::Null, "The colour is blue");
+    memory(id.clone(), "The colour is green");
+    let shown = lab.call(json!({"op":"memories"})).unwrap();
+    assert_eq!((shown[0]["content"].clone(), shown[0]["versions"][0]["content"].clone()), (json!("The colour is green"), json!("The colour is blue")));
+    let name = lab.call(json!({"op":"create_backup"})).unwrap()["name"].as_str().unwrap().to_owned();
+    assert!((0..3).all(|_| lab.call(json!({"op":"create_backup"})).is_ok()), "several in one second");
+    let saves = lab.dir.join("data/saves");
+    let sealed = "dakzo-copy-protected.dakzo";
+    super::sealed::seal(std::fs::File::open(saves.join(&name)).unwrap(), std::fs::File::create(saves.join(sealed)).unwrap(), "correct horse").unwrap();
+    assert!(lab.call(json!({"op":"backups"})).unwrap().as_array().unwrap().iter().any(|b| b["name"] == sealed && b["sealed"] == true));
+    lab.call(json!({"op":"delete_memory","id":id})).unwrap();
+    lab.call(json!({"op":"delete_conversation","id":sent["conversation_id"]})).unwrap();
+    assert!(store::setting(&lab.a.inner.db().unwrap(), &format!("memory:{}", id.as_str().unwrap())).is_none(), "earlier wordings go too");
+    let restore = |password: &str, again: bool| lab.call(json!({"op":"restore_backup","place":"dakzo","name":sealed,"password":password,"delete_again":again}));
+    let left = || (lab.call(json!({"op":"memories"})).unwrap().as_array().unwrap().len(), lab.call(json!({"op":"conversations","query":""})).unwrap().as_array().unwrap().len());
+    assert_eq!(restore("", false), Err("BACKUP_PASSWORD_WRONG"));
+    assert_eq!(restore("wrong password", false), Err("BACKUP_PASSWORD_WRONG"));
+    assert_eq!(left(), (0, 0));
+    restore("correct horse", true).unwrap();
+    assert_eq!(left(), (0, 0), "still deleted");
+    restore("correct horse", false).unwrap();
+    assert_eq!(left(), (1, 1));
+    restore("correct horse", true).unwrap();
+    assert_eq!(left(), (1, 1), "what was brought back is no longer deleted");
+    assert!(!lab.call(json!({"op":"bootstrap"})).unwrap()["settings"].as_object().unwrap().contains_key("deleted"));
+    assert!(!lab.dir.join("data/restore.partial").exists());
+}
+#[test]
+fn old_chats_go_only_when_chosen_and_never_pinned_ones() {
+    let lab = Lab::new(true, 0, |_, _| vec![say("Answer")]);
+    let made: Vec<Value> = (0..3).map(|i| { let s = lab.send(None, None, "ask", &format!("Chat {i}")).unwrap(); lab.done(&s); s["conversation_id"].clone() }).collect();
+    lab.call(json!({"op":"update_conversation","id":made[1],"title":null,"pinned":true,"archived":null,"project_id":null})).unwrap();
+    let now = store::now_ms();
+    for c in &made[..2] { store::exec(&lab.a.inner.db().unwrap(), "UPDATE conversations SET updated_ms=?2 WHERE id=?1", &[&c.as_str(), &(now - 100 * 86_400_000)]).unwrap(); }
+    assert_eq!(lab.a.tidy(now).unwrap(), 0, "off until chosen");
+    assert_eq!(lab.call(json!({"op":"old_chats","days":90})).unwrap()["count"], 1);
+    lab.call(json!({"op":"save_setting","key":"chat_days","value":"90"})).unwrap();
+    lab.stop.store(true, Ordering::SeqCst);
+    lab.a.tick(now).unwrap();
+    let left = || lab.call(json!({"op":"conversations","query":""})).unwrap().as_array().unwrap().len();
+    assert_eq!(left(), 3, "nothing is deleted during an emergency stop");
+    assert_eq!((lab.a.tidy(now).unwrap(), left()), (1, 2));
+}
+#[test]
 fn changed_or_foreign_backups_are_refused_and_nothing_is_lost() {
     let lab = Lab::new(true, 0, |_, _| vec![say("Answer")]);
     let sent = lab.send(None, None, "ask", "Stay").unwrap();

@@ -21,10 +21,10 @@ export type PlanStep={id?:string|null;title:string;prompt:string;mode:Mode;depen
 export type GoalVersion={ms:number;by:'owner'|'assistant';title:string;objective:string;steps:PlanStep[]};
 export type Goal={id:string;project_id:string|null;project:string|null;title:string;objective:string;status:'draft'|'running'|'paused'|'blocked'|'done';steps:GoalStep[];priority:number;due_ms:number|null;proposed:{id:string;from:number;reason:string;step:PlanStep}[];versions:GoalVersion[]};
 export type Prompt={id:string;name:string;content:string};
-export type Backup={name:string;place:'dakzo'|'downloads';size:number;modified_ms:number};
+export type Backup={name:string;place:'dakzo'|'downloads';size:number;modified_ms:number;sealed:boolean};
 export type Settings=Record<string,string>;
 export type Notice={id:number;severity:string;title:string;body:string;conversation_id:string|null;read:number;created_ms:number};
-export type Memory={id:string;project_id:string|null;project:string|null;kind:string;content:string;source:string;status:'proposed'|'approved';updated_ms:number;files:string[];stale:{path:string;missing:boolean}[];conflicts:{id:string;status:'proposed'|'approved';preferred:boolean}[];revision:string|null;superseded_by:string|null};
+export type Memory={id:string;project_id:string|null;project:string|null;kind:string;content:string;source:string;status:'proposed'|'approved';updated_ms:number;files:string[];stale:{path:string;missing:boolean}[];conflicts:{id:string;status:'proposed'|'approved';preferred:boolean}[];revision:string|null;superseded_by:string|null;versions:{kind:string;content:string;updated_ms:number}[]};
 export type Day={day:string;completed:number;failed:number;cancelled:number;files_changed:number;commits:number;pushes:number;approved:number;rejected:number;saved_files:number;tasks:{id:string;conversation_id:string;status:RunStatus;error:string|null;ended_ms:number;title:string}[];blocked:{title:string}[]};
 export type Schedule={id:string;name:string;prompt:string;mode:Mode;project_id:string|null;project:string|null;kind:'once'|'interval'|'daily'|'weekly';at_ms:number|null;minutes:number;weekday:number;catch_up:number;enabled:number;next_ms:number|null;last_ms:number|null;conversation_id:string|null};
 
