@@ -1,4 +1,5 @@
 import React,{useEffect,useState} from 'react';
+import {Night} from './Resident';
 import {call,type Backup,type Health,type Prompt} from './api';
 import {bytes} from './logic';
 import {Outside} from './Outside';
@@ -76,6 +77,7 @@ export function Background({health,refresh}:{health:Health|null;refresh:()=>void
   <Switch label={t('Continue interrupted tasks after a restart')} hint={t('If DAKZO was closed or crashed during a task, it goes on once by itself from the recorded steps. Changes still wait for your approval. After an emergency stop nothing goes on by itself.')} on={settings.go_on==='1'} change={v=>void setSetting('go_on',v?'1':'0')}/>
   <Field label={t('Power profile')} hint={profile==='unattended'?t('While plugged in, DAKZO keeps this computer from falling asleep as long as a task is running or a schedule is due within 12 hours. The screen may turn off. Closing the lid can still put it to sleep.'):profile==='saver'?t('Schedules, roadmap steps and automatic checks wait until you plug in.'):t('This computer sleeps as usual. Work that was due meanwhile follows your schedule settings.')}><select className="dz-input" value={profile} onChange={e=>void setSetting('power_profile',e.target.value)}><option value="">{t('Normal sleep')}</option><option value="unattended">{t('Keep working while plugged in')}</option><option value="saver">{t('Protect the battery')}</option></select></Field>
   {profile==='unattended'&&health&&<p className="dz-muted">{health.awake===null?t('Keeping the computer awake works only on Windows.'):health.awake?t('DAKZO is keeping this computer awake now.'):t('Nothing needs this computer to stay awake right now.')} {t('No Windows power setting is changed.')}</p>}
+  <Night health={health} refresh={refresh}/>
   <Switch label={t('Step aside while you use the computer heavily')} hint={t('New background work waits while a full-screen app is open or other programs keep the processor busy.')} on={settings.step_aside!=='0'} change={v=>void setSetting('step_aside',v?'1':'0')}/>
   <Switch label={t('Load the AI model when I start typing')} hint={t('The first answer comes sooner. Nothing you type is sent for this. Not while the battery is low or another program needs the computer.')} on={settings.warm!=='0'} change={v=>void setSetting('warm',v?'1':'0')}/>
   <Field label={t('Pause when the computer gets this hot')} hint={t('Background work waits, and running tasks pause between steps for up to 10 minutes, until it is 10 degrees cooler.')}><select className="dz-input" value={settings.heat_limit||'90'} onChange={e=>void setSetting('heat_limit',e.target.value)}><option value="0">{t('Never pause')}</option>{['70','80','85','90','95'].map(v=><option key={v} value={v}>{v} °C</option>)}</select></Field>

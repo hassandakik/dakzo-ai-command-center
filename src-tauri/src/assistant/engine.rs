@@ -98,7 +98,7 @@ impl Run {
                 return Err(code);
             }
             // 0 lets DAKZO decide by what the computer has left right now.
-            let max = match limit() { 0 => super::Assistant { inner: self.inner.clone() }.room(), n => n };
+            let max = match limit() { _ if self.inner.night() => super::Assistant { inner: self.inner.clone() }.room(), 0 => super::Assistant { inner: self.inner.clone() }.room(), n => n };
             let next = place.next(self.control.background.load(Ordering::Acquire));
             let mut used = self.inner.slots.lock().unwrap_or_else(|e| e.into_inner());
             if next && *used < max {
@@ -274,6 +274,7 @@ impl Run {
         let (model, capabilities, context) = self.route(&requested_model, &mode, is_code(&text, &mode, project.is_some()), images, mode == "execute" && project.is_some(), super::review::risky(&text))?;
         store::exec(&*self.inner.db()?, "UPDATE runs SET mode=?2,model=?3 WHERE id=?1", &[&self.id, &mode, &model])?;
         self.changed();
+        self.make_way(&model)?;
         if let Some(p) = &project { self.open_project(p)? }
 
         let mut tools_supported = capabilities.iter().any(|c| c == "tools");
@@ -361,7 +362,7 @@ impl Run {
                 }
             }
             shrink(&mut messages, budget);
-            let mut body = json!({"model":model,"messages":messages,"stream":true,"keep_alive":self.inner.stay(&model),"options":{"num_ctx":context}});
+            let mut body = self.inner.paced(json!({"model":model,"messages":messages,"stream":true,"keep_alive":self.inner.stay(&model),"options":{"num_ctx":context}}));
             if !tools.is_empty() && !typed && !brief { body["tools"] = tools.clone().into() }
             if brief && capabilities.iter().any(|c| c == "thinking") { body["think"] = false.into() }
             let activity = self.begin("generate", "Ollama", if step == 0 { "Asking the local model" } else { "Continuing with the results" }, &format!("{model} · 127.0.0.1:11434"))?;
@@ -496,6 +497,10 @@ impl Run {
             models.sort_by_key(|m| super::routes::before(&m.name, m.size, &past(&m.name), code, risky, approved.as_deref(), comfort));
             // Work on files goes to a model that can use tools, if there is one.
             if acts { let able: Vec<String> = models.iter().take(12).filter(|m| self.inner.capabilities(&m.name).is_ok_and(|(c, _)| c.iter().any(|c| c == "tools"))).map(|m| m.name.clone()).collect(); models.sort_by_key(|m| !able.contains(&m.name)) }
+            // What would push other programs out of memory comes last.
+            let tight = self.inner.tight();
+            models.sort_by_key(|m| if tight(&m.name, m.size) { m.size } else { 0 });
+            let held = models.iter().filter(|m| tight(&m.name, m.size)).count();
             let mut last = "MODEL_CAPABILITY_REJECTED";
             for m in models.iter().filter(|m| !super::meaning::reads_only(&m.name)).take(12) {
                 match self.inner.capabilities(&m.name) {
@@ -508,6 +513,7 @@ impl Run {
                         let mut learned = String::new();
                         if let (true, (kept, undone @ 1..)) = (code, edits(&m.name)) { learned.push_str(&format!(", {undone} of {} edits undone", kept + undone)) }
                         if let Some(r) = rate(&m.name) { learned.push_str(&format!(", about {r} tokens a second")) }
+                        if held > 0 && !tight(&m.name, m.size) { learned.push_str(&format!(", {held} larger one(s) would leave too little memory")) }
                         if risky { learned.push_str(", proven results count more because the subject is critical") }
                         let reason = format!("Automatic: best match for {}{} among {} installed model(s){}{learned}. Local, no cost.", if code { "coding" } else { "general" }, if images { " with images" } else { "" }, models.len(), if votes != 0 { format!(", your feedback {votes:+}") } else { String::new() });
                         return Ok((m.name.clone(), caps, configured.min(max), reason));

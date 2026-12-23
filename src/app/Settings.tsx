@@ -1,5 +1,5 @@
 import {Moving} from './Moving';
-import {Resident} from './Resident';
+import {Pace,Resident} from './Resident';
 import {Renewal} from './Renewal';
 import {Benchmarks} from './Benchmarks';
 import {VoiceSettings} from './Voice';
@@ -37,7 +37,7 @@ export function SettingsView(){
    <Field label={t('Default model')} hint={health.data?.ollama?explain(health.data.ollama):t('Automatic picks an installed model for each request.')}><select className="dz-input" value={settings.default_model??''} onChange={e=>set('default_model',e.target.value)}><option value="">{t('Automatic model')}</option>{settings.default_model&&!health.data?.models.some(m=>m.name===settings.default_model)&&<option value={settings.default_model}>{settings.default_model}</option>}{health.data?.models.map(m=><option key={m.name} value={m.name}>{m.name} · {bytes(m.size)}</option>)}</select></Field>
    <Field label={t('Context size (tokens)')} hint={t('Larger values remember more of a chat but need more memory and are slower.')}><select className="dz-input" value={settings.context_tokens||'8192'} onChange={e=>set('context_tokens',e.target.value)}>{['4096','8192','16384','32768','65536'].map(n=><option key={n} value={n}>{Number(n).toLocaleString()}</option>)}</select></Field>
    <Field label={t('Tasks that can run at the same time')} hint={t('More tasks share the same processor and memory.')}><select className="dz-input" value={settings.max_parallel||'2'} onChange={e=>set('max_parallel',e.target.value)}><option value="0">{t('Automatic, by what this computer has left')}</option>{['1','2','3','4'].map(n=><option key={n}>{n}</option>)}</select></Field>
-   <Resident/>
+   <Resident/><Pace health={health.data} refresh={health.reload}/>
    <Limits/>
    <Field label={t('Instructions for every chat')}><textarea className="dz-input" rows={4} dir="auto" maxLength={2000} value={instructions} onChange={e=>setInstructions(e.target.value)}/></Field><div className="dz-actions"><Button kind="primary" disabled={instructions===(settings.instructions??'')} onClick={()=>void setSetting('instructions',instructions).then(()=>toast(t('Saved'),'success'),()=>{})}>{t('Save')}</Button><Button icon="bookmark" onClick={()=>setPrompts(true)}>{t('Saved prompts')}</Button></div>{prompts&&<Prompts close={()=>setPrompts(false)}/>}
    {settings.view!=='simple'&&<><Benchmarks/><Downloads/><RouteQuality/></>}

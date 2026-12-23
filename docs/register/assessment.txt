@@ -18,7 +18,7 @@ R02-05|X|-|Needs an approved cloud provider.
 R02-06|I|CHAT DEV CLOUD|Local work goes on while approved questions wait for a cloud AI, and a local model can answer instead. The providers are simulated; the owner puts questions into the queue.
 R02-07|P|USAGE MEM|Results and ratings are recorded; routing uses them only through model choice.
 R02-08|P|DEV BENCH|Installed models are measured with fixed tasks and used only after approval. Only a scripted model was measured here; real ones must be measured on the owner's computer.
-R02-09|P|PAR PWR DEV|Parallel limit and low-memory hold work; CPU limits apply only to isolated changes.
+R02-09|P|PAR PWR DEV PACE|Task limit, processor limit and a memory reserve apply to all AI work; folders keep changes apart. No subscription limits, as only local AI is connected.
 R02-10|P|EDIT SITES|Files, and websites the owner named, with approval before anything is sent. Other desktop programs are not automated.
 R02-11|P|WEB COMPARED|Several approved pages are compared, quotes checked, conflicts and assumptions marked. Search covers Wikipedia only; no real page was read by the app here.
 R02-12|P|CHECK FIXER|Broken links between documents and an outdated interface reference are repaired inside a permission; other repairs wait for approval. Only these two kinds count as small.
@@ -150,14 +150,14 @@ R07-28|I|WEB PERMS|Every personal service is off until it is switched on by itse
 R07-29|P|AUDIT TRIAGE|Scheduled checks are compared with the full public record, and critical repairs need other local reviewers. Repairs are prepared for npm only; tests use simulated answers.
 R07-30|I|COST|
 R08-01|P|PWR|Reacts to battery, memory, processor use, a full-screen app and temperature where it is reported. Needs a Windows run.
-R08-02|P|DEV|Only for isolated changes.
-R08-03|P|PWR DEV|Holds background work below 1 GB of free memory.
+R08-02|P|DEV PACE|The owner sets how many processor threads the AI gets, or leaves it to power and time of day. This limits threads, not an exact percentage; the priority of Ollama itself is not changed, and the effect on a real computer was not measured.
+R08-03|P|PWR DEV RESIDENT PACE|A reserve stays free: automatic choice prefers a model that fits, and idle models go first. A model the owner names is still used, with a note. Tested with given memory figures, not under real pressure on Windows.
 R08-04|P|DEV USAGE DOWNLOAD|Models are compared by fixed tasks, speed and memory. Needs a benchmark on the owner’s computer.
 R08-05|I|CHAT RESIDENT|Tested with a stand-in for Ollama, not with a real one under memory pressure.
 R08-06|I|DEV DOWNLOAD|Size, licence and fingerprint are shown before a download, and only that version is accepted; the old one is kept. Tested with a stand-in for Ollama, not with a real download.
 R08-07|P|PWR PAR ROOM|If chosen, the number of parallel tasks follows free memory, processor and power. Chosen in Settings, not by default; no cloud workers.
 R08-08|P|LOAD|Background work waits or pauses between steps during a full-screen app; new work also waits during lasting high processor use, which is not measured while DAKZO itself works. Needs a Windows run.
-R08-09|P|PWR|Quiet hours only.
+R08-09|P|PWR PACE|Own hours with full processor use, as many tasks as fit, a limit of 80 °C, quiet notifications and a morning summary. Tested with a set clock; no real night was run on Windows.
 R08-10|P|PWR|Holds new work and pauses running background work between steps. Needs a run on a real battery.
 R08-11|P|HEAT|Reads system sensors and NVIDIA cards where they report without administrator rights; otherwise shown as unavailable. Needs a Windows run.
 R08-12|P|AUTO CRASH GOON|Starts in the tray when the owner signs in, and unfinished tasks can go on by themselves. Needs a Windows restart test.

@@ -51,7 +51,7 @@ impl Assistant {
         let (inner, name) = (self.inner.clone(), model.clone());
         let started = std::thread::Builder::new().name("dakzo-warm".into()).spawn(move || {
             // Without messages Ollama only loads; nothing is asked or answered.
-            let _ = chat_http::stream(inner.endpoint, &json!({"model":name,"messages":[],"stream":true,"keep_alive":inner.stay(&name),"options":{"num_ctx":context}}), &|| (inner.fence)().err(), &mut |_| {});
+            let _ = chat_http::stream(inner.endpoint, &inner.paced(json!({"model":name,"messages":[],"stream":true,"keep_alive":inner.stay(&name),"options":{"num_ctx":context}})), &|| (inner.fence)().err(), &mut |_| {});
             inner.warming.store(false, std::sync::atomic::Ordering::SeqCst);
         });
         if started.is_err() { self.inner.warming.store(false, std::sync::atomic::Ordering::SeqCst); return no }

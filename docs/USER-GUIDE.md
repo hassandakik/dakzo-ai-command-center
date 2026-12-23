@@ -60,6 +60,8 @@ DAKZO uses only AI on your own computer. A ChatGPT or Claude subscription does n
 - **Old chats:** Settings can delete chats you have not used for 30 to 365 days. This is off until you choose it. Pinned chats stay.
 - **Old copies:** Settings can also delete earlier versions of saved files, and copies for undo, after 30 to 365 days. This is off until you choose it. The newest version always stays; changes that old can then no longer be undone.
 - **AI model in memory:** **Settings → AI and models** shows which model takes memory now, how long it stays after an answer, and lets you free it. When memory runs short and nothing runs, DAKZO lets its models go by itself.
+- **Processor and memory limits:** in the same place, choose how much of the processor the AI may use and how much memory stays free for your other programs. Automatic model choice then prefers a model that fits.
+- **Work at night:** **Settings → Startup and background work → Work harder at night** lets DAKZO use the whole computer during the hours you set, only while plugged in. It stays quiet, pauses at 80 °C, and tells you in the morning what was done.
 - **Document reader:** PDF and Office files are opened in a separate process. If a file makes it fail, it starts again. If it stays off, open **Connected applications** and select **Test it**.
 - **Saved solutions:** DAKZO notes what a solution took to find and whether it helped later. It uses one only for a similar question, and no longer when it failed more often than it helped.
 

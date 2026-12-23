@@ -133,6 +133,17 @@ try{
   await ask('Seats for Bernard');
   await click('Connected applications','.dz-side');await click('What happened','.dz-reader');await text('It ended unexpectedly','.dz-reader');await click('Test it','.dz-reader');await text('Ready','.dz-reader h2');await js(`document.querySelector('.dz-reader').scrollIntoView()`);await shot('09-reader');
  });
+ await step('limits for processor and memory reach the AI, and a night can be set',async()=>{
+  const choose=(at,v)=>js(`const e=document.querySelector(arguments[0]);e.value=arguments[1];e.dispatchEvent(new Event('change',{bubbles:true}))`,at,v);
+  const night=()=>js(`const b=[...document.querySelectorAll('.dz-page [role=switch]')].find(b=>(b.closest('label')??b.parentElement).innerText.includes('Work harder at night'));b?.click();return !!b`);
+  await click('Settings','.dz-side');await until('budget',`return !!document.querySelector('select.dz-budget')`);await choose('select.dz-budget','gentle');await text('threads on a computer with','.dz-page');await choose('select.dz-reserve','1');
+  await until('switch',`return [...document.querySelectorAll('.dz-page [role=switch]')].some(b=>(b.closest('label')??b.parentElement).innerText.includes('Work harder at night'))`);assert(await night());
+  await until('hours',`return [...document.querySelectorAll('.dz-night input')].map(i=>i.value).join()==='23:00,07:00'`);await js(`document.querySelector('.dz-night').scrollIntoView({block:'center'})`);await shot('07-night');await night();await until('off',`return !document.querySelector('.dz-night')`);
+  await click('New chat','.dz-side');await pause(200);await fill('.dz-composer textarea','With a gentle limit');await js(`document.querySelector('.dz-composer button[type=submit],.dz-composer .dz-send').click()`);
+  let sent;for(let i=0;i<100&&!sent;i++){sent=(await (await fetch('http://127.0.0.1:11434/log')).json()).find(r=>JSON.stringify(r.messages??[]).includes('With a gentle limit'));await pause(100)}
+  assert(sent?.options.num_thread>=1);
+  await click('Settings','.dz-side');await until('budget',`return !!document.querySelector('select.dz-budget')`);await choose('select.dz-budget','');await choose('select.dz-reserve','');await text('Ollama decides by itself','.dz-page');
+ });
  await step('text and files typed first follow the chosen project, and stay with it',async()=>{
   const state=()=>js(`return [document.querySelector('.dz-composer textarea').value,document.querySelectorAll('.dz-composer .dz-chip').length]`);
   const pick=async name=>{await click('Project','.dz-chat');await until(name,`const b=[...document.querySelectorAll('.dz-chat [role=menuitemradio]')].find(b=>b.innerText.trim()===arguments[0]);if(b)b.click();return !!b`,name);await pause(200)};

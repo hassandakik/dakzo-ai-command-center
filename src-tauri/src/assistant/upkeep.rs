@@ -269,7 +269,7 @@ impl Assistant {
     pub(super) fn defer_background(&self) -> R<Option<&'static str>> {
         let (floor, saver, aside) = {
             let db = self.inner.db()?;
-            (store::setting(&db, "battery_floor").and_then(|v| v.parse().ok()).unwrap_or(30u8), store::setting(&db, "power_profile").as_deref() == Some("saver"), store::setting(&db, "step_aside").as_deref() != Some("0"))
+            (store::setting(&db, "battery_floor").and_then(|v| v.parse().ok()).unwrap_or(30u8), store::setting(&db, "power_profile").as_deref() == Some("saver") || super::pace::hours(&db), store::setting(&db, "step_aside").as_deref() != Some("0"))
         };
         if let Some(why) = defer(&machine(), floor, saver) { return Ok(Some(why)) }
         if self.inner.disk.lock().unwrap_or_else(|e| e.into_inner()).short { return Ok(Some("LOW_DISK")) }
@@ -289,6 +289,7 @@ impl Assistant {
     pub(super) fn watch_heat(&self) {
         let working = !self.inner.active.lock().unwrap_or_else(|e| e.into_inner()).is_empty();
         let limit = self.inner.db().ok().and_then(|db| store::setting(&db, "heat_limit")).and_then(|v| v.parse().ok()).unwrap_or(90);
+        let limit = super::pace::heat(limit, self.inner.night());
         let reading = if limit > 0 { super::heat::read(working) } else { None };
         self.inner.heat.lock().unwrap_or_else(|e| e.into_inner()).add(reading, limit);
     }
@@ -297,7 +298,7 @@ impl Assistant {
     pub(super) fn stay_awake(&self, m: &Machine, now: i64) -> R<bool> {
         if m.plugged != Some(true) || (self.inner.fence)().is_err() { return Ok(false) }
         let db = self.inner.db()?;
-        if store::setting(&db, "power_profile").as_deref() != Some("unattended") { return Ok(false) }
+        if store::setting(&db, "power_profile").as_deref() != Some("unattended") && !super::pace::hours(&db) { return Ok(false) }
         db.query_row("SELECT EXISTS(SELECT 1 FROM runs WHERE status IN('queued','running') AND ended_ms IS NULL) OR EXISTS(SELECT 1 FROM schedules WHERE enabled=1 AND next_ms<=?1)", [now + 12 * 3_600_000], |r| r.get(0)).map_err(store::db_err)
     }
     pub(crate) fn quiet_now(&self) -> bool { self.inner.db().is_ok_and(|db| quiet(&db)) }
@@ -327,8 +328,10 @@ impl Assistant {
 }
 
 /// Local wall-clock check; a range such as 22:00–07:00 crosses midnight.
-pub(crate) fn quiet(db: &Connection) -> bool {
-    let (Some(from), Some(to)) = (store::setting(db, "quiet_from").filter(|v| v.len() == 5), store::setting(db, "quiet_to").filter(|v| v.len() == 5)) else { return false };
+/// Nights of the overnight profile are quiet as well.
+pub(crate) fn quiet(db: &Connection) -> bool { between(db, "quiet_from", "quiet_to") || super::pace::hours(db) }
+pub(super) fn between(db: &Connection, from: &str, to: &str) -> bool {
+    let (Some(from), Some(to)) = (store::setting(db, from).filter(|v| v.len() == 5), store::setting(db, to).filter(|v| v.len() == 5)) else { return false };
     let Ok(now) = db.query_row("SELECT strftime('%H:%M','now','localtime')", [], |r| r.get::<_, String>(0)) else { return false };
     within(&now, &from, &to)
 }

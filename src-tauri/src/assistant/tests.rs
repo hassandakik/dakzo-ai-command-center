@@ -3951,3 +3951,65 @@ fn old_versions_and_undo_copies_go_only_when_chosen_and_the_newest_stays() {
     assert!(!inner.dir.join("backups/old").exists() && inner.dir.join("backups/fresh").exists());
     assert_eq!(lab.call(json!({"op":"undo_edit","edit_id":"old"})), Err("BACKUP_UNAVAILABLE"));
 }
+#[test]
+fn limits_for_processor_and_memory_reach_every_request_and_choose_a_model_that_fits() {
+    const GB: u64 = 1 << 30;
+    let lab = Lab::new(true, 0, |_, _| vec![say("ok")]);
+    let set = |k: &str, v: &str| lab.call(json!({"op":"save_setting","key":k,"value":v})).unwrap();
+    let pretend = |free: Option<u64>, plugged: Option<bool>| *lab.a.inner.pretend.lock().unwrap() = upkeep::Machine { plugged, memory_total: Some(16 * GB), memory_free: free, ..Default::default() };
+    let ask = |text: &str| { let v = lab.done(&lab.send(None, None, "ask", text).unwrap()); let last = lab.server.seen.lock().unwrap().iter().rfind(|r| r["messages"].as_array().is_some_and(|m| !m.is_empty())).unwrap().clone(); (run(&v), last) };
+    let (first, body) = ask("one");
+    assert!(body["options"]["num_thread"].is_null(), "Ollama decides unless a limit was chosen");
+    let big = first["model"].as_str().unwrap().to_owned();
+    set("cpu_budget", "gentle");
+    assert!(ask("two").1["options"]["num_thread"].as_i64().is_some_and(|n| n >= 1));
+    // Too little for the larger model beside the reserve: the smaller one answers.
+    let sizes = lab.a.inner.models().unwrap();
+    let size = |n: &str| sizes.iter().find(|m| m.name == n).unwrap().size;
+    lab.call(json!({"op":"unload","model":big})).unwrap();
+    let small = sizes.iter().filter(|m| !meaning::reads_only(&m.name)).min_by_key(|m| m.size).unwrap().name.clone();
+    assert!(size(&small) < size(&big));
+    set("reserve_gb", "4");
+    pretend(Some(4 * GB + size(&small) * 6 / 5 + GB / 2), Some(true));
+    let (r, _) = ask("three");
+    assert_eq!(r["model"], small.as_str());
+    assert!(r["route"].as_str().unwrap().contains("too little memory"), "{r:#}");
+    // A model the owner named is used, but its cost is told and idle others go first.
+    pretend(Some(GB), Some(true));
+    let sent = lab.call(json!({"op":"send","conversation_id":null,"project_id":null,"text":"four","mode":"ask","model":big,"attachments":[],"edit_of":null})).unwrap();
+    let v = lab.done(&sent);
+    assert_eq!((run(&v)["model"].clone(), run(&v)["status"].clone()), (json!(big), json!("completed")));
+    assert!(run(&v)["activities"].to_string().contains("leaves little memory"));
+    assert!(!lab.a.inner.models().unwrap().is_empty() && lab.call(json!({"op":"resident"})).unwrap().as_array().unwrap().iter().all(|m| m["name"] != small.as_str()));
+}
+#[test]
+fn a_night_works_harder_stays_quiet_and_reports_in_the_morning() {
+    let lab = Lab::new(true, 0, |_, _| vec![say("ok")]);
+    let set = |k: &str, v: &str| lab.call(json!({"op":"save_setting","key":k,"value":v})).unwrap();
+    let plug = |p: bool| *lab.a.inner.pretend.lock().unwrap() = upkeep::Machine { plugged: Some(p), ..Default::default() };
+    // All day but one minute long gone or far ahead, so the clock of the test does not matter.
+    let minute: i64 = { let db = lab.a.inner.db().unwrap(); db.query_row("SELECT strftime('%H','now','localtime')*60+strftime('%M','now','localtime')", [], |r| r.get(0)).unwrap() };
+    let clock = |m: i64| format!("{:02}:{:02}", m.rem_euclid(1440) / 60, m.rem_euclid(1440) % 60);
+    let night = |on: bool| { let at = if on { minute - 60 } else { minute + 600 }; set("night_from", &clock(at)); set("night_to", &clock(at + 300)); };
+    set("cpu_budget", "gentle"); set("max_parallel", "1"); plug(true); night(true);
+    assert!(!lab.a.quiet_now() && !lab.a.inner.night(), "off until chosen");
+    set("night", "1");
+    assert!(lab.a.quiet_now() && lab.a.inner.night());
+    assert!(lab.a.pace()["threads"].is_null());
+    let on = upkeep::Machine { plugged: Some(true), ..Default::default() };
+    lab.call(json!({"op":"save_schedule","id":null,"name":"S","prompt":"p","mode":"ask","project_id":null,"kind":"interval","at_ms":null,"minutes":60,"weekday":0,"catch_up":true,"enabled":true})).unwrap();
+    assert_eq!(lab.a.stay_awake(&on, store::now_ms()), Ok(true));
+    let now = store::now_ms();
+    lab.a.watch_night(now).unwrap();
+    lab.done(&lab.send(None, None, "ask", "at night").unwrap());
+    plug(false);
+    assert!(lab.a.quiet_now() && !lab.a.inner.night() && lab.a.pace()["threads"].is_i64(), "quiet on battery too, but no extra work");
+    let told = || store::rows(&lab.a.inner.db().unwrap(), "SELECT body FROM notifications WHERE title='Work done overnight'", &[]).unwrap();
+    lab.a.watch_night(store::now_ms()).unwrap();
+    assert!(told().is_empty());
+    night(false);
+    lab.a.watch_night(store::now_ms()).unwrap();
+    lab.a.watch_night(store::now_ms()).unwrap();
+    assert_eq!(told(), [json!({"body":"Finished: 1. Failed: 0. Waiting for you: 0."})]);
+    assert!(!lab.a.quiet_now());
+}
