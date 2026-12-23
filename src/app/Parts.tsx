@@ -1,6 +1,6 @@
 import React,{useEffect,useState} from 'react';
 import {label,t} from './i18n';
-import {HOMES,PARTS,boardsOf,isOff,offParts,type Part} from './modules';
+import {HOMES,PARTS,boardsOf,chosenHome,isOff,offParts,type Part} from './modules';
 import {ACTIONS,combination,keysOf,refused,shown,type Action} from './shortcuts';
 import {Button,Icon,Page,Switch,useApp} from './ui';
 
@@ -33,7 +33,7 @@ export function ShortcutEditor(){
 const pageName=(p:string)=>t(({chat:'New chat',dashboard:'Dashboard',projects:'Projects',tasks:'Active tasks',history:'History',roadmaps:'Roadmaps',services:'Online services',schedules:'Scheduled tasks',files:'Files & artifacts',connections:'Connected applications',memory:'Memory',notifications:'Notifications',security:'Security'} as Record<string,string>)[p]??p);
 export function HomeChoice(){
  const {settings,setSetting}=useApp();
- return <label className="dz-field"><span>{t('Open DAKZO on')}</span><select className="dz-input" value={HOMES.find(h=>h===settings.home)??'chat'} onChange={e=>void setSetting('home',e.target.value)}>{HOMES.map(h=><option key={h} value={h} disabled={isOff(settings,h)}>{pageName(h)}{isOff(settings,h)?` (${t('switched off')})`:''}</option>)}</select></label>;
+ return <label className="dz-field"><span>{t('Open DAKZO on')}</span><select className="dz-input" value={chosenHome(settings)} onChange={e=>void setSetting('home',e.target.value)}>{HOMES.map(h=><option key={h} value={h} disabled={isOff(settings,h)}>{pageName(h)}{isOff(settings,h)?` (${t('switched off')})`:''}</option>)}</select></label>;
 }
 /** Which parts exist for the owner and for the AI. */
 export function PartsSettings(){
