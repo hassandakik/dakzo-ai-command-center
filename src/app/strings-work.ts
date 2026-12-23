@@ -166,6 +166,14 @@ Its folder is removed. The branch {name} stays in Git with all commits.|يُزا
 Close workspace|إغلاق مساحة العمل|Fermer l’espace
 No workspace is open.|لا توجد مساحة عمل مفتوحة.|Aucun espace de travail n’est ouvert.
 To bring finished work into this branch, open the “Merge” part.|لإدخال العمل المكتمل في هذا الفرع، افتح جزء «الدمج».|Pour intégrer le travail terminé à cette branche, ouvrez la partie « Fusion ».
+Create a new application|إنشاء تطبيق جديد|Créer une nouvelle application
+Creates a small program that really starts, with Git, one test per requirement, a test pipeline and deployment files. The tests of requirements fail until they are built.|ينشئ برنامجًا صغيرًا يعمل فعلًا، مع Git واختبار لكل متطلب ومسار اختبار وملفات نشر. تفشل اختبارات المتطلبات حتى تُبنى.|Crée un petit programme qui démarre vraiment, avec Git, un test par exigence, un pipeline de tests et des fichiers de déploiement. Les tests des exigences échouent tant qu’elles ne sont pas réalisées.
+Technology|التقنية|Technologie
+Requirements, one per line|المتطلبات، واحد في كل سطر|Exigences, une par ligne
+These files are created in|تُنشأ هذه الملفات في|Ces fichiers sont créés dans
+Nothing is downloaded, started or published. Work begins on the branch “development”.|لا يُنزَّل شيء ولا يُشغَّل ولا يُنشر. يبدأ العمل على الفرع «development».|Rien n’est téléchargé, lancé ni publié. Le travail commence sur la branche « development ».
+Approve and create|الموافقة والإنشاء|Approuver et créer
+Show the files|عرض الملفات|Afficher les fichiers
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -320,4 +328,9 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  WORKSPACE_NESTED:['This is a workspace itself. Make new ones in the main project.','هذه مساحة عمل بحد ذاتها. أنشئ الجديدة في المشروع الرئيسي.','C’est déjà un espace de travail. Créez les nouveaux dans le projet principal.'],
  WORKSPACE_BUSY:['A task is still running in this workspace.','ما زالت مهمة تعمل في مساحة العمل هذه.','Une tâche est encore en cours dans cet espace.'],
  WORKSPACE_UNCOMMITTED:['This workspace has uncommitted work. Commit or undo it first.','في مساحة العمل هذه عمل غير محفوظ في commit. احفظه أو تراجع عنه أولًا.','Cet espace contient du travail non validé. Validez-le ou annulez-le d’abord.'],
+ APP_KIND_UNKNOWN:['DAKZO cannot start an application with this technology.','لا يستطيع DAKZO بدء تطبيق بهذه التقنية.','DAKZO ne peut pas démarrer une application avec cette technologie.'],
+ APP_NAME_REJECTED:['Give a name of up to 60 characters with at least one Latin letter or digit.','أدخل اسمًا لا يتجاوز 60 حرفًا وفيه حرف لاتيني أو رقم واحد على الأقل.','Donnez un nom de 60 caractères au plus, avec au moins une lettre latine ou un chiffre.'],
+ APP_REQUIREMENTS_REJECTED:['Write 1 to 100 requirements, each with at least five characters.','اكتب من متطلب واحد إلى 100 متطلب، كل منها من خمسة أحرف على الأقل.','Écrivez de 1 à 100 exigences d’au moins cinq caractères chacune.'],
+ APP_CHANGED:['This is not what was shown. Look at the files again.','هذا ليس ما عُرض. انظر إلى الملفات من جديد.','Ce n’est pas ce qui a été montré. Regardez à nouveau les fichiers.'],
+ APP_GIT_FAILED:['Git could not create the repository.','تعذر على Git إنشاء المستودع.','Git n’a pas pu créer le dépôt.'],
 };

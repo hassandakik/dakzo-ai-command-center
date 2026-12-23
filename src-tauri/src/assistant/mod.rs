@@ -15,6 +15,7 @@ mod merging;
 mod cleanup;
 mod ci;
 mod workspaces;
+mod scaffold;
 mod standards;
 mod work;
 mod digest;

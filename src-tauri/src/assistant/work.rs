@@ -12,6 +12,8 @@ pub(crate) enum Request {
     Standards { project_id: String },
     SaveStandards { project_id: String, rules: Vec<standards::Rule> },
     SuggestStandards { project_id: String },
+    PlanApp { kind: String, name: String, into: String, requirements: Vec<String> },
+    CreateApp { kind: String, name: String, into: String, requirements: Vec<String>, approved: String },
     Workspaces { project_id: String },
     NewWorkspace { project_id: String, task: String },
     AutoWorkspaces { project_id: String, on: bool },
@@ -111,6 +113,8 @@ impl Assistant {
             Q::NewWorkspace { project_id, task } => self.new_workspace(&project_id, &task),
             Q::AutoWorkspaces { project_id, on } => self.auto_workspaces(&project_id, on),
             Q::CloseWorkspace { id } => self.close_workspace(&id),
+            Q::PlanApp { kind, name, into, requirements } => self.plan_app(&kind, &name, &into, &requirements),
+            Q::CreateApp { kind, name, into, requirements, approved } => self.create_app(&kind, &name, &into, &requirements, &approved),
             Q::SuggestStandards { project_id } => standards::suggest(&self.project_root(&project_id)?),
         }
     }

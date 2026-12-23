@@ -1,6 +1,7 @@
 // Steps of the project tools, run by app.mjs inside the same application window.
 import assert from 'node:assert/strict';
 import {existsSync,mkdirSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
 import {createServer} from 'node:http';
 import {join} from 'node:path';
 export async function workSteps({step,click,text,until,js,fill,shot,pause,project,git,home,key,ask,mode,open,close}){
@@ -63,5 +64,11 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
   const spaces=git('worktree','list','--porcelain').split('\n').filter(l=>l.startsWith('worktree ')).map(l=>l.slice(9)).filter(p=>p.includes('-tax-'));assert.equal(spaces.length,2);spaces.forEach((p,i)=>writeFileSync(join(p,'src/price.js'),`export const tax = ${i};\n`));
   await tool('workspaces');await until('clash',`return document.querySelector('.dz-clash')?.innerText.includes('src/price.js')`);await js(`document.querySelector('.dz-tools').scrollIntoView({block:'start'})`);await shot('55-workspaces');
   assert.equal(git('rev-parse','HEAD'),at);assert.equal(git('status','--porcelain'),dirty);
+ });
+ await step('a new application is created from requirements, starts, and its open tests fail honestly',async()=>{
+  const into=join(home,'made');mkdirSync(into,{recursive:true});await click('Projects','.dz-side');await until('list',`const b=[...document.querySelectorAll('button')].find(b=>b.innerText.trim()==='All projects');b?.click();return !!document.querySelector('.dz-page')`);await click('Create a new application','.dz-page');await fill('.dz-dialog [name=name]','Tea Shop');await fill('.dz-dialog [name=into]',into);await fill('.dz-dialog [name=requirements]','Customers can order tea\nStaff see open orders');await click('Show the files','.dz-dialog');await text('src/server.js','.dz-dialog');await shot('56-new-app');assert.ok(!existsSync(join(into,'tea-shop')));
+  await click('Approve and create','.dz-dialog');await text('Project tools','.dz-page');const at=join(into,'tea-shop'),run=spawnSync(process.execPath,['--test','--test-reporter=junit','--test-reporter-destination=report.xml'],{cwd:at,encoding:'utf8',env:{...process.env,NODE_TEST_CONTEXT:undefined}});
+  const report=readFileSync(join(at,'report.xml'),'utf8');assert.equal(run.status,1);assert.equal((report.match(/<failure/g)??[]).length,2);assert.ok(report.includes('the health check answers'));
+  await click('Remove project','.dz-page');await click('Remove project','.dz-dialog');await text('Add a project','.dz-page');
  });
 }
