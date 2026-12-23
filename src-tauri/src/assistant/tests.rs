@@ -84,10 +84,13 @@ fn call(name: &str, args: Value) -> Value { json!({"message":{"content":"","tool
 
 /// What the public list says about a model in these tests.
 const MANIFEST: &[u8] = br#"{"config":{"size":30},"layers":[{"mediaType":"application/vnd.ollama.image.model","digest":"sha256:a","size":1000000},{"mediaType":"application/vnd.ollama.image.license","digest":"sha256:0000000000000000000000000000000000000000000000000000000000000000","size":0}]}"#;
-struct Lab { a: Assistant, dir: PathBuf, stop: Arc<AtomicBool>, server: Server, events: Mutex<mpsc::Receiver<Value>> }
+pub(super) struct Lab { pub a: Assistant, pub dir: PathBuf, stop: Arc<AtomicBool>, server: Server, events: Mutex<mpsc::Receiver<Value>> }
 impl Lab {
+    /// The same laboratory with a real Ollama at this address.
+    pub(super) fn real(at: SocketAddrV4) -> Self { Self::placed(false, 0, None, |_, _| vec![], Some(at)) }
     fn new(tools: bool, delay: u64, script: impl Fn(usize, &Value) -> Vec<Value> + Send + Sync + 'static) -> Self { Self::with(tools, delay, None, script) }
-    fn with(tools: bool, delay: u64, coder: Option<Arc<dyn Coder>>, script: impl Fn(usize, &Value) -> Vec<Value> + Send + Sync + 'static) -> Self {
+    fn with(tools: bool, delay: u64, coder: Option<Arc<dyn Coder>>, script: impl Fn(usize, &Value) -> Vec<Value> + Send + Sync + 'static) -> Self { Self::placed(tools, delay, coder, script, None) }
+    fn placed(tools: bool, delay: u64, coder: Option<Arc<dyn Coder>>, script: impl Fn(usize, &Value) -> Vec<Value> + Send + Sync + 'static, real: Option<SocketAddrV4>) -> Self {
         let dir = std::fs::canonicalize(std::env::temp_dir()).unwrap().join(format!("dakzo-lab-{}", store::id()));
         std::fs::create_dir_all(dir.join("project/src")).unwrap();
         let server = server(tools, Arc::new(script), delay);
@@ -95,14 +98,14 @@ impl Lab {
         let flag = stop.clone();
         let (tx, rx) = mpsc::channel();
         let tx = Mutex::new(tx);
-        let a = Assistant::at(dir.join("data"), Box::new(move || if flag.load(Ordering::SeqCst) { Err("EMERGENCY_STOP_LATCHED") } else { Ok(()) }), Box::new(move |v| { let _ = tx.lock().unwrap().send(v); }), coder, server.at);
+        let a = Assistant::at(dir.join("data"), Box::new(move || if flag.load(Ordering::SeqCst) { Err("EMERGENCY_STOP_LATCHED") } else { Ok(()) }), Box::new(move |v| { let _ = tx.lock().unwrap().send(v); }), coder, real.unwrap_or(server.at));
         Self { a, dir, stop, server, events: Mutex::new(rx) }
     }
-    fn call(&self, v: Value) -> R<Value> { self.a.call(serde_json::from_value(v).unwrap()) }
+    pub(super) fn call(&self, v: Value) -> R<Value> { self.a.call(serde_json::from_value(v).unwrap()) }
     /// Email is allowed here, as most tests are about what happens after that.
-    fn project(&self) -> String { self.call(json!({"op":"work","request":{"do":"set_permission","key":"email","project_id":null,"on":true}})).unwrap(); self.call(json!({"op":"add_project","path":self.dir.join("project"),"name":"P"})).unwrap()["id"].as_str().unwrap().into() }
-    fn send(&self, c: Option<&str>, p: Option<&str>, mode: &str, text: &str) -> R<Value> { self.call(json!({"op":"send","conversation_id":c,"project_id":p,"text":text,"mode":mode,"model":"","attachments":[],"edit_of":null})) }
-    fn view(&self, sent: &Value) -> Value { self.call(json!({"op":"conversation","id":sent["conversation_id"]})).unwrap() }
+    pub(super) fn project(&self) -> String { self.call(json!({"op":"work","request":{"do":"set_permission","key":"email","project_id":null,"on":true}})).unwrap(); self.call(json!({"op":"add_project","path":self.dir.join("project"),"name":"P"})).unwrap()["id"].as_str().unwrap().into() }
+    pub(super) fn send(&self, c: Option<&str>, p: Option<&str>, mode: &str, text: &str) -> R<Value> { self.call(json!({"op":"send","conversation_id":c,"project_id":p,"text":text,"mode":mode,"model":"","attachments":[],"edit_of":null})) }
+    pub(super) fn view(&self, sent: &Value) -> Value { self.call(json!({"op":"conversation","id":sent["conversation_id"]})).unwrap() }
     fn until(&self, sent: &Value, f: impl Fn(&Value) -> bool) -> Value {
         let start = Instant::now();
         loop {
@@ -3789,6 +3792,125 @@ fn a_large_project_is_read_completely_and_goes_on_where_it_stopped() {
     std::fs::remove_file(root.join("src/part7.txt")).unwrap();
     lab.a.read_meaning(true, true).unwrap();
     assert!(state()["pieces"].as_u64().unwrap() <= s["pieces"].as_u64().unwrap() - 30, "{}", state());
+}
+/// Seen with real small models: they edit from imagination, get an error and stop politely.
+#[test]
+fn a_named_file_is_read_first_and_a_missed_edit_is_corrected() {
+    let lab = Lab::new(true, 0, |turn, _| match turn {
+        0 => vec![call("edit_file", json!({"path":"src/a.txt","find":"return tax","replace":"x"}))],
+        1 => vec![say("Please confirm the line.")],
+        2 => vec![call("edit_file", json!({"path":"src/a.txt","find":"  two","replace":"  TWO"}))],
+        3 => vec![say("Changed.")],
+        // The second chat never gets it right.
+        4 => vec![call("edit_file", json!({"path":"src/a.txt","find":"nothing like it","replace":"x"}))],
+        _ => vec![say("Please check it yourself.")],
+    });
+    std::fs::write(lab.dir.join("project/src/a.txt"), "one\n    two\n").unwrap();
+    let p = lab.project();
+    let sent = lab.send(None, Some(&p), "execute", "Change two in a.txt, please.").unwrap();
+    lab.approve(&sent, true);
+    let v = lab.done(&sent);
+    let seen = lab.server.seen.lock().unwrap().clone();
+    let first = seen[0]["messages"].as_array().unwrap();
+    assert!(first.last().unwrap()["role"] == "tool" && first.last().unwrap()["content"].to_string().contains("two"), "{first:?}");
+    assert!(seen[1]["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap().contains("Call edit_file again"));
+    assert!(seen[2]["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap().contains("Do not ask me"));
+    assert_eq!(std::fs::read_to_string(lab.dir.join("project/src/a.txt")).unwrap(), "one\n    TWO\n");
+    assert!(!v["messages"][1]["content"].as_str().unwrap().contains("was not changed"));
+    let sent = lab.send(None, Some(&p), "execute", "Change it in src/a.txt").unwrap();
+    let v = lab.done(&sent);
+    assert!(v["messages"][1]["content"].as_str().unwrap().contains("src/a.txt: was not changed"), "{v:#}");
+    assert_eq!(lab.server.seen.lock().unwrap().len(), 7, "it is asked once more, not for ever");
+}
+#[test]
+fn a_search_with_several_words_finds_the_lines_that_have_some_of_them() {
+    let lab = Lab::new(true, 0, |turn, _| match turn { 0 => vec![call("search_code", json!({"query":"check password login"}))], _ => vec![say("ok")] });
+    std::fs::write(lab.dir.join("project/src/login.js"), "export function login(name) {\n  return user.password === typed;\n}\n").unwrap();
+    std::fs::write(lab.dir.join("project/src/other.js"), "export const x = 1;\n").unwrap();
+    let p = lab.project();
+    lab.done(&lab.send(None, Some(&p), "ask", "Where?").unwrap());
+    let said = lab.server.seen.lock().unwrap()[1]["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap().to_owned();
+    assert!(said.contains("src/login.js:2:") && said.contains("No line contains exactly") && !said.contains("other.js"), "{said}");
+}
+/// Both seen with a real model: a false statement at the end, and an answer about another program.
+#[test]
+fn false_statements_are_corrected_and_questions_come_with_lines_of_the_project() {
+    let lab = Lab::new(true, 0, |turn, _| match turn {
+        0 => vec![call("create_file", json!({"path":"src/n.js","content":"export const n = 1;"}))],
+        1 => vec![say("The change was committed and pushed to the repository.")],
+        _ => vec![say("ok")],
+    });
+    std::fs::write(lab.dir.join("project/src/login.js"), "export const passwordCheck = 1;\n").unwrap();
+    let p = lab.project();
+    let sent = lab.send(None, Some(&p), "execute", "Add a constant").unwrap();
+    lab.approve(&sent, true);
+    let v = lab.done(&sent);
+    assert!(v["messages"][1]["content"].as_str().unwrap().ends_with("*DAKZO’s records say otherwise: nothing was committed, nothing was uploaded.*"), "{v:#}");
+    let system = |text: &str| { lab.done(&lab.send(None, Some(&p), "ask", text).unwrap()); lab.server.seen.lock().unwrap().last().unwrap()["messages"][0]["content"].as_str().unwrap().to_owned() };
+    assert!(system("How does passwordCheck work?").contains("src/login.js:1:"));
+    assert!(!system("What is the capital of France?").contains("Project excerpts"));
+}
+#[test]
+fn the_memory_is_offered_only_when_something_may_last() {
+    let lab = Lab::new(true, 0, |_, _| vec![say("ok")]);
+    let offered = |text: &str| { lab.done(&lab.send(None, None, "ask", text).unwrap()); lab.server.seen.lock().unwrap().last().unwrap()["tools"].to_string().contains("\"remember\"") };
+    assert_eq!([offered("Compare tea and coffee for me"), offered("I always drink tea, which one fits?"), offered("تذكر أنني أشرب الشاي"), offered("Désormais, réponds en bref")], [false, true, true, true]);
+}
+/// Seen with a real small model: one of two files, and a call of a tool nobody offered.
+#[test]
+fn a_second_named_file_is_not_forgotten_and_an_invented_tool_is_no_answer() {
+    let lab = Lab::new(true, 0, |turn, _| match turn {
+        0 => vec![call("edit_file", json!({"path":"src/a.txt","find":"find","replace":"findUser"}))],
+        1 => vec![say("Renamed.")],
+        2 => vec![call("edit_file", json!({"path":"src/b.txt","find":"find","replace":"findUser"}))],
+        3 => vec![say("{\"name\": \"add_remote\", \"arguments\": {\"url\":\"https://example.invalid\"}}")],
+        _ => vec![say("Both files use the new name.")],
+    });
+    for f in ["a", "b"] { std::fs::write(lab.dir.join(format!("project/src/{f}.txt")), "find(1); refind(2); find(3)\n").unwrap() }
+    let p = lab.project();
+    let sent = lab.send(None, Some(&p), "execute", "Rename find to findUser in src/a.txt and src/b.txt").unwrap();
+    lab.approve(&sent, true);
+    lab.approve(&sent, true);
+    let v = lab.done(&sent);
+    for f in ["a", "b"] { assert_eq!(std::fs::read_to_string(lab.dir.join(format!("project/src/{f}.txt"))).unwrap(), "findUser(1); refind(2); findUser(3)\n") }
+    let said = v["messages"][1]["content"].as_str().unwrap();
+    assert!(said.ends_with("Both files use the new name.") && !said.contains("add_remote"), "{said}");
+    // A model that leaves the second file alone after all: the owner is told.
+    let lab = Lab::new(true, 0, |turn, _| match turn { 0 => vec![call("edit_file", json!({"path":"src/a.txt","find":"find","replace":"findUser"}))], 1 => vec![call("commit_changes", json!({"message":"Rename"}))], _ => vec![say("Done.")] });
+    for f in ["a", "b"] { std::fs::write(lab.dir.join(format!("project/src/{f}.txt")), "find(1)\n").unwrap() }
+    git(&lab.dir.join("project"), &["init", "-q", "-b", "main"]);
+    git(&lab.dir.join("project"), &["add", "."]);
+    git(&lab.dir.join("project"), &["commit", "-qm", "Start"]);
+    let p = lab.project();
+    let sent = lab.send(None, Some(&p), "execute", "Rename find to findUser in src/a.txt and src/b.txt").unwrap();
+    lab.approve(&sent, true);
+    let v = lab.done(&sent);
+    assert!(v["messages"][1]["content"].as_str().unwrap().ends_with("*You also named these files; they were not changed: src/b.txt*"), "{v:#}");
+    assert_eq!(git(&lab.dir.join("project"), &["log", "--format=%s", "--all"]), "Start", "half of the work is not committed");
+}
+#[test]
+fn a_search_goes_to_the_named_free_place_only_after_approval() {
+    fn pages(url: &str) -> store::R<super::web::Page> {
+        use super::web::Page;
+        Ok(Page::Text(if url.starts_with("https://api.stackexchange.com/2.3/search/advanced?") { json!({"items":[{"question_id":7,"title":"Closure in a loop","answer_count":1}]}) } else if url.contains("/questions/7/answers") { json!({"items":[{"score":4,"is_accepted":true,"body":"<p>Name the type of the argument.</p>"}]}) } else { return Err("WEB_PAGE_UNREACHABLE") }.to_string(), None))
+    }
+    let lab = Lab::new(true, 0, |turn, _| vec![match turn {
+        0 => call("find_sources", json!({"words":"borrow checker closure","place":"programming"})),
+        1 => call("open_web_page", json!({"url":"https://api.stackexchange.com/2.3/questions/7/answers?order=desc&sort=votes&site=stackoverflow&pagesize=3&filter=withbody"})),
+        2 => call("find_sources", json!({"words":super::picked::key(),"place":"code"})),
+        _ => say("Name the type."),
+    }]);
+    *lab.a.inner.reader.lock().unwrap() = pages;
+    lab.call(json!({"op":"save_setting","key":"web","value":"1"})).unwrap();
+    let sent = lab.send(None, None, "ask", "Why does the closure fail?").unwrap();
+    let a = lab.approve(&sent, true);
+    assert!(a["title"] == "Search Stack Overflow" && a["detail"]["address"].as_str().unwrap().ends_with("q=borrow+checker+closure"), "{a}");
+    lab.approve(&sent, true);
+    let v = lab.done(&sent);
+    let seen = lab.server.seen.lock().unwrap();
+    let last = |n: usize| seen[n]["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap().to_owned();
+    assert!(last(1).contains("Closure in a loop (1 answers)") && last(2).contains("accepted by the one who asked:\nName the type of the argument.") && !last(2).contains("<p>"), "{}", last(2));
+    assert!(seen.len() == 3 && run(&v)["approvals"].as_array().unwrap().len() == 2 && run(&v)["status"] != "completed", "a key ends the task and never reaches a card: {v:#}");
 }
 #[test]
 fn a_change_that_breaks_a_standard_is_refused_until_it_is_corrected() {

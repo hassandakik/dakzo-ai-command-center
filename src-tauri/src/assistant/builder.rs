@@ -22,7 +22,7 @@ fn load(db: &Connection, id: &str) -> R<(String, Value)> {
     Ok((r["state"].as_str().unwrap_or("").to_owned(), r["data"].take()))
 }
 fn put(db: &Connection, id: &str, state: &str, data: &Value) -> R<()> { store::one(db, "UPDATE records SET state=?2,data=?3,updated_ms=?4 WHERE id=?1 AND kind='build'", &[&id, &state, &data.to_string(), &store::now_ms()]) }
-fn lines(v: &Value, most: usize, long: usize) -> Vec<String> { v.as_array().into_iter().flatten().filter_map(Value::as_str).map(|t| files::clip(&redact(&t.split_whitespace().collect::<Vec<_>>().join(" ")), long)).filter(|t| t.chars().count() >= 5).take(most).collect() }
+fn lines(v: &Value, most: usize, long: usize) -> Vec<String> { let mut known = std::collections::HashSet::new(); v.as_array().into_iter().flatten().filter_map(Value::as_str).map(|t| files::clip(&redact(&t.split_whitespace().collect::<Vec<_>>().join(" ")), long)).filter(|t| t.chars().count() >= 5 && known.insert(t.to_lowercase())).take(most).collect() }
 /// The first sheet of a spreadsheet as plain rows. The reader names every
 /// cell (`B2=4`), so that an empty one keeps its place.
 fn sheet(text: &str) -> String {
@@ -59,7 +59,7 @@ fn table(text: &str) -> R<Value> {
 fn told(d: &Value) -> String {
     let mut s = format!("Wish: {}\n", files::clip(d["idea"].as_str().unwrap_or(""), 3000));
     if let Some(c) = d["table"]["columns"].as_array() { s.push_str(&format!("Table: {} rows, columns {}\nExample rows: {}\n", d["table"]["rows"], c.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(", "), d["table"]["sample"])) }
-    for q in d["questions"].as_array().into_iter().flatten() { s.push_str(&format!("Question: {}\nAnswer: {}\n", q["question"].as_str().unwrap_or("Is there anything the application must never allow?"), files::clip(q["answer"].as_str().filter(|a| !a.is_empty()).unwrap_or("(decide yourself and say so)"), 600))) }
+    for q in d["questions"].as_array().into_iter().flatten() { s.push_str(&format!("Question: {}\nAnswer: {}\n", q["question"].as_str().unwrap_or("Is there anything the application must never allow?"), files::clip(q["answer"].as_str().filter(|a| !a.is_empty()).unwrap_or(if q["question"].is_null() { "(nothing was named; invent no prohibition)" } else { "(decide yourself and say so)" }), 600))) }
     s
 }
 
@@ -77,6 +77,9 @@ impl Inner {
                 let t = files::clip(&redact(q["question"].as_str()?.trim()), 300);
                 (t.chars().count() > 4).then(|| json!({"question":t,"options":q["options"].as_array().into_iter().flatten().filter_map(|o| o.as_str().map(|o| files::clip(&redact(o.trim()), 120))).filter(|o| !o.is_empty()).take(3).collect::<Vec<_>>(),"answer":""}))
             }).take(5).collect();
+            // Small models ask the same thing twice.
+            let mut known = std::collections::HashSet::new();
+            all.retain(|q| known.insert(q["question"].as_str().unwrap_or("").to_lowercase()));
             // The forbidden case is asked in every dialogue, whatever the model thinks of.
             all.push(json!({"question":null,"options":[],"answer":""}));
             d["questions"] = all.into();
@@ -239,6 +242,13 @@ impl Assistant {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// All three were seen with a real small model.
+    #[test]
+    fn repeated_lines_count_once_and_no_prohibition_is_invented() {
+        assert_eq!(lines(&json!(["Never lend", "never lend", "Always ask"]), 5, 100), ["Never lend", "Always ask"]);
+        let t = told(&json!({"idea":"Books","questions":[{"question":"Who?","answer":""},{"question":null,"answer":""}]}));
+        assert!(t.contains("Who?\nAnswer: (decide yourself") && t.contains("never allow?\nAnswer: (nothing was named"));
+    }
     #[test]
     fn a_table_is_read_with_its_columns_and_only_a_few_rows() {
         let t = table("Guest;Seats;Note\nAnna;2;\"window; quiet\"\nBen;4;\nCem;1;\nDana;3;\n").unwrap();

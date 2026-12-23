@@ -74,6 +74,7 @@ impl Inner {
 impl Run {
     /// Before a model is loaded for this task.
     pub(super) fn make_way(&self, model: &str) -> R<()> {
+        let _ = self.inner.step_back();
         let Some(size) = self.inner.models()?.iter().find(|m| m.name == model).map(|m| m.size) else { return Ok(()) };
         if self.inner.clear_for(model, size)? { return Ok(()) }
         self.note("route", "Ollama", "This model leaves little memory for other programs", &format!("{model}\nIt needs about {:.1} GB. A smaller model would leave your reserve of {:.1} GB free.", need(size) as f64 / GB as f64, self.inner.reserve() as f64 / GB as f64))
@@ -82,7 +83,7 @@ impl Run {
 impl Assistant {
     pub(super) fn pace(&self) -> Value {
         let i = &self.inner;
-        json!({"threads":i.threads(),"processors":std::thread::available_parallelism().map_or(0, |n| n.get()),"reserve":i.reserve(),"night":i.night()})
+        json!({"threads":i.threads(),"processors":std::thread::available_parallelism().map_or(0, |n| n.get()),"reserve":i.reserve(),"night":i.night(),"behind":i.behind()})
     }
     /// Notes when a night begins, and says in the morning what came of it.
     pub(super) fn watch_night(&self, now: i64) -> R<()> {

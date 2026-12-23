@@ -115,6 +115,8 @@ fn list() -> Option<Vec<Process>> {
         Some(out)
     }
 }
+/// Ollama's processes with the moment they started.
+pub(super) fn ollamas() -> Vec<(u32, u64)> { list().unwrap_or_default().into_iter().filter(|p| ollama(&p.name)).map(|p| (p.id, p.start)).collect() }
 struct Look { at: Instant, all: Vec<Process> }
 /// How the system counts processor time: hundredths of a second, or 100 ns.
 const PER_SECOND: f64 = if cfg!(windows) { 1e7 } else { 100.0 };
