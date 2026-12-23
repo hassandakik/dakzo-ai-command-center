@@ -96,11 +96,11 @@ R06-03|P|GIT DEV|Branches in the project folder; separate worktrees only for iso
 R06-04|I|GIT|
 R06-05|P|GIT PULL|Opens GitHub's page for a new pull request after a verified push; the owner submits it.
 R06-06|P|GIT|DAKZO cannot merge at all; protected branches are refused.
-R06-07|P|CONFLICT|Solves a file only if every conflict in it can keep both changes, after approval. Others go to the owner. Tests are not run and the merge is finished in Git.
-R06-08|P|CHECK SCHED|Own scan for secrets, packages and maintainability; no deep security analysis of the code itself.
+R06-07|P|CONFLICT MERGE|Merges are started, checked against both sides and finished in DAKZO, with a test report as evidence if wanted. DAKZO does not run the tests, and lines are compared, not their meaning.
+R06-08|P|CHECK SCHED AUDIT|Checks the code for known security, business, performance and structure mistakes and says what is proven or only suspected. It reads line by line, so mistakes spread over several places are missed.
 R06-09|P|CHECK|Reports size, decisions and copies; refactoring is done by asking in a chat.
 R06-10|P|CHECK UNUSED|Finds copied code and names used nowhere else in a project. What really runs is not measured, and DAKZO changes nothing by itself.
-R06-11|P|CHECK|Finds known vulnerabilities, missing lock files and install scripts; updates are not made automatically. The online service was only simulated here.
+R06-11|P|CHECK UPDATE|Prepares one npm update at a time with its lock file for approval. Other package systems are only checked. The registry was only simulated here.
 R06-12|P|MAP EDIT|Independent review is missing.
 R06-13|P|PROJ WORK|Standards set by the owner block edits and commits in chats. The check is by text, not by full language analysis.
 R06-14|P|MIGRATE|Tested on SQLite only; there is no connection to a real or staging database, so nothing can be executed there.
