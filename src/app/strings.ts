@@ -432,6 +432,12 @@ Recent chats|المحادثات الأخيرة|Discussions récentes
 Redirect now|إعادة التوجيه الآن|Rediriger maintenant
 Redirected|تمت إعادة التوجيه|Redirigé
 Regenerate|إعادة الإنشاء|Régénérer
+Reading…|جارٍ القراءة…|Lecture…
+Similar in meaning|مشابهة في المعنى|Sens proche
+Find by meaning|البحث حسب المعنى|Rechercher par le sens
+Chats, memories and files of recent projects are read by a small model on this computer. Turning it off deletes what was kept for it.|يقرأ نموذج صغير على هذا الحاسوب المحادثات والذكريات وملفات المشاريع الحديثة. إيقافه يحذف ما حُفظ من أجله.|Un petit modèle sur cet ordinateur lit les conversations, les souvenirs et les fichiers des projets récents. Le désactiver supprime ce qui a été conservé pour cela.
+{model} is used. {n} parts are ready.|يُستخدم {model}. {n} من الأجزاء جاهزة.|{model} est utilisé. {n} parties sont prêtes.
+No embedding model is installed in Ollama, so only words are searched. A small one such as nomic-embed-text is enough.|لا يوجد نموذج تضمين مثبت في Ollama، لذلك يُبحث عن الكلمات فقط. يكفي نموذج صغير مثل nomic-embed-text.|Aucun modèle d’embedding n’est installé dans Ollama ; seuls les mots sont recherchés. Un petit modèle comme nomic-embed-text suffit.
 Continue|متابعة|Continuer
 Goes on from the recorded steps instead of starting again|يكمل من الخطوات المسجلة بدل البدء من جديد|Reprend à partir des étapes enregistrées au lieu de recommencer
 Reject|رفض|Refuser
@@ -856,6 +862,7 @@ export const ERRORS:Record<string,[string,string,string]>={...SERVICE_ERRORS,...
 /** Activity and approval text written by the engine, translated for display. `*` keeps the original value. */
 export const TITLES:[string,string,string][]=`
 Waiting for one of * parallel task slots|بانتظار أحد * خانات المهام المتوازية|En attente de l’un des * emplacements de tâches
+Looking for “*” by meaning|البحث عن «*» حسب المعنى|Recherche de « * » par le sens
 Continuing from the recorded steps|المتابعة من الخطوات المسجلة|Reprise à partir des étapes enregistrées
 Paused until the computer is free|متوقف مؤقتًا حتى يتفرغ الحاسوب|En pause jusqu’à ce que l’ordinateur soit libre
 Let this task take more steps|السماح لهذه المهمة بخطوات إضافية|Autoriser des étapes supplémentaires pour cette tâche

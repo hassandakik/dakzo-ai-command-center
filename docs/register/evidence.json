@@ -42,7 +42,7 @@
 "ART":["src-tauri/src/assistant/engine.rs src/app/Views.tsx","app.mjs: every page opens"],
 "PROJ":["src-tauri/src/assistant/mod.rs src/app/Views.tsx","app.mjs: a project is added through the folder browser"],
 "PROMPT":["src/app/System.tsx","an_earlier_wording_of_a_saved_prompt_is_kept; app.mjs: a saved prompt"],
-"SEARCH":["src-tauri/src/assistant/store.rs src-tauri/src/assistant/keeping.rs src-tauri/src/assistant/recall.rs src/app/Shell.tsx","a_chat_finds_earlier_chats_of_its_own_project_only; a_summary_is_marked_old_when_the_chat_goes_on_and_goes_with_it; old_chats_go_only_when_chosen_and_never_pinned_ones; search_lists_title_matches_before_text_matches; app.mjs: search"],
+"SEARCH":["src-tauri/src/assistant/store.rs src-tauri/src/assistant/keeping.rs src-tauri/src/assistant/recall.rs src/app/Shell.tsx src-tauri/src/assistant/meaning.rs","chats_files_and_memories_are_found_by_meaning_and_nothing_stays_after_turning_it_off; a_chat_finds_earlier_chats_of_its_own_project_only; a_summary_is_marked_old_when_the_chat_goes_on_and_goes_with_it; old_chats_go_only_when_chosen_and_never_pinned_ones; search_lists_title_matches_before_text_matches; app.mjs: search"],
 "ROUTE":["src-tauri/src/assistant/engine.rs src-tauri/src/development/provider.rs","assistant whole-run tests; provider.rs tests"],
 "USAGE":["src-tauri/src/assistant/mod.rs src/app/Views.tsx","app.mjs screenshots"],
 "PWR":["src-tauri/src/assistant/upkeep.rs","upkeep.rs unit tests"],

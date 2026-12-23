@@ -74,7 +74,7 @@ R05-03|P|INDEX TOOLS|Search and structure for isolated changes; no business-rule
 R05-04|P|INDEX|Applies to isolated changes; chat reads files directly.
 R05-05|P|MAP HANDOVER|Passed on by hand; resuming an interrupted task does not use it by itself.
 R05-06|P|MEM KNOW|Conflicts are found by wording only.
-R05-07|P|SEARCH|Summaries are written on request by a local model, not automatically; tried only with scripted answers. A chat finds earlier chats of its project by words, not by meaning.
+R05-07|P|SEARCH|Summaries are written on request by a local model, not automatically; tried only with scripted answers. Earlier chats are found by words and, with an embedding model installed, by meaning; the quality of real embedding models was not measured.
 R05-08|P|MEM|Lessons are saved as approved notes.
 R05-09|P|MEM|Solutions are saved as approved notes without test links.
 R05-10|P|ROUTE2|Automatic choice uses ratings, results, undone edits and measured speed. Risk is not weighed, and there is only local AI, so no allowance applies.
@@ -83,7 +83,7 @@ R05-12|P|MEM KNOW|No confidence value. Only linked files are checked; conflicts 
 R05-13|I|MEM|
 R05-14|I|MEM|
 R05-15|P|IMPORT DOC|Tested with constructed ChatGPT and Claude exports, not with a real one. Files inside exports are not imported.
-R05-16|P|SEARCH TOOLS INDEX|Text and symbol search; no semantic search.
+R05-16|P|SEARCH TOOLS INDEX|Text, symbol and meaning search. Meaning search needs an embedding model in Ollama, covers up to 3000 parts per project and was tested only with a stand-in model.
 R05-17|P|SECRET SAVE|Data is not encrypted beyond the Windows account.
 R05-18|P|SAVE|Restore and password-protected copies are tested. The owner moves a copy elsewhere by hand.
 R05-19|P|MEM UI|Retention covers chats, not memories or files. Protected-copy restore can leave out what was deleted since.

@@ -41,6 +41,7 @@ DAKZO uses only AI on your own computer. A ChatGPT or Claude subscription does n
 - **App lock:** in Settings, set a passcode of at least 6 characters and write down the recovery code. Lock at any time with Ctrl+L. Work continues while DAKZO is locked, and the emergency stop stays available. The lock protects the window, not the files on this computer. Without the passcode and the recovery code, DAKZO cannot be opened again.
 - **Backups:** made daily and kept in DAKZO's data folder. Those are not encrypted. “Copy to Downloads” can protect a copy with a password; keep that copy on another disk. Without the password nobody can open it. A restore can leave out chats and memories you deleted since.
 - **Summaries:** a chat's menu can write a short summary. History shows and searches it. A chat can also look through earlier chats of the same project.
+- **Find by meaning:** History and chats also find things said in other words when a small embedding model such as `nomic-embed-text` is installed in Ollama. It runs on your computer. Settings has a switch; turning it off deletes what was kept for it.
 - **Old chats:** Settings can delete chats you have not used for 30 to 365 days. This is off until you choose it. Pinned chats stay.
 
 ## Emergency stop
