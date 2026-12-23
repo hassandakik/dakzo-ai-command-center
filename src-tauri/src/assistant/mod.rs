@@ -14,6 +14,7 @@ mod audit;
 mod merging;
 mod cleanup;
 mod ci;
+mod workspaces;
 mod standards;
 mod work;
 mod digest;
@@ -413,6 +414,7 @@ impl Assistant {
         let text = text.trim();
         if text.is_empty() && attachments.is_empty() { return Err("MESSAGE_EMPTY") }
         if text.len() > 200_000 || attachments.len() > 10 || model.len() > 64 { return Err("MESSAGE_TOO_LARGE") }
+        let project = if conversation.is_none() { self.own_workspace(project, mode, text)? } else { project };
         let mut active = self.inner.active.lock().unwrap_or_else(|e| e.into_inner());
         if conversation.as_ref().is_some_and(|c| active.values().any(|r| &r.conversation == c)) { return Err("CONVERSATION_BUSY") }
         let (conversation, message) = {

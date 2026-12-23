@@ -12,6 +12,7 @@ import {Proposals} from './Proposals';
 import {Standards} from './Standards';
 import {Updates} from './Updates';
 import {useApp} from './ui';
+import {Workspaces} from './Workspaces';
 import './work.css';
 
 export const work=<T=null,>(request:Json)=>call<T>('work',{request});
@@ -27,6 +28,7 @@ export function ProjectTools({p}:Tool){
   ['profile',t('Profile'),Profile],
   ['standards',t('Standards'),Standards],
   ['updates',t('Updates'),Updates],
+  ['workspaces',t('Workspaces'),Workspaces],
   ['merge',t('Merge'),Merge],
   ['cleanup',t('Unused code'),Cleanup],
   ['ci',t('Checks (practice)'),Checks],

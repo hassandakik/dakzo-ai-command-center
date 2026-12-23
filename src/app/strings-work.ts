@@ -147,6 +147,25 @@ Work on it in a chat|العمل عليه في محادثة|Y travailler dans une
 Find the cause of these failed checks and propose a fix:|اعثر على سبب فشل هذه الفحوص واقترح إصلاحًا:|Trouve la cause de ces contrôles échoués et propose une correction :
 There are newer commits than this result.|توجد commits أحدث من هذه النتيجة.|Il y a des commits plus récents que ce résultat.
 No checks have run yet.|لم تُجرَ أي فحوص بعد.|Aucun contrôle n’a encore été lancé.
+Workspaces|مساحات العمل|Espaces de travail
+This is a workspace of {name} on the branch {branch}.|هذه مساحة عمل من {name} على الفرع {branch}.|C’est un espace de travail de {name} sur la branche {branch}.
+A workspace is a folder and branch of its own for one task. Several tasks can work at the same time, and this folder and its branches stay untouched until you merge.|مساحة العمل هي مجلد وفرع مستقلان لمهمة واحدة. يمكن لعدة مهام أن تعمل في الوقت نفسه، ويبقى هذا المجلد وفروعه دون تغيير حتى تدمج.|Un espace de travail est un dossier et une branche propres à une tâche. Plusieurs tâches peuvent avancer en même temps, et ce dossier et ses branches restent intacts jusqu’à la fusion.
+Give every new changing task its own workspace|إعطاء كل مهمة تغيير جديدة مساحة عمل خاصة بها|Donner à chaque nouvelle tâche de modification son espace de travail
+Workspace created|أُنشئت مساحة العمل|Espace de travail créé
+What is the task?|ما المهمة؟|Quelle est la tâche ?
+New workspace|مساحة عمل جديدة|Nouvel espace de travail
+“{a}” and “{b}” change the same places:|«{a}» و«{b}» يغيّران المواضع نفسها:|« {a} » et « {b} » modifient les mêmes endroits :
+“{a}” no longer fits this branch:|لم يعد «{a}» متوافقًا مع هذا الفرع:|« {a} » ne correspond plus à cette branche :
+The folder is missing|المجلد مفقود|Le dossier est absent
+{n} files changed, {m} commits|{n} ملفات متغيرة، {m} commits|{n} fichiers modifiés, {m} commits
+has uncommitted work|فيها عمل غير محفوظ في commit|contient du travail non validé
+Start a chat|بدء محادثة|Commencer une discussion
+Commit or undo its changes first.|احفظ تغييراتها في commit أو تراجع عنها أولًا.|Validez ou annulez d’abord ses modifications.
+Close this workspace?|إغلاق مساحة العمل هذه؟|Fermer cet espace de travail ?
+Its folder is removed. The branch {name} stays in Git with all commits.|يُزال مجلدها. يبقى الفرع {name} في Git مع كل commits.|Son dossier est supprimé. La branche {name} reste dans Git avec tous ses commits.
+Close workspace|إغلاق مساحة العمل|Fermer l’espace
+No workspace is open.|لا توجد مساحة عمل مفتوحة.|Aucun espace de travail n’est ouvert.
+To bring finished work into this branch, open the “Merge” part.|لإدخال العمل المكتمل في هذا الفرع، افتح جزء «الدمج».|Pour intégrer le travail terminé à cette branche, ouvrez la partie « Fusion ».
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -295,4 +314,10 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  CI_BRANCH_PROTECTED:['DAKZO does not change protected branches. Switch to a working branch first.','لا يغيّر DAKZO الفروع المحمية. انتقل إلى فرع عمل أولًا.','DAKZO ne modifie pas les branches protégées. Passez d’abord à une branche de travail.'],
  CI_OUTDATED:['The branch moved on since this result. Run the checks again.','تقدّم الفرع منذ هذه النتيجة. أعد الفحوص.','La branche a avancé depuis ce résultat. Relancez les contrôles.'],
  CI_NO_SURE_FIX:['There is no single sure fix for this. Work on it in a chat.','لا يوجد إصلاح واحد مؤكد لذلك. اعمل عليه في محادثة.','Il n’y a pas de correction unique et sûre. Travaillez-y dans une discussion.'],
+ WORKSPACE_NEEDS_GIT:['A workspace needs a Git repository with at least one commit.','تحتاج مساحة العمل إلى مستودع Git فيه commit واحد على الأقل.','Un espace de travail exige un dépôt Git avec au moins un commit.'],
+ WORKSPACE_GIT_FAILED:['Git could not do this with the workspace.','تعذر على Git القيام بذلك بمساحة العمل.','Git n’a pas pu le faire avec l’espace de travail.'],
+ WORKSPACE_TOO_MANY:['Twelve workspaces are open. Close one first.','هناك اثنتا عشرة مساحة عمل مفتوحة. أغلق واحدة أولًا.','Douze espaces de travail sont ouverts. Fermez-en un d’abord.'],
+ WORKSPACE_NESTED:['This is a workspace itself. Make new ones in the main project.','هذه مساحة عمل بحد ذاتها. أنشئ الجديدة في المشروع الرئيسي.','C’est déjà un espace de travail. Créez les nouveaux dans le projet principal.'],
+ WORKSPACE_BUSY:['A task is still running in this workspace.','ما زالت مهمة تعمل في مساحة العمل هذه.','Une tâche est encore en cours dans cet espace.'],
+ WORKSPACE_UNCOMMITTED:['This workspace has uncommitted work. Commit or undo it first.','في مساحة العمل هذه عمل غير محفوظ في commit. احفظه أو تراجع عنه أولًا.','Cet espace contient du travail non validé. Validez-le ou annulez-le d’abord.'],
 };

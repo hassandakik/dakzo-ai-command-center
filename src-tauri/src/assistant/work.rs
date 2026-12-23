@@ -12,6 +12,10 @@ pub(crate) enum Request {
     Standards { project_id: String },
     SaveStandards { project_id: String, rules: Vec<standards::Rule> },
     SuggestStandards { project_id: String },
+    Workspaces { project_id: String },
+    NewWorkspace { project_id: String, task: String },
+    AutoWorkspaces { project_id: String, on: bool },
+    CloseWorkspace { id: String },
     Ci { project_id: String },
     WatchCi { project_id: String, on: bool },
     RunCi { project_id: String },
@@ -103,6 +107,10 @@ impl Assistant {
             Q::RunCi { project_id } => self.run_ci(&project_id),
             Q::FixCi { project_id, number } => self.fix_ci(&project_id, number),
             Q::RerunCi { project_id, id, branch } => self.rerun_ci(&project_id, &id, &branch),
+            Q::Workspaces { project_id } => self.workspaces(&project_id),
+            Q::NewWorkspace { project_id, task } => self.new_workspace(&project_id, &task),
+            Q::AutoWorkspaces { project_id, on } => self.auto_workspaces(&project_id, on),
+            Q::CloseWorkspace { id } => self.close_workspace(&id),
             Q::SuggestStandards { project_id } => standards::suggest(&self.project_root(&project_id)?),
         }
     }

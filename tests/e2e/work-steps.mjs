@@ -58,4 +58,10 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
   await tool('ci');await click('Check repair now','.dz-tool');await seen('A data file cannot be read');await click('Prepare the fix','.dz-tool');await text('Fix the failed checks','.dz-proposals');await js(`document.querySelector('.dz-tools').scrollIntoView({block:'start'})`);await shot('54-checks');await click('Approve','.dz-proposals');
   await click('Commit and check again','.dz-tool');await click('Commit and check again','.dz-dialog');await seen('#2');await until('passed',`return document.querySelector('.dz-tool details').innerText.includes('Passed')`);assert.equal(git('show','HEAD:limits.json').trim(),'{"most": 5}');git('checkout','-q',from);
  });
+ await step('two workspaces work side by side and their clash is shown',async()=>{
+  const at=git('rev-parse','HEAD'),dirty=git('status','--porcelain');await tool('workspaces');for(const name of ['Raise tax','Lower tax']){await fill('.dz-tool [name=task]',name);await click('New workspace','.dz-tool');await seen(name)}
+  const spaces=git('worktree','list','--porcelain').split('\n').filter(l=>l.startsWith('worktree ')).map(l=>l.slice(9)).filter(p=>p.includes('-tax-'));assert.equal(spaces.length,2);spaces.forEach((p,i)=>writeFileSync(join(p,'src/price.js'),`export const tax = ${i};\n`));
+  await tool('workspaces');await until('clash',`return document.querySelector('.dz-clash')?.innerText.includes('src/price.js')`);await js(`document.querySelector('.dz-tools').scrollIntoView({block:'start'})`);await shot('55-workspaces');
+  assert.equal(git('rev-parse','HEAD'),at);assert.equal(git('status','--porcelain'),dirty);
+ });
 }
