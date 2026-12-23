@@ -1,5 +1,6 @@
 import React,{Suspense,lazy,useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {call,errorCode,type Notice,type Project,type Settings,type Status,type Summary} from './api';
+import {Rescue} from './Rescue';
 import {subscribe} from './bus';
 import {groupByDay,isActive} from './logic';
 import {explain,setLanguage,t,title} from './i18n';
@@ -125,7 +126,7 @@ export function Shell(){
  const commands=[{name:t('New chat'),icon:'plus' as IconName,run:()=>go({view:'chat',id:null})},{name:t('Add a project'),icon:'folder' as IconName,run:()=>go({view:'projects',id:'new'})},...nav.map(([view,icon,name])=>({name,icon,run:()=>go({view} as Route)})),{name:t('Settings'),icon:'gear' as IconName,run:()=>go({view:'settings'})},...(lock?.enabled?[{name:t('Lock now'),icon:'shield' as IconName,run:()=>void lockNow().catch(x=>toast(explain(errorCode(x)),'error'))}]:[]),{name:t('Keyboard shortcuts'),icon:'terminal' as IconName,run:()=>setKeys(true)}];
  const curtain=lock?.locked&&<LockScreen state={lock} stop={()=>void stop()} stopping={stopping} report={report} done={()=>{void refreshLock();void reload()}}/>;
  if(!ready&&curtain)return curtain;
- if(!ready)return <div className="dz-boot">{fatal?<><Icon name="alert" size={30}/><h1>{t('DAKZO could not open its saved data')}</h1><p>{fatal}</p><p className="dz-muted">{t('Nothing was deleted. Close other DAKZO windows, then try again.')}</p><Button kind="primary" onClick={()=>void reload()}>{t('Try again')}</Button></>:<Mark size={44}/>}</div>;
+ if(!ready)return fatal?<Rescue fatal={fatal} done={text=>{if(text)toast(text);void refreshLock();void reload()}}/>:<div className="dz-boot"><Mark size={44}/></div>;
 
  const pinned=ready.conversations.filter(c=>c.pinned),recent=ready.conversations.filter(c=>!c.pinned).slice(0,60);
  const openMenu=!sidebar&&<Button kind="ghost" icon="menu" label={t('Show sidebar')} onClick={()=>setSidebar(true)}/>;

@@ -66,16 +66,23 @@ pub(crate) const VERSION: i64 = 1 + UPGRADES.len() as i64;
 pub(crate) fn shape(db: &Connection) -> R<Vec<Value>> { rows(db, "SELECT type,name,sql FROM sqlite_schema WHERE name NOT LIKE 'sqlite\\_%' ESCAPE '\\' AND name<>'bundle' ORDER BY type,name", &[]) }
 pub(crate) fn blank(version: i64) -> R<Connection> {
     let db = Connection::open_in_memory().map_err(db_err)?;
+    fill(&db, version)?;
+    Ok(db)
+}
+/// Creates the tables of one version in an empty database.
+pub(crate) fn fill(db: &Connection, version: i64) -> R<()> {
     db.execute_batch(SCHEMA).map_err(db_err)?;
     for script in &UPGRADES[..version as usize - 1] { db.execute_batch(script).map_err(db_err)? }
-    Ok(db)
+    Ok(())
 }
 
 pub(crate) fn now_ms() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis().min(i64::MAX as u128) as i64).unwrap_or(0)
 }
 pub(crate) fn id() -> String { Uuid::new_v4().to_string() }
-pub(crate) fn db_err(_: rusqlite::Error) -> &'static str { "ASSISTANT_STORE_FAILED" }
+pub(crate) fn db_err(e: rusqlite::Error) -> &'static str {
+    match e.sqlite_error_code() { Some(rusqlite::ErrorCode::DatabaseCorrupt | rusqlite::ErrorCode::NotADatabase) => "ASSISTANT_STORE_DAMAGED", _ => "ASSISTANT_STORE_FAILED" }
+}
 
 pub(crate) fn open(path: &Path) -> R<Connection> {
     let mut db = Connection::open(path).map_err(db_err)?;

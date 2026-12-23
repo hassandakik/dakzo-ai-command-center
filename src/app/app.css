@@ -31,6 +31,11 @@ textarea.dz-input{resize:vertical}
 .dz-tag.is-on{background:var(--green-tint);color:var(--green)}.dz-tag.is-error{background:var(--red-tint);color:var(--red)}
 kbd{font:12px var(--mono);color:var(--soft);border:1px solid var(--line);border-radius:5px;padding:1px 6px;background:var(--raised)}
 .dz-skip{position:fixed;inset-block-start:-60px;inset-inline-start:12px;z-index:20;background:var(--raised);padding:8px 14px;border-radius:8px}.dz-skip:focus{inset-block-start:12px}
+.dz-rescue{display:grid;gap:8px;width:min(560px,90vw);max-height:45vh;overflow:auto;text-align:start;padding-inline-end:10px}
+.dz-rescue-row{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line);border-radius:12px;cursor:pointer}
+.dz-rescue-row:has(:checked){border-color:var(--accent)}
+.dz-rescue-row small{display:block;margin-top:2px;color:var(--soft)}
+.dz-boot>p{max-width:62ch}
 .dz-boot{height:100%;display:grid;place-content:center;justify-items:center;gap:12px;text-align:center;padding:24px}
 
 .dz-app{display:grid;grid-template-columns:276px minmax(0,1fr);height:100%}.dz-app.is-wide{grid-template-columns:minmax(0,1fr)}

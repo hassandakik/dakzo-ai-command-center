@@ -36,6 +36,7 @@ mod heat;
 mod conflicts;
 mod handover;
 mod migrate;
+mod rescue;
 mod resume;
 mod review;
 mod sealed;
@@ -270,12 +271,14 @@ pub(crate) enum Request {
     GoalAction { id: String, action: String },
     RetryStep { id: String },
     DeleteGoal { id: String },
-    GoalUrgency { id: String, priority: i64, due_ms: Option<i64> },
+    GoalUrgency { id: String, priority: i64, due_ms: Option<i64>, retries: Option<u32> },
     GoalProposal { id: String, proposal: String, accept: bool },
     Backups {},
     CreateBackup {},
     ExportBackup { name: String, #[serde(default)] password: Option<String> },
     DeleteBackup { name: String },
+    RescueState {},
+    Rescue { how: String, #[serde(default)] name: String },
     RestoreBackup { place: String, name: String, #[serde(default)] password: String, #[serde(default)] delete_again: bool },
     OldChats { days: i64 },
     Storage {},
@@ -771,12 +774,14 @@ impl Assistant {
                 inner.with_roadmaps(|db| goals::delete(db, &id))?;
                 Ok(Value::Null)
             }
-            Q::GoalUrgency { id, priority, due_ms } => { inner.with_roadmaps(|db| goals::urgency(db, &id, priority, due_ms))?; Ok(Value::Null) }
+            Q::GoalUrgency { id, priority, due_ms, retries } => { inner.with_roadmaps(|db| goals::urgency(db, &id, priority, due_ms, retries))?; Ok(Value::Null) }
             Q::GoalProposal { id, proposal, accept } => { inner.with_roadmaps(|db| goals::decide(db, &id, &proposal, accept))?; Ok(Value::Null) }
             Q::Backups {} => Ok(self.backups()?.into()),
             Q::CreateBackup {} => self.backup("manual"),
             Q::ExportBackup { name, password } => self.export_backup(&name, password.as_deref()),
             Q::DeleteBackup { name } => self.delete_backup(&name),
+            Q::RescueState {} => self.rescue_state(),
+            Q::Rescue { how, name } => self.rescue(&how, &name),
             Q::RestoreBackup { place, name, password, delete_again } => self.restore(&place, &name, &password, delete_again),
             Q::Storage {} => self.storage(),
             Q::Summarise { id } => self.summarise(&id),

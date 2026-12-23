@@ -94,6 +94,41 @@ fn verify(path: &Path) -> R<Connection> {
     Ok(db)
 }
 
+/// Puts the stored files of a verified backup in their places.
+fn unpack(inner: &Inner, new: &Connection) -> R<()> {
+    let mut all = new.prepare("SELECT kind,id,data FROM bundle").map_err(|_| "RESTORE_FAILED")?;
+    let mut found = all.query([]).map_err(|_| "RESTORE_FAILED")?;
+    while let Some(r) = found.next().map_err(|_| "RESTORE_FAILED")? {
+        let get = |i| r.get::<_, String>(i).map_err(|_| "RESTORE_FAILED");
+        let (dir, id) = (inner.dir.join(get(0)?), get(1)?);
+        let data: Vec<u8> = r.get(2).map_err(|_| "RESTORE_FAILED")?;
+        std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(dir.join(id), data)).map_err(|_| "RESTORE_FAILED")?;
+    }
+    Ok(())
+}
+/// Brings older data up to date. Restored work never starts by itself.
+pub(super) fn settle(staged: &Path) -> R<()> {
+    let new = store::open(staged).map_err(|_| "RESTORE_FAILED")?;
+    new.execute_batch("UPDATE schedules SET enabled=0; UPDATE goals SET status='paused' WHERE status='running'; UPDATE checks SET every=0;").map_err(|_| "RESTORE_FAILED")?;
+    new.execute_batch(super::services::AFTER_RESTORE).map_err(|_| "RESTORE_FAILED")?;
+    // The numbers for the search by meaning belong to the replaced chats.
+    new.execute("DELETE FROM settings WHERE key=?1", [super::meaning::MODEL]).map_err(|_| "RESTORE_FAILED")?;
+    new.close().map_err(|_| "RESTORE_FAILED")
+}
+/// A verified backup as the start of a rescue. What was deleted since then
+/// stays deleted if the damaged file can still tell.
+pub(super) fn from_backup(inner: &Inner, name: &str, staged: &Path, old: &Connection) -> R<()> {
+    if !backup_name(name) { return Err("NOT_FOUND") }
+    let source = inner.dir.join("saves").join(name);
+    if !std::fs::symlink_metadata(&source).is_ok_and(|m| m.is_file()) { return Err("NOT_FOUND") }
+    std::fs::copy(source, staged).map_err(|_| "RESTORE_FAILED")?;
+    let new = verify(staged)?;
+    let _ = super::keeping::after_restore(old, &new, true);
+    unpack(inner, &new)?;
+    new.execute_batch("DROP TABLE bundle; VACUUM;").map_err(|_| "RESTORE_FAILED")?;
+    new.close().map_err(|_| "RESTORE_FAILED")
+}
+
 impl Assistant {
     pub(super) fn backup(&self, label: &str) -> R<Value> {
         let path = write_backup(&self.inner, label)?;
@@ -174,26 +209,12 @@ impl Assistant {
             let safety = write_backup(inner, "before-restore")?;
             let mut held = inner.store.lock().unwrap_or_else(|e| e.into_inner());
             super::keeping::after_restore(held.as_ref().map_err(|e| *e)?, &new, delete_again).map_err(|_| "RESTORE_FAILED")?;
-            {
-                let mut all = new.prepare("SELECT kind,id,data FROM bundle").map_err(|_| "RESTORE_FAILED")?;
-                let mut found = all.query([]).map_err(|_| "RESTORE_FAILED")?;
-                while let Some(r) = found.next().map_err(|_| "RESTORE_FAILED")? {
-                    let get = |i| r.get::<_, String>(i).map_err(|_| "RESTORE_FAILED");
-                    let (dir, id) = (inner.dir.join(get(0)?), get(1)?);
-                    let data: Vec<u8> = r.get(2).map_err(|_| "RESTORE_FAILED")?;
-                    std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(dir.join(id), data)).map_err(|_| "RESTORE_FAILED")?;
-                }
-            }
-            // Restored work never starts by itself.
-            new.execute_batch("DROP TABLE bundle; UPDATE schedules SET enabled=0; UPDATE goals SET status='paused' WHERE status='running'; VACUUM;").map_err(|_| "RESTORE_FAILED")?;
+            unpack(inner, &new)?;
+            new.execute_batch("DROP TABLE bundle; VACUUM;").map_err(|_| "RESTORE_FAILED")?;
             new.close().map_err(|_| "RESTORE_FAILED")?;
             {
-                // Brings an older backup up to date before it goes live.
+                settle(&staged)?;
                 let new = store::open(&staged).map_err(|_| "RESTORE_FAILED")?;
-                new.execute("UPDATE checks SET every=0", []).map_err(|_| "RESTORE_FAILED")?;
-                new.execute_batch(super::services::AFTER_RESTORE).map_err(|_| "RESTORE_FAILED")?;
-                // The numbers for the search by meaning belong to the replaced chats.
-                new.execute("DELETE FROM settings WHERE key=?1", [super::meaning::MODEL]).map_err(|_| "RESTORE_FAILED")?;
                 super::lock::carry(held.as_ref().map_err(|e| *e)?, &new).map_err(|_| "RESTORE_FAILED")?;
                 new.close().map_err(|_| "RESTORE_FAILED")?;
             }
