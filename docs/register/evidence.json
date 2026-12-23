@@ -25,7 +25,7 @@
 "TRAY":["src-tauri/src/main.rs","Not run on Windows"],
 "NOTE":["src/app/Shell.tsx src-tauri/src/assistant/mod.rs","app.mjs"],
 "CRASH":["src-tauri/src/assistant/mod.rs","app.mjs: closing the app during a task; final-test.mjs"],
-"UI":["src/app","app.mjs: 16 flows in the real app on Linux"],
+"UI":["src/app","app.mjs: 17 flows in the real app on Linux"],
 "LANG":["src/app/strings.ts src/app/app.css","app-strings.test.ts; app.mjs: Arabic, French and dark theme"],
 "SECRET":["src-tauri/src/assistant/redact.rs src-tauri/src/assistant/files.rs","redact.rs and files.rs unit tests"],
 "PATHS":["src-tauri/src/development/path_security.rs src-tauri/src/assistant/files.rs","path_security.rs and files.rs unit tests"],

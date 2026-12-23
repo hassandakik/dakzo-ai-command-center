@@ -12,7 +12,13 @@ export function createDraftStore(){
   if(text)entries.set(key,{text});else entries.delete(key);
   events.notify();
  };
- return {get,write,subscribe:events.subscribe,clearIfCurrent:(key:string,submitted:Draft)=>{
+ // Text already waiting at the destination is kept in front of the moved text.
+ const move=(from:string,to:string)=>{
+  const {text}=get(from);if(!text||from===to)return;
+  const waiting=get(to).text.trimEnd();
+  entries.delete(from);write(to,waiting?`${waiting}\n\n${text}`:text);
+ };
+ return {get,write,move,subscribe:events.subscribe,clearIfCurrent:(key:string,submitted:Draft)=>{
   if(get(key)!==submitted)return false;
   write(key,'');return true;
  }};

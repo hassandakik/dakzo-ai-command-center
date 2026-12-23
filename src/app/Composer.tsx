@@ -8,7 +8,7 @@ import {createDraftStore,createAttachmentQueue} from './composer-state';
 
 export const MODES:Mode[]=['auto','ask','plan','execute','review'];
 export const modeHint=(m:Mode)=>({auto:t('Chooses the mode from your request'),ask:t('Answers questions; changes nothing'),plan:t('Writes a plan; changes nothing'),execute:t('Makes changes after your approval'),review:t('Checks work; changes nothing')})[m];
-export type ComposerHandle={focus:()=>void;add:(files:FileList|File[])=>void;fill:(text:string)=>void};
+export type ComposerHandle={focus:()=>void;add:(files:FileList|File[])=>void;fill:(text:string)=>void;carry:(draftKey:string)=>boolean};
 const drafts=createDraftStore();
 
 const encode=(file:File)=>new Promise<string>((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]??'');r.onerror=()=>reject(r.error);r.readAsDataURL(file)});
@@ -38,7 +38,9 @@ export const Composer=React.forwardRef<ComposerHandle,{draftKey:string;run:Run|n
    }finally{slot.settle(area.current?saved:undefined)}
   }
  };
- useImperativeHandle(ref,()=>({focus:()=>area.current?.focus(),add:list=>void add(list),fill:v=>{change(v);area.current?.focus()}}));
+ useImperativeHandle(ref,()=>({focus:()=>area.current?.focus(),add:list=>void add(list),fill:v=>{change(v);area.current?.focus()},
+  // Text being sent belongs to its original draft and must not move.
+  carry:to=>{if(submitting.current)return false;drafts.move(p.draftKey,to);return true}}));
  const blocked=status.blocked;
  const ready=!busy&&!uploading&&!blocked&&(!!text.trim()||(!p.run&&files.length>0));
  const submit=async(redirect=false)=>{

@@ -83,6 +83,17 @@ try{
   await click('Approve','.dz-approval.is-pending');await text('applied and committed','.dz-md');await shot('07-done');
   assert.match(git('branch','--show-current'),/^dakzo\//);assert.equal(git('log','-1','--format=%s'),'Apply discount rate');assert.equal(git('log','-1','--format=%s','main'),'Start');
  });
+ await step('text and files typed first follow the chosen project, and stay with it',async()=>{
+  const state=()=>js(`return [document.querySelector('.dz-composer textarea').value,document.querySelectorAll('.dz-composer .dz-chip').length]`);
+  const pick=async name=>{await click('Project','.dz-chat');await until(name,`const b=[...document.querySelectorAll('.dz-chat [role=menuitemradio]')].find(b=>b.innerText.trim()===arguments[0]);if(b)b.click();return !!b`,name);await pause(200)};
+  await click('New chat','.dz-side');await pause(200);await fill('.dz-composer textarea','typed first');
+  await js(`const d=new DataTransfer();d.items.add(new File(['hello'],'note.txt',{type:'text/plain'}));const i=document.querySelector('.dz-composer input[type=file]');i.files=d.files;i.dispatchEvent(new Event('change',{bubbles:true}))`);
+  // Chosen at once, so the upload may still be running.
+  await pick('shop');await until('file kept',`return document.querySelectorAll('.dz-composer .dz-chip').length===1`);assert.deepEqual(await state(),['typed first',1]);
+  await pick('No project');assert.deepEqual(await state(),['',0]);
+  await pick('shop');assert.deepEqual(await state(),['typed first',0]);
+  await fill('.dz-composer textarea','');await pick('No project');
+ });
  await step('tasks keep running in the background and can be cancelled',async()=>{
   await click('New chat','.dz-side');await ask('Write a long text');await text('word5','.dz-md');
   await click('New chat','.dz-side');await ask('Another long text');await text('word3','.dz-md');

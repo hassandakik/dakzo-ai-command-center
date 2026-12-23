@@ -31,3 +31,11 @@ test('failure and removal free slots and double settlement cannot release extra 
 test('attachment queues are instance-local and clearing does not drop pending reservations',()=>{
  const a=createAttachmentQueue<{id:string}>(1),b=createAttachmentQueue<{id:string}>(1),[slot]=a.reserve(['old']);a.clear();assert.equal(a.reserve(['other']).length,0);assert.equal(b.reserve(['new']).length,1);slot.settle({id:'old'});assert.deepEqual(b.get().files,[]);
 });
+test('an unscoped draft moves to the chosen project without losing text or touching other projects',()=>{
+ const s=createDraftStore(),none=draftScope(null,''),a=draftScope(null,'A'),b=draftScope(null,'B');
+ s.write(none,'typed first');s.write(b,'private B');s.move(none,a);
+ assert.equal(s.get(a).text,'typed first');assert.equal(s.get(none).text,'');assert.equal(s.get(b).text,'private B');
+ s.move(none,a);assert.equal(s.get(a).text,'typed first');
+ s.write(none,'more');s.move(none,a);assert.equal(s.get(a).text,'typed first\n\nmore');
+ s.move(a,a);assert.equal(s.get(a).text,'typed first\n\nmore');
+});

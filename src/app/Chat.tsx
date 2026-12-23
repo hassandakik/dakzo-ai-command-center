@@ -139,10 +139,18 @@ export function Chat({id,project,openMenu}:{id:string|null;project?:string|null;
  };
  const update=(change:object)=>act(async()=>{await call('update_conversation',{id,...change});await Promise.all([load(),reload()])});
  const connected=projects.find(p=>p.id===projectId);
- const chooseProject=(p:string)=>{if(p===projectId)return;selectionVersion.current++;setProjectId(p);if(id)void update({project_id:p})};
+ // Choosing the first project for a new chat keeps the same composer, with its text, files and running uploads.
+ // Every other change opens a separate composer, so drafts of different projects never mix.
+ const [composerKey,setComposerKey]=useState(0);
+ const chooseProject=(p:string)=>{
+  if(p===projectId)return;
+  selectionVersion.current++;
+  if(id||projectId||!composer.current?.carry(draftScope(null,p)))setComposerKey(k=>k+1);
+  setProjectId(p);if(id)void update({project_id:p});
+ };
  const suggestions:[string,string,Mode][]=[[t('Explain a project'),t('Give me a clear overview of this project: what it does, how it is organised, and where to start.'),'ask'],[t('Plan a change'),t('Plan the next improvement for this project. List the steps, the files involved and how to check the result.'),'plan'],[t('Review my changes'),t('Review my uncommitted changes. Point out bugs, risks and missing tests.'),'review'],[t('Write something'),t('Help me write a short, clear message about '),'ask']];
  const scope=draftScope(id,projectId);
- const composerNode=<Composer key={scope} ref={composer} draftKey={scope} run={run} mode={mode} setMode={setMode} model={model} setModel={setModel} models={models} modelError={modelError} canAct={!!projectId} send={send} instruct={instruct}/>;
+ const composerNode=<Composer key={composerKey} ref={composer} draftKey={scope} run={run} mode={mode} setMode={setMode} model={model} setModel={setModel} models={models} modelError={modelError} canAct={!!projectId} send={send} instruct={instruct}/>;
  const projectMenu=<Menu label={t('Project')} text={<><Icon name="folder" size={15}/><bdi>{connected?.name??t('No project')}</bdi></>} items={[{label:t('No project'),checked:!projectId,disabled:!!run,run:()=>chooseProject('')},...projects.map(p=>({label:p.name,checked:p.id===projectId,disabled:!!run,run:()=>chooseProject(p.id)})),null,{label:t('Add a project'),icon:'plus' as const,run:()=>go({view:'projects',id:'new'})}]}/>;
  return <div className={drop?'dz-chat is-drop':'dz-chat'}
   onDragOver={e=>{if(e.dataTransfer.types.includes('Files')){e.preventDefault();setDrop(!run)}}} onDragLeave={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node))setDrop(false)}}
