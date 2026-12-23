@@ -58,6 +58,10 @@ DAKZO uses only AI on your own computer. A ChatGPT or Claude subscription does n
 - **Disk space:** below 1 GB, DAKZO warns you and holds schedules and roadmaps.
 - **Find by meaning:** History and chats also find things said in other words when a small embedding model such as `nomic-embed-text` is installed in Ollama. It runs on your computer. Settings has a switch; turning it off deletes what was kept for it.
 - **Old chats:** Settings can delete chats you have not used for 30 to 365 days. This is off until you choose it. Pinned chats stay.
+- **Old copies:** Settings can also delete earlier versions of saved files, and copies for undo, after 30 to 365 days. This is off until you choose it. The newest version always stays; changes that old can then no longer be undone.
+- **AI model in memory:** **Settings → AI and models** shows which model takes memory now, how long it stays after an answer, and lets you free it. When memory runs short and nothing runs, DAKZO lets its models go by itself.
+- **Document reader:** PDF and Office files are opened in a separate process. If a file makes it fail, it starts again. If it stays off, open **Connected applications** and select **Test it**.
+- **Saved solutions:** DAKZO notes what a solution took to find and whether it helped later. It uses one only for a similar question, and no longer when it failed more often than it helped.
 
 ## Emergency stop
 

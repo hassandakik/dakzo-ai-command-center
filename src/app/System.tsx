@@ -35,6 +35,13 @@ function Meaning(){
  return <><Switch label={t('Find by meaning')} hint={t('Chats, memories and files of recent projects are read by a small model on this computer. Turning it off deletes what was kept for it.')} on={settings.meaning!=='0'} change={v=>void setSetting('meaning',v?'1':'0')}/>
   {s?.on&&<p className="dz-muted dz-meaning">{s.model?t('{model} is used. {n} parts are ready.',{model:s.model,n:s.pieces})+(s.reading?` ${t('Reading…')}`:''):t('No embedding model is installed in Ollama, so only words are searched. A small one such as nomic-embed-text is enough.')}</p>}</>;
 }
+function FileRetention(){
+ const {settings,setSetting,confirm}=useApp(),act=useAct();
+ const choose=(v:string)=>void act(async()=>{
+  if(v!=='0'){const c=await call<{versions:number;undo:number}>('old_files',{days:Number(v)});if(!await confirm({title:t('Delete old copies automatically?'),body:t('Now {versions} earlier versions of saved files and {undo} copies for undo are older than {days} days. The newest version of every file, the records of what was changed, and your project files stay. Changes that old can then no longer be undone here.',{days:v,versions:c.versions,undo:c.undo}),action:t('Delete old copies'),danger:true}))return}
+  await setSetting('file_days',v)});
+ return <Field label={t('Delete old copies after')} hint={t('Earlier versions of saved files, and copies for undo.')}><select className="dz-input dz-file-days" value={settings.file_days||'0'} onChange={e=>choose(e.target.value)}><option value="0">{t('Never')}</option>{['30','90','180','365'].map(d=><option key={d} value={d}>{t('{n} days',{n:d})}</option>)}</select></Field>;
+}
 function Retention(){
  const {settings,setSetting,confirm}=useApp(),act=useAct(),days=settings.chat_days||'0';
  const choose=(v:string)=>void act(async()=>{
@@ -53,7 +60,7 @@ export function Backups(){
   <div className="dz-list">{all.data?.map(b=><div className="dz-list-row" key={b.place+b.name}><Icon name="archive"/><span><strong>{date(b.modified_ms)}</strong><small>{bytes(b.size)}{b.sealed&&<> · {t('Protected by a password')}</>} · {b.place==='outside'?t('In the second place'):b.place==='downloads'?t('In Downloads'):b.name.includes('-auto')?t('Automatic'):b.name.includes('before-restore')?t('Made before a restore'):b.name.includes('before-encryption')?t('Made before encryption'):t('Made by you')}</small></span><Menu label={t('Options')} items={[{label:t('Restore'),icon:'history',disabled:busy,run:()=>setAsked({b,what:'restore'})},...(b.place==='dakzo'?[{label:t('Copy to Downloads'),icon:'download' as const,run:()=>setAsked({b,what:'export'})},null,{label:t('Delete'),icon:'trash' as const,danger:true,run:()=>void confirm({title:t('Delete this backup?'),body:date(b.modified_ms),action:t('Delete'),danger:true}).then(ok=>{if(ok)void work(async()=>{await call('delete_backup',{name:b.name})})})}]:[])]}/></div>)}</div>
   <Outside changed={all.reload} seen={all.data}/>
   <Storage/>
-  <Retention/>
+  <Retention/><FileRetention/>
   <Meaning/>
   {asked&&<BackupDialog {...asked} close={()=>setAsked(null)} done={text=>{setAsked(null);all.reload();toast(text,'success')}}/>}
  </section>;

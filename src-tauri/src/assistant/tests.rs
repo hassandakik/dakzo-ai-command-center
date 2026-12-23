@@ -50,6 +50,10 @@ fn server(tools: bool, script: Script, delay: u64) -> Server {
                 let gone: Vec<Value> = log.lock().unwrap().iter().filter_map(|l: &Value| l.get("deleted").cloned()).collect();
                 all["models"].as_array_mut().unwrap().retain(|m| !gone.contains(&m["name"]));
                 json(&mut s, all);
+            } else if head.starts_with("GET /api/ps") {
+                let mut here: Vec<Value> = Vec::new();
+                for r in log.lock().unwrap().iter().filter(|r| r.get("keep_alive").is_some()) { here.retain(|n| *n != r["model"]); if r["keep_alive"] != 0 { here.push(r["model"].clone()) } }
+                json(&mut s, json!({"models":here.iter().map(|n| json!({"name":n,"model":n,"size":1u64<<30})).collect::<Vec<_>>()}));
             } else if head.starts_with("DELETE /api/delete") {
                 log.lock().unwrap().push(json!({"deleted":serde_json::from_slice::<Value>(&body).unwrap()["model"]}));
                 let _ = s.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n");
@@ -3406,4 +3410,105 @@ fn a_greeting_waits_for_neither_tools_nor_long_thought() {
     lab.done(&lab.send(None, None, "auto", "Save a table of the planets as a file for me").unwrap());
     let seen = lab.server.seen.lock().unwrap();
     assert!(seen[0].get("tools").is_none() && seen[1].get("tools").is_some());
+}
+#[test]
+fn a_model_is_loaded_on_demand_reused_and_let_go_when_memory_is_short() {
+    let lab = Lab::new(true, 0, |_, _| vec![say("ok")]);
+    let names = |lab: &Lab| lab.call(json!({"op":"resident"})).unwrap().as_array().unwrap().iter().map(|m| m["name"].as_str().unwrap().to_owned()).collect::<Vec<_>>();
+    assert!(names(&lab).is_empty(), "nothing is loaded before it is needed");
+    assert_eq!(lab.a.make_room(Some(1 << 29)).unwrap(), 0, "nothing of ours, nothing to let go");
+    lab.call(json!({"op":"save_setting","key":"keep_minutes","value":"30"})).unwrap();
+    for text in ["first", "second"] { lab.done(&lab.send(None, None, "ask", text).unwrap()); }
+    let used: Vec<Value> = lab.server.seen.lock().unwrap().iter().filter(|r| r["messages"].as_array().is_some_and(|m| !m.is_empty())).map(|r| json!([r["model"], r["keep_alive"], r["options"]["num_ctx"]])).collect();
+    assert!(used.len() >= 2 && used.iter().all(|u| *u == used[0] && u[1] == "30m"), "the same model with the same size is not loaded twice: {used:?}");
+    let model = used[0][0].as_str().unwrap().to_owned();
+    assert_eq!(names(&lab), [model.clone()]);
+    assert_eq!((lab.a.make_room(Some(8 << 30)).unwrap(), lab.a.make_room(None).unwrap()), (0, 0), "enough memory, or unknown");
+    // Another program's model is never let go by itself.
+    lab.server.seen.lock().unwrap().push(json!({"model":"theirs:1b","keep_alive":"5m"}));
+    assert_eq!((lab.a.make_room(Some(1 << 29)).unwrap(), names(&lab)), (1, vec!["theirs:1b".to_owned()]));
+    lab.done(&lab.send(None, None, "ask", "third").unwrap());
+    assert_eq!(names(&lab).len(), 2, "loaded again when needed");
+    assert_eq!(lab.call(json!({"op":"unload","model":"none:1b"})), Err("NOT_FOUND"));
+    lab.call(json!({"op":"unload","model":model})).unwrap();
+    assert_eq!(names(&lab), ["theirs:1b"]);
+}
+#[test]
+fn a_model_in_use_is_not_let_go() {
+    let lab = Lab::new(true, 40, |_, _| (0..100).map(|_| say("x")).collect());
+    let sent = lab.send(None, None, "ask", "long").unwrap();
+    lab.until(&sent, |r| r["status"] == "running" && r["activities"].as_array().unwrap().iter().any(|a| a["kind"] == "generate"));
+    assert_eq!(lab.a.make_room(Some(1)).unwrap(), 0);
+    assert_eq!(lab.call(json!({"op":"unload","model":"small:1b"})), Err("TASKS_RUNNING"));
+    lab.call(json!({"op":"control","run_id":sent["run_id"],"action":"cancel"})).unwrap();
+    lab.done(&sent);
+}
+#[test]
+fn a_solution_is_reused_only_for_its_problem_and_learns_what_came_of_it() {
+    let lab = Lab::new(true, 0, |_, q| {
+        let all = q["messages"].as_array().unwrap();
+        let turn = all.iter().filter(|m| m["role"] == "tool").count();
+        let asked = |t: &str| all.iter().any(|m| m["role"] == "user" && m["content"].as_str().is_some_and(|c| c.contains(t)));
+        vec![match turn {
+            0 if asked("table") => call("create_file", json!({"path":if asked("another") { "two.sql" } else { "up.sql" },"content":"CREATE TABLE a(id INTEGER PRIMARY KEY);\n"})),
+            1 if asked("table") => call("test_migration", json!({"up_path":"up.sql","down_path":"down.sql","schema_paths":["now.sql"],"sample_sql":"INSERT INTO b VALUES(1);"})),
+            2 if asked("table") && !asked("another") => call("remember", json!({"kind":"solution","content":"Create the table before filling it","problem":"The insert failed"})),
+            _ => say("done"),
+        }]
+    });
+    let p = lab.project();
+    for (f, sql) in [("now.sql", "CREATE TABLE b(id INTEGER PRIMARY KEY);"), ("down.sql", "DROP TABLE a;")] { std::fs::write(lab.dir.join("project").join(f), sql).unwrap() }
+    let sent = lab.send(None, Some(&p), "execute", "Create a table").unwrap();
+    lab.approve(&sent, true);
+    lab.done(&sent);
+    let solution = || lab.call(json!({"op":"memories"})).unwrap()[0].clone();
+    let m = solution();
+    assert!(m["result"]["took_ms"].as_i64().is_some_and(|t| t >= 0) && m["result"]["tokens"].as_i64().unwrap() > 0 && m["result"]["steps"].as_i64().unwrap() >= 3, "{m:#}");
+    lab.call(json!({"op":"save_memory","id":m["id"],"project_id":m["project_id"],"kind":"solution","content":m["content"],"files":[]})).unwrap();
+    let sees = || lab.server.seen.lock().unwrap().last().unwrap()["messages"][0]["content"].as_str().unwrap().contains("Create the table before filling it");
+    // About something else: not sent, and nothing is counted.
+    lab.done(&lab.send(None, Some(&p), "ask", "Write a letter to my landlord").unwrap());
+    assert!(!sees() && solution()["result"]["used"].is_null());
+    lab.done(&lab.send(None, Some(&p), "ask", "How do I add a column to a database?").unwrap());
+    assert!(!sees());
+    let sent = lab.send(None, Some(&p), "execute", "Create another table").unwrap();
+    lab.approve(&sent, true);
+    lab.done(&sent);
+    assert!(sees());
+    assert_eq!((solution()["result"]["helped"].clone(), solution()["result"]["failed"].clone()), (json!(1), Value::Null));
+    // Two failures more than it helped, and it is no longer offered.
+    let id = m["id"].as_str().unwrap().to_owned();
+    for _ in 0..2 { solutions::came_of(&lab.a.inner.db().unwrap(), std::slice::from_ref(&id), sent["run_id"].as_str().unwrap(), "failed").unwrap() }
+    lab.done(&lab.send(None, Some(&p), "ask", "Why does the table insert fail?").unwrap());
+    assert!(!sees() && solution()["trust"]["why"] == "did_not_help");
+    lab.call(json!({"op":"delete_memory","id":id})).unwrap();
+    assert!(solutions::load(&lab.a.inner.db().unwrap(), &id).is_null());
+}
+#[test]
+fn old_versions_and_undo_copies_go_only_when_chosen_and_the_newest_stays() {
+    let lab = Lab::new(true, 0, |turn, _| if turn == 0 { vec![call("create_file", json!({"path":"n.txt","content":"new"}))] } else { vec![say("done")] });
+    let p = lab.project();
+    let sent = lab.send(None, Some(&p), "ask", "hello").unwrap();
+    lab.done(&sent);
+    let (c, inner) = (sent["conversation_id"].as_str().unwrap().to_owned(), &lab.a.inner);
+    let save = |text: &str| inner.save_artifact(&c, None, "report.txt", text.as_bytes()).unwrap();
+    let (one, again, two) = (save("one"), save("one"), save("two"));
+    assert_eq!((one["id"].clone(), one["version"].clone(), two["version"].clone()), (again["id"].clone(), json!(1), json!(2)), "the same content is not kept twice");
+    assert_eq!(save("one")["version"], 3, "an earlier content that comes back is a new version");
+    let run = sent["run_id"].as_str().unwrap();
+    std::fs::create_dir_all(inner.dir.join("backups")).unwrap();
+    for (id, ms) in [("old", 1i64), ("fresh", store::now_ms())] {
+        store::exec(&inner.db().unwrap(), "INSERT INTO edits(id,run_id,project_id,path,before_sha256,after_sha256,diff,state,created_ms) VALUES(?1,?2,?3,'a.txt','x','y','','applied',?4)", &[&id, &run, &p, &ms]).unwrap();
+        std::fs::write(inner.dir.join("backups").join(id), "x").unwrap();
+    }
+    store::exec(&inner.db().unwrap(), "UPDATE artifacts SET created_ms=1", &[]).unwrap();
+    assert_eq!(lab.a.tidy_files(store::now_ms()).unwrap(), 0, "off until chosen");
+    assert_eq!(lab.call(json!({"op":"old_files","days":90})).unwrap(), json!({"versions":2,"undo":1}));
+    lab.call(json!({"op":"save_setting","key":"file_days","value":"90"})).unwrap();
+    assert_eq!(lab.a.tidy_files(store::now_ms()).unwrap(), 3);
+    let left = lab.call(json!({"op":"artifacts"})).unwrap();
+    assert_eq!((left.as_array().unwrap().len(), left[0]["version"].clone()), (1, json!(3)));
+    assert_eq!(std::fs::read_dir(inner.dir.join("artifacts")).unwrap().count(), 1);
+    assert!(!inner.dir.join("backups/old").exists() && inner.dir.join("backups/fresh").exists());
+    assert_eq!(lab.call(json!({"op":"undo_edit","edit_id":"old"})), Err("BACKUP_UNAVAILABLE"));
 }

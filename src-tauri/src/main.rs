@@ -831,6 +831,7 @@ fn main() {
         let result = controller::serve(std::path::Path::new(&args[2]));
         std::process::exit(if result.is_ok() { 0 } else { 1 });
     }
+    if args.get(1).is_some_and(|a| a == assistant::worker::ARGUMENT) { std::process::exit(assistant::worker::main()) }
     let mut context = tauri::generate_context!();
     #[cfg(debug_assertions)]
     {

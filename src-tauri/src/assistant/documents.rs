@@ -11,8 +11,11 @@ const TEXT: usize = 2_000_000;
 pub(crate) fn readable(name: &str) -> bool { matches!(extension(name).as_str(), "pdf" | "docx" | "xlsx" | "pptx" | "zip") }
 fn extension(name: &str) -> String { name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default() }
 
-/// Runs on its own thread so a hostile file cannot stop or stall a task.
-pub(crate) fn text(name: &str, bytes: Vec<u8>) -> R<String> {
+/// A separate process does the reading, so a hostile file can neither stop
+/// DAKZO nor reach its data.
+pub(crate) fn text(name: &str, bytes: Vec<u8>) -> R<String> { if cfg!(test) { here(name, bytes) } else { super::worker::document(name, &bytes) } }
+/// Runs on its own thread so a hostile file cannot stall the worker.
+pub(super) fn here(name: &str, bytes: Vec<u8>) -> R<String> {
     let kind = extension(name);
     let (tx, rx) = mpsc::channel();
     std::thread::Builder::new().name("dakzo-document".into()).spawn(move || { let _ = tx.send(extract(&kind, &bytes)); }).map_err(|_| "DOCUMENT_UNREADABLE")?;

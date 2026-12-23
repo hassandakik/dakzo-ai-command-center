@@ -76,8 +76,8 @@ R05-05|I|MAP HANDOVER|A handover holds the request, required points, decisions, 
 R05-06|I|MEM KNOW LESSON|Rules have versions, a source, approval, valid days, linked files and tests. Clashes are found by subject and value where the owner gives them, otherwise by wording. Applying rules show with each change.
 R05-07|P|SEARCH AUTOSUM|A local model summarises chats on request or, if turned on, by itself; tried only with scripted answers. Earlier chats are found by words and, with an embedding model installed, by meaning; the quality of real embedding models was not measured.
 R05-08|I|MEM PROOF LESSON|Problem, cause and failed attempts are separate fields and reach later tasks; test results come from recorded steps. Cause and attempts are the AI’s account until the owner approves them.
-R05-09|P|MEM PROOF|Solutions are approved notes that say whether a test had passed in their task. No performance results.
-R05-10|P|ROUTE2|Automatic choice uses ratings, results, undone edits and measured speed. Risk is not weighed, and there is only local AI, so no allowance applies.
+R05-09|I|MEM PROOF SOLUTION|A solution keeps its test result, what it took to find and what came of it later. It is offered only for a matching question, judged by words or, with an embedding model, by meaning.
+R05-10|P|ROUTE2 RISK|Automatic choice uses ratings, results, undone edits, measured speed and the risk of the subject. Only local AI is connected, so no subscription use or allowance is measured.
 R05-11|P|TOOLS SECRET|Limits what is sent to the model; no measured quality.
 R05-12|I|MEM KNOW TRUST LESSON|Source, time, project version, linked files, approval and reliability with its reason are kept. Changed files and contradictions are reported. Clashes are found by subject and value where given, otherwise by wording.
 R05-13|I|MEM|
@@ -86,7 +86,7 @@ R05-15|P|IMPORT DOC|Tested with constructed ChatGPT and Claude exports, not with
 R05-16|P|SEARCH TOOLS INDEX|Text, symbol and meaning search. Meaning search needs an embedding model in Ollama, covers up to 3000 parts per project and was tested only with a stand-in model.
 R05-17|P|SECRET SAVE VAULT|Chats, settings, files and local backups can be encrypted under the Windows account; off until the owner turns it on, not tried on real Windows, and without the data of the Engine room. Sensitivity is recognised by patterns only.
 R05-18|I|SAVE OUTSIDE|Backups are automatic, checked and restored in tests. A folder the owner chooses, also one a cloud program uploads, gets a copy sealed with a password. DAKZO has no cloud storage of its own.
-R05-19|P|MEM UI TRUST|Retention covers chats, not files. Repeated memories are found by wording and joined by the owner. Protected-copy restore can leave out what was deleted since.
+R05-19|I|MEM UI TRUST KEEPFILES|Limits for chats, earlier file versions and undo copies are off until the owner chooses them. The newest version of a file and the security record always stay.
 R05-20|P|DOCS MAPS|An architecture map, rules and a requirement register are written for each version, with checked links. Dependencies come from import lines, and the commands in the guide are not run.
 R05-21|I|KNOW LESSON|Clashes are found by subject and value where given, otherwise by wording. DAKZO suggests which one to keep; the owner decides, and the other is set aside, not lost.
 R05-22|P|TUNING ROUTING|Learns the mode for single first words and compares two ways of searching. Search is judged on files as they are now, not as they were. Workflows are not evaluated.
@@ -153,7 +153,7 @@ R08-01|P|PWR|Reacts to battery, memory, processor use, a full-screen app and tem
 R08-02|P|DEV|Only for isolated changes.
 R08-03|P|PWR DEV|Holds background work below 1 GB of free memory.
 R08-04|P|DEV USAGE DOWNLOAD|Models are compared by fixed tasks, speed and memory. Needs a benchmark on the owner’s computer.
-R08-05|P|CHAT|Ollama loads and unloads models.
+R08-05|I|CHAT RESIDENT|Tested with a stand-in for Ollama, not with a real one under memory pressure.
 R08-06|I|DEV DOWNLOAD|Size, licence and fingerprint are shown before a download, and only that version is accepted; the old one is kept. Tested with a stand-in for Ollama, not with a real download.
 R08-07|P|PWR PAR ROOM|If chosen, the number of parallel tasks follows free memory, processor and power. Chosen in Settings, not by default; no cloud workers.
 R08-08|P|LOAD|Background work waits or pauses between steps during a full-screen app; new work also waits during lasting high processor use, which is not measured while DAKZO itself works. Needs a Windows run.
@@ -166,7 +166,7 @@ R08-14|I|CRASH CTL GOON WINTEST|Each step is recorded as it happens; after an un
 R08-15|P|POWERPROFILE|Three profiles. Staying awake uses a request that ends with DAKZO and changes no Windows setting. Needs a Windows run.
 R08-16|P|CRASH EDIT GOON|Unfinished operations are checked before work goes on, by itself if the owner chose that. Real power loss was not tried.
 R08-17|I|CHAT COST|
-R08-18|P|CTL|The safety controller is supervised; there is no separate worker.
+R08-18|I|CTL WORKER|Covers the safety controller and the document reader. The frozen-process test ran on Linux only.
 R08-19|X|-|Held by the original F08 gate.
 R08-20|X|-|Held by the original F08 gate.
 R08-21|X|-|Held by the original F08 gate.
@@ -175,7 +175,7 @@ R08-23|I|SAVE SPACE|Limits for automatic backups and for everything together, wi
 R08-24|I|SAVE OUTSIDE VAULT|Automatic, checked and restored in tests, with sealed copies on a second disk. Not tried on real Windows.
 R08-25|P|PWR UI DISK|Battery, memory, processor, disk space, temperature where reported, and the AI connection. Single processes are not watched. Not tried on Windows.
 R08-26|P|RENEW|Tampered or unsigned updates are refused and there is a way back. Needs the owner’s signing key and a first real update on Windows.
-R08-27|P|CTL|No remote workers.
+R08-27|I|CTL WORKER|The protocol is tested with a simulated distant worker. No second computer can be connected in this version.
 R08-28|I|SAVE MOVE|Backups move chats, memory, settings and plans; projects move as sealed files with their Git history; restored work waits until the owner turns it on; logins are made anew. Tested between folders, not between two computers.
 R08-29|P|REPORT CTL RESCUE|Rescues a damaged chat file after the owner chooses how. Other faults are reported, not repaired.
 R08-30|I|COST|
@@ -220,7 +220,7 @@ R10-06|I|SAVE CHAT|
 R10-07|P|ROUTE CLOUD|Two simulated providers share one contract and its tests. Sign-in with a real provider needs an account of the owner.
 R10-08|X|-|Needs provider evidence.
 R10-09|P|DEV CHAT|Benchmark is open.
-R10-10|P|CTL AUTO|App and controller are separate; no separate supervisor service.
+R10-10|P|CTL AUTO WORKER|App, safety controller and document reader are separate processes. There is no separate supervisor service, and Windows start-up is unverified.
 R10-11|P|CTL TOOLS|Independent enforcement is an open G02 item.
 R10-12|X|-|Held by the original F08 gate.
 R10-13|I|TRACE|
