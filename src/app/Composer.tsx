@@ -13,7 +13,7 @@ export const drafts=createDraftStore();
 
 const encode=(file:File)=>new Promise<string>((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]??'');r.onerror=()=>reject(r.error);r.readAsDataURL(file)});
 
-export const Composer=React.forwardRef<ComposerHandle,{draftKey:string;run:Run|null;mode:Mode;setMode:(m:Mode)=>void;model:string;setModel:(m:string)=>void;models:Model[]|null;modelError:string;canAct:boolean;send:(text:string,attachments:string[])=>Promise<boolean>;instruct:(text:string,redirect:boolean)=>Promise<boolean>}>(function Composer(p,ref){
+export const Composer=React.forwardRef<ComposerHandle,{draftKey:string;pending?:boolean;run:Run|null;mode:Mode;setMode:(m:Mode)=>void;model:string;setModel:(m:string)=>void;models:Model[]|null;modelError:string;canAct:boolean;send:(text:string,attachments:string[])=>Promise<boolean>;instruct:(text:string,redirect:boolean)=>Promise<boolean>}>(function Composer(p,ref){
  const {status,toast,go}=useApp(),act=useAct();
  const {text}=useSyncExternalStore(drafts.subscribe,()=>drafts.get(p.draftKey));
  const [queue]=useState(()=>createAttachmentQueue<Attachment>());
@@ -25,7 +25,7 @@ export const Composer=React.forwardRef<ComposerHandle,{draftKey:string;run:Run|n
  useEffect(()=>area.current?.focus(),[]);
  useEffect(()=>{const el=area.current;if(!el)return;el.style.height='auto';el.style.height=`${Math.min(el.scrollHeight,260)}px`},[text]);
  const add=async(list:FileList|File[])=>{
-  if(p.run||submitting.current||!area.current)return;
+  if(p.pending||p.run||submitting.current||!area.current)return;
   const chosen=queue.reserve(list);
   if(chosen.length<list.length)toast(t('You can attach up to 10 files to a message.'),'error');
   for(const slot of chosen){
@@ -42,10 +42,10 @@ export const Composer=React.forwardRef<ComposerHandle,{draftKey:string;run:Run|n
   // Text being sent belongs to its original draft and must not move.
   carry:to=>{if(submitting.current)return false;drafts.move(p.draftKey,to);return true}}));
  const blocked=status.blocked;
- const ready=!busy&&!uploading&&!blocked&&(!!text.trim()||(!p.run&&files.length>0));
+ const ready=!p.pending&&!busy&&!uploading&&!blocked&&(!!text.trim()||(!p.run&&files.length>0));
  const submit=async(redirect=false)=>{
   const submitted=drafts.get(p.draftKey),current=queue.get();
-  if(submitting.current||current.pending||blocked||(!submitted.text.trim()&&(p.run||!current.files.length)))return;
+  if(p.pending||submitting.current||current.pending||blocked||(!submitted.text.trim()&&(p.run||!current.files.length)))return;
   submitting.current=true;setBusy(true);
   try{
    const ok=p.run?await p.instruct(submitted.text,redirect):await p.send(submitted.text,current.files.map(f=>f.id));
@@ -59,7 +59,7 @@ export const Composer=React.forwardRef<ComposerHandle,{draftKey:string;run:Run|n
    onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();void submit(e.ctrlKey&&!!p.run)}}}/>
   <div className="dz-composer-bar">
    <input ref={picker} type="file" multiple hidden onChange={e=>{if(e.target.files)void add(e.target.files);e.target.value=''}}/>
-   <Button kind="ghost" icon="clip" label={p.run?t('Files can be attached to your next message'):t('Attach files')} disabled={!!p.run} onClick={()=>picker.current?.click()}/>
+   <Button kind="ghost" icon="clip" label={p.run?t('Files can be attached to your next message'):t('Attach files')} disabled={!!p.run||p.pending} onClick={()=>picker.current?.click()}/>
    <Button kind="ghost" icon="bookmark" label={t('Saved prompts')} onClick={()=>setPrompts(true)}/>
    <Button kind="ghost" icon="mic" label={t('Voice input')} onClick={()=>{area.current?.focus();toast(navigator.userAgent.includes('Windows')?t('Press Windows key + H to dictate here. Windows handles speech; DAKZO does not record audio.'):t('Use your system dictation. DAKZO does not record audio.'))}}/>
    <Menu label={t('Mode')} text={label(p.mode)} items={MODES.map(m=>({label:`${label(m)} — ${modeHint(m)}`,checked:p.mode===m,run:()=>p.setMode(m)}))}/>

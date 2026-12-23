@@ -1,4 +1,4 @@
-import React,{memo,useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react';
+import React,{memo,useCallback,useEffect,useLayoutEffect,useRef,useState,useSyncExternalStore} from 'react';
 import {call,errorCode,type Attachment,type Conversation,type Message,type Mode,type Model,type Run} from './api';
 import {subscribe} from './bus';
 import {conversationLoader} from './conversation-load';
@@ -6,6 +6,7 @@ import {applyDelta,isActive,mergeConversation,runFor,speakable,speechLanguage} f
 import {clock,date,explain,language,t} from './i18n';
 import {Composer,type ComposerHandle} from './Composer';
 import {draftScope} from './composer-state';
+import {createProjectAssignment} from './project-assignment';
 import {Markdown} from './Rich';
 import {Timeline} from './Activity';
 import {Button,CopyButton,Dialog,Failed,Icon,Mark,Menu,useAct,useApp} from './ui';
@@ -61,7 +62,10 @@ const Turn=memo(function Turn({m,run,actions}:{m:Message;run?:Run;actions:Action
 export function Chat({id,project,openMenu}:{id:string|null;project?:string|null;openMenu:React.ReactNode}){
  const {settings,projects,status,reload,go,toast,confirm}=useApp(),act=useAct();
  const [chat,setChat]=useState<Conversation|null>(null),[error,setError]=useState(''),[models,setModels]=useState<Model[]|null>(null),[modelError,setModelError]=useState('');
- const [mode,setMode]=useState<Mode>((settings.default_mode as Mode)||'auto'),[model,setModel]=useState(settings.default_model??''),[projectId,setProjectId]=useState<string>(project??'');
+ const [mode,setMode]=useState<Mode>((settings.default_mode as Mode)||'auto'),[model,setModel]=useState(settings.default_model??''),[newProjectId,setNewProjectId]=useState<string>(project??'');
+ const [assignment]=useState(createProjectAssignment);
+ const mutationBusy=useSyncExternalStore(assignment.subscribe,assignment.getBusy);
+ const projectId=id?chat?.project_id??'':newProjectId;
  const [drop,setDrop]=useState(false),[away,setAway]=useState(false),[renaming,setRenaming]=useState<string|null>(null);
  const composer=useRef<ComposerHandle>(null),scroller=useRef<HTMLDivElement>(null),stick=useRef(true),latest=useRef<Conversation|null>(null),spoken=useRef('');
  latest.current=chat;
@@ -72,17 +76,17 @@ export function Chat({id,project,openMenu}:{id:string|null;project?:string|null;
  useLayoutEffect(()=>{active.current=true;return()=>{active.current=false;fetching.current?.close()}},[]);
  const load=useCallback(()=>fetching.current?.load()??Promise.resolve(),[]);
  useEffect(()=>{
-  setChat(null);setError('');stick.current=true;setRenaming(null);
-  if(!id){setMode((settings.default_mode as Mode)||'auto');setModel(settings.default_model??'');setProjectId(project??'');return}
+  assignment.invalidate();setChat(null);setError('');stick.current=true;setRenaming(null);
+  if(!id){setMode((settings.default_mode as Mode)||'auto');setModel(settings.default_model??'');setNewProjectId(project??'');return}
   let gapTimer=0,last=-Infinity;
   const f=conversationLoader(
    ()=>call<Conversation>('conversation',{id}),
    (next,initial)=>{
     if(next.id!==id)throw Error('Unexpected conversation');
-    setChat(old=>mergeConversation(old,next));setError('');
-    if(initial){setMode(next.mode);setModel(next.model);setProjectId(next.project_id??'')}
+    assignment.observe(next.project_id);setChat(old=>mergeConversation(old,next));setError('');
+    if(initial){setMode(next.mode);setModel(next.model)}
    },
-   e=>setError(explain(errorCode(e))),
+   e=>{assignment.invalidate();setError(explain(errorCode(e)))},
    async()=>{const wait=120-(performance.now()-last);if(wait>0)await new Promise(r=>setTimeout(r,wait));last=performance.now()},
   );
   fetching.current=f;
@@ -112,28 +116,29 @@ export function Chat({id,project,openMenu}:{id:string|null;project?:string|null;
   if(spoken.current===last.id){spoken.current='';if(settings.spoken==='1'&&last.status==='done'&&canSpeak())speak(last.content,()=>{})}
  },[chat]);
 
- const send=useCallback(async(text:string,attachments:string[],editOf:string|null=null)=>{
+ const send=useCallback(async(text:string,attachments:string[],editOf:string|null=null)=>await assignment.run(async()=>{
+  if(!active.current||(id&&!assignment.matches(projectId)))return false;
   stick.current=true;
   const selection=selectionVersion.current;
   const sent=await act(()=>call<{conversation_id:string}>('send',{conversation_id:id,project_id:id?null:projectId||null,text,mode,model,attachments,edit_of:editOf}));
   if(!sent)return false;
   void reload();
   if(!active.current||(!id&&selectionVersion.current!==selection))return true;
-  if(sent.conversation_id!==id)go({view:'chat',id:sent.conversation_id});else void load();
+  if(sent.conversation_id!==id)go({view:'chat',id:sent.conversation_id});else await load();
   return true;
- },[id,projectId,mode,model,load]);
+ })??false,[id,projectId,mode,model,load,assignment]);
  const instruct=async(text:string,redirect:boolean)=>{
   const target=run;if(!target)return false;
   return await act(async()=>{await call('instruct',{run_id:target.id,text,redirect});toast(redirect?t('Redirected'):t('Instruction added. It applies at the next step.'),'success');return true})??false;
  };
- const busy=!!run||!!status.blocked;
+ const busy=!!run||!!status.blocked||mutationBusy||!!error;
  const actions=useRef<Actions>(null as unknown as Actions);
  const stable=React.useMemo<Actions>(()=>({busy,
   edit:(m,text)=>actions.current.edit(m,text),retry:(m,r)=>actions.current.retry(m,r),branch:m=>actions.current.branch(m),select:i=>actions.current.select(i),rate:(r,v)=>actions.current.rate(r,v)}),[busy]);
  actions.current={busy,
   edit:(m,text)=>send(text,[],m.id),
-  retry:m=>{stick.current=true;void act(async()=>{await call('retry',{message_id:m.id,mode,model});await load();void reload()})},
-  branch:m=>void act(async()=>{const r=await call<{conversation_id:string}>('fork_conversation',{id,message_id:m.id});await reload();if(active.current)go({view:'chat',id:r.conversation_id});toast(t('Created a separate chat from this point'),'success')}),
+  retry:m=>void assignment.run(async()=>{if(!active.current||!assignment.matches(projectId))return;stick.current=true;await act(async()=>{await call('retry',{message_id:m.id,mode,model});await load();void reload()})}),
+  branch:m=>void assignment.run(async()=>{if(!active.current||!assignment.matches(projectId))return;await act(async()=>{const r=await call<{conversation_id:string}>('fork_conversation',{id,message_id:m.id});await reload();if(active.current)go({view:'chat',id:r.conversation_id});toast(t('Created a separate chat from this point'),'success')})}),
   select:message=>void act(async()=>{await call('select_branch',{conversation_id:id,message_id:message});await load()}),
   rate:(r,value)=>void act(async()=>{await call('feedback',{run_id:r.id,value});await load()}),
  };
@@ -143,15 +148,27 @@ export function Chat({id,project,openMenu}:{id:string|null;project?:string|null;
  // Every other change opens a separate composer, so drafts of different projects never mix.
  const [composerKey,setComposerKey]=useState(0);
  const chooseProject=(p:string)=>{
-  if(p===projectId)return;
+  if(p===projectId||!active.current)return;
+  if(id){
+   if(run||!assignment.matches(projectId))return;
+   // Never switch drafts or permit another mutation before native readback.
+   // Even a rejected request may have committed before its reply failed.
+   void assignment.run(async()=>{
+    assignment.invalidate();
+    try{await act(()=>call('update_conversation',{id,project_id:p}))}
+    finally{assignment.invalidate();await load();void reload()}
+   });
+   return;
+  }
   selectionVersion.current++;
-  if(id||projectId||!composer.current?.carry(draftScope(null,p)))setComposerKey(k=>k+1);
-  setProjectId(p);if(id)void update({project_id:p});
+  if(projectId||!composer.current?.carry(draftScope(null,p)))setComposerKey(k=>k+1);
+  setNewProjectId(p);
  };
  const suggestions:[string,string,Mode][]=[[t('Explain a project'),t('Give me a clear overview of this project: what it does, how it is organised, and where to start.'),'ask'],[t('Plan a change'),t('Plan the next improvement for this project. List the steps, the files involved and how to check the result.'),'plan'],[t('Review my changes'),t('Review my uncommitted changes. Point out bugs, risks and missing tests.'),'review'],[t('Write something'),t('Help me write a short, clear message about '),'ask']];
  const scope=draftScope(id,projectId);
- const composerNode=<Composer key={composerKey} ref={composer} draftKey={scope} run={run} mode={mode} setMode={setMode} model={model} setModel={setModel} models={models} modelError={modelError} canAct={!!projectId} send={send} instruct={instruct}/>;
- const projectMenu=<Menu label={t('Project')} text={<><Icon name="folder" size={15}/><bdi>{connected?.name??t('No project')}</bdi></>} items={[{label:t('No project'),checked:!projectId,disabled:!!run,run:()=>chooseProject('')},...projects.map(p=>({label:p.name,checked:p.id===projectId,disabled:!!run,run:()=>chooseProject(p.id)})),null,{label:t('Add a project'),icon:'plus' as const,run:()=>go({view:'projects',id:'new'})}]}/>;
+ const composerNode=<Composer key={id?scope:composerKey} ref={composer} pending={!!id&&(mutationBusy||!!error)} draftKey={scope} run={run} mode={mode} setMode={setMode} model={model} setModel={setModel} models={models} modelError={modelError} canAct={!!projectId} send={send} instruct={instruct}/>;
+ const projectPending=!!run||!!id&&(!chat||!!error||mutationBusy);
+ const projectMenu=<Menu label={t('Project')} text={<><Icon name="folder" size={15}/><bdi>{connected?.name??t('No project')}</bdi></>} items={[{label:t('No project'),checked:!projectId,disabled:projectPending,run:()=>chooseProject('')},...projects.map(p=>({label:p.name,checked:p.id===projectId,disabled:projectPending,run:()=>chooseProject(p.id)})),null,{label:t('Add a project'),icon:'plus' as const,run:()=>go({view:'projects',id:'new'})}]}/>;
  return <div className={drop?'dz-chat is-drop':'dz-chat'}
   onDragOver={e=>{if(e.dataTransfer.types.includes('Files')){e.preventDefault();setDrop(!run)}}} onDragLeave={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node))setDrop(false)}}
   onDrop={e=>{e.preventDefault();setDrop(false);if(run)toast(t('Files can be attached to your next message'),'error');else composer.current?.add(e.dataTransfer.files)}}>
