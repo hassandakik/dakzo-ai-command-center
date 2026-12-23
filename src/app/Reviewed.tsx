@@ -3,11 +3,8 @@ import {explain,label,t} from './i18n';
 import {Settle,type Settlement} from './Settle';
 import {Button,Icon} from './ui';
 
-export type ReviewState={running?:number;disagree?:boolean;missing?:number;reviews:{model:string;independent:boolean;part:boolean;ok:boolean|null;problems:string[];error:string|null}[]};
-const needed=(level?:string)=>level==='critical'?2:level==='significant'?1:0;
-/** Must agree with `gate::open`, which decides. */
-export const passed=(level?:string,r?:ReviewState,s?:Settlement)=>{const n=needed(level),all=r?.reviews??[],enough=(good:boolean)=>all.filter(x=>x.independent&&(good?x.ok===true:x.ok!==null)).length>=n;return !n||enough(true)&&!all.some(x=>x.ok===false)||enough(false)&&(s?.result==='passed'||s?.result==='kept')};
-export const doubted=(r?:ReviewState)=>!!r?.reviews.some(x=>x.ok===false);
+import {doubted,needed,passed,type ReviewState} from './review-completeness';
+export {doubted,passed,type ReviewState} from './review-completeness';
 
 /** What independent models said about a waiting change, and what is still missing. */
 export function Reviewed({id,level,review,busy,start,settled}:{id:string;level?:string;review?:ReviewState;busy:boolean;start:()=>void;settled:{data:Settlement|undefined;reload:()=>void}}){
