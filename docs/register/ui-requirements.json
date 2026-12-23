@@ -1,7 +1,7 @@
 {
  "schema": 2,
  "note": "Development status on Linux. Nothing here is a gate decision, an independent review or proof on Windows.",
- "commit": "8cd7b60dfcf966b693bfbe55191bdecc6f85b632",
+ "commit": "ddb218384a768c2511f614dc411077b7c4d16673",
  "counts": {
   "implemented": 28,
   "partial": 9,
@@ -18,10 +18,10 @@
     "src/app"
    ],
    "tests": [
-    "app.mjs: 17 flows in the real app on Linux"
+    "app.mjs: 20 flows in the real app on Linux"
    ],
    "remaining": "",
-   "verified_commit": "8cd7b60dfcf966b693bfbe55191bdecc6f85b632"
+   "verified_commit": "ddb218384a768c2511f614dc411077b7c4d16673"
   },
   {
    "id": "UI-02",
@@ -31,10 +31,10 @@
     "src/app"
    ],
    "tests": [
-    "app.mjs: 17 flows in the real app on Linux"
+    "app.mjs: 20 flows in the real app on Linux"
    ],
    "remaining": "",
-   "verified_commit": "8cd7b60dfcf966b693bfbe55191bdecc6f85b632"
+   "verified_commit": "ddb218384a768c2511f614dc411077b7c4d16673"
   },
   {
    "id": "UI-03",
@@ -47,11 +47,11 @@
     "src/app"
    ],
    "tests": [
-    "app.mjs: 17 flows in the real app on Linux",
+    "app.mjs: 20 flows in the real app on Linux",
     "controller, supervisor and security11a unit tests"
    ],
    "remaining": "",
-   "verified_commit": "8cd7b60dfcf966b693bfbe55191bdecc6f85b632"
+   "verified_commit": "ddb218384a768c2511f614dc411077b7c4d16673"
   },
   {
    "id": "UI-04",
@@ -66,7 +66,7 @@
     "streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing"
    ],
    "remaining": "",
-   "verified_commit": "8cd7b60dfcf966b693bfbe55191bdecc6f85b632"
+   "verified_commit": "ddb218384a768c2511f614dc411077b7c4d16673"
   },
   {
    "id": "UI-05",
@@ -82,7 +82,7 @@
     "attachments_are_sniffed_and_unreadable_ones_are_reported; documents.rs unit tests"
    ],
    "remaining": "",
-   "verified_commit": "8cd7b60dfcf966b693bfbe55191bdecc6f85b632"
+   "verified_commit": "ddb218384a768c2511f614dc411077b7c4d16673"
   },
   {
    "id": "UI-06",
@@ -95,7 +95,7 @@
     "attachments_are_sniffed_and_unreadable_ones_are_reported; documents.rs unit tests"
    ],
    "remaining": "Dropping was not tried with a real mouse.",
-   "verified_commit": "8cd7b60dfcf966b693bfbe55191bdecc6f85b632"
+   "verified_commit": "ddb218384a768c2511f614dc411077b7c4d16673"
   },
   {
    "id": "UI-07",
@@ -105,10 +105,10 @@
     "src/app"
    ],
    "tests": [
-    "app.mjs: 17 flows in the real app on Linux"
+    "app.mjs: 20 flows in the real app on Linux"
    ],
    "remaining": "Shows how to use Windows dictation; no built-in recording.",
-   "verified_commit": "8cd7b60dfcf966b693bfbe55191bdecc6f85b632"
+   "verified_commit": "ddb218384a768c2511f614dc411077b7c4d16673"
   },
   {
    "id": "UI-08",
@@ -118,10 +118,10 @@
     "src/app"
    ],
    "tests": [
-    "app.mjs: 17 flows in the real app on Linux"
+    "app.mjs: 20 flows in the real app on Linux"
    ],
    "remaining": "Uses installed voices; not heard on Windows.",
-   "verified_commit": "8cd7b60dfcf966b693bfbe55191bdecc6f85b632"
+   "verified_commit": "ddb218384a768c2511f614dc411077b7c4d16673"
   },
   {
    "id": "UI-09",
@@ -139,7 +139,7 @@
     "memory_needs_approval_schedules_run_once_and_fork_copies_the_branch"
    ],
    "remaining": "",
-   "verified_commit": "8cd7b60dfcf966b693bfbe55191bdecc6f85b632"
+   "verified_commit": "ddb218384a768c2511f614dc411077b7c4d16673"
   },
   {
    "id": "UI-10",
@@ -156,7 +156,7 @@
     "app.mjs: closing the app during a task; final-test.mjs"
    ],
    "remaining": "",
-   "verified_commit": "8cd7b60dfcf966b693bfbe55191bdecc6f85b632"
+   "verified_commit": "ddb218384a768c2511f614dc411077b7c4d16673"
   },
   {
    "id": "UI-11",
@@ -170,7 +170,7 @@
     "app.mjs: a project is added through the folder browser"
    ],
    "remaining": "",
-   "verified_commit": "8cd7b60dfcf966b693bfbe55191bdecc6f85b632"
+   "verified_commit": "ddb218384a768c2511f614dc411077b7c4d16673"
   },
   {
    "id": "UI-12",
@@ -184,7 +184,7 @@
     "app-strings.test.ts; app.mjs: Arabic, French and dark theme"
    ],
    "remaining": "",
-   "verified_commit": "8cd7b60dfcf966b693bfbe55191bdecc6f85b632"
+   "verified_commit": "ddb218384a768c2511f614dc411077b7c4d16673"
   },
   {
    "id": "UI-13",
@@ -198,7 +198,7 @@
     "app-strings.test.ts; app.mjs: Arabic, French and dark theme"
    ],
    "remaining": "",
-   "verified_commit": "8cd7b60dfcf966b693bfbe55191bdecc6f85b632"
+   "verified_commit": "ddb218384a768c2511f614dc411077b7c4d16673"
   },
   {
    "id": "UI-14",
@@ -212,7 +212,7 @@
     "tools_are_limited_by_mode_and_models_without_tools_get_search_excerpts"
    ],
    "remaining": "",
-   "verified_commit": "8cd7b60dfcf966b693bfbe55191bdecc6f85b632"
+   "verified_commit": "ddb218384a768c2511f614dc411077b7c4d16673"
   },
   {
    "id": "UI-15",
@@ -226,7 +226,7 @@
     "assistant whole-run tests; provider.rs tests"
    ],
    "remaining": "",
-   "verified_commit": "8cd7b60dfcf966b693bfbe55191bdecc6f85b632"
+   "verified_commit": "ddb218384a768c2511f614dc411077b7c4d16673"
   },
   {
    "id": "UI-16",
@@ -240,7 +240,7 @@
     "Only the local AI address is used; provider.rs tests"
    ],
    "remaining": "Needs an API key and spending, or an official subscription sign-in. Shown as unavailable.",
-   "verified_commit": "8cd7b60dfcf966b693bfbe55191bdecc6f85b632"
+   "verified_commit": "ddb218384a768c2511f614dc411077b7c4d16673"
   },
   {
    "id": "UI-17",
@@ -255,7 +255,7 @@
     "streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing"
    ],
    "remaining": "",
-   "verified_commit": "8cd7b60dfcf966b693bfbe55191bdecc6f85b632"
+   "verified_commit": "ddb218384a768c2511f614dc411077b7c4d16673"
   },
   {
    "id": "UI-18",
@@ -269,7 +269,7 @@
     "redact.rs and files.rs unit tests"
    ],
    "remaining": "",
-   "verified_commit": "8cd7b60dfcf966b693bfbe55191bdecc6f85b632"
+   "verified_commit": "ddb218384a768c2511f614dc411077b7c4d16673"
   },
   {
    "id": "UI-19",
@@ -285,7 +285,7 @@
     "autonomous_tests.rs; sandbox tests that need Podman were not run"
    ],
    "remaining": "Tests run only in the sandbox, which needs Podman.",
-   "verified_commit": "8cd7b60dfcf966b693bfbe55191bdecc6f85b632"
+   "verified_commit": "ddb218384a768c2511f614dc411077b7c4d16673"
   },
   {
    "id": "UI-20",
@@ -298,7 +298,7 @@
     "web_pages_are_off_by_default_and_need_the_exact_address_approved; web.rs unit tests"
    ],
    "remaining": "Shows approved page reads; no browser automation.",
-   "verified_commit": "8cd7b60dfcf966b693bfbe55191bdecc6f85b632"
+   "verified_commit": "ddb218384a768c2511f614dc411077b7c4d16673"
   },
   {
    "id": "UI-21",
@@ -313,7 +313,7 @@
     "pull_request_links_are_only_for_github_and_never_carry_credentials"
    ],
    "remaining": "",
-   "verified_commit": "8cd7b60dfcf966b693bfbe55191bdecc6f85b632"
+   "verified_commit": "ddb218384a768c2511f614dc411077b7c4d16673"
   },
   {
    "id": "UI-22",
@@ -330,7 +330,7 @@
     "roadmap_runs_steps_in_order_and_passes_results_on; failed_step_blocks_only_its_dependents_until_retried; app.mjs: a roadmap"
    ],
    "remaining": "",
-   "verified_commit": "8cd7b60dfcf966b693bfbe55191bdecc6f85b632"
+   "verified_commit": "ddb218384a768c2511f614dc411077b7c4d16673"
   },
   {
    "id": "UI-23",
@@ -344,7 +344,7 @@
     "app.mjs screenshots"
    ],
    "remaining": "Local models cost nothing per use.",
-   "verified_commit": "8cd7b60dfcf966b693bfbe55191bdecc6f85b632"
+   "verified_commit": "ddb218384a768c2511f614dc411077b7c4d16673"
   },
   {
    "id": "UI-24",
@@ -357,7 +357,7 @@
     "pause_resume_instructions_and_redirect_reach_the_model"
    ],
    "remaining": "",
-   "verified_commit": "8cd7b60dfcf966b693bfbe55191bdecc6f85b632"
+   "verified_commit": "ddb218384a768c2511f614dc411077b7c4d16673"
   },
   {
    "id": "UI-25",
@@ -372,7 +372,7 @@
     "emergency_stop_ends_streaming_and_pending_approval_and_blocks_new_work; app.mjs: emergency stop"
    ],
    "remaining": "",
-   "verified_commit": "8cd7b60dfcf966b693bfbe55191bdecc6f85b632"
+   "verified_commit": "ddb218384a768c2511f614dc411077b7c4d16673"
   },
   {
    "id": "UI-26",
@@ -385,7 +385,7 @@
     "conversations_run_in_parallel_up_to_the_limit_and_cancel_independently"
    ],
    "remaining": "",
-   "verified_commit": "8cd7b60dfcf966b693bfbe55191bdecc6f85b632"
+   "verified_commit": "ddb218384a768c2511f614dc411077b7c4d16673"
   },
   {
    "id": "UI-27",
@@ -398,7 +398,7 @@
     "app.mjs: closing the app during a task; final-test.mjs"
    ],
    "remaining": "",
-   "verified_commit": "8cd7b60dfcf966b693bfbe55191bdecc6f85b632"
+   "verified_commit": "ddb218384a768c2511f614dc411077b7c4d16673"
   },
   {
    "id": "UI-28",
@@ -413,7 +413,7 @@
     "streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing"
    ],
    "remaining": "",
-   "verified_commit": "8cd7b60dfcf966b693bfbe55191bdecc6f85b632"
+   "verified_commit": "ddb218384a768c2511f614dc411077b7c4d16673"
   },
   {
    "id": "UI-29",
@@ -423,10 +423,10 @@
     "src/app"
    ],
    "tests": [
-    "app.mjs: 17 flows in the real app on Linux"
+    "app.mjs: 20 flows in the real app on Linux"
    ],
    "remaining": "",
-   "verified_commit": "8cd7b60dfcf966b693bfbe55191bdecc6f85b632"
+   "verified_commit": "ddb218384a768c2511f614dc411077b7c4d16673"
   },
   {
    "id": "UI-30",
@@ -436,10 +436,10 @@
     "src/app"
    ],
    "tests": [
-    "app.mjs: 17 flows in the real app on Linux"
+    "app.mjs: 20 flows in the real app on Linux"
    ],
    "remaining": "",
-   "verified_commit": "8cd7b60dfcf966b693bfbe55191bdecc6f85b632"
+   "verified_commit": "ddb218384a768c2511f614dc411077b7c4d16673"
   },
   {
    "id": "UI-31",
@@ -453,7 +453,7 @@
     "app.mjs"
    ],
    "remaining": "Windows notifications not yet seen on Windows.",
-   "verified_commit": "8cd7b60dfcf966b693bfbe55191bdecc6f85b632"
+   "verified_commit": "ddb218384a768c2511f614dc411077b7c4d16673"
   },
   {
    "id": "UI-32",
@@ -465,10 +465,10 @@
    ],
    "tests": [
     "Not run on Windows",
-    "app.mjs: 17 flows in the real app on Linux"
+    "app.mjs: 20 flows in the real app on Linux"
    ],
    "remaining": "Tray not run on Windows.",
-   "verified_commit": "8cd7b60dfcf966b693bfbe55191bdecc6f85b632"
+   "verified_commit": "ddb218384a768c2511f614dc411077b7c4d16673"
   },
   {
    "id": "UI-33",
@@ -478,10 +478,10 @@
     "src/app"
    ],
    "tests": [
-    "app.mjs: 17 flows in the real app on Linux"
+    "app.mjs: 20 flows in the real app on Linux"
    ],
    "remaining": "Keyboard and labels; no screen reader test.",
-   "verified_commit": "8cd7b60dfcf966b693bfbe55191bdecc6f85b632"
+   "verified_commit": "ddb218384a768c2511f614dc411077b7c4d16673"
   },
   {
    "id": "UI-34",
@@ -490,7 +490,7 @@
    "sources": [],
    "tests": [],
    "remaining": "Held by the original F08 gate. Narrow layout exists.",
-   "verified_commit": "8cd7b60dfcf966b693bfbe55191bdecc6f85b632"
+   "verified_commit": "ddb218384a768c2511f614dc411077b7c4d16673"
   },
   {
    "id": "UI-35",
@@ -500,10 +500,10 @@
     "src/app"
    ],
    "tests": [
-    "app.mjs: 17 flows in the real app on Linux"
+    "app.mjs: 20 flows in the real app on Linux"
    ],
    "remaining": "",
-   "verified_commit": "8cd7b60dfcf966b693bfbe55191bdecc6f85b632"
+   "verified_commit": "ddb218384a768c2511f614dc411077b7c4d16673"
   },
   {
    "id": "UI-36",
@@ -513,10 +513,10 @@
     "src/app"
    ],
    "tests": [
-    "app.mjs: 17 flows in the real app on Linux"
+    "app.mjs: 20 flows in the real app on Linux"
    ],
    "remaining": "",
-   "verified_commit": "8cd7b60dfcf966b693bfbe55191bdecc6f85b632"
+   "verified_commit": "ddb218384a768c2511f614dc411077b7c4d16673"
   },
   {
    "id": "UI-37",
@@ -535,7 +535,7 @@
     "upkeep.rs unit tests"
    ],
    "remaining": "",
-   "verified_commit": "8cd7b60dfcf966b693bfbe55191bdecc6f85b632"
+   "verified_commit": "ddb218384a768c2511f614dc411077b7c4d16673"
   },
   {
    "id": "UI-39",
@@ -549,7 +549,7 @@
     "docs/register/build.py checks all 235 IDs"
    ],
    "remaining": "",
-   "verified_commit": "8cd7b60dfcf966b693bfbe55191bdecc6f85b632"
+   "verified_commit": "ddb218384a768c2511f614dc411077b7c4d16673"
   },
   {
    "id": "UI-38",
@@ -562,7 +562,7 @@
     "cargo test in tools/windows-test; final-test.mjs on Linux; not run on Windows"
    ],
    "remaining": "Not yet run on Windows.",
-   "verified_commit": "8cd7b60dfcf966b693bfbe55191bdecc6f85b632"
+   "verified_commit": "ddb218384a768c2511f614dc411077b7c4d16673"
   }
  ]
 }

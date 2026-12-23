@@ -2,18 +2,18 @@
 
 Development status on Linux. Nothing here is a gate decision, an independent review or proof on Windows.
 
-Commit `8cd7b60dfcf966b693bfbe55191bdecc6f85b632`. implemented: 28, partial: 9, not implemented: 0, needs outside input: 2, review or release: 0.
+Commit `ddb218384a768c2511f614dc411077b7c4d16673`. implemented: 28, partial: 9, not implemented: 0, needs outside input: 2, review or release: 0.
 
 | ID | Requirement | Status | Tests | Still missing |
 | --- | --- | --- | --- | --- |
-| UI-01 | Chat is the default start page | implemented | app.mjs: 17 flows in the real app on Linux |  |
-| UI-02 | Sidebar: new chat, search, history, pinned, projects, active and scheduled tasks, files, connections, memory, notifications, settings, account and model | implemented | app.mjs: 17 flows in the real app on Linux |  |
-| UI-03 | Dashboard and original modules kept; diagnostics under advanced settings | implemented | app.mjs: 17 flows in the real app on Linux; controller, supervisor and security11a unit tests |  |
+| UI-01 | Chat is the default start page | implemented | app.mjs: 20 flows in the real app on Linux |  |
+| UI-02 | Sidebar: new chat, search, history, pinned, projects, active and scheduled tasks, files, connections, memory, notifications, settings, account and model | implemented | app.mjs: 20 flows in the real app on Linux |  |
+| UI-03 | Dashboard and original modules kept; diagnostics under advanced settings | implemented | app.mjs: 20 flows in the real app on Linux; controller, supervisor and security11a unit tests |  |
 | UI-04 | Streaming answers with Markdown and highlighted code | implemented | streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing |  |
 | UI-05 | Copy, image and file previews, downloadable files | implemented | app.mjs: every page opens; attachments_are_sniffed_and_unreadable_ones_are_reported; documents.rs unit tests |  |
 | UI-06 | Drag and drop, several attachments | partial | attachments_are_sniffed_and_unreadable_ones_are_reported; documents.rs unit tests | Dropping was not tried with a real mouse. |
-| UI-07 | Voice input | partial | app.mjs: 17 flows in the real app on Linux | Shows how to use Windows dictation; no built-in recording. |
-| UI-08 | Optional spoken answers | partial | app.mjs: 17 flows in the real app on Linux | Uses installed voices; not heard on Windows. |
+| UI-07 | Voice input | partial | app.mjs: 20 flows in the real app on Linux | Shows how to use Windows dictation; no built-in recording. |
+| UI-08 | Optional spoken answers | partial | app.mjs: 20 flows in the real app on Linux | Uses installed voices; not heard on Windows. |
 | UI-09 | Edit, regenerate, retry and branch | implemented | streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing; memory_needs_approval_schedules_run_once_and_fork_copies_the_branch |  |
 | UI-10 | Lasting history and automatic titles | implemented | streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing; app.mjs: closing the app during a task; final-test.mjs |  |
 | UI-11 | Project conversations | implemented | app.mjs: a project is added through the folder browser |  |
@@ -34,14 +34,14 @@ Commit `8cd7b60dfcf966b693bfbe55191bdecc6f85b632`. implemented: 28, partial: 9, 
 | UI-26 | Keep chatting while tasks run; several at once | implemented | conversations_run_in_parallel_up_to_the_limit_and_cancel_independently |  |
 | UI-27 | Activity kept after a crash; reconnect on reopening | implemented | app.mjs: closing the app during a task; final-test.mjs |  |
 | UI-28 | No private model reasoning, no invented progress | implemented | streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing |  |
-| UI-29 | Introduction, AI connection and project setup | implemented | app.mjs: 17 flows in the real app on Linux |  |
-| UI-30 | Connection health with clear explanations | implemented | app.mjs: 17 flows in the real app on Linux |  |
+| UI-29 | Introduction, AI connection and project setup | implemented | app.mjs: 20 flows in the real app on Linux |  |
+| UI-30 | Connection health with clear explanations | implemented | app.mjs: 20 flows in the real app on Linux |  |
 | UI-31 | Notifications and background indicators | partial | app.mjs | Windows notifications not yet seen on Windows. |
-| UI-32 | Tray, shortcuts, transitions | partial | Not run on Windows; app.mjs: 17 flows in the real app on Linux | Tray not run on Windows. |
-| UI-33 | Accessibility | partial | app.mjs: 17 flows in the real app on Linux | Keyboard and labels; no screen reader test. |
+| UI-32 | Tray, shortcuts, transitions | partial | Not run on Windows; app.mjs: 20 flows in the real app on Linux | Tray not run on Windows. |
+| UI-33 | Accessibility | partial | app.mjs: 20 flows in the real app on Linux | Keyboard and labels; no screen reader test. |
 | UI-34 | Phone use | needs outside input |  | Held by the original F08 gate. Narrow layout exists. |
-| UI-35 | Every button works or explains why not | implemented | app.mjs: 17 flows in the real app on Linux |  |
-| UI-36 | Settings are kept | implemented | app.mjs: 17 flows in the real app on Linux |  |
+| UI-35 | Every button works or explains why not | implemented | app.mjs: 20 flows in the real app on Linux |  |
+| UI-36 | Settings are kept | implemented | app.mjs: 20 flows in the real app on Linux |  |
 | UI-37 | Roadmaps, saved prompts, backups, quiet hours, battery limit | implemented | roadmap_runs_steps_in_order_and_passes_results_on; failed_step_blocks_only_its_dependents_until_retried; app.mjs: a roadmap; app.mjs: a saved prompt; backup_restores_chats_files_and_leaves_automation_off; changed_or_foreign_backups_are_refused_and_nothing_is_lost; app.mjs: backup; upkeep.rs unit tests |  |
 | UI-39 | Requirement status inside the app | implemented | docs/register/build.py checks all 235 IDs |  |
 | UI-38 | One guided final Windows test with one results file | partial | cargo test in tools/windows-test; final-test.mjs on Linux; not run on Windows | Not yet run on Windows. |
