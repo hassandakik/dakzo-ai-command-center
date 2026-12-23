@@ -6,7 +6,7 @@ R01-03|P|PROJ|No fixed limit in the code; three connected projects were not trie
 R01-04|P|AUTO CRASH|Start with Windows and resume after a reboot need a Windows run. Interrupted answers are kept and retried by hand.
 R01-05|X|-|Remote use is held by the original F08 gate and needs a private network the owner sets up.
 R01-06|P|GIT|Branches, commits and approved pushes work. The owner submits the pull request on GitHub's page.
-R01-07|P|SECRET|No cloud AI is enabled, so nothing is sent. Hybrid use needs an approved provider.
+R01-07|P|SECRET CLOUD|What may leave is shown word for word, with secrets and records kept here. Only simulated providers exist, so no cloud AI was used yet.
 R01-08|P|KIT|Single-owner app; licence review before distribution is open.
 R01-09|X|-|Owner must confirm the plan; it does not include API access.
 R01-10|X|-|Owner must confirm the plan; it does not include API access.
@@ -15,17 +15,17 @@ R02-02|P|MAP|Steps run in order and those with an aim are checked before the nex
 R02-03|I|REVIEW GATE|Significant changes wait for one good independent review, critical ones for two, unless the owner goes on without them. Reviewers are local models only. Confirm on Windows; independent review.
 R02-04|I|DEV EDIT ATTEMPTS|A failed answer is tried again in other ways, also with another installed model, and ends with its reason. The owner takes all edits of a task back with one button. Only local models can take over.
 R02-05|X|-|Needs an approved cloud provider.
-R02-06|P|CHAT DEV|Local work runs without any cloud; there is no cloud queue.
+R02-06|I|CHAT DEV CLOUD|Local work goes on while approved questions wait for a cloud AI, and a local model can answer instead. The providers are simulated; the owner puts questions into the queue.
 R02-07|P|USAGE MEM|Results and ratings are recorded; routing uses them only through model choice.
 R02-08|P|DEV BENCH|Installed models are measured with fixed tasks and used only after approval. Only a scripted model was measured here; real ones must be measured on the owner's computer.
 R02-09|P|PAR PWR DEV|Parallel limit and low-memory hold work; CPU limits apply only to isolated changes.
-R02-10|P|EDIT|Files only. No browser or desktop automation.
+R02-10|P|EDIT SITES|Files, and websites the owner named, with approval before anything is sent. Other desktop programs are not automated.
 R02-11|P|WEB COMPARED|Several approved pages are compared, quotes checked, conflicts and assumptions marked. Search covers Wikipedia only; no real page was read by the app here.
 R02-12|P|CHECK FIXER|Broken links between documents and an outdated interface reference are repaired inside a permission; other repairs wait for approval. Only these two kinds count as small.
 R02-13|P|EDIT GIT|Its own source can be a project on a separate branch; installing an update is manual.
 R02-14|I|REVIEW GATE|A reported problem keeps a commit closed until a named test report or a reasoned decision settles it. DAKZO reads the report but does not run the test. Confirm on Windows; independent review.
 R02-15|I|DEV CHAT CRITERIA|The owner can name what must be shown. Without evidence, changed files are shown as "Not done" in the chat, the lists and the report.
-R02-16|P|CHAT ART SCHED DOC OFFICE|Research, documents, Word and Excel files, a local calendar, schedules and email drafts exist. The outbox is simulated; no calendar account is connected and browser tasks for everyday use are missing.
+R02-16|P|CHAT ART SCHED DOC OFFICE SITES|Research, documents, Word and Excel files, a local calendar, schedules, email drafts and tasks on named websites exist. The outbox is simulated and no calendar account is connected.
 R03-01|I|UI|
 R03-02|I|LANG|
 R03-03|I|UI PARTS|The owner later asked for the chat as the first page, so the dashboard is a choice and not the default. Confirm on Windows; independent review.
@@ -126,10 +126,10 @@ R07-04|P|DEV CTL|Protected worker identities are an open G02 item.
 R07-05|I|DEV PATHS|
 R07-06|P|SECRET COST|No provider sign-in exists yet.
 R07-07|P|SECRET CLASS|Four data levels, and restricted content is refused by services and chats. Detection knows patterns, not meaning; Git differences and handovers are redacted but not checked for levels.
-R07-08|P|SECRET COST|Nothing goes to a cloud; approved sharing needs a provider.
+R07-08|I|SECRET COST CLOUD|Only a text the owner read and approved may go; credentials, addresses and account numbers are taken out, and business records and private folders stay. Names are not recognised. The providers are simulated.
 R07-09|P|WEB TOOLS EDIT BROKER|Outside text is marked as data and ends standing permissions in its chat, in copies, later roadmap steps and chats that find it again by search. The attack set was written by the developers, not by an independent tester.
 R07-10|I|WEB COST|
-R07-11|P|BROWSER|Every test uses an empty throw-away profile and reaches only this computer. Signed-in sessions on other sites are not offered.
+R07-11|I|BROWSER SITES|A separate profile reaches only named sites; the owner signs in by hand and can delete the profile. Tested with a shop on this computer, not with a real website or on Windows.
 R07-12|P|MAIL|The outbox is simulated; no email account is connected.
 R07-13|I|COST|
 R07-14|P|KEYS HOSTING VAULT|Simulated services only. Keys are protected by the Windows account; checked under Wine, not on real Windows.
@@ -217,7 +217,7 @@ R10-03|I|CTL SCHED|
 R10-04|P|ALL|No mobile part.
 R10-05|I|DOCS|
 R10-06|I|SAVE CHAT|
-R10-07|P|ROUTE|One adapter.
+R10-07|P|ROUTE CLOUD|Two simulated providers share one contract and its tests. Sign-in with a real provider needs an account of the owner.
 R10-08|X|-|Needs provider evidence.
 R10-09|P|DEV CHAT|Benchmark is open.
 R10-10|P|CTL AUTO|App and controller are separate; no separate supervisor service.
