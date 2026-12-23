@@ -5,7 +5,7 @@ Earlier checkpoints stay valid as history.
 
 ## State
 
-- The chat application, roadmaps, backups, document and web reading, notifications and the final Windows test are in place, as are chat import, memory checks, the daily summary, project checks, the app lock, browser testing, second reviews before commits, power profiles and the search for unused code.
+- The chat application, roadmaps, backups, document and web reading, notifications and the final Windows test are in place, as are chat import, memory checks, the daily summary, project checks, the app lock, browser testing, second reviews before commits, power profiles, heat protection, simple merge conflicts and the search for unused code.
 - The online part of the project check (osv.dev and GitHub) was tested against simulated answers only: the build machine cannot reach osv.dev.
 - Registers: `docs/register/requirements.md` (original 235) and `docs/register/ui-requirements.md` (new interface requirements, kept separate). Rebuild them with `python3 docs/register/build.py <commit>`; it checks every ID, file and test name.
 - "Implemented" means built and tested on Linux. **Nothing has run on Windows.** No gate decision or independent review is claimed.
@@ -47,4 +47,4 @@ All other findings are unchanged. They need protected Windows identities, an ind
 
 ## Next buildable work
 
-Requirements marked `not_implemented` in the register, for example temperature (R08-11) and the update check (R08-26). Finding unused code and holding back background work are done in part.
+Requirements marked `not_implemented` in the register, for example synthetic database migrations (R06-14). An update check (R08-26) needs a signing key that only the owner can create. Finding unused code and holding back background work are done in part.

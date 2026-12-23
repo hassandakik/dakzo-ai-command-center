@@ -170,7 +170,7 @@ try{
  });
  await step('a power profile is chosen, explained and kept',async()=>{
   await click('Settings','.dz-side');const pick=v=>js(`const e=[...document.querySelectorAll('.dz-page select')].find(e=>[...e.options].some(o=>o.value==='saver'));e.value=arguments[0];e.dispatchEvent(new Event('change',{bubbles:true}));e.scrollIntoView({block:'center'})`,v);
-  await until('profile',`return [...document.querySelectorAll('.dz-page option')].some(o=>o.value==='saver')`);await pick('unattended');await text('No Windows power setting is changed.','.dz-page');await shot('29-power');
+  await until('profile',`return [...document.querySelectorAll('.dz-page option')].some(o=>o.value==='saver')`);await pick('unattended');await text('No Windows power setting is changed.','.dz-page');await text('Pause when the computer gets this hot','.dz-page');await pause(300);await shot('29-power');
   await pick('saver');await text('wait until you plug in','.dz-page');await click('Dashboard','.dz-side');await click('Settings','.dz-side');await text('wait until you plug in','.dz-page');await pick('');await text('sleeps as usual','.dz-page');
  });
  await step('a saved prompt is inserted and a backup restores a deleted chat',async()=>{

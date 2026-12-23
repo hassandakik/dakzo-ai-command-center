@@ -706,3 +706,68 @@ fn the_computer_stays_awake_only_when_chosen_plugged_in_and_with_work_to_do() {
     lab.stop.store(true, Ordering::SeqCst);
     assert_eq!(lab.a.stay_awake(&on, now), Ok(false), "never after an emergency stop");
 }
+#[test]
+fn heat_pauses_work_between_steps_and_holds_background_work() {
+    let lab = Lab::new(true, 0, |n, _| if n == 0 { vec![call("list_files", json!({"path":""}))] } else { vec![say("done")] });
+    let p = lab.project();
+    let heat = |c: i32| for _ in 0..2 { lab.a.inner.heat.lock().unwrap().add(Some((c, "system")), 90) };
+    heat(95);
+    assert_eq!(lab.a.defer_background(), Ok(Some("TOO_HOT")));
+    let sent = lab.send(None, Some(&p), "ask", "Look").unwrap();
+    let steps = || { let db = lab.a.inner.db().unwrap(); store::rows(&db, "SELECT title,status,result FROM activities WHERE title LIKE 'Waiting for the computer%'", &[]).unwrap() };
+    let began = Instant::now();
+    while steps().is_empty() { assert!(began.elapsed().as_secs() < 10); std::thread::sleep(Duration::from_millis(20)) }
+    std::thread::sleep(Duration::from_millis(250));
+    assert_eq!((steps()[0]["status"].clone(), lab.server.seen.lock().unwrap().len()), (json!("running"), 1), "the second model call waits");
+    heat(60);
+    lab.done(&sent);
+    assert_eq!((steps()[0]["result"].clone(), lab.server.seen.lock().unwrap().len()), (json!("Cooler now"), 2));
+}
+#[test]
+fn routing_learns_from_undone_edits_and_measured_speed() {
+    let lab = Lab::new(true, 0, |_, _| vec![say("ok")]);
+    let p = lab.project();
+    let picked = || { let s = lab.send(None, Some(&p), "review", "Check the code").unwrap(); lab.done(&s); let db = lab.a.inner.db().unwrap(); let r = store::rows(&db, "SELECT model,route FROM runs ORDER BY created_ms DESC,rowid DESC LIMIT 1", &[]).unwrap(); (r[0]["model"].as_str().unwrap().to_owned(), r[0]["route"].as_str().unwrap().to_owned()) };
+    assert_eq!(picked().0, "coder:7b");
+    let run = { let db = lab.a.inner.db().unwrap(); store::rows(&db, "SELECT id FROM runs", &[]).unwrap()[0]["id"].as_str().unwrap().to_owned() };
+    let add = |state: &str, n: usize| { let db = lab.a.inner.db().unwrap(); for _ in 0..n { store::exec(&db, "INSERT INTO edits(id,run_id,project_id,path,after_sha256,diff,state,created_ms) VALUES(?1,?2,?3,'a','x','',?4,1)", &[&store::id(), &run, &p, &state]).unwrap(); } };
+    add("undone", 2);
+    let (model, why) = picked();
+    assert!(model == "coder:7b" && why.contains("2 of 2 edits undone"), "{why}");
+    // Undone edits, a very slow model and lasting dislike together outweigh its name.
+    add("undone", 10);
+    { let db = lab.a.inner.db().unwrap(); store::exec(&db, "UPDATE runs SET output_tokens=200,feedback=-1", &[]).unwrap(); store::exec(&db, "UPDATE activities SET ended_ms=started_ms+100000 WHERE kind='generate'", &[]).unwrap(); }
+    assert_eq!(picked().0, "small:1b");
+}
+#[test]
+fn simple_conflicts_keep_both_changes_and_contradictions_go_to_the_owner() {
+    let lab = Lab::new(true, 0, |_, q| match q["messages"].as_array().unwrap().iter().filter(|m| m["role"] == "tool").count() {
+        0 => vec![call("resolve_conflict", json!({"path":"src/easy.js"}))],
+        1 => vec![call("resolve_conflict", json!({"path":"src/hard.js"}))],
+        2 => vec![call("resolve_conflict", json!({"path":"src/touched.js"}))],
+        _ => vec![say("Which rate is right?")],
+    });
+    let (p, root) = (lab.project(), lab.dir.join("project"));
+    let write = |easy: &str, rate: &str| {
+        std::fs::write(root.join("src/easy.js"), format!("import z from 'z';\n{easy}\nz();\n")).unwrap();
+        for f in ["hard", "touched"] { std::fs::write(root.join(format!("src/{f}.js")), format!("const rate = {rate};\n")).unwrap() }
+    };
+    write("", "1");
+    git(&root, &["init", "-q", "-b", "main"]);
+    git(&root, &["add", "-A"]); git(&root, &["commit", "-qm", "s"]);
+    git(&root, &["switch", "-qc", "other"]); write("import b from 'b';\n", "3"); git(&root, &["commit", "-qam", "b"]);
+    git(&root, &["switch", "-q", "main"]); write("import a from 'a';\n", "2"); git(&root, &["commit", "-qam", "a"]);
+    assert!(!std::process::Command::new("git").arg("-C").arg(&root).args(["-c", "user.name=t", "-c", "user.email=t@t", "merge", "-q", "other"]).output().unwrap().status.success());
+    let read = |f: &str| std::fs::read_to_string(root.join("src").join(f)).unwrap();
+    let hard = read("hard.js");
+    std::fs::write(root.join("src/touched.js"), read("touched.js").replace("rate = 2", "rate = 4")).unwrap();
+    let sent = lab.send(None, Some(&p), "execute", "Solve the conflicts").unwrap();
+    assert_eq!(lab.approve(&sent, true)["kind"], "edit");
+    lab.done(&sent);
+    assert_eq!(read("easy.js"), "import z from 'z';\nimport a from 'a';\nimport b from 'b';\n\nz();\n");
+    assert_eq!(read("hard.js"), hard);
+    let told = lab.server.seen.lock().unwrap().last().unwrap().to_string();
+    assert!(told.contains("the owner must choose") && told.contains("rate = 2") && told.contains("rate = 3") && told.contains("CONFLICT_ALREADY_EDITED"));
+    let left: Vec<_> = std::fs::read_dir(&root).unwrap().flatten().filter(|e| e.file_name().to_string_lossy().starts_with(".merge_file")).collect();
+    assert!(left.is_empty());
+}

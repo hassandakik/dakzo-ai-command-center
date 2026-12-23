@@ -202,6 +202,7 @@ impl Assistant {
             (store::setting(&db, "battery_floor").and_then(|v| v.parse().ok()).unwrap_or(30u8), store::setting(&db, "power_profile").as_deref() == Some("saver"), store::setting(&db, "step_aside").as_deref() != Some("0"))
         };
         if let Some(why) = defer(&machine(), floor, saver) { return Ok(Some(why)) }
+        if self.inner.heat.lock().unwrap_or_else(|e| e.into_inner()).hot { return Ok(Some("TOO_HOT")) }
         if aside && full_screen() { return Ok(Some("FULL_SCREEN_APP")) }
         Ok((aside && self.inner.load.lock().unwrap_or_else(|e| e.into_inner()).busy).then_some("COMPUTER_BUSY"))
     }
@@ -213,6 +214,12 @@ impl Assistant {
         self.inner.load.lock().unwrap_or_else(|e| e.into_inner()).add(processor_times(), working);
         let want = self.stay_awake(&machine(), store::now_ms()).unwrap_or(false);
         self.inner.awake.store(keep_awake(want) && want, std::sync::atomic::Ordering::Release);
+    }
+    pub(super) fn watch_heat(&self) {
+        let working = !self.inner.active.lock().unwrap_or_else(|e| e.into_inner()).is_empty();
+        let limit = self.inner.db().ok().and_then(|db| store::setting(&db, "heat_limit")).and_then(|v| v.parse().ok()).unwrap_or(90);
+        let reading = if limit > 0 { super::heat::read(working) } else { None };
+        self.inner.heat.lock().unwrap_or_else(|e| e.into_inner()).add(reading, limit);
     }
     /// Only if the owner chose it, on mains power, and while there is work that
     /// can continue without the owner.

@@ -1,5 +1,11 @@
 /** English text | Arabic | French. tests/frontend/app-strings.test.ts checks completeness. */
 export const STRINGS:[string,string,string][]=`
+Pause when the computer gets this hot|التوقف مؤقتًا عند بلوغ الحاسوب هذه الحرارة|Faire une pause quand l’ordinateur atteint cette température
+Background work waits, and running tasks pause between steps for up to 10 minutes, until it is 10 degrees cooler.|ينتظر عمل الخلفية، وتتوقف المهام الجارية بين الخطوات حتى 10 دقائق، إلى أن تنخفض الحرارة 10 درجات.|Le travail en arrière-plan attend et les tâches en cours font une pause entre les étapes, 10 minutes au plus, jusqu’à ce qu’il fasse 10 degrés de moins.
+Never pause|عدم التوقف|Ne jamais faire de pause
+Graphics card: {n} °C|بطاقة الرسوميات: {n} °م|Carte graphique : {n} °C
+Computer: {n} °C|الحاسوب: {n} °م|Ordinateur : {n} °C
+No temperature available now. DAKZO reads system sensors, and NVIDIA cards while a task runs. Many computers report neither.|لا تتوفر حرارة الآن. يقرأ DAKZO مستشعرات النظام، وبطاقات NVIDIA أثناء تشغيل مهمة. كثير من الحواسيب لا يبلغ عن أي منهما.|Aucune température disponible pour le moment. DAKZO lit les capteurs du système, et les cartes NVIDIA pendant une tâche. Beaucoup d’ordinateurs ne donnent ni l’un ni l’autre.
 Probably unused: {name}|غير مستخدم على الأرجح: {name}|Probablement inutilisé : {name}
 Its name appears nowhere else in this project. Check before removing it.|لا يظهر اسمه في أي مكان آخر في هذا المشروع. تحقق قبل إزالته.|Son nom n’apparaît nulle part ailleurs dans ce projet. Vérifiez avant de le supprimer.
 Nothing in this project uses it, but it is exported, so another project might.|لا شيء في هذا المشروع يستخدمه، لكنه مُصدَّر، فقد يستخدمه مشروع آخر.|Rien dans ce projet ne l’utilise, mais il est exporté : un autre projet pourrait s’en servir.
@@ -599,6 +605,11 @@ export const ERRORS:Record<string,[string,string,string]>={
  DEVELOPMENT_STATE_UNAVAILABLE:['The safety state could not be read, so AI work is blocked. Close DAKZO and open it again.','تعذرت قراءة حالة الأمان، لذلك عمل الذكاء الاصطناعي محظور. أغلق DAKZO وافتحه مرة أخرى.','L’état de sécurité n’a pas pu être lu, le travail de l’IA est donc bloqué. Fermez puis rouvrez DAKZO.'],
  CONTAINER_RECOVERY_PENDING:['DAKZO is checking for test containers left by an earlier run.','يتحقق DAKZO من حاويات اختبار متبقية من تشغيل سابق.','DAKZO vérifie s’il reste des conteneurs de test d’une exécution précédente.'],
  CONTAINER_RECOVERY_FAILED:['The test sandbox could not be checked. Install or start WSL 2 with Podman, then open DAKZO again. Chat and file edits still work.','تعذر التحقق من بيئة الاختبار. ثبّت أو شغّل WSL 2 مع Podman ثم افتح DAKZO مرة أخرى. ما زالت المحادثة وتعديلات الملفات تعمل.','Le bac à sable de test n’a pas pu être vérifié. Installez ou démarrez WSL 2 avec Podman, puis rouvrez DAKZO. Les discussions et modifications de fichiers fonctionnent toujours.'],
+ CONFLICT_NEEDS_OWNER:['The two changes contradict each other. You need to choose.','التغييران متعارضان. عليك أن تختار.','Les deux changements se contredisent. À vous de choisir.'],
+ CONFLICT_ALREADY_EDITED:['This file was already edited after the conflict, so DAKZO leaves it alone.','عُدّل هذا الملف بعد التعارض، لذا يتركه DAKZO كما هو.','Ce fichier a déjà été modifié après le conflit, DAKZO n’y touche pas.'],
+ CONFLICT_UNREADABLE:['The conflict in this file could not be read safely.','تعذرت قراءة التعارض في هذا الملف بأمان.','Le conflit dans ce fichier n’a pas pu être lu de façon sûre.'],
+ NO_CONFLICT:['This file has no merge conflict.','لا يوجد تعارض دمج في هذا الملف.','Ce fichier ne contient aucun conflit de fusion.'],
+ TOO_HOT:['Schedules and roadmap steps are waiting because the computer is too hot.','تنتظر الجداول وخطوات خرائط الطريق لأن الحاسوب ساخن جدًا.','Les planifications et étapes attendent car l’ordinateur est trop chaud.'],
  ON_BATTERY:['Schedules and roadmap steps are waiting because this computer runs on battery. Plug in to continue.','تنتظر الجداول وخطوات خرائط الطريق لأن الحاسوب يعمل على البطارية. صِل الشاحن للمتابعة.','Les planifications et étapes attendent car l’ordinateur est sur batterie. Branchez-le pour continuer.'],
  FULL_SCREEN_APP:['Schedules and roadmap steps are waiting while a full-screen app is open.','تنتظر الجداول وخطوات خرائط الطريق أثناء فتح تطبيق بملء الشاشة.','Les planifications et étapes attendent tant qu’une application est en plein écran.'],
  COMPUTER_BUSY:['Schedules and roadmap steps are waiting because other programs are using the processor heavily.','تنتظر الجداول وخطوات خرائط الطريق لأن برامج أخرى تستخدم المعالج بكثافة.','Les planifications et étapes attendent car d’autres programmes sollicitent fortement le processeur.'],
@@ -771,6 +782,8 @@ Scheduled task did not start|لم تبدأ المهمة المجدولة|La tâc
 * was due while DAKZO was closed.|حان موعد * أثناء إغلاق DAKZO.|* devait s’exécuter pendant que DAKZO était fermé.
 * task(s) were still running when DAKZO closed. Their recorded activity is kept; use Regenerate to run them again.|كانت * من المهام قيد التشغيل عند إغلاق DAKZO. احتُفظ بنشاطها المسجل؛ استخدم إعادة الإنشاء لتشغيلها مرة أخرى.|* tâche(s) étaient en cours à la fermeture de DAKZO. Leur activité est conservée ; utilisez Régénérer pour les relancer.
 Suggested by the assistant|اقترحها المساعد|Suggéré par l’assistant
+Solving conflicts in *|حل التعارضات في *|Résolution des conflits dans *
+Waiting for the computer to cool down|انتظار أن يبرد الحاسوب|En attente du refroidissement de l’ordinateur
 Checking the change for obvious mistakes|فحص التغيير بحثًا عن أخطاء واضحة|Contrôle du changement pour repérer les erreurs évidentes
 Second review by *|مراجعة ثانية بواسطة *|Seconde relecture par *
 Test a page in the browser|اختبار صفحة في المتصفح|Tester une page dans le navigateur
