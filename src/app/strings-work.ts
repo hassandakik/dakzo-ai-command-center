@@ -315,6 +315,7 @@ Exact changes|التغييرات الدقيقة|Modifications exactes
 Save as a file|حفظ كملف|Enregistrer dans un fichier
 Reported problems|مشاكل مبلّغ عنها|Problèmes signalés
 Report|تقرير|Rapport
+A map of the architecture, the confirmed rules and the requirements with their tests are written for the same version. Every link is checked first.|تُكتب للإصدار نفسه خريطة البنية والقواعد المؤكدة والمتطلبات مع اختباراتها. يُفحص كل رابط أولًا.|Une carte de l’architecture, les règles confirmées et les exigences avec leurs tests sont écrites pour la même version. Chaque lien est vérifié d’abord.
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -626,4 +627,5 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  REPORT_NOTHING_DONE:['Nothing was done in this chat yet.','لم يُنجز شيء في هذه المحادثة بعد.','Rien n’a encore été fait dans cette discussion.'],
  REPORT_REJECTED:['This report is empty or too large.','هذا التقرير فارغ أو كبير جدًا.','Ce rapport est vide ou trop grand.'],
  CONNECT_A_PROJECT:['Connect a project to this chat first.','اربط مشروعًا بهذه المحادثة أولًا.','Reliez d’abord un projet à cette discussion.'],
+ DOCS_LINK_BROKEN:['A link in the new documents leads nowhere, so nothing was prepared. Try again when no file is being changed.','رابط في المستندات الجديدة لا يؤدي إلى شيء، فلم يُحضَّر شيء. حاول مجددًا حين لا يتغير أي ملف.','Un lien des nouveaux documents ne mène nulle part, rien n’a été préparé. Réessayez quand aucun fichier ne change.'],
 };

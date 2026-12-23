@@ -105,6 +105,8 @@ pub(super) fn tested(root: &Path, path: &str, since: i64) -> R<(usize, Vec<Strin
     if written < since { return Err("PROPOSAL_REPORT_OLD") }
     Ok((cases.iter().filter(|c| c.outcome == "passed").count(), cases.into_iter().filter(|c| c.outcome == "failed").map(|c| c.name).collect()))
 }
+/// All requirements with the result of the last test report that was read.
+pub(super) fn register(db: &Connection, project: &str) -> R<Vec<Value>> { let d = load(db, project)?; Ok(judge(&d, "", &Value::Null).0) }
 /// Whether one named test passed in a report written after `since`.
 pub(super) fn outcome(root: &Path, path: &str, since: i64, test: &str) -> R<Option<bool>> {
     tested(root, path, since)?;

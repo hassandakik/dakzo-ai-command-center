@@ -48,6 +48,8 @@ fn requirement(l: &str) -> (String, String, bool) {
     let at = l.find(['=', '<', '>', '~', '!', '[', ' ']).unwrap_or(l.len());
     (l[..at].to_owned(), l[at..].trim_start_matches(|c: char| c != '=' && c != '<' && c != '>' && c != '~' && c != '!').trim().to_owned(), false)
 }
+/// The words of a rule in this line, as a profile keeps them.
+pub(super) fn quoted(line: &str) -> Option<String> { rule(line).map(|r| r.1) }
 /// A sentence or check that reads like a rule of the business, not of the code.
 fn rule(line: &str) -> Option<(&'static str, String)> {
     let l = line.trim();
