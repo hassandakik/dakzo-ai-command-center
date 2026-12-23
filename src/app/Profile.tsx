@@ -3,6 +3,7 @@ import type {Project} from './api';
 import {date,explain,label,t} from './i18n';
 import {useChat,work,type Tool} from './ProjectTools';
 import {Adapters} from './Adapters';
+import {Stacks} from './Sandbox';
 import {Button,Dialog,Failed,Field,Icon,useAct,useLoad} from './ui';
 
 type Rule={id:string;path:string;line:number;how:'written'|'checked';text:string};
@@ -27,7 +28,7 @@ export function Profile({p}:Tool){
   {s?.outdated&&<p className="dz-warn"><Icon name="alert"/><span>{t('The project has new commits since this profile was made.')}</span></p>}
   <Adapters changed={()=>{if(s)void make()}}/>
   {s?.cut&&<p className="dz-warn"><Icon name="alert"/><span>{t('The project is very large. Only a part of it was read.')}</span></p>}
-  {s&&<><h3>{t('Technologies')}</h3><div className="dz-list">{s.stacks.map((x,i)=><div className="dz-list-row" key={i}><Icon name="file"/><span><strong>{x.name}</strong><small dir="ltr">{[x.folder||'.',x.build,x.test,x.run].filter(Boolean).join(' · ')}</small></span></div>)}</div><p>{t('Frameworks')}: {list(s.frameworks)}</p>
+  {s&&<><h3>{t('Technologies')}</h3><Stacks project={p.id} stacks={s.stacks}/><p>{t('Frameworks')}: {list(s.frameworks)}</p>
    <h4>{t('Parts and how they use each other')}</h4><Map parts={s.parts} uses={s.uses}/><p>{t('Starts in')}: {list(s.entries)}</p>
    {!!s.tables?.length&&<><h4>{t('Database tables')}</h4>{s.tables.map(x=><details className="dz-schema" key={x.name}><summary><bdi dir="ltr">{x.name}</bdi> ({x.columns.length})</summary><p className="dz-muted"><bdi dir="ltr">{x.path}:{x.line}</bdi>{x.used.length>0&&<> · {t('used in')} <bdi dir="ltr">{x.used.join(', ')}</bdi></>}</p><ul>{x.columns.map(c=><li key={c.name}><bdi dir="ltr">{c.name} {c.type}</bdi>{c.key&&<> · {t('key')}</>}{c.required&&!c.key&&<> · {t('required')}</>}{c.to&&<> → <bdi dir="ltr">{c.to}</bdi></>}</li>)}</ul></details>)}</>}
    {!!s.calls?.length&&<details className="dz-calls"><summary>{t('Functions others build on ({n})',{n:s.calls.length})}</summary><ul>{s.calls.slice(0,30).map(c=><li key={c.path+c.name}><bdi dir="ltr">{c.name} · {c.path}:{c.line}</bdi> — {t('called by {n}',{n:c.count})}: <bdi dir="ltr">{c.by.map(b=>b.name).join(', ')}</bdi></li>)}</ul></details>}

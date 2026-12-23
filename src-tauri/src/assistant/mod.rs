@@ -89,6 +89,7 @@ mod past;
 mod picked;
 mod processes;
 mod ends;
+mod tryout;
 mod standards;
 mod work;
 mod digest;
@@ -149,6 +150,8 @@ pub(crate) trait Coder: Send + Sync {
     fn resume(&self);
     /// Takes back a finished result so that it can no longer be exported.
     fn withdraw(&self, run_id: &str) -> Result<(), String>;
+    /// Runs these commands on a copy in the verified sandbox, or nothing at all.
+    fn sandbox(&self, root: &Path, commands: &[Vec<String>], cancel: &Arc<AtomicBool>) -> Result<Value, String>;
 }
 
 #[derive(Default)]
@@ -429,7 +432,7 @@ pub(crate) enum Request {
     Tuning { run: bool },
     DecideTuning { id: String, accept: bool },
     ForgetWord { word: String },
-    Handover { id: String },
+    Handover { id: String, #[serde(default)] confidential: bool },
     CheckHandover { id: String, text: String },
     SaveRules { id: String, rules: Vec<rules::Rule> },
     Services { request: services::Request },
@@ -1037,7 +1040,7 @@ impl Assistant {
             Q::Tuning { run } => self.tuning(run),
             Q::DecideTuning { id, accept } => self.decide_tuning(&id, accept),
             Q::ForgetWord { word } => self.forget_word(&word),
-            Q::Handover { id } => self.handover(&id),
+            Q::Handover { id, confidential } => self.handover(&id, confidential),
             Q::CheckHandover { id, text } => self.check_handover(&id, &text),
             Q::SaveRules { id, rules } => self.save_rules(&id, rules),
             Q::Services { request } => self.services(request),

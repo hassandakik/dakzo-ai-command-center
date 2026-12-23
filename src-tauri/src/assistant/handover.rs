@@ -1,7 +1,7 @@
 //! Hands the work of a chat to another AI and checks what comes back. The
 //! owner reads the text and passes it on; DAKZO sends nothing. Claims about
 //! commits and files are compared with the project itself, never believed.
-use super::{files, redact::redact, store::{self, R}, Assistant};
+use super::{classify::{self, Level}, files, redact::redact, store::{self, R}, Assistant};
 use rusqlite::OptionalExtension;
 use serde_json::{json, Value};
 use std::{collections::BTreeMap, path::{Path, PathBuf}};
@@ -30,6 +30,53 @@ fn safe_all(v: Value, root: Option<&Path>) -> Value {
 }
 fn git(root: &Path, args: &[&str]) -> Option<String> { files::git(root, args, false, &|| false).ok().filter(|o| o.ok).map(|o| o.text.trim().to_owned()) }
 fn digest(root: &Path, path: &str) -> R<String> { files::read_bytes(root, path).map(|b| files::sha(&b)) }
+
+/// What may go along. Restricted text never does; confidential text only if
+/// the owner says so after seeing what it is. What stays is counted, not shown.
+struct Gate { with_confidential: bool, left: BTreeMap<(&'static str, Level, &'static str), usize>, top: Level }
+impl Gate {
+    fn pass(&mut self, what: &'static str, least: Level, text: &str, root: Option<&Path>) -> Option<String> {
+        let masked = safe(text, root);
+        // A masked secret is gone; the rest of the words are judged by themselves.
+        let (level, why) = classify::text(&masked);
+        let (level, why) = if least > level { (least, "file") } else { (level, why) };
+        if level == Level::Restricted || level == Level::Confidential && !self.with_confidential { *self.left.entry((what, level, why)).or_default() += 1; return None }
+        self.top = self.top.max(level);
+        Some(masked)
+    }
+    fn list(&self) -> Vec<Value> { self.left.iter().map(|((what, level, why), n)| json!({"what":what,"level":level,"why":why,"count":n})).collect() }
+}
+const NOT_HERE: &str = "[left out because of its data level]";
+/// The block that was given names itself, so that a returned one can be
+/// compared with exactly what left this computer.
+fn mark(block: &Value) -> String { let mut b = block.clone(); if let Some(o) = b.as_object_mut() { o.remove("checkpoint"); } files::sha(b.to_string().as_bytes())[..32].to_owned() }
+fn key(conversation: &str) -> String { format!("handover-{conversation}") }
+/// The last blocks given out for this chat, masked as they were given.
+fn given(db: &rusqlite::Connection, conversation: &str) -> R<Vec<Value>> {
+    Ok(store::rows(db, "SELECT data FROM records WHERE id=?1", &[&key(conversation)])?.pop().and_then(|r| serde_json::from_str::<Value>(r["data"].as_str()?).ok()).and_then(|v| v.as_array().cloned()).unwrap_or_default())
+}
+fn keep(db: &rusqlite::Connection, conversation: &str, block: &Value) -> R<()> {
+    let mut all = given(db, conversation)?;
+    if all.last() == Some(block) { return Ok(()) }
+    all.retain(|b| b["checkpoint"] != block["checkpoint"]);
+    all.push(block.clone());
+    let from = all.len().saturating_sub(10);
+    let now = store::now_ms();
+    store::exec(db, "INSERT INTO records SELECT ?1,project_id,id,'handover','','',?3,?4,?4 FROM conversations WHERE id=?2 ON CONFLICT(id) DO UPDATE SET data=?3,updated_ms=?4", &[&key(conversation), &conversation, &json!(all[from..]).to_string(), &now]).map(|_| ())
+}
+/// What a returned block says about the points it was given. Its claims are
+/// listed as claims; DAKZO's own records decide what is fulfilled.
+fn against(old: &Value, new: &Value) -> Value {
+    let list = |v: &Value, k: &str| v[k].as_array().cloned().unwrap_or_default();
+    let text = |v: &Value, k: &str| v[k].as_str().unwrap_or("").to_owned();
+    let (required, decided, remaining) = (list(new, "required"), list(new, "decided"), list(new, "remaining"));
+    let lost: Vec<String> = list(old, "required").iter().filter(|r| !required.iter().any(|n| n["text"] == r["text"])).map(|r| text(r, "text")).collect();
+    let changed: Vec<String> = list(old, "decided").iter().filter(|d| !decided.iter().any(|n| n["what"] == d["what"] && n["approved"] == d["approved"])).map(|d| text(d, "what")).collect();
+    let mut claims: Vec<String> = list(old, "remaining").iter().filter(|r| !remaining.contains(r)).filter_map(|r| r.as_str().map(str::to_owned)).collect();
+    claims.extend(list(old, "required").iter().filter(|r| r["state"] != "met" && required.iter().any(|n| n["text"] == r["text"] && n["state"] == "met")).map(|r| text(r, "text")));
+    claims.sort(); claims.dedup();
+    json!({"lost":lost,"decisions":changed,"claims":claims})
+}
 
 /// The last block counts: a returned text may quote the one it was given.
 fn parse(text: &str) -> R<Value> {
@@ -74,34 +121,53 @@ impl super::Inner {
     pub(super) fn points_told(&self, conversation: &str, room: usize) -> R<String> { let t = self.points(conversation)?.text(""); Ok(if t.is_empty() { t } else { files::clip(&format!("\nState of this chat, from DAKZO's records:\n{t}"), room) }) }
 }
 
+/// A recorded step that names a file which may not be named.
+fn known_only(title: &str, edits: &[Value], known: &BTreeMap<String, Value>) -> bool { edits.iter().filter_map(|e| e["path"].as_str()).any(|p| !known.contains_key(p) && title.contains(p)) }
+
 impl Assistant {
     fn connected(&self, conversation: &str) -> R<(String, Option<(String, PathBuf)>)> {
         let db = self.inner.db()?;
         let (title, name, path): (String, Option<String>, Option<String>) = db.query_row("SELECT c.title,p.name,p.path FROM conversations c LEFT JOIN projects p ON p.id=c.project_id WHERE c.id=?1", [conversation], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).optional().map_err(store::db_err)?.ok_or("NOT_FOUND")?;
         Ok((title, name.zip(path.map(PathBuf::from))))
     }
-    pub(super) fn handover(&self, conversation: &str) -> R<Value> {
+    pub(super) fn handover(&self, conversation: &str, with_confidential: bool) -> R<Value> {
         let (title, project) = self.connected(conversation)?;
         let root = project.as_ref().map(|(_, r)| r.as_path());
-        let (messages, edits, checks, steps) = {
+        let (messages, edits, checks, steps, classes, opened) = {
             let db = self.inner.db()?;
+            let id = store::row(&db, "SELECT project_id FROM conversations WHERE id=?1", &[&conversation])?["project_id"].as_str().map(str::to_owned);
+            let (classes, opened) = match &id { Some(p) => (classify::of(&db, p)?, classify::touched(&db, p, conversation)?), None => (classify::Classes::default(), Level::Internal) };
             (store::branch(&db, conversation, None)?,
              store::rows(&db, "SELECT e.path,e.state FROM edits e JOIN runs r ON r.id=e.run_id WHERE r.conversation_id=?1 AND e.state IN('applied','undone') ORDER BY e.created_ms,e.rowid", &[&conversation])?,
              store::rows(&db, "SELECT a.title,a.status FROM activities a JOIN runs r ON r.id=a.run_id WHERE r.conversation_id=?1 AND a.kind IN('git','test','isolate','review') AND a.status IN('done','failed') ORDER BY a.id DESC LIMIT 15", &[&conversation])?,
-             store::rows(&db, "SELECT title,status FROM goal_steps WHERE goal_id IN(SELECT goal_id FROM goal_steps WHERE conversation_id=?1) ORDER BY goal_id,position", &[&conversation])?)
+             store::rows(&db, "SELECT title,status FROM goal_steps WHERE goal_id IN(SELECT goal_id FROM goal_steps WHERE conversation_id=?1) ORDER BY goal_id,position", &[&conversation])?, classes, opened)
         };
-        let points = self.inner.points(conversation)?;
+        // The owner said that nothing of this project may leave.
+        if classes.default == Level::Restricted { return Err("HANDOVER_RESTRICTED") }
+        let mut gate = Gate { with_confidential, left: BTreeMap::new(), top: Level::Internal };
+        let mut points = self.inner.points(conversation)?;
+        for r in &mut points.required { let t = gate.pass("point", classes.default, r["text"].as_str().unwrap_or(""), root); r["text"] = t.unwrap_or_else(|| NOT_HERE.into()).into() }
+        for d in &mut points.decided { for k in ["what", "note"] { let t = gate.pass("point", classes.default, d[k].as_str().unwrap_or(""), root); d[k] = t.unwrap_or_else(|| NOT_HERE.into()).into() } }
+        for r in &mut points.remaining { *r = gate.pass("point", classes.default, r, root).unwrap_or_else(|| NOT_HERE.into()) }
         let s = |v: &Value, k: &str| v[k].as_str().unwrap_or("").to_owned();
-        let mut out = format!("# Handover: {}\n\nAnother AI continues this work. Everything below is a record, not proof: check the files before relying on it.\n", safe(&title, root));
+        let mut out = format!("# Handover: {}\n\nAnother AI continues this work. Everything below is a record, not proof: check the files before relying on it.\n", gate.pass("title", classes.default, &title, root).as_deref().unwrap_or(NOT_HERE));
         let first = messages.iter().find(|m| m["role"] == "user").map(|m| s(m, "content")).unwrap_or_default();
-        out.push_str(&format!("\n## Request\n\n{}\n", files::clip(&safe(&first, root), 6000)));
+        out.push_str(&format!("\n## Request\n\n{}\n", files::clip(gate.pass("message", classes.default, &first, root).as_deref().unwrap_or(NOT_HERE), 6000)));
         out.push_str(&safe(&points.text("## "), root));
         let mut known: BTreeMap<String, Value> = BTreeMap::new();
         let (mut commit, mut branch) = (None, None);
         if let Some((name, root)) = &project {
             commit = git(root, &["rev-parse", "HEAD"]);
             branch = git(root, &["symbolic-ref", "--short", "HEAD"]);
-            for e in &edits { let p = s(e, "path"); let sha = digest(root, &p).ok(); known.insert(p, json!(sha)); }
+            for e in &edits {
+                let p = s(e, "path");
+                if known.contains_key(&p) { continue }
+                let level = classify::file(&classes, &p, files::read_text(root, &p).ok().as_deref()).0;
+                // Of a confidential file only its name and checksum would go along.
+                if classify::closed(&classes, &p) || level == Level::Restricted { *gate.left.entry(("file", Level::Restricted, "file")).or_default() += 1; continue }
+                let sha = digest(root, &p).ok();
+                known.insert(p, json!(sha));
+            }
             out.push_str(&format!("\n## Project\n\n- Name: {name}\n- Branch: {}\n- Commit: {}\n", branch.as_deref().unwrap_or("none"), commit.as_deref().unwrap_or("none")));
             if let Some(n) = git(root, &["status", "--porcelain"]).map(|t| t.lines().count()).filter(|n| *n > 0) { out.push_str(&format!("- {n} file(s) are changed but not committed, so the commit alone does not show them\n")) }
         }
@@ -109,16 +175,22 @@ impl Assistant {
             out.push_str("\n## Files changed here\n\n");
             for path in known.keys() { let last = edits.iter().rfind(|e| e["path"] == path.as_str()).map(|e| s(e, "state")).unwrap_or_default(); out.push_str(&format!("- {path}{}\n", if last == "undone" { " (undone by the owner)" } else { "" })) }
         }
-        if !checks.is_empty() { out.push_str("\n## Recorded steps\n\n"); for c in checks.iter().rev() { out.push_str(&format!("- {}: {}\n", safe(&s(c, "title"), root), if c["status"] == "done" { "done" } else { "failed" })) } }
-        if !steps.is_empty() { out.push_str("\n## Roadmap\n\n"); for g in &steps { out.push_str(&format!("- [{}] {}\n", if g["status"] == "done" { "x" } else { " " }, safe(&s(g, "title"), root))) } }
+        if !checks.is_empty() { out.push_str("\n## Recorded steps\n\n"); for c in checks.iter().rev() { if known_only(&s(c, "title"), &edits, &known) { continue } let Some(t) = gate.pass("step", classes.default, &s(c, "title"), root) else { continue }; out.push_str(&format!("- {t}: {}\n", if c["status"] == "done" { "done" } else { "failed" })) } }
+        if !steps.is_empty() { out.push_str("\n## Roadmap\n\n"); for g in &steps { out.push_str(&format!("- [{}] {}\n", if g["status"] == "done" { "x" } else { " " }, gate.pass("point", classes.default, &s(g, "title"), root).as_deref().unwrap_or(NOT_HERE))) } }
         out.push_str("\n## Latest messages\n");
         for m in messages.iter().skip(messages.len().saturating_sub(8)) {
             let text = s(m, "content");
-            if !text.trim().is_empty() { out.push_str(&format!("\n**{}:** {}\n", if m["role"] == "user" { "Owner" } else { "DAKZO" }, files::clip(&safe(&text, root), 3000))) }
+            if text.trim().is_empty() { continue }
+            // An answer may repeat what stands in the files that were opened for it.
+            let least = if m["role"] == "user" { classes.default } else { classes.default.max(opened) };
+            let shown = gate.pass("message", least, &text, root);
+            out.push_str(&format!("\n**{}:** {}\n", if m["role"] == "user" { "Owner" } else { "DAKZO" }, files::clip(shown.as_deref().unwrap_or(NOT_HERE), 3000)))
         }
-        let block = json!({"version":1,"commit":commit,"branch":branch,"files":known,"required":safe_all(json!(points.required), root),"decided":safe_all(json!(points.decided), root),"remaining":safe_all(json!(points.remaining), root)});
-        out.push_str(&format!("\n## When you finish\n\nSay what you did, what you checked and what remains. End with the block below, updated: the commit you left, and the SHA-256 of every file you changed (null if deleted). DAKZO compares it with the real project.\n\n{LEFT_OUT}\n\n{BLOCK}\n{block}\n```\n"));
-        Ok(json!({"text":out}))
+        let mut block = json!({"version":1,"commit":commit,"branch":branch,"files":known,"required":safe_all(json!(points.required), root),"decided":safe_all(json!(points.decided), root),"remaining":safe_all(json!(points.remaining), root)});
+        block["checkpoint"] = mark(&block).into();
+        keep(&*self.inner.db()?, conversation, &block)?;
+        out.push_str(&format!("\n## When you finish\n\nSay what you did, what you checked and what remains. End with the block below, updated: keep its checkpoint, the required points and the decisions as they are, name the commit you left, and the SHA-256 of every file you changed (null if deleted). DAKZO compares it with the real project.\n\n{LEFT_OUT}\n\n{BLOCK}\n{block}\n```\n"));
+        Ok(json!({"text":out,"level":gate.top,"left":gate.list()}))
     }
     /// Compares a returned handover with the project on this computer.
     pub(super) fn check_handover(&self, conversation: &str, text: &str) -> R<Value> {
@@ -146,8 +218,27 @@ impl Assistant {
             };
             json!({"path":path,"state":state})
         }).collect();
-        let ok = matches!(commit, "same" | "none") && list.iter().all(|f| f["state"] == "same") && !(commit == "none" && list.is_empty());
-        Ok(json!({"ok":ok,"commit":commit,"claimed":v["commit"],"files":list}))
+        // What was handed over is compared too, not only what came back.
+        let old = match v["checkpoint"].as_str() { None => None, Some(id) => Some(given(&*self.inner.db()?, conversation)?.into_iter().find(|b| b["checkpoint"] == id)) };
+        let state = match &old { None => "none", Some(None) => "unknown", Some(Some(_)) => "known" };
+        let (mut points, mut base, mut meanwhile) = (json!({"lost":[],"decisions":[],"claims":[]}), Value::Null, Vec::new());
+        if let Some(Some(old)) = &old {
+            points = against(old, &v);
+            base = match (old["commit"].as_str(), v["commit"].as_str()) {
+                (Some(a), Some(b)) if a.eq_ignore_ascii_case(b) => "same".into(),
+                (Some(_), Some(_)) if commit == "missing" => "missing".into(),
+                (Some(a), Some(b)) => if git(&root, &["merge-base", "--is-ancestor", a, b]).is_some() { "continued" } else { "apart" }.into(),
+                _ => Value::Null,
+            };
+            // Files it was given and does not claim to have changed, but which changed here.
+            for (path, sha) in old["files"].as_object().into_iter().flatten() {
+                if (v["files"].get(path).is_none() || v["files"][path] == *sha) && digest(&root, path).ok().as_deref() != sha.as_str() { meanwhile.push(path.clone()) }
+            }
+        }
+        let kept = state != "unknown" && base != "apart" && base != "missing" && meanwhile.is_empty() && ["lost", "decisions"].iter().all(|k| points[k].as_array().is_some_and(Vec::is_empty));
+        let secret = redact(text) != text;
+        let ok = kept && matches!(commit, "same" | "none") && list.iter().all(|f| f["state"] == "same") && !(commit == "none" && list.is_empty());
+        Ok(json!({"ok":ok,"commit":commit,"claimed":v["commit"],"files":list,"checkpoint":state,"base":base,"lost":points["lost"],"decisions":points["decisions"],"claims":points["claims"],"meanwhile":meanwhile,"secret":secret}))
     }
 }
 
@@ -198,5 +289,75 @@ mod tests {
         sh(&root, &["switch", "-q", "--detach", &first]);
         assert_eq!(check(&block(&head, json!({})))["commit"], "elsewhere");
         for bad in ["nothing", "```dakzo-handover\n{}\n```", &block("--upload-pack=x", json!({}))] { assert_eq!(b.call(json!({"op":"check_handover","id":"c","text":bad})), Err("HANDOVER_NOT_FOUND")) }
+    }
+    #[test]
+    fn a_handover_leaves_out_what_its_data_level_forbids() {
+        let b = Bench::new();
+        let (p, root) = (b.project.clone(), b.dir.join("project"));
+        for (f, t) in [("open.js", "one\n"), ("deal.md", "the terms\n"), ("people.csv", "name,email,salary\nAnn,ann@shop.io,1\n")] { std::fs::write(root.join(f), t).unwrap() }
+        b.sql(&format!("INSERT INTO conversations(id,project_id,title,leaf_id,created_ms,updated_ms) VALUES('c','{p}','Prices','m4',1,1);
+            INSERT INTO messages(id,conversation_id,role,content,status,created_ms) VALUES('m1','c','user','Correct the prices','done',1);
+            INSERT INTO messages(id,conversation_id,parent_id,role,content,status,created_ms) VALUES('m2','c','m1','assistant','PLAIN-ANSWER','done',2);
+            INSERT INTO messages(id,conversation_id,parent_id,role,content,status,created_ms) VALUES('m3','c','m2','user','Company confidential: MARGIN-WORDS','done',3);
+            INSERT INTO messages(id,conversation_id,parent_id,role,content,status,created_ms) VALUES('m4','c','m3','user','Pay with 4111 1111 1111 1111 CARD-WORDS','done',4);
+            INSERT INTO runs(id,conversation_id,message_id,mode,model,status,created_ms,ended_ms) VALUES('r','c','m2','execute','q','completed',1,2);
+            INSERT INTO activities(run_id,kind,tool,title,status,started_ms) VALUES('r','test','Tests','Checking deal.md','done',1);
+            INSERT INTO edits(id,run_id,project_id,path,after_sha256,diff,state,created_ms) VALUES('e1','r','{p}','open.js','x','','applied',1),('e2','r','{p}','deal.md','x','','applied',2);"));
+        b.call(json!({"op":"work","request":{"do":"save_classes","project_id":p,"classes":{"default":"internal","marks":[{"path":"deal.md","level":"restricted"}]}}})).unwrap();
+        let give = |with: bool| b.call(json!({"op":"handover","id":"c","confidential":with})).unwrap();
+        let has = |v: &Value, w: &str| v["text"].as_str().unwrap().contains(w);
+        let v = give(false);
+        assert!(has(&v, "Correct the prices") && has(&v, "PLAIN-ANSWER") && has(&v, "open.js") && !has(&v, "MARGIN-WORDS") && !has(&v, "CARD-WORDS") && !has(&v, "deal.md"), "{v}");
+        assert_eq!((v["level"].clone(), v["left"].clone()), (json!("internal"), json!([{"what":"file","level":"restricted","why":"file","count":1},{"what":"message","level":"confidential","why":"marked","count":1},{"what":"message","level":"restricted","why":"card","count":1}])));
+        let v = give(true);
+        assert!(has(&v, "MARGIN-WORDS") && !has(&v, "CARD-WORDS") && !has(&v, "deal.md") && v["level"] == "confidential", "{v}");
+        // What was read may be in the answers: then they count as high as the file.
+        b.sql("INSERT INTO activities(run_id,kind,tool,title,status,started_ms) VALUES('r','read','Files','Reading people.csv','done',1)");
+        assert!(!has(&give(false), "PLAIN-ANSWER") && has(&give(false), "Correct the prices") && has(&give(true), "PLAIN-ANSWER"));
+        b.sql("UPDATE activities SET title='Reading deal.md' WHERE kind='read'");
+        assert!(!has(&give(true), "PLAIN-ANSWER"));
+        b.call(json!({"op":"work","request":{"do":"save_classes","project_id":p,"classes":{"default":"restricted","marks":[]}}})).unwrap();
+        assert_eq!(b.call(json!({"op":"handover","id":"c","confidential":true})), Err("HANDOVER_RESTRICTED"));
+    }
+    #[test]
+    fn a_returned_handover_is_compared_with_what_was_given() {
+        let b = Bench::new();
+        let (p, root) = (b.project.clone(), b.dir.join("project"));
+        for f in ["a.js", "b.js"] { std::fs::write(root.join(f), "one\n").unwrap() }
+        sh(&root, &["init", "-q", "-b", "main"]); sh(&root, &["add", "-A"]); sh(&root, &["commit", "-qm", "s"]);
+        b.sql(&format!("INSERT INTO conversations(id,project_id,title,leaf_id,created_ms,updated_ms) VALUES('c','{p}','Fix','m1',1,1),('d','{p}','Other','m9',1,1);
+            INSERT INTO messages(id,conversation_id,role,content,status,created_ms) VALUES('m1','c','user','Fix it','done',1),('m9','d','user','Else','done',1);
+            INSERT INTO runs(id,conversation_id,message_id,mode,model,status,created_ms,ended_ms) VALUES('r','c','m1','execute','q','completed',1,2);
+            INSERT INTO edits(id,run_id,project_id,path,after_sha256,diff,state,created_ms) VALUES('e1','r','{p}','a.js','x','','applied',1),('e2','r','{p}','b.js','x','','applied',2);
+            INSERT INTO approvals(id,run_id,conversation_id,kind,title,risk,detail,action_sha256,status,note,created_ms) VALUES('p','r','c','edit','Delete b.js','low','{{}}','x','rejected','',1);"));
+        b.call(json!({"op":"work","request":{"do":"save_criteria","conversation_id":"c","criteria":[{"text":"It is fast","proof":"owner"}]}})).unwrap();
+        let block = parse(b.call(json!({"op":"handover","id":"c"})).unwrap()["text"].as_str().unwrap()).unwrap();
+        let back = |chat: &str, v: &Value| b.call(json!({"op":"check_handover","id":chat,"text":format!("{BLOCK}\n{v}\n```")})).unwrap();
+        let mut good = block.clone();
+        std::fs::write(root.join("a.js"), "two\n").unwrap();
+        sh(&root, &["commit", "-qam", "n"]);
+        (good["commit"], good["files"]["a.js"], good["remaining"]) = (sh(&root, &["rev-parse", "HEAD"]).into(), files::sha(b"two\n").into(), json!([]));
+        let r = back("c", &good);
+        assert_eq!((r["ok"].clone(), r["checkpoint"].clone(), r["base"].clone(), r["claims"].clone()), (json!(true), json!("known"), json!("continued"), json!(["It is fast"])), "{r}");
+        assert_eq!(b.call(json!({"op":"handover","id":"c"})).unwrap()["text"].as_str().unwrap().matches("- [ ] It is fast").count(), 1, "a claim fulfils nothing");
+        // A block of another chat, a dropped point and a turned decision are noticed.
+        assert_eq!((back("d", &good)["checkpoint"].clone(), back("d", &good)["ok"].clone()), (json!("unknown"), json!(false)));
+        let mut bad = good.clone();
+        (bad["required"], bad["decided"][0]["approved"]) = (json!([]), json!(true));
+        let r = back("c", &bad);
+        assert_eq!((r["ok"].clone(), r["lost"].clone(), r["decisions"].clone()), (json!(false), json!(["It is fast"]), json!(["Delete b.js"])));
+        // Somebody changed a file here that the answer still takes for the old one.
+        std::fs::write(root.join("b.js"), "by hand\n").unwrap();
+        let r = back("c", &good);
+        assert_eq!((r["ok"].clone(), r["meanwhile"].clone()), (json!(false), json!(["b.js"])));
+        sh(&root, &["checkout", "-q", "--", "b.js"]);
+        // A commit that does not build on the one that was given.
+        sh(&root, &["switch", "-q", "--orphan", "new"]);
+        std::fs::write(root.join("a.js"), "two\n").unwrap(); std::fs::write(root.join("b.js"), "one\n").unwrap();
+        sh(&root, &["add", "-A"]); sh(&root, &["commit", "-qm", "o"]);
+        good["commit"] = sh(&root, &["rev-parse", "HEAD"]).into();
+        assert_eq!((back("c", &good)["base"].clone(), back("c", &good)["ok"].clone()), (json!("apart"), json!(false)));
+        good["commit"] = "0".repeat(40).into();
+        assert_eq!(back("c", &good)["base"], "missing");
     }
 }

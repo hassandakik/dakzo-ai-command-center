@@ -193,7 +193,7 @@ What was decided?|ما الذي تقرر؟|Qu’a-t-on décidé ?
 What follows from it?|ما الذي يترتب على ذلك؟|Qu’en résulte-t-il ?
 Prepare the file|تحضير الملف|Préparer le fichier
 Technologies DAKZO recognises|التقنيات التي يتعرف عليها DAKZO|Technologies reconnues par DAKZO
-Add your own with the files that give it away and its commands. One with the name of a built-in technology replaces it. DAKZO shows these commands and does not run them.|أضف تقنيتك مع الملفات التي تدل عليها وأوامرها. ما يحمل اسم تقنية مدمجة يحل محلها. يعرض DAKZO هذه الأوامر ولا يشغّلها.|Ajoutez la vôtre avec les fichiers qui la révèlent et ses commandes. Une technologie portant le nom d’une technologie intégrée la remplace. DAKZO montre ces commandes et ne les exécute pas.
+Add your own with the files that give it away and its commands. One with the name of a built-in technology replaces it. DAKZO runs these commands only in the verified isolated sandbox.|أضف تقنيتك مع الملفات التي تدل عليها وأوامرها. ما يحمل اسم تقنية مدمجة يحل محلها. يشغّل DAKZO هذه الأوامر في البيئة المعزولة الموثّقة فقط.|Ajoutez la vôtre avec les fichiers qui la révèlent et ses commandes. Une technologie portant le nom d’une technologie intégrée la remplace. DAKZO n’exécute ces commandes que dans le bac à sable isolé vérifié.
 Add a technology|إضافة تقنية|Ajouter une technologie
 Built in|مدمجة|Intégrées
 Files that give it away|الملفات التي تدل عليها|Fichiers qui la révèlent
@@ -1002,6 +1002,31 @@ unavailable: it answers, but its process cannot be seen|غير متاح: يست�
 not running now|لا يعمل الآن|pas en cours d’exécution
 unavailable|غير متاح|indisponible
 Share of the whole computer over the last seconds. Memory that several parts share is counted for each.|حصة من الحاسوب كله خلال الثواني الأخيرة. الذاكرة المشتركة بين عدة أجزاء تُحسب لكل منها.|Part de tout l’ordinateur ces dernières secondes. La mémoire partagée est comptée pour chaque élément.
+Run the tests in the sandbox?|تشغيل الاختبارات في البيئة المعزولة؟|Lancer les tests dans le bac à sable ?
+Build in the sandbox?|البناء في البيئة المعزولة؟|Construire dans le bac à sable ?
+This runs code of the project. It gets a copy, no network and none of your files or keys. If the verified sandbox is not there, nothing is run.|يشغّل هذا كود المشروع. يحصل على نسخة فقط، بلا شبكة وبلا أي من ملفاتك أو مفاتيحك. إن لم تكن البيئة المعزولة الموثّقة موجودة فلن يُشغَّل شيء.|Ceci exécute du code du projet. Il reçoit une copie, sans réseau ni aucun de vos fichiers ou clés. Sans le bac à sable vérifié, rien n’est exécuté.
+Build in the sandbox|البناء في البيئة المعزولة|Construire dans le bac à sable
+Test in the sandbox|الاختبار في البيئة المعزولة|Tester dans le bac à sable
+Wait until the other run has ended.|انتظر حتى ينتهي التشغيل الآخر.|Attendez la fin de l’autre exécution.
+Running in the sandbox…|يعمل في البيئة المعزولة…|Exécution dans le bac à sable…
+Nothing was run. The verified isolated sandbox is not ready on this computer.|لم يُشغَّل شيء. البيئة المعزولة الموثّقة غير جاهزة على هذا الحاسوب.|Rien n’a été exécuté. Le bac à sable isolé vérifié n’est pas prêt sur cet ordinateur.
+Nothing was run. The sandbox refused this project or was stopped.|لم يكتمل تشغيل شيء. رفضت البيئة المعزولة هذا المشروع أو أُوقفت.|Aucun résultat. Le bac à sable a refusé ce projet ou a été arrêté.
+Finished without an error in the sandbox.|انتهى بلا خطأ في البيئة المعزولة.|Terminé sans erreur dans le bac à sable.
+Failed in the sandbox with code {n}.|فشل في البيئة المعزولة بالرمز {n}.|Échec dans le bac à sable avec le code {n}.
+Run|تشغيل|Lancer
+Output|المخرجات|Sortie
+Left out because of their data level:|تُركت بسبب مستوى بياناتها:|Laissés de côté à cause de leur niveau de données :
+Also hand over confidential text|تسليم النص السري أيضًا|Transmettre aussi le texte confidentiel
+Only if you may give it to the other AI. Restricted text always stays here.|فقط إذا كان يحق لك إعطاؤه للذكاء الاصطناعي الآخر. النص المقيّد يبقى هنا دائمًا.|Seulement si vous avez le droit de le donner à l’autre IA. Le texte restreint reste toujours ici.
+It does not belong to a handover of this chat.|لا تنتمي إلى تسليم من هذه المحادثة.|Elle ne correspond à aucune transmission de cette conversation.
+It names no checkpoint, so only the commit and files were compared.|لا تذكر نقطة تحقق، لذلك قورن الإيداع والملفات فقط.|Elle ne nomme aucun point de contrôle : seuls le commit et les fichiers ont été comparés.
+It continues from the commit that was handed over.|تكمل من الإيداع الذي سُلّم.|Elle poursuit à partir du commit transmis.
+Its commit does not build on the one that was handed over.|إيداعها لا يستند إلى الإيداع الذي سُلّم.|Son commit ne part pas de celui qui a été transmis.
+The answer contains something that looks like a password or key. Remove it before you continue.|تحتوي الإجابة على ما يشبه كلمة مرور أو مفتاحًا. احذفه قبل المتابعة.|La réponse contient ce qui ressemble à un mot de passe ou une clé. Retirez-le avant de continuer.
+Required points it dropped or reworded:|نقاط مطلوبة حذفتها أو أعادت صياغتها:|Points exigés supprimés ou reformulés :
+Your decisions it dropped or changed:|قراراتك التي حذفتها أو غيّرتها:|Vos décisions supprimées ou modifiées :
+It says these are done. DAKZO has not proved it:|تقول إن هذه أُنجزت. لم يثبت DAKZO ذلك:|Elle dit que ceci est fait. DAKZO ne l’a pas prouvé :
+Changed here since the handover:|تغيّرت هنا منذ التسليم:|Modifiés ici depuis la transmission :
 `);
 export const WORK_TITLES=table(`
 The clock was set back|أُرجعت الساعة إلى الوراء|L’horloge a été reculée
@@ -1527,6 +1552,11 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  process_ollama:['Ollama (AI models)','Ollama (نماذج الذكاء الاصطناعي)','Ollama (modèles d’IA)'],
  process_git:['Git','Git','Git'],
  process_tests:['Tests and other helpers','الاختبارات والأدوات المساعدة','Tests et autres outils'],
+ handover_message:['Messages','الرسائل','Messages'],
+ handover_file:['Files','الملفات','Fichiers'],
+ handover_point:['Points and decisions','النقاط والقرارات','Points et décisions'],
+ handover_step:['Recorded steps','الخطوات المسجلة','Étapes enregistrées'],
+ handover_title:['Title','العنوان','Titre'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],
@@ -1772,4 +1802,9 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  RESTRICTED_NOT_CHECKED:['The changed files could not be checked for restricted ones, so nothing was sent to the model. Restrict fewer files or commit some changes first.','تعذر فحص الملفات المتغيرة بحثًا عن المقيدة منها، لذلك لم يُرسل شيء إلى النموذج. قيّد ملفات أقل أو احفظ بعض التغييرات في Git أولًا.','Impossible de vérifier si des fichiers modifiés sont restreints ; rien n’a été envoyé au modèle. Restreignez moins de fichiers ou validez d’abord des modifications.'],
  IMPORT_CHAT_CHANGED:['This chat was changed here after it was imported, so its files could not be put in their places. Nothing was changed.','تغيّرت هذه المحادثة هنا بعد استيرادها، فتعذر وضع ملفاتها في أماكنها. لم يتغير شيء.','Cette discussion a été modifiée ici après son import ; ses fichiers n’ont pas pu être replacés. Rien n’a été modifié.'],
  WORKSPACE_SUBMODULE_MISSING:['This project contains another repository (a Git submodule) that is not completely on this computer, so a workspace would be incomplete. Run “git submodule update --init --recursive” in the project folder first, then try again.','يحتوي هذا المشروع على مستودع آخر (وحدة فرعية في Git) غير موجود بالكامل على هذا الحاسوب، لذلك ستكون مساحة العمل ناقصة. شغّل أولًا “git submodule update --init --recursive” في مجلد المشروع ثم أعد المحاولة.','Ce projet contient un autre dépôt (un sous-module Git) qui n’est pas entièrement sur cet ordinateur ; un espace de travail serait incomplet. Lancez d’abord « git submodule update --init --recursive » dans le dossier du projet, puis réessayez.'],
+ ADAPTER_COMMAND_MISSING:['This technology has no such command.','لا يوجد أمر كهذا لهذه التقنية.','Cette technologie n’a pas de telle commande.'],
+ ADAPTER_COMMAND_NOT_PLAIN:['Nothing was run. The sandbox takes one plain command without shell signs such as &&, > or $.','لم يُشغَّل شيء. تقبل البيئة المعزولة أمرًا واحدًا بسيطًا بلا رموز مثل && أو > أو $.','Rien n’a été exécuté. Le bac à sable accepte une seule commande simple, sans signes comme &&, > ou $.'],
+ SANDBOX_HAS_NO_TOOL:['Nothing was run. The verified sandbox contains only Node.js and Rust tools, not the program of this command.','لم يُشغَّل شيء. تحتوي البيئة المعزولة الموثّقة على أدوات Node.js وRust فقط، وليس برنامج هذا الأمر.','Rien n’a été exécuté. Le bac à sable vérifié ne contient que les outils Node.js et Rust, pas le programme de cette commande.'],
+ SANDBOX_NOT_AVAILABLE:['Nothing was run. The verified isolated sandbox is not available here.','لم يُشغَّل شيء. البيئة المعزولة الموثّقة غير متاحة هنا.','Rien n’a été exécuté. Le bac à sable isolé vérifié n’est pas disponible ici.'],
+ HANDOVER_RESTRICTED:['You marked this project as restricted, so nothing of it is handed over. Change its data level first if you want to.','حدّدت هذا المشروع كمقيّد، لذلك لا يُسلَّم منه شيء. غيّر مستوى بياناته أولًا إن أردت.','Vous avez marqué ce projet comme restreint : rien n’en est transmis. Changez d’abord son niveau de données si vous le souhaitez.'],
 };

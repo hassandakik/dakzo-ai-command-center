@@ -772,6 +772,12 @@ impl assistant::Coder for EngineBridge {
             .map(|v|Self::value(&v)).map_err(Self::text)
     }
     fn status(&self)->serde_json::Value{Self::value(&self.dev().status())}
+    fn sandbox(&self,root:&std::path::Path,commands:&[Vec<String>],cancel:&std::sync::Arc<std::sync::atomic::AtomicBool>)->Result<serde_json::Value,String>{
+        // Held until the end: no other development action starts beside it.
+        let _permit=CommandSlot::take(&DEV_MUTATION).ok_or("DEVELOPMENT_BUSY")?;
+        self.0.state::<Controller>().verify(&self.dev());
+        self.dev().run_adapter(root,commands,cancel).map(|v|Self::value(&v)).map_err(Self::text)
+    }
     fn cancel(&self){self.dev().cancel();}
     fn pause(&self){let _=self.dev().pause();}
     fn resume(&self){let _=self.dev().resume();}

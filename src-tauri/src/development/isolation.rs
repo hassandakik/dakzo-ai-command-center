@@ -2541,6 +2541,108 @@ fn authoritative_profile_evidence(
     parse_command_test_evidence(spec.profile, final_command, &clean, exit_code)
 }
 
+/// What the commands of a technology adapter did in the verified sandbox.
+#[derive(Debug, Clone, Serialize)]
+pub(crate) struct AdapterRun { pub exit_code: u32, pub output: String, pub commands: Vec<Vec<String>>, pub image: String }
+/// Exactly the verified arguments of a normal test run; only the list of
+/// commands inside the container is another one. The arguments are built from
+/// the unchanged fixed contract first, so nothing of the containment differs.
+fn adapter_podman_create_args(
+    name: &str,
+    staged: &LinuxStage,
+    image: &ImageIdentity,
+    spec: &TestSpec,
+    commands: &[Vec<String>],
+) -> Result<Vec<String>, WorkspaceError> {
+    if commands.is_empty()
+        || commands.iter().any(|command| {
+            !command.first().is_some_and(|program| {
+                matches!(program.as_str(), "node" | "npm" | "npx" | "cargo")
+            }) || command.iter().any(|word| word.is_empty() || word.contains('\0'))
+        })
+    {
+        return Err(err("FIXED_COMMAND_REJECTED"));
+    }
+    let mut args = profile_podman_create_args(name, staged, image, spec)?;
+    let last = args.last_mut().ok_or_else(|| err("FIXED_COMMAND_REJECTED"))?;
+    if *last != serde_json::to_string(&spec.commands).map_err(|_| err("FIXED_COMMAND_REJECTED"))? {
+        return Err(err("FIXED_COMMAND_REJECTED"));
+    }
+    *last = serde_json::to_string(commands).map_err(|_| err("FIXED_COMMAND_REJECTED"))?;
+    Ok(args)
+}
+/// Packages come only from the cache inside the image, as in a normal run.
+fn adapter_commands(spec: &TestSpec, wanted: &[Vec<String>]) -> Vec<Vec<String>> {
+    let setup = spec.commands.iter().filter(|c| c.starts_with(&["npm".to_owned(), "ci".to_owned()])).cloned();
+    setup.chain(wanted.iter().cloned()).collect()
+}
+pub(crate) fn run_adapter(
+    run_root: &Path,
+    workspace: &Path,
+    staged: &Staged,
+    spec: &TestSpec,
+    wanted: &[Vec<String>],
+    cancel: &Arc<AtomicBool>,
+) -> Result<AdapterRun, WorkspaceError> {
+    if spec.files.is_empty()
+        || staged.profile != spec.profile
+        || staged.image_reference != spec.image_reference
+    {
+        return Err(err("VERIFICATION_PROFILE_REJECTED"));
+    }
+    let deadline = Instant::now() + Duration::from_secs(profile_container_timeout(spec.profile));
+    let probe = workspace.join(&spec.source_probe);
+    let source_root = source_root_for_profile(&probe, spec.profile)?;
+    let build_inputs = workspace::validated_build_inputs(source_root, spec.profile, "original-source-pre-verification")
+        .map_err(verification_build_input_error)?;
+    let evidence_root = run_root.join("execution-evidence");
+    fs::create_dir_all(&evidence_root).map_err(|_| err("ISOLATION_SETUP_FAILED"))?;
+    let linux = stage_snapshot(run_root, workspace, Some((spec.profile, &build_inputs)), cancel, deadline)?;
+    let mut actual = spec.clone();
+    actual.commands = adapter_commands(spec, wanted);
+    let result = (|| {
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            return Err(err("ISOLATED_PROCESS_TIMEOUT"));
+        }
+        let name = format!("dakzo-adapter-{}", Uuid::new_v4().simple());
+        let args = adapter_podman_create_args(&name, &linux, &staged.runtime.image, spec, &actual.commands)?;
+        let execution = execute_container(
+            &linux,
+            &staged.runtime.image,
+            &name,
+            args,
+            &evidence_root.join("adapter.inspect.json"),
+            &evidence_root.join("adapter.stdout"),
+            &evidence_root.join("adapter.stderr"),
+            cancel,
+            remaining,
+            Some(spec),
+        )?;
+        let (preflight, stdout) = execution
+            .stdout
+            .split_once('\n')
+            .unwrap_or((execution.stdout.as_str(), ""));
+        parse_profile_preflight(preflight, spec)?;
+        // Every command that ran is named in the output. Success counts only
+        // if all of them did; without any, the wrapper itself refused.
+        let started = command_markers(stdout, &actual)?;
+        if started == 0 || execution.exit_code == 0 && started != actual.commands.len() {
+            return Err(err("TEST_EVIDENCE_REJECTED"));
+        }
+        if execution.exit_code == 25 {
+            return Err(err("SANDBOX_TOOL_DID_NOT_START"));
+        }
+        Ok(AdapterRun {
+            exit_code: execution.exit_code,
+            output: format!("{stdout}\n{}", execution.stderr),
+            commands: actual.commands.clone(),
+            image: staged.image_reference.clone(),
+        })
+    })();
+    cleanup_linux_root(&linux.root, &linux.install)?;
+    result
+}
 pub(crate) fn run_profile_test(
     run_root: &Path,
     workspace: &Path,
@@ -3513,5 +3615,20 @@ mod tests {
                 .code(),
             "FIXED_COMMAND_REJECTED"
         );
+
+        // An adapter changes the commands and nothing else of the containment.
+        let words = |text: &str| text.split(' ').map(str::to_owned).collect::<Vec<_>>();
+        let wanted = [words("cargo build --release")];
+        let same = |all: &[String]| all[..all.len() - 1].iter().filter(|a| !a.starts_with("--label=io.dakzo.exec=")).cloned().collect::<Vec<_>>();
+        let own = adapter_podman_create_args("dakzo-test-1", &staged, &image, &spec, &adapter_commands(&spec, &wanted)).unwrap();
+        assert_eq!(same(&own), same(&args));
+        assert_eq!(own.last().unwrap(), r#"[["cargo","build","--release"]]"#);
+        for bad in ["sh -c id", "bash x", "/bin/sh", "podman ps", ""] {
+            assert_eq!(adapter_podman_create_args("dakzo-test-1", &staged, &image, &spec, &[words(bad)]).unwrap_err().code(), "FIXED_COMMAND_REJECTED", "{bad}");
+        }
+        assert!(adapter_podman_create_args("dakzo-test-1", &staged, &image, &incomplete, &wanted).is_err());
+        let mut web = spec.clone();
+        web.commands = vec![words("npm ci --offline --ignore-scripts"), words("npm test --offline")];
+        assert_eq!(adapter_commands(&web, &[words("npm run build")]), [words("npm ci --offline --ignore-scripts"), words("npm run build")]);
     }
 }

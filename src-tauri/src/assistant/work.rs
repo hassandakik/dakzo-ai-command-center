@@ -12,6 +12,9 @@ pub(crate) enum Request {
     Standards { project_id: String },
     SaveStandards { project_id: String, rules: Vec<standards::Rule> },
     SuggestStandards { project_id: String },
+    SandboxState { project_id: String },
+    SandboxRun { project_id: String, folder: String, name: String, test: bool },
+    SandboxStop {},
     Processes {},
     JoinTwins { project_id: String, path: String, name: String, report: String },
     Voice {},
@@ -395,6 +398,9 @@ impl Assistant {
             Q::StopListening {} => self.stop_listening(),
             Q::JoinTwins { project_id, path, name, report } => self.join_twins(&project_id, &path, &name, &report),
             Q::Processes {} => Ok(self.processes()),
+            Q::SandboxState { project_id } => self.sandbox_state(&project_id),
+            Q::SandboxRun { project_id, folder, name, test } => self.sandbox_run(&project_id, &folder, &name, test),
+            Q::SandboxStop {} => self.sandbox_stop(),
             Q::SuggestStandards { project_id } => standards::suggest(&self.project_root(&project_id)?),
         }
     }

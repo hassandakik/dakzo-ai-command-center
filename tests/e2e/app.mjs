@@ -115,8 +115,8 @@ try{
   const open=async()=>{await js(`document.querySelector('.dz-chat-head button[aria-label="Chat options"]').click()`);await click('Hand over to another AI','.dz-chat-head')};
   await open();const given=await until('handover',`return document.querySelector('.dz-handover')?.value`);
   assert.match(given,new RegExp(git('rev-parse','HEAD')));assert.match(given,/- src\/cart\.js/);assert.ok(!given.includes(project));
-  await fill('.dz-handover-back',given.replace(/"src\/cart\.js":"\w{64}"/,`"src/cart.js":"${'0'.repeat(64)}"`));await click('Compare with the project','dialog');await text('Different here','dialog');
-  await fill('.dz-handover-back',given);await click('Compare with the project','dialog');await text('What it names matches your project','dialog');await shot('07-handover');
+  await fill('.dz-handover-back',given.replace(/"src\/cart\.js":"\w{64}"/,`"src/cart.js":"${'0'.repeat(64)}"`));await click('Compare with the project','dialog');await text('Different here','dialog');await fill('.dz-handover-back',given.replace(/"checkpoint":"\w{32}"/,`"checkpoint":"${'0'.repeat(32)}"`));await click('Compare with the project','dialog');await text('It does not belong to a handover of this chat.','dialog');
+  await fill('.dz-handover-back',given);await click('Compare with the project','dialog');await text('What it names matches your project','dialog');await text('It continues from the commit that was handed over.','dialog');await shot('07-handover');
   await click('Continue here with this answer','dialog');await until('draft',`return document.querySelector('.dz-composer textarea').value.startsWith('Another AI worked on this')`);await fill('.dz-composer textarea','');
  });
  await step('a document is read by a separate process that comes back after a crash',async()=>{
