@@ -1,4 +1,4 @@
-# First test on Windows, 2026-12-23
+# Tests on Windows, 2026-12-23
 
 ## Second run, build `d6232aa`
 
@@ -17,6 +17,8 @@ model and reading the request are the likely cause, but this build did not measu
 builds show loading, reading and writing separately and start loading the model when typing begins.
 Whether that is enough is not yet known.
 
+## First run
+
 The owner ran the guided test on Windows 10.0.26300 with WebView2, Git and Ollama (4 models).
 This is an acceptance test by the owner, not an independent review or a gate decision.
 
@@ -26,11 +28,11 @@ This is an acceptance test by the owner, not an independent review or a gate dec
 - **Not finished:** emergency stop. The owner confirmed it, but the program had not measured it.
 - The owner also reported that a "hello" had no answer after more than a minute, with nothing to show why.
 
-## What was changed afterwards
+## What was changed after the first run
 
 | Finding | Change | Seen on Windows |
 | --- | --- | --- |
-| No edit | Calls that a model writes as text are now read and go through the same approvals. Models without tools get them described. A model that only talks is asked once more, and the answer then says that nothing was changed. The cause on the owner's computer is likely but not confirmed. | not yet |
-| Slow first answer | The first choice of a model now depends on the memory of the computer, a greeting is sent without tools, and after 8 seconds the app says why nothing has appeared yet. | not yet |
-| Emergency stop not measured | Steps that were answered but not checked are checked when the results are saved. | not yet |
-| Build and cause unknown | The results name the commit, the models, and the time and kind of each step, without chats or file names. | not yet |
+| No edit | Calls that a model writes as text are now read and go through the same approvals. Models without tools get them described. A model that only talks is asked once more, and the answer then says that nothing was changed. The cause on the owner's computer is likely but not confirmed. | second run |
+| Slow first answer | The first choice of a model now depends on the memory of the computer, a greeting is sent without tools, and after 8 seconds the app says why nothing has appeared yet. | second run: a first answer after a pause was still slow |
+| Emergency stop not measured | Steps that were answered but not checked are checked when the results are saved. | second run |
+| Build and cause unknown | The results name the commit, the models, and the time and kind of each step, without chats or file names. | second run |
