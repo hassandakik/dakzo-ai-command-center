@@ -120,4 +120,7 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
   await click('Dashboard','.dz-side');await text('Milestone reports','.dz-page');await click('Choose the reports','.dz-page');await js(`document.querySelector('dialog [role=switch]').click()`);await fill('dialog [name=every]','2');await click('Save','dialog');await text('After every 2 finished steps','.dz-page');
   await js(`const s=document.querySelector('.dz-page select[aria-label=Roadmap]'),o=[...s.options].find(x=>x.text!=='Second release');Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,o.value);s.dispatchEvent(new Event('change',{bubbles:true}))`);await click('Report now','.dz-page');await text('No change or test is recorded for this step.','dialog');await text('Next steps','dialog');await shot('66-milestone');await click('Close','dialog');
  });
+ await step('changes around DAKZO are compared on request',async()=>{
+  await click('Security','.dz-side');await text('Changes around DAKZO','.dz-page');await click('Compare now','.dz-page');await text('Last compared','.dz-page');await shot('67-changes');
+ });
 }

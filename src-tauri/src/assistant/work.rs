@@ -12,6 +12,9 @@ pub(crate) enum Request {
     Standards { project_id: String },
     SaveStandards { project_id: String, rules: Vec<standards::Rule> },
     SuggestStandards { project_id: String },
+    Monitor {},
+    SaveMonitor { on: bool },
+    LookAround {},
     Milestones {},
     SaveMilestones { config: super::milestones::Config },
     ReportMilestone { goal_id: String },
@@ -105,7 +108,7 @@ impl super::Inner {
 }
 impl Assistant {
     /// Regular work of these modules, once a minute.
-    pub(super) fn work_tick(&self) { let _ = self.follow_ci(); let _ = self.watch_audit(); let _ = self.watch_milestones(); }
+    pub(super) fn work_tick(&self) { let _ = self.follow_ci(); let _ = self.watch_audit(); let _ = self.watch_milestones(); let _ = self.watch_around(super::store::now_ms()); }
     pub(super) fn work(&self, request: Request) -> R<Value> {
         use Request as Q;
         match request {
@@ -173,6 +176,9 @@ impl Assistant {
             Q::Milestones {} => self.milestones(),
             Q::SaveMilestones { config } => self.save_milestones(config),
             Q::ReportMilestone { goal_id } => self.report_milestone(&goal_id),
+            Q::Monitor {} => self.monitor(),
+            Q::SaveMonitor { on } => self.save_monitor(on),
+            Q::LookAround {} => { self.look_around()?; self.monitor() }
             Q::SuggestStandards { project_id } => standards::suggest(&self.project_root(&project_id)?),
         }
     }

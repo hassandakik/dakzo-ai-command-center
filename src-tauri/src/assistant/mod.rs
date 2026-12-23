@@ -30,6 +30,7 @@ mod fixer;
 mod report;
 mod maps;
 mod milestones;
+mod monitor;
 mod standards;
 mod work;
 mod digest;

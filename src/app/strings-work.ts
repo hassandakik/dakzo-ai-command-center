@@ -346,6 +346,13 @@ Choose at least one part|اختر جزءًا واحدًا على الأقل|Choi
 Recorded: {a} files, {b} commits, {c} tests|المسجل: {a} ملفات، {b} إيداعات، {c} اختبارات|Enregistré : {a} fichiers, {b} commits, {c} tests
 No change or test recorded|لا تغيير أو اختبار مسجل|Aucune modification ni test enregistré
 Roadmap|خارطة الطريق|Feuille de route
+Changes around DAKZO|تغييرات حول DAKZO|Changements autour de DAKZO
+Once an hour DAKZO compares local models, connected places, known problems and saved tests with the hour before. Nothing new goes online for it. Connected places are simulated for now.|يقارن DAKZO كل ساعة النماذج المحلية والأماكن المتصلة والمشاكل المعروفة والاختبارات المحفوظة بما كانت عليه قبل ساعة. لا يُرسل شيء جديد إلى الإنترنت لذلك. الأماكن المتصلة محاكاة حاليًا.|Chaque heure, DAKZO compare les modèles locaux, les services reliés, les problèmes connus et les tests enregistrés avec l’heure précédente. Rien de nouveau ne part en ligne pour cela. Les services reliés sont simulés pour l’instant.
+Watch for changes|مراقبة التغييرات|Surveiller les changements
+{a} models, {b} places, {c} open problems, {d} tests|{a} نماذج، {b} أماكن، {c} مشاكل مفتوحة، {d} اختبارات|{a} modèles, {b} services, {c} problèmes ouverts, {d} tests
+Not compared yet.|لم تُجرَ مقارنة بعد.|Pas encore comparé.
+Look|عرض|Voir
+No change noticed.|لم يُلاحظ أي تغيير.|Aucun changement remarqué.
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -412,6 +419,7 @@ Fixes wait for your approval|إصلاحات تنتظر موافقتك|Des correc
 Switched automatic fixing on|تشغيل الإصلاح التلقائي|Correction automatique activée
 Switched automatic fixing off|إيقاف الإصلاح التلقائي|Correction automatique désactivée
 Milestone reached|بُلغت مرحلة|Étape atteinte
+Something DAKZO depends on changed|تغيّر شيء يعتمد عليه DAKZO|Quelque chose dont DAKZO dépend a changé
 `);
 export const WORK_LABELS:Record<string,[string,string,string]>={
  std_file_names:['File names','أسماء الملفات','Noms de fichiers'],std_function_names:['Function names','أسماء الدوال','Noms de fonctions'],std_forbidden:['Forbidden text','نص ممنوع','Texte interdit'],std_boundary:['Border between folders','حد بين المجلدات','Frontière entre dossiers'],std_max_lines:['Most lines per file','أقصى عدد أسطر للملف','Lignes maximum par fichier'],std_max_width:['Longest line','أطول سطر','Ligne la plus longue'],std_indent:['Indentation','المسافة البادئة','Indentation'],std_clean_ends:['No spaces at line ends, one final line break','لا مسافات في نهاية الأسطر مع سطر أخير واحد','Pas d’espace en fin de ligne, un saut de ligne final'],
@@ -579,6 +587,26 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  milestone_finished:['Roadmap finished','اكتملت خارطة الطريق','Feuille de route terminée'],
  milestone_blocked:['Roadmap needs you','خارطة الطريق تحتاج إليك','La feuille de route a besoin de vous'],
  milestone_asked:['Asked for by you','بطلب منك','Demandé par vous'],
+ change_engine_up:['The model program answers again','برنامج النماذج يستجيب مجددًا','Le programme des modèles répond de nouveau'],
+ change_engine_down:['The model program does not answer','برنامج النماذج لا يستجيب','Le programme des modèles ne répond pas'],
+ change_model_new:['New model','نموذج جديد','Nouveau modèle'],
+ change_model_changed:['Model changed','تغيّر النموذج','Modèle modifié'],
+ change_model_gone:['Model removed','أُزيل النموذج','Modèle supprimé'],
+ change_provider_changed:['Changed at the provider','تغيير لدى المزوّد','Modifié chez le fournisseur'],
+ change_release_outside:['Released without DAKZO','إصدار دون DAKZO','Publié sans DAKZO'],
+ change_health_lost:['Does not answer correctly','لا يستجيب كما يجب','Ne répond pas correctement'],
+ change_health_back:['Answers again','يستجيب مجددًا','Répond de nouveau'],
+ change_problem_new:['New problem','مشكلة جديدة','Nouveau problème'],
+ change_problem_gone:['Problem gone','زالت المشكلة','Problème disparu'],
+ change_test_broken:['A saved test fails now','يفشل اختبار محفوظ الآن','Un test enregistré échoue maintenant'],
+ change_test_repaired:['A saved test passes again','ينجح اختبار محفوظ مجددًا','Un test enregistré réussit de nouveau'],
+ answer_rolled_back:['DAKZO went back to the earlier release, as you allowed.','عاد DAKZO إلى الإصدار السابق كما سمحت.','DAKZO est revenu à la version précédente, comme vous l’aviez permis.'],
+ answer_rollback_waits:['Going back is prepared and waits for you.','العودة جاهزة وتنتظرك.','Le retour est préparé et vous attend.'],
+ answer_look_hosting:['Look at it under Online services.','راجعه في الخدمات عبر الإنترنت.','À voir dans Services en ligne.'],
+ answer_look_project:['Look at the project check.','راجع فحص المشروع.','À voir dans la vérification du projet.'],
+ answer_look_tests:['Look at the browser tests of the project.','راجع اختبارات المتصفح للمشروع.','À voir dans les tests du navigateur du projet.'],
+ answer_proposal_waits:['A prepared change waits in the project.','تغيير جاهز ينتظر في المشروع.','Une modification préparée attend dans le projet.'],
+ answer_choose_model:['Choose another model in Settings.','اختر نموذجًا آخر في الإعدادات.','Choisissez un autre modèle dans Réglages.'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],
