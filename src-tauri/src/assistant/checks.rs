@@ -231,7 +231,7 @@ impl Assistant {
             if before["online"] == true {
                 for (kind, part) in [("vulnerable", vulnerabilities(&s.packages, fetch)), ("build_failed", builds(&root, fetch, &stop))] {
                     match part {
-                        Ok(more) => s.findings.extend(more),
+                        Ok(more) => { let more = if kind == "vulnerable" { super::triage::verify(&root, more, fetch, &stop)? } else { more }; s.findings.extend(more) }
                         // An unanswered question does not mean the problem is gone.
                         Err(code) => { online_error = Some(code); s.findings.extend(before["findings"].as_array().into_iter().flatten().filter(|f| f["kind"] == kind).cloned()) }
                     }
@@ -246,7 +246,7 @@ impl Assistant {
             // Says for every finding whether the files prove it or a person must look.
             for f in &mut s.findings { if f["certainty"].is_null() { f["certainty"] = if matches!(f["kind"].as_str(), Some("secret" | "secret_file" | "unused_code" | "unused_export" | "complex_file")) { "suspected" } else { "confirmed" }.into() } }
             let rank = |f: &Value| match f["level"].as_str() { Some("high") => 0, Some("medium") => 1, _ => 2 };
-            s.findings.sort_by_key(|f| (rank(f), f["kind"].to_string(), std::cmp::Reverse(f["count"].as_u64()), f["path"].to_string()));
+            s.findings.sort_by_key(|f| (f["severity"] != "critical", rank(f), f["kind"].to_string(), std::cmp::Reverse(f["order"].as_u64()), std::cmp::Reverse(f["count"].as_u64()), f["path"].to_string()));
             s.findings.truncate(500);
             Ok((s, online_error))
         });

@@ -97,7 +97,17 @@ impl Assistant {
         for p in &mut all { work::unpack(p, "data"); for c in p["data"]["changes"].as_array_mut().into_iter().flatten() { if let Some(o) = c.as_object_mut() { o.remove("text"); } } }
         Ok(all.into())
     }
-    pub(super) fn decide_proposal(&self, id: &str, approve: bool) -> R<Value> {
+    pub(super) fn decide_proposal(&self, id: &str, approve: bool, without_review: bool) -> R<Value> {
+        if approve {
+            let (was, _, mut data, _) = load(&self.inner, id)?;
+            let (level, review) = (data["level"].as_str().unwrap_or("").to_owned(), data["review"].clone());
+            if was == "open" && !super::gate::passed(&level, &review) {
+                if !without_review { return Err("PROPOSAL_NEEDS_REVIEW") }
+                // The owner's decision to go on without it stays on record.
+                data["without_review"] = store::now_ms().into();
+                state(&self.inner, id, "open", "open", &data)?;
+            }
+        }
         if approve { apply(&self.inner, id, "owner")? } else { let (_, _, data, _) = load(&self.inner, id)?; state(&self.inner, id, "open", "rejected", &data)? }
         (self.inner.emit)(json!({"type":"changed","conversation_id":null}));
         Ok(Value::Null)

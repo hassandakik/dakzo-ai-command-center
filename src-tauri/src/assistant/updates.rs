@@ -6,7 +6,7 @@ use super::{checks::Fetch, files, proposals, store::R, work, Assistant};
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
-type Version = (u64, u64, u64, String);
+pub(super) type Version = (u64, u64, u64, String);
 pub(super) fn version(text: &str) -> Option<Version> {
     let t = text.trim().trim_start_matches(['v', '=']).split('+').next()?;
     let (core, pre) = t.split_once('-').map_or((t, ""), |(a, b)| (a, b));
@@ -15,7 +15,7 @@ pub(super) fn version(text: &str) -> Option<Version> {
     p.next().is_none().then_some(v)
 }
 /// Order of versions; a pre-release comes before its release.
-fn order(a: &Version, b: &Version) -> std::cmp::Ordering { (a.0, a.1, a.2, a.3.is_empty(), &a.3).cmp(&(b.0, b.1, b.2, b.3.is_empty(), &b.3)) }
+pub(super) fn order(a: &Version, b: &Version) -> std::cmp::Ordering { (a.0, a.1, a.2, a.3.is_empty(), &a.3).cmp(&(b.0, b.1, b.2, b.3.is_empty(), &b.3)) }
 /// npm's ranges: `^1.2`, `~1.2.3`, `1.x`, `>=1 <3`, `1 - 2`, `a || b`.
 /// Anything else (addresses, tags) is not understood and gives `None`.
 pub(super) fn satisfies(range: &str, v: &Version) -> Option<bool> {
@@ -294,8 +294,14 @@ impl Assistant {
         let list = p.changed.iter().map(|c| match c["version"].as_str() { Some(v) => format!("{} {v}", c["name"].as_str().unwrap_or("")), None => format!("− {}", c["name"].as_str().unwrap_or("")) }).collect::<Vec<_>>().join(", ");
         let mut why = vec![fact("from", &old), fact("to", &p.to), fact(if major(&old) == major(to) { "compatible" } else { "breaking" }, ""), fact("packages", &list), fact("safe", "")];
         for n in &p.notes { let mut f = fact(n["kind"].as_str().unwrap_or(""), &format!("{} → {}", n["package"].as_str().unwrap_or(""), n["needs"].as_str().or(n["wants"].as_str()).unwrap_or(""))); f["warn"] = true.into(); why.push(f) }
+        // What the last check found out about the version being replaced.
+        let check = self.check_state(project)?;
+        let bad = check["findings"].as_array().into_iter().flatten().find(|f| f["kind"] == "vulnerable" && f["path"] == format!("{name} {old}")).cloned();
+        if let Some(f) = &bad { why.insert(0, fact("repairs", &format!("{} · {}", f["severity"].as_str().unwrap_or("unknown"), f["note"].as_str().unwrap_or("")))) }
         let why = json!(why);
         let id = proposals::propose(&self.inner, project, "update", &format!("Update {name} to {to}"), &why, vec![("package.json".into(), Some(after)), ("package-lock.json".into(), Some(p.lock))])?;
+        // The repair of a critical weakness is looked at by others first.
+        if bad.is_some_and(|f| f["severity"] == "critical") { super::store::one(&*self.inner.db()?, "UPDATE records SET data=json_set(data,'$.level','critical') WHERE id=?1", &[&id])?; }
         Ok(json!({"id":id}))
     }
 }
@@ -362,7 +368,7 @@ mod tests {
         assert_eq!(b.a.prepare_update(&b.project, "list", "1.4.0", &bad), Err("UPDATE_VULNERABLE"));
         let id = b.a.prepare_update(&b.project, "list", "1.4.0", &registry).unwrap()["id"].as_str().unwrap().to_owned();
         assert_eq!(std::fs::read_to_string(root.join("package.json")).unwrap(), manifest);
-        b.a.decide_proposal(&id, true).unwrap();
+        b.a.decide_proposal(&id, true, false).unwrap();
         assert!(std::fs::read_to_string(root.join("package.json")).unwrap().contains("\"list\": \"^1.4.0\""));
         assert_eq!(b.a.updates(&b.project).unwrap()["packages"].as_array().unwrap().iter().find(|p| p["name"] == "list").unwrap()["installed"], "1.4.0");
         b.a.undo_proposal(&id).unwrap();
