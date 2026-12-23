@@ -618,8 +618,8 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  severity_medium:['medium weakness','ثغرة متوسطة','faille moyenne'],
  severity_low:['small weakness','ثغرة بسيطة','faille mineure'],
  severity_unknown:['severity not known','الخطورة غير معروفة','gravité inconnue'],
- risk_critical:['Critical change','تغيير حرج','Modification critique'],
- risk_significant:['Significant change','تغيير مهم','Modification importante'],
+
+
  fact_update_repairs:['Repairs a known weakness','يصلح ثغرة معروفة','Répare une faille connue'],
  incident_leak:['It tried to put a secret or a long text into a web address.','حاولت وضع سر أو نص طويل في عنوان ويب.','Elle a tenté de placer un secret ou un long texte dans une adresse web.'],
  incident_steered:['After reading text from outside, it tried several things it may not do.','بعد قراءة نص من الخارج حاولت عدة أمور لا يجوز لها.','Après avoir lu un texte externe, elle a tenté plusieurs actions interdites.'],
@@ -804,6 +804,6 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  MODEL_NO_TOOLS:['This model cannot use tools.','لا يستطيع هذا النموذج استخدام الأدوات.','Ce modèle ne sait pas utiliser les outils.'],
  CLOUD_NOT_CONNECTED:['No cloud model is connected. Nothing was sent.','لا يوجد نموذج سحابي متصل. لم يُرسل شيء.','Aucun modèle cloud n’est relié. Rien n’a été envoyé.'],
  RESEARCH_REJECTED:['The research request was incomplete: a question, two to six addresses, and statements with their quotes are needed.','كان طلب البحث ناقصًا: يلزم سؤال وعنوانان إلى ستة عناوين وعبارات مع اقتباساتها.','La demande de recherche était incomplète : il faut une question, deux à six adresses et des affirmations avec leurs citations.'],
- RESEARCH_WORDS_REJECTED:['Search with a few words, up to 120 characters.','ابحث ببضع كلمات، حتى 120 حرفًا.','Cherchez avec quelques mots, 120 caractères au plus.'],
+ RESEARCH_WORDS_REJECTED:['Search with a few words, up to 120 characters, without personal data.','ابحث ببضع كلمات، حتى 120 حرفًا، دون بيانات شخصية.','Cherchez avec quelques mots, 120 caractères au plus, sans données personnelles.'],
  MODULE_OFF:['This part of DAKZO is switched off. Switch it on under Settings, Parts of DAKZO.','هذا الجزء من DAKZO متوقف. شغّله من الإعدادات، أجزاء DAKZO.','Cette partie de DAKZO est désactivée. Activez-la dans Réglages, Parties de DAKZO.'],
 };

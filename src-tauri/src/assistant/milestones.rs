@@ -31,7 +31,8 @@ fn evidence(db: &Connection, step: &Value) -> R<Value> {
     let run = step["run_id"].as_str();
     let paths: Vec<Value> = store::rows(db, "SELECT DISTINCT path FROM edits WHERE run_id=?1 AND state='applied' ORDER BY path LIMIT 50", &[&run])?.into_iter().map(|r| r["path"].clone()).collect();
     let commits: Vec<Value> = store::rows(db, "SELECT result FROM activities WHERE run_id=?1 AND kind='git' AND status='done' AND title LIKE 'Committing to %' ORDER BY id", &[&run])?.into_iter().map(|r| r["result"].clone()).collect();
-    let tests = store::rows(db, "SELECT title,status,error FROM activities WHERE run_id=?1 AND kind IN('browser','test') AND status IN('done','failed') ORDER BY id LIMIT 50", &[&run])?;
+    // The recorded result decides, not that the test ran to its end.
+    let tests: Vec<Value> = store::rows(db, "SELECT kind,title,status,result,error FROM activities WHERE run_id=?1 AND kind IN('browser','test') ORDER BY id LIMIT 50", &[&run])?.iter().filter_map(|a| super::proof::outcome(a).map(|ok| json!({"title":a["title"],"status":if ok { "done" } else { "failed" },"error":a["error"]}))).collect();
     let end = store::rows(db, "SELECT status,ended_ms FROM runs WHERE id=?1", &[&run])?.pop().unwrap_or(Value::Null);
     Ok(json!({"title":step["title"],"status":step["status"],"error":step["error"],"conversation_id":step["conversation_id"],"run":end["status"],"ended_ms":end["ended_ms"],"files":paths,"commits":commits,"tests":tests}))
 }
@@ -129,12 +130,14 @@ mod tests {
         b.sql("INSERT INTO messages(id,conversation_id,role,content,status,created_ms) VALUES('m','c','assistant','','done',1)");
         b.sql("INSERT INTO runs(id,conversation_id,message_id,mode,model,status,created_ms,ended_ms) VALUES('r','c','m','execute','x','completed',1,9)");
         b.sql(&format!("INSERT INTO edits VALUES('e','r','{}','src/a.js',NULL,'x','+a','applied',1)", b.project));
+        for (n, r) in [super::super::proof::PASSED, super::super::proof::FAILED, "RESULT: the page opened. No steps were given."].iter().enumerate() { b.sql(&format!("INSERT INTO activities(run_id,kind,tool,title,status,detail,result,started_ms,ended_ms) VALUES('r','browser','Browser','T{n}','done','','{r}',2,3)")) }
         b.sql("UPDATE goal_steps SET status='done',run_id='r',conversation_id='c' WHERE id='s1'");
         assert_eq!((b.a.watch_milestones(), b.a.watch_milestones()), (Ok(1), Ok(0)), "once");
         let r = ask(json!({"do":"milestones"})).unwrap()["reports"][0]["data"].clone();
         assert_eq!((r["why"].as_str(), r["done"].as_i64(), r["total"].as_i64()), (Some("steps"), Some(2), Some(5)));
         assert_eq!((r["steps"][0]["files"].clone(), r["steps"][0]["run"].clone(), r["steps"][1]["files"].clone()), (json!([]), Value::Null, json!(["src/a.js"])));
         assert_eq!(r["next"].as_array().unwrap().len(), 3);
+        assert_eq!(r["steps"][1]["tests"].as_array().unwrap().iter().map(|t| t["status"].as_str().unwrap()).collect::<Vec<_>>(), ["done", "failed"], "a failed test is never shown as passed");
         // One more step is no milestone; a stop is.
         b.sql("UPDATE goal_steps SET status='done' WHERE id='s2'");
         assert_eq!(b.a.watch_milestones(), Ok(0));

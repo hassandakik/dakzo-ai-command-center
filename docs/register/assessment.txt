@@ -12,18 +12,18 @@ R01-09|X|-|Owner must confirm the plan; it does not include API access.
 R01-10|X|-|Owner must confirm the plan; it does not include API access.
 R02-01|P|ROUTE|Routes among local models only.
 R02-02|P|MAP|Steps run in order and those with an aim are checked before the next starts. The check is another local model, or the same one if only one is installed. Not tried with a real model.
-R02-03|P|REVIEW GATE|Significant changes wait for one good independent review, critical ones for two, unless the owner goes on without them. Reviewers are local models only.
+R02-03|I|REVIEW GATE|Significant changes wait for one good independent review, critical ones for two, unless the owner goes on without them. Reviewers are local models only. Confirm on Windows; independent review.
 R02-04|P|DEV EDIT|Bounded correction exists for isolated changes; no switch to another AI.
 R02-05|X|-|Needs an approved cloud provider.
 R02-06|P|CHAT DEV|Local work runs without any cloud; there is no cloud queue.
 R02-07|P|USAGE MEM|Results and ratings are recorded; routing uses them only through model choice.
-R02-08|P|DEV|Models are found and listed; benchmark on the owner's computer is open.
+R02-08|P|DEV BENCH|Installed models are measured with fixed tasks and used only after approval. Only a scripted model was measured here; real ones must be measured on the owner's computer.
 R02-09|P|PAR PWR DEV|Parallel limit and low-memory hold work; CPU limits apply only to isolated changes.
 R02-10|P|EDIT|Files only. No browser or desktop automation.
-R02-11|P|WEB|Reads approved pages with their address; no search or source comparison.
+R02-11|P|WEB COMPARED|Several approved pages are compared, quotes checked, conflicts and assumptions marked. Search covers Wikipedia only; no real page was read by the app here.
 R02-12|P|CHECK FIXER|Broken links between documents and an outdated interface reference are repaired inside a permission; other repairs wait for approval. Only these two kinds count as small.
 R02-13|P|EDIT GIT|Its own source can be a project on a separate branch; installing an update is manual.
-R02-14|P|REVIEW GATE|A reported problem keeps a commit closed until a named test report or a reasoned decision settles it. DAKZO reads the report but does not run the test.
+R02-14|I|REVIEW GATE|A reported problem keeps a commit closed until a named test report or a reasoned decision settles it. DAKZO reads the report but does not run the test. Confirm on Windows; independent review.
 R02-15|P|DEV CHAT|Status always comes from recorded runs; no per-task acceptance criteria.
 R02-16|P|CHAT ART SCHED DOC|No email or calendar.
 R03-01|I|UI|
@@ -64,8 +64,8 @@ R04-15|P|CHAT|Relies on instructions to the model.
 R04-16|P|CTRL CRASH LOAD|Pause and resume work by hand; background work also pauses by itself between steps. Nothing was tried across a real Windows restart.
 R04-17|P|PAR DEV CTRL|A task that used its steps asks for more, up to four times the limit. Time and tokens have no limit of their own to extend.
 R04-18|P|PROMPT MAP|Earlier versions of roadmaps and prompts are kept. The AI suggests further steps but no better templates.
-R04-19|P|UI NOTE DAY|Milestone reports cannot be configured.
-R04-20|P|CHAT EDIT GIT|No single report per task.
+R04-19|I|UI NOTE DAY MILE|Confirm on Windows; independent review.
+R04-20|P|CHAT EDIT GIT REPORTED|Every chat has a report made from records, with what is still open. The owner opens the pull request; finding one on real GitHub was not tried.
 R04-21|I|SCHED PWR EDIT|
 R04-22|P|PAR MAP|Projects take turns for roadmap steps under one shared limit; workspaces are separate only for isolated changes.
 R05-01|I|MEM CHAT|
@@ -87,7 +87,7 @@ R05-16|P|SEARCH TOOLS INDEX|Text, symbol and meaning search. Meaning search need
 R05-17|P|SECRET SAVE|Data is not encrypted beyond the Windows account.
 R05-18|P|SAVE|Restore and password-protected copies are tested. The owner moves a copy elsewhere by hand.
 R05-19|P|MEM UI TRUST|Retention covers chats, not files. Repeated memories are found by wording and joined by the owner. Protected-copy restore can leave out what was deleted since.
-R05-20|P|DOCS|Kept for DAKZO itself; not generated for other projects.
+R05-20|P|DOCS MAPS|An architecture map, rules and a requirement register are written for each version, with checked links. Dependencies come from import lines, and the commands in the guide are not run.
 R05-21|P|KNOW|Conflicts are found by wording, so differently phrased ones are missed. The owner decides each one.
 R05-22|P|TUNING ROUTING|Learns the mode for single first words and compares two ways of searching. Search is judged on files as they are now, not as they were. Workflows are not evaluated.
 R06-01|P|PROJ GIT|Uses the sign-ins already saved in Git.
@@ -134,13 +134,13 @@ R07-12|P|MAIL|The outbox is simulated; no email account is connected.
 R07-13|I|COST|
 R07-14|P|KEYS HOSTING|Simulated services only. Keys lie in a file and must move to the Windows Credential Manager before a real account is connected.
 R07-15|I|EDIT|
-R07-16|P|CTL STANDING|Small edits and commits can be allowed ahead for named files, lines, uses and days; pushes and sending never. Email and rollback have their own permissions, against simulated services.
+R07-16|I|CTL STANDING|Small edits and commits can be allowed ahead for named files, lines, uses and days; pushes and sending never. Email and rollback have their own permissions, against simulated services. Confirm on Windows; independent review.
 R07-17|X|-|Held by the original F08 gate.
 R07-18|I|LOCK|
 R07-19|P|SECRET|Copies can be encrypted with a password. The live database and the backups beside it are not encrypted.
 R07-20|P|SAVE|Changed copies are refused, also protected ones. Daily backups on this computer are not encrypted.
-R07-21|P|CTL LEDGER|Decisions, permissions and refusals are chained and checked daily. Whoever can rewrite both the database and the file beside it could hide a change.
-R07-22|P|CTL WATCH|A task that tries several forbidden things is ended, its chat held and permissions withdrawn. It sees what a task tries, with fixed limits.
+R07-21|I|CTL LEDGER|Decisions, permissions and refusals are chained and checked daily. Whoever can rewrite both the database and the file beside it could hide a change. Confirm on Windows; independent review.
+R07-22|I|CTL WATCH|A task that tries several forbidden things is ended, its chat held and permissions withdrawn. It sees what a task tries, with fixed limits. Confirm on Windows; independent review.
 R07-23|P|STOP CTL|Works in the app; an independent guard outside it is an open G02 item.
 R07-24|P|DEV PACKAGE|A verified npm package is added as an exact change; other package systems are not covered. Programs for the computer are only asked for. Tests use a simulated registry.
 R07-25|R|-|Needs an independent reviewer.
@@ -188,7 +188,7 @@ R09-06|P|ALL|Tests cover new features and found defects; criteria were not recor
 R09-07|P|ALL|Independent check is open.
 R09-08|P|PATHS SECRET AUDIT|Independent review is open.
 R09-09|P|CRASH CTL DEV|Power loss and Windows crashes were not tried.
-R09-10|P|ROUTING|Mode choice only: 59 labelled requests written by the developer of the rules. Model choice, privacy and cloud use have no benchmark; no cloud is connected.
+R09-10|P|ROUTING ROUTED|Mode, model and leaving are measured with labelled examples written by the developer of the rules. Cloud use cannot be measured until a cloud model is connected.
 R09-11|X|-|Needs an official provider sign-in.
 R09-12|P|HANDOVER|The owner copies the text by hand; no second AI engine is connected and none was tried. Masking finds recognisable secrets only.
 R09-13|P|DOCS|Kept in documents, not in the app.
@@ -208,7 +208,7 @@ R09-26|R|KIT|Needs Windows results and an independent review.
 R09-27|R|-|Owner acceptance.
 R09-28|R|-|Applies to updates.
 R09-29|I|TRACE|
-R09-30|P|CHECK|New security findings and failed builds are reported; provider changes are not watched.
+R09-30|P|CHECK WATCHED|Models, places, health, findings and tests are compared hourly. Hosting providers are simulated, so a real change there was never seen.
 R09-31|I|ALL|
 R09-32|I|TRACE KIT|
 R10-01|I|UI KIT|

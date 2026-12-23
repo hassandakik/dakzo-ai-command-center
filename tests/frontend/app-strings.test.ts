@@ -3,6 +3,8 @@ import test from 'node:test';
 import {readFileSync,readdirSync} from 'node:fs';
 import {ERRORS,LABELS,STRINGS,TITLES} from '../../src/app/strings.ts';
 import {explain,setLanguage,t,title} from '../../src/app/i18n.ts';
+import {WORK_ERRORS,WORK_LABELS} from '../../src/app/strings-work.ts';
+import {SERVICE_ERRORS,SERVICE_LABELS} from '../../src/app/strings-services.ts';
 
 const app=new URL('../../src/app/',import.meta.url),rust=new URL('../../src-tauri/src/assistant/',import.meta.url);
 const source=readdirSync(app).filter(f=>f.endsWith('.tsx')).map(f=>readFileSync(new URL(f,app),'utf8')).join('\n');
@@ -36,4 +38,8 @@ test('recorded activity titles are translated and keep their values',()=>{
  assert.match(title('Daily: NO_LOCAL_MODELS'),/^Daily: Aucun modèle/);
  setLanguage('ar');assert.equal(t('Move {name} up',{name:'س'}),'نقل س إلى الأعلى');
  setLanguage('en');assert.equal(explain('exit status 1'),'exit status 1');
+});
+
+test('no part of the app replaces a label or error text of another part',()=>{
+ for(const [all,...parts] of [[LABELS,WORK_LABELS,SERVICE_LABELS],[ERRORS,WORK_ERRORS,SERVICE_ERRORS]])for(const part of parts)for(const key of Object.keys(part))assert.equal(all[key],part[key],key);
 });

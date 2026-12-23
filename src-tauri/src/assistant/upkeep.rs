@@ -282,7 +282,7 @@ impl Assistant {
         let health = self.call(super::Request::Health {})?;
         let db = self.inner.db()?;
         let count = |t: &str| db.query_row(&format!("SELECT count(*) FROM {t}"), [], |r| r.get::<_, i64>(0)).unwrap_or(-1);
-        let settings: serde_json::Map<_, _> = store::rows(&db, &format!("SELECT key,value FROM settings WHERE key NOT IN('instructions','dashboard') AND {}", super::keeping::INTERNAL), &[])?.into_iter().filter_map(|r| Some((r["key"].as_str()?.to_owned(), r["value"].clone()))).collect();
+        let settings: serde_json::Map<_, _> = store::rows(&db, "SELECT key,value FROM settings", &[])?.into_iter().filter_map(|r| Some((r["key"].as_str()?.to_owned(), r["value"].clone()))).filter(|(k, _)| !["instructions", "dashboard"].contains(&k.as_str()) && super::SETTINGS.iter().any(|(known, _)| known == k)).collect();
         let counts: serde_json::Map<String, Value> = ["projects", "conversations", "runs", "memories", "schedules", "artifacts", "goals"].iter().map(|t| ((*t).to_owned(), count(t).into())).collect();
         let report = json!({
             "report": "DAKZO support report", "created_ms": store::now_ms(), "version": env!("CARGO_PKG_VERSION"), "platform": std::env::consts::OS, "store_version": store::VERSION,

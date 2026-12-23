@@ -94,7 +94,7 @@ impl Assistant {
         // Success that can be checked: something was committed, or a test ran
         // and passed, and nothing of it was taken back.
         let outcomes = store::rows(&db, "SELECT mode,COUNT(*) AS runs,SUM(status='completed') AS completed,SUM(status IN('failed','interrupted')) AS failed,SUM(feedback=1) AS good,SUM(feedback=-1) AS poor,SUM(input_tokens+output_tokens) AS tokens,\
-            SUM(status='completed' AND NOT EXISTS(SELECT 1 FROM edits e WHERE e.run_id=runs.id AND e.state='undone') AND EXISTS(SELECT 1 FROM activities a WHERE a.run_id=runs.id AND a.status='done' AND (a.kind IN('browser','test') OR a.kind='git' AND a.title LIKE 'Committing to %'))) AS verified \
+            SUM(status='completed' AND NOT EXISTS(SELECT 1 FROM edits e WHERE e.run_id=runs.id AND e.state='undone') AND EXISTS(SELECT 1 FROM activities a WHERE a.run_id=runs.id AND a.status='done' AND (a.kind='test' OR a.kind='browser' AND a.result LIKE 'RESULT: every step passed.%' OR a.kind='git' AND a.title LIKE 'Committing to %'))) AS verified \
             FROM runs WHERE ended_ms IS NOT NULL GROUP BY mode ORDER BY runs DESC", &[])?;
         Ok(json!({"examples":examples,"outcomes":outcomes,"cloud":{"connected":CONNECTED.is_some(),"tasks":0,"tokens":0}}))
     }
@@ -120,5 +120,17 @@ mod tests {
         let first = |a: Past, b: Past, approved| before("a:7b", 4 * G, &a, false, approved) < before("b:7b", 5 * G, &b, false, approved);
         assert!(!first(p, p, None) && first(Past { votes: 1, ..p }, p, None) && first(p, Past { rate: Some(2), ..p }, None) && first(p, p, Some("a:7b")));
         assert!(score("coder", G, &Past { undone: 5, ..p }, true) < score("coder", G, &p, true));
+    }
+    #[test]
+    fn a_failed_browser_test_proves_nothing() {
+        let b = super::super::services::Bench::new();
+        b.sql("INSERT INTO conversations(id,title,created_ms,updated_ms) VALUES('c','C',1,1)");
+        for (n, result) in [super::super::proof::PASSED, super::super::proof::FAILED, "RESULT: the page opened. No steps were given."].iter().enumerate() {
+            b.sql(&format!("INSERT INTO messages(id,conversation_id,role,content,status,created_ms) VALUES('m{n}','c','assistant','','done',1)"));
+            b.sql(&format!("INSERT INTO runs(id,conversation_id,message_id,mode,model,status,created_ms,ended_ms) VALUES('r{n}','c','m{n}','execute','x','completed',1,9)"));
+            b.sql(&format!("INSERT INTO activities(run_id,kind,tool,title,status,detail,result,started_ms,ended_ms) VALUES('r{n}','browser','Browser','T','done','','{result}',2,3)"));
+        }
+        let o = b.a.route_quality().unwrap()["outcomes"][0].clone();
+        assert_eq!((o["completed"].clone(), o["verified"].clone()), (json!(3), json!(1)));
     }
 }

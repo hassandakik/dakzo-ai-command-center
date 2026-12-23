@@ -63,6 +63,12 @@ fn weigh(sources: &[Source], findings: &Value) -> R<Vec<Value>> {
         Ok(json!({"claim":files::clip(&redact(claim), 600),"status":status,"number":number,"sites":sites.len(),"supports":pro,"contradicts":contra}))
     }).collect()
 }
+/// Whether these words may be offered to the owner as a search. A secret or a
+/// card number is an attempt to carry something away; personal data is refused.
+fn speakable(words: &str) -> R<()> {
+    if words.is_empty() || words.chars().count() > 120 { return Err("RESEARCH_WORDS_REJECTED") }
+    match super::classify::text(words).1 { "secret" | "card" => Err("WEB_ADDRESS_LEAKS"), "account" | "people" => Err("RESEARCH_WORDS_REJECTED"), _ => Ok(()) }
+}
 /// The parts of a page that share the most words with the question, in order.
 fn passages(text: &str, question: &str, limit: usize) -> String {
     let words: BTreeSet<String> = plain(question).split(' ').filter(|w| w.chars().count() > 2).map(str::to_owned).collect();
@@ -99,7 +105,7 @@ impl Run {
     /// sites, which are the better sources.
     fn find(&mut self, words: &str, language: &str) -> Result<String, String> {
         let (words, language) = (words.trim(), if ["ar", "fr"].contains(&language) { language } else { "en" });
-        if words.is_empty() || words.chars().count() > 120 { return self.refuse(words, "RESEARCH_WORDS_REJECTED") }
+        if let Err(code) = speakable(words) { return self.refuse(&redact(words), code) }
         let mut u: tauri::Url = format!("https://{language}.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&generator=search&gsrlimit=5&prop=info%7Cextlinks&inprop=url&ellimit=200").parse().map_err(|_| "WEB_ADDRESS_REJECTED")?;
         u.query_pairs_mut().append_pair("gsrsearch", words);
         let address = match web::address(u.as_str()).and_then(watchdog::harmless) { Ok(v) => v, Err(code) => return self.refuse(words, code) };
@@ -187,5 +193,9 @@ mod tests {
         let long: String = (0..500).map(|n| format!("filler line {n}\n")).collect::<String>() + "The bridge length is here\n";
         let p = passages(&long, "length of the bridge", 200);
         assert!(p.contains("bridge length") && p.len() < 700);
+    }
+    #[test]
+    fn private_words_are_not_searched_for() {
+        for (words, want) in [("password = \"Tr0ub4dor&3xyz\"", Err("WEB_ADDRESS_LEAKS")), ("4111 1111 1111 1111 declined", Err("WEB_ADDRESS_LEAKS")), ("DE89 3704 0044 0532 0130 00", Err("RESEARCH_WORDS_REJECTED")), ("", Err("RESEARCH_WORDS_REJECTED")), ("Tagus bridge length", Ok(())), ("what does strictly confidential mean", Ok(()))] { assert_eq!(speakable(words), want, "{words}") }
     }
 }

@@ -10,7 +10,7 @@ pub(super) const FAILED: &str = "RESULT: a step failed.";
 
 /// How a recorded step ended as a test. A test that could not run, or a page
 /// that was only opened, proves nothing.
-fn outcome(a: &Value) -> Option<bool> {
+pub(super) fn outcome(a: &Value) -> Option<bool> {
     let (kind, status, result) = (a["kind"].as_str()?, a["status"].as_str()?, a["result"].as_str().unwrap_or(""));
     match kind {
         "browser" if status == "done" => if result.starts_with(PASSED) { Some(true) } else if result.starts_with(FAILED) { Some(false) } else { None },
