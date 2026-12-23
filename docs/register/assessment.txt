@@ -134,7 +134,7 @@ R07-12|P|MAIL|The outbox is simulated; no email account is connected.
 R07-13|I|COST|
 R07-14|P|KEYS HOSTING|Simulated services only. Keys lie in a file and must move to the Windows Credential Manager before a real account is connected.
 R07-15|I|EDIT|
-R07-16|P|CTL|No standing approvals in chat; every change asks.
+R07-16|P|CTL STANDING|Small edits and commits can be allowed ahead for named files, lines, uses and days; pushes and sending never. Email and rollback have their own permissions, against simulated services.
 R07-17|X|-|Held by the original F08 gate.
 R07-18|I|LOCK|
 R07-19|P|SECRET|Copies can be encrypted with a password. The live database and the backups beside it are not encrypted.
@@ -142,7 +142,7 @@ R07-20|P|SAVE|Changed copies are refused, also protected ones. Daily backups on 
 R07-21|P|CTL LEDGER|Decisions, permissions and refusals are chained and checked daily. Whoever can rewrite both the database and the file beside it could hide a change.
 R07-22|P|CTL WATCH|A task that tries several forbidden things is ended, its chat held and permissions withdrawn. It sees what a task tries, with fixed limits.
 R07-23|P|STOP CTL|Works in the app; an independent guard outside it is an open G02 item.
-R07-24|P|DEV|DAKZO installs nothing itself.
+R07-24|P|DEV PACKAGE|A verified npm package is added as an exact change; other package systems are not covered. Programs for the computer are only asked for. Tests use a simulated registry.
 R07-25|R|-|Needs an independent reviewer.
 R07-26|P|CTL|Policies are part of the program; owner-signed versions are open.
 R07-27|P|CTL|Single owner only.
