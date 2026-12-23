@@ -46,6 +46,7 @@ pub(super) fn attach(db: &Connection, all: &mut [Value]) -> R<()> {
     let today: String = db.query_row("SELECT date('now','localtime')", [], |r| r.get(0)).map_err(store::db_err)?;
     for m in all {
         m["more"] = load(db, m["id"].as_str().unwrap_or(""));
+        if m["kind"] == "solution" { m["result"] = super::solutions::load(db, m["id"].as_str().unwrap_or("")) }
         let more = of(m);
         m["holds"] = if !more.from.is_empty() && today < more.from { "later" } else if !more.until.is_empty() && today > more.until { "over" } else { "now" }.into();
     }

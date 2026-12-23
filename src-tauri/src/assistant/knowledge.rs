@@ -60,6 +60,7 @@ fn trust(m: &Value, now: i64) -> (&'static str, &'static str) {
     if m["status"] != "approved" { return ("low", "suggested") }
     if m["conflicts"].as_array().is_some_and(|c| !c.is_empty()) { return ("low", "contradicted") }
     if m["stale"].as_array().is_some_and(|s| !s.is_empty()) { return ("low", "changed") }
+    if super::solutions::bad(&m["result"]) { return ("low", "did_not_help") }
     if m["files"].as_array().is_some_and(|f| !f.is_empty()) { return ("high", "files") }
     // Wishes and rules hold until the owner says otherwise; facts age.
     if ["fact", "solution"].contains(&m["kind"].as_str().unwrap_or("")) && now - m["updated_ms"].as_i64().unwrap_or(now) > HALF_YEAR { return ("medium", "old") }

@@ -133,4 +133,9 @@
 "VOICE":["src-tauri/src/assistant/voice.rs src/app/Voice.tsx","Rust tests in voice.rs and the hands-free flow in tests/e2e/work-steps.mjs"],
 "RENEW":["src-tauri/src/assistant/renew.rs src/app/Renewal.tsx tools/update/sign.mjs","only_a_signed_file_updates_and_the_way_back_keeps_lock_and_policy; settings list only correctly signed update files"],
 "MSI":["packaging/dakzo.wxs packaging/build-msi.sh","Under Wine: refused without WebView2, installed, upgraded, went back, removed; data kept"],
-"RESTRICT":["src-tauri/src/assistant/engine.rs src-tauri/src/assistant/workspaces.rs","a_restricted_file_stays_out_of_the_difference_and_a_workspace_knows_its_project"]}
+"RESTRICT":["src-tauri/src/assistant/engine.rs src-tauri/src/assistant/workspaces.rs","a_restricted_file_stays_out_of_the_difference_and_a_workspace_knows_its_project"],
+"WORKER":["src-tauri/src/assistant/worker.rs src/app/Resident.tsx","a_separate_process_reads_documents_and_a_killed_one_is_replaced; a_frozen_process_is_noticed_by_its_silence; a_worker_that_always_crashes_is_given_up_until_the_owner_asks; a_simulated_distant_worker_speaks_the_same_protocol_and_gets_nothing_private; a document is read by a separate process that comes back after a crash"],
+"RESIDENT":["src-tauri/src/assistant/resident.rs src/app/Resident.tsx","a_model_is_loaded_on_demand_reused_and_let_go_when_memory_is_short; a_model_in_use_is_not_let_go"],
+"SOLUTION":["src-tauri/src/assistant/solutions.rs src/app/MemoryMore.tsx","a_solution_is_reused_only_for_its_problem_and_learns_what_came_of_it"],
+"RISK":["src-tauri/src/assistant/routes.rs src-tauri/src/assistant/review.rs","a_critical_subject_goes_to_the_model_that_proved_itself"],
+"KEEPFILES":["src-tauri/src/assistant/keeping.rs src/app/System.tsx","old_versions_and_undo_copies_go_only_when_chosen_and_the_newest_stays"]}

@@ -68,7 +68,7 @@ impl Assistant {
         let near: Vec<&Value> = all.iter().filter(|r| { let w = words(r["content"].as_str().unwrap_or("")); w.exact == mine.exact && w.all.len() >= 3 }).take(8).collect();
         if near.is_empty() { return Ok(Value::Null) }
         let (began, input) = (Instant::now(), std::iter::once(text).chain(near.iter().filter_map(|r| r["content"].as_str())).map(|t| super::files::clip(t, 1500)).collect::<Vec<_>>());
-        let Ok(v) = chat_http::embed(self.inner.endpoint, &json!({"model":model,"input":input,"truncate":true,"keep_alive":"5m"}), &|| (began.elapsed() > Duration::from_millis(1500)).then_some("TIMEOUT")) else { return Ok(Value::Null) };
+        let Ok(v) = chat_http::embed(self.inner.endpoint, &json!({"model":model,"input":input,"truncate":true,"keep_alive":self.inner.stay(&model)}), &|| (began.elapsed() > Duration::from_millis(1500)).then_some("TIMEOUT")) else { return Ok(Value::Null) };
         let angle = |a: &[f32], b: &[f32]| { let dot = |x: &[f32], y: &[f32]| x.iter().zip(y).map(|(p, q)| p * q).sum::<f32>(); let n = (dot(a, a) * dot(b, b)).sqrt(); if n > 0.0 { dot(a, b) / n } else { 0.0 } };
         let best = near.iter().zip(v.iter().skip(1)).map(|(r, b)| (angle(&v[0], b), *r)).filter(|x| x.0 >= 0.88).max_by(|a, b| a.0.total_cmp(&b.0));
         Ok(best.map_or(Value::Null, |(_, r)| tell(r, "meaning")))
