@@ -1160,6 +1160,19 @@ fn a_changing_task_can_get_its_own_workspace_by_itself() {
     assert_eq!((g(&["rev-parse", "HEAD"]), g(&["status", "--porcelain"])), (head, String::new()));
 }
 #[test]
+fn a_chat_cannot_open_a_restricted_file_or_see_its_lines() {
+    let lab = Lab::new(true, 0, |n, _| vec![match n { 0 => call("read_file", json!({"path":"plans/deal.md"})), 1 => call("search_code", json!({"query":"zebra"})), _ => say("Done.") }]);
+    let p = lab.project();
+    std::fs::create_dir_all(lab.dir.join("project/plans")).unwrap();
+    std::fs::write(lab.dir.join("project/plans/deal.md"), "zebra for the owner only").unwrap();
+    std::fs::write(lab.dir.join("project/open.md"), "a zebra for all").unwrap();
+    lab.call(json!({"op":"work","request":{"do":"save_classes","project_id":p,"classes":{"default":"internal","marks":[{"path":"plans/**","level":"restricted"}]}}})).unwrap();
+    let sent = lab.send(None, Some(&p), "ask", "Read the plan").unwrap();
+    lab.done(&sent);
+    let seen = json!(*lab.server.seen.lock().unwrap()).to_string();
+    assert!(seen.contains("a zebra for all") && !seen.contains("for the owner only"));
+}
+#[test]
 fn a_change_that_breaks_a_standard_is_refused_until_it_is_corrected() {
     let lab = Lab::new(true, 0, |turn, _| match turn {
         0 => vec![call("create_file", json!({"path":"src/ui/list.js","content":"import db from '../data/db.js';\n"}))],

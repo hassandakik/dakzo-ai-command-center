@@ -202,6 +202,16 @@ Test command|أمر الاختبار|Commande de test
 Start command|أمر التشغيل|Commande de démarrage
 Test files|ملفات الاختبار|Fichiers de test
 Patterns such as **/*_check.zig|أنماط مثل ‎**/*_check.zig|Motifs comme **/*_check.zig
+Data classes|مستويات البيانات|Niveaux des données
+Level|المستوى|Niveau
+DAKZO reads the content and chooses the more careful level when in doubt. Restricted content never leaves through a service, and chats cannot open files you restrict. Confidential content always needs your approval.|يقرأ DAKZO المحتوى ويختار المستوى الأكثر حذرًا عند الشك. لا يخرج المحتوى المقيّد عبر أي خدمة أبدًا، ولا تستطيع المحادثات فتح الملفات التي تقيّدها. يحتاج المحتوى السري دائمًا إلى موافقتك.|DAKZO lit le contenu et choisit le niveau le plus prudent en cas de doute. Le contenu restreint ne sort jamais par un service, et les discussions ne peuvent pas ouvrir les fichiers que vous restreignez. Le contenu confidentiel demande toujours votre accord.
+Everything else counts as|كل ما عدا ذلك يُعد|Tout le reste compte comme
+Only a part was read|قُرئ جزء فقط|Une partie seulement a été lue
+File or pattern|ملف أو نمط|Fichier ou motif
+Set level|تحديد المستوى|Définir le niveau
+set by you|حددته أنت|défini par vous
+Automatic again|تلقائي من جديد|À nouveau automatique
+This contains confidential content. Check who receives it.|يحتوي هذا على محتوى سري. تحقق ممن يستلمه.|Ceci contient du contenu confidentiel. Vérifiez qui le reçoit.
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -314,6 +324,18 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  fact_docs_items:['Documented functions, values and addresses','الدوال والقيم والعناوين الموثقة','Fonctions, valeurs et adresses documentées'],
  fact_docs_breaking:['Changes that can break others','تغييرات قد تعطل الآخرين','Changements qui peuvent casser le travail d’autrui'],
  fact_docs_decision:['Decision','القرار','Décision'],
+ class_public:['Public','عام','Public'],
+ class_internal:['Internal','داخلي','Interne'],
+ class_confidential:['Confidential','سري','Confidentiel'],
+ class_restricted:['Restricted','مقيّد','Restreint'],
+ class_why_secret:['Looks like a password or key','يبدو ككلمة مرور أو مفتاح','Ressemble à un mot de passe ou une clé'],
+ class_why_card:['Contains a payment card number','يحتوي على رقم بطاقة دفع','Contient un numéro de carte de paiement'],
+ class_why_marked:['Says so itself','يذكر ذلك بنفسه','Le dit lui-même'],
+ class_why_account:['Contains a bank account number','يحتوي على رقم حساب مصرفي','Contient un numéro de compte bancaire'],
+ class_why_people:['Contains data about people','يحتوي على بيانات عن أشخاص','Contient des données sur des personnes'],
+ class_why_unreadable:['Cannot be read, so it counts as confidential','لا يمكن قراءته، لذلك يُعد سريًا','Illisible, donc considéré comme confidentiel'],
+ class_why_default:['Usual level','المستوى المعتاد','Niveau habituel'],
+ class_why_owner:['Set by you','حددته أنت','Défini par vous'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],
@@ -374,4 +396,7 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  DOCS_VERSION_EXISTS:['This version is already in the changelog.','هذا الإصدار موجود بالفعل في سجل التغييرات.','Cette version figure déjà dans le journal.'],
  DOCS_DECISION_INCOMPLETE:['Give a title and at least ten characters for each part.','أدخل عنوانًا وعشرة أحرف على الأقل لكل جزء.','Donnez un titre et au moins dix caractères pour chaque partie.'],
  ADAPTER_REJECTED:['Give each technology its own name, at least one plain file name, and commands of one line without passwords.','أعطِ كل تقنية اسمًا خاصًا واسم ملف بسيطًا واحدًا على الأقل وأوامر من سطر واحد بلا كلمات مرور.','Donnez à chaque technologie un nom propre, au moins un nom de fichier simple et des commandes d’une ligne sans mot de passe.'],
+ CLASS_RESTRICTED:['This contains restricted content, such as a password or card number, and was not prepared for sending.','يحتوي هذا على محتوى مقيّد مثل كلمة مرور أو رقم بطاقة، ولم يُحضَّر للإرسال.','Ceci contient du contenu restreint, comme un mot de passe ou un numéro de carte, et n’a pas été préparé pour l’envoi.'],
+ CLASS_CLOSED:['The owner restricted this file. Chats cannot open it.','قيّد المالك هذا الملف. لا تستطيع المحادثات فتحه.','Le propriétaire a restreint ce fichier. Les discussions ne peuvent pas l’ouvrir.'],
+ CLASS_REJECTED:['Check the paths. Not everything can be public at once.','تحقق من المسارات. لا يمكن جعل كل شيء عامًا دفعة واحدة.','Vérifiez les chemins. Tout ne peut pas être public d’un coup.'],
 };

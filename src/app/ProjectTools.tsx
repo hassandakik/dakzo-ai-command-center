@@ -5,6 +5,7 @@ import {draftScope} from './composer-state';
 import {t} from './i18n';
 import {BrowserTests} from './BrowserTests';
 import {Checks} from './Checks';
+import {Classes} from './Classes';
 import {Cleanup} from './Cleanup';
 import {Docs} from './Docs';
 import {Merge} from './Merge';
@@ -29,6 +30,7 @@ export function ProjectTools({p}:Tool){
   ['profile',t('Profile'),Profile],
   ['standards',t('Standards'),Standards],
   ['docs',t('Documents'),Docs],
+  ['classes',t('Data classes'),Classes],
   ['updates',t('Updates'),Updates],
   ['workspaces',t('Workspaces'),Workspaces],
   ['merge',t('Merge'),Merge],

@@ -8,7 +8,7 @@ import {Tracker} from './Tracker';
 import './services.css';
 import {Button,Empty,Failed,Icon,Page,useAct,useApp,useLoad} from './ui';
 
-export type Action={id:string;kind:string;title:string;detail:Json;status:string;error:string|null;created_ms:number;ended_ms:number|null;allowed_by:string};
+export type Action={id:string;kind:string;title:string;detail:Json;status:string;error:string|null;created_ms:number;ended_ms:number|null;allowed_by:string;class?:string};
 export const ask=<T=null,>(request:Json)=>call<T>('services',{request});
 type Change={what:'create'|'update';key:string;kind:string;id?:string;changed?:string[];fields:Record<string,string>};
 
@@ -31,7 +31,7 @@ function Actions({p,turn,done}:{p:Project;turn:number;done:()=>void}){
  useEffect(()=>{if(!loaded)return;if(newest&&seen.current!==undefined&&newest!==seen.current)box.current?.scrollIntoView({block:'start'});seen.current=newest??''},[newest,loaded]);
  return <>{list.error&&<Failed text={list.error} retry={list.reload}/>}
   {open.length>0&&<section ref={box}><h2>{t('Waiting for your approval')}</h2><p className="dz-muted">{t('Your approval covers exactly what is shown here, once, within 24 hours.')}</p>
-   {open.map(a=><article className="dz-approval is-pending" key={a.id}><h3>{title(a.title)}</h3><Detail a={a}/><div className="dz-actions"><Button disabled={!!busy} onClick={()=>void decide(a,false)}>{t('Reject')}</Button><Button kind="primary" disabled={!!busy||!!status.blocked} onClick={()=>void decide(a,true)}>{t('Approve')}</Button></div></article>)}</section>}
+   {open.map(a=><article className="dz-approval is-pending" key={a.id}><h3>{title(a.title)}</h3>{a.class==='confidential'&&<p className="dz-grant" role="alert"><span>{t('This contains confidential content. Check who receives it.')}</span></p>}<Detail a={a}/><div className="dz-actions"><Button disabled={!!busy} onClick={()=>void decide(a,false)}>{t('Reject')}</Button><Button kind="primary" disabled={!!busy||!!status.blocked} onClick={()=>void decide(a,true)}>{t('Approve')}</Button></div></article>)}</section>}
   {past.length>0&&<details className="dz-past"><summary>{t('Earlier changes')}</summary><div className="dz-list">{past.map(a=><div className="dz-list-row" key={a.id}><Icon name={a.status==='done'?'check':a.status==='failed'||a.status==='unknown'?'alert':'x'}/><span><strong>{title(a.title)}</strong><small>{date(a.created_ms)}{a.allowed_by==='automatic'&&` · ${t('without asking, as you chose')}`}{a.allowed_by.startsWith('grant:')&&` · ${t('with your advance permission')}`}{a.error&&` · ${explain(a.error)}`}</small></span><small>{label(a.status)}</small></div>)}</div></details>}
  </>;
 }

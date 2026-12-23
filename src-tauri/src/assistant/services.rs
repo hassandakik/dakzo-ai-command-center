@@ -2,7 +2,7 @@
 //! before it happens, is allowed by the owner for that content only, and can be
 //! carried out once. The services behind it are simulated: DAKZO keeps their
 //! records itself, so nothing here reaches the internet.
-use super::{delivery, files, hosting, issues, mail, practice, releases, store::{self, R}, Assistant};
+use super::{classify, delivery, files, hosting, issues, mail, practice, releases, store::{self, R}, Assistant};
 use rusqlite::Connection;
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -58,6 +58,8 @@ impl Permit {
 /// Records a change that waits for the owner. A newer version of the same
 /// change replaces the older one, so only the latest can be approved.
 pub(super) fn propose(db: &Connection, project: Option<&str>, kind: &str, subject: &str, title: &str, detail: &Value) -> R<String> {
+    // Free text goes to people outside; settings of a place are shown hidden.
+    if ["email", "sync"].contains(&kind) && classify::value(detail) == classify::Level::Restricted { return Err("CLASS_RESTRICTED") }
     let (id, text, now) = (store::id(), detail.to_string(), store::now_ms());
     let t = db.unchecked_transaction().map_err(store::db_err)?;
     store::exec(&t, "UPDATE service_actions SET status='expired',decided_ms=?3 WHERE kind=?1 AND subject=?2 AND status='pending'", &[&kind, &subject, &now])?;
@@ -67,6 +69,7 @@ pub(super) fn propose(db: &Connection, project: Option<&str>, kind: &str, subjec
 }
 fn shown(mut row: Value) -> Value {
     for key in ["detail", "result"] { row[key] = row[key].as_str().and_then(|s| serde_json::from_str(s).ok()).unwrap_or(Value::Null) }
+    if row["kind"] == "email" || row["kind"] == "sync" { row["class"] = json!(classify::value(&row["detail"])) }
     row
 }
 
