@@ -211,8 +211,10 @@ fn conversations_run_in_parallel_up_to_the_limit_and_cancel_independently() {
 
 #[test]
 fn a_task_shows_whether_its_change_was_tested() {
-    let lab = Lab::new(true, 0, |turn, q| {
-        let late = q["messages"].as_array().unwrap().iter().any(|m| m["content"].as_str().is_some_and(|t| t.contains("and change it again")));
+    let lab = Lab::new(true, 0, |_, q| {
+        let all = q["messages"].as_array().unwrap();
+        let turn = all.iter().filter(|m| m["role"] == "tool").count();
+        let late = all.iter().any(|m| m["content"].as_str().is_some_and(|t| t.contains("and change it again")));
         vec![match turn {
             0 => call("create_file", json!({"path":"up.sql","content":"CREATE TABLE a(id INTEGER PRIMARY KEY);\n"})),
             1 => call("test_migration", json!({"up_path":"up.sql","down_path":"down.sql","schema_paths":["now.sql"],"sample_sql":"INSERT INTO b VALUES(1);"})),
