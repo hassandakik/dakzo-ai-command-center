@@ -56,4 +56,12 @@ export async function serviceSteps({step,click,text,until,js,fill,shot,pause,pro
   await card('Shop live','Practice a failure');await card('Shop live','Live release stops answering');await card('Shop live','Check health now');
   await text('Go back to the previous release','.dz-approval.is-pending');await inCard('Shop live','does not answer correctly');await shot('39-rollback');await approve();await inCard('Shop live','Rolled back');await inCard('Shop live','Live · answers correctly');
  });
+ await step('an email is a draft until its exact text is approved or a narrow permission covers it',async()=>{
+  const write=async(to,subject,body)=>{await click('New draft','.dz-mail');await fill('.dz-dialog [name=to]',to);await fill('.dz-dialog [name=subject]',subject);await fill('.dz-dialog [name=body]',body);await click('Save draft','.dz-dialog');await text(subject,'.dz-mail')};
+  await write('ann@example.com','Shop is ready','The new shop is ready.\nPlease have a look.');assert.equal(await js(`return document.querySelector('.dz-mail').innerText.includes('Simulated outbox')`),false);
+  await click('Send','.dz-mail .dz-list');await text('Please have a look.','.dz-approval.is-pending');await shot('41-email-approval');await approve();await text('Simulated outbox (1)','.dz-mail');
+  await click('Allow certain emails in advance','.dz-mail');await fill('.dz-dialog [name=to]','ann@example.com');await fill('.dz-dialog [name=start]','Weekly report');await click('Allow','.dz-dialog');await text('May be sent without asking','.dz-mail');
+  await write('ann@example.com','Weekly report 1','All good.');await click('Send','.dz-mail .dz-list');await text('Simulated outbox (2)','.dz-mail');assert.equal(await count('.dz-approval.is-pending'),0);
+  await write('eve@example.com','Weekly report 2','All good.');await click('Send','.dz-mail .dz-list');await text('eve@example.com','.dz-approval.is-pending');await shot('42-email');await click('Reject','.dz-approval.is-pending');await until('decided',`return !document.querySelector('.dz-approval.is-pending')`);await text('Simulated outbox (2)','.dz-mail');
+ });
 }

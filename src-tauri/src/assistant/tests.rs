@@ -902,3 +902,24 @@ fn a_chat_reads_the_hosting_but_has_no_way_to_change_it() {
     let keys: Value = serde_json::from_str(&keys).unwrap();
     for pair in keys.as_object().unwrap().values() { for k in ["read", "write"] { assert!(!json!(seen).to_string().contains(pair[k].as_str().unwrap())) } }
 }
+#[test]
+fn a_chat_drafts_emails_and_sends_only_what_a_standing_permission_covers() {
+    let lab = Lab::new(true, 0, |turn, _| match turn % 3 {
+        0 => vec![call("draft_email", json!({"to":["ann@example.com"],"subject":"Weekly report 7","body":"All tests pass."}))],
+        1 => vec![call("draft_email", json!({"to":["eve@example.com"],"subject":"Weekly report 7","body":"All tests pass."}))],
+        _ => vec![say("done")],
+    });
+    let p = lab.project();
+    let services = |v: Value| lab.call(json!({"op":"services","request":v})).unwrap();
+    let count = |status: &str| services(json!({"do":"emails","project_id":p}))["emails"].as_array().unwrap().iter().filter(|e| e["status"] == status).count();
+    assert_eq!(run(&lab.done(&lab.send(None, Some(&p), "execute", "report").unwrap()))["status"], "completed");
+    assert_eq!((count("draft"), count("sent")), (2, 0));
+    services(json!({"do":"grant_email","project_id":p,"to":["ann@example.com"],"subject_start":"Weekly report","uses":5,"days":7}));
+    // A mode that only reads never sends, whatever is allowed.
+    lab.done(&lab.send(None, Some(&p), "ask", "report").unwrap());
+    assert_eq!((count("draft"), count("sent")), (4, 0));
+    lab.done(&lab.send(None, Some(&p), "execute", "report").unwrap());
+    assert_eq!((count("draft"), count("sent")), (5, 1));
+    let sent = super::services::simulated(&lab.a.inner.db().unwrap(), "outbox").unwrap();
+    assert_eq!((sent.len(), &sent[0].1["to"]), (1, &json!(["ann@example.com"])));
+}

@@ -2,7 +2,7 @@
 //! before it happens, is allowed by the owner for that content only, and can be
 //! carried out once. The services behind it are simulated: DAKZO keeps their
 //! records itself, so nothing here reaches the internet.
-use super::{files, hosting, issues, practice, releases, store::{self, R}, Assistant};
+use super::{files, hosting, issues, mail, practice, releases, store::{self, R}, Assistant};
 use rusqlite::Connection;
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -34,6 +34,11 @@ pub(crate) enum Request {
     GrantRollback { id: String, uses: i64, days: i64 },
     Grants { project_id: String },
     Revoke { id: String },
+    Emails { project_id: String },
+    SaveEmail { project_id: String, id: Option<String>, to: Vec<String>, subject: String, body: String },
+    DeleteEmail { id: String },
+    SendEmail { id: String },
+    GrantEmail { project_id: String, to: Vec<String>, subject_start: String, uses: i64, days: i64 },
     Releases { id: String },
     Diagnose { id: String, release: String },
     PracticeFault { id: String, fault: String },
@@ -100,6 +105,11 @@ impl Assistant {
             Q::GrantRollback { id, uses, days } => self.grant_rollback(&id, uses, days),
             Q::Grants { project_id } => Ok(store::rows(&*self.inner.db()?, "SELECT * FROM service_grants WHERE project_id=?1 AND revoked=0 AND until_ms>?2 ORDER BY created_ms DESC,rowid DESC", &[&project_id, &store::now_ms()])?.into_iter().map(|mut g| { g["scope"] = g["scope"].as_str().and_then(|s| serde_json::from_str(s).ok()).unwrap_or(Value::Null); g }).collect()),
             Q::Revoke { id } => { store::one(&*self.inner.db()?, "UPDATE service_grants SET revoked=1 WHERE id=?1 AND revoked=0", &[&id])?; Ok(Value::Null) }
+            Q::Emails { project_id } => mail::state(&*self.inner.db()?, &project_id),
+            Q::SaveEmail { project_id, id, to, subject, body } => Ok(json!({"id":mail::save(&*self.inner.db()?, &project_id, None, id.as_deref(), &to, &subject, &body)?})),
+            Q::DeleteEmail { id } => mail::delete(&*self.inner.db()?, &id).map(|_| Value::Null),
+            Q::SendEmail { id } => self.send_email(&id),
+            Q::GrantEmail { project_id, to, subject_start, uses, days } => { (self.inner.fence)()?; mail::grant(&*self.inner.db()?, &project_id, &to, &subject_start, uses, days).map(|_| Value::Null) }
             Q::Releases { id } => releases::history(&*self.inner.db()?, &id),
             Q::Diagnose { id, release } => self.diagnose(&id, &release),
             Q::PracticeFault { id, fault } => { let db = self.inner.db()?; let t = hosting::target(&db, &id)?; practice::fault(&db, &t.provider, &t.resource, &fault) }
@@ -125,6 +135,7 @@ impl Assistant {
         match (allowed_by, action["kind"].as_str()) {
             ("automatic", Some("deploy" | "change" | "rehearsal")) => releases::alone(&*self.inner.db()?, &detail),
             (_, Some("rollback")) => self.use_rollback_grant(allowed_by.strip_prefix("grant:").ok_or("GRANT_NOT_VALID")?, &detail),
+            (_, Some("email")) => self.use_email_grant(allowed_by.strip_prefix("grant:").ok_or("GRANT_NOT_VALID")?, &detail),
             _ => Err("SERVICE_UNSUPPORTED"),
         }
     }
@@ -144,6 +155,7 @@ impl Assistant {
             let permit = Permit(action["detail"]["target_id"].as_str().unwrap_or("").to_owned());
             match action["kind"].as_str() {
                 Some("sync") => issues::apply(self, action["project_id"].as_str().unwrap_or(""), &action["detail"]),
+                Some("email") => self.deliver(&action["detail"]),
                 Some("change") => self.change(&action["detail"], &permit),
                 Some("rollback") => self.roll_back(id, &action["detail"], &permit),
                 Some("rehearsal") => self.rehearse(id, &action["detail"], &permit),

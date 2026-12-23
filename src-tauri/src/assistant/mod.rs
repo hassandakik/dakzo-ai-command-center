@@ -21,6 +21,7 @@ mod services;
 mod issues;
 mod hosting;
 mod keys;
+mod mail;
 mod practice;
 mod releases;
 mod rollback;
