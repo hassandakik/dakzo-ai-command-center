@@ -782,6 +782,7 @@ fn web_pages_are_off_by_default_and_need_the_exact_address_approved() {
 #[test]
 fn support_report_holds_no_private_text() {
     let lab = Lab::new(true, 0, |_, _| vec![say("SECRET-ANSWER")]);
+    for key in ["monitor_seen", "a_later_key"] { store::exec(&lab.a.inner.db().unwrap(), "INSERT INTO settings VALUES(?1,'PRIVATE-place/file.js')", &[&key]).unwrap(); }
     lab.done(&lab.send(None, None, "ask", "PRIVATE-QUESTION").unwrap());
     lab.call(json!({"op":"save_setting","key":"instructions","value":"PRIVATE-RULE"})).unwrap();
     let path = lab.call(json!({"op":"support_report"})).unwrap()["path"].as_str().unwrap().to_owned();

@@ -8,13 +8,17 @@ use std::time::Instant;
 
 /// How many independent reviews without a problem a change needs.
 pub(super) fn needed(level: &str) -> usize { match level { "critical" => 2, "significant" => 1, _ => 0 } }
-fn good(review: &Value) -> usize { review["reviews"].as_array().into_iter().flatten().filter(|r| r["independent"] == true && r["ok"] == true).count() }
+/// Different models that saw the whole change and gave a verdict. The same
+/// model twice, or one that saw a part, does not make a review complete.
+fn whole(review: &Value, good: bool) -> usize {
+    review["reviews"].as_array().into_iter().flatten().filter(|r| r["independent"] == true && r["part"] != true && r["error"].is_null() && (r["ok"] == true || !good && r["ok"] == false)).filter_map(|r| r["model"].as_str().map(|m| m.trim().to_lowercase()).filter(|m| !m.is_empty())).collect::<std::collections::BTreeSet<_>>().len()
+}
 fn bad(review: &Value) -> bool { review["reviews"].as_array().into_iter().flatten().any(|r| r["ok"] == false) }
 /// Whether the required reviews are there and none reported a problem.
-pub(super) fn passed(level: &str, review: &Value) -> bool { needed(level) == 0 || good(review) >= needed(level) && !bad(review) }
+pub(super) fn passed(level: &str, review: &Value) -> bool { needed(level) == 0 || whole(review, true) >= needed(level) && !bad(review) }
 
 /// Whether every needed reviewer answered, whatever they said.
-fn heard(level: &str, review: &Value) -> bool { review["reviews"].as_array().into_iter().flatten().filter(|r| r["independent"] == true && !r["ok"].is_null()).count() >= needed(level) }
+fn heard(level: &str, review: &Value) -> bool { whole(review, false) >= needed(level) }
 /// How a disagreement about this change was settled, if it was.
 fn settled(db: &Connection, id: &str) -> R<Value> { Ok(store::rows(db, "SELECT data FROM records WHERE id=?1 AND kind='settled'", &[&format!("settled-{id}")])?.pop().and_then(|r| serde_json::from_str(r["data"].as_str()?).ok()).unwrap_or(Value::Null)) }
 /// Reviews that passed, or reported problems that a test or the owner answered.
@@ -113,11 +117,15 @@ mod tests {
     use super::*;
     #[test]
     fn only_enough_good_independent_reviews_open_the_gate() {
-        let r = |all: &[(bool, Value)]| json!({"reviews":all.iter().map(|(i, ok)| json!({"independent":i,"ok":ok})).collect::<Vec<_>>()});
+        let r = |all: &[(bool, Value)]| json!({"reviews":all.iter().enumerate().map(|(n, (i, ok))| json!({"model":format!("m{n}"),"independent":i,"ok":ok,"part":false,"error":null})).collect::<Vec<_>>()});
         assert!(passed("simple", &Value::Null) && !passed("significant", &Value::Null));
         assert!(passed("significant", &r(&[(true, json!(true))])) && !passed("significant", &r(&[(false, json!(true))])));
         assert!(!passed("critical", &r(&[(true, json!(true))])) && passed("critical", &r(&[(true, json!(true)), (true, json!(true))])));
         assert!(!passed("significant", &r(&[(true, json!(true)), (true, json!(false))])) && !passed("significant", &r(&[(true, Value::Null)])));
+        let one = |model: &str, part: bool| json!({"model":model,"independent":true,"ok":true,"part":part,"error":null});
+        assert!(!passed("significant", &json!({"reviews":[one("a:7b", true)]})), "saw only a part");
+        assert!(!passed("critical", &json!({"reviews":[one("a:7b", false), one("A:7b ", false)]})), "the same model twice");
+        assert!(passed("critical", &json!({"reviews":[one("a:7b", false), one("b:7b", false)]})));
         assert_eq!(risk(&[json!({"path":"package.json","diff":"+a"}), json!({"path":"package-lock.json","diff":"+b\n".repeat(90)})]), "simple");
         assert_eq!(risk(&[json!({"path":"src/login.js","diff":"+a"})]), "critical");
     }
