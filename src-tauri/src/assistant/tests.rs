@@ -28,7 +28,15 @@ fn server(tools: bool, script: Script, delay: u64) -> Server {
             };
             let json = |s: &mut std::net::TcpStream, v: Value| { let t = v.to_string(); let _ = s.write_all(format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{t}", t.len()).as_bytes()); };
             if head.starts_with("GET /api/tags") {
-                json(&mut s, json!({"models":[{"name":"small:1b","model":"small:1b","size":1u64<<30,"modified_at":"x"},{"name":"coder:7b","model":"coder:7b","size":4u64<<30,"modified_at":"x"}]}));
+                json(&mut s, json!({"models":[{"name":"embed-small:latest","model":"embed-small:latest","size":1u64<<28,"modified_at":"x"},{"name":"small:1b","model":"small:1b","size":1u64<<30,"modified_at":"x"},{"name":"coder:7b","model":"coder:7b","size":4u64<<30,"modified_at":"x"}]}));
+            } else if head.starts_with("POST /api/show") && String::from_utf8_lossy(&body).contains("embed-small") {
+                json(&mut s, json!({"capabilities":["embedding"],"model_info":{"x.context_length":2048}}));
+            } else if head.starts_with("POST /api/embed") {
+                // Stands in for a model that knows three subjects.
+                let v: Value = serde_json::from_slice(&body).unwrap();
+                let about = |t: &str, words: &[&str]| f32::from(words.iter().any(|w| t.to_lowercase().contains(w)));
+                let all: Vec<_> = v["input"].as_array().unwrap().iter().map(|t| { let t = t.as_str().unwrap(); [about(t, &["refund", "money back"]), about(t, &["login", "sign in"]), about(t, &["holiday", "beach"]), 0.05] }).collect();
+                json(&mut s, json!({"model":"embed-small:latest","embeddings":all}));
             } else if head.starts_with("POST /api/show") {
                 json(&mut s, json!({"capabilities": if tools { vec!["completion","tools"] } else { vec!["completion"] },"model_info":{"x.context_length":32768}}));
             } else {
@@ -304,6 +312,8 @@ fn automatic_mode_covers_three_languages() {
 fn project_steps(lab: &Lab, steps: Value) -> (String, String) {
     let p = lab.project();
     let id = lab.call(json!({"op":"save_goal","id":null,"project_id":p,"title":"Ship it","objective":"Release","steps":steps})).unwrap()["id"].as_str().unwrap().to_owned();
+    // Tests of a first failure want to see it; repeats have tests of their own.
+    lab.call(json!({"op":"goal_urgency","id":id,"priority":0,"due_ms":null,"retries":0})).unwrap();
     (p, id)
 }
 fn goal(lab: &Lab) -> Value { lab.call(json!({"op":"goals"})).unwrap()[0].clone() }
@@ -400,6 +410,70 @@ fn a_step_counts_only_after_its_check_and_a_retry_knows_what_was_missing() {
     let seen = lab.server.seen.lock().unwrap();
     let again = seen.iter().map(asked).filter(|a| a.contains("Step 1 of")).last().unwrap();
     assert!(again.contains("This step is done when: A total is given") && again.contains("The total is missing"));
+}
+fn repeats(lab: &Lab, id: &str, n: u32) { lab.call(json!({"op":"goal_urgency","id":id,"priority":0,"due_ms":null,"retries":n})).unwrap(); lab.call(json!({"op":"goal_action","id":id,"action":"start"})).unwrap(); }
+#[test]
+fn a_step_is_repeated_with_what_was_missing_until_its_limit() {
+    let lab = Lab::new(true, 0, |_, r| {
+        let a = asked(r);
+        if a.starts_with("Check whether") { return vec![say(if a.contains("RIGHT") { "CHECK: PASSED" } else { "CHECK: FAILED\nThe total is missing" })] }
+        vec![say(if a.contains("attempt 3") { "RIGHT" } else { "wrong" })]
+    });
+    let steps = json!([{"title":"Count","prompt":"count","mode":"ask","depends":[],"check":"A total is given"},{"title":"Use","prompt":"use","mode":"ask","depends":[1]}]);
+    let (_, id) = project_steps(&lab, steps);
+    repeats(&lab, &id, 1);
+    let g = drive(&lab, |g| g["status"] == "blocked");
+    assert_eq!((g["steps"][0]["error"].clone(), g["steps"][0]["tries"].clone(), g["steps"][1]["status"].clone()), (json!("STEP_NOT_CONFIRMED"), json!(1), json!("pending")));
+    assert_eq!(lab.server.seen.lock().unwrap().iter().filter(|r| asked(r).contains("Step 1 of")).count(), 2);
+    // The owner's own retry starts the count again.
+    lab.call(json!({"op":"goal_urgency","id":id,"priority":0,"due_ms":null,"retries":2})).unwrap();
+    lab.call(json!({"op":"retry_step","id":g["steps"][0]["id"]})).unwrap();
+    let g = drive(&lab, |g| g["status"] == "done");
+    assert_eq!(g["steps"][0]["tries"], 2);
+    let seen = lab.server.seen.lock().unwrap();
+    let work: Vec<_> = seen.iter().filter(|r| asked(r).contains("Step 1 of")).collect();
+    let last = work.last().unwrap();
+    assert!(asked(last).contains("The one before ended with STEP_NOT_CONFIRMED") && asked(last).contains("The total is missing"));
+    assert_ne!(last["model"], work[work.len() - 2]["model"], "the last attempt goes to another model");
+    drop(seen);
+    assert_eq!(lab.call(json!({"op":"goal_urgency","id":id,"priority":0,"due_ms":null,"retries":4})), Err("ROADMAP_REJECTED"));
+}
+#[test]
+fn a_passing_trouble_waits_before_the_next_attempt_and_an_unclear_check_repeats_only_the_check() {
+    let lab = Lab::new(true, 0, |_, r| if asked(r).contains("attempt 2") { vec![say("ok")] } else { vec![] });
+    let (_, id) = project_steps(&lab, json!([{"title":"A","prompt":"a","mode":"ask","depends":[]}]));
+    repeats(&lab, &id, 1);
+    let g = drive(&lab, |g| g["steps"][0]["tries"] == 1);
+    assert_eq!((g["status"].clone(), g["steps"][0]["status"].clone(), g["steps"][0]["error"].clone()), (json!("running"), json!("pending"), json!("EMPTY_RESPONSE")));
+    assert!(g["steps"][0]["next_ms"].as_i64().unwrap() > store::now_ms() + 20_000);
+    assert_eq!(lab.a.advance_goals(true).unwrap(), 0, "it rests first");
+    lab.a.inner.db().unwrap().execute("UPDATE settings SET value=json_set(value,'$.tries.'||?1||'.after_ms',0) WHERE key LIKE 'goal:%'", [format!("\"{}\"", g["steps"][0]["id"].as_str().unwrap())]).unwrap();
+    drive(&lab, |g| g["status"] == "done");
+
+    let checks = Arc::new(AtomicUsize::new(0));
+    let n = checks.clone();
+    let lab = Lab::new(true, 0, move |_, r| vec![say(if !asked(r).starts_with("Check whether") { "ok" } else if n.fetch_add(1, Ordering::SeqCst) == 0 { "Looks good" } else { "CHECK: PASSED" })]);
+    let (_, id) = project_steps(&lab, json!([{"title":"A","prompt":"a","mode":"ask","depends":[],"check":"Something"}]));
+    repeats(&lab, &id, 1);
+    drive(&lab, |g| g["status"] == "done");
+    assert_eq!((checks.load(Ordering::SeqCst), lab.server.seen.lock().unwrap().iter().filter(|r| asked(r).contains("Step 1 of")).count()), (2, 1));
+}
+#[test]
+fn a_refused_or_cancelled_step_is_never_repeated_by_itself() {
+    let lab = Lab::new(true, 0, |_, r| if asked(r).starts_with("Check whether") { vec![say("CHECK: FAILED\nno file")] } else if r["messages"].as_array().unwrap().last().unwrap()["role"] == "tool" { vec![say("It was refused.")] } else { vec![call("create_file", json!({"path":"src/n.txt","content":"x"}))] });
+    let (_, id) = project_steps(&lab, json!([{"title":"A","prompt":"a","mode":"execute","depends":[],"check":"The file exists"}]));
+    repeats(&lab, &id, 3);
+    let g = drive(&lab, |g| !g["steps"][0]["conversation_id"].is_null());
+    lab.approve(&json!({"conversation_id":g["steps"][0]["conversation_id"]}), false);
+    let g = drive(&lab, |g| g["status"] == "blocked");
+    assert_eq!((g["steps"][0]["error"].clone(), g["steps"][0]["tries"].clone()), (json!("STEP_NOT_CONFIRMED"), json!(0)));
+
+    let lab = Lab::new(true, 30, |_, _| (0..200).map(|_| say("word ")).collect());
+    let (_, id) = project_steps(&lab, json!([{"title":"A","prompt":"a","mode":"ask","depends":[]}]));
+    repeats(&lab, &id, 3);
+    let g = drive(&lab, |g| g["steps"][0]["run_status"] == "running");
+    lab.call(json!({"op":"control","run_id":g["steps"][0]["run_id"],"action":"cancel"})).unwrap();
+    assert_eq!(drive(&lab, |g| g["status"] == "blocked")["steps"][0]["tries"], 0);
 }
 #[test]
 fn a_check_without_a_clear_first_line_is_not_a_pass() {
@@ -1462,4 +1536,35 @@ fn background_work_steps_aside_until_the_computer_is_free_or_the_owner_resumes_i
     let own = lab.send(None, Some(&p), "ask", "Look").unwrap();
     let v = lab.done(&own);
     assert!(!v.to_string().contains("Paused until the computer is free"), "the owner's own chat never waits");
+}
+
+#[test]
+fn chats_files_and_memories_are_found_by_meaning_and_nothing_stays_after_turning_it_off() {
+    let lab = Lab::new(true, 0, |_, q| if q["messages"].as_array().unwrap().iter().any(|m| m["role"] == "tool") || !q["messages"].to_string().contains("Find it") { vec![say("ok")] } else { vec![call("search_chats", json!({"words":"money back"})), call("search_by_meaning", json!({"question":"how people sign in"}))] });
+    std::fs::write(lab.dir.join("project/src/door.txt"), "This part checks the login of a visitor.\n").unwrap();
+    let p = lab.project();
+    let first = lab.send(None, Some(&p), "ask", "How do we handle a refund?").unwrap();
+    lab.done(&first);
+    let private = lab.send(None, None, "ask", "Refund for my own order").unwrap();
+    lab.done(&private);
+    let related = |q: &str| -> Vec<Value> { lab.call(json!({"op":"related_chats","query":q})).unwrap().as_array().unwrap().iter().map(|c| c["id"].clone()).collect() };
+    assert!(related("money back").is_empty(), "nothing was read yet");
+    assert!(lab.a.read_meaning(true, true).unwrap() > 0);
+    assert_eq!(lab.a.read_meaning(true, true), Ok(0), "unchanged texts are not read again");
+    let hits = related("getting money back");
+    assert!(hits.contains(&first["conversation_id"]) && hits.contains(&private["conversation_id"]) && related("beach").is_empty(), "{hits:?}");
+    let v = lab.done(&lab.send(None, Some(&p), "ask", "Find it").unwrap()).to_string();
+    assert!(v.contains("similar in meaning") && !v.contains("Refund for my own order"), "only chats of the same project: {v}");
+    assert!(v.contains("src/door.txt from line 1") && v.contains("checks the login of a visitor"), "{v}");
+    lab.call(json!({"op":"delete_conversation","id":first["conversation_id"]})).unwrap();
+    assert!(!related("money back").contains(&first["conversation_id"]));
+    std::fs::write(lab.dir.join("project/src/door.txt"), "Everything here is about the garden now.\n").unwrap();
+    assert!(lab.a.read_meaning(true, true).unwrap() > 0, "a changed file is read again");
+    lab.stop.store(true, Ordering::SeqCst);
+    assert_eq!(lab.a.read_meaning(true, true), Err("EMERGENCY_STOP_LATCHED"));
+    lab.stop.store(false, Ordering::SeqCst);
+    assert_ne!(lab.call(json!({"op":"meaning"})).unwrap()["pieces"], 0);
+    lab.call(json!({"op":"save_setting","key":"meaning","value":"0"})).unwrap();
+    assert_eq!((lab.call(json!({"op":"meaning"})).unwrap()["pieces"].clone(), lab.a.read_meaning(true, true)), (json!(0), Ok(0)));
+    assert!(!lab.call(json!({"op":"bootstrap"})).unwrap().to_string().contains("meaning:model"));
 }

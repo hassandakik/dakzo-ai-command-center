@@ -61,10 +61,8 @@ pub(super) fn carry(from: &Connection, to: &Connection) -> R<()> {
 }
 
 impl Assistant {
-    pub(super) fn lock_at_start(&self) {
-        let on = self.inner.db().ok().and_then(|db| row(&db).ok()).flatten().is_some();
-        self.inner.locked.store(on, Ordering::SeqCst);
-    }
+    pub(super) fn lock_at_start(&self) { if let Ok(db) = self.inner.db() { self.lock_for(&db) } }
+    pub(super) fn lock_for(&self, db: &Connection) { self.inner.locked.store(row(db).ok().flatten().is_some(), Ordering::SeqCst) }
     pub(crate) fn locked(&self) -> bool { self.inner.locked.load(Ordering::SeqCst) }
     /// Entry point for the window. Everything private needs an open lock.
     pub(crate) fn request(&self, request: Request) -> R<Value> {

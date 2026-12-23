@@ -66,16 +66,23 @@ pub(crate) const VERSION: i64 = 1 + UPGRADES.len() as i64;
 pub(crate) fn shape(db: &Connection) -> R<Vec<Value>> { rows(db, "SELECT type,name,sql FROM sqlite_schema WHERE name NOT LIKE 'sqlite\\_%' ESCAPE '\\' AND name<>'bundle' ORDER BY type,name", &[]) }
 pub(crate) fn blank(version: i64) -> R<Connection> {
     let db = Connection::open_in_memory().map_err(db_err)?;
+    fill(&db, version)?;
+    Ok(db)
+}
+/// Creates the tables of one version in an empty database.
+pub(crate) fn fill(db: &Connection, version: i64) -> R<()> {
     db.execute_batch(SCHEMA).map_err(db_err)?;
     for script in &UPGRADES[..version as usize - 1] { db.execute_batch(script).map_err(db_err)? }
-    Ok(db)
+    Ok(())
 }
 
 pub(crate) fn now_ms() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis().min(i64::MAX as u128) as i64).unwrap_or(0)
 }
 pub(crate) fn id() -> String { Uuid::new_v4().to_string() }
-pub(crate) fn db_err(_: rusqlite::Error) -> &'static str { "ASSISTANT_STORE_FAILED" }
+pub(crate) fn db_err(e: rusqlite::Error) -> &'static str {
+    match e.sqlite_error_code() { Some(rusqlite::ErrorCode::DatabaseCorrupt | rusqlite::ErrorCode::NotADatabase) => "ASSISTANT_STORE_DAMAGED", _ => "ASSISTANT_STORE_FAILED" }
+}
 
 pub(crate) fn open(path: &Path) -> R<Connection> {
     let mut db = Connection::open(path).map_err(db_err)?;
@@ -151,10 +158,13 @@ pub(crate) fn one(db: &Connection, sql: &str, args: &[&dyn ToSql]) -> R<()> {
     if exec(db, sql, args)? == 1 { Ok(()) } else { Err("NOT_FOUND") }
 }
 
-pub(crate) fn conversations(db: &Connection, query: &str) -> R<Vec<Value>> {
-    const COLUMNS: &str = "SELECT c.id,c.project_id,c.title,c.pinned,c.archived,c.mode,c.model,c.updated_ms,
+const COLUMNS: &str = "SELECT c.id,c.project_id,c.title,c.pinned,c.archived,c.mode,c.model,c.updated_ms,
         (SELECT status FROM runs r WHERE r.conversation_id=c.id ORDER BY r.created_ms DESC,r.rowid DESC LIMIT 1) AS run_status,
         (SELECT substr(json_extract(value,'$.text'),1,300) FROM settings WHERE key='summary:'||c.id) AS summary FROM conversations c";
+pub(crate) fn by_ids(db: &Connection, ids: &[String]) -> R<Vec<Value>> {
+    ids.iter().filter_map(|id| rows(db, &format!("{COLUMNS} WHERE c.id=?1"), &[id]).map(|mut r| r.pop()).transpose()).collect()
+}
+pub(crate) fn conversations(db: &Connection, query: &str) -> R<Vec<Value>> {
     let query = query.trim();
     if query.is_empty() {
         return rows(db, &format!("{COLUMNS} WHERE c.archived=0 ORDER BY c.pinned DESC,c.updated_ms DESC LIMIT 1000"), &[]);

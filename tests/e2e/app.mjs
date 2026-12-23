@@ -5,7 +5,7 @@
 // Usage: node tests/e2e/app.mjs <path-to-dakzo-foundation> [screenshot-directory]
 import assert from 'node:assert/strict';
 import {execFileSync,spawn} from 'node:child_process';
-import {chmodSync,copyFileSync,existsSync,mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
+import {chmodSync,copyFileSync,existsSync,mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync,openSync,writeSync,closeSync} from 'node:fs';
 import {createServer} from 'node:http';
 import {tmpdir} from 'node:os';
 import {fileURLToPath} from 'node:url';
@@ -161,7 +161,7 @@ try{
   await shot('16-roadmap-edit');await click('Save','dialog footer');await text('Not started','.dz-goal');await click('Start','.dz-goal');await text('2 of 2 steps done','.dz-goal');await shot('17-roadmap');
   const first='.dz-goal:not(.dz-goal ~ .dz-goal)';await click('Open check','.dz-goal');await text('Check whether a finished piece of work','.dz-thread');await click('Roadmaps','.dz-side');
   await click('Options','.dz-goal');await click('Use again','.dz-goal');await fill('dialog input[maxlength]','Next release');await click('Save','dialog footer');await text('Next release','.dz-goal');
-  await click('Options',first);await click('Priority and deadline',first);await fill('dialog select','1');await fill('dialog input[type=datetime-local]','2020-01-02T10:00');await shot('17-urgency');await click('Save','dialog footer');await text('High','.dz-goal');await text('due','.dz-goal');
+  await click('Options',first);await click('Priority, deadline and repeats',first);await fill('dialog select','1');await fill('dialog .dz-retries','3');await fill('dialog input[type=datetime-local]','2020-01-02T10:00');await shot('17-urgency');await click('Save','dialog footer');await text('High','.dz-goal');await text('due','.dz-goal');
   await click('Options',first);await click('Edit',first);await fill('dialog input[maxlength]','Second release');await click('Save','dialog footer');await text('Second release','.dz-goal');
   await click('Options',first);await click('Earlier versions',first);await text('Next release','dialog');await shot('17-versions');await click('Use this version','dialog');await until('the earlier name in the editor',`return document.querySelector('dialog input[maxlength]')?.value==='Next release'`);await click('Cancel','dialog footer');await shot('17-roadmaps');
  });
@@ -229,6 +229,9 @@ try{
   await click('New chat','.dz-side');await ask('Give me an overview once more');await until('answered',`return !document.querySelector('[aria-busy=true]')&&!!document.querySelector('.dz-code .tk-k')`);
   await click('Chat options','.dz-chat-head');await click('Summarise','.dz-chat-head');await text('You asked for an overview of the shop.','.dz-summary');await until('the summary is in view',`const r=document.querySelector('.dz-summary').getBoundingClientRect(),s=document.querySelector('.dz-scroll').getBoundingClientRect();return r.top>=s.top&&r.bottom<=s.bottom`);await shot('25-summary');
   await click('History','.dz-side');await fill('.dz-search','You asked for');await text('You asked for an overview of the shop.','.dz-row-summary');await until('only the matching chat',`return document.querySelectorAll('.dz-page .dz-chat-row').length===1`);await fill('.dz-history-project','-');await text('You asked for an overview','.dz-row-summary');await shot('26-history');
+  const toggle=()=>js(`const b=document.querySelector('.dz-page [role=switch][aria-label="Find by meaning"]');b.scrollIntoView({block:'center'});b.click()`);
+  await click('Settings','.dz-side');await text('embed-double:latest is used.','.dz-meaning');await toggle();await until('it is off',`return !document.querySelector('.dz-meaning')`);await toggle();await until('everything was read',`const e=document.querySelector('.dz-meaning');return !!e&&!e.innerText.includes('Reading')&&!/ 0 parts/.test(e.innerText)`);await shot('29-meaning-setting');
+  await click('History','.dz-side');await fill('.dz-search','A holiday in Portugal');await text('Trip to Lisbon','.dz-related');await shot('28-meaning');
  });
  await step('Arabic is right to left, French and dark theme apply',async()=>{
   await click('Settings','.dz-side');await click('العربية','.dz-page');await until('rtl',`return document.documentElement.dir==='rtl'`);await click('داكن','.dz-page');
@@ -247,6 +250,17 @@ try{
  });
  await step('the original dashboard still works as the Engine room',async()=>{
   await click('Settings','.dz-side');await click('Open Engine room','.dz-page');await text('v0.2.0 · controlled development','.engine-room');await text('Connected','.engine-room');await pause(400);assert.equal(await js(`return getComputedStyle(document.querySelector('.development-panel input')).backgroundColor`),'rgb(15, 25, 40)');await shot('13-engine');
+ });
+ await step('a damaged chat file is rescued with its chats',async()=>{
+  await close();await pause(500);
+  const file=execFileSync(process.execPath,['-e',`const {readdirSync}=require('node:fs'),{join}=require('node:path');const f=readdirSync(process.argv[1],{recursive:true}).filter(f=>/(^|[\\\\/])assistant\\.sqlite$/.test(f));if(f.length!==1)throw Error('found '+f);process.stdout.write(join(process.argv[1],f[0]))`,home],{encoding:'utf8'});
+  // The page of one index is overwritten, as a bad disk sector would do.
+  const {DatabaseSync}=await import('node:sqlite'),db=new DatabaseSync(file);db.exec('PRAGMA wal_checkpoint(TRUNCATE)');const page=db.prepare(`SELECT rootpage FROM sqlite_schema WHERE name='messages_conversation'`).get().rootpage,size=db.prepare('PRAGMA page_size').get().page_size,chats=db.prepare('SELECT COUNT(*) AS n FROM conversations').get().n;db.close();
+  const disk=openSync(file,'r+');writeSync(disk,Buffer.alloc(size,0xAA),0,size,(page-1)*size);closeSync(disk);
+  await open();await text('Save what can still be read','.dz-rescue');await text('Go back to the backup of','.dz-rescue');await shot('28-rescue');
+  await click('Go on','.dz-boot');await text('Everything could be read.','.dz-toasts');await until('chats are back',`return document.querySelectorAll('.dz-side a,.dz-side button').length>12`);
+  const after=new DatabaseSync(file,{readOnly:true});assert.equal(after.prepare('SELECT COUNT(*) AS n FROM conversations').get().n,chats);after.close();
+  await click('Notifications','.dz-side');await text('Saved data was rescued','.dz-page');
  });
  await step('the lock hides everything, survives a restart and lets work continue',async()=>{
   await click('Settings','.dz-side');await click('Set a passcode','.dz-page');await fill('.dz-dialog .dz-field:nth-of-type(1) input','open sesame');await fill('.dz-dialog .dz-field:nth-of-type(2) input','open sesame');await click('Save','.dz-dialog');

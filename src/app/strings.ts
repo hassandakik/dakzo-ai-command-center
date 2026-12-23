@@ -432,6 +432,12 @@ Recent chats|المحادثات الأخيرة|Discussions récentes
 Redirect now|إعادة التوجيه الآن|Rediriger maintenant
 Redirected|تمت إعادة التوجيه|Redirigé
 Regenerate|إعادة الإنشاء|Régénérer
+Reading…|جارٍ القراءة…|Lecture…
+Similar in meaning|مشابهة في المعنى|Sens proche
+Find by meaning|البحث حسب المعنى|Rechercher par le sens
+Chats, memories and files of recent projects are read by a small model on this computer. Turning it off deletes what was kept for it.|يقرأ نموذج صغير على هذا الحاسوب المحادثات والذكريات وملفات المشاريع الحديثة. إيقافه يحذف ما حُفظ من أجله.|Un petit modèle sur cet ordinateur lit les conversations, les souvenirs et les fichiers des projets récents. Le désactiver supprime ce qui a été conservé pour cela.
+{model} is used. {n} parts are ready.|يُستخدم {model}. {n} من الأجزاء جاهزة.|{model} est utilisé. {n} parties sont prêtes.
+No embedding model is installed in Ollama, so only words are searched. A small one such as nomic-embed-text is enough.|لا يوجد نموذج تضمين مثبت في Ollama، لذلك يُبحث عن الكلمات فقط. يكفي نموذج صغير مثل nomic-embed-text.|Aucun modèle d’embedding n’est installé dans Ollama ; seuls les mots sont recherchés. Un petit modèle comme nomic-embed-text suffit.
 Continue|متابعة|Continuer
 Goes on from the recorded steps instead of starting again|يكمل من الخطوات المسجلة بدل البدء من جديد|Reprend à partir des étapes enregistrées au lieu de recommencer
 Reject|رفض|Refuser
@@ -555,7 +561,24 @@ Optional. Another check reads the result and the files, and the next step waits 
 cannot change any more|لم يعد يمكن تغييرها|ne peut plus changer
 Checking the result|جارٍ فحص النتيجة|Contrôle du résultat
 Open check|فتح الفحص|Ouvrir le contrôle
-Priority and deadline|الأولوية والموعد النهائي|Priorité et échéance
+Priority, deadline and repeats|الأولوية والموعد النهائي والتكرار|Priorité, échéance et répétitions
+Repeat a failed step by itself|تكرار الخطوة الفاشلة تلقائيًا|Répéter d’elle-même une étape échouée
+The next attempt learns what went wrong, and the last of several uses another local model if there is one. Steps you cancelled or refused are never repeated.|تعرف المحاولة التالية ما الخطأ الذي حدث، وتستخدم الأخيرة من عدة محاولات نموذجًا محليًا آخر إن وُجد. لا تُكرر أبدًا الخطوات التي ألغيتها أو رفضتها.|L’essai suivant sait ce qui a échoué, et le dernier de plusieurs utilise un autre modèle local s’il y en a un. Les étapes que vous avez annulées ou refusées ne sont jamais répétées.
+Up to {n} times|حتى {n} مرات|Jusqu’à {n} fois
+Attempt {n}|المحاولة {n}|Essai {n}
+again at {time}|مرة أخرى في {time}|nouvel essai à {time}
+Ways to go on|طرق المتابعة|Façons de continuer
+Choose how to go on. The damaged file is kept in every case. Schedules are turned off and roadmaps paused. If you used a passcode and DAKZO opens without asking for it, set it again.|اختر كيفية المتابعة. يُحتفظ بالملف التالف في كل الأحوال. تُوقف الجداول وتُعلّق خرائط الطريق. إن كنت تستخدم رمز مرور وفُتح DAKZO دون طلبه، فعيّنه من جديد.|Choisissez comment continuer. Le fichier endommagé est conservé dans tous les cas. Les planifications sont désactivées et les feuilles de route mises en pause. Si vous utilisiez un code et que DAKZO s’ouvre sans le demander, définissez-le de nouveau.
+Save what can still be read|حفظ ما يمكن قراءته|Sauver ce qui est encore lisible
+Best first try. Usually brings back everything or nearly everything.|أفضل محاولة أولى. تعيد عادةً كل شيء أو معظمه.|Le meilleur premier essai. Ramène en général tout ou presque tout.
+Go back to the backup of {time}|العودة إلى النسخة الاحتياطية بتاريخ {time}|Revenir à la sauvegarde du {time}
+{size}. Anything newer is not in it.|{size}. لا تتضمن أي شيء أحدث.|{size}. Rien de plus récent ne s’y trouve.
+Start with empty data|البدء ببيانات فارغة|Commencer avec des données vides
+Chats, memory and settings start again. Your project folders are not touched.|تبدأ المحادثات والذاكرة والإعدادات من جديد. لا تُمس مجلدات مشاريعك.|Discussions, mémoire et réglages repartent de zéro. Vos dossiers de projet ne sont pas touchés.
+Really start empty? Select the button again to confirm.|هل تريد البدء فارغًا حقًا؟ اختر الزر مرة أخرى للتأكيد.|Vraiment commencer à vide ? Sélectionnez de nouveau le bouton pour confirmer.
+Go on|متابعة|Continuer ainsi
+Everything could be read.|أمكنت قراءة كل شيء.|Tout a pu être lu.
+DAKZO opens again. Some data may be missing.|يفتح DAKZO من جديد. قد تكون بعض البيانات مفقودة.|DAKZO s’ouvre de nouveau. Des données peuvent manquer.
 Priority|الأولوية|Priorité
 Deadline|الموعد النهائي|Échéance
 Decides which roadmap gets the next free place. Among equals, projects take turns, and waiting raises the rank.|يحدد أي خارطة طريق تحصل على المكان الشاغر التالي. عند التساوي تتناوب المشاريع، والانتظار يرفع الترتيب.|Détermine quelle feuille de route obtient la prochaine place libre. À égalité, les projets alternent, et l’attente fait monter le rang.
@@ -848,6 +871,9 @@ export const ERRORS:Record<string,[string,string,string]>={...SERVICE_ERRORS,...
  NOT_FOUND:['This item no longer exists.','لم يعد هذا العنصر موجودًا.','Cet élément n’existe plus.'],
  ASSISTANT_STORE_FAILED:['Saved data could not be read or written. Check free disk space.','تعذرت قراءة البيانات المحفوظة أو كتابتها. تحقق من مساحة القرص المتاحة.','Les données enregistrées n’ont pas pu être lues ou écrites. Vérifiez l’espace disque.'],
  ASSISTANT_STORE_DAMAGED:['The saved chat file is damaged. It was left unchanged so that it can be recovered.','ملف المحادثات المحفوظ تالف. تُرك دون تغيير ليمكن استرداده.','Le fichier des discussions est endommagé. Il n’a pas été modifié afin de pouvoir être récupéré.'],
+ RESCUE_FAILED:['That did not work. Nothing was changed. Check free disk space or choose another way.','لم ينجح ذلك. لم يتغير شيء. تحقق من مساحة القرص الحرة أو اختر طريقة أخرى.','Cela n’a pas fonctionné. Rien n’a changé. Vérifiez l’espace libre ou choisissez une autre façon.'],
+ RESCUE_NOTHING_READABLE:['Nothing in the file can be read any more. Choose a backup.','لم يعد يمكن قراءة أي شيء في الملف. اختر نسخة احتياطية.','Plus rien n’est lisible dans ce fichier. Choisissez une sauvegarde.'],
+ RESCUE_NOT_NEEDED:['The saved data opens normally.','تُفتح البيانات المحفوظة بشكل طبيعي.','Les données enregistrées s’ouvrent normalement.'],
  ASSISTANT_STORE_NEWER_VERSION:['These chats were saved by a newer version of DAKZO. Install the newer version.','حُفظت هذه المحادثات بإصدار أحدث من DAKZO. ثبّت الإصدار الأحدث.','Ces discussions ont été enregistrées par une version plus récente de DAKZO. Installez cette version.'],
  WORKER_START_FAILED:['The task could not start. Close other apps and try again.','تعذر بدء المهمة. أغلق تطبيقات أخرى وحاول مرة أخرى.','La tâche n’a pas pu démarrer. Fermez d’autres applications et réessayez.'],
  UNEXPECTED_ERROR:['Something unexpected went wrong. Try again.','حدث خطأ غير متوقع. حاول مرة أخرى.','Une erreur inattendue s’est produite. Réessayez.'],
@@ -856,6 +882,7 @@ export const ERRORS:Record<string,[string,string,string]>={...SERVICE_ERRORS,...
 /** Activity and approval text written by the engine, translated for display. `*` keeps the original value. */
 export const TITLES:[string,string,string][]=`
 Waiting for one of * parallel task slots|بانتظار أحد * خانات المهام المتوازية|En attente de l’un des * emplacements de tâches
+Looking for “*” by meaning|البحث عن «*» حسب المعنى|Recherche de « * » par le sens
 Continuing from the recorded steps|المتابعة من الخطوات المسجلة|Reprise à partir des étapes enregistrées
 Paused until the computer is free|متوقف مؤقتًا حتى يتفرغ الحاسوب|En pause jusqu’à ce que l’ordinateur soit libre
 Let this task take more steps|السماح لهذه المهمة بخطوات إضافية|Autoriser des étapes supplémentaires pour cette tâche
@@ -907,6 +934,9 @@ Approval needed|الموافقة مطلوبة|Approbation requise
 Task failed|فشلت المهمة|Échec de la tâche
 Task finished|انتهت المهمة|Tâche terminée
 Interrupted work|عمل متقطع|Travail interrompu
+Saved data was rescued|أُنقذت البيانات المحفوظة|Les données enregistrées ont été sauvées
+Everything could be read.|أمكنت قراءة كل شيء.|Tout a pu être lu.
+Some data may be missing. The damaged file was kept.|قد تكون بعض البيانات مفقودة. احتُفظ بالملف التالف.|Des données peuvent manquer. Le fichier endommagé a été conservé.
 Scheduled task skipped|تم تخطي مهمة مجدولة|Tâche planifiée ignorée
 Scheduled task did not start|لم تبدأ المهمة المجدولة|La tâche planifiée n’a pas démarré
 * was due while DAKZO was closed.|حان موعد * أثناء إغلاق DAKZO.|* devait s’exécuter pendant que DAKZO était fermé.
