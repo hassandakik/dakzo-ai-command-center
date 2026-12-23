@@ -201,7 +201,7 @@ try{
    await mode('Plan');await js(`[...document.querySelectorAll('.dz-chat button[aria-label="Regenerate"]')].at(-1).click()`);await pause(300);await answered();
   }
   const learned='.dz-idea';await click('Settings','.dz-side');await click('Compare versions now','.dz-page');await text('begin with “sketch”',learned);await text('Fixed examples: 59 of 59, before 59',learned);
-  await js(`document.querySelector('.dz-idea').scrollIntoView({block:'center'})`);await shot('23-learning');
+  await js(`document.querySelector('.dz-idea').scrollIntoView({block:'center'})`);await pause(400);await shot('23-learning');
   await click('Accept',learned);await until('accepted',`return !document.querySelector('.dz-idea')&&!!document.querySelector('button[aria-label="Forget “sketch”"]')`);
   await click('New chat','.dz-side');await mode('Automatic');await ask('Sketch the menu');await text('Automatic mode chose Plan','.dz-chat');await answered();
  });

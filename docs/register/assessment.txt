@@ -110,8 +110,8 @@ R06-17|P|BROWSER|Tests apps on this computer with steps, screenshot, console and
 R06-18|P|CHECK|Reports failed checks of public GitHub projects; it cannot read build logs or rerun them.
 R06-19|P|HOSTING|Simulated providers only; the request forms were never tried on a real account.
 R06-20|P|RELEASES|Simulated providers only; five causes are recognised.
-R06-21|O|-|No deployments.
-R06-22|O|-|
+R06-21|P|RELEASES|Simulated providers only.No deployments.
+R06-22|P|ROLLBACK RELEASES|Simulated providers only; no real release was rolled back.
 R06-23|P|ISSUES|Works with a tracker simulated inside DAKZO only; no real tracker is connected.
 R06-24|P|EDIT GIT|Creates files in an existing folder only.
 R06-25|P|EDIT|On request only.
