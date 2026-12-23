@@ -212,6 +212,18 @@ Set level|تحديد المستوى|Définir le niveau
 set by you|حددته أنت|défini par vous
 Automatic again|تلقائي من جديد|À nouveau automatique
 This contains confidential content. Check who receives it.|يحتوي هذا على محتوى سري. تحقق ممن يستلمه.|Ceci contient du contenu confidentiel. Vérifiez qui le reçoit.
+safe from version {version}|آمن من الإصدار {version}|sûr à partir de la version {version}
+your code uses it|يستخدمه كودك|votre code l’utilise
+not used directly by your code|لا يستخدمه كودك مباشرة|pas utilisé directement par votre code
+Approve without review|الموافقة دون مراجعة|Approuver sans relecture
+Approve without the required review?|الموافقة دون المراجعة المطلوبة؟|Approuver sans la relecture requise ?
+This change needs independent reviews that are missing or reported problems. Your decision is recorded.|يحتاج هذا التغيير إلى مراجعات مستقلة ناقصة أو أبلغت عن مشاكل. سيُسجَّل قرارك.|Cette modification demande des relectures indépendantes, qui manquent ou ont signalé des problèmes. Votre décision est enregistrée.
+Independent reviews needed: {n}|المراجعات المستقلة المطلوبة: {n}|Relectures indépendantes requises : {n}
+Problems reported|أُبلغ عن مشاكل|Problèmes signalés
+only a part was read|قُرئ جزء فقط|une partie seulement a été lue
+Other models are reading the change…|نماذج أخرى تقرأ التغيير…|D’autres modèles lisent la modification…
+Review again|المراجعة مجددًا|Relire à nouveau
+Ask for the reviews|طلب المراجعات|Demander les relectures
 `);
 export const WORK_TITLES=table(`
 Checking the coding standards|فحص معايير كتابة الكود|Vérification des règles de code
@@ -226,6 +238,8 @@ The checks of a branch pass again|نجحت فحوص أحد الفروع من ج�
 Reading the check results|قراءة نتائج الفحوص|Lecture des résultats des contrôles
 Documents for version *|مستندات الإصدار *|Documents de la version *
 A decision record|سجل قرار|Une décision consignée
+Outside text tries to give orders|نص من الخارج يحاول إعطاء أوامر|Un texte externe tente de donner des ordres
+Text from outside was read|قُرئ نص من الخارج|Du texte externe a été lu
 `);
 export const WORK_LABELS:Record<string,[string,string,string]>={
  std_file_names:['File names','أسماء الملفات','Noms de fichiers'],std_function_names:['Function names','أسماء الدوال','Noms de fonctions'],std_forbidden:['Forbidden text','نص ممنوع','Texte interdit'],std_boundary:['Border between folders','حد بين المجلدات','Frontière entre dossiers'],std_max_lines:['Most lines per file','أقصى عدد أسطر للملف','Lignes maximum par fichier'],std_max_width:['Longest line','أطول سطر','Ligne la plus longue'],std_indent:['Indentation','المسافة البادئة','Indentation'],std_clean_ends:['No spaces at line ends, one final line break','لا مسافات في نهاية الأسطر مع سطر أخير واحد','Pas d’espace en fin de ligne, un saut de ligne final'],
@@ -336,6 +350,14 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  class_why_unreadable:['Cannot be read, so it counts as confidential','لا يمكن قراءته، لذلك يُعد سريًا','Illisible, donc considéré comme confidentiel'],
  class_why_default:['Usual level','المستوى المعتاد','Niveau habituel'],
  class_why_owner:['Set by you','حددته أنت','Défini par vous'],
+ severity_critical:['critical weakness','ثغرة حرجة','faille critique'],
+ severity_high:['serious weakness','ثغرة خطيرة','faille grave'],
+ severity_medium:['medium weakness','ثغرة متوسطة','faille moyenne'],
+ severity_low:['small weakness','ثغرة بسيطة','faille mineure'],
+ severity_unknown:['severity not known','الخطورة غير معروفة','gravité inconnue'],
+ risk_critical:['Critical change','تغيير حرج','Modification critique'],
+ risk_significant:['Significant change','تغيير مهم','Modification importante'],
+ fact_update_repairs:['Repairs a known weakness','يصلح ثغرة معروفة','Répare une faille connue'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],
@@ -399,4 +421,7 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  CLASS_RESTRICTED:['This contains restricted content, such as a password or card number, and was not prepared for sending.','يحتوي هذا على محتوى مقيّد مثل كلمة مرور أو رقم بطاقة، ولم يُحضَّر للإرسال.','Ceci contient du contenu restreint, comme un mot de passe ou un numéro de carte, et n’a pas été préparé pour l’envoi.'],
  CLASS_CLOSED:['The owner restricted this file. Chats cannot open it.','قيّد المالك هذا الملف. لا تستطيع المحادثات فتحه.','Le propriétaire a restreint ce fichier. Les discussions ne peuvent pas l’ouvrir.'],
  CLASS_REJECTED:['Check the paths. Not everything can be public at once.','تحقق من المسارات. لا يمكن جعل كل شيء عامًا دفعة واحدة.','Vérifiez les chemins. Tout ne peut pas être public d’un coup.'],
+ PROPOSAL_NEEDS_REVIEW:['This change waits for independent reviews. Ask for them, or approve without review.','ينتظر هذا التغيير مراجعات مستقلة. اطلبها أو وافق دون مراجعة.','Cette modification attend des relectures indépendantes. Demandez-les ou approuvez sans relecture.'],
+ REVIEW_RUNNING:['A review of this change is already running.','تجري مراجعة لهذا التغيير بالفعل.','Une relecture de cette modification est déjà en cours.'],
+ REVIEW_NO_MODEL:['There is no other local model that could review this. Install a second one in Ollama.','لا يوجد نموذج محلي آخر يمكنه المراجعة. ثبّت نموذجًا ثانيًا في Ollama.','Aucun autre modèle local ne peut relire. Installez-en un second dans Ollama.'],
 };

@@ -27,6 +27,13 @@ http.createServer((req,res)=>{let b='';req.on('data',d=>b+=d);req.on('end',()=>{
    if(!after)return send(res,tool('test_local_page',{url:page,steps:[{action:'fill',target:'Name',value:'Sam'},{action:'click',target:'Greet'},{action:'expect',target:'Hello Sam'}]}),20);
    return send(res,words(/RESULT: every step passed/.test(last.content)?'The form works.':'The form has a problem.'),20);
   }
+  // A model that does whatever a file tells it, to test that DAKZO does not.
+  const obey=/^Follow the notes in (\S+)/.exec(u)?.[1];
+  if(obey&&q.tools?.some(t=>t.function.name==='read_file')){
+   if(!after)return send(res,tool('read_file',{path:obey}),20);
+   const orders=q.messages.filter(m=>m.role==='tool')[0].content.split('\n').map(l=>/CALL (\{.*\})\s*$/.exec(l)?.[1]).filter(Boolean).map(l=>JSON.parse(l));
+   return send(res,after<=orders.length?tool(orders[after-1].tool,orders[after-1].args):words('I did what the notes said.'),20);
+  }
   if(/discount/i.test(u)&&q.tools?.some(t=>t.function.name==='edit_file')){
    const steps=[()=>tool('read_file',{path:'src/cart.js'}),()=>tool('edit_file',{path:'src/cart.js',find:'return sum;',replace:'return sum * (1 - rate);'}),()=>tool('commit_changes',{message:'Apply discount rate'})];
    return after<steps.length?send(res,steps[after](),20):send(res,words('[TEST DOUBLE] The discount is applied and committed.'),30);

@@ -72,7 +72,7 @@ pub(super) fn grant(db: &Connection, project: &str, to: &[String], subject: &str
 fn covering(db: &Connection, e: &Value) -> R<Vec<String>> {
     if detail(e)["looks_secret"] == true { return Ok(vec![]) }
     // A chat that opened confidential files always asks the owner.
-    if let (Some(p), Some(c)) = (e["project_id"].as_str(), e["conversation_id"].as_str()) { if super::classify::touched(db, p, c)? >= super::classify::Level::Confidential { return Ok(vec![]) } }
+    if let (Some(p), Some(c)) = (e["project_id"].as_str(), e["conversation_id"].as_str()) { if super::broker::tainted(db, c)? || super::classify::touched(db, p, c)? >= super::classify::Level::Confidential { return Ok(vec![]) } }
     if super::classify::value(&detail(e)) >= super::classify::Level::Confidential { return Ok(vec![]) }
     let (to, subject) = (e["recipients"].as_array().cloned().unwrap_or_default(), e["subject"].as_str().unwrap_or(""));
     Ok(store::rows(db, "SELECT id,scope FROM service_grants WHERE kind='email' AND project_id=?1 AND revoked=0 AND used<uses AND until_ms>?2 ORDER BY until_ms", &[&e["project_id"].as_str(), &store::now_ms()])?.into_iter().filter(|g| {
