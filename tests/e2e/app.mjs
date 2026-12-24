@@ -5,7 +5,7 @@
 // Usage: node tests/e2e/app.mjs <path-to-dakzo-foundation> [screenshot-directory]
 import assert from 'node:assert/strict';
 import {execFileSync,spawn} from 'node:child_process';
-import {chmodSync,copyFileSync,existsSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,renameSync,rmSync,writeFileSync,openSync,writeSync,closeSync} from 'node:fs';
+import {chmodSync,copyFileSync,existsSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,readlinkSync,realpathSync,renameSync,rmSync,writeFileSync,openSync,writeSync,closeSync} from 'node:fs';
 import {createServer} from 'node:http';
 import {tmpdir} from 'node:os';
 import {fileURLToPath} from 'node:url';
@@ -220,6 +220,25 @@ try{
   await shot('09-goes-on');
   // It may finish before anybody could cancel it.
   await until('it ended',`const b=[...document.querySelectorAll('.dz-chat button')].find(b=>b.innerText.trim()==='Cancel');b?.click();return !b`);await click('Settings','.dz-side');await until('switch back',flip);
+ });
+ if(!win)await step('a separate guardian brings DAKZO back after a crash and leaves after a normal end',async()=>{
+  const all=()=>readdirSync('/proc').filter(p=>/^\d+$/.test(p)).flatMap(p=>{try{const a=readFileSync(`/proc/${p}/cmdline`,'utf8').split('\0').filter(Boolean);return readlinkSync(`/proc/${p}/exe`)===realpathSync(binary)?[{pid:+p,args:a.slice(1)}]:[]}catch{return[]}});
+  const guards=()=>all().filter(p=>p.args[0]==='--guardian'),apps=()=>all().filter(p=>!p.args.length||p.args.includes('--again'));
+  const wait=async(what,f)=>{for(let i=0;i<150;i++){const v=f();if(v)return v;await pause(200)}throw Error(`${what}: ${JSON.stringify(all())}`)};
+  const flip=`const l=[...document.querySelectorAll('.dz-page label, .dz-page .dz-switch')].find(l=>l.innerText.includes('Start DAKZO again after a crash'));const b=l?.querySelector('input,button,[role=switch]')??l;if(!b)return false;b.click();return true`;
+  await click('Settings','.dz-side');await until('switch',flip);await wait('guardian',()=>guards().length===1);
+  await until('off',flip);await wait('switched off',()=>!guards().length);await until('on',flip);
+  const first=await wait('guardian again',()=>guards()[0]);
+  const old=apps();assert.equal(old.length,1);process.kill(old[0].pid,'SIGKILL');try{await close()}catch{}
+  const back=await wait('it is back',()=>apps().find(p=>p.pid!==old[0].pid&&p.args.includes('--again')));assert.deepEqual(back.args,['--again','1']);
+  const second=await wait('a new guardian',()=>guards().find(p=>p.pid!==first.pid));
+  process.kill(second.pid,'SIGKILL');process.kill(back.pid,'SIGKILL');await wait('both gone',()=>!apps().length);
+  await open();await click('Notifications','.dz-side');await text('DAKZO ended unexpectedly and started again by itself','.dz-page');
+  await wait('it guards',()=>guards()[0]);
+  // The driver ends the program by force, so the window is closed as a person does it.
+  execFileSync('python3',[fileURLToPath(new URL('./close-window.py',import.meta.url))],{env});await wait('closed',()=>!apps().length);
+  await pause(5500);assert.deepEqual(all(),[],'a normal end stays an end');try{await close()}catch{}
+  await open();await click('Settings','.dz-side');await until('switch off',flip);await wait('gone',()=>!guards().length);
  });
  await step('every page opens',async()=>{
   for(const [name,expected] of [['History','Search titles'],['Scheduled tasks','No scheduled tasks'],['Files & artifacts','Report Apply the discount'],['Connected applications','127.0.0.1:11434'],['Memory','Nothing remembered yet'],['Notifications','Interrupted work'],['Dashboard','Recent chats'],['Settings','Accent colour']]){await click(name,'.dz-side');await text(expected,'.dz-page');await pause(150);await shot(`09-${name.toLowerCase().replace(/\W+/g,'-')}`)}

@@ -3,7 +3,7 @@
 R01-01|P|CHAT EDIT ART WEB PLACES PROGRAMS WIN3|Other desktop programs can be operated with approval; tried with Notepad on the owner’s Windows. Web search covers six free places and the sites they refer to; there is no general web search without an account.
 R01-02|I|EDIT TOOLS STOP|
 R01-03|I|PROJ APART|Tested with folders on this computer as remote repositories, not GitHub.
-R01-04|P|AUTO CRASH GOON WINTEST|Works in the background, and interrupted tasks go on once by themselves if the owner chose that. Crash recovery passed on the owner’s Windows computer; starting with Windows after a real restart was not tried there.
+R01-04|P|AUTO CRASH GOON GUARDIAN WINTEST|Works in the background, and interrupted tasks go on once by themselves if the owner chose that. Crash recovery passed on the owner’s Windows computer; starting with Windows after a real restart was not tried there.
 R01-05|X|-|Remote use is held by the original F08 gate and needs a private network the owner sets up.
 R01-06|P|GIT HUB|Branches, commits and approved pushes work. With a GitHub token the approved pull request is created by DAKZO, otherwise the owner submits it on GitHub's page. Not yet tried with a real token.
 R01-07|P|SECRET CLOUD PRIVATE|What may leave is shown word for word, with secrets, records and recognised personal data kept here. A real provider, Groq, can be connected with the owner’s key; no real question has been sent yet.
@@ -37,7 +37,7 @@ R03-08|P|UI VOICE DICTATE|Dictation into the message field and hands-free comman
 R03-09|I|CHAT EDIT|
 R03-10|P|NOTE PWR WIN3|In-app messages, taskbar signal and quiet hours work. A Windows notification appeared on the owner’s computer. No phone messages.
 R03-11|I|EDIT|
-R03-12|P|STOP TRAY CTL|The app itself keeps running in the tray; there is no separate background service.
+R03-12|P|STOP TRAY CTL GUARDIAN|The app itself does the work and keeps running in the tray. If switched on, a separate small process starts it again after a crash; tasks do not run on while the app is closed. Not yet tried on Windows.
 R03-13|X|-|Held by the original F08 gate.
 R03-14|I|LANG|
 R03-15|P|UI KIT|The introduction checks the AI connection, models and Git and opens the official download pages; without WebView2 a message says so before the window. DAKZO installs none of them by itself. Not tried on a clean Windows.
@@ -160,7 +160,7 @@ R08-08|P|LOAD|Background work waits or pauses between steps during a full-screen
 R08-09|P|PWR PACE|Own hours with full processor use, as many tasks as fit, a limit of 80 °C, quiet notifications and a morning summary. Tested with a set clock; no real night was run on Windows.
 R08-10|P|PWR|Holds new work and pauses running background work between steps. Needs a run on a real battery.
 R08-11|I|HEAT WIN3|Reads system sensors and NVIDIA cards where they report without administrator rights, otherwise shown as unavailable. On the owner’s Windows computer a system sensor answered; pausing was tested with given temperatures. Independent review.
-R08-12|P|AUTO CRASH GOON|Starts in the tray when the owner signs in, and unfinished tasks can go on by themselves. Needs a Windows restart test.
+R08-12|P|AUTO CRASH GOON GUARDIAN|Starts in the tray when the owner signs in, and unfinished tasks can go on by themselves. Needs a Windows restart test.
 R08-13|X|-|Needs a locked Windows session.
 R08-14|I|CRASH CTL GOON WINTEST|Each step is recorded as it happens; after an unexpected end the records are put in order. Passed on the owner’s Windows computer.
 R08-15|I|POWERPROFILE WIN3|Three profiles. Staying awake uses a request that ends with DAKZO and changes no Windows setting; Windows accepted it on the owner’s Windows computer. Independent review.
@@ -220,7 +220,7 @@ R10-06|I|SAVE CHAT|
 R10-07|P|ROUTE CLOUD GROQ|Two simulated providers and one real one, Groq, share one contract. Sign-in with the real one awaits a key of the owner.
 R10-08|X|-|Needs provider evidence.
 R10-09|P|DEV CHAT|Benchmark is open.
-R10-10|P|CTL AUTO WORKER|App, safety controller and document reader are separate processes. There is no separate supervisor service, and Windows start-up is unverified.
+R10-10|P|CTL AUTO WORKER GUARDIAN|App, safety controller, document reader and the guardian that restarts the app are separate processes. The guardian runs as the owner, not as a protected service, and neither it nor starting with Windows was tried on Windows yet.
 R10-11|P|CTL TOOLS|Independent enforcement is an open G02 item.
 R10-12|X|-|Held by the original F08 gate.
 R10-13|I|TRACE|

@@ -742,5 +742,9 @@
  "PROGRESS": [
   "src-tauri/src/assistant/progress.rs src-tauri/src/assistant/tuning.rs src/app/Learning.tsx",
   "whole_tasks_are_judged_by_what_is_recorded_and_a_harmful_change_can_be_taken_back; a_difference_is_only_named_when_chance_hardly_explains_it"
+ ],
+ "GUARDIAN": [
+  "src-tauri/src/assistant/guardian.rs src-tauri/src/main.rs src/app/System.tsx",
+  "only_an_end_without_a_goodbye_counts_as_a_crash; it_gives_up_after_three_quick_crashes_and_never_acts_after_a_stop; app.mjs: a separate guardian brings DAKZO back after a crash and leaves after a normal end; final-test.mjs: DAKZO came back by itself"
  ]
 }

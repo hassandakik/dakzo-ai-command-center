@@ -32,6 +32,16 @@ try{
  assert.ok(existsSync(join(dir,'DAKZO test data','test-project','.git')));console.log('ok  the isolated copy starts beside its own data');
  v=await post({op:'action',name:'crash'});assert.equal(v.error,undefined);v=await post({op:'check',id:'start'});assert.equal(v.answers.start.measured,'pass',v.answers.start.evidence);
  console.log('ok  it restarts after being ended abruptly');
+ // The owner's switch is set in the settings here; the real window is tried in app.mjs.
+ v=await post({op:'action',name:'again'});assert.match(v.error,/Switch on/);
+ if(!win){const db=join(dir,'DAKZO test data','app','dakzo-development-data-v1','assistant','assistant.sqlite');
+  execFileSync('python3',['-c','import sqlite3,sys;c=sqlite3.connect(sys.argv[1],timeout=20);c.execute("INSERT OR REPLACE INTO settings(key,value) VALUES(\'guardian\',\'1\')");c.commit()',db]);await new Promise(r=>setTimeout(r,8000));
+  const guards=()=>{try{return execFileSync('pgrep',['-fc','DAKZO test data.*--guardian'],{encoding:'utf8'}).trim()}catch{return '0'}};
+  assert.equal(guards(),'1');v=await post({op:'action',name:'again'});assert.equal(v.error,undefined);while(v.working){await new Promise(r=>setTimeout(r,1000));v=await fetch(url+'state').then(r=>r.json())}
+  assert.equal(v.answers.again.measured,'pass',v.answers.again.evidence);assert.equal(v.answers.again.details.opened,true);
+  await new Promise(r=>setTimeout(r,7000));v=await post({op:'action',name:'restart'});assert.equal(v.error,undefined);await new Promise(r=>setTimeout(r,6000));
+  assert.equal(execFileSync('pgrep',['-fc','DAKZO test data/app/dakzo-foundation$'],{encoding:'utf8'}).trim(),'1','no second copy beside the reopened one');
+  console.log('ok ',v.answers.again.evidence)}
  if(win){v=await post({op:'check',id:'network'});assert.equal(v.answers.network.measured,'pass',v.answers.network.evidence);console.log('ok  no port is open to other computers')}
  v=await post({op:'check',id:'edit'});assert.equal(v.answers.edit.measured,'fail');
  const user=process.env.USERNAME??process.env.USER??'root';
@@ -46,7 +56,7 @@ try{
  if(shots){
   const {chromium}=await import('playwright').catch(()=>import(join(execFileSync('npm',['root','-g'],{encoding:'utf8'}).trim(),'playwright/index.mjs')));
   const b=await chromium.launch(),p=await b.newPage({viewport:{width:1100,height:760}});
-  for(const [i,name] of [[2,'inside'],[7,'edit'],[21,'results']]){await p.goto(url);await p.locator('nav button').nth(i).click();await p.waitForTimeout(300);await p.screenshot({path:join(shots,`final-${name}.png`)})}
+  for(const [i,name] of [[2,'inside'],[7,'edit'],[22,'results']]){await p.goto(url);await p.locator('nav button').nth(i).click();await p.waitForTimeout(300);await p.screenshot({path:join(shots,`final-${name}.png`)})}
   await b.close();
  }
 }catch(e){failed=true;console.error(`FAILED  ${e.stack}`)}
