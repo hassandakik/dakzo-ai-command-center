@@ -118,7 +118,7 @@ R06-25|I|EDIT WRITTEN SHAPES|Requests and answers of web addresses are named wit
 R06-26|I|DEV STACK TRYOUT PODMAN ALLTHREE|Commands of an adapter run in the sandbox only; it ran for real with Podman in a Linux virtual machine, where a real small model finished one sample project; WSL on Windows was not tried. The sandbox holds Node.js and Rust.
 R06-27|P|DEV|WSL sandbox path needs a Windows run.
 R06-28|I|COST|
-R06-29|P|MAP EDIT BUILDER TRIALS SMALLAPP|A small application goes from questions through requirements to tested steps. A real small model built a small Node.js application this way and its tests passed; with Python it did not finish, and a spreadsheet was not part of that run.
+R06-29|P|MAP EDIT BUILDER TRIALS SMALLAPP|A small application goes from questions through requirements to tested steps. A real small model built a small Node.js application this way and its tests passed; with Python no run gave a right application without help, and a spreadsheet was not part of that run.
 R07-01|I|TOOLS EDIT|
 R07-02|I|PATHS EDIT WIN3|Folder links and junctions that lead out of a project were refused on the owner’s Windows too. Independent review.
 R07-03|P|KIT|Runs without administrator rights; not confirmed on Windows.
