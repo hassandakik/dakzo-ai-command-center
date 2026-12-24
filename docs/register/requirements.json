@@ -1,7 +1,7 @@
 {
  "schema": 2,
  "note": "Development status on Linux. Nothing here is a gate decision, an independent review or proof on Windows.",
- "commit": "053e9251cf14efb636b7e5ca185738726daea688",
+ "commit": "0597fe567ae15536ada01140312fcaab86112a3f",
  "counts": {
   "implemented": 122,
   "partial": 82,
@@ -41,7 +41,7 @@
    "remaining": "Other desktop programs can be operated with approval; not yet tried on a real Windows. Web search covers six free places and the sites they refer to; there is no general web search without an account.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R01-02",
@@ -65,7 +65,7 @@
    "remaining": "Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R01-03",
@@ -86,7 +86,7 @@
    "remaining": "Tested with folders on this computer as remote repositories, not GitHub.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R01-04",
@@ -110,7 +110,7 @@
    "remaining": "Works in the background, and interrupted tasks go on once by themselves if the owner chose that. Crash recovery passed on the owner’s Windows computer; starting with Windows after a real restart was not tried there.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R01-05",
@@ -142,7 +142,7 @@
    "remaining": "Branches, commits and approved pushes work. The owner submits the pull request on GitHub's page.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R01-07",
@@ -165,7 +165,7 @@
    "remaining": "What may leave is shown word for word, with secrets and records kept here. Only simulated providers exist, so no cloud AI was used yet.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R01-08",
@@ -183,7 +183,7 @@
    "remaining": "Single-owner app; licence review before distribution is open.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R01-09",
@@ -230,7 +230,7 @@
    "remaining": "Routes among local models only.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R02-02",
@@ -253,7 +253,7 @@
    "remaining": "Steps run in order and those with an aim are checked before the next starts. The check is another local model, or the same one if only one is installed. A small roadmap ran with a real small model; letting a real model write one was not tried. Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R02-03",
@@ -276,7 +276,7 @@
    "remaining": "Significant changes wait for one good independent review, critical ones for two, unless the owner goes on without them. Reviewers are local models only. Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R02-04",
@@ -300,7 +300,7 @@
    "remaining": "A failed answer is tried again in other ways, also with another installed model, and ends with its reason. The owner takes all edits of a task back with one button. Only local models can take over.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R02-05",
@@ -340,7 +340,7 @@
    "remaining": "Local work goes on while approved questions wait for a cloud AI, and a local model can answer instead. The providers are simulated; the owner puts questions into the queue.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R02-07",
@@ -369,7 +369,7 @@
    "remaining": "Results, tests and ratings guide the model choice within the owner's rules, and later tasks hear what did not work. Tested with a scripted model.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R02-08",
@@ -390,7 +390,7 @@
    "remaining": "Installed models are measured with fixed tasks and used only after approval. Only a scripted model was measured here; real ones must be measured on the owner's computer.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R02-09",
@@ -415,7 +415,7 @@
    "remaining": "Task limit, processor limit and a memory reserve apply to all AI work; folders keep changes apart. No subscription limits, as only local AI is connected.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R02-10",
@@ -442,7 +442,7 @@
    "remaining": "Files, websites and desktop programs the owner named, with approval before anything is sent, clicked or filled in. Programs were operated under Wine only; the check on a real Windows is in the test package.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R02-11",
@@ -465,7 +465,7 @@
    "remaining": "Several approved pages are compared, quotes checked, conflicts and assumptions marked. Search covers Wikipedia, Stack Overflow, GitHub, MDN, npm and Crossref. The real services were asked, but not by the app itself, because this test computer needs a proxy.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R02-12",
@@ -486,7 +486,7 @@
    "remaining": "Broken links and headings, a mistyped script name, an outdated reference and leftover files are repaired inside a permission; everything else waits for approval.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R02-13",
@@ -509,7 +509,7 @@
    "remaining": "Suggests improvements from recorded failures and develops each in its own folder and branch. Independent review, signing and installing stay outside DAKZO.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R02-14",
@@ -532,7 +532,7 @@
    "remaining": "A reported problem keeps a commit closed until a named test report or a reasoned decision settles it. DAKZO reads the report but does not run the test. Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R02-15",
@@ -557,7 +557,7 @@
    "remaining": "The owner can name what must be shown. Without evidence, changed files are shown as \"Not done\" in the chat, the lists and the report.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R02-16",
@@ -592,7 +592,7 @@
    "remaining": "Research, documents, Word and Excel files, a local calendar, schedules, email drafts and tasks on named websites exist. The outbox is simulated and no calendar account is connected.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R03-01",
@@ -610,7 +610,7 @@
    "remaining": "Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R03-02",
@@ -629,7 +629,7 @@
    "remaining": "Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R03-03",
@@ -651,7 +651,7 @@
    "remaining": "The owner later asked for the chat as the first page, so the dashboard is a choice and not the default. Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R03-04",
@@ -670,7 +670,7 @@
    "remaining": "Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R03-05",
@@ -692,7 +692,7 @@
    "remaining": "A model is chosen automatically or by hand, and two to four local models can answer one question and be compared. Cloud models do not take part.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R03-06",
@@ -720,7 +720,7 @@
    "remaining": "Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R03-07",
@@ -738,7 +738,7 @@
    "remaining": "Folders are added as projects. Scanned documents and images need a model that sees images.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R03-08",
@@ -759,7 +759,7 @@
    "remaining": "Hands-free commands from a fixed list, off by default, and never for approvals. Listening with a microphone was not tried on Windows.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R03-09",
@@ -781,7 +781,7 @@
    "remaining": "Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R03-10",
@@ -802,7 +802,7 @@
    "remaining": "In-app messages, taskbar signal and quiet hours work. Windows notifications were compiled but not seen on Windows; no phone messages.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R03-11",
@@ -821,7 +821,7 @@
    "remaining": "Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R03-12",
@@ -846,7 +846,7 @@
    "remaining": "The app itself keeps running in the tray; there is no separate background service.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R03-13",
@@ -879,7 +879,7 @@
    "remaining": "Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R03-15",
@@ -899,7 +899,7 @@
    "remaining": "The introduction checks the AI connection, models and Git and opens the official download pages; without WebView2 a message says so before the window. DAKZO installs none of them by itself. Not tried on a clean Windows.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R03-16",
@@ -926,7 +926,7 @@
    "remaining": "Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R03-17",
@@ -945,7 +945,7 @@
    "remaining": "Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R03-18",
@@ -968,7 +968,7 @@
    "remaining": "Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R03-19",
@@ -988,7 +988,7 @@
    "remaining": "Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R03-20",
@@ -1010,7 +1010,7 @@
    "remaining": "Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R04-01",
@@ -1033,7 +1033,7 @@
    "remaining": "A running step can add up to three reading steps; steps that change files wait for the owner. A small roadmap ran with a real small model, but without steps found on the way.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R04-02",
@@ -1053,7 +1053,7 @@
    "remaining": "Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R04-03",
@@ -1078,7 +1078,7 @@
    "remaining": "Serious security problems go first and long waiting moves up. A running task is not interrupted; it gives way at its next step.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R04-04",
@@ -1102,7 +1102,7 @@
    "remaining": "The number of tasks follows the computer. Tasks can have their own folder and branch; in a shared folder they change files one after another unless the owner lets one go on, and a waiting task is told what changed.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R04-05",
@@ -1121,7 +1121,7 @@
    "remaining": "Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R04-06",
@@ -1146,7 +1146,7 @@
    "remaining": "Chat answers and roadmap steps are repeated within a set limit, each time in another way, with every reason shown.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R04-07",
@@ -1167,7 +1167,7 @@
    "remaining": "A chat or roadmap can have a scope of files. More is only proposed, and every version is kept. The limit is on files, not on the meaning of the work.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R04-08",
@@ -1192,7 +1192,7 @@
    "remaining": "Each step is recorded as it happens, and an unfinished task can continue from there. The model's own working state is not kept.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R04-09",
@@ -1221,7 +1221,7 @@
    "remaining": "Interrupted work goes on from its records: by itself after a restart if the owner chose that, otherwise with one click. Finished steps are passed on; changed files and unclear steps are checked first.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R04-10",
@@ -1242,7 +1242,7 @@
    "remaining": "Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R04-11",
@@ -1264,7 +1264,7 @@
    "remaining": "Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R04-12",
@@ -1283,7 +1283,7 @@
    "remaining": "Projects, builds, releases and models are checked on a schedule. Hosting and private builds are simulated only.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R04-13",
@@ -1315,7 +1315,7 @@
    "remaining": "Similar requests are noticed and can be joined before they start; two that already run are not merged. Search by meaning was tested with a stand-in model.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R04-14",
@@ -1342,7 +1342,7 @@
    "remaining": "Points are judged from tests, newer reports, files and reviews; a later change takes evidence back. Reviews come from other local models.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R04-15",
@@ -1365,7 +1365,7 @@
    "remaining": "Harmless choices are written down and weighty ones are asked, decided by fixed words in three languages. Whether an open point is named at all depends on the model.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R04-16",
@@ -1388,7 +1388,7 @@
    "remaining": "Pause and resume work by hand; background work also pauses by itself between steps. Nothing was tried across a real Windows restart.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R04-17",
@@ -1412,7 +1412,7 @@
    "remaining": "Steps, time, tokens and attempts have limits; only the owner extends them, up to four times. Isolated runs keep fixed limits.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R04-18",
@@ -1436,7 +1436,7 @@
    "remaining": "Earlier versions of roadmaps and prompts are kept. Better prompt wordings are drafted from results, further roadmap steps are suggested; both need a yes.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R04-19",
@@ -1463,7 +1463,7 @@
    "remaining": "Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R04-20",
@@ -1491,7 +1491,7 @@
    "remaining": "Every chat has a report made from records, with what is still open, and plain false claims of a commit, upload or test are corrected from the records. The owner opens the pull request; finding one on real GitHub was not tried.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R04-21",
@@ -1515,7 +1515,7 @@
    "remaining": "Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R04-22",
@@ -1538,7 +1538,7 @@
    "remaining": "Own folders for roadmap steps are off until the owner switches them on for a project. Four tasks at once is a fixed limit.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R05-01",
@@ -1562,7 +1562,7 @@
    "remaining": "Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R05-02",
@@ -1582,7 +1582,7 @@
    "remaining": "Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R05-03",
@@ -1607,7 +1607,7 @@
    "remaining": "Tables are read from SQL, Prisma models and changes written in Rails, Django (in their true order) and Knex, not from a running database. Business rules stay suspected until the owner confirms them.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R05-04",
@@ -1627,7 +1627,7 @@
    "remaining": "The index is kept in memory, so the first search after a start reads everything. A change without a new size, time or commit is noticed after an hour at the latest.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R05-05",
@@ -1649,7 +1649,7 @@
    "remaining": "A handover holds the request, required points, decisions, changed files, recorded steps and what remains. An interrupted task continues with the same record.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R05-06",
@@ -1674,7 +1674,7 @@
    "remaining": "Rules have versions, a source, approval, valid days, linked files and tests. Clashes are found by subject and value where the owner gives them, otherwise by wording. Applying rules show with each change.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R05-07",
@@ -1701,7 +1701,7 @@
    "remaining": "A local model summarises chats on request or, if turned on, by itself; tried once with a real small model. Earlier chats are found by words and, with an embedding model installed, by meaning. Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R05-08",
@@ -1727,7 +1727,7 @@
    "remaining": "Problem, cause and failed attempts are separate fields and reach later tasks; test results come from recorded steps. Cause and attempts are the AI’s account until the owner approves them.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R05-09",
@@ -1753,7 +1753,7 @@
    "remaining": "A solution keeps its test result, what it took to find and what came of it later. It is offered only for a matching question, judged by words or, with an embedding model, by meaning.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R05-10",
@@ -1774,7 +1774,7 @@
    "remaining": "Automatic choice uses ratings, results, undone edits, measured speed and the risk of the subject. Only local AI is connected, so no subscription use or allowance is measured.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R05-11",
@@ -1797,7 +1797,7 @@
    "remaining": "Measured with ten labelled examples in a small project; how good a real model answers was not measured.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R05-12",
@@ -1823,7 +1823,7 @@
    "remaining": "Source, time, project version, linked files, approval and reliability with its reason are kept. Changed files and contradictions are reported. Clashes are found by subject and value where given, otherwise by wording.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R05-13",
@@ -1843,7 +1843,7 @@
    "remaining": "Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R05-14",
@@ -1863,7 +1863,7 @@
    "remaining": "Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R05-15",
@@ -1884,7 +1884,7 @@
    "remaining": "Files and pictures inside an export come along. Tested with constructed ChatGPT and Claude exports, not with a real one.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R05-16",
@@ -1914,7 +1914,7 @@
    "remaining": "Text, symbol and meaning search; large projects are read completely, a little at a time. A real small embedding model found 7 of 8 answers in English, French and Arabic. Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R05-17",
@@ -1941,7 +1941,7 @@
    "remaining": "Chats, settings, files and local backups can be encrypted under the Windows account; off until the owner turns it on, not tried on real Windows, and without the data of the Engine room. Sensitivity is recognised by patterns only.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R05-18",
@@ -1964,7 +1964,7 @@
    "remaining": "Backups are automatic, checked and restored in tests. A folder the owner chooses, also one a cloud program uploads, gets a copy sealed with a password. DAKZO has no cloud storage of its own.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R05-19",
@@ -1990,7 +1990,7 @@
    "remaining": "Limits for chats, earlier file versions and undo copies are off until the owner chooses them. The newest version of a file and the security record always stay.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R05-20",
@@ -2016,7 +2016,7 @@
    "remaining": "Dependencies come from import lines. The documents are in English.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R05-21",
@@ -2038,7 +2038,7 @@
    "remaining": "Clashes are found by subject and value where given, otherwise by wording. DAKZO suggests which one to keep; the owner decides, and the other is set aside, not lost.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R05-22",
@@ -2062,7 +2062,7 @@
    "remaining": "Ways of searching and whole tasks are compared on what is recorded, and only the owner accepts a change or takes it back. At least five judged tasks on each side are needed.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R06-01",
@@ -2086,7 +2086,7 @@
    "remaining": "Each repository is allowed separately with its own saved sign-in; others are refused, also after moving the folder. Tested with a local Git server, not real GitHub accounts.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R06-02",
@@ -2111,7 +2111,7 @@
    "remaining": "Cloning and a project profile were added by the second session and tested with local repositories. Business rules are guessed from wording until the owner confirms them.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R06-03",
@@ -2138,7 +2138,7 @@
    "remaining": "Submodules come along from the copies on this computer, and commits inside them wait for the same approval. Submodules were not tried on Windows.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R06-04",
@@ -2156,7 +2156,7 @@
    "remaining": "Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R06-05",
@@ -2179,7 +2179,7 @@
    "remaining": "The text is written from recorded facts, with everything that is still open. DAKZO opens GitHub’s page with it; the owner submits it there.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R06-06",
@@ -2200,7 +2200,7 @@
    "remaining": "An approval belongs to one exact state and ends with a new commit, report, finding or target. Failed tests and added secrets stop it. The merge itself is made by the owner on GitHub.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R06-07",
@@ -2222,7 +2222,7 @@
    "remaining": "Independent means independent as written, not in meaning. DAKZO does not run the tests of a project; a test report can be given as evidence.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R06-08",
@@ -2254,7 +2254,7 @@
    "remaining": "Values are followed through files, import shortcuts and methods of classes, three steps deep; what is not certain is labelled as suspected.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R06-09",
@@ -2276,7 +2276,7 @@
    "remaining": "Limits for size and decisions can be changed; unrelated parts are named. A function is simplified only with a reason and the same passing tests before and after. Not tried with a real model.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R06-10",
@@ -2306,7 +2306,7 @@
    "remaining": "Removes certainly unused code and joins word-for-word copies after approval. The tests are run by the owner or in the sandbox, which was only simulated here.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R06-11",
@@ -2334,7 +2334,7 @@
    "remaining": "npm, Cargo.lock and requirements.txt with exact versions. Checked against the real registries: npm, Cargo and pip accept the result unchanged. Other lock files are refused with the reason.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R06-12",
@@ -2362,7 +2362,7 @@
    "remaining": "One path leads a requirement through points, plan, tests, code, documents and review, each with evidence. The reviewer is another local model; no feature was built with a real model yet.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R06-13",
@@ -2389,7 +2389,7 @@
    "remaining": "Standards set by the owner block edits and commits in chats. The check reads text and imports, not the full language.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R06-14",
@@ -2410,7 +2410,7 @@
    "remaining": "Rehearsed, approved, executed and taken back on simulated staging and production databases with SQLite. There is no connection to a real database server.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R06-15",
@@ -2434,7 +2434,7 @@
    "remaining": "Shows the tests that use a protected file, and the owner can name the one that guards the rule; a change to that test, or a missing test, stops the work. Whether a test covers the whole rule stays their judgement. Tested with a stand-in for the sandbox; the reviewer is another local model, not a person.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R06-16",
@@ -2466,7 +2466,7 @@
    "remaining": "Lists the tests a project has, names those a change reaches, and drafts unit, integration, browser and rule tests. A test run in the sandbox counts as evidence, but the sandbox was only simulated here, and no draft of a real model was tried.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R06-17",
@@ -2485,7 +2485,7 @@
    "remaining": "Tests apps on this computer with steps, screenshot, console and network results. Tests can be saved with named roles and made-up data. Not tried with Edge on Windows.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R06-18",
@@ -2506,7 +2506,7 @@
    "remaining": "Follows, explains, fixes and reruns checks with a simulated service only. A real one such as GitHub Actions needs the owner's account.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R06-19",
@@ -2526,7 +2526,7 @@
    "remaining": "Simulated providers only; the request forms were never tried on a real account.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R06-20",
@@ -2545,7 +2545,7 @@
    "remaining": "Simulated providers only; five causes are recognised.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R06-21",
@@ -2564,7 +2564,7 @@
    "remaining": "Simulated providers only.No deployments.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R06-22",
@@ -2586,7 +2586,7 @@
    "remaining": "Simulated providers only; no real release was rolled back.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R06-23",
@@ -2606,7 +2606,7 @@
    "remaining": "Works with a tracker simulated inside DAKZO only; no real tracker is connected.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R06-24",
@@ -2629,7 +2629,7 @@
    "remaining": "Starts a Node.js or Python application from requirements, with Git, tests and deployment files. Features are then built in chats. Nothing was deployed.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R06-25",
@@ -2656,7 +2656,7 @@
    "remaining": "Requests and answers of web addresses are named with their fields and with the types the code states; a type nothing states is left out.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R06-26",
@@ -2682,7 +2682,7 @@
    "remaining": "Commands of an adapter run in the sandbox only; a real run there was not tried, because it needs WSL and Podman. The sandbox holds Node.js and Rust.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R06-27",
@@ -2700,7 +2700,7 @@
    "remaining": "WSL sandbox path needs a Windows run.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R06-28",
@@ -2719,7 +2719,7 @@
    "remaining": "Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R06-29",
@@ -2748,7 +2748,7 @@
    "remaining": "A small application goes from questions through requirements to tested steps. A real small model asked the questions and wrote a design; it did not build a whole application.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R07-01",
@@ -2768,7 +2768,7 @@
    "remaining": "Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R07-02",
@@ -2789,7 +2789,7 @@
    "remaining": "Windows junction checks need a Windows run.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R07-03",
@@ -2807,7 +2807,7 @@
    "remaining": "Runs without administrator rights; not confirmed on Windows.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R07-04",
@@ -2829,7 +2829,7 @@
    "remaining": "Protected worker identities are an open G02 item.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R07-05",
@@ -2850,7 +2850,7 @@
    "remaining": "Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R07-06",
@@ -2872,7 +2872,7 @@
    "remaining": "No provider sign-in exists yet.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R07-07",
@@ -2900,7 +2900,7 @@
    "remaining": "Four data levels; restricted content is refused by services, chats, Git differences and handovers, confidential content only goes with a yes. Detection knows patterns, not meaning.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R07-08",
@@ -2926,7 +2926,7 @@
    "remaining": "Only a text the owner read and approved may go; credentials, addresses and account numbers are taken out, and business records and private folders stay. Names are not recognised. The providers are simulated.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R07-09",
@@ -2950,7 +2950,7 @@
    "remaining": "Outside text is marked as data and ends standing permissions in its chat, in copies, later roadmap steps and chats that find it again by search. The attack set was written by the developers, not by an independent tester.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R07-10",
@@ -2971,7 +2971,7 @@
    "remaining": "Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R07-11",
@@ -2993,7 +2993,7 @@
    "remaining": "A separate profile reaches only named sites; the owner signs in by hand and can delete the profile. Tested with a shop on this computer, not with a real website or on Windows.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R07-12",
@@ -3012,7 +3012,7 @@
    "remaining": "The outbox is simulated; no email account is connected.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R07-13",
@@ -3031,7 +3031,7 @@
    "remaining": "Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R07-14",
@@ -3056,7 +3056,7 @@
    "remaining": "Simulated services only. Keys are protected by the Windows account; checked under Wine, not on real Windows.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R07-15",
@@ -3075,7 +3075,7 @@
    "remaining": "Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R07-16",
@@ -3098,7 +3098,7 @@
    "remaining": "Small edits and commits can be allowed ahead for named files, lines, uses and days; pushes and sending never. Email and rollback have their own permissions, against simulated services. Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R07-17",
@@ -3132,7 +3132,7 @@
    "remaining": "Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R07-19",
@@ -3155,7 +3155,7 @@
    "remaining": "Encryption of the live data and its backups exists, with a recovery code, and is off until the owner turns it on. Tested on Linux and under Wine, not on real Windows. The data of the Engine room is not included.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R07-20",
@@ -3179,7 +3179,7 @@
    "remaining": "Backups are versioned, checked and restored in tests. Local ones are encrypted once encryption is on; copies for elsewhere can have a password and are moved by the owner.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R07-21",
@@ -3202,7 +3202,7 @@
    "remaining": "Decisions, permissions and refusals are chained and checked daily. Whoever can rewrite both the database and the file beside it could hide a change. Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R07-22",
@@ -3225,7 +3225,7 @@
    "remaining": "A task that tries several forbidden things is ended, its chat held and permissions withdrawn. It sees what a task tries, with fixed limits. Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R07-23",
@@ -3249,7 +3249,7 @@
    "remaining": "Works in the app; an independent guard outside it is an open G02 item.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R07-24",
@@ -3279,7 +3279,7 @@
    "remaining": "npm, Rust and Python packages are added as an exact change of the project files; downloading them stays with the owner. Programs for the computer are only asked for.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R07-25",
@@ -3316,7 +3316,7 @@
    "remaining": "Versions with date and reason; every looser point needs its own yes, and restoring a backup keeps the present policy. Versions are not signed with a key.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R07-27",
@@ -3339,7 +3339,7 @@
    "remaining": "Every request passes one check for person, role and project. Only the owner exists; sign-in for others is not built.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R07-28",
@@ -3360,7 +3360,7 @@
    "remaining": "Every personal service is off until it is switched on by itself, shows its last use and can be withdrawn. The microphone is not used. Services are simulated.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R07-29",
@@ -3393,7 +3393,7 @@
    "remaining": "Repairs are prepared for npm, Rust and Python packages, also for those that only came along or that need up to four packages moved together, and critical ones need other local reviewers. Tried with seven weak packages against the real osv.dev, npm, crates.io and PyPI until none was left. Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R07-30",
@@ -3412,7 +3412,7 @@
    "remaining": "Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R08-01",
@@ -3430,7 +3430,7 @@
    "remaining": "Reacts to battery, memory, processor use, a full-screen app and temperature where it is reported. Needs a Windows run.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R08-02",
@@ -3453,7 +3453,7 @@
    "remaining": "The owner sets how many processor threads the AI gets, or leaves it to power and time of day, and Ollama steps back for other programs. This limits threads, not an exact percentage. The Windows calls for the priority were not run, and the effect on a real computer was not measured.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R08-03",
@@ -3478,7 +3478,7 @@
    "remaining": "A reserve stays free: automatic choice prefers a model that fits, and idle models go first. A model the owner names is still used, with a note. Tested with given memory figures, not under real pressure on Windows.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R08-04",
@@ -3502,7 +3502,7 @@
    "remaining": "Models are compared by fixed tasks, speed and memory. Needs a benchmark on the owner’s computer.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R08-05",
@@ -3525,7 +3525,7 @@
    "remaining": "Tested with a stand-in for Ollama, not with a real one under memory pressure.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R08-06",
@@ -3546,7 +3546,7 @@
    "remaining": "Size, licence and fingerprint are shown before a download, and only that version is accepted; the old one is kept. Tested with a stand-in for Ollama, not with a real download.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R08-07",
@@ -3567,7 +3567,7 @@
    "remaining": "If chosen, the number of parallel tasks follows free memory, processor and power. Chosen in Settings, not by default; no cloud workers.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R08-08",
@@ -3585,7 +3585,7 @@
    "remaining": "Background work waits or pauses between steps during a full-screen app; new work also waits during lasting high processor use, which is not measured while DAKZO itself works. Needs a Windows run.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R08-09",
@@ -3606,7 +3606,7 @@
    "remaining": "Own hours with full processor use, as many tasks as fit, a limit of 80 °C, quiet notifications and a morning summary. Tested with a set clock; no real night was run on Windows.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R08-10",
@@ -3624,7 +3624,7 @@
    "remaining": "Holds new work and pauses running background work between steps. Needs a run on a real battery.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R08-11",
@@ -3643,7 +3643,7 @@
    "remaining": "Reads system sensors and NVIDIA cards where they report without administrator rights; otherwise shown as unavailable. Needs a Windows run.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R08-12",
@@ -3665,7 +3665,7 @@
    "remaining": "Starts in the tray when the owner signs in, and unfinished tasks can go on by themselves. Needs a Windows restart test.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R08-13",
@@ -3705,7 +3705,7 @@
    "remaining": "Each step is recorded as it happens; after an unexpected end the records are put in order. Passed on the owner’s Windows computer.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R08-15",
@@ -3724,7 +3724,7 @@
    "remaining": "Three profiles. Staying awake uses a request that ends with DAKZO and changes no Windows setting. Needs a Windows run.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R08-16",
@@ -3747,7 +3747,7 @@
    "remaining": "Unfinished operations are checked before work goes on, by itself if the owner chose that. Real power loss was not tried.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R08-17",
@@ -3770,7 +3770,7 @@
    "remaining": "Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R08-18",
@@ -3793,7 +3793,7 @@
    "remaining": "Covers the safety controller and the document reader. The frozen-process test ran on Linux only.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R08-19",
@@ -3871,7 +3871,7 @@
    "remaining": "Limits for automatic backups and for everything together, with a warning. Models are removed on request; finished workspaces are closed in one step, and uncommitted, unmerged or ignored files stay. Project folders themselves are not measured.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R08-24",
@@ -3898,7 +3898,7 @@
    "remaining": "Automatic, checked and restored in tests, with sealed copies on a second disk. Not tried on real Windows.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R08-25",
@@ -3923,7 +3923,7 @@
    "remaining": "Battery, memory, processor, disk space, temperature where reported, the AI connection, and what each part of DAKZO uses. The readings were compared with the system on Linux, not on a real Windows computer.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R08-26",
@@ -3943,7 +3943,7 @@
    "remaining": "Tampered or unsigned updates are refused and there is a way back. Needs the owner’s signing key and a first real update on Windows.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R08-27",
@@ -3966,7 +3966,7 @@
    "remaining": "The protocol is tested with a simulated distant worker. No second computer can be connected in this version.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R08-28",
@@ -3988,7 +3988,7 @@
    "remaining": "Backups move chats, memory, settings and plans; projects move as sealed files with their Git history; restored work waits until the owner turns it on; logins are made anew. Tested between folders, not between two computers.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R08-29",
@@ -4015,7 +4015,7 @@
    "remaining": "Small faults in a project are repaired inside a permission; a damaged chat file only after the owner chooses how.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R08-30",
@@ -4034,7 +4034,7 @@
    "remaining": "Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R09-01",
@@ -4053,7 +4053,7 @@
    "remaining": "Performance and Windows use are unmeasured.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R09-02",
@@ -4100,7 +4100,7 @@
    "remaining": "Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R09-05",
@@ -4119,7 +4119,7 @@
    "remaining": "Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R09-06",
@@ -4147,7 +4147,7 @@
    "remaining": "A project can require that points are agreed before the work, and a repair needs a test that failed first. This is off until the owner turns it on for a project.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R09-07",
@@ -4166,7 +4166,7 @@
    "remaining": "Independent check is open.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R09-08",
@@ -4189,7 +4189,7 @@
    "remaining": "Independent review is open.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R09-09",
@@ -4216,7 +4216,7 @@
    "remaining": "Sudden ends of the program, refused writes, a lost connection and a clock set back were tried on Linux. A real power cut and a Windows crash were not.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R09-10",
@@ -4237,7 +4237,7 @@
    "remaining": "Mode, model and leaving are measured with labelled examples written by the developer of the rules. Cloud use cannot be measured until a cloud model is connected.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R09-11",
@@ -4271,7 +4271,7 @@
    "remaining": "The owner copies the text by hand; no second AI engine is connected and none was tried. Private facts in plain words are not recognised.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R09-13",
@@ -4290,7 +4290,7 @@
    "remaining": "Findings have number, severity, evidence, requirements, steps, disputes and a lasting history; a new scan or another local model looks again after a repair.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R09-14",
@@ -4325,7 +4325,7 @@
    "remaining": "GitHub does not start CI because of the account's billing state.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R09-16",
@@ -4343,7 +4343,7 @@
    "remaining": "Final test on the owner's laptop.",
    "depends_on": "Owner, reviewer or outside service",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R09-17",
@@ -4408,7 +4408,7 @@
    "remaining": "Not repeated on Windows.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R09-21",
@@ -4437,7 +4437,7 @@
    "remaining": "EXE installation passed on the owner’s Windows. MSI, update and rollback were not run there yet.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R09-22",
@@ -4460,7 +4460,7 @@
    "remaining": "More than 100 page views are checked for names, contrast, size and keyboard use. Nobody has used it with a real screen reader yet.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R09-23",
@@ -4479,7 +4479,7 @@
    "remaining": "Reads the test report of the owner's own tool and cannot prove that the tests are honest. The architecture review is the owner's own.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R09-24",
@@ -4514,7 +4514,7 @@
    "remaining": "Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R09-26",
@@ -4532,7 +4532,7 @@
    "remaining": "Needs Windows results and an independent review.",
    "depends_on": "Owner, reviewer or outside service",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R09-27",
@@ -4579,7 +4579,7 @@
    "remaining": "Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R09-30",
@@ -4601,7 +4601,7 @@
    "remaining": "Models, places, health, findings and tests are compared hourly. Hosting providers are simulated, so a real change there was never seen.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R09-31",
@@ -4620,7 +4620,7 @@
    "remaining": "Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R09-32",
@@ -4641,7 +4641,7 @@
    "remaining": "Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R10-01",
@@ -4661,7 +4661,7 @@
    "remaining": "Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R10-02",
@@ -4680,7 +4680,7 @@
    "remaining": "Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R10-03",
@@ -4703,7 +4703,7 @@
    "remaining": "Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R10-04",
@@ -4722,7 +4722,7 @@
    "remaining": "No mobile part.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R10-05",
@@ -4741,7 +4741,7 @@
    "remaining": "Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R10-06",
@@ -4765,7 +4765,7 @@
    "remaining": "Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R10-07",
@@ -4788,7 +4788,7 @@
    "remaining": "Two simulated providers share one contract and its tests. Sign-in with a real provider needs an account of the owner.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R10-08",
@@ -4824,7 +4824,7 @@
    "remaining": "Benchmark is open.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R10-10",
@@ -4849,7 +4849,7 @@
    "remaining": "App, safety controller and document reader are separate processes. There is no separate supervisor service, and Windows start-up is unverified.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R10-11",
@@ -4871,7 +4871,7 @@
    "remaining": "Independent enforcement is an open G02 item.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R10-12",
@@ -4904,7 +4904,7 @@
    "remaining": "Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R10-14",
@@ -4928,7 +4928,7 @@
    "remaining": "Provider feasibility is open.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R10-15",
@@ -4975,7 +4975,7 @@
    "remaining": "The takeover changed who does this work.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R10-18",
@@ -4997,7 +4997,7 @@
    "remaining": "Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R10-19",
@@ -5026,7 +5026,7 @@
    "remaining": "The EXE installer passed on the owner’s Windows. MSI, signed update files and the way back exist; the MSI was tried under Wine only, and updates need the owner’s signing key.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R10-20",
@@ -5045,7 +5045,7 @@
    "remaining": "Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R10-21",
@@ -5078,7 +5078,7 @@
    "remaining": "Confirm on Windows; independent review.",
    "depends_on": "Windows run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "053e9251cf14efb636b7e5ca185738726daea688"
+   "verified_commit": "0597fe567ae15536ada01140312fcaab86112a3f"
   },
   {
    "id": "R10-23",
