@@ -4237,7 +4237,7 @@ fn a_chat_changes_an_existing_word_file_and_keeps_the_original() {
         match turn {
             0 => { assert!(!offered, "not offered while it is off"); vec![say("No.")] }
             1 => { assert!(!offered, "not offered without such a file"); vec![say("No.")] }
-            2 => { assert!(offered); change(json!([{"find":"200","replace":"300"}])) }
+            2 => { assert!(offered); assert!(last.contains("takes its name as “picture”"), "{last}"); change(json!([{"find":"200","replace":"300"}])) }
             3 => { assert!(last.contains("Nothing was saved") && last.contains("not in the document"), "{last}"); change(json!([{"find":"100 EUR","replace":"120 EUR"}])) }
             4 => { assert!(last.contains("100 EUR → 120 EUR") && last.contains("original stays"), "{last}"); change(json!([{"find":"120 EUR","replace":"130 EUR","style":"bold, red"},{"after":"Offer","picture":"Logo.png","bytes":"bm8="}])) }
             5 => vec![call("change_document", json!({"name":"other.pdf","changes":[]}))],
