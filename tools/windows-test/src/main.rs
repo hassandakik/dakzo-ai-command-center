@@ -120,7 +120,7 @@ impl Test {
             "start" => if self.alive().is_some() { self.app.started() } else { Measured::Fail("The test copy of DAKZO is not running.".into()) },
             "ai" => match models() { Some(n) if n > 0 => Measured::Pass(format!("Ollama answers and has {n} model(s).")), Some(_) => Measured::Fail("Ollama is running but has no model.".into()), None => Measured::Fail("Ollama is not running on this computer.".into()) },
             "chat" => self.app.chat(), "project" => self.app.added(), "edit" => self.app.edited(), "background" => self.app.together(), "crash" => self.app.recovered(),
-            "backup" => self.app.backed_up(), "secret" => self.app.secret_kept(), "stop" => self.app.stopped(),
+            "backup" => self.app.backed_up(), "secret" => self.app.secret_kept(), "dictate" => self.app.dictated(), "drop" => self.app.dropped(), "program" => self.app.operated(), "stop" => self.app.stopped(),
             "network" => match (self.alive(), if cfg!(windows) { run("netstat", &["-ano", "-p", "TCP"]).zip(run("netstat", &["-ano", "-p", "TCPv6"])).map(|(a, b)| a + "\n" + &b) } else { None }) {
                 (None, _) => Measured::Fail("The test copy of DAKZO is not running.".into()),
                 (_, None) => Measured::Fail("The list of open ports could not be read.".into()),

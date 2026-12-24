@@ -85,6 +85,13 @@ impl App {
             (_, Ok(n), Ok(left)) => Fail(format!("{n} task(s) marked as interrupted; {left} still shown as running.")),
         }
     }
+    pub fn dictated(&self) -> Measured { self.count("SELECT count(*) FROM settings WHERE key='used_dictation'", "Dictation was allowed and started.", "Dictation was not started.") }
+    pub fn dropped(&self) -> Measured {
+        match self.number("SELECT count(DISTINCT name) FROM attachments WHERE name IN('greeting.txt','README.md')") { Ok(2) => Pass("Both files were attached.".into()), Ok(n) => Fail(format!("{n} of the 2 files were attached.")), Err(e) => Fail(e) }
+    }
+    pub fn operated(&self) -> Measured {
+        self.count("SELECT count(*) FROM approvals p WHERE p.kind='program' AND p.status='approved' AND EXISTS(SELECT 1 FROM activities a WHERE a.run_id=p.run_id AND a.kind='program' AND a.title='Working in a program' AND a.status='done')", "{n} approved list(s) of steps carried out in another program.", "No approved steps in another program were recorded.")
+    }
     pub fn backed_up(&self) -> Measured {
         let n = std::fs::read_dir(self.data().join("assistant/saves")).map(|d| d.flatten().filter(|f| f.file_name().to_string_lossy().ends_with("-manual.dakzo")).count()).unwrap_or(0);
         when(n > 0, format!("{n} backup file(s) found."), "No backup made by you was found.")
@@ -172,7 +179,7 @@ mod tests {
     #[test]
     fn missing_data_never_passes() {
         let d = lab("empty"); let app = App { dir: d.clone(), project: d.clone() };
-        for r in [app.started(), app.chat(), app.added(), app.edited(), app.together(), app.recovered(), app.backed_up(), app.secret_kept(), app.stopped()] { assert!(matches!(r, Fail(_))); }
+        for r in [app.started(), app.chat(), app.added(), app.edited(), app.together(), app.recovered(), app.backed_up(), app.secret_kept(), app.stopped(), app.dictated(), app.dropped(), app.operated()] { assert!(matches!(r, Fail(_))); }
         std::fs::remove_dir_all(d).unwrap();
     }
     /// Runs against the data kept by `E2E_KEEP=1 node tests/e2e/app.mjs`; set FINAL_TEST_RECORDED to that folder.
