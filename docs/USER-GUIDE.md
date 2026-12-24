@@ -79,7 +79,7 @@ Open Connected applications to see what is missing. Settings has **Save support 
 
 1. Extract the whole package to a normal folder.
 2. Start **DAKZO-Final-Test.exe**. It is not signed, so Windows may warn that the publisher is unknown.
-3. Follow the page that opens. It takes you step by step in a separate copy with its own data. You can stop and continue later.
+3. Follow the page that opens. It leads you step by step through a separate copy with its own data. You can stop and continue later.
 4. On the last page, choose **Save results file**.
 
 The test changes no Windows settings and needs no administrator rights. Only the optional last step installs anything.
