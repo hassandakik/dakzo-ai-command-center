@@ -842,6 +842,7 @@ dependencies = [
  "tungstenite",
  "ureq",
  "uuid",
+ "windows",
  "zip",
 ]
 

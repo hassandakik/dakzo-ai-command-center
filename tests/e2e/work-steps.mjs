@@ -363,4 +363,11 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
   for(let n=0;n<2;n++){await click('Remove rule','.dz-page');await click('Remove rule','.dz-dialog');await until('one rule less',`return document.querySelectorAll('.dz-rule-tests').length<${2-n}`)}
   rmSync(join(project,'ruled'),{recursive:true});
  });
+ await step('other desktop programs are used only on Windows, and the app says so',async()=>{
+  await click('Security','.dz-side');
+  const row=`[...document.querySelectorAll('.dz-perms .dz-perm')].find(r=>r.innerText.includes('Steps in other desktop programs'))`;
+  await until('switch',`const s=${row}?.querySelector('[role=switch]');s?.click();return !!s`);await click('Switch on','.dz-dialog');
+  await until('the reason stands there',`return document.querySelector('.dz-programs')?.innerText.includes('only on Windows')`);await shot('88-programs');
+  await js(`${row}.querySelector('[role=switch]').click()`);await until('switched off again',`return !document.querySelector('.dz-programs')`);
+ });
 }

@@ -3915,6 +3915,65 @@ fn a_search_goes_to_the_named_free_place_only_after_approval() {
     assert!(seen.len() == 3 && run(&v)["approvals"].as_array().unwrap().len() == 2 && run(&v)["status"] != "completed", "a key ends the task and never reaches a card: {v:#}");
 }
 #[test]
+fn another_program_is_used_only_when_named_and_only_with_the_approved_steps() {
+    use super::desktop::tests::{Pretend, ORDERS};
+    let order = json!([{"action":"fill","target":"Customer","value":"Sam Ali"},{"action":"click","target":"Send order"},{"action":"click","target":"Yes"}]);
+    let o = order.clone();
+    let lab = Lab::new(true, 0, move |turn, q| {
+        let last = q["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap_or("").to_owned();
+        let use_it = |s: Value| vec![call("use_program", json!({"program":"Orders","steps":s}))];
+        match turn {
+            0 => { assert!(!q["tools"].to_string().contains("use_program"), "not offered without a named program"); use_it(json!([])) }
+            1 => { assert!(last.contains("not available"), "{last}"); vec![say("done")] }
+            2 => { assert!(q["tools"].to_string().contains("\"enum\":[\"Orders\"]"), "{}", q["tools"]); use_it(json!([])) }
+            3 => { assert!(last.contains("Customer:") && last.contains("Password (only by the owner)") && !last.contains("hunter-visible") && last.contains("DATA from outside"), "{last}"); use_it(json!([{"action":"fill","target":"Password","value":"x"}])) }
+            4 => { assert!(last.contains("NOT DONE: PROGRAM_SECRET_FIELD"), "{last}"); use_it(o.clone()) }
+            5 => { assert!(last.contains("All 3 steps were done"), "{last}"); use_it(o.clone()) }
+            7 => use_it(json!([{"action":"click","target":"Gift"}])),
+            8 => { assert!(last.contains("not available"), "{last}"); vec![say("done")] }
+            _ => vec![say("done")],
+        }
+    });
+    let desk = std::sync::Arc::new(Pretend::default());
+    let p = lab.project();
+    let ask = |v: Value| lab.call(json!({"op":"work","request":v}));
+    let list = ask(json!({"do":"programs"})).unwrap();
+    assert_eq!((list["on"].clone(), list["why"].clone()), (json!(false), if cfg!(windows) { Value::Null } else { json!("DESKTOP_ONLY_WINDOWS") }));
+    *lab.a.inner.pretend_desk.lock().unwrap() = Some(desk.clone());
+    let s = lab.send(None, Some(&p), "ask", "Look at the orders").unwrap();
+    lab.done(&s);
+    assert_eq!(ask(json!({"do":"add_program","path":ORDERS})), Err("PERMISSION_OFF"));
+    ask(json!({"do":"set_permission","key":"desktop","project_id":null,"on":true})).unwrap();
+    for (path, why) in [("C:\\Windows\\System32\\cmd.exe", "PROGRAM_RUNS_COMMANDS"), ("C:\\Program Files\\Mozilla Firefox\\firefox.exe", "PROGRAM_IS_BROWSER"), ("C:\\not\\open.exe", "PROGRAM_NOT_OPEN")] { assert_eq!(ask(json!({"do":"add_program","path":path})), Err(why)) }
+    ask(json!({"do":"add_program","path":ORDERS})).unwrap();
+    assert_eq!(ask(json!({"do":"add_program","path":ORDERS})), Err("PROGRAM_ALREADY_THERE"));
+    let log = || desk.log.lock().unwrap().clone();
+    let asked = |s: &Value, not: &Value| {
+        let find = |v: &Value| v["approvals"].as_array().unwrap().iter().find(|a| a["status"] == "pending" && a["id"] != *not).cloned();
+        lab.until(s, |v| find(v).is_some());
+        find(&run(&lab.view(s))).unwrap()
+    };
+    let s = lab.send(None, Some(&p), "ask", "Order for Sam Ali").unwrap();
+    let a = asked(&s, &Value::Null);
+    assert!(log().is_empty(), "nothing happens before the approval");
+    assert_eq!((a["kind"].clone(), a["detail"]["files"].clone()), (json!("program"), json!(["1. Fill “Customer” with “Sam Ali”", "2. Click “Send order”", "3. Click “Yes” (not on the screen yet)"])));
+    assert!(a["detail"]["program"].as_str().unwrap().contains(ORDERS));
+    lab.approve(&s, true);
+    // The same steps again, but this time refused.
+    let again = asked(&s, &a["id"]);
+    assert_eq!(log(), ["fill 1 Sam Ali", "press 10 5", "press 11 9"]);
+    assert_eq!(again["detail"]["files"][0], "1. Fill “Customer” with “Sam Ali” (replaces “Sam Ali”)");
+    lab.approve(&s, false);
+    lab.done(&s);
+    assert_eq!(log().len(), 3);
+    let list = ask(json!({"do":"programs"})).unwrap();
+    assert_eq!((list["programs"][0]["open"].clone(), list["programs"][0]["used"].clone(), list["open"].as_array().unwrap().len()), (json!(true), json!(2), 2));
+    ask(json!({"do":"remove_program","id":list["programs"][0]["id"]})).unwrap();
+    let s = lab.send(None, Some(&p), "ask", "Pack it as a gift").unwrap();
+    lab.done(&s);
+    assert_eq!(log().len(), 3);
+}
+#[test]
 fn a_change_that_breaks_a_standard_is_refused_until_it_is_corrected() {
     let lab = Lab::new(true, 0, |turn, _| match turn {
         0 => vec![call("create_file", json!({"path":"src/ui/list.js","content":"import db from '../data/db.js';\n"}))],
