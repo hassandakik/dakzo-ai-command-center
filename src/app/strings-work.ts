@@ -1077,6 +1077,11 @@ Open programs|البرامج المفتوحة|Programmes ouverts
 No other program has a window open. Open the program first.|لا توجد نافذة مفتوحة لبرنامج آخر. افتح البرنامج أولًا.|Aucun autre programme n’a de fenêtre ouverte. Ouvrez d’abord le programme.
 Program|البرنامج|Programme
 Window|النافذة|Fenêtre
+What did not work|ما لم ينجح|Ce qui n’a pas marché
+Tell later tasks what did not work|إخبار المهام اللاحقة بما لم ينجح|Dire aux tâches suivantes ce qui n’a pas marché
+Changes you took back, refused or rated badly, or whose tests failed. A task on the same file hears of it, and exactly the same change is held back once.|التغييرات التي تراجعت عنها أو رفضتها أو قيّمتها سلبًا، أو التي فشلت اختباراتها. تُخبَر بها أي مهمة على الملف نفسه، ويُوقَف التغيير نفسه تمامًا مرة واحدة.|Les changements annulés, refusés ou mal notés par vous, ou dont les tests ont échoué. Une tâche sur le même fichier en est informée, et exactement le même changement est retenu une fois.
+Leave out|استبعاد|Laisser de côté
+Nothing recorded.|لا شيء مسجل.|Rien d’enregistré.
 `);
 export const WORK_TITLES=table(`
 The clock was set back|أُرجعت الساعة إلى الوراء|L’horloge a été reculée
@@ -1230,6 +1235,7 @@ Steps that were done before it stopped|الخطوات التي نُفّذت قب
 Allowed a desktop program|السماح ببرنامج سطح مكتب|Programme de bureau autorisé
 No longer allows a desktop program|لم يعد برنامج سطح المكتب مسموحًا|Programme de bureau plus autorisé
 DAKZO does exactly these steps in this program, once and in this order, and stops at the first that does not fit. DAKZO cannot undo them; the program may be able to.|ينفذ DAKZO هذه الخطوات بالضبط في هذا البرنامج، مرة واحدة وبهذا الترتيب، ويتوقف عند أول خطوة لا تناسب. لا يستطيع DAKZO التراجع عنها؛ قد يستطيع البرنامج ذلك.|DAKZO fait exactement ces étapes dans ce programme, une fois et dans cet ordre, et s’arrête à la première qui ne convient pas. DAKZO ne peut pas les annuler ; le programme le peut peut-être.
+Using * earlier change(s) that did not work|استخدام * من التغييرات السابقة التي لم تنجح|Utilisation de * changement(s) précédent(s) qui n’ont pas marché
 `);
 export const WORK_LABELS:Record<string,[string,string,string]>={
  std_file_names:['File names','أسماء الملفات','Noms de fichiers'],std_function_names:['Function names','أسماء الدوال','Noms de fonctions'],std_forbidden:['Forbidden text','نص ممنوع','Texte interdit'],std_boundary:['Border between folders','حد بين المجلدات','Frontière entre dossiers'],std_max_lines:['Most lines per file','أقصى عدد أسطر للملف','Lignes maximum par fichier'],std_max_width:['Longest line','أطول سطر','Ligne la plus longue'],std_indent:['Indentation','المسافة البادئة','Indentation'],std_clean_ends:['No spaces at line ends, one final line break','لا مسافات في نهاية الأسطر مع سطر أخير واحد','Pas d’espace en fin de ligne, un saut de ligne final'],
@@ -1649,6 +1655,10 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  perm_desktop:['Steps in other desktop programs','خطوات في برامج سطح مكتب أخرى','Étapes dans d’autres programmes de bureau'],
  perm_desktop_why:['Chats may read the programs you name below and prepare clicks and entries there. You see and approve every list of steps first. Windows only.','يمكن للمحادثات قراءة البرامج التي تسميها أدناه وإعداد نقرات وإدخالات فيها. ترى كل قائمة خطوات وتوافق عليها أولًا. على Windows فقط.','Les discussions peuvent lire les programmes nommés ci-dessous et y préparer des clics et des saisies. Vous voyez et approuvez d’abord chaque liste d’étapes. Windows uniquement.'],
  policy_desktop:['Steps in other programs may be switched on','يمكن تشغيل الخطوات في برامج أخرى','Les étapes dans d’autres programmes peuvent être activées'],
+ miss_undone:['taken back by you','تراجعت عنه','annulé par vous'],
+ miss_refused:['refused by you','رفضته','refusé par vous'],
+ miss_rated_bad:['rated badly by you','قيّمته سلبًا','mal noté par vous'],
+ miss_tests_failed:['its tests failed','فشلت اختباراته','ses tests ont échoué'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],
@@ -1925,4 +1935,5 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  PROGRAM_REFUSED:['The program did not accept this step.','لم يقبل البرنامج هذه الخطوة.','Le programme n’a pas accepté cette étape.'],
  PROGRAM_TOOK_OTHER_TEXT:['The field now holds something else than what was written.','يحوي الحقل الآن شيئًا غير ما كُتب.','Le champ contient maintenant autre chose que ce qui a été écrit.'],
  PROGRAM_NOT_AS_EXPECTED:['The window does not show what was expected.','لا تُظهر النافذة ما كان متوقعًا.','La fenêtre n’affiche pas ce qui était attendu.'],
+ TRIED_BEFORE:['The same change did not work before. The model was asked to find another way.','لم ينجح التغيير نفسه من قبل. طُلب من النموذج إيجاد طريقة أخرى.','Le même changement n’a pas marché auparavant. Le modèle a été prié de trouver une autre voie.'],
 };

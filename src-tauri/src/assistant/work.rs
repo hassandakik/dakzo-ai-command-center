@@ -12,6 +12,8 @@ pub(crate) enum Request {
     Standards { project_id: String },
     SaveStandards { project_id: String, rules: Vec<standards::Rule> },
     SuggestStandards { project_id: String },
+    Earlier,
+    LeaveOut { id: String },
     SandboxState { project_id: String },
     SandboxRun { project_id: String, folder: String, name: String, test: bool },
     SandboxStop {},
@@ -407,6 +409,8 @@ impl Assistant {
             Q::SandboxState { project_id } => self.sandbox_state(&project_id),
             Q::SandboxRun { project_id, folder, name, test } => self.sandbox_run(&project_id, &folder, &name, test),
             Q::SandboxStop {} => self.sandbox_stop(),
+            Q::Earlier => self.earlier(),
+            Q::LeaveOut { id } => self.leave_out(&id),
             Q::SuggestStandards { project_id } => standards::suggest(&self.project_root(&project_id)?),
         }
     }

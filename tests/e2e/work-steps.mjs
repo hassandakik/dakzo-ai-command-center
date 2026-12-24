@@ -370,4 +370,13 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
   await until('the reason stands there',`return document.querySelector('.dz-programs')?.innerText.includes('only on Windows')`);await shot('88-programs');
   await js(`${row}.querySelector('[role=switch]').click()`);await until('switched off again',`return !document.querySelector('.dz-programs')`);
  });
+ await step('the owner sees what later tasks are told and can switch it off',async()=>{
+  await click('Settings','.dz-side');await until('the section',`return !!document.querySelector('.dz-earlier [role=switch]')`);
+  const list=`!!document.querySelector('.dz-earlier .dz-list, .dz-earlier p.dz-muted')`,flip=`document.querySelector('.dz-earlier [role=switch]').click()`;
+  await until('the list or its absence',`return ${list}`);await js(`document.querySelector('.dz-earlier').scrollIntoView({block:'center'})`);await shot('89-earlier');
+  const n=await js(`return document.querySelectorAll('.dz-earlier .dz-list-row').length`);
+  if(n){await js(`document.querySelector('.dz-earlier .dz-list-row button').click()`);await until('one is left out',`return document.querySelectorAll('.dz-earlier .dz-list-row').length<${n}||${n}===10`)}
+  await js(flip);await until('switched off',`return document.querySelector('.dz-earlier [role=switch]').getAttribute('aria-checked')==='false'&&!document.querySelector('.dz-earlier .dz-list')`);
+  await js(flip);await until('switched on again',`return document.querySelector('.dz-earlier [role=switch]').getAttribute('aria-checked')==='true'`);
+ });
 }
