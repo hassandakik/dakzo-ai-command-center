@@ -87,7 +87,8 @@ const MANIFEST: &[u8] = br#"{"config":{"size":30},"layers":[{"mediaType":"applic
 pub(super) struct Lab { pub a: Assistant, pub dir: PathBuf, stop: Arc<AtomicBool>, server: Server, events: Mutex<mpsc::Receiver<Value>> }
 impl Lab {
     /// The same laboratory with a real Ollama at this address.
-    pub(super) fn real(at: SocketAddrV4) -> Self { Self::placed(false, 0, None, |_, _| vec![], Some(at)) }
+    pub(super) fn real(at: SocketAddrV4) -> Self { Self::real_with(at, None) }
+    pub(super) fn real_with(at: SocketAddrV4, coder: Option<Arc<dyn Coder>>) -> Self { Self::placed(false, 0, coder, |_, _| vec![], Some(at)) }
     fn new(tools: bool, delay: u64, script: impl Fn(usize, &Value) -> Vec<Value> + Send + Sync + 'static) -> Self { Self::with(tools, delay, None, script) }
     fn with(tools: bool, delay: u64, coder: Option<Arc<dyn Coder>>, script: impl Fn(usize, &Value) -> Vec<Value> + Send + Sync + 'static) -> Self { Self::placed(tools, delay, coder, script, None) }
     fn placed(tools: bool, delay: u64, coder: Option<Arc<dyn Coder>>, script: impl Fn(usize, &Value) -> Vec<Value> + Send + Sync + 'static, real: Option<SocketAddrV4>) -> Self {
@@ -2521,6 +2522,68 @@ fn personal_services_are_refused_until_each_is_switched_on_and_again_after() {
     assert_eq!(store::rows(&b.a.inner.db().unwrap(), "SELECT count(*) AS n FROM audit WHERE kind='permission' AND subject LIKE 'Switched%'", &[]).unwrap()[0]["n"], 4);
 }
 #[test]
+fn a_date_and_all_later_ones_change_while_the_earlier_ones_stay() {
+    let lab = Lab::new(true, 0, |_, _| vec![say("done")]);
+    let ask = |v: Value| lab.call(json!({"op":"work","request":v}));
+    ask(json!({"do":"set_permission","key":"calendar","project_id":null,"on":true})).unwrap();
+    let (hour, day, start) = (3_600_000i64, 86_400_000i64, 1_893_495_600_000i64);
+    let event = |title: &str, start: i64, repeat: Value| json!({"uid":null,"title":title,"start_ms":start,"end_ms":start + hour,"all_day":false,"place":"","note":"","remind":null,"repeat":repeat,"except":[]});
+    let daily = |n: Value| json!({"every":"day","interval":1,"count":n,"until_ms":null,"days":[]});
+    let id = ask(json!({"do":"save_event","id":null,"event":event("Standup", start, daily(json!(6)))})).unwrap()["id"].clone();
+    let all = || ask(json!({"do":"calendar","from_ms":start - day,"to_ms":start + 20 * day})).unwrap()["events"].as_array().unwrap().clone();
+    let seen = || all().iter().map(|e| (e["event"]["title"].as_str().unwrap().to_owned(), (e["at_ms"].as_i64().unwrap() - start) / hour)).collect::<Vec<_>>();
+    // A date before, and one after, that already are different or left out.
+    ask(json!({"do":"save_event_date","id":id,"at_ms":start + day,"event":event("Trip", start + day + hour, Value::Null),"leave_out":false})).unwrap();
+    ask(json!({"do":"save_event_date","id":id,"at_ms":start + 4 * day,"event":null,"leave_out":true})).unwrap();
+    let left: Vec<_> = all().iter().map(|e| e["left"].as_i64().unwrap()).collect();
+    assert_eq!(left, [6, 5, 4, 3, 1], "a date that is left out still counts");
+    let from = |at: i64, event: Value| ask(json!({"do":"save_event_from","id":id,"at_ms":at,"event":event}));
+    let mut next = event("Late standup", start + 2 * day + 2 * hour, daily(json!(4)));
+    next["except"] = json!([start + 4 * day]);
+    from(start + 2 * day, next).unwrap();
+    let want = |l: &[(&str, i64)]| l.iter().map(|(t, h)| ((*t).to_owned(), *h)).collect::<Vec<_>>();
+    assert_eq!(seen(), want(&[("Standup", 0), ("Trip", 25), ("Late standup", 50), ("Late standup", 74), ("Late standup", 122)]));
+    assert_eq!(from(start + 3 * day, Value::Null), Err("EVENT_DATE_GONE"), "that date belongs to the other event now");
+    // Ending it keeps what was before; from the first date on, nothing is left of it.
+    from(start + day, Value::Null).unwrap();
+    assert_eq!(seen(), want(&[("Standup", 0), ("Late standup", 50), ("Late standup", 74), ("Late standup", 122)]));
+    from(start, Value::Null).unwrap();
+    assert_eq!(seen().len(), 3);
+    let uids: Vec<Value> = ask(json!({"do":"all_events"})).unwrap().as_array().unwrap().iter().map(|e| e["uid"].clone()).collect();
+    assert!(uids.len() == 1 && uids[0].as_str().unwrap().ends_with("@dakzo.local"));
+}
+#[test]
+fn a_chat_changes_one_date_after_approval_and_nothing_that_changed_meanwhile() {
+    let lab = Lab::new(true, 0, |n, q| match n {
+        0 => { assert!(q["tools"].to_string().contains("change_event")); vec![call("change_event", json!({"title":"standup","at":"2031-05-07T09:00","new_start":"2031-05-07T11:30"}))] }
+        1 => { assert!(q["messages"].to_string().contains("Changed in the calendar"), "{q}"); vec![call("change_event", json!({"title":"Standup","at":"2031-05-08T09:00","cancel":true}))] }
+        2 => vec![call("change_event", json!({"title":"Standup","at":"2031-05-09T09:00","new_start":"2031-05-09T10:00","minutes":15,"later_dates_too":true}))],
+        3 => vec![call("change_event", json!({"title":"Lunch","at":"2031-05-09T09:00","cancel":true}))],
+        4 => { assert!(q["messages"].to_string().contains("EVENT_NOT_FOUND"), "{q}"); vec![call("change_event", json!({"title":"Standup","at":"2031-05-06T09:00","new_title":"First"}))] }
+        _ => { assert!(q["messages"].as_array().unwrap().last().unwrap().to_string().contains("EVENT_NOT_FOUND"), "{q}"); vec![say("done")] }
+    });
+    let ask = |v: Value| lab.call(json!({"op":"work","request":v}));
+    ask(json!({"do":"set_permission","key":"calendar","project_id":null,"on":true})).unwrap();
+    let ms = |t: &str| lab.a.inner.db().unwrap().query_row("SELECT CAST(strftime('%s',?1,'utc') AS INTEGER)*1000", [t], |r| r.get::<_, i64>(0)).unwrap();
+    let start = ms("2031-05-06T09:00");
+    let id = ask(json!({"do":"save_event","id":null,"event":{"uid":null,"title":"Standup","start_ms":start,"end_ms":start + 1_800_000,"all_day":false,"place":"","note":"","remind":null,"repeat":{"every":"day","interval":1,"count":5,"until_ms":null,"days":[]},"except":[]}})).unwrap()["id"].clone();
+    let p = lab.project();
+    let run = lab.send(None, Some(&p), "ask", "My calendar: move the standup of 7 May").unwrap();
+    let next = |want: Value| { let a = lab.approve(&run, true); assert_eq!((a["kind"].clone(), a["detail"]["files"].clone()), (json!("event"), want)) };
+    next(json!(["Standup", "2031-05-07 09:00 – 2031-05-07 09:30", "→ 2031-05-07 11:30 – 2031-05-07 12:00"]));
+    next(json!(["Standup", "2031-05-08 09:00 – 2031-05-08 09:30", "✕"]));
+    next(json!(["Standup", "2031-05-09 09:00 – 2031-05-09 09:30", "↻ 2031-05-09, 2031-05-10", "→ 2031-05-09 10:00 – 2031-05-09 10:15", "→ ↻ 2031-05-09, 2031-05-10"]));
+    // While this one waits, the owner changes the same event.
+    let v = lab.until(&run, |r| r["status"] == "waiting_approval" && r["approvals"].as_array().unwrap().iter().any(|a| a["status"] == "pending" && a["detail"].to_string().contains("First")));
+    let a = crate::assistant::tests::run(&v)["approvals"].as_array().unwrap().iter().find(|a| a["status"] == "pending").unwrap().clone();
+    assert_eq!(a["detail"]["files"], json!(["Standup", "2031-05-06 09:00 – 2031-05-06 09:30", "→ 2031-05-06 09:00 – 2031-05-06 09:30", "→ First"]));
+    ask(json!({"do":"save_event_date","id":id,"at_ms":start,"event":null,"leave_out":true})).unwrap();
+    lab.approve(&run, true);
+    lab.done(&run);
+    let left: Vec<i64> = ask(json!({"do":"calendar","from_ms":start - 86_400_000,"to_ms":start + 9 * 86_400_000})).unwrap()["events"].as_array().unwrap().iter().map(|e| e["at_ms"].as_i64().unwrap()).collect();
+    assert_eq!(left, ["2031-05-07T11:30", "2031-05-09T10:00", "2031-05-10T10:00"].map(ms));
+}
+#[test]
 fn one_date_of_a_repeating_event_is_changed_left_out_and_put_back() {
     let lab = Lab::new(true, 0, |_, _| vec![say("done")]);
     let ask = |v: Value| lab.call(json!({"op":"work","request":v}));
@@ -4844,13 +4907,17 @@ fn a_small_file_is_written_as_a_whole_and_checked_before_it_is_shown() {
 /// A check that only repeats another one is written anew, and what cannot be
 /// run here is said to be not run.
 #[test]
-fn a_python_check_tests_its_own_requirement_and_is_not_said_to_have_run() {
+fn a_python_check_tests_its_own_requirement_and_runs_in_the_sandbox_or_not_at_all() {
+    for there in [false, true] { python_check(there) }
+}
+fn python_check(there: bool) {
     let head = "import unittest\n\nfrom app.answers import act\n\n\nclass Requirement(unittest.TestCase):\n";
     let check = move |n: u8, body: &str| format!("{head}    def test_req_00{n}(self):\n        data = {{}}\n        act('Add', {{'cost': '5'}}, data)\n{body}");
     let first = check(1, "        self.assertEqual(data['costs'][0], 5)\n");
     let (again, own) = (check(2, "        self.assertEqual(data['costs'][0], 5)\n"), check(2, "        act('Remove', {}, data)\n        self.assertEqual(data['costs'], [])\n"));
     let code = "```python\ndef remove(entered, data):\n    data['costs'].pop()\n    return done(data['costs'])\n\n\nACTIONS = {\n    'Remove': {'fields': [], 'run': remove},\n}\n```\nIt removes.";
-    let lab = Lab::new(true, 0, move |turn, q| {
+    let place = Arc::new(Box1 { there: there.into(), says: Mutex::new(Some((0, "OK".into()))), ..Default::default() });
+    let lab = Lab::with(true, 0, Some(place.clone()), move |turn, q| {
         let last = q["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap().to_owned();
         match turn {
             0 => vec![say(&format!("```python\n{again}```\nIt checks."))],
@@ -4877,7 +4944,9 @@ fn a_python_check_tests_its_own_requirement_and_is_not_said_to_have_run() {
     assert!(now.contains("'Add': {") && now.contains("'Remove': {"), "{now}");
     let v = lab.call(json!({"op":"conversation","id":g["steps"][1]["conversation_id"]})).unwrap();
     let test = v["runs"][0]["activities"].as_array().unwrap().iter().find(|a| a["kind"] == "test").cloned().unwrap();
-    assert!(test["result"].as_str().unwrap().contains("python tests/run.py") && super::proof::outcome(&test).is_none(), "{test}");
+    assert_eq!(place.given.lock().unwrap().last().unwrap().1, [["python", "-m", "unittest", "tests/test_req_002.py"].map(str::to_owned).to_vec()]);
+    if there { assert_eq!(super::proof::outcome(&test), Some(true), "{test}") }
+    else { assert!(test["result"].as_str().unwrap().contains("python tests/run.py") && super::proof::outcome(&test).is_none(), "{test}") }
 }
 /// A model that cannot do better: the check is saved, and the answer says
 /// what is wrong with it.

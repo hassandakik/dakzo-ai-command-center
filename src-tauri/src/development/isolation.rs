@@ -141,6 +141,7 @@ function validBuildInput(path, bytes) {
   if (Buffer.from(decoded, 'utf8').compare(bytes) !== 0) return false;
   const text = decoded.replace(/^\uFEFF/, '');
   if (text.trim().length === 0) return false;
+  if (['pyproject.toml','requirements.txt','setup.py','setup.cfg','pipfile','manage.py'].includes(name)) return true;
   if (name === 'cargo.toml') return text.split(/\r?\n/).map(line => line.trim()).some(line => line === '[package]' || line === '[workspace]') &&
     text.split(/\r?\n/).map(line => line.trim()).filter(line => line.startsWith('[')).every(line => line.endsWith(']'));
   if (name === 'cargo.lock') {
@@ -189,7 +190,8 @@ const childEnvironment = {
   PATH: '/usr/local/cargo/bin:/usr/local/bin:/usr/bin:/bin', HOME: process.env.HOME, TMPDIR: process.env.TMPDIR,
   CI: '1', NO_COLOR: '1', CARGO_HOME: '/tmp/dakzo/cache/cargo',
   CARGO_TARGET_DIR: `${buildRoot}/target`, CARGO_NET_OFFLINE: 'true', RUSTUP_HOME: '/usr/local/rustup',
-  npm_config_cache: '/tmp/dakzo/cache/npm', npm_config_offline: 'true'
+  npm_config_cache: '/tmp/dakzo/cache/npm', npm_config_offline: 'true',
+  PYTHONDONTWRITEBYTECODE: '1', PYTHONUTF8: '1', PYTHONUNBUFFERED: '1', PYTEST_ADDOPTS: '-v -p no:cacheprovider', PIP_NO_INDEX: '1'
 };
 for (const [index, fixed] of commands.entries()) {
   const command = fixed[0];
@@ -962,6 +964,13 @@ fn source_root_for_profile(
         | profile::VerificationProfile::TypeScript
         | profile::VerificationProfile::ReactVite => ("package.json", parent),
         profile::VerificationProfile::Cargo => ("Cargo.toml", parent),
+        profile::VerificationProfile::Python => (
+            workspace::PYTHON_INPUTS
+                .into_iter()
+                .find(|name| source_probe.file_name().is_some_and(|own| own == *name))
+                .unwrap_or(workspace::PYTHON_INPUTS[0]),
+            parent,
+        ),
         profile::VerificationProfile::Tauri => (
             "Cargo.toml",
             parent
@@ -1197,7 +1206,10 @@ fn profile_podman_create_args(
     if descriptor.image_reference != spec.image_reference {
         return Err(err("VERIFICATION_PROFILE_REJECTED"));
     }
-    let expected_paths = workspace::build_input_paths(spec.profile);
+    let mut expected_paths = workspace::build_input_paths(spec.profile).to_vec();
+    if spec.profile == profile::VerificationProfile::Python {
+        expected_paths.push(&spec.source_probe);
+    }
     if staged.build_inputs.len() != expected_paths.len()
         || expected_paths.iter().any(|expected| {
             !staged
@@ -1302,7 +1314,7 @@ fn profile_podman_create_args(
 fn profile_container_timeout(profile: profile::VerificationProfile) -> u64 {
     match profile {
         profile::VerificationProfile::Node => 90,
-        profile::VerificationProfile::TypeScript | profile::VerificationProfile::ReactVite => {
+        profile::VerificationProfile::TypeScript | profile::VerificationProfile::ReactVite | profile::VerificationProfile::Python => {
             5 * 60
         }
         profile::VerificationProfile::Cargo => 15 * 60,
@@ -2557,7 +2569,7 @@ fn adapter_podman_create_args(
     if commands.is_empty()
         || commands.iter().any(|command| {
             !command.first().is_some_and(|program| {
-                matches!(program.as_str(), "node" | "npm" | "npx" | "cargo")
+                matches!(program.as_str(), "node" | "npm" | "npx" | "cargo" | "python" | "python3")
             }) || command.iter().any(|word| word.is_empty() || word.contains('\0'))
         })
     {
@@ -3627,6 +3639,27 @@ mod tests {
             assert_eq!(adapter_podman_create_args("dakzo-test-1", &staged, &image, &spec, &[words(bad)]).unwrap_err().code(), "FIXED_COMMAND_REJECTED", "{bad}");
         }
         assert!(adapter_podman_create_args("dakzo-test-1", &staged, &image, &incomplete, &wanted).is_err());
+
+        // Python has its own image and the same walls around it.
+        let descriptor = profile::descriptor(profile::VerificationProfile::Python);
+        let python = workspace::TestSpec {
+            source_probe: "requirements.txt".into(),
+            profile: descriptor.profile,
+            image_reference: descriptor.image_reference.into(),
+            commands: vec![words("python -m pytest")],
+            ..spec.clone()
+        };
+        let own_image = ImageIdentity { id: image.id.clone(), digest: image.digest.replace("rust-build", "python-build") };
+        let mut own_stage = staged.clone();
+        own_stage.build_inputs = vec![workspace::TestFile { path: "requirements.txt".into(), bytes: 9, sha256: "e".repeat(64) }];
+        let run = [words("python -m unittest tests/test_a.py")];
+        let own = adapter_podman_create_args("dakzo-test-1", &own_stage, &own_image, &python, &run).unwrap();
+        for wall in ["--network=none", "--pull=never", "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--user=1000:1000", "--memory=1073741824", "--pids-limit=128", "--timeout=300"] {
+            assert!(own.iter().any(|a| a == wall), "{wall}");
+        }
+        assert_eq!(own.last().unwrap(), r#"[["python","-m","unittest","tests/test_a.py"]]"#);
+        assert!(adapter_podman_create_args("dakzo-test-1", &own_stage, &image, &python, &run).is_err(), "not in the image for Rust");
+        assert!(adapter_podman_create_args("dakzo-test-1", &staged, &own_image, &python, &run).is_err(), "not with other files");
         let mut web = spec.clone();
         web.commands = vec![words("npm ci --offline --ignore-scripts"), words("npm test --offline")];
         assert_eq!(adapter_commands(&web, &[words("npm run build")]), [words("npm ci --offline --ignore-scripts"), words("npm run build")]);

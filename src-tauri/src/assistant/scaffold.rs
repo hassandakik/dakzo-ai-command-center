@@ -70,8 +70,8 @@ impl Extras {
     fn told(&self, before: &str) -> String {
         let mut out = String::new();
         if !self.pages.is_empty() { out.push_str(&format!("{before}The pages are {}. An action goes to one of them\n{before}with page: '{}', and with opens: true it shows its result as soon as\n{before}its page is opened; use that only for lists without fields.\n", self.pages.iter().map(|p| format!("'{p}'")).collect::<Vec<_>>().join(", "), self.pages.last().map_or("", String::as_str))) }
-        if self.sign_in { out.push_str(&format!("{before}Only signed-in people use it: run(input, data, who) is told the name.\n")) }
-        if before.is_empty() { out = out.replace("page:", "'page':").replace("opens: true", "'opens': True").replace("run(input, data, who)", "a function with (entered, data, who)") }
+        if self.sign_in { out.push_str(&format!("{before}Only signed-in people use it: run(input, data, who) is told the name.\n{before}An action with role: 'manager' is only for those who look after the others.\n")) }
+        if before.is_empty() { out = out.replace("page:", "'page':").replace("opens: true", "'opens': True").replace("role:", "'role':").replace("run(input, data, who)", "a function with (entered, data, who)") }
         out
     }
 }
@@ -125,7 +125,7 @@ fn files_for(kind: &str, name: &str, requirements: &[String], extras: &Extras) -
         _ => return Err("APP_KIND_UNKNOWN"),
     }
     add(".gitignore", "node_modules/\n__pycache__/\nreport.xml\n.env\ndata.json\ndata.json.new\npeople.json\npeople.json.new\npictures/\n".into());
-    add("README.md", format!("# {name}\n\n## Requirements\n\n{list}\n## Use\n\n- Start: `{run}` and open <http://localhost:3000>\n- What was entered is kept in `data.json` beside the application, pictures in `pictures`.{} Only this computer can open the page; `HOST=0.0.0.0` opens it to the network.\n- Test: `{test}` writes `report.xml`\n\nTests of requirements that are not built yet fail on purpose. In a container the data lasts only until it is replaced, unless `DATA_FILE` points to a lasting place.\n", if extras.sign_in { " The first person is added on the page and then adds the others; passwords are kept only as scrypt values in `people.json`. Opened to a network, the first person needs the code the terminal shows; put HTTPS in front of it there." } else { "" }));
+    add("README.md", format!("# {name}\n\n## Requirements\n\n{list}\n## Use\n\n- Start: `{run}` and open <http://localhost:3000>\n- What was entered is kept in `data.json` beside the application, pictures in `pictures`.{} Only this computer can open the page; `HOST=0.0.0.0` opens it to the network.\n- Test: `{test}` writes `report.xml`\n\nTests of requirements that are not built yet fail on purpose. In a container the data lasts only until it is replaced, unless `DATA_FILE` points to a lasting place.\n", if extras.sign_in { " The first person is added on the page and is a manager. Managers add and remove people, make others managers and give out a code when somebody forgot a password; one manager always stays. An action with `role` set to `manager` is only for them. If the only manager forgot the password, stop the application and run `{run} --reset NAME`. No email is sent. Passwords and codes are kept only as scrypt values in `people.json`. Opened to a network, the first person needs the code the terminal shows; put HTTPS in front of it there." } else { "" }));
     let (doing, core, server) = if kind == "node" { ("src/app.js", "src/answers.js", "src/server.js") } else { ("app/actions.py", "app/answers.py", "app/server.py") };
     add("docs/ARCHITECTURE.md", format!("# Architecture\n\n| Part | Task | May use |\n| --- | --- | --- |\n| `{doing}` | What the application can do: one action per entry; no network, no files | nothing |\n| `{core}` | Runs an action and drops what a refused one changed | the part above |\n| `{server}` | Serves the page, passes requests on, keeps the data in one file and pictures beside it{} | the parts above |\n\nThe page builds its forms from the actions. Every requirement has a test that carries its number.\n", if extras.sign_in { "; lets only signed-in people in" } else { "" }));
     add("Dockerfile", format!("FROM {image}\nWORKDIR /app\nCOPY . .\nENV PORT=3000 HOST=0.0.0.0 DATA_FILE=/tmp/data.json\nEXPOSE 3000\nUSER {}\nCMD {command}\n", if kind == "node" { "node" } else { "nobody" }));
@@ -264,13 +264,13 @@ mod tests {
         let extras = Extras { pages: vec!["Stock".into(), " Orders ".into(), "orders".into()], sign_in: true }.checked().unwrap();
         assert_eq!(extras.pages, ["Stock", "Orders"]);
         for (pages, sign_in) in [(vec!["a'b"], false), (vec!["People"], true), (vec!["a"; 40], false)] { let long = pages.len() > 12; let pages: Vec<String> = pages.into_iter().enumerate().map(|(n, p)| if long { format!("{p}{n}") } else { p.into() }).collect(); assert!(matches!(Extras { pages, sign_in }.checked(), Err("APP_PAGES_REJECTED"))) }
-        for (kind, action) in [("node", "'Add tea': {page: 'Stock', fields: ['name', 'photo:picture'], run(input, data, who) { (data.teas ??= []).push({...input, who}); return done(data.teas); }},"), ("python", "'Add tea': {'page': 'Stock', 'fields': ['name', 'photo:picture'], 'run': lambda e, d, who: d.setdefault('teas', []).append({**e, 'who': who}) or done(d['teas'])},")] {
+        for (kind, action) in [("node", "'Add tea': {page: 'Stock', fields: ['name', 'photo:picture'], run(input, data, who) { (data.teas ??= []).push({...input, who}); return done(data.teas); }},\n  'Empty the stock': {page: 'Stock', role: 'manager', run(input, data) { data.teas = []; return done(data.teas); }},"), ("python", "'Add tea': {'page': 'Stock', 'fields': ['name', 'photo:picture'], 'run': lambda e, d, who: d.setdefault('teas', []).append({**e, 'who': who}) or done(d['teas'])},\n    'Empty the stock': {'page': 'Stock', 'role': 'manager', 'run': lambda e, d: d.update(teas=[]) or done(d['teas'])},")] {
             #[cfg(windows)] if !Command::new(kind).arg("--version").output().is_ok_and(|o| o.status.success()) { println!("{kind} is not installed here, so its application was not started"); continue }
             let at = std::fs::canonicalize(std::env::temp_dir()).unwrap().join(format!("dakzo-made-{}", super::super::store::id()));
             for (f, t) in files_for(kind, "Tea", &["Tea is kept".into()], &extras).unwrap() { let f = at.join(f); std::fs::create_dir_all(f.parent().unwrap()).unwrap(); std::fs::write(f, t).unwrap() }
             let python = if cfg!(windows) { "python" } else { "python3" };
             let text = std::fs::read_to_string(at.join(places(kind, 1).0)).unwrap();
-            assert!(text.contains("The pages are 'Stock', 'Orders'.") && text.contains("Only signed-in people use it"), "{text}");
+            assert!(text.contains("The pages are 'Stock', 'Orders'.") && text.contains("Only signed-in people use it") && text.contains(if kind == "node" { " role: 'manager'" } else { "'role': 'manager'" }), "{text}");
             let mark = if kind == "node" { "// The actions of this application go here." } else { "# The actions of this application go here." };
             std::fs::write(at.join(places(kind, 1).0), text.replace(mark, action)).unwrap();
             // Its own tests, among them those of the sign-in.
@@ -317,8 +317,32 @@ mod tests {
             let mut bad = tea.clone(); bad["input"]["photo"] = "data:image/png;base64,PHNjcmlwdD4xPC9zY3JpcHQ+".into();
             assert!(ask("POST /act", &key, &bad).contains("has to be a PNG") && std::fs::read_dir(at.join("pictures")).unwrap().count() == 1);
             assert_eq!((status(&ask("POST /people", "", &json!({"name":"Eve","password":"long enough"}))), status(&ask("POST /people", &key, &json!({"name":"Ben","password":"long enough"}))), status(&ask("POST /in", "", &json!({"name":"ben","password":"wrong one"}))), status(&ask("POST /in", "", &json!({"name":"ben","password":"long enough"})))), ("401".into(), "200".into(), "409".into(), "200".into()));
+            // Ben is a member: some actions and the others are not for him.
+            let of = |t: &str| t.split("key=").nth(1).unwrap_or_else(|| panic!("{t}"))[..64].to_owned();
+            let ben = of(&ask("POST /in", "", &json!({"name":"ben","password":"long enough"})));
+            let (his, hers) = (ask("GET /actions", &ben, &Value::Null), ask("GET /actions", &key, &Value::Null));
+            assert!(his.contains("Add tea") && !his.contains("Empty the stock") && !his.contains("\"Ada\"") && hers.contains("Empty the stock") && hers.contains("\"member\""), "{his}\n{hers}");
+            let empty = json!({"action":"Empty the stock","input":{}});
+            assert_eq!((status(&ask("POST /act", &ben, &empty)), status(&ask("POST /act", &key, &empty))), ("404".into(), "200".into()));
+            for (way, body) in [("POST /people", json!({"name":"Zoe","password":"long enough"})), ("POST /change", json!({"name":"Ada","role":"removed"})), ("POST /reset", json!({"name":"Ada"}))] { assert_eq!((status(&ask(way, &ben, &body)), status(&ask(way, "", &body))), ("403".into(), "401".into()), "{way}") }
+            assert!(ask("POST /change", &key, &json!({"name":"Ada","role":"removed"})).contains("One manager has to stay"));
+            // A forgotten password: the code of a manager, once.
+            let given = ask("POST /reset", &key, &json!({"name":"Ben"}));
+            let given = &given[given.rfind('{').unwrap()..=given.rfind('}').unwrap()];
+            let given = serde_json::from_str::<Value>(given).unwrap()["code"].clone();
+            let renew = json!({"name":"ben","code":given,"password":"another one"});
+            let ben = { let made = ask("POST /renew", "", &renew); assert_eq!((status(&made), status(&ask("GET /actions", &ben, &Value::Null))), ("200".into(), "401".into())); of(&made) };
+            assert_eq!((status(&ask("POST /renew", "", &renew)), status(&ask("POST /renew", &ben, &json!({"old":"not it","password":"a third one"}))), status(&ask("POST /renew", &ben, &json!({"name":"Ada","old":"another one","password":"a third one"})))), ("409".into(), "409".into(), "200".into()));
+            let ben = of(&ask("POST /in", "", &json!({"name":"ben","password":"a third one"})));
+            assert_eq!((status(&ask("POST /change", &key, &json!({"name":"Ben","role":"removed"}))), status(&ask("GET /actions", &ben, &Value::Null))), ("200".into(), "401".into()));
             assert_eq!((status(&ask("POST /out", &key, &json!({}))), status(&ask("GET /actions", &key, &Value::Null))), ("200".into(), "401".into()));
             drop((run, said));
+            // The only manager forgot the password: the terminal gives a code.
+            let mut c = if kind == "node" { let mut c = Command::new("node"); c.arg("src/server.js"); c } else { let mut c = Command::new(python); c.args(["-m", "app.server"]); c };
+            let o = c.args(["--reset", "ada"]).current_dir(&at).output().unwrap();
+            let told = String::from_utf8_lossy(&o.stdout).into_owned();
+            let code = told.split_whitespace().nth(3).unwrap_or("").to_owned();
+            assert!(o.status.success() && told.starts_with("Code for Ada: ") && code.len() == 16 && !std::fs::read_to_string(at.join("people.json")).unwrap().contains(&code), "{told}");
             if std::env::args().any(|a| a == "--nocapture") { println!("kept: {}", at.display()) } else { std::fs::remove_dir_all(at).unwrap() }
         }
         assert!(signs_in("Staff log in with a password") && !signs_in("Staff see open orders"));

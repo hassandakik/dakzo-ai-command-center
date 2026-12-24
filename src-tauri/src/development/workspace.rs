@@ -156,8 +156,15 @@ pub(crate) fn build_input_paths(profile: VerificationProfile) -> &'static [&'sta
             "src-tauri/Cargo.toml",
             "src-tauri/Cargo.lock",
         ],
-        VerificationProfile::Unsupported => &[],
+        // One of these, whichever the project has: see `python_input`.
+        VerificationProfile::Python | VerificationProfile::Unsupported => &[],
     }
+}
+/// Files that say that a folder is a Python project. Nothing is installed from
+/// them; one of them proves that the copy in the sandbox is the project.
+pub(crate) const PYTHON_INPUTS: [&str; 6] = ["pyproject.toml", "requirements.txt", "setup.py", "setup.cfg", "Pipfile", "manage.py"];
+fn python_input(root: &Path) -> Option<&'static str> {
+    PYTHON_INPUTS.into_iter().find(|name| fs::read(root.join(name)).is_ok_and(|bytes| valid_build_input(name, &bytes)))
 }
 
 fn build_input_error(
@@ -289,6 +296,9 @@ fn valid_build_input(path: &str, bytes: &[u8]) -> bool {
         "package-lock.json" => valid_package_lock(bytes),
         "cargo.toml" => std::str::from_utf8(bytes).is_ok_and(valid_cargo_manifest),
         "cargo.lock" => std::str::from_utf8(bytes).is_ok_and(valid_cargo_lock),
+        name if PYTHON_INPUTS.iter().any(|known| known.eq_ignore_ascii_case(name)) => {
+            std::str::from_utf8(bytes).is_ok_and(|text| !text.trim_start_matches('\u{feff}').trim().is_empty())
+        }
         _ => false,
     }
 }
@@ -299,7 +309,11 @@ pub(crate) fn validated_build_inputs(
     stage: &str,
 ) -> R<Vec<TestFile>> {
     let mut inputs = Vec::new();
-    for relative_path in build_input_paths(profile) {
+    let mut paths = build_input_paths(profile).to_vec();
+    if profile == VerificationProfile::Python {
+        paths.push(python_input(root).unwrap_or(PYTHON_INPUTS[1]));
+    }
+    for relative_path in &paths {
         let relative = relative(relative_path)?;
         let path = root.join(&relative);
         let meta = fs::symlink_metadata(&path).map_err(|_| {
@@ -578,6 +592,15 @@ fn scan_verification_manifest(
 }
 
 pub(crate) fn inspect_project(path: &Path) -> R<Inspection> {
+    inspect(path, None)
+}
+/// For the commands of a technology adapter. A Python command needs the image
+/// with Python, whatever else the project contains.
+pub(crate) fn inspect_for(path: &Path, commands: &[Vec<String>]) -> R<Inspection> {
+    let python = |command: &Vec<String>| matches!(command.first().map(String::as_str), Some("python" | "python3"));
+    inspect(path, commands.iter().any(python).then_some(VerificationProfile::Python))
+}
+fn inspect(path: &Path, wanted: Option<VerificationProfile>) -> R<Inspection> {
     super::path_security::reject_redirects(path).map_err(|_| err("PROJECT_UNAVAILABLE"))?;
     let meta = fs::symlink_metadata(path).map_err(|_| err("PROJECT_UNAVAILABLE"))?;
     if !meta.is_dir() || super::path_security::is_redirect(&meta) {
@@ -587,7 +610,7 @@ pub(crate) fn inspect_project(path: &Path) -> R<Inspection> {
     let index = intelligence::scan(&canonical).map_err(|e| err(e.code()))?;
     let mut files = Vec::new();
     let mut tests = Vec::new();
-    let descriptor = profile::profile_for_kind(index.kind);
+    let descriptor = wanted.map_or_else(|| profile::profile_for_kind(index.kind), profile::descriptor);
     if descriptor.profile == VerificationProfile::Unsupported {
         return Err(err(descriptor
             .unavailable_code
@@ -609,7 +632,10 @@ pub(crate) fn inspect_project(path: &Path) -> R<Inspection> {
             VerificationProfile::Cargo | VerificationProfile::Tauri
         ) && indexed.path.ends_with(".rs")
             && (indexed.path.starts_with("tests/") || indexed.path.contains("/tests/"));
-        if test_name(basename) || rust_integration {
+        let python = descriptor.profile == VerificationProfile::Python
+            && basename.ends_with(".py")
+            && (basename.starts_with("test") || basename.ends_with("_test.py"));
+        if python || rust_integration || descriptor.profile != VerificationProfile::Python && test_name(basename) {
             tests.push(record.clone())
         }
         files.push(record)
@@ -620,9 +646,11 @@ pub(crate) fn inspect_project(path: &Path) -> R<Inspection> {
     let source_probe = match descriptor.profile {
         VerificationProfile::Cargo => "Cargo.toml",
         VerificationProfile::Tauri => "src-tauri/Cargo.toml",
+        VerificationProfile::Python => python_input(&canonical).unwrap_or(PYTHON_INPUTS[1]),
         _ => "package.json",
     };
-    if !files.iter().any(|file| file.path == source_probe) {
+    // The file of a Python project was read above; a list of packages is no source.
+    if descriptor.profile != VerificationProfile::Python && !files.iter().any(|file| file.path == source_probe) {
         return Err(err("PROJECT_UNAVAILABLE"));
     }
     let label = match descriptor.profile {
@@ -645,6 +673,9 @@ pub(crate) fn inspect_project(path: &Path) -> R<Inspection> {
             "Tauri Rust/TypeScript offline build/test - {} immutable test file(s)",
             tests.len()
         ),
+        VerificationProfile::Python => {
+            format!("Python offline test - {} immutable test file(s)", tests.len())
+        }
         VerificationProfile::Unsupported => return Err(err("NO_AUTHORIZED_ISOLATION")),
     };
     let test = TestSpec {
@@ -777,6 +808,13 @@ fn allowed_file(name: &str, path: &Path) -> bool {
 }
 
 pub(crate) fn copy_project(source: &Path, dest: &Path) -> R<CopySummary> {
+    copy(source, dest, None)
+}
+/// The copy for the commands of an adapter, inspected with `inspect_for`.
+pub(crate) fn copy_for(source: &Path, dest: &Path, test: &TestSpec) -> R<CopySummary> {
+    copy(source, dest, Some(test.profile))
+}
+fn copy(source: &Path, dest: &Path, wanted: Option<VerificationProfile>) -> R<CopySummary> {
     super::path_security::reject_redirects(source).map_err(|_| err("PROJECT_UNAVAILABLE"))?;
     super::path_security::reject_redirects(dest).map_err(|_| err("WORKSPACE_WRITE_FAILED"))?;
     if dest.exists() {
@@ -789,7 +827,7 @@ pub(crate) fn copy_project(source: &Path, dest: &Path) -> R<CopySummary> {
             e.code()
         })
     })?;
-    let selected_profile = profile::profile_for_kind(index.kind).profile;
+    let selected_profile = wanted.unwrap_or_else(|| profile::profile_for_kind(index.kind).profile);
     let build_inputs = validated_build_inputs(source, selected_profile, "controller-source-copy")?;
     let build_assets = required_build_assets(source, selected_profile)?;
     if index
@@ -940,6 +978,28 @@ mod security_regressions {
         }
     }
 
+    #[test]
+    fn a_python_command_is_inspected_as_python_and_nothing_else_is() {
+        let root = std::env::temp_dir().join(format!("dakzo-python-{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(root.join("tests")).unwrap();
+        fs::write(root.join("tests/test_app.py"), "import unittest\n").unwrap();
+        let of = |line: &str| inspect_for(&root, &[line.split(' ').map(str::to_owned).collect()]).map(|i| i.test);
+        assert_eq!(of("python -m pytest").unwrap_err().code(), "BUILD_INPUT_MISSING");
+        fs::write(root.join("requirements.txt"), "# none\n").unwrap();
+        let test = of("python -m pytest").unwrap();
+        assert_eq!((test.profile, test.source_probe.as_str(), test.files.len()), (VerificationProfile::Python, "requirements.txt", 1));
+        assert_eq!(validated_build_inputs(&root, test.profile, "x").unwrap()[0].path, "requirements.txt");
+        assert!(of("npm test").is_err() && inspect_project(&root).is_err(), "the engine itself takes no Python project");
+        let copy = root.with_extension("copy");
+        copy_for(&root, &copy, &test).unwrap();
+        assert!(copy.join("requirements.txt").is_file() && copy.join("tests/test_app.py").is_file());
+        fs::remove_dir_all(&copy).unwrap();
+        // Beside a package.json the program of the command decides.
+        fs::write(root.join("package.json"), "{\"name\":\"a\"}").unwrap();
+        fs::write(root.join("a.test.js"), "// one\n").unwrap();
+        assert_eq!((of("python3 -m unittest").unwrap().profile, of("npm test").unwrap().profile), (VerificationProfile::Python, VerificationProfile::Node));
+        fs::remove_dir_all(&root).unwrap();
+    }
     #[test]
     fn aliased_model_paths_cannot_bypass_exact_protection() {
         let fixture = Fixture::new();

@@ -1,10 +1,14 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][ValidatePattern('^.+@sha256:[0-9a-f]{64}$')][string]$NodeBase,
-    [Parameter(Mandatory)][ValidatePattern('^.+@sha256:[0-9a-f]{64}$')][string]$RustBase
+    [Parameter(Mandatory)][ValidatePattern('^.+@sha256:[0-9a-f]{64}$')][string]$RustBase,
+    # Without it the image for Python projects is left out.
+    [ValidatePattern('^.+@sha256:[0-9a-f]{64}$')][string]$PythonBase
 )
 $ErrorActionPreference = 'Stop'
-foreach ($cache in @('caches\npm','caches\cargo','caches\apt')) {
+$caches = @('caches\npm','caches\cargo','caches\apt')
+if ($PythonBase) { $caches += 'caches\pip' }
+foreach ($cache in $caches) {
     if (!(Test-Path -LiteralPath (Join-Path $PSScriptRoot $cache) -PathType Container)) {
         throw "OFFLINE_CACHE_MISSING: $cache must be prepared first."
     }
@@ -16,6 +20,9 @@ $builds = @(
     @{ File='Containerfile.rust'; Tag='localhost/dakzo/rust-build:1'; Args=@('--build-arg',"NODE_BASE=$NodeBase",'--build-arg',"RUST_BASE=$RustBase") },
     @{ File='Containerfile.tauri'; Tag='localhost/dakzo/tauri-build:1'; Args=@('--build-arg',"NODE_BASE=$NodeBase",'--build-arg',"RUST_BASE=$RustBase") }
 )
+if ($PythonBase) {
+    $builds += @{ File='Containerfile.python'; Tag='localhost/dakzo/python-build:1'; Args=@('--build-arg',"NODE_BASE=$NodeBase",'--build-arg',"PYTHON_BASE=$PythonBase") }
+}
 foreach ($build in $builds) {
     $linuxFile = "$linuxRoot/$($build.File)"
     & wsl.exe --distribution Ubuntu-24.04 --user dakzo -- /usr/bin/podman build --pull=never --network=none --file $linuxFile --tag $build.Tag @($build.Args) $linuxRoot

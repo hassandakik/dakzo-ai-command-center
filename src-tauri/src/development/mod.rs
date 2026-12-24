@@ -48,7 +48,7 @@ const WORKFLOW_TIMEOUT: Duration = Duration::from_secs(autonomous::DEFAULT_PROJE
 fn verification_attempt_timeout(test: &workspace::TestSpec) -> Duration {
     match test.profile {
         profile::VerificationProfile::Node => Duration::from_secs(90),
-        profile::VerificationProfile::TypeScript | profile::VerificationProfile::ReactVite => {
+        profile::VerificationProfile::TypeScript | profile::VerificationProfile::ReactVite | profile::VerificationProfile::Python => {
             Duration::from_secs(5 * 60)
         }
         profile::VerificationProfile::Cargo => Duration::from_secs(15 * 60),
@@ -582,12 +582,12 @@ impl DevelopmentController {
         let result = (|| {
             let _watch = MarkerWatch::start(self.base_dir.clone(), self.gate.clone(), cancel.clone())?;
             isolation::bind_recovery(self.recovery.clone());
-            let seen = workspace::inspect_project(project).map_err(DevelopmentError::workspace)?;
+            let seen = workspace::inspect_for(project, commands).map_err(DevelopmentError::workspace)?;
             fs::create_dir_all(&run_root).map_err(|_| DevelopmentError::new("DEVELOPMENT_STORAGE_UNAVAILABLE"))?;
             // The sandbox is verified before anything of the project is copied.
             let staged = isolation::stage_for_spec(&run_root, &seen.test, cancel).map_err(DevelopmentError::workspace)?;
             let work = run_root.join("workspace");
-            workspace::copy_project(Path::new(&seen.canonical_path), &work).map_err(DevelopmentError::workspace)?;
+            workspace::copy_for(Path::new(&seen.canonical_path), &work, &seen.test).map_err(DevelopmentError::workspace)?;
             self.check_stop()?;
             isolation::run_adapter(&run_root, &work, &staged, &seen.test, commands, cancel).map_err(DevelopmentError::workspace)
         })();
@@ -9292,6 +9292,31 @@ mod tests {
         assert!(end.is_err() && began.elapsed() < Duration::from_secs(55), "{:?}", began.elapsed());
         assert_eq!(super::isolation::recover_owned(&t.path().join("runs")).unwrap(), Vec::<String>::new());
         assert_eq!(fs::read_to_string(good.join("app.js")).unwrap(), "export function answer(){return 41}\n");
+    }
+
+    /// Python in its own image, behind the same walls.
+    #[test]
+    #[ignore = "requires the owner-context Ubuntu-24.04 rootless Podman runtime with localhost/dakzo/python-build:1"]
+    fn podman_runtime_runs_python_behind_the_same_walls() {
+        let t = Temp::new();
+        let (good, bad) = (t.path().join("good"), t.path().join("bad"));
+        for (at, n) in [(&good, 41), (&bad, 42)] {
+            fs::create_dir_all(at.join("tests")).unwrap();
+            fs::create_dir_all(at.join("app")).unwrap();
+            fs::write(at.join("requirements.txt"), "# none\n").unwrap();
+            fs::write(at.join("app/__init__.py"), "def answer():\n    return 41\n").unwrap();
+            fs::write(at.join("tests/__init__.py"), "").unwrap();
+            fs::write(at.join("tests/test_app.py"), format!("import os\nimport socket\nimport unittest\n\nfrom app import answer\n\n\nclass App(unittest.TestCase):\n    def test_answer(self):\n        self.assertEqual(answer(), {n})\n\n    def test_walls(self):\n        self.assertEqual(os.getuid(), 1000)\n        self.assertFalse(os.path.exists('/home/dakzo'))\n        with self.assertRaises(OSError):\n            open('/workspace/app/__init__.py', 'w')\n        with self.assertRaises(OSError):\n            socket.create_connection(('1.1.1.1', 80), 3)\n")).unwrap();
+        }
+        let base = t.path().join("runs");
+        super::isolation::recover_owned(&base).unwrap();
+        let coder = super::DevelopmentController::new(base);
+        let go = |p: &Path, words: &str| coder.run_adapter(p, &[words.split(' ').map(str::to_owned).collect()], &Arc::new(AtomicBool::new(false))).unwrap_or_else(|e| panic!("{e:?}"));
+        let ok = go(&good, "python -m pytest");
+        assert!(ok.exit_code == 0 && ok.output.contains("tests/test_app.py::App::test_walls PASSED") && ok.image == "localhost/dakzo/python-build:1", "{}", ok.output);
+        let no = go(&bad, "python -m unittest tests/test_app.py");
+        assert!(no.exit_code == 1 && no.output.contains("AssertionError: 41 != 42") && no.output.contains("failures=1"), "{}", no.output);
+        assert_eq!(super::isolation::recover_owned(&t.path().join("runs")).unwrap(), Vec::<String>::new());
     }
 
     #[test]

@@ -40,6 +40,9 @@ fn named(output: &str, ok: bool) -> Vec<Case> {
         let tap = |r: &str| { let r = r.trim_start_matches(|c: char| c.is_ascii_digit()).trim_start().strip_prefix("- ").map(str::to_owned)?; let (n, note) = r.split_once(" # ").map_or((r.clone(), ""), |(a, b)| (a.to_owned(), b)); Some((n, ["SKIP", "TODO"].iter().any(|k| note.starts_with(k)))) };
         let found = if let Some((n, skip)) = t.strip_prefix("ok ").and_then(tap) { Some((n, if skip { "skipped" } else { "passed" })) }
             else if let Some((n, skip)) = t.strip_prefix("not ok ").and_then(tap) { Some((n, if skip { "skipped" } else { "failed" })) }
+            // pytest names the file, unittest the class.
+            else if let Some((n, end)) = t.split_once(".py::").and_then(|(f, r)| Some((f, r.split_once(' ')?))).map(|(f, (n, e))| (format!("{}.{}", f.replace('/', "."), n.replace("::", ".")), e.trim_start())) { match end.split([' ', '[']).next().unwrap_or("") { "PASSED" | "XFAIL" => Some((n, "passed")), "FAILED" | "ERROR" | "XPASS" => Some((n, "failed")), "SKIPPED" => Some((n, "skipped")), _ => None } }
+            else if let Some((n, end)) = t.rsplit_once(" ... ").filter(|(n, _)| !n.starts_with("test ") && n.starts_with("test") && n.ends_with(')')).and_then(|(n, e)| Some((n.split_once(" (")?.1.trim_end_matches(')').to_owned(), e))) { match end { "ok" | "expected failure" => Some((n, "passed")), "FAIL" | "ERROR" | "unexpected success" => Some((n, "failed")), e if e.starts_with("skipped") => Some((n, "skipped")), _ => None } }
             else if let Some((n, end)) = t.strip_prefix("test ").and_then(|r| r.rsplit_once(" ... ")) { match end { "ok" => Some((n.to_owned(), "passed")), "FAILED" => Some((n.to_owned(), "failed")), e if e.starts_with("ignored") => Some((n.to_owned(), "skipped")), _ => None } }
             else if let Some(r) = t.strip_prefix(['✔', '✓', '√']) { Some((short(r), "passed")) }
             else if let Some(r) = t.strip_prefix(['✖', '✕', '×', '✗']) { Some((short(r), "failed")) }
@@ -64,7 +67,7 @@ pub(super) fn plain(command: &str) -> R<Vec<String>> {
     if words.is_empty() { return Err("ADAPTER_COMMAND_MISSING") }
     if !words.iter().all(|w| w.chars().all(|c| c.is_ascii_alphanumeric() || "-_./=:@,+".contains(c)) && !w.split('/').any(|p| p == "..")) || words[0].contains(['/', '=']) { return Err("ADAPTER_COMMAND_NOT_PLAIN") }
     // The only programs that the verified images contain and may start.
-    if !["node", "npm", "npx", "cargo"].contains(&words[0].as_str()) { return Err("SANDBOX_HAS_NO_TOOL") }
+    if !["node", "npm", "npx", "cargo", "python", "python3"].contains(&words[0].as_str()) { return Err("SANDBOX_HAS_NO_TOOL") }
     Ok(words)
 }
 /// Whether the sandbox itself is missing, or it only refused this project.
@@ -74,6 +77,11 @@ pub(super) fn missing(code: &str) -> bool { ["WSL", "PODMAN", "ROOTLESS", "RECOV
 pub(super) fn failure(output: &str) -> String {
     let lines: Vec<&str> = output.lines().map(str::trim_end).filter(|l| { let t = l.trim(); !t.is_empty() && !t.starts_with("at ") && !t.starts_with("duration_ms") && !t.starts_with("type:") && !t.starts_with("location:") && !t.starts_with("stack:") }).collect();
     let from = lines.iter().position(|l| ["AssertionError", "Error:", "error:", "Error ["].iter().any(|k| l.contains(k))).or_else(|| lines.iter().position(|l| l.trim().starts_with("not ok") || l.trim().starts_with('✖'))).unwrap_or(0);
+    // Python says the line of the test before the error, and that is what helps.
+    if let Some(at) = lines.iter().position(|l| l.starts_with("FAIL: ") || l.starts_with("ERROR: ")).filter(|_| output.contains("Traceback")) {
+        let of = lines[at..].iter().skip(1).take_while(|l| !l.starts_with("FAIL: ") && !l.starts_with("ERROR: ") && !l.starts_with("Ran ")).map(|l| l.trim()).filter(|t| !t.starts_with("File ") && !t.starts_with("Traceback") && !t.chars().all(|c| "-=~^ ".contains(c)));
+        return files::clip(&redact(&of.take(14).collect::<Vec<_>>().join("\n")), 900)
+    }
     files::clip(&redact(&lines[from..].iter().take(14).map(|l| l.trim()).collect::<Vec<_>>().join("\n")), 900)
 }
 impl super::engine::Run {
@@ -81,9 +89,8 @@ impl super::engine::Run {
     /// is no sandbox here, so nothing ran and nothing is claimed.
     pub(super) fn tried(&mut self, root: &std::path::Path, tests: &[String]) -> R<Option<Result<(), String>>> {
         let Some(coder) = self.inner.coder.clone() else { return Ok(None) };
-        let mut words = vec!["node".to_owned(), "--test".to_owned()];
-        words.extend(tests.iter().cloned());
-        let words = plain(&words.join(" "))?;
+        let python = tests.iter().all(|t| t.ends_with(".py"));
+        let words = plain(&format!("{} {}", if python { "python -m unittest" } else { "node --test" }, tests.join(" ")))?;
         let a = self.begin("test", "Sandbox", "Running the check of this step", &words.join(" "))?;
         let cancel = Arc::new(AtomicBool::new(false));
         let end = std::thread::scope(|s| {
@@ -100,7 +107,7 @@ impl super::engine::Run {
                 super::store::exec(&*self.inner.db()?, "UPDATE activities SET result=?2 WHERE id=?1", &[&a, &why])?;
                 Ok(Some(Err(why)))
             }
-            Err(why) => { let code = why.split(':').next().unwrap_or(""); self.end(a, Ok(&format!("{} the isolated sandbox is not ready ({code}).", super::proof::NOT_RUN)))?; Ok(None) }
+            Err(why) => { let code = why.split(':').next().unwrap_or(""); self.end(a, Ok(&format!("{} the isolated sandbox is not ready ({code}). You can run it yourself in the folder of the project: {}", super::proof::NOT_RUN, if python { "python tests/run.py" } else { "node --test" })))?; Ok(None) }
         }
     }
 }
@@ -161,9 +168,14 @@ mod tests {
     fn only_plain_commands_of_known_programs_are_taken() {
         assert_eq!(plain("npm run build:app -- --mode=ci").unwrap(), ["npm", "run", "build:app", "--", "--mode=ci"]);
         for bad in ["npm test && curl x", "npm test; ls", "npm $(id)", "npm test > /etc/x", "cargo test | sh", "npm 'a b'", "npm --prefix ../other test", "npm `id`", "./npm test", "A=1 npm test"] { assert_eq!(plain(bad), Err("ADAPTER_COMMAND_NOT_PLAIN"), "{bad}") }
-        for none in ["sh run", "bash build", "python -m pytest", "go test ./...", "dotnet test"] { assert_eq!(plain(none), Err("SANDBOX_HAS_NO_TOOL"), "{none}") }
+        for none in ["sh run", "bash build", "pytest", "go test ./...", "dotnet test"] { assert_eq!(plain(none), Err("SANDBOX_HAS_NO_TOOL"), "{none}") }
         assert_eq!(plain("  "), Err("ADAPTER_COMMAND_MISSING"));
         assert!(missing("WSL2_NOT_VERIFIED") && missing("PODMAN_IMAGE_NOT_INSTALLED") && !missing("TEST_SUITE_EMPTY"));
+    }
+    #[test]
+    fn what_a_python_test_says_is_shortened_to_what_helps() {
+        let out = "F.\n======================================================================\nFAIL: test_req_002 (tests.test_req_002.Requirement.test_req_002)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/dakzo-build/dakzo/workspace/tests/test_req_002.py\", line 12, in test_req_002\n    self.assertEqual(act('Show the sum', {}, data)['body']['result'], 120)\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^\nAssertionError: 0 != 120\n\n----------------------------------------------------------------------\nRan 2 tests in 0.001s\n\nFAILED (failures=1)\n";
+        assert_eq!(failure(out), "self.assertEqual(act('Show the sum', {}, data)['body']['result'], 120)\nAssertionError: 0 != 120");
     }
     #[test]
     fn tests_are_read_from_what_the_programs_print() {
@@ -173,6 +185,8 @@ mod tests {
         assert_eq!(of("running 2 tests\ntest a::adds ... ok\ntest a::slow ... ignored, later\ntest a::bad ... FAILED\ntest result: FAILED. 1 passed\n", false), ["a::adds=passed", "a::slow=skipped", "a::bad=failed"]);
         assert_eq!(of(" ✓ src/a.test.ts (3 tests) 5ms\n ✓ src/a.test.ts > cart > adds 2ms\n   ✓ keeps 3 items (12 ms)\n", true), ["src/a.test.ts cart adds=passed", "keeps 3 items=passed"]);
         assert_eq!(of("noise\n<testsuites><testsuite><testcase name=\"x\"/></testsuite></testsuites>\nend", true), ["x=passed"]);
+        assert_eq!(of("tests/test_a.py::T::test_x PASSED    [ 33%]\ntests/test_a.py::test_y[1-2] FAILED [ 66%]\ntests/test_b.py::test_z SKIPPED (later) [100%]\n=== short test summary info ===\nFAILED tests/test_a.py::test_y[1-2] - assert 1 == 2\n", false), ["tests.test_a.T.test_x=passed", "tests.test_a.test_y[1-2]=failed", "tests.test_b.test_z=skipped"]);
+        assert_eq!(of("test_x (tests.test_a.T.test_x) ... ok\ntest_y (tests.test_a.T.test_y) ... FAIL\ntest_z (tests.test_a.T.test_z) ... skipped 'later'\n\n----\nRan 3 tests in 0.001s\n\nFAILED (failures=1, skipped=1)\n", false), ["tests.test_a.T.test_x=passed", "tests.test_a.T.test_y=failed", "tests.test_a.T.test_z=skipped"]);
         // The same name twice, a crash after the tests, and nothing that names a test.
         assert_eq!(of("✔ a\n✖ a\n✔ a\n", false), ["a=failed"]);
         assert_eq!(of("✔ a\nSegmentation fault\n", false), ["a=passed", "error outside a test=failed"]);

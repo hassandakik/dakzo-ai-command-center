@@ -7,7 +7,7 @@ import {refuse} from './replies.js';
 const titles = () => Object.keys(actions);
 // What the page needs to build its forms.
 export const shown = () => {
-  const list = titles().map(title => ({title, fields: actions[title].fields ?? [], page: actions[title].page ?? pages[0] ?? '', opens: Boolean(actions[title].opens)}));
+  const list = titles().map(title => ({title, fields: actions[title].fields ?? [], page: actions[title].page ?? pages[0] ?? '', opens: Boolean(actions[title].opens), role: actions[title].role ?? ''}));
   // A page an action names is there, even if options.js does not list it.
   return {name, pages: [...new Set([...pages, ...list.map(a => a.page)])].filter(Boolean), actions: list};
 };

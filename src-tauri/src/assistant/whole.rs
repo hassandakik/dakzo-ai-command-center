@@ -624,6 +624,54 @@ fn unsummed(path: &str, code: &str, wish: &str) -> Option<String> {
     if said.iter().any(|n| sums.iter().any(|s| (s - n).abs() < 1e-6)) { return None }
     Some(format!("This one is about: “{wish}”. The test compares nothing with a sum. Add two amounts, such as 100 and 20, run the action that shows the sum, and compare its result: {result} with 120."))
 }
+/// Whether an action takes in one more of something, by its title.
+fn adds(title: &str) -> bool { title.to_lowercase().split_whitespace().next().is_some_and(|w| ["add", "lend", "record", "enter", "new", "create", "register", "log", "note", "book", "save", "write", "ajouter", "enregistrer", "noter", "أضف", "إضافة", "سجل", "تسجيل"].contains(&w)) }
+fn many(k: &str) -> String { if k.ends_with('s') { k.into() } else { format!("{k}s") } }
+/// A check that knows only one entry, data['cost']['amount'], leads to an
+/// application that forgets the first one when the second is added.
+fn only_one(path: &str, code: &str) -> Option<String> {
+    let python = path.ends_with(".py");
+    let b = bits(code, python);
+    if !runs(&b).iter().any(|r| adds(&r.0)) { return None }
+    b.windows(6).find_map(|w| match w {
+        [Bit::Word(d), Bit::Sign('['), Bit::Text(k), Bit::Sign(']'), Bit::Sign('['), Bit::Text(f)] if d == "data" => Some(format!("There can be more than one entry, and data['{k}'] would hold only the last. Look for it in a list: data['{}'][0]['{f}'].", many(k))),
+        [Bit::Word(d), Bit::Sign('.'), Bit::Word(k), Bit::Sign('.'), Bit::Word(f), end] if d == "data" && *end != Bit::Sign('(') && !["length", "size"].contains(&f.as_str()) => Some(format!("There can be more than one entry, and data.{k} would hold only the last. Look for it in a list: data.{}[0].{f}.", many(k))),
+        _ => None,
+    })
+}
+/// The same mistake in the application itself.
+fn replaced(after: &str, others: &[(String, String)], python: bool) -> Option<String> {
+    for (title, _) in actions(&bits(after, python)) {
+        if !adds(&title) { continue }
+        let Some(body) = body_of(after, &title, python) else { continue };
+        let entered = body.iter().position(|x| *x == Bit::Sign('(')).and_then(|i| name(body.get(i + 1))).unwrap_or("entered").to_owned();
+        for (i, w) in body.windows(6).enumerate() {
+            let (k, next) = match w {
+                [Bit::Word(d), Bit::Sign('['), Bit::Text(k), Bit::Sign(']'), Bit::Sign('='), next] if d == "data" => (k, next),
+                [Bit::Word(d), Bit::Sign('.'), Bit::Word(k), Bit::Sign('='), next, _] if d == "data" => (k, next),
+                _ => continue,
+            };
+            let at = i + w.iter().position(|x| *x == Bit::Sign('=')).unwrap_or(0) + 2;
+            let whole = *next == Bit::Sign('{') && body.get(at) != Some(&Bit::Sign('}')) || *next == Bit::Word(entered.clone());
+            if !whole || others.iter().any(|o| only_one(if python { "a.py" } else { "a.js" }, &o.1).is_some_and(|t| t.contains(k.as_str()))) { continue }
+            let (k, own) = (many(k), if python { "setdefault('" } else { "" });
+            return Some(format!("'{title}' would replace what was added before, so only the last entry is kept. Put every new one into a list: {}", if python { format!("data.{own}{k}', []).append({{...}}).") } else { format!("(data.{k} ??= []).push({{...}}).") }));
+        }
+    }
+    None
+}
+/// For a requirement about something people see: the check has to look at what
+/// an action gives, not only at what is stored.
+fn unseen(path: &str, code: &str, wish: &str) -> Option<String> {
+    let low = wish.to_lowercase();
+    if !low.split(|c: char| !c.is_alphanumeric()).any(|w| ["listed", "shown", "displayed", "visible", "show", "shows", "list", "lists", "see", "affiché", "affichée", "affichés", "affichées", "affiche", "liste", "listés", "voir", "يعرض", "تعرض", "عرض", "تظهر", "يظهر", "قائمة"].contains(&w)) { return None }
+    let python = path.ends_with(".py");
+    let b = bits(code, python);
+    let looks = b.iter().any(|x| name(Some(x)) == Some("result")) && runs(&b).iter().any(|r| !adds(&r.0));
+    if looks { return None }
+    let title = runs(&b).into_iter().map(|r| r.0).find(|t| !adds(t)).unwrap_or("Show the list".into());
+    Some(format!("This one is about: “{wish}”. The test only looks at what is stored, which nobody sees. Add something, then run an action that gives what is shown and compare its result: {}", if python { format!("act('{title}', {{}}, data)['body']['result'].") } else { format!("act('{title}', {{}}, data).body.result.") }))
+}
 /// Why the test of a requirement says nothing about it: it only repeats an
 /// earlier one, or compares with the title of the action.
 fn hollow(path: &str, code: &str, wish: &str, earlier: &[(String, String)]) -> Option<String> {
@@ -722,11 +770,10 @@ impl Run {
         let mut messages = vec![json!({"role":"system","content":system}), json!({"role":"user","content":format!("{asked}{shown}{now}\n\n{end}")})];
         let (mut last, mut same, mut doubted, mut weak) = (String::new(), 0, false, false);
         // Whether the check can be run here, and whether it failed for what is saved.
-        let (mut before, mut runs, mut failing) = (before, start.is_some() && !python, false);
+        let (mut before, mut runs, mut failing) = (before, start.is_some(), false);
         let tests: Vec<String> = others.iter().filter(|o| o.1.contains("act(")).map(|o| o.0.clone()).collect();
         // Twice what stands there now, and room for more.
         let most = match &before { Some(_) if start.is_some() || !wish.is_empty() => 700, Some(t) => t.len() * 2 / 3 + 600, None => 4000 };
-        let unrun = python && start.is_some() && !tests.is_empty();
         for n in 0..TRIES {
             self.boundary()?;
             self.step_aside()?;
@@ -739,7 +786,7 @@ impl Run {
                 None => Err(if said.contains("```") { ENDLESS } else { "There is no code block in your answer." }.to_owned()),
                 Some(Err(why)) => { let a = self.begin("edit", "Files", &format!("Preparing edit to {path}"), "")?; self.end(a, Err("DRAFT_REJECTED"))?; store::exec(&*self.inner.db()?, "UPDATE activities SET result=?2 WHERE id=?1", &[&a, &redact(&why)])?; Err(why) }
                 Some(Ok(code)) => match {
-                    let mut why = wrong(path, before.as_deref(), &code, &others).or_else(|| (!wish.is_empty()).then(|| hollow(path, &code, wish, &earlier).filter(|_| { weak = n == TRIES - 1; !weak }).or_else(|| if n < 2 { unsummed(path, &code, wish) } else { None })).flatten());
+                    let mut why = wrong(path, before.as_deref(), &code, &others).or_else(|| (!wish.is_empty()).then(|| hollow(path, &code, wish, &earlier).filter(|_| { weak = n == TRIES - 1; !weak }).or_else(|| if n < 2 { unsummed(path, &code, wish).or_else(|| unseen(path, &code, wish)).or_else(|| only_one(path, &code)) } else { None })).flatten()).or_else(|| if start.is_some() && n < 2 { replaced(&code, &others, python) } else { None });
                     if why.is_none() && !doubted && limits(wish) && n < TRIES - 1 { doubted = true; self.shorten(0)?; why = self.doubt(model, context, wish, &expected(&bits(&code, python), python), thinks)? }
                     why
                 } {
@@ -748,7 +795,6 @@ impl Run {
                         self.shorten(0)?;
                         let a = self.begin("edit", "Files", &format!("Nothing to change in {path}"), "")?;
                         self.end(a, Ok("The model gave the same file twice, and it has the action and the fields the check uses."))?;
-                        if unrun { self.no_python()? }
                         if !runs || tests.is_empty() { return self.append(&format!("{path}: {}", claims::told(asked, "there"))) }
                         match self.tried(&p.root, &tests)? {
                             Some(Err(why)) => { failing = true; Err(format!("The file was saved, but its check fails:\n{why}\nThe file has to change.")) }
@@ -779,7 +825,6 @@ impl Run {
                 Ok(_) => { let mut words = around(&said);
                     // The last try is saved, and nobody is told that it is good.
                     if weak { words = format!("{path}: {}\n\n{words}", claims::told(asked, "weak")).trim_end().to_owned() }
-                    if unrun { self.no_python()? }
                     return self.append(&if words.is_empty() { path.to_owned() } else { files::clip(&words, 1500) }) }
                 Err(why) => {
                     last = why.trim_start_matches(reach::MISSED).to_owned();
@@ -793,8 +838,6 @@ impl Run {
         self.append(&format!("{path}: {} {last}", claims::told(asked, if failing { "failing" } else { "whole" })))?;
         if failing { Err("CHECK_FAILED") } else { Ok(()) }
     }
-    /// Code runs in the isolated sandbox or not at all, and that has no Python.
-    fn no_python(&self) -> R<()> { self.note("test", "Sandbox", "Running the check of this step", &format!("{} the isolated sandbox has no Python. Run it yourself in the folder of the project: python tests/run.py", super::proof::NOT_RUN)) }
     /// Asks about each entry a check wants to be taken whether the requirement
     /// forbids it. One short question is what a small model answers best, but
     /// not always rightly: this is said once, and the model may keep its check.
@@ -954,6 +997,25 @@ mod tests {
         let one = [("test/req-001.test.js".to_owned(), js("const data = {}; act('Lend', {title: 'Dune'}, data); assert.equal(data.loans.length, 1);"))];
         assert!(hollow("test/req-002.test.js", &js("const data = {}; const r = act('Lend', {title: 'Dune'}, data); assert.equal(data.loans.length, 1);").replace("REQ-001", "REQ-002"), "A book comes back", &one).is_some());
         assert_eq!(hollow("test/req-002.test.js", &js("const data = {}; act('Lend', {title: 'Dune'}, data); act('Return', {title: 'Dune'}, data); assert.equal(data.loans.length, 0);"), "A book comes back", &one), None);
+    }
+    #[test]
+    fn a_second_entry_may_not_replace_the_first_and_a_list_has_to_be_seen() {
+        let py = |t: &str| format!("import unittest\n\nfrom app.answers import act\n\n\nclass Requirement(unittest.TestCase):\n    def test_req_001(self):\n        data = {{}}\n{t}");
+        let one = |t: &str| only_one("tests/test_req_001.py", &py(t));
+        assert!(one("        act('Add a cost', {'amount': 100}, data)\n        self.assertEqual(data['cost']['amount'], 100)\n").unwrap().contains("data['costs'][0]['amount']"));
+        for fine in ["        act('Add a cost', {'amount': 100}, data)\n        self.assertEqual(data['costs'][0]['amount'], 100)\n", "        act('Set the budget', {'amount': 100}, data)\n        self.assertEqual(data['budget']['amount'], 100)\n"] { assert_eq!(one(fine), None, "{fine}") }
+        assert!(only_one("test/a.test.js", "act('Lend a book', {title: 'x'}, data); assert.equal(data.loan.title, 'x');").unwrap().contains("data.loans[0].title"));
+        for fine in ["act('Lend a book', {title: 'x'}, data); assert.equal(data.loans.length, 1);", "act('Lend a book', {title: 'x'}, data); assert.ok(data.loans.some(l => l.title === 'x'));"] { assert_eq!(only_one("test/a.test.js", fine), None, "{fine}") }
+        let code = |body: &str| format!("def add_a_cost(entered, data):\n{body}    return done(data)\n\n\nACTIONS = {{\n    'Add a cost': {{'fields': ['amount:number'], 'run': add_a_cost}},\n}}\n");
+        assert!(replaced(&code("    data['cost'] = {'amount': entered['amount']}\n"), &[], true).unwrap().contains("data.setdefault('costs', []).append({...})"));
+        assert!(replaced(&code("    data['cost'] = entered['amount']\n"), &[], true).is_some());
+        for fine in ["    data.setdefault('costs', []).append({'amount': entered['amount']})\n", "    data['costs'] = data.get('costs', []) + [entered['amount']]\n", "    data['costs'] = {}\n", "    data['costs'][entered['name']] = {'a': 1}\n"] { assert_eq!(replaced(&code(fine), &[], true), None, "{fine}") }
+        assert!(replaced("export const actions = {\n  'Lend a book': {fields: ['title'], run(input, data) { data.loan = {title: input.title}; return done(1); }},\n};\n", &[], false).unwrap().contains("(data.loans ??= []).push({...})"));
+        // Who only looks at the stored data has not seen a list.
+        let seen = |t: &str| unseen("test/a.test.js", t, "All lent books are listed");
+        assert!(seen("act('Lend a book', {title: 'x'}, data); assert.equal(data.loans.length, 1);").unwrap().contains("act('Show the list', {}, data).body.result"));
+        assert!(seen("const r = act('Lend a book', {title: 'x'}, data).body.result; assert.equal(r.length, 1);").is_some());
+        assert_eq!((seen("act('Lend a book', {title: 'x'}, data); assert.equal(act('List the books', {}, data).body.result.length, 1);"), unseen("a.js", "", "A book comes back")), (None, None));
     }
     #[test]
     fn a_wrong_text_is_explained_before_the_owner_sees_it() {

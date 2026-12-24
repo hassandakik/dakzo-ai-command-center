@@ -200,8 +200,27 @@ fn trial_python() {
     build("python", json!({"name":"House costs","rules":["An amount of zero or less is refused"],"requirements":["Adding a cost saves its amount and what it was for","The sum of all costs is shown","An amount of zero or less is refused","A cost can be removed"],
         "architecture":"answers are decided apart from the network","path":["Add a cost","See the sum"],"assumed":[]}), "What we spend on the house");
 }
+/// The real sandbox, if this computer has one: the tests of the model run there.
+struct Sandbox(crate::development::DevelopmentController);
+impl super::Coder for Sandbox {
+    fn prepare(&self, _: &Path) -> Result<Value, String> { Err("NOT_HERE".into()) }
+    fn start(&self, _: &str, _: &str, _: &str) -> Result<Value, String> { Err("NOT_HERE".into()) }
+    fn status(&self) -> Value { json!({}) }
+    fn cancel(&self) {}
+    fn pause(&self) {}
+    fn resume(&self) {}
+    fn withdraw(&self, _: &str) -> Result<(), String> { Ok(()) }
+    fn sandbox(&self, root: &Path, commands: &[Vec<String>], cancel: &std::sync::Arc<std::sync::atomic::AtomicBool>) -> Result<Value, String> {
+        let end = self.0.run_adapter(root, commands, cancel).map(|v| serde_json::to_value(v).unwrap()).map_err(|e| format!("{}: {}", e.code, e.diagnostic.unwrap_or_default()));
+        println!("  sandbox {commands:?}: {}", match &end { Ok(v) => format!("exit code {}", v["exit_code"]), Err(e) => e.chars().take(300).collect() });
+        end
+    }
+}
 fn build(kind: &str, design: Value, idea: &str) {
-    let (lab, _) = lab();
+    let place = std::env::temp_dir().join(format!("dakzo-place-{}", store::id()));
+    let coder = std::env::var_os("SystemRoot").map(|_| { let own = crate::development::DevelopmentController::new(place); own.recover_containers(); std::sync::Arc::new(Sandbox(own)) as std::sync::Arc<dyn super::Coder> });
+    println!("sandbox: {}", if coder.is_some() { "real" } else { "none" });
+    let lab = Lab::real_with(SocketAddrV4::new(Ipv4Addr::LOCALHOST, 11500), coder);
     let (id, now) = (store::id(), store::now_ms());
     store::exec(&*lab.a.inner.db().unwrap(), "INSERT INTO records VALUES(?1,NULL,NULL,'build','Books','design',?2,?3,?3)", &[&id, &json!({"idea":idea,"questions":[],"design":design}).to_string(), &now]).unwrap();
     let work = |r: Value| lab.call(json!({"op":"work","request":r})).unwrap();
@@ -217,7 +236,7 @@ fn build(kind: &str, design: Value, idea: &str) {
         let open = store::rows(&*lab.a.inner.db().unwrap(), "SELECT id,title FROM approvals WHERE status='pending'", &[]).unwrap();
         for a in open { println!("  {}s approval {}", from.elapsed().as_secs(), a["title"]); if let Err(why) = lab.call(json!({"op":"decide","approval_id":a["id"],"approve":true,"note":"","allow_edits":false})) { println!("    {why}") } }
         let g = lab.call(json!({"op":"goals"})).unwrap()[0].clone();
-        if g["status"] != "running" || from.elapsed().as_secs() > 1000 { break g }
+        if g["status"] != "running" || from.elapsed().as_secs() > 2000 { break g }
         std::thread::sleep(Duration::from_millis(300));
     };
     for s in g["steps"].as_array().unwrap() {

@@ -1,6 +1,8 @@
 //! Recognises names, addresses, telephone numbers, birth dates and identity
 //! numbers and companies in a text, in English, French, German, Arabic,
-//! Spanish, Italian, Portuguese, Dutch, Turkish and Polish. It knows forms
+//! Spanish, Italian, Portuguese, Dutch, Turkish and Polish, and the usual
+//! forms in Swedish, Danish, Norwegian, Finnish, Czech, Romanian, Russian,
+//! Ukrainian, Greek, Hebrew, Hindi, Persian, Chinese, Japanese and Korean. It knows forms
 //! and common first names, not people: some will be missed, and now and then
 //! a harmless word is taken. The owner corrects both with two lists, and
 //! reads every text before it goes.
@@ -35,7 +37,10 @@ const THINGS: &str = "Studio Visual Bot Assistant Bank Office Department Company
 /// Letters of a word in a name, and up to three such words after another.
 const CAP: &str = r"(?:\p{Lu}\p{Ll}+(?:[-'’]\p{Lu}\p{Ll}+)*|\p{Lu}['’]\p{Lu}\p{Ll}+|Mc\p{Lu}\p{Ll}+)";
 
-struct Rules { forms: Vec<(&'static str, Regex)>, full: Regex, first: BTreeSet<&'static str>, plain: BTreeSet<&'static str>, bye: Regex, alone: Regex, loose: Regex, arabic: Regex, mail: Regex, known: BTreeSet<&'static str> }
+/// Surnames that are common somewhere and hardly ever ordinary words: with a
+/// word in capitals before them they mean a person, whatever the first name is.
+const LAST: &str = "Nguyen Nguyễn Tran Trần Pham Phạm Huynh Huỳnh Vuong Truong Hernandez Hernández Rodriguez Rodríguez Gonzalez González Fernandez Fernández Martinez Martínez Sanchez Sánchez Ramirez Ramírez Gutierrez Gutiérrez Vazquez Vázquez Dominguez Domínguez Oliveira Ferreira Rodrigues Fernandes Gonçalves Carvalho Kowalski Kowalska Nowak Wiśniewski Wójcik Kamiński Lewandowski Zieliński Szymański Ivanov Ivanova Petrov Petrova Smirnov Smirnova Kuznetsov Volkov Sokolov Popov Popova Shevchenko Bondarenko Kovalenko Tkachenko Johansson Andersson Karlsson Nilsson Eriksson Gustafsson Svensson Nielsen Jensen Hansen Olsen Larsen Pedersen Kristensen Rasmussen Korhonen Virtanen Mäkinen Nieminen Papadopoulos Papadopoulou Georgiou Novák Nováková Svoboda Dvořák Dvořáková Popescu Ionescu Okafor Okeke Okonkwo Adeyemi Adebayo Ogunleye Balogun Mensah Boateng Diallo Traoré Traore Coulibaly Ndiaye Kamau Mwangi Otieno Wanjiru Tesfaye Singh Kaur Patel Sharma Gupta Iyer Chowdhury Chatterjee Mukherjee Banerjee Deshmukh Hussain Siddiqui Malik Khan Yamamoto Tanaka Suzuki Watanabe Takahashi Kobayashi Nakamura Hashimoto Yılmaz Yildiz Öztürk Demir Şahin Müller Schneider Hoffmann Schröder Krüger Zimmermann Dubois Lefebvre Lefèvre Moreau Benali Bouzid Benjelloun Alaoui Bennani O'Connor O'Brien O'Sullivan Horvath Horváth Szabó Tóth Kovács Nagy Jovanović Petrović Nikolić Marković";
+struct Rules { last: Regex, moved: Regex, forms: Vec<(&'static str, Regex)>, full: Regex, first: BTreeSet<&'static str>, plain: BTreeSet<&'static str>, bye: Regex, alone: Regex, loose: Regex, arabic: Regex, mail: Regex, known: BTreeSet<&'static str> }
 fn rules() -> &'static Rules {
     static ALL: OnceLock<Rules> = OnceLock::new();
     ALL.get_or_init(|| {
@@ -59,6 +64,48 @@ fn rules() -> &'static Rules {
             ("name", r(&format!(r"(?i:\bme llamo|\bmi nombre es|\bmi chiamo|\bil mio nome è|\b(?:o )?meu nome é|\bchamo-me|\bmijn naam is|\bik heet|\bbenim adım|\badım|\bnazywam się){s}({name})"))),
             ("name", r(&format!(r"(?m)^{s}*(?i:hola|querid[oa]|estimad[oa]|ciao|car[oa]|gentile|olá|prezad[oa]|caro|beste|geachte|hoi|merhaba|sevgili|cześć|drogi|droga){s}+({name}){s}*[,!.:]?{s}*$"))),
             ("name", r(&format!(r#"(?i:\b(?:nombre|apellidos?|cliente|paciente|nome|cognome|sobrenome|apelido|voornaam|achternaam|klant|soyadı?|müşteri|imię|nazwisko))["']?{s}*[:=]{s}*["']?({name})(?:["',;)\]]|{s}*(?:$|\n|\||<))"#))),
+            // Northern and eastern Europe, Greek, Hebrew, Hindi and Persian.
+            ("name", r(&format!(r"\b(?:Fröken|Fru|Hr|Domnul|Doamna|Dl|Dna|Paní|Г-н|г-н|Г-жа|г-жа|[Гг]осподин|[Гг]оспожа|[Пп]ан|[Пп]ані|[Κκ]ύριος|[Κκ]ύριε|[Κκ]υρία|κος|κα)\.?{s}({name})"))),
+            ("name", r(&format!(r"(?i:\bjag heter|\bmitt namn är|\bjeg he(?:dd|t)er|\bmi(?:t|tt) navn er|\bnimeni on|\bmă numesc|\bnumele meu este|\bjmenuji se|\bменя зовут|\bмене звати|\bмоё имя|\bмо[єе] ім['’]я|\bμε λένε|\bονομάζομαι){s}({name})"))),
+            ("name", r(&format!(r"(?m)^{s}*(?i:hej|kära|bästa|kære|kjære|hei|rakas|hyvä|bună|stimat[ăe]|dragă|ahoj|vážen[ýá]|mil[ýá]|привет|здравствуйте|уважаем(?:ый|ая)|дорог(?:ой|ая|ий|а)|привіт|шановн(?:ий|а)|γεια σου|αγαπητ(?:έ|ή)),?{s}+(?:pane |paní )?({name}){s}*[,!.]?{s}*$"))),
+            ("name", r(&format!(r#"(?i:\b(?:(?:för|efter|for|etter)?na(?:mn|vn)|nimi|sukunimi|nume(?: de familie)?|prenume|jméno|příjmení|имя|фамилия|фио|клиент|пациент|ім['’]я|прізвище|клієнт|όνομα|επώνυμο|πελάτης))["']?{s}*[:=]{s}*["']?({name})(?:["',;)\]]|{s}*(?:$|\n|\||<))"#))),
+            // Иван Петрович Сидоров, Сидоров Иван Петрович, Сидоров И. П., И. П. Сидоров.
+            ("name", r(r"\b((?:\p{Lu}\p{Ll}+ )?\p{Lu}\p{Ll}+ \p{Lu}\p{Ll}+(?:ович|евич|ьич|овна|евна|ична|івна|ївна)(?: \p{Lu}\p{Ll}+)?)\b")),
+            ("name", r(r"\b([А-ЯЁІЇЄ][а-яёіїє]{2,} [А-ЯЁІЇЄ]\. ?[А-ЯЁІЇЄ]\.|[А-ЯЁІЇЄ]\. ?[А-ЯЁІЇЄ]\. ?[А-ЯЁІЇЄ][а-яёіїє]{2,})")),
+            ("name", r(r"\b([А-ЯЁІЇЄ][а-яёіїє]{2,} [А-ЯЁІЇЄ][а-яёіїє]{2,}(?:ов|ова|ев|ева|енко|чук))\b")),
+            ("name", r(r#"(?:^|[^\p{Hebrew}])(?:מר|גב['׳]|גברת|ד["״]ר|פרופ['׳]|שמי|קוראים לי) (\p{Hebrew}+(?: \p{Hebrew}+)?)"#)),
+            ("name", r(r"(?:שם מלא|שם פרטי|שם משפחה|שם הלקוח)[ \t]*[:=][ \t]*(\p{Hebrew}+(?: \p{Hebrew}+){0,2})")),
+            ("name", r(r"(?:श्रीमती|श्री|सुश्री|डॉ\.) ([\p{Devanagari}--[।]]+(?: [\p{Devanagari}--[।]]+)?)")),
+            ("name", r(r"मेरा नाम ([\p{Devanagari}--[।]]+(?: [\p{Devanagari}--[।]]+)?) है")),
+            ("name", r(r"(?:नाम|ग्राहक)[ \t]*[:=][ \t]*([\p{Devanagari}--[।]]+(?: [\p{Devanagari}--[।]]+){0,2})")),
+            ("name", r(r"(?:^|[^\p{Arabic}])(?:آقای|خانم|نام من) (\p{Arabic}+(?: \p{Arabic}+)?)")),
+            ("name", r(r"(?:^|[^\p{Arabic}])(?:نام(?: خانوادگی)?|نام مشتری)[ \t]*[:=][ \t]*(\p{Arabic}+(?: \p{Arabic}+){0,2})")),
+            // Chinese, Japanese and Korean, where no space parts the words.
+            ("name", r(r"((?:欧阳|司马|上官|诸葛|[王李张刘陈杨赵黄周吴徐孙胡朱高林何郭马罗梁宋郑谢韩唐冯于董萧程曹袁邓许傅沈曾彭吕苏卢蒋蔡贾丁魏薛叶阎余潘杜戴夏钟汪田任姜范方石姚谭廖邹熊金陆郝孔白崔康毛邱秦江史顾侯邵孟龙万段雷钱汤尹黎易常武乔贺赖龚文])\p{Han}{0,2})(?:先生|女士|小姐|老师|教授|医生|经理)")),
+            ("name", r(r"(?:姓名|客户|联系人|患者|收件人|姓名\(中文\))[ \t]*[:：=][ \t]*(\p{Han}{2,4})(?:$|[^\p{Han}])")),
+            ("name", r(r"我(?:的名字)?(?:叫|是)((?:欧阳|司马|[王李张刘陈杨赵黄周吴徐孙胡朱高林何郭罗梁宋郑谢韩唐冯董程曹袁邓许傅沈曾彭吕苏卢蒋蔡贾魏薛])\p{Han}{1,2})(?:$|[^\p{Han}])")),
+            ("name", r(r"(?:^|[^\p{Han}\p{Katakana}ー])((?:\p{Han}{1,5}|[\p{Katakana}ー]{2,8}))(?:さん|様|氏|くん|ちゃん)")),
+            ("name", r(r"(?:氏名|名前|お名前|担当者|顧客名)[ \t]*[:：=][ \t]*([\p{Han}\p{Hiragana}\p{Katakana}ー]{1,8}(?:[ 　][\p{Han}\p{Hiragana}\p{Katakana}ー]{1,8})?)")),
+            ("name", r(r"(?:私の名前は|私は|わたしは)([\p{Han}\p{Katakana}ー]{2,8})(?:です|と申します|といいます)")),
+            ("name", r(r"(?:^|[^\p{Hangul}])([김이박최정강조윤장임한오서신권황안송류홍전고문양손배백허남심노하곽성차주우구민유나진지엄채원천방공현함변염여추도소석선설마길][\p{Hangul}]{2}) ?(?:씨|님)")),
+            ("name", r(r"(?:이름|성함|성명|고객명|담당자)[ \t]*[:：=][ \t]*(\p{Hangul}{2,4})(?:$|[^\p{Hangul}])")),
+            ("name", r(r"(?:제 이름은|저는) ([김이박최정강조윤장임한오서신권황안송류홍전고문양손배백허남심노하곽성차주우구민유나진지엄채원천방공현함변염여추도소석선설마길]\p{Hangul}{2})(?:입니다|이에요|예요)")),
+            ("address", r(&format!(r"\b(\p{{Lu}}[\p{{L}}-]{{2,}}(?:gatan|vägen|gränd|gata|veien|vegen|gade|vej|katu|katu|torget|plads|allé|tie) \d{{1,4}}(?: ?[a-zA-Z])?\b(?:,?{s}*(?:\d{{3}} ?\d{{2}}|\d{{4}}) {CAP}(?: {CAP})?)?)"))),
+            ("address", r(&format!(r"\b((?:Strada|Str\.|Bulevardul|Bd\.|Calea|Aleea|ulice|nám\.|náměstí|třída) (?:{CAP} ?){{1,3}},? ?(?:nr\. ?|č\. ?)?\d{{1,4}}(?:/\d+)?[a-zA-Z]?)"))),
+            ("address", r(&format!(r"\b((?i:ул\.|улица|вул\.|вулиця|пр\.|просп\.|проспект|пер\.|переулок|провулок|пл\.|площадь|наб\.|набережная|бульвар|шоссе) (?:\d+-\p{{Ll}}+ )?{CAP}(?: {CAP}){{0,2}},? ?(?:д\. ?|дом |буд\. ?|будинок )?\d{{1,4}}(?:[а-я]\b|/\d+)?(?:,? ?(?:корп\.|к\.|стр\.) ?\d+)?(?:,? ?(?:кв\.|квартира|офис) ?\d+)?)"))),
+            ("address", r(&format!(r"\b((?:[Οο]δός|[Λλ]εωφόρος|Λεωφ\.) {CAP}(?: {CAP}){{0,2}},? \d{{1,4}}(?:,?{s}*\d{{3}} ?\d{{2}}(?: {CAP})?)?)"))),
+            ("address", r(r"((?:רחוב|רח['׳]|שדרות) \p{Hebrew}+(?: \p{Hebrew}+){0,2} \d{1,4})")),
+            ("address", r(r"((?:\p{Han}{2,8}(?:省|市|区|县|镇)){0,4}\p{Han}{1,8}(?:路|街|大道|巷|弄)\d{1,5}号(?:[\p{Han}\d]{0,12}(?:室|楼|栋|单元))?)")),
+            ("address", r(r"(〒\d{3}-\d{4}(?:[ 　]*[\p{Han}\p{Hiragana}\p{Katakana}ー]+[\p{Han}\p{Hiragana}\p{Katakana}ー\d０-９−-]*)?|(?:東京都|北海道|大阪府|京都府|\p{Han}{2,3}県)[\p{Han}\p{Hiragana}\p{Katakana}ー]{2,20}[\d０-９]{1,4}(?:[−丁目番地号-]{1,2}[\d０-９]{1,4}){0,3}号?)")),
+            ("address", r(r"(\p{Hangul}{2,7}(?:시|도) (?:\p{Hangul}{1,6}(?:시|군|구) ){1,2}(?:\p{Hangul}{1,6}(?:읍|면|동) )?\p{Hangul}[\p{Hangul}\d]{0,8}(?:로|길|동) \d{1,4}(?:-\d{1,4})?)")),
+            ("birth", r(&format!(r#"(?i:\bfödd|\bfødt|\bfødselsdato|\bfödelsedatum|\bsyntynyt|\bsyntymäaika|\bnăscută?(?: la| pe)?|\bdata nașterii|\bnarozen[aý]?|\bdatum narození|\bродил(?:ся|ась)|\bдата рождения|\bнароди(?:вся|лася)|\bдата народження|\bημερομηνία γέννησης|\bγεννήθηκ[εα](?: στις)?|תאריך לידה|जन्म ?तिथि|تاریخ تولد)["']?{s}*[:=]?{s}*["']?({date}|\d{{1,2}}\. \d{{1,2}}\. \d{{4}})"#))),
+            ("birth", r(r"(?:出生日期|出生于|生日|生年月日|誕生日|생년월일|생일)[ \t]*[:：=]?[ \t]*(\d{4}(?:年|년|[./-]) ?\d{1,2}(?:月|월|[./-]) ?\d{1,2}(?:日|일)?)")),
+            ("id", r(r#"(?i:\bpersonnummer|\bpersonnr|\bcpr(?:-nummer)?|\bfødselsnummer|\bhenkilötunnus|\bhetu|\bcnp|\brodné číslo|\bпаспорт|\bснилс|\bинн|\bαφμ|\bα\.φ\.μ|\baadhaar|身份证号码|身份证号|身份证|护照号|マイナンバー|パスポート番号|주민등록번호|여권번호|תעודת זהות|ת["״]ז|आधार|کد ملی|شماره ملی)[ \t]*(?i:no\.?|nr\.?|№|серия|номер|संख्या)?["'.]?[ \t]*[:：=#]?[ \t]*["']?([A-Z]{0,3} ?\d[A-Z0-9]*(?:[ .+/-]{1,2}[A-Z0-9]*\d[A-Z0-9]*){0,5})"#)),
+            ("phone", r(r#"(?i:\bтелефон|\bтел|\bмоб|\bмобильный|\bτηλ|\bτηλέφωνο|\bκινητό|\bpuhelin|\bpuh|\bmobil(?:nummer)?|\btelefonnummer|\btlf|\bmobilní|电话|手机号码|手机号|手机|電話番号|電話|携帯|전화번호|전화|휴대폰|טלפון|נייד|फ़ोन|फोन|मोबाइल|تلفن|موبایل)["'.]?[ \t]*[:：=]?[ \t]*["']?(\+?\(?[\d۰-۹](?:[ ().\-/]{0,2}[\d۰-۹]){6,14})"#)),
+            ("phone", r(r"(?:^|[^\d-])(01[016789]-\d{3,4}-\d{4}|0[789]0-\d{4}-\d{4})(?:$|[^\d-])")),
+            ("company", r(r"((?:ООО|ОАО|ЗАО|ПАО|АО|ТОВ|ФОП|ИП) [«“\x22][^»”\x22\n]{2,60}[»”\x22])")),
+            ("company", r(r"(\p{Han}{2,16}(?:股份有限公司|有限责任公司|有限公司|株式会社|有限会社|合同会社)|(?:株式会社|有限会社|合同会社)[\p{Han}\p{Katakana}ー]{2,16}|[\p{Katakana}ー]{2,16}(?:株式会社|有限会社)|(?:주식회사 |㈜ ?|\(주\) ?)[\p{Hangul}A-Za-z\d]{2,16}|[\p{Hangul}]{2,16}(?: 주식회사|㈜|\(주\)))")),
+            ("company", r(&format!(r"\b({firm},? (?:Α\.? ?Ε\.?|Ε\.? ?Π\.? ?Ε\.?|a\. ?s\.|SRL|AB|Oy|ASA))(?:$|[^\p{{L}}\d])"))),
             // Two such words and then something only a person does.
             ("did", r(&format!(r"\b({CAP} (?:(?:de|du|van|von|der|den|la|al|ben|bin) ){{0,2}}{CAP})(?:,? (?:who|qui|der|die|que|che) )? ?(?i:said|wrote|called (?:me|us|you|today|yesterday)|asked|replied|lives|phoned|told|complained|paid|agreed|is (?:married|ill|sick|pregnant|my|our|his|her)|was born|has (?:paid|asked|called|left)|a dit|a écrit|a appelé|a demandé|a payé|habite|est née?|hat (?:gesagt|geschrieben|angerufen|gefragt|bezahlt)|schrieb|sagte|wohnt|ha dicho|ha llamado|escribió|dijo|vive en|ha detto|ha scritto|abita|disse|escreveu|mora em|heeft gebeld|zei|schreef|woont)\b"))),
             ("address", r(&format!(r"\b((?:Calle|C/|Avda\.?|Avenida|Plaza|Paseo|Via|Viale|Piazza|Corso|Rua|Travessa|Praça|Largo) (?:(?:de|del|della|dei|di|da|do|dos|das|la|las|los|el) ){{0,2}}{CAP}(?: (?:(?:de|del|di|da|do|la) ){{0,2}}{CAP}){{0,3}},?{s}*(?:n\.?º? ?|nº ?)?\d{{1,4}}[a-zA-Z]?\b(?:,?{s}*\d{{4,5}}(?:-\d{{3}})? {CAP}(?: {CAP})?)?)"))),
@@ -86,11 +133,13 @@ fn rules() -> &'static Rules {
             ("phone", r(r#"(?:^|[\s"',;:|>])(\(\d{3}\) ?\d{3}[ -]\d{4}|0[1-9](?:[ .-]?\d{2}){4})(?:$|[\s"',;:|<.)])"#)),
         ];
         Rules { forms,
+            last: r(&format!(r"\b({CAP}(?: (?:\p{{Lu}}\.|{CAP}))? (?:{}|\p{{Lu}}[\p{{Ll}}]{{2,}}(?:ović|ević|enko|shvili|opoulos|opoulou|oğlu|dóttir|sdottir|[^e]sson|czyk|owski|owska|ewski|ewska|escu)))\b", LAST.replace(' ', "|"))),
+            moved: r(r"^(?:а|у|ы|е|ой|ом|ым|ых|ою|ю|и|ові|ем|ов|ову)$"),
             mail: r(r"\b(\p{L}{2,20})[._-](\p{L}{2,30})@[\w-]+\.[\w.-]+"),
             known: KNOWN.split(' ').collect(),
             full: r(&format!(r"\b({CAP}) ({name})")),
             first: FIRST.split(' ').collect(), plain: PLAIN.split(' ').collect(),
-            bye: r(r"(?i)^\s*(?:(?:kind|best|warm|with kind)? ?regards|best(?: wishes)?|sincerely|yours(?: sincerely| truly)?|cheers|thanks|thank you|many thanks|cordialement|bien à vous|bien cordialement|merci|mit freundlichen grüßen|viele grüße|liebe grüße|مع التحية|تحياتي|شكرا|(?:un )?(?:cordial )?saludos?|atentamente|cordiali saluti|distinti saluti|saluti|grazie|gracias|obrigad[oa]|atenciosamente|cumprimentos|met vriendelijke groet(?:en)?|groet(?:en|jes)?|bedankt|saygılarımla|teşekkürler|z poważaniem|pozdrawiam|dzięki|med vänlig hälsning|venlig hilsen)\s*[,،!.]?\s*$"),
+            bye: r(r"(?i)^\s*(?:(?:kind|best|warm|with kind)? ?regards|best(?: wishes)?|sincerely|yours(?: sincerely| truly)?|cheers|thanks|thank you|many thanks|cordialement|bien à vous|bien cordialement|merci|mit freundlichen grüßen|viele grüße|liebe grüße|مع التحية|تحياتي|شكرا|(?:un )?(?:cordial )?saludos?|atentamente|cordiali saluti|distinti saluti|saluti|grazie|gracias|obrigad[oa]|atenciosamente|cumprimentos|met vriendelijke groet(?:en)?|groet(?:en|jes)?|bedankt|saygılarımla|teşekkürler|z poważaniem|pozdrawiam|dzięki|med vänlig(?:a)? hälsning(?:ar)?|mvh|(?:med )?ven(?:n)?lig hilsen|ystävällisin terveisin|terveisin|cu stimă|s pozdravem|с уважением|з повагою|με εκτίμηση|此致|敬具|よろしくお願いします|감사합니다|בברכה|سادر|با احترام)\s*[,،!.]?\s*$"),
             alone: r(&format!(r"^\s*({name})\s*$")),
             // "name:" alone says little: in code most of these are no people.
             loose: r(&format!(r#"(?i:\bname|\bauthor|\bcustomer|\bclient|\bcontact|\brecipient|\bsender|\bkunde)["']?{s}*[:=]{s}*["']?({CAP} {name})(?:["',;)\]]|{s}*(?:$|\n|\||<))"#)),
@@ -122,6 +171,8 @@ pub(super) fn found(t: &str, words: &Words) -> Vec<(Range<usize>, &'static str)>
     for (what, rule) in &rules.forms { for c in rule.captures_iter(t) { if let Some(m) = c.get(1) { let r = if ["name", "did"].contains(what) { trimmed(t, m.range()) } else { m.start()..m.start() + m.as_str().trim_end_matches([' ', ',', '\t']).len() }; let what = if *what == "did" { if m.as_str().split(' ').any(|w| rules.plain.contains(w) || THINGS.split(' ').any(|x| x == w)) { continue } &"name" } else { what }; if *what == "company" && t[r.clone()].split([' ', ',']).next().is_some_and(|w| rules.known.contains(w)) { continue }
         // "Via Port 443" is no street.
         if *what == "address" && t[r.clone()].strip_prefix("Via ").and_then(|x| x.split(' ').next()).is_some_and(|w| rules.plain.contains(w) || ["Http", "Https", "Port", "Proxy", "Vpn", "Ssh"].contains(&w)) { continue }
+        // 仕様, 同様, 彼氏 and お客様 are words, not somebody.
+        if *what == "name" && "客 皆 同 多 仕 有 模 某 何 一 異 神 仏 奥 嫁 彼 摂 華 両 姓 娘 王 息子 旦那 店員 医者 皆々 社長 部長 課長 各位 担当者 利用者 管理者 開発者 使用者 이용자 여러분 하느님 원장 고객 선생 주인공".split(' ').any(|w| w == &t[r.clone()]) { continue }
         // "Speed Limited to 5" is no company.
         if *what == "company" && t[r.clone()].ends_with(" Limited") && t[r.clone()].split(' ').count() < 3 && t[r.end..].starts_with(' ') { continue }
          all.push((r, what)) } } }
@@ -140,6 +191,12 @@ pub(super) fn found(t: &str, words: &Words) -> Vec<(Range<usize>, &'static str)>
         }
         from = rest.start();
     }
+    for c in rules.last.captures_iter(t) { if let Some(m) = c.get(1) {
+        // "The Khan Academy", "New Suzuki" and "In Singh": no first name.
+        let mut from = m.start();
+        while let Some((w, _)) = t[from..m.end()].split_once(' ').filter(|(w, _)| rules.plain.contains(w) || THINGS.split(' ').any(|x| x == *w) || ["The", "New", "In", "Of", "By", "For", "With", "From", "Old", "Our", "Their", "Read", "Ask", "Tell", "Call", "See", "Via", "Der", "Die", "Das", "Le", "La", "El", "Il"].contains(w)) { from += w.len() + 1 }
+        if t[from..m.end()].contains(' ') { all.push((from..m.end(), "name")) }
+    } }
     all.extend(rules.arabic.captures_iter(t).filter_map(|c| c.get(1)).map(|m| m.range()).filter(|r| whole(t, r)).map(|r| (r, "name")));
     let (mut at, mut bye) = (0, false);
     for l in t.split_inclusive('\n') {
@@ -159,6 +216,19 @@ pub(super) fn found(t: &str, words: &Words) -> Vec<(Range<usize>, &'static str)>
             at += w.len(); at += t[at..].chars().next().map_or(0, char::len_utf8);
         }
     }
+    // Where no space parts the words, a whole name is looked for again; in
+    // Russian and Ukrainian also with another ending: Сидорову, Сидоровым.
+    let whole_names: BTreeSet<&str> = all.iter().filter(|(_, k)| *k == "name").map(|(r, _)| &t[r.clone()]).filter(|n| n.chars().count() > 1 && n.chars().all(|c| matches!(c, '\u{3040}'..='\u{30ff}' | '\u{3400}'..='\u{9fff}' | '\u{ac00}'..='\u{d7af}'))).collect();
+    let again: Vec<(Range<usize>, &'static str)> = whole_names.iter().flat_map(|n| t.match_indices(n).map(|(i, _)| (i..i + n.len(), "name"))).collect();
+    let stems: BTreeSet<&str> = parts_of(t, &all).into_iter().filter(|w| w.chars().count() > 4 && w.chars().all(|c| matches!(c, '\u{400}'..='\u{52f}'))).map(|w| w.trim_end_matches(['а', 'я', 'й', 'ь'])).collect();
+    all.extend(again);
+    if !stems.is_empty() {
+        let mut at = 0;
+        for w in t.split(|c: char| !c.is_alphabetic()) {
+            if stems.iter().any(|s| w.strip_prefix(s).is_some_and(|end| rules.moved.is_match(end))) { all.push((at..at + w.len(), "name")) }
+            at += w.len(); at += t[at..].chars().next().map_or(0, char::len_utf8);
+        }
+    }
     all.retain(|(r, k)| !r.is_empty() && (*k == "own" || !words.keep.iter().any(|w| { let w = w.trim().to_lowercase(); let x = t[r.clone()].to_lowercase(); !w.is_empty() && (x == w || w.split_whitespace().any(|p| p == x)) })));
     // The longest of those that overlap.
     all.sort_by_key(|(r, k)| (*k != "own", std::cmp::Reverse(r.len()), r.start));
@@ -167,6 +237,8 @@ pub(super) fn found(t: &str, words: &Words) -> Vec<(Range<usize>, &'static str)>
     kept.sort_by_key(|(r, _)| r.start);
     kept
 }
+/// Words of the names that were found.
+fn parts_of<'a>(t: &'a str, all: &[(Range<usize>, &'static str)]) -> BTreeSet<&'a str> { all.iter().filter(|(_, k)| *k == "name").flat_map(|(r, _)| t[r.clone()].split(' ')).filter(|w| w.chars().next().is_some_and(char::is_uppercase)).collect() }
 /// The text with a mark for each, and what was taken out on which line.
 pub(super) fn hide(t: &str, words: &Words) -> (String, Vec<(usize, &'static str)>) {
     let (mut out, mut at, mut line, mut list) = (String::with_capacity(t.len()), 0, 1, Vec::new());
@@ -245,6 +317,30 @@ mod tests {
             ("راسل أيمن السعيد اليوم", "راسل [name] اليوم"),
         ] { assert_eq!(h(text), clean) }
         for t in ["Visual Studio said no", "The Build Server asked again", "Hola Mundo\nVia Http 2", "import java.util.Date; support.team@x.example Support Team"] { assert_eq!(h(t), t) }
+    }
+    #[test]
+    fn names_of_many_more_languages_are_recognised() {
+        for (text, clean) in [
+            ("Hej Ingrid,\nFru Sjöberg bor på Storgatan 12, 114 55 Stockholm. Personnummer: 850312-1234\nMed vänliga hälsningar\nTorbjörn Ek", "Hej [name],\nFru [name] bor på [address]. Personnummer: [id number]\nMed vänliga hälsningar\n[name]"),
+            ("Kære Solveig,\njeg hedder Asbjørn Friis, tlf. 20 12 34 56, født 3. marts 1980", "Kære [name],\njeg hedder [name], tlf. [phone], født [birth date]"),
+            ("Nimeni on Aino Lehtovaara, Mannerheimintie 5, puh. 040 123 4567", "Nimeni on [name], [address], puh. [phone]"),
+            ("Vážený pane Hrubeš,\njmenuji se Zdeňka Bílá, narozena 3. 4. 1971, rodné číslo 715403/1234", "Vážený pane [name],\njmenuji se [name], narozena [birth date], rodné číslo [id number]"),
+            ("Mă numesc Ilinca Mureșan, Strada Lungă nr. 14, CNP 2850312123456", "Mă numesc [name], [address], CNP [id number]"),
+            ("Меня зовут Сергей Сидоров, ул. Ленина, д. 5, кв. 12. Тел.: +7 912 345-67-89. Напишите Сидорову завтра.", "Меня зовут [name], [address]. Тел.: [phone]. Напишите [name] завтра."),
+            ("Договор подписал Орлов Пётр Ильич, дата рождения 12.03.1984, паспорт 4510 123456, ООО «Ромашка»", "Договор подписал [name], дата рождения [birth date], паспорт [id number], [company]"),
+            ("Шановна Оксано,\nпан Гриценко живе: вул. Шевченка, 12", "Шановна [name],\nпан [name] живе: [address]"),
+            ("Αγαπητέ Λευτέρη,\nμε λένε Ελένη Βλάχου, οδός Ερμού 15, τηλ. 2101234567, ΑΦΜ 123456789", "Αγαπητέ [name],\nμε λένε [name], [address], τηλ. [phone], ΑΦΜ [id number]"),
+            ("שמי דוד לוי, רחוב הרצל 12, טלפון 03-1234567", "שמי [name], [address], טלפון [phone]"),
+            ("मेरा नाम अनिल कुमार है, मोबाइल 98765 43210", "मेरा नाम [name] है, मोबाइल [phone]"),
+            ("آقای رضایی، تلفن ۰۲۱۱۲۳۴۵۶۷۸", "آقای [name]، تلفن [phone]"),
+            ("姓名：李小明，手机：13812345678，北京市朝阳区建国路88号。李小明在家", "姓名：[name]，手机：[phone]，[address]。[name]在家"),
+            ("请联系王芳女士，出生日期：1984年3月12日", "请联系[name]女士，出生日期：[birth date]"),
+            ("田中さんの電話は090-1234-5678です。〒100-0001 東京都千代田区千代田1-1", "[name]さんの電話は[phone]です。[address]"),
+            ("氏名：佐藤 花子\n生年月日：1984年3月12日", "氏名：[name]\n生年月日：[birth date]"),
+            ("김민수 씨 전화 010-1234-5678, 서울특별시 강남구 테헤란로 123", "[name] 씨 전화 [phone], [address]"),
+            ("Thaddeus Nguyen, Winnifred Okafor and Blerta Jovanović; the Singh file", "[name], [name] and [name]; the Singh file"),
+        ] { assert_eq!(h(text), clean) }
+        for t in ["Новая версия программы готова. Проверка связи прошла", "Hej alla,\nny version", "お客様へ 皆様 すべての設定", "사용자님 고객님 선생님", "用户姓名不能为空，请输入电话", "Khan Academy and the New Suzuki", "Αρχείο και Επεξεργασία", "Installera Programmet Nu", "First Lesson and Water Ski", "שלום עולם", "नया संस्करण तैयार है", "customer name and phone: none"] { assert_eq!(h(t), t) }
     }
     #[test]
     fn code_and_ordinary_words_stay() {

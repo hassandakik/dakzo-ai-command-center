@@ -57,6 +57,8 @@ fn names(path: &str, f: &Flow, has: &dyn Fn(&str) -> bool) -> Names {
                 }
             } else if let Some(r) = t.strip_prefix("import ") {
                 for (a, b) in r.split(',').filter_map(|x| x.split_once(" as ")).map(|(a, b)| (a.trim(), b.trim())).chain(r.split(',').map(str::trim).filter(|x| plain(x)).map(|x| (x, x))) { if let Some(at) = file(path, &module(path, a), has) { out.taken.insert(b.into(), (at, "*".into())); } }
+                // `import app.base`: used by its whole name.
+                for a in r.split(',').map(str::trim).filter(|x| x.contains('.') && x.split('.').all(plain)) { if let Some(at) = file(path, &module(path, a), has) { out.taken.insert(a.into(), (at, "*".into())); } }
             }
             continue;
         }
@@ -109,6 +111,8 @@ impl Links {
             let Some(f) = self.files.get(&at.0) else { break };
             if at.1 == "default" { if let Some(m) = &f.main { at = (at.0, m.clone()); continue } }
             if let Some(next) = f.passed.get(&at.1).or_else(|| f.taken.get(&at.1)) { at = next.clone(); continue }
+            // `models.Base`, where `models` is a whole file.
+            if let Some((a, b)) = at.1.rsplit_once('.').filter(|(a, _)| f.taken.contains_key(*a)) { let whole = self.end(&(at.0.clone(), a.into())); if whole.1 == "*" { at = (whole.0, b.into()); continue } }
             break;
         }
         at
@@ -128,7 +132,7 @@ impl Links {
         let Some(f) = flows.get(file) else { return out };
         let Some((own, parent)) = f.methods(class) else {
             // Taken in from another file before it was used here.
-            let far = self.end(&(file.clone(), class.clone()));
+            let far = self.above(file, class, flows).unwrap_or_else(|| self.end(&(file.clone(), class.clone())));
             return if deep < 5 && far.0 != *file { self.methods(&(far.0.clone(), flows.get(&far.0).and_then(|f| f.class_of(&far.1)).unwrap_or(far.1)), flows, deep + 1) } else { out };
         };
         if let Some(p) = parent.filter(|_| deep < 5) { out = self.methods(&(file.clone(), p.to_owned()), flows, deep + 1) }
@@ -144,14 +148,19 @@ impl Links {
     /// Functions a file can call that are defined elsewhere: `find`, or
     /// `db.find` for a whole file taken in as `db`.
     pub(super) fn functions(&self, path: &str, flows: &BTreeMap<String, Flow>) -> BTreeMap<String, Place> {
-        let defines = |p: &Place| flows.get(&p.0).is_some_and(|f| f.open(&p.1) || f.class_of(&p.1).is_some());
+        let defines = |p: &Place| flows.get(&p.0).is_some_and(|f| f.open(&p.1) || f.class_of(&p.1).is_some() || f.keeps(&p.1).is_some());
+        let open = |p: &Place| flows.get(&p.0).is_some_and(|f| f.open(&p.1));
         let mut out = BTreeMap::new();
         let (Some(names), Some(me)) = (self.files.get(path), flows.get(path)) else { return out };
         for (here, place) in &names.taken {
             if place.1 != "*" { if let Some(p) = self.through(place, &defines) { if p.1 != "*" {
                 match flows.get(&p.0).and_then(|f| f.class_of(&p.1)) {
                     Some(class) => for (m, at) in self.methods(&(p.0.clone(), class), flows, 0) { if flows.get(&at.0).is_some_and(|f| f.open(&at.1)) { out.insert(format!("{here}.{m}"), at); } },
-                    None => { out.insert(here.clone(), p); }
+                    // A list or an object that keeps functions.
+                    None => match flows.get(&p.0).and_then(|f| f.keeps(&p.1)) {
+                        Some(all) => for (key, what) in all { if let Some(at) = self.through(&(p.0.clone(), what.to_owned()), &open) { out.entry(format!("{here}.{key}")).or_insert(at); } },
+                        None => { out.insert(here.clone(), p); }
+                    },
                 }
                 continue;
             } } if self.end(place).1 != "*" { continue } }
@@ -160,6 +169,10 @@ impl Links {
                 if l[..i].ends_with(|c: char| c.is_alphanumeric() || c == '_' || c == '$' || c == '.') { continue }
                 let rest = &l[i + here.len() + 1..];
                 let name: String = rest.chars().take_while(|c| c.is_alphanumeric() || *c == '_' || *c == '$').collect();
+                if let Some((file, class)) = self.through(&(at.0.clone(), name.clone()), &|p| flows.get(&p.0).is_some_and(|f| f.class_of(&p.1).is_some())).and_then(|p| Some((p.0.clone(), flows.get(&p.0)?.class_of(&p.1)?))) {
+                    for (m, at) in self.methods(&(file, class), flows, 0) { if open(&at) { out.insert(format!("{here}.{name}.{m}"), at); } }
+                    continue;
+                }
                 if rest[name.len()..].starts_with(['(', ')', ',', ';']) || rest.len() == name.len() { if let Some(p) = self.through(&(at.0.clone(), name.clone()), &defines) { if flows.get(&p.0).is_some_and(|f| f.open(&p.1)) { out.insert(format!("{here}.{name}"), p); } } }
             } }
         }
@@ -317,6 +330,35 @@ mod tests {
         let mut f = all(&[("a.js", "import { save } from './save.js';\nreq.body.list.map(save);\n"), ("save.js", "export function save(v) {\n  run(v);\n}\n")]);
         connect(&mut f);
         assert_eq!(f["save.js"].of(1, "v"), out("a.js: req.body.list (2) → v (1)"));
+    }
+    #[test]
+    fn lists_objects_and_classes_of_a_package_are_followed_between_files() {
+        let out = |s: &str| flow::Value::Outside(s.into());
+        let mut f = all(&[
+            ("web.js", "import { routes, steps } from './routes.js';\nroutes.save(req.query.a);\nroutes[kind](req.query.b);\nfor (const s of steps) s(req.query.c);\n"),
+            ("routes.js", "import { save } from './save.js';\nexport const routes = {\n  save,\n  show(w) {\n    run(w);\n  },\n};\nfunction one(x) {\n  run(x);\n}\nexport const steps = [one];\n"),
+            ("save.js", "export function save(v) {\n  run(v);\n}\n"),
+        ]);
+        connect(&mut f);
+        assert_eq!([f["save.js"].of(1, "v"), f["routes.js"].of(4, "w"), f["routes.js"].of(8, "x")], [out("web.js: req.query.a (2) → v (1)"), out("web.js: req.query.b (3) → w (4)"), out("web.js: req.query.c (4) → x (8)")]);
+        // Extended by a dotted name, in both languages and in both ways to import.
+        let base = "class Base:\n    def __init__(self, word):\n        self._word = word\n\n    def ask(self, q):\n        run(q)\n\n    def go(self):\n        self.write(request.args['w'])\n";
+        for (import, name) in [("from app import base", "base"), ("import app.base", "app.base"), ("import app.base as b", "b")] {
+            let mut f = all(&[("app/base.py", base), ("app/web.py", &format!("{import}\n\nclass Page({name}.Base):\n    def show(self):\n        run(self._word)\n        self.ask(request.args['a'])\n\n    def write(self, line):\n        run(line)\n\nPage(request.args['q']).show()\n"))]);
+            connect(&mut f);
+            assert_eq!(f["app/web.py"].of(4, "self._word"), out("app/web.py: request.args['q'] (11) → word (2) → self._word (3)"), "{import}");
+            assert_eq!(f["app/base.py"].of(5, "q"), out("app/web.py: request.args['a'] (6) → q (5)"), "{import}");
+            assert_eq!(f["app/web.py"].of(8, "line"), out("app/base.py: request.args['w'] (9) → line (8)"), "{import}");
+        }
+        let mut f = all(&[
+            ("models.js", "export class Base {\n  constructor(id) {\n    this.id = id;\n  }\n  ask(q) {\n    run(q);\n  }\n}\n"), ("index.js", "export * as models from './models.js';\n"),
+            ("web.js", "import * as models from './models.js';\nclass Page extends models.Base {\n  constructor(id) {\n    super(id);\n  }\n  show() {\n    run(this.id);\n  }\n}\nnew Page(req.query.q).show();\nconst b = new models.Base(1);\nb.ask(req.query.a);\n"),
+            ("two.js", "import { models } from './index.js';\nclass Two extends models.Base {\n  show() {\n    this.id = req.body.id;\n  }\n}\n"),
+        ]);
+        connect(&mut f);
+        assert_eq!(f["web.js"].of(6, "this.id"), out("web.js: req.query.q (10) → id (3) → id (2) → this.id (3)"));
+        assert_eq!(f["models.js"].of(5, "q"), out("web.js: req.query.a (12) → q (5)"));
+        assert!(f["models.js"].far_kin["Base"].iter().any(|k| k.0 == "two.js" && k.1 == "Two"));
     }
     #[test]
     fn what_a_class_stores_is_followed_from_the_file_that_makes_it() {

@@ -13,7 +13,7 @@ from app.replies import refuse
 def shown():
     """What the page needs to build its forms."""
     first = PAGES[0] if PAGES else ""
-    actions = [{"title": t, "fields": a.get("fields", []), "page": a.get("page", first), "opens": bool(a.get("opens"))} for t, a in ACTIONS.items()]
+    actions = [{"title": t, "fields": a.get("fields", []), "page": a.get("page", first), "opens": bool(a.get("opens")), "role": a.get("role", "")} for t, a in ACTIONS.items()]
     # A page an action names is there, even if options.py does not list it.
     pages = list(dict.fromkeys(p for p in [*PAGES, *(a["page"] for a in actions)] if p))
     return {"name": NAME, "pages": pages, "actions": actions}

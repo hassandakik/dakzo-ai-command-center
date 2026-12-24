@@ -137,6 +137,14 @@ impl<'a> Net<'a> {
         Ok(v)
     }
     fn release(&mut self, name: &str, v: &str) -> R<Value> { self.ask(format!("{name}/{v}")) }
+    /// Versions between now and the newest, for when that one does not fit.
+    pub(super) fn between(&mut self, name: &str, now: &str) -> R<Vec<String>> {
+        let v = self.ask(name.to_owned())?;
+        let Some(old) = key(now) else { return Ok(vec![]) };
+        let mut all: Vec<_> = v["releases"].as_object().into_iter().flatten().filter(|(_, f)| f.as_array().is_some_and(|f| f.iter().any(|f| f["yanked"] != true && f["packagetype"] == "bdist_wheel"))).filter_map(|(n, _)| Some((key(n)?, n))).filter(|(k, _)| !early(k) && *k > old).collect();
+        all.sort_by(|a, b| a.0.cmp(&b.0));
+        Ok(super::updates::middle(&all.into_iter().filter_map(|(_, n)| Some((major(n)?, n.clone()))).collect::<Vec<_>>(), major(now)))
+    }
     /// The newest version all of these accept that can be installed without running code.
     pub(super) fn newest(&mut self, name: &str, specs: &[String]) -> R<Option<String>> {
         let v = self.ask(name.to_owned())?;

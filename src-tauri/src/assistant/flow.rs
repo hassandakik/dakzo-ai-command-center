@@ -107,6 +107,33 @@ pub(super) fn first(e: &str, whole: bool) -> &str {
     }
     e
 }
+/// Up to the bracket that closes what is open before this text.
+fn first_inside(e: &str) -> &str {
+    let (mut deep, mut quote, mut skip) = (0, None, false);
+    for (i, c) in e.char_indices() {
+        if skip { skip = false; continue }
+        if let Some(q) = quote { if c == '\\' { skip = true } else if c == q || c == '\n' && q != '`' { quote = None } continue }
+        match c { '"' | '`' | '\'' => quote = Some(c), '(' | '[' | '{' => deep += 1, ')' | ']' | '}' => { if deep == 0 { return &e[..i] } deep -= 1 } _ => {} }
+    }
+    e
+}
+/// Entries over several lines, each with how many lines further down it begins.
+fn split(e: &str) -> Vec<(usize, String)> {
+    let (mut out, mut from, mut deep, mut quote, mut skip) = (vec![], 0, 0, None, false);
+    let mut put = |a: usize, b: usize| { let one = &e[a..b]; let t = one.trim_start(); if !t.trim().is_empty() { out.push((e[..a + one.len() - t.len()].matches('\n').count(), t.trim_end().to_owned())) } };
+    for (i, c) in e.char_indices() {
+        if skip { skip = false; continue }
+        if let Some(q) = quote { if c == '\\' { skip = true } else if c == q || c == '\n' && q != '`' { quote = None } continue }
+        match c { '"' | '`' | '\'' => quote = Some(c), '(' | '[' | '{' => deep += 1, ')' | ']' | '}' => deep -= 1, ',' if deep == 0 => { put(from, i); from = i + 1 } _ => {} }
+    }
+    put(from, e.len());
+    out
+}
+/// `key: value`, where the name may be in quotes.
+fn key_of(e: &str) -> Option<(String, &str)> {
+    let end = match e.chars().next()? { q @ ('"' | '\'') => e[1..].find(q)? + 2, _ => e.find(|c: char| !word(c))? };
+    Some((e[..end].trim_matches(['"', '\'']).to_owned(), e[end..].trim_start().strip_prefix(':')?.trim_start()))
+}
 fn entries(e: &str) -> Vec<&str> { let (mut out, mut rest) = (Vec::new(), e); loop { let one = first(rest, false); if !one.trim().is_empty() { out.push(one.trim()) } match rest[one.len()..].strip_prefix(',') { Some(r) => rest = r, None => return out } } }
 
 /// A method is called `Class$$method` here, so that it is one name.
@@ -118,14 +145,20 @@ struct Class { name: String, from: usize, to: usize, parent: Option<String>, fie
 /// Something put into a field: where, what, and whether nothing outside the
 /// class can reach the field. No value means it is not known what came in.
 struct Put { line: usize, value: Option<String>, own: bool }
+/// One of the functions kept in a list or an object: under which name or
+/// number, in which line, and what is written there.
+struct Kept { key: String, line: usize, what: String }
+/// What a text is looked for in: the name of a list or an object, and which
+/// of its entries is meant if that is written out.
+struct Entry<'a> { of: &'a str, key: Option<String> }
 struct Given { name: String, line: usize, indent: usize, value: String, adds: bool }
-pub(super) struct Flow { ext: String, pub lines: Vec<String>, seen: Vec<String>, spots: BTreeMap<String, Vec<(usize, usize)>>, known: RefCell<HashMap<(usize, String, usize), Value>>, read_as: RefCell<HashMap<(usize, String), String>>, meant: RefCell<HashMap<(String, String), Option<String>>>, classes: Vec<Class>, puts: BTreeMap<(String, String), Vec<Put>>, functions: Vec<Function>, around: Vec<Option<usize>>, given: Vec<Given>, named: HashMap<String, Vec<usize>>, params: BTreeMap<(usize, String), Value>, held: BTreeMap<(usize, String), BTreeSet<String>>, passed: BTreeMap<String, Vec<(usize, Vec<String>)>>, given_on: BTreeSet<(String, usize, String)>, loose: BTreeSet<String>, pub far_held: BTreeMap<(String, usize), BTreeSet<String>>, pub far_fields: BTreeMap<(String, String), Value>, pub far_kin: BTreeMap<String, Vec<(String, String, Vec<String>)>>, far: BTreeMap<String, Value>, pub far_bodies: BTreeMap<String, String>, far_params: BTreeMap<(usize, String), Value> }
+pub(super) struct Flow { ext: String, pub lines: Vec<String>, seen: Vec<String>, spots: BTreeMap<String, Vec<(usize, usize)>>, known: RefCell<HashMap<(usize, String, usize), Value>>, read_as: RefCell<HashMap<(usize, String), String>>, meant: RefCell<HashMap<(String, String), Option<String>>>, classes: Vec<Class>, puts: BTreeMap<(String, String), Vec<Put>>, functions: Vec<Function>, around: Vec<Option<usize>>, given: Vec<Given>, named: HashMap<String, Vec<usize>>, params: BTreeMap<(usize, String), Value>, held: BTreeMap<(usize, String), BTreeSet<String>>, passed: BTreeMap<String, Vec<(usize, Vec<String>)>>, given_on: BTreeSet<(String, usize, String)>, loose: BTreeSet<String>, kept: BTreeMap<String, Vec<Kept>>, loops: Vec<(usize, String, String)>, pub far_held: BTreeMap<(String, usize), BTreeSet<String>>, pub far_fields: BTreeMap<(String, String), Value>, pub far_kin: BTreeMap<String, Vec<(String, String, Vec<String>)>>, far: BTreeMap<String, Value>, pub far_bodies: BTreeMap<String, String>, far_params: BTreeMap<(usize, String), Value> }
 fn indent(l: &str) -> usize { l.len() - l.trim_start().len() }
 
 impl Flow {
     pub(super) fn read(ext: &str, text: &str) -> Self {
         let lines = code(ext, text);
-        let mut f = Self { ext: ext.into(), seen: vec![], spots: BTreeMap::new(), known: RefCell::default(), read_as: RefCell::default(), meant: RefCell::default(), classes: vec![], puts: BTreeMap::new(), functions: vec![], around: vec![], given: vec![], named: HashMap::new(), params: BTreeMap::new(), held: BTreeMap::new(), passed: BTreeMap::new(), given_on: BTreeSet::new(), loose: BTreeSet::new(), far_held: BTreeMap::new(), far_fields: BTreeMap::new(), far_kin: BTreeMap::new(), far: BTreeMap::new(), far_bodies: BTreeMap::new(), far_params: BTreeMap::new(), lines };
+        let mut f = Self { ext: ext.into(), seen: vec![], spots: BTreeMap::new(), known: RefCell::default(), read_as: RefCell::default(), meant: RefCell::default(), classes: vec![], puts: BTreeMap::new(), functions: vec![], around: vec![], given: vec![], named: HashMap::new(), params: BTreeMap::new(), held: BTreeMap::new(), passed: BTreeMap::new(), given_on: BTreeSet::new(), kept: BTreeMap::new(), loops: vec![], loose: BTreeSet::new(), far_held: BTreeMap::new(), far_fields: BTreeMap::new(), far_kin: BTreeMap::new(), far: BTreeMap::new(), far_bodies: BTreeMap::new(), far_params: BTreeMap::new(), lines };
         // Lines that only go on with the parameters of a function or with a call.
         let mut until = 0;
         for n in 0..f.lines.len() {
@@ -154,6 +187,7 @@ impl Flow {
                 f.functions.push(Function { shared: false, inline: true, typed: BTreeMap::new(), name: format!("$at{}_{i}", n + 1), params: params.clone(), from: n, to });
             }
         }
+        f.keep();
         // Asked very often, so it is worked out once.
         f.around = (0..=f.lines.len()).map(|n| f.find_within(n)).collect();
         for (i, g) in f.given.iter().enumerate() { f.named.entry(g.name.clone()).or_default().push(i) }
@@ -163,6 +197,130 @@ impl Flow {
         f.settle();
         f
     }
+    /// Lists and objects that keep functions, and loops over them. A name that
+    /// is given two of them is left out.
+    fn keep(&mut self) {
+        let py = self.ext == "py";
+        if !py && !matches!(self.ext.as_str(), "js" | "jsx" | "ts" | "tsx" | "mjs" | "cjs" | "vue" | "svelte") { return }
+        let mut twice = BTreeSet::new();
+        for n in 0..self.lines.len() {
+            let l = self.lines[n].clone();
+            for (i, _) in l.match_indices(if py { "for " } else { "for (" }) {
+                if l[..i].ends_with(word) { continue }
+                let r = &l[i + if py { 4 } else { 5 }..];
+                let Some((left, from)) = r.split_once(if py { " in " } else { " of " }) else { continue };
+                let name = left.trim().trim_start_matches("const ").trim_start_matches("let ").trim_matches(['[', ']', '(', ')', ' ']).rsplit(',').next().unwrap_or("").trim().to_owned();
+                let from = first(from, true).trim().trim_end_matches(':').split(" if ").next().unwrap_or("").trim().to_owned();
+                if !name.is_empty() && name.chars().all(word) { self.loops.push((n, name, from)) }
+            }
+            let Some(at) = l.char_indices().find(|(i, c)| *c == '=' && !l[..*i].ends_with(['=', '!', '<', '>', '+']) && !l[i + 1..].starts_with(['=', '>'])).map(|x| x.0) else {
+                // One more is put in later.
+                for (k, named) in [(".push(", false), (".append(", false), (".set(", true)] { if let Some((a, b)) = l.trim().split_once(k) {
+                    let (Some(name), all) = (self.keeper(n, a), entries(first(b, true))) else { continue };
+                    if !self.kept.contains_key(&name) || all.len() < 1 + usize::from(named) { continue }
+                    let key = if named { all[0].trim_matches(['"', '\'', '`']).to_owned() } else { self.kept[&name].len().to_string() };
+                    let text = self.reach(n, l.find(k).unwrap_or(0) + k.len() - 1);
+                    let one = split(&text).into_iter().nth(usize::from(named)).map(|x| x.1);
+                    if let Some(one) = one { self.put_in(&name, key, n, &one) }
+                } }
+                continue;
+            };
+            let (left, right) = (&l[..at], l[at + 1..].trim_start());
+            let skip = ["Object.freeze(", "new Map(", "new Set(", "list(", "dict(", "tuple("].iter().find(|k| right.starts_with(**k)).map_or(0, |k| k.len());
+            let begin = l.len() - right.len() + skip;
+            if l[begin..].starts_with(['{', '[']) || py && l[begin..].starts_with('(') {
+                let Some(name) = self.keeper(n, left) else { continue };
+                if !twice.insert(name.clone()) { self.kept.remove(&name); continue }
+                let (text, map, object) = (self.reach(n, begin), right.starts_with("new Map("), l[begin..].starts_with('{'));
+                self.kept.insert(name.clone(), vec![]);
+                for (k, (line, one)) in split(&text).into_iter().enumerate() {
+                    let line = n + line;
+                    if map { if let Some([(_, key), (down, what)]) = one.strip_prefix('[').map(|x| split(first_inside(x))).as_deref() { self.put_in(&name, key.trim_matches(['"', '\'', '`']).into(), line + down, what) } continue }
+                    if !object { self.put_in(&name, k.to_string(), line, &one); continue }
+                    let word_only: String = one.trim_start_matches("async ").chars().take_while(|c| word(*c)).collect();
+                    let after = one.trim_start_matches("async ")[word_only.len()..].trim_start();
+                    if after.is_empty() { self.put_in(&name, word_only.clone(), line, &word_only) }
+                    else if after.starts_with('(') && !py { self.put_in(&name, word_only, line, &format!("function {after}")) }
+                    else if let Some((key, what)) = key_of(&one) { let down = one[..one.len() - what.len()].matches('\n').count(); self.put_in(&name, key, line + down, what) }
+                }
+                continue;
+            }
+            // `routes.find = go` and `ROUTES["find"] = go`.
+            let left = left.trim();
+            let Some((a, key)) = left.strip_suffix(']').and_then(|x| x.rsplit_once('[')).or_else(|| left.rsplit_once('.')) else { continue };
+            let Some(name) = self.keeper(n, a).filter(|x| self.kept.contains_key(x)) else { continue };
+            let text = self.statement_whole(n, begin);
+            self.put_in(&name, key.trim_matches(['"', '\'', '`']).into(), n, &text);
+        }
+    }
+    /// The one name of what an assignment gives something to: `routes`, or a
+    /// field of the class around this line.
+    fn keeper(&self, n: usize, left: &str) -> Option<String> {
+        let mut t = left.trim();
+        while let Some(x) = ["export ", "const ", "let ", "var ", "private ", "public ", "protected ", "readonly ", "static "].iter().find_map(|p| t.strip_prefix(p)) { t = x }
+        let t = t.split(':').next().unwrap_or("").trim();
+        let class = || self.classes.iter().rfind(|c| c.from < n && n < c.to);
+        if let Some(f) = ["this.#", "this.", "self."].iter().find_map(|p| t.strip_prefix(p)) { return class().filter(|_| !f.is_empty() && f.chars().all(word)).map(|c| format!("{}$field${f}", c.name)) }
+        if t.is_empty() || !t.trim_start_matches('#').chars().all(word) { return None }
+        // Directly in a class it is a field too.
+        match class().filter(|c| !self.functions.iter().any(|f| c.from < f.from && f.from < n && n < f.to)) { Some(c) => Some(format!("{}$field${}", c.name, t.trim_start_matches('#'))), None => Some(t.into()) }
+    }
+    /// The inside of a bracket that opens here, with its lines.
+    fn reach(&self, n: usize, at: usize) -> String {
+        let mut text = self.lines[n][at + 1..].to_owned();
+        for l in self.lines.iter().skip(n + 1).take(400) { let end = first_inside(&text); if end.len() < text.len() { return end.to_owned() } text.push('\n'); text.push_str(l) }
+        first_inside(&text).to_owned()
+    }
+    /// What is given in this line, over all lines a function there has.
+    fn statement_whole(&self, n: usize, at: usize) -> String {
+        let mut text = self.lines[n][at..].to_owned();
+        for l in self.lines.iter().skip(n + 1).take(400) { let (mut rest, mut open) = (text.as_str(), false); while let Some(i) = rest.find(['(', '{', '[']) { let inside = first_inside(&rest[i + 1..]); if inside.len() == rest.len() - i - 1 { open = true; break } rest = &rest[i + inside.len() + 2..]; } if !open { break } text.push('\n'); text.push_str(l) }
+        text
+    }
+    fn put_in(&mut self, of: &str, key: String, line: usize, what: &str) {
+        let what = what.trim().trim_end_matches(';').trim_end();
+        let params = if self.ext == "py" { what.strip_prefix("lambda").filter(|r| r.starts_with([' ', ':'])).and_then(|r| r.split_once(':')).map(|(p, _)| entries(p).into_iter().map(|p| p.split('=').next().unwrap_or("").trim().to_owned()).collect()) } else { head("js", &format!("const it = {}", what.replace('\n', " "))).map(|x| x.1) };
+        let what = match params {
+            None => what.to_owned(),
+            Some(params) => {
+                let to = (line + what.matches('\n').count()).min(self.lines.len() - 1);
+                // Already known as one written out where it is handed over.
+                if let Some(f) = self.functions.iter().find(|f| f.inline && f.from == line && f.params == params) { f.name.clone() } else {
+                    let name = format!("{of}$${key}");
+                    self.functions.push(Function { shared: true, inline: true, typed: BTreeMap::new(), name: name.clone(), params, from: line, to });
+                    name
+                }
+            }
+        };
+        if let Some(all) = self.kept.get_mut(of) { all.push(Kept { key, line, what }) }
+    }
+    /// Whether a text names an entry of something: `routes.find`, `routes[kind]`, `ROUTES.get(kind)`.
+    fn entry<'a>(&self, e: &'a str) -> Option<Entry<'a>> {
+        let e = e.trim().trim_end_matches(['?', '.']);
+        let base = &e[..e.find(|c: char| !word(c) && c != '.').unwrap_or(e.len())];
+        let rest = &e[base.len()..];
+        let written = |k: &str| { let k = k.trim(); if k.starts_with(['"', '\'', '`']) && !k.contains("${") { Some(k.trim_matches(['"', '\'', '`']).to_owned()) } else { (!k.is_empty() && k.chars().all(|c| c.is_ascii_digit())).then(|| k.to_owned()) } };
+        if rest.is_empty() { let (of, key) = base.rsplit_once('.')?; return Some(Entry { of, key: Some(key.into()) }) }
+        if let Some(k) = rest.strip_prefix('[').and_then(|r| r.strip_suffix(']')) { return Some(Entry { of: base.trim_end_matches(['?', '.']), key: written(k) }) }
+        let (of, k) = (base.strip_suffix(".get")?, rest.strip_prefix('(')?.strip_suffix(')')?);
+        Some(Entry { of, key: written(entries(k).first()?) })
+    }
+    /// The functions such an entry can be; all of them if it is not said which.
+    fn among(&self, n: usize, e: &Entry, depth: usize) -> BTreeSet<String> {
+        if depth > 3 || e.of.is_empty() || self.enclosing(n).into_iter().any(|k| self.functions[k].params.iter().any(|p| p == e.of)) { return BTreeSet::new() }
+        let begin = format!("{}.", e.of);
+        if let Some(all) = self.kept.get(e.of) { return all.iter().filter(|k| e.key.as_ref().is_none_or(|x| *x == k.key)).flat_map(|k| if self.functions.iter().any(|f| f.name == k.what) { BTreeSet::from([k.what.clone()]) } else { self.meant_by(k.line, &k.what, depth + 1) }).collect() }
+        self.far_bodies.keys().filter(|k| k.strip_prefix(&begin).is_some_and(|r| !r.contains('.') && e.key.as_ref().is_none_or(|x| x == r))).map(|k| k.replace('.', "$$")).collect()
+    }
+    /// All functions of a list or an object, also as `Object.values(…)` or `.items()`.
+    fn all_of(&self, n: usize, e: &str, depth: usize) -> BTreeSet<String> {
+        let mut e = e.trim();
+        for k in ["Object.values(", "Object.entries(", "list(", "reversed(", "sorted("] { if let Some(r) = e.strip_prefix(k) { e = r.strip_suffix(')').unwrap_or(r) } }
+        for k in [".values()", ".items()", ".entries()"] { e = e.strip_suffix(k).unwrap_or(e) }
+        self.among(n, &Entry { of: e, key: None }, depth)
+    }
+    /// Entries of a list or an object other files can take, by their names.
+    pub(super) fn keeps(&self, name: &str) -> Option<Vec<(&str, &str)>> { self.kept.get(name).map(|l| l.iter().map(|k| (k.key.as_str(), k.what.as_str())).collect()) }
     /// A line with the lines its open round bracket reaches over.
     fn opened(&self, n: usize, l: &str) -> String {
         let open = |t: &str| t.matches('(').count() > t.matches(')').count();
@@ -298,7 +456,7 @@ impl Flow {
         let name = if self.ext == "py" { "__init__" } else { "constructor" };
         let mut at = class;
         for _ in 0..6 {
-            if self.functions.iter().any(|f| f.name == format!("{at}$${name}")) || self.far_bodies.contains_key(&format!("{at}.{name}")) { return Some(format!("{at}$${name}")) }
+            if self.functions.iter().any(|f| f.name == format!("{at}$${name}")) || self.far_bodies.contains_key(&format!("{at}.{name}")) { return Some(format!("{}$${name}", at.replace('.', "$$"))) }
             at = self.classes.iter().find(|c| c.name == at)?.parent.as_deref()?;
         }
         None
@@ -334,13 +492,17 @@ impl Flow {
             let begin = e.split(if self.ext == "py" { ":" } else if e.contains("=>") { "=>" } else { ")" }).next().unwrap_or("").trim();
             return self.functions.iter().find(|f| f.inline && (n..=n + 20).contains(&f.from) && f.params == *params && self.seen[f.from].contains(begin)).map(|f| one(&f.name)).unwrap_or_default();
         }
+        if let Some(x) = self.entry(e) { let all = self.among(n, &x, depth); if !all.is_empty() { return all } }
         if !e.chars().all(|c| word(c) || c == '.') { return BTreeSet::new() }
+        if let Some((line, _, from)) = self.loops.iter().rfind(|(l, name, _)| *l <= n && name == e && self.within(*l).is_none_or(|k| self.functions[k].from <= n && n <= self.functions[k].to)) { let all = self.all_of(*line, from, depth + 1); if !all.is_empty() { return all } }
+        // `list.forEach((f) => f(x))`, all in this line.
+        if let Some(all) = self.functions.iter().position(|f| f.inline && f.from == n && f.to == n && f.params.iter().any(|p| p == e)).and_then(|k| self.held.get(&(k, e.to_owned()))) { return all.clone() }
         for k in self.enclosing(n) { if self.functions[k].params.iter().any(|p| p == e) { return self.held.get(&(k, e.to_owned())).cloned().unwrap_or_default() } }
         let mut hit = self.functions.iter().filter(|f| f.name == e);
         if let (Some(_), None) = (hit.next(), hit.next()) { return one(e) }
         if self.far_bodies.contains_key(&e.replace("$$", ".")) { return one(e) }
         let mut given = self.givens(e);
-        match (given.next(), given.next()) { (Some(g), None) if !g.adds && g.line != n && !g.value.contains('(') => self.meant_by(g.line, g.value.trim_end_matches(';'), depth + 1), _ => BTreeSet::new() }
+        match (given.next(), given.next()) { (Some(g), None) if !g.adds && g.line != n && (!g.value.contains('(') || self.entry(g.value.trim_end_matches(';')).is_some()) => self.meant_by(g.line, g.value.trim_end_matches(';'), depth + 1), _ => BTreeSet::new() }
     }
     /// What stands before `.map(`, also over the lines above.
     fn receiver(&self, n: usize, at: usize) -> String {
@@ -389,6 +551,8 @@ impl Flow {
                         else if let Some(skip) = match name.as_str() { "setTimeout" | "setInterval" => Some(2), "setImmediate" | "nextTick" | "partial" => Some(1), "call_later" if j == 1 => Some(2), _ => None }.filter(|s| j < *s) { passed.entry(f).or_default().push((*n, args.get(skip..).unwrap_or(&[]).to_vec())) }
                     }
                 }
+                // `list.forEach((f) => f(x))`: each of the list is called.
+                if dot && ["map", "forEach", "filter", "flatMap", "some", "every", "find"].contains(&name.as_str()) { if let Some(a) = args.first() { for f in self.meant_by(*n, a, 0) { if let Some((k, p)) = self.functions.iter().position(|x| x.name == f).and_then(|k| Some((k, self.functions[k].params.first()?.clone()))) { let all = self.all_of(*n, &self.receiver(*n, *i), 0); if !all.is_empty() { held.entry((k, p)).or_default().extend(all) } } } } }
                 if own.is_some() || self.far_bodies.contains_key(&far) { continue }
                 if !dot { for f in self.meant_by(*n, name, 0) { passed.entry(f).or_default().push((*n, args.clone())) } continue }
                 if ["call", "apply"].contains(&name.as_str()) {
@@ -405,6 +569,15 @@ impl Flow {
                 for d in self.classes.iter().filter(|d| d.name != c.name && self.below(&d.name, &c.name)) { let f = format!("{}$${name}", d.name); if names.contains(f.as_str()) { passed.entry(f).or_default().push((*n, args.clone())) } }
                 for (file, class, own) in self.far_kin.get(&c.name).into_iter().flatten() { if own.contains(name) { passed.entry(format!("@{file}\n{class}$${name}")).or_default().push((*n, args.clone())) } }
             }
+            // `routes[kind](x)` and `ROUTES.get(kind)(x)`.
+            for (n, l) in self.seen.iter().enumerate() { for (i, _) in l.match_indices('(').filter(|(i, _)| l[..*i].trim_end_matches(['?', '.']).ends_with([']', ')'])) {
+                let who = self.receiver(n, i);
+                let Some(e) = self.entry(&who) else { continue };
+                let all = self.among(n, &e, 0);
+                if all.is_empty() { continue }
+                let args: Vec<String> = entries(first(&self.statement(n, &l[i + 1..]), true)).into_iter().map(str::to_owned).collect();
+                for f in all { passed.entry(f).or_default().push((n, args.clone())) }
+            } }
             let done = held == self.held;
             (self.held, self.passed, self.given_on) = (held, passed, on);
             if done { break }
@@ -450,14 +623,14 @@ impl Flow {
         // A class that replaces this method makes it uncertain which one runs.
         if self.far_kin.get(class).is_some_and(|k| k.iter().any(|(_, _, own)| own.iter().any(|m| m == name))) && name != "constructor" && name != "__init__" { return None }
         if self.classes.iter().any(|c| c.parent.as_deref() == Some(class) && self.functions.iter().any(|f| f.name == format!("{}$${name}", c.name))) { return None }
-        if self.functions.iter().any(|f| f.name == full) || self.far_bodies.contains_key(&format!("{class}.{name}")) { return Some(full) }
+        if self.functions.iter().any(|f| f.name == full) || self.far_bodies.contains_key(&format!("{class}.{name}")) { return Some(full.replace('.', "$$")) }
         if depth > 5 { return None }
         self.method(self.classes.iter().find(|c| c.name == class)?.parent.as_deref()?, name, depth + 1)
     }
     /// The text with calls of methods written as one name, where it is certain
     /// which class is meant: `this.find(`, `store.find(`, `this.store.find(`.
     fn resolved(&self, n: usize, text: &str) -> String {
-        if text.trim_start().trim_start_matches("export ").trim_start_matches("default ").trim_start_matches("abstract ").starts_with("class ") || !text.contains(['.', '(']) || self.classes.is_empty() && !self.far_bodies.keys().any(|k| k.contains('.')) { return text.into() }
+        if text.trim_start().trim_start_matches("export ").trim_start_matches("default ").trim_start_matches("abstract ").starts_with("class ") || !text.contains(['.', '(']) || self.classes.is_empty() && self.kept.is_empty() && !self.far_bodies.keys().any(|k| k.contains('.')) { return text.into() }
         let (mut out, mut at) = (String::new(), 0);
         while at < text.len() {
             let rest = &text[at..];
@@ -477,6 +650,8 @@ impl Flow {
                 [x, m] => self.instance(n, x).or_else(|| Some((*x).to_owned())).and_then(|c| self.method(&c, m, 0)),
                 ["super"] if after.starts_with('(') => mine().and_then(|c| self.begins(c.parent.as_deref()?)),
                 [c] if after.starts_with('(') && c.starts_with(char::is_uppercase) && (self.ext == "py" || out.ends_with("new ")) => self.begins(c),
+                // `new models.Store(…)`, a class of a whole file taken in.
+                [.., c] if after.starts_with('(') && c.starts_with(char::is_uppercase) && (self.ext == "py" || out.ends_with("new ")) => self.begins(&parts.join(".")),
                 _ => None,
             } };
             // `this.id`, `this.id.trim(`, `store.id`: what the field holds.
@@ -489,6 +664,8 @@ impl Flow {
                 if inside && ["req", "request"].contains(&parts[1]) && parts.len() > 2 && self.puts.get(&(class.clone(), parts[1].to_owned())).is_some_and(|l| l.iter().all(|p| p.value.as_deref().map(|v| v.trim().trim_end_matches(';')) == Some(parts[1]))) { return Some(format!("{}{}", parts[1], rest())) }
                 self.field(&class, parts[1]).map(|f| f + &rest())
             });
+            // `routes.find(x)` calls what is kept there under this name.
+            let found = if after.starts_with('(') && !self.kept.is_empty() && made.is_none() { let one = found.as_deref().unwrap_or(&chain); one.rsplit_once('.').and_then(|(of, key)| { let mut hit = self.kept.get(of)?.iter().filter(|k| k.key == key); let (Some(k), None) = (hit.next(), hit.next()) else { return None }; (!self.functions.iter().any(|f| f.from <= n && n <= f.to && f.params.iter().any(|p| p == of)) && (self.functions.iter().filter(|f| f.name == k.what).count() == 1 || self.far_bodies.contains_key(&k.what))).then(|| k.what.clone()) }).or(found) } else { found };
             match found { Some(f) => { out.push_str(&f); out.push_str(tail) } None => out.push_str(&chain) }
             at += chain.len();
         }
@@ -618,7 +795,9 @@ impl Flow {
         let mut out = None::<Value>;
         for n in f.from..=f.to.min(self.lines.len() - 1) {
             let l = self.lines[n].trim();
-            let given = if n == f.from { l.split_once("=>").map(|x| x.1.trim()).filter(|r| !r.starts_with('{') && !r.is_empty()) } else { l.strip_prefix("return ") };
+            // Several in one line: which one gives what is not told apart.
+            if f.inline && f.from == f.to && l.matches("=>").count() > 1 { return Value::Unknown }
+            let given = if n == f.from && self.ext == "py" { l.split_once("lambda").filter(|_| f.inline).and_then(|x| x.1.split_once(':')).map(|x| first(x.1, false).trim()) } else if n == f.from { l.split_once("=>").map(|x| x.1.trim()).filter(|r| !r.starts_with('{') && !r.is_empty()) } else { l.strip_prefix("return ") };
             if let Some(e) = given { let v = self.value(n, &self.statement(n, e), depth + 1); out = Some(match out { Some(o) => o.join(v), None => v }) }
         }
         match out { Some(Value::Outside(t)) => Value::Outside(format!("{t} → {}()", name.replace("$$", "."))), Some(v) => v, None => Value::Unknown }
@@ -714,7 +893,7 @@ fn class(ext: &str, l: &str) -> Option<(String, Option<String>)> {
     let name: String = r.chars().take_while(|c| word(*c)).collect();
     let rest = &r[name.len()..];
     let up = if ext == "py" { rest.strip_prefix('(') } else { rest.split_once("extends ").map(|x| x.1) };
-    let parent: Option<String> = up.map(|u| u.trim().chars().take_while(|c| word(*c) || *c == '.').collect::<String>()).filter(|p| !p.is_empty() && !p.contains('.') && p != "object");
+    let parent: Option<String> = up.map(|u| u.trim().chars().take_while(|c| word(*c) || *c == '.').collect::<String>()).filter(|p| !p.is_empty() && p != "object");
     (!name.is_empty()).then_some((name, parent))
 }
 /// Name and parameters of a method of a JavaScript or TypeScript class.
@@ -733,10 +912,10 @@ fn method(ext: &str, l: &str) -> Option<(String, Vec<String>)> {
 fn made(ext: &str, e: &str) -> Option<String> {
     let e = e.trim().trim_end_matches(';');
     let r = if ext == "py" { e } else { e.strip_prefix("new ")? };
-    let name: String = r.chars().take_while(|c| word(*c)).collect();
+    let name: String = r.chars().take_while(|c| word(*c) || *c == '.').collect();
     let rest = r[name.len()..].trim_start();
     // Nothing may follow the call: `Store(x).name` is something else.
-    (name.starts_with(|c: char| c.is_uppercase()) && (rest.is_empty() && ext != "py" || rest.strip_prefix('(').is_some_and(|x| first(x, true).len() + 1 == x.len()))).then_some(name)
+    (name.rsplit('.').next().is_some_and(|n| n.starts_with(|c: char| c.is_uppercase())) && (rest.is_empty() && ext != "py" || rest.strip_prefix('(').is_some_and(|x| first(x, true).len() + 1 == x.len()))).then_some(name)
 }
 fn kind_of(t: &str) -> Option<String> { let t = t.trim().trim_end_matches([';', ',', ')', '{', ' ']); (t.starts_with(|c: char| c.is_uppercase()) && t.chars().all(word)).then(|| t.to_owned()) }
 /// Parameters whose class is written next to them.
@@ -891,6 +1070,32 @@ mod tests {
         // What a class leaves to those that extend it.
         assert_eq!(at("js", "class Base {\n  start(q) {\n    this.go(q);\n  }\n}\nclass A extends Base {\n  go(v) {\n    run(v);\n  }\n}\nnew A().start(req.query.x);\n", 8, "v"), out("req.query.x (11) → q (2) → v (7)"));
         assert_eq!(inline("ts", "a.b((x: string, { y }) => x, async z => {"), [(vec!["x".to_owned(), "_".into()], false), (vec!["z".into()], true)]);
+    }
+    #[test]
+    fn functions_kept_in_a_list_or_an_object_are_followed() {
+        let out = |s: &str| Value::Outside(s.into());
+        let run = "function go(v) {\n  run(v);\n}\n";
+        for rest in [
+            "const all = {go, stop: halt};\nall.go(req.query.id);\n",
+            "const all = {\n  'x': go,\n};\nall['x'](req.query.id);\n",
+            "const all = {x: go, y: halt};\nall[req.params.kind](req.query.id);\n",
+            "const all = [halt, go];\nfor (const f of all) f(req.query.id);\n",
+            "const all = [go];\nall.forEach((f) => f(req.query.id));\n",
+            "const all = [];\nall.push(go);\nall[0](req.query.id);\n",
+            "const all = {};\nall.x = go;\nconst f = all[kind];\nf(req.query.id);\n",
+            "const all = new Map([['x', go]]);\nall.get(kind)(req.query.id);\n",
+            "const all = {x: go};\nfor (const [k, f] of Object.entries(all)) {\n  f(req.query.id);\n}\n",
+            "class A {\n  all = {x: go};\n  start(kind) {\n    this.all[kind](req.query.id);\n  }\n}\n",
+            "class A {\n  constructor() {\n    this.all = {x: go};\n  }\n  start() {\n    this.all.x(req.query.id);\n  }\n}\n",
+        ] { let t = format!("{run}{rest}"); let line = t.lines().position(|l| l.contains("req.query.id")).unwrap() + 1; assert_eq!(at("js", &t, 2, "v"), out(&format!("req.query.id ({line}) → v (1)")), "{rest}") }
+        // Written out where they are kept, over one line or several.
+        let t = "const all = {\n  save(v) {\n    run(v);\n  },\n  drop: (w) => {\n    run(w);\n  },\n  'a-b': async (x) => run(x),\n  read: () => req.query.name,\n};\nall.save(req.query.a);\nall.drop(req.query.b);\nall['a-b'](req.query.c);\nconst n = all.read();\nrun(n);\n";
+        assert_eq!([at("js", t, 3, "v"), at("js", t, 6, "w"), at("js", t, 8, "x"), at("js", t, 15, "n")], [out("req.query.a (11) → v (2)"), out("req.query.b (12) → w (5)"), out("req.query.c (13) → x (8)"), out("req.query.name (9) → all.read() → n (14)")]);
+        for (rest, line) in [("ALL = {'x': go, 'y': lambda w: run(w)}\nALL['x'](request.args['n'])\n", 5), ("ALL = {\n    'x': go,\n}\nALL.get(kind)(request.args['n'])\n", 7), ("ALL = [go]\nfor f in ALL:\n    f(request.args['n'])\n", 6), ("ALL = dict()\nALL2 = {}\nALL2['x'] = go\nfor k, f in ALL2.items():\n    f(request.args['n'])\n", 8)] { assert_eq!(at("py", &format!("def go(v):\n    run(v)\n\n{rest}"), 2, "v"), out(&format!("request.args['n'] ({line}) → v (1)")), "{rest}") }
+        assert_eq!(at("py", "ALL = {'y': lambda w: run(w)}\nALL['y'](request.args['n'])\n", 1, "w"), out("request.args['n'] (2) → w (1)"));
+        // Another entry, another thing of the same name, one looked at, and one only kept: nothing is claimed.
+        for rest in ["const all = {go, x: halt};\nall.x(req.query.id);\n", "const all = {x: go};\nfunction b(all) {\n  all.x(req.query.id);\n}\n", "const all = {go};\nall.go('a');\n", "const all = {x: go};\nfunction c() {\n  const all = {x: halt};\n  all.x(req.query.id);\n}\n"] { assert_eq!(at("js", &format!("{run}{rest}"), 2, "v"), Value::Unknown, "{rest}") }
+        assert_eq!(at("js", "const all = {x(v) {\n  if (!OK.has(v)) return;\n  run(v);\n}};\nall.x(req.query.id);\n", 3, "v"), Value::Unknown);
     }
     #[test]
     fn a_default_or_a_named_argument_is_no_value_of_the_name() {

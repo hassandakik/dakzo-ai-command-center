@@ -4,6 +4,7 @@ import json
 import os
 import pathlib
 import re
+import sys
 import threading
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -23,7 +24,17 @@ if SIGN_IN:
 
     # `localhost` alone may add the first person without the code of the terminal.
     DOOR = Door(FILE.parent / "people.json", HOST in ("127.0.0.1", "localhost", "::1"))
+    if sys.argv[1:2] == ["--reset"]:
+        made = DOOR.reset(" ".join(sys.argv[2:3]))
+        print(made.get("error") or f'Code for {made["name"]}: {made["code"]}\nStop the application before this and start it again afterwards. Then choose "I forgot my password" on the page.')
+        sys.exit("error" in made)
 DATA = json.loads(FILE.read_text("utf-8")) if FILE.exists() else {}
+
+
+def mine(who):
+    """What this person may do."""
+    known = shown()
+    return {**known, "actions": [a for a in known["actions"] if a["role"] != "manager" or not DOOR or DOOR.manager(who)]}
 
 
 def keep(data):
@@ -63,7 +74,7 @@ class Handler(BaseHTTPRequestHandler):
             if DOOR and not who:
                 self.answer(401, {"name": shown()["name"], "first": DOOR.first(), "code": DOOR.needs_code()})
             else:
-                self.answer(200, {**shown(), "who": who, "signIn": SIGN_IN})
+                self.answer(200, {**mine(who), "who": who, "signIn": SIGN_IN, "manager": bool(DOOR and DOOR.manager(who)), "people": DOOR.listed() if DOOR and DOOR.manager(who) else []})
         elif path.startswith("/pictures/"):
             found = None if DOOR and not self.who() else kept(FOLDER, path)
             self.answer(200, *found) if found else self.answer(404, {"error": "not found"})
@@ -76,10 +87,21 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/out":
             DOOR.out(self.key)
             return self.answer(200, {}, cookie="")
-        if self.path == "/people":
-            made = DOOR.add(sent.get("name"), sent.get("password")) if who else {"error": "Sign in first."}
-            return self.answer(200 if who and "error" not in made else 409 if who else 401, made)
-        end = DOOR.start(sent.get("name"), sent.get("password"), sent.get("code")) if self.path == "/start" else DOOR.sign_in(sent.get("name"), sent.get("password"))
+        name, password = sent.get("name"), sent.get("password")
+        if self.path in ("/people", "/change", "/reset"):
+            if not who:
+                return self.answer(401, {"error": "Sign in first."})
+            if not DOOR.manager(who):
+                return self.answer(403, {"error": "Only a manager can do this."})
+            made = DOOR.add(name, password, sent.get("role")) if self.path == "/people" else DOOR.reset(name) if self.path == "/reset" else DOOR.change(name, sent.get("role"))
+            return self.answer(409 if "error" in made else 200, made)
+        if self.path == "/start":
+            end = DOOR.start(name, password, sent.get("code"))
+        elif self.path == "/renew":
+            # Signed in, a person needs the old password; otherwise the code.
+            end = DOOR.renew(who, password, old=str(sent.get("old") or "")) if who else DOOR.renew(name, password, code=sent.get("code"))
+        else:
+            end = DOOR.sign_in(name, password)
         if "error" in end:
             return self.answer(409, end)
         return self.answer(200, {"name": end["name"]}, cookie=end["key"])
@@ -94,12 +116,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.answer(413, {"error": "too long"})
         try:
             sent = json.loads(self.rfile.read(size))
-            if DOOR and self.path in ("/start", "/in", "/out", "/people"):
+            if DOOR and self.path in ("/start", "/in", "/out", "/renew", "/people", "/change", "/reset"):
                 with LOCK:
                     return self.door(sent, who)
             if DOOR and not who:
                 return self.answer(401, {"error": "Sign in first."})
-            found = next((a for a in shown()["actions"] if a["title"] == sent.get("action")), None)
+            found = next((a for a in mine(who)["actions"] if a["title"] == sent.get("action")), None)
             if self.path != "/act" or not found:
                 return self.answer(404, {"error": "no such action"})
             ready, store = taken(sent.get("input"), found["fields"])

@@ -196,6 +196,26 @@ fn pick(info: &Value, ranges: &[&str], retired: bool) -> Option<String> {
     all.sort_by(|a, b| order(&a.0, &b.0));
     all.pop().map(|(_, k)| k.clone())
 }
+/// Versions to try when neither the newest of this line nor the newest of all
+/// fits: the newest of each line between them, then a few older ones of this
+/// line. `all` is in order, each with its line; nothing older than now.
+pub(super) fn middle(all: &[((u64, u64), String)], line: Option<(u64, u64)>) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for (n, (l, v)) in all.iter().enumerate().rev() { if all.get(n + 1).is_none_or(|x| x.0 != *l) { out.push(v.clone()) } }
+    let own: Vec<&String> = all.iter().filter(|x| Some(x.0) == line).map(|x| &x.1).collect();
+    let newest: Vec<String> = out.drain(..).skip(1).take(6).collect();
+    out.extend(newest);
+    for v in own.iter().rev().skip(1).take(4) { if !out.contains(v) { out.push((*v).clone()) } }
+    out
+}
+pub(super) fn line(v: &str) -> Option<(u64, u64)> { version(v).map(|v| if v.0 == 0 { (0, v.1) } else { (v.0, 0) }) }
+/// The same for a list of versions as npm and crates.io give it.
+pub(super) fn between(info: &Value, now: &str) -> Vec<String> {
+    let Some(old) = version(now) else { return vec![] };
+    let mut all: Vec<(Version, &String)> = info["versions"].as_object().into_iter().flatten().filter(|(_, m)| m["deprecated"].is_null()).filter_map(|(k, _)| Some((version(k)?, k))).filter(|(v, _)| v.3.is_empty() && order(v, &old).is_gt()).collect();
+    all.sort_by(|a, b| order(&a.0, &b.0));
+    middle(&all.into_iter().filter_map(|(_, k)| Some((line(k)?, k.clone()))).collect::<Vec<_>>(), line(now))
+}
 /// The range for a new version in the way the owner wrote it, and the manifest with it.
 pub(super) fn renewed(text: &str, manifest: &Value, name: &str, to: &str) -> R<(String, String)> {
     let was = ["dependencies", "devDependencies"].iter().find_map(|k| manifest[k][name].as_str()).ok_or("NOT_FOUND")?;

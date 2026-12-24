@@ -219,6 +219,10 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
   await text('Different from the other dates','.dz-calendar');assert.equal(await walks(),6);
   await open('Long walk',0);await click('Like the other dates again','dialog');await until('back',`return [...document.querySelectorAll('.dz-calendar .dz-list-row')].filter(b=>b.innerText.includes('Morning walk')).length===7`);
   await open('Morning walk',2);await fill('dialog [name=event-scope]','one');await click('Leave out this date','dialog');await until('left out',`return [...document.querySelectorAll('.dz-calendar .dz-list-row')].filter(b=>b.innerText.includes('Morning walk')).length===6`);
+  // From the fourth on the walk gets another name; then it ends one date earlier.
+  await open('Morning walk',3);await fill('dialog [name=event-scope]','later');await text('The earlier dates stay as they are.','dialog');await fill('dialog [name=event-title]','Evening walk');await shot('93-later-dates');await click('Save','dialog');
+  await until('split',`const n=w=>[...document.querySelectorAll('.dz-calendar .dz-list-row')].filter(b=>b.innerText.includes(w)).length;return n('Morning walk')===3&&n('Evening walk')===3`);
+  await open('Evening walk',2);await fill('dialog [name=event-scope]','later');await click('End it before this date','dialog');await until('ended',`return [...document.querySelectorAll('.dz-calendar .dz-list-row')].filter(b=>b.innerText.includes('Evening walk')).length===2`);
  });
  await step('a website is named for the separate browser and taken back again',async()=>{
   await click('Security','.dz-side');await until('switch',`const r=[...document.querySelectorAll('.dz-perms .dz-perm')].find(r=>r.innerText.includes('separate browser'));if(r)r.querySelector('[role=switch]').click();return !!r`);await click('Switch on','.dz-dialog');

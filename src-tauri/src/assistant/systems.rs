@@ -109,6 +109,8 @@ impl Place {
         let mut net = pypi::Net::new(fetch, stop);
         Ok((net.newest(name, &[near])?, net.newest(name, &[String::new()])?))
     }
+    /// Versions between now and the newest, to be tried when that one does not fit.
+    pub(super) fn between(&self, name: &str, now: &str, fetch: Fetch, stop: &dyn Fn() -> bool) -> R<Vec<String>> { if self.system == "cargo" { crates::Net::new(fetch, stop).between(name, now) } else { pypi::Net::new(fetch, stop).between(name, now) } }
 }
 
 impl Assistant {
@@ -217,6 +219,10 @@ impl Assistant {
         (self.inner.fence)()?;
         let (_, manifest, _, lock) = self.npm_files(project)?;
         if work::data(&*self.inner.db()?, project, "updates")?["online"] != true { return Err("UPDATE_NEEDS_CONSENT") }
+        let known = Default::default();
+        let once = super::together::asked_once(fetch, &known);
+        let fetch: Fetch = &once;
+        let stop = || (self.inner.fence)().is_err();
         let lock = lock.ok_or("UPDATE_LOCK_FORMAT")?;
         match updates::lift(&manifest, &lock, name, bad, safe, fetch, &|| (self.inner.fence)().is_err()) {
             Ok(p) if !updates::holds(&p.lock, name, bad) && updates::known_problems(&p.changed, fetch)?.is_empty() => {
@@ -232,8 +238,16 @@ impl Assistant {
             let now = locked["packages"][format!("node_modules/{direct}")]["version"].as_str().unwrap_or("").to_owned();
             let info = match updates::ask(direct, fetch, &mut Default::default()) { Ok(i) => i, Err("UPDATE_NOT_PUBLIC") => continue, Err(code) => return Err(code) };
             let mut tries: Vec<String> = [format!("^{now}"), "*".into()].iter().filter_map(|r| updates::best(&info, &[r])).filter(|v| *v != now).collect();
-            tries.dedup();
-            for to in tries { match self.prepare_npm(project, direct, &to, Some((name, bad)), fetch) { Ok(v) => return Ok(v), Err(code) if STUCK.contains(&code) => {} Err(code) => return Err(code) } }
+            tries.extend(updates::between(&info, &now));
+            let mut once = Vec::new();
+            for t in tries { if !once.contains(&t) { once.push(t) } }
+            // The first that every other package accepts, before one that only helps.
+            let (_, _, text, _) = self.npm_files(project)?;
+            let fits = |to: &String| -> R<bool> { let (range, _) = updates::renewed(&text, &manifest, direct, to)?; match updates::plan(&manifest, &lock, direct, to, &range, fetch, &stop) { Ok(p) => Ok(!updates::holds(&p.lock, name, bad) && !p.notes.iter().any(|n| n["kind"] == "peer")), Err(c) if STUCK.contains(&c) => Ok(false), Err(c) => Err(c) } };
+            let mut good = None;
+            for t in &once { if fits(t)? { good = Some(t.clone()); break } }
+            if let Some(g) = good { once.retain(|t| *t != g); once.insert(0, g) }
+            for to in once { match self.prepare_npm(project, direct, &to, Some((name, bad)), fetch) { Ok(v) => return Ok(v), Err(code) if STUCK.contains(&code) => {} Err(code) => return Err(code) } }
         }
         self.repair_together(project, None, name, bad, safe, fetch)
     }
@@ -253,6 +267,7 @@ impl Assistant {
             let (near, any) = match p.newest(direct, &now, fetch, &stop) { Ok(x) => x, Err("UPDATE_NOT_PUBLIC") => continue, Err(code) => return Err(code) };
             let mut tries: Vec<String> = [near, any].into_iter().flatten().filter(|v| *v != now).collect();
             tries.dedup();
+            for t in p.between(direct, &now, fetch, &stop)? { if !tries.contains(&t) { tries.push(t) } }
             for to in tries { match self.prepare_for(project, &p.id(), direct, &to, Some((name, bad)), fetch) { Ok(v) => return Ok(v), Err(code) if STUCK.contains(&code) => {} Err(code) => return Err(code) } }
         }
         self.repair_together(project, Some(p), name, bad, safe, fetch)

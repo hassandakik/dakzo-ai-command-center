@@ -4,15 +4,26 @@
 //! Python all at once, and offered as one change.
 use super::{checks::Fetch, crates, pypi, store::{self, R}, systems::{self, fact, warn, Place, STUCK}, updates, Assistant};
 use serde_json::{json, Value};
+use std::{cell::RefCell, collections::BTreeMap};
 
 /// One package that moves: name, version now, version then.
 type Move = (String, String, String);
 /// More than this many at once is no repair but a rebuild.
-const MOST: usize = 4;
+const MOST: usize = 12;
 struct Found { moves: Vec<Move>, files: Vec<(String, Option<String>)>, changed: Vec<Value>, why: Vec<Value> }
 
-/// Newest of the same line first, then the newest of all.
-fn tries(near: Option<String>, any: Option<String>, now: &str) -> Vec<String> { let mut all: Vec<String> = [near, any].into_iter().flatten().filter(|v| v != now).collect(); all.dedup(); all }
+/// Newest of the same line first, then the newest of all, then what is between.
+fn tries(near: Option<String>, any: Option<String>, now: &str, between: Vec<String>) -> Vec<String> { let mut all: Vec<String> = Vec::new(); for v in [near, any].into_iter().flatten().chain(between) { if v != now && !all.contains(&v) { all.push(v) } } all }
+/// Asks for each address once; the same packages are looked at again and again.
+pub(super) fn asked_once<'a>(fetch: Fetch<'a>, known: &'a RefCell<BTreeMap<String, (u16, Value)>>) -> impl Fn(&str, Option<&Value>) -> R<(u16, Value)> + 'a {
+    move |url, body| {
+        if body.is_some() { return fetch(url, body) }
+        if let Some(v) = known.borrow().get(url) { return Ok(v.clone()) }
+        let v = fetch(url, None)?;
+        known.borrow_mut().insert(url.to_owned(), v.clone());
+        Ok(v)
+    }
+}
 fn stuck<T>(r: R<T>) -> R<Option<T>> { match r { Ok(v) => Ok(Some(v)), Err(c) if STUCK.contains(&c) => Ok(None), Err(c) => Err(c) } }
 /// What really differs in the end; a later step can take back an earlier one.
 fn merged(all: Vec<Value>, holds: &dyn Fn(&str, &str) -> bool, any: &dyn Fn(&str) -> bool) -> Vec<Value> {
@@ -23,7 +34,9 @@ fn merged(all: Vec<Value>, holds: &dyn Fn(&str, &str) -> bool, any: &dyn Fn(&str
     }
     out
 }
-fn npm(manifest: &str, lock: &str, name: &str, bad: &str, safe: &str, fetch: Fetch, stop: &dyn Fn() -> bool) -> R<Option<Found>> {
+/// With `careful`, a version all others accept goes before a newer one.
+#[allow(clippy::too_many_arguments)]
+fn npm(manifest: &str, lock: &str, name: &str, bad: &str, safe: &str, careful: bool, fetch: Fetch, stop: &dyn Fn() -> bool) -> R<Option<Found>> {
     let (mut text, mut lock) = (manifest.to_owned(), lock.to_owned());
     let (mut moves, mut changed, mut notes): (Vec<Move>, Vec<Value>, Vec<Value>) = Default::default();
     let mut known = Default::default();
@@ -35,9 +48,13 @@ fn npm(manifest: &str, lock: &str, name: &str, bad: &str, safe: &str, fetch: Fet
         let now = serde_json::from_str::<Value>(&lock).map_err(|_| "UPDATE_LOCK_FORMAT")?["packages"][format!("node_modules/{direct}")]["version"].as_str().unwrap_or("").to_owned();
         let info = match updates::ask(&direct, fetch, &mut known) { Ok(i) => i, Err("UPDATE_NOT_PUBLIC") => return Ok(None), Err(c) => return Err(c) };
         let mut found = None;
-        for to in tries(updates::best(&info, &[&format!("^{now}")]), updates::best(&info, &["*"]), &now) {
+        for to in tries(updates::best(&info, &[&format!("^{now}")]), updates::best(&info, &["*"]), &now, updates::between(&info, &now)) {
             let (range, after) = updates::renewed(&text, &value, &direct, &to)?;
-            if let Some(p) = stuck(updates::plan(&value, &lock, &direct, &to, &range, fetch, stop))? { if !updates::leads(&p.lock, name, bad)?.contains(&direct) { found = Some((to, after, p)); break } }
+            if let Some(p) = stuck(updates::plan(&value, &lock, &direct, &to, &range, fetch, stop))? { if !updates::leads(&p.lock, name, bad)?.contains(&direct) {
+                let fits = !p.notes.iter().any(|n| n["kind"] == "peer");
+                if found.is_none() || fits { found = Some((to, after, p)); }
+                if fits || !careful { break }
+            } }
         }
         let Some((to, after, p)) = found else { return Ok(None) };
         // Only the last look at the whole tree says what does not fit beside what.
@@ -67,7 +84,7 @@ fn cargo(p: &Place, name: &str, bad: &str, safe: &str, fetch: Fetch, stop: &dyn 
         let Some((_, _, now, dev)) = p.direct()?.into_iter().find(|d| d.0 == direct) else { return Ok(None) };
         let (near, any) = match p.newest(&direct, &now, fetch, stop) { Ok(x) => x, Err("UPDATE_NOT_PUBLIC") => return Ok(None), Err(c) => return Err(c) };
         let mut found = None;
-        for to in tries(near, any, &now) {
+        for to in tries(near, any, &now, p.between(&direct, &now, fetch, stop)?) {
             let Some(r) = stuck(systems::work_out(&p, &direct, &to, &to, dev, None, &[], fetch, stop))? else { continue };
             let mut next = p.clone();
             take(&mut next, &r);
@@ -99,8 +116,16 @@ fn pip(p: &Place, name: &str, bad: &str, safe: &str, fetch: Fetch, stop: &dyn Fn
         let (near, any) = match p.newest(d, &now, fetch, stop) { Ok(x) => x, Err("UPDATE_NOT_PUBLIC") => return Ok(None), Err(c) => return Err(c) };
         offers.push((d.clone(), now.clone(), near.unwrap_or_else(|| now.clone()), any.unwrap_or(now)));
     }
-    for far in [false, true] {
-        let moves: Vec<Move> = offers.iter().map(|(n, now, near, any)| (n.clone(), now.clone(), if far { any } else { near }.clone())).filter(|m| m.1 != m.2).collect();
+    // All to the newest of their line, all to the newest; then one of them
+    // to a version between, while the others stay at one of these.
+    let mut ways: Vec<Vec<Move>> = [false, true].iter().map(|far| offers.iter().map(|(n, now, near, any)| (n.clone(), now.clone(), if *far { any } else { near }.clone())).collect()).collect();
+    for (i, (n, now, near, _)) in offers.iter().enumerate() {
+        let mut more = vec![near.clone()];
+        more.extend(p.between(n, now, fetch, stop)?);
+        for v in more { for far in [1, 0] { let mut w = ways[far].clone(); w[i].2 = v.clone(); if !ways.contains(&w) { ways.push(w) } } }
+    }
+    for moves in ways.into_iter().take(24) {
+        let moves: Vec<Move> = moves.into_iter().filter(|m| m.1 != m.2).collect();
         let Some(((first, _, to), rest)) = moves.split_first().filter(|m| !m.1.is_empty()) else { continue };
         let rest: Vec<(String, String)> = rest.iter().map(|m| (m.0.clone(), m.2.clone())).collect();
         let Some(mut r) = stuck(systems::work_out(p, first, to, to, false, None, &rest, fetch, stop))? else { continue };
@@ -126,8 +151,17 @@ impl Assistant {
     /// The last way to a repair; `None` for `place` means npm.
     pub(super) fn repair_together(&self, project: &str, place: Option<&Place>, name: &str, bad: &str, safe: &str, fetch: Fetch) -> R<Value> {
         let stop = || (self.inner.fence)().is_err();
+        let known = RefCell::default();
+        let once = asked_once(fetch, &known);
+        let fetch: Fetch = &once;
         let found = match place {
-            None => { let (_, _, text, lock) = self.npm_files(project)?; npm(&text, &lock.ok_or("UPDATE_LOCK_FORMAT")?, name, bad, safe, fetch, &stop)? }
+            None => { let (_, _, text, lock) = self.npm_files(project)?; 
+                let lock = lock.ok_or("UPDATE_LOCK_FORMAT")?;
+                let first = npm(&text, &lock, name, bad, safe, false, fetch, &stop)?;
+                // Something would no longer fit beside the others: look for a way without that.
+                let peer = |f: &Found| f.why.iter().any(|w| w.to_string().contains("update_peer"));
+                match first { Some(f) if !peer(&f) => Some(f), first => npm(&text, &lock, name, bad, safe, true, fetch, &stop)?.filter(|f| !peer(f)).or(first) }
+            }
             Some(p) if p.system == "cargo" => cargo(p, name, bad, safe, fetch, &stop)?,
             Some(p) => pip(p, name, bad, safe, fetch, &stop)?,
         };
@@ -179,6 +213,74 @@ mod tests {
         assert_eq!(now["dependencies"], json!({"list":"^2.0.0","view":"^4.0.0"}));
         b.a.undo_proposal(id.as_str().unwrap()).unwrap();
         assert_eq!(std::fs::read_to_string(root.join("package.json")).unwrap(), manifest);
+    }
+    #[test]
+    fn many_packages_at_once_and_versions_between_are_found() {
+        // Six packages bring `base` 1. Version 3 of each wants a `host` that does not
+        // exist here, version 1.9 still brings `base` 1; only the one between fits.
+        let names = ["aa", "bb", "cc", "dd", "ee", "ff"];
+        let v = |deps: Value, peer: Value| json!({"dependencies":deps,"peerDependencies":peer,"dist":{"tarball":"https://registry.npmjs.org/x.tgz","integrity":"sha512-new"}});
+        let site = |url: &str, body: Option<&Value>| -> R<(u16, Value)> {
+            if body.is_some() { return npms::registry(url, body) }
+            let name = url.rsplit('/').next().unwrap();
+            let old = || v(json!({"base":"^1.0.0"}), json!({}));
+            Ok((200, match name {
+                "base" => json!({"versions":{"1.0.0":v(json!({}), json!({})),"2.3.0":v(json!({}), json!({}))}}),
+                "host" => json!({"versions":{"1.0.0":v(json!({}), json!({})),"9.0.0":v(json!({}), json!({}))}}),
+                n if names.contains(&n) => json!({"versions":{"1.0.0":old(),"1.9.0":old(),"2.0.0":old(),"2.4.0":v(json!({"base":"^2.0.0"}), json!({"host":"^1.0.0"})),"3.0.0":v(json!({"base":"^2.0.0"}), json!({"host":"^9.0.0"}))}}),
+                _ => return Ok((404, Value::Null)),
+            }))
+        };
+        let b = Bench::new();
+        let root = b.dir.join("project");
+        let entry = |n: &str, more: &str| format!("    \"node_modules/{n}\": {{\n      \"version\": \"1.0.0\",\n      \"resolved\": \"https://registry.npmjs.org/{n}/-/{n}-1.0.0.tgz\",\n      \"integrity\": \"sha512-old\"{more}\n    }}");
+        let make = |names: &[&str]| {
+            let list = names.iter().chain(&["host"]).map(|n| format!("\"{n}\": \"^1.0.0\"")).collect::<Vec<_>>();
+            std::fs::write(root.join("package.json"), format!("{{\n  \"dependencies\": {{\n    {}\n  }}\n}}\n", list.join(",\n    "))).unwrap();
+            let mut all = vec![entry("base", "")];
+            all.extend(names.iter().map(|n| entry(n, ",\n      \"dependencies\": {\n        \"base\": \"^1.0.0\"\n      }")));
+            all.push(entry("host", ""));
+            std::fs::write(root.join("package-lock.json"), format!("{{\n  \"name\": \"shop\",\n  \"lockfileVersion\": 3,\n  \"requires\": true,\n  \"packages\": {{\n    \"\": {{\n      \"name\": \"shop\",\n      \"dependencies\": {{\n        {}\n      }}\n    }},\n{}\n  }}\n}}\n", list.join(",\n        "), all.join(",\n"))).unwrap();
+        };
+        let now = || serde_json::from_str::<Value>(&std::fs::read_to_string(root.join("package.json")).unwrap()).unwrap()["dependencies"].clone();
+        make(&names);
+        b.a.look_for_updates(&b.project, &site).unwrap();
+        let id = b.a.repair(&b.project, "npm", "base", "1.0.0", "2.0.0", &site).unwrap()["id"].clone();
+        let r = row(&b, &id);
+        assert!(r["name"].as_str().unwrap().contains("aa") && r["data"]["why"].to_string().contains("ff 1.0.0 → 2.4.0") && !r["data"]["why"].to_string().contains("update_peer"), "{r:#}");
+        b.a.decide_proposal(id.as_str().unwrap(), true, false).unwrap();
+        assert_eq!(now(), json!({"aa":"^2.4.0","bb":"^2.4.0","cc":"^2.4.0","dd":"^2.4.0","ee":"^2.4.0","ff":"^2.4.0","host":"^1.0.0"}));
+        assert!(!updates::holds(&std::fs::read_to_string(root.join("package-lock.json")).unwrap(), "base", "1.0.0"));
+        // One package alone, the same way.
+        make(&["aa"]);
+        let id = b.a.repair(&b.project, "npm", "base", "1.0.0", "2.0.0", &site).unwrap()["id"].clone();
+        b.a.decide_proposal(id.as_str().unwrap(), true, false).unwrap();
+        assert_eq!(now(), json!({"aa":"^2.4.0","host":"^1.0.0"}));
+        // The newest of each line between, newest first, then older ones of the same line.
+        let all: Vec<_> = ["1.2.0", "1.3.0", "1.4.0", "2.0.0", "2.5.0", "3.1.0", "4.0.0"].iter().map(|v| (updates::line(v).unwrap(), (*v).to_owned())).collect();
+        assert_eq!(updates::middle(&all, Some((1, 0))), ["3.1.0", "2.5.0", "1.4.0", "1.3.0", "1.2.0"]);
+    }
+    #[test]
+    fn python_packages_meet_at_a_version_between() {
+        // `web` 3 and `other` 3 do not go together; `web` 2 goes with `other` 3.
+        let site = |url: &str, body: Option<&Value>| -> R<(u16, Value)> {
+            if body.is_some() { return npms::registry(url, body) }
+            let Some(path) = url.strip_prefix("https://pypi.org/pypi/").and_then(|u| u.strip_suffix("/json")) else { return Ok((404, Value::Null)) };
+            let (name, v) = path.split_once('/').map_or((path, None), |(n, v)| (n, Some(v)));
+            let needs = match (name, v) { ("web", Some("1.0")) | ("other", Some("1.0")) => json!(["parts<2"]), ("web", Some("2.0")) => json!(["parts>=2,<3"]), ("web", Some("3.0")) => json!(["parts>=3"]), ("other", Some("3.0")) => json!(["parts>=2,<3"]), _ => Value::Null };
+            let file = |v: &str| json!([{"packagetype":"bdist_wheel","yanked":false,"url":"https://files.pythonhosted.org/x","digests":{"sha256":"a".repeat(64)}}]);
+            let list = match name { "web" => vec!["1.0", "2.0", "3.0"], "other" => vec!["1.0", "3.0"], "parts" => vec!["1.5", "2.1", "3.0"], _ => return Ok((404, Value::Null)) };
+            Ok((200, json!({"info":{"name":name,"version":v.unwrap_or(list[list.len() - 1]),"requires_dist":needs,"requires_python":null,"license":"MIT"},"releases":list.iter().map(|x| ((*x).to_owned(), file(x))).collect::<serde_json::Map<_, _>>(),"urls":file(v.unwrap_or("0")),"vulnerabilities":[]})))
+        };
+        let b = Bench::new();
+        let root = b.dir.join("project");
+        std::fs::write(root.join("requirements.in"), "other\nweb\n").unwrap();
+        std::fs::write(root.join("requirements.txt"), "other==1.0\nparts==1.5\nweb==1.0\n").unwrap();
+        b.a.look_for_updates(&b.project, &site).unwrap();
+        let id = b.a.repair(&b.project, "PyPI", "parts", "1.5", "2.0", &site).unwrap()["id"].clone();
+        b.a.decide_proposal(id.as_str().unwrap(), true, false).unwrap();
+        let pins = pypi::Pins::read(&std::fs::read_to_string(root.join("requirements.txt")).unwrap()).unwrap().all();
+        assert_eq!(pins, [("other", "3.0"), ("parts", "2.1"), ("web", "2.0")].map(|(a, b)| (a.to_owned(), b.to_owned())));
     }
     #[test]
     fn rust_and_python_packages_that_bring_a_weak_one_are_updated_together() {

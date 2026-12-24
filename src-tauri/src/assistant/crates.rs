@@ -170,6 +170,10 @@ impl<'a> Net<'a> {
         let list: serde_json::Map<String, Value> = self.index(name)?.iter().filter(|v| v["yanked"] != true).filter_map(|v| Some((v["vers"].as_str()?.to_owned(), json!({})))).collect();
         Ok(best(&json!({"versions":list}), &[&cargo_range(req)]))
     }
+    pub(super) fn between(&mut self, name: &str, now: &str) -> R<Vec<String>> {
+        let list: serde_json::Map<String, Value> = self.index(name)?.iter().filter(|v| v["yanked"] != true).filter_map(|v| Some((v["vers"].as_str()?.to_owned(), json!({})))).collect();
+        Ok(super::updates::between(&json!({"versions":list}), now))
+    }
     fn release(&mut self, name: &str, v: &str) -> R<Value> { self.index(name)?.iter().find(|x| x["vers"] == v).cloned().ok_or("UPDATE_UNRESOLVED") }
 }
 struct Need { key: String, name: String, req: String, features: BTreeSet<String>, optional: bool }

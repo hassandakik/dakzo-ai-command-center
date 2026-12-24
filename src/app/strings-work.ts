@@ -1184,6 +1184,9 @@ What the change is for|ما يخصه التغيير|Ce que la modification conce
 The other dates stay as they are.|تبقى التواريخ الأخرى كما هي.|Les autres dates restent inchangées.
 All dates of this event|كل تواريخ هذا الموعد|Toutes les dates de cet événement
 Only {date}|{date} فقط|Seulement le {date}
+{date} and all later dates|{date} وكل التواريخ اللاحقة|Le {date} et toutes les dates suivantes
+The earlier dates stay as they are. This date and the later ones become an event of their own.|تبقى التواريخ السابقة كما هي. ويصبح هذا التاريخ وما بعده موعدًا مستقلًا.|Les dates précédentes restent inchangées. Cette date et les suivantes deviennent un événement à part.
+End it before this date|إنهاؤه قبل هذا التاريخ|Arrêter avant cette date
 {n} single dates are different. They become like the others when you change the repeat.|{n} من التواريخ المفردة مختلفة. تصبح كغيرها عندما تغيّر التكرار.|{n} dates isolées sont différentes. Elles redeviennent comme les autres quand vous modifiez la répétition.
 Leave out this date|استبعاد هذا التاريخ|Supprimer cette date
 Like the other dates again|كبقية التواريخ مرة أخرى|De nouveau comme les autres dates
@@ -1285,6 +1288,10 @@ Switched a permission off|تم إيقاف إذن|Autorisation désactivée
 Looking at the calendar|الاطلاع على التقويم|Consultation du calendrier
 Adding an event|إضافة موعد|Ajout d’un événement
 Add an event to the calendar|إضافة موعد إلى التقويم|Ajouter un événement au calendrier
+Change an event in the calendar|تغيير موعد في التقويم|Modifier un événement du calendrier
+Take this out of the calendar|إزالة هذا من التقويم|Retirer ceci du calendrier
+Changing an event|تغيير موعد|Modification d’un événement
+It stays on this computer. Nobody is told about it.|يبقى على هذا الكمبيوتر. ولا يُبلَّغ أحد بذلك.|Cela reste sur cet ordinateur. Personne n’en est informé.
 It stays on this computer. Nobody is invited.|يبقى على هذا الحاسوب. لا يُدعى أحد.|Il reste sur cet ordinateur. Personne n’est invité.
 An event starts soon|يبدأ موعد قريبًا|Un événement commence bientôt
 Refusing a website|رفض موقع|Refus d’un site
@@ -2052,7 +2059,7 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  WORKSPACE_SUBMODULE_MISSING:['This project contains another repository (a Git submodule) that is not completely on this computer, so a workspace would be incomplete. Run “git submodule update --init --recursive” in the project folder first, then try again.','يحتوي هذا المشروع على مستودع آخر (وحدة فرعية في Git) غير موجود بالكامل على هذا الحاسوب، لذلك ستكون مساحة العمل ناقصة. شغّل أولًا “git submodule update --init --recursive” في مجلد المشروع ثم أعد المحاولة.','Ce projet contient un autre dépôt (un sous-module Git) qui n’est pas entièrement sur cet ordinateur ; un espace de travail serait incomplet. Lancez d’abord « git submodule update --init --recursive » dans le dossier du projet, puis réessayez.'],
  ADAPTER_COMMAND_MISSING:['This technology has no such command.','لا يوجد أمر كهذا لهذه التقنية.','Cette technologie n’a pas de telle commande.'],
  ADAPTER_COMMAND_NOT_PLAIN:['Nothing was run. The sandbox takes one plain command without shell signs such as &&, > or $.','لم يُشغَّل شيء. تقبل البيئة المعزولة أمرًا واحدًا بسيطًا بلا رموز مثل && أو > أو $.','Rien n’a été exécuté. Le bac à sable accepte une seule commande simple, sans signes comme &&, > ou $.'],
- SANDBOX_HAS_NO_TOOL:['Nothing was run. The verified sandbox contains only Node.js and Rust tools, not the program of this command.','لم يُشغَّل شيء. تحتوي البيئة المعزولة الموثّقة على أدوات Node.js وRust فقط، وليس برنامج هذا الأمر.','Rien n’a été exécuté. Le bac à sable vérifié ne contient que les outils Node.js et Rust, pas le programme de cette commande.'],
+ SANDBOX_HAS_NO_TOOL:['Nothing was run. The verified sandbox contains only Node.js, Python and Rust tools, not the program of this command.','لم يُشغَّل شيء. تحتوي البيئة المعزولة الموثّقة على أدوات Node.js وPython وRust فقط، وليس برنامج هذا الأمر.','Rien n’a été exécuté. Le bac à sable vérifié ne contient que les outils Node.js, Python et Rust, pas le programme de cette commande.'],
  SANDBOX_NOT_AVAILABLE:['Nothing was run. The verified isolated sandbox is not available here.','لم يُشغَّل شيء. البيئة المعزولة الموثّقة غير متاحة هنا.','Rien n’a été exécuté. Le bac à sable isolé vérifié n’est pas disponible ici.'],
  HANDOVER_RESTRICTED:['You marked this project as restricted, so nothing of it is handed over. Change its data level first if you want to.','حدّدت هذا المشروع كمقيّد، لذلك لا يُسلَّم منه شيء. غيّر مستوى بياناته أولًا إن أردت.','Vous avez marqué ce projet comme restreint : rien n’en est transmis. Changez d’abord son niveau de données si vous le souhaitez.'],
  UPDATE_STILL_THERE:['The weak version would still be in use after this update.','ستبقى النسخة الضعيفة مستخدمة بعد هذا التحديث.','La version vulnérable serait encore utilisée après cette mise à jour.'],
@@ -2095,5 +2102,7 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  EMAIL_FILE_KIND:['Programs cannot go with an email.','لا يمكن إرفاق البرامج برسالة.','Un programme ne peut pas être joint à un e-mail.'],
  EMAIL_FILES_TOO_LARGE:['Too much for one email: up to 10 files, 5 MB each and 10 MB together.','أكثر من اللازم لرسالة واحدة: حتى 10 ملفات، 5 ميغابايت لكل ملف و10 ميغابايت معًا.','Trop pour un e-mail : jusqu’à 10 fichiers, 5 Mo chacun et 10 Mo au total.'],
  CHECK_FAILED:['The check of this step ran in the sandbox and failed.','شُغّل فحص هذه الخطوة في البيئة المعزولة وفشل.','La vérification de cette étape a été exécutée dans le bac à sable et a échoué.'],
+ EVENT_NOT_FOUND:['There is no single event with this title at this time.','لا يوجد موعد واحد بهذا العنوان في هذا الوقت.','Il n’y a pas un événement unique avec ce titre à cette heure.'],
+ EVENT_UNCHANGED:['Nothing about the event would change.','لن يتغير شيء في الموعد.','Rien ne changerait dans l’événement.'],
  EVENT_DATE_GONE:['This date no longer belongs to the event. Look at the calendar again.','لم يعد هذا التاريخ تابعًا للموعد. انظر إلى التقويم مرة أخرى.','Cette date ne fait plus partie de l’événement. Regardez de nouveau le calendrier.'],
 };
