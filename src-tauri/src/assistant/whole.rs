@@ -470,26 +470,44 @@ fn mended(after: &str, others: &[(String, String)], python: bool) -> String {
 /// in the body.
 fn answered(code: &str, python: bool) -> String {
     let (b, at) = placed(code, python);
-    let sign = |n: usize, c: char| b.get(n) == Some(&Bit::Sign(c));
-    let close = |i: usize| { let mut deep = 0; (i + 1..b.len()).find(|&n| { match b[n] { Bit::Sign('(' | '[' | '{') => deep += 1, Bit::Sign(')' | ']' | '}') => deep -= 1, _ => {} } deep == 0 }) };
-    let act = |i: usize| name(b.get(i)) == Some("act") && sign(i + 1, '(');
-    let kept: Vec<&str> = (2..b.len()).filter(|&i| act(i) && sign(i - 1, '=')).filter_map(|i| name(b.get(i - 2))).filter(|n| *n != "data").collect();
     let stored = b.windows(2).any(|w| w[0] == Bit::Word("data".into()) && w[1] == Bit::Sign('='));
-    // The name that is asked for, and where it ends.
-    let asked = |n: usize| -> Option<(&str, usize)> { match (python, b.get(n)?, b.get(n + 1)?) { (true, Bit::Sign('['), Bit::Text(k)) if sign(n + 2, ']') => Some((k, n + 3)), (false, Bit::Sign('.'), Bit::Word(k)) => Some((k, n + 2)), _ => None } };
     let mut changes: Vec<(std::ops::Range<usize>, String)> = Vec::new();
-    for i in 0..b.len() {
-        let own = matches!(name(b.get(i)), Some(n) if kept.contains(&n)) && matches!(b[i], Bit::Word(_)) && !(i > 0 && sign(i - 1, '.'));
-        let Some(end) = (if own { Some(i + 1) } else if act(i) { close(i).map(|n| n + 1) } else { None }) else { continue };
-        let Some((k, next)) = asked(end) else { continue };
-        let (k, next, body) = if k == "body" { match asked(next) { Some((k, n)) => (k, n, true), None => continue } } else { (k, next, false) };
-        if k == "data" && own && stored { changes.push((at[i].start..at[next - 1].end, "data".into())) }
-        else if !body && ["result", "error"].contains(&k) { changes.push((at[end].start..at[end].start, if python { "['body']" } else { ".body" }.into())) }
+    for q in questions(&b, python) {
+        if q.name == "data" && q.kept && stored { changes.push((at[q.from].start..at[q.next - 1].end, "data".into())) }
+        else if !q.body && ["result", "error"].contains(&q.name.as_str()) { changes.push((at[q.end].start..at[q.end].start, if python { "['body']" } else { ".body" }.into())) }
     }
     let mut out = code.to_owned();
     changes.sort_by_key(|c| std::cmp::Reverse(c.0.start));
     for (place, text) in changes { out.replace_range(place, &text) }
     out
+}
+/// What a check asks an answer for: the name, whether in its body, whether the
+/// answer was kept under a name, and where all this stands.
+struct Question { name: String, body: bool, kept: bool, from: usize, end: usize, next: usize }
+fn questions(b: &[Bit], python: bool) -> Vec<Question> {
+    let sign = |n: usize, c: char| b.get(n) == Some(&Bit::Sign(c));
+    let close = |i: usize| { let mut deep = 0; (i + 1..b.len()).find(|&n| { match b[n] { Bit::Sign('(' | '[' | '{') => deep += 1, Bit::Sign(')' | ']' | '}') => deep -= 1, _ => {} } deep == 0 }) };
+    let act = |i: usize| name(b.get(i)) == Some("act") && sign(i + 1, '(');
+    // Only a name that holds the whole answer: r = act(...), not r = act(...)['body'].
+    let kept: Vec<&str> = (2..b.len()).filter(|&i| act(i) && sign(i - 1, '=') && close(i).is_some_and(|n| !sign(n + 1, '[') && !sign(n + 1, '.'))).filter_map(|i| name(b.get(i - 2))).filter(|n| *n != "data").collect();
+    let asked = |n: usize| -> Option<(&str, usize)> { match (python, b.get(n)?, b.get(n + 1)?) { (true, Bit::Sign('['), Bit::Text(k)) if sign(n + 2, ']') => Some((k, n + 3)), (false, Bit::Sign('.'), Bit::Word(k)) => Some((k, n + 2)), _ => None } };
+    (0..b.len()).filter_map(|i| {
+        let own = matches!(name(b.get(i)), Some(n) if kept.contains(&n)) && matches!(b[i], Bit::Word(_)) && !(i > 0 && sign(i - 1, '.'));
+        let end = if own { i + 1 } else if act(i) { close(i)? + 1 } else { return None };
+        let (k, next) = asked(end)?;
+        let (k, next, body) = if k == "body" { let (k, n) = asked(next)?; (k, n, true) } else { (k, next, false) };
+        Some(Question { name: k.to_owned(), body, kept: own, from: i, end, next })
+    }).collect()
+}
+/// A name no answer ever has, whatever the code does.
+fn impossible(code: &str, python: bool) -> Option<String> {
+    let b = bits(code, python);
+    let q = questions(&b, python).into_iter().find(|q| if q.body { !["result", "error"].contains(&q.name.as_str()) } else { !["ok", "status"].contains(&q.name.as_str()) })?;
+    // What an action shows is its result, and nothing to be saved.
+    let title = if q.kept { let own = name(b.get(q.from)); (3..q.from).rev().find(|&i| name(b.get(i)) == Some("act") && b[i - 1] == Bit::Sign('=') && name(b.get(i - 2)) == own) } else { Some(q.from) }.and_then(|i| match b.get(i + 2) { Some(Bit::Text(t)) => Some(t.as_str()), _ => None });
+    if let Some(t) = title.filter(|t| !adds(t)) { return Some(if python { format!("The answer of act(...) never has '{}'. What '{t}' gives is one value: act('{t}', {{}}, data)['body']['result']. Compare that with the value itself.", q.name) } else { format!("The answer of act(...) never has “{}”. What '{t}' gives is one value: act('{t}', {{}}, data).body.result. Compare that with the value itself.", q.name) }) }
+    let list = b.windows(3).find_map(|w| match w { [Bit::Word(d), Bit::Sign('['), Bit::Text(k)] if python && d == "data" => Some(k.clone()), [Bit::Word(d), Bit::Sign('.'), Bit::Word(k)] if !python && d == "data" => Some(k.clone()), _ => None }).unwrap_or("entries".into());
+    Some(if python { format!("The answer of act(...) has only ['ok'], and ['body'] with 'result' or 'error'. It never has '{0}'. What was saved is in data; keep a list there and look into it: data['{list}'][0]['{0}'].", q.name) } else { format!("The answer of act(...) has only .ok, and .body with result or error. It never has “{0}”. What was saved is in data; keep a list there and look into it: data.{list}[0].{0}.", q.name) })
 }
 /// len(...) of a sum. An earlier check compares what this action gives with a
 /// number, so it is one, and has no length.
@@ -537,6 +555,27 @@ fn negative(code: &str, wish: &str, python: bool) -> String {
         format!("{l}{more}")
     }).collect()
 }
+/// Code that knows the numbers of its test by heart: it refuses '0' and '-1',
+/// and takes -5. Every test passes, and the rule is not there.
+fn memorised(after: &str, others: &[(String, String)], python: bool) -> Option<String> {
+    let tried: Vec<(String, f64)> = others.iter().filter(|o| o.1.contains("act(")).flat_map(|o| expected(&bits(&o.1, python), python)).filter(|c| !c.2).flat_map(|c| c.1.into_iter().filter_map(|(k, v)| match v { Entered::Number(n) => Some((k, n)), Entered::Text(t) => t.trim().parse().ok().map(|n| (k, n)) })).collect();
+    for (title, _) in actions(&bits(after, python)) {
+        let body = body_of(after, &title, python).unwrap_or_default();
+        for i in 2..body.len() {
+            // entered['amount'] == '-1', input.amount === -1, Number(input.amount) == -1
+            let mut n = i;
+            while matches!(body.get(n), Some(Bit::Sign('='))) { n += 1 }
+            if n - i < 2 || body[i - 1] == Bit::Sign('=') || matches!(body[i - 1], Bit::Sign('!' | '<' | '>')) { continue }
+            let value = match (body.get(n), body.get(n + 1)) { (Some(Bit::Text(t)), _) => t.trim().parse::<f64>().ok(), (Some(Bit::Sign('-')), Some(Bit::Word(w))) => w.parse::<f64>().ok().map(|x| -x), (Some(Bit::Word(w)), _) => w.parse().ok(), _ => None };
+            let Some(field) = body[..i].iter().rev().filter(|b| !matches!(b, Bit::Sign(']' | ')'))).find_map(|b| name(Some(b))) else { continue };
+            // Zero alone may be meant; a certain number below it hardly ever is.
+            if let Some(x) = value.filter(|x| *x < 0.0 && tried.iter().any(|(k, n)| k == field && n == x)) {
+                return Some(format!("'{title}' refuses exactly {x}, because the test uses it, and would take every other number below zero. Write the rule itself: field '{field}:number', and refuse if {}.", if python { format!("entered['{field}'] <= 0") } else { format!("input.{field} <= 0") }));
+            }
+        }
+    }
+    None
+}
 /// “… are listed”, and the model only looks at what is stored, also when it
 /// was told. What is missing is clear then: show the list, and find in it what
 /// was entered.
@@ -565,6 +604,13 @@ fn completed(path: &str, code: &str, wish: &str) -> Option<String> {
     if !code[end + 3..].trim().is_empty() || !code[..end].ends_with('\n') { return None }
     Some(format!("{}  assert.ok(JSON.stringify(act('{title}', {{}}, data).body.result).includes('{entered}'));\n{}", &code[..end], &code[end..]))
 }
+/// Where the function of a Python action stands in the text.
+fn body_place(t: &str, title: &str) -> Option<std::ops::Range<usize>> {
+    let b = bits(&t[entries(t, true)?.1.into_iter().find(|e| e.0 == title)?.1], true);
+    let i = b.windows(2).position(|w| name(Some(&w[0])) == Some("run") && w[1] == Bit::Sign(':'))?;
+    let f = name(b.get(i + 2))?;
+    pieces(t, true).into_iter().find(|p| p.0 == f).map(|p| p.1)
+}
 /// “Show the list” in an application where nothing was entered yet: a list
 /// that is not there stops the action. No test of a model looks at that, so
 /// the list starts empty wherever an action reads it as one.
@@ -589,10 +635,18 @@ fn filled(after: &str, python: bool) -> String {
         }
         // Whoever looks whether it is there has thought of it.
         lists.retain(|k| !objects.contains(k) && !found.iter().any(|f| f.1 == *k && (matches!(body.get(f.2), Some(Bit::Sign('?' | '|' | '='))) || is(body.get(f.0.wrapping_sub(1)), '!'))) && !(0..body.len()).any(|i| python && body[i] == Bit::Text(k.clone()) && (is(body.get(i.wrapping_sub(1)), '(') || matches!(name(body.get(i + 1)), Some("in" | "not")))));
+        // It looked first, and still hands back what may not be there.
+        if python { for (_, k, _) in &found { if !lists.contains(k) && !objects.contains(k) && ["'", "\""].iter().any(|q| after.contains(&format!("setdefault({q}{k}{q}, []"))) {
+            let Some(p) = body_place(&out, &title) else { continue };
+            let text = out[p.clone()].to_owned();
+            if text.contains("setdefault(") { continue }
+            let new = ["'", "\""].iter().fold(text, |t, q| t.replace(&format!("return done(data[{q}{k}{q}])"), &format!("return done(data.get({q}{k}{q}, []))")));
+            out.replace_range(p, &new);
+        } } }
         if lists.is_empty() { continue }
         // The first line inside the function.
         let place = if python {
-            let Some(p) = entries(&out, true).and_then(|(_, all)| { let b = bits(&out[all.into_iter().find(|e| e.0 == title)?.1], true); let i = b.windows(2).position(|w| name(Some(&w[0])) == Some("run") && w[1] == Bit::Sign(':'))?; name(b.get(i + 2)).map(str::to_owned) }).and_then(|f| pieces(&out, true).into_iter().find(|p| p.0 == f)).map(|p| p.1) else { continue };
+            let Some(p) = body_place(&out, &title) else { continue };
             out[p.clone()].find(":\n").map(|n| p.start + n + 1)
         } else {
             let Some(e) = entries(&out, false).and_then(|(_, all)| all.into_iter().find(|e| e.0 == title)).map(|e| e.1) else { continue };
@@ -857,7 +911,8 @@ fn unseen(path: &str, code: &str, wish: &str) -> Option<String> {
     if !low.split(|c: char| !c.is_alphanumeric()).any(|w| ["listed", "shown", "displayed", "visible", "show", "shows", "list", "lists", "see", "affiché", "affichée", "affichés", "affichées", "affiche", "liste", "listés", "voir", "يعرض", "تعرض", "عرض", "تظهر", "يظهر", "قائمة"].contains(&w)) { return None }
     let python = path.ends_with(".py");
     let b = bits(code, python);
-    let looks = b.iter().any(|x| name(Some(x)) == Some("result")) && runs(&b).iter().any(|r| !adds(&r.0));
+    // A variable called `result` shows nothing.
+    let looks = b.windows(2).any(|w| if python { w[0] == Bit::Sign('[') && w[1] == Bit::Text("result".into()) } else { w[0] == Bit::Sign('.') && w[1] == Bit::Word("result".into()) }) && runs(&b).iter().any(|r| !adds(&r.0));
     if looks { return None }
     let title = runs(&b).into_iter().map(|r| r.0).find(|t| !adds(t)).unwrap_or("Show the list".into());
     Some(format!("This one is about: “{wish}”. The test only looks at what is stored, which nobody sees. Add something, then run an action that gives what is shown and compare its result: {}", if python { format!("act('{title}', {{}}, data)['body']['result'].") } else { format!("act('{title}', {{}}, data).body.result.") }))
@@ -977,7 +1032,7 @@ impl Run {
                 None => Err(if said.contains("```") { ENDLESS } else { "There is no code block in your answer." }.to_owned()),
                 Some(Err(why)) => { let a = self.begin("edit", "Files", &format!("Preparing edit to {path}"), "")?; self.end(a, Err("DRAFT_REJECTED"))?; store::exec(&*self.inner.db()?, "UPDATE activities SET result=?2 WHERE id=?1", &[&a, &redact(&why)])?; Err(why) }
                 Some(Ok(code)) => match {
-                    let mut why = wrong(path, before.as_deref(), &code, &others).or_else(|| (!wish.is_empty()).then(|| hollow(path, &code, wish, &earlier).filter(|_| { weak = n == TRIES - 1; !weak }).or_else(|| if n < 2 { unsummed(path, &code, wish).or_else(|| unseen(path, &code, wish)).or_else(|| sparse(path, &code, wish)).or_else(|| only_one(path, &code)) } else { None })).flatten()).or_else(|| if start.is_some() && n < 2 { replaced(&code, &others, python) } else { None });
+                    let mut why = wrong(path, before.as_deref(), &code, &others).or_else(|| if start.is_none() && !wish.is_empty() { impossible(&code, python) } else { None }).or_else(|| (!wish.is_empty()).then(|| hollow(path, &code, wish, &earlier).filter(|_| { weak = n == TRIES - 1; !weak }).or_else(|| if n < 2 { unsummed(path, &code, wish).or_else(|| unseen(path, &code, wish)).or_else(|| sparse(path, &code, wish)).or_else(|| only_one(path, &code)) } else { None })).flatten()).or_else(|| if start.is_some() && n < TRIES - 1 { memorised(&code, &others, python) } else { None }).or_else(|| if start.is_some() && n < 2 { replaced(&code, &others, python) } else { None });
                     let cases = expected(&bits(&code, python), python);
                     let sure = if why.is_none() && !wish.is_empty() { forbids(wish, &cases) } else { None };
                     if let Some(found) = &sure { if n < TRIES - 1 { why.clone_from(found) } else if found.is_some() { (weak, against) = (true, true) } }
@@ -1205,6 +1260,15 @@ mod tests {
         assert!(replaced(&code("    data['cost'] = entered['amount']\n"), &[], true).is_some());
         for fine in ["    data.setdefault('costs', []).append({'amount': entered['amount']})\n", "    data['costs'] = data.get('costs', []) + [entered['amount']]\n", "    data['costs'] = {}\n", "    data['costs'][entered['name']] = {'a': 1}\n"] { assert_eq!(replaced(&code(fine), &[], true), None, "{fine}") }
         assert!(replaced("export const actions = {\n  'Lend a book': {fields: ['title'], run(input, data) { data.loan = {title: input.title}; return done(1); }},\n};\n", &[], false).unwrap().contains("(data.loans ??= []).push({...})"));
+        // The numbers of the test learned by heart, seen with a real model.
+        let test = [("tests/test_req_003.py".to_owned(), py("        self.assertFalse(act('Add a cost', {'amount': '0'}, {})['ok'])\n        self.assertFalse(act('Add a cost', {'amount': '-1'}, {})['ok'])\n"))];
+        assert!(memorised(&code("    if entered['amount'] == '0':\n        return refuse('No.')\n    if entered['amount'] == '-1':\n        return refuse('No.')\n"), &test, true).unwrap().contains("refuse if entered['amount'] <= 0"));
+        assert!(memorised(&code("    if int(entered['amount']) == -1:\n        return refuse('No.')\n"), &test, true).is_some());
+        for fine in ["    if entered['amount'] <= 0:\n        return refuse('No.')\n", "    if entered['amount'] == '0':\n        return refuse('No.')\n", "    if entered['amount'] != -1:\n        pass\n", "    if entered['amount'] == -7:\n        pass\n"] { assert_eq!(memorised(&code(fine), &test, true), None, "{fine}") }
+        assert!(memorised("export const actions = {\n  'Add a cost': {fields: ['amount'], run(input, data) { if (input.amount === '-1') return refuse('No.'); return done(1); }},\n};\n", &[("test/a.js".into(), "assert.equal(act('Add a cost', {amount: '-1'}, {}).ok, false);".into())], false).unwrap().contains("input.amount <= 0"));
+        // It looks whether the list is there and hands it back in any case.
+        let both = |last: &str| format!("def add(entered, data):\n    data.setdefault('costs', []).append(1)\n    return done(1)\n\n\ndef remove(entered, data):\n    if 'costs' in data and data['costs']:\n        data['costs'].pop()\n    return done({last})\n\n\nACTIONS = {{\n    'Add': {{'fields': [], 'run': add}},\n    'Remove': {{'fields': [], 'run': remove}},\n}}\n");
+        assert_eq!(filled(&both("data['costs']"), true), both("data.get('costs', [])"));
         // The length of a sum, seen with a real model; and only zero for “zero or less”.
         let before = [("tests/test_req_002.py".to_owned(), py("        self.assertEqual(act('See the sum', {}, data)['body']['result'], 300)\n"))];
         let long = "self.assertEqual(len(act('See the sum', {}, data)['body']['result']), 100)\nself.assertEqual(len(act('Show the list', {}, data)['body']['result']), 1)\n";
@@ -1215,6 +1279,16 @@ mod tests {
         assert_eq!(negative(zero, low, true), format!("{zero}{}", zero.replace("0,", "-5,")));
         assert_eq!(negative(&zero.replace("0,", "'0',"), low, true), format!("{}{}", zero.replace("0,", "'0',"), zero.replace("0,", "'-5',")));
         for (t, w) in [(format!("{zero}{}", zero.replace("0,", "-1,")), low), (zero.to_owned(), "A cost without a purpose is refused"), (zero.replace("0,", "5,"), low)] { assert_eq!(negative(&t, w, true), t) }
+        // A name the answer never has, seen with a larger model.
+        let asks = |t: &str| impossible(&format!("data = {{}}\nr = act('Add', {{'n': '1'}}, data)\n{t}\n"), true);
+        assert!(asks("self.assertEqual(r['body']['amount'], 100)").unwrap().contains("data['entries'][0]['amount']"));
+        assert!(asks("self.assertEqual(len(data['costs']), 1)\nself.assertEqual(r['amount'], 100)").unwrap().contains("data['costs'][0]['amount']"));
+        for fine in ["self.assertTrue(r['ok'])", "self.assertEqual(r['body']['result']['amount'], 1)", "self.assertIn('x', r['body']['error'])", "x = act('Sum', {}, data)['body']['result']\nself.assertEqual(x['amount'], 1)"] { assert_eq!(asks(fine), None, "{fine}") }
+        assert!(impossible("r = act('Add', {'n': '1'}, data)\nr = act('See the sum', {}, data)\nself.assertEqual(r['body']['sum'], 300)\n", true).unwrap().contains("act('See the sum', {}, data)['body']['result']"));
+        // A variable with the name `result` is no look at the result.
+        assert!(unseen("tests/a.py", &py("        result = act('See the sum', {}, data)\n        self.assertEqual(data['entries'][0]['sum'], 300)\n"), "The sum of all costs is shown").is_some());
+        assert!(impossible("const r = act('Add', {n: '1'}, data); assert.equal(r.body.amount, 1);", false).unwrap().contains("data.entries[0].amount"));
+        assert_eq!(impossible("const r = act('Add', {n: '1'}, data); assert.equal(r.body.result.length, 1); assert.equal(r.status, 200);", false), None);
         // Rules that need no opinion of a model.
         let judge = |t: &str, wish: &str| forbids(wish, &expected(&bits(t, false), false));
         let rule = "A book without a title is refused";
