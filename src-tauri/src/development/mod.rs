@@ -3002,6 +3002,26 @@ where
         );
         error.failure_code(kind)
     })?;
+    // It chose the line and gave it back as it was. That line is named, once.
+    let unchanged = match (first_code, validate(&edits), edits.changes.first()) {
+        ("REPLACEMENT_IS_A_FRAGMENT", Err(error), Some(provider::FileChange::Targeted(provider::TargetedChange::ReplaceExact { exact, .. })))
+            if error.code() == "NO_OP_REPLACEMENT" =>
+        {
+            Some(exact.trim().to_owned())
+        }
+        _ => None,
+    };
+    let edits = match unchanged {
+        None => edits,
+        Some(line) => {
+            log(view, "Corrected edit response changed nothing: NO_OP_REPLACEMENT. Requesting one last correction of the chosen line.", on_update);
+            let last_prompt = format!("{correction_prompt}\n\nThe previous correction chose this line and gave it back unchanged: {line}\nThe tests above still fail because of the wrong value. In replacement write the line so that it gives the expected value; every parameter of the function has its purpose. Or choose the other line that is wrong.");
+            let last = provider_call(kind, &last_prompt).map_err(|error| provider_failure(kind, error))?;
+            log_inference(view, &format!("{kind} last correction"), &last, on_update);
+            if last.truncated { return Err("NO_OP_REPLACEMENT") }
+            provider::parse_edits(&last.response).map_err(|error| error.failure_code(kind))?
+        }
+    };
     validate(&edits).map_err(|error| {
         log(
             view,
@@ -7313,6 +7333,31 @@ mod tests {
             "export function answer(){return 42}\n"
         );
         assert!(!workspace.join("other.js").exists());
+    }
+
+    #[test]
+    fn a_line_given_back_unchanged_after_a_fragment_gets_one_last_try_and_no_more() {
+        let answer = |exact: &str, new: &str| provider::Generation::synthetic(serde_json::json!({"summary":"x","changes":[{"operation":"replace_exact","path":"src/a.js","exact":exact,"replacement":new}]}).to_string());
+        let run = |first: &'static str, later: [(&'static str, &'static str); 3]| {
+            let (mut calls, mut asked) = (0, Vec::new());
+            let mut checked = 0;
+            let end = super::parse_edits_with_correction("implement", "PROMPT", &answer("a", "b"), &mut super::DevelopmentView::default(),
+                &mut |_: &str, p: &str| { asked.push(p.to_owned()); calls += 1; Ok(answer(later[calls - 1].0, later[calls - 1].1)) },
+                &mut |e: &provider::EditResponse| {
+                    checked += 1;
+                    if checked == 1 { return Err(workspace::WorkspaceError::new(first)) }
+                    match &e.changes[0] { provider::FileChange::Targeted(provider::TargetedChange::ReplaceExact { exact, replacement, .. }) if exact == replacement => Err(workspace::WorkspaceError::new("NO_OP_REPLACEMENT")), _ => Ok(()) }
+                }, &mut |_: &super::DevelopmentView| {});
+            (end.map(|_| ()), asked)
+        };
+        let (end, asked) = run("REPLACEMENT_IS_A_FRAGMENT", [("  return p;", "  return p;"), ("  return p;", "  return p * q;"), ("", "")]);
+        assert_eq!((end, asked.len()), (Ok(()), 2));
+        assert!(asked[1].contains("gave it back unchanged: return p;") && asked[1].contains("failed validation: REPLACEMENT_IS_A_FRAGMENT"));
+        // Not a third time, and not for any other mistake.
+        let (end, asked) = run("REPLACEMENT_IS_A_FRAGMENT", [("  return p;", "  return p;"), ("  return p;", "  return p;"), ("a", "b")]);
+        assert_eq!((end, asked.len()), (Err("NO_OP_REPLACEMENT"), 2));
+        let (end, asked) = run("NO_OP_REPLACEMENT", [("  return p;", "  return p;"), ("a", "b"), ("a", "b")]);
+        assert_eq!((end, asked.len()), (Err("NO_OP_REPLACEMENT"), 1));
     }
 
     #[test]

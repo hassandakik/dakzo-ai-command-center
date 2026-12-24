@@ -491,6 +491,52 @@ fn answered(code: &str, python: bool) -> String {
     for (place, text) in changes { out.replace_range(place, &text) }
     out
 }
+/// len(...) of a sum. An earlier check compares what this action gives with a
+/// number, so it is one, and has no length.
+fn measured(code: &str, earlier: &[(String, String)], python: bool) -> String {
+    let result = |b: &[Bit], i: usize| -> Option<(String, usize)> {
+        if name(b.get(i)) != Some("act") || b.get(i + 1) != Some(&Bit::Sign('(')) { return None }
+        let Some(Bit::Text(title)) = b.get(i + 2) else { return None };
+        let mut deep = 0;
+        let end = (i + 1..b.len()).find(|&n| { match b[n] { Bit::Sign('(' | '[' | '{') => deep += 1, Bit::Sign(')' | ']' | '}') => deep -= 1, _ => {} } deep == 0 })? + 1;
+        let names: Vec<&str> = b[end..].iter().filter(|x| !matches!(x, Bit::Sign('[' | ']' | '.'))).take(2).filter_map(|x| match x { Bit::Text(t) | Bit::Word(t) => Some(t.as_str()), _ => None }).collect();
+        (names == ["body", "result"]).then(|| (title.clone(), end + if python { 6 } else { 4 }))
+    };
+    let mut numbers: Vec<String> = Vec::new();
+    for (_, t) in earlier.iter().filter(|e| e.0.ends_with(".py") == python) {
+        let b = bits(t, python);
+        for i in 0..b.len() { if let Some((title, end)) = result(&b, i) { if b.get(end) == Some(&Bit::Sign(',')) && matches!(b.get(end + 1), Some(Bit::Word(w)) if w.starts_with(|c: char| c.is_ascii_digit())) { numbers.push(title) } } }
+    }
+    let (b, at) = placed(code, python);
+    let mut out = code.to_owned();
+    for i in (0..b.len()).rev() {
+        let Some((_, end)) = result(&b, i).filter(|r| numbers.contains(&r.0)) else { continue };
+        if python && i > 1 && name(b.get(i - 2)) == Some("len") && b[i - 1] == Bit::Sign('(') && b.get(end) == Some(&Bit::Sign(')')) { out.replace_range(at[end].clone(), ""); out.replace_range(at[i - 2].start..at[i - 1].end, "") }
+        else if !python && b.get(end) == Some(&Bit::Sign('.')) && name(b.get(end + 1)) == Some("length") { out.replace_range(at[end].start..at[end + 1].end, "") }
+    }
+    out
+}
+/// “Zero or less”, and only zero is tried: “if not amount” would pass and let
+/// -5 in. The same line with a number below zero follows it.
+fn negative(code: &str, wish: &str, python: bool) -> String {
+    let cases = expected(&bits(code, python), python);
+    if forbids(wish, &cases) != Some(None) || !["zero", "0 or", "zéro", "صفر"].iter().any(|w| wish.to_lowercase().contains(w)) { return code.to_owned() }
+    let number = |v: &Entered| match v { Entered::Number(n) => Some(*n), Entered::Text(t) => t.trim().parse().ok() };
+    let refused: Vec<f64> = cases.iter().filter(|c| !c.2).flat_map(|c| c.1.iter().filter_map(|(_, v)| number(v))).collect();
+    if refused.iter().any(|n| *n < 0.0) || !refused.contains(&0.0) { return code.to_owned() }
+    let mut done = false;
+    code.split_inclusive('\n').map(|l| {
+        let (b, at) = placed(l, python);
+        let here = expected(&b, python);
+        let zero = (1..b.len()).find(|&i| b[i - 1] == Bit::Sign(':') && matches!(&b[i], Bit::Word(t) | Bit::Text(t) if t == "0"));
+        let Some(z) = zero.filter(|_| !done && here.len() == 1 && !here[0].2 && l.ends_with('\n')) else { return l.to_owned() };
+        done = true;
+        let mut more = l.to_owned();
+        let new = more[at[z].clone()].replace('0', "-5");
+        more.replace_range(at[z].clone(), &new);
+        format!("{l}{more}")
+    }).collect()
+}
 /// “… are listed”, and the model only looks at what is stored, also when it
 /// was told. What is missing is clear then: show the list, and find in it what
 /// was entered.
@@ -528,7 +574,7 @@ fn filled(after: &str, python: bool) -> String {
     let is = |b: Option<&Bit>, c: char| b == Some(&Bit::Sign(c));
     // Where `data` is asked for a name: the name, and what comes after it.
     let reads = |b: &[Bit]| -> Vec<(usize, String, usize)> { (0..b.len()).filter(|&i| b[i] == Bit::Word("data".into()) && !(i > 0 && is(b.get(i - 1), '.'))).filter_map(|i| match (python, b.get(i + 1)?, b.get(i + 2)?) { (true, Bit::Sign('['), Bit::Text(k)) if is(b.get(i + 3), ']') => Some((i, k.clone(), i + 4)), (false, Bit::Sign('.'), Bit::Word(k)) => Some((i, k.clone(), i + 3)), _ => None }).collect() };
-    let objects: Vec<String> = reads(&all).into_iter().filter(|r| (r.2..r.2 + 4).any(|n| is(all.get(n), '=') && is(all.get(n + 1), '{')) || is(all.get(r.2), '[') && matches!(all.get(r.2 + 1), Some(Bit::Word(w)) if w.parse::<u32>().is_err())).map(|r| r.1).chain(all.windows(4).filter_map(|w| match w { [Bit::Word(f), Bit::Sign('('), Bit::Text(k), _] if f == "setdefault" || f == "get" => Some(k), _ => None }.filter(|k| all.windows(3).any(|w| w[0] == Bit::Text((*k).clone()) && is(w.get(1), ',') && is(w.get(2), '{'))).cloned())).collect();
+    let objects: Vec<String> = reads(&all).into_iter().filter(|r| { let n = r.2 + if is(all.get(r.2), '?') || is(all.get(r.2), '|') { 2 } else { 0 }; is(all.get(n), '=') && is(all.get(n + 1), '{') } || is(all.get(r.2), '[') && matches!(all.get(r.2 + 1), Some(Bit::Word(w)) if w.parse::<u32>().is_err())).map(|r| r.1).chain(all.windows(4).filter_map(|w| match w { [Bit::Word(f), Bit::Sign('('), Bit::Text(k), _] if f == "setdefault" || f == "get" => Some(k), _ => None }.filter(|k| all.windows(3).any(|w| w[0] == Bit::Text((*k).clone()) && is(w.get(1), ',') && is(w.get(2), '{'))).cloned())).collect();
     for (title, _) in actions(&all) {
         let Some(body) = body_of(&out, &title, python) else { continue };
         let found = reads(&body);
@@ -537,7 +583,9 @@ fn filled(after: &str, python: bool) -> String {
             let method = is(body.get(*end), '.') && matches!(name(body.get(end + 1)), Some(m) if ["map", "filter", "reduce", "forEach", "some", "every", "find", "findIndex", "length", "join", "slice", "push", "splice", "sort", "append", "remove", "index", "reverse"].contains(&m));
             let given = *i > 1 && is(body.get(i - 1), '(') && matches!(name(body.get(i - 2)), Some(f) if ["len", "sum", "sorted", "list", "reversed", "enumerate"].contains(&f));
             let each = *i > 0 && matches!(name(body.get(i - 1)), Some("in" | "of")) && (i.saturating_sub(7)..*i).any(|n| name(body.get(n)) == Some("for"));
-            if (method || given || each) && !lists.contains(k) { lists.push(k.clone()) }
+            // Handed back as it is, and another action keeps a list there.
+            let whole = *i > 1 && is(body.get(*end), ')') && is(body.get(i - 1), '(') && name(body.get(i - 2)) == Some("done") && if python { ["'", "\""].iter().any(|q| after.contains(&format!("setdefault({q}{k}{q}, []"))) } else { after.contains(&format!("data.{k} ??= []")) || after.contains(&format!("data.{k}.push(")) };
+            if (method || given || each || whole) && !lists.contains(k) { lists.push(k.clone()) }
         }
         // Whoever looks whether it is there has thought of it.
         lists.retain(|k| !objects.contains(k) && !found.iter().any(|f| f.1 == *k && (matches!(body.get(f.2), Some(Bit::Sign('?' | '|' | '='))) || is(body.get(f.0.wrapping_sub(1)), '!'))) && !(0..body.len()).any(|i| python && body[i] == Bit::Text(k.clone()) && (is(body.get(i.wrapping_sub(1)), '(') || matches!(name(body.get(i + 1)), Some("in" | "not")))));
@@ -692,6 +740,39 @@ fn matter(b: &[Bit]) -> std::collections::BTreeSet<String> {
     all
 }
 /// Whether a requirement says what is not taken.
+/// Two kinds of rules DAKZO can judge without asking anybody: “without a
+/// title” and “of zero or less”. Nothing if the rule or the entries are of
+/// another kind; else what is wrong with the check, if something is.
+fn forbids(wish: &str, cases: &[(String, Vec<(String, Entered)>, bool)]) -> Option<Option<String>> {
+    let low = wish.to_lowercase();
+    let words: Vec<&str> = low.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
+    if !["refus", "reject", "not allowed", "invalid", "يرفض", "تُرفض", "ترفض", "مرفوض"].iter().any(|w| low.contains(w)) || ["unless", "except", "sauf", "إلا"].iter().any(|w| words.contains(w)) { return None }
+    let entry = |given: &[(String, Entered)]| given.iter().map(|(k, v)| format!("{k} “{}”", match v { Entered::Text(t) => t.clone(), Entered::Number(n) => n.to_string() })).collect::<Vec<_>>().join(", ");
+    let empty = |v: &Entered| matches!(v, Entered::Text(t) if t.trim().is_empty());
+    // What the entry must not lack, as the field is called.
+    let lacks = words.iter().position(|w| ["without", "sans", "بدون"].contains(w)).and_then(|i| words[i + 1..].iter().find(|w| !["a", "an", "any", "the", "its", "un", "une", "le", "la", "de"].contains(w))).filter(|_| !words.contains(&"or") && !words.contains(&"ou"));
+    let below = ["zero or less", "0 or less", "zero or below", "zero or negative", "zéro ou moins", "صفر أو أقل"].iter().any(|w| low.contains(w));
+    let mut judged = false;
+    for (title, given, taken) in cases.iter().filter(|c| adds(&c.0)) {
+        let bad = if let Some(thing) = lacks {
+            let is = |k: &str| k.to_lowercase() == **thing;
+            // The field has to be known under this name somewhere in the check.
+            if !cases.iter().any(|c| c.0 == *title && c.1.iter().any(|(k, _)| is(k))) { return None }
+            let there = given.iter().find(|(k, _)| is(k)).is_some_and(|(_, v)| !empty(v));
+            if !there { true } else if given.iter().any(|(_, v)| empty(v)) { continue } else { false }
+        } else if below {
+            let numbers: Vec<f64> = given.iter().filter_map(|(_, v)| match v { Entered::Number(n) => Some(*n), Entered::Text(t) => t.trim().parse().ok() }).collect();
+            let [n] = numbers[..] else { return None };
+            if n > 0.0 && given.iter().any(|(_, v)| empty(v)) { continue }
+            n <= 0.0
+        } else { return None };
+        judged = true;
+        if bad == *taken {
+            return Some(Some(if bad { format!("“{wish}”: the check expects that {} is taken, but this is what has to be refused. Expect false there.", if given.is_empty() { "an empty entry".into() } else { entry(given) }) } else { format!("“{wish}” does not forbid {}, but the check expects that it is refused. {} Expect false only there, and true for an entry that has everything.", entry(given), if let Some(thing) = lacks { format!("Leave out {thing}, or leave it empty.") } else { "Use zero and a number below zero.".into() }) }));
+        }
+    }
+    judged.then_some(None)
+}
 fn limits(wish: &str) -> bool {
     let low = wish.to_lowercase();
     ["refus", "reject", "not allowed", "cannot", "can't", "at most", "at least", "must", "only", "more than", "less", "without", "invalid", "interdit", "au plus", "au moins", "sans", "يرفض", "تُرفض", "لا يمكن", "على الأقل", "على الأكثر"].iter().any(|w| low.contains(w))
@@ -891,12 +972,15 @@ impl Run {
             // Small models leave out the list they were given; it is known.
             let listed = |c: String| match &start { Some(f) if python && entries(&c, true).is_none() && !pieces(&c, true).is_empty() => { let at = f.find("ACTIONS = {").unwrap_or(f.len()); format!("{}\n\n\n{}", c.trim_end(), &f[at..]) } _ => c };
             let whole = |c: String| match before.as_deref().filter(|_| start.is_some()).and_then(|t| put_in(t, &c, python)) { Some(done) => done, None => Ok(with_top(before.as_deref(), c, python)) };
-            let reply = match block(&said).map(listed).map(whole).map(|c| c.map(|c| if start.is_some() { filled(&mended(&c, &others, python), python) } else if !wish.is_empty() { let c = mended_check(&c, python); if n > 0 { completed(path, &c, wish).unwrap_or(c) } else { c } } else { c })) {
+            let reply = match block(&said).map(listed).map(whole).map(|c| c.map(|c| if start.is_some() { filled(&mended(&c, &others, python), python) } else if !wish.is_empty() { let c = negative(&measured(&mended_check(&c, python), &earlier, python), wish, python); if n > 0 { completed(path, &c, wish).unwrap_or(c) } else { c } } else { c })) {
                 None => Err(if said.contains("```") { ENDLESS } else { "There is no code block in your answer." }.to_owned()),
                 Some(Err(why)) => { let a = self.begin("edit", "Files", &format!("Preparing edit to {path}"), "")?; self.end(a, Err("DRAFT_REJECTED"))?; store::exec(&*self.inner.db()?, "UPDATE activities SET result=?2 WHERE id=?1", &[&a, &redact(&why)])?; Err(why) }
                 Some(Ok(code)) => match {
                     let mut why = wrong(path, before.as_deref(), &code, &others).or_else(|| (!wish.is_empty()).then(|| hollow(path, &code, wish, &earlier).filter(|_| { weak = n == TRIES - 1; !weak }).or_else(|| if n < 2 { unsummed(path, &code, wish).or_else(|| unseen(path, &code, wish)).or_else(|| sparse(path, &code, wish)).or_else(|| only_one(path, &code)) } else { None })).flatten()).or_else(|| if start.is_some() && n < 2 { replaced(&code, &others, python) } else { None });
-                    if why.is_none() && !doubted && limits(wish) && n < TRIES - 1 { doubted = true; self.shorten(0)?; why = self.doubt(model, context, wish, &expected(&bits(&code, python), python), thinks)? }
+                    let cases = expected(&bits(&code, python), python);
+                    let sure = if why.is_none() && !wish.is_empty() { forbids(wish, &cases) } else { None };
+                    if let Some(found) = &sure { if n < TRIES - 1 { why.clone_from(found) } }
+                    else if why.is_none() && !doubted && limits(wish) && n < TRIES - 1 { doubted = true; self.shorten(0)?; why = self.doubt(model, context, wish, &cases, thinks)? }
                     why
                 } {
                     // An earlier step may have built this already.
@@ -1120,6 +1204,30 @@ mod tests {
         assert!(replaced(&code("    data['cost'] = entered['amount']\n"), &[], true).is_some());
         for fine in ["    data.setdefault('costs', []).append({'amount': entered['amount']})\n", "    data['costs'] = data.get('costs', []) + [entered['amount']]\n", "    data['costs'] = {}\n", "    data['costs'][entered['name']] = {'a': 1}\n"] { assert_eq!(replaced(&code(fine), &[], true), None, "{fine}") }
         assert!(replaced("export const actions = {\n  'Lend a book': {fields: ['title'], run(input, data) { data.loan = {title: input.title}; return done(1); }},\n};\n", &[], false).unwrap().contains("(data.loans ??= []).push({...})"));
+        // The length of a sum, seen with a real model; and only zero for “zero or less”.
+        let before = [("tests/test_req_002.py".to_owned(), py("        self.assertEqual(act('See the sum', {}, data)['body']['result'], 300)\n"))];
+        let long = "self.assertEqual(len(act('See the sum', {}, data)['body']['result']), 100)\nself.assertEqual(len(act('Show the list', {}, data)['body']['result']), 1)\n";
+        assert_eq!(measured(long, &before, true), "self.assertEqual(act('See the sum', {}, data)['body']['result'], 100)\nself.assertEqual(len(act('Show the list', {}, data)['body']['result']), 1)\n");
+        assert_eq!(measured("assert.equal(act('Sum', {}, data).body.result.length, 100);", &[("test/a.js".into(), "assert.equal(act('Sum', {}, data).body.result, 3);".into())], false), "assert.equal(act('Sum', {}, data).body.result, 100);");
+        let zero = "        self.assertFalse(act('Add a cost', {'amount': 0, 'for': 'x'}, {})['ok'])\n";
+        let low = "An amount of zero or less is refused";
+        assert_eq!(negative(zero, low, true), format!("{zero}{}", zero.replace("0,", "-5,")));
+        assert_eq!(negative(&zero.replace("0,", "'0',"), low, true), format!("{}{}", zero.replace("0,", "'0',"), zero.replace("0,", "'-5',")));
+        for (t, w) in [(format!("{zero}{}", zero.replace("0,", "-1,")), low), (zero.to_owned(), "A cost without a purpose is refused"), (zero.replace("0,", "5,"), low)] { assert_eq!(negative(&t, w, true), t) }
+        // Rules that need no opinion of a model.
+        let judge = |t: &str, wish: &str| forbids(wish, &expected(&bits(t, false), false));
+        let rule = "A book without a title is refused";
+        let lend = |given: &str, ok: bool| format!("assert.equal(act('Lend a book', {{{given}}}, data).ok, {ok});\n");
+        let right = lend("title: 'Emma', friend: 'Ali'", true) + &lend("friend: 'Ali'", false) + &lend("title: '', friend: 'Ali'", false);
+        assert_eq!(judge(&right, rule), Some(None));
+        assert!(judge(&(lend("title: 'Emma', friend: 'Ali'", false) + &right), rule).unwrap().unwrap().contains("Leave out title"));
+        assert!(judge(&(right.clone() + &lend("title: ' ', friend: 'Ali'", true)), rule).unwrap().unwrap().contains("has to be refused"));
+        assert_eq!((judge(&lend("name: 'Emma'", false), rule), judge(&right, "All books are listed"), judge(&right, "A book without a title or a friend is refused")), (None, None, None));
+        // Another field is empty: maybe that is a rule too, so nothing is said.
+        assert_eq!(judge(&(lend("title: 'Emma', friend: ''", false) + &right), rule), Some(None));
+        let cost = |n: &str, ok: bool| format!("assert.equal(act('Add a cost', {{amount: {n}, for: 'Tea'}}, data).ok, {ok});\n");
+        assert_eq!(judge(&(cost("'5'", true) + &cost("0", false) + &cost("-3", false)), "An amount of zero or less is refused"), Some(None));
+        assert!(judge(&cost("5", false), "An amount of zero or less is refused").unwrap().unwrap().contains("below zero") && judge(&cost("0", true), "An amount of zero or less is refused").unwrap().is_some());
         // Told once and still only looking at what is stored: the missing line is put in.
         let stored = "test('REQ-002', () => {\n  const data = {};\n  act('Lend a book', {title: 'Book 1', day: '2023-10-01'}, data);\n  assert.equal(data.books.length, 1);\n});\n";
         let whole = completed("test/a.test.js", stored, "All lent books are listed").unwrap();
@@ -1139,6 +1247,11 @@ mod tests {
         for fine in ["      return done((data.books ?? []).map(b => b.title));", "      if (!data.books) return refuse('Nothing yet.');\n      return done(data.books.length);", "      data.books ??= [];\n      data.books.push(1);", "      return done(data.sum);", "      return done(data.books?.length);"] { assert_eq!(filled(&js(fine), false), js(fine)) }
         assert_eq!(filled(&code("    return done(sum(c['amount'] for c in data['costs']))\n"), true), code("    data.setdefault('costs', [])\n    return done(sum(c['amount'] for c in data['costs']))\n"));
         for fine in ["    if 'costs' not in data:\n        return refuse('Nothing yet.')\n    return done(len(data['costs']))\n", "    return done(len(data.get('costs', [])))\n", "    data.setdefault('costs', []).append(1)\n    return done(len(data['costs']))\n", "    data['costs'] = {}\n    return done(len(data['costs']))\n"] { assert_eq!(filled(&code(fine), true), code(fine)) }
+        let both = |more: &str| format!("export const actions = {{\n  'Add': {{\n    fields: ['a'],\n    run(input, data) {{\n      data.books ??= [];\n      data.books.push(input.a);\n      return done(data.books);\n    }},\n  }},\n  'Show': {{\n    fields: [],\n    run(input, data) {{\n{more}      return done(data.books);\n    }},\n  }},\n}};\n");
+        assert_eq!(filled(&both(""), false), both("      data.books ??= [];\n"));
+        assert_eq!(filled(&js("      return done(data.settings);"), false), js("      return done(data.settings);"));
+        let both = |more: &str| format!("def add(entered, data):\n    data.setdefault('costs', []).append(1)\n    return done(data['costs'])\n\n\ndef show(entered, data):\n{more}    return done(data['costs'])\n\n\nACTIONS = {{\n    'Add': {{'fields': [], 'run': add}},\n    'Show': {{'fields': [], 'run': show}},\n}}\n");
+        assert_eq!(filled(&both(""), true), both("    data.setdefault('costs', [])\n"));
         // Every thing that is to be saved needs a field.
         let few = |t: &str, wish: &str| sparse("tests/test_req_001.py", &py(t), wish);
         let wish = "Adding a cost saves its amount and what it was for";

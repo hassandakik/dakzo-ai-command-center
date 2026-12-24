@@ -70,6 +70,17 @@ pub(super) fn plain(command: &str) -> R<Vec<String>> {
     if !["node", "npm", "npx", "cargo", "python", "python3"].contains(&words[0].as_str()) { return Err("SANDBOX_HAS_NO_TOOL") }
     Ok(words)
 }
+/// Node.js says only “true !== false” and a place. The line that stands there
+/// says which entry it was about.
+fn pointed(out: &str, tests: &[String], read: impl Fn(&str) -> Option<String>) -> Option<String> {
+    tests.iter().filter(|t| !t.ends_with(".py")).find_map(|t| {
+        let at = out.find(&format!("/{t}:"))? + t.len() + 2;
+        let line: usize = out[at..].chars().take_while(char::is_ascii_digit).collect::<String>().parse().ok()?;
+        let text = read(t)?;
+        let l = text.lines().nth(line.checked_sub(1)?)?.trim();
+        (l.contains("assert") && l.chars().count() < 400).then(|| format!("{l}\n"))
+    })
+}
 /// Whether the sandbox itself is missing, or it only refused this project.
 pub(super) fn missing(code: &str) -> bool { ["WSL", "PODMAN", "ROOTLESS", "RECOVERY", "CONTAINMENT"].iter().any(|k| code.contains(k)) }
 
@@ -102,7 +113,8 @@ impl super::engine::Run {
         match end {
             Ok(v) if v["exit_code"] == 0 => { self.end(a, Ok("The check passed in the isolated sandbox."))?; Ok(Some(Ok(()))) }
             Ok(v) => {
-                let why = failure(v["output"].as_str().unwrap_or(""));
+                let out = v["output"].as_str().unwrap_or("");
+                let why = pointed(out, tests, |t| std::fs::read_to_string(root.join(t)).ok()).unwrap_or_default() + &failure(out);
                 self.end(a, Err("CHECK_FAILED"))?;
                 super::store::exec(&*self.inner.db()?, "UPDATE activities SET result=?2 WHERE id=?1", &[&a, &why])?;
                 Ok(Some(Err(why)))
@@ -174,6 +186,11 @@ mod tests {
     }
     #[test]
     fn what_a_python_test_says_is_shortened_to_what_helps() {
+        let node = "✖ REQ-003 (1.2ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\n  true !== false\n\n      at TestContext.<anonymous> (file:///tmp/dakzo-build/test/req-003.test.js:3:10)\n";
+        let tests = ["test/req-003.test.js".to_owned()];
+        let read = |_: &str| Some("import x;\ntest('REQ-003', () => {\n  assert.equal(act('Lend', {title: ''}, data).ok, false);\n});\n".to_owned());
+        assert_eq!(pointed(node, &tests, read).as_deref(), Some("assert.equal(act('Lend', {title: ''}, data).ok, false);\n"));
+        assert_eq!((pointed("no place", &tests, read), pointed(node, &["test/other.js".to_owned()], read)), (None, None));
         let out = "F.\n======================================================================\nFAIL: test_req_002 (tests.test_req_002.Requirement.test_req_002)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/dakzo-build/dakzo/workspace/tests/test_req_002.py\", line 12, in test_req_002\n    self.assertEqual(act('Show the sum', {}, data)['body']['result'], 120)\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^\nAssertionError: 0 != 120\n\n----------------------------------------------------------------------\nRan 2 tests in 0.001s\n\nFAILED (failures=1)\n";
         assert_eq!(failure(out), "self.assertEqual(act('Show the sum', {}, data)['body']['result'], 120)\nAssertionError: 0 != 120");
     }
