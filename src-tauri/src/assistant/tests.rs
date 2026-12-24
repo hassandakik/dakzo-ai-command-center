@@ -4837,3 +4837,105 @@ fn a_small_file_is_written_as_a_whole_and_checked_before_it_is_shown() {
     let seen = lab.server.seen.lock().unwrap();
     assert!(seen[0]["tools"].is_null() && seen[1].to_string().contains("no code block") && seen[2].to_string().contains("has no partner"));
 }
+/// A check that only repeats another one is written anew, and what cannot be
+/// run here is said to be not run.
+#[test]
+fn a_python_check_tests_its_own_requirement_and_is_not_said_to_have_run() {
+    let head = "import unittest\n\nfrom app.answers import act\n\n\nclass Requirement(unittest.TestCase):\n";
+    let check = move |n: u8, body: &str| format!("{head}    def test_req_00{n}(self):\n        data = {{}}\n        act('Add', {{'cost': '5'}}, data)\n{body}");
+    let first = check(1, "        self.assertEqual(data['costs'][0], 5)\n");
+    let (again, own) = (check(2, "        self.assertEqual(data['costs'][0], 5)\n"), check(2, "        act('Remove', {}, data)\n        self.assertEqual(data['costs'], [])\n"));
+    let code = "```python\ndef remove(entered, data):\n    data['costs'].pop()\n    return done(data['costs'])\n\n\nACTIONS = {\n    'Remove': {'fields': [], 'run': remove},\n}\n```\nIt removes.";
+    let lab = Lab::new(true, 0, move |turn, q| {
+        let last = q["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap().to_owned();
+        match turn {
+            0 => vec![say(&format!("```python\n{again}```\nIt checks."))],
+            1 => { assert!(last.contains("only repeats the check of REQ-001") && last.contains("“A cost can be removed”"), "{last}"); vec![say(&format!("```python\n{own}```\nIt checks the removal."))] }
+            _ => vec![say(code)],
+        }
+    });
+    let root = lab.dir.join("project");
+    for d in ["app", "tests"] { std::fs::create_dir_all(root.join(d)).unwrap() }
+    let old = "\"\"\"What this application can do.\"\"\"\nfrom app.replies import done, refuse  # noqa: F401\n\nNAME = \"A\"\ndef add(entered, data):\n    data.setdefault('costs', []).append(entered['cost'])\n    return done(data['costs'])\n\n\nACTIONS = {\n    'Add': {'fields': ['cost:number'], 'run': add},\n}\n";
+    std::fs::write(root.join("app/actions.py"), old).unwrap();
+    std::fs::write(root.join("tests/test_req_001.py"), &first).unwrap();
+    std::fs::write(root.join("tests/test_req_002.py"), format!("{head}    def test_req_002(self):\n        # act('Add', {{}}, {{}})\n        self.fail('REQ-002 is not built yet')\n")).unwrap();
+    let p = lab.project();
+    let step = |title: &str, prompt: &str, file: &str, depends: Value| json!({"title":title,"prompt":prompt,"mode":"execute","depends":depends,"check":"","file":file});
+    let id = lab.call(json!({"op":"save_goal","id":null,"project_id":p,"title":"Ship","objective":"x","steps":[
+        step("Check", "Write the check of REQ-002 in tests/test_req_002.py: A cost can be removed\nRun it.", "tests/test_req_002.py", json!([])),
+        step("Code", "Build REQ-002 in app/actions.py: A cost can be removed\nThe check in tests/test_req_002.py passes.", "app/actions.py", json!([1]))]})).unwrap()["id"].clone();
+    lab.call(json!({"op":"goal_action","id":id,"action":"start"})).unwrap();
+    let g = drive(&lab, |g| { lab.a.inner.db().unwrap().execute("UPDATE approvals SET status='approved' WHERE status='pending'", []).unwrap(); g["status"] != "running" });
+    assert_eq!(g["status"], "done", "{g:#}");
+    assert!(std::fs::read_to_string(root.join("tests/test_req_002.py")).unwrap().contains("act('Remove', {}, data)"));
+    let now = std::fs::read_to_string(root.join("app/actions.py")).unwrap();
+    assert!(now.contains("'Add': {") && now.contains("'Remove': {"), "{now}");
+    let v = lab.call(json!({"op":"conversation","id":g["steps"][1]["conversation_id"]})).unwrap();
+    let test = v["runs"][0]["activities"].as_array().unwrap().iter().find(|a| a["kind"] == "test").cloned().unwrap();
+    assert!(test["result"].as_str().unwrap().contains("python tests/run.py") && super::proof::outcome(&test).is_none(), "{test}");
+}
+/// A model that cannot do better: the check is saved, and the answer says
+/// what is wrong with it.
+#[test]
+fn a_check_that_goes_on_repeating_is_saved_with_a_warning() {
+    let head = "import unittest\n\nfrom app.answers import act\n\n\nclass Requirement(unittest.TestCase):\n";
+    let check = move |n: u8| format!("{head}    def test_req_00{n}(self):\n        data = {{}}\n        act('Add', {{'cost': '5'}}, data)\n        self.assertEqual(data['costs'][0], 5)\n");
+    let lab = Lab::new(true, 0, move |_, _| vec![say(&format!("```python\n{}```\nIt checks.", check(2)))]);
+    let root = lab.dir.join("project");
+    std::fs::create_dir_all(root.join("tests")).unwrap();
+    std::fs::write(root.join("tests/test_req_001.py"), check(1)).unwrap();
+    std::fs::write(root.join("tests/test_req_002.py"), format!("{head}    def test_req_002(self):\n        # act('Add', {{}}, {{}})\n        self.fail('REQ-002 is not built yet')\n")).unwrap();
+    let p = lab.project();
+    let id = lab.call(json!({"op":"save_goal","id":null,"project_id":p,"title":"Ship","objective":"x","steps":[{"title":"Check","prompt":"Write the check of REQ-002 in tests/test_req_002.py: A cost can be removed","mode":"execute","depends":[],"check":"","file":"tests/test_req_002.py"}]})).unwrap()["id"].clone();
+    lab.call(json!({"op":"goal_action","id":id,"action":"start"})).unwrap();
+    let g = drive(&lab, |g| { lab.a.inner.db().unwrap().execute("UPDATE approvals SET status='approved' WHERE status='pending'", []).unwrap(); g["status"] != "running" });
+    let v = lab.call(json!({"op":"conversation","id":g["steps"][0]["conversation_id"]})).unwrap();
+    let last = v["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap().to_owned();
+    assert!(g["status"] == "done" && last.contains("seems to repeat an earlier check") && last.contains("It checks."), "{last}");
+    assert_eq!(std::fs::read_to_string(root.join("tests/test_req_002.py")).unwrap(), check(2));
+}
+/// A check that takes what the requirement forbids is questioned once.
+#[test]
+fn a_check_against_its_requirement_is_questioned_once() {
+    let head = "import unittest\n\nfrom app.answers import act\n\n\nclass Requirement(unittest.TestCase):\n";
+    let check = move |word: &str| format!("```python\n{head}    def test_req_001(self):\n        self.assert{word}(act('Add', {{'cost': '0'}}, {{}})['ok'])\n        self.assertFalse(act('Add', {{'cost': '-1'}}, {{}})['ok'])\n```\nIt checks.");
+    for keeps in [false, true] {
+        let lab = Lab::new(true, 0, move |turn, q| {
+            let last = q["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap().to_owned();
+            match turn {
+                0 => vec![say(&check("True"))],
+                1 => { assert!(last.contains("Somebody enters: cost “0”\nDoes the rule forbid"), "{last}"); vec![say("Yes")] }
+                2 => { assert!(last.contains("seems to forbid cost “0”"), "{last}"); vec![say(&check(if keeps { "True" } else { "False" }))] }
+                _ => panic!("asked again: {last}"),
+            }
+        });
+        let root = lab.dir.join("project");
+        std::fs::create_dir_all(root.join("tests")).unwrap();
+        std::fs::write(root.join("tests/test_req_001.py"), format!("{head}    def test_req_001(self):\n        # act('Add', {{}}, {{}})\n        self.fail('REQ-001 is not built yet')\n")).unwrap();
+        let p = lab.project();
+        let id = lab.call(json!({"op":"save_goal","id":null,"project_id":p,"title":"Ship","objective":"x","steps":[{"title":"Check","prompt":"Write the check of REQ-001 in tests/test_req_001.py: An amount of zero or less is refused","mode":"execute","depends":[],"check":"","file":"tests/test_req_001.py"}]})).unwrap()["id"].clone();
+        lab.call(json!({"op":"goal_action","id":id,"action":"start"})).unwrap();
+        let g = drive(&lab, |g| { lab.a.inner.db().unwrap().execute("UPDATE approvals SET status='approved' WHERE status='pending'", []).unwrap(); g["status"] != "running" });
+        assert_eq!(g["status"], "done", "{g:#}");
+        assert_eq!(std::fs::read_to_string(root.join("tests/test_req_001.py")).unwrap().contains("assertTrue(act('Add', {'cost': '0'}"), keeps);
+        let v = lab.call(json!({"op":"conversation","id":g["steps"][0]["conversation_id"]})).unwrap();
+        assert!(!v["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap().contains("Yes"));
+    }
+}
+/// A model that writes the same lines over and over is stopped, told so, and
+/// may try again.
+#[test]
+fn an_answer_that_goes_round_in_circles_is_ended() {
+    let lab = Lab::new(true, 0, |turn, q| match turn {
+        0 => vec![say(&format!("```js\n{}", "const a = 1;\nconst b = 2;\n".repeat(200)))],
+        _ => { let last = q["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap().to_owned(); assert!(last.contains("without an end"), "{last}"); assert!(q["options"]["num_predict"].as_u64().is_some_and(|n| (500..6000).contains(&n)), "{q}"); vec![say("```js\nexport const small = 1;\n```\nDone.")] }
+    });
+    let root = lab.dir.join("project");
+    std::fs::write(root.join("src/small.js"), "export const small = 0;\n").unwrap();
+    let p = lab.project();
+    let id = lab.call(json!({"op":"save_goal","id":null,"project_id":p,"title":"Ship","objective":"x","steps":[{"title":"Change","prompt":"Set small to 1 in src/small.js","mode":"execute","depends":[],"check":"","file":"src/small.js"}]})).unwrap()["id"].clone();
+    lab.call(json!({"op":"goal_action","id":id,"action":"start"})).unwrap();
+    let g = drive(&lab, |g| { lab.a.inner.db().unwrap().execute("UPDATE approvals SET status='approved' WHERE status='pending'", []).unwrap(); g["status"] != "running" });
+    assert_eq!((g["status"].clone(), std::fs::read_to_string(root.join("src/small.js")).unwrap()), (json!("done"), "export const small = 1;\n".to_owned()), "{g:#}");
+}

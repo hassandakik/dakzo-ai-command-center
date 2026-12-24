@@ -8,6 +8,7 @@ use serde_json::{json, Value};
 use std::{sync::atomic::Ordering, time::Instant};
 
 const TRIES: usize = 4;
+const ENDLESS: &str = "Your answer went on without an end. Write only what is asked for, once and short, and close the code block.";
 
 #[derive(Clone, PartialEq, Debug)]
 enum Bit { Word(String), Text(String), Sign(char) }
@@ -292,6 +293,12 @@ fn holds(c: &[Bit], entered: &str, given: &dyn Fn(&str) -> Entered, python: bool
         deep = 0;
     }
     if c.first() == Some(&if python { Bit::Word("not".into()) } else { Bit::Sign('!') }) && c.get(1) != Some(&Bit::Sign('=')) { return holds(&c[1..], entered, given, python).map(|x| !x) }
+    // Every field of the action is there, also an empty one.
+    match c {
+        [Bit::Text(_), Bit::Word(i), Bit::Word(e)] if i == "in" && e == entered => return Some(true),
+        [Bit::Text(_), Bit::Word(no), Bit::Word(i), Bit::Word(e)] if no == "not" && i == "in" && e == entered => return Some(false),
+        _ => {}
+    }
     // One side: entered['x'], input.x or a value; float(…), Number(…) and .strip() around it change nothing here.
     let side = |s: &[Bit]| -> Option<Entered> {
         let mut s = s;
@@ -400,6 +407,88 @@ fn body_of(after: &str, title: &str, python: bool) -> Option<Vec<Bit>> {
     let f = name(entry.get(i + 2))?;
     pieces(after, python).into_iter().find(|p| p.0 == f).map(|p| bits(&after[p.1], python))
 }
+/// What DAKZO can put right by itself, because only one thing can be meant: a
+/// field that is a number, and a result that is handed back without done(...).
+fn mended(after: &str, others: &[(String, String)], python: bool) -> String {
+    let mut out = after.to_owned();
+    if python {
+        let Some((_, all)) = entries(&out, true) else { return out };
+        let used: Vec<String> = all.iter().filter_map(|e| { let b = bits(&out[e.1.clone()], true); let i = b.windows(2).position(|w| name(Some(&w[0])) == Some("run") && w[1] == Bit::Sign(':'))?; name(b.get(i + 2)).map(str::to_owned) }).collect();
+        let mut places: Vec<_> = pieces(&out, true).into_iter().filter(|p| used.contains(&p.0)).map(|p| p.1).collect();
+        places.sort_by_key(|p| std::cmp::Reverse(p.start));
+        for p in places {
+            let body = out[p.clone()].to_owned();
+            // A function inside the function returns what it likes.
+            if body.matches("def ").count() > 1 { continue }
+            let new: String = body.split_inclusive('\n').map(|l| {
+                let t = l.trim();
+                match t.strip_prefix("return ").map(str::trim) {
+                    Some(x) if !x.is_empty() && !["done(", "refuse("].iter().any(|k| x.starts_with(k)) && !x.contains('#') && unpaired(&bits(x, true)).is_none() && !["{'ok'", "{\"ok\"", "None"].iter().any(|k| x.starts_with(k)) => l.replacen(t, &format!("return done({x})"), 1),
+                    _ => l.to_owned(),
+                }
+            }).collect();
+            out.replace_range(p, &new);
+        }
+    }
+    // done(...) makes the result; {result: x} inside it would be a second one.
+    for open in ["done({'result': ", "done({\"result\": ", "done({result: "] {
+        let mut from = 0;
+        while let Some(at) = out[from..].find(open).map(|i| i + from) {
+            let inner = at + open.len();
+            let (mut deep, mut end) = (0, None);
+            for (i, c) in out[inner..].char_indices() { match c { '(' | '[' | '{' => deep += 1, '}' if deep == 0 => { end = Some(inner + i); break } ')' | ']' | '}' => deep -= 1, ',' if deep == 0 => break, '\n' => break, _ => {} } }
+            match end { Some(e) if out[e..].starts_with("})") => { let x = out[inner..e].trim().to_owned(); out.replace_range(at..e + 2, &format!("done({x})")); } _ => {} }
+            from = at + 5;
+        }
+    }
+    let ran: Vec<(String, Vec<String>)> = others.iter().filter(|o| o.1.contains("act(")).flat_map(|o| runs(&bits(&o.1, python))).collect();
+    for (title, own) in actions(&bits(&out, python)) {
+        let body = body_of(&out, &title, python).unwrap_or_default();
+        // Compared with a number: entered['amount'] <= 0, input.amount > 5.
+        let compared = |k: &str| (2..body.len()).any(|i| name(body.get(i)) == Some(k) && {
+            let end = match (&body[i - 1], body.get(i + 1)) { (Bit::Sign('['), Some(Bit::Sign(']'))) => i + 2, (Bit::Sign('.'), _) if matches!(body[i], Bit::Word(_)) => i + 1, _ => return false };
+            let from = end + 1 + usize::from(body.get(end + 1) == Some(&Bit::Sign('=')));
+            matches!(body[i - 2], Bit::Word(ref w) if ["entered", "input"].contains(&w.as_str())) && matches!(body.get(end), Some(Bit::Sign('<' | '>'))) && matches!(body.get(from), Some(Bit::Word(w)) if w.starts_with(|c: char| c.is_ascii_digit()))
+        });
+        for f in own.iter().filter(|f| !f.contains(':')) {
+            if !compared(f) && !ran.iter().any(|(t, given)| *t == title && given.contains(&format!("{f}:number"))) { continue }
+            let Some(at) = entries(&out, python).and_then(|(_, all)| all.into_iter().find(|e| e.0 == title)).map(|e| e.1) else { continue };
+            let entry = out[at.clone()].to_owned();
+            let Some(from) = entry.find("fields").and_then(|i| entry[i..].find('[').map(|j| i + j)) else { continue };
+            let Some(to) = entry[from..].find(']').map(|j| from + j) else { continue };
+            let list = ['\'', '"'].iter().fold(entry[from..to].to_owned(), |l, q| l.replace(&format!("{q}{f}{q}"), &format!("{q}{f}:number{q}")));
+            out.replace_range(at.start + from..at.start + to, &list);
+        }
+    }
+    out
+}
+/// The same for the check of a requirement: actions that build on each other
+/// need the same `data`, and a yes or no is asked with one value.
+fn mended_check(code: &str, python: bool) -> String {
+    let mut out = code.to_owned();
+    if python { out = out.split_inclusive('\n').map(|l| {
+        let t = l.trim();
+        let one = t.strip_prefix("self.assertEqual(").and_then(|x| x.strip_suffix("['ok'])")).filter(|x| x.starts_with("act("));
+        one.filter(|x| unpaired(&bits(x, true)).is_none()).map_or(l.to_owned(), |x| l.replacen(t, &format!("self.assertTrue({x}['ok'])"), 1))
+    }).collect() }
+    let (b, at) = placed(&out, python);
+    let titles: std::collections::BTreeSet<String> = runs(&b).into_iter().map(|r| r.0).collect();
+    if titles.len() < 2 || b.contains(&Bit::Word("data".into())) { return out }
+    // The third value of every run, if it is an empty one.
+    let (mut places, mut first) = (Vec::new(), None);
+    for i in (0..b.len()).filter(|&i| b[i] == Bit::Word("act".into()) && b.get(i + 1) == Some(&Bit::Sign('('))) {
+        let mut deep = 0;
+        let Some(end) = (i + 1..b.len()).find(|&n| { match b[n] { Bit::Sign('(' | '[' | '{') => deep += 1, Bit::Sign(')' | ']' | '}') => deep -= 1, _ => {} } deep == 0 }) else { return out };
+        if end < i + 8 || b[end - 1] != Bit::Sign('}') || b[end - 2] != Bit::Sign('{') || b[end - 3] != Bit::Sign(',') { return out }
+        places.push(at[end - 2].start..at[end - 1].end);
+        first = first.or(Some(at[i].start));
+    }
+    let Some(line) = first.map(|f| out[..f].rfind('\n').map_or(0, |n| n + 1)) else { return out };
+    for p in places.into_iter().rev() { out.replace_range(p, "data") }
+    let space: String = out[line..].chars().take_while(|c| c.is_whitespace() && *c != '\n').collect();
+    out.insert_str(line, &if python { format!("{space}data = {{}}\n") } else { format!("{space}const data = {{}};\n") });
+    out
+}
 /// A number like REQ-012 in the text of a file or its name.
 fn numbers(t: &str) -> Vec<String> {
     t.match_indices("REQ-").filter_map(|(i, _)| { let n: String = t[i + 4..].chars().take_while(char::is_ascii_digit).collect(); (!n.is_empty()).then(|| format!("REQ-{n}")) }).collect()
@@ -474,16 +563,66 @@ fn unfit(path: &str, old: &str, after: &str, others: &[(String, String)]) -> Opt
     }
     None
 }
-/// What a test is about: the titles it runs, what it types in, the names it
-/// looks at and the values it compares with.
+/// What a test is about: the titles it runs, the names of fields and of what
+/// is kept, and the values it compares with that nobody typed in.
 fn matter(b: &[Bit]) -> std::collections::BTreeSet<String> {
-    b.iter().enumerate().filter_map(|(i, x)| match x {
-        Bit::Text(t) if !t.contains("REQ-") && t != "ok" && !t.starts_with('.') => Some(t.trim().to_lowercase()),
-        Bit::Word(w) if w.starts_with(|c: char| c.is_ascii_digit()) => Some(if i > 0 && b[i - 1] == Bit::Sign('-') { format!("-{w}") } else { w.clone() }),
-        Bit::Word(w) if b.get(i + 1) == Some(&Bit::Sign(':')) && i > 0 && matches!(b[i - 1], Bit::Sign('{' | ',')) => Some(w.to_lowercase()),
-        Bit::Word(w) if i > 1 && b[i - 1] == Bit::Sign('.') && b[i - 2] == Bit::Word("data".into()) => Some(w.to_lowercase()),
-        _ => None,
-    }).filter(|t| t != "__main__" && !t.starts_with("node:")).collect()
+    let (mut inside, mut depth) = (false, 0);
+    let (mut all, mut typed, mut said) = (std::collections::BTreeSet::new(), std::collections::BTreeSet::new(), Vec::new());
+    let number = |w: &str| w.parse::<f64>().is_ok();
+    for (i, x) in b.iter().enumerate() {
+        match x {
+            Bit::Sign('(') if inside => depth += 1,
+            Bit::Sign(')') if inside => { depth -= 1; inside = depth > 0 }
+            Bit::Word(w) if w == "act" && b.get(i + 1) == Some(&Bit::Sign('(')) && !inside => (inside, depth) = (true, 0),
+            Bit::Text(t) if t.contains("REQ-") || t.starts_with(['.', '/']) || t.starts_with("node:") || ["ok", "body", "result", "error", "__main__"].contains(&t.as_str()) => {}
+            Bit::Text(_) | Bit::Word(_) => {
+                let w = name(Some(x)).unwrap_or("").trim().to_lowercase();
+                let text = matches!(x, Bit::Text(_));
+                if inside {
+                    // The title, a field, or what is typed in.
+                    if text && i > 1 && b[i - 1] == Bit::Sign('(') && b[i - 2] == Bit::Word("act".into()) { all.insert(w); }
+                    else if b.get(i + 1) == Some(&Bit::Sign(':')) { all.insert(w); }
+                    else if text || number(&w) { typed.insert(w); }
+                } else if text && b.get(i + 1) == Some(&Bit::Sign(']')) || i > 1 && b[i - 1] == Bit::Sign('.') && b[i - 2] == Bit::Word("data".into()) { all.insert(w); }
+                else if text || number(&w) && b.get(i + 1) != Some(&Bit::Sign(']')) { said.push(w) }
+            }
+            Bit::Sign(_) => {}
+        }
+    }
+    // An empty list left over is a result as well.
+    if b.windows(4).any(|w| w[0] == Bit::Sign(',') && w[1] == Bit::Sign('[') && w[2] == Bit::Sign(']') && w[3] == Bit::Sign(')')) { said.push("[]".into()) }
+    all.extend(said.into_iter().filter(|w| !w.is_empty() && !typed.contains(w)));
+    all
+}
+/// Whether a requirement says what is not taken.
+fn limits(wish: &str) -> bool {
+    let low = wish.to_lowercase();
+    ["refus", "reject", "not allowed", "cannot", "can't", "at most", "at least", "must", "only", "more than", "less", "without", "invalid", "interdit", "au plus", "au moins", "sans", "يرفض", "تُرفض", "لا يمكن", "على الأقل", "على الأكثر"].iter().any(|w| low.contains(w))
+}
+/// For a requirement about a sum: the test compares nothing with the sum of
+/// what it typed in. Said once or twice; there may be another way to test it.
+fn unsummed(path: &str, code: &str, wish: &str) -> Option<String> {
+    if !wish.to_lowercase().split(|c: char| !c.is_alphanumeric()).any(|w| ["sum", "total", "somme", "المجموع", "مجموع", "إجمالي", "الإجمالي"].contains(&w)) { return None }
+    let python = path.ends_with(".py");
+    let b = bits(code, python);
+    // The title the test has already chosen, if it has one.
+    let title = runs(&b).into_iter().rev().find(|r| r.1.is_empty()).map_or("Show the sum".into(), |r| r.0);
+    let result = if python { format!("act('{title}', {{}}, data)['body']['result']") } else { format!("act('{title}', {{}}, data).body.result") };
+    if b.iter().enumerate().any(|(i, x)| matches!(x, Bit::Word(w) if ["sum", "reduce", "fsum"].contains(&w.as_str())) && b.get(i + 1) == Some(&Bit::Sign('('))) { return Some(format!("This one is about: “{wish}”. The test adds up by itself, but the application has to. Run an action that gives the sum and compare its result: {result}.")) }
+    let (mut inside, mut depth, mut typed, mut said) = (false, 0, Vec::new(), Vec::new());
+    for (i, x) in b.iter().enumerate() {
+        match x {
+            Bit::Sign('(') if inside => depth += 1,
+            Bit::Sign(')') if inside => { depth -= 1; inside = depth > 0 }
+            Bit::Word(w) if w == "act" && b.get(i + 1) == Some(&Bit::Sign('(')) && !inside => (inside, depth) = (true, 0),
+            Bit::Word(w) | Bit::Text(w) => if let Ok(n) = w.parse::<f64>() { if inside { typed.push(n) } else { said.push(n) } },
+            _ => {}
+        }
+    }
+    let mut all = 0.0;
+    let sums: Vec<f64> = typed.iter().map(|n| { all += n; all }).skip(1).collect();
+    if said.iter().any(|n| sums.iter().any(|s| (s - n).abs() < 1e-6)) { return None }
+    Some(format!("This one is about: “{wish}”. The test compares nothing with a sum. Add two amounts, such as 100 and 20, run the action that shows the sum, and compare its result: {result} with 120."))
 }
 /// Why the test of a requirement says nothing about it: it only repeats an
 /// earlier one, or compares with the title of the action.
@@ -493,13 +632,16 @@ fn hollow(path: &str, code: &str, wish: &str, earlier: &[(String, String)]) -> O
     let ran = runs(&b);
     if let Some((t, _)) = ran.iter().find(|(t, _)| (1..b.len()).any(|i| b[i] == Bit::Text(t.clone()) && b[i - 1] == Bit::Sign(',') && b.get(i + 1) == Some(&Bit::Sign(')')))) { return Some(format!("'{t}' is the title of the action, not something a person typed in. Fill in every field with a value of its own in act(...) and compare with that value.")) }
     let own = matter(&b);
-    let low = wish.to_lowercase();
     // One refused value may well be tested twice.
-    if expected(&b, python).iter().any(|e| !e.2) && ["refus", "reject", "not allowed", "cannot", "can't", "at most", "at least", "must", "only", "more than", "less", "without", "invalid", "interdit", "au plus", "au moins", "sans", "يرفض", "تُرفض", "لا يمكن", "على الأقل", "على الأكثر"].iter().any(|w| low.contains(w)) { return None }
-    let same = earlier.iter().find(|(_, t)| { let o = bits(t, python); let other = runs(&o); !other.is_empty() && ran.len() <= other.len() && own.is_subset(&matter(&o)) })?;
-    let digits: String = same.0.rsplit('/').next().unwrap_or("").chars().filter(char::is_ascii_digit).collect();
-    let id = format!("REQ-{digits}");
-    Some(format!("This only repeats the check of {id}. This one is about: “{wish}”. Test exactly that. If no action does it yet, choose a new short title for one, run it with act(...) after something was added, and compare what it gives or what is left in data."))
+    if expected(&b, python).iter().any(|e| !e.2) && limits(wish) { return None }
+    let before: Vec<(String, std::collections::BTreeSet<String>)> = earlier.iter().filter(|(_, t)| !runs(&bits(t, python)).is_empty()).map(|(f, t)| {
+        let digits: String = f.rsplit('/').next().unwrap_or("").chars().filter(char::is_ascii_digit).collect();
+        (format!("REQ-{digits}"), matter(&bits(t, python)))
+    }).collect();
+    if before.is_empty() || !own.iter().all(|w| before.iter().any(|b| b.1.contains(w))) { return None }
+    let id = before.iter().find(|b| own.is_subset(&b.1)).map_or_else(|| before.iter().map(|b| b.0.clone()).collect::<Vec<_>>().join(", "), |b| b.0.clone());
+    let result = if python { "act('A new title', {}, data)['body']['result']" } else { "act('A new title', {}, data).body.result" };
+    Some(format!("This only repeats the check of {id}. This one is about: “{wish}”. Test exactly that. If no action does it yet, choose a new short title for one and run it with act(...) after something was added. Compare what it gives, {result}, or what is left in data."))
 }
 /// The code block of an answer: the longest, if there are several.
 fn block(t: &str) -> Option<String> {
@@ -528,6 +670,13 @@ fn with_top(before: Option<&str>, code: String, python: bool) -> String {
     if lost.is_empty() { return code }
     let (head, rest) = code.split_at(top(&code, true).len());
     format!("{head}{}{}\n{}", if head.is_empty() { "" } else { "\n" }, lost.join("\n"), rest.trim_start_matches('\n'))
+}
+/// Whether the last lines are always the same few. In a short answer lines
+/// that differ only in their numbers are the same: -1, -2, -3 and so on.
+fn circles(t: &str, brief: bool) -> bool {
+    let most = if brief { 14 } else { 40 };
+    let last: Vec<String> = t.lines().rev().map(str::trim).filter(|l| !l.is_empty()).take(most).map(|l| if brief { l.chars().filter(|c| !c.is_ascii_digit()).collect() } else { l.to_owned() }).collect();
+    last.len() == most && last.iter().collect::<std::collections::HashSet<_>>().len() <= if brief { 3 } else { 6 }
 }
 /// The words around the code, without what the model only repeats.
 fn around(t: &str) -> String {
@@ -558,7 +707,8 @@ impl Run {
         // In an application DAKZO started, one action is written at a time.
         let python = path.ends_with(".py");
         let start = before.as_deref().filter(|t| t.contains("What this application can do")).and_then(|t| frame(t, &others, python));
-        let end = match &start { Some(f) => format!("Write only this part, finished. DAKZO puts it into {path}; everything else there stays as it is, so leave it out.\n{}", fence(path, f)), None => format!("Write the complete new {path}.") };
+        let wish = asked.lines().find_map(|l| l.strip_prefix("Write the check of ")).and_then(|l| l.split_once(": ")).map_or("", |x| x.1);
+        let end = match &start { Some(f) => format!("Write only this part, finished. DAKZO puts it into {path}; everything else there stays as it is, so leave it out.\n{}", fence(path, f)), None => format!("Write the complete new {path}.{}", if wish.is_empty() { "" } else { " Keep the test short: at most eight lines, and no more than two entries for the same thing." }) };
         let system = if start.is_some() { system.replace(&format!("Answer with the complete new text of {path} in one code block, nothing left out and nothing shortened, and one sentence about it."), "Answer with the part that is asked for in one code block, and one sentence about it.") } else { system };
         // The checks of the other requirements, for the check of this one.
         let mut earlier = Vec::new();
@@ -569,29 +719,36 @@ impl Run {
                 for f in names { if let Ok(Some(t)) = read(&f) { if t.len() < 20_000 { earlier.push((f, t)) } } }
             }
         }
-        let wish = asked.lines().find_map(|l| l.strip_prefix("Write the check of ")).and_then(|l| l.split_once(": ")).map_or("", |x| x.1);
         let mut messages = vec![json!({"role":"system","content":system}), json!({"role":"user","content":format!("{asked}{shown}{now}\n\n{end}")})];
-        let (mut last, mut same) = (String::new(), 0);
+        let (mut last, mut same, mut doubted, mut weak) = (String::new(), 0, false, false);
         // Whether the check can be run here, and whether it failed for what is saved.
         let (mut before, mut runs, mut failing) = (before, start.is_some() && !python, false);
         let tests: Vec<String> = others.iter().filter(|o| o.1.contains("act(")).map(|o| o.0.clone()).collect();
+        // Twice what stands there now, and room for more.
+        let most = match &before { Some(_) if start.is_some() || !wish.is_empty() => 700, Some(t) => t.len() * 2 / 3 + 600, None => 4000 };
+        let unrun = python && start.is_some() && !tests.is_empty();
         for n in 0..TRIES {
             self.boundary()?;
             self.step_aside()?;
             if n > 0 { self.within()? }
-            let said = self.written(model, context, &messages, n, thinks)?;
+            let said = self.written(model, context, &messages, n, thinks, most)?;
             // Small models leave out the list they were given; it is known.
             let listed = |c: String| match &start { Some(f) if python && entries(&c, true).is_none() && !pieces(&c, true).is_empty() => { let at = f.find("ACTIONS = {").unwrap_or(f.len()); format!("{}\n\n\n{}", c.trim_end(), &f[at..]) } _ => c };
             let whole = |c: String| match before.as_deref().filter(|_| start.is_some()).and_then(|t| put_in(t, &c, python)) { Some(done) => done, None => Ok(with_top(before.as_deref(), c, python)) };
-            let reply = match block(&said).map(listed).map(whole) {
-                None => Err("There is no code block in your answer.".to_owned()),
+            let reply = match block(&said).map(listed).map(whole).map(|c| c.map(|c| if start.is_some() { mended(&c, &others, python) } else if !wish.is_empty() { mended_check(&c, python) } else { c })) {
+                None => Err(if said.contains("```") { ENDLESS } else { "There is no code block in your answer." }.to_owned()),
                 Some(Err(why)) => { let a = self.begin("edit", "Files", &format!("Preparing edit to {path}"), "")?; self.end(a, Err("DRAFT_REJECTED"))?; store::exec(&*self.inner.db()?, "UPDATE activities SET result=?2 WHERE id=?1", &[&a, &redact(&why)])?; Err(why) }
-                Some(Ok(code)) => match wrong(path, before.as_deref(), &code, &others).or_else(|| (!wish.is_empty()).then(|| hollow(path, &code, wish, &earlier)).flatten()) {
+                Some(Ok(code)) => match {
+                    let mut why = wrong(path, before.as_deref(), &code, &others).or_else(|| (!wish.is_empty()).then(|| hollow(path, &code, wish, &earlier).filter(|_| { weak = n == TRIES - 1; !weak }).or_else(|| if n < 2 { unsummed(path, &code, wish) } else { None })).flatten());
+                    if why.is_none() && !doubted && limits(wish) && n < TRIES - 1 { doubted = true; self.shorten(0)?; why = self.doubt(model, context, wish, &expected(&bits(&code, python), python), thinks)? }
+                    why
+                } {
                     // An earlier step may have built this already.
                     Some(why) if why == SAME && same > 0 && before.as_deref().is_some_and(|t| enough(path, t, &others)) => {
                         self.shorten(0)?;
                         let a = self.begin("edit", "Files", &format!("Nothing to change in {path}"), "")?;
                         self.end(a, Ok("The model gave the same file twice, and it has the action and the fields the check uses."))?;
+                        if unrun { self.no_python()? }
                         if !runs || tests.is_empty() { return self.append(&format!("{path}: {}", claims::told(asked, "there"))) }
                         match self.tried(&p.root, &tests)? {
                             Some(Err(why)) => { failing = true; Err(format!("The file was saved, but its check fails:\n{why}\nThe file has to change.")) }
@@ -619,11 +776,16 @@ impl Run {
                 r => r,
             };
             match reply {
-                Ok(_) => { let words = around(&said); return self.append(&if words.is_empty() { path.to_owned() } else { files::clip(&words, 1500) }) }
+                Ok(_) => { let mut words = around(&said);
+                    // The last try is saved, and nobody is told that it is good.
+                    if weak { words = format!("{path}: {}\n\n{words}", claims::told(asked, "weak")).trim_end().to_owned() }
+                    if unrun { self.no_python()? }
+                    return self.append(&if words.is_empty() { path.to_owned() } else { files::clip(&words, 1500) }) }
                 Err(why) => {
                     last = why.trim_start_matches(reach::MISSED).to_owned();
                     messages.truncate(2);
-                    messages.push(json!({"role":"assistant","content":said}));
+                    // What went on without an end would only lead to the same again.
+                    if !last.starts_with(ENDLESS) { messages.push(json!({"role":"assistant","content":said})) }
                     messages.push(json!({"role":"user","content":format!("{}{last}\n{}", if last.starts_with("The file was saved") { "" } else { "This was not saved. " }, if start.is_some() { "Write only the corrected part in one code block.".to_owned() } else { format!("Write the complete, corrected {path} in one code block.") })}));
                 }
             }
@@ -631,15 +793,38 @@ impl Run {
         self.append(&format!("{path}: {} {last}", claims::told(asked, if failing { "failing" } else { "whole" })))?;
         if failing { Err("CHECK_FAILED") } else { Ok(()) }
     }
+    /// Code runs in the isolated sandbox or not at all, and that has no Python.
+    fn no_python(&self) -> R<()> { self.note("test", "Sandbox", "Running the check of this step", &format!("{} the isolated sandbox has no Python. Run it yourself in the folder of the project: python tests/run.py", super::proof::NOT_RUN)) }
+    /// Asks about each entry a check wants to be taken whether the requirement
+    /// forbids it. One short question is what a small model answers best, but
+    /// not always rightly: this is said once, and the model may keep its check.
+    fn doubt(&mut self, model: &str, context: usize, wish: &str, cases: &[(String, Vec<(String, Entered)>, bool)], thinks: bool) -> R<Option<String>> {
+        let mut asked: Vec<String> = Vec::new();
+        for (_, given, _) in cases.iter().filter(|c| c.2 && !c.1.is_empty()) {
+            let entry = given.iter().map(|(k, v)| format!("{k} “{}”", match v { Entered::Text(t) => t.clone(), Entered::Number(n) => n.to_string() })).collect::<Vec<_>>().join(", ");
+            if asked.contains(&entry) || asked.len() == 3 { continue }
+            let q = [json!({"role":"system","content":"Answer with one word: yes or no."}), json!({"role":"user","content":format!("Rule: {wish}\nSomebody enters: {entry}\nDoes the rule forbid this entry?")})];
+            let said = self.written(model, context, &q, 1, thinks, 5)?;
+            self.guard()?;
+            self.shorten(0)?;
+            if said.trim_start().to_lowercase().starts_with("yes") { return Ok(Some(format!("Look at this again: “{wish}”. That seems to forbid {entry}, but the check expects that it is taken. If it is forbidden, expect that it is refused, and use another entry for what is taken. If it is allowed, keep the check."))) }
+            asked.push(entry);
+        }
+        Ok(None)
+    }
     /// One answer of the model, visible while it is written.
-    fn written(&mut self, model: &str, context: usize, messages: &[Value], turn: usize, thinks: bool) -> R<String> {
-        let mut body = self.inner.paced(json!({"model":model,"messages":messages,"stream":true,"keep_alive":self.inner.stay(model),"options":{"num_ctx":context,"temperature":0.2}}));
+    fn written(&mut self, model: &str, context: usize, messages: &[Value], turn: usize, thinks: bool, most: usize) -> R<String> {
+        let mut body = self.inner.paced(json!({"model":model,"messages":messages,"stream":true,"keep_alive":self.inner.stay(model),"options":{"num_ctx":context,"temperature":0.2,"num_predict":most}}));
         if thinks { body["think"] = false.into() }
         let a = self.begin("generate", "Ollama", if turn == 0 { "Asking the local model" } else { "Continuing with the results" }, &format!("{model} · 127.0.0.1:11434"))?;
         let (control, fence, over) = (self.control.clone(), self.inner.clone(), self.time_left().map(|d| Instant::now() + d));
-        let stop = move || if over.is_some_and(|t| Instant::now() > t) { Some("TIME_LIMIT_REACHED") } else if control.cancel.load(Ordering::Acquire) { Some("CANCELLED") } else { (fence.fence)().err() };
+        // A small model may write the same lines over and over.
+        let round = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let turning = round.clone();
+        let stop = move || if turning.load(Ordering::Acquire) { Some("answer_in_circles") } else if over.is_some_and(|t| Instant::now() > t) { Some("TIME_LIMIT_REACHED") } else if control.cancel.load(Ordering::Acquire) { Some("CANCELLED") } else { (fence.fence)().err() };
         let (mut filter, mut stored, endpoint, from) = (chat_http::ThinkFilter::default(), Ok(()), self.inner.endpoint, self.text.len());
-        let end = chat_http::stream(endpoint, &body, &stop, &mut |v| if let Some(t) = v["message"]["content"].as_str() { let t = filter.push(t); if stored.is_ok() { stored = self.append(&t) } });
+        let end = chat_http::stream(endpoint, &body, &stop, &mut |v| if let Some(t) = v["message"]["content"].as_str() { let t = filter.push(t); if stored.is_ok() { stored = self.append(&t) } if t.contains('\n') && circles(&self.text[from..], most <= 700) { round.store(true, Ordering::Release) } });
+        let end = if end == Err("answer_in_circles") { Ok(Value::Null) } else { end };
         stored?;
         self.append(&filter.finish())?;
         let last = match end { Ok(v) => v, Err(code) => { self.end(a, Err(code))?; return Err(code) } };
@@ -700,6 +885,7 @@ mod tests {
         let two = "'amount:number', 'for'";
         assert!(say(&py("    if not entered['amount']:\n        return refuse('x')\n", two), no).unwrap().contains("refuses amount “-50”, for “Tea”"));
         assert!(say(&py("", two), no).is_some());
+        assert!(say(&py("    if 'amount' not in entered or 'for' not in entered:\n        return refuse('x')\n", two), no).unwrap().contains("refuses amount"));
         for fine in ["    if entered['amount'] <= 0:\n        return refuse('x')\n", "    if not entered['amount'] or float(entered['amount']) < 1:\n        return refuse('x')\n", "    if not (entered['amount'] > 0 and entered['for']):\n        return refuse('x')\n"] { assert_eq!(say(&py(fine, two), no), None, "{fine}") }
         // The field may have been given a name of its own first.
         for own in ["    amount = entered.get('amount', 0)\n    if amount <= 0:\n", "    amount = float(entered['amount'])\n    what = entered['for'].strip()\n    if not what or amount < 1:\n"] { assert_eq!(say(&py(&format!("{own}        return refuse('x')\n"), two), no), None, "{own}") }
@@ -721,6 +907,26 @@ mod tests {
         assert!(say("if (input.amount !== 5) return refuse('x');", "assert.ok(act('Add', {amount: 7}, {}).ok)").unwrap().contains("accepts"));
         assert_eq!(say("if (input.amount !== 5) return refuse('x');", "assert.ok(act('Add', {amount: 5}, {}).ok)"), None);
     }
+    #[test]
+    fn what_can_only_mean_one_thing_is_put_right() {
+        let py = |fields: &str, body: &str| format!("def add(entered, data):\n{body}\n\nACTIONS = {{\n    'Add': {{'fields': [{fields}], 'run': add}},\n}}\n");
+        let test = |t: &str| [("tests/a.py".to_owned(), t.to_owned())];
+        let given = test("act('Add', {'amount': 100, 'for': 'Tea'}, data)");
+        assert_eq!(mended(&py("'amount', 'for'", "    return done(1)"), &given, true), py("'amount:number', 'for'", "    return done(1)"));
+        assert_eq!(mended(&py("'amount', 'for'", "    if entered['amount'] <= 0:\n        return refuse('x')\n    return sum(data['costs'])"), &[], true), py("'amount:number', 'for'", "    if entered['amount'] <= 0:\n        return refuse('x')\n    return done(sum(data['costs']))"));
+        // Whatever could mean something else stays.
+        for body in ["    if len(entered['amount']) <= 0:\n        return refuse('x')\n    return done(1)", "    def f():\n        return 1\n    return done(f())", "    return {'ok': True}", "    return sum(\n        [1])"] { assert_eq!(mended(&py("'amount'", body), &[], true), py("'amount'", body)) }
+        assert_eq!(mended(&py("", "    return done({'result': sum([1, 2])})"), &[], true), py("", "    return done(sum([1, 2]))"));
+        for body in ["    return done({'result': 1, 'more': 2})", "    return done({'sum': 1})"] { assert_eq!(mended(&py("", body), &[], true), py("", body)) }
+        let helper = format!("def half(n):\n    return n / 2\n\n\n{}", py("'amount:number'", "    return done(half(entered['amount']))"));
+        assert_eq!(mended(&helper, &given, true), helper);
+        let test = |a: &str, b: &str| format!("    def test_req_004(self):\n{a}        self.assertTrue(act('Add', {{'n': '1'}}, {b})['ok'])\n        self.assert{}(act('Remove', {{}}, {b})['ok'])\n", if a.is_empty() { "Equal" } else { "True" });
+        assert_eq!(mended_check(&test("", "{}"), true), test("        data = {}\n", "data"));
+        assert_eq!(mended_check("  assert.ok(act('Add', {n: '1'}, {}).ok);\n  assert.equal(act('Sum', {}, {}).body.result, 1);\n", false), "  const data = {};\n  assert.ok(act('Add', {n: '1'}, data).ok);\n  assert.equal(act('Sum', {}, data).body.result, 1);\n");
+        for same in ["act('Add', {'n': '0'}, {})\nact('Add', {'n': '1'}, {})\n", "act('Add', {'n': '0'}, {'a': 1})\nact('Sum', {}, {})\n", "data = {}\nact('Add', {'n': '0'}, data)\nact('Sum', {}, {})\n"] { assert_eq!(mended_check(same, true), same) }
+        let js = code("  'Add': {fields: ['amount'], run(input) { if (input.amount < 1) return refuse('x'); return done(1); }},\n");
+        assert_eq!(mended(&js, &[], false), js.replace("['amount']", "['amount:number']"));
+    }
     /// What a small model really wrote for four requirements.
     #[test]
     fn a_check_that_only_repeats_an_earlier_one_is_refused() {
@@ -733,6 +939,14 @@ mod tests {
         assert!(say(2, "The sum of all costs is shown", "        act('Add a cost', {'amount': 100}, data)\n        self.assertTrue(data['costs'])\n").is_some());
         assert_eq!(say(4, "A cost can be removed", "        act('Add a cost', {'amount': '100'}, data)\n        act('Remove a cost', {}, data)\n        self.assertEqual(data['costs'], [])\n"), None);
         assert_eq!(say(2, "The sum of all costs is shown", "        act('Add a cost', {'amount': '100'}, data)\n        act('Add a cost', {'amount': '20'}, data)\n        self.assertEqual(act('Add a cost', {'amount': '3'}, data)['result'], 123)\n"), None);
+        // A sum has to be compared with something.
+        let sum = |t: &str| { let (f, t) = py(2, t); unsummed(&f, &t, "The sum of all costs is shown") };
+        let two = "        act('Add a cost', {'amount': 100}, data)\n        act('Add a cost', {'amount': '200'}, data)\n";
+        assert!(sum(&format!("{two}        self.assertEqual(data['costs'][1]['amount'], 200)\n")).unwrap().contains("with 120"));
+        assert_eq!((sum(&format!("{two}        self.assertEqual(act('Sum', {{}}, data)['body']['result'], 300)\n")), unsummed("a.py", "", "A cost can be removed")), (None, None));
+        assert!(sum("        act('Add a cost', {'amount': 100}, data)\n        self.assertEqual(sum(c['amount'] for c in data['costs']), 100)\n").unwrap().contains("adds up by itself"));
+        // Other values for the same thing are no other check.
+        assert!(say(4, "A cost can be removed", "        self.assertTrue(act('Add a cost', {'amount': '70', 'for': 'Paint'}, data)['ok'])\n        self.assertEqual(data['costs'][0]['amount'], 70)\n        self.assertFalse(act('Add a cost', {'amount': '-9', 'for': 'Paint'}, data)['ok'])\n        self.assertFalse(act('Add a cost', {'amount': '7', 'for': ''}, data)['ok'])\n").is_some());
         // The same refused value may be tested again.
         assert_eq!(say(3, "An amount of zero or less is refused", "        self.assertFalse(act('Add a cost', {'amount': '0'}, data)['ok'])\n"), None);
         assert!(say(1, "Saved with what it was for", "        act('Add a cost', {'amount': '7'}, data)\n        self.assertEqual(data['costs'][0]['for'], 'Add a cost')\n").unwrap().contains("title of the action"));
@@ -773,6 +987,8 @@ mod tests {
         assert!(test(&good.replace("true);", "true); assert.fail('later');")).contains("placeholder") && test(&good.replace("assert.equal(act('Lend', {title: 'Dune'}, {}).ok, true)", "act('Lend', {}, {})")).contains("checks nothing"));
         assert_eq!(with_top(Some("// How\n// it works\nold();\n"), "new();\n".into(), false), "// How\n// it works\nnew();\n");
         assert_eq!((with_top(Some("\"\"\"How.\"\"\"\nx = 1\n"), "x = 2\n".into(), true), with_top(Some("// a\n"), "// b\nx\n".into(), false)), ("\"\"\"How.\"\"\"\nx = 2\n".into(), "// b\nx\n".into()));
+        let lines = (0..60).map(|n| format!("no(act('A', {{n: -{n}}}));\n")).collect::<String>();
+        assert!(circles(&"a = 1\nb = 2\n".repeat(30), false) && !circles(&"a = 1\nb = 2\n".repeat(10), false) && !circles(&lines, false) && circles(&lines, true) && !circles(&code(lend), true));
         assert_eq!((block("a\n```js\nx\n```\nb\n```\nlonger one\n```"), block("none"), around("a\n```js\nx\n```\nb\nResult of step 2 (x):\nc")), (Some("longer one\n".into()), None, "a\nb".into()));
     }
 }
