@@ -514,7 +514,7 @@ mod tests {
     fn readings_of_this_computer() {
         let (m, heat) = (machine(), super::super::heat::read(true));
         let awake = keep_awake(true) && keep_awake(false);
-        println!("READING {}", json!({"battery":m.battery,"plugged":m.plugged,"memory_gb":m.memory_total.map(|b| b >> 30),"free_gb":m.memory_free.map(|b| b >> 30),"celsius":heat.map(|h| h.0),"sensor":heat.map(|h| h.1),"full_screen":full_screen(),"stays_awake":awake,"browser":super::super::browser::find().map(|b| b.0)}));
+        println!("READING {}", json!({"battery":m.battery,"plugged":m.plugged,"memory_gb":m.memory_total.map(|b| b >> 30),"free_gb":m.memory_free.map(|b| b >> 30),"celsius":heat.map(|h| h.0),"sensor":heat.map(|h| h.1),"full_screen":full_screen(),"stays_awake":awake,"browser":super::super::browser::find().map(|b| b.0),"text_recognition":super::super::scan::tests::state()}));
     }
     #[test]
     fn battery_protection_waits_for_mains_power() {

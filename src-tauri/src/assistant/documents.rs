@@ -27,7 +27,8 @@ pub(super) fn here(name: &str, bytes: Vec<u8>) -> R<String> {
 }
 fn extract(kind: &str, bytes: &[u8]) -> R<String> {
     match kind {
-        "pdf" => pdf_extract::extract_text_from_mem(bytes).map_err(|_| "DOCUMENT_UNREADABLE"),
+        "pdf" => match pdf_extract::extract_text_from_mem(bytes) { Ok(text) if text.trim().is_empty() => super::scan::pages(bytes), r => r.map_err(|_| "DOCUMENT_UNREADABLE") },
+        _ if super::scan::is_picture(&format!(".{kind}")) => super::scan::picture(bytes),
         "docx" => { let mut z = open(bytes)?; xml(&part(&mut z, "word/document.xml")?, &["t"], &["p", "br"], &["tab", "tc"]) }
         "pptx" => {
             let mut z = open(bytes)?;

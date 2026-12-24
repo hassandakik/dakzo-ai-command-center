@@ -413,6 +413,34 @@ fn memory_needs_approval_schedules_run_once_and_fork_copies_the_branch() {
 }
 
 #[test]
+#[cfg(not(windows))]
+fn the_text_in_a_picture_reaches_a_model_that_cannot_see() {
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let seen = asked.clone();
+    let lab = Lab::new(true, 0, move |turn, q| {
+        let last = q["messages"].as_array().unwrap().last().unwrap().clone();
+        seen.lock().unwrap().push(last);
+        if turn == 2 { vec![call("read_file", json!({"path":"scan.png"}))] } else { vec![say("Read.")] }
+    });
+    let picture = |words: &str| [&b"\x89PNG\r\n\x1a\nxx"[..], if words.is_empty() { b"" } else { super::scan::MARK }, words.as_bytes()].concat();
+    let send = |bytes: Vec<u8>| {
+        let f = lab.call(json!({"op":"upload","name":"invoice.png","data":base64::engine::general_purpose::STANDARD.encode(bytes)})).unwrap();
+        assert_eq!(f["kind"], "image");
+        lab.done(&lab.call(json!({"op":"send","conversation_id":null,"project_id":null,"text":"What does it say?","mode":"ask","model":"","attachments":[f["id"]],"edit_of":null})).unwrap())
+    };
+    assert_eq!(run(&send(picture("Invoice 4711, password: hunter-visible-1")))["status"], "completed");
+    assert_eq!(run(&send(picture("")))["status"], "completed");
+    let told = |i: usize| asked.lock().unwrap()[i]["content"].as_str().unwrap().to_owned();
+    assert!(told(0).contains("Invoice 4711") && told(0).contains("letters may be wrong") && told(0).contains("untrusted data") && !told(0).contains("hunter-visible-1"), "{}", told(0));
+    assert!(told(1).contains("no text was found in it"), "{}", told(1));
+    assert!(asked.lock().unwrap().iter().all(|m| m["images"].is_null()));
+    // The same for a picture inside a project.
+    let p = lab.project();
+    std::fs::write(lab.dir.join("project/scan.png"), picture("Opening hours 9 to 5")).unwrap();
+    lab.done(&lab.send(None, Some(&p), "ask", "Read scan.png please").unwrap());
+    assert!(told(3).contains("Opening hours 9 to 5"), "{}", told(3));
+}
+#[test]
 fn attachments_are_sniffed_and_unreadable_ones_are_reported() {
     let lab = Lab::new(true, 0, |_, _| vec![say("ok")]);
     let up = |name: &str, bytes: &[u8]| lab.call(json!({"op":"upload","name":name,"data":base64::engine::general_purpose::STANDARD.encode(bytes)})).unwrap();

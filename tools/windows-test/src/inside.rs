@@ -66,7 +66,7 @@ pub fn run(package: &Path, tell: &mut dyn FnMut(&Seen)) -> (Seen, Option<String>
 }
 pub fn words(r: &Value) -> String {
     let n = |k: &str, unit: &str| r[k].as_i64().map_or("not reported".into(), |v| format!("{v}{unit}"));
-    format!("Battery {}, memory {} ({} free), temperature {}, browser {}", n("battery", " %"), n("memory_gb", " GB"), n("free_gb", " GB"), n("celsius", " °C"), r["browser"].as_str().unwrap_or("not found"))
+    format!("Battery {}, memory {} ({} free), temperature {}, browser {}, text recognition {}", n("battery", " %"), n("memory_gb", " GB"), n("free_gb", " GB"), n("celsius", " °C"), r["browser"].as_str().unwrap_or("not found"), r["text_recognition"].as_str().unwrap_or("not reported"))
 }
 pub fn record(seen: &Seen, error: &Option<String>) -> Value { json!({"passed":seen.passed,"failed":seen.failed,"total":seen.total,"reading":seen.reading,"error":error}) }
 
@@ -78,7 +78,7 @@ mod tests {
         let mut s = Seen::default();
         for l in ["running 3 tests", "test assistant::a::tests::one ... ok", "test assistant::a::tests::two ... FAILED", "test assistant::a::tests::three ... ignored, needs npm", "READING {\"battery\":80,\"memory_gb\":15}", "    assistant::a::tests::two", "test result: FAILED. 1 passed; 1 failed"] { s.line(l) }
         assert_eq!((s.passed, s.failed.clone(), s.total, s.ended), (1, vec!["two".to_string()], 2, true));
-        assert_eq!(words(&s.reading), "Battery 80 %, memory 15 GB (not reported free), temperature not reported, browser not found");
+        assert_eq!(words(&s.reading), "Battery 80 %, memory 15 GB (not reported free), temperature not reported, browser not found, text recognition not reported");
         let mut s = Seen::default();
         s.line("test assistant::upkeep::tests::readings_of_this_computer ... READING {\"battery\":null}");
         assert!(s.reading.is_object());

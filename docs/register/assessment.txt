@@ -32,7 +32,7 @@ R03-03|I|UI PARTS|The owner later asked for the chat as the first page, so the d
 R03-04|I|TOOLS MODE|
 R03-05|I|ROUTE COUNCIL|A model is chosen automatically or by hand, and two to four local models can answer one question and be compared. Cloud models do not take part.
 R03-06|I|CHAT SEARCH PROMPT|
-R03-07|P|DOC|Folders are added as projects. Scanned documents and images need a model that sees images.
+R03-07|P|DOC SCAN|Folders are added as projects. The text recognition of Windows reads pictures and scanned PDF pages on this computer without an AI model; checked only as far as Linux allows, the real reading is in the Windows test.
 R03-08|P|UI VOICE DICTATE|Dictation into the message field and hands-free commands from a fixed list, both off by default, and never for approvals. The speech recognition of Windows was not tried with a microphone.
 R03-09|I|CHAT EDIT|
 R03-10|P|NOTE PWR|In-app messages, taskbar signal and quiet hours work. Windows notifications were compiled but not seen on Windows; no phone messages.
@@ -110,7 +110,7 @@ R06-17|P|BROWSER|Tests apps on this computer with steps, screenshot, console and
 R06-18|P|CHECK CI|Follows, explains, fixes and reruns checks with a simulated service only. A real one such as GitHub Actions needs the owner's account.
 R06-19|P|HOSTING|Simulated providers only; the request forms were never tried on a real account.
 R06-20|P|RELEASES|Simulated providers only; five causes are recognised.
-R06-21|P|RELEASES|Simulated providers only.No deployments.
+R06-21|P|RELEASES|Simulated providers only. No deployments.
 R06-22|P|ROLLBACK RELEASES|Simulated providers only; no real release was rolled back.
 R06-23|P|ISSUES|Works with a tracker simulated inside DAKZO only; no real tracker is connected.
 R06-24|I|EDIT GIT NEWAPP|Starts a Node.js or Python application from requirements, with Git, tests and deployment files. Features are then built in chats. Nothing was deployed. Confirm on Windows; independent review.

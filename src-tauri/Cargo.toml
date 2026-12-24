@@ -28,8 +28,8 @@ chacha20poly1305 = { version = "0.10", features = ["stream"] }
 [target."cfg(windows)".dependencies]
 tauri-plugin-single-instance = "2.5"
 tauri-plugin-notification = "2"
-# The interface of screen readers; the same version Tauri already brings along.
-windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Com", "Win32_System_Ole", "Win32_System_Threading", "Win32_System_Variant", "Win32_UI_Accessibility", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }
+# The interface of screen readers and the text recognition of Windows; the same version Tauri already brings along.
+windows = { version = "0.62", features = ["Data_Pdf", "Foundation", "Foundation_Collections", "Globalization", "Graphics_Imaging", "Media_Ocr", "Storage_Streams", "Win32_Foundation", "Win32_System_Com", "Win32_System_Ole", "Win32_System_Threading", "Win32_System_Variant", "Win32_UI_Accessibility", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }
 [target."cfg(windows)".dev-dependencies]
 windows = { version = "0.62", features = ["Win32_Graphics_Gdi"] }
 

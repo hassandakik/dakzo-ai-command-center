@@ -24,6 +24,7 @@ mod lessons;
 mod outside;
 mod moving;
 mod renew;
+mod scan;
 mod space;
 mod audit;
 mod merging;

@@ -11,6 +11,10 @@
   "src-tauri/src/assistant/voice.rs src/app/Composer.tsx",
   "dictated_words_only_reach_the_message_field_and_only_with_their_own_permission; app-logic.test.ts: dictated words continue what is written (the speech recognition of Windows itself was not run)"
  ],
+ "SCAN": [
+  "src-tauri/src/assistant/scan.rs src-tauri/src/assistant/engine.rs",
+  "the_text_in_a_picture_reaches_a_model_that_cannot_see; what_cannot_be_read_is_never_presented_as_text; windows_reads_a_picture_and_a_scanned_page (runs on Windows only)"
+ ],
  "PREEMPT": [
   "src-tauri/src/assistant/urgent.rs src-tauri/src/assistant/engine.rs",
   "a_running_background_task_gives_its_place_to_the_owner_and_goes_on_afterwards; a_serious_security_problem_goes_ahead_of_other_work"

@@ -6,7 +6,7 @@
 //! is no phrase that approves anything, and none that ends an emergency stop.
 //! Dictation is a permission of its own: between two clicks on the microphone
 //! button the words go into the message field, and only the owner sends them.
-use super::{files, permissions, store::{self, R}, Assistant, Inner};
+use super::{files, permissions, store::R, Assistant, Inner};
 use serde_json::{json, Value};
 use std::{collections::HashMap, io::{BufRead, BufReader}, path::PathBuf, process::{Child, Command, Stdio}, sync::{atomic::{AtomicBool, Ordering}, mpsc, Arc, LazyLock, Mutex}, time::{Duration, Instant}};
 
@@ -162,7 +162,7 @@ mod tests {
         assert!(!listening().contains_key(&inner.dir));
         let said = |text: &str, sure: f64| format!("{}\n", json!({"text":text,"sure":sure}));
         let run = |lines: String, stop: bool, quiet: Duration| inner.hear(std::io::Cursor::new(lines), &AtomicBool::new(stop), quiet, false);
-        let count = || { let db = inner.db().unwrap(); store::setting(&db, "used_voice").and_then(|v| v.split_once(' ')?.1.parse::<i64>().ok()).unwrap_or(0) };
+        let count = || { let db = inner.db().unwrap(); super::super::store::setting(&db, "used_voice").and_then(|v| v.split_once(' ')?.1.parse::<i64>().ok()).unwrap_or(0) };
         // Not allowed: even a phrase that is already there is not acted on.
         assert_eq!((run(said("Dakzo projects", 0.95), false, QUIET), count()), (None, 0));
         a.set_permission("voice", None, true).unwrap();
