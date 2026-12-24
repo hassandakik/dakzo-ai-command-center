@@ -62,7 +62,12 @@ fn list() -> Option<Vec<Process>> {
         let n = |i: usize| w.get(i).and_then(|v| v.parse::<u64>().ok());
         // A process that has ended and only waits to be noticed uses nothing.
         if w.first() == Some(&"Z") { return None }
-        let memory = read("status").and_then(|s| s.lines().find_map(|l| l.strip_prefix("VmRSS:")?.split_whitespace().next()?.parse::<u64>().ok())).map(|k| k * 1024);
+        let memory = match read("status") {
+            // Without this line a program has given its memory back: it is ending, and uses nothing.
+            Some(s) => Some(s.lines().find_map(|l| l.strip_prefix("VmRSS:")?.split_whitespace().next()?.parse::<u64>().ok())? * 1024),
+            None if !e.path().exists() => return None,
+            None => None,
+        };
         let controller = read("cmdline").is_some_and(|c| c.split('\0').any(|a| a == "--synthetic-controller"));
         Some(Process { id, parent: n(1)? as u32, name, start: n(19)?, memory, time: n(11).zip(n(12)).map(|(a, b)| a + b), controller })
     }).collect())
@@ -158,6 +163,16 @@ mod tests {
         assert_eq!((of("git"), of("tests"), of("ollama")), ((2, Some(10), Some(10.0)), (1, Some(9), Some(20.0)), (1, Some(1000), None)));
         assert!(table(&before, &now, (10, 17), None).iter().all(|v| v["processor"].is_null()));
         assert_eq!(table(&[], &[], (10, 0), Some(5))[0], json!({"kind":"app","count":0,"memory":null,"processor":null}));
+    }
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_process_that_ends_during_the_look_does_not_hide_the_others() {
+        let me = std::process::id();
+        let until = Instant::now() + Duration::from_secs(2);
+        std::thread::scope(|s| {
+            s.spawn(|| while Instant::now() < until { std::process::Command::new("true").status().unwrap(); });
+            while Instant::now() < until { for p in list().unwrap() { assert!(p.parent != me || p.memory.is_some(), "{p:?}") } }
+        });
     }
     #[cfg(target_os = "linux")]
     #[test]
