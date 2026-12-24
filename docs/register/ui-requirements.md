@@ -2,7 +2,7 @@
 
 Development status on Linux. Nothing here is a gate decision, an independent review or proof on Windows.
 
-Commit `da6a55a09fd3e352f4087ffd4472342eea7714e0`. implemented: 29, partial: 8, not implemented: 0, needs outside input: 2, review or release: 0.
+Commit `32132ccd7565de5ff9fba3a3f3f41a18eb15f5b4`. implemented: 30, partial: 7, not implemented: 0, needs outside input: 2, review or release: 0.
 
 | ID | Requirement | Status | Tests | Still missing |
 | --- | --- | --- | --- | --- |
@@ -11,7 +11,7 @@ Commit `da6a55a09fd3e352f4087ffd4472342eea7714e0`. implemented: 29, partial: 8, 
 | UI-03 | Dashboard and original modules kept; diagnostics under advanced settings | implemented | app.mjs: 20 flows in the real app on Linux; controller, supervisor and security11a unit tests |  |
 | UI-04 | Streaming answers with Markdown and highlighted code | implemented | streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing |  |
 | UI-05 | Copy, image and file previews, downloadable files | implemented | app.mjs: every page opens; attachments_are_sniffed_and_unreadable_ones_are_reported; documents.rs unit tests |  |
-| UI-06 | Drag and drop, several attachments | partial | attachments_are_sniffed_and_unreadable_ones_are_reported; documents.rs unit tests | Files can be chosen, pasted and dropped. With a real mouse the web view of Linux does not report files; the one of Windows does, but it was not tried. |
+| UI-06 | Drag and drop, several attachments | implemented | attachments_are_sniffed_and_unreadable_ones_are_reported; documents.rs unit tests; Owner's test on Windows, build 5d21bff, 2026-12-24: 18 of 21 steps passed, 2 optional ones skipped; 421 of 430 inner checks passed | Two files were dropped with the mouse on the owner’s Windows. |
 | UI-07 | Voice input | partial | app.mjs: 20 flows in the real app on Linux; Rust tests in voice.rs and the hands-free flow in tests/e2e/work-steps.mjs; dictated_words_only_reach_the_message_field_and_only_with_their_own_permission; app-logic.test.ts: dictated words continue what is written (the speech recognition of Windows itself was not run) | The microphone button dictates through the speech recognition of Windows, on this computer; not tried with a microphone. |
 | UI-08 | Optional spoken answers | partial | app.mjs: 20 flows in the real app on Linux | Uses installed voices; not heard on Windows. |
 | UI-09 | Edit, regenerate, retry and branch | implemented | streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing; a_protected_copy_needs_its_password_and_deleted_things_can_stay_deleted; memory_needs_approval_schedules_run_once_and_fork_copies_the_branch |  |
