@@ -8,3 +8,16 @@ export function deploymentSettings(rows:readonly (readonly [string,string])[]):R
  }
  return Object.fromEntries(rows);
 }
+
+/** One request per dialog, even before React has rendered the disabled button. */
+export function deploymentSubmission(){
+ let pending=false,completed=false;
+ return {
+  get busy(){return pending},
+  async run(prepare:()=>Promise<void>):Promise<boolean>{
+   if(pending||completed)return false;
+   pending=true;
+   try{await prepare();completed=true;return true}finally{pending=false}
+  }
+ };
+}

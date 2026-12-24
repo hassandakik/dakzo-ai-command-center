@@ -1,6 +1,6 @@
 import React,{useState} from 'react';
 import {date,explain,label,t} from './i18n';
-import {deploymentSettings} from './deployment-settings';
+import {deploymentSettings,deploymentSubmission} from './deployment-settings';
 import {drafts} from './Composer';
 import {draftScope} from './composer-state';
 import type {Target} from './Hosting';
@@ -25,16 +25,16 @@ function why(c:Cause):string{
 /** Asks for the exact revision and settings; the result is a question for approval, not a deployment. */
 function Deploy({x,start,close,done}:{x:Target;start:{revision:string;settings:Record<string,string>};close:()=>void;done:()=>void}){
  const {toast}=useApp(),act=useAct(),[revision,setRevision]=useState(start.revision),[rows,setRows]=useState<[string,string][]>(Object.entries(start.settings));
- const settings=deploymentSettings(rows);
+ const settings=deploymentSettings(rows),[submission]=useState(deploymentSubmission),[busy,setBusy]=useState(false);
  const edit=(i:number,at:0|1,v:string)=>setRows(rows.map((r,n)=>n===i?(at?[r[0],v]:[v,r[1]]):r));
- return <Dialog title={t('Deploy to {name}',{name:x.name})} onClose={close}>
-  <Field label={t('Commit or branch')} hint={t('Empty means the current commit of the project.')}><input className="dz-input" name="revision" dir="ltr" value={revision} onChange={e=>setRevision(e.target.value)}/></Field>
+ return <Dialog title={t('Deploy to {name}',{name:x.name})} onClose={()=>{if(!submission.busy)close()}}>
+  <Field label={t('Commit or branch')} hint={t('Empty means the current commit of the project.')}><input className="dz-input" name="revision" dir="ltr" disabled={busy} value={revision} onChange={e=>setRevision(e.target.value)}/></Field>
   <h3>{t('Settings to change')}</h3><p className="dz-muted">{t('Values are kept only until you decide and are never saved by DAKZO.')}</p>
-  {rows.map((r,i)=><div className="dz-row dz-setting" key={i}><input className="dz-input" dir="ltr" value={r[0]} aria-label={t('Name')} onChange={e=>edit(i,0,e.target.value)}/><input className="dz-input dz-grow" dir="ltr" type={['PORT','NODE_ENV','NODE_OPTIONS','LOG_LEVEL'].includes(r[0])?'text':'password'} autoComplete="off" value={r[1]} aria-label={t('Value')} onChange={e=>edit(i,1,e.target.value)}/><Button kind="ghost" icon="x" label={t('Remove')} onClick={()=>setRows(rows.filter((_,n)=>n!==i))}/></div>)}
-  <Button kind="ghost" icon="plus" onClick={()=>setRows([...rows,['','']])}>{t('Add a setting')}</Button>
+  {rows.map((r,i)=><div className="dz-row dz-setting" key={i}><input className="dz-input" dir="ltr" disabled={busy} value={r[0]} aria-label={t('Name')} onChange={e=>edit(i,0,e.target.value)}/><input className="dz-input dz-grow" dir="ltr" type={['PORT','NODE_ENV','NODE_OPTIONS','LOG_LEVEL'].includes(r[0])?'text':'password'} autoComplete="off" disabled={busy} value={r[1]} aria-label={t('Value')} onChange={e=>edit(i,1,e.target.value)}/><Button kind="ghost" icon="x" label={t('Remove')} disabled={busy} onClick={()=>setRows(rows.filter((_,n)=>n!==i))}/></div>)}
+  <Button kind="ghost" icon="plus" disabled={busy} onClick={()=>setRows([...rows,['','']])}>{t('Add a setting')}</Button>
   {x.environment==='production'&&<p className="dz-muted">{t('Production accepts only a commit and settings that already ran healthy in staging.')}</p>}
   {!settings&&<p role="alert" className="dz-warn">{explain('RELEASE_SETTINGS_REJECTED')}</p>}
-  <footer className="dz-actions"><Button onClick={close}>{t('Cancel')}</Button><Button kind="primary" disabled={!settings} onClick={()=>{if(!settings)return;void act(async()=>{const r=await ask<{action_id:string|null}>({do:'deploy',id:x.id,revision,settings});if(!r.action_id)toast(t('Deployed without asking, as you chose for this place.'));done();close()})}}>{t('Prepare deployment')}</Button></footer>
+  <footer className="dz-actions"><Button disabled={busy} onClick={()=>{if(!submission.busy)close()}}>{t('Cancel')}</Button><Button kind="primary" disabled={!settings||busy} onClick={()=>{if(!settings)return;void act(()=>submission.run(async()=>{setBusy(true);try{const r=await ask<{action_id:string|null}>({do:'deploy',id:x.id,revision,settings});if(!r.action_id)toast(t('Deployed without asking, as you chose for this place.'));done();close()}finally{setBusy(false)}}))}}>{t('Prepare deployment')}</Button></footer>
  </Dialog>;
 }
 export function Releases({x,turn,changed,logs,direct}:{x:Target;turn:number;changed:()=>void;logs:(release:string)=>void;direct:boolean}){

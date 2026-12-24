@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {deploymentSettings} from '../../src/app/deployment-settings.ts';
+import {deploymentSettings,deploymentSubmission} from '../../src/app/deployment-settings.ts';
 
 test('deployment settings preserve exact values, including whitespace and empty change sets',()=>{
  assert.deepEqual(deploymentSettings([]),{});
@@ -19,4 +19,23 @@ test('deployment settings respect native name, byte length and row count limits'
  assert.deepEqual(deploymentSettings([['A','é'.repeat(2000)]]),{A:'é'.repeat(2000)});
  assert.equal(deploymentSettings(Array.from({length:21},(_,i)=>[`K${i}`,'x'] as const)),null);
  assert.equal(Object.keys(deploymentSettings(Array.from({length:20},(_,i)=>[`K${i}`,'x'] as const))!).length,20);
+});
+
+test('a pending deployment preparation cannot be submitted twice and success is terminal',async()=>{
+ const gate=deploymentSubmission();let calls=0,finish!:()=>void;
+ const first=gate.run(async()=>{calls++;await new Promise<void>(r=>{finish=r})});
+ assert.equal(gate.busy,true);
+ assert.equal(await gate.run(async()=>{calls++}),false);
+ finish();assert.equal(await first,true);
+ assert.equal(gate.busy,false);
+ assert.equal(await gate.run(async()=>{calls++}),false);
+ assert.equal(calls,1);
+});
+
+test('a rejected preparation can be retried without overlapping the original request',async()=>{
+ const gate=deploymentSubmission();let calls=0;
+ await assert.rejects(gate.run(async()=>{calls++;throw new Error('rejected')}),/rejected/);
+ assert.equal(gate.busy,false);
+ assert.equal(await gate.run(async()=>{calls++}),true);
+ assert.equal(calls,2);
 });
