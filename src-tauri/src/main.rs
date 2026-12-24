@@ -828,6 +828,14 @@ fn build_tray(app:&tauri::App)->tauri::Result<()> {
     tray.build(app)?;
     Ok(())
 }
+/// The official page of Microsoft; DAKZO does not install anything by itself.
+#[cfg(windows)]
+fn missing_webview() {
+    use windows::{core::{w, HSTRING}, Win32::UI::WindowsAndMessaging::{MessageBoxW, IDYES, MB_ICONWARNING, MB_YESNO}};
+    let text = HSTRING::from("DAKZO needs Microsoft Edge WebView2 to show its window. It was not found on this computer. Open Microsoft's download page?\n\nيحتاج DAKZO إلى Microsoft Edge WebView2 لعرض نافذته، ولم يُعثر عليه. هل تريد فتح صفحة التنزيل من Microsoft؟\n\nDAKZO a besoin de Microsoft Edge WebView2 pour afficher sa fenêtre. Il est introuvable. Ouvrir la page de téléchargement de Microsoft ?");
+    // SAFETY: both texts live until the message is closed.
+    if unsafe { MessageBoxW(None, &text, w!("DAKZO"), MB_YESNO | MB_ICONWARNING) } == IDYES { let _ = std::process::Command::new("explorer.exe").arg("https://developer.microsoft.com/microsoft-edge/webview2/").spawn(); }
+}
 fn main() {
     let args: Vec<_> = std::env::args_os().collect();
     if args.get(1).map(|a| a == "--synthetic-controller") == Some(true) {
@@ -838,6 +846,9 @@ fn main() {
         std::process::exit(if result.is_ok() { 0 } else { 1 });
     }
     if args.get(1).is_some_and(|a| a == assistant::worker::ARGUMENT) { std::process::exit(assistant::worker::main()) }
+    // Without WebView2 there is no window that could explain why none opens.
+    #[cfg(windows)]
+    if tauri::webview_version().is_err() { missing_webview(); std::process::exit(1) }
     let mut context = tauri::generate_context!();
     #[cfg(debug_assertions)]
     {

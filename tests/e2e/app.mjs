@@ -74,7 +74,7 @@ let failed=false;
 try{
  await open();await size(1180,820);
  await step('introduction reports the real AI connection',async()=>{
-  await text('Welcome to DAKZO');await shot('01-welcome');await click('Next','dialog');await text('Installed models: 1','dialog');await click('Next','dialog');await click('Next','dialog');await text('Every file edit','dialog');await click('Start chatting','dialog');await until('dialog closed',`return !document.querySelector('dialog')`);await text('What should we work on?');await shot('02-home');
+  await text('Welcome to DAKZO');await shot('01-welcome');await click('Next','dialog');await text('Installed models: 1','dialog');await click('Next','dialog');await text('git version','dialog');await click('Next','dialog');await text('Every file edit','dialog');await click('Start chatting','dialog');await until('dialog closed',`return !document.querySelector('dialog')`);await text('What should we work on?');await shot('02-home');
  });
  await step('chat streams, renders Markdown and records activity',async()=>{
   await ask('Give me an overview of the shop');

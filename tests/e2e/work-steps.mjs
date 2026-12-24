@@ -214,13 +214,6 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
   await fill('.dz-sites [name=site]','https://www.example.com/page');await click('Allow a website','.dz-sites');await click('Allow','.dz-dialog');await text('Never used','.dz-sites');await js(`document.querySelector('.dz-sites').scrollIntoView({block:'center'})`);await shot('83-sites');
   await click('Remove','.dz-sites');await until('gone',`return !document.querySelector('.dz-sites .dz-list-row')`);
  });
- await step('another program is named, and a chat works in it only after a yes',async()=>{
-  // Outside Windows a small simulated program stands in for the open windows.
-  await click('Security','.dz-side');await until('switch',`const r=[...document.querySelectorAll('.dz-perms .dz-perm')].find(r=>r.innerText.includes('Use other programs'));if(r)r.querySelector('[role=switch]').click();return !!r`);await click('Switch on','.dz-dialog');
-  await click('Allow a program','.dz-programs');await until('closed ones',`return document.querySelector('dialog .dz-list-row')?.disabled`);await text('Stays closed','dialog');await shot('83b-programs');await click('Notes','dialog');await text('except passwords','.dz-dialog');await click('Allow','.dz-dialog');await text('Never used','.dz-programs');
-  await click('New chat','.dz-side');await mode('Execute');await ask('Note down milk');await text('2. Click “Save”','.dz-approval');await text('Notes: Notes','.dz-approval');await shot('83c-program-approval');await click('Approve','.dz-approval.is-pending');await text('The note is saved.','.dz-md');
-  await click('Security','.dz-side');await text('Last used','.dz-programs');await click('Remove','.dz-programs');await until('gone',`return !document.querySelector('.dz-programs .dz-list-row')`);
- });
  await step('a question for a cloud AI shows what would leave, waits and gets a simulated answer',async()=>{
   await click('Security','.dz-side');await until('switch',`const r=[...document.querySelectorAll('.dz-perms .dz-perm')].find(r=>r.innerText.includes('Questions for a cloud AI'));if(r)r.querySelector('[role=switch]').click();return !!r`);await click('Switch on','.dz-dialog');
   await openProject();await tool('cloud');await text('Everything here is simulated','.dz-tool');const set=(who,v)=>fill(`[name=cloud-${who}]`,v);
@@ -369,5 +362,12 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
   await add('ruled/api.js','Only staff add fees');await text('Tests that use it: ruled/tests/fee.test.js');await shot('111-rule-tests');
   for(let n=0;n<2;n++){await click('Remove rule','.dz-page');await click('Remove rule','.dz-dialog');await until('one rule less',`return document.querySelectorAll('.dz-rule-tests').length<${2-n}`)}
   rmSync(join(project,'ruled'),{recursive:true});
+ });
+ await step('other desktop programs are used only on Windows, and the app says so',async()=>{
+  await click('Security','.dz-side');
+  const row=`[...document.querySelectorAll('.dz-perms .dz-perm')].find(r=>r.innerText.includes('Steps in other desktop programs'))`;
+  await until('switch',`const s=${row}?.querySelector('[role=switch]');s?.click();return !!s`);await click('Switch on','.dz-dialog');
+  await until('the reason stands there',`return document.querySelector('.dz-programs')?.innerText.includes('only on Windows')`);await shot('88-programs');
+  await js(`${row}.querySelector('[role=switch]').click()`);await until('switched off again',`return !document.querySelector('.dz-programs')`);
  });
 }

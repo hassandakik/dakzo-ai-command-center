@@ -17,7 +17,7 @@ export function useNow(active:boolean){
  useEffect(()=>{if(!active)return;setNow(Date.now());const timer=setInterval(()=>setNow(Date.now()),500);return()=>clearInterval(timer)},[active]);
  return now;
 }
-const ICONS:Record<string,IconName>={scope:'folder',assumption:'spark',retry:'retry',browser:'globe',site:'globe',program:'grid',hosting:'globe',mail:'edit',queue:'clock',research:'check',web:'globe',pause:'pause',project:'folder',understand:'spark',git:'git',generate:'spark',route:'brain',memory:'brain',search:'search',read:'file',files:'folder',edit:'edit',artifact:'file',approval:'shield',instruction:'edit',isolate:'terminal',context:'archive',tool:'gear'};
+const ICONS:Record<string,IconName>={scope:'folder',assumption:'spark',retry:'retry',browser:'globe',site:'globe',hosting:'globe',mail:'edit',queue:'clock',research:'check',web:'globe',pause:'pause',project:'folder',understand:'spark',git:'git',generate:'spark',route:'brain',memory:'brain',search:'search',read:'file',files:'folder',edit:'edit',artifact:'file',approval:'shield',instruction:'edit',isolate:'terminal',context:'archive',tool:'gear'};
 function Step({a,now,quiet}:{a:Activity;now:number;quiet?:boolean}){
  const [open,setOpen]=useState(false),act=useAct();
  const pull=a.kind==='git'&&a.status==='done'?/https:\/\/github\.com\/\S+\/pull\/new\/\S+/.exec(a.result)?.[0]:undefined;
@@ -61,13 +61,13 @@ export function ApprovalCard({a,compact}:{a:Approval;compact?:boolean}){
  const [note,setNote]=useState(''),[all,setAll]=useState(false),[busy,setBusy]=useState(false);
  const decide=async(approve:boolean)=>{const without=approve&&!open;if(without&&!await confirm({title:t('Approve without the required review?'),body:t('This change needs independent reviews that are missing or reported problems. Your decision is recorded.'),action:t('Approve without review')}))return;setBusy(true);await act(()=>call('decide',{approval_id:a.id,approve,note,allow_edits:approve&&all,without_review:without}));setBusy(false);void reload()};
  const files=Array.isArray(a.detail?.files)?a.detail.files as string[]:[],commits=text(a.detail,'commits'),rules=Array.isArray(a.detail?.rules)?a.detail.rules as {rule:string;tests:string[]}[]:[];
- const rows=[['Project','project'],['File','path'],['Address','address'],['Question','question'],['Suggested answer','choice'],['Reason','reason'],['Branch','branch'],['Git submodules','submodules'],['Remote','remote'],['Commit','head'],['Commit message','message'],['Goal','objective'],['Model','model'],['Limit','limit']].filter(([,k])=>text(a.detail,k)&&!(a.kind==='isolated'&&k==='path'));
+ const rows=[['Project','project'],['File','path'],['Address','address'],['Program','program'],['Window','window'],['Question','question'],['Suggested answer','choice'],['Reason','reason'],['Branch','branch'],['Git submodules','submodules'],['Remote','remote'],['Commit','head'],['Commit message','message'],['Goal','objective'],['Model','model'],['Limit','limit']].filter(([,k])=>text(a.detail,k)&&!(a.kind==='isolated'&&k==='path'));
  return <section className={`dz-approval is-${a.status}`} aria-label={t('Approval needed')}>
   <header><Icon name="shield"/><div><strong>{title(a.title)}</strong><p>{title(a.risk)}</p></div>{a.status!=='pending'&&<span className="dz-tag">{label(a.status)}</span>}</header>
   {!compact&&<><dl>{rows.map(([name,key])=><React.Fragment key={key}><dt>{t(name)}</dt><dd dir="auto">{text(a.detail,key)}</dd></React.Fragment>)}</dl>
   {a.kind==='commit'&&!!a.detail?.review&&<Review r={a.detail.review as ReviewResult}/>}
   {a.status==='pending'&&doubted(review)&&<Settle id={a.id} test state={settled}/>}
-  {files.length>0&&<ul className={a.kind==='browser'?'dz-files is-steps':'dz-files'}>{files.map(f=><li key={f} dir={a.kind==='criteria'||a.kind==='event'||a.kind==='site'||a.kind==='program'?'auto':'ltr'}>{f}</li>)}</ul>}
+  {files.length>0&&<ul className={a.kind==='browser'||a.kind==='program'?'dz-files is-steps':'dz-files'}>{files.map(f=><li key={f} dir={a.kind==='criteria'||a.kind==='event'||a.kind==='site'||a.kind==='program'?'auto':'ltr'}>{f}</li>)}</ul>}
   {text(a.detail,'unsent')&&<p className="dz-warn"><Icon name="alert"/><span>{t('The versions named for these submodules are not uploaded yet, so others cannot load them: {names}',{names:text(a.detail,'unsent')})}</span></p>}
   {a.kind==='commit'&&commits&&<p className="dz-muted">{t('The project will also take in these earlier commits of the submodule:')}</p>}
   {commits&&<pre dir="ltr">{commits}</pre>}

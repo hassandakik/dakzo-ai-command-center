@@ -1,23 +1,19 @@
-import React,{useState} from 'react';
+import React from 'react';
 import {date,explain,t} from './i18n';
 import {work} from './ProjectTools';
-import {Button,Dialog,Icon,useAct,useApp,useLoad} from './ui';
+import {Button,Icon,useAct,useApp,useLoad} from './ui';
 
-type State={on:boolean;here:boolean;programs:{id:string;name:string;path:string;used:number;last_ms:number}[]};
-type Open={path:string;name:string;titles:string[];closed:boolean;known:boolean};
-/** The other programs on this computer that a chat may use. */
+type State={on:boolean;why:string|null;programs:{id:string;name:string;path:string;used:number;last_ms:number;open:boolean}[];open:{path:string;name:string;title:string;never:string|null}[]};
+/** The other desktop programs in which a chat may do approved steps. */
 export function Programs(){
- const {version,confirm}=useApp(),act=useAct(),state=useLoad(()=>work<State>({do:'programs'}),[version]),s=state.data,[open,setOpen]=useState<Open[]|null>(null);
+ const {version,confirm}=useApp(),act=useAct(),state=useLoad(()=>work<State>({do:'programs'}),[version]),s=state.data;
  if(!s?.on)return null;
- const choose=()=>void act(async()=>setOpen(await work<Open[]>({do:'open_programs'})));
- const add=async(p:Open)=>{setOpen(null);if(await confirm({title:t('Allow this program?'),body:t('{name}: chats may read what its window shows, except passwords. You still approve every click and entry.',{name:p.name}),action:t('Allow')}))await act(async()=>{await work({do:'add_program',path:p.path});state.reload()})};
- return <section className="dz-sites dz-programs"><h3>{t('Programs chats may use')}</h3>
-  <p className="dz-muted">{s.here?t('DAKZO finds buttons and fields by their names, as a screen reader does. It cannot see programs that run as administrator.'):explain('PROGRAMS_UNAVAILABLE')}</p>
-  <div className="dz-list">{s.programs.map(x=><div className="dz-list-row" key={x.id}><Icon name="grid"/><span><strong dir="auto">{x.name}</strong><small dir="ltr">{x.path}</small><small>{x.used?t('Last used {time}',{time:date(x.last_ms)}):t('Never used')}</small></span>
-   <Button onClick={()=>void act(async()=>{await work({do:'remove_program',id:x.id});state.reload()})}>{t('Remove')}</Button></div>)}</div>
-  <div className="dz-actions"><Button icon="plus" disabled={!s.here} title={s.here?undefined:explain('PROGRAMS_UNAVAILABLE')} onClick={choose}>{t('Allow a program')}</Button></div>
-  {open&&<Dialog title={t('Which program?')} onClose={()=>setOpen(null)}><p className="dz-muted">{t('Open the program first if it is missing here.')}</p>
-   {open.length?<div className="dz-list">{open.map(p=><button type="button" className="dz-list-row" key={p.path} disabled={p.closed||p.known} onClick={()=>void add(p)}><Icon name="grid"/><span><strong dir="auto">{p.name}</strong><small dir="auto">{p.closed?explain('PROGRAM_CLOSED'):p.known?explain('PROGRAM_ALREADY_THERE'):p.titles.join(' · ')}</small></span></button>)}</div>:<p className="dz-muted">{t('No open program was found.')}</p>}
-   <footer className="dz-actions"><Button onClick={choose}>{t('Look again')}</Button><Button onClick={()=>setOpen(null)}>{t('Cancel')}</Button></footer></Dialog>}
+ const run=(r:Record<string,unknown>)=>act(async()=>{await work(r);state.reload()});
+ const add=async(p:{path:string;name:string})=>{if(await confirm({title:t('Allow this program?'),body:t('{program}: chats may read its open windows and prepare steps there. You still approve every list of steps.',{program:p.name}),action:t('Allow')}))await run({do:'add_program',path:p.path})};
+ return <section className="dz-sites dz-programs"><h3>{t('Desktop programs')}</h3>
+  <p className="dz-muted">{s.why?explain(s.why):t('DAKZO uses them the way a screen reader does. Your mouse and keyboard stay yours. Password fields are neither read nor filled.')}</p>
+  {!!s.programs.length&&<div className="dz-list">{s.programs.map(p=><div className="dz-list-row" key={p.id}><Icon name="plug"/><span><strong dir="ltr">{p.name}</strong><small dir="ltr">{p.path}</small><small>{p.open?t('Open now'):t('Not open now')} · {p.used?t('Last used {time}',{time:date(p.last_ms)}):t('Never used')}</small></span><Button onClick={()=>void run({do:'remove_program',id:p.id})}>{t('Remove')}</Button></div>)}</div>}
+  {!s.why&&<><div className="dz-row"><h4>{t('Open programs')}</h4><Button onClick={()=>state.reload()}>{t('Look again')}</Button></div>
+   {s.open.length?<div className="dz-list">{s.open.map(p=><div className="dz-list-row" key={p.path}><Icon name="plug"/><span><strong dir="ltr">{p.name}</strong><small><bdi>{p.title}</bdi></small>{p.never&&<small>{explain(p.never)}</small>}</span><Button disabled={!!p.never} title={p.never?explain(p.never):undefined} onClick={()=>void add(p)}>{t('Allow')}</Button></div>)}</div>:<p className="dz-muted">{t('No other program has a window open. Open the program first.')}</p>}</>}
  </section>;
 }

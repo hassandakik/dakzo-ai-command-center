@@ -448,8 +448,8 @@
   "a_chat_reads_the_calendar_and_adds_an_event_only_when_allowed_and_approved; repeats_keep_their_local_time_and_skip_days_that_do_not_exist; a_written_document_is_read_back_with_its_words_in_order; a_written_sheet_keeps_text_numbers_and_only_harmless_formulas; ics.test.ts; work-steps.mjs: events are added"
  ],
  "PROGRAMS": [
-  "src-tauri/src/assistant/programs.rs src/app/Programs.tsx",
-  "a_named_program_is_read_and_operated_only_as_approved (simulated program); dangerous_programs_are_closed_and_an_update_of_the_store_is_the_same_program; a_step_means_exactly_one_part_or_nothing; a_real_window_is_read_filled_and_clicked (Windows; so far under Wine only); work-steps.mjs: another program is named"
+  "src-tauri/src/assistant/desktop.rs src-tauri/src/assistant/desk.rs src/app/Programs.tsx",
+  "another_program_is_used_only_when_named_and_only_with_the_approved_steps; steps_are_exact_checked_again_and_stopped_at_the_first_that_does_not_fit; some_programs_can_never_be_named_and_updates_keep_the_same_name; a_program_that_hangs_holds_nothing_up_and_is_not_pressed_afterwards (simulated programs); another_process_is_used_from_reading_to_the_last_step; a_window_is_read_filled_and_pressed_but_its_password_is_left_alone (Windows; so far under Wine only)"
  ],
  "SITES": [
   "src-tauri/src/assistant/browsing.rs src-tauri/src/assistant/browser.rs src/app/Sites.tsx",

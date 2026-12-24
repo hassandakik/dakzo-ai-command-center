@@ -680,19 +680,6 @@ Add these events?|إضافة هذه المواعيد؟|Ajouter ces événements 
 {n} events repeat in a way DAKZO cannot follow. Only their first date is added.|{n} مواعيد تتكرر بطريقة لا يدعمها DAKZO. يُضاف تاريخها الأول فقط.|{n} événements se répètent d’une façon que DAKZO ne suit pas. Seule leur première date est ajoutée.
 Unknown time zones: {list}. Their times are read as times of this computer.|مناطق زمنية غير معروفة: {list}. تُقرأ أوقاتها كأوقات هذا الحاسوب.|Fuseaux inconnus : {list}. Leurs heures sont lues comme celles de cet ordinateur.
 Add them|إضافتها|Les ajouter
-Allow this program?|السماح بهذا البرنامج؟|Autoriser ce programme ?
-{name}: chats may read what its window shows, except passwords. You still approve every click and entry.|{name}: يمكن للمحادثات قراءة ما تعرضه نافذته، عدا كلمات المرور. تبقى الموافقة على كل نقرة وإدخال لك.|{name} : les discussions peuvent lire ce que montre sa fenêtre, sauf les mots de passe. Vous approuvez toujours chaque clic et chaque saisie.
-Programs chats may use|البرامج التي يمكن للمحادثات استخدامها|Programmes que les discussions peuvent utiliser
-DAKZO finds buttons and fields by their names, as a screen reader does. It cannot see programs that run as administrator.|يعثر DAKZO على الأزرار والحقول بأسمائها كما يفعل قارئ الشاشة. لا يمكنه رؤية البرامج التي تعمل بصلاحيات المسؤول.|DAKZO trouve les boutons et les champs par leur nom, comme un lecteur d’écran. Il ne voit pas les programmes lancés en administrateur.
-Allow a program|السماح ببرنامج|Autoriser un programme
-Which program?|أي برنامج؟|Quel programme ?
-Open the program first if it is missing here.|افتح البرنامج أولًا إن لم يظهر هنا.|Ouvrez d’abord le programme s’il manque ici.
-No open program was found.|لم يُعثر على برنامج مفتوح.|Aucun programme ouvert n’a été trouvé.
-Refusing to use a program|رفض استخدام برنامج|Refus d’utiliser un programme
-Reading a program window|قراءة نافذة برنامج|Lecture de la fenêtre d’un programme
-Working in a program|العمل في برنامج|Travail dans un programme
-Do this in another program?|تنفيذ هذا في برنامج آخر؟|Faire cela dans un autre programme ?
-These steps happen once, in this window and in windows it opens for them. DAKZO cannot undo what another program does.|تُنفَّذ هذه الخطوات مرة واحدة في هذه النافذة وفي النوافذ التي تفتحها لأجلها. لا يستطيع DAKZO التراجع عما يفعله برنامج آخر.|Ces étapes ont lieu une fois, dans cette fenêtre et dans celles qu’elle ouvre pour cela. DAKZO ne peut pas annuler ce que fait un autre programme.
 Allow this website?|السماح بهذا الموقع؟|Autoriser ce site ?
 {site}: chats may open its pages and prepare clicks and entries there. You still approve everything that is sent.|{site}: يمكن للمحادثات فتح صفحاته وتحضير النقرات والإدخالات فيه. تبقى الموافقة على كل ما يُرسل لك.|{site} : les discussions peuvent ouvrir ses pages et y préparer des clics et des saisies. Vous approuvez toujours tout ce qui est envoyé.
 Websites for the browser|مواقع للمتصفح|Sites pour le navigateur
@@ -1080,6 +1067,16 @@ Ollama still steps back until it is started again.|يبقى Ollama مفسحًا 
 Now: Ollama is treated like every other program.|الآن: يُعامل Ollama كأي برنامج آخر.|Actuellement : Ollama est traité comme les autres programmes.
 Other programs come first|البرامج الأخرى أولًا|Les autres programmes d’abord
 Ollama gets the processor only when nothing else needs it, so your other programs stay quick. A free computer answers as fast as before.|يحصل Ollama على المعالج فقط حين لا يحتاجه غيره، فتبقى برامجك الأخرى سريعة. والحاسوب غير المشغول يجيب بالسرعة نفسها.|Ollama n’utilise le processeur que si rien d’autre n’en a besoin : vos autres programmes restent rapides. Un ordinateur libre répond aussi vite qu’avant.
+Allow this program?|السماح بهذا البرنامج؟|Autoriser ce programme ?
+{program}: chats may read its open windows and prepare steps there. You still approve every list of steps.|{program}: يمكن للمحادثات قراءة نوافذه المفتوحة وإعداد خطوات فيه. تبقى الموافقة على كل قائمة خطوات لك.|{program} : les discussions peuvent lire ses fenêtres ouvertes et y préparer des étapes. Vous approuvez toujours chaque liste d’étapes.
+Desktop programs|برامج سطح المكتب|Programmes de bureau
+DAKZO uses them the way a screen reader does. Your mouse and keyboard stay yours. Password fields are neither read nor filled.|يستخدمها DAKZO كما يفعل قارئ الشاشة. تبقى الفأرة ولوحة المفاتيح لك. لا تُقرأ حقول كلمات المرور ولا تُملأ.|DAKZO les utilise comme un lecteur d’écran. La souris et le clavier restent à vous. Les champs de mot de passe ne sont ni lus ni remplis.
+Open now|مفتوح الآن|Ouvert maintenant
+Not open now|غير مفتوح الآن|Pas ouvert maintenant
+Open programs|البرامج المفتوحة|Programmes ouverts
+No other program has a window open. Open the program first.|لا توجد نافذة مفتوحة لبرنامج آخر. افتح البرنامج أولًا.|Aucun autre programme n’a de fenêtre ouverte. Ouvrez d’abord le programme.
+Program|البرنامج|Programme
+Window|النافذة|Fenêtre
 `);
 export const WORK_TITLES=table(`
 The clock was set back|أُرجعت الساعة إلى الوراء|L’horloge a été reculée
@@ -1225,6 +1222,14 @@ Search *|البحث في *|Chercher dans *
 Sends these search words to *. No cookies, files or chat text are sent.|يرسل كلمات البحث هذه إلى *. لا تُرسل ملفات تعريف ارتباط ولا ملفات ولا نص المحادثة.|Envoie ces mots à *. Aucun cookie, fichier ni texte de discussion n’est envoyé.
 Searching * for “*”|البحث في * عن «*»|Recherche dans * : « * »
 Update * together with *|تحديث * مع *|Mettre à jour * avec *
+Refusing a program|رفض برنامج|Refus d’un programme
+Reading a program's window|قراءة نافذة برنامج|Lecture de la fenêtre d’un programme
+Do this in another program?|تنفيذ هذا في برنامج آخر؟|Faire ceci dans un autre programme ?
+Working in a program|العمل في برنامج|Travail dans un programme
+Steps that were done before it stopped|الخطوات التي نُفّذت قبل التوقف|Étapes faites avant l’arrêt
+Allowed a desktop program|السماح ببرنامج سطح مكتب|Programme de bureau autorisé
+No longer allows a desktop program|لم يعد برنامج سطح المكتب مسموحًا|Programme de bureau plus autorisé
+DAKZO does exactly these steps in this program, once and in this order, and stops at the first that does not fit. DAKZO cannot undo them; the program may be able to.|ينفذ DAKZO هذه الخطوات بالضبط في هذا البرنامج، مرة واحدة وبهذا الترتيب، ويتوقف عند أول خطوة لا تناسب. لا يستطيع DAKZO التراجع عنها؛ قد يستطيع البرنامج ذلك.|DAKZO fait exactement ces étapes dans ce programme, une fois et dans cet ordre, et s’arrête à la première qui ne convient pas. DAKZO ne peut pas les annuler ; le programme le peut peut-être.
 `);
 export const WORK_LABELS:Record<string,[string,string,string]>={
  std_file_names:['File names','أسماء الملفات','Noms de fichiers'],std_function_names:['Function names','أسماء الدوال','Noms de fonctions'],std_forbidden:['Forbidden text','نص ممنوع','Texte interdit'],std_boundary:['Border between folders','حد بين المجلدات','Frontière entre dossiers'],std_max_lines:['Most lines per file','أقصى عدد أسطر للملف','Lignes maximum par fichier'],std_max_width:['Longest line','أطول سطر','Ligne la plus longue'],std_indent:['Indentation','المسافة البادئة','Indentation'],std_clean_ends:['No spaces at line ends, one final line break','لا مسافات في نهاية الأسطر مع سطر أخير واحد','Pas d’espace en fin de ligne, un saut de ligne final'],
@@ -1518,8 +1523,6 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  repeat_week:['Every week','كل أسبوع','Chaque semaine'],
  repeat_month:['Every month','كل شهر','Chaque mois'],
  repeat_year:['Every year','كل سنة','Chaque année'],
- perm_programs:['Use other programs on this computer','استخدام برامج أخرى على هذا الحاسوب','Utiliser d’autres programmes de cet ordinateur'],
- perm_programs_why:['Chats may read the windows of programs you name below. Every click and entry waits for your approval. Terminals, browsers, system tools and password stores stay closed.','يمكن للمحادثات قراءة نوافذ البرامج التي تسميها أدناه. كل نقرة وإدخال ينتظر موافقتك. تبقى الطرفيات والمتصفحات وأدوات النظام ومخازن كلمات المرور مغلقة.','Les discussions peuvent lire les fenêtres des programmes que vous nommez ci-dessous. Chaque clic et chaque saisie attend votre accord. Terminaux, navigateurs, outils système et coffres de mots de passe restent fermés.'],
  perm_browser:['Browser tasks on chosen websites','مهام المتصفح على مواقع مختارة','Tâches de navigateur sur des sites choisis'],
  perm_browser_why:['Chats may use a separate browser on the sites you name below. Before anything is sent, you see it and approve it.','يمكن للمحادثات استخدام متصفح منفصل على المواقع التي تسميها أدناه. قبل إرسال أي شيء تراه وتوافق عليه.','Les discussions peuvent utiliser un navigateur à part sur les sites que vous nommez plus bas. Avant tout envoi, vous le voyez et l’approuvez.'],
  perm_cloud:['Questions for a cloud AI','أسئلة للذكاء السحابي','Questions à une IA en ligne'],
@@ -1567,7 +1570,6 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  policy_email:['Email may be switched on','يمكن تشغيل البريد','Le courriel peut être activé'],
  policy_calendar:['The calendar may be switched on','يمكن تشغيل التقويم','Le calendrier peut être activé'],
  policy_office:['Spreadsheets and documents may be switched on','يمكن تشغيل الجداول والمستندات','Les tableurs et documents peuvent être activés'],
- policy_programs:['Other programs may be used','يمكن استخدام برامج أخرى','D’autres programmes peuvent être utilisés'],
  policy_browser:['Browser tasks may be switched on','يمكن تشغيل مهام المتصفح','Les tâches du navigateur peuvent être activées'],
  policy_cloud:['Cloud AI may be switched on','يمكن تشغيل الذكاء السحابي','L’IA en ligne peut être activée'],
  policy_models:['Model downloads may be switched on','يمكن تشغيل تنزيل النماذج','Le téléchargement de modèles peut être activé'],
@@ -1644,6 +1646,9 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  mark_finder:['the other way of searching','الطريقة الأخرى للبحث','l’autre façon de chercher'],
  mark_routing:['mode for requests beginning with','الوضع للطلبات التي تبدأ بـ','mode pour les demandes commençant par'],
  mark_back:['an earlier change was taken back','تم التراجع عن تغيير سابق','un changement antérieur a été annulé'],
+ perm_desktop:['Steps in other desktop programs','خطوات في برامج سطح مكتب أخرى','Étapes dans d’autres programmes de bureau'],
+ perm_desktop_why:['Chats may read the programs you name below and prepare clicks and entries there. You see and approve every list of steps first. Windows only.','يمكن للمحادثات قراءة البرامج التي تسميها أدناه وإعداد نقرات وإدخالات فيها. ترى كل قائمة خطوات وتوافق عليها أولًا. على Windows فقط.','Les discussions peuvent lire les programmes nommés ci-dessous et y préparer des clics et des saisies. Vous voyez et approuvez d’abord chaque liste d’étapes. Windows uniquement.'],
+ policy_desktop:['Steps in other programs may be switched on','يمكن تشغيل الخطوات في برامج أخرى','Les étapes dans d’autres programmes peuvent être activées'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],
@@ -1810,24 +1815,6 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  CALENDAR_FILE_REJECTED:['This is not a calendar file (.ics).','هذا ليس ملف تقويم (.ics).','Ce n’est pas un fichier de calendrier (.ics).'],
  OFFICE_REJECTED:['This content cannot become a Word or Excel file.','لا يمكن تحويل هذا المحتوى إلى ملف Word أو Excel.','Ce contenu ne peut pas devenir un fichier Word ou Excel.'],
  SITE_NAME_REJECTED:['Give the name of a public website, such as example.com.','أعطِ اسم موقع عام مثل example.com.','Donnez le nom d’un site public, par exemple example.com.'],
- PROGRAMS_UNAVAILABLE:['Using other programs works only on Windows.','استخدام البرامج الأخرى يعمل على Windows فقط.','L’utilisation d’autres programmes ne marche que sous Windows.'],
- PROGRAM_NOT_APPROVED:['This program is not on your list. You can add it on the Security page.','هذا البرنامج ليس في قائمتك. يمكنك إضافته في صفحة الأمان.','Ce programme n’est pas dans votre liste. Vous pouvez l’ajouter dans la page Sécurité.'],
- PROGRAM_ALREADY_THERE:['This program is on your list already.','هذا البرنامج موجود في قائمتك بالفعل.','Ce programme est déjà dans votre liste.'],
- PROGRAM_CLOSED:['Stays closed: it can run commands, holds sign-ins or controls the computer.','يبقى مغلقًا: يمكنه تنفيذ أوامر أو يحتوي على بيانات دخول أو يتحكم بالحاسوب.','Reste fermé : il peut exécuter des commandes, contient des identifiants ou contrôle l’ordinateur.'],
- PROGRAM_NOT_OPEN:['No window of this program is open. Open it and try again.','لا توجد نافذة مفتوحة لهذا البرنامج. افتحه وحاول مجددًا.','Aucune fenêtre de ce programme n’est ouverte. Ouvrez-le et réessayez.'],
- PROGRAM_CHANGED:['The window from the approval is gone, so nothing was done.','اختفت النافذة المذكورة في الموافقة، لذا لم يُنفَّذ شيء.','La fenêtre indiquée dans l’accord n’existe plus ; rien n’a été fait.'],
- PROGRAM_NOT_READABLE:['This window does not show its parts to other programs. It may run as administrator.','لا تكشف هذه النافذة أجزاءها للبرامج الأخرى. ربما تعمل بصلاحيات المسؤول.','Cette fenêtre ne montre pas ses éléments aux autres programmes. Elle est peut-être lancée en administrateur.'],
- PROGRAM_NOT_ANSWERING:['The program did not answer in time. Look at its window before you try again.','لم يستجب البرنامج في الوقت المحدد. تحقق من نافذته قبل المحاولة مجددًا.','Le programme n’a pas répondu à temps. Regardez sa fenêtre avant de réessayer.'],
- PROGRAM_REFUSED:['The program did not accept this action.','لم يقبل البرنامج هذا الإجراء.','Le programme n’a pas accepté cette action.'],
- PROGRAM_NOT_FILLED:['The program shows other text than was entered.','يعرض البرنامج نصًا مختلفًا عما أُدخل.','Le programme affiche un autre texte que celui saisi.'],
- PROGRAM_PART_MISSING:['There is no button or field with exactly this name in the window.','لا يوجد زر أو حقل بهذا الاسم تحديدًا في النافذة.','Aucun bouton ni champ de la fenêtre ne porte exactement ce nom.'],
- PROGRAM_PART_TWICE:['Several parts of the window have this name, so DAKZO does not guess.','تحمل عدة أجزاء في النافذة هذا الاسم، لذا لا يخمّن DAKZO.','Plusieurs éléments de la fenêtre portent ce nom ; DAKZO ne devine pas.'],
- PROGRAM_PART_PRIVATE:['This is a password field. Only you fill it in.','هذا حقل كلمة مرور. أنت وحدك تملؤه.','C’est un champ de mot de passe. Vous seul le remplissez.'],
- PROGRAM_PART_FIXED:['This part of the window cannot be changed now.','لا يمكن تغيير هذا الجزء من النافذة الآن.','Cet élément de la fenêtre ne peut pas être modifié maintenant.'],
- PROGRAM_TEXT_MISSING:['The expected text did not appear.','لم يظهر النص المتوقع.','Le texte attendu n’est pas apparu.'],
- PROGRAM_TEXT_THERE:['The text is still there.','ما زال النص موجودًا.','Le texte est toujours là.'],
- PROGRAM_SECRET:['The steps contain something that looks like a password or key. Enter it yourself.','تحتوي الخطوات على ما يشبه كلمة مرور أو مفتاحًا. أدخله بنفسك.','Les étapes contiennent ce qui ressemble à un mot de passe ou une clé. Saisissez-le vous-même.'],
- PROGRAM_NEEDS_EXECUTE:['Clicking and filling in a program needs Execute mode.','النقر والملء في برنامج يحتاجان إلى وضع التنفيذ.','Cliquer et saisir dans un programme demande le mode Exécuter.'],
  SITE_NOT_APPROVED:['This website is not on your list for the browser. You can add it on the Security page.','هذا الموقع ليس في قائمتك للمتصفح. يمكنك إضافته في صفحة الأمان.','Ce site n’est pas dans votre liste pour le navigateur. Vous pouvez l’ajouter dans la page Sécurité.'],
  SITE_ALREADY_THERE:['This website is already on the list.','هذا الموقع موجود في القائمة.','Ce site est déjà dans la liste.'],
  BROWSER_IN_USE:['The separate browser is in use. Close its window or wait for the other task.','المتصفح المنفصل قيد الاستخدام. أغلق نافذته أو انتظر المهمة الأخرى.','Le navigateur à part est utilisé. Fermez sa fenêtre ou attendez l’autre tâche.'],
@@ -1915,4 +1902,28 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  UPDATE_STILL_THERE:['The weak version would still be in use after this update.','ستبقى النسخة الضعيفة مستخدمة بعد هذا التحديث.','La version vulnérable serait encore utilisée après cette mise à jour.'],
  UPDATE_DEEP_STUCK:['No published version of the packages that bring it along removes the weak version yet.','لا توجد بعد نسخة منشورة من الحزم التي تجلبها تزيل النسخة الضعيفة.','Aucune version publiée des paquets qui l’apportent ne retire encore la version vulnérable.'],
  SANDBOX_NO_REPORT:['There is no test run from the sandbox yet that names its tests. Run the tests in the sandbox first.','لا يوجد بعد تشغيل اختبارات في البيئة المعزولة يسمّي اختباراته. شغّل الاختبارات فيها أولاً.','Aucun essai dans le bac à sable ne nomme encore ses tests. Lancez-y d’abord les tests.'],
+ DESKTOP_ONLY_WINDOWS:['DAKZO can use other programs only on Windows. On this computer it cannot.','لا يستطيع DAKZO استخدام برامج أخرى إلا على Windows. لا يمكنه ذلك على هذا الحاسوب.','DAKZO ne peut utiliser d’autres programmes que sous Windows. Sur cet ordinateur, ce n’est pas possible.'],
+ DESKTOP_UNAVAILABLE:['Windows does not give access to the open windows now.','لا يتيح Windows الوصول إلى النوافذ المفتوحة الآن.','Windows ne donne pas accès aux fenêtres ouvertes pour le moment.'],
+ PROGRAM_NOT_APPROVED:['You have not allowed this program. You can do so under Security.','لم تسمح بهذا البرنامج. يمكنك ذلك ضمن الأمان.','Vous n’avez pas autorisé ce programme. Vous pouvez le faire dans Sécurité.'],
+ PROGRAM_ALREADY_THERE:['This program is already allowed.','هذا البرنامج مسموح به بالفعل.','Ce programme est déjà autorisé.'],
+ PROGRAM_NOT_OPEN:['This program has no open window. Open it first.','لا توجد نافذة مفتوحة لهذا البرنامج. افتحه أولًا.','Ce programme n’a pas de fenêtre ouverte. Ouvrez-le d’abord.'],
+ PROGRAM_IS_BROWSER:['This is a browser with your own sign-ins. Use the browser tasks on chosen websites instead.','هذا متصفح يحوي تسجيلات دخولك. استخدم مهام المتصفح على المواقع المختارة بدلًا منه.','C’est un navigateur avec vos propres connexions. Utilisez plutôt les tâches de navigateur sur des sites choisis.'],
+ PROGRAM_RUNS_COMMANDS:['Never allowed: this program can run any command.','غير مسموح أبدًا: يستطيع هذا البرنامج تنفيذ أي أمر.','Jamais autorisé : ce programme peut exécuter n’importe quelle commande.'],
+ PROGRAM_OF_THE_SYSTEM:['Never allowed: this belongs to Windows or to DAKZO itself.','غير مسموح أبدًا: هذا جزء من Windows أو من DAKZO نفسه.','Jamais autorisé : il fait partie de Windows ou de DAKZO.'],
+ PROGRAM_KEEPS_PASSWORDS:['Never allowed: this program keeps passwords or money.','غير مسموح أبدًا: يحفظ هذا البرنامج كلمات مرور أو أموالًا.','Jamais autorisé : ce programme garde des mots de passe ou de l’argent.'],
+ PROGRAM_NOT_READABLE:['This program does not tell Windows what is in its window, so DAKZO cannot use it.','لا يخبر هذا البرنامج Windows بما في نافذته، لذلك لا يستطيع DAKZO استخدامه.','Ce programme n’indique pas à Windows le contenu de sa fenêtre ; DAKZO ne peut pas l’utiliser.'],
+ PROGRAM_HAS_MORE_RIGHTS:['This program runs as administrator. DAKZO does not, and cannot use it.','يعمل هذا البرنامج بصلاحيات المسؤول. لا يملكها DAKZO ولا يستطيع استخدامه.','Ce programme s’exécute en administrateur. DAKZO non, et ne peut pas l’utiliser.'],
+ PROGRAM_MINIMISED:['The window of this program is minimised. Bring it back first.','نافذة هذا البرنامج مصغّرة. أعدها أولًا.','La fenêtre de ce programme est réduite. Rouvrez-la d’abord.'],
+ PROGRAM_WINDOW_GONE:['The window was closed or replaced meanwhile.','أُغلقت النافذة أو استُبدلت في هذه الأثناء.','La fenêtre a été fermée ou remplacée entre-temps.'],
+ PROGRAM_NOT_ANSWERING:['The program did not answer in time. Look at its window before you try again.','لم يستجب البرنامج في الوقت المحدد. تحقق من نافذته قبل المحاولة مجددًا.','Le programme n’a pas répondu à temps. Regardez sa fenêtre avant de réessayer.'],
+ PROGRAM_CHANGED:['The window changed after your approval, so the step was not done.','تغيّرت النافذة بعد موافقتك، لذلك لم تُنفذ الخطوة.','La fenêtre a changé après votre approbation ; l’étape n’a pas été faite.'],
+ PROGRAM_PART_MISSING:['There is no button or field with exactly this name.','لا يوجد زر أو حقل بهذا الاسم بالضبط.','Aucun bouton ni champ ne porte exactement ce nom.'],
+ PROGRAM_PART_UNCLEAR:['Several buttons or fields have this name. DAKZO does not guess.','عدة أزرار أو حقول تحمل هذا الاسم. لا يخمّن DAKZO.','Plusieurs boutons ou champs portent ce nom. DAKZO ne devine pas.'],
+ PROGRAM_PART_GONE:['This button or field is no longer there.','لم يعد هذا الزر أو الحقل موجودًا.','Ce bouton ou ce champ n’est plus là.'],
+ PROGRAM_PART_OFF:['The program has switched this button or field off now.','عطّل البرنامج هذا الزر أو الحقل الآن.','Le programme a désactivé ce bouton ou ce champ pour le moment.'],
+ PROGRAM_PART_NOT_USABLE:['The program does not let this part be used this way.','لا يسمح البرنامج باستخدام هذا الجزء بهذه الطريقة.','Le programme ne permet pas d’utiliser cet élément ainsi.'],
+ PROGRAM_SECRET_FIELD:['Passwords and card data are entered only by you.','كلمات المرور وبيانات البطاقات تدخلها أنت فقط.','Vous seul saisissez les mots de passe et les données de carte.'],
+ PROGRAM_REFUSED:['The program did not accept this step.','لم يقبل البرنامج هذه الخطوة.','Le programme n’a pas accepté cette étape.'],
+ PROGRAM_TOOK_OTHER_TEXT:['The field now holds something else than what was written.','يحوي الحقل الآن شيئًا غير ما كُتب.','Le champ contient maintenant autre chose que ce qui a été écrit.'],
+ PROGRAM_NOT_AS_EXPECTED:['The window does not show what was expected.','لا تُظهر النافذة ما كان متوقعًا.','La fenêtre n’affiche pas ce qui était attendu.'],
 };

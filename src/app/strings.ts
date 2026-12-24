@@ -340,6 +340,8 @@ History|السجل|Historique
 In the Ollama app, choose a model that fits your computer and download it.|في تطبيق Ollama، اختر نموذجًا يناسب حاسوبك ونزّله.|Dans l’application Ollama, choisissez un modèle adapté à votre ordinateur et téléchargez-le.
 Input|المدخلات|Entrée
 Install Git for Windows to use history, commits and branches.|ثبّت Git for Windows لاستخدام السجل والإيداعات والفروع.|Installez Git pour Windows afin d’utiliser l’historique, les commits et les branches.
+Open the download page|فتح صفحة التنزيل|Ouvrir la page de téléchargement
+Git was not found. Chats work without it, but changes cannot be committed, compared or taken back through Git.|لم يُعثر على Git. تعمل المحادثات بدونه، لكن لا يمكن حفظ التغييرات أو مقارنتها أو التراجع عنها عبر Git.|Git est introuvable. Les discussions marchent sans lui, mais les modifications ne peuvent pas être enregistrées, comparées ou annulées avec Git.
 Install Ollama from ollama.com and start it.|ثبّت Ollama من ollama.com وشغّله.|Installez Ollama depuis ollama.com et démarrez-le.
 Instruction added. It applies at the next step.|أضيفت التعليمات. ستطبق في الخطوة التالية.|Instruction ajoutée. Elle s’applique à la prochaine étape.
 Instructions for every chat|تعليمات لكل محادثة|Instructions pour toutes les discussions

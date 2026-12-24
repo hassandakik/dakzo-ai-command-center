@@ -17,7 +17,7 @@ import {VaultSettings} from './Vault';
 import {UsageTable} from './Views';
 import {Limits} from './Limits';
 import {bytes} from './logic';
-import {Button,Dialog,Field,Icon,Mark,Page,Switch,useApp,useLoad} from './ui';
+import {Button,Dialog,Field,Icon,Mark,Page,Switch,useApp,useLoad,useAct} from './ui';
 
 export const ACCENTS=['jade','cobalt','ember','plum'];
 const Choice=({name,value,options,change}:{name:string;value:string;options:[string,string][];change:(v:string)=>void})=><fieldset className="dz-choice"><legend>{name}</legend>{options.map(([v,text])=><label key={v}><input type="radio" name={name} checked={value===v} onChange={()=>change(v)}/><span>{text}</span></label>)}</fieldset>;
@@ -55,15 +55,18 @@ export function SettingsView(){
   <section className="dz-settings"><h2>{t('Advanced')}</h2><Switch label={t('Show Engine room in the sidebar')} hint={t('The original control panel: isolated development, supervisor, recovery and diagnostics.')} on={settings.advanced==='1'} change={on=>set('advanced',on?'1':'0')}/><div className="dz-row"><Button icon="engine" onClick={()=>go({view:'engine'})}>{t('Open Engine room')}</Button><Button onClick={()=>set('onboarded','0')}>{t('Show the introduction again')}</Button><Support/><Button onClick={()=>go({view:'quality'})}>{t('Requirement status')}</Button></div><p className="dz-muted">DAKZO {health.data?.version??''} · {health.data?.platform??''}</p></section>
  </Page>;
 }
+/** The official pages of the programs DAKZO relies on. It installs neither by itself. */
+const OLLAMA='https://ollama.com/download',GIT='https://git-scm.com/downloads';
 export function Onboarding(){
- const {settings,setSetting,go,projects}=useApp();
+ const {settings,setSetting,go,projects}=useApp(),act=useAct();
+ const get=(url:string)=>void act(()=>call('open_link',{url}));
  const [step,setStep]=useState(0);
  const health=useLoad(()=>call<Health>('health'),[step]);
  const h=health.data,finish=()=>void setSetting('onboarded','1');
  const steps=[
   {title:t('Welcome to DAKZO'),body:<><p>{t('Your private AI workspace. Chat, plan, review and change projects on this computer.')}</p><Look settings={settings} set={(k,v)=>void setSetting(k,v)}/></>},
-  {title:t('Connect your AI'),body:!h?<p role="status">{health.error||t('Checking…')}</p>:!h.ollama&&h.models.length?<p className="dz-ok"><Icon name="check"/>{t('Installed models: {n}',{n:h.models.length})}. {t('DAKZO picks one for each request.')}</p>:<><p className="dz-warn"><Icon name="alert"/>{explain(h.ollama??'NO_LOCAL_MODELS')}</p><ol className="dz-steps"><li>{t('Install Ollama from ollama.com and start it.')}</li><li>{t('In the Ollama app, choose a model that fits your computer and download it.')}</li><li>{t('Return here and select Check again.')}</li></ol><Button icon="retry" onClick={health.reload}>{t('Check again')}</Button></>},
-  {title:t('Connect a project'),body:<><p>{t('Connect a folder so DAKZO can read, search, review and change its files with you.')}</p>{projects.length?<p className="dz-ok"><Icon name="check"/>{t('Connected projects: {n}',{n:projects.length})}</p>:<Button icon="folder" onClick={()=>{finish();go({view:'projects',id:'new'})}}>{t('Add a project')}</Button>}<p className="dz-muted">{t('You can skip this and add one later.')}</p></>},
+  {title:t('Connect your AI'),body:!h?<p role="status">{health.error||t('Checking…')}</p>:!h.ollama&&h.models.length?<p className="dz-ok"><Icon name="check"/>{t('Installed models: {n}',{n:h.models.length})}. {t('DAKZO picks one for each request.')}</p>:<><p className="dz-warn"><Icon name="alert"/>{explain(h.ollama??'NO_LOCAL_MODELS')}</p><ol className="dz-steps"><li>{t('Install Ollama from ollama.com and start it.')}</li><li>{t('In the Ollama app, choose a model that fits your computer and download it.')}</li><li>{t('Return here and select Check again.')}</li></ol><div className="dz-row"><Button icon="globe" title={OLLAMA} onClick={()=>get(OLLAMA)}>{t('Open the download page')}</Button><Button icon="retry" onClick={health.reload}>{t('Check again')}</Button></div></>},
+  {title:t('Connect a project'),body:<><p>{t('Connect a folder so DAKZO can read, search, review and change its files with you.')}</p>{projects.length?<p className="dz-ok"><Icon name="check"/>{t('Connected projects: {n}',{n:projects.length})}</p>:<Button icon="folder" onClick={()=>{finish();go({view:'projects',id:'new'})}}>{t('Add a project')}</Button>}{h&&(h.git?<p className="dz-ok"><Icon name="check"/><bdi>{h.git}</bdi></p>:<><p className="dz-warn"><Icon name="alert"/>{t('Git was not found. Chats work without it, but changes cannot be committed, compared or taken back through Git.')}</p><div className="dz-row"><Button icon="globe" title={GIT} onClick={()=>get(GIT)}>{t('Open the download page')}</Button><Button icon="retry" onClick={health.reload}>{t('Check again')}</Button></div></>)}<p className="dz-muted">{t('You can skip this and add one later.')}</p></>},
   {title:t('You stay in control'),body:<ul className="dz-points"><li><Icon name="shield"/>{t('Every file edit, commit and push waits for your approval and shows the exact change.')}</li><li><Icon name="pulse"/>{t('The activity rail shows only operations that really happened.')}</li><li><Icon name="stop"/>{t('Cancel stops one task. Emergency stop blocks all AI work and stays on, even after a restart.')}</li></ul>},
  ];
  return <Dialog title={steps[step].title} onClose={finish}><div className="dz-onboard"><Mark size={40}/>{steps[step].body}</div><footer className="dz-actions"><span className="dz-muted dz-grow">{step+1} / {steps.length}</span>{step>0&&<Button onClick={()=>setStep(step-1)}>{t('Back')}</Button>}<Button kind="primary" onClick={()=>{if(step<steps.length-1)setStep(step+1);else{finish();go({view:'chat',id:null})}}}>{step===steps.length-1?t('Start chatting'):t('Next')}</Button></footer></Dialog>;

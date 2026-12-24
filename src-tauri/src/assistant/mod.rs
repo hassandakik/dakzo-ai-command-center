@@ -102,11 +102,12 @@ mod progress;
 mod reach;
 mod claims;
 mod lookup;
-mod programs;
 mod yielding;
 mod aliases;
 mod shapes;
 mod together;
+mod desk;
+mod desktop;
 mod standards;
 mod work;
 mod digest;
@@ -229,6 +230,8 @@ pub(crate) struct Inner {
     held: releases::Held,
     /// Which task changes which folder now.
     turns: Mutex<Vec<turns::Turn>>,
+    #[cfg(test)]
+    pretend_desk: Mutex<Option<Arc<dyn desk::Desk>>>,
     /// The separate browser profile is in use.
     browsing: std::sync::atomic::AtomicBool,
     /// The comparison of models that is running, if any.
@@ -477,7 +480,7 @@ impl Assistant {
         };
         // Left over only if DAKZO was ended during a browser test.
         if !dir.as_os_str().is_empty() { let _ = std::fs::remove_dir_all(dir.join("browser")); }
-        let a = Self { inner: Arc::new(Inner { dir, store: Mutex::new(opened), fence, emit, coder, endpoint, slots: Mutex::new(0), line: Default::default(), ours: Default::default(), #[cfg(test)] pretend: Default::default(), #[cfg(test)] pretend_room: Mutex::new(500 << 30), advancing: Mutex::new(()), checking: Mutex::new(()), locked: Default::default(), reading: Default::default(), disk: Default::default(), cut_off: Mutex::default(), unsaved: Mutex::default(), summing: Default::default(), warming: Default::default(), unsummed: Default::default(), awake: Default::default(), load: Mutex::default(), heat: Mutex::default(), held: Mutex::default(), turns: Mutex::default(), browsing: Default::default(), bench: Mutex::default(), reader: Mutex::new(web::read), registry: Mutex::new(web::registry), active: Mutex::default() }) };
+        let a = Self { inner: Arc::new(Inner { dir, store: Mutex::new(opened), fence, emit, coder, endpoint, slots: Mutex::new(0), line: Default::default(), ours: Default::default(), #[cfg(test)] pretend: Default::default(), #[cfg(test)] pretend_desk: Mutex::default(), #[cfg(test)] pretend_room: Mutex::new(500 << 30), advancing: Mutex::new(()), checking: Mutex::new(()), locked: Default::default(), reading: Default::default(), disk: Default::default(), cut_off: Mutex::default(), unsaved: Mutex::default(), summing: Default::default(), warming: Default::default(), unsummed: Default::default(), awake: Default::default(), load: Mutex::default(), heat: Mutex::default(), held: Mutex::default(), turns: Mutex::default(), browsing: Default::default(), bench: Mutex::default(), reader: Mutex::new(web::read), registry: Mutex::new(web::registry), active: Mutex::default() }) };
         a.lock_at_start();
         a.note_cut_off();
         a.settle_after_start();
