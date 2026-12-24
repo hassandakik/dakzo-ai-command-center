@@ -1137,3 +1137,28 @@ test('replay rejects authenticated history that bypassed the safety reserve',asy
     assert.throws(()=>new Ledger(f.storage,f.config,witness.privateKey),/safety reserve/);
   }
 });
+
+test('genesis authentication cannot replace a pinned root while reading ceremony fields', t => {
+  const f = setup(t);
+  const db = new DatabaseSync(':memory:'); t.after(() => db.close());
+  const storage = {...f.storage, sql:{exec:(sql,...args)=>db.prepare(sql).all(...args)},
+    transactionSync(fn) { db.exec('BEGIN IMMEDIATE'); try { const r=fn(); db.exec('COMMIT'); return r; } catch(e) { db.exec('ROLLBACK'); throw e; } }};
+  const config = structuredClone(f.config), ceremony = structuredClone(f.ceremony);
+  const attacker = generateKeyPairSync('ed25519');
+  ceremony.signatures[0].signature = sign(null, Buffer.concat([Buffer.from('DAKZO/BOOTSTRAP-CANDIDATE/GENESIS/v1\0'),canonical(ceremony.body)]),attacker.privateKey).toString('base64');
+  const body = ceremony.body;
+  Object.defineProperty(ceremony,'body',{enumerable:true,get(){config.owner.key=pem(attacker);return body;}});
+  assert.throws(()=>initializeLedger(storage,config,witness.privateKey,ceremony),/signature/);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM sqlite_master WHERE type='table'").get().n,0);
+});
+
+test('valid genesis persists with the original pinned roots despite caller mutation while reading ceremony', t => {
+  const f = setup(t);
+  const db = new DatabaseSync(':memory:'); t.after(() => db.close());
+  const storage = {...f.storage, sql:{exec:(sql,...args)=>db.prepare(sql).all(...args)},
+    transactionSync(fn) { db.exec('BEGIN IMMEDIATE'); try { const r=fn(); db.exec('COMMIT'); return r; } catch(e) { db.exec('ROLLBACK'); throw e; } }};
+  const config=structuredClone(f.config), ceremony=structuredClone(f.ceremony), body=ceremony.body;
+  Object.defineProperty(ceremony,'body',{enumerable:true,get(){config.owner.key=pem(writer);return body;}});
+  initializeLedger(storage,config,witness.privateKey,ceremony);
+  assert.doesNotThrow(()=>new Ledger(storage,f.config,witness.privateKey));
+});

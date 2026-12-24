@@ -64,13 +64,13 @@
     },
     {
       "path": "qualification/cloudflare-witness/ledger.mjs",
-      "bytes": 36053,
-      "sha256": "1f8431badf09454bbfc4cb507b71b39c6fd4bb7530b672fa715009bd5973bb68"
+      "bytes": 36258,
+      "sha256": "8f02d29411e0c515c03243586271042d41dda8b25ae3d73ab893ce500180322f"
     },
     {
       "path": "qualification/cloudflare-witness/ledger.test.mjs",
-      "bytes": 67911,
-      "sha256": "0d86b5e89d76d4c5e30caaf2bfc1938ec4cc559cff204ddf2cd5689c5093fa9d"
+      "bytes": 69805,
+      "sha256": "76c910a3b0e5454057dd53ddf99c9d773103f0f9cdd54e1f6bd6e2d13e56f7e6"
     },
     {
       "path": "qualification/cloudflare-witness/worker.mjs",
@@ -869,6 +869,24 @@
       "failed": 2
     },
     "scope": "Full directly affected ledger regression suite plus new checkpoint-boundary cases; exact authenticated file identities verified. Unchanged G02 tooling, archive model, and locked handler do not import the ledger and were not rerun. Only the changed ledger and new test index entries refreshed; earlier index entries and historical counts retained. Offline synthetic keys and SQLite only. No operational qualification, protected admission, cloud execution, independent custody or authority.",
+    "authorizes_execution": false
+  },
+  "current_witness_genesis_root_snapshot_verification": {
+    "base_commit": "db4fae60810da65ab4f74e82484fc1b1310c3bd6",
+    "command": "node --test qualification/cloudflare-witness/ledger.test.mjs qualification/cloudflare-witness/checkpoint-boundary.test.mjs",
+    "runtime": "Node v22.16.0; in-memory SQLite",
+    "baseline_targeted": {
+      "executed": 2,
+      "passed": 0,
+      "failed": 2
+    },
+    "executed": 98,
+    "passed": 98,
+    "failed": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0,
+    "scope": "Own configuration snapshot before genesis signature checks and constructor validation. Two regressions reproduced against the full preimage; only affected suites repeated. Historical counts are not additive. No operational qualification, protected admission, real keys, independent custody or authority.",
     "authorizes_execution": false
   }
 }

@@ -91,6 +91,9 @@ function receiptKey(config, signer) {
 // protected installer must independently establish fresh deployment eligibility;
 // an empty/replaced database alone cannot prove that no earlier history existed.
 export function initializeLedger(storage, config, signer, ceremony) {
+  // Bind configuration hashing and root signature checks to the same owned
+  // snapshot before inspecting caller-supplied ceremony fields.
+  config = parseStrict(canonical(config));
   const publicKey = receiptKey(config, signer), configHash = configurationHash(config, publicKey);
   // Verify and persist one owned canonical snapshot, not the caller's object.
   const genesisBytes = canonical(ceremony);
@@ -136,8 +139,9 @@ function transition(flow, body) {
 
 export class Ledger {
   constructor(storage, config, signer) {
+    config = parseStrict(canonical(config));
     const publicKey = receiptKey(config, signer);
-    this.storage = storage; this.config = parseStrict(canonical(config)); this.signer = signer;
+    this.storage = storage; this.config = config; this.signer = signer;
     this.receiptKeyId = keyId(publicKey);
     this.configHash = configurationHash(this.config, publicKey);
     storage.transactionSync(() => {
