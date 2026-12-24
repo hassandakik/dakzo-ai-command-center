@@ -191,20 +191,24 @@ fn trial_builder() {
 #[ignore = "needs a real model in Ollama on port 11500"]
 fn trial_app() {
     let rules = ["A book without a title is refused"];
-    build("node", json!({"name":"Lent books","rules":rules,"requirements":["Lending a book saves its title, the friend and the date","All lent books are listed",rules[0]],
+    build(CODER, "node", json!({"name":"Lent books","rules":rules,"requirements":["Lending a book saves its title, the friend and the date","All lent books are listed",rules[0]],
         "architecture":"answers are decided apart from the network","path":["Lend a book","Look at the list"],"assumed":[]}), "A small list of books I lent to friends");
 }
 #[test]
 #[ignore = "needs a real model in Ollama on port 11500"]
-fn trial_python() {
-    build("python", json!({"name":"House costs","rules":["An amount of zero or less is refused"],"requirements":["Adding a cost saves its amount and what it was for","The sum of all costs is shown","An amount of zero or less is refused","A cost can be removed"],
+fn trial_python() { python(CODER) }
+#[test]
+#[ignore = "needs a real model in Ollama on port 11500"]
+fn trial_python_larger() { python("qwen2.5-coder:7b") }
+fn python(model: &str) {
+    build(model, "python", json!({"name":"House costs","rules":["An amount of zero or less is refused"],"requirements":["Adding a cost saves its amount and what it was for","The sum of all costs is shown","An amount of zero or less is refused","A cost can be removed"],
         "architecture":"answers are decided apart from the network","path":["Add a cost","See the sum"],"assumed":[]}), "What we spend on the house");
 }
 /// The real sandbox, if this computer has one: the tests of the model run there.
 struct Sandbox(crate::development::DevelopmentController);
 impl super::Coder for Sandbox {
-    fn prepare(&self, _: &Path) -> Result<Value, String> { Err("NOT_HERE".into()) }
-    fn start(&self, _: &str, _: &str, _: &str) -> Result<Value, String> { Err("NOT_HERE".into()) }
+    fn prepare(&self, _: &Path) -> Result<Value, String> { Err("not_here".into()) }
+    fn start(&self, _: &str, _: &str, _: &str) -> Result<Value, String> { Err("not_here".into()) }
     fn status(&self) -> Value { json!({}) }
     fn cancel(&self) {}
     fn pause(&self) {}
@@ -216,15 +220,15 @@ impl super::Coder for Sandbox {
         end
     }
 }
-fn build(kind: &str, design: Value, idea: &str) {
+fn build(model: &str, kind: &str, design: Value, idea: &str) {
     let place = std::env::temp_dir().join(format!("dakzo-place-{}", store::id()));
     let coder = std::env::var_os("SystemRoot").map(|_| { let own = crate::development::DevelopmentController::new(place); own.recover_containers(); std::sync::Arc::new(Sandbox(own)) as std::sync::Arc<dyn super::Coder> });
-    println!("sandbox: {}", if coder.is_some() { "real" } else { "none" });
+    println!("{model}, sandbox: {}", if coder.is_some() { "real" } else { "none" });
     let lab = Lab::real_with(SocketAddrV4::new(Ipv4Addr::LOCALHOST, 11500), coder);
     let (id, now) = (store::id(), store::now_ms());
     store::exec(&*lab.a.inner.db().unwrap(), "INSERT INTO records VALUES(?1,NULL,NULL,'build','Books','design',?2,?3,?3)", &[&id, &json!({"idea":idea,"questions":[],"design":design}).to_string(), &now]).unwrap();
     let work = |r: Value| lab.call(json!({"op":"work","request":r})).unwrap();
-    lab.call(json!({"op":"save_setting","key":"default_model","value":CODER})).unwrap();
+    lab.call(json!({"op":"save_setting","key":"default_model","value":model})).unwrap();
     let plan = work(json!({"do":"plan_build","id":id,"design":design,"kind":kind,"into":lab.dir}));
     work(json!({"do":"make_build","id":id,"approved":plan["seal"]}));
     let root = lab.dir.join(design["name"].as_str().unwrap().to_lowercase().replace(' ', "-"));
@@ -236,7 +240,7 @@ fn build(kind: &str, design: Value, idea: &str) {
         let open = store::rows(&*lab.a.inner.db().unwrap(), "SELECT id,title FROM approvals WHERE status='pending'", &[]).unwrap();
         for a in open { println!("  {}s approval {}", from.elapsed().as_secs(), a["title"]); if let Err(why) = lab.call(json!({"op":"decide","approval_id":a["id"],"approve":true,"note":"","allow_edits":false})) { println!("    {why}") } }
         let g = lab.call(json!({"op":"goals"})).unwrap()[0].clone();
-        if g["status"] != "running" || from.elapsed().as_secs() > 2000 { break g }
+        if g["status"] != "running" || from.elapsed().as_secs() > if model == CODER { 2000 } else { 5000 } { break g }
         std::thread::sleep(Duration::from_millis(300));
     };
     for s in g["steps"].as_array().unwrap() {

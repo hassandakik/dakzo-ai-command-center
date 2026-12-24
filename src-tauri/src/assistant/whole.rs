@@ -660,6 +660,18 @@ fn replaced(after: &str, others: &[(String, String)], python: bool) -> Option<St
     }
     None
 }
+/// “Saves its amount and what it was for” names two things. A check that
+/// fills in only one leads to an application that never asks for the other.
+fn sparse(path: &str, code: &str, wish: &str) -> Option<String> {
+    let low = wish.to_lowercase();
+    let from = ["saves ", "keeps ", "stores ", "records ", "remembers ", "enregistre ", "garde ", "conserve ", "يحفظ ", "تحفظ ", "يسجل ", "تسجل "].iter().filter_map(|k| low.find(k).map(|i| i + k.len())).min()?;
+    let tail = low[from..].replace(" and ", ",").replace(" et ", ",").replace(" و", ",").replace('،', ",");
+    let things: Vec<&str> = tail.split(',').map(|t| t.trim().trim_end_matches('.')).filter(|t| !t.is_empty()).collect();
+    if !(2..=6).contains(&things.len()) || things.iter().any(|t| t.split(' ').count() > 5) { return None }
+    let b = bits(code, path.ends_with(".py"));
+    let has = runs(&b).into_iter().filter(|r| adds(&r.0)).map(|r| r.1).max_by_key(Vec::len)?;
+    (has.len() < things.len()).then(|| format!("This one names {} things: {}. The test fills in only {}. Give each of them a field of its own with a short name, fill all of them in, and look for all of them in what is stored.", things.len(), things.join("; "), if has.is_empty() { "none".into() } else { has.join(", ").replace(":number", "") }))
+}
 /// For a requirement about something people see: the check has to look at what
 /// an action gives, not only at what is stored.
 fn unseen(path: &str, code: &str, wish: &str) -> Option<String> {
@@ -786,7 +798,7 @@ impl Run {
                 None => Err(if said.contains("```") { ENDLESS } else { "There is no code block in your answer." }.to_owned()),
                 Some(Err(why)) => { let a = self.begin("edit", "Files", &format!("Preparing edit to {path}"), "")?; self.end(a, Err("DRAFT_REJECTED"))?; store::exec(&*self.inner.db()?, "UPDATE activities SET result=?2 WHERE id=?1", &[&a, &redact(&why)])?; Err(why) }
                 Some(Ok(code)) => match {
-                    let mut why = wrong(path, before.as_deref(), &code, &others).or_else(|| (!wish.is_empty()).then(|| hollow(path, &code, wish, &earlier).filter(|_| { weak = n == TRIES - 1; !weak }).or_else(|| if n < 2 { unsummed(path, &code, wish).or_else(|| unseen(path, &code, wish)).or_else(|| only_one(path, &code)) } else { None })).flatten()).or_else(|| if start.is_some() && n < 2 { replaced(&code, &others, python) } else { None });
+                    let mut why = wrong(path, before.as_deref(), &code, &others).or_else(|| (!wish.is_empty()).then(|| hollow(path, &code, wish, &earlier).filter(|_| { weak = n == TRIES - 1; !weak }).or_else(|| if n < 2 { unsummed(path, &code, wish).or_else(|| unseen(path, &code, wish)).or_else(|| sparse(path, &code, wish)).or_else(|| only_one(path, &code)) } else { None })).flatten()).or_else(|| if start.is_some() && n < 2 { replaced(&code, &others, python) } else { None });
                     if why.is_none() && !doubted && limits(wish) && n < TRIES - 1 { doubted = true; self.shorten(0)?; why = self.doubt(model, context, wish, &expected(&bits(&code, python), python), thinks)? }
                     why
                 } {
@@ -1011,6 +1023,12 @@ mod tests {
         assert!(replaced(&code("    data['cost'] = entered['amount']\n"), &[], true).is_some());
         for fine in ["    data.setdefault('costs', []).append({'amount': entered['amount']})\n", "    data['costs'] = data.get('costs', []) + [entered['amount']]\n", "    data['costs'] = {}\n", "    data['costs'][entered['name']] = {'a': 1}\n"] { assert_eq!(replaced(&code(fine), &[], true), None, "{fine}") }
         assert!(replaced("export const actions = {\n  'Lend a book': {fields: ['title'], run(input, data) { data.loan = {title: input.title}; return done(1); }},\n};\n", &[], false).unwrap().contains("(data.loans ??= []).push({...})"));
+        // Every thing that is to be saved needs a field.
+        let few = |t: &str, wish: &str| sparse("tests/test_req_001.py", &py(t), wish);
+        let wish = "Adding a cost saves its amount and what it was for";
+        assert!(few("act('Add a cost', {'amount': 5}, data)", wish).unwrap().contains("2 things: its amount; what it was for. The test fills in only amount."));
+        assert_eq!((few("act('Add a cost', {'amount': 5, 'purpose': 'x'}, data)", wish), few("act('Add a cost', {'amount': 5}, data)", "Adding a cost saves its amount"), few("act('Show the sum', {}, data)", wish), few("act('Add a cost', {'a': 5}, data)", "A cost can be removed")), (None, None, None, None));
+        assert!(few("act('Lend a book', {'title': 'x', 'friend': 'y'}, data)", "Lending a book saves its title, the friend and the date").unwrap().contains("3 things"));
         // Who only looks at the stored data has not seen a list.
         let seen = |t: &str| unseen("test/a.test.js", t, "All lent books are listed");
         assert!(seen("act('Lend a book', {title: 'x'}, data); assert.equal(data.loans.length, 1);").unwrap().contains("act('Show the list', {}, data).body.result"));
