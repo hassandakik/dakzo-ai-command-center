@@ -224,7 +224,7 @@ mod tests {
         ask(json!({"do":"start_merge","project_id":b.project,"branch":"o"})).unwrap();
         assert_eq!(ask(json!({"do":"start_merge","project_id":b.project,"branch":"o"})), Err("MERGE_RUNNING"));
         assert_eq!(ask(json!({"do":"abandon_merge","project_id":b.project})).unwrap()["merging"], Value::Null);
-        assert_eq!((std::fs::read_to_string(root.join("a")).unwrap().as_str(), g(&["status", "--porcelain"]).as_str()), (if cfg!(windows) { "3\r\n" } else { "3\n" }, ""));
+        assert_eq!((std::fs::read_to_string(root.join("a")).unwrap().trim(), g(&["status", "--porcelain"]).as_str()), ("3", ""));
         assert_eq!(lost("a\n", "a\nb\nb\n", "a\nb\n"), ["b"]);
         assert_eq!(doubled("x.js", "function load() {}\n", "function load() {}\n", "function load() {}\nfunction load() {}\n"), ["load"]);
     }

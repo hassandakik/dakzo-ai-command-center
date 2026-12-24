@@ -9,6 +9,8 @@ use tungstenite::{Message, WebSocket};
 
 const MAX_STEPS: usize = 20;
 const LOAD: Duration = Duration::from_secs(20);
+/// The first start with a new profile can be slow on a busy computer.
+const START: Duration = Duration::from_secs(45);
 const FIND: Duration = Duration::from_secs(5);
 
 pub(super) fn find() -> Option<(&'static str, PathBuf)> {
@@ -227,7 +229,7 @@ pub(super) fn flags(proxy: u16, profile: &Path) -> Vec<String> {
     if proxy != 1 { all.push("--proxy-bypass-list=<-loopback>".into()) }
     // The build machine runs as root, where Chromium has no sandbox. Never in a release.
     if cfg!(all(debug_assertions, target_os = "linux")) { all.push("--no-sandbox".into()) }
-    all.push(format!("--user-data-dir={}", profile.display()));
+    all.push(format!("--user-data-dir={}", super::plain(profile)));
     all
 }
 fn start(program: &Path, profile: PathBuf, proxy: u16, keep: bool, stop: &dyn Fn() -> bool) -> R<(Browser, WebSocket<TcpStream>)> {
@@ -235,8 +237,8 @@ fn start(program: &Path, profile: PathBuf, proxy: u16, keep: bool, stop: &dyn Fn
     command.args(["--headless=new", "--remote-debugging-port=0"]).args(flags(proxy, &profile)).arg("about:blank").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
     #[cfg(windows)] { use std::os::windows::process::CommandExt; command.creation_flags(0x0800_0000); }
     let child = match command.spawn() { Ok(c) => c, Err(_) => { if !keep { let _ = std::fs::remove_dir_all(&profile); } return Err("BROWSER_START_FAILED") } };
-    let browser = Browser { child, profile, keep };
-    let end = Instant::now() + LOAD;
+    let mut browser = Browser { child, profile, keep };
+    let end = Instant::now() + START;
     let socket = loop {
         if stop() { return Err("CANCELLED") }
         let text = std::fs::read_to_string(browser.profile.join("DevToolsActivePort")).unwrap_or_default();
@@ -248,7 +250,10 @@ fn start(program: &Path, profile: PathBuf, proxy: u16, keep: bool, stop: &dyn Fn
             stream.set_write_timeout(Some(Duration::from_secs(5))).ok()?;
             tungstenite::client(format!("ws://127.0.0.1:{port}{path}"), stream).map_err(|e| broke("greeting", &e)).ok().map(|(socket, _)| socket)
         }) { break socket }
-        if Instant::now() > end { return Err(if place.is_some() { "BROWSER_FAILED" } else { "BROWSER_START_FAILED" }) }
+        if Instant::now() > end {
+            if cfg!(test) { eprintln!("the browser did not answer: ended {:?}, address {place:?}, files {:?}", browser.child.try_wait(), std::fs::read_dir(&browser.profile).map(|d| d.flatten().take(12).map(|e| e.file_name()).collect::<Vec<_>>())) }
+            return Err(if place.is_some() { "BROWSER_FAILED" } else { "BROWSER_START_FAILED" })
+        }
         std::thread::sleep(Duration::from_millis(50));
     };
     socket.get_ref().set_read_timeout(Some(Duration::from_millis(50))).map_err(|e| broke("short read limit", &e))?;

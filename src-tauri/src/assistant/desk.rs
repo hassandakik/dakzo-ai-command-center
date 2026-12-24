@@ -12,6 +12,8 @@ pub(super) struct Window { pub handle: usize, pub process: u32, pub program: Str
 #[derive(Clone, Debug, PartialEq, Default)]
 pub(super) struct Thing { pub id: Vec<i32>, pub kind: &'static str, pub name: String, pub value: Option<String>, pub on: Option<bool>, pub secret: bool, pub enabled: bool }
 pub(super) trait Desk: Send + Sync {
+    /// How long a window gets to react before it is looked at again.
+    fn pause(&self) -> Duration { Duration::from_millis(300) }
     fn windows(&self) -> R<Vec<Window>>;
     fn things(&self, w: &Window) -> R<Vec<Thing>>;
     /// Once `over` is set, nobody waits any more and nothing may be done.
@@ -40,6 +42,7 @@ impl Patient {
     }
 }
 impl Desk for Patient {
+    fn pause(&self) -> Duration { self.desk.pause() }
     fn windows(&self) -> R<Vec<Window>> { self.ask(|d, _| d.windows()) }
     fn things(&self, w: &Window) -> R<Vec<Thing>> { let w = w.clone(); self.ask(move |d, _| d.things(&w)) }
     fn press(&self, w: &Window, id: &[i32], _: &AtomicBool) -> R<()> { let (w, id) = (w.clone(), id.to_vec()); self.ask(move |d, over| d.press(&w, &id, over)) }

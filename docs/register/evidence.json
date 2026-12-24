@@ -491,6 +491,14 @@
   "tools/windows-test",
   "Owner's test on Windows, build d6232aa, 15 of 15 checks passed (start, chat, edit with approval, parallel tasks, crash recovery, backup, emergency stop, installation)"
  ],
+ "WIN3": [
+  "tools/windows-test docs/WINDOWS-TEST-RESULTS.md",
+  "Owner's test on Windows, build 5d21bff, 2026-12-24: 18 of 21 steps passed, 2 optional ones skipped; 421 of 430 inner checks passed"
+ ],
+ "KITS": [
+  "src-tauri/src/assistant/kit.rs src-tauri/src/assistant/engine.rs",
+  "rare_tools_are_fetched_when_needed_and_a_small_change_stays_small; rare_tools_are_named_and_described_only_when_the_words_fit"
+ ],
  "GOON": [
   "src-tauri/src/assistant/resume.rs",
   "interrupted_tasks_go_on_after_a_restart_only_if_wanted_once_and_never_after_a_stop; app.mjs: an interrupted task goes on by itself once the owner chose that"

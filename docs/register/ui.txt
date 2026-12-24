@@ -4,7 +4,7 @@ UI-02|Sidebar: new chat, search, history, pinned, projects, active and scheduled
 UI-03|Dashboard and original modules kept; diagnostics under advanced settings|I|UI CTL|
 UI-04|Streaming answers with Markdown and highlighted code|I|CHAT|
 UI-05|Copy, image and file previews, downloadable files|I|ART DOC|
-UI-06|Drag and drop, several attachments|P|DOC|Files can be chosen, pasted and dropped. With a real mouse the web view of Linux does not report files; the one of Windows does, but it was not tried.
+UI-06|Drag and drop, several attachments|I|DOC WIN3|Two files were dropped with the mouse on the owner’s Windows.
 UI-07|Voice input|P|UI VOICE DICTATE|The microphone button dictates through the speech recognition of Windows, on this computer; not tried with a microphone.
 UI-08|Optional spoken answers|P|UI|Uses installed voices; not heard on Windows.
 UI-09|Edit, regenerate, retry and branch|I|CHAT MEM|

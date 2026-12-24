@@ -175,7 +175,7 @@ impl Test {
             let outcome = outcome(&measured, &answer, s["confirm"].is_string(), checks_itself(s));
             counts[["passed", "failed", "skipped", "not finished"].iter().position(|o| *o == outcome).unwrap_or(3)] += 1;
             lines += &format!("[{}] {}\r\n    Checked by the test: {}\r\n    Your answer: {}{}\r\n", outcome.to_uppercase(), s["title"].as_str().unwrap_or(""), if measured.is_empty() { "-".into() } else { format!("{measured} - {}", text("evidence")) }, if answer.is_empty() { "-" } else { &answer }, if text("note").is_empty() { String::new() } else { format!("\r\n    Note: {}", text("note")) });
-            json!({"id": id, "title": s["title"], "outcome": outcome, "measured": measured, "evidence": text("evidence"), "answer": answer, "note": text("note"), "details": a["details"], "checked_at": a["checked_at"]})
+            json!({"id": id, "title": s["title"], "outcome": outcome, "measured": measured, "evidence": text("evidence"), "answer": answer, "note": text("note"), "details": tidy(&a["details"], &private), "checked_at": a["checked_at"]})
         }).collect();
         // The commit is long enough to look like a key, so it is shortened first.
         let build = clean(&fs::read_to_string(self.package.join("BUILD.txt")).unwrap_or_default().split_whitespace().map(|w| if w.len() == 40 && w.chars().all(|c| c.is_ascii_hexdigit()) { &w[..12] } else { w }).collect::<Vec<_>>().join(" "), &[]);
@@ -190,6 +190,10 @@ impl Test {
     }
 }
 use checks::clean;
+/// The reasons of failed checks can name folders of this computer.
+fn tidy(v: &Value, private: &[(String, &str)]) -> Value {
+    match v { Value::String(t) => clean(&t.replace("\\\\", "\\"), private).into(), Value::Array(a) => a.iter().map(|x| tidy(x, private)).collect(), Value::Object(m) => m.iter().map(|(k, x)| (k.clone(), tidy(x, private))).collect::<Map<_, _>>().into(), _ => v.clone() }
+}
 fn checks_itself(step: &Value) -> bool { step["auto"].as_bool().unwrap_or(false) }
 /// A measured failure is never turned into a pass by the owner's answer.
 fn outcome(measured: &str, answer: &str, confirm: bool, auto: bool) -> &'static str {

@@ -264,6 +264,26 @@ fn a_running_background_task_gives_its_place_to_the_owner_and_goes_on_afterwards
     assert_eq!((steps, *lab.a.inner.slots.lock().unwrap()), (1, 0));
 }
 #[test]
+fn rare_tools_are_fetched_when_needed_and_a_small_change_stays_small() {
+    let lab = Lab::new(true, 0, |turn, q| {
+        let has = |n: &str| q["tools"].as_array().unwrap().iter().any(|t| t["function"]["name"] == n);
+        match turn {
+            0 => { assert!(has("edit_file") && has("commit_changes") && !has("test_migration"), "{}", q["tools"]); vec![call("more_tools", json!({"name":"test_migration"}))] }
+            1 => { assert!(has("test_migration") && !has("draft_email")); vec![call("more_tools", json!({"name":"format_disk"}))] }
+            2 => { assert!(q["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap().contains("TOOL_UNKNOWN")); vec![call("read_file", json!({"path":"greeting.txt"}))] }
+            _ => vec![say("Looked at it.")],
+        }
+    });
+    let (p, root) = (lab.project(), lab.dir.join("project"));
+    std::fs::write(root.join("greeting.txt"), "Hello\n").unwrap();
+    git(&root, &["init", "-q", "-b", "main"]); git(&root, &["add", "-A"]); git(&root, &["commit", "-qm", "s"]);
+    let v = lab.done(&lab.send(None, Some(&p), "execute", "In greeting.txt, replace the word Hello with Good morning. Then commit the change.").unwrap());
+    let first = lab.server.seen.lock().unwrap()[0]["tools"].to_string().len();
+    assert!(first < 4800, "{first} characters of tools for a small change");
+    let steps = |t: &str| run(&v)["activities"].as_array().unwrap().iter().filter(|a| a["title"] == t).count();
+    assert_eq!(steps("Getting a further tool"), 2);
+}
+#[test]
 fn conversations_run_in_parallel_up_to_the_limit_and_cancel_independently() {
     let lab = Lab::new(true, 40, |_, _| (0..100).map(|_| say("x")).collect());
     lab.call(json!({"op":"save_setting","key":"max_parallel","value":"2"})).unwrap();
@@ -1258,7 +1278,7 @@ fn simple_conflicts_keep_both_changes_and_contradictions_go_to_the_owner() {
     let read = |f: &str| std::fs::read_to_string(root.join("src").join(f)).unwrap();
     let hard = read("hard.js");
     // Git for Windows checks files out with Windows line ends.
-    let lf = |t: String| if cfg!(windows) { t.replace("\r\n", "\n") } else { t };
+    let lf = |t: String| t.replace("\r\n", "\n");
     std::fs::write(root.join("src/touched.js"), read("touched.js").replace("rate = 2", "rate = 4")).unwrap();
     let sent = lab.send(None, Some(&p), "execute", "Solve the conflicts").unwrap();
     assert_eq!(lab.approve(&sent, true)["kind"], "edit");

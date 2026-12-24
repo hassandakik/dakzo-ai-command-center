@@ -1137,6 +1137,7 @@ Reading recent commits|قراءة الإيداعات الأخيرة|Lecture des 
 The model is thinking|النموذج يفكر|Le modèle réfléchit
 The model described the work but used no tool|وصف النموذج العمل لكنه لم يستخدم أي أداة|Le modèle a décrit le travail sans utiliser d’outil
 Asking the local model|سؤال النموذج المحلي|Interrogation du modèle local
+Getting a further tool|الحصول على أداة إضافية|Obtention d’un outil supplémentaire
 Continuing with the results|المتابعة بالنتائج|Poursuite avec les résultats
 Selecting the AI model|اختيار نموذج الذكاء الاصطناعي|Choix du modèle d’IA
 Using * saved memory|استخدام ذكرى محفوظة: *|Utilisation de * souvenir enregistré

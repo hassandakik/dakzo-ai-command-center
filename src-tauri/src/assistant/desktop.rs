@@ -118,7 +118,7 @@ struct Done { steps: usize, failed: Option<&'static str>, text: String }
 /// Does the approved steps one after the other and stops at the first that does not fit.
 fn run(d: &dyn Desk, path: &str, steps: &[Step], plan: &Plan, stop: &dyn Fn() -> bool) -> Done {
     let mut done = Done { steps: 0, failed: None, text: String::new() };
-    let wait = Duration::from_millis(if cfg!(test) { 20 } else { 300 });
+    let wait = d.pause();
     let (mut acted, over) = (false, AtomicBool::new(false));
     for (s, part) in steps.iter().zip(&plan.parts) {
         let end = Instant::now() + wait * 14;
@@ -259,6 +259,7 @@ pub(super) mod tests {
     pub(in super::super) const ORDERS: &str = "C:\\Program Files\\Orders\\Orders.exe";
     fn w(handle: usize, program: &str, title: &str) -> Window { Window { handle, process: handle as u32 / 10, program: program.into(), title: title.into() } }
     impl Desk for Pretend {
+        fn pause(&self) -> Duration { Duration::from_millis(20) }
         fn windows(&self) -> R<Vec<Window>> {
             let mut all = vec![w(10, ORDERS, if *self.other.lock().unwrap() { "Orders – old" } else { "Orders – new" }), w(20, "C:\\Windows\\System32\\cmd.exe", "Prompt"), w(30, "C:\\Program Files\\Mozilla Firefox\\firefox.exe", "Bank")];
             if *self.question.lock().unwrap() { all.insert(0, w(11, ORDERS, "Really?")) }

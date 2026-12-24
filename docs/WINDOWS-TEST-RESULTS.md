@@ -1,4 +1,25 @@
-# Tests on Windows, 2026-12-23
+# Tests on Windows
+
+## Third run, build `5d21bff`, 2026-12-24
+
+**18 of 21 steps passed**, two optional ones (reading aloud, dictation) were skipped, one failed.
+New on this computer: a Windows notification, two files dropped with the mouse, approved steps in
+Notepad, text recognition, both junction checks, battery and temperature readings.
+
+**Failed:** the step in which DAKZO checks itself, with 421 of 430 checks passed. The report kept no
+reasons, so some causes below are likely, not confirmed.
+
+| Checks | Cause | Change |
+| --- | --- | --- |
+| Four with Git (merge, conflict, moving a project, submodules) | Reproduced: the test program hid the system settings of Git from the checks but not from DAKZO, and two checks expected Unix line ends. | The checks see the same settings. DAKZO now also solves conflicts in files whose line ends differ from Git's setting. |
+| Four with Edge | Not reproduced; they pass with Edge on Linux. Likely: the test program pointed the personal folders to places that did not exist. | The folders exist, the first start has more time, and a failure says why. |
+| One with a second program | Not reproduced. Likely: the check allowed 0.3 seconds for an answer, the app 4 seconds. | The check waits as long as the app. |
+
+Failed checks are now repeated one by one and reported with their reason, without personal data.
+
+**Speed:** the first answer to a small change took 141 seconds, on battery. Descriptions of tools for
+rare jobs are now sent only when they fit the request, about 40 % less for such a change. The effect
+on this computer is not measured yet.
 
 ## Second run, build `d6232aa`
 

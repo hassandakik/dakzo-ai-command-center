@@ -118,6 +118,7 @@ mod engine;
 mod files;
 mod goals;
 mod imports;
+mod kit;
 mod knowledge;
 pub(crate) mod lock;
 mod meaning;

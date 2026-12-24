@@ -86,7 +86,13 @@ pub(super) fn solve(root: &Path, path: &str, stop: &dyn Fn() -> bool) -> R<Outco
     let [base, ours, theirs] = names.as_slice() else { return Err("CONFLICT_UNREADABLE") };
     // One side added or deleted the whole file: that is a decision.
     if !listed.ok || [base, ours, theirs].iter().any(|n| !n.starts_with(".merge_file_")) { return Ok(Outcome::Owner("One side added, deleted or renamed the whole file.".into())) }
-    let versions = [ours, base, theirs].map(|n| std::fs::read(root.join(n)));
+    // Git writes them with its own line ends; the file may use the others throughout.
+    let (all, windows) = (before.matches('\n').count(), before.matches("\r\n").count());
+    let versions = [ours, base, theirs].map(|n| std::fs::read(root.join(n)).map(|b| match String::from_utf8(b) {
+        Ok(t) if windows == 0 || windows == all => { let t = t.replace("\r\n", "\n"); if windows == 0 { t } else { t.replace('\n', "\r\n") }.into_bytes() }
+        Ok(t) => t.into_bytes(),
+        Err(e) => e.into_bytes(),
+    }));
     let merged = |style: &[&str]| -> R<Vec<Part>> {
         let at = ["ours", "base", "theirs"].map(|n| work.join(n));
         for (to, text) in at.iter().zip(&versions) { std::fs::write(to, text.as_ref().map_err(|_| "CONFLICT_UNREADABLE")?).map_err(|_| "CONFLICT_UNREADABLE")? }

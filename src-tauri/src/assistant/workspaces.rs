@@ -309,13 +309,13 @@ mod tests {
         let (one, two) = (new("One").unwrap(), new("Two").unwrap());
         let at = |w: &Value| b.a.project_root(w["project_id"].as_str().unwrap()).unwrap();
         let (x, y) = (at(&one), at(&two));
-        assert_eq!(std::fs::read_to_string(x.join("vendor/lib/in/deep/deep.txt")).unwrap(), "one\n");
+        assert_eq!(std::fs::read_to_string(x.join("vendor/lib/in/deep/deep.txt")).unwrap().trim(), "one");
         assert_eq!(run(&x, &["status", "--porcelain"]), "");
         let list = || b.call(json!({"op":"work","request":{"do":"workspaces","project_id":b.project}})).unwrap();
         assert_eq!(list()["clashes"], json!([]));
         // Changes in it stay in this workspace and are never thrown away.
         for w in [&x, &y] { std::fs::write(w.join("vendor/lib/lib.txt"), w.display().to_string()).unwrap() }
-        assert_eq!(std::fs::read_to_string(root.join("vendor/lib/lib.txt")).unwrap(), "one\n");
+        assert_eq!(std::fs::read_to_string(root.join("vendor/lib/lib.txt")).unwrap().trim(), "one");
         assert_eq!(list()["clashes"][0]["files"], json!(["vendor/lib"]));
         let close = |w: &Value| b.call(json!({"op":"work","request":{"do":"close_workspace","id":w["id"]}}));
         assert_eq!(close(&one), Err("WORKSPACE_UNCOMMITTED"));
