@@ -2,7 +2,7 @@
 
 Development status on Linux. Nothing here is a gate decision, an independent review or proof on Windows.
 
-Commit `85f1a14fd0eed1a86e93ecbf9181eac358cfe7af`. implemented: 30, partial: 7, not implemented: 0, needs outside input: 2, review or release: 0.
+Commit `02deed118a1e63762e49704239cc04cc7a51ebcd`. implemented: 30, partial: 8, not implemented: 0, needs outside input: 1, review or release: 0.
 
 | ID | Requirement | Status | Tests | Still missing |
 | --- | --- | --- | --- | --- |
@@ -21,7 +21,7 @@ Commit `85f1a14fd0eed1a86e93ecbf9181eac358cfe7af`. implemented: 30, partial: 7, 
 | UI-13 | Dark, light and system themes; narrow windows | implemented | app-strings.test.ts; app.mjs: Arabic, French and dark theme |  |
 | UI-14 | Ask, Plan, Execute, Review and automatic mode | implemented | automatic_mode_covers_three_languages; tools_are_limited_by_mode_and_models_without_tools_get_search_excerpts |  |
 | UI-15 | Manual model choice and automatic routing | implemented | assistant whole-run tests; provider.rs tests |  |
-| UI-16 | Cloud models | needs outside input | Only the local AI address is used; provider.rs tests | Needs an API key and spending, or an official subscription sign-in. Shown as unavailable. |
+| UI-16 | Cloud models | partial | a_key_is_checked_kept_apart_and_can_be_taken_back; only_text_approved_for_groq_goes_there_and_once; work-steps.mjs: a question for a cloud AI; every_provider_keeps_the_same_contract_and_can_be_swapped; only_the_approved_text_reaches_a_cloud_ai_and_questions_wait_without_stopping_local_work; records_and_private_folders_stay_and_code_may_go; personal_numbers_and_credentials_are_taken_out_and_code_is_kept; work-steps.mjs: a question for a cloud AI | Groq can be connected with a key of the owner; not yet tried with a real key. ChatGPT, Claude and Gemini are shown as unavailable. |
 | UI-17 | Live activity from recorded events: status, time, duration, tool, details, result, errors | implemented | streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing |  |
 | UI-18 | Secrets removed from activity | implemented | redact.rs and files.rs unit tests |  |
 | UI-19 | Terminal output, changed files, diffs, tests, generated files | partial | edit_waits_for_exact_approval_then_applies_and_undoes; rejected_or_stale_edits_never_reach_the_file; app.mjs: an edit and a commit; autonomous_tests.rs; sandbox tests that need Podman were not run | Tests run only in the sandbox, which needs Podman. |
