@@ -6,9 +6,10 @@ use std::time::{Duration, Instant};
 
 /// Asks Windows without DAKZO. Nothing is changed by it.
 pub fn facts() -> Option<Value> {
-    const ASK: &str = "$ErrorActionPreference='Stop';$o=Get-CimInstance Win32_OperatingSystem;$b=@(Get-CimInstance Win32_Battery)[0];@{memory_gb=[math]::Floor($o.TotalVisibleMemorySize/1MB);free_gb=[math]::Floor($o.FreePhysicalMemory/1MB);battery=$(if($b){[int]$b.EstimatedChargeRemaining}else{$null});up_seconds=[int]((Get-Date)-$o.LastBootUpTime).TotalSeconds}|ConvertTo-Json -Compress";
+    const ASK: &str = "$ErrorActionPreference='Stop';$o=Get-CimInstance Win32_OperatingSystem;$b=@(Get-CimInstance Win32_Battery)[0];@{memory_gb=[int][math]::Floor($o.TotalVisibleMemorySize/1MB);free_gb=[int][math]::Floor($o.FreePhysicalMemory/1MB);battery=$(if($b){[int]$b.EstimatedChargeRemaining}else{$null});up_seconds=[int]((Get-Date)-$o.LastBootUpTime).TotalSeconds}|ConvertTo-Json -Compress";
     if !cfg!(windows) { return None }
-    serde_json::from_str(&crate::run("powershell", &["-NoProfile", "-NonInteractive", "-Command", ASK])?).ok().filter(Value::is_object)
+    // The first start of PowerShell can take longer than one try allows.
+    (0..3).find_map(|_| crate::run("powershell", &["-NoProfile", "-NonInteractive", "-Command", ASK])).and_then(|t| serde_json::from_str(&t).ok()).filter(Value::is_object)
 }
 /// The running installed DAKZO: seconds since it started. Copies in other folders do not count.
 pub fn installed_runs(path: &str) -> Option<i64> {
