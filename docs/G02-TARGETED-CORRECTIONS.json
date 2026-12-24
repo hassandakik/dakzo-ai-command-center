@@ -64,13 +64,13 @@
     },
     {
       "path": "qualification/cloudflare-witness/ledger.mjs",
-      "bytes": 36630,
-      "sha256": "5363dfd139354555a146841628c2022e5a837ac29c02b5756337026af15389aa"
+      "bytes": 37179,
+      "sha256": "036cb1be3e5664632b36d30e2d938ac9294a5190da74bc1f6cfef7bb5fc62e2a"
     },
     {
       "path": "qualification/cloudflare-witness/ledger.test.mjs",
-      "bytes": 72405,
-      "sha256": "ea1e473f32729fec5c5675dd2df83c481a3fab1a10115116c677b6b5a161495f"
+      "bytes": 73593,
+      "sha256": "3e48e1348a7bd353769f97e79c87d1cc38a19e8b823a61a52093a271b7694981"
     },
     {
       "path": "qualification/cloudflare-witness/worker.mjs",
@@ -907,6 +907,26 @@
     "cancelled": 0,
     "todo": 0,
     "scope": "Reject signed readbacks spanning different pre-checkpoint snapshots, including a replacement fork and target insertion. Legitimate extension after checkpoint still passes. Only directly affected offline tests repeated; no independent qualification, protected admission, custody, real keys or deployment.",
+    "authorizes_execution": false
+  },
+  "current_witness_atomic_append_verification": {
+    "base_commit": "1d225392703e602f5af3a97593e1592cff6bfcf8",
+    "command": "node --test qualification/cloudflare-witness/ledger.test.mjs qualification/cloudflare-witness/checkpoint-boundary.test.mjs",
+    "runtime": "Node v22.16.0; synthetic in-memory SQLite",
+    "ledger_blob": "9aef2fc84de5275d9d5b0ba882a14a598a4c3b56",
+    "test_blob": "c639dd0e0c152d4e13e3dba8fb5f649d22e83cee",
+    "baseline_targeted": {
+      "executed": 3,
+      "passed": 0,
+      "failed": 3
+    },
+    "executed": 103,
+    "passed": 103,
+    "failed": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0,
+    "scope": "Reject silent partial SQL writes inside the transaction and verify exact appended tip and record before committing. Three regressions inject ignored entry, head and consumption writes and verify earlier history remains valid. Additional bounded replay needs runtime CPU/quota qualification. Only directly affected offline tests repeated; no independent qualification, protected admission, custody, real keys or deployment.",
     "authorizes_execution": false
   }
 }

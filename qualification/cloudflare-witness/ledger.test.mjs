@@ -1210,3 +1210,27 @@ test('lookup refuses a negative result if the target appears before checkpoint c
   await assert.rejects(f.ledger.reconcile(lookup(f,b.request_id),()=>now),/history changed before checkpoint/);
   assert.equal(f.ledger.integrity().head,nextHash);
 });
+
+test('silent ledger insert failure rolls back enrollment and head together', async t => {
+  const f=setup(t);
+  f.db.exec('CREATE TRIGGER ignored_entry BEFORE INSERT ON entries BEGIN SELECT RAISE(IGNORE); END');
+  await assert.rejects(f.enroll());
+  assert.equal(f.ledger.integrity().sequence,0);
+  assert.equal(f.db.prepare('SELECT COUNT(*) AS n FROM registry').get().n,0);
+});
+
+test('silent head update failure rolls back record and consumption together', async t => {
+  const f=setup(t); await f.enroll();
+  f.db.exec('CREATE TRIGGER ignored_head BEFORE UPDATE ON state BEGIN SELECT RAISE(IGNORE); END');
+  await assert.rejects(f.submit(f.event()));
+  assert.equal(f.ledger.integrity().sequence,1);
+  assert.equal(f.db.prepare('SELECT COUNT(*) AS n FROM consumptions').get().n,0);
+});
+
+test('silent consumption insert failure rolls back prepared record and head together', async t => {
+  const f=setup(t); await f.enroll();
+  f.db.exec('CREATE TRIGGER ignored_consumption BEFORE INSERT ON consumptions BEGIN SELECT RAISE(IGNORE); END');
+  await assert.rejects(f.submit(f.event()));
+  assert.equal(f.ledger.integrity().sequence,1);
+  assert.equal(f.ledger.records(0,10).length,1);
+});

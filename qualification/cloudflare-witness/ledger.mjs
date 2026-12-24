@@ -281,7 +281,14 @@ export class Ledger {
       transition(flows.get(verified), b);
       this.rows('INSERT INTO entries VALUES (?, ?, ?, ?, ?, ?, ?, ?)', sequence, b.request_id, b.issuer, b.nonce, requestHash, s.head, recordHash, envelope);
       this.rows('UPDATE state SET sequence=?, head=? WHERE singleton=1 AND sequence=? AND head=?', sequence, recordHash, s.sequence, s.head);
-      return this.rows(`SELECT ${ENTRY_COLUMNS} FROM entries WHERE sequence=?`, sequence)[0];
+      // An adapter/SQL write can silently do nothing instead of throwing.
+      // Authenticate the actual resulting history before committing, so an
+      // incomplete mutation cannot permanently invalidate the earlier tip.
+      const committed = this.integrity();
+      ensure(committed.sequence === sequence && committed.head === recordHash, 'ledger integrity: append readback');
+      const inserted = this.rows(`SELECT ${ENTRY_COLUMNS} FROM entries WHERE sequence=?`, sequence)[0];
+      ensure(inserted?.request_hash === requestHash && inserted.record_hash === recordHash, 'ledger integrity: append readback');
+      return inserted;
     });
     await this.storage.sync(); // Never return a signed receipt before the storage barrier.
     this.storage.transactionSync(() => {
