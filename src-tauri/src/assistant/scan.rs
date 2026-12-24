@@ -103,7 +103,7 @@ pub(super) mod tests {
     fn windows_reads_a_picture_and_a_scanned_page() {
         // The report names this state, so a computer without recognition is not taken for a success.
         if here::engine().is_err() { eprintln!("text recognition is not installed"); return }
-        for text in [picture(include_bytes!("../../fixtures/scan/text.png")), super::super::documents::here("page.pdf", include_bytes!("scan/page.pdf").to_vec())] {
+        for text in [picture(include_bytes!("../../fixtures/scan/text.png")), super::super::documents::here("page.pdf", include_bytes!("../../fixtures/scan/page.pdf").to_vec())] {
             let text = text.unwrap();
             assert!(text.contains("4711") && text.contains("Sam") && text.contains("25"), "{text}");
         }
