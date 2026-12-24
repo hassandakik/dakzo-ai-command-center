@@ -3,7 +3,7 @@
 //! which exists only while an allowed change is being carried out. Keys are kept
 //! in their own file: never in the database, a backup, a report, a chat or the
 //! window. On Windows the file can be read by this user account only; elsewhere
-//! it is a plain file. They open simulated services only so far.
+//! it is a plain file.
 use super::{vault::guard, hosting::{Key, Target}, practice, services::Permit, store::{self, R}};
 use rusqlite::Connection;
 use serde_json::{json, Value};
@@ -40,6 +40,9 @@ impl Keys {
     }
     pub(super) fn read(&self, t: &Target) -> R<Key> { self.key(t, "read") }
     pub(super) fn write(&self, t: &Target, permit: &Permit) -> R<Key> { if permit.covers(&t.id) { self.key(t, "write") } else { Err("HOSTING_KEY_REFUSED") } }
+    /// One key of a real service, which the owner made there.
+    pub(super) fn secret(&self, name: &str, user: Option<&str>) -> Option<String> { let one = &self.all()[name]; if user.is_some() && one["user"].as_str() != user { return None } one["key"].as_str().map(str::to_owned) }
+    pub(super) fn set_secret(&self, name: &str, user: Option<&str>, key: &str) -> R<()> { let mut all = self.all(); all[name] = json!({"user":user,"key":key}); self.save(&all) }
     /// Asks the provider for a new pair; the earlier pair stops working.
     pub(super) fn renew(&self, db: &Connection, t: &Target) -> R<()> {
         let (read, write) = (store::id(), store::id());

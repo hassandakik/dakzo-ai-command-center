@@ -186,10 +186,21 @@ fn builds(root: &Path, fetch: Fetch, stop: &dyn Fn() -> bool) -> R<Vec<Value>> {
     let Some((owner, name)) = git(&["remote", "get-url", "origin"]).as_deref().and_then(super::engine::github) else { return Ok(Vec::new()) };
     let Some(sha) = git(&["rev-parse", "@{upstream}"]).filter(|s| s.len() >= 40 && s.chars().all(|c| c.is_ascii_hexdigit())) else { return Ok(Vec::new()) };
     let (status, answer) = fetch(&format!("https://api.github.com/repos/{owner}/{name}/commits/{sha}/check-runs?per_page=100"), None)?;
-    match status { 200 => {} 404 | 422 => return Err("CHECK_BUILDS_NOT_PUBLIC"), _ => return Err("CHECK_SERVICE_UNREACHABLE") }
+    match status {
+        200 => {}
+        // A token for chosen repositories cannot read checks, but it can read runs of GitHub Actions.
+        403 | 404 => {
+            let (status, answer) = fetch(&format!("https://api.github.com/repos/{owner}/{name}/actions/runs?head_sha={sha}&per_page=100"), None)?;
+            if status != 200 { return Err("CHECK_BUILDS_NOT_PUBLIC") }
+            return Ok(failed(&answer["workflow_runs"], &owner, &name, &sha));
+        }
+        422 => return Err("CHECK_BUILDS_NOT_PUBLIC"), _ => return Err("CHECK_SERVICE_UNREACHABLE") }
+    Ok(failed(&answer["check_runs"], &owner, &name, &sha))
+}
+fn failed(runs: &Value, owner: &str, name: &str, sha: &str) -> Vec<Value> {
     let base = format!("https://github.com/{owner}/{name}/");
-    Ok(answer["check_runs"].as_array().into_iter().flatten().filter(|c| matches!(c["conclusion"].as_str(), Some("failure" | "timed_out" | "startup_failure")))
-        .map(|c| finding("build_failed", "high", &files::clip(c["name"].as_str().unwrap_or("?"), 100), None, &sha[..10], c["html_url"].as_str().filter(|u| u.starts_with(&base)).map(str::to_owned))).collect())
+    runs.as_array().into_iter().flatten().filter(|c| matches!(c["conclusion"].as_str(), Some("failure" | "timed_out" | "startup_failure")))
+        .map(|c| finding("build_failed", "high", &files::clip(c["name"].as_str().unwrap_or("?"), 100), None, &sha[..10], c["html_url"].as_str().filter(|u| u.starts_with(&base)).map(str::to_owned))).collect()
 }
 
 impl Assistant {
@@ -224,12 +235,13 @@ impl Assistant {
     pub(super) fn check(&self, project: &str, background: bool, fetch: Fetch) -> R<Value> {
         let _one = self.inner.checking.try_lock().map_err(|_| "CHECK_RUNNING")?;
         let stop = || background && (self.inner.fence)().is_err();
+        let signed = |url: &str, body: Option<&Value>| self.signed(url, body, fetch);
         let before = self.check_state(project)?;
         let outcome = self.project_root(project).and_then(|root| {
             let mut s = scan(&root, before["max_lines"].as_u64().unwrap_or(800) as usize, &stop)?;
             let mut online_error = None;
             if before["online"] == true {
-                for (kind, part) in [("vulnerable", vulnerabilities(&s.packages, fetch)), ("build_failed", builds(&root, fetch, &stop))] {
+                for (kind, part) in [("vulnerable", vulnerabilities(&s.packages, fetch)), ("build_failed", builds(&root, &signed, &stop))] {
                     match part {
                         Ok(more) => { let more = if kind == "vulnerable" { super::triage::verify(&root, more, fetch, &stop)? } else { more }; s.findings.extend(more) }
                         // An unanswered question does not mean the problem is gone.

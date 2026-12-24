@@ -57,7 +57,7 @@ export function ProjectTools({p}:Tool){
   ['structure',t('Tests and structure'),Structure],
   ['ci',t('Checks (practice)'),Checks],
   ['browser',t('Browser tests'),BrowserTests],
-  ['cloud',t('Cloud AI (simulated)'),Cloud],
+  ['cloud',t('Cloud AI'),Cloud],
   ...own.data?.own?[['improve',t('Improve DAKZO'),Improve] as [string,string,(props:Tool)=>React.JSX.Element]]:[],
  ];
  const [open,setOpen]=useState('profile'),Shown=(tools.find(x=>x[0]===open)??tools[0])[2];

@@ -1110,6 +1110,10 @@ fn a_project_check_reports_new_problems_once_and_goes_online_only_with_consent()
     assert!(asked.lock().unwrap()[1].starts_with(&format!("https://api.github.com/repos/o/r/commits/{head}/")));
     let notes: Vec<Value> = lab.call(json!({"op":"notifications"})).unwrap().as_array().unwrap().iter().map(|n| n["body"].clone()).collect();
     assert_eq!(notes, [json!("New problems in P: 2"), json!("New problems in P: 1")]);
+    // A repository that shows its checks to nobody may still show the runs of GitHub Actions.
+    lab.a.check(&p, false, &|url, _| Ok(if url.contains("osv") { (200, json!({"results":[{"vulns":[{"id":"RUSTSEC-1"}]}]})) } else if url.contains("/actions/runs?head_sha=") { (200, json!({"workflow_runs":[{"name":"nightly","conclusion":"failure","html_url":"https://github.com/o/r/actions/runs/5"}]})) } else { (404, Value::Null) })).unwrap();
+    let state = lab.call(json!({"op":"project_check","id":p})).unwrap();
+    assert_eq!((state["findings"][0]["kind"].clone(), state["findings"][0]["link"].clone(), state["online_error"].clone()), (json!("build_failed"), json!("https://github.com/o/r/actions/runs/5"), Value::Null));
     // A failing service is reported and does not hide what was found here.
     lab.a.check(&p, false, &|_, _| Err("CHECK_SERVICE_UNREACHABLE")).unwrap();
     assert_eq!((kinds().len(), lab.call(json!({"op":"project_check","id":p})).unwrap()["online_error"].clone()), (3, json!("CHECK_SERVICE_UNREACHABLE")));

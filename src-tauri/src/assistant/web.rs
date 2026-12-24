@@ -96,6 +96,26 @@ pub(crate) fn service(url: &str, body: Option<&serde_json::Value>) -> R<(u16, se
     let bytes = answer.body_mut().with_config().limit(12 * MAX_BODY).read_to_vec().map_err(|_| "CHECK_SERVICE_UNREACHABLE")?;
     Ok((answer.status().as_u16(), shaped(url, &bytes)))
 }
+/// One JSON request with a key of the owner, to the one service that key is for.
+/// `CLOUD_UNSURE`: it may have arrived before the connection broke.
+pub(super) fn keyed(url: &str, key: &str, body: Option<&serde_json::Value>) -> R<(u16, serde_json::Value)> {
+    let ours = if key.starts_with("gsk_") { "https://api.groq.com/openai/v1/" } else if key.starts_with("ghp_") || key.starts_with("github_pat_") { "https://api.github.com/" } else { return Err("WEB_ADDRESS_REJECTED") };
+    if !url.starts_with(ours) { return Err("WEB_ADDRESS_REJECTED") }
+    let config = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(90))).timeout_connect(Some(Duration::from_secs(15))).max_redirects(0).max_redirects_will_error(false)
+        .http_status_as_error(false).https_only(true).proxy(None).user_agent("DAKZO").build();
+    let agent = ureq::Agent::with_parts(config, DefaultConnector::default(), PublicOnly(DefaultResolver::default()));
+    let bearer = format!("Bearer {key}");
+    let sent = match body {
+        Some(b) => agent.post(url).header("Authorization", &bearer).header("Content-Type", "application/json").send(b.to_string()),
+        None => agent.get(url).header("Authorization", &bearer).header("Accept", "application/json").call(),
+    };
+    let mut answer = sent.map_err(|e| match e {
+        ureq::Error::HostNotFound | ureq::Error::ConnectionFailed | ureq::Error::Timeout(ureq::Timeout::Resolve | ureq::Timeout::Connect) => "CLOUD_NOT_REACHABLE",
+        _ => "CLOUD_UNSURE",
+    })?;
+    let bytes = answer.body_mut().with_config().limit(MAX_BODY).read_to_vec().map_err(|_| "CLOUD_UNSURE")?;
+    Ok((answer.status().as_u16(), serde_json::from_slice(&bytes).unwrap_or(serde_json::Value::Null)))
+}
 /// The Rust index has one version on each line; a crate itself is only looked into.
 pub(super) fn shaped(url: &str, bytes: &[u8]) -> serde_json::Value {
     if url.starts_with("https://index.crates.io/") { return bytes.split(|b| *b == b'\n').filter_map(|l| serde_json::from_slice::<serde_json::Value>(l).ok()).collect() }

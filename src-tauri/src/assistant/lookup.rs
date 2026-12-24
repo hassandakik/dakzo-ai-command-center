@@ -120,11 +120,12 @@ mod tests {
         assert!(readable(r, "packages/x/README.md\n").unwrap().contains("a/b/HEAD/packages/x/README.md") && readable(r, "# Title\nText").is_none() && readable(r, "../x.md").is_none());
         assert!(readable("https://one.example/", "{}").is_none() && readable(a, "no json").is_none());
     }
-    /// The app connects directly and refuses a proxy; here curl fetches, the rest is the same.
+    /// On Windows the app itself asks, as it does for the owner. A development computer
+    /// behind a proxy, which the app refuses, fetches with curl; the rest is the same.
     #[test]
     #[ignore = "needs the internet and curl"]
     fn real_places_answer_and_their_addresses_can_be_read() {
-        let get = |u: &str| { let o = std::process::Command::new("curl").args(["-sS", "-m", "25", "-A", "Mozilla/5.0 (compatible; DAKZO)", "-H", "Accept: text/html,text/plain,application/json;q=0.8", "-w", "%{http_code}", u]).output().unwrap(); let t = String::from_utf8_lossy(&o.stdout).into_owned(); let at = t.len() - 3; (t[at..].to_owned(), t[..at].to_owned()) };
+        let get = |u: &str| { if cfg!(windows) { return match web::read(u) { Ok(web::Page::Text(t, _)) => ("200".to_owned(), t), Ok(web::Page::Moved(to)) => ("moved".into(), to), Err(code) => (code.into(), String::new()) } } let o = std::process::Command::new("curl").args(["-sS", "-m", "25", "-A", "Mozilla/5.0 (compatible; DAKZO)", "-H", "Accept: text/html,text/plain,application/json;q=0.8", "-w", "%{http_code}", u]).output().unwrap(); let t = String::from_utf8_lossy(&o.stdout).into_owned(); let at = t.len() - 3; (t[at..].to_owned(), t[..at].to_owned()) };
         for (key, words) in [("programming", "rust closure borrow checker"), ("code", "sqlite browser"), ("web_docs", "fetch abort"), ("packages", "date picker"), ("science", "sleep memory consolidation")] {
             let (status, body) = get(&address(key, words, "en").unwrap());
             let t = told(key, &serde_json::from_str(&body).unwrap_or_default());

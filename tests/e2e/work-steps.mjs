@@ -191,6 +191,7 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
   const from=git('branch','--show-current');git('stash','-q');git('checkout','-q','-b','pull-try');writeFileSync(join(project,'pull.txt'),'one\n');git('add','pull.txt');git('commit','-qm','Add the pull note');
   await tool('pull');await fill('.dz-tool [name=pull-base]',from);await click('Read again','.dz-tool');await until('text',`return document.querySelector('.dz-tool [name=pull-text]')?.value.includes('Add the pull note')`);assert.ok((await js(`return document.querySelector('.dz-tool [name=pull-text]').value`)).includes('No test report was read.'));
   await click('Approve this state','.dz-tool');await click('Approve anyway','.dz-dialog');await seen('You approved exactly this state.');await js(`document.querySelector('.dz-tool').scrollIntoView({block:'start'})`);await shot('79-pull');
+  await until('github',`const d=document.querySelector('.dz-tool details.dz-account');if(d)d.open=true;return !!d`);await fill('.dz-tool [name=account-secret]','hello');await click('Connect','.dz-tool');await text('This is not a GitHub token','.dz-toasts');await shot('114-github');
   writeFileSync(join(project,'pull.txt'),'two\n');git('commit','-qam','Change the pull note');await click('Read again','.dz-tool');await seen('no longer counts');git('checkout','-q',from);git('stash','pop','-q');
  });
  await step('two local models answer one question and their difference is shown',async()=>{
@@ -228,11 +229,12 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
  await step('a question for a cloud AI shows what would leave, waits and gets a simulated answer',async()=>{
   await click('Security','.dz-side');await until('switch',`const r=[...document.querySelectorAll('.dz-perms .dz-perm')].find(r=>r.innerText.includes('Questions for a cloud AI'));if(r)r.querySelector('[role=switch]').click();return !!r`);await click('Switch on','.dz-dialog');
   await openProject();await tool('cloud');await text('Everything here is simulated','.dz-tool');const set=(who,v)=>fill(`[name=cloud-${who}]`,v);
+  await click('Real cloud AI: Groq','.dz-tool');await fill('.dz-tool [name=cloud-key]','not-a-key');await click('Connect','.dz-tool .dz-account');await text('This is not a Groq key','.dz-toasts');assert.equal(await js(`return document.querySelector('[name=cloud-key]').value`),'');await shot('112-groq');
   await set('messages','limit');await until('limit',`return document.querySelector('[name=cloud-messages]').value==='limit'`);await set('completions','down');await until('down',`return document.querySelector('[name=cloud-completions]').value==='down'`);
   await fill('.dz-tool [name=cloud-question]','Is this right for Zorblatt? Ask Anna Schmidt or sam@shop.example. It is for Harker Tools Ltd.');await fill('.dz-tool [name=cloud-files]','src/cart.js\norders.csv');await click('Show what would leave','.dz-tool');await text('email address taken out','dialog');await text('usually holds business','dialog');await text('File src/cart.js','dialog');await shot('84-cloud');
   await text('a name taken out','dialog');await text('a company taken out','dialog');await text('Ask [name] or [email]','dialog');await click('Let a local model look for more','dialog');await text('also found these','dialog');assert(!(await js(`return document.querySelector('.dz-look').innerText`)).includes('Nobody Here'));
   await js(`const l=document.querySelector('.dz-look label');l.scrollIntoView({block:'center'});l.querySelector('input').click()`);await shot('92-private');await click('Take these out','dialog');await text('Is this right for [private]?','dialog');
-  await click('Approve exactly this text','dialog');await text('Waiting for a provider','.dz-tool');await text('The limit of this provider is reached','.dz-tool');
+  await text('It goes to: nobody','dialog');await click('Approve exactly this text','dialog');await text('Waiting for a provider','.dz-tool');await text('The limit of this provider is reached','.dz-tool');
   await set('completions','ready');await text('Simulated answer of Simulated provider B','.dz-tool');
  });
  await step('models for this computer are listed, and nothing is downloaded without a yes',async()=>{

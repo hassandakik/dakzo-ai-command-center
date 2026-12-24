@@ -14,7 +14,7 @@ UI-12|English, Arabic right to left, French|I|LANG|
 UI-13|Dark, light and system themes; narrow windows|I|LANG|
 UI-14|Ask, Plan, Execute, Review and automatic mode|I|MODE TOOLS|
 UI-15|Manual model choice and automatic routing|I|ROUTE|
-UI-16|Cloud models|X|COST|Needs an API key and spending, or an official subscription sign-in. Shown as unavailable.
+UI-16|Cloud models|P|GROQ CLOUD|Groq can be connected with a key of the owner; not yet tried with a real key. ChatGPT, Claude and Gemini are shown as unavailable.
 UI-17|Live activity from recorded events: status, time, duration, tool, details, result, errors|I|CHAT|
 UI-18|Secrets removed from activity|I|SECRET|
 UI-19|Terminal output, changed files, diffs, tests, generated files|P|EDIT DEV|Tests run only in the sandbox, which needs Podman.

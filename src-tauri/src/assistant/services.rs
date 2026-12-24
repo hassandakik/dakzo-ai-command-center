@@ -1,7 +1,7 @@
 //! Changes outside this computer. Each one is recorded with its exact content
 //! before it happens, is allowed by the owner for that content only, and can be
 //! carried out once. The services behind it are simulated: DAKZO keeps their
-//! records itself, so nothing here reaches the internet.
+//! records itself. Only email is real once the owner connected an account.
 use super::{classify, delivery, files, hosting, issues, mail, practice, releases, store::{self, R}, Assistant};
 use rusqlite::Connection;
 use serde::Deserialize;
@@ -41,6 +41,8 @@ pub(crate) enum Request {
     DetachEmail { id: String, file: String },
     EmailFile { id: String, file: String },
     SendEmail { id: String },
+    ConnectMail { address: String, password: String },
+    DisconnectMail {},
     GrantEmail { project_id: String, to: Vec<String>, subject_start: String, uses: i64, days: i64 },
     Delivery { project_id: String, work: delivery::Step },
     Releases { id: String },
@@ -140,6 +142,8 @@ impl Assistant {
             Q::AttachEmail { id, name, data, saved } => self.attach_email(&id, &name, data.as_deref(), saved.as_deref()),
             Q::DetachEmail { id, file } => self.detach_email(&id, &file),
             Q::EmailFile { id, file } => self.email_file(&id, &file),
+            Q::ConnectMail { address, password } => self.gmail_connect(&address, &password),
+            Q::DisconnectMail {} => self.gmail_disconnect(),
             Q::SendEmail { id } => self.send_email(&id),
             Q::GrantEmail { project_id, to, subject_start, uses, days } => { (self.inner.fence)()?; mail::grant(&*self.inner.db()?, &project_id, &to, &subject_start, uses, days).map(|_| Value::Null) }
             Q::Delivery { project_id, work } => self.delivery(&project_id, work),

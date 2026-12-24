@@ -10,7 +10,7 @@ main button,textarea{font:inherit;border-radius:9px;border:1px solid var(--line)
 const MARK={passed:'✓',failed:'✕',skipped:'–',open:'○'};let v,at=0,busy=false,error='';
 const h=(tag,props={},...kids)=>{const e=document.createElement(tag);for(const[k,x]of Object.entries(props))k in e?e[k]=x:e.setAttribute(k,x);e.append(...kids.filter(k=>k!=null&&k!==false));return e};
 const outcome=s=>{const a=v.answers[s.id]??{};return a.answer==='skip'?'skipped':a.measured==='fail'||a.answer==='fail'?'failed':(s.auto&&a.measured!=='pass')||(s.confirm&&a.answer!=='pass')?'open':'passed'};
-let timer=0;const follow=()=>{clearTimeout(timer);if(v.working)timer=setTimeout(async()=>{try{v=await(await fetch('state')).json()}catch{}if(document.activeElement?.id==='note'&&v.working)follow();else draw()},1000)};
+const long=s=>['inside','online','speed','compare','battery','screen'].includes(s.id);let timer=0;const follow=()=>{clearTimeout(timer);if(v.working)timer=setTimeout(async()=>{try{v=await(await fetch('state')).json()}catch{}if(document.activeElement?.id==='note'&&v.working)follow();else draw()},1000)};
 async function send(body){if(busy)return;busy=true;error='';draw();try{v=await(await fetch('do',{method:'POST',body:JSON.stringify(body)})).json();error=v.error??''}catch{error='The test window was closed. Start DAKZO-Final-Test again; your progress is saved.'}busy=false;draw()}
 const go=async n=>{at=n;error='';draw();window.scrollTo(0,0);const s=v.steps[n];if(s?.instant&&!v.answers[s.id]?.measured)await send({op:'check',id:s.id})};
 function draw(){
@@ -23,7 +23,7 @@ function draw(){
  const note=h('textarea',{rows:2,id:'note',value:a.note??'',onchange:e=>{(v.answers[s.id]??={}).note=e.target.value;fetch('do',{method:'POST',body:JSON.stringify({op:'answer',id:s.id,note:e.target.value})})}});
  m.replaceChildren(h('h2',{},s.title),h('ol',{},...s.do.map(x=>h('li',{},x))),
   s.copy?h('div',{className:'copy'},h('code',{},s.copy),h('button',{onclick:e=>navigator.clipboard.writeText(s.copy).then(()=>e.target.textContent='Copied')},'Copy')):'',
-  h('div',{className:'row'},s.action?h('button',{className:'go',disabled:busy||(s.id==='inside'&&!!v.working),onclick:()=>send({op:'action',name:s.action.name})},busy?'Working…':s.id==='inside'&&v.working?v.working:s.action.label):'',s.auto&&s.id!=='inside'?h('button',{disabled:busy,onclick:()=>send({op:'check',id:s.id})},a.measured?'Check again':'Check result'):''),
+  h('div',{className:'row'},s.action?h('button',{className:'go',disabled:busy||(long(s)&&!!v.working),onclick:()=>send({op:'action',name:s.action.name})},busy?'Working…':long(s)&&v.working?v.working:s.action.label):'',s.auto&&!long(s)?h('button',{disabled:busy,onclick:()=>send({op:'check',id:s.id})},a.measured?'Check again':'Check result'):''),
   error?h('p',{className:'result fail',role:'alert'},error):'',a.evidence?h('p',{className:`result ${a.measured}`},a.evidence):'',
   s.confirm?h('label',{},s.confirm):'',h('div',{className:'row'},s.confirm?h('button',{disabled:busy,'aria-pressed':String(a.answer==='pass'),onclick:()=>answer('pass')},'Yes'):'',s.confirm?h('button',{disabled:busy,'aria-pressed':String(a.answer==='fail'),onclick:()=>answer('fail')},'No'):'',h('button',{disabled:busy,'aria-pressed':String(a.answer==='skip'),onclick:()=>answer('skip')},'Skip')),
   h('label',{htmlFor:'note'},'Note (optional)'),note,h('div',{className:'row'},h('button',{className:outcome(s)==='open'?'':'go',onclick:()=>go(at+1)},'Next')));

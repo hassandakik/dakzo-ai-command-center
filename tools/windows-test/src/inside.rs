@@ -57,10 +57,25 @@ fn part(program: &Path, home: &Path, args: &[&str], until: Instant, tell: &mut d
     let _ = child.wait();
     Ok(())
 }
+fn folder() -> std::path::PathBuf { std::env::temp_dir().join(format!("dakzo-t{}", std::process::id())) }
+/// One named part of the checks, in a throwaway folder of its own.
+fn only(package: &Path, args: &[&str], tell: &mut dyn FnMut(&Seen)) -> (Seen, Option<String>) {
+    let (program, home) = (package.join("checks").join(EXE), folder());
+    let mut seen = Seen::default();
+    let _ = fs::remove_dir_all(&home);
+    if fs::create_dir_all(&home).is_err() { return (seen, Some("The test folder could not be written.".into())) }
+    let error = part(&program, &home, args, Instant::now() + Duration::from_secs(180), tell, &mut seen).err();
+    let _ = fs::remove_dir_all(&home);
+    (seen, error)
+}
+/// What DAKZO reads about this computer now.
+pub fn reading(package: &Path) -> Value { only(package, &["readings_of_this_computer", "--ignored", "--nocapture"], &mut |_| {}).0.reading }
+/// Real services on the internet, asked without any account.
+pub fn online(package: &Path, tell: &mut dyn FnMut(&Seen)) -> (Seen, Option<String>) { only(package, &["real_places_answer", "real_doors_answer", "--ignored", "--test-threads", "1"], tell) }
 /// Runs all checks. The answer says what was seen, also when they did not finish.
 pub fn run(package: &Path, tell: &mut dyn FnMut(&Seen)) -> (Seen, Option<String>) {
     // Short, because Git on Windows cannot use long paths; the folder of the package can be deep.
-    let (program, home) = (package.join("checks").join(EXE), std::env::temp_dir().join(format!("dakzo-t{}", std::process::id())));
+    let (program, home) = (package.join("checks").join(EXE), folder());
     let mut seen = Seen::default();
     let _ = fs::remove_dir_all(&home);
     if fs::create_dir_all(&home).and_then(|()| fs::write(home.join("gitconfig"), "[user]\n\tname = DAKZO test\n\temail = test@example.invalid\n")).is_err() { return (seen, Some("The test folder could not be written.".into())) }

@@ -1,6 +1,6 @@
 //! A replaceable interface for cloud AI, and a queue for questions that wait
-//! for one. Every provider here is simulated: its answers are made on this
-//! computer and nothing is sent. What goes to a provider is only the text the
+//! for one. The providers here are simulated: their answers are made on this
+//! computer and nothing is sent. The real one is in `groq.rs`. What goes to a provider is only the text the
 //! owner read and approved, kept unchanged until then.
 use super::{files, ledger, permissions, sharing, store::{self, R}, work, Assistant};
 use rusqlite::Connection;
@@ -41,13 +41,16 @@ impl Provider for Completions {
     fn can(&self) -> &'static [&'static str] { &["text", "code"] }
     fn call(&self, system: &str, text: &str) -> Call { Call { path: "/v1/chat/completions", headers: vec![], body: json!({"model":"simulated-large","max_completion_tokens":LONGEST_ANSWER,"messages":[{"role":"system","content":system},{"role":"user","content":text}]}) } }
     fn read(&self, a: &Value) -> Option<Answer> {
-        let c = a["choices"].get(0)?;
-        Some(Answer { text: c["message"]["content"].as_str()?.to_owned(), cut: c["finish_reason"] == "length", read: a["usage"]["prompt_tokens"].as_i64()?, written: a["usage"]["completion_tokens"].as_i64()? })
+        completion(a)
     }
+}
+pub(super) fn completion(a: &Value) -> Option<Answer> {
+    let c = a["choices"].get(0)?;
+    Some(Answer { text: c["message"]["content"].as_str()?.to_owned(), cut: c["finish_reason"] == "length", read: a["usage"]["prompt_tokens"].as_i64()?, written: a["usage"]["completion_tokens"].as_i64()? })
 }
 pub(super) const ALL: &[&dyn Provider] = &[&Messages, &Completions];
 
-/// The way to a provider. The only one that exists stays on this computer.
+/// The way to a provider. The simulated one stays on this computer.
 pub(super) trait Wire { fn send(&self, provider: &dyn Provider, call: &Call) -> R<(u16, Value)>; }
 struct Simulated<'a> { db: &'a Connection, state: Value }
 impl Wire for Simulated<'_> {
@@ -67,17 +70,37 @@ impl Wire for Simulated<'_> {
     }
 }
 /// One question to one provider, with the same errors for all of them.
-fn ask(p: &dyn Provider, wire: &dyn Wire, text: &str) -> R<Answer> {
+pub(super) fn ask(p: &dyn Provider, wire: &dyn Wire, text: &str) -> R<Answer> {
     if text.chars().count() > p.room() { return Err("CLOUD_TOO_LARGE") }
     let (code, answer) = wire.send(p, &p.call(SYSTEM, text))?;
-    match code { 200..=299 => p.read(&answer).filter(|a| !a.text.trim().is_empty()).ok_or("CLOUD_ANSWER_UNREADABLE"), 401 | 403 => Err("CLOUD_KEY_REFUSED"), 429 => Err("CLOUD_LIMIT_REACHED"), 500..=599 => Err("CLOUD_NOT_REACHABLE"), _ => Err("CLOUD_ANSWER_UNREADABLE") }
+    match code { 200..=299 => p.read(&answer).filter(|a| !a.text.trim().is_empty()).ok_or("CLOUD_ANSWER_UNREADABLE"), 401 | 403 => Err("CLOUD_KEY_REFUSED"), 404 => Err("CLOUD_MODEL_GONE"), 413 => Err("CLOUD_TOO_LARGE"), 429 => Err("CLOUD_LIMIT_REACHED"), 500..=599 => Err("CLOUD_NOT_REACHABLE"), _ => Err("CLOUD_ANSWER_UNREADABLE") }
 }
 fn simulation(db: &Connection) -> Value { store::setting(db, "cloud_simulated").and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(json!({})) }
 fn load(db: &Connection, id: &str) -> R<Value> { let mut r = store::row(db, "SELECT id,project_id,name,state,data,created_ms,updated_ms FROM records WHERE id=?1 AND kind='cloud_task'", &[&id])?; work::unpack(&mut r, "data"); Ok(r) }
-fn keep(db: &Connection, id: &str, state: &str, data: &Value) -> R<()> { store::one(db, "UPDATE records SET state=?2,data=?3,updated_ms=?4 WHERE id=?1 AND kind='cloud_task'", &[&id, &state, &data.to_string(), &store::now_ms()]) }
+pub(super) fn keep(db: &Connection, id: &str, state: &str, data: &Value) -> R<()> { store::one(db, "UPDATE records SET state=?2,data=?3,updated_ms=?4 WHERE id=?1 AND kind='cloud_task'", &[&id, &state, &data.to_string(), &store::now_ms()]) }
+
+pub(super) fn fail(db: &Connection, id: &str, mut d: Value, why: &str) -> R<()> { d["error"] = why.into(); keep(db, id, "failed", &d) }
+/// Cut off while sending: it may have arrived, so it is not sent twice.
+pub(super) fn cut_off(db: &Connection) -> R<()> {
+    for r in store::rows(db, "SELECT id FROM records WHERE kind='cloud_task' AND state='sending'", &[])? { let id = r["id"].as_str().unwrap_or(""); let d = load(db, id)?["data"].take(); fail(db, id, d, "CLOUD_UNSURE")? }
+    Ok(())
+}
+fn due(db: &Connection, now: i64, most: i64) -> R<Vec<Value>> { store::rows(db, "SELECT id FROM records WHERE kind='cloud_task' AND state='waiting' AND json_extract(data,'$.next_ms')<=?1 ORDER BY created_ms,rowid LIMIT ?2", &[&now, &most]) }
+pub(super) fn next(db: &Connection, now: i64) -> R<Option<Value>> { due(db, now, 1)?.first().and_then(|r| r["id"].as_str()).map(|id| load(db, id)).transpose() }
+/// Why an approved text may not go after all. An approval is for one recipient.
+pub(super) fn unfit(db: &Connection, project: &str, d: &Value, to: Option<&str>) -> R<Option<&'static str>> {
+    if d["to"].as_str() != to { return Ok(Some("CLOUD_TARGET_CHANGED")) }
+    let private = sharing::private(db, project)?;
+    let out = super::privacy::Words { out: super::privacy::Words::of(db, project)?.out, keep: vec![] };
+    let text = d["text"].as_str().unwrap_or("");
+    // What the owner has made private since then stays here.
+    let changed = d["files"].as_array().into_iter().flatten().filter_map(Value::as_str).any(|f| sharing::stays(f, &private).is_some()) || super::privacy::found(text, &out).iter().any(|x| x.1 == "own") || files::sha(text.as_bytes()) != d["digest"].as_str().unwrap_or("");
+    Ok(changed.then_some("SHARE_CHANGED"))
+}
 
 impl Assistant {
     pub(super) fn cloud(&self, project: &str) -> R<Value> {
+        let connected = self.groq_connected();
         let db = self.inner.db()?;
         let state = simulation(&db);
         // An answer that was cut off when the app closed waits again.
@@ -86,7 +109,7 @@ impl Assistant {
         let mut tasks = store::rows(&db, "SELECT id,name,state,data,created_ms,updated_ms FROM records WHERE kind='cloud_task' AND project_id=?1 ORDER BY created_ms DESC,rowid DESC LIMIT 50", &[&project])?;
         for t in &mut tasks { work::unpack(t, "data") }
         let words = super::privacy::Words::of(&db, project)?;
-        Ok(json!({"job":job,"on":permissions::on(&db, "cloud"),"providers":ALL.iter().map(|p| json!({"id":p.id(),"sign_in":p.sign_in(),"room":p.room(),"can":p.can(),"state":state[p.id()].as_str().unwrap_or("ready")})).collect::<Vec<_>>(),"private":sharing::private(&db, project)?,"out":words.out,"keep":words.keep,"look":super::asking::job(&db, project, "look")?,"tasks":tasks}))
+        Ok(json!({"job":job,"connected":connected,"model":super::groq::MODEL,"on":permissions::on(&db, "cloud"),"providers":ALL.iter().map(|p| json!({"id":p.id(),"sign_in":p.sign_in(),"room":p.room(),"can":p.can(),"state":state[p.id()].as_str().unwrap_or("ready")})).collect::<Vec<_>>(),"private":sharing::private(&db, project)?,"out":words.out,"keep":words.keep,"look":super::asking::job(&db, project, "look")?,"tasks":tasks}))
     }
     /// How a simulated provider behaves, so that waiting can be tried out.
     pub(super) fn cloud_simulate(&self, provider: &str, state: &str) -> R<Value> {
@@ -107,11 +130,14 @@ impl Assistant {
         permissions::need(&*self.inner.db()?, "cloud")?;
         let p = self.packet(project, question, wanted)?;
         if p.digest != digest { return Err("SHARE_CHANGED") }
+        // The approval names who gets it.
+        let to = self.groq_connected().then_some(super::groq::ID);
+        if to.is_some() && p.text.chars().count() > super::groq::Groq.room() { return Err("CLOUD_TOO_LARGE") }
         let (id, now) = (store::id(), store::now_ms());
         {
             let db = self.inner.db()?;
             let title = files::clip(p.text.lines().next().unwrap_or(""), 120);
-            store::exec(&db, "INSERT INTO records VALUES(?1,?2,NULL,'cloud_task',?3,'waiting',?4,?5,?5)", &[&id, &project, &title, &json!({"text":p.text,"digest":p.digest,"files":p.files,"tried":[],"next_ms":0}).to_string(), &now])?;
+            store::exec(&db, "INSERT INTO records VALUES(?1,?2,NULL,'cloud_task',?3,'waiting',?4,?5,?5)", &[&id, &project, &title, &json!({"text":p.text,"digest":p.digest,"files":p.files,"to":to,"tried":[],"next_ms":0}).to_string(), &now])?;
             ledger::add(&self.inner, &db, "cloud", "Approved a text for a cloud AI", &format!("{}\n{}", p.digest, p.files.join("\n")))?;
         }
         self.cloud_tick(now)?;
@@ -120,21 +146,20 @@ impl Assistant {
     /// Sends what may go now; what cannot go keeps waiting.
     pub(super) fn cloud_tick(&self, now: i64) -> R<()> {
         (self.inner.fence)()?;
+        if self.groq_connected() { self.groq_later(); return Ok(()) }
+        // Still under way to the real one, whose key was just taken back.
+        let Ok(_one) = self.inner.sending.try_lock() else { return Ok(()) };
         let db = self.inner.db()?;
         if !permissions::on(&db, "cloud") { return Ok(()) }
-        // Cut off while sending: it may have arrived, so it is not sent twice.
-        for r in store::rows(&db, "SELECT id FROM records WHERE kind='cloud_task' AND state='sending'", &[])? { let id = r["id"].as_str().unwrap_or(""); let mut d = load(&db, id)?["data"].take(); d["error"] = "CLOUD_UNSURE".into(); keep(&db, id, "failed", &d)? }
-        let due = store::rows(&db, "SELECT id FROM records WHERE kind='cloud_task' AND state='waiting' AND json_extract(data,'$.next_ms')<=?1 ORDER BY created_ms,rowid LIMIT 5", &[&now])?;
+        cut_off(&db)?;
+        let due = due(&db, now, 5)?;
         let mut changed = false;
         for id in due.iter().filter_map(|r| r["id"].as_str()) {
             changed = true;
             let mut t = load(&db, id)?;
             let mut d = t["data"].take();
             let text = d["text"].as_str().unwrap_or("").to_owned();
-            let private = sharing::private(&db, t["project_id"].as_str().unwrap_or(""))?;
-            let out = super::privacy::Words { out: super::privacy::Words::of(&db, t["project_id"].as_str().unwrap_or(""))?.out, keep: vec![] };
-            // What the owner has made private since then stays here.
-            if d["files"].as_array().into_iter().flatten().filter_map(Value::as_str).any(|f| sharing::stays(f, &private).is_some()) || super::privacy::found(&text, &out).iter().any(|x| x.1 == "own") || files::sha(text.as_bytes()) != d["digest"].as_str().unwrap_or("") { d["error"] = "SHARE_CHANGED".into(); keep(&db, id, "failed", &d)?; continue }
+            if let Some(why) = unfit(&db, t["project_id"].as_str().unwrap_or(""), &d, None)? { fail(&db, id, d, why)?; continue }
             let (wire, mut tried) = (Simulated { db: &db, state: simulation(&db) }, Vec::new());
             keep(&db, id, "sending", &d)?;
             let mut end = None;

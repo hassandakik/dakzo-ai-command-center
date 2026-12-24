@@ -37,7 +37,7 @@ DAKZO uses only AI on your own computer. A ChatGPT or Claude subscription does n
 - **Files in emails and documents:** add files to an email draft, or ask a chat to. You approve exactly these files. A chat can also change words in a Word file or cells in an Excel file; it saves a new file and leaves the original as it was.
 - **Private details:** before a text leaves for another AI, DAKZO marks names, addresses, telephone numbers, birth dates and identity numbers. It does not find every one, so read the text. Two lists per project hold words that always go out and words that may stay.
 - **Merge conflicts:** in Execute mode, ask DAKZO to solve the conflicts in a file. If both changes can be kept, it shows the result for approval. If they contradict each other, it shows you both and asks. You finish the merge in Git.
-- **Pull requests:** after a push to GitHub, the activity shows a button that opens GitHub's page for a new pull request.
+- **Pull requests:** after a push to GitHub, the activity shows a button that opens GitHub's page for a new pull request. If you connect GitHub, DAKZO can create the pull request you approved itself. It never merges.
 - **Web pages:** off by default. Turn it on in Connected applications. You approve each address. There is no web search.
 - **Browser testing:** start your app, then ask in Execute mode, for example: *Test the sign-up form at http://localhost:5173*. You approve the steps. DAKZO uses Edge or Chrome with an empty profile that cannot reach other sites, and saves a screenshot. The steps really run, so they can change your app's own test data.
 - **Pictures and scans (Windows):** if your AI model cannot see pictures, the text recognition of Windows reads the words in pictures and scanned PDF files on this computer. Single letters can be wrong, so check important numbers.
@@ -69,6 +69,33 @@ DAKZO uses only AI on your own computer. A ChatGPT or Claude subscription does n
 - **Work at night:** **Settings → Startup and background work → Work harder at night** lets DAKZO use the whole computer during the hours you set, only while plugged in. It stays quiet, pauses at 80 °C, and tells you in the morning what was done.
 - **Document reader:** PDF and Office files are opened in a separate process. If a file makes it fail, it starts again. If it stays off, open **Connected applications** and select **Test it**.
 - **Saved solutions:** DAKZO notes what a solution took to find and whether it helped later. It uses one only for a similar question, and no longer when it failed more often than it helped.
+
+## Connecting real accounts
+
+All three are optional and off until you connect them. Enter each key only in DAKZO, never in a chat. It stays on this computer, is protected by your Windows account, and is not part of any backup. **Disconnect** deletes it here; also delete it on the website where you made it.
+
+**GitHub** (free): open a project, then **Pull request → Connect your GitHub account**.
+
+1. On GitHub: Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token.
+2. Choose **Only select repositories** and pick the ones DAKZO may use.
+3. Give only these rights: Contents read, Actions read, Pull requests read and write.
+4. Copy the token into DAKZO.
+
+**Gmail** (free): switch on **Email** under Security, then open **Online services → Connect your Gmail account**.
+
+1. Switch on 2-Step Verification in your Google account.
+2. Open myaccount.google.com/apppasswords and create an app password named DAKZO. Google does not offer this for some work accounts and for Advanced Protection.
+3. Enter your address and the 16 letters. DAKZO only signs in to check them; it sends nothing.
+
+From then on, an email you approve is really sent. Earlier advance permissions end when you connect or disconnect.
+
+**Cloud AI with Groq** (has a free plan): switch on **Questions for a cloud AI** under Security, then open a project, **Cloud AI → Real cloud AI: Groq**.
+
+1. Create an account at console.groq.com. Add no payment card; then Groq cannot charge you.
+2. In Data Controls, switch on **Zero Data Retention**.
+3. Create a key and copy it into DAKZO.
+
+Only the text you approve word for word is sent. The free plan has daily limits; when one is reached, the question waits or a local model answers it.
 
 ## Emergency stop
 

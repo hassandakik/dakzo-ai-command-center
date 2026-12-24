@@ -89,6 +89,9 @@ impl App {
     pub fn dropped(&self) -> Measured {
         match self.number("SELECT count(DISTINCT name) FROM attachments WHERE name IN('greeting.txt','README.md')") { Ok(2) => Pass("Both files were attached.".into()), Ok(n) => Fail(format!("{n} of the 2 files were attached.")), Err(e) => Fail(e) }
     }
+    pub fn asked_groq(&self) -> Measured { self.count("SELECT count(*) FROM records WHERE kind='cloud_task' AND state='done' AND json_extract(data,'$.answer.cloud')=1 AND length(json_extract(data,'$.answer.text'))>0", "{n} approved question(s) answered by Groq.", "No answer from Groq was recorded.") }
+    pub fn mailed(&self) -> Measured { self.count("SELECT count(*) FROM simulated WHERE service='outbox' AND json_extract(data,'$.real')=1 AND json_extract(data,'$.state')='sent'", "Gmail accepted {n} approved email(s).", "No email was accepted by Gmail.") }
+    pub fn signed_in(&self) -> Measured { self.count("SELECT count(*) FROM audit WHERE kind='github' AND subject='Connected GitHub'", "GitHub accepted the token.", "No GitHub token was accepted.") }
     pub fn operated(&self) -> Measured {
         self.count("SELECT count(*) FROM approvals p WHERE p.kind='program' AND p.status='approved' AND EXISTS(SELECT 1 FROM activities a WHERE a.run_id=p.run_id AND a.kind='program' AND a.title='Working in a program' AND a.status='done')", "{n} approved list(s) of steps carried out in another program.", "No approved steps in another program were recorded.")
     }
@@ -136,7 +139,7 @@ pub fn clean(text: &str, private: &[(String, &str)]) -> String {
     let out: String = out.into_iter().collect();
     out.split_inclusive(char::is_whitespace).map(|w| {
         let word = w.trim_end();
-        let key = ["sk-", "ghp_", "gho_", "github_pat_", "AKIA", "xox"].iter().any(|p| word.contains(p)) || (word.len() >= 32 && word.chars().all(|c| c.is_ascii_alphanumeric()));
+        let key = ["sk-", "gsk_", "ghp_", "gho_", "github_pat_", "AKIA", "xox"].iter().any(|p| word.contains(p)) || (word.len() >= 32 && word.chars().all(|c| c.is_ascii_alphanumeric()));
         let label = if word.contains('@') && word.contains('.') { "[email]" } else if key { "[removed]" } else { word };
         format!("{label}{}", &w[word.len()..])
     }).collect()

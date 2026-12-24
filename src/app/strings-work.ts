@@ -606,7 +606,7 @@ None is recorded.|لا شيء مسجل.|Aucune n’est enregistrée.
 Nothing is recorded as open.|لا شيء مسجل كمفتوح.|Rien n’est enregistré comme ouvert.
 Approve with open points?|الموافقة مع وجود نقاط مفتوحة؟|Approuver avec des points ouverts ?
 Approve anyway|الموافقة رغم ذلك|Approuver quand même
-Writes the pull request from what is recorded: changes, risk, tests, reviews and open points. You approve one exact state. DAKZO has no GitHub sign-in; you submit and merge on GitHub.|يكتب طلب السحب مما هو مسجل: التغييرات والمخاطر والاختبارات والمراجعات والنقاط المفتوحة. توافق على حالة واحدة محددة. لا يملك DAKZO تسجيل دخول إلى GitHub؛ أنت ترسل وتدمج هناك.|Rédige la pull request à partir de ce qui est enregistré : modifications, risque, tests, revues et points ouverts. Vous approuvez un état précis. DAKZO n’a pas de connexion GitHub ; vous envoyez et fusionnez là-bas.
+Writes the pull request from what is recorded: changes, risk, tests, reviews and open points. You approve one exact state. You merge on GitHub; DAKZO never does.|يكتب طلب السحب مما هو مسجل: التغييرات والمخاطر والاختبارات والمراجعات والنقاط المفتوحة. توافق على حالة واحدة محددة. أنت تدمج على GitHub؛ ولا يفعل DAKZO ذلك أبدًا.|Rédige la pull request à partir de ce qui est enregistré : modifications, risque, tests, revues et points ouverts. Vous approuvez un état précis. Vous fusionnez sur GitHub ; DAKZO ne le fait jamais.
 Goes into the branch|يُدمج في الفرع|Va dans la branche
 Read again|قراءة مجددًا|Relire
 {n} commits, {m} files|{n} commit و{m} ملفات|{n} commits, {m} fichiers
@@ -703,7 +703,7 @@ Forget all sign-ins of this browser?|نسيان كل تسجيلات الدخول
 Forget all sign-ins of this browser|نسيان كل تسجيلات الدخول لهذا المتصفح|Oublier toutes les connexions de ce navigateur
 Its separate profile is deleted. Your own browser is not touched.|يُحذف ملف تعريفه المنفصل. لا يُمس متصفحك الخاص.|Son profil à part est supprimé. Votre propre navigateur n’est pas touché.
 Forget them|نسيانها|Les oublier
-Cloud AI (simulated)|ذكاء سحابي (محاكاة)|IA en ligne (simulée)
+Cloud AI|ذكاء سحابي|IA en ligne
 Approved. It is sent as soon as a provider can take it.|تمت الموافقة. يُرسل حالما يستطيع مزود استلامه.|Approuvé. Envoi dès qu’un fournisseur peut le prendre.
 {where}, line {n}: {what} taken out|{where}، السطر {n}: أُزيل {what}|{where}, ligne {n} : {what} retiré
 Everything here is simulated. No cloud AI is connected, nothing leaves this computer, and the answers are placeholders.|كل شيء هنا محاكاة. لا ذكاء سحابي متصل، ولا يغادر شيء هذا الحاسوب، والإجابات نصوص بديلة.|Tout est simulé ici. Aucune IA en ligne n’est connectée, rien ne quitte cet ordinateur et les réponses sont des textes fictifs.
@@ -719,6 +719,45 @@ Questions|الأسئلة|Questions
 No question yet.|لا سؤال بعد.|Aucune question pour l’instant.
 It waits because questions for a cloud AI are switched off.|ينتظر لأن الأسئلة للذكاء السحابي متوقفة.|Elle attend, car les questions à une IA en ligne sont désactivées.
 It waits for a provider and is tried again every five minutes.|ينتظر مزودًا ويُعاد كل خمس دقائق.|Elle attend un fournisseur et est réessayée toutes les cinq minutes.
+Connected as {name}|متصل باسم {name}|Relié en tant que {name}
+Disconnect?|هل تريد الفصل؟|Déconnecter ?
+The key is deleted on this computer. To end it completely, also delete it on the website where you made it.|يُحذف المفتاح من هذا الحاسوب. لإنهائه تمامًا، احذفه أيضًا على الموقع الذي أنشأته فيه.|La clé est supprimée sur cet ordinateur. Pour y mettre fin complètement, supprimez-la aussi sur le site où vous l’avez créée.
+Your email address|عنوان بريدك الإلكتروني|Votre adresse e-mail
+It is kept on this computer only, never shown again and not part of any backup.|يُحفظ على هذا الحاسوب فقط ولا يُعرض مجددًا وليس ضمن أي نسخة احتياطية.|Elle reste sur cet ordinateur, n’est plus jamais affichée et ne figure dans aucune sauvegarde.
+Connect your GitHub account|صِل حساب GitHub الخاص بك|Relier votre compte GitHub
+GitHub token|رمز GitHub|Jeton GitHub
+On GitHub, open Settings, Developer settings, Personal access tokens, Fine-grained tokens, and choose Generate new token.|في GitHub افتح Settings ثم Developer settings ثم Personal access tokens ثم Fine-grained tokens واختر Generate new token.|Sur GitHub, ouvrez Settings, Developer settings, Personal access tokens, Fine-grained tokens, puis Generate new token.
+Choose Only select repositories and pick only the ones DAKZO may use.|اختر Only select repositories وحدد فقط المستودعات التي يجوز لـ DAKZO استخدامها.|Choisissez Only select repositories et seulement les dépôts que DAKZO peut utiliser.
+Give these rights and no others: Contents read, Actions read, Pull requests read and write.|امنح هذه الصلاحيات فقط: Contents للقراءة، وActions للقراءة، وPull requests للقراءة والكتابة.|Donnez ces droits et aucun autre : Contents en lecture, Actions en lecture, Pull requests en lecture et écriture.
+Copy the token and paste it here. Never paste it into a chat.|انسخ الرمز والصقه هنا. لا تلصقه أبدًا في محادثة.|Copiez le jeton et collez-le ici. Ne le collez jamais dans une discussion.
+Connect your Gmail account|صِل حساب Gmail الخاص بك|Relier votre compte Gmail
+App password|كلمة مرور التطبيق|Mot de passe d’application
+Email is switched off. Switch it on under Security first.|البريد متوقف. شغّله أولًا ضمن الأمان.|L’e-mail est désactivé. Activez-le d’abord sous Sécurité.
+Switch on 2-Step Verification in your Google account.|شغّل التحقق بخطوتين في حساب Google.|Activez la validation en deux étapes dans votre compte Google.
+Open myaccount.google.com/apppasswords and create an app password named DAKZO.|افتح myaccount.google.com/apppasswords وأنشئ كلمة مرور تطبيق باسم DAKZO.|Ouvrez myaccount.google.com/apppasswords et créez un mot de passe d’application nommé DAKZO.
+Paste the 16 letters here, not your normal password. You can delete the app password at Google at any time.|الصق الأحرف الستة عشر هنا، وليس كلمة مرورك العادية. يمكنك حذف كلمة مرور التطبيق لدى Google في أي وقت.|Collez ici les 16 lettres, pas votre mot de passe habituel. Vous pouvez supprimer ce mot de passe d’application chez Google à tout moment.
+Create this pull request on GitHub?|إنشاء طلب السحب هذا على GitHub؟|Créer cette pull request sur GitHub ?
+Create on GitHub|إنشاء على GitHub|Créer sur GitHub
+Pull request #{n} was created.|أُنشئ طلب السحب رقم {n}.|La pull request n° {n} a été créée.
+Pull request #{n} was created as a draft.|أُنشئ طلب السحب رقم {n} كمسودة.|La pull request n° {n} a été créée comme brouillon.
+Open on GitHub|فتح على GitHub|Ouvrir sur GitHub
+Connected GitHub|وُصل GitHub|GitHub relié
+Disconnected GitHub|فُصل GitHub|GitHub déconnecté
+Opened a pull request on GitHub|فُتح طلب سحب على GitHub|Pull request ouverte sur GitHub
+Connected Gmail for sending|وُصل Gmail للإرسال|Gmail relié pour l’envoi
+Disconnected Gmail|فُصل Gmail|Gmail déconnecté
+Groq is connected.|تم وصل Groq.|Groq est relié.
+Groq is connected. Texts you approve here really leave this computer and go to Groq in the USA.|تم وصل Groq. النصوص التي توافق عليها هنا تغادر هذا الحاسوب فعلًا وتذهب إلى Groq في الولايات المتحدة.|Groq est relié. Les textes que vous approuvez ici quittent vraiment cet ordinateur et vont chez Groq, aux États-Unis.
+Real cloud AI: Groq|ذكاء سحابي حقيقي: Groq|IA en ligne réelle : Groq
+Model: {model}. The key is kept on this computer only and is never shown.|النموذج: {model}. يُحفظ المفتاح على هذا الحاسوب فقط ولا يُعرض أبدًا.|Modèle : {model}. La clé reste sur cet ordinateur et n’est jamais affichée.
+Groq is disconnected and the key was deleted here.|فُصل Groq وحُذف المفتاح هنا.|Groq est déconnecté et la clé a été supprimée ici.
+Groq has a free plan. Create a key at console.groq.com and add no payment card there; then Groq cannot charge you. DAKZO cannot see which plan you have.|لدى Groq خطة مجانية. أنشئ مفتاحًا على console.groq.com ولا تضف بطاقة دفع هناك؛ عندها لا يستطيع Groq أن يحاسبك. لا يستطيع DAKZO معرفة خطتك.|Groq propose une offre gratuite. Créez une clé sur console.groq.com et n’y ajoutez pas de carte de paiement ; Groq ne pourra alors rien vous facturer. DAKZO ne peut pas voir votre offre.
+In Groq’s Data Controls, switch on Zero Data Retention, so that your texts are not kept there.|في Data Controls لدى Groq، شغّل Zero Data Retention حتى لا تُحفظ نصوصك هناك.|Dans Data Controls chez Groq, activez Zero Data Retention pour que vos textes n’y soient pas conservés.
+Groq key|مفتاح Groq|Clé Groq
+Checking the key…|جارٍ فحص المفتاح…|Vérification de la clé…
+Answer of {name} (cloud)|إجابة {name} (سحابي)|Réponse de {name} (en ligne)
+It goes to: Groq, a company in the USA.|يذهب إلى: Groq، شركة في الولايات المتحدة.|Il va à : Groq, une entreprise aux États-Unis.
+It goes to: nobody. The answer is simulated.|لا يذهب إلى أحد. الإجابة محاكاة.|Il ne va à personne. La réponse est simulée.
 Simulated answer of {name}|إجابة محاكاة من {name}|Réponse simulée de {name}
 Answer of the local model {name}|إجابة النموذج المحلي {name}|Réponse du modèle local {name}
 Not complete: the text was too long.|غير كامل: كان النص طويلًا جدًا.|Incomplet : le texte était trop long.
@@ -1257,6 +1296,9 @@ This leaves your computer. It is sent exactly once, with the sign-in kept in the
 Allowed a website for the browser|سُمح بموقع للمتصفح|Site autorisé pour le navigateur
 No longer allows a website for the browser|لم يعد الموقع مسموحًا للمتصفح|Site retiré du navigateur
 Approved a text for a cloud AI|تمت الموافقة على نص لذكاء سحابي|Texte approuvé pour une IA en ligne
+Connected Groq as a cloud AI|وُصل Groq كذكاء سحابي|Groq relié comme IA en ligne
+Disconnected Groq|فُصل Groq|Groq déconnecté
+Sent approved text to Groq|أُرسل نص موافق عليه إلى Groq|Texte approuvé envoyé à Groq
 Gave approved text to a simulated cloud AI|أُعطي نص موافق عليه لذكاء سحابي محاكى|Texte approuvé remis à une IA en ligne simulée
 A waiting question has an answer|لسؤال منتظر إجابة|Une question en attente a une réponse
 Approved a model download|تمت الموافقة على تنزيل نموذج|Téléchargement d’un modèle approuvé
@@ -1586,7 +1628,7 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  perm_web:['Read public web pages','قراءة صفحات الويب العامة','Lire des pages web publiques'],
  perm_web_why:['A chat may ask to read one public page. You approve each address.','يمكن للمحادثة أن تطلب قراءة صفحة عامة. توافق على كل عنوان.','Une discussion peut demander à lire une page publique. Vous approuvez chaque adresse.'],
  perm_email:['Email','البريد الإلكتروني','E-mail'],
- perm_email_why:['Chats may write drafts, and you can send them. The outbox is simulated; no real account is connected.','يمكن للمحادثات كتابة مسودات ويمكنك إرسالها. صندوق الصادر محاكاة؛ لا حساب حقيقي متصل.','Les discussions peuvent rédiger des brouillons que vous envoyez. La boîte d’envoi est simulée ; aucun vrai compte n’est connecté.'],
+ perm_email_why:['Chats may write drafts, and you can send them. The outbox is simulated until you connect your own Gmail account.','يمكن للمحادثات كتابة مسودات ويمكنك إرسالها. صندوق الصادر محاكاة إلى أن تصل حساب Gmail الخاص بك.','Les discussions peuvent rédiger des brouillons que vous envoyez. La boîte d’envoi est simulée tant que vous ne reliez pas votre propre compte Gmail.'],
  perm_checks:['Online part of the project check','الجزء المتصل من فحص المشروع','Partie en ligne du contrôle du projet'],
  perm_updates:['Looking up package updates','البحث عن تحديثات الحزم','Recherche de mises à jour de paquets'],
  perm_grant_email:['Certain emails','رسائل معينة','Certains e-mails'],
@@ -1602,7 +1644,7 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  perm_browser:['Browser tasks on chosen websites','مهام المتصفح على مواقع مختارة','Tâches de navigateur sur des sites choisis'],
  perm_browser_why:['Chats may use a separate browser on the sites you name below. Before anything is sent, you see it and approve it.','يمكن للمحادثات استخدام متصفح منفصل على المواقع التي تسميها أدناه. قبل إرسال أي شيء تراه وتوافق عليه.','Les discussions peuvent utiliser un navigateur à part sur les sites que vous nommez plus bas. Avant tout envoi, vous le voyez et l’approuvez.'],
  perm_cloud:['Questions for a cloud AI','أسئلة للذكاء السحابي','Questions à une IA en ligne'],
- perm_cloud_why:['You see and approve the exact text of each question. Today the providers are only simulated; nothing leaves this computer.','ترى النص الدقيق لكل سؤال وتوافق عليه. المزودون اليوم محاكاة فقط ولا يغادر شيء هذا الحاسوب.','Vous voyez et approuvez le texte exact de chaque question. Aujourd’hui les fournisseurs sont seulement simulés ; rien ne quitte cet ordinateur.'],
+ perm_cloud_why:['You see and approve the exact text of each question. Without your own Groq key the providers are only simulated and nothing leaves this computer.','ترى النص الدقيق لكل سؤال وتوافق عليه. من دون مفتاح Groq خاص بك يكون المزودون محاكاة فقط ولا يغادر شيء هذا الحاسوب.','Vous voyez et approuvez le texte exact de chaque question. Sans votre propre clé Groq, les fournisseurs sont seulement simulés et rien ne quitte cet ordinateur.'],
  share_secret:['a secret','سرّ','un secret'],
  share_email:['an email address','عنوان بريد','une adresse e-mail'],
  share_account:['an account number','رقم حساب','un numéro de compte'],
@@ -1907,6 +1949,14 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  PULL_HAS_GAPS:['Tests, reviews or important findings are still open.','ما زالت اختبارات أو مراجعات أو مشكلات مهمة مفتوحة.','Des tests, revues ou constats importants restent ouverts.'],
  PULL_NOT_PUSHED:['Push the branch first, for example with “Push” in a chat.','ارفع الفرع أولاً، مثلاً بطلب الرفع في محادثة.','Envoyez d’abord la branche, par exemple en le demandant dans une discussion.'],
  PULL_NOT_GITHUB:['The remote is not on GitHub. Copy the text and use the page of your provider.','المستودع البعيد ليس على GitHub. انسخ النص واستخدم صفحة مزودك.','Le dépôt distant n’est pas sur GitHub. Copiez le texte et utilisez la page de votre fournisseur.'],
+ GITHUB_KEY_SHAPE:['This is not a GitHub token. It begins with github_pat_ or ghp_.','هذا ليس رمز GitHub. يبدأ بـ github_pat_ أو ghp_.','Ce n’est pas un jeton GitHub. Il commence par github_pat_ ou ghp_.'],
+ GITHUB_KEY_REFUSED:['GitHub refused the token. It may have expired. Connect a new one.','رفض GitHub الرمز. ربما انتهت صلاحيته. صِل رمزًا جديدًا.','GitHub a refusé le jeton. Il a peut-être expiré. Reliez-en un nouveau.'],
+ GITHUB_KEY_MISSING:['GitHub is not connected.','GitHub غير متصل.','GitHub n’est pas relié.'],
+ GITHUB_NOT_REACHABLE:['GitHub cannot be reached. Nothing was created.','تعذر الوصول إلى GitHub. لم يُنشأ شيء.','GitHub est injoignable. Rien n’a été créé.'],
+ GITHUB_NO_ACCESS:['The token does not cover this repository or lacks a right. It needs Contents read and Pull requests read and write.','لا يشمل الرمز هذا المستودع أو تنقصه صلاحية. يحتاج إلى Contents للقراءة وPull requests للقراءة والكتابة.','Le jeton ne couvre pas ce dépôt ou il lui manque un droit. Il faut Contents en lecture et Pull requests en lecture et écriture.'],
+ GITHUB_PULL_EXISTS:['There is already an open pull request for this branch. Look on GitHub.','يوجد بالفعل طلب سحب مفتوح لهذا الفرع. انظر على GitHub.','Une pull request est déjà ouverte pour cette branche. Regardez sur GitHub.'],
+ GITHUB_REFUSED:['GitHub did not accept the pull request. Nothing was created.','لم يقبل GitHub طلب السحب. لم يُنشأ شيء.','GitHub n’a pas accepté la pull request. Rien n’a été créé.'],
+ GITHUB_UNSURE:['The connection broke. Look on GitHub whether the pull request exists.','انقطع الاتصال. تحقق على GitHub من وجود طلب السحب.','La connexion a été coupée. Vérifiez sur GitHub si la pull request existe.'],
  COUNCIL_REJECTED:['Write a question of at most 8,000 characters.','اكتب سؤالاً لا يتجاوز 8000 حرف.','Écrivez une question de 8 000 caractères au plus.'],
  COUNCIL_NEEDS_MODELS:['Choose two to four different models.','اختر من نموذجين إلى أربعة نماذج مختلفة.','Choisissez de deux à quatre modèles différents.'],
  COUNCIL_TOO_FEW_ANSWERS:['Fewer than two models answered, so there is nothing to compare.','أجاب أقل من نموذجين، فلا شيء للمقارنة.','Moins de deux modèles ont répondu ; rien à comparer.'],
@@ -1927,11 +1977,14 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  SHARE_TOO_LARGE:['This is too much text. Name fewer files.','النص كبير جدًا. سمِّ ملفات أقل.','Le texte est trop long. Nommez moins de fichiers.'],
  SHARE_CHANGED:['Something changed since you read it. Nothing was sent. Look at the text again.','تغيّر شيء منذ قرأته. لم يُرسل شيء. راجع النص مرة أخرى.','Quelque chose a changé depuis votre lecture. Rien n’a été envoyé. Relisez le texte.'],
  CLOUD_KEY_REFUSED:['The provider refused the key.','رفض المزود المفتاح.','Le fournisseur a refusé la clé.'],
+ CLOUD_KEY_SHAPE:['This is not a Groq key. It begins with gsk_ and has only letters and numbers.','هذا ليس مفتاح Groq. يبدأ بـ gsk_ ولا يحتوي إلا على أحرف وأرقام.','Ce n’est pas une clé Groq. Elle commence par gsk_ et ne contient que des lettres et des chiffres.'],
+ CLOUD_MODEL_GONE:['The provider no longer offers the model DAKZO uses. DAKZO needs an update.','لم يعد المزود يقدم النموذج الذي يستخدمه DAKZO. يحتاج DAKZO إلى تحديث.','Le fournisseur ne propose plus le modèle utilisé par DAKZO. DAKZO doit être mis à jour.'],
+ CLOUD_TARGET_CHANGED:['This text was approved for another recipient. It was not sent. Ask again.','تمت الموافقة على هذا النص لمستلم آخر. لم يُرسل. اطرح السؤال مجددًا.','Ce texte avait été approuvé pour un autre destinataire. Il n’a pas été envoyé. Posez de nouveau la question.'],
  CLOUD_LIMIT_REACHED:['The limit of this provider is reached.','بُلغ حد هذا المزود.','La limite de ce fournisseur est atteinte.'],
  CLOUD_NOT_REACHABLE:['The provider cannot be reached.','تعذر الوصول إلى المزود.','Le fournisseur est injoignable.'],
  CLOUD_ANSWER_UNREADABLE:['The provider gave no usable answer.','لم يعطِ المزود إجابة صالحة.','Le fournisseur n’a pas donné de réponse utilisable.'],
  CLOUD_TOO_LARGE:['The text is too long for this provider.','النص طويل جدًا لهذا المزود.','Le texte est trop long pour ce fournisseur.'],
- CLOUD_UNSURE:['DAKZO was closed while sending. It may have arrived, so it is not sent again by itself.','أُغلق DAKZO أثناء الإرسال. ربما وصل، لذا لا يُرسل مجددًا تلقائيًا.','DAKZO a été fermé pendant l’envoi. C’est peut-être arrivé, donc ce n’est pas renvoyé tout seul.'],
+ CLOUD_UNSURE:['Sending was interrupted. The text may have arrived, so it is not sent again by itself.','انقطع الإرسال. ربما وصل النص، لذا لا يُرسل مجددًا تلقائيًا.','L’envoi a été interrompu. Le texte est peut-être arrivé ; il n’est donc pas renvoyé automatiquement.'],
  MODEL_NAME_REJECTED:['This is not a valid model name.','هذا ليس اسم نموذج صالحًا.','Ce n’est pas un nom de modèle valide.'],
  MODEL_LIST_UNREACHABLE:['Ollama’s public model list cannot be reached. Check the internet connection.','تعذر الوصول إلى قائمة Ollama العامة. تحقق من الاتصال بالإنترنت.','La liste publique d’Ollama est injoignable. Vérifiez la connexion Internet.'],
  MODEL_NOT_OFFERED:['Ollama’s public list has no such model.','لا يوجد نموذج كهذا في قائمة Ollama العامة.','La liste publique d’Ollama n’a pas ce modèle.'],

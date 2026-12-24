@@ -2,7 +2,7 @@
 //! is, which tests and reviews there are and what is still open. The facts are
 //! read from Git and records. The owner approves one exact state; when the
 //! commits, the text or the facts change, that approval no longer counts.
-//! DAKZO holds no GitHub sign-in: it opens GitHub's page and the owner submits.
+//! Without a GitHub sign-in DAKZO opens GitHub's page and the owner submits.
 use super::{delivery, engine, files, findings, gate, redact, review, store::{self, R}, work, Assistant};
 use serde_json::{json, Value};
 use std::path::Path;
@@ -92,14 +92,18 @@ impl Assistant {
         work::put(&*self.inner.db()?, project, KEY, &json!({"base":base,"report":report,"approved":{"seal":seal,"branch":f["branch"],"head":f["head"],"base":f["base"],"title":title,"text":text,"with_gaps":gap,"ms":store::now_ms()}}))?;
         self.pull(project, None, None)
     }
+    /// The repository and the approval, only while the approval is valid.
+    pub(super) fn approved_pull(&self, project: &str) -> R<(String, Value)> {
+        let mut p = self.pull(project, None, None)?;
+        let f = &p["facts"];
+        if p["approved"]["valid"] != true { return Err("PULL_CHANGED") }
+        if f["pushed"] != true { return Err("PULL_NOT_PUSHED") }
+        Ok((f["github"].as_str().ok_or("PULL_NOT_GITHUB")?.to_owned(), p["approved"].take()))
+    }
     /// GitHub's page with the approved text, only while the approval is valid.
     pub(super) fn open_pull(&self, project: &str) -> R<Value> {
         (self.inner.fence)()?;
-        let p = self.pull(project, None, None)?;
-        let (a, f) = (&p["approved"], &p["facts"]);
-        if a["valid"] != true { return Err("PULL_CHANGED") }
-        if f["pushed"] != true { return Err("PULL_NOT_PUSHED") }
-        let place = f["github"].as_str().ok_or("PULL_NOT_GITHUB")?;
+        let (place, a) = self.approved_pull(project)?;
         let link = format!("https://github.com/{place}/compare/{}...{}?expand=1&title={}", a["base"].as_str().unwrap_or(""), a["branch"].as_str().unwrap_or(""), escape(a["title"].as_str().unwrap_or("")));
         let whole = format!("{link}&body={}", escape(a["text"].as_str().unwrap_or("")));
         // Long texts do not fit into an address; the page then says to paste it.

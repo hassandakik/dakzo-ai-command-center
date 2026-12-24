@@ -2,6 +2,7 @@
 //! copy of DAKZO beside its own test data, and writes one sanitized results file.
 //! It never changes Windows settings, services, accounts or the installed DAKZO data.
 mod checks;
+mod computer;
 mod inside;
 use checks::{when, App, Measured, FAKE_SECRET};
 use serde_json::{json, Map, Value};
@@ -11,7 +12,7 @@ const PAGE: &str = include_str!("page.html");
 const STEPS: &str = include_str!("steps.json");
 const EXE: &str = if cfg!(windows) { "dakzo-foundation.exe" } else { "dakzo-foundation" };
 
-struct Test { package: PathBuf, work: PathBuf, app: App, child: Mutex<Option<Child>>, state: Mutex<Map<String, Value>>, working: Mutex<Option<String>> }
+struct Test { package: PathBuf, work: PathBuf, app: App, child: Mutex<Option<Child>>, state: Mutex<Map<String, Value>>, working: Mutex<Option<String>>, began: u64 }
 
 fn now() -> u64 { SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) }
 fn run(program: &str, args: &[&str]) -> Option<String> {
@@ -28,10 +29,12 @@ fn run(program: &str, args: &[&str]) -> Option<String> {
     }
     let _ = child.kill(); let _ = child.wait(); None
 }
-fn ollama(path: &str) -> Option<Value> {
+fn ollama(path: &str) -> Option<Value> { ollama_ask(path, None, Duration::from_secs(5)) }
+fn ollama_ask(path: &str, body: Option<&Value>, wait: Duration) -> Option<Value> {
     let mut s = TcpStream::connect_timeout(&"127.0.0.1:11434".parse().ok()?, Duration::from_secs(2)).ok()?;
-    s.set_read_timeout(Some(Duration::from_secs(5))).ok()?;
-    write!(s, "GET {path} HTTP/1.0\r\nHost: 127.0.0.1:11434\r\n\r\n").ok()?;
+    s.set_read_timeout(Some(wait)).ok()?;
+    let b = body.map(Value::to_string).unwrap_or_default();
+    write!(s, "{} {path} HTTP/1.0\r\nHost: 127.0.0.1:11434\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{b}", if body.is_some() { "POST" } else { "GET" }, b.len()).ok()?;
     let mut b = Vec::new(); s.take(4 << 20).read_to_end(&mut b).ok()?;
     let text = String::from_utf8_lossy(&b); let body = text.split_once("\r\n\r\n")?.1;
     serde_json::from_str(&body[body.find('{')?..=body.rfind('}')?]).ok()
@@ -85,23 +88,28 @@ impl Test {
     }
     /// Ends only the copy this program started, without warning, to imitate a crash.
     fn end(&self) { if let Some(mut c) = self.child.lock().unwrap().take() { let _ = c.kill(); let _ = c.wait(); } }
-    /// The checks take minutes, so they run beside the page, which shows how far they are.
-    fn inside(self: &std::sync::Arc<Self>) -> Result<(), String> {
-        { let mut w = self.working.lock().unwrap(); if w.is_some() { return Ok(()) }
+    /// Work that takes longer runs beside the page, which shows how far it is.
+    fn beside(self: &std::sync::Arc<Self>, id: &'static str, work: impl FnOnce(&Test, &mut dyn FnMut(String)) -> Value + Send + 'static) -> Result<(), String> {
+        { let mut w = self.working.lock().unwrap(); if w.is_some() { return Err("Another check is still running. Wait until it is finished.".into()) }
           if let Measured::Fail(e) = checks::package(&self.package) { return Err(e) }
           *w = Some("Starting…".into()); }
         let t = self.clone();
         std::thread::spawn(move || {
-            let (seen, error) = inside::run(&t.package, &mut |s| if s.total > 1 { *t.working.lock().unwrap() = Some(format!("{} of {} checks done", s.passed + s.failed.len(), s.total)) });
-            t.note("inside", |e| { e.insert("details".into(), inside::record(&seen, &error)); });
-            t.check("inside");
+            let details = work(&t, &mut |text| *t.working.lock().unwrap() = Some(text));
+            t.note(id, |e| { e.insert("details".into(), details); });
+            t.check(id);
             *t.working.lock().unwrap() = None;
         });
         Ok(())
     }
     fn action(self: &std::sync::Arc<Self>, name: &str) -> Result<(), String> {
         match name {
-            "inside" => self.inside(),
+            "inside" => self.beside("inside", |t, tell| { let (seen, error) = inside::run(&t.package, &mut |s| if s.total > 1 { tell(format!("{} of {} checks done", s.passed + s.failed.len(), s.total)) }); inside::record(&seen, &error) }),
+            "online" => self.beside("online", |t, tell| { let (seen, error) = inside::online(&t.package, &mut |s| if s.total > 1 { tell(format!("{} of {} checks done", s.passed + s.failed.len(), s.total)) }); inside::record(&seen, &error) }),
+            "speed" => self.beside("speed", |_, tell| json!(computer::speeds(tell))),
+            "compare" => self.beside("compare", |t, _| json!({"dakzo":inside::reading(&t.package),"windows":computer::facts()})),
+            "battery" => self.beside("battery", |t, _| inside::reading(&t.package)),
+            "screen" => self.beside("screen", |t, tell| { for n in (1..=15).rev() { tell(format!("Reading in {n} seconds")); std::thread::sleep(Duration::from_secs(1)) } inside::reading(&t.package) }),
             "open" => self.open(),
             "crash" => { if self.alive().is_none() { return Err("The test copy of DAKZO is not running. Open it first.".into()) } self.end(); self.open() }
             "restart" => { self.end(); self.open() }
@@ -121,17 +129,29 @@ impl Test {
             "ai" => match models() { Some(n) if n > 0 => Measured::Pass(format!("Ollama answers and has {n} model(s).")), Some(_) => Measured::Fail("Ollama is running but has no model.".into()), None => Measured::Fail("Ollama is not running on this computer.".into()) },
             "chat" => self.app.chat(), "project" => self.app.added(), "edit" => self.app.edited(), "background" => self.app.together(), "crash" => self.app.recovered(),
             "backup" => self.app.backed_up(), "secret" => self.app.secret_kept(), "dictate" => self.app.dictated(), "drop" => self.app.dropped(), "program" => self.app.operated(), "stop" => self.app.stopped(),
+            "groq" => self.app.asked_groq(), "gmail" => self.app.mailed(), "github" => self.app.signed_in(),
+            "signin" => { let entry = run("reg", &["query", r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run", "/v", "DAKZO"]).and_then(|t| computer::started_by(&t)); let up = computer::facts().and_then(|f| f["up_seconds"].as_i64()); let runs = entry.as_deref().and_then(computer::installed_runs); computer::by_itself(entry, up, runs, (now() - self.began) as i64) }
+            "compare" | "battery" | "screen" | "speed" => {
+                let d = self.state.lock().unwrap().get(id).map(|e| e["details"].clone()).unwrap_or_default();
+                match id {
+                    _ if d.is_null() => Measured::Fail("Press the button first.".into()),
+                    "compare" => computer::same(&d["dakzo"], Some(&d["windows"]).filter(|w| w.is_object())),
+                    "battery" => when(d["plugged"] == false && d["battery"].is_i64(), format!("DAKZO sees battery power, {} %.", d["battery"]), "DAKZO does not see that the charger is unplugged."),
+                    "screen" => when(d["full_screen"] == true, "DAKZO sees the full-screen program.", "DAKZO sees no full-screen program."),
+                    _ => computer::spoken(d.as_array().map_or(&[], Vec::as_slice)),
+                }
+            }
             "network" => match (self.alive(), if cfg!(windows) { run("netstat", &["-ano", "-p", "TCP"]).zip(run("netstat", &["-ano", "-p", "TCPv6"])).map(|(a, b)| a + "\n" + &b) } else { None }) {
                 (None, _) => Measured::Fail("The test copy of DAKZO is not running.".into()),
                 (_, None) => Measured::Fail("The list of open ports could not be read.".into()),
                 (Some(pid), Some(list)) => { let open = checks::open_ports(&list, pid); when(open.is_empty(), "DAKZO accepts no connections from other computers.", format!("DAKZO is reachable from other computers at {}.", open.join(", "))) }
             },
-            "inside" => {
-                let d = self.state.lock().unwrap().get("inside").map(|e| e["details"].clone()).unwrap_or_default();
+            "inside" | "online" => {
+                let d = self.state.lock().unwrap().get(id).map(|e| e["details"].clone()).unwrap_or_default();
                 if d.is_null() { Measured::Fail("The checks have not run yet.".into()) }
                 else {
                     let names: Vec<&str> = d["failed"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
-                    let text = format!("{} of {} checks passed. {}.", d["passed"], d["total"], inside::words(&d["reading"]));
+                    let text = format!("{} of {} checks passed.", d["passed"], d["total"]) + &if id == "inside" { format!(" {}.", inside::words(&d["reading"])) } else { String::new() };
                     let text = match d["error"].as_str() { Some(e) => format!("{e} {text}"), None => text };
                     when(names.is_empty() && d["error"].is_null() && d["passed"].as_u64() > Some(0) && d["passed"] == d["total"], text.clone(), if names.is_empty() { text } else { format!("{text} Not passed: {}", names.join(", ")) })
                 }
@@ -243,7 +263,7 @@ fn main() {
     let work = package.join("DAKZO test data");
     if fs::create_dir_all(&work).is_err() { println!("Extract the whole ZIP file to a normal folder first, then start this program again."); std::thread::sleep(Duration::from_secs(20)); return }
     let state = fs::read(work.join("progress.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
-    let test = std::sync::Arc::new(Test { app: App { dir: work.join("app"), project: work.join("test-project") }, package, work, child: Mutex::new(None), state: Mutex::new(state), working: Mutex::new(None) });
+    let test = std::sync::Arc::new(Test { app: App { dir: work.join("app"), project: work.join("test-project") }, package, work, child: Mutex::new(None), state: Mutex::new(state), working: Mutex::new(None), began: now() });
     let listener = TcpListener::bind("127.0.0.1:0").expect("local port"); let port = listener.local_addr().expect("address").port();
     // RandomState is seeded by the operating system.
     use std::hash::{BuildHasher, Hasher};
@@ -271,7 +291,7 @@ mod tests {
     #[test]
     fn every_automatic_step_has_a_check() {
         let d = std::env::temp_dir().join(format!("dakzo-steps-{}", std::process::id()));
-        let t = Test { package: d.clone(), work: d.clone(), app: App { dir: d.clone(), project: d.clone() }, child: Mutex::new(None), working: Mutex::new(None), state: Mutex::new(Map::new()) };
+        let t = Test { package: d.clone(), work: d.clone(), app: App { dir: d.clone(), project: d.clone() }, child: Mutex::new(None), working: Mutex::new(None), state: Mutex::new(Map::new()), began: 0 };
         let steps = t.view()["steps"].as_array().unwrap().clone();
         assert!(steps.len() > 10);
         for s in steps { assert_eq!(t.measure(s["id"].as_str().unwrap()).is_some(), checks_itself(&s), "{s}"); }

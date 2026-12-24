@@ -471,6 +471,18 @@
   "src-tauri/src/assistant/browsing.rs src-tauri/src/assistant/browser.rs src/app/Sites.tsx",
   "the_browser_works_only_on_named_sites_and_sends_only_what_was_approved; only_plain_names_of_public_sites_are_accepted; work-steps.mjs: a website is named for the separate browser"
  ],
+ "GMAIL": [
+  "src-tauri/src/assistant/gmail.rs src/app/Signins.tsx src/app/Mail.tsx",
+  "the_whole_letter_arrives_and_its_text_cannot_become_a_command_or_header; a_server_that_cannot_prove_who_it_is_never_sees_the_password; a_refusal_means_nobody_got_it_and_a_lost_answer_means_it_is_unsure; a_real_email_names_its_sender_goes_once_and_old_permissions_do_not_count_for_it; services-steps.mjs: a Gmail account takes only an app password"
+ ],
+ "HUB": [
+  "src-tauri/src/assistant/hub.rs src/app/Signins.tsx src/app/Pull.tsx",
+  "exactly_the_approved_pull_request_is_opened; a_token_goes_only_to_the_service_it_belongs_to; a_github_token_is_checked_kept_apart_and_can_be_taken_back; work-steps.mjs: a pull request text names its gaps"
+ ],
+ "GROQ": [
+  "src-tauri/src/assistant/groq.rs src-tauri/src/assistant/web.rs src/app/Cloud.tsx",
+  "a_key_is_checked_kept_apart_and_can_be_taken_back; only_text_approved_for_groq_goes_there_and_once; work-steps.mjs: a question for a cloud AI"
+ ],
  "CLOUD": [
   "src-tauri/src/assistant/cloud.rs src-tauri/src/assistant/sharing.rs src/app/Cloud.tsx",
   "every_provider_keeps_the_same_contract_and_can_be_swapped; only_the_approved_text_reaches_a_cloud_ai_and_questions_wait_without_stopping_local_work; records_and_private_folders_stay_and_code_may_go; personal_numbers_and_credentials_are_taken_out_and_code_is_kept; work-steps.mjs: a question for a cloud AI"

@@ -5,8 +5,8 @@ R01-02|I|EDIT TOOLS STOP|
 R01-03|I|PROJ APART|Tested with folders on this computer as remote repositories, not GitHub.
 R01-04|P|AUTO CRASH GOON WINTEST|Works in the background, and interrupted tasks go on once by themselves if the owner chose that. Crash recovery passed on the owner’s Windows computer; starting with Windows after a real restart was not tried there.
 R01-05|X|-|Remote use is held by the original F08 gate and needs a private network the owner sets up.
-R01-06|P|GIT|Branches, commits and approved pushes work. The owner submits the pull request on GitHub's page.
-R01-07|P|SECRET CLOUD PRIVATE|What may leave is shown word for word, with secrets, records and recognised personal data kept here. Only simulated providers exist, so no cloud AI was used yet.
+R01-06|P|GIT HUB|Branches, commits and approved pushes work. With a GitHub token the approved pull request is created by DAKZO, otherwise the owner submits it on GitHub's page. Not yet tried with a real token.
+R01-07|P|SECRET CLOUD PRIVATE|What may leave is shown word for word, with secrets, records and recognised personal data kept here. A real provider, Groq, can be connected with the owner’s key; no real question has been sent yet.
 R01-08|P|KIT|Single-owner app; licence review before distribution is open.
 R01-09|X|-|Owner must confirm the plan; it does not include API access.
 R01-10|X|-|Owner must confirm the plan; it does not include API access.
@@ -14,8 +14,8 @@ R02-01|P|ROUTE|Routes among local models only.
 R02-02|I|MAP TRIALS|Steps run in order and those with an aim are checked before the next starts. The check is another local model, or the same one if only one is installed. A small roadmap ran with a real small model; letting a real model write one was not tried. Confirm on Windows; independent review.
 R02-03|I|REVIEW GATE|Significant changes wait for one good independent review, critical ones for two, unless the owner goes on without them. Reviewers are local models only. Confirm on Windows; independent review.
 R02-04|I|DEV EDIT ATTEMPTS|A failed answer is tried again in other ways, also with another installed model, and ends with its reason. The owner takes all edits of a task back with one button. Only local models can take over.
-R02-05|X|-|Needs an approved cloud provider.
-R02-06|I|CHAT DEV CLOUD|Local work goes on while approved questions wait for a cloud AI, and a local model can answer instead. The providers are simulated; the owner puts questions into the queue.
+R02-05|P|GROQ CLOUD|Groq can be connected with a key of the owner. Not yet tried with a real key.
+R02-06|I|CHAT DEV CLOUD|Local work goes on while approved questions wait for a cloud AI, and a local model can answer instead. The owner puts questions into the queue. Without a key the providers are simulated.
 R02-07|I|USAGE MEM ROUTE2 EARLIER POLICY|Results, tests and ratings guide the model choice within the owner's rules, and later tasks hear what did not work. Tested with a scripted model.
 R02-08|P|DEV BENCH|Installed models are measured with fixed tasks and used only after approval. Only a scripted model was measured here; real ones must be measured on the owner's computer.
 R02-09|P|PAR PWR DEV PACE|Task limit, processor limit and a memory reserve apply to all AI work; folders keep changes apart. No subscription limits, as only local AI is connected.
@@ -25,7 +25,7 @@ R02-12|I|CHECK FIXER|Broken links and headings, a mistyped script name, an outda
 R02-13|P|EDIT GIT IMPROVE|Suggests improvements from recorded failures and develops each in its own folder and branch. Independent review, signing and installing stay outside DAKZO.
 R02-14|I|REVIEW GATE|A reported problem keeps a commit closed until a named test report or a reasoned decision settles it. DAKZO reads the report but does not run the test. Confirm on Windows; independent review.
 R02-15|I|DEV CHAT CRITERIA|The owner can name what must be shown. Without evidence, changed files are shown as "Not done" in the chat, the lists and the report.
-R02-16|P|CHAT ART SCHED DOC OFFICE SITES|Research, documents, Word and Excel files, a local calendar, schedules, email drafts and tasks on named websites exist. The outbox is simulated and no calendar account is connected.
+R02-16|P|CHAT ART SCHED DOC OFFICE SITES|Research, documents, Word and Excel files, a local calendar, schedules, email drafts and tasks on named websites exist. Email can go through the owner’s Gmail account, not yet tried with a real one; no calendar account is connected.
 R03-01|I|UI|
 R03-02|I|LANG|
 R03-03|I|UI PARTS|The owner later asked for the chat as the first page, so the dashboard is a choice and not the default. Confirm on Windows; independent review.
@@ -94,7 +94,7 @@ R06-01|I|PROJ GIT ACCOUNTS|Each repository is allowed separately with its own sa
 R06-02|I|PROJ INDEX WORK|Cloning and a project profile were added by the second session and tested with local repositories. Business rules are guessed from wording until the owner confirms them. Confirm on Windows; independent review.
 R06-03|I|GIT DEV SPACE RESTRICT TREES|Submodules come along from the copies on this computer, and commits inside them wait for the same approval. Submodules were not tried on Windows.
 R06-04|I|GIT|
-R06-05|I|GIT PULL PULLTEXT|The text is written from recorded facts, with everything that is still open. DAKZO opens GitHub’s page with it; the owner submits it there.
+R06-05|I|GIT PULL PULLTEXT HUB|The text is written from recorded facts, with everything that is still open. DAKZO opens GitHub’s page with it, or creates the pull request itself once a token is connected.
 R06-06|I|GIT PULLTEXT|An approval belongs to one exact state and ends with a new commit, report, finding or target. Failed tests and added secrets stop it. The merge itself is made by the owner on GitHub.
 R06-07|I|CONFLICT MERGE|Independent means independent as written, not in meaning. DAKZO does not run the tests of a project; a test report can be given as evidence.
 R06-08|I|CHECK SCHED AUDIT FLOW SHAPES STORED HANDED|Values are followed through files, import shortcuts and methods and stored fields of classes, three steps deep, also through functions handed over as values and classes that extend one of another file; what is not certain is labelled as suspected.
@@ -107,7 +107,7 @@ R06-14|I|MIGRATE STAGING REALPG|Rehearsed, approved, executed and taken back on 
 R06-15|P|RULES DEV GUARD|Shows the tests that use a protected file, and the owner can name the one that guards the rule; a change to that test, or a missing test, stops the work. Whether a test covers the whole rule stays their judgement. Tested with a stand-in for the sandbox; the reviewer is another local model, not a person.
 R06-16|P|DEV STRUCTURE JOINT GUARD TRYOUT|Lists the tests a project has, names those a change reaches, and drafts unit, integration, browser and rule tests. A test run in the sandbox counts as evidence, but the sandbox was only simulated here, and no draft of a real model was tried.
 R06-17|P|BROWSER WIN3|Tests apps on this computer with steps, screenshot, console and network results. Tests can be saved with named roles and made-up data. Works with Edge on Linux; the checks with Edge on the owner’s Windows failed and their repeat is open.
-R06-18|P|CHECK CI|Follows, explains, fixes and reruns checks with a simulated service only. A real one such as GitHub Actions needs the owner's account.
+R06-18|P|CHECK CI|Follows, explains, fixes and reruns checks with a simulated service. Failed runs of GitHub Actions are read for private repositories once the owner connects a token; not yet tried with one.
 R06-19|P|HOSTING REALPG|PostgreSQL is a real throwaway server on this computer; the online services are simulated, and their request forms were never tried on a real account.
 R06-20|P|RELEASES|Simulated providers only; five causes are recognised.
 R06-21|P|RELEASES|Simulated providers only. No deployments.
@@ -126,15 +126,15 @@ R07-04|P|DEV CTL|Protected worker identities are an open G02 item.
 R07-05|I|DEV PATHS|
 R07-06|P|SECRET COST|No provider sign-in exists yet.
 R07-07|I|SECRET CLASS RESTRICT LEVELS OFFICEEDIT|Four data levels; restricted content is refused by services, chats, Git differences and handovers, confidential content only goes with a yes. Detection knows patterns, not meaning. Confirm on Windows; independent review.
-R07-08|I|SECRET COST CLOUD PRIVATE COMPANIES|Only a text the owner read and approved may go; credentials, addresses and account numbers are taken out, and business records and private folders stay. Names, companies with a legal form or label, postal addresses, telephone numbers, birth dates and identity numbers are recognised by form and taken out, but not every one is found. The providers are simulated.
+R07-08|I|SECRET COST CLOUD PRIVATE COMPANIES|Only a text the owner read and approved may go; credentials, addresses and account numbers are taken out, and business records and private folders stay. Names, companies with a legal form or label, postal addresses, telephone numbers, birth dates and identity numbers are recognised by form and taken out, but not every one is found. An approval names its recipient.
 R07-09|I|WEB TOOLS EDIT BROKER|Outside text is marked as data and ends standing permissions in its chat, in copies, later roadmap steps and chats that find it again by search. The attack set was written by the developers, not by an independent tester. Independent review.
 R07-10|I|WEB COST|
 R07-11|I|BROWSER SITES|A separate profile reaches only named sites; the owner signs in by hand and can delete the profile. Tested with a shop on this computer, not with a real website or on Windows.
-R07-12|P|MAIL EMAILFILES ONEDATE|Files can go with an email and belong to the approval. The outbox is simulated; no email account is connected.
+R07-12|P|MAIL EMAILFILES ONEDATE GMAIL|Files can go with an email and belong to the approval. Approved emails go through Gmail once the owner connects it; tried against a test mail server, not yet with a real account.
 R07-13|I|COST|
 R07-14|P|KEYS HOSTING VAULT WIN3|Simulated services only. Keys are protected by the Windows account; checked on the owner’s Windows.
 R07-15|I|EDIT|
-R07-16|I|CTL STANDING|Small edits and commits can be allowed ahead for named files, lines, uses and days; pushes and sending never. Email and rollback have their own permissions, against simulated services. Confirm on Windows; independent review.
+R07-16|I|CTL STANDING|Small edits and commits can be allowed ahead for named files, lines, uses and days; pushes and sending never. Email and rollback have their own permissions; those for the simulated outbox end when a real account is connected. Confirm on Windows; independent review.
 R07-17|X|-|Held by the original F08 gate.
 R07-18|I|LOCK|
 R07-19|P|SECRET VAULT WIN3|Encryption of the live data and its backups exists, with a recovery code, and is off until the owner turns it on. Its checks passed on the owner’s Windows with made-up data; opening it from a second Windows account was not tried. The Engine room's data stays readable on purpose: it holds the emergency-stop record and the journal, which must be checkable at any time.
@@ -188,7 +188,7 @@ R09-06|I|ALL CRITERIA FEATURE FINDING|A project can require that points are agre
 R09-07|P|ALL|Independent check is open.
 R09-08|P|PATHS SECRET AUDIT|Independent review is open.
 R09-09|I|CRASH CTL DEV ENDS|Sudden ends of the program, refused writes, a lost connection and a clock set back were tried on Linux. A real power cut and a Windows crash were not.
-R09-10|P|ROUTING ROUTED|Mode, model and leaving are measured with labelled examples written by the developer of the rules. Cloud use cannot be measured until a cloud model is connected.
+R09-10|P|ROUTING ROUTED|Mode, model and leaving are measured with labelled examples written by the developer of the rules. Cloud use cannot be measured until the owner connects Groq.
 R09-11|X|-|Needs an official provider sign-in.
 R09-12|P|HANDOVER LEVELS|The owner copies the text by hand; no second AI engine is connected and none was tried. Private facts in plain words are not recognised.
 R09-13|I|FINDING|Findings have number, severity, evidence, requirements, steps, disputes and a lasting history; a new scan or another local model looks again after a repair.
@@ -217,7 +217,7 @@ R10-03|I|CTL SCHED|
 R10-04|P|ALL|No mobile part.
 R10-05|I|DOCS|
 R10-06|I|SAVE CHAT|
-R10-07|P|ROUTE CLOUD|Two simulated providers share one contract and its tests. Sign-in with a real provider needs an account of the owner.
+R10-07|P|ROUTE CLOUD GROQ|Two simulated providers and one real one, Groq, share one contract. Sign-in with the real one awaits a key of the owner.
 R10-08|X|-|Needs provider evidence.
 R10-09|P|DEV CHAT|Benchmark is open.
 R10-10|P|CTL AUTO WORKER|App, safety controller and document reader are separate processes. There is no separate supervisor service, and Windows start-up is unverified.

@@ -106,6 +106,12 @@ Change the draft|تعديل المسودة|Modifier le brouillon
 Save draft|حفظ المسودة|Enregistrer le brouillon
 Delete this draft?|حذف هذه المسودة؟|Supprimer ce brouillon ?
 written in a chat|كُتبت في محادثة|écrit dans une discussion
+Really sent|أُرسلت فعلًا|Vraiment envoyés
+This is a real email. After your approval it is sent and cannot be called back.|هذه رسالة حقيقية. بعد موافقتك تُرسل ولا يمكن استرجاعها.|C’est un véritable e-mail. Après votre accord, il est envoyé et ne peut pas être rappelé.
+Simulated: this reaches nobody.|محاكاة: لا تصل إلى أحد.|Simulation : cela n’atteint personne.
+The chat can write drafts. Sending needs your approval of the exact text. Approved emails are really sent through Gmail.|تستطيع المحادثة كتابة المسودات. يحتاج الإرسال إلى موافقتك على النص بعينه. تُرسل الرسائل الموافق عليها فعلًا عبر Gmail.|La discussion peut rédiger des brouillons. L’envoi exige votre accord sur le texte exact. Les e-mails approuvés sont vraiment envoyés par Gmail.
+Being sent. If this stays, DAKZO was closed meanwhile: look in the Sent folder of Gmail.|قيد الإرسال. إذا بقي هذا، فقد أُغلق DAKZO أثناء ذلك: انظر في مجلد المرسل في Gmail.|Envoi en cours. Si cela reste, DAKZO a été fermé entre-temps : regardez dans le dossier Envoyés de Gmail.
+It is not certain that it was sent. Look in the Sent folder of Gmail before you write it again.|ليس مؤكدًا أنها أُرسلت. انظر في مجلد المرسل في Gmail قبل كتابتها مجددًا.|L’envoi n’est pas certain. Regardez dans le dossier Envoyés de Gmail avant de le réécrire.
 Simulated outbox|صندوق صادر محاكى|Boîte d’envoi simulée
 Sent with your advance permission|أُرسلت بإذنك المسبق|Envoyé avec votre autorisation préalable
 Up to 10 plain addresses, separated by commas.|حتى 10 عناوين بسيطة تفصل بينها فواصل.|Jusqu’à 10 adresses simples, séparées par des virgules.
@@ -204,6 +210,15 @@ export const SERVICE_ERRORS:Record<string,[string,string,string]>={
  EMAIL_ADDRESS_REJECTED:['Use 1 to 10 plain addresses such as name@example.com.','استخدم من 1 إلى 10 عناوين بسيطة مثل name@example.com.','Utilisez de 1 à 10 adresses simples comme name@example.com.'],
  EMAIL_TEXT_REJECTED:['The subject must be one line of at most 200 characters, and neither subject nor text may be empty or contain invisible characters.','يجب أن يكون الموضوع سطرًا واحدًا لا يتجاوز 200 حرف، وألا يكون الموضوع أو النص فارغًا أو محتويًا على أحرف غير مرئية.','L’objet doit tenir sur une ligne de 200 caractères au plus ; ni l’objet ni le texte ne peuvent être vides ou contenir des caractères invisibles.'],
  EMAIL_ALREADY_SENT:['This email was already sent or no longer exists.','أُرسلت هذه الرسالة من قبل أو لم تعد موجودة.','Cet e-mail a déjà été envoyé ou n’existe plus.'],
+ EMAIL_KEY_SHAPE:['This is not an app password. It has 16 small letters. Do not use your normal password.','هذه ليست كلمة مرور تطبيق. تتكون من 16 حرفًا صغيرًا. لا تستخدم كلمة مرورك العادية.','Ce n’est pas un mot de passe d’application. Il a 16 lettres minuscules. N’utilisez pas votre mot de passe habituel.'],
+ EMAIL_KEY_REFUSED:['Gmail refused the address or app password. Nothing was sent.','رفض Gmail العنوان أو كلمة مرور التطبيق. لم يُرسل شيء.','Gmail a refusé l’adresse ou le mot de passe d’application. Rien n’a été envoyé.'],
+ EMAIL_KEY_MISSING:['The app password for this address is missing. Connect Gmail again.','كلمة مرور التطبيق لهذا العنوان مفقودة. صِل Gmail مجددًا.','Le mot de passe d’application de cette adresse manque. Reliez Gmail à nouveau.'],
+ EMAIL_NOT_REACHABLE:['Gmail cannot be reached. Nothing was sent; the draft is still there.','تعذر الوصول إلى Gmail. لم يُرسل شيء؛ والمسودة ما زالت موجودة.','Gmail est injoignable. Rien n’a été envoyé ; le brouillon est toujours là.'],
+ EMAIL_TRY_LATER:['Gmail does not take emails at the moment. Nothing was sent; try again later.','لا يقبل Gmail الرسائل حاليًا. لم يُرسل شيء؛ حاول لاحقًا.','Gmail n’accepte pas d’e-mails pour le moment. Rien n’a été envoyé ; réessayez plus tard.'],
+ EMAIL_LIMIT_REACHED:['The daily limit of Gmail is reached. Nothing was sent.','بُلغ الحد اليومي لـ Gmail. لم يُرسل شيء.','La limite quotidienne de Gmail est atteinte. Rien n’a été envoyé.'],
+ EMAIL_RECIPIENT_REFUSED:['Gmail refused one of the addresses. Nobody got the email.','رفض Gmail أحد العناوين. لم تصل الرسالة إلى أحد.','Gmail a refusé une des adresses. Personne n’a reçu l’e-mail.'],
+ EMAIL_REFUSED:['Gmail did not accept the email. Nothing was sent.','لم يقبل Gmail الرسالة. لم يُرسل شيء.','Gmail n’a pas accepté l’e-mail. Rien n’a été envoyé.'],
+ EMAIL_UNSURE:['The connection broke. The email may have been sent. Look in the Sent folder of Gmail.','انقطع الاتصال. ربما أُرسلت الرسالة. انظر في مجلد المرسل في Gmail.','La connexion a été coupée. L’e-mail est peut-être parti. Regardez dans le dossier Envoyés de Gmail.'],
  EMAIL_GRANT_REJECTED:['Name how the subject begins with at least 5 characters, 1 to 20 uses and 1 to 30 days.','حدد بداية الموضوع بخمسة أحرف على الأقل، ومن 1 إلى 20 مرة، ومن 1 إلى 30 يومًا.','Indiquez un début d’objet d’au moins 5 caractères, 1 à 20 utilisations et 1 à 30 jours.'],
  DELIVERY_NEEDS_GIT:['Acceptance needs a Git project with at least one commit, so that everything belongs to one exact state.','يحتاج القبول إلى مشروع Git فيه إيداع واحد على الأقل، ليخص كل شيء حالة محددة واحدة.','La réception exige un projet Git avec au moins un commit, pour que tout concerne un état précis.'],
  DELIVERY_UNCOMMITTED:['Commit the changed files first. Only committed work can be reviewed and accepted.','أودع الملفات المتغيرة أولًا. لا يمكن مراجعة وقبول إلا العمل المودَع.','Validez d’abord les fichiers modifiés. Seul un travail validé peut être examiné et accepté.'],

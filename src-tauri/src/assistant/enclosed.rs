@@ -47,6 +47,8 @@ fn bytes(db: &Connection, email: &str, file: &str) -> R<(String, Vec<u8>)> {
     if files::sha(&data) != sha { return Err("SERVICE_ACTION_CHANGED") }
     Ok((name, data))
 }
+/// Every file with its content, each checked again.
+pub(super) fn content(db: &Connection, email: &str) -> R<Vec<(String, Vec<u8>)>> { list(db, email)?.iter().map(|f| bytes(db, email, f["id"].as_str().unwrap_or(""))).collect() }
 /// Hands every file to the simulated outbox, after checking each again.
 pub(super) fn sent(db: &Connection, email: &str) -> R<Vec<Value>> { list(db, email)?.into_iter().map(|f| { let (name, data) = bytes(db, email, f["id"].as_str().unwrap_or(""))?; Ok(json!({"name":name,"size":data.len(),"sha256":files::sha(&data)})) }).collect() }
 

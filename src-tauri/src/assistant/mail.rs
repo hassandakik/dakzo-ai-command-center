@@ -1,6 +1,7 @@
 //! Emails. Writing a draft is free; sending one is a recorded change that the
 //! owner approves word for word, or that a narrow standing permission covers.
-//! The outbox is simulated: no email leaves this computer.
+//! Until the owner connects a mail account the outbox is simulated: then no
+//! email leaves this computer.
 use super::{enclosed, files, redact::redact, services, store::{self, R}, Assistant};
 use rusqlite::Connection;
 use serde_json::{json, Value};
@@ -8,7 +9,7 @@ use serde_json::{json, Value};
 const DAY: i64 = 24 * 3_600_000;
 
 /// Plain addresses only: no display names, lists or line breaks that could hide a second recipient.
-fn addresses(to: &[String]) -> R<Vec<String>> {
+pub(super) fn addresses(to: &[String]) -> R<Vec<String>> {
     let mut out: Vec<String> = vec![];
     for a in to {
         let a = a.trim();
@@ -32,6 +33,7 @@ fn email(db: &Connection, id: &str) -> R<Value> {
     let mut e = store::rows(db, "SELECT * FROM emails WHERE id=?1", &[&id])?.pop().ok_or("NOT_FOUND")?;
     e["recipients"] = e["recipients"].as_str().and_then(|s| serde_json::from_str(s).ok()).unwrap_or(Value::Null);
     e["files"] = enclosed::list(db, id)?.into();
+    e["from"] = store::setting(db, super::gmail::FROM).into();
     Ok(e)
 }
 /// Exactly what an approval covers.
@@ -39,14 +41,22 @@ fn detail(e: &Value) -> Value {
     let text = format!("{}\n{}", e["subject"].as_str().unwrap_or(""), e["body"].as_str().unwrap_or(""));
     let mut d = json!({"email_id":e["id"],"to":e["recipients"],"subject":e["subject"],"body":e["body"],"looks_secret":redact(&text) != text});
     if e["files"].as_array().is_some_and(|f| !f.is_empty()) { d["files"] = e["files"].clone() }
+    // A real email: the owner sees from whom it comes.
+    if !e["from"].is_null() { d["from"] = e["from"].clone() }
     d
 }
 pub(super) fn state(db: &Connection, project: &str) -> R<Value> {
     let mut emails = vec![];
-    for r in store::rows(db, "SELECT id FROM emails WHERE project_id=?1 ORDER BY status<>'draft',updated_ms DESC,rowid DESC LIMIT 100", &[&project])? { emails.push(email(db, r["id"].as_str().unwrap_or(""))?) }
+    for r in store::rows(db, "SELECT id FROM emails WHERE project_id=?1 ORDER BY status<>'draft',updated_ms DESC,rowid DESC LIMIT 100", &[&project])? {
+        let id = r["id"].as_str().unwrap_or("");
+        let mut e = email(db, id)?;
+        let out = store::rows(db, "SELECT data FROM simulated WHERE service='outbox' AND id=?1", &[&id])?.pop().and_then(|o| serde_json::from_str::<Value>(o["data"].as_str()?).ok());
+        e["sent"] = out.map_or(Value::Null, |o| json!({"real":o["real"] == true,"state":o["state"]}));
+        emails.push(e);
+    }
     // Files chats saved for this project, the newest version of each.
     let saved = store::rows(db, "SELECT a.id,a.name,a.size FROM artifacts a WHERE a.project_id=?1 AND NOT EXISTS(SELECT 1 FROM artifacts b WHERE b.project_id=a.project_id AND b.name=a.name AND b.conversation_id IS a.conversation_id AND b.version>a.version) ORDER BY a.created_ms DESC LIMIT 50", &[&project])?;
-    Ok(json!({"emails":emails,"saved":saved}))
+    Ok(json!({"emails":emails,"saved":saved,"from":store::setting(db, super::gmail::FROM),"on":super::permissions::on(db, "email")}))
 }
 /// Writes or changes a draft. A changed draft needs a new approval.
 pub(super) fn save(db: &Connection, project: &str, conversation: Option<&str>, id: Option<&str>, to: &[String], subject: &str, body: &str) -> R<String> {
@@ -108,7 +118,7 @@ impl Assistant {
     /// A draft from a chat. It is sent only if the task may act and a standing permission covers it.
     pub(super) fn draft_email(&self, project: &str, conversation: &str, may_send: bool, to: &[String], subject: &str, body: &str, with: Vec<enclosed::Ready>) -> R<String> {
         let (id, covered) = { let db = self.inner.db()?; let id = save(&db, project, Some(conversation), None, to, subject, body)?; if !with.is_empty() { if let Err(code) = enclosed::add(&db, &id, with) { delete(&db, &id)?; return Err(code) } } let c = !covering(&db, &email(&db, &id)?)?.is_empty(); (id, c) };
-        if may_send && covered { self.send_email(&id)?; return Ok("Sent to the simulated outbox under a standing permission of the owner.".into()) }
+        if may_send && covered { self.send_email(&id)?; return Ok(if store::setting(&*self.inner.db()?, super::gmail::FROM).is_some() { "Sent from the owner's address under a standing permission of the owner." } else { "Sent to the simulated outbox under a standing permission of the owner." }.into()) }
         Ok("Saved as a draft. It was not sent: the owner reads, changes and sends it under Online services.".into())
     }
     pub(super) fn use_email_grant(&self, grant: &str, d: &Value) -> R<()> {
@@ -119,7 +129,8 @@ impl Assistant {
     }
     /// Puts the approved words into the outbox. The email's own number is its
     /// key there, so it can never be in it twice.
-    pub(super) fn deliver(&self, d: &Value) -> R<Value> {
+    pub(super) fn deliver(&self, d: &Value) -> R<Value> { self.deliver_by(d, &|l| self.gmail_send(l)) }
+    pub(super) fn deliver_by(&self, d: &Value, send: &dyn Fn(&super::gmail::Letter) -> R<()>) -> R<Value> {
         let db = self.inner.db()?;
         // Also an approval given earlier ends with the permission.
         super::permissions::used(&db, "email")?;
@@ -127,6 +138,13 @@ impl Assistant {
         let e = email(&db, id)?;
         if e["status"] != "draft" { return Err("EMAIL_ALREADY_SENT") }
         if detail(&e) != *d { return Err("SERVICE_ACTION_CHANGED") }
+        if let Some(from) = d["from"].as_str() {
+            let text = |k: &str| d[k].as_str().unwrap_or("").to_owned();
+            let l = super::gmail::Letter { id: id.into(), from: from.into(), to: d["to"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect(), subject: text("subject"), body: text("body"), files: enclosed::content(&db, id)?, ms: store::now_ms() };
+            drop(db);
+            self.mail_out(d, &l, send)?;
+            return Ok(json!({"email_id":id}));
+        }
         let (t, now) = (db.unchecked_transaction().map_err(store::db_err)?, store::now_ms());
         let mut out = json!({"to":d["to"],"subject":d["subject"],"body":d["body"],"sent_ms":now});
         let with = enclosed::sent(&t, id)?;

@@ -1,13 +1,14 @@
 import React,{useRef,useState} from 'react';
 import type {Project} from './api';
 import {date,label,t} from './i18n';
+import {Gmail} from './Signins';
 import {ask} from './Services';
 import {Button,Dialog,Failed,Field,Icon,useAct,useApp,useLoad} from './ui';
 
-export type EmailDetail={to:string[];subject:string;body:string;looks_secret:boolean;email_id:string;files?:MailFile[]};
+export type EmailDetail={to:string[];subject:string;body:string;looks_secret:boolean;email_id:string;from?:string;files?:MailFile[]};
 type MailFile={id:string;name:string;size:number;level:string};
 type Saved={id:string;name:string;size:number};
-type Email={id:string;recipients:string[];subject:string;body:string;status:'draft'|'sent';updated_ms:number;sent_ms:number|null;conversation_id:string|null;files:MailFile[]};
+type Email={id:string;recipients:string[];subject:string;body:string;status:'draft'|'sent';updated_ms:number;sent_ms:number|null;conversation_id:string|null;files:MailFile[];sent:{real:boolean;state?:string}|null};
 type Grant={id:string;kind:string;scope:{to:string[];subject_start:string};uses:number;used:number;until_ms:number};
 const split=(text:string)=>text.split(/[\s,;]+/).filter(Boolean);
 
@@ -22,7 +23,8 @@ function Files({email,files}:{email:string;files:MailFile[]}){
 /** Every word that would be sent; the approval covers exactly this. */
 export function EmailApproval({d}:{d:EmailDetail}){
  return <>{d.looks_secret&&<p className="dz-grant" role="alert"><span>{t('This text looks as if it contains a password or key. Read it closely.')}</span></p>}
-  <dl className="dz-facts"><div><dt>{t('To')}</dt><dd dir="ltr">{d.to.join(', ')}</dd></div><div><dt>{t('Subject')}</dt><dd dir="auto">{d.subject}</dd></div></dl><pre className="dz-letter" dir="auto">{d.body}</pre>{!!d.files?.length&&<Files email={d.email_id} files={d.files}/>}</>;
+  {d.from?<p className="dz-warn"><Icon name="alert"/><span>{t('This is a real email. After your approval it is sent and cannot be called back.')}</span></p>:<p className="dz-muted">{t('Simulated: this reaches nobody.')}</p>}
+  <dl className="dz-facts">{d.from&&<div><dt>{t('From')}</dt><dd dir="ltr">{d.from}</dd></div>}<div><dt>{t('To')}</dt><dd dir="ltr">{d.to.join(', ')}</dd></div><div><dt>{t('Subject')}</dt><dd dir="auto">{d.subject}</dd></div></dl><pre className="dz-letter" dir="auto">{d.body}</pre>{!!d.files?.length&&<Files email={d.email_id} files={d.files}/>}</>;
 }
 function Write({p,e,saved,close,done}:{p:Project;e:Email|null;saved:Saved[];close:()=>void;done:()=>void}){
  const act=useAct(),[to,setTo]=useState(e?.recipients.join(', ')??''),[subject,setSubject]=useState(e?.subject??''),[body,setBody]=useState(e?.body??'');
@@ -56,16 +58,17 @@ function Allow({p,close,done}:{p:Project;close:()=>void;done:()=>void}){
   <footer className="dz-actions"><Button onClick={close}>{t('Cancel')}</Button><Button kind="primary" disabled={!to.trim()||!start.trim()} onClick={()=>void act(async()=>{await ask({do:'grant_email',project_id:p.id,to:split(to),subject_start:start,uses,days});done();close()})}>{t('Allow')}</Button></footer></Dialog>;
 }
 export function Mail({p,turn,changed}:{p:Project;turn:number;changed:()=>void}){
- const {toast,confirm,status}=useApp(),act=useAct(),[open,setOpen]=useState<'write'|'allow'|Email|null>(null);
- const list=useLoad(()=>ask<{emails:Email[];saved:Saved[]}>({do:'emails',project_id:p.id}),[p.id,turn]),grants=useLoad(()=>ask<Grant[]>({do:'grants',project_id:p.id}),[p.id,turn]);
- const all=list.data?.emails??[],drafts=all.filter(e=>e.status==='draft'),sent=all.filter(e=>e.status==='sent'),rules=grants.data?.filter(g=>g.kind==='email'&&g.used<g.uses)??[];
+ const {toast,confirm,status,version}=useApp(),act=useAct(),[open,setOpen]=useState<'write'|'allow'|Email|null>(null);
+ const list=useLoad(()=>ask<{emails:Email[];saved:Saved[];from:string|null;on:boolean}>({do:'emails',project_id:p.id}),[p.id,turn,version]),grants=useLoad(()=>ask<Grant[]>({do:'grants',project_id:p.id}),[p.id,turn]);
+ const all=list.data?.emails??[],drafts=all.filter(e=>e.status==='draft'),out=all.filter(e=>e.status==='sent'),sent=out.filter(e=>!e.sent?.real),real=out.filter(e=>e.sent?.real),from=list.data?.from??null,rules=grants.data?.filter(g=>g.kind==='email'&&g.used<g.uses)??[];
  const send=(e:Email)=>void act(async()=>{const r=await ask<{action_id:string|null}>({do:'send_email',id:e.id});toast(r.action_id?t('Waiting for your approval'):t('Sent with your advance permission'),'success');changed()});
- return <section className="dz-mail"><h2>{t('Email')}</h2><p className="dz-muted">{t('The chat can write drafts. Sending needs your approval of the exact text. Sent emails stay in a simulated outbox and reach nobody.')}</p>
+ return <section className="dz-mail"><h2>{t('Email')}</h2><p className="dz-muted">{from?t('The chat can write drafts. Sending needs your approval of the exact text. Approved emails are really sent through Gmail.'):t('The chat can write drafts. Sending needs your approval of the exact text. Sent emails stay in a simulated outbox and reach nobody.')}</p>
+  {list.data&&<Gmail from={from} on={list.data.on} done={changed}/>}
   {(list.error||grants.error)&&<Failed text={(list.error||grants.error)!} retry={()=>{list.reload();grants.reload()}}/>}
   {drafts.length>0&&<div className="dz-list">{drafts.map(e=><div className="dz-list-row" key={e.id}><Icon name="edit"/><span><strong><bdi>{e.subject}</bdi></strong><small><bdi dir="ltr">{e.recipients.join(', ')}</bdi> · {date(e.updated_ms)}{e.conversation_id&&` · ${t('written in a chat')}`}{e.files.length>0&&` · ${t('Files: {names}',{names:e.files.map(f=>f.name).join(', ')})}`}</small></span><Button onClick={()=>setOpen(e)}>{t('Edit')}</Button><Button disabled={!!status.blocked} onClick={()=>send(e)}>{t('Send')}</Button><Button onClick={()=>void confirm({title:t('Delete this draft?'),body:e.subject,action:t('Delete')}).then(ok=>{if(ok)void act(async()=>{await ask({do:'delete_email',id:e.id});changed()})})}>{t('Delete')}</Button></div>)}</div>}
   <div className="dz-row"><Button icon="plus" onClick={()=>setOpen('write')}>{t('New draft')}</Button><Button onClick={()=>setOpen('allow')}>{t('Allow certain emails in advance')}</Button></div>
   {rules.map(g=><p className="dz-grant" key={g.id}><span>{t('May be sent without asking: to {names}, subject beginning “{text}”, {n} more, until {time}.',{names:g.scope.to.join(', '),text:g.scope.subject_start,n:g.uses-g.used,time:date(g.until_ms)})}</span><Button onClick={()=>void act(async()=>{await ask({do:'revoke',id:g.id});changed()})}>{t('Withdraw')}</Button></p>)}
-  {sent.length>0&&<details className="dz-past"><summary>{t('Simulated outbox')} ({sent.length})</summary>{sent.map(e=><details className="dz-change" key={e.id}><summary><strong><bdi>{e.subject}</bdi></strong> <small><bdi dir="ltr">{e.recipients.join(', ')}</bdi> · {date(e.sent_ms??e.updated_ms)}</small></summary><pre className="dz-letter" dir="auto">{e.body}</pre>{e.files.length>0&&<Files email={e.id} files={e.files}/>}</details>)}</details>}
+  {([['Really sent',real],['Simulated outbox',sent]] as const).map(([name,l])=>l.length>0&&<details className="dz-past" key={name}><summary>{name==='Really sent'?t('Really sent'):t('Simulated outbox')} ({l.length})</summary>{l.map(e=><details className="dz-change" key={e.id}><summary><strong><bdi>{e.subject}</bdi></strong> <small><bdi dir="ltr">{e.recipients.join(', ')}</bdi> · {date(e.sent_ms??e.updated_ms)}</small></summary>{e.sent?.real&&e.sent.state!=='sent'&&<p className="dz-warn"><Icon name="alert"/><span>{e.sent.state==='sending'?t('Being sent. If this stays, DAKZO was closed meanwhile: look in the Sent folder of Gmail.'):t('It is not certain that it was sent. Look in the Sent folder of Gmail before you write it again.')}</span></p>}<pre className="dz-letter" dir="auto">{e.body}</pre>{e.files.length>0&&<Files email={e.id} files={e.files}/>}</details>)}</details>)}
   {open==='allow'?<Allow p={p} close={()=>setOpen(null)} done={changed}/>:open&&<Write p={p} saved={list.data?.saved??[]} e={open==='write'?null:open} close={()=>setOpen(null)} done={changed}/>}
  </section>;
 }
