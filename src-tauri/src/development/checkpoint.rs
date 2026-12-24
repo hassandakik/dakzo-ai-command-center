@@ -45,7 +45,11 @@ fn sanitize_git_diagnostic(
     detail = redact_path(detail, store, "<checkpoint-store>");
     detail = redact_path(detail, root, "<workspace>");
     if detail.len() > 1_000 {
-        detail.truncate(1_000)
+        let mut end = 1_000;
+        while !detail.is_char_boundary(end) {
+            end -= 1;
+        }
+        detail.truncate(end)
     }
     format!(
         "Git diagnostic: command={}; exit={}; stderr={}",
@@ -81,9 +85,14 @@ pub(crate) fn git_executable() -> &'static str {
         "git"
     }
 }
-fn restricted_git(root: &Path) -> (Command, PathBuf) {
+fn restricted_git(root: &Path) -> Result<(Command, PathBuf), WorkspaceError> {
     let current = process_dir(root);
-    let mut command = crate::background_command(git_executable());
+    #[cfg(windows)]
+    let executable =
+        checkpoint_executable_in(&std::env::var_os("PATH").ok_or_else(|| err("GIT_UNAVAILABLE"))?)?;
+    #[cfg(not(windows))]
+    let executable = git_executable();
+    let mut command = crate::background_command(executable);
     command
         .current_dir(&current)
         .env_clear()
@@ -104,7 +113,62 @@ fn restricted_git(root: &Path) -> (Command, PathBuf) {
         .env("GIT_TERMINAL_PROMPT", "0")
         .env("GIT_NO_LAZY_FETCH", "1")
         .env("GIT_PAGER", "cat");
-    (command, current)
+    Ok((command, current))
+}
+/// Same executable resolution as checkpoints, for the owner's own repository.
+/// The owner's identity, credential helper and SSH agent stay available.
+pub(crate) fn owner_git(root: &Path) -> Result<Command, WorkspaceError> {
+    #[cfg(windows)]
+    let executable =
+        checkpoint_executable_in(&std::env::var_os("PATH").ok_or_else(|| err("GIT_UNAVAILABLE"))?)?;
+    #[cfg(not(windows))]
+    let executable = git_executable();
+    let mut command = crate::background_command(executable);
+    command.current_dir(git_path(root));
+    // Inherited GIT_* variables could redirect the repository, index or config.
+    for (key, _) in std::env::vars_os() {
+        if key.to_string_lossy().to_ascii_uppercase().starts_with("GIT_") {
+            command.env_remove(key);
+        }
+    }
+    command.env("GIT_TERMINAL_PROMPT", "0").env("GCM_INTERACTIVE", "never").env("GIT_PAGER", "cat").env("LC_ALL", "C");
+    Ok(command)
+}
+#[cfg(windows)]
+fn checkpoint_executable_in(path: &std::ffi::OsStr) -> Result<PathBuf, WorkspaceError> {
+    // Resolve only absolute PATH entries, never the generated workspace/CWD.
+    // Git for Windows' cmd launcher starts another process for every command.
+    // Use the native executable in that same installation when unambiguous;
+    // unknown layouts retain the resolved launcher and all command validations.
+    for directory in std::env::split_paths(path).filter(|entry| entry.is_absolute()) {
+        let launcher = directory.join(git_executable());
+        if !launcher.is_file() {
+            continue;
+        }
+        super::path_security::reject_redirects(&launcher).map_err(|_| err("GIT_UNAVAILABLE"))?;
+        if directory
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| name.eq_ignore_ascii_case("cmd"))
+        {
+            if let Some(installation) = directory.parent() {
+                let mut native = Vec::new();
+                for runtime in ["ucrt64", "mingw64", "mingw32"] {
+                    let candidate = installation.join(runtime).join("bin/git.exe");
+                    if candidate.is_file() {
+                        super::path_security::reject_redirects(&candidate)
+                            .map_err(|_| err("GIT_UNAVAILABLE"))?;
+                        native.push(candidate);
+                    }
+                }
+                if native.len() == 1 {
+                    return Ok(native.remove(0));
+                }
+            }
+        }
+        return Ok(launcher);
+    }
+    Err(err("GIT_UNAVAILABLE"))
 }
 fn checked_output(
     mut command: Command,
@@ -152,7 +216,7 @@ fn command_error_code(args: &[&str]) -> &'static str {
     }
 }
 fn git(root: &Path, store: &Path, args: &[&str]) -> Result<Output, WorkspaceError> {
-    let (mut command, current) = restricted_git(root);
+    let (mut command, current) = restricted_git(root)?;
     let mut git_dir = OsString::from("--git-dir=");
     git_dir.push(command_path(store, &current));
     let mut work_tree = OsString::from("--work-tree=");
@@ -171,7 +235,7 @@ fn git(root: &Path, store: &Path, args: &[&str]) -> Result<Output, WorkspaceErro
     )
 }
 fn initialize(root: &Path, store: &Path) -> Result<(), WorkspaceError> {
-    let (mut command, current) = restricted_git(root);
+    let (mut command, current) = restricted_git(root)?;
     command
         .args([
             "--no-replace-objects",
@@ -453,8 +517,82 @@ impl Checkpoints {
 #[cfg(test)]
 mod tests {
     use super::{git_executable, sanitize_git_diagnostic, Checkpoints};
+    #[cfg(windows)]
+    use std::process::Command;
     use std::{fs, path::Path};
     use uuid::Uuid;
+
+    #[cfg(windows)]
+    #[test]
+    fn checkpoint_resolver_selects_native_git_without_workspace_search() {
+        let base = std::env::temp_dir().join(format!("dakzo-git-resolver-{}", Uuid::new_v4()));
+        let cmd = base.join("cmd");
+        let native = base.join("ucrt64/bin/git.exe");
+        fs::create_dir_all(&cmd).unwrap();
+        fs::create_dir_all(native.parent().unwrap()).unwrap();
+        fs::write(cmd.join("git.exe"), b"synthetic launcher, never executed").unwrap();
+        fs::write(&native, b"synthetic native binary, never executed").unwrap();
+        let search = std::env::join_paths([Path::new("."), cmd.as_path()]).unwrap();
+        assert_eq!(super::checkpoint_executable_in(&search).unwrap(), native);
+        assert!(super::checkpoint_executable_in(std::ffi::OsStr::new(".")).is_err());
+        let other = base.join("mingw64/bin/git.exe");
+        fs::create_dir_all(other.parent().unwrap()).unwrap();
+        fs::write(&other, b"ambiguous native binary, never executed").unwrap();
+        assert_eq!(
+            super::checkpoint_executable_in(&search).unwrap(),
+            cmd.join("git.exe")
+        );
+        fs::remove_file(other).unwrap();
+        fs::remove_file(&native).unwrap();
+        assert_eq!(
+            super::checkpoint_executable_in(&search).unwrap(),
+            cmd.join("git.exe")
+        );
+        fs::remove_dir_all(base).unwrap();
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn checkpoint_resolver_rejects_redirected_installation() {
+        let base = std::env::temp_dir().join(format!("dakzo-git-redirect-{}", Uuid::new_v4()));
+        let actual = base.join("actual");
+        let redirected = base.join("redirected");
+        fs::create_dir_all(&actual).unwrap();
+        fs::write(actual.join("git.exe"), b"synthetic binary, never executed").unwrap();
+        let status = Command::new("cmd.exe")
+            .args(["/C", "mklink", "/J"])
+            .arg(&redirected)
+            .arg(&actual)
+            .status()
+            .unwrap();
+        assert!(status.success());
+        let result = super::checkpoint_executable_in(redirected.as_os_str());
+        fs::remove_dir(&redirected).unwrap();
+        assert!(
+            result.is_err(),
+            "redirected Git installation must not execute"
+        );
+        let cmd = base.join("cmd");
+        let runtime = base.join("ucrt64");
+        fs::create_dir_all(&cmd).unwrap();
+        fs::create_dir_all(&runtime).unwrap();
+        fs::write(cmd.join("git.exe"), b"synthetic launcher, never executed").unwrap();
+        let redirected_native = runtime.join("bin");
+        let status = Command::new("cmd.exe")
+            .args(["/C", "mklink", "/J"])
+            .arg(&redirected_native)
+            .arg(&actual)
+            .status()
+            .unwrap();
+        assert!(status.success());
+        let result = super::checkpoint_executable_in(cmd.as_os_str());
+        fs::remove_dir(&redirected_native).unwrap();
+        fs::remove_dir_all(base).unwrap();
+        assert!(
+            result.is_err(),
+            "redirected native executable must not execute"
+        );
+    }
 
     #[test]
     fn checkpoint_git_executable_matches_the_host_platform() {
@@ -462,6 +600,21 @@ mod tests {
         assert_eq!(git_executable(), "git.exe");
         #[cfg(unix)]
         assert_eq!(git_executable(), "git");
+    }
+
+    #[test]
+    fn git_diagnostic_bounds_multibyte_errors_without_panicking() {
+        let stderr = format!("{}界", "x".repeat(999));
+        let diagnostic = sanitize_git_diagnostic(
+            "git status",
+            Some(1),
+            &stderr,
+            Path::new("workspace"),
+            Path::new("store"),
+        );
+        let detail = diagnostic.split("stderr=").nth(1).unwrap();
+        assert_eq!(detail, "x".repeat(999));
+        assert!(detail.len() <= 1_000);
     }
 
     #[test]

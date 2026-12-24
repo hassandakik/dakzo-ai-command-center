@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Application</title>
+<style>
+  :root { color-scheme: light dark; font: 16px/1.5 system-ui, sans-serif; }
+  body { max-width: 46rem; margin: 2rem auto; padding: 0 1rem; }
+  form { border: 1px solid #8886; border-radius: .6rem; padding: 1rem; margin: 1rem 0; }
+  h2 { margin: 0 0 .6rem; font-size: 1.1rem; }
+  label { display: block; margin: .5rem 0; }
+  input { display: block; width: 100%; box-sizing: border-box; font: inherit; padding: .4rem; }
+  button { font: inherit; padding: .4rem 1rem; }
+  table { border-collapse: collapse; margin-top: .8rem; }
+  th, td { border: 1px solid #8886; padding: .3rem .6rem; text-align: start; }
+  .no { color: #c22; }
+  nav { display: flex; flex-wrap: wrap; gap: .4rem 1rem; align-items: center; }
+  nav a { color: inherit; padding: .3rem 0; }
+  nav a[aria-current] { font-weight: 600; text-decoration-thickness: .15em; }
+  nav button { margin-inline-start: auto; }
+  td button { margin: .15rem; }
+  img { max-width: 12rem; max-height: 12rem; display: block; }
+</style>
+<h1></h1>
+<nav></nav>
+<main></main>
+<script type="module">
+  // Everything is set as text, so nothing that was typed in can become code.
+  const make = (tag, text = '', ...inside) => { const e = document.createElement(tag); e.textContent = text; e.append(...inside); return e; };
+  const picture = v => typeof v === 'string' && /^\/pictures\/[0-9a-f]{32}\.(png|jpg|gif|webp)$/.test(v);
+  const cell = v => { if (!picture(v)) return v === null || v === undefined ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v); const i = make('img'); i.src = v; i.alt = 'Picture'; return i; };
+  const told = v => {
+    if (!Array.isArray(v)) return make('p', '', cell(v));
+    if (!v.length) return make('p', 'Nothing here yet.');
+    if (v.some(r => r === null || typeof r !== 'object')) return make('ul', '', ...v.map(r => make('li', '', cell(r))));
+    const columns = [...new Set(v.flatMap(Object.keys))];
+    return make('table', '', make('tr', '', ...columns.map(c => make('th', c))), ...v.map(r => make('tr', '', ...columns.map(c => make('td', '', cell(r[c]))))));
+  };
+  const wrong = text => { const p = make('p', text); p.className = 'no'; return p; };
+  const post = (path, body) => fetch(path, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body)}).then(async a => { if (a.status === 401) location.reload(); return [a.ok, await a.json()]; }, () => [false, {error: 'The application does not answer.'}]);
+  const field = (key, type = 'text') => { const i = make('input'); i.name = key; i.type = type; if (type === 'number') i.step = 'any'; if (type === 'file') i.accept = 'image/png,image/jpeg,image/gif,image/webp'; return make('label', key, i); };
+  const read = f => new Promise((good, bad) => { const r = new FileReader(); r.onload = () => good(r.result); r.onerror = bad; r.readAsDataURL(f); });
+  const entered = async form => { const all = {}; for (const [k, v] of new FormData(form)) all[k] = typeof v === 'string' ? v : v.size > 2_000_000 ? 'too large' : v.size ? await read(v) : ''; return all; };
+  const main = document.querySelector('main'), nav = document.querySelector('nav');
+  const rows = (columns, list) => make('table', '', make('tr', '', ...columns.map(c => make('th', c))), ...list);
+  const button = (text, go) => { const b = make('button', text); b.type = 'button'; b.addEventListener('click', go); return b; };
+  // A form that says what came of it below its button.
+  const ask = (title, fields, press, go) => {
+    const out = make('div'), form = make('form', '', make('h2', title), ...fields, make('button', press), out);
+    out.setAttribute('role', 'status');
+    form.addEventListener('submit', async e => { e.preventDefault(); const say = await go(await entered(form)); if (!say.className) for (const i of form.querySelectorAll('input')) i.value = ''; out.replaceChildren(say); });
+    return form;
+  };
+  const answer = await fetch('/actions'), all = await answer.json();
+  document.title = document.querySelector('h1').textContent = all.name;
+  if (answer.status === 401) {
+    const go = path => async input => { const [ok, end] = await post(path, input); if (ok) location.reload(); return ok ? make('p', 'Welcome.') : wrong(end.error); };
+    const forgot = () => main.replaceChildren(ask('Choose a new password', [make('p', 'Somebody who looks after this application gives you a code.'), field('name'), field('code'), field('password', 'password')], 'Save and sign in', go('/renew')), button('Back', () => location.reload()));
+    main.append(all.first ? ask('Add the first person', [field('name'), field('password', 'password'), ...(all.code ? [field('code')] : [])], 'Add and sign in', go('/start')) : ask('Sign in', [field('name'), field('password', 'password')], 'Sign in', go('/in')));
+    if (!all.first) main.append(button('I forgot my password', forgot));
+  } else {
+    const {pages, actions, who, signIn, manager} = all, people = 'People';
+    let known = all.people ?? [];
+    // Everyone changes the own password here; managers look after the others.
+    const look = (news = []) => {
+      const change = (path, input, text) => async () => {
+        const [ok, end] = await post(path, input);
+        if (ok && path === '/change') { known = input.role === 'removed' ? known.filter(p => p.name !== input.name) : known.map(p => p.name === input.name ? {...p, role: input.role} : p); if (input.name === who) return location.reload(); }
+        look([ok ? make('p', text(end)) : wrong(end.error)]);
+      };
+      const row = ({name, role}) => {
+        const remove = button('Remove', () => { remove.replaceWith(button(`Really remove ${name}?`, change('/change', {name, role: 'removed'}, () => `${name} is removed and signed out.`))); });
+        return make('tr', '', make('td', name), make('td', role), make('td', '', button(role === 'manager' ? 'Make a member' : 'Make a manager', change('/change', {name, role: role === 'manager' ? 'member' : 'manager'}, () => `${name} is a ${role === 'manager' ? 'member' : 'manager'} now.`)), button('New password', change('/reset', {name}, end => `Give ${name} this code. It works once and for 24 hours: ${end.code}`)), remove));
+      };
+      const said = make('div', '', ...news); said.setAttribute('role', 'status');
+      main.replaceChildren(make('h2', people), said, ...(manager ? [rows(['Name', 'Role', ''], known.map(row)), ask('Add a person', [field('name'), field('password', 'password')], 'Add', async input => { const [ok, end] = await post('/people', input); if (!ok) return wrong(end.error); known = [...known, {name: end.name, role: 'member'}]; look([make('p', `${end.name} can sign in now.`)]); return make('p'); })] : []),
+        ask('Change my password', [field('old', 'password'), field('password', 'password')], 'Change', async input => { const [ok, end] = await post('/renew', input); return ok ? make('p', 'Your password is changed. Other browsers are signed out.') : wrong(end.error); }));
+    };
+    const show = () => {
+      const names = signIn ? [...pages, people] : pages, at = decodeURIComponent(location.hash.slice(2)), page = names.includes(at) ? at : names[0];
+      nav.replaceChildren(...(names.length > 1 ? names.map(p => { const a = make('a', p); a.href = `#/${encodeURIComponent(p)}`; if (p === page) a.setAttribute('aria-current', 'page'); return a; }) : []));
+      if (signIn) { const b = make('button', `Sign out ${who}`); b.addEventListener('click', async () => { await post('/out', {}); location.reload(); }); nav.append(b); }
+      if (signIn && page === people) return look();
+      const here = actions.filter(a => !names.length || a.page === page);
+      main.replaceChildren(...here.map(({title, fields, opens}) => {
+        const form = ask(title, fields.map(f => { const [key, kind] = f.split(':'); return field(key, {number: 'number', picture: 'file'}[kind]); }), title, async input => { const [ok, end] = await post('/act', {action: title, input}); return ok ? told(end.result) : wrong(end.error); });
+        // An action that `opens` shows its result as soon as its page does.
+        if (opens && !fields.length) form.dataset.opens = '';
+        return form;
+      }));
+      if (!here.length) main.append(make('p', 'Nothing is built yet.'));
+      for (const f of main.querySelectorAll('form[data-opens]')) f.requestSubmit();
+    };
+    addEventListener('hashchange', show);
+    show();
+  }
+</script>
+</html>

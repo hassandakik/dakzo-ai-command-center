@@ -553,6 +553,21 @@ fn unused_declared_inputs(source: &str) -> Vec<String> {
         .collect()
 }
 
+/// Where a text begins to differ from the expected one, and where it ends to.
+fn text_clue(actual: &str, expected: &str) -> String {
+    let (a, b): (Vec<char>, Vec<char>) = (actual.chars().collect(), expected.chars().collect());
+    let head = a.iter().zip(&b).take_while(|(x, y)| x == y).count();
+    let tail = a[head..].iter().rev().zip(b[head..].iter().rev()).take_while(|(x, y)| x == y).count();
+    let (wrong, right): (String, String) = (a[head..a.len() - tail].iter().collect(), b[head..b.len() - tail].iter().collect());
+    // Two texts that share nothing say nothing by their difference.
+    if head + tail < 3 || wrong == right || wrong.chars().count() > 60 || right.chars().count() > 60 { return String::new() }
+    let before: String = a[head.saturating_sub(12)..head].iter().collect();
+    match (wrong.is_empty(), right.is_empty()) {
+        (true, _) => format!("\n  TEXT DIFFERENCE: everything else is already right; after \"{before}\" the text \"{right}\" is missing."),
+        (_, true) => format!("\n  TEXT DIFFERENCE: everything else is already right; after \"{before}\" the text \"{wrong}\" is too much."),
+        _ => format!("\n  TEXT DIFFERENCE: everything else is already right; after \"{before}\" write \"{right}\" instead of \"{wrong}\"."),
+    }
+}
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn task_prompt(
     objective: &str,
@@ -585,7 +600,7 @@ pub(crate) fn task_prompt(
         diagnostics.iter().take(3).map(|item|{
         let assertion=assertions.iter().find(|assertion|assertion.test==item.test).map(|assertion|compact(&assertion.assertion,400)).unwrap_or_else(||"(see immutable assertions above)".into());
         let numeric_clue=match (item.expected.parse::<f64>(),item.actual.parse::<f64>()){
-            (Ok(expected),Ok(actual)) if actual!=0.0&&expected.is_finite()&&actual.is_finite()=>format!("\n  NUMERIC RELATIONSHIP: expected / actual = {:.6}; compare this factor with the assertion inputs.",expected/actual),_=>String::new()
+            (Ok(expected),Ok(actual)) if actual!=0.0&&expected.is_finite()&&actual.is_finite()=>format!("\n  NUMERIC RELATIONSHIP: expected / actual = {:.6}; compare this factor with the assertion inputs.",expected/actual),_=>text_clue(&item.actual,&item.expected)
         };
         format!("- FAILURE: {}\n  IMMUTABLE ASSERTION: {}\n  CURRENT ACTUAL: [{}]\n  REQUIRED EXPECTED: [{}]{}",item.test,assertion,item.actual,item.expected,numeric_clue)
     }).collect::<Vec<_>>().join("\n")
@@ -789,6 +804,34 @@ pub(crate) fn retry_feedback_prompt(
     Ok(retry)
 }
 
+/// What the model changed last time and what came of it. Asked the same
+/// question with the same source, a model gives the same wrong answer again.
+pub(crate) fn taken_back_note(
+    before: &str,
+    after: &str,
+    failures: &[FailureDiagnostic],
+) -> String {
+    let (old, new): (Vec<&str>, Vec<&str>) = (before.lines().collect(), after.lines().collect());
+    let head = old.iter().zip(&new).take_while(|(a, b)| a == b).count();
+    let tail = old[head..].iter().rev().zip(new[head..].iter().rev()).take_while(|(a, b)| a == b).count();
+    let part = |lines: &[&str]| {
+        let text = lines.join("\n");
+        if text.trim().is_empty() { "(nothing)".into() } else { compact(&text, 500) }
+    };
+    let failed = failures.iter().take(3).map(|item| {
+        let values = if item.actual.is_empty() && item.expected.is_empty() { String::new() } else { format!(" (actual {}, expected {})", item.actual, item.expected) };
+        format!("- {}{values} {}", item.test, compact(&item.details, 200))
+    }).collect::<Vec<_>>().join("\n");
+    format!("LINES BEFORE IT\n{}\nLINES YOU WROTE INSTEAD\n{}\nTESTS THAT FAILED WITH IT\n{}", part(&old[head..old.len() - tail]), part(&new[head..new.len() - tail]), if failed.is_empty() { "(the file could not be loaded)".into() } else { failed })
+}
+pub(crate) fn taken_back_prompt(prompt: &str, note: &str) -> String {
+    let label = "\n\nYOUR PREVIOUS CHANGE BROKE SOMETHING AND WAS TAKEN BACK (READ-ONLY EVIDENCE)\n";
+    let end = "\nThe source above is without that change. Do not write the same lines again; make a different, correct change.";
+    let allowance = MAX_RETRY_PROMPT_BYTES.saturating_sub(prompt.len() + label.len() + end.len());
+    if allowance < 100 { return prompt.into() }
+    format!("{prompt}{label}{}{end}", compact(note, allowance.min(1_600)))
+}
+
 pub(crate) fn diagnosis_context_prompt(
     prompt: &str,
     diagnosis: &str,
@@ -802,6 +845,21 @@ pub(crate) fn diagnosis_context_prompt(
     Ok(value)
 }
 
+/// A few lines sent as if they were the whole file: nothing the file defines is
+/// in them. Small models do this, and it would wipe out the rest of the file.
+fn fragment(current: &str, new: &str) -> bool {
+    let is_word = |c: char| c.is_alphanumeric() || c == '_' || c == '$';
+    let words = |text: &str| text.split(|c| !is_word(c)).filter(|w| !w.is_empty()).map(str::to_owned).collect::<Vec<_>>();
+    let mut names = Vec::new();
+    for line in current.lines().filter(|l| l.starts_with(char::is_alphabetic)) {
+        let line = words(line);
+        let Some(at) = line.iter().position(|w| ["function", "class", "const", "let", "interface", "enum", "def", "fn", "struct", "trait", "func"].contains(&w.as_str())) else { continue };
+        if line[..at].iter().any(|w| !["export", "default", "async", "abstract", "declare", "pub", "crate", "super", "unsafe"].contains(&w.as_str())) { continue }
+        names.extend(line.get(at + 1).cloned());
+    }
+    let new: HashSet<String> = words(new).into_iter().collect();
+    !names.is_empty() && !names.iter().any(|n| new.contains(n))
+}
 pub(crate) fn validate_task_edit(
     root: &Path,
     target: &str,
@@ -817,6 +875,9 @@ pub(crate) fn validate_task_edit(
     match &edits.changes[0] {
         super::provider::FileChange::Legacy(value) if value.content.as_bytes() == current => {
             Err(WorkspaceError::new("NO_OP_REPLACEMENT"))
+        }
+        super::provider::FileChange::Legacy(value) if fragment(&String::from_utf8_lossy(current), &value.content) => {
+            Err(WorkspaceError::new("REPLACEMENT_IS_A_FRAGMENT"))
         }
         super::provider::FileChange::Targeted(super::provider::TargetedChange::ReplaceExact {
             exact,
@@ -1368,6 +1429,19 @@ mod tests {
     }
 
     #[test]
+    fn a_change_that_was_taken_back_is_shown_so_that_it_is_not_written_again() {
+        let before = "a\nreturn price * (1 - discount);\n}\n";
+        let failure = FailureDiagnostic { test: "totals".into(), expected: "144".into(), actual: "NaN".into(), details: "strictEqual".into() };
+        let note = taken_back_note(before, "a\nreturn price * quantity * discount;\n}\n", &[failure]);
+        assert_eq!(note, "LINES BEFORE IT\nreturn price * (1 - discount);\nLINES YOU WROTE INSTEAD\nreturn price * quantity * discount;\nTESTS THAT FAILED WITH IT\n- totals (actual NaN, expected 144) strictEqual");
+        assert!(taken_back_note("a\n", "a\nb\n", &[]).contains("LINES BEFORE IT\n(nothing)\nLINES YOU WROTE INSTEAD\nb\n"));
+        let prompt = taken_back_prompt("task", &note);
+        assert!(prompt.starts_with("task\n\nYOUR PREVIOUS CHANGE") && prompt.ends_with("make a different, correct change."));
+        assert!(taken_back_prompt(&"x".repeat(5 * 1024), &"y".repeat(9_000)).len() <= MAX_RETRY_PROMPT_BYTES);
+        assert_eq!(taken_back_prompt(&"x".repeat(MAX_RETRY_PROMPT_BYTES), &note).len(), MAX_RETRY_PROMPT_BYTES);
+    }
+
+    #[test]
     fn retry_prompt_adds_bounded_compilation_feedback() {
         let prompt = "x".repeat(5 * 1024);
         let output = format!(
@@ -1393,6 +1467,30 @@ mod tests {
         let retry = retry_feedback_prompt("repair", &output).unwrap();
         assert!(retry.contains("\"actual\":118") && retry.contains("\"expected\":108"));
         assert!(!retry.contains("pass 39"));
+    }
+
+    #[test]
+    fn the_one_place_where_a_text_differs_is_named() {
+        assert_eq!(text_clue("Keyboard: $144.00", "Keyboard — $144.00"), "\n  TEXT DIFFERENCE: everything else is already right; after \"Keyboard\" write \" —\" instead of \":\".");
+        assert!(text_clue("3 item", "3 items").contains("the text \"s\" is missing") && text_clue("a  b c", "a b c").contains("is too much"));
+        assert_eq!((text_clue("yes", "no"), text_clue("", "Hello"), text_clue("same", "same")), Default::default());
+    }
+
+    #[test]
+    fn a_few_lines_do_not_replace_a_whole_file() {
+        let (temp, _, _) = fixture();
+        let current = fs::read(temp.path().join("src/pricing.js")).unwrap();
+        let check = |content: &str| {
+            let edits = provider::parse_edits(&serde_json::json!({"summary":"x","changes":[{"path":"src/pricing.js","content":content}]}).to_string()).unwrap();
+            validate_task_edit(temp.path(), "src/pricing.js", &current, &edits, &HashSet::new()).map_err(|error| error.code())
+        };
+        // What a small model really sent.
+        assert_eq!(check("  quantity: number,\n"), Err("REPLACEMENT_IS_A_FRAGMENT"));
+        assert_eq!(check("  return price * quantity * (1 - discount);\n"), Err("REPLACEMENT_IS_A_FRAGMENT"));
+        assert_eq!(check("export const total = (price, quantity, discount) => price * quantity * (1 - discount);\n"), Ok(()));
+        assert!(provider::correction_instruction("REPLACEMENT_IS_A_FRAGMENT").contains("replace_exact"));
+        // One of several names may go; a file that defines nothing says nothing.
+        assert!(!fragment("fn a() {}\npub(crate) fn b() {}\n", "pub(crate) fn b() {}\n") && fragment("async def a():\n    pass\n", "    return 1\n") && !fragment("{ \"a\": 1 }\n", "{}\n"));
     }
 
     #[test]

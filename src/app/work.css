@@ -1,0 +1,17 @@
+.dz-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 14px}.dz-tabs button{padding:6px 13px;border-radius:20px;border:1px solid var(--line);background:none;color:inherit;font:inherit;cursor:pointer}.dz-tabs button[aria-current]{background:var(--hover);border-color:currentColor;font-weight:600}
+.dz-tool h3{margin:0 0 6px;font-size:15px}.dz-tool>.dz-row{margin:10px 0}.dz-tool h4{margin:16px 0 4px;font-size:13.5px}
+.dz-suite fieldset,.dz-build-questions fieldset{border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:8px 0}.dz-suite h3{margin:16px 0 4px}.dz-page-shot{max-width:100%;border:1px solid var(--line);border-radius:9px}.dz-target button.dz-list-row{width:100%;text-align:start;background:none;border-inline:0;border-bottom:0;font:inherit;color:inherit;cursor:pointer}.dz-build-questions fieldset .dz-actions{justify-content:start;margin:4px 0 8px}.dz-built ul{list-style:none;padding:0}
+.dz-proposals .dz-approval{margin-bottom:14px}.dz-warned dt,.dz-warned dd{color:var(--amber)}
+.dz-certainty{color:var(--soft)}
+.dz-contract{font-family:var(--mono,monospace);font-size:12.5px;text-align:left}.dz-contract ins{text-decoration:none;color:var(--green)}.dz-contract del{color:var(--soft)}
+
+summary{min-height:24px}
+.dz-bench td input[type=checkbox]{width:24px;height:24px;margin:0}
+label.dz-inline{min-height:24px}
+.dz-stages{list-style:none;margin:8px 0;padding:0;display:grid;gap:4px}.dz-stages li{display:flex;gap:9px;align-items:flex-start;padding:6px 10px;border-radius:10px;opacity:.72}.dz-stages li.is-next{border:1px solid var(--line);opacity:1}.dz-stages li.is-met{opacity:1}.dz-stages small{display:block}
+.dz-perm{padding:.6rem 0;border-bottom:1px solid var(--line)}
+.dz-suite-row summary strong,.dz-suite-row summary small{display:inline}
+.dz-usage{border-collapse:collapse;width:100%;margin-block:.5rem}.dz-usage th,.dz-usage td{text-align:start;padding:.4rem .5rem;border-bottom:1px solid var(--line,currentColor);font-weight:400}.dz-usage thead th{font-weight:600}
+.dz-repeat{border:1px solid var(--line);border-radius:12px;padding:6px 14px 10px;margin:0 0 12px}.dz-repeat legend{padding:0 6px;font-weight:600}.dz-weekdays{display:flex;flex-wrap:wrap;gap:2px 14px}
+.dz-mail-image{max-width:100%;max-height:420px;border-radius:10px;border:1px solid var(--line)}
+.dz-account{margin:14px 0 18px}.dz-account>summary{margin-bottom:8px}.dz-account>form{display:grid;gap:10px;justify-items:start;margin-top:10px}.dz-account>form>*{margin:0}.dz-account>form>label,.dz-account>form>.dz-field{width:100%}.dz-ok.dz-account>span{flex:1}

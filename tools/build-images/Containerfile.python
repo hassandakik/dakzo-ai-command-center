@@ -1,0 +1,17 @@
+ARG PYTHON_BASE
+ARG NODE_BASE
+FROM ${NODE_BASE} AS node_runtime
+FROM ${PYTHON_BASE}
+LABEL org.opencontainers.image.title="DAKZO Python offline verifier"
+ENV DAKZO_PROFILE=python-v1 \
+    NODE_VERSION=24.23.0 \
+    PIP_NO_INDEX=1 \
+    PATH=/usr/local/bin:/usr/bin:/bin
+# Node.js only checks the walls of the sandbox before the command starts.
+COPY --from=node_runtime /usr/local/bin/node /usr/local/bin/node
+COPY --from=node_runtime /usr/lib/x86_64-linux-gnu/libstdc++.so.6 /usr/lib/x86_64-linux-gnu/libstdc++.so.6
+COPY caches/pip/ /opt/dakzo/pip/
+RUN pip install --no-cache-dir --no-index --find-links=/opt/dakzo/pip pytest \
+ && node --version && python -m pytest --version
+USER 1000:1000
+WORKDIR /tmp/dakzo-build

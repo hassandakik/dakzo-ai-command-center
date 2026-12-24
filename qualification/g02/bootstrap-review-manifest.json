@@ -1,0 +1,84 @@
+{
+  "schema": 1,
+  "status": "UNSIGNED_REVIEW_PACKAGE",
+  "authorizes_execution": false,
+  "base_commit": "5c5ffb96d72b2dc50f77fe47bbd23dd5453f9a4e",
+  "byte_profile": "Raw UTF-8 LF artifact bytes; SHA-256. Manifest is excluded from its own entries.",
+  "accepted_references": {
+    "c9_candidate_sha256": "526a12e51a1e6e6a778e86357113985b655880d2691b9c506ea77442b1a14fef",
+    "c9_review_sha256": "f3b11b0f217206373ee4add4e3153f3bcb99f7b44b8b352f33693dabc8659240",
+    "c9_graph_sha256": "faee008ff16e0d189dbdc6a11f86d1106053c0fde76fb477a958113d6fe8b536"
+  },
+  "limitations": [
+    "No owner or independent reviewer signature/enrollment is created.",
+    "Hash identity does not establish protected storage, issuer eligibility, approval or qualification.",
+    "Proposed witness and R6 signature-domain profiles require independent review/freeze."
+  ],
+  "artifacts": [
+    {
+      "path": ".gitattributes",
+      "bytes": 313,
+      "sha256": "e84b2ea4d7d9ad68d65bb44bb26ec49fbbbee4096515196e3359eab2db710a28"
+    },
+    {
+      "path": "qualification/g02/README.md",
+      "bytes": 6012,
+      "sha256": "e40d73dfbc1d25d43efa549cec47d9d4e745b54bdc37d44313a37baeca417f8f"
+    },
+    {
+      "path": "qualification/g02/inspect.mjs",
+      "bytes": 6608,
+      "sha256": "4cb5dc7ee943cd6c2ba86c2702de73245266ae74ac6697fda93eda185cf44025"
+    },
+    {
+      "path": "qualification/g02/inspect.test.mjs",
+      "bytes": 4594,
+      "sha256": "4fe017280c0c2d46b58e277287b3e1ca5f25c3d9e7a336d7d3bddff2a1a471ab"
+    },
+    {
+      "path": "qualification/g02/authority.mjs",
+      "bytes": 11492,
+      "sha256": "f45285a4d3eab3a6dcc01133080bb6a90a9d18ab90b153c4102457baf153a06b"
+    },
+    {
+      "path": "qualification/g02/authority.test.mjs",
+      "bytes": 8181,
+      "sha256": "38b866d26eac7ca1841c5a7ce476d5a83ceb767e86f0d9d1c18e63ff65ca5423"
+    },
+    {
+      "path": "qualification/g02/preflight.mjs",
+      "bytes": 944,
+      "sha256": "4b90cbe39e7b32734ac876c4414ed425472a2b656abfd7c36e96d55f4b62e203"
+    },
+    {
+      "path": "qualification/g02/preflight.test.mjs",
+      "bytes": 1032,
+      "sha256": "a5fe3d1086e53e074ffc45ed98f5fc14ce4c6f5f449bce6e54761bda356abdac"
+    },
+    {
+      "path": "qualification/g02/prepare.mjs",
+      "bytes": 5891,
+      "sha256": "b016912dc48af311f0c7d145d2237e353d177bb664813c7b85f29e1978528761"
+    },
+    {
+      "path": "qualification/g02/prepare.test.mjs",
+      "bytes": 2302,
+      "sha256": "9412b6fb818c31c62726b1e9ec6125982a9ca2fdad4dc787bb8ac3910fc32435"
+    },
+    {
+      "path": "qualification/g02/bootstrap-review-inputs.json",
+      "bytes": 120717,
+      "sha256": "cca342b7990fdc232567b9547a77e2ad2f1006e9d0f78f2edb9da47f26b74507"
+    },
+    {
+      "path": "docs/G02-EXACT-ACTIONS.md",
+      "bytes": 9682,
+      "sha256": "2934aab5849b7473f7e9becf7bdbe3105832c227770b4151b1ef18decb3ad5cf"
+    },
+    {
+      "path": "docs/G02-BOOTSTRAP-CHECKPOINT.md",
+      "bytes": 5743,
+      "sha256": "baef7bda7dbf93123778461de8cab04cda0442c23aeb16b1c6da61afaf395e9d"
+    }
+  ]
+}

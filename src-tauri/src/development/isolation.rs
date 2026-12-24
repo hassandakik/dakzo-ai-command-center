@@ -141,6 +141,7 @@ function validBuildInput(path, bytes) {
   if (Buffer.from(decoded, 'utf8').compare(bytes) !== 0) return false;
   const text = decoded.replace(/^\uFEFF/, '');
   if (text.trim().length === 0) return false;
+  if (['pyproject.toml','requirements.txt','setup.py','setup.cfg','pipfile','manage.py'].includes(name)) return true;
   if (name === 'cargo.toml') return text.split(/\r?\n/).map(line => line.trim()).some(line => line === '[package]' || line === '[workspace]') &&
     text.split(/\r?\n/).map(line => line.trim()).filter(line => line.startsWith('[')).every(line => line.endsWith(']'));
   if (name === 'cargo.lock') {
@@ -189,7 +190,8 @@ const childEnvironment = {
   PATH: '/usr/local/cargo/bin:/usr/local/bin:/usr/bin:/bin', HOME: process.env.HOME, TMPDIR: process.env.TMPDIR,
   CI: '1', NO_COLOR: '1', CARGO_HOME: '/tmp/dakzo/cache/cargo',
   CARGO_TARGET_DIR: `${buildRoot}/target`, CARGO_NET_OFFLINE: 'true', RUSTUP_HOME: '/usr/local/rustup',
-  npm_config_cache: '/tmp/dakzo/cache/npm', npm_config_offline: 'true'
+  npm_config_cache: '/tmp/dakzo/cache/npm', npm_config_offline: 'true',
+  PYTHONDONTWRITEBYTECODE: '1', PYTHONUTF8: '1', PYTHONUNBUFFERED: '1', PYTEST_ADDOPTS: '-v -p no:cacheprovider', PIP_NO_INDEX: '1'
 };
 for (const [index, fixed] of commands.entries()) {
   const command = fixed[0];
@@ -260,6 +262,8 @@ pub(crate) fn staged_fixture() -> Staged {
 
 #[derive(Debug, Clone)]
 struct LinuxStage {
+    install:String,
+    run:String,
     root: String,
     project: String,
     tools: String,
@@ -960,6 +964,13 @@ fn source_root_for_profile(
         | profile::VerificationProfile::TypeScript
         | profile::VerificationProfile::ReactVite => ("package.json", parent),
         profile::VerificationProfile::Cargo => ("Cargo.toml", parent),
+        profile::VerificationProfile::Python => (
+            workspace::PYTHON_INPUTS
+                .into_iter()
+                .find(|name| source_probe.file_name().is_some_and(|own| own == *name))
+                .unwrap_or(workspace::PYTHON_INPUTS[0]),
+            parent,
+        ),
         profile::VerificationProfile::Tauri => (
             "Cargo.toml",
             parent
@@ -999,6 +1010,7 @@ fn source_root_for_profile(
 }
 
 fn stage_snapshot(
+    run_root:&Path,
     workspace: &Path,
     build_contract: Option<(profile::VerificationProfile, &[TestFile])>,
     cancel: &AtomicBool,
@@ -1006,6 +1018,10 @@ fn stage_snapshot(
 ) -> Result<LinuxStage, WorkspaceError> {
     let id = Uuid::new_v4().simple().to_string();
     let root = format!("{LINUX_ROOT}/{id}");
+        let install=installation(run_root.parent().ok_or_else(||err("INSTALLATION_UNKNOWN"))?,false)?;
+        let run=run_root.file_name().and_then(|s|s.to_str()).filter(|s|valid_uuid(s))
+            .ok_or_else(||err("INSTALLATION_UNKNOWN"))?.to_owned();
+    staging_op("create",&install,&id,&run)?;
     let project = format!("{root}/project");
     let tools = format!("{root}/tools");
     let result = (|| {
@@ -1071,6 +1087,7 @@ fn stage_snapshot(
         )?;
         verify_linux_build_inputs(&project, &build_inputs)?;
         Ok(LinuxStage {
+            install:install.clone(),run,
             root: root.clone(),
             project,
             tools,
@@ -1078,12 +1095,18 @@ fn stage_snapshot(
         })
     })();
     if result.is_err() {
-        let _ = cleanup_linux_root(&root);
+        let _ = cleanup_linux_root(&root,&install);
     }
     result
 }
 
-fn cleanup_linux_root(root: &str) -> Result<(), WorkspaceError> {
+fn staging_op(mode:&str,install:&str,id:&str,run:&str)->Result<String,WorkspaceError>{
+    if !valid_uuid(install){return Err(err("INSTALLATION_UNKNOWN"))}
+    checked_output("/usr/bin/python3",&["-I".into(),"-S".into(),"-B".into(),"-c".into(),
+        include_str!("staging.py").into(),mode.into(),install.into(),id.into(),run.into()],
+        "ISOLATION_STAGE_RECOVERY_FAILED")
+}
+fn cleanup_linux_root(root: &str,install:&str) -> Result<(), WorkspaceError> {
     if !root.starts_with(&format!("{LINUX_ROOT}/"))
         || root.len() != LINUX_ROOT.len() + 1 + 32
         || !root[LINUX_ROOT.len() + 1..]
@@ -1092,14 +1115,11 @@ fn cleanup_linux_root(root: &str) -> Result<(), WorkspaceError> {
     {
         return Err(err("ISOLATION_CLEANUP_REJECTED"));
     }
-    let removed = wsl_capture("/usr/bin/rm", &["-rf".into(), "--".into(), root.into()])?;
-    if !removed.status.success() {
-        return Err(err("ISOLATION_CLEANUP_FAILED"));
+    if !owned_ids(install).map_err(|e| { refuse_jobs(); e })?.is_empty() {
+        refuse_jobs();
+        return Err(err("CONTAINER_CLEANUP_FAILED"));
     }
-    let absent = wsl_capture("/usr/bin/test", &["!".into(), "-e".into(), root.into()])?;
-    if !absent.status.success() {
-        return Err(err("ISOLATION_CLEANUP_FAILED"));
-    }
+    staging_op("remove",install,&root[LINUX_ROOT.len()+1..],"").map_err(|e|{refuse_jobs();e})?;
     Ok(())
 }
 
@@ -1123,6 +1143,10 @@ fn base_podman_create_args(
     Ok(vec![
         "create".into(),
         format!("--name={name}"),
+        "--label=io.dakzo.owner=development".into(),
+        format!("--label=io.dakzo.exec={}",Uuid::new_v4()),
+        format!("--label=io.dakzo.install={}",staged.install),
+        format!("--label=io.dakzo.run={}",staged.run),
         "--pull=never".into(),
         "--rm".into(),
         "--timeout=90".into(),
@@ -1182,7 +1206,10 @@ fn profile_podman_create_args(
     if descriptor.image_reference != spec.image_reference {
         return Err(err("VERIFICATION_PROFILE_REJECTED"));
     }
-    let expected_paths = workspace::build_input_paths(spec.profile);
+    let mut expected_paths = workspace::build_input_paths(spec.profile).to_vec();
+    if spec.profile == profile::VerificationProfile::Python {
+        expected_paths.push(&spec.source_probe);
+    }
     if staged.build_inputs.len() != expected_paths.len()
         || expected_paths.iter().any(|expected| {
             !staged
@@ -1224,6 +1251,10 @@ fn profile_podman_create_args(
     Ok(vec![
         "create".into(),
         format!("--name={name}"),
+        "--label=io.dakzo.owner=development".into(),
+        format!("--label=io.dakzo.exec={}",Uuid::new_v4()),
+        format!("--label=io.dakzo.install={}",staged.install),
+        format!("--label=io.dakzo.run={}",staged.run),
         "--pull=never".into(),
         "--rm".into(),
         format!("--timeout={container_timeout}"),
@@ -1283,7 +1314,7 @@ fn profile_podman_create_args(
 fn profile_container_timeout(profile: profile::VerificationProfile) -> u64 {
     match profile {
         profile::VerificationProfile::Node => 90,
-        profile::VerificationProfile::TypeScript | profile::VerificationProfile::ReactVite => {
+        profile::VerificationProfile::TypeScript | profile::VerificationProfile::ReactVite | profile::VerificationProfile::Python => {
             5 * 60
         }
         profile::VerificationProfile::Cargo => 15 * 60,
@@ -1750,6 +1781,62 @@ fn failed_exit_status() -> ExitStatus {
     }
 }
 
+// The attach process and its pipe readers can hang independently of Podman.
+// Only the immutable ID returned by this invocation may be targeted.
+fn guarded_attachment<T>(
+    id: &str, cancel: &AtomicBool, timeout: Duration,
+    attach: impl FnOnce() -> Result<T, WorkspaceError>,
+    remove: impl FnOnce(&str) -> Result<(), WorkspaceError> + Send,
+) -> Result<T, WorkspaceError> {
+    if id.len() != 64 || !id.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(err("CONTAINER_CREATE_FAILED"));
+    }
+    let deadline = Instant::now().checked_add(timeout).ok_or_else(|| err("ISOLATED_PROCESS_TIMEOUT"))?;
+    thread::scope(|scope| {
+        let (done, rx) = std::sync::mpsc::channel::<()>();
+        // A scoped thread does not inherit the worker's thread-local recovery
+        // binding. Publish uncertainty here even if attach never returns.
+        let recovery = RECOVERY.with(|cell| cell.borrow().clone());
+        let guard = thread::Builder::new().name("dakzo-container-stop".into()).spawn_scoped(scope, move || {
+            loop {
+                let reason = if cancel.load(Ordering::Acquire) {
+                    "ISOLATED_PROCESS_CANCELLED"
+                } else if Instant::now() >= deadline {
+                    "ISOLATED_PROCESS_TIMEOUT"
+                } else {
+                    match rx.recv_timeout(Duration::from_millis(20)) {
+                        Ok(()) => return Ok(()),
+                        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => continue,
+                        Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => "CONTAINER_EXECUTION_FAILED",
+                    }
+                };
+                if let Err(failure) = remove(id) {
+                    if let Some(flag) = recovery.as_ref() {
+                        flag.store(2, Ordering::Release);
+                    }
+                    cancel.store(true, Ordering::Release);
+                    return Err(failure);
+                }
+                return Err(err(reason));
+            }
+        }).map_err(|_| err("CONTAINER_EXECUTION_FAILED"))?;
+        let result = if cancel.load(Ordering::Acquire) {
+            Err(err("ISOLATED_PROCESS_CANCELLED"))
+        } else if Instant::now() >= deadline {
+            Err(err("ISOLATED_PROCESS_TIMEOUT"))
+        } else { attach() };
+        let _ = done.send(());
+        guard.join().map_err(|_| {
+            refuse_jobs();
+            cancel.store(true, Ordering::Release);
+            err("CONTAINER_CLEANUP_FAILED")
+        })??;
+        if cancel.load(Ordering::Acquire) { return Err(err("ISOLATED_PROCESS_CANCELLED")); }
+        if Instant::now() >= deadline { return Err(err("ISOLATED_PROCESS_TIMEOUT")); }
+        result
+    })
+}
+
 fn run_attached(
     name: &str,
     cancel: &Arc<AtomicBool>,
@@ -1807,6 +1894,98 @@ fn run_attached(
     ))
 }
 
+fn valid_uuid(s:&str)->bool {
+    Uuid::parse_str(s).is_ok_and(|v|v.get_version_num()==4 && v.to_string()==s)
+}
+fn installation(base:&Path,initialize:bool)->Result<String,WorkspaceError>{
+    let file=base.join("installation.id");
+    if initialize && matches!(fs::symlink_metadata(&file),Err(e) if e.kind()==std::io::ErrorKind::NotFound) {
+        fs::create_dir_all(base).map_err(|_|err("INSTALLATION_UNKNOWN"))?;
+        let temp=base.join(format!(".install-{}",Uuid::new_v4()));
+        write_new(&temp,Uuid::new_v4().to_string().as_bytes())?;
+        let linked=fs::hard_link(&temp,&file);
+        let _=fs::remove_file(&temp);
+        if let Err(e)=linked {if e.kind()!=std::io::ErrorKind::AlreadyExists{return Err(err("INSTALLATION_UNKNOWN"))}}
+    }
+    let meta=fs::symlink_metadata(&file).map_err(|_|err("INSTALLATION_UNKNOWN"))?;
+    if !meta.is_file() || meta.len()!=36 {return Err(err("INSTALLATION_UNKNOWN"))}
+    let s=fs::read_to_string(file).map_err(|_|err("INSTALLATION_UNKNOWN"))?;
+    if !valid_uuid(&s){return Err(err("INSTALLATION_UNKNOWN"))}
+    Ok(s)
+}
+fn full_id(id:&str)->bool {
+    id.len()==64 && id.bytes().all(|b|b.is_ascii_hexdigit())
+}
+fn matches_owner(row:&serde_json::Value,id:&str,install:&str)->bool{
+    let labels=&row["Config"]["Labels"];
+    full_id(id) && valid_uuid(install) && row["Id"].as_str()==Some(id)
+        && labels["io.dakzo.owner"]=="development"
+        && labels["io.dakzo.install"].as_str()==Some(install)
+        && labels["io.dakzo.run"].as_str().is_some_and(valid_uuid)
+}
+fn owned_ids(install:&str)->Result<Vec<String>,WorkspaceError>{
+    let raw=podman_output(&["ps".into(),"--all".into(),"--no-trunc".into(),
+        "--filter=label=io.dakzo.owner=development".into(),
+        format!("--filter=label=io.dakzo.install={install}"),
+        "--format=json".into()],"RECOVERY_LIST_FAILED")?;
+    let rows:Vec<serde_json::Value>=serde_json::from_str(&raw).map_err(|_|err("RECOVERY_LIST_FAILED"))?;
+    if rows.len()>128 {return Err(err("RECOVERY_LIST_FAILED"))}
+    rows.iter().map(|row|row["Id"].as_str().filter(|s|full_id(s))
+        .map(str::to_owned).ok_or_else(||err("RECOVERY_LIST_FAILED"))).collect()
+}
+fn sweep(ids:&[String],mut remove:impl FnMut(&str)->bool)->Vec<String>{
+    ids.iter().filter(|id|!remove(id)).cloned().collect()
+}
+fn remove_owned(id:&str,install:&str,execution:Option<(&str,&str)>)->Result<(),WorkspaceError>{
+    let raw=match podman_output(&["container".into(),"inspect".into(),id.into()],"RECOVERY_INSPECT_FAILED"){
+        Ok(raw)=>raw,
+        Err(error)=>{
+            let check=wsl_capture("/usr/bin/podman",&["container".into(),"exists".into(),id.into()])?;
+            if container_absent(check.status.code()){return Ok(())}
+            return Err(error)
+        }
+    };
+    let rows:Vec<serde_json::Value>=serde_json::from_str(&raw).map_err(|_|err("RECOVERY_INSPECT_FAILED"))?;
+    if rows.len()!=1 || !matches_owner(&rows[0],id,install){return Err(err("RECOVERY_OWNER_MISMATCH"))}
+    if let Some((run,exec))=execution {
+        let labels=&rows[0]["Config"]["Labels"];
+        if labels["io.dakzo.run"]!=run || labels["io.dakzo.exec"]!=exec{return Err(err("RECOVERY_OWNER_MISMATCH"))}
+    }
+    cleanup_container(id)
+}
+// Only run under the single controller startup reservation, before jobs.
+pub(super) fn recover_owned(base:&Path)->Result<Vec<String>,WorkspaceError>{
+    if checked_output("/usr/bin/id",&["-un".into()],"ROOTLESS_PODMAN_NOT_VERIFIED")?.trim()!=WSL_USER
+        || podman_output(&["--version".into()],"PODMAN_UNAVAILABLE")?.trim()!=PODMAN_VERSION {
+        return Err(err("ROOTLESS_PODMAN_NOT_VERIFIED"));
+    }
+    let install=installation(base,true)?;
+    verify_rootless_info(&podman_output(&["info".into(),"--format=json".into()],"PODMAN_UNAVAILABLE")?)?;
+    let ids=owned_ids(&install)?;
+    let failed=sweep(&ids,|id|remove_owned(id,&install,None).is_ok());
+    if !failed.is_empty(){return Err(diagnostic("CONTAINER_CLEANUP_FAILED",&failed.join(", ")))}
+    if installation(base,false)?!=install || !owned_ids(&install)?.is_empty(){return Err(err("CONTAINER_CLEANUP_FAILED"))}
+    let mut notices=staging_op("recover",&install,"","")?.lines()
+        .map(|id|format!("Unverified staging folder retained: {id}")).collect::<Vec<_>>();
+    let labelled=podman_output(&["ps".into(),"--all".into(),"--no-trunc".into(),
+        "--filter=label=io.dakzo.owner=development".into(),"--format=json".into()],"RECOVERY_LIST_FAILED")?;
+    let labelled:Vec<serde_json::Value>=serde_json::from_str(&labelled).map_err(|_|err("RECOVERY_LIST_FAILED"))?;
+    for row in labelled {
+        let id=row["Id"].as_str().filter(|s|full_id(s)).ok_or_else(||err("RECOVERY_LIST_FAILED"))?;
+        if row["Labels"]["io.dakzo.install"].as_str()==Some(install.as_str()){return Err(err("CONTAINER_CLEANUP_FAILED"))}
+        notices.push(format!("Other or unknown installation retained: {id}"));
+    }
+    // Name alone is never authority to remove a pre-label container.
+    let raw=podman_output(&["ps".into(),"--all".into(),"--no-trunc".into(),
+        "--filter=name=^dakzo-test-".into(),"--format=json".into()],"RECOVERY_LIST_FAILED")?;
+    let rows:Vec<serde_json::Value>=serde_json::from_str(&raw).map_err(|_|err("RECOVERY_LIST_FAILED"))?;
+    let legacy:Vec<String>=rows.iter().filter(|r|r["Labels"]["io.dakzo.owner"].is_null()).map(|r|
+        r["Id"].as_str().filter(|s|full_id(s)).map(str::to_owned)
+            .ok_or_else(||err("RECOVERY_LIST_FAILED"))).collect::<Result<_,_>>()?;
+    notices.extend(legacy.into_iter().map(|id|format!("Unlabelled container retained: {id}")));
+    Ok(notices)
+}
+
 fn cleanup_container(name: &str) -> Result<(), WorkspaceError> {
     let removed = wsl_capture(
         "/usr/bin/podman",
@@ -1845,10 +2024,21 @@ fn container_absent(exit_code: Option<i32>) -> bool {
     exit_code == Some(1)
 }
 
+// The verifier runs on the development worker. Mark uncertainty here,
+// before cancellation or report conversion can mask an isolation error.
+thread_local! {
+    static RECOVERY:std::cell::RefCell<Option<Arc<std::sync::atomic::AtomicU8>>> = std::cell::RefCell::new(None);
+}
+pub(super) fn bind_recovery(flag:Arc<std::sync::atomic::AtomicU8>){
+    RECOVERY.with(|cell|*cell.borrow_mut()=Some(flag));
+}
+fn refuse_jobs(){
+    RECOVERY.with(|cell|if let Some(flag)=cell.borrow().as_ref(){flag.store(2,Ordering::Release)});
+}
 fn execute_container(
     staged: &LinuxStage,
     image: &ImageIdentity,
-    name: &str,
+    _name: &str,
     create_args: Vec<String>,
     inspection_evidence: &Path,
     stdout_evidence: &Path,
@@ -1857,25 +2047,39 @@ fn execute_container(
     timeout: Duration,
     spec: Option<&TestSpec>,
 ) -> Result<ContainerExecution, WorkspaceError> {
-    let created = match podman_output(&create_args, "CONTAINER_CREATE_FAILED") {
-        Ok(value) => value,
-        Err(error) => {
-            cleanup_container(name)?;
-            return Err(error);
+    if cancel.load(Ordering::Acquire) { return Err(err("ISOLATED_PROCESS_CANCELLED")); }
+    if RECOVERY.with(|cell| cell.borrow().as_ref().is_some_and(|flag| flag.load(Ordering::Acquire) != 1)) {
+        return Err(err("CONTAINER_RECOVERY_FAILED"));
+    }
+    if !matches!(owned_ids(&staged.install),Ok(ids) if ids.is_empty()){
+        refuse_jobs();
+        return Err(err("CONTAINER_RECOVERY_FAILED"));
+    }
+    let exec=create_args.iter().find_map(|a|a.strip_prefix("--label=io.dakzo.exec="))
+        .filter(|v|valid_uuid(v)).ok_or_else(||err("CONTAINER_CREATE_FAILED"))?;
+    // The ownership query may block long enough for a concurrent stop.
+    if cancel.load(Ordering::Acquire) { return Err(err("ISOLATED_PROCESS_CANCELLED")); }
+    let created=match podman_output(&create_args,"CONTAINER_CREATE_FAILED"){
+        Ok(value) if full_id(value.trim())=>value,
+        _=>{
+            refuse_jobs();
+            // Even repeated empty lists cannot disprove a late WSL create.
+            let until=Instant::now()+Duration::from_secs(4);
+            while Instant::now()<until {
+                let Ok(ids)=owned_ids(&staged.install) else {break};
+                for id in ids {
+                    if Instant::now()>=until {break}
+                    let _=remove_owned(&id,&staged.install,Some((&staged.run,exec)));
+                }
+                thread::sleep(Duration::from_millis(250));
+            }
+            return Err(err("CONTAINER_CREATE_UNRESOLVED"));
         }
     };
-    if !created
-        .trim()
-        .bytes()
-        .all(|value| value.is_ascii_hexdigit())
-        || created.trim().len() < 12
-    {
-        cleanup_container(name)?;
-        return Err(err("CONTAINER_CREATE_FAILED"));
-    }
+    let id = created.trim();
     let result = (|| {
         let inspection = podman_output(
-            &["container".into(), "inspect".into(), name.into()],
+            &["container".into(), "inspect".into(), id.into()],
             "CONTAINMENT_NOT_VERIFIED",
         )?;
         write_new(inspection_evidence, inspection.as_bytes())?;
@@ -1890,14 +2094,14 @@ fn execute_container(
         } else {
             verify_container_inspection(&inspection, &image.id, &staged.project, &staged.tools)?
         }
-        run_attached(name, cancel, timeout)
+        guarded_attachment(id, cancel, timeout, || run_attached(id, cancel, timeout), cleanup_container)
     })();
     let evidence_result = match &result {
         Ok((captured, _, _)) => write_new(stdout_evidence, &captured.stdout)
             .and_then(|_| write_new(stderr_evidence, &captured.stderr)),
         Err(_) => Ok(()),
     };
-    cleanup_container(name)?;
+    cleanup_container(id).map_err(|e|{refuse_jobs();e})?;
     evidence_result?;
     let (captured, was_cancelled, timed_out) = result?;
     if was_cancelled {
@@ -2349,6 +2553,108 @@ fn authoritative_profile_evidence(
     parse_command_test_evidence(spec.profile, final_command, &clean, exit_code)
 }
 
+/// What the commands of a technology adapter did in the verified sandbox.
+#[derive(Debug, Clone, Serialize)]
+pub(crate) struct AdapterRun { pub exit_code: u32, pub output: String, pub commands: Vec<Vec<String>>, pub image: String }
+/// Exactly the verified arguments of a normal test run; only the list of
+/// commands inside the container is another one. The arguments are built from
+/// the unchanged fixed contract first, so nothing of the containment differs.
+fn adapter_podman_create_args(
+    name: &str,
+    staged: &LinuxStage,
+    image: &ImageIdentity,
+    spec: &TestSpec,
+    commands: &[Vec<String>],
+) -> Result<Vec<String>, WorkspaceError> {
+    if commands.is_empty()
+        || commands.iter().any(|command| {
+            !command.first().is_some_and(|program| {
+                matches!(program.as_str(), "node" | "npm" | "npx" | "cargo" | "python" | "python3")
+            }) || command.iter().any(|word| word.is_empty() || word.contains('\0'))
+        })
+    {
+        return Err(err("FIXED_COMMAND_REJECTED"));
+    }
+    let mut args = profile_podman_create_args(name, staged, image, spec)?;
+    let last = args.last_mut().ok_or_else(|| err("FIXED_COMMAND_REJECTED"))?;
+    if *last != serde_json::to_string(&spec.commands).map_err(|_| err("FIXED_COMMAND_REJECTED"))? {
+        return Err(err("FIXED_COMMAND_REJECTED"));
+    }
+    *last = serde_json::to_string(commands).map_err(|_| err("FIXED_COMMAND_REJECTED"))?;
+    Ok(args)
+}
+/// Packages come only from the cache inside the image, as in a normal run.
+fn adapter_commands(spec: &TestSpec, wanted: &[Vec<String>]) -> Vec<Vec<String>> {
+    let setup = spec.commands.iter().filter(|c| c.starts_with(&["npm".to_owned(), "ci".to_owned()])).cloned();
+    setup.chain(wanted.iter().cloned()).collect()
+}
+pub(crate) fn run_adapter(
+    run_root: &Path,
+    workspace: &Path,
+    staged: &Staged,
+    spec: &TestSpec,
+    wanted: &[Vec<String>],
+    cancel: &Arc<AtomicBool>,
+) -> Result<AdapterRun, WorkspaceError> {
+    if spec.files.is_empty()
+        || staged.profile != spec.profile
+        || staged.image_reference != spec.image_reference
+    {
+        return Err(err("VERIFICATION_PROFILE_REJECTED"));
+    }
+    let deadline = Instant::now() + Duration::from_secs(profile_container_timeout(spec.profile));
+    let probe = workspace.join(&spec.source_probe);
+    let source_root = source_root_for_profile(&probe, spec.profile)?;
+    let build_inputs = workspace::validated_build_inputs(source_root, spec.profile, "original-source-pre-verification")
+        .map_err(verification_build_input_error)?;
+    let evidence_root = run_root.join("execution-evidence");
+    fs::create_dir_all(&evidence_root).map_err(|_| err("ISOLATION_SETUP_FAILED"))?;
+    let linux = stage_snapshot(run_root, workspace, Some((spec.profile, &build_inputs)), cancel, deadline)?;
+    let mut actual = spec.clone();
+    actual.commands = adapter_commands(spec, wanted);
+    let result = (|| {
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            return Err(err("ISOLATED_PROCESS_TIMEOUT"));
+        }
+        let name = format!("dakzo-adapter-{}", Uuid::new_v4().simple());
+        let args = adapter_podman_create_args(&name, &linux, &staged.runtime.image, spec, &actual.commands)?;
+        let execution = execute_container(
+            &linux,
+            &staged.runtime.image,
+            &name,
+            args,
+            &evidence_root.join("adapter.inspect.json"),
+            &evidence_root.join("adapter.stdout"),
+            &evidence_root.join("adapter.stderr"),
+            cancel,
+            remaining,
+            Some(spec),
+        )?;
+        let (preflight, stdout) = execution
+            .stdout
+            .split_once('\n')
+            .unwrap_or((execution.stdout.as_str(), ""));
+        parse_profile_preflight(preflight, spec)?;
+        // Every command that ran is named in the output. Success counts only
+        // if all of them did; without any, the wrapper itself refused.
+        let started = command_markers(stdout, &actual)?;
+        if started == 0 || execution.exit_code == 0 && started != actual.commands.len() {
+            return Err(err("TEST_EVIDENCE_REJECTED"));
+        }
+        if execution.exit_code == 25 {
+            return Err(err("SANDBOX_TOOL_DID_NOT_START"));
+        }
+        Ok(AdapterRun {
+            exit_code: execution.exit_code,
+            output: format!("{stdout}\n{}", execution.stderr),
+            commands: actual.commands.clone(),
+            image: staged.image_reference.clone(),
+        })
+    })();
+    cleanup_linux_root(&linux.root, &linux.install)?;
+    result
+}
 pub(crate) fn run_profile_test(
     run_root: &Path,
     workspace: &Path,
@@ -2378,6 +2684,7 @@ pub(crate) fn run_profile_test(
     )
     .map_err(verification_build_input_error)?;
     let linux = stage_snapshot(
+        run_root,
         workspace,
         Some((spec.profile, &build_inputs)),
         cancel,
@@ -2428,7 +2735,7 @@ pub(crate) fn run_profile_test(
         )?);
         Ok(())
     })();
-    let cleanup = cleanup_linux_root(&linux.root);
+    let cleanup = cleanup_linux_root(&linux.root,&linux.install);
     if let Err(error) = cleanup {
         return Err(error);
     }
@@ -2519,7 +2826,7 @@ pub(crate) fn run_node_test(
     let evidence_root = run_root.join("execution-evidence");
     fs::create_dir_all(&evidence_root).map_err(|_| err("ISOLATION_SETUP_FAILED"))?;
     let deadline = Instant::now() + timeout;
-    let linux = stage_snapshot(workspace, None, cancel, deadline)?;
+    let linux = stage_snapshot(run_root, workspace, None, cancel, deadline)?;
     let suffix = Uuid::new_v4().simple().to_string();
     let test_name = format!("dakzo-test-{sequence}-{suffix}");
     let result = (|| {
@@ -2541,7 +2848,7 @@ pub(crate) fn run_node_test(
             None,
         )
     })();
-    cleanup_linux_root(&linux.root)?;
+    cleanup_linux_root(&linux.root,&linux.install)?;
     let execution = result?;
     let (preflight, test_output) = execution
         .stdout
@@ -2620,7 +2927,142 @@ pub(crate) fn run_node_test(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn cleanup_denial_reaches_shared_state(){
+        let flag=Arc::new(std::sync::atomic::AtomicU8::new(1));
+        bind_recovery(flag.clone());
+        refuse_jobs();
+        assert_eq!(flag.load(Ordering::Acquire),2);
+    }
+
+    #[test]
+    fn recovery_continues_after_one_failure(){
+        let ids=vec!["a".repeat(64),"b".repeat(64),"c".repeat(64)];
+        let mut visited=Vec::new();
+        let failed=sweep(&ids,|id|{visited.push(id.to_owned());id!=ids[0]});
+        assert_eq!(visited,ids);
+        assert_eq!(failed,vec![ids[0].clone()]);
+    }
+    #[test]
+    fn damaged_installation_is_never_replaced(){
+        let root=std::env::temp_dir().join(Uuid::new_v4().to_string());
+        let id=installation(&root,true).unwrap_or_else(|_|panic!());
+        assert!(valid_uuid(&id));
+        fs::write(root.join("installation.id"),b"broken").unwrap();
+        assert!(installation(&root,true).is_err());
+        assert_eq!(fs::read(root.join("installation.id")).unwrap(),b"broken");
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn cleanup_requires_exact_install_run_and_full_id() {
+        let install=Uuid::new_v4().to_string();
+        let run=Uuid::new_v4().to_string();
+        let id="a".repeat(64);
+        let config=serde_json::json!({"Id":id,"Config":{"Labels":{
+            "io.dakzo.owner":"development","io.dakzo.install":install,"io.dakzo.run":run}}});
+        assert!(matches_owner(&config,&id,&install));
+        assert!(!matches_owner(&config,&id,&Uuid::new_v4().to_string()));
+        assert!(!matches_owner(&config,&id[..12],&install));
+        assert!(!matches_owner(&serde_json::json!({"Id":id}),&id,&install));
+        assert!(!matches_owner(&config,&"b".repeat(64),&install));
+    }
+
     use super::*;
+
+    #[test]
+    #[ignore = "requires local Windows WSL2 rootless Podman fixture"]
+    fn live_rootless_worker_removed_before_attachment_returns() {
+        let cancel = AtomicBool::new(false);
+        let root = std::env::current_dir().unwrap().join("stop-probe");
+        std::fs::create_dir(&root).unwrap();
+        let staged = stage(&root, &cancel).unwrap_or_else(|e| panic!("{}", e.code()));
+        let raw = podman_output(&[
+            "create".into(), "--pull=never".into(), "--rm".into(), "--timeout=45".into(),
+            "--network=none".into(), "--no-hosts".into(), "--read-only".into(),
+            "--read-only-tmpfs=false".into(), "--cap-drop=ALL".into(),
+            "--security-opt=no-new-privileges".into(), format!("--memory={MEMORY_LIMIT}"),
+            "--cpus=1".into(), format!("--pids-limit={PIDS_LIMIT}"), "--user=1000:1000".into(),
+            "--entrypoint=/usr/local/bin/node".into(), staged.runtime.image.id.clone(),
+            "-e".into(), "process.on('SIGTERM',()=>{});setInterval(()=>{},1000)".into(),
+        ], "CONTAINER_CREATE_FAILED").unwrap_or_else(|e| panic!("{}",e.code()));
+        let id = raw.trim();
+        assert!(id.len()==64 && id.bytes().all(|b| b.is_ascii_hexdigit()));
+        struct Cleanup<'a>(&'a str);
+        impl Drop for Cleanup<'_> {
+            fn drop(&mut self) { let _ = cleanup_container(self.0); }
+        }
+        let _cleanup = Cleanup(id);
+        let _ = podman_output(&["start".into(),id.into()], "CONTAINER_EXECUTION_FAILED")
+            .unwrap_or_else(|e| panic!("{}",e.code()));
+        let running = podman_output(&["container".into(),"inspect".into(),"--format".into(),
+            "{{.State.Running}}".into(),id.into()], "CONTAINER_EXECUTION_FAILED")
+            .unwrap_or_else(|e| panic!("{}",e.code()));
+        assert_eq!(running.trim(),"true");
+        let (tx,rx) = std::sync::mpsc::channel();
+        let result = guarded_attachment(id,&cancel,Duration::from_secs(20), || {
+            let now = Instant::now();
+            cancel.store(true,Ordering::Release);
+            rx.recv_timeout(Duration::from_secs(12)).expect("removal not confirmed");
+            let status = wsl_capture("/usr/bin/podman",&["container".into(),"exists".into(),id.into()])?;
+            assert_eq!(status.status.code(),Some(1));
+            assert!(now.elapsed()<Duration::from_secs(15));
+            eprintln!("running then absent before attachment returned in {:?}",now.elapsed());
+            Ok(())
+        }, move |target| {
+            cleanup_container(target)?;
+            let _ = tx.send(());
+            Ok(())
+        });
+        assert_eq!(result.unwrap_err().code(),"ISOLATED_PROCESS_CANCELLED");
+    }
+
+    #[test]
+    fn guard_removes_exact_worker_while_attach_is_stuck() {
+        let cancel = AtomicBool::new(false);
+        let id = "f".repeat(64);
+        let (tx,rx) = std::sync::mpsc::channel();
+        let result = guarded_attachment(&id, &cancel, Duration::from_secs(5), || {
+            cancel.store(true,Ordering::Release);
+            assert_eq!(rx.recv_timeout(Duration::from_secs(2)).unwrap(),id);
+            Ok(())
+        }, move |target| { tx.send(target.to_owned()).unwrap(); Ok(()) });
+        assert_eq!(result.unwrap_err().code(),"ISOLATED_PROCESS_CANCELLED");
+    }
+    #[test]
+    fn failed_guard_cleanup_blocks_recovery_before_attach_returns() {
+        let flag = Arc::new(std::sync::atomic::AtomicU8::new(1));
+        bind_recovery(flag.clone());
+        let cancel = AtomicBool::new(false);
+        let result = guarded_attachment(&"d".repeat(64), &cancel, Duration::from_secs(5), || {
+            cancel.store(true, Ordering::Release);
+            let until = Instant::now() + Duration::from_secs(3);
+            while flag.load(Ordering::Acquire) == 1 && Instant::now() < until {
+                thread::sleep(Duration::from_millis(5));
+            }
+            assert_eq!(flag.load(Ordering::Acquire), 2);
+            Ok(())
+        }, |_| Err(err("CONTAINER_CLEANUP_FAILED")));
+        assert_eq!(result.unwrap_err().code(), "CONTAINER_CLEANUP_FAILED");
+        assert_eq!(flag.load(Ordering::Acquire), 2);
+    }
+
+    #[test]
+    fn guard_timeout_cleanup_failure_cannot_report_success() {
+        let (tx,rx) = std::sync::mpsc::channel();
+        let result = guarded_attachment(&"b".repeat(64), &AtomicBool::new(false), Duration::from_millis(200), || {
+            rx.recv_timeout(Duration::from_secs(3)).unwrap();
+            Ok(())
+        }, move |_| { tx.send(()).unwrap(); Err(err("CONTAINER_CLEANUP_FAILED")) });
+        assert_eq!(result.unwrap_err().code(),"CONTAINER_CLEANUP_FAILED");
+    }
+    #[test]
+    fn guard_rejects_short_id_and_preserves_normal_completion() {
+        let flag = AtomicBool::new(false);
+        assert!(guarded_attachment::<()>("123456789abc",&flag,Duration::from_secs(2),||panic!(),|_|panic!()).is_err());
+        assert_eq!(guarded_attachment(&"a".repeat(64),&flag,Duration::from_secs(2),||Ok(42),|_|panic!()).unwrap(),42);
+    }
+
     use crate::development::{profile, workspace};
     fn event(kind: &str, name: &str) -> String {
         serde_json::json!({"type":kind,"data":{"name":name,"details":{"type":"test"},"file":"/workspace/test.js","line":1}}).to_string()
@@ -2874,6 +3316,8 @@ mod tests {
     #[test]
     fn podman_create_arguments_are_fixed_hardened_and_linux_only() {
         let staged = LinuxStage {
+            install:Uuid::new_v4().to_string(),
+            run:Uuid::new_v4().to_string(),
             root: "/home/dakzo/.local/share/dakzo/executions/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
                 .into(),
             project:
@@ -2888,6 +3332,9 @@ mod tests {
         let args =
             podman_create_args("dakzo-test-1", &staged, &image, &["app.test.js".into()]).unwrap();
         let joined = args.join(" ");
+        assert!(args.contains(&"--label=io.dakzo.owner=development".to_string()));
+        assert!(args.contains(&format!("--label=io.dakzo.install={}",staged.install)));
+        assert!(args.contains(&format!("--label=io.dakzo.run={}",staged.run)));
         for required in [
             "--pull=never",
             "--rm",
@@ -3128,6 +3575,8 @@ mod tests {
                 .collect(),
         };
         let staged = LinuxStage {
+            install:Uuid::new_v4().to_string(),
+            run:Uuid::new_v4().to_string(),
             root: format!("{LINUX_ROOT}/{}", "a".repeat(32)),
             project: "/stage/project".into(),
             tools: "/stage/tools".into(),
@@ -3147,6 +3596,9 @@ mod tests {
         let image=ImageIdentity{id:"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".into(),digest:"localhost/dakzo/rust-build@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb".into()};
         let args = profile_podman_create_args("dakzo-test-1", &staged, &image, &spec).unwrap();
         let joined = args.join(" ");
+        assert!(args.contains(&"--label=io.dakzo.owner=development".to_string()));
+        assert!(args.contains(&format!("--label=io.dakzo.install={}",staged.install)));
+        assert!(args.contains(&format!("--label=io.dakzo.run={}",staged.run)));
         assert!(joined.contains("--network=none") && joined.contains("--pull=never"));
         assert!(joined.contains("--memory=8589934592"));
         assert!(joined.contains("/workspace:ro") || joined.contains("dst=/workspace,ro=true"));
@@ -3175,5 +3627,41 @@ mod tests {
                 .code(),
             "FIXED_COMMAND_REJECTED"
         );
+
+        // An adapter changes the commands and nothing else of the containment.
+        let words = |text: &str| text.split(' ').map(str::to_owned).collect::<Vec<_>>();
+        let wanted = [words("cargo build --release")];
+        let same = |all: &[String]| all[..all.len() - 1].iter().filter(|a| !a.starts_with("--label=io.dakzo.exec=")).cloned().collect::<Vec<_>>();
+        let own = adapter_podman_create_args("dakzo-test-1", &staged, &image, &spec, &adapter_commands(&spec, &wanted)).unwrap();
+        assert_eq!(same(&own), same(&args));
+        assert_eq!(own.last().unwrap(), r#"[["cargo","build","--release"]]"#);
+        for bad in ["sh -c id", "bash x", "/bin/sh", "podman ps", ""] {
+            assert_eq!(adapter_podman_create_args("dakzo-test-1", &staged, &image, &spec, &[words(bad)]).unwrap_err().code(), "FIXED_COMMAND_REJECTED", "{bad}");
+        }
+        assert!(adapter_podman_create_args("dakzo-test-1", &staged, &image, &incomplete, &wanted).is_err());
+
+        // Python has its own image and the same walls around it.
+        let descriptor = profile::descriptor(profile::VerificationProfile::Python);
+        let python = workspace::TestSpec {
+            source_probe: "requirements.txt".into(),
+            profile: descriptor.profile,
+            image_reference: descriptor.image_reference.into(),
+            commands: vec![words("python -m pytest")],
+            ..spec.clone()
+        };
+        let own_image = ImageIdentity { id: image.id.clone(), digest: image.digest.replace("rust-build", "python-build") };
+        let mut own_stage = staged.clone();
+        own_stage.build_inputs = vec![workspace::TestFile { path: "requirements.txt".into(), bytes: 9, sha256: "e".repeat(64) }];
+        let run = [words("python -m unittest tests/test_a.py")];
+        let own = adapter_podman_create_args("dakzo-test-1", &own_stage, &own_image, &python, &run).unwrap();
+        for wall in ["--network=none", "--pull=never", "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--user=1000:1000", "--memory=1073741824", "--pids-limit=128", "--timeout=300"] {
+            assert!(own.iter().any(|a| a == wall), "{wall}");
+        }
+        assert_eq!(own.last().unwrap(), r#"[["python","-m","unittest","tests/test_a.py"]]"#);
+        assert!(adapter_podman_create_args("dakzo-test-1", &own_stage, &image, &python, &run).is_err(), "not in the image for Rust");
+        assert!(adapter_podman_create_args("dakzo-test-1", &staged, &own_image, &python, &run).is_err(), "not with other files");
+        let mut web = spec.clone();
+        web.commands = vec![words("npm ci --offline --ignore-scripts"), words("npm test --offline")];
+        assert_eq!(adapter_commands(&web, &[words("npm run build")]), [words("npm ci --offline --ignore-scripts"), words("npm run build")]);
     }
 }

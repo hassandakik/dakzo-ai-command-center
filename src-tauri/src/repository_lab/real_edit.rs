@@ -417,7 +417,8 @@ mod tests{
     use super::*;
     struct Temp(PathBuf);
     impl Drop for Temp{fn drop(&mut self){let _=fs::remove_dir_all(&self.0);}}
-    fn original()->Vec<u8>{include_str!("../model_http.rs").replace("\r\n","\n").into_bytes()}
+    // This laboratory is bound to BASE/PRE_SHA, not today's production source.
+    fn original()->Vec<u8>{include_str!("fixtures/model_http-cbf1b59.rs.txt").replace("\r\n","\n").into_bytes()}
     fn setup()->(Temp,String,Inventory){
         let run=uuid::Uuid::new_v4().simple().to_string();
         let d=std::env::temp_dir().join(format!("dakzo-real-edit-test-{run}"));

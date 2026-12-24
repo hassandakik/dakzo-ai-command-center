@@ -1,0 +1,974 @@
+{
+  "schema": 1,
+  "status": "UNSIGNED_OFFLINE_CORRECTION_SUPPLEMENT",
+  "authorizes_execution": false,
+  "base_commit": "38e0b1d1b6f366b3949ec1f14df34058f3fa3307",
+  "byte_profile": "SHA-256 of exact LF checkout bytes; this index is excluded from itself and establishes no protected custody.",
+  "review_inputs": [
+    {
+      "path": "C:/Users/firas.HASSAN/Downloads/TARGETED-REVIEW.md",
+      "sha256": "21ccce3c13eed23bbca67a7023830db99a61d9d6393356e5586d7c3f10b3efc9"
+    },
+    {
+      "path": "C:/Users/firas.HASSAN/Downloads/TARGETED-REVIEW.json",
+      "sha256": "85b0154041b955609c387229f989f95d2eebc203619182d0fab839113ea9e1c1"
+    }
+  ],
+  "historical_inputs": [
+    {
+      "path": "evidence/g02-cloudflare-review-20261209/DAKZO-G02-Cloudflare-Review-20261209.zip",
+      "sha256": "05316e9573972c8c557744cb4dcb1f637b48363ebb86812f6844f36bc963ac67",
+      "unchanged": true
+    },
+    {
+      "path": "qualification/cloudflare-witness/CONTINUATION-MANIFEST.json",
+      "sha256": "4099b72843ec8b78e65834742198300b72f19925db31152132fb3eca51f76b6c",
+      "unchanged": true
+    },
+    {
+      "path": "evidence/g02-c9-inputs/EFFECTIVE_GATE_GRAPH_C9.json",
+      "sha256": "faee008ff16e0d189dbdc6a11f86d1106053c0fde76fb477a958113d6fe8b536",
+      "unchanged": true
+    },
+    {
+      "path": "evidence/f00-method-20261209/F00_METHOD.json",
+      "sha256": "0822a5390a7011aaf875a7c274615d393fd301f18d5f4df2017e86527535e5d6",
+      "unchanged": true
+    }
+  ],
+  "artifacts": [
+    {
+      "path": ".gitattributes",
+      "bytes": 513,
+      "sha256": "d81f250cf23b65b0f4dbeec60e241b36b4c6367fb49ec6a575a8e4123c54da9e"
+    },
+    {
+      "path": "docs/G02-BOOTSTRAP-CLARIFICATION-PROPOSED.md",
+      "bytes": 13021,
+      "sha256": "f37b64f04b4181ff905dfba6fd931c9d94851893447b4a1bd5de9d59e7d90559"
+    },
+    {
+      "path": "docs/G02-TARGETED-CORRECTIONS.md",
+      "bytes": 24761,
+      "sha256": "6133cc2561e3a877260d925283b431f9bf7a23fbe0e3a84841b7ee315712519a"
+    },
+    {
+      "path": "qualification/cloudflare-witness/.gitattributes",
+      "bytes": 14,
+      "sha256": "a79691a93b46e49ce460c26ef22afcc03d6eca1e63bf2edbc20e96159510f6c9"
+    },
+    {
+      "path": "qualification/cloudflare-witness/README.md",
+      "bytes": 13363,
+      "sha256": "632d4e843fcf2433841ad37068f7c4c29fe284d15f343e0eaa3857df95245581"
+    },
+    {
+      "path": "qualification/cloudflare-witness/ledger.mjs",
+      "bytes": 38167,
+      "sha256": "14dd252c7a6f50a8b330c35663b41bad691e9f933a8eeaf1f73a9dd95fbaa18b"
+    },
+    {
+      "path": "qualification/cloudflare-witness/ledger.test.mjs",
+      "bytes": 76057,
+      "sha256": "0cac9c92b2603579bc20e10a9556338456ff3a6c803eaf80242aa3909ec5bae1"
+    },
+    {
+      "path": "qualification/cloudflare-witness/worker.mjs",
+      "bytes": 504,
+      "sha256": "0bacf78f71ab03e4fc0b1d7397c799faeb4f60541b6eb088133e2136ab1123e5"
+    },
+    {
+      "path": "qualification/cloudflare-witness/locked-handler.mjs",
+      "bytes": 343,
+      "sha256": "1e68466cf058f7d811af9765eed3bd92588a053b7ee2759f41bc82810c2195d8"
+    },
+    {
+      "path": "qualification/cloudflare-witness/locked-handler.test.mjs",
+      "bytes": 637,
+      "sha256": "8d1af507e42cc05579314f8134c96d0336e1214d6f6feb05ee547b25dee36cae"
+    },
+    {
+      "path": "qualification/cloudflare-witness/wrangler.jsonc",
+      "bytes": 447,
+      "sha256": "2c3560f7110eb361bfd622e22b827fcd303f9ebf51148c118432177676f216fb"
+    },
+    {
+      "path": "qualification/windows-authority/.gitattributes",
+      "bytes": 14,
+      "sha256": "a79691a93b46e49ce460c26ef22afcc03d6eca1e63bf2edbc20e96159510f6c9"
+    },
+    {
+      "path": "qualification/windows-authority/ACCOUNT-CORRECTION.md",
+      "bytes": 12153,
+      "sha256": "75952723e972fd276f4fb12e0909a42cedc0944af507af1c9fe981478504e152"
+    },
+    {
+      "path": "qualification/windows-authority/account-readback.ps1",
+      "bytes": 3676,
+      "sha256": "67c44b1eb2ec0729b09239654c848326b2f41ecaf69879f62cabb45415c202be"
+    },
+    {
+      "path": "qualification/windows-authority/account-readback.tests.ps1",
+      "bytes": 6555,
+      "sha256": "337b8024fc920c111fff0e97b582af72b57e74b9b6491112adbb0e751fa81d55"
+    },
+    {
+      "path": "qualification/f00/.gitattributes",
+      "bytes": 14,
+      "sha256": "a79691a93b46e49ce460c26ef22afcc03d6eca1e63bf2edbc20e96159510f6c9"
+    },
+    {
+      "path": "qualification/f00/collector.py",
+      "bytes": 48763,
+      "sha256": "4c91b19fdb2defb246e9d1921e6e863125310a29c423ff409c74ec868654698c"
+    },
+    {
+      "path": "qualification/f00/test_collector.py",
+      "bytes": 50249,
+      "sha256": "7359105a5498007ab16f26f4ceabc56c757a00c1158212c7a7871e1c6a602410"
+    },
+    {
+      "path": "qualification/f00/F00_METHOD.json",
+      "bytes": 7308,
+      "sha256": "b049839550c16a4da53a9b53440b8638fe33ff3e1062caca62350e98e63f6492"
+    },
+    {
+      "path": "qualification/f00/README.md",
+      "bytes": 10140,
+      "sha256": "49c5c983e399f9879b6ada92568eb2bed8f7b466323872e5139065ca3cdf3230"
+    },
+    {
+      "path": "qualification/f00/media.py",
+      "bytes": 10626,
+      "sha256": "f726ff4117ec81880959028393b497992200f7baa2b842549b1142447127d0e6"
+    },
+    {
+      "path": "qualification/f00/test_media.py",
+      "bytes": 19141,
+      "sha256": "274bf076c91725dcf53d3768f3dc90feba983e1fb0aa255d576e3c6e8f539540"
+    },
+    {
+      "path": "qualification/f00/windows_job.py",
+      "bytes": 12873,
+      "sha256": "f947acb3a2fd4563bca47e22552f171131575f48f0e5c459d1443f9420b47087"
+    },
+    {
+      "path": "qualification/f00/test_windows_job.py",
+      "bytes": 9531,
+      "sha256": "0a647c18ce7bdfaf9593ee141dc8f25baeb0a42f70153fb0ddc277b702210b20"
+    },
+    {
+      "path": "qualification/f00/F00_METHOD_DRAFT.json",
+      "bytes": 11145,
+      "sha256": "33e67700cf520d8503192ef5de815d25ac59938e34d8a25db38c1add814346ac"
+    },
+    {
+      "path": "qualification/f00/test_capture.py",
+      "bytes": 11294,
+      "sha256": "31b239a237989fc9de685d25bee7bff9bde8bcc7be2127befa5805b69100da1d"
+    },
+    {
+      "path": "qualification/g02/inspect.mjs",
+      "bytes": 8142,
+      "sha256": "065a2294318cdb8184cd04894f161dbacd8d48d572da610ab37e265436e9846b"
+    },
+    {
+      "path": "qualification/g02/inspect.test.mjs",
+      "bytes": 7824,
+      "sha256": "f3576ea33fce99634fe980c2572d837a0513e56e67c0ef4a56cdf4a6669fb448"
+    },
+    {
+      "path": "qualification/g02/authority.mjs",
+      "bytes": 12892,
+      "sha256": "aca1da61b6c5eea136346dcf61991fc5ae362bae736fcdfaf2b3e74cb72de194"
+    },
+    {
+      "path": "qualification/g02/authority.test.mjs",
+      "bytes": 12490,
+      "sha256": "fec298ff4d092b3c9b704dda10e53a11d91be248ff669dce6e40e9829c2878af"
+    },
+    {
+      "path": "qualification/g02/prepare.mjs",
+      "bytes": 5906,
+      "sha256": "7dcff120ee674af6b19120029c5fd8e38cf5c7733679eb2f243514b243c940ae"
+    },
+    {
+      "path": "qualification/g02/prepare.test.mjs",
+      "bytes": 3025,
+      "sha256": "72b671614aa50d7e5d856831b0259a14efa619af2b237338c155c1828c64bfd8"
+    },
+    {
+      "path": "qualification/g02/preflight.mjs",
+      "bytes": 944,
+      "sha256": "4b90cbe39e7b32734ac876c4414ed425472a2b656abfd7c36e96d55f4b62e203"
+    },
+    {
+      "path": "qualification/g02/preflight.test.mjs",
+      "bytes": 6770,
+      "sha256": "036cd4d0878a02a8d985d98e3d415fae353c60f59f28a706a740a903468b70fe"
+    },
+    {
+      "path": "qualification/g02/rearm-model.test.mjs",
+      "bytes": 12912,
+      "sha256": "7c6f2db4983aebecf7220ae810ebf52f7570ea5288b6bca875102ee74655bead"
+    },
+    {
+      "path": "qualification/g02/REARM-RECOVERY.md",
+      "bytes": 1662,
+      "sha256": "8705f085367a2d4462c1f6eae37c4d305a855f37af287f8675227a87b2d8c96b"
+    },
+    {
+      "path": "qualification/cloudflare-witness/b2-readback.mjs",
+      "bytes": 1912,
+      "sha256": "f6bb8ed1ad06415b3730020c41072acf2a6c064d1ff27dce2ef362f3b3eb267d"
+    },
+    {
+      "path": "qualification/cloudflare-witness/b2-readback.test.mjs",
+      "bytes": 2846,
+      "sha256": "3728f66d4a31217d9671c184a18967ee14187f1605204afaaf9ac472cff0c493"
+    },
+    {
+      "path": "qualification/windows-authority/account-preflight.ps1",
+      "bytes": 1949,
+      "sha256": "953d136d924c94ed679c59f9609a9a04d2791398bacd7bc441f699fe898df69f"
+    },
+    {
+      "path": "qualification/windows-authority/account-preflight.tests.ps1",
+      "bytes": 1268,
+      "sha256": "55df835ea62f0b7ce7a8cafde9b2ad62c4bd152932925d1d3993e3b2dfaf5d9a"
+    },
+    {
+      "path": "qualification/cloudflare-witness/archive-model.test.mjs",
+      "bytes": 4619,
+      "sha256": "f3099baa6cc98e8f820590475fc0f5ac7f0828c6551226f07a1b475419581a44"
+    },
+    {
+      "path": "qualification/cloudflare-witness/checkpoint-boundary.test.mjs",
+      "bytes": 2445,
+      "sha256": "4da0cd8091a29aca3647b8f94850e54a99bebdc675c4ca690b58228d51e612b4"
+    }
+  ],
+  "verification": [
+    {
+      "command": "node --test qualification/g02/*.test.mjs qualification/cloudflare-witness/*.test.mjs",
+      "executed": 63,
+      "passed": 63,
+      "failed": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "scope": "Synthetic offline tests, not Cloudflare/Windows qualification; overlapping runs excluded.",
+      "evidence_commit": "e3e6e3d83e5a41953b1bcc0aec356e8c8dba8150",
+      "rerun_this_increment": false
+    },
+    {
+      "command": "C:\\Users\\firas.HASSAN\\AppData\\Local\\Programs\\Python\\Python314-DAKZO-F00\\python.exe -I -B qualification/f00/test_collector.py",
+      "executed": 35,
+      "passed": 35,
+      "failed": 0,
+      "skipped": 0,
+      "scope": "23 synthetic parser/publication/loader cases; 9 fixed inert Python child transport cases on Windows; 3 process/thread-double cleanup cases. No collector main/CIM.",
+      "red_green": "Positive association/privacy, bounded control read, support-path guard and two native cleanup defects reproduced before correction. Full affected suites passed."
+    },
+    {
+      "command": "npm.cmd test",
+      "executed": 21,
+      "passed": 21,
+      "failed": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "scope": "Development subagent's completed frontend run; not repeated or combined with historical 476.",
+      "evidence_commit": "e3e6e3d83e5a41953b1bcc0aec356e8c8dba8150",
+      "rerun_this_increment": false
+    },
+    {
+      "command": "PowerShell AST parse",
+      "scripts": 2,
+      "procedure_blocks": 2,
+      "parse_errors": 0,
+      "scope": "Syntax only; not behavioral verification.",
+      "evidence_commit": "e3e6e3d83e5a41953b1bcc0aec356e8c8dba8150",
+      "rerun_this_increment": false
+    },
+    {
+      "command": "PowerShell account behavioral harness: exact Decision 1 -ExecutionPolicy RemoteSigned -File",
+      "executed": 27,
+      "passed": 27,
+      "failed": 0,
+      "skipped": 0,
+      "scope": "Non-administrator injected fixtures only; no OS account reader/writer; approved source and clarification hashes unchanged.",
+      "policy_before_after": "All five scopes Undefined; effective Restricted. Only child process RemoteSigned, no persistent/Group Policy changes."
+    },
+    {
+      "command": "Absolute installed Python -I -B qualification/f00/test_media.py",
+      "executed": 26,
+      "passed": 26,
+      "failed": 0,
+      "skipped": 0,
+      "scope": "Pure synthetic association data; no I/O or hardware queries."
+    },
+    {
+      "command": "Absolute installed Python -I -B qualification/f00/test_windows_job.py",
+      "executed": 7,
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0,
+      "scope": "Native Windows jobs with fixed inert Python children plus injected failure cases; not inventory or containment qualification."
+    },
+    {
+      "command": "PowerShell AST parse of fixed collector query string",
+      "parse_errors": 0,
+      "scope": "Parse only; query not executed."
+    }
+  ],
+  "findings": {
+    "T01": "OFFLINE_IMPLEMENTATION_ADVANCED: positive typed-identity media association, native descendant ownership, bounded collection and exact helper bindings focused-tested; protected admission, custody and real inventory qualification remain blocked.",
+    "T02": "SYNTHETIC_BEHAVIOR_VERIFIED: exact approved scripts passed 27 cases under Decision 1; no account created, corrected A/B require review and renewed exact authorization.",
+    "T03": "CORRECTED_AND_SYNTHETICALLY_VERIFIED; actual key custody remains unqualified.",
+    "T04": "CORRECTED_AND_SYNTHETICALLY_VERIFIED_OFFLINE; live recovery and complete rollback qualification pending.",
+    "T05": "CORRECTED_AND_SYNTHETICALLY_VERIFIED_OFFLINE; trusted runtime authorization boundary pending.",
+    "T06": "UNRESOLVED_OPERATIONAL_CONTINUITY; precise failure-model/custody decision requested.",
+    "T07": "BOUNDED_OFFLINE_VERIFICATION_IMPLEMENTED: authenticated-history replay reverse key-ownership index eliminates repeated registry-key scans; exact candidate passed 54 synthetic ledger cases. Full history replay, live mutation scan, Cloudflare CPU/quota/durability qualification remain.",
+    "T08": "INITIAL_CEREMONY_PROPOSED_NOT_ADOPTED: Decision 1 test permission executed; fresh non-authoring ChatGPT nominated subject to P12-OD-B eligibility evidence and owner confirmation. No protected enrollment."
+  },
+  "qualification": {
+    "inventory": "Established 61-item G02 pre-major feasibility inventory; broader G02 obligations unchanged",
+    "satisfied": 0,
+    "pending_actionable": 0,
+    "blocked": 61,
+    "admitted_new_records": 0,
+    "batch1_qualified": false,
+    "batch2_permitted": false
+  },
+  "limitations": [
+    "Worker remains hardlocked. No gated prototype build/deploy/run.",
+    "F00 inventory remains unconditionally blocked; new proposal cannot extend old approval.",
+    "No owner/reviewer key, signature, enrollment, protected record or independent eligibility fabricated.",
+    "Original accepted contracts, historical review packages, all 235 requirements and roadmap unchanged."
+  ],
+  "artifact_source_commit": "e4aefde007484521dbff150e963c54174b736f0b",
+  "artifact_refresh": {
+    "date": "2026-12-22",
+    "previous_index_blob": "70dc4d68b504daedc7f4b2c40d639fe316b2e5db",
+    "previous_index_available_at_commit": "a7a795ce621a73078f33508007765e78ac24ea32",
+    "verified_current_files": 35,
+    "stale_entries_replaced": 1,
+    "previous_entries_unchanged": 33,
+    "added_current_artifacts": [
+      "qualification/g02/rearm-model.test.mjs"
+    ],
+    "scope": "All 34 prior entries checked by byte count and SHA-256. Updated F00 scope description and added an offline STOP-5 test model. No collection or execution permission."
+  },
+  "verification_scope": "The verification array and historical_increment_totals retain the earlier supplement's developer evidence as recorded at 7f2e9b89e24d0a92d147c33aee1c3b6e4b35d258; they are not new results for artifact_source_commit. current_witness_verification is separate source-specific authoring evidence; prior application, account, F00 and other witness/tooling counts are not added. All skipped and unexecuted cases remain outstanding until disposition. current_f00_staging_verification is separate source-specific evidence; native Windows and full component capture checks were not run in this increment. current_f00_staging_readback_verification is the later source-specific authoring evidence and does not accumulate historical passes. The full capture-binding suite was run with its Windows-only syntax test skipped. current_checkpoint_verifier_verification records a separate exact-source witness/authority test run. Do not sum overlapping results or treat offline evidence as formal qualification. current_authority_canonical_verification records a separate full offline G02/witness test run of this exact source. Earlier 13 authority passes and intermediate 64 integration passes overlap the final 79; do not add them. Compatibility diagnostic is separate and not a suite count. current_witness_replay_key_index_verification records the earlier exact-candidate 54 ledger tests, not a new execution in the synchronization increment. The isolated enrollment-path scaling diagnostic is separate and not a complete replay or live Cloudflare performance result. current_witness_request_snapshot_verification records the earlier exact-candidate 57 ledger cases, including 54 overlapping historical cases; no behavioral rerun in the synchronization increment. current_witness_singleton_verification records the exact candidate's prior 60 ledger regression tests, not a new execution in the synchronization increment. Overlapping prior ledger counts are not additive. current_witness_genesis_snapshot_verification records the exact candidate's prior 62 ledger regression tests, not a new execution in the synchronization increment. Overlapping prior ledger counts are not additive. current_witness_checkpoint_anchor_verification records the exact candidate's prior 64 ledger regression tests, not a new execution in the synchronization increment. Overlapping prior ledger counts are not additive. current_witness_entry_projection_verification records the exact candidate's prior 66 ledger regression tests, not a new execution in the synchronization increment. Overlapping prior ledger counts are not additive. current_witness_verifier_snapshot_verification records the exact candidate's prior 68 ledger regression tests, not a new execution in the synchronization increment. Overlapping prior ledger counts are not additive. current_authority_decision_digest_verification records the exact candidate's prior 16 authority regression tests, not a new execution in the synchronization increment. Overlapping historical authority counts are not additive. current_graph_inspection_preparation_verification is separate scoped authoring evidence; no protected admission and no change to the original pinned graph. current_authority_snapshot_preflight_verification records the scoped recovered authority/preflight candidate. The previous 16 authority results overlap the current 19 authority cases; do not add them. Witness ledger behavior was not rerun. current_witness_intrinsic_snapshot_verification records the complete current ledger suite against exact source and authority dependency; earlier overlapping witness results are not additive. No production or protected qualification. current_witness_derived_projection_verification records 76 exact-source ledger cases; overlapping prior results are not additive. No operational qualification.",
+  "historical_increment_totals": {
+    "executed": 95,
+    "passed": 95,
+    "failed": 0,
+    "skipped": 0,
+    "overlapping_runs_excluded": true,
+    "historical_application_tests_not_repeated": true
+  },
+  "current_witness_verification": {
+    "source_commit": "da37eaaf872d1ba1db2841b32c2c57d5bb9f31fb",
+    "command": "node --test qualification/cloudflare-witness/ledger.test.mjs",
+    "environment": "Node v22.16.0, Linux, in-memory SQLite and ephemeral synthetic test keys only",
+    "executed": 47,
+    "passed": 47,
+    "failed": 0,
+    "skipped": 0,
+    "cancelled": 0,
+    "todo": 0,
+    "red_before_fix": {
+      "executed": 47,
+      "passed": 45,
+      "failed": 2,
+      "skipped": 0
+    },
+    "new_regressions": [
+      "Rollback after nested checkpoint signing before outer readback",
+      "Valid same-height fork at the same boundary",
+      "Positive control: legitimate extension preserves captured checkpoint"
+    ],
+    "scope": "Offline authoring regression evidence, not independent review, Cloudflare behavior or qualification. No gated witness build/deploy/run, no real keys, no protected admission; worker and locked handler bytes unchanged."
+  },
+  "current_f00_staging_verification": {
+    "source_commit": "d87a29020a5f39ce3ed7dc7c63df8e6d3690399c",
+    "commands": [
+      "python -I -B qualification/f00/test_collector.py -v",
+      "python -I -B qualification/f00/test_media.py -v"
+    ],
+    "environment": "Linux, synthetic files and injected short-write/truncation fixtures only",
+    "discovered": 94,
+    "executed": 85,
+    "passed": 85,
+    "failed": 0,
+    "skipped": 9,
+    "red_before_fix": {
+      "executed": 2,
+      "passed": 0,
+      "failed": 2
+    },
+    "scope": "No collector main, hardware query or protected operations. Full test_capture.py and Windows job suite not run; Windows-only transport, PowerShell syntax and native job tests remain outstanding. Exact staging byte count and descriptor size checks do not prove content integrity against concurrent modification or native crash durability."
+  },
+  "current_f00_staging_readback_verification": {
+    "source_commit": "b75b3d286ca9e24bc6f7e8c22ed0d558204d61bb",
+    "commands": [
+      "python -I -B qualification/f00/test_collector.py -v",
+      "python -I -B qualification/f00/test_media.py -v",
+      "python -I -B qualification/f00/test_capture.py -v"
+    ],
+    "environment": "Linux; synthetic filesystem and capture fixtures; exact Git blob identities verified against source base",
+    "discovered": 106,
+    "executed": 96,
+    "passed": 96,
+    "failed": 0,
+    "skipped": 10,
+    "scope": "60 collector tests (51 passed, 9 skipped), 36 media tests passed, 10 capture tests (9 passed, 1 skipped); exact method, collector and support binding passed. Six native job cases remain unexecuted in addition to ten skips. No protected operations, live hardware, Cloudflare trial or production authorization. Readback does not establish protected custody or protection against concurrent change after verification."
+  },
+  "current_checkpoint_verifier_verification": {
+    "source_commit": "8ab754b030b62f1a5506dc976b32ad060214e1a1",
+    "base_commit": "546020a4713be41bb1959249352dbe14df0840e2",
+    "commands": [
+      "node --test qualification/cloudflare-witness/ledger.test.mjs",
+      "node --test qualification/g02/authority.test.mjs qualification/cloudflare-witness/locked-handler.test.mjs"
+    ],
+    "environment": "Node v22.16.0, Linux, in-memory SQLite and ephemeral synthetic test keys; complete affected file bytes verified by Git blob identity",
+    "executed": 61,
+    "passed": 61,
+    "failed": 0,
+    "skipped": 0,
+    "cancelled": 0,
+    "todo": 0,
+    "ledger_tests": 51,
+    "authority_tests": 9,
+    "locked_handler_tests": 1,
+    "red_before_fix": {
+      "command": "node --test --test-name-pattern='checkpoint verifier' qualification/cloudflare-witness/ledger.test.mjs",
+      "implementation": "546020a4713be41bb1959249352dbe14df0840e2",
+      "executed": 4,
+      "passed": 1,
+      "failed": 3,
+      "skipped": 0
+    },
+    "scope": "Four new regression cases reject owner/reviewer receipt-key aliases and an above-budget sequence while accepting the ceiling with a distinct key. Exact full ledger suite plus authority and locked-handler tests, not a full repository or Cloudflare runtime suite. No gated build, deployment, real keys, hardware, protected admission or formal qualification. Previously outstanding native Windows tests not run."
+  },
+  "current_authority_canonical_verification": {
+    "source_commit": "88e816d9baa77cf61b9772f38d518b0c4ad64d9b",
+    "base_commit": "80f5a3792e8591d808e90c0f3c04ee735fe6e702",
+    "commands": [
+      "node --test qualification/g02/*.test.mjs qualification/cloudflare-witness/*.test.mjs"
+    ],
+    "environment": "Node v22.16.0, Linux, in-memory SQLite, ephemeral synthetic test keys and temporary fixtures; all 12 complete test and implementation file bytes verified by exact Git blob identity",
+    "executed": 79,
+    "passed": 79,
+    "failed": 0,
+    "skipped": 0,
+    "cancelled": 0,
+    "todo": 0,
+    "suites": {
+      "authority": 13,
+      "ledger": 51,
+      "locked_handler": 1,
+      "inspect": 10,
+      "preflight": 1,
+      "prepare": 3
+    },
+    "prior_red_before_fix": {
+      "executed": 4,
+      "passed": 1,
+      "failed": 3,
+      "skipped": 0,
+      "source_commit": "80f5a3792e8591d808e90c0f3c04ee735fe6e702"
+    },
+    "prior_compatibility_diagnostic": {
+      "cases": 2000,
+      "identical_bytes": 2000,
+      "strict_roundtrips": 2000,
+      "scope": "Prior run with same candidate blobs; one synthetic receipt signed with original serialization verified against candidate; not a new suite run."
+    },
+    "scope": "Two source files changed to enforce the existing canonical UTF-8 byte budget incrementally and avoid caller-overridden array map. The full offline G02/witness regression command was executed on the exact corrected source and complete pinned dependencies. No protected operations, live Windows/Cloudflare tests, hardware collection, real keys, admission, gated build or deployment. Outstanding Windows and other qualification tests remain outstanding."
+  },
+  "current_witness_replay_key_index_verification": {
+    "source_commit": "e50255fac24d99a8f56fc30964bfdc7cb87b529b",
+    "base_commit": "37d1903445ee19d7a2cf6f2c76bb3dbef0473271",
+    "command": "node --test qualification/cloudflare-witness/ledger.test.mjs",
+    "environment": "Node v22.16.0, Linux, in-memory SQLite, disposable synthetic signing keys; exact source blobs verified",
+    "executed": 54,
+    "passed": 54,
+    "failed": 0,
+    "skipped": 0,
+    "cancelled": 0,
+    "todo": 0,
+    "rerun_this_increment": false,
+    "previous_red_before_fix": {
+      "executed": 3,
+      "passed": 2,
+      "failed": 1,
+      "skipped": 0
+    },
+    "test_log_sha256": "30fd6f7c94df323e56b7ec522f7ff43b09ed57fcb26cb6720035ddd979754fae",
+    "patch_sha256": "b7fa7cb9ad74c012e5770562980ad8e723a88ff1731629311b2a7bdc2b581a81",
+    "prior_scaling_diagnostic": {
+      "enrollments": 256,
+      "normalizations_before": 33408,
+      "normalizations_after": 768,
+      "registry_comparisons_passed": 8,
+      "operation_count_assertions_passed": 8,
+      "log_sha256": "fb36e8598474797e4aafe0d9f83a0f96e8df8621d97bff827d8947bbcad57202",
+      "scope": "Isolated enrollment code path, not complete signed replay or live Cloudflare performance."
+    },
+    "scope": "Authoring evidence for same tested blobs, no new behavioral run or formal qualification. Existing native Windows and other unexecuted tests remain outstanding."
+  },
+  "current_witness_request_snapshot_verification": {
+    "source_commit": "d6b4bb8719f48446ac6ebeb39261bbfef646cc2d",
+    "base_commit": "3700ea37ab141b624c4d061cb0c0f41253b0e5e4",
+    "command": "node --test qualification/cloudflare-witness/ledger.test.mjs",
+    "environment": "Node v22.16.0, Linux, in-memory SQLite, ephemeral synthetic Ed25519 keys, complete hash-verified ledger and authority source",
+    "executed": 57,
+    "passed": 57,
+    "failed": 0,
+    "skipped": 0,
+    "cancelled": 0,
+    "todo": 0,
+    "rerun_this_increment": false,
+    "previous_red_before_fix": {
+      "executed": 3,
+      "passed": 0,
+      "failed": 3,
+      "skipped": 0
+    },
+    "test_log_sha256": "93bc362bf00e19bfd490a71866ac182538a0abe6e3379b62be3a98278eb677b8",
+    "patch_sha256": "cf154329fbd4a5df3fc7e8fb7b67fb4b826c25fe117cc7f4d6e90c7238710b97",
+    "scope": "Authenticated request snapshot integrity across clock callbacks and durability waits. Authoring evidence only; no new qualification credit, no live Cloudflare or Windows verification."
+  },
+  "current_witness_singleton_verification": {
+    "source_commit": "7c3c18fd9a80848f12e270c620d75942b7fbc68b",
+    "base_commit": "53cc19d161d635afc3deb110803479658e1edb75",
+    "command": "node --test qualification/cloudflare-witness/ledger.test.mjs",
+    "environment": "Node v22.16.0, Linux, synthetic in-memory SQLite, ephemeral Ed25519 keys, exact ledger and authority source",
+    "executed": 60,
+    "passed": 60,
+    "failed": 0,
+    "skipped": 0,
+    "cancelled": 0,
+    "todo": 0,
+    "rerun_this_increment": false,
+    "previous_red_before_fix": {
+      "executed": 3,
+      "passed": 0,
+      "failed": 3,
+      "skipped": 0
+    },
+    "test_log_sha256": "6155b4ba44a7b001ee01e41d6ace41682810eb0b4ad49e1d2cff11f9d8520e33",
+    "patch_sha256": "16189b09e753caf94ae5482311bc7c519bbdd3778748592b5b2781b4a11029ea",
+    "scope": "Reject surplus singleton state, non-TEXT genesis envelope, and bound genesis metadata materialization. Authoring evidence only; no formal qualification, live Cloudflare or Windows verification."
+  },
+  "current_witness_genesis_snapshot_verification": {
+    "source_commit": "c8ae39889a972220a7d9f0e178ebf56216467a8d",
+    "base_commit": "1948c432a8261c21d9c3715620a4ee57063444f3",
+    "command": "node --test qualification/cloudflare-witness/ledger.test.mjs",
+    "environment": "Node v22.16.0, Linux, synthetic in-memory SQLite, ephemeral Ed25519 keys, exact ledger and authority source",
+    "executed": 62,
+    "passed": 62,
+    "failed": 0,
+    "skipped": 0,
+    "cancelled": 0,
+    "todo": 0,
+    "rerun_this_increment": false,
+    "previous_red_before_fix": {
+      "executed": 2,
+      "passed": 0,
+      "failed": 2,
+      "skipped": 0
+    },
+    "test_log_sha256": "02f75ce530a367929461d465aa07acfc65dca7cb2ac6e0d5411711091e79e540",
+    "patch_sha256": "1f6af2bfa4549b2882f3523bfbefa7c964456b3dafedc13ad8f47deed1fabe14",
+    "scope": "Persist a bounded owned canonical authenticated genesis snapshot despite caller mutation or serialization hook. Offline authoring evidence only; no actual initial-root ceremony, protected enrollment, formal qualification, live Cloudflare or Windows verification."
+  },
+  "current_witness_checkpoint_anchor_verification": {
+    "source_commit": "bce45d436c53da6101fd9d9d5b702415a7f2b8f4",
+    "base_commit": "401d83db6b5503283f2ff602a733228e0cd79603",
+    "command": "node --test qualification/cloudflare-witness/ledger.test.mjs",
+    "environment": "Node v22.16.0, Linux, synthetic in-memory SQLite, ephemeral Ed25519 keys, exact ledger and authority source",
+    "executed": 64,
+    "passed": 64,
+    "failed": 0,
+    "skipped": 0,
+    "cancelled": 0,
+    "todo": 0,
+    "rerun_this_increment": false,
+    "previous_red_before_fix": {
+      "executed": 2,
+      "passed": 0,
+      "failed": 2,
+      "skipped": 0
+    },
+    "test_log_sha256": "91c7f9f6c1ebd3ba00c7b021af804bc75b99e8a713e121cee0fed439d281bfd4",
+    "patch_sha256": "ef7e9e5c504f8864f0883f7577b8e2fc42ad99fe25e893f6e6fec19ba0375b87",
+    "scope": "Use an owned strict canonical anchor snapshot for continuity checking and signing despite caller mutation on transaction entry or exit. Offline authoring evidence only; no independent witness custody, formal qualification, live Cloudflare or Windows verification."
+  },
+  "current_witness_entry_projection_verification": {
+    "source_commit": "0d11b643cc2091501496fc3f4d389e4ec6f195f3",
+    "base_commit": "66083d2cc31437fe9194b723398e156f402434c3",
+    "command": "node --test qualification/cloudflare-witness/ledger.test.mjs",
+    "environment": "Node v22.16.0, Linux, synthetic in-memory SQLite, ephemeral Ed25519 keys, exact ledger and authority source",
+    "executed": 66,
+    "passed": 66,
+    "failed": 0,
+    "skipped": 0,
+    "cancelled": 0,
+    "todo": 0,
+    "rerun_this_increment": false,
+    "previous_red_before_fix": {
+      "executed": 2,
+      "passed": 0,
+      "failed": 2,
+      "skipped": 0
+    },
+    "test_log_sha256": "1c609a921bb1f5dd89e3d9331bb0c54d561cd7fe11a61262a6f94589031af717",
+    "patch_sha256": "0f0396273d11d168e36f2fc6451b8e9c1f24b07247437b06e7c1055cd31ce48b",
+    "scope": "Explicit authenticated entry-column projection in five read paths, preserving envelope bounds and excluding unauthenticated extra columns from signed readback. Offline authoring evidence only; no schema provenance qualification, live Cloudflare, Windows verification, or protected admission."
+  },
+  "current_witness_verifier_snapshot_verification": {
+    "source_commit": "c9d090966408ab6fbc9852f1e256655df226b941",
+    "base_commit": "02d1378d165f48f22c94d94380e5c4b74d814ec6",
+    "command": "node --test qualification/cloudflare-witness/ledger.test.mjs",
+    "environment": "Node v22.16.0, Linux, synthetic in-memory SQLite, ephemeral Ed25519 keys, exact ledger and authority source",
+    "executed": 68,
+    "passed": 68,
+    "failed": 0,
+    "skipped": 0,
+    "cancelled": 0,
+    "todo": 0,
+    "rerun_this_increment": false,
+    "previous_red_before_fix": {
+      "executed": 2,
+      "passed": 0,
+      "failed": 2,
+      "skipped": 0
+    },
+    "test_log_sha256": "4c3803417f477b9fd2782ef423b739d6b990b629182cbda95a70a79c43db80f5",
+    "patch_sha256": "ca405a6717b5b3ae09315218b464e561cce00d1e3c8d8325985fbec4c0f404f0",
+    "scope": "Capture owned canonical snapshots of retained anchor, trusted config and supplied proof for signature, validation and returned tip. Offline authoring evidence only; no independent custody, formal qualification, live Cloudflare or Windows verification."
+  },
+  "current_authority_decision_digest_verification": {
+    "source_commit": "d09ec6d6a93bd1847abbe88b506fabc58d8de0a6",
+    "base_commit": "b4ce11c6e3bbed9c0ee7cbb59d55ef8e7cef85dd",
+    "command": "node --test qualification/g02/authority.test.mjs",
+    "environment": "Node v22.16.0, Linux, ephemeral Ed25519 synthetic test keys, exact authority source",
+    "executed": 16,
+    "passed": 16,
+    "failed": 0,
+    "skipped": 0,
+    "cancelled": 0,
+    "todo": 0,
+    "rerun_this_increment": false,
+    "previous_red_before_fix": {
+      "executed": 15,
+      "passed": 14,
+      "failed": 1,
+      "skipped": 0
+    },
+    "test_log_sha256": "491f6eac9610475144ae8befb96c3cc75e51393ae44cb27ac7f5d6a4dbc3a7c0",
+    "patch_sha256": "8167a8d051a104ce282c5d482ec3f14a6bfa36c244bd99dce0483e604be33f2b",
+    "scope": "Bounded private Buffer snapshot binds exact authenticated decision bytes to returned digest. Preserves type/size limits and exact wire bytes. Offline authoring evidence only; no protected authority, independent review, live Windows or Cloudflare qualification."
+  },
+  "current_graph_inspection_preparation_verification": {
+    "source_commit": "f85b4245584b47eb4f1d534ecc37b14994a25be3",
+    "base_commit": "4c8702a09b7956c3bed2f834cf8c9e2081e09371",
+    "command": "node --test qualification/g02/inspect.test.mjs qualification/g02/prepare.test.mjs",
+    "environment": "Node v22.16.0 Linux; synthetic graph fixtures and disposable file inputs",
+    "executed": 20,
+    "passed": 20,
+    "failed": 0,
+    "skipped": 0,
+    "cancelled": 0,
+    "todo": 0,
+    "red_before_fix": {
+      "executed": 20,
+      "passed": 13,
+      "failed": 7,
+      "skipped": 0
+    },
+    "scope": "Complete two affected suites. Exact four source/test blobs verified. Node syntax and reverse patch check passed. No pinned graph readback, live hardware, Windows runtime, protected admission or formal qualification."
+  },
+  "current_authority_snapshot_preflight_verification": {
+    "source_commit": "6995a2c725ef2092f82af5aa6c5192208249a00d",
+    "base_commit": "671a661175c6c06e63af9198ee771818349fc6af",
+    "command": "node --test qualification/g02/authority.test.mjs qualification/g02/preflight.test.mjs",
+    "environment": "Node v22.16.0 Linux; transient synthetic keys and disposable test files",
+    "executed": 25,
+    "passed": 25,
+    "failed": 0,
+    "skipped": 0,
+    "cancelled": 0,
+    "todo": 0,
+    "red_before_fix": {
+      "executed": 25,
+      "passed": 22,
+      "failed": 3,
+      "skipped": 0
+    },
+    "patch_sha256": "f3702a252e728a7e9eda07eeab63b6edbfe27ef4851865292f716cbd4b00f693",
+    "test_log_sha256": "c0f9de13307cd49da10102fa170ee1ed89a4ced8479424ad9288e20f8ebf1065",
+    "scope": "Bounds use intrinsic view length; authenticated bytes cannot be substituted by caller length/valueOf/accessors. Positive and negative decision/witness CLI tests include exact wire digest, tamper, replay, continuity, size, malformed JSON and sanitized diagnostics. Exact tested blobs verified; syntax/diff checks passed. Offline authoring tests only, no protected admission or independent review; dependent ledger suite not run."
+  },
+  "current_witness_intrinsic_snapshot_verification": {
+    "source_commit": "1e74c786d54261c1da02be94d31114719171152b",
+    "base_commit": "dfdc882a3b053a59fc8fb267c656c2245721fd6c",
+    "command": "node --test qualification/cloudflare-witness/ledger.test.mjs",
+    "environment": "Node v22.16.0 Linux; in-memory SQLite and ephemeral synthetic Ed25519 keys",
+    "executed": 73,
+    "passed": 73,
+    "failed": 0,
+    "skipped": 0,
+    "cancelled": 0,
+    "todo": 0,
+    "baseline_original": {
+      "executed": 68,
+      "passed": 68,
+      "failed": 0
+    },
+    "red_before_fix": {
+      "executed": 73,
+      "passed": 68,
+      "failed": 5,
+      "skipped": 0
+    },
+    "patch_sha256": "085d4b7bae2d11752e997a44f5a0a27b51f3d4fa42ddb6eab3c6c2c7af4c5348",
+    "test_log_sha256": "68293e5ba6d5c3107366ee15933c19a571c88e2db274c613cd564a5f9672ccf7",
+    "scope": "Exact input view, intrinsic size limits, no valueOf substitution, no caller clock invocation on oversized requests. Original 68 ledger cases passed with current authority dependency; five new cases failed before correction and all 73 passed after. Syntax and diff checks passed. Synthetic authoring evidence only; no protected admission, independent review or live witness qualification."
+  },
+  "current_witness_derived_projection_verification": {
+    "source_commit": "9f9cbe660eb00a841e9e903edd6b2fe61fc7a804",
+    "base_commit": "e67877f4d8fac7135f25d25c3161feaa5f5f3af5",
+    "command": "node --test qualification/cloudflare-witness/ledger.test.mjs",
+    "environment": "Node v22.16.0 Linux; in-memory SQLite and ephemeral synthetic Ed25519 keys",
+    "executed": 76,
+    "passed": 76,
+    "failed": 0,
+    "skipped": 0,
+    "cancelled": 0,
+    "todo": 0,
+    "red_before_fix": {
+      "executed": 3,
+      "passed": 0,
+      "failed": 3
+    },
+    "patch_sha256": "bf881eba7d913988c1c64505631fa9db3b47b3c0fddc5bbf1a6db3fe9c8588c1",
+    "test_log_sha256": "ba5eb92c6774470da29b29f4c357f7cec7910f945dc1f736dbac461c88b43661",
+    "scope": "Fixed explicit state, registry and consumption read projections, with synthetic oversized extra-column regressions before row materialization. Existing authenticated field checks retained. No schema provenance or new-write compatibility claim, protected admission, independent review, Windows or live Cloudflare verification."
+  },
+  "current_rearm_model_verification": {
+    "command": "node --test qualification/g02/rearm-model.test.mjs",
+    "node": "24.24.0",
+    "passed": 11,
+    "failed": 0,
+    "skipped": 0,
+    "scope": "Disposable SQLite only, including process exit before and after commit. Synthetic approval and trusted observations. No native authorization, physical stop, protected custody, service or restart. STOP-1 through STOP-5 remain open."
+  },
+  "interim_stop_candidate": {
+    "scope": "implementation only, no gate credit",
+    "reviewed_base": "f2a3366808518f165bac3c880bfe92801cd60b04",
+    "button_commit": "73e0617b84aa06f8fe923699cbad23324b1d0ae8",
+    "frontend": {
+      "passed": 72,
+      "failed": 0
+    },
+    "offline_g02_and_witness": {
+      "passed": 133,
+      "failed": 0
+    },
+    "native_suite": {
+      "passed": 478,
+      "failed": 0,
+      "ignored": 79,
+      "source": "DAKZO-NATIVE-RESULT-20261222-110640.txt"
+    },
+    "webview2_timing": "NOT_RUN",
+    "podman_crash_matrix": "NOT_RUN",
+    "authorizes_execution": false,
+    "protected_restart": false,
+    "frontend_build": "PASS"
+  },
+  "current_witness_safety_reserve_verification": {
+    "base_commit": "6c0d559b25c0975a9196bf297a1e95da7cd908c7",
+    "environment": "Node v22.16.0 Linux, real in-memory SQLite, ephemeral synthetic Ed25519 keys",
+    "executed": 24,
+    "passed": 24,
+    "failed": 0,
+    "skipped": 0,
+    "cancelled": 0,
+    "todo": 0,
+    "red_before_fix": {
+      "executed": 3,
+      "passed": 0,
+      "failed": 3
+    },
+    "scope": "Scoped source-exact ledger tests: first 212 lines of existing suite with revised small-cap test, two existing byte-limit tests and three new regressions. Full existing ledger suite not rerun. New admission preserves three maximum-envelope safety records, one each STOP, UNKNOWN and REVOKE, within original signed count and 8 MiB hard ceilings; use derived from authenticated replay. A valid signed synthetic history was seeded directly to exercise actual byte exhaustion. Historical replay remains permitted within original ceilings. Finite reserve is not operational STOP enforcement or G02 admission.",
+    "test_log_sha256": "bc762022e8275fb1227370b302dc7908440eff6242686fb9251e07d36a15ce30",
+    "tested_ledger_sha256": "473e5e17aaffb2bb72a24b4123e463c5d27d9dfbda58423365247b6415202db0",
+    "new_test_block_sha256": "a9baaa19b3d57efc981b939b011e4ffcaf8d5a4ca729918605bbe2f7944662b0"
+  },
+  "current_stop_comparison_verification": {
+    "base_commit": "f5c1da6f557cb7c82e77447c7b2084914c075773",
+    "command": "node --test ledger.test.mjs",
+    "working_directory": "qualification/cloudflare-witness",
+    "runtime": "Node v24.24.0",
+    "executed": 85,
+    "passed": 85,
+    "failed": 0,
+    "skipped": 0,
+    "new_comparison_cases": 6,
+    "scope": "Offline developer verification only. No independent register, service identity, key enrollment, deployment, execution or restart authority. Counts overlap prior ledger runs.",
+    "authorizes_execution": false
+  },
+  "solo_comparison_verification": {
+    "base_commit": "7a1f6a3cdd3f37977c5d31735041b096b3ed00f2",
+    "command": "node --test ledger.test.mjs",
+    "working_directory": "qualification/cloudflare-witness",
+    "executed": 86,
+    "passed": 86,
+    "failed": 0,
+    "skipped": 0,
+    "scope": "Offline suite including prior tests. No real custodian, qualification or deployment.",
+    "authorizes_execution": false
+  },
+  "b2_offline_readback": {
+    "command": "node --test qualification/cloudflare-witness/b2-readback.test.mjs",
+    "passed": 6,
+    "failed": 0,
+    "scope": "Synthetic version and retention checks only. No cloud access or custody established.",
+    "authorizes_execution": false
+  },
+  "offline_infrastructure_followup": {
+    "base_commit": "3c5a6e1f1048ea20079d966c06c21e7959830731",
+    "archive_model": "5 passed against disposable synthetic inputs only. No provider calls or live retention.",
+    "windows": "Static proposal checks only. Four synthetic cases prepared but not run. Prior approval does not transfer.",
+    "review_required": "Independent review of corrected setup and separate protected recording before real use. Public witness quorum is unqualified. Keep full replay.",
+    "authorizes_execution": false
+  },
+  "current_witness_genesis_sentinel_verification": {
+    "base_commit": "e327a6f3be467f4658e722674027a35e32a831fa",
+    "command": "node --test qualification/cloudflare-witness/ledger.test.mjs qualification/cloudflare-witness/checkpoint-boundary.test.mjs",
+    "runtime": "Node v22.16.0, Linux",
+    "ledger_blob": "39ec8bf69d1cfe59a65ded0ea9b50339e7544398",
+    "test_blob": "54b49f36b07b18c2f6ed54cd2a5b3353e07bc63b",
+    "existing_ledger_test_blob": "a592d9fcbbbd3b228e56157d766de44c40074c19",
+    "authority_blob": "e6d82550aa161deaedf1bd1e0d88273c78bf8182",
+    "executed": 96,
+    "passed": 96,
+    "failed": 0,
+    "skipped": 0,
+    "cancelled": 0,
+    "todo": 0,
+    "red_before_fix": {
+      "executed": 4,
+      "passed": 2,
+      "failed": 2
+    },
+    "scope": "Full directly affected ledger regression suite plus new checkpoint-boundary cases; exact authenticated file identities verified. Unchanged G02 tooling, archive model, and locked handler do not import the ledger and were not rerun. Only the changed ledger and new test index entries refreshed; earlier index entries and historical counts retained. Offline synthetic keys and SQLite only. No operational qualification, protected admission, cloud execution, independent custody or authority.",
+    "authorizes_execution": false
+  },
+  "current_witness_genesis_root_snapshot_verification": {
+    "base_commit": "db4fae60810da65ab4f74e82484fc1b1310c3bd6",
+    "command": "node --test qualification/cloudflare-witness/ledger.test.mjs qualification/cloudflare-witness/checkpoint-boundary.test.mjs",
+    "runtime": "Node v22.16.0; in-memory SQLite",
+    "baseline_targeted": {
+      "executed": 2,
+      "passed": 0,
+      "failed": 2
+    },
+    "executed": 98,
+    "passed": 98,
+    "failed": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0,
+    "scope": "Own configuration snapshot before genesis signature checks and constructor validation. Two regressions reproduced against the full preimage; only affected suites repeated. Historical counts are not additive. No operational qualification, protected admission, real keys, independent custody or authority.",
+    "authorizes_execution": false
+  },
+  "current_witness_lookup_tip_binding_verification": {
+    "base_commit": "58aed470b46b4e691e34055e4d0bdf27ea8d7af5",
+    "command": "node --test qualification/cloudflare-witness/ledger.test.mjs qualification/cloudflare-witness/checkpoint-boundary.test.mjs",
+    "runtime": "Node v22.16.0; synthetic in-memory SQLite",
+    "ledger_blob": "6dff72255da49a1c6cb55cec81dfb25980539ab5",
+    "test_blob": "3477b49b3135157e2c128106bda4726550e6e688",
+    "baseline_targeted": {
+      "executed": 2,
+      "passed": 0,
+      "failed": 2
+    },
+    "executed": 100,
+    "passed": 100,
+    "failed": 0,
+    "skipped": 0,
+    "cancelled": 0,
+    "todo": 0,
+    "scope": "Reject signed readbacks spanning different pre-checkpoint snapshots, including a replacement fork and target insertion. Legitimate extension after checkpoint still passes. Only directly affected offline tests repeated; no independent qualification, protected admission, custody, real keys or deployment.",
+    "authorizes_execution": false
+  },
+  "current_witness_atomic_append_verification": {
+    "base_commit": "1d225392703e602f5af3a97593e1592cff6bfcf8",
+    "command": "node --test qualification/cloudflare-witness/ledger.test.mjs qualification/cloudflare-witness/checkpoint-boundary.test.mjs",
+    "runtime": "Node v22.16.0; synthetic in-memory SQLite",
+    "ledger_blob": "9aef2fc84de5275d9d5b0ba882a14a598a4c3b56",
+    "test_blob": "c639dd0e0c152d4e13e3dba8fb5f649d22e83cee",
+    "baseline_targeted": {
+      "executed": 3,
+      "passed": 0,
+      "failed": 3
+    },
+    "executed": 103,
+    "passed": 103,
+    "failed": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0,
+    "scope": "Reject silent partial SQL writes inside the transaction and verify exact appended tip and record before committing. Three regressions inject ignored entry, head and consumption writes and verify earlier history remains valid. Additional bounded replay needs runtime CPU/quota qualification. Only directly affected offline tests repeated; no independent qualification, protected admission, custody, real keys or deployment.",
+    "authorizes_execution": false
+  },
+  "current_witness_atomic_genesis_verification": {
+    "base_commit": "ca7500be16a662a94039a216699df663ea1223e9",
+    "command": "node --test qualification/cloudflare-witness/ledger.test.mjs qualification/cloudflare-witness/checkpoint-boundary.test.mjs",
+    "runtime": "Node v22.16.0; synthetic in-memory SQLite",
+    "ledger_blob": "958ebfa8e09a6529464a9f12a32a10882812044b",
+    "test_blob": "bc60a979d5dbf55208df2d91c04b0746e1b144a8",
+    "baseline_targeted": {
+      "executed": 3,
+      "passed": 0,
+      "failed": 3
+    },
+    "executed": 106,
+    "passed": 106,
+    "failed": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0,
+    "scope": "Verify exact genesis and initial empty ledger state inside the initialization transaction; silent omitted genesis/state writes or missing entries schema roll back completely and allow a fresh synthetic retry. No new root authority, independent qualification, protected admission, custody, actual keys or deployment.",
+    "authorizes_execution": false
+  },
+  "current_witness_historical_key_separation_verification": {
+    "base_commit": "905d078521cbe57fb38911058c4e9532c9a0723b",
+    "command": "node --test qualification/cloudflare-witness/ledger.test.mjs qualification/cloudflare-witness/checkpoint-boundary.test.mjs",
+    "runtime": "Node v22.16.0; synthetic in-memory SQLite and ephemeral Ed25519 keys",
+    "ledger_blob": "b837c003ec77e6266e518913a8b6b2285aa1e474",
+    "test_blob": "f1836947624a02c0f00cf4064d9c5e5cd0365bdf",
+    "baseline_targeted": {
+      "executed": 2,
+      "passed": 1,
+      "failed": 1
+    },
+    "executed": 108,
+    "passed": 108,
+    "failed": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0,
+    "patch_sha256": "679703cbd478edb19f9582b9c2807eaafc9252df33518db7ef15c4a8b721f3cc",
+    "test_log_sha256": "98764c04cb49927ae3c85363501bb15d59026ede2793b8d45539fbdc4c73edea",
+    "scope": "Reject stop-comparison host or custodian keys that appear in any authenticated historical enrollment, including after rotation. No new enrollment restrictions, record format or gate change. Synthetic authoring evidence only; independent custody, protected admission, live runtime and authority remain unqualified.",
+    "authorizes_execution": false
+  }
+}

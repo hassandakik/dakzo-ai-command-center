@@ -1,0 +1,63 @@
+# Windows minutes count double, so this runs only when the Windows package or this file changes, or by hand.
+# Everything, including the install, happens on GitHub's disposable machine.
+name: Windows package
+on:
+  push:
+    branches: [development/autonomous-engine]
+    paths: ['.github/workflows/windows.yml', 'tools/windows-test/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  windows:
+    # GitHub refused to start jobs on 22 December 2026 because of the account's billing state.
+    # Set the repository variable CI_ENABLED to true once that is settled; until then nothing runs.
+    if: vars.CI_ENABLED == 'true'
+    runs-on: windows-2025
+    timeout-minutes: 60
+    env:
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: 22, cache: npm}
+      - run: rustup toolchain install 1.97.0 --profile minimal && rustup default 1.97.0
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/bin/tauri-driver.exe
+            src-tauri/target
+            tools/windows-test/target
+          key: windows-1.97.0-${{ hashFiles('src-tauri/Cargo.lock', 'tools/windows-test/Cargo.lock') }}
+          restore-keys: windows-1.97.0-
+      - run: npm ci
+      - run: .github/check.sh "Build" npx tauri build --debug --no-bundle
+      - id: rust
+        continue-on-error: true
+        run: .github/check.sh "Rust tests on Windows" cargo test --locked --manifest-path src-tauri/Cargo.toml
+      - run: .github/check.sh "Final test program" bash -c 'cargo test --locked --manifest-path tools/windows-test/Cargo.toml && cargo build --release --locked --manifest-path tools/windows-test/Cargo.toml'
+      - run: command -v tauri-driver || cargo install tauri-driver --locked
+      - id: app
+        continue-on-error: true
+        run: EDGEDRIVER="$EDGEWEBDRIVER\\msedgedriver.exe" .github/check.sh "App end to end on Windows" timeout 400 node tests/e2e/app.mjs src-tauri/target/debug/dakzo-foundation.exe shots
+      - id: final
+        continue-on-error: true
+        run: .github/check.sh "Final test end to end on Windows" timeout 200 node tests/e2e/final-test.mjs tools/windows-test/target/release/dakzo-final-test.exe src-tauri/target/debug/dakzo-foundation.exe
+      - run: .github/check.sh "Installer" npx tauri build --bundles nsis
+      - id: install
+        continue-on-error: true
+        run: .github/check.sh "Install, open and remove" node tests/e2e/install.mjs src-tauri/target/release/bundle/nsis
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: windows-screenshots, path: shots, retention-days: 3, if-no-files-found: ignore}
+      - run: test "${{ steps.rust.outcome }}${{ steps.app.outcome }}${{ steps.final.outcome }}${{ steps.install.outcome }}" = successsuccesssuccesssuccess

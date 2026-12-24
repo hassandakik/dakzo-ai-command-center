@@ -1,0 +1,102 @@
+{
+  "schema": 1,
+  "status": "UNSIGNED_OFFLINE_REVIEW_CANDIDATE",
+  "authorizes_execution": false,
+  "base_commit": "303d2927569d344845e47323709cbf14609124a9",
+  "byte_profile": "SHA-256 of exact bytes; LF source checkout. This manifest and outer archive receipt excluded from their own hash index.",
+  "accepted_references": {
+    "c9_baseline_sha256": "7a0b32dd9786e302d94dbaf426b6fdf0af27a2eaae3c6edfc28d5961f8749531",
+    "c9_candidate_sha256": "526a12e51a1e6e6a778e86357113985b655880d2691b9c506ea77442b1a14fef",
+    "c9_review_sha256": "f3b11b0f217206373ee4add4e3153f3bcb99f7b44b8b352f33693dabc8659240",
+    "c9_graph_sha256": "faee008ff16e0d189dbdc6a11f86d1106053c0fde76fb477a958113d6fe8b536",
+    "original_f00_method_sha256": "157da7ed5d2402d6eaa73f7140c11a0593e7269b3b81801f6d0d75d39837af8a",
+    "fresh_f00_method_sha256": "0822a5390a7011aaf875a7c274615d393fd301f18d5f4df2017e86527535e5d6",
+    "unchanged_f00_collector_sha256": "7d76e63095bda6ac5371ce3f738bfb3fa25434db998870f57f9ad8343279dbf0"
+  },
+  "verification": {
+    "command": "node --test qualification/g02/*.test.mjs qualification/cloudflare-witness/*.test.mjs",
+    "node": "v25.2.1",
+    "executed": 38,
+    "passed": 38,
+    "failed": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0,
+    "scope": "Synthetic offline; in-memory SQLite, controlled sync adapter; no Cloudflare or protected OS qualification"
+  },
+  "limitations": [
+    "Worker locked; no live deployment, real keys or authorizations issued.",
+    "Exact source hashes are not bundled deployment artifact hashes.",
+    "Original accepted authority and early gate prerequisites remain mandatory.",
+    "Archive hash index is not a protected authority or independent review."
+  ],
+  "artifacts": [
+    {
+      "path": "qualification/cloudflare-witness/.gitattributes",
+      "bytes": 14,
+      "sha256": "a79691a93b46e49ce460c26ef22afcc03d6eca1e63bf2edbc20e96159510f6c9"
+    },
+    {
+      "path": "qualification/cloudflare-witness/.gitignore",
+      "bytes": 48,
+      "sha256": "e40635435d935b5d543748f725283f0e5eea43f7ec35d873376dc331c356cabc"
+    },
+    {
+      "path": "qualification/cloudflare-witness/ledger.mjs",
+      "bytes": 14548,
+      "sha256": "22b0584dabf0828ac2655e92f6e2782cf4c202a2ec39062e2128562c58622e8a"
+    },
+    {
+      "path": "qualification/cloudflare-witness/ledger.test.mjs",
+      "bytes": 11342,
+      "sha256": "a527d3d7fe5c59c87a85bda5f280353520098371376a548bd229ee9990a4c8f4"
+    },
+    {
+      "path": "qualification/cloudflare-witness/locked-handler.mjs",
+      "bytes": 343,
+      "sha256": "1e68466cf058f7d811af9765eed3bd92588a053b7ee2759f41bc82810c2195d8"
+    },
+    {
+      "path": "qualification/cloudflare-witness/locked-handler.test.mjs",
+      "bytes": 637,
+      "sha256": "8d1af507e42cc05579314f8134c96d0336e1214d6f6feb05ee547b25dee36cae"
+    },
+    {
+      "path": "qualification/cloudflare-witness/README.md",
+      "bytes": 12857,
+      "sha256": "5a7c4c086e3b3d5154b8c12bcc00c6d4d7b7c027202df4b5741d45665f858213"
+    },
+    {
+      "path": "qualification/cloudflare-witness/worker.mjs",
+      "bytes": 504,
+      "sha256": "0bacf78f71ab03e4fc0b1d7397c799faeb4f60541b6eb088133e2136ab1123e5"
+    },
+    {
+      "path": "qualification/cloudflare-witness/wrangler.jsonc",
+      "bytes": 447,
+      "sha256": "2c3560f7110eb361bfd622e22b827fcd303f9ebf51148c118432177676f216fb"
+    },
+    {
+      "path": "qualification/g02/authority.mjs",
+      "bytes": 11492,
+      "sha256": "f45285a4d3eab3a6dcc01133080bb6a90a9d18ab90b153c4102457baf153a06b"
+    }
+  ],
+  "private_local_attachments": [
+    {
+      "path": "bootstrap-artifacts-0fcb892.zip",
+      "bytes": 35800,
+      "sha256": "efef6d052b0ceac7e86aa445216a052c9e9d8fb269e59fbac1ad3be125684c6e"
+    },
+    {
+      "path": "DAKZO-Phase12-Accepted-Design-Baseline-C9.zip",
+      "bytes": 20856554,
+      "sha256": "7a0b32dd9786e302d94dbaf426b6fdf0af27a2eaae3c6edfc28d5961f8749531"
+    },
+    {
+      "path": "DAKZO-F00-Method-Review-20261209.zip",
+      "bytes": 13797,
+      "sha256": "6810108249fcaab6e4bcf070ba22d3f1ef3f04ef5ae8a99438574e34b3ec3fea"
+    }
+  ]
+}

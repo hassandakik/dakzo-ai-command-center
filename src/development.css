@@ -1,3 +1,5 @@
+/* Scoped so the preserved engine dashboard and the chat shell cannot restyle each other. */
+.engine-room{
 .development-panel select {
   width: 100%;
   margin-top: 7px;
@@ -26,4 +28,5 @@
 .repository-tree p {
   margin: 5px 0;
   overflow-wrap: anywhere;
+}
 }

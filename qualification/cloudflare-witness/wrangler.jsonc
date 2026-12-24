@@ -1,0 +1,15 @@
+{
+  "name": "dakzo-witness-review",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-09",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [],
+  "send_metrics": false,
+  "observability": { "enabled": false },
+  "durable_objects": {
+    "bindings": [{ "name": "WITNESS", "class_name": "Witness" }]
+  },
+  "migrations": [{ "tag": "bootstrap-v1", "new_sqlite_classes": ["Witness"] }]
+}

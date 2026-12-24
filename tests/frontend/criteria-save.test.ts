@@ -1,0 +1,65 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {criteriaWriter,validCriterionIds,validVerdictIds,criterionVerdictState} from '../../src/app/criteria-save.ts';
+
+test('one criterion submission owns the editor until the write finishes',async()=>{
+ const writer=criteriaWriter();const busy:boolean[]=[];writer.mount(v=>busy.push(v));
+ let resolve!:(ok:boolean)=>void,calls=0,closed=0;
+ const first=writer.run(()=>{calls++;return new Promise(r=>{resolve=r})},()=>closed++);
+ assert.equal(writer.busy,true);
+ assert.equal(await writer.run(async()=>{calls++;return true},()=>closed++),false);
+ resolve(true);assert.equal(await first,true);
+ assert.deepEqual([calls,closed,busy,writer.busy],[1,1,[false,true,false],false]);
+});
+
+test('failed or rejected writes keep the editor open and can be retried',async()=>{
+ const writer=criteriaWriter(),busy:boolean[]=[];writer.mount(v=>busy.push(v));let closed=0;
+ const run=(write:()=>Promise<boolean>)=>writer.run(write,()=>closed++);
+ assert.equal(await run(async()=>false),false);
+ await assert.rejects(run(async()=>{throw Error('write failed')}),/write failed/);
+ assert.equal(closed,0);assert.equal(writer.busy,false);
+ assert.equal(await run(async()=>true),true);
+ assert.deepEqual([busy,closed],[[false,true,false,true,false,true,false],1]);
+});
+
+test('a disposed editor cannot close a new mount or leave its busy state stuck',async()=>{
+ const writer=criteriaWriter(),old:boolean[]=[],fresh:boolean[]=[];const dispose=writer.mount(v=>old.push(v));
+ let resolve!:(ok:boolean)=>void,closed=0;
+ const first=writer.run(()=>new Promise(r=>{resolve=r}),()=>closed++);
+ dispose();writer.mount(v=>fresh.push(v));
+ assert.equal(await writer.run(async()=>true,()=>closed++),false);
+ resolve(true);assert.equal(await first,true);
+ assert.deepEqual([old,fresh,closed,writer.busy],[[false,true],[true,false],0,false]);
+ assert.equal(await writer.run(async()=>true,()=>closed++),true);
+ assert.deepEqual([fresh,closed],[[true,false,true,false],1]);
+});
+
+test('draft points permit fresh IDs but reject duplicate and reserved persisted IDs',()=>{
+ assert.equal(validCriterionIds([{id:''},{id:''},{id:'first'}],true),true);
+ assert.equal(validCriterionIds([{id:'same'},{id:'same'}],true),false);
+ assert.equal(validCriterionIds([{id:'tests'}],true),false);
+ assert.equal(validCriterionIds([{id:''}]),false);
+ assert.equal(validCriterionIds([{id:'é'.repeat(21)}],true),false);
+ assert.equal(validCriterionIds([{id:'a'},{id:'b'}]),true);
+});
+
+test('duplicate IDs or a forged reserved ID cannot present a completed verdict',()=>{
+ const c={id:'same',text:'First point',proof:'owner',path:'',state:'met' as const};
+ const v={own:true,state:'done' as const,criteria:[c,{...c,text:'Second point'}]};
+ assert.equal(validVerdictIds(v),false);
+ assert.equal(criterionVerdictState(v),'open');
+ assert.equal(criterionVerdictState({...v,own:false,criteria:[{...c,id:'tests'}]}),'open');
+ assert.equal(criterionVerdictState({...v,criteria:[{...c,state:'failed'}]}),'failed');
+ assert.equal(criterionVerdictState({...v,criteria:[{...c,state:'open'}]}),'open');
+ assert.equal(criterionVerdictState({...v,criteria:[]}),'open');
+ assert.equal(criterionVerdictState({...v,criteria:[c]}),'done');
+});
+
+test('the actual implicit test point remains supported',()=>{
+ const c={id:'tests',text:'',proof:'tests',path:'',state:'met' as const};
+ const v={own:false,state:'done' as const,criteria:[c]};
+ assert.equal(validVerdictIds(v),true);
+ assert.equal(criterionVerdictState(v),'done');
+ assert.equal(criterionVerdictState({...v,own:true}),'open');
+ assert.equal(criterionVerdictState({...v,criteria:[{...c,state:'open'}]}),'open');
+});
