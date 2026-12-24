@@ -959,6 +959,7 @@ impl Run {
         }
         let mut messages = vec![json!({"role":"system","content":system}), json!({"role":"user","content":format!("{asked}{shown}{now}\n\n{end}")})];
         let (mut last, mut same, mut doubted, mut weak) = (String::new(), 0, false, false);
+        let mut against = false;
         // Whether the check can be run here, and whether it failed for what is saved.
         let (mut before, mut runs, mut failing) = (before, start.is_some(), false);
         let tests: Vec<String> = others.iter().filter(|o| o.1.contains("act(")).map(|o| o.0.clone()).collect();
@@ -979,7 +980,7 @@ impl Run {
                     let mut why = wrong(path, before.as_deref(), &code, &others).or_else(|| (!wish.is_empty()).then(|| hollow(path, &code, wish, &earlier).filter(|_| { weak = n == TRIES - 1; !weak }).or_else(|| if n < 2 { unsummed(path, &code, wish).or_else(|| unseen(path, &code, wish)).or_else(|| sparse(path, &code, wish)).or_else(|| only_one(path, &code)) } else { None })).flatten()).or_else(|| if start.is_some() && n < 2 { replaced(&code, &others, python) } else { None });
                     let cases = expected(&bits(&code, python), python);
                     let sure = if why.is_none() && !wish.is_empty() { forbids(wish, &cases) } else { None };
-                    if let Some(found) = &sure { if n < TRIES - 1 { why.clone_from(found) } }
+                    if let Some(found) = &sure { if n < TRIES - 1 { why.clone_from(found) } else if found.is_some() { (weak, against) = (true, true) } }
                     else if why.is_none() && !doubted && limits(wish) && n < TRIES - 1 { doubted = true; self.shorten(0)?; why = self.doubt(model, context, wish, &cases, thinks)? }
                     why
                 } {
@@ -1017,7 +1018,7 @@ impl Run {
             match reply {
                 Ok(_) => { let mut words = around(&said);
                     // The last try is saved, and nobody is told that it is good.
-                    if weak { words = format!("{path}: {}\n\n{words}", claims::told(asked, "weak")).trim_end().to_owned() }
+                    if weak { words = format!("{path}: {}\n\n{words}", claims::told(asked, if against { "against" } else { "weak" })).trim_end().to_owned() }
                     return self.append(&if words.is_empty() { path.to_owned() } else { files::clip(&words, 1500) }) }
                 Err(why) => {
                     last = why.trim_start_matches(reach::MISSED).to_owned();

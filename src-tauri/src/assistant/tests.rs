@@ -4976,16 +4976,41 @@ fn a_check_that_goes_on_repeating_is_saved_with_a_warning() {
 #[test]
 fn a_check_against_its_requirement_is_questioned_once() {
     let head = "import unittest\n\nfrom app.answers import act\n\n\nclass Requirement(unittest.TestCase):\n";
-    let check = move |word: &str| format!("```python\n{head}    def test_req_001(self):\n        self.assert{word}(act('Add', {{'cost': '0'}}, {{}})['ok'])\n        self.assertFalse(act('Add', {{'cost': '-1'}}, {{}})['ok'])\n```\nIt checks.");
+    let check = move |word: &str| format!("```python\n{head}    def test_req_001(self):\n        self.assert{word}(act('Add', {{'cost': '200'}}, {{}})['ok'])\n        self.assertFalse(act('Add', {{'cost': '300'}}, {{}})['ok'])\n```\nIt checks.");
     for keeps in [false, true] {
         let lab = Lab::new(true, 0, move |turn, q| {
             let last = q["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap().to_owned();
             match turn {
                 0 => vec![say(&check("True"))],
-                1 => { assert!(last.contains("Somebody enters: cost “0”\nDoes the rule forbid"), "{last}"); vec![say("Yes")] }
-                2 => { assert!(last.contains("seems to forbid cost “0”"), "{last}"); vec![say(&check(if keeps { "True" } else { "False" }))] }
+                1 => { assert!(last.contains("Somebody enters: cost “200”\nDoes the rule forbid"), "{last}"); vec![say("Yes")] }
+                2 => { assert!(last.contains("seems to forbid cost “200”"), "{last}"); vec![say(&check(if keeps { "True" } else { "False" }))] }
                 _ => panic!("asked again: {last}"),
             }
+        });
+        let root = lab.dir.join("project");
+        std::fs::create_dir_all(root.join("tests")).unwrap();
+        std::fs::write(root.join("tests/test_req_001.py"), format!("{head}    def test_req_001(self):\n        # act('Add', {{}}, {{}})\n        self.fail('REQ-001 is not built yet')\n")).unwrap();
+        let p = lab.project();
+        let id = lab.call(json!({"op":"save_goal","id":null,"project_id":p,"title":"Ship","objective":"x","steps":[{"title":"Check","prompt":"Write the check of REQ-001 in tests/test_req_001.py: An amount above the usual price of 100 is refused","mode":"execute","depends":[],"check":"","file":"tests/test_req_001.py"}]})).unwrap()["id"].clone();
+        lab.call(json!({"op":"goal_action","id":id,"action":"start"})).unwrap();
+        let g = drive(&lab, |g| { lab.a.inner.db().unwrap().execute("UPDATE approvals SET status='approved' WHERE status='pending'", []).unwrap(); g["status"] != "running" });
+        assert_eq!(g["status"], "done", "{g:#}");
+        assert_eq!(std::fs::read_to_string(root.join("tests/test_req_001.py")).unwrap().contains("assertTrue(act('Add', {'cost': '200'}"), keeps);
+        let v = lab.call(json!({"op":"conversation","id":g["steps"][0]["conversation_id"]})).unwrap();
+        assert!(!v["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap().contains("Yes"));
+    }
+}
+/// “Zero or less” needs no opinion of a model: it is told what is wrong, and a
+/// check that stays wrong is saved only with a warning.
+#[test]
+fn a_check_that_dakzo_can_judge_is_not_put_to_the_model() {
+    let head = "import unittest\n\nfrom app.answers import act\n\n\nclass Requirement(unittest.TestCase):\n";
+    let check = move |word: &str| format!("```python\n{head}    def test_req_001(self):\n        self.assert{word}(act('Add', {{'cost': '0'}}, {{}})['ok'])\n        self.assertFalse(act('Add', {{'cost': '-1'}}, {{}})['ok'])\n```\nIt checks.");
+    for keeps in [false, true] {
+        let lab = Lab::new(true, 0, move |turn, q| {
+            let last = q["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap().to_owned();
+            if turn > 0 { assert!(last.contains("this is what has to be refused"), "{last}") }
+            vec![say(&check(if keeps || turn == 0 { "True" } else { "False" }))]
         });
         let root = lab.dir.join("project");
         std::fs::create_dir_all(root.join("tests")).unwrap();
@@ -4997,7 +5022,7 @@ fn a_check_against_its_requirement_is_questioned_once() {
         assert_eq!(g["status"], "done", "{g:#}");
         assert_eq!(std::fs::read_to_string(root.join("tests/test_req_001.py")).unwrap().contains("assertTrue(act('Add', {'cost': '0'}"), keeps);
         let v = lab.call(json!({"op":"conversation","id":g["steps"][0]["conversation_id"]})).unwrap();
-        assert!(!v["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap().contains("Yes"));
+        assert_eq!(v["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap().contains("Look at it"), keeps);
     }
 }
 /// A model that writes the same lines over and over is stopped, told so, and
