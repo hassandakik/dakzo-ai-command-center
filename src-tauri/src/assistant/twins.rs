@@ -85,6 +85,7 @@ fn names(all: &BTreeMap<String, String>, path: &str, text: &str) -> Names {
 fn body(text: &str, u: &Unit) -> String {
     let t = text.lines().skip(u.line - 1).take(u.to + 1 - u.line).map(str::trim_end).collect::<Vec<_>>().join("\n");
     let t = t.strip_prefix("export ").unwrap_or(&t);
+    let t = if u.ext == "rs" { ["pub ", "pub(crate) ", "pub(super) "].iter().find_map(|p| t.strip_prefix(p)).unwrap_or(t) } else { t };
     let (mut out, mut rest) = (String::new(), t);
     while let Some(i) = rest.find(u.name.as_str()) {
         let end = i + u.name.len();
@@ -96,7 +97,10 @@ fn body(text: &str, u: &Unit) -> String {
 pub(super) struct Twin { pub keep: Unit, pub copy: Unit, pub problem: Option<&'static str>, tests: Vec<String> }
 fn texts(root: &Path, stop: &dyn Fn() -> bool) -> R<BTreeMap<String, String>> {
     let mut out = BTreeMap::new();
-    files::each_text(root, stop, &mut |p, t| { if ["js", "py"].contains(&family(p.rsplit_once('.').map_or("", |x| x.1))) { out.insert(p.to_owned(), t.to_owned()); } })?;
+    files::each_text(root, stop, &mut |p, t| { if ["js", "py", "rs", "go"].contains(&family(p.rsplit_once('.').map_or("", |x| x.1))) { out.insert(p.to_owned(), t.to_owned()); } })?;
+    // The name of a Go module stands in a file of its own.
+    let folders: BTreeSet<String> = out.keys().filter(|p| p.ends_with(".go")).flat_map(|p| { let mut all = vec![]; let mut d = dir(p); loop { all.push(d.to_owned()); if d.is_empty() { break } d = dir(d) } all }).collect();
+    for d in folders { let p = if d.is_empty() { "go.mod".into() } else { format!("{d}/go.mod") }; if let Ok(t) = files::read_text(root, &p) { out.insert(p, t); } }
     Ok(out)
 }
 fn reaches(all: &BTreeMap<String, String>, from: &str, to: &str) -> bool {
@@ -105,8 +109,10 @@ fn reaches(all: &BTreeMap<String, String>, from: &str, to: &str) -> bool {
     false
 }
 /// Both files after the change, or why the two cannot be shown to be the same.
-fn joined(all: &BTreeMap<String, String>, keep: &Unit, copy: &Unit) -> R<(Option<String>, String)> {
+pub(super) fn joined(all: &BTreeMap<String, String>, keep: &Unit, copy: &Unit) -> R<(Option<String>, String)> {
     let (a, b) = (all.get(&keep.path).ok_or("NOT_FOUND")?, all.get(&copy.path).ok_or("NOT_FOUND")?);
+    if a.contains('\r') || b.contains('\r') { return Err("TWIN_NO_WAY") }
+    match family(&keep.ext) { "rs" => return super::native::rust(all, keep, copy), "go" => return super::native::go(all, keep, copy), _ => {} }
     let py = family(&keep.ext) == "py";
     let (na, nb) = (names(all, &keep.path, a), names(all, &copy.path, b));
     let text = body(a, keep);
@@ -133,7 +139,6 @@ fn joined(all: &BTreeMap<String, String>, keep: &Unit, copy: &Unit) -> R<(Option
         let kept = (!head.starts_with("export ") && !la.iter().any(|l| l.starts_with("export {") && words(l).any(|w| w == keep.name))).then(|| { let mut l: Vec<String> = la.iter().map(|x| x.to_string()).collect(); l[keep.line - 1] = format!("export {head}"); l.join("\n") + if a.ends_with('\n') { "\n" } else { "" } });
         (format!("import {{ {name} }} from '{}';", if to.starts_with("../") { to } else { format!("./{to}") }), kept)
     };
-    if a.contains('\r') || b.contains('\r') { return Err("TWIN_NO_WAY") }
     let public = !py && lb[copy.line - 1].starts_with("export ");
     let mut out: Vec<String> = lb.iter().map(|l| l.to_string()).collect();
     let instead: Vec<String> = if public { vec![format!("export {{ {} }};", copy.name)] } else { vec![] };
@@ -146,11 +151,11 @@ fn joined(all: &BTreeMap<String, String>, keep: &Unit, copy: &Unit) -> R<(Option
 pub(super) fn find(root: &Path, code: &Code, stop: &dyn Fn() -> bool) -> R<Vec<Twin>> {
     let all = texts(root, stop)?;
     let mut same: BTreeMap<(String, String), Vec<&Unit>> = BTreeMap::new();
-    for u in code.units.iter().filter(|u| ["js", "py"].contains(&family(&u.ext)) && u.to + 1 - u.line >= 4) { if let Some(t) = all.get(&u.path) { same.entry((u.ext.clone(), body(t, u))).or_default().push(u) } }
+    for u in code.units.iter().filter(|u| ["js", "py", "rs", "go"].contains(&family(&u.ext)) && u.to + 1 - u.line >= 4) { if let Some(t) = all.get(&u.path) { same.entry((u.ext.clone(), body(t, u))).or_default().push(u) } }
     let mut out = Vec::new();
     for mut g in same.into_values().filter(|g| g.len() > 1) {
         // The one others can reach already, in the shorter place, stays.
-        g.sort_by_key(|u| (!u.reachable, u.path.matches('/').count(), u.path.len(), u.path.clone(), u.line));
+        g.sort_by_key(|u| (!u.reachable, u.ext == "go" && !u.name.starts_with(char::is_uppercase), u.path.matches('/').count(), u.path.len(), u.path.clone(), u.line));
         for copy in &g[1..] {
             if stop() { return Err("CANCELLED") }
             if copy.path == g[0].path { continue }

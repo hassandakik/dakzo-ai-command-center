@@ -118,6 +118,7 @@ mod standards;
 mod work;
 mod digest;
 mod documents;
+mod enclosed;
 mod engine;
 mod files;
 mod goals;
@@ -139,6 +140,7 @@ mod issues;
 mod hosting;
 mod keeping;
 mod keys;
+mod native;
 mod mail;
 mod practice;
 mod releases;
@@ -1109,9 +1111,13 @@ fn uuid(id: &str) -> R<String> { uuid::Uuid::parse_str(id).map(|u| u.to_string()
 fn projects(db: &Connection) -> R<Vec<Value>> { store::rows(db, "SELECT * FROM projects WHERE archived=0 ORDER BY name COLLATE NOCASE", &[]) }
 fn unread(db: &Connection) -> R<i64> { db.query_row("SELECT count(*) FROM notifications WHERE read=0", [], |r| r.get(0)).map_err(store::db_err) }
 fn home() -> Option<PathBuf> { std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from).filter(|p| p.is_absolute()) }
-fn preview(mut row: Value, path: &Path) -> R<Value> {
+fn preview(row: Value, path: &Path) -> R<Value> {
     let bytes = vault::read(path).map_err(|_| "ATTACHMENT_UNAVAILABLE")?;
     if row["sha256"].as_str() != Some(files::sha(&bytes).as_str()) { return Err("ATTACHMENT_UNAVAILABLE") }
+    look(row, bytes)
+}
+/// Adds what a file shows: its picture or its text.
+fn look(mut row: Value, bytes: Vec<u8>) -> R<Value> {
     match sniff(&bytes) {
         ("image", Some(kind)) => row["data_url"] = format!("data:{kind};base64,{}", base64::engine::general_purpose::STANDARD.encode(&bytes)).into(),
         ("text", _) => row["text"] = files::clip(&String::from_utf8_lossy(&bytes), 200_000).into(),

@@ -1,7 +1,7 @@
 import React,{useRef,useState} from 'react';
 import {errorCode} from './api';
 import {clock,date,explain,format,label,t} from './i18n';
-import {readCalendar,writeCalendar,type CalendarEvent,type Read,type Repeat} from './ics';
+import {choices,readCalendar,writeCalendar,type CalendarEvent,type Read,type Repeat} from './ics';
 import {work} from './ProjectTools';
 import {Button,Dialog,Failed,Field,Icon,Switch,useAct,useApp,useLoad} from './ui';
 import {local} from './Views';
@@ -11,10 +11,31 @@ const midnight=(ms:number,days=0)=>{const d=new Date(ms);return new Date(d.getFu
 const monday=(ms:number)=>midnight(ms,-((new Date(ms).getDay()+6)%7));
 const day=(ms:number)=>format({dateStyle:'full'}).format(ms);
 
+const weekday=(d:number)=>format({weekday:'long'}).format(new Date(2024,0,1+d));
+const listed=(l:string[])=>l.join(document.documentElement.lang==='ar'?'، ':', ');
+/** What a repeat means, in words. */
+function spoken(r:Repeat,start:number){
+ const nth=(n:number)=>label(`nth_${n}`),parts=[r.interval===1?label(`repeat_${r.every}`):t(({day:'Every {n} days',week:'Every {n} weeks',month:'Every {n} months',year:'Every {n} years'} as const)[r.every],{n:r.interval})];
+ if(r.days.length)parts.push(listed([...r.days].sort().map(weekday)));
+ if(r.months)parts.push(listed(r.months.map(m=>format({month:'long'}).format(new Date(2024,m-1,1)))));
+ if(r.dates)parts.push(listed(r.dates.map(n=>n===-1?t('on the last day of the month'):n>0?t('on day {n}',{n}):t('{n} days before the end of the month',{n:-n-1}))));
+ if(r.on)parts.push(listed(r.on.map(([n,d])=>n?t('on the {nth} {day}',{nth:nth(n),day:weekday(d)}):weekday(d))));
+ if(!r.on&&!r.dates&&r.every==='month')parts.push(t('on day {n}',{n:new Date(start).getDate()}));
+ if(r.pos)parts.push(t('of these only number {list}, counted from the end if negative',{list:listed(r.pos.map(String))}));
+ if(r.count)parts.push(t('{n} times',{n:r.count}));if(r.until_ms!==null)parts.push(t('until {date}',{date:format({dateStyle:'medium'}).format(r.until_ms)}));
+ return parts.join(' · ');
+}
+/** The choice inside a month that a repeat stands for; none for a richer rule from a file. */
+const inMonth=(r:Repeat)=>r.pos||(r.on?.length??0)+(r.dates?.length??0)>1||(r.months?.length??0)>1?null:r.on?`${r.on[0][0]}`:r.dates?r.dates[0]===-1?'end':null:'date';
 function EventForm({at,start,close,done}:{at:Shown|null;start:number;close:()=>void;done:()=>void}){
  const act=useAct(),{confirm}=useApp(),[e,setE]=useState<CalendarEvent>(at?.event??{uid:null,title:'',start_ms:start,end_ms:start+3_600_000,all_day:false,place:'',note:'',remind:15,repeat:null,except:[]}),[busy,setBusy]=useState(false);
  const put=(c:Partial<CalendarEvent>)=>setE(o=>({...o,...c})),run=async(r:Record<string,unknown>)=>{setBusy(true);const ok=await act(async()=>{await work(r);return true});setBusy(false);if(ok){done();close()}};
- const read=(v:string)=>v?new Date(e.all_day?`${v}T00:00`:v).getTime():NaN,begin=(v:string)=>{const ms=read(v);if(!Number.isNaN(ms))put({start_ms:ms,end_ms:e.all_day?midnight(ms,Math.max(1,Math.round((e.end_ms-e.start_ms)/86_400_000))):ms+(e.end_ms-e.start_ms)})};
+ const read=(v:string)=>v?new Date(e.all_day?`${v}T00:00`:v).getTime():NaN,begin=(v:string)=>{const ms=read(v);if(!Number.isNaN(ms))put({start_ms:ms,repeat:follow(e.repeat,ms),end_ms:e.all_day?midnight(ms,Math.max(1,Math.round((e.end_ms-e.start_ms)/86_400_000))):ms+(e.end_ms-e.start_ms)})};
+ // A repeat that names a weekday or the last day follows the date it begins on.
+ const follow=(r:Repeat|null,ms:number):Repeat|null=>{if(!r||r.every!=='month'&&r.every!=='year')return r;const key=inMonth(r);if(key===null)return r;const {on:_,dates:__,months:___,...rest}=r,c=choices(ms);const rule=(c.find(x=>x.key===key)??c[key==='-1'?1:0]).rule;return {...rest,...rule,...(r.every==='year'&&(rule.on||rule.dates)?{months:[new Date(ms).getMonth()+1]}:{})}};
+ const change=(c:Partial<Repeat>)=>put({repeat:{...e.repeat!,...c},except:[]});
+ const within=(key:string)=>{const {on:_,dates:__,pos:___,months:____,...rest}=e.repeat!,rule=choices(e.start_ms).find(x=>x.key===key)!.rule;put({repeat:{...rest,...rule,...(e.repeat!.every==='year'&&key!=='date'?{months:[new Date(e.start_ms).getMonth()+1]}:{})},except:[]})};
+ const own=(new Date(e.start_ms).getDay()+6)%7,toggle=(d:number)=>{const l=e.repeat!.days.length?e.repeat!.days:[own],n=l.includes(d)?l.filter(x=>x!==d):[...l,d];if(n.length)change({days:n.sort()})};
  const repeat=(every:string)=>put({repeat:every?{every:every as Repeat['every'],interval:1,count:null,until_ms:null,days:[]}:null,except:[]});
  return <Dialog title={at?t('Change this event'):t('New event')} onClose={close}><form onSubmit={x=>{x.preventDefault();void run({do:'save_event',id:at?.id??null,event:e})}}>
   <Field label={t('Title')}><input className="dz-input" name="event-title" required maxLength={120} dir="auto" value={e.title} onChange={x=>put({title:x.target.value})}/></Field>
@@ -24,7 +45,14 @@ function EventForm({at,start,close,done}:{at:Shown|null;start:number;close:()=>v
   <Field label={t('Place')}><input className="dz-input" name="event-place" maxLength={250} dir="auto" value={e.place} onChange={x=>put({place:x.target.value})}/></Field>
   <div className="dz-columns"><Field label={t('Repeats')}><select className="dz-input" name="event-repeat" value={e.repeat?.every??''} onChange={x=>repeat(x.target.value)}><option value="">{t('Never')}</option>{(['day','week','month','year'] as const).map(k=><option key={k} value={k}>{label(`repeat_${k}`)}</option>)}</select></Field>
    <Field label={t('Remind me')}><select className="dz-input" name="event-remind" value={e.remind??''} onChange={x=>put({remind:x.target.value===''?null:+x.target.value})}><option value="">{t('Never')}</option>{[...new Set([0,5,15,60,1440,...(e.remind===null?[]:[e.remind])])].map(n=><option key={n} value={n}>{n?t('{n} minutes before',{n}):t('When it begins')}</option>)}</select></Field></div>
-  {e.repeat&&(e.repeat.interval>1||e.repeat.count||e.repeat.until_ms||e.repeat.days.length>0||e.except.length>0)&&<p className="dz-muted">{t('This event has further rules from its file. They stay unless you choose another repeat.')}</p>}
+  {e.repeat&&<fieldset className="dz-repeat"><legend>{t('How it repeats')}</legend>
+   <div className="dz-columns"><Field label={t(({day:'Days from one to the next',week:'Weeks from one to the next',month:'Months from one to the next',year:'Years from one to the next'} as const)[e.repeat.every])}><input className="dz-input" name="event-interval" type="number" min={1} max={400} value={e.repeat.interval} onChange={x=>change({interval:Math.min(400,Math.max(1,Math.round(+x.target.value)||1))})}/></Field>
+    {(e.repeat.every==='month'||e.repeat.every==='year')&&<Field label={t('Which day')}><select className="dz-input" name="event-within" value={inMonth(e.repeat)??'own'} onChange={x=>within(x.target.value)}>{inMonth(e.repeat)===null&&<option value="own" disabled>{t('As in the file')}</option>}{choices(e.start_ms).map(c=><option key={c.key} value={c.key}>{c.key==='date'?t('on day {n}',{n:new Date(e.start_ms).getDate()}):c.key==='end'?t('on the last day of the month'):t('on the {nth} {day}',{nth:label(`nth_${c.key}`),day:weekday(own)})}</option>)}</select></Field>}</div>
+   {e.repeat.every==='week'&&<div className="dz-weekdays">{[0,1,2,3,4,5,6].map(d=><label className="dz-check" key={d}><input type="checkbox" name={`event-day-${d}`} checked={(e.repeat!.days.length?e.repeat!.days:[own]).includes(d)} onChange={()=>toggle(d)}/> {weekday(d)}</label>)}</div>}
+   <div className="dz-columns"><Field label={t('It ends')}><select className="dz-input" name="event-until" value={e.repeat.count?'count':e.repeat.until_ms!==null?'date':''} onChange={x=>change(x.target.value==='count'?{count:10,until_ms:null}:x.target.value==='date'?{count:null,until_ms:midnight(e.start_ms,365)-1000}:{count:null,until_ms:null})}><option value="">{t('Never')}</option><option value="count">{t('After a number of times')}</option><option value="date">{t('On a date')}</option></select></Field>
+    {e.repeat.count!==null&&<Field label={t('Number of times')}><input className="dz-input" name="event-count" type="number" min={1} max={10000} value={e.repeat.count} onChange={x=>change({count:Math.min(10000,Math.max(1,Math.round(+x.target.value)||1))})}/></Field>}
+    {e.repeat.until_ms!==null&&<Field label={t('Last possible day')}><input className="dz-input" name="event-until-date" type="date" required min={local(e.start_ms).slice(0,10)} value={local(e.repeat.until_ms).slice(0,10)} onChange={x=>{const ms=new Date(`${x.target.value}T00:00`).getTime();if(!Number.isNaN(ms))change({until_ms:midnight(ms,1)-1000})}}/></Field>}</div>
+   <p className="dz-muted" role="status">{spoken(e.repeat,e.start_ms)}</p>{e.except.length>0&&<p className="dz-muted">{t('{n} single dates are left out. They come back when you change the repeat.',{n:e.except.length})}</p>}</fieldset>}
   <Field label={t('Note')}><textarea className="dz-input" name="event-note" rows={3} maxLength={5000} dir="auto" value={e.note} onChange={x=>put({note:x.target.value})}/></Field>
   <footer className="dz-actions">{at&&<Button kind="danger" disabled={busy} onClick={()=>void confirm({title:t('Delete this event?'),body:e.repeat?t('All its repeats are deleted as well.'):e.title,action:t('Delete'),danger:true}).then(ok=>{if(ok)void run({do:'delete_event',id:at.id})})}>{t('Delete')}</Button>}<Button onClick={close}>{t('Cancel')}</Button><Button kind="primary" type="submit" disabled={busy||e.end_ms<e.start_ms}>{t('Save')}</Button></footer></form></Dialog>;
 }

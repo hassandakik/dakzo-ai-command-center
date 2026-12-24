@@ -1,5 +1,5 @@
 /** Reads and writes calendar files (.ics, RFC 5545). What cannot be kept is counted, not hidden. */
-export type Repeat={every:'day'|'week'|'month'|'year';interval:number;count:number|null;until_ms:number|null;days:number[]};
+export type Repeat={every:'day'|'week'|'month'|'year';interval:number;count:number|null;until_ms:number|null;days:number[];on?:[number,number][];dates?:number[];pos?:number[];months?:number[]};
 export type CalendarEvent={uid:string|null;title:string;start_ms:number;end_ms:number;all_day:boolean;place:string;note:string;remind:number|null;repeat:Repeat|null;except:number[]};
 export type Read={events:CalendarEvent[];zones:string[];rules:number;skipped:number};
 type Line={name:string;params:Record<string,string>;value:string};
@@ -34,16 +34,45 @@ function when(l:Line,zone:string,missing:Set<string>):{ms:number;day:boolean}|nu
  return {ms:moment(clock,own),day:false};
 }
 function length(v:string){const m=/^([+-]?)P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(v.trim());return m?(m[1]==='-'?-1:1)*((+(m[2]??0)*7+ +(m[3]??0))*86400+ +(m[4]??0)*3600+ +(m[5]??0)*60+ +(m[6]??0))*1000:null}
+/** The days of a month that a repeat names. */
+function monthDays(y:number,m:number,r:Repeat){
+ const long=new Date(Date.UTC(y,m+1,0)).getUTCDate(),all=Array.from({length:long},(_,i)=>i+1).filter(d=>{const w=(new Date(Date.UTC(y,m,d)).getUTCDay()+6)%7;
+  return (!r.on||r.on.some(([n,x])=>x===w&&(!n||(n>0?Math.ceil(d/7)===n:Math.floor((long-d)/7)+1===-n))))&&(!r.dates||r.dates.includes(d)||r.dates.includes(d-long-1))});
+ return r.pos?all.filter((_,i)=>r.pos!.includes(i+1)||r.pos!.includes(i-all.length)):all;
+}
+const whole=(v:string|undefined,least:number,most:number)=>v?v.split(',').map(Number).filter(n=>Number.isInteger(n)&&n!==0&&n>=least&&n<=most):[];
+/** Days inside months: the second Tuesday, the last working day, the 1st and the 15th. */
+function inside(r:Record<string,string>,every:'month'|'year',d:Date):Partial<Repeat>|null{
+ const days=(r.BYDAY??'').split(',').filter(Boolean).map(x=>/^([+-]?\d{1,2})?(MO|TU|WE|TH|FR|SA|SU)$/.exec(x)),out:Partial<Repeat>={};
+ if(days.some(m=>!m||Math.abs(+(m[1]??0))>5||m[1]&&!+m[1]))return null;
+ const on=days.map(m=>[+(m![1]??0),DAYS.indexOf(m![2])] as [number,number]),dates=whole(r.BYMONTHDAY,-31,31),pos=whole(r.BYSETPOS,-31,31),months=whole(r.BYMONTH,1,12);
+ for(const [k,l] of [['BYMONTHDAY',dates],['BYSETPOS',pos],['BYMONTH',months]] as const)if(r[k]&&r[k].split(',').length!==l.length)return null;
+ // Without a month, days are counted through the whole year; that is not followed.
+ if(every==='year'&&(on.length||dates.length)&&!months.length||pos.length&&!on.length&&!dates.length)return null;
+ if(on.length===1&&!on[0][0]&&pos.length===1&&Math.abs(pos[0])<=5&&!dates.length)out.on=[[pos[0],on[0][1]]];
+ else{if(on.length)out.on=on;if(pos.length)out.pos=pos}
+ const own=d.getUTCDate(),month=d.getUTCMonth();
+ if(dates.length&&!(dates.length===1&&dates[0]===own&&!on.length))out.dates=dates;
+ if(months.length&&!(every==='year'&&months.length===1&&months[0]===month+1&&!out.on&&!out.dates))out.months=months;
+ // The first date has to be one of them, or the rule means something else.
+ const full={on:out.on,dates:out.dates,pos:out.pos} as Repeat;
+ return (!out.months||out.months.includes(month+1))&&((!out.on&&!out.dates)||monthDays(d.getUTCFullYear(),month,full).includes(own))?out:null;
+}
 /** A rule DAKZO can follow exactly, or null. */
 function rule(value:string,start:{ms:number},zone:string):Repeat|null{
  const r=Object.fromEntries(value.split(';').filter(Boolean).map(p=>p.split('=') as [string,string])),every=({DAILY:'day',WEEKLY:'week',MONTHLY:'month',YEARLY:'year'} as const)[r.FREQ as 'DAILY'|'WEEKLY'|'MONTHLY'|'YEARLY'];
  const days=(r.BYDAY??'').split(',').filter(Boolean),d=new Date(wall(start.ms,zone));
- const same=(!r.BYMONTHDAY||+r.BYMONTHDAY===d.getUTCDate())&&(!r.BYMONTH||+r.BYMONTH===d.getUTCMonth()+1);
- if(!every||Object.keys(r).some(k=>!['FREQ','INTERVAL','COUNT','UNTIL','BYDAY','WKST','BYMONTHDAY','BYMONTH'].includes(k))||!same||(r.BYMONTHDAY||r.BYMONTH)&&every!=='month'&&every!=='year'||r.BYMONTH&&every!=='year')return null;
- if(days.length&&(every!=='week'||days.some(x=>!DAYS.includes(x)))||r.WKST&&r.WKST!=='MO'&&+(r.INTERVAL??1)>1&&days.length>1)return null;
+ const within=every==='month'||every==='year'?inside(r,every,d):{};
+ if(!every||Object.keys(r).some(k=>!['FREQ','INTERVAL','COUNT','UNTIL','BYDAY','WKST','BYMONTHDAY','BYMONTH','BYSETPOS'].includes(k))||!within||(r.BYMONTHDAY||r.BYMONTH||r.BYSETPOS)&&every!=='month'&&every!=='year')return null;
+ if(every==='day'&&days.length||every==='week'&&days.some(x=>!DAYS.includes(x))||r.WKST&&r.WKST!=='MO'&&+(r.INTERVAL??1)>1&&days.length>1)return null;
  const until=r.UNTIL?when({name:'UNTIL',params:{},value:r.UNTIL},zone,new Set()):null;if(r.UNTIL&&!until)return null;
  const interval=+(r.INTERVAL??1),count=r.COUNT?+r.COUNT:null;if(!Number.isInteger(interval)||interval<1||interval>400||count!==null&&(!Number.isInteger(count)||count<1||count>10000))return null;
- return {every,interval,count,until_ms:until?until.ms+(until.day?86_399_000:0):null,days:days.map(x=>DAYS.indexOf(x))};
+ return {every,interval,count,until_ms:until?until.ms+(until.day?86_399_000:0):null,days:every==='week'?days.map(x=>DAYS.indexOf(x)):[],...within};
+}
+/** The simple ways to repeat within a month that fit this date: its number, its weekday, and the last ones. */
+export function choices(ms:number):{key:string;rule:Partial<Repeat>}[]{
+ const d=new Date(ms),n=d.getDate(),w=(d.getDay()+6)%7,long=new Date(d.getFullYear(),d.getMonth()+1,0).getDate(),nth=Math.ceil(n/7);
+ return [{key:'date',rule:{}},...(nth<5?[{key:`${nth}`,rule:{on:[[nth,w]] as [number,number][]}}]:[]),...(n+7>long?[{key:'-1',rule:{on:[[-1,w]] as [number,number][]}}]:[]),...(n===long?[{key:'end',rule:{dates:[-1]}}]:[])];
 }
 export function readCalendar(text:string,zone=here()):Read{
  const all=lines(text),missing=new Set<string>(),events:CalendarEvent[]=[],moved:{uid:string;at:number}[]=[];let rules=0,skipped=0;
@@ -85,7 +114,7 @@ export function writeCalendar(events:CalendarEvent[],now=Date.now(),zone=here())
   const at=(n:string,ms:number)=>e.all_day?`${n};VALUE=DATE:${stamp(wall(ms,zone),true)}`:e.repeat&&zone!=='UTC'?`${n};TZID=${zone}:${stamp(wall(ms,zone))}`:`${n}:${stamp(ms)}Z`;
   out.push('BEGIN:VEVENT',`UID:${e.uid??''}`,`DTSTAMP:${stamp(now)}Z`,at('DTSTART',e.start_ms),at('DTEND',e.end_ms),`SUMMARY:${safe(e.title)}`);
   if(e.place)out.push(`LOCATION:${safe(e.place)}`);if(e.note)out.push(`DESCRIPTION:${safe(e.note)}`);
-  if(e.repeat){const r=e.repeat;out.push(`RRULE:FREQ=${({day:'DAILY',week:'WEEKLY',month:'MONTHLY',year:'YEARLY'})[r.every]}${r.interval>1?`;INTERVAL=${r.interval}`:''}${r.count?`;COUNT=${r.count}`:''}${r.until_ms?`;UNTIL=${e.all_day?stamp(wall(r.until_ms,zone),true):`${stamp(r.until_ms)}Z`}`:''}${r.days.length?`;BYDAY=${r.days.map(d=>DAYS[d]).join(',')}`:''}`)}
+  if(e.repeat){const r=e.repeat;out.push(`RRULE:FREQ=${({day:'DAILY',week:'WEEKLY',month:'MONTHLY',year:'YEARLY'})[r.every]}${r.interval>1?`;INTERVAL=${r.interval}`:''}${r.count?`;COUNT=${r.count}`:''}${r.until_ms?`;UNTIL=${e.all_day?stamp(wall(r.until_ms,zone),true):`${stamp(r.until_ms)}Z`}`:''}${r.days.length?`;BYDAY=${r.days.map(d=>DAYS[d]).join(',')}`:''}${r.months?`;BYMONTH=${r.months.join(',')}`:''}${r.dates?`;BYMONTHDAY=${r.dates.join(',')}`:''}${r.on?`;BYDAY=${r.on.map(([n,d])=>`${n||''}${DAYS[d]}`).join(',')}`:''}${r.pos?`;BYSETPOS=${r.pos.join(',')}`:''}`)}
   for(const x of e.except)out.push(at('EXDATE',x));
   if(e.remind!==null)out.push('BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:${safe(e.title)}`,`TRIGGER:-PT${e.remind}M`,'END:VALARM');
   out.push('END:VEVENT');

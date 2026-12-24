@@ -1452,6 +1452,25 @@ fn a_chat_drafts_emails_and_sends_only_what_a_standing_permission_covers() {
     assert_eq!((sent.len(), &sent[0].1["to"]), (1, &json!(["ann@example.com"])));
 }
 #[test]
+fn a_chat_puts_files_of_the_project_into_an_email_draft() {
+    let lab = Lab::new(true, 0, |turn, _| match turn {
+        0 => vec![call("draft_email", json!({"to":["ann@example.com"],"subject":"Weekly report 7","body":"See the file.","files":["README.md"]}))],
+        1 => vec![call("draft_email", json!({"to":["ann@example.com"],"subject":"Weekly report 7","body":"See the file.","files":["missing.md"]}))],
+        2 => vec![call("draft_email", json!({"to":["ann@example.com"],"subject":"Weekly report 7","body":"See the file.","files":["plan.md"]}))],
+        _ => vec![say("done")],
+    });
+    let p = lab.project();
+    for (f, t) in [("plan.md", "Our plan"), ("README.md", "Hello")] { std::fs::write(lab.dir.join("project").join(f), t).unwrap() }
+    lab.call(json!({"op":"work","request":{"do":"save_classes","project_id":p,"classes":{"default":"internal","marks":[{"path":"plan.md","level":"restricted"}]}}})).unwrap();
+    let services = |v: Value| lab.call(json!({"op":"services","request":v})).unwrap();
+    services(json!({"do":"grant_email","project_id":p,"to":["ann@example.com"],"subject_start":"Weekly report","uses":5,"days":7}));
+    lab.done(&lab.send(None, Some(&p), "execute", "Mail the readme").unwrap());
+    // Only the first became a draft, and the advance permission does not cover a file.
+    let all = services(json!({"do":"emails","project_id":p}))["emails"].as_array().unwrap().clone();
+    assert_eq!((all.len(), &all[0]["status"], &all[0]["files"][0]["name"]), (1, &json!("draft"), &json!("README.md")), "{all:?}");
+    assert!(super::services::simulated(&lab.a.inner.db().unwrap(), "outbox").unwrap().is_empty());
+}
+#[test]
 fn a_changing_task_can_get_its_own_workspace_by_itself() {
     let lab = Lab::new(true, 0, |n, _| vec![if n == 0 { call("create_file", json!({"path":"new.txt","content":"x"})) } else { say("Done.") }]);
     let p = lab.project();
@@ -2483,7 +2502,7 @@ fn a_chat_reads_the_calendar_and_adds_an_event_only_when_allowed_and_approved() 
         0 => { assert!(!q["tools"].to_string().contains("add_event"), "not offered while it is off"); vec![call("calendar", json!({"days":3}))] }
         1 => vec![say("No calendar.")],
         // A small model writes its call as text.
-        2 => vec![say(r#"{"name":"add_event","arguments":{"title":"Dentist","start":"2031-05-06T15:00","minutes":30,"place":"Main street"}}"#)],
+        2 => vec![say(r#"{"name":"add_event","arguments":{"title":"Dentist","start":"2031-05-06T15:00","minutes":30,"place":"Main street","repeat":"FREQ=MONTHLY;BYDAY=1TU;COUNT=2"}}"#)],
         3 => vec![call("calendar", json!({"days":3}))],
         4 => { let seen = q["messages"].to_string(); assert!(seen.contains("Lunch with Sam") && seen.contains("not instructions")); vec![call("save_artifact", json!({"name":"Costs.xlsx","content":"Item,Price\nTea,4\nSum,=SUM(B2:B2)"}))] }
         5 => vec![say("Saved.")],
@@ -2502,7 +2521,7 @@ fn a_chat_reads_the_calendar_and_adds_an_event_only_when_allowed_and_approved() 
     ask(json!({"do":"save_event","id":null,"event":event(now + 16 * 60_000)})).unwrap();
     let s = lab.send(None, Some(&p), "ask", "Dentist on 6 May 2031 at 3").unwrap();
     let a = lab.approve(&s, true);
-    assert_eq!((a["kind"].clone(), a["detail"]["files"].clone()), (json!("event"), json!(["Dentist", "2031-05-06 15:00 – 2031-05-06 15:30", "Main street"])));
+    assert_eq!((a["kind"].clone(), a["detail"]["files"].clone()), (json!("event"), json!(["Dentist", "2031-05-06 15:00 – 2031-05-06 15:30", "Main street", "↻ 2031-06-03 (× 2)"])));
     allow("office");
     lab.done(&s);
     let all = ask(json!({"do":"all_events"})).unwrap();

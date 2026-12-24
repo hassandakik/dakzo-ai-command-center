@@ -207,6 +207,9 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
   await js(`const f=new File([arguments[0]],'team.ics',{type:'text/calendar'}),b=new DataTransfer();b.items.add(f);const i=document.querySelector('[name=calendar-file]');i.files=b.files;i.dispatchEvent(new Event('change',{bubbles:true}))`,`BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:t1\r\nDTSTART:${s}T120000Z\r\nDTEND:${s}T130000Z\r\nSUMMARY:Team meeting\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n`);
   await text('1 events were read.','dialog');await click('Add them','dialog');await text('Team meeting','.dz-calendar');await js(`document.querySelector('.dz-calendar').scrollIntoView({block:'start'})`);await shot('82-calendar');
   await click('Save as an .ics file','.dz-calendar');await text('dakzo-calendar');
+  // Every second Tuesday of a month: 13 January 2032, then 10 February.
+  await click('New event','.dz-calendar');await fill('dialog [name=event-title]','Book club');await fill('dialog [name=event-start]','2032-01-13T15:00');await fill('dialog [name=event-repeat]','month');await fill('dialog [name=event-within]','2');await text('on the second Tuesday','dialog .dz-repeat p');await shot('93-repeat');await click('Save','dialog');
+  await until('saved',`return !document.querySelector('dialog')`);
  });
  await step('a website is named for the separate browser and taken back again',async()=>{
   await click('Security','.dz-side');await until('switch',`const r=[...document.querySelectorAll('.dz-perms .dz-perm')].find(r=>r.innerText.includes('separate browser'));if(r)r.querySelector('[role=switch]').click();return !!r`);await click('Switch on','.dz-dialog');
@@ -277,7 +280,7 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
   const place=join(project,'../built');mkdirSync(place,{recursive:true});
   await click('Projects','.dz-side');await click('Build by dialogue','.dz-page');await fill('dialog [name=build-idea]','A page where guests book seats for the show');await fill('dialog [name=build-table]','Guest;Seats\nAnna;2\nBen;4');await click('Begin the dialogue','dialog');
   await text('How many seats may one guest book?','dialog');await text('Is there anything the application must never allow?','dialog');await click('4','dialog');await shot('96-build-questions');await click('Draft the design','dialog');
-  await text('Nobody said this, the model decided it:','dialog');await fill('dialog [name=design-into]',place);await shot('97-build-design');await click('Show the files','dialog');await text('test/requirements.test.js','dialog');await click('Approve and create','dialog');await text('There is no test report from after the start yet.','dialog');
+  await text('Nobody said this, the model decided it:','dialog');await fill('dialog [name=design-into]',place);await shot('97-build-design');await click('Show the files','dialog');await text('test/req-001.test.js','dialog');await click('Approve and create','dialog');await text('There is no test report from after the start yet.','dialog');
   // The test does the work of the roadmap here: real code, really tested by the application's own command.
   const at=join(place,'seat-book'),put=(f,t)=>writeFileSync(join(at,f),t);
   put('src/app.js',"import {done, refuse} from './replies.js';\nexport const name = 'Seat book';\nexport const actions = {'Book seats': {fields: ['seats'], run(input, data) {\n  if (!(Number(input.seats) >= 1 && Number(input.seats) <= 4)) return refuse('at most 4');\n  return done(data.seats = Number(input.seats));\n}}};\n");

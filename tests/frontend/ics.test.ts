@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {moment,readCalendar,writeCalendar} from '../../src/app/ics.ts';
+import {choices,moment,readCalendar,writeCalendar} from '../../src/app/ics.ts';
 
 const wrap=(...lines:string[])=>['BEGIN:VCALENDAR','VERSION:2.0',...lines,'END:VCALENDAR',''].join('\r\n');
 const iso=(ms:number)=>new Date(ms).toISOString();
@@ -43,4 +43,15 @@ test('an invalid explicit end is not replaced with a silent default',()=>{
  }
  const r=readCalendar(wrap('BEGIN:VEVENT','DTSTART:20261201T100000Z','DTEND:20261201T110000Z','END:VEVENT'),'UTC');
  assert.equal(r.events[0].end_ms-r.events[0].start_ms,3_600_000);
+});
+test('days inside a month are read, written and offered',()=>{
+ const zone='UTC',one=(start:string,rule:string)=>readCalendar(['BEGIN:VCALENDAR','BEGIN:VEVENT','UID:x',`DTSTART:${start}T150000Z`,`RRULE:${rule}`,'SUMMARY:x','END:VEVENT','END:VCALENDAR'].join('\r\n'),zone);
+ for(const [start,rule,want] of [
+  ['20260113','FREQ=MONTHLY;BYDAY=2TU',{on:[[2,1]]}],['20260113','FREQ=MONTHLY;BYDAY=TU;BYSETPOS=2',{on:[[2,1]]}],['20260130','FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1',{on:[[0,0],[0,1],[0,2],[0,3],[0,4]],pos:[-1]}],
+  ['20260131','FREQ=MONTHLY;BYMONTHDAY=-1',{dates:[-1]}],['20260115','FREQ=MONTHLY;BYMONTHDAY=1,15',{dates:[1,15]}],['20261126','FREQ=YEARLY;BYMONTH=11;BYDAY=4TH',{on:[[4,3]],months:[11]}],['20260115','FREQ=MONTHLY;BYMONTHDAY=15',{}],['20260115','FREQ=YEARLY;BYMONTH=1;BYMONTHDAY=15',{}]] as const){
+  const r=one(start,rule);assert.equal(r.rules,0,rule);const {every:_,interval:__,count:___,until_ms:____,days,...rest}=r.events[0].repeat!;assert.deepEqual([days,rest],[[],want],rule);
+  assert.deepEqual(readCalendar(writeCalendar(r.events,0,zone),zone).events,r.events,rule);
+ }
+ for(const [start,rule] of [['20260114','FREQ=MONTHLY;BYDAY=2TU'],['20260113','FREQ=MONTHLY;BYDAY=7TU'],['20260113','FREQ=YEARLY;BYDAY=2TU'],['20260113','FREQ=MONTHLY;BYSETPOS=1'],['20260113','FREQ=DAILY;BYDAY=TU'],['20260113','FREQ=MONTHLY;BYMONTHDAY=0,13']])assert.equal(one(start,rule).rules,1,rule);
+ assert.deepEqual(choices(new Date(2026,0,13).getTime()).map(c=>c.key),['date','2']);assert.deepEqual(choices(new Date(2026,5,30).getTime()).map(c=>c.key),['date','-1','end']);assert.deepEqual(choices(new Date(2026,1,24).getTime()).map(c=>c.key),['date','4','-1']);
 });

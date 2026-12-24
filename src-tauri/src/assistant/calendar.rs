@@ -9,7 +9,69 @@ use serde_json::{json, Value};
 const DAY: i64 = 86_400_000;
 #[derive(Deserialize, Serialize, Clone)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct Repeat { every: String, interval: i64, count: Option<i64>, until_ms: Option<i64>, days: Vec<i64> }
+pub(crate) struct Repeat {
+    every: String, interval: i64, count: Option<i64>, until_ms: Option<i64>, days: Vec<i64>,
+    /// Inside a month: weekdays as (which one, day), where 0 is every one and
+    /// -1 the last; days of the month, also counted from its end; which of all
+    /// these days count; and in a year, the months.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")] on: Vec<(i64, i64)>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")] dates: Vec<i64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")] pos: Vec<i64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")] months: Vec<i64>,
+}
+impl Repeat {
+    fn fits(&self) -> bool {
+        let within = ["month", "year"].contains(&self.every.as_str());
+        let near = |l: &[i64], most: i64| l.len() <= 62 && l.iter().all(|n| *n != 0 && n.abs() <= most);
+        ["day", "week", "month", "year"].contains(&self.every.as_str()) && (1..=400).contains(&self.interval) && self.count.is_none_or(|c| (1..=10_000).contains(&c)) && self.days.len() <= 7 && self.days.iter().all(|d| (0..7).contains(d)) && (self.every == "week" || self.days.is_empty())
+            && (within || !self.inside()) && self.on.len() <= 42 && self.on.iter().all(|(n, d)| n.abs() <= 5 && (0..7).contains(d)) && near(&self.dates, 31) && near(&self.pos, 31) && self.months.iter().all(|m| (1..=12).contains(m)) && self.months.len() <= 12
+            && (self.pos.is_empty() || !self.on.is_empty() || !self.dates.is_empty())
+    }
+    fn inside(&self) -> bool { !(self.on.is_empty() && self.dates.is_empty() && self.pos.is_empty() && self.months.is_empty()) }
+    /// The days of one month that count, in order. `own` is the day the event began on.
+    fn month(&self, y: i64, m: i64, own: i64) -> Vec<i64> {
+        if !self.months.is_empty() && !self.months.contains(&m) { return vec![] }
+        let first = civil(y, m, 1);
+        let long = if m == 12 { civil(y + 1, 1, 1) } else { civil(y, m + 1, 1) } - first;
+        // The first of January 1970, day 0, was a Thursday.
+        let weekday = |d: i64| (first + d - 1 + 3).rem_euclid(7);
+        let on = |d: i64| self.on.iter().any(|(n, w)| weekday(d) == *w && match n { 0 => true, n if *n > 0 => (d - 1) / 7 + 1 == *n, n => (long - d) / 7 + 1 == -n });
+        let date = |d: i64| self.dates.contains(&d) || self.dates.contains(&(d - long - 1));
+        let all: Vec<i64> = (1..=long).filter(|d| if self.on.is_empty() && self.dates.is_empty() { *d == own } else { (self.on.is_empty() || on(*d)) && (self.dates.is_empty() || date(*d)) }).collect();
+        if self.pos.is_empty() { return all }
+        let len = all.len() as i64;
+        (0..len).filter(|i| self.pos.contains(&(i + 1)) || self.pos.contains(&(i - len))).map(|i| all[i as usize]).collect()
+    }
+}
+/// The number of a day, counted from 1970.
+fn civil(y: i64, m: i64, d: i64) -> i64 {
+    let y = if m <= 2 { y - 1 } else { y };
+    let (era, moy) = (y.div_euclid(400), (m + 9) % 12);
+    let yoe = y - era * 400;
+    era * 146_097 + yoe * 365 + yoe / 4 - yoe / 100 + (153 * moy + 2) / 5 + d - 1 - 719_468
+}
+/// A repeat written the way calendars do, such as FREQ=MONTHLY;BYDAY=2TU.
+fn rrule(db: &Connection, text: &str) -> Option<Repeat> {
+    let text = text.trim().to_ascii_uppercase();
+    let mut r = Repeat { every: String::new(), interval: 1, count: None, until_ms: None, days: vec![], on: vec![], dates: vec![], pos: vec![], months: vec![] };
+    let numbers = |v: &str| v.split(',').map(|n| n.trim().parse::<i64>().ok()).collect::<Option<Vec<_>>>();
+    let mut days: Vec<(i64, i64)> = vec![];
+    for part in text.trim_start_matches("RRULE:").split(';').filter(|p| !p.is_empty()) {
+        let (k, v) = part.split_once('=')?;
+        match k.trim() {
+            "FREQ" => r.every = match v { "DAILY" => "day", "WEEKLY" => "week", "MONTHLY" => "month", "YEARLY" => "year", _ => return None }.into(),
+            "INTERVAL" => r.interval = v.parse().ok()?,
+            "COUNT" => r.count = Some(v.parse().ok()?),
+            "UNTIL" => r.until_ms = Some(local(db, &format!("{}-{}-{}T23:59", v.get(..4)?, v.get(4..6)?, v.get(6..8)?)).ok()?),
+            "BYDAY" => for d in v.split(',') { let d = d.trim(); let at = d.len().checked_sub(2)?; let day = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"].iter().position(|x| Some(*x) == d.get(at..))?; days.push((if at == 0 { 0 } else { d[..at].parse().ok()? }, day as i64)) },
+            "BYMONTHDAY" => r.dates = numbers(v)?, "BYSETPOS" => r.pos = numbers(v)?, "BYMONTH" => r.months = numbers(v)?, "WKST" => {}
+            _ => return None,
+        }
+    }
+    if r.every == "week" { if days.iter().any(|d| d.0 != 0) { return None } r.days = days.into_iter().map(|d| d.1).collect() } else { r.on = days }
+    // In a whole year only days of a named month are counted here.
+    (r.fits() && (r.every != "year" || r.on.is_empty() || !r.months.is_empty())).then_some(r)
+}
 #[derive(Deserialize, Serialize, Clone)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Event { uid: Option<String>, title: String, start_ms: i64, end_ms: i64, all_day: bool, place: String, note: String, remind: Option<i64>, repeat: Option<Repeat>, except: Vec<i64> }
@@ -17,7 +79,7 @@ impl Event {
     fn checked(mut self) -> R<Self> {
         self.title = self.title.trim().to_owned();
         let line = |t: &str, most: usize| t.len() <= most && !t.chars().any(char::is_control);
-        let repeat = self.repeat.as_ref().is_none_or(|r| ["day", "week", "month", "year"].contains(&r.every.as_str()) && (1..=400).contains(&r.interval) && r.count.is_none_or(|c| (1..=10_000).contains(&c)) && r.days.len() <= 7 && r.days.iter().all(|d| (0..7).contains(d)) && (r.every == "week" || r.days.is_empty()));
+        let repeat = self.repeat.as_ref().is_none_or(Repeat::fits);
         // Years 1900 to 2200; one event is at most a year long.
         if self.title.is_empty() || !line(&self.title, 500) || !line(&self.place, 1000) || self.note.len() > 20_000 || self.uid.as_ref().is_some_and(|u| !line(u, 500)) || !(-2_208_988_800_000..7_258_118_400_000).contains(&self.start_ms)
             || !(0..=366 * DAY).contains(&(self.end_ms - self.start_ms)) || self.remind.is_some_and(|m| !(0..=40_320).contains(&m)) || self.except.len() > 1000 || !repeat { return Err("EVENT_REJECTED") }
@@ -35,6 +97,7 @@ fn starts(db: &Connection, e: &Event, from: i64, to: i64) -> R<Vec<i64>> {
     let length = e.end_ms - e.start_ms;
     let touches = |s: i64| s < to && (s + length > from || length == 0 && s >= from) && !e.except.contains(&s);
     let Some(r) = &e.repeat else { return Ok(Some(e.start_ms).filter(|s| touches(*s)).into_iter().collect()) };
+    if r.inside() { return inside(db, e, r, to, &touches) }
     let first: i64 = db.query_row("SELECT CAST(strftime('%w',?1/1000,'unixepoch','localtime') AS INTEGER)", [e.start_ms], |r| r.get(0)).map_err(store::db_err)?;
     // Monday is 0, as in the list of days.
     let first = (first + 6) % 7;
@@ -52,6 +115,22 @@ fn starts(db: &Connection, e: &Event, from: i64, to: i64) -> R<Vec<i64>> {
         };
         for s in times.into_iter().flatten() {
             if s >= to || seen >= most || r.until_ms.is_some_and(|u| s > u) { break 'all }
+            seen += 1;
+            if touches(s) { out.push(s) }
+        }
+    }
+    Ok(out)
+}
+/// The same for rules about days inside a month.
+fn inside(db: &Connection, e: &Event, r: &Repeat, to: i64, touches: &dyn Fn(i64) -> bool) -> R<Vec<i64>> {
+    let (y, m, d): (i64, i64, i64) = db.query_row("SELECT CAST(strftime('%Y',l) AS INTEGER),CAST(strftime('%m',l) AS INTEGER),CAST(strftime('%d',l) AS INTEGER) FROM (SELECT datetime(?1/1000,'unixepoch','localtime') AS l)", [e.start_ms], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).map_err(store::db_err)?;
+    let (began, mut out, mut seen) = (civil(y, m, d), Vec::new(), 0);
+    for k in 0..40_000i64 {
+        let months: Vec<(i64, i64)> = if r.every == "year" { let y = y + k * r.interval; if r.months.is_empty() { vec![(y, m)] } else { (1..=12).map(|m| (y, m)).collect() } } else { let n = y * 12 + m - 1 + k * r.interval; vec![(n.div_euclid(12), n.rem_euclid(12) + 1)] };
+        if months[0].0 > 2300 || (civil(months[0].0, months[0].1, 1) - 2) * DAY > to { break }
+        for n in months.into_iter().flat_map(|(y, m)| r.month(y, m, d).into_iter().map(move |d| civil(y, m, d) - began)).filter(|n| *n >= 0) {
+            let Some(s) = later(db, e.start_ms, n, "days")? else { continue };
+            if s >= to || seen >= r.count.unwrap_or(i64::MAX) || r.until_ms.is_some_and(|u| s > u) { return Ok(out) }
             seen += 1;
             if touches(s) { out.push(s) }
         }
@@ -113,9 +192,16 @@ pub(super) fn suggested(db: &Connection, args: &Value) -> R<(Event, Vec<String>)
     let text = |k: &str| args[k].as_str().unwrap_or("").to_owned();
     let start = local(db, &text("start"))?;
     let minutes = args["minutes"].as_i64().unwrap_or(60).clamp(0, 7 * 24 * 60);
-    let e = Event { uid: None, title: redact(&text("title")), start_ms: start, end_ms: start + minutes * 60_000, all_day: false, place: redact(&text("place")), note: String::new(), remind: None, repeat: None, except: vec![] }.checked()?;
+    let e = Event { uid: None, title: redact(&text("title")), start_ms: start, end_ms: start + minutes * 60_000, all_day: false, place: redact(&text("place")), note: String::new(), remind: None, repeat: match text("repeat").trim() { "" | "none" => None, t => Some(rrule(db, t).ok_or("EVENT_REPEAT_UNCLEAR")?) }, except: vec![] }.checked()?;
     let mut lines = vec![e.title.clone(), format!("{} – {}", shown(db, e.start_ms, false)?, shown(db, e.end_ms, false)?)];
     if !e.place.is_empty() { lines.push(e.place.clone()) }
+    if let Some(r) = &e.repeat {
+        // The dates themselves say it best, in any language.
+        let next = starts(db, &e, e.start_ms, e.start_ms.saturating_add(20 * 366 * DAY))?;
+        if next.first() != Some(&e.start_ms) { return Err("EVENT_REPEAT_UNCLEAR") }
+        let some = next.iter().skip(1).take(4).map(|s| shown(db, *s, true)).collect::<R<Vec<_>>>()?;
+        lines.push(format!("↻ {}{}{}", some.join(", "), if next.len() > 5 { " …" } else { "" }, if r.count.is_some() || r.until_ms.is_some() { format!(" (× {})", next.len()) } else { String::new() }));
+    }
     Ok((e, lines))
 }
 pub(super) fn add(db: &Connection, e: Event) -> R<()> { permissions::used(db, "calendar")?; put(db, None, e).map(|_| ()) }
@@ -168,7 +254,7 @@ mod tests {
     #[test]
     fn repeats_keep_their_local_time_and_skip_days_that_do_not_exist() {
         let db = Connection::open_in_memory().unwrap();
-        let e = |start: &str, every: &str, interval: i64, count: Option<i64>, days: Vec<i64>| Event { uid: None, title: "x".into(), start_ms: at(&db, start), end_ms: at(&db, start) + 3_600_000, all_day: false, place: String::new(), note: String::new(), remind: None, repeat: Some(Repeat { every: every.into(), interval, count, until_ms: None, days }), except: vec![] };
+        let e = |start: &str, every: &str, interval: i64, count: Option<i64>, days: Vec<i64>| Event { uid: None, title: "x".into(), start_ms: at(&db, start), end_ms: at(&db, start) + 3_600_000, all_day: false, place: String::new(), note: String::new(), remind: None, repeat: Some(Repeat { every: every.into(), interval, count, until_ms: None, days, on: vec![], dates: vec![], pos: vec![], months: vec![] }), except: vec![] };
         let list = |e: &Event, to: &str| -> Vec<String> { starts(&db, e, e.start_ms, at(&db, to)).unwrap().iter().map(|s| shown(&db, *s, false).unwrap()).collect() };
         assert_eq!(list(&e("2026-01-31T09:00", "month", 1, None, vec![]), "2026-06-01T00:00"), ["2026-01-31 09:00", "2026-03-31 09:00", "2026-05-31 09:00"]);
         // Wednesday start; Monday and Wednesday every second week, four times.
@@ -177,6 +263,26 @@ mod tests {
         let mut d = e("2026-03-28T09:00", "day", 1, Some(3), vec![]);
         d.except = vec![at(&db, "2026-03-29T09:00")];
         assert_eq!(list(&d, "2027-01-01T00:00"), ["2026-03-28 09:00", "2026-03-30 09:00"], "a day that was taken out still counts");
+        let by = |start: &str, rule: &str| { let mut e = e(start, "day", 1, None, vec![]); e.repeat = rrule(&db, rule); assert!(e.repeat.is_some(), "{rule}"); e };
+        for (start, rule, to, want) in [
+            // Also across the days on which clocks change.
+            ("2026-01-13T15:00", "FREQ=MONTHLY;BYDAY=2TU", "2026-05-01T00:00", vec!["2026-01-13 15:00", "2026-02-10 15:00", "2026-03-10 15:00", "2026-04-14 15:00"]),
+            ("2026-01-30T15:00", "RRULE:FREQ=MONTHLY;INTERVAL=2;BYDAY=-1FR;COUNT=3", "2027-01-01T00:00", vec!["2026-01-30 15:00", "2026-03-27 15:00", "2026-05-29 15:00"]),
+            ("2026-01-31T15:00", "FREQ=MONTHLY;BYMONTHDAY=-1", "2026-04-01T00:00", vec!["2026-01-31 15:00", "2026-02-28 15:00", "2026-03-31 15:00"]),
+            // The last working day; Friday the 13th; the 1st and the 15th.
+            ("2026-01-30T15:00", "FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1;UNTIL=20260331", "2027-01-01T00:00", vec!["2026-01-30 15:00", "2026-02-27 15:00", "2026-03-31 15:00"]),
+            ("2026-02-13T15:00", "FREQ=MONTHLY;BYDAY=FR;BYMONTHDAY=13", "2027-01-01T00:00", vec!["2026-02-13 15:00", "2026-03-13 15:00", "2026-11-13 15:00"]),
+            ("2026-01-15T15:00", "FREQ=MONTHLY;BYMONTHDAY=1,15", "2026-02-20T00:00", vec!["2026-01-15 15:00", "2026-02-01 15:00", "2026-02-15 15:00"]),
+            ("2026-11-26T15:00", "FREQ=YEARLY;BYMONTH=11;BYDAY=4TH", "2029-01-01T00:00", vec!["2026-11-26 15:00", "2027-11-25 15:00", "2028-11-23 15:00"]),
+            ("2026-03-31T15:00", "FREQ=MONTHLY;BYDAY=5TU", "2026-10-01T00:00", vec!["2026-03-31 15:00", "2026-06-30 15:00", "2026-09-29 15:00"]),
+        ] { assert_eq!(list(&by(start, rule), to), want, "{rule}") }
+        for no in ["", "every second Tuesday", "FREQ=MONTHLY;BYDAY=6TU", "FREQ=WEEKLY;BYDAY=2TU", "FREQ=YEARLY;BYDAY=20MO", "FREQ=HOURLY", "FREQ=MONTHLY;BYSETPOS=1", "FREQ=DAILY;BYMONTHDAY=1", "FREQ=MONTHLY;BYDAY=ÄTU"] { assert!(rrule(&db, no).is_none(), "{no}") }
+        assert_eq!((civil(1970, 1, 1), civil(2000, 3, 1), civil(1969, 12, 31)), (0, 11_017, -1));
+        // An old event is still found quickly, and a rule that never fits ends.
+        assert_eq!(starts(&db, &by("2026-01-31T15:00", "FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=31"), at(&db, "2090-01-01T00:00"), at(&db, "2091-01-01T00:00")).unwrap().len(), 0);
+        let old = by("1990-01-09T15:00", "FREQ=MONTHLY;BYDAY=2TU");
+        assert_eq!(starts(&db, &old, at(&db, "2026-01-01T00:00"), at(&db, "2027-01-01T00:00")).unwrap().len(), 12);
+        db.execute_batch("CREATE TABLE settings(key TEXT PRIMARY KEY,value TEXT)").unwrap();
         assert_eq!([local(&db, "tomorrow"), local(&db, "2026-02-30T10:00"), local(&db, "2026-13-01T10:00")], [Err("EVENT_TIME_UNCLEAR"); 3]);
     }
 }

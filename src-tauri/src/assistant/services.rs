@@ -37,6 +37,9 @@ pub(crate) enum Request {
     Emails { project_id: String },
     SaveEmail { project_id: String, id: Option<String>, to: Vec<String>, subject: String, body: String },
     DeleteEmail { id: String },
+    AttachEmail { id: String, name: String, #[serde(default)] data: Option<String>, #[serde(default)] saved: Option<String> },
+    DetachEmail { id: String, file: String },
+    EmailFile { id: String, file: String },
     SendEmail { id: String },
     GrantEmail { project_id: String, to: Vec<String>, subject_start: String, uses: i64, days: i64 },
     Delivery { project_id: String, work: delivery::Step },
@@ -80,7 +83,12 @@ pub(super) fn propose(db: &Connection, project: Option<&str>, kind: &str, subjec
 }
 fn shown(mut row: Value) -> Value {
     for key in ["detail", "result"] { row[key] = row[key].as_str().and_then(|s| serde_json::from_str(s).ok()).unwrap_or(Value::Null) }
-    if row["kind"] == "email" || row["kind"] == "sync" { row["class"] = json!(classify::value(&row["detail"])) }
+    if row["kind"] == "email" || row["kind"] == "sync" {
+        let mut level = classify::value(&row["detail"]);
+        // Files were looked at when they were added.
+        if row["detail"]["files"].as_array().into_iter().flatten().any(|f| f["level"] == "confidential") { level = level.max(classify::Level::Confidential) }
+        row["class"] = json!(level)
+    }
     row
 }
 
@@ -129,6 +137,9 @@ impl Assistant {
             Q::Emails { project_id } => mail::state(&*self.inner.db()?, &project_id),
             Q::SaveEmail { project_id, id, to, subject, body } => Ok(json!({"id":mail::save(&*self.inner.db()?, &project_id, None, id.as_deref(), &to, &subject, &body)?})),
             Q::DeleteEmail { id } => mail::delete(&*self.inner.db()?, &id).map(|_| Value::Null),
+            Q::AttachEmail { id, name, data, saved } => self.attach_email(&id, &name, data.as_deref(), saved.as_deref()),
+            Q::DetachEmail { id, file } => self.detach_email(&id, &file),
+            Q::EmailFile { id, file } => self.email_file(&id, &file),
             Q::SendEmail { id } => self.send_email(&id),
             Q::GrantEmail { project_id, to, subject_start, uses, days } => { (self.inner.fence)()?; mail::grant(&*self.inner.db()?, &project_id, &to, &subject_start, uses, days).map(|_| Value::Null) }
             Q::Delivery { project_id, work } => self.delivery(&project_id, work),

@@ -897,7 +897,7 @@ Is there anything the application must never allow?|هل يوجد ما يجب أ
 Your answer|إجابتك|Votre réponse
 Your answer, or leave it to the model|إجابتك، أو اترك القرار للنموذج|Votre réponse, ou laissez le modèle décider
 Draft the design|وضع مسودة التصميم|Préparer le projet
-Then a roadmap with one step per requirement is prepared. It starts only when you start it, and every change still asks you.|ثم تُحضّر خارطة طريق بخطوة لكل متطلب. لا تبدأ إلا عندما تبدؤها، ويظل كل تغيير يسألك.|Ensuite, une feuille de route avec une étape par exigence est préparée. Elle ne démarre que si vous la lancez, et chaque changement vous est toujours demandé.
+Then a roadmap with two steps per requirement is prepared, first its check, then its code. It starts only when you start it, and every change still asks you.|ثم تُحضّر خارطة طريق بخطوتين لكل متطلب: فحصه أولًا ثم شيفرته. لا تبدأ إلا عندما تبدؤها، ويظل كل تغيير يسألك.|Ensuite, une feuille de route avec deux étapes par exigence est préparée : d’abord sa vérification, puis son code. Elle ne démarre que si vous la lancez, et chaque changement vous est toujours demandé.
 The design|التصميم|Le projet
 Nobody said this, the model decided it:|لم يقل أحد هذا، بل قرره النموذج:|Personne ne l’a dit, le modèle l’a décidé :
 Rules that always hold, one per line|قواعد سارية دائمًا، واحدة في كل سطر|Règles toujours valables, une par ligne
@@ -1104,6 +1104,39 @@ Take these out|احذف هذه|Retirer ceux-ci
 {model} found nothing more. That is no proof.|لم يجد {model} شيئًا آخر. هذا ليس دليلًا.|{model} n’a rien trouvé de plus. Ce n’est pas une preuve.
 It read only the first part, because the text is long.|قرأ الجزء الأول فقط لأن النص طويل.|Il n’a lu que la première partie, car le texte est long.
 {n} names, addresses and similar were replaced by a mark. DAKZO does not recognise all of them, so please read the text.|استُبدل {n} من الأسماء والعناوين وما شابه بعلامة. لا يتعرف DAKZO عليها كلها، لذا يُرجى قراءة النص.|{n} noms, adresses et éléments similaires ont été remplacés par une marque. DAKZO ne les reconnaît pas tous, lisez donc le texte.
+Every {n} days|كل {n} أيام|Tous les {n} jours
+Every {n} weeks|كل {n} أسابيع|Toutes les {n} semaines
+Every {n} months|كل {n} أشهر|Tous les {n} mois
+Every {n} years|كل {n} سنوات|Tous les {n} ans
+on the last day of the month|في آخر يوم من الشهر|le dernier jour du mois
+on day {n}|في اليوم {n}|le {n} du mois
+{n} days before the end of the month|قبل نهاية الشهر بـ {n} أيام|{n} jours avant la fin du mois
+on the {nth} {day}|في {day} {nth}|le {nth} {day}
+of these only number {list}, counted from the end if negative|منها فقط رقم {list}، والسالب يُعد من النهاية|parmi eux seulement le numéro {list}, compté depuis la fin s’il est négatif
+until {date}|حتى {date}|jusqu’au {date}
+How it repeats|كيف يتكرر|Comment il se répète
+Days from one to the next|الأيام من مرة إلى التالية|Jours d’une fois à l’autre
+Weeks from one to the next|الأسابيع من مرة إلى التالية|Semaines d’une fois à l’autre
+Months from one to the next|الأشهر من مرة إلى التالية|Mois d’une fois à l’autre
+Years from one to the next|السنوات من مرة إلى التالية|Années d’une fois à l’autre
+Which day|أي يوم|Quel jour
+As in the file|كما في الملف|Comme dans le fichier
+It ends|ينتهي|Il se termine
+After a number of times|بعد عدد من المرات|Après un nombre de fois
+On a date|في تاريخ|À une date
+Number of times|عدد المرات|Nombre de fois
+Last possible day|آخر يوم ممكن|Dernier jour possible
+{n} single dates are left out. They come back when you change the repeat.|استُبعد {n} من المواعيد المفردة. تعود عند تغيير التكرار.|{n} dates isolées sont omises. Elles reviennent si vous changez la répétition.
+{n} bytes|{n} بايت|{n} octets
+{n} KB|{n} كيلوبايت|{n} Ko
+{n} MB|{n} ميغابايت|{n} Mo
+Files that go with it|الملفات المرفقة|Fichiers joints
+Look inside|عرض المحتوى|Voir le contenu
+DAKZO cannot show what is in this file. Open the original before you approve.|لا يستطيع DAKZO عرض محتوى هذا الملف. افتح الأصل قبل أن توافق.|DAKZO ne peut pas montrer le contenu de ce fichier. Ouvrez l’original avant d’approuver.
+Add files|إضافة ملفات|Ajouter des fichiers
+Add a file a chat saved|إضافة ملف حفظته محادثة|Ajouter un fichier enregistré par une discussion
+Up to 10 files, 5 MB each and 10 MB together. An email with a file always asks for your approval.|حتى 10 ملفات، 5 ميغابايت لكل ملف و10 ميغابايت معًا. الرسالة التي تحمل ملفًا تطلب موافقتك دائمًا.|Jusqu’à 10 fichiers, 5 Mo chacun et 10 Mo au total. Un e-mail avec un fichier demande toujours votre accord.
+Files: {names}|الملفات: {names}|Fichiers : {names}
 `);
 export const WORK_TITLES=table(`
 The clock was set back|أُرجعت الساعة إلى الوراء|L’horloge a été reculée
@@ -1692,6 +1725,16 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  share_birth:['a birth date','تاريخ ميلاد','une date de naissance'],
  share_id:['an identity number','رقم هوية','un numéro d’identité'],
  share_own:['a word from your list','كلمة من قائمتك','un mot de votre liste'],
+ nth_1:['first','الأول','premier'],
+ nth_2:['second','الثاني','deuxième'],
+ nth_3:['third','الثالث','troisième'],
+ nth_4:['fourth','الرابع','quatrième'],
+ nth_5:['fifth','الخامس','cinquième'],
+ 'nth_-1':['last','الأخير','dernier'],
+ 'nth_-2':['second to last','قبل الأخير','avant-dernier'],
+ 'nth_-3':['third to last','الثالث من النهاية','antépénultième'],
+ 'nth_-4':['fourth to last','الرابع من النهاية','quatrième en partant de la fin'],
+ 'nth_-5':['fifth to last','الخامس من النهاية','cinquième en partant de la fin'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],
@@ -1978,4 +2021,8 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  STEP_NO_CHANGE:['The step ended without changing its file, so it does not count as done.','انتهت الخطوة دون تغيير ملفها، لذا لا تُعد منجزة.','L’étape s’est terminée sans modifier son fichier ; elle ne compte donc pas comme faite.'],
  DOCUMENT_KIND_FIXED:['Only Word (.docx) and Excel (.xlsx) files can be changed this way.','يمكن تغيير ملفات Word (.docx) وExcel (.xlsx) فقط بهذه الطريقة.','Seuls les fichiers Word (.docx) et Excel (.xlsx) peuvent être modifiés ainsi.'],
  SHARE_WORDS:['Enter words of 2 to 80 characters, at most 500.','أدخل كلمات من 2 إلى 80 حرفًا، 500 كحد أقصى.','Saisissez des mots de 2 à 80 caractères, 500 au plus.'],
+ EVENT_REPEAT_UNCLEAR:['The way this event repeats is not clear, or its first date does not fit it.','طريقة تكرار هذا الحدث غير واضحة، أو أن تاريخه الأول لا يناسبها.','La répétition de cet événement n’est pas claire, ou sa première date n’y correspond pas.'],
+ EMAIL_FILE_NAME:['This file name cannot be used in an email.','لا يمكن استخدام اسم هذا الملف في رسالة.','Ce nom de fichier ne peut pas être utilisé dans un e-mail.'],
+ EMAIL_FILE_KIND:['Programs cannot go with an email.','لا يمكن إرفاق البرامج برسالة.','Un programme ne peut pas être joint à un e-mail.'],
+ EMAIL_FILES_TOO_LARGE:['Too much for one email: up to 10 files, 5 MB each and 10 MB together.','أكثر من اللازم لرسالة واحدة: حتى 10 ملفات، 5 ميغابايت لكل ملف و10 ميغابايت معًا.','Trop pour un e-mail : jusqu’à 10 fichiers, 5 Mo chacun et 10 Mo au total.'],
 };
