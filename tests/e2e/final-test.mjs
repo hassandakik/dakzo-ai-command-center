@@ -14,7 +14,9 @@ if(win)copyFileSync(join(dirname(app),'WebView2Loader.dll'),join(dir,'app','WebV
 const checks=process.env.CHECKS;if(checks){mkdirSync(join(dir,'checks'));const to=join(dir,'checks',win?'dakzo-checks.exe':'dakzo-checks');copyFileSync(checks,to);chmodSync(to,0o755)}
 writeFileSync(join(dir,'BUILD.txt'),'test build');
 const sums=()=>writeFileSync(join(dir,'SHA256SUMS'),readdirSync(join(dir,'app')).map(f=>`${createHash('sha256').update(readFileSync(join(dir,'app',f))).digest('hex')}  app/${f}\n`).join(''));sums();
-const child=spawn(program,[],{env:{...process.env,FINAL_TEST_NO_BROWSER:'1',GIT_CONFIG_NOSYSTEM:'1'},stdio:['ignore','pipe','inherit']});
+// An owner may sign every commit; here signing always fails, and the throwaway project must not depend on it.
+const signing=join(dir,'signing.gitconfig');writeFileSync(signing,'[commit]\n\tgpgsign = true\n[gpg]\n\tprogram = dakzo-no-such-signer\n');
+const child=spawn(program,[],{env:{...process.env,FINAL_TEST_NO_BROWSER:'1',GIT_CONFIG_NOSYSTEM:'1',GIT_CONFIG_GLOBAL:signing},stdio:['ignore','pipe','inherit']});
 let failed=false;
 const post=body=>fetch(url+'do',{method:'POST',body:JSON.stringify(body)}).then(r=>r.json());
 let url='';

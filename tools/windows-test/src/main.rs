@@ -66,7 +66,7 @@ impl Test {
             for (name, text) in [("greeting.txt", "Hello from the DAKZO test project.\n".to_string()), ("README.md", "# DAKZO test project\n\nThis folder was created for the final test and can be deleted.\n".into()), (".gitignore", ".env\n".into()), (".env", format!("API_KEY={FAKE_SECRET}\n"))] {
                 fs::write(self.app.project.join(name), text).map_err(fail("The test project"))?;
             }
-            for args in [&["init", "-q", "-b", "main"][..], &["config", "user.name", "DAKZO test"], &["config", "user.email", "test@example.invalid"], &["add", "."], &["commit", "-q", "-m", "Start"]] {
+            for args in [&["init", "-q", "-b", "main"][..], &["config", "user.name", "DAKZO test"], &["config", "user.email", "test@example.invalid"], &["config", "commit.gpgsign", "false"], &["add", "."], &["commit", "-q", "-m", "Start"]] {
                 if !Command::new("git").arg("-C").arg(&self.app.project).args(args).status().map(|s| s.success()).unwrap_or(false) { return Err("Git could not create the test project.".into()) }
             }
         }
