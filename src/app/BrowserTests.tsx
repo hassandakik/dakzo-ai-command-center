@@ -12,7 +12,7 @@ type Result={name:string;role:string;passed:boolean;text:string;screenshot:strin
 type Saved={id:string;data:Suite;history:('passed'|'failed')[];last:{data:{browser:string;cases:Result[];failed:number};created_ms:number;definition_matches?:boolean}|null};
 const EMPTY:Suite={name:'',url:'http://localhost:3000',roles:[],cases:[{name:'',role:'',path:'',steps:''}]};
 
-const issueText=(issue:SuiteIssue)=>t(issue==='names'?'Give each role and case a distinct name.':issue==='role'?'Choose a valid role for every case.':'Every case must check something with expect or absent.');
+const issueText=(issue:SuiteIssue)=>issue==='steps'?explain('SUITE_STEP_REJECTED'):t(issue==='names'?'Give each role and case a distinct name.':issue==='role'?'Choose a valid role for every case.':'Every case must check something with expect or absent.');
 
 function Edit({first,save,close}:{first:Suite;save:(s:Suite)=>Promise<boolean>;close:()=>void}){
  const [s,setS]=useState(first),issue=suiteIssue(s);
