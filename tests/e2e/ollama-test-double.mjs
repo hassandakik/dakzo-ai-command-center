@@ -30,6 +30,7 @@ http.createServer((req,res)=>{let b='';req.on('data',d=>b+=d);req.on('end',()=>{
   const q=JSON.parse(b);log.push(q);const last=q.messages.at(-1),users=q.messages.filter(m=>m.role==='user'),u=users.at(-1).content,after=q.messages.slice(q.messages.lastIndexOf(users.at(-1))+1).filter(m=>m.role==='tool').length;
   if(/^When was the pier built/.test(u))return send(res,words(q.model==='test-double:1b'?'The pier was built in 1896.':'The pier was built in 1899.'),20);
   if(q.format?.properties?.joint)return send(res,[{message:{role:'assistant',content:JSON.stringify({agree:['It is an old pier.'],differ:['A says 1899, B says 1896.'],joint:'Before 1900; the year is unsure.'})},done:false}],5);
+  if(q.format?.properties?.private)return send(res,[{message:{role:'assistant',content:JSON.stringify({private:/Zorblatt/.test(u)?['Zorblatt','Nobody Here']:[]})},done:false}],5);
   if(q.format?.properties?.answer)return send(res,[{message:{role:'assistant',content:JSON.stringify({answer:/أسبوعين/.test(u)?'14':'?'})},done:false}],5);
   if(q.format?.properties?.questions)return send(res,[{message:{role:'assistant',content:JSON.stringify({questions:[{question:'How many seats may one guest book?',options:['4','8']}]})},done:false}],5);
   if(q.format?.properties?.requirements)return send(res,[{message:{role:'assistant',content:JSON.stringify({name:'Seat book',rules:['A guest books at most 4 seats'],requirements:['A guest books up to 4 seats','More than 4 seats are refused'],architecture:'src/app.js decides, src/server.js speaks HTTP.',path:['Book two seats'],assumed:['Bookings are kept in memory']})},done:false}],5);
@@ -44,6 +45,7 @@ http.createServer((req,res)=>{let b='';req.on('data',d=>b+=d);req.on('end',()=>{
    const steps=[()=>tool('create_file',{path:'src/login.js',content:'export const login = () => true;\n'}),()=>tool('commit_changes',{message:'Add login'})];
    return send(res,after<steps.length?steps[after]():words('I will correct it.'),20);
   }
+  if(/Raise the price in the offer/.test(u)&&q.tools?.some(t=>t.function.name==='change_document'))return send(res,after?words(/100 EUR → 120 EUR/.test(last.content)?'The price is 120 EUR now.':'It did not work.'):tool('change_document',{name:'offer.docx',changes:[{find:'100 EUR',replace:'120 EUR'}]}),20);
   if(/Write the notice/.test(u)&&q.tools?.some(t=>t.function.name==='create_file'))return send(res,after?words('The notice is written.'):tool('create_file',{path:'NOTICE.txt',content:'Members only.\n'}),20);
   const page=/Test the page (\S+)/.exec(u)?.[1];
   if(page&&q.tools?.some(t=>t.function.name==='test_local_page')){

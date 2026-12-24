@@ -1,7 +1,8 @@
-//! Tries a database migration and its way back on a throwaway database in
-//! memory, with sample rows. It has no way to open a database file or server,
-//! so it cannot touch real data. SQL is run by SQLite; other dialects may fail.
-use super::{files, store::R};
+//! Tries a database migration and its way back on a throwaway database with
+//! sample rows: SQLite in memory, or a PostgreSQL server made for the moment.
+//! It has no way to open a database file or a server that already exists, so
+//! it cannot touch real data.
+use super::{files, postgres, store::R};
 use rusqlite::{hooks::{AuthAction, AuthContext, Authorization}, types::ValueRef, Connection};
 use std::{collections::BTreeMap, path::Path, time::{Duration, Instant}};
 
@@ -42,9 +43,21 @@ fn guard(on: bool, c: &Connection) -> bool {
     })).is_ok()
 }
 #[derive(PartialEq, Default, Clone)]
-struct Table { columns: BTreeMap<String, String>, rows: usize, values: BTreeMap<String, String> }
+pub(super) struct Table { pub columns: BTreeMap<String, String>, pub rows: usize, pub values: BTreeMap<String, String> }
 #[derive(PartialEq, Default, Clone)]
-struct State { tables: BTreeMap<String, Table>, other: BTreeMap<String, String> }
+pub(super) struct State { pub tables: BTreeMap<String, Table>, pub other: BTreeMap<String, String> }
+/// Where a rehearsal happens: SQLite in memory or a throwaway server.
+pub(super) trait Ground {
+    fn name(&self) -> String;
+    /// Said with every script that fails: what may be missing only here.
+    fn hint(&self) -> &'static str;
+    /// The inner error is the database's own; the outer one ends the rehearsal.
+    fn run(&mut self, sql: &str) -> R<Result<(), String>>;
+    fn open(&self) -> bool;
+    fn undo(&mut self) -> R<()>;
+    fn look(&mut self) -> R<State>;
+    fn broken(&mut self) -> R<Vec<String>>;
+}
 fn quoted(name: &str) -> String { format!("\"{}\"", name.replace('"', "\"\"")) }
 fn state(c: &Connection) -> rusqlite::Result<State> {
     let mut s = State::default();
@@ -97,44 +110,72 @@ fn broken(c: &Connection) -> rusqlite::Result<Vec<String>> {
     Ok(out)
 }
 
-pub(super) fn rehearse(plan: &Plan, stop: impl Fn() -> bool + Send + 'static) -> R<Report> {
-    let c = Connection::open_in_memory().map_err(|_| "MIGRATION_TEST_FAILED")?;
+struct Small(Connection);
+impl Ground for Small {
+    fn name(&self) -> String { "SQLite database".into() }
+    fn hint(&self) -> &'static str { "The test uses SQLite, so SQL written for another database can fail here without being wrong." }
+    fn run(&mut self, sql: &str) -> R<Result<(), String>> {
+        if !guard(true, &self.0) { return Ok(Err("The test could not be shielded.".to_owned())) }
+        let r = self.0.execute_batch(sql);
+        let _ = guard(false, &self.0);
+        Ok(r.map_err(|e| files::clip(&e.to_string(), 400)))
+    }
+    fn open(&self) -> bool { !self.0.is_autocommit() }
+    fn undo(&mut self) -> R<()> { let _ = self.0.execute_batch("ROLLBACK"); Ok(()) }
+    fn look(&mut self) -> R<State> { state(&self.0).map_err(|_| "MIGRATION_TEST_FAILED") }
+    fn broken(&mut self) -> R<Vec<String>> { broken(&self.0).map_err(|_| "MIGRATION_TEST_FAILED") }
+}
+fn small(stop: impl Fn() -> bool + Send + 'static) -> R<Small> {
+    let bad = "MIGRATION_TEST_FAILED";
+    let c = Connection::open_in_memory().map_err(|_| bad)?;
     let began = Instant::now();
-    c.execute_batch("PRAGMA foreign_keys=ON; PRAGMA max_page_count=50000; PRAGMA temp_store=MEMORY").map_err(|_| "MIGRATION_TEST_FAILED")?;
-    c.progress_handler(10_000, Some(move || stop() || began.elapsed() > LONGEST)).map_err(|_| "MIGRATION_TEST_FAILED")?;
-    let run = |sql: &str| { if !guard(true, &c) { return Err("The test could not be shielded.".to_owned()) } let r = c.execute_batch(sql); let _ = guard(false, &c); r.map_err(|e| files::clip(&e.to_string(), 400)) };
-    let look = || state(&c).map_err(|_| "MIGRATION_TEST_FAILED");
+    c.execute_batch("PRAGMA foreign_keys=ON; PRAGMA max_page_count=50000; PRAGMA temp_store=MEMORY").map_err(|_| bad)?;
+    c.progress_handler(10_000, Some(move || stop() || began.elapsed() > LONGEST)).map_err(|_| bad)?;
+    Ok(Small(c))
+}
+/// Scripts written for PostgreSQL go to a real server if its programs are
+/// installed here; all others, and all without them, to SQLite.
+pub(super) fn rehearse(plan: &Plan, stop: impl Fn() -> bool + Send + 'static) -> R<Report> {
+    let meant = plan.schema.iter().chain([&plan.up, &plan.down]).any(|t| postgres::meant(t));
+    if meant && postgres::installed().is_some() { return rehearse_on(&mut postgres::real(stop)?, plan) }
+    let mut r = rehearse_on(&mut small(stop)?, plan)?;
+    if meant { r.text.push_str("\nThis looks like SQL for PostgreSQL. No PostgreSQL is installed on this computer; with it, the test would run on a real throwaway server.") }
+    Ok(r)
+}
+pub(super) fn rehearse_here(plan: &Plan, stop: impl Fn() -> bool + Send + 'static) -> R<Report> { rehearse_on(&mut small(stop)?, plan) }
+pub(super) fn rehearse_on(g: &mut dyn Ground, plan: &Plan) -> R<Report> {
     let done = |ok: bool, text: String| Ok(Report { ok, text });
-    let dialect = "The test uses SQLite, so SQL written for another database can fail here without being wrong.";
-    for (n, sql) in plan.schema.iter().enumerate() { if let Err(e) = run(sql) { return done(false, format!("The current schema (file {}) could not be created: {e}\n{dialect}", n + 1)) } }
-    if let Err(e) = run(&plan.sample) { return done(false, format!("The sample rows could not be added: {e}")) }
-    let before = look()?;
+    let (dialect, name) = (g.hint(), g.name());
+    for (n, sql) in plan.schema.iter().enumerate() { if let Err(e) = g.run(sql)? { return done(false, format!("The current schema (file {}) could not be created: {e}\n{dialect}", n + 1)) } }
+    if let Err(e) = g.run(&plan.sample)? { return done(false, format!("The sample rows could not be added: {e}")) }
+    if g.open() { g.undo()?; return done(false, "The current schema or the sample rows open a transaction and never commit it.".into()) }
+    let before = g.look()?;
     let rows: usize = before.tables.values().map(|t| t.rows).sum();
     let mut out = format!("Started with {} table(s) and {rows} sample row(s).\n", before.tables.len());
-    if let Err(e) = run(&plan.up) {
-        let open = !c.is_autocommit();
-        if open { let _ = c.execute_batch("ROLLBACK"); }
-        let half = look()? != before;
+    if let Err(e) = g.run(&plan.up)? {
+        if g.open() { g.undo()? }
+        let half = g.look()? != before;
         return done(false, format!("{out}The migration failed: {e}\n{}\n{dialect}", if half { "It stopped halfway and left changes behind. Put it in one transaction." } else { "Nothing was left behind." }));
     }
-    if !c.is_autocommit() { let _ = c.execute_batch("ROLLBACK"); return done(false, format!("{out}The migration opens a transaction and never commits it.")) }
-    let after = look()?;
+    if g.open() { g.undo()?; return done(false, format!("{out}The migration opens a transaction and never commits it.")) }
+    let after = g.look()?;
     let (changes, lost) = compare(&before, &after);
     let mut problems: Vec<String> = lost.into_iter().map(|l| format!("Data is lost: {l}.")).collect();
-    problems.extend(broken(&c).map_err(|_| "MIGRATION_TEST_FAILED")?);
+    problems.extend(g.broken()?);
     out.push_str(&format!("Changes: {}.\n", if changes.is_empty() { "none".into() } else { changes.join("; ") }));
     if changes.is_empty() { problems.push("The migration changes nothing.".into()) }
     if rows == 0 { problems.push("There were no sample rows, so lost data would not be noticed.".into()) }
     if plan.down.trim().is_empty() { problems.push("There is no way back to test.".into()) }
-    else if let Err(e) = run(&plan.down) { problems.push(format!("The way back failed: {e}")) }
+    else if let Err(e) = g.run(&plan.down)? { problems.push(format!("The way back failed: {e}")); if g.open() { g.undo()? } }
+    else if g.open() { g.undo()?; problems.push("The way back opens a transaction and never commits it.".into()) }
     else {
-        let (left, _) = compare(&before, &look()?);
+        let (left, _) = compare(&before, &g.look()?);
         if left.is_empty() { out.push_str("The way back restored the same tables and rows.\n") } else { problems.push(format!("The way back does not restore everything: {}.", left.join("; "))) }
-        problems.extend(broken(&c).map_err(|_| "MIGRATION_TEST_FAILED")?);
-        if let Err(e) = run(&plan.up) { problems.push(format!("Applying it again after the way back failed: {e}")) }
+        problems.extend(g.broken()?);
+        if let Err(e) = g.run(&plan.up)? { problems.push(format!("Applying it again after the way back failed: {e}")) }
     }
     let ok = problems.is_empty();
-    done(ok, if ok { format!("{out}Passed on a throwaway SQLite database. No real database was used.") } else { format!("{out}Problems:\n- {}\nNo real database was used.", problems.join("\n- ")) })
+    done(ok, if ok { format!("{out}Passed on a throwaway {name}. No real database was used.") } else { format!("{out}Problems:\n- {}\nTried on a throwaway {name}. No real database was used.", problems.join("\n- ")) })
 }
 
 /// One table as it is now.
@@ -151,15 +192,16 @@ pub(super) fn replay(log: &[String], more: &str) -> R<Vec<Seen>> {
     for sql in log.iter().map(String::as_str).chain([more]) { c.execute_batch(sql).map_err(|_| "STAGING_SCRIPT_FAILED")?; if !c.is_autocommit() { return Err("STAGING_SCRIPT_FAILED") } }
     let _ = guard(false, &c);
     if !broken(&c).map_err(|_| bad)?.is_empty() { return Err("STAGING_SCRIPT_FAILED") }
-    Ok(state(&c).map_err(|_| bad)?.tables.into_iter().map(|(name, t)| Seen { name, rows: t.rows, columns: t.columns.into_keys().collect() }).collect())
+    Ok(seen(state(&c).map_err(|_| bad)?))
 }
+pub(super) fn seen(s: State) -> Vec<Seen> { s.tables.into_iter().map(|(name, t)| Seen { name, rows: t.rows, columns: t.columns.into_keys().collect() }).collect() }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     const SCHEMA: &str = "CREATE TABLE people(id INTEGER PRIMARY KEY, name TEXT NOT NULL); CREATE TABLE orders(id INTEGER PRIMARY KEY, person INTEGER REFERENCES people(id));";
     const ROWS: &str = "INSERT INTO people VALUES(1,'Ana'),(2,'Omar'); INSERT INTO orders VALUES(1,1);";
-    fn test(up: &str, down: &str) -> Report { rehearse(&Plan { schema: vec![SCHEMA.into()], up: up.into(), down: down.into(), sample: ROWS.into() }, || false).unwrap() }
+    fn test(up: &str, down: &str) -> Report { rehearse_on(&mut small(|| false).unwrap(), &Plan { schema: vec![SCHEMA.into()], up: up.into(), down: down.into(), sample: ROWS.into() }).unwrap() }
     #[test]
     fn a_sound_migration_passes_both_ways() {
         let r = test("ALTER TABLE people ADD COLUMN mail TEXT; CREATE INDEX by_mail ON people(mail);", "DROP INDEX by_mail; ALTER TABLE people DROP COLUMN mail;");

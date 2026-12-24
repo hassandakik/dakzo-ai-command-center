@@ -21,6 +21,8 @@ pub(super) fn told(asked: &str, what: &str) -> &'static str {
     let n = if asked.chars().any(|c| ('\u{0600}'..='\u{06ff}').contains(&c)) { 2 } else if low.split(|c: char| !c.is_alphanumeric()).filter(|w| ["le", "la", "les", "des", "une", "dans", "et", "du", "est", "pour"].contains(w)).count() > 1 { 1 } else { 0 };
     let all = match what {
         "left" => ["You also named these files; they were not changed:", "Vous avez aussi nommé ces fichiers ; ils n’ont pas été modifiés :", "ذكرت أيضًا هذه الملفات ولم تتغير:"],
+        "there" => ["already does this; nothing had to change. Your tests show whether it is right.", "le fait déjà ; rien n’a dû changer. Vos tests montrent si c’est correct.", "يقوم بذلك بالفعل؛ لم يلزم أي تغيير. اختباراتك تُظهر إن كان صحيحًا."],
+        "whole" => ["was not changed, because the model did not write a complete, correct version of it. Choose a larger model or make the step smaller. The last problem:", "n’a pas été modifié, car le modèle n’en a pas écrit une version complète et correcte. Choisissez un modèle plus grand ou une étape plus petite. Dernier problème :", "لم يتغير لأن النموذج لم يكتب نسخة كاملة وصحيحة منه. اختر نموذجًا أكبر أو اجعل الخطوة أصغر. آخر مشكلة:"],
         _ => ["was not changed, because the model did not find the place to edit. Choose another model or name the exact lines.", "n’a pas été modifié, car le modèle n’a pas trouvé l’endroit. Choisissez un autre modèle ou indiquez les lignes exactes.", "لم يتغير لأن النموذج لم يجد الموضع. اختر نموذجًا آخر أو اذكر الأسطر بدقة."],
     };
     all[n]

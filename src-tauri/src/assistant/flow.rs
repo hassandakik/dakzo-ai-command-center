@@ -113,14 +113,19 @@ fn entries(e: &str) -> Vec<&str> { let (mut out, mut rest) = (Vec::new(), e); lo
 struct Function { name: String, params: Vec<String>, from: usize, to: usize, shared: bool, typed: BTreeMap<String, String> }
 /// A class of this file: what it extends and which class its fields hold.
 struct Class { name: String, from: usize, to: usize, parent: Option<String>, fields: BTreeMap<String, String> }
+/// Something put into a field: where, what, and whether nothing outside the
+/// class can reach the field. No value means it is not known what came in.
+struct Put { line: usize, value: Option<String>, own: bool }
 struct Given { name: String, line: usize, indent: usize, value: String, adds: bool }
-pub(super) struct Flow { ext: String, pub lines: Vec<String>, seen: Vec<String>, spots: BTreeMap<String, Vec<(usize, usize)>>, known: RefCell<HashMap<(usize, String, usize), Value>>, classes: Vec<Class>, functions: Vec<Function>, given: Vec<Given>, params: BTreeMap<(usize, String), Value>, far: BTreeMap<String, Value>, pub far_bodies: BTreeMap<String, String>, far_params: BTreeMap<(usize, String), Value> }
+pub(super) struct Flow { ext: String, pub lines: Vec<String>, seen: Vec<String>, spots: BTreeMap<String, Vec<(usize, usize)>>, known: RefCell<HashMap<(usize, String, usize), Value>>, read_as: RefCell<HashMap<(usize, String), String>>, meant: RefCell<HashMap<(String, String), Option<String>>>, classes: Vec<Class>, puts: BTreeMap<(String, String), Vec<Put>>, functions: Vec<Function>, around: Vec<Option<usize>>, given: Vec<Given>, named: HashMap<String, Vec<usize>>, params: BTreeMap<(usize, String), Value>, far: BTreeMap<String, Value>, pub far_bodies: BTreeMap<String, String>, far_params: BTreeMap<(usize, String), Value> }
 fn indent(l: &str) -> usize { l.len() - l.trim_start().len() }
 
 impl Flow {
     pub(super) fn read(ext: &str, text: &str) -> Self {
         let lines = code(ext, text);
-        let mut f = Self { ext: ext.into(), seen: vec![], spots: BTreeMap::new(), known: RefCell::default(), classes: vec![], functions: vec![], given: vec![], params: BTreeMap::new(), far: BTreeMap::new(), far_bodies: BTreeMap::new(), far_params: BTreeMap::new(), lines };
+        let mut f = Self { ext: ext.into(), seen: vec![], spots: BTreeMap::new(), known: RefCell::default(), read_as: RefCell::default(), meant: RefCell::default(), classes: vec![], puts: BTreeMap::new(), functions: vec![], around: vec![], given: vec![], named: HashMap::new(), params: BTreeMap::new(), far: BTreeMap::new(), far_bodies: BTreeMap::new(), far_params: BTreeMap::new(), lines };
+        // Lines that only go on with the parameters of a function or with a call.
+        let mut until = 0;
         for n in 0..f.lines.len() {
             let l = f.lines[n].trim().to_owned();
             let at = indent(&f.lines[n]);
@@ -135,12 +140,18 @@ impl Flow {
                 let one_line = ext != "py" && l.contains("=>") && !l.ends_with(['{', '(']) || l.ends_with('}');
                 f.functions.push(Function { shared: inside.is_some() || l.starts_with("export ") || l.starts_with("pub ") || ext == "py" && at == 0, typed: typed(&whole), name, params, from: n, to: if one_line { n } else { to } });
             }
-            if let Some((names, value, adds)) = assignment(ext, &l) {
+            if f.functions.last().is_some_and(|x| x.from == n) { let mut whole = l.clone(); while whole.matches('(').count() > whole.matches(')').count() && until.max(n) < f.lines.len().min(n + 21) - 1 { until = until.max(n) + 1; whole.push_str(&f.lines[until]) } }
+            let goes_on = n > 0 && n <= until || ext == "py" && f.lines[..n].iter().rfind(|x| !x.trim().is_empty()).is_some_and(|x| x.ends_with([',', '(', '[', '{']));
+            if let Some((names, value, adds)) = assignment(ext, &l).filter(|_| !goes_on) {
                 let whole = if value.is_empty() { value } else { f.statement(n, &value) };
                 for name in names { f.given.push(Given { name, line: n, indent: indent(&f.lines[n]), value: whole.clone(), adds }) }
             }
         }
+        // Asked very often, so it is worked out once.
+        f.around = (0..=f.lines.len()).map(|n| f.find_within(n)).collect();
+        for (i, g) in f.given.iter().enumerate() { f.named.entry(g.name.clone()).or_default().push(i) }
         f.fields();
+        f.stored();
         f.ready();
         f.settle();
         f
@@ -183,8 +194,104 @@ impl Flow {
             self.classes[k].fields = out.into_iter().filter_map(|(k, v)| Some((k, v?))).collect();
         }
     }
+    /// Notes every place that puts something into a field of a class here.
+    fn stored(&mut self) {
+        if self.classes.is_empty() { return }
+        let mut out: BTreeMap<(String, String), Vec<Put>> = BTreeMap::new();
+        for n in 0..self.lines.len() {
+            let l = &self.lines[n];
+            let Some(c) = self.classes.iter().rfind(|c| c.from < n && n < c.to) else {
+                // `store.id = x`, where it is certain what `store` is.
+                for (i, _) in l.match_indices('.') {
+                    let who: String = { let mut w: Vec<char> = l[..i].chars().rev().take_while(|c| word(*c)).collect(); w.reverse(); w.into_iter().collect() };
+                    let name: String = l[i + 1..].chars().take_while(|c| word(*c)).collect();
+                    if name.is_empty() || !l[i + 1 + name.len()..].contains('=') { continue }
+                    if let Some(v) = into(&l[i + 1 + name.len()..]) { if let Some(k) = self.instance(n, &who) { out.entry((k, name)).or_default().push(Put { line: n, value: v.map(|v| self.statement(n, v)), own: false }) } }
+                }
+                continue;
+            };
+            let class = c.name.clone();
+            for (i, me) in ["this.", "self."].iter().flat_map(|k| l.match_indices(k)) {
+                if l[..i].ends_with(|c: char| word(c) || c == '.') { continue }
+                let rest = l[i + me.len()..].trim_start_matches('#');
+                let name: String = rest.chars().take_while(|c| word(*c)).collect();
+                let after = &rest[name.len()..];
+                // Something is changed inside it, or it is one of several.
+                let changed = [".push(", ".append(", ".add(", ".set(", ".unshift(", ".update(", ".extend(", ".insert(", ".setdefault("].iter().any(|k| after.starts_with(k)) || after.starts_with('[') && first(&after[1..], true).len() + 2 <= after.len() && into(&after[first(&after[1..], true).len() + 2..]).is_some()
+                    || after.trim_start().starts_with([',', ']', '}', ')']) && after.contains('=') && !after.contains("==") && !after.contains("=>");
+                if name.is_empty() { continue }
+                let own = l[i + me.len()..].starts_with('#') || name.starts_with('_');
+                if let Some(v) = into(after) { out.entry((class.clone(), name)).or_default().push(Put { line: n, value: v.map(|v| self.statement(n, v)), own }) } else if changed { out.entry((class.clone(), name)).or_default().push(Put { line: n, value: None, own }) }
+            }
+            // `id = ''` between the methods, and `constructor(private id: string)`.
+            let marked = |l: &str| { let mut l = l; let mut own = false; while let Some(x) = ["private ", "public ", "protected ", "readonly ", "static ", "declare ", "#"].iter().find_map(|p| l.strip_prefix(p).map(|r| (r, *p == "private " || *p == "#"))) { l = x.0; own |= x.1 } (l.to_owned(), own) };
+            if self.within(n).is_none() {
+                let (l, own) = marked(l.trim());
+                let name: String = l.chars().take_while(|c| word(*c)).collect();
+                let rest = &l[name.len()..];
+                let value = rest.trim_start_matches(['?', '!']).trim_start().strip_prefix(':').map_or(rest, |r| r.find('=').map_or("", |i| &r[i..]));
+                if !name.is_empty() { if let Some(Some(v)) = into(value) { out.entry((class, name.clone())).or_default().push(Put { line: n, value: Some(self.statement(n, v)), own: own || name.starts_with('_') }) } }
+            } else if self.functions.iter().any(|f| f.from == n && f.name == format!("{class}$$constructor")) {
+                let whole = self.opened(n, l.trim());
+                for p in whole.split_once('(').map_or(vec![], |x| entries(first(x.1, true))) {
+                    let (q, own) = marked(p);
+                    if q != p { let name: String = q.chars().take_while(|c| word(*c)).collect(); out.entry((class.clone(), name.clone())).or_default().push(Put { line: n, value: Some(name), own }) }
+                }
+            }
+        }
+        self.puts = out;
+    }
+    /// A class with those it extends and those that extend it, here in this
+    /// file, and whether all it extends is here.
+    fn kin(&self, class: &str) -> (Vec<&str>, bool) {
+        let (mut out, mut whole) = (vec![], true);
+        let mut at = Some(class);
+        while let Some(c) = at.filter(|c| !out.contains(c)) { match self.classes.iter().find(|k| k.name == c) { Some(k) => { out.push(k.name.as_str()); at = k.parent.as_deref() } None => { whole = false; break } } }
+        for _ in 0..5 { for c in &self.classes { if c.parent.as_deref().is_some_and(|p| out.contains(&p) && (p == class || !out[..out.len().min(1)].contains(&p) && self.below(&c.name, class))) && !out.contains(&c.name.as_str()) { out.push(&c.name) } } }
+        (out, whole)
+    }
+    fn below(&self, name: &str, class: &str) -> bool { let mut at = name; for _ in 0..6 { if at == class { return true } match self.classes.iter().find(|c| c.name == at).and_then(|c| c.parent.as_deref()) { Some(p) => at = p, None => return false } } false }
+    /// The field an object holds, as one name, if this file puts something into it.
+    fn field(&self, class: &str, name: &str) -> Option<String> { self.kin(class).0.iter().any(|c| self.puts.contains_key(&((*c).to_owned(), name.to_owned()))).then(|| format!("{class}$field${name}")) }
+    /// What a field holds. Any method may have run before, so it is only
+    /// certain if all that is ever put into it is.
+    fn holds(&self, n: usize, class: &str, name: &str, depth: usize) -> Value {
+        let (kin, whole) = self.kin(class);
+        let all: Vec<&Put> = kin.iter().filter_map(|c| self.puts.get(&((*c).to_owned(), name.to_owned()))).flatten().collect();
+        // One look at it anywhere in the class may have limited it.
+        let me = |l: &str| ["this.", "self.", "this.#"].iter().any(|k| l.match_indices(k).any(|(i, _)| l[i + k.len()..].strip_prefix(name).is_some_and(|r| !r.starts_with(word))));
+        if self.classes.iter().filter(|c| kin.contains(&c.name.as_str())).any(|c| self.lines[c.from..c.to.min(self.lines.len())].iter().any(|l| LOOKS.iter().any(|k| l.contains(k)) && me(l))) { return Value::Unknown }
+        let mut out = Value::Fixed;
+        for p in &all {
+            let Some(v) = &p.value else { return Value::Unknown };
+            // Looked at after it was stored, in the method that stored it.
+            let seen = self.within(p.line).is_some_and(|k| { let to = self.functions[k].to.min(self.lines.len() - 1); reads(&self.ext, v).iter().any(|w| self.looked_at(to, w)) });
+            match self.value(p.line, v, depth + 1) {
+                Value::Unknown => return Value::Unknown,
+                Value::Outside(_) if seen => return Value::Unknown,
+                Value::Outside(t) => { let step = format!("({})", p.line + 1); let own = if self.ext == "py" { "self" } else { "this" }; if !matches!(out, Value::Outside(_)) { out = Value::Outside(format!("{} → {own}.{name} {step}", t.strip_suffix(&step).unwrap_or(&t).trim_end())) } }
+                Value::Fixed => {}
+            }
+        }
+        // Others could still put something else into it.
+        let foreign = || self.lines.iter().any(|l| l.match_indices(&format!(".{name}")).any(|(i, _)| !["this", "self", "this.#"].iter().any(|k| l[..i].ends_with(k)) && into(&l[i + 1 + name.len()..]).is_some()));
+        if out == Value::Fixed && !(whole && kin.len() == 1 && all.iter().any(|p| p.own) && !foreign() && all.iter().any(|p| p.line != n)) { return Value::Unknown }
+        out
+    }
+    /// The beginning of an object: `new Store(…)`, in Python `Store(…)`.
+    fn begins(&self, class: &str) -> Option<String> {
+        let name = if self.ext == "py" { "__init__" } else { "constructor" };
+        let mut at = class;
+        for _ in 0..6 {
+            if self.functions.iter().any(|f| f.name == format!("{at}$${name}")) || self.far_bodies.contains_key(&format!("{at}.{name}")) { return Some(format!("{at}$${name}")) }
+            at = self.classes.iter().find(|c| c.name == at)?.parent.as_deref()?;
+        }
+        None
+    }
     /// Reads all lines again once more is known about other files.
     pub(super) fn ready(&mut self) {
+        self.read_as.get_mut().clear();
+        self.meant.get_mut().clear();
         self.seen = (0..self.lines.len()).map(|n| self.resolved(n, &self.lines[n])).collect();
         self.known.get_mut().clear();
         // Where each name is called, so that no line is searched for every function.
@@ -198,8 +305,8 @@ impl Flow {
     fn instance(&self, n: usize, name: &str) -> Option<String> {
         if let Some(c) = self.functions.iter().filter(|f| f.from <= n && n <= f.to && f.params.iter().any(|p| p == name)).max_by_key(|f| f.from) { return c.typed.get(name).cloned() }
         let me = self.within(n);
-        let own: Vec<&Given> = self.given.iter().filter(|g| g.name == name && self.within(g.line) == me).collect();
-        let own = if own.is_empty() { self.given.iter().filter(|g| g.name == name && self.within(g.line).is_none_or(|k| self.functions[k].from <= n && n <= self.functions[k].to)).collect() } else { own };
+        let own: Vec<&Given> = self.givens(name).filter(|g| self.within(g.line) == me).collect();
+        let own = if own.is_empty() { self.givens(name).filter(|g| self.within(g.line).is_none_or(|k| self.functions[k].from <= n && n <= self.functions[k].to)).collect() } else { own };
         let first = made(&self.ext, &own.first()?.value)?;
         own.iter().all(|g| made(&self.ext, &g.value).as_ref() == Some(&first)).then_some(first)
     }
@@ -217,6 +324,13 @@ impl Flow {
     }
     /// The one name of a method, looked for in what the class extends too.
     fn method(&self, class: &str, name: &str, depth: usize) -> Option<String> {
+        let key = (class.to_owned(), name.to_owned());
+        if let Some(v) = self.meant.borrow().get(&key) { return v.clone() }
+        let v = self.find_method(class, name, depth);
+        if depth == 0 { self.meant.borrow_mut().insert(key, v.clone()); }
+        v
+    }
+    fn find_method(&self, class: &str, name: &str, depth: usize) -> Option<String> {
         let full = format!("{class}$${name}");
         // A class that replaces this method makes it uncertain which one runs.
         if self.classes.iter().any(|c| c.parent.as_deref() == Some(class) && self.functions.iter().any(|f| f.name == format!("{}$${name}", c.name))) { return None }
@@ -227,12 +341,13 @@ impl Flow {
     /// The text with calls of methods written as one name, where it is certain
     /// which class is meant: `this.find(`, `store.find(`, `this.store.find(`.
     fn resolved(&self, n: usize, text: &str) -> String {
-        if !text.contains('.') || self.classes.is_empty() && !self.far_bodies.keys().any(|k| k.contains('.')) { return text.into() }
+        if text.trim_start().trim_start_matches("export ").trim_start_matches("default ").trim_start_matches("abstract ").starts_with("class ") || !text.contains(['.', '(']) || self.classes.is_empty() && !self.far_bodies.keys().any(|k| k.contains('.')) { return text.into() }
         let (mut out, mut at) = (String::new(), 0);
         while at < text.len() {
             let rest = &text[at..];
             let c = rest.chars().next().unwrap_or(' ');
             if !(c.is_alphabetic() || c == '_' || c == '$') || text[..at].ends_with(|c: char| word(c) || c == '.') { out.push(c); at += c.len_utf8(); continue }
+            if let Some(up) = rest.strip_prefix("super().__init__(").and_then(|_| self.classes.iter().rfind(|c| c.from < n && n < c.to)?.parent.as_deref()).and_then(|p| self.begins(p)) { out.push_str(&up); at += "super().__init__".len(); continue }
             let made = rest.strip_prefix("new ").and_then(|r| { let name: String = r.chars().take_while(|c| word(*c)).collect(); r[name.len()..].starts_with("().").then_some(name) });
             let chain: String = match &made { Some(m) => { let skip = 4 + m.len() + 3; format!("{}{}", &rest[..skip], rest[skip..].chars().take_while(|c| word(*c)).collect::<String>()) } None => rest.chars().take_while(|c| word(*c) || *c == '.' || *c == '#').collect() };
             let after = rest[chain.len()..].trim_start();
@@ -244,8 +359,20 @@ impl Flow {
                 ["super", m] => mine().and_then(|c| self.method(c.parent.as_deref()?, m, 0)),
                 ["this" | "self", f, m] => mine().and_then(|c| self.method(c.fields.get(*f)?, m, 0)),
                 [x, m] => self.instance(n, x).or_else(|| Some((*x).to_owned())).and_then(|c| self.method(&c, m, 0)),
+                ["super"] if after.starts_with('(') => mine().and_then(|c| self.begins(c.parent.as_deref()?)),
+                [c] if after.starts_with('(') && c.starts_with(char::is_uppercase) && (self.ext == "py" || out.ends_with("new ")) => self.begins(c),
                 _ => None,
             } };
+            // `this.id`, `this.id.trim(`, `store.id`: what the field holds.
+            let found = found.or_else(|| {
+                if made.is_some() || parts.len() < 2 || parts.len() == 2 && after.starts_with('(') || into(after).is_some() && parts.len() == 2 { return None }
+                let inside = ["this", "self"].contains(&parts[0]);
+                let class = if inside { mine().map(|c| c.name.clone()) } else { self.instance(n, parts[0]) }?;
+                let rest = || parts[2..].iter().map(|p| format!(".{p}")).collect::<String>();
+                // `this.req = req`: the request itself.
+                if inside && ["req", "request"].contains(&parts[1]) && parts.len() > 2 && self.puts.get(&(class.clone(), parts[1].to_owned())).is_some_and(|l| l.iter().all(|p| p.value.as_deref().map(|v| v.trim().trim_end_matches(';')) == Some(parts[1]))) { return Some(format!("{}{}", parts[1], rest())) }
+                self.field(&class, parts[1]).map(|f| f + &rest())
+            });
             match found { Some(f) => { out.push_str(&f); out.push_str(tail) } None => out.push_str(&chain) }
             at += chain.len();
         }
@@ -324,11 +451,16 @@ impl Flow {
         }
         out
     }
-    fn within(&self, n: usize) -> Option<usize> { self.functions.iter().enumerate().filter(|(_, f)| f.from <= n && n <= f.to && (n != f.to || f.from == f.to || n + 1 == self.lines.len() && f.to == self.lines.len())).max_by_key(|(_, f)| f.from).map(|(k, _)| k) }
+    fn within(&self, n: usize) -> Option<usize> { self.around.get(n).copied().flatten() }
+    fn givens<'a>(&'a self, name: &str) -> impl Iterator<Item = &'a Given> { self.named.get(name).into_iter().flatten().map(|i| &self.given[*i]) }
+    fn find_within(&self, n: usize) -> Option<usize> { self.functions.iter().enumerate().filter(|(_, f)| f.from <= n && n <= f.to && (n != f.to || f.from == f.to || n + 1 == self.lines.len() && f.to == self.lines.len())).max_by_key(|(_, f)| f.from).map(|(k, _)| k) }
     /// The value of a calculation at this line.
     pub(super) fn of(&self, n: usize, e: &str) -> Value { self.value(n, e, 0) }
     fn value(&self, n: usize, e: &str, depth: usize) -> Value {
-        let t = e.trim().trim_start_matches("await ").trim_end_matches([';', '}']).trim();
+        let key = (n, e.to_owned());
+        let old = self.read_as.borrow().get(&key).cloned();
+        let all = old.unwrap_or_else(|| { let v = self.resolved(n, e); self.read_as.borrow_mut().insert(key, v.clone()); v });
+        let t = all.trim().trim_start_matches("await ").trim_end_matches([';', '}']).trim();
         if depth > 8 { return Value::Unknown }
         if NUMBERS.iter().any(|k| t.strip_prefix(k).is_some_and(|r| first(r, true).len() + 1 == r.len())) || t.contains(".parse::<") { return Value::Fixed }
         let clean = |s: &str| { let s = s.to_lowercase(); ["escape", "sanitize", "quote(", "purify", "encodeuri"].iter().any(|k| s.contains(k)) };
@@ -337,7 +469,7 @@ impl Flow {
         if let Some(k) = outside(&low) { let i = low.find(k).unwrap_or(0); let end = low[i..].find(|c: char| !(word(c) || ".[]'\"".contains(c))).map_or(low.len(), |x| x + i); return Value::Outside(format!("{} ({})", t.get(i..end).unwrap_or(k).trim_end_matches(['.', '[']), n + 1)) }
         let mut all = Value::Fixed;
         // `db.find(` of another file is read as one name.
-        let mut near = self.resolved(n, t);
+        let mut near = t.to_owned();
         for k in self.far.keys().filter(|k| k.contains('.') && t.contains(k.as_str())) { near = near.replace(&format!("{k}("), &format!("{}(", k.replace('.', "$$"))) }
         for name in reads(&self.ext, &near) {
             all = all.join(match name.strip_suffix('(') {
@@ -372,8 +504,9 @@ impl Flow {
         match out { Some(Value::Outside(t)) => Value::Outside(format!("{t} → {}()", name.replace("$$", "."))), Some(v) => v, None => Value::Unknown }
     }
     fn name(&self, n: usize, name: &str, depth: usize) -> Value {
+        if let Some((c, f)) = name.split_once("$field$") { return if depth > 8 { Value::Unknown } else { self.holds(n, c, f, depth) } }
         let me = self.within(n);
-        let own: Vec<&Given> = self.given.iter().filter(|g| g.name == name && self.within(g.line) == me).collect();
+        let own: Vec<&Given> = self.givens(name).filter(|g| self.within(g.line) == me).collect();
         if own.is_empty() {
             if let Some(k) = me {
                 if self.functions[k].params.iter().any(|p| p == name) {
@@ -381,7 +514,7 @@ impl Flow {
                 }
             }
         }
-        let own = if own.is_empty() { self.given.iter().filter(|g| g.name == name && self.within(g.line).is_none_or(|k| self.functions[k].from <= n && n <= self.functions[k].to)).collect() } else { own };
+        let own = if own.is_empty() { self.givens(name).filter(|g| self.within(g.line).is_none_or(|k| self.functions[k].from <= n && n <= self.functions[k].to)).collect() } else { own };
         // Another way to get this name, such as an import or a loop.
         if own.is_empty() || own.iter().any(|g| g.value.is_empty()) { return Value::Unknown }
         let mut reach: Vec<&Given> = Vec::new();
@@ -405,7 +538,7 @@ impl Flow {
     pub(super) fn written(&self, n: usize, e: &str) -> Option<String> {
         let e = e.trim();
         if e.starts_with(['"', '\'', '`']) { return Some(e.into()) }
-        let mut given = self.given.iter().filter(|g| g.name == e && g.line < n);
+        let mut given = self.givens(e).filter(|g| g.line < n);
         match (given.next(), given.next()) { (Some(g), None) if !g.adds => Some(g.value.clone()), _ => None }
     }
     /// Lines of a function of this file.
@@ -417,6 +550,14 @@ impl Flow {
         self.functions.iter().map(|f| f.name.as_str()).filter(|k| named(k)).chain(self.far_bodies.keys().map(String::as_str).filter(|k| named(k) || k.contains('.') && named(&k.replace('.', "$$")))).collect()
     }
     pub(super) fn starts(&self, n: usize) -> bool { self.functions.iter().any(|f| f.from == n) }
+}
+/// What an assignment after a name puts there: nothing if it is none, and an
+/// empty one if it only adds or cannot be told.
+fn into(after: &str) -> Option<Option<&str>> {
+    let t = after.trim_start();
+    if let Some(r) = t.strip_prefix('=') { return (!r.starts_with(['=', '>'])).then_some(Some(first(r, false)).filter(|v| !v.trim().is_empty())) }
+    if let Some(r) = t.strip_prefix(':') { if let Some((k, v)) = r.split_once('=') { if !v.starts_with(['=', '>']) && k.trim().chars().all(|c| word(c) || "[].|, ".contains(c)) { return Some(Some(first(v, false))) } } return None }
+    ["+=", "||=", "??=", "&&=", "|="].iter().any(|k| t.starts_with(k)).then_some(None)
 }
 /// Name of a class and what it extends if this line begins one.
 fn class(ext: &str, l: &str) -> Option<(String, Option<String>)> {
@@ -493,8 +634,11 @@ fn assignment(ext: &str, l: &str) -> Option<(Vec<String>, String, bool)> {
         let names = l.split(|c| !word(c)).filter(|w| !w.is_empty() && !["for", "const", "let", "of", "in", "import", "from", "with", "as"].contains(w)).map(str::to_owned).collect();
         return Some((names, String::new(), false));
     }
+    if ext == "py" && ["def ", "async def ", "class "].iter().any(|k| l.starts_with(k)) { return None }
     let at = r.char_indices().find(|(i, c)| *c == '=' && !r[..*i].ends_with(['=', '!', '<', '>']) && !r[i + 1..].starts_with(['=', '>']))?.0;
     let (left, value) = (r[..at].trim(), r[at + 1..].trim());
+    // `run(a, b=1)` names what it hands over.
+    if left.matches('(').count() > left.matches(')').count() { return None }
     let adds = left.ends_with(['+', '|', '.', '-', '*']);
     let left = left.trim_end_matches(['+', '|', '.', '-', '*', '?', '&', ':', '/', ' ']);
     if left.starts_with(['{', '[', '(']) || left.contains(',') && ext == "py" {
@@ -548,5 +692,35 @@ mod tests {
         assert_eq!(at("py", py, 16, "line"), out("request.args['n'] (19) → name (6) → line (15)"));
         assert_eq!(at("js", "class A {\n  static go(v) {\n    run(v);\n  }\n  #in(v) {\n    run(v);\n  }\n  b = async (v) => {\n    this.#in(v);\n  }\n}\nA.go(req.query.a);\nnew A().b(req.query.b);\n", 3, "v"), out("req.query.a (12) → v (2)"));
         assert_eq!(at("js", "class A {\n  #in(v) {\n    run(v);\n  }\n  b = async (v) => {\n    this.#in(v);\n  }\n}\nnew A().b(req.query.b);\n", 3, "v"), out("req.query.b (9) → v (5) → v (2)"));
+    }
+    #[test]
+    fn values_stored_in_a_field_are_followed_into_other_methods() {
+        let out = |s: &str| Value::Outside(s.into());
+        let class = |body: &str, after: &str| format!("export class Search {{\n{body}}}\n{after}");
+        let run = "  go() {\n    run(this.word);\n  }\n";
+        let store = "  constructor(word) {\n    this.word = word;\n  }\n";
+        assert_eq!(at("js", &class(&format!("{store}{run}"), "new Search(req.query.q).go();\n"), 6, "this.word"), out("req.query.q (9) → word (2) → this.word (3)"));
+        assert_eq!(at("ts", &class(&format!("  word = '';\n  set() {{\n    this.word = req.query.q;\n  }}\n{run}"), ""), 7, "`a ${this.word}`"), out("req.query.q → this.word (4)"));
+        assert_eq!(at("ts", &class(&format!("  constructor(private word: string) {{}}\n{run}"), "const s = new Search(req.query.q);\n"), 4, "this.word.trim()"), out("req.query.q (7) → word → this.word (2)"));
+        // Another object of the class, a field set from outside, a second value nobody knows.
+        assert_eq!(at("js", &class(run, "const s = new Search();\ns.word = req.query.q;\n"), 3, "this.word"), out("req.query.q → this.word (7)"));
+        assert_eq!(at("js", &class(&format!("{store}  other() {{\n    this.word = load();\n  }}\n{run}"), "new Search(req.query.q);\n"), 9, "this.word"), Value::Unknown);
+        for look in ["    if (!/^a+$/.test(this.word)) throw 1;\n", "    validate(word);\n"] { assert_eq!(at("js", &class(&format!("  constructor(word) {{\n    this.word = word;\n{look}  }}\n{run}"), "new Search(req.query.q);\n"), 7, "this.word"), Value::Unknown, "{look}") }
+        // Only what nobody else can change is certain to stay what is written there.
+        assert_eq!(at("ts", &class("  private table = 'users';\n  go() {\n    run(this.table);\n  }\n", ""), 4, "this.table"), Value::Fixed);
+        assert_eq!(at("js", &class("  #table = 'users';\n  go() {\n    run(this.#table);\n  }\n", ""), 4, "this.#table"), Value::Fixed);
+        for (body, line) in [("  table = 'users';\n  go() {\n    run(this.table);\n  }\n", 4), ("  private table = 'users';\n  add(x) {\n    this.table += x;\n  }\n  go() {\n    run(this.table);\n  }\n", 7), ("  private table = ['users'];\n  add(x) {\n    this.table.push(x);\n  }\n  go() {\n    run(this.table);\n  }\n", 7)] { assert_eq!(at("ts", &class(body, ""), line, "this.table"), Value::Unknown, "{body}") }
+        // The request itself is kept; a class it extends stores the value.
+        assert_eq!(at("js", &class("  constructor(req) {\n    this.req = req;\n  }\n  go() {\n    run(this.req.query.q);\n  }\n", ""), 6, "this.req.query.q"), out("req.query.q (6)"));
+        let py = "class Base:\n    def __init__(self, word):\n        self.word = word\n\nclass Search(Base):\n    def __init__(self, word):\n        super().__init__(word)\n        self._table = 'users'\n\n    def go(self):\n        run(f\"{self.word}\")\n        run(self._table)\n\nSearch(request.args['q']).go()\n";
+        assert_eq!(at("py", py, 11, "f\"{self.word}\""), out("request.args['q'] (14) → word (6) → word (2) → self.word (3)"));
+        assert_eq!(at("py", py, 12, "self._table"), Value::Unknown, "a class it extends could change it");
+        assert_eq!(at("py", "class A:\n    def __init__(self):\n        self._t = 'x'\n\n    def go(self):\n        run(self._t)\n", 6, "self._t"), Value::Fixed);
+    }
+    #[test]
+    fn a_default_or_a_named_argument_is_no_value_of_the_name() {
+        for t in ["def go(a, cmd, env=None):\n    run(cmd)\n", "def go(cmd):\n    prepare(cmd, cmd=1)\n    run(cmd)\n", "def go(cmd):\n    prepare(\n        cmd=1,\n    )\n    run(cmd)\n", "def go(\n    a,\n    cmd=1,\n):\n    run(cmd)\n"] { let n = t.lines().count(); assert_eq!(at("py", t, n, "cmd"), Value::Unknown, "{t}") }
+        assert_eq!(at("ts", "export function go(\n  a,\n  cmd = 1,\n) {\n  run(cmd);\n}\n", 5, "cmd"), Value::Unknown);
+        assert_eq!(at("py", "a, cmd = 1, 'x'\nrun(cmd)\n", 2, "cmd"), Value::Fixed);
     }
 }

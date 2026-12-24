@@ -89,7 +89,7 @@ fn cargo(p: &Place, name: &str, bad: &str, safe: &str, fetch: Fetch, stop: &dyn 
     Ok(Some(Found { moves, files: vec![(p.at("Cargo.toml"), Some(p.manifest.clone())), (p.at("Cargo.lock"), p.lock.clone())], changed, why: once }))
 }
 /// In Python each package has one version, so all of them move in one step.
-fn pip(p: &Place, name: &str, bad: &str, fetch: Fetch, stop: &dyn Fn() -> bool) -> R<Option<Found>> {
+fn pip(p: &Place, name: &str, bad: &str, safe: &str, fetch: Fetch, stop: &dyn Fn() -> bool) -> R<Option<Found>> {
     let Some(own) = &p.inner else { return Ok(None) };
     let leads = pypi::leads(own, &p.manifest, name, &mut pypi::Net::new(fetch, stop))?;
     if !(2..=MOST).contains(&leads.len()) { return Ok(None) }
@@ -104,7 +104,18 @@ fn pip(p: &Place, name: &str, bad: &str, fetch: Fetch, stop: &dyn Fn() -> bool) 
         let Some(((first, _, to), rest)) = moves.split_first().filter(|m| !m.1.is_empty()) else { continue };
         let rest: Vec<(String, String)> = rest.iter().map(|m| (m.0.clone(), m.2.clone())).collect();
         let Some(mut r) = stuck(systems::work_out(p, first, to, to, false, None, &rest, fetch, stop))? else { continue };
-        if p.still(&r.files, name, bad) { continue }
+        if p.still(&r.files, name, bad) {
+            // They all accept a safe one now, but pip keeps what still fits.
+            let mut next = p.clone();
+            for (path, t) in &r.files { if path.ends_with(".in") { next.inner = t.clone() } else if let Some(t) = t { next.manifest = t.clone() } }
+            let Some(l) = stuck(systems::work_out(&next, name, safe, safe, false, Some(bad), &[], fetch, stop))? else { continue };
+            for f in l.files { match r.files.iter_mut().find(|x| x.0 == f.0) { Some(x) => *x = f, None => r.files.push(f) } }
+            let new: Vec<&Value> = l.changed.iter().map(|c| &c["name"]).collect();
+            r.changed.retain(|c| !new.contains(&&c["name"]));
+            r.changed.extend(l.changed.iter().cloned());
+            for w in l.why { if !r.why.contains(&w) { r.why.push(w) } }
+            if p.still(&r.files, name, bad) { continue }
+        }
         r.why.retain(|w| w["fact"] != "update_packages");
         return Ok(Some(Found { moves, files: r.files, changed: r.changed, why: r.why }));
     }
@@ -118,7 +129,7 @@ impl Assistant {
         let found = match place {
             None => { let (_, _, text, lock) = self.npm_files(project)?; npm(&text, &lock.ok_or("UPDATE_LOCK_FORMAT")?, name, bad, safe, fetch, &stop)? }
             Some(p) if p.system == "cargo" => cargo(p, name, bad, safe, fetch, &stop)?,
-            Some(p) => pip(p, name, bad, fetch, &stop)?,
+            Some(p) => pip(p, name, bad, safe, fetch, &stop)?,
         };
         let Some(f) = found else { return Err("UPDATE_DEEP_STUCK") };
         let same = |m: &Move| match place { Some(p) => systems::same_line(p.system, &m.1, &m.2), None => systems::same_line("cargo", &m.1, &m.2) };

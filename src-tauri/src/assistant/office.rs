@@ -10,7 +10,7 @@ pub(super) fn make(name: &str, content: &str) -> R<Vec<u8>> {
     if name.to_ascii_lowercase().ends_with(".docx") { word(content) } else { excel(content) }
 }
 const HEAD: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
-fn esc(t: &str) -> String {
+pub(super) fn esc(t: &str) -> String {
     let mut out = String::with_capacity(t.len());
     // Characters XML does not allow would make the file unreadable.
     for c in t.chars() { match c { '&' => out.push_str("&amp;"), '<' => out.push_str("&lt;"), '>' => out.push_str("&gt;"), '"' => out.push_str("&quot;"), c if c < ' ' && c != '\t' && c != '\n' || matches!(c, '\u{fffe}' | '\u{ffff}') => {} c => out.push(c) } }
@@ -104,15 +104,15 @@ fn table(text: &str) -> Vec<Vec<String>> {
     if !cell.is_empty() || !row.is_empty() { row.push(cell); rows.push(row) }
     rows
 }
-fn column(mut n: usize) -> String { let mut s = String::new(); loop { s.insert(0, (b'A' + (n % 26) as u8) as char); if n < 26 { return s } n = n / 26 - 1 } }
+pub(super) fn column(mut n: usize) -> String { let mut s = String::new(); loop { s.insert(0, (b'A' + (n % 26) as u8) as char); if n < 26 { return s } n = n / 26 - 1 } }
 /// Only sums and the like over cells of the same sheet; anything else is text.
-fn formula(t: &str) -> Option<&str> {
+pub(super) fn formula(t: &str) -> Option<&str> {
     let f = t.strip_prefix('=')?;
     let ok = !f.is_empty() && f.len() < 300 && f.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || " +-*/(),.:$<>=".contains(c));
     let named = f.split(|c: char| !c.is_ascii_alphanumeric()).filter(|w| w.starts_with(|c: char| c.is_ascii_alphabetic()) && !w.ends_with(|c: char| c.is_ascii_digit()));
     (ok && named.clone().all(|w| w.len() <= 3 && f.contains(':') && !f.contains(&format!("{w}(")) || ["SUM", "AVERAGE", "MIN", "MAX", "COUNT", "COUNTA", "IF", "ROUND", "ABS"].contains(&w))).then_some(f)
 }
-fn number(t: &str) -> bool {
+pub(super) fn number(t: &str) -> bool {
     let d = t.strip_prefix('-').unwrap_or(t);
     // A leading zero or many digits means a code, a phone or a card number.
     d.len() <= 15 && d.starts_with(|c: char| c.is_ascii_digit()) && !d.ends_with('.') && !(d.len() > 1 && d.starts_with('0') && !d.starts_with("0.")) && d.chars().all(|c| c.is_ascii_digit() || c == '.') && d.matches('.').count() <= 1

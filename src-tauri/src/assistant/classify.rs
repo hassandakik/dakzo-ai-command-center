@@ -54,7 +54,7 @@ fn people(t: &str) -> bool {
     all.sort_unstable(); all.dedup();
     let head = t.lines().next().unwrap_or("").to_lowercase();
     let table = head.contains([',', ';', '\t']) && ["birth", "salary", "phone", "ssn", "passport", "address", "iban"].iter().filter(|k| head.contains(*k)).count() >= 1 && ["name", "email", "customer", "employee"].iter().any(|k| head.contains(k));
-    all.len() >= 3 || table
+    all.len() >= 3 || table || super::privacy::record(t)
 }
 /// What the words themselves show, with the reason. Never below internal:
 /// that something may be public is only the owner's to say.

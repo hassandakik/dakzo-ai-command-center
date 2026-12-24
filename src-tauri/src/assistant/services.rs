@@ -45,7 +45,9 @@ pub(crate) enum Request {
     PracticeFault { id: String, fault: String },
     PracticeIssue { project_id: String, id: String, state: String },
     Databases { project_id: String },
-    AddDatabase { project_id: String, name: String, environment: String, schema: Vec<String>, sample: String },
+    /// Which PostgreSQL is installed here, if any.
+    Postgres {},
+    AddDatabase { project_id: String, name: String, environment: String, schema: Vec<String>, sample: String, #[serde(default)] engine: String },
     RemoveDatabase { id: String },
     PlanMigration { id: String, up: String, down: String },
     PlanWayBack { id: String, how: String },
@@ -101,7 +103,8 @@ impl Assistant {
                 Ok(store::rows(&db, "SELECT * FROM service_actions WHERE project_id=?1 ORDER BY status<>'pending',created_ms DESC,rowid DESC LIMIT 50", &[&project_id])?.into_iter().map(shown).collect())
             }
             Q::Databases { project_id } => self.databases(&project_id),
-            Q::AddDatabase { project_id, name, environment, schema, sample } => self.add_database(&project_id, &name, &environment, &schema, &sample),
+            Q::Postgres {} => Ok(super::postgres::installed().map_or(Value::Null, |(_, n)| json!({"version":n}))),
+            Q::AddDatabase { project_id, name, environment, schema, sample, engine } => self.add_database(&project_id, &name, &environment, &schema, &sample, &engine),
             Q::RemoveDatabase { id } => self.remove_database(&id),
             Q::PlanMigration { id, up, down } => self.plan_migration(&id, &up, &down),
             Q::PlanWayBack { id, how } => self.plan_way_back(&id, &how),

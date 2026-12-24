@@ -813,7 +813,7 @@ Reason for this version (optional)|سبب هذا الإصدار (اختياري)
 For every step of the roadmap|لكل خطوات خارطة الطريق|Pour toutes les étapes de la feuille de route
 Versions: {n}|الإصدارات: {n}|Versions : {n}
 Databases for migrations|قواعد بيانات للترحيل|Bases de données pour les migrations
-Simulated: DAKZO builds them in memory from your scripts with SQLite. No server is contacted. A change for production must first have gone forward and back on staging.|محاكاة: يبنيها DAKZO في الذاكرة من نصوصك باستخدام SQLite. لا يتم الاتصال بأي خادم. أي تغيير للإنتاج يجب أن يُطبق ويُلغى أولًا على البيئة التجريبية.|Simulées : DAKZO les construit en mémoire à partir de vos scripts avec SQLite. Aucun serveur n’est contacté. Un changement pour la production doit d’abord avoir été appliqué puis annulé en préproduction.
+DAKZO builds them from your scripts: in memory with SQLite, or on a throwaway PostgreSQL server that exists only for the moment of a test. Your own databases are never contacted. A change for production must first have gone forward and back on staging.|يبنيها DAKZO من نصوصك: في الذاكرة باستخدام SQLite، أو على خادم PostgreSQL مؤقت لا يوجد إلا أثناء الاختبار. لا يتم الاتصال أبدًا بقواعد بياناتك. أي تغيير للإنتاج يجب أن يُطبق ويُلغى أولًا على البيئة التجريبية.|DAKZO les construit à partir de vos scripts : en mémoire avec SQLite, ou sur un serveur PostgreSQL jetable qui n’existe que le temps d’un test. Vos propres bases ne sont jamais contactées. Un changement pour la production doit d’abord avoir été appliqué puis annulé en préproduction.
 Database|قاعدة البيانات|Base de données
 The state from before this change comes back. Everything written since then is lost.|تعود الحالة السابقة لهذا التغيير. يُفقد كل ما كُتب بعدها.|L’état d’avant ce changement revient. Tout ce qui a été écrit depuis est perdu.
 SQL that will run|نص SQL الذي سيُنفذ|SQL qui sera exécuté
@@ -1086,6 +1086,24 @@ Tell later tasks what did not work|إخبار المهام اللاحقة بما
 Changes you took back, refused or rated badly, or whose tests failed. A task on the same file hears of it, and exactly the same change is held back once.|التغييرات التي تراجعت عنها أو رفضتها أو قيّمتها سلبًا، أو التي فشلت اختباراتها. تُخبَر بها أي مهمة على الملف نفسه، ويُوقَف التغيير نفسه تمامًا مرة واحدة.|Les changements annulés, refusés ou mal notés par vous, ou dont les tests ont échoué. Une tâche sur le même fichier en est informée, et exactement le même changement est retenu une fois.
 Leave out|استبعاد|Laisser de côté
 Nothing recorded.|لا شيء مسجل.|Rien d’enregistré.
+Kind of database|نوع قاعدة البيانات|Type de base de données
+SQLite (in memory)|SQLite (في الذاكرة)|SQLite (en mémoire)
+PostgreSQL {n} (throwaway server on this computer)|PostgreSQL {n} (خادم مؤقت على هذا الحاسوب)|PostgreSQL {n} (serveur jetable sur cet ordinateur)
+PostgreSQL (not installed on this computer)|PostgreSQL (غير مثبت على هذا الحاسوب)|PostgreSQL (non installé sur cet ordinateur)
+Each test starts a server of its own and takes some seconds.|يشغّل كل اختبار خادمًا خاصًا به ويستغرق بضع ثوانٍ.|Chaque test démarre son propre serveur et prend quelques secondes.
+To test SQL for PostgreSQL, install PostgreSQL from postgresql.org. DAKZO uses only its programs, never your databases.|لاختبار SQL الخاص بـ PostgreSQL، ثبّت PostgreSQL من postgresql.org. يستخدم DAKZO برامجه فقط، ولا يستخدم قواعد بياناتك أبدًا.|Pour tester du SQL pour PostgreSQL, installez PostgreSQL depuis postgresql.org. DAKZO n’utilise que ses programmes, jamais vos bases.
+Changes only this file:|تغيّر هذا الملف فقط:|Ne modifie que ce fichier :
+Names, addresses, telephone numbers, birth dates and identity numbers are replaced by a mark where DAKZO recognises them. It misses some and sometimes takes a harmless word. Correct it here, one entry per line.|تُستبدل الأسماء والعناوين وأرقام الهواتف وتواريخ الميلاد وأرقام الهوية بعلامة حيث يتعرف عليها DAKZO. يفوته بعضها وأحيانًا يأخذ كلمة عادية. صحّح ذلك هنا، إدخال واحد في كل سطر.|Les noms, adresses, numéros de téléphone, dates de naissance et numéros d’identité sont remplacés par une marque là où DAKZO les reconnaît. Il en manque certains et retire parfois un mot anodin. Corrigez ici, une entrée par ligne.
+Always take out|احذف دائمًا|Toujours retirer
+May stay|يمكن أن يبقى|Peut rester
+Save the words|احفظ الكلمات|Enregistrer les mots
+Let a local model look for more|دع نموذجًا محليًا يبحث عن المزيد|Laisser un modèle local chercher encore
+A local model is reading the text…|نموذج محلي يقرأ النص…|Un modèle local lit le texte…
+{model} also found these. Choose what goes out; it can be wrong.|وجد {model} هذه أيضًا. اختر ما يُحذف؛ قد يخطئ.|{model} a aussi trouvé ceci. Choisissez ce qui est retiré ; il peut se tromper.
+Take these out|احذف هذه|Retirer ceux-ci
+{model} found nothing more. That is no proof.|لم يجد {model} شيئًا آخر. هذا ليس دليلًا.|{model} n’a rien trouvé de plus. Ce n’est pas une preuve.
+It read only the first part, because the text is long.|قرأ الجزء الأول فقط لأن النص طويل.|Il n’a lu que la première partie, car le texte est long.
+{n} names, addresses and similar were replaced by a mark. DAKZO does not recognise all of them, so please read the text.|استُبدل {n} من الأسماء والعناوين وما شابه بعلامة. لا يتعرف DAKZO عليها كلها، لذا يُرجى قراءة النص.|{n} noms, adresses et éléments similaires ont été remplacés par une marque. DAKZO ne les reconnaît pas tous, lisez donc le texte.
 `);
 export const WORK_TITLES=table(`
 The clock was set back|أُرجعت الساعة إلى الوراء|L’horloge a été reculée
@@ -1240,6 +1258,8 @@ Allowed a desktop program|السماح ببرنامج سطح مكتب|Programme 
 No longer allows a desktop program|لم يعد برنامج سطح المكتب مسموحًا|Programme de bureau plus autorisé
 DAKZO does exactly these steps in this program, once and in this order, and stops at the first that does not fit. DAKZO cannot undo them; the program may be able to.|ينفذ DAKZO هذه الخطوات بالضبط في هذا البرنامج، مرة واحدة وبهذا الترتيب، ويتوقف عند أول خطوة لا تناسب. لا يستطيع DAKZO التراجع عنها؛ قد يستطيع البرنامج ذلك.|DAKZO fait exactement ces étapes dans ce programme, une fois et dans cet ordre, et s’arrête à la première qui ne convient pas. DAKZO ne peut pas les annuler ; le programme le peut peut-être.
 Using * earlier change(s) that did not work|استخدام * من التغييرات السابقة التي لم تنجح|Utilisation de * changement(s) précédent(s) qui n’ont pas marché
+Nothing to change in *|لا شيء يلزم تغييره في *|Rien à modifier dans *
+Changing *|تغيير *|Modification de *
 `);
 export const WORK_LABELS:Record<string,[string,string,string]>={
  std_file_names:['File names','أسماء الملفات','Noms de fichiers'],std_function_names:['Function names','أسماء الدوال','Noms de fonctions'],std_forbidden:['Forbidden text','نص ممنوع','Texte interdit'],std_boundary:['Border between folders','حد بين المجلدات','Frontière entre dossiers'],std_max_lines:['Most lines per file','أقصى عدد أسطر للملف','Lignes maximum par fichier'],std_max_width:['Longest line','أطول سطر','Ligne la plus longue'],std_indent:['Indentation','المسافة البادئة','Indentation'],std_clean_ends:['No spaces at line ends, one final line break','لا مسافات في نهاية الأسطر مع سطر أخير واحد','Pas d’espace en fin de ligne, un saut de ligne final'],
@@ -1527,8 +1547,8 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  perm_grant_rollback:['Taking a broken release back','التراجع عن إصدار معطل','Retour arrière d’une version défaillante'],
  perm_calendar:['Calendar','التقويم','Calendrier'],
  perm_calendar_why:['Chats may read your local calendar and suggest events. You approve each one. No account is connected.','يمكن للمحادثات قراءة تقويمك المحلي واقتراح مواعيد. توافق على كل موعد. لا حساب متصل.','Les discussions peuvent lire votre calendrier local et proposer des événements. Vous approuvez chacun. Aucun compte n’est connecté.'],
- perm_office:['Write Word and Excel files','كتابة ملفات Word وExcel','Écrire des fichiers Word et Excel'],
- perm_office_why:['Chats may save .docx and .xlsx files under Files. They never overwrite a file of yours.','يمكن للمحادثات حفظ ملفات ‎.docx و‎.xlsx ضمن الملفات. لا تستبدل ملفًا لك أبدًا.','Les discussions peuvent enregistrer des fichiers .docx et .xlsx dans Fichiers. Elles n’écrasent jamais un de vos fichiers.'],
+ perm_office:['Write and change Word and Excel files','كتابة ملفات Word وExcel وتغييرها','Écrire et modifier des fichiers Word et Excel'],
+ perm_office_why:['Chats may save .docx and .xlsx files under Files, also a changed copy of one you attached, with its layout. They never overwrite a file of yours.','يمكن للمحادثات حفظ ملفات ‎.docx و‎.xlsx ضمن الملفات، وكذلك نسخة معدّلة من ملف أرفقته مع الحفاظ على تنسيقه. لا تستبدل ملفًا لك أبدًا.','Les discussions peuvent enregistrer des fichiers .docx et .xlsx dans Fichiers, y compris une copie modifiée d’un fichier joint, avec sa mise en page. Elles n’écrasent jamais un de vos fichiers.'],
  repeat_day:['Every day','كل يوم','Chaque jour'],
  repeat_week:['Every week','كل أسبوع','Chaque semaine'],
  repeat_month:['Every month','كل شهر','Chaque mois'],
@@ -1666,6 +1686,12 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  miss_refused:['refused by you','رفضته','refusé par vous'],
  miss_rated_bad:['rated badly by you','قيّمته سلبًا','mal noté par vous'],
  miss_tests_failed:['its tests failed','فشلت اختباراته','ses tests ont échoué'],
+ share_name:['a name','اسم','un nom'],
+ share_address:['an address','عنوان','une adresse'],
+ share_phone:['a telephone number','رقم هاتف','un numéro de téléphone'],
+ share_birth:['a birth date','تاريخ ميلاد','une date de naissance'],
+ share_id:['an identity number','رقم هوية','un numéro d’identité'],
+ share_own:['a word from your list','كلمة من قائمتك','un mot de votre liste'],
 };
 export const WORK_ERRORS:Record<string,[string,string,string]>={
  STANDARD_BROKEN:['The change breaks a coding standard of this project and was refused.','يخالف التغيير معيارًا من معايير هذا المشروع فرُفض.','La modification enfreint une règle de code de ce projet et a été refusée.'],
@@ -1862,7 +1888,7 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  SCOPE_REJECTED:['Give paths inside the project, such as src/cart or docs/*.md.','أدخل مسارات داخل المشروع مثل src/cart أو docs/*.md.','Indiquez des chemins du projet, comme src/cart ou docs/*.md.'],
  SCOPE_EXCEEDED:['This file is outside the scope you agreed on, so it was not touched.','هذا الملف خارج النطاق المتفق عليه، فلم يُمس.','Ce fichier est hors du périmètre convenu ; il n’a pas été touché.'],
  STAGING_REJECTED:['Give a name, what it is used for and at least one SQL file.','أدخل اسمًا والاستخدام وملف SQL واحدًا على الأقل.','Indiquez un nom, l’usage et au moins un fichier SQL.'],
- STAGING_SCRIPT_FAILED:['A script failed, so the database was left as it was. The simulation uses SQLite; SQL for another database can fail here.','فشل نص، فبقيت القاعدة كما كانت. تستخدم المحاكاة SQLite؛ قد يفشل هنا SQL لقاعدة أخرى.','Un script a échoué ; la base est restée telle quelle. La simulation utilise SQLite ; du SQL pour une autre base peut échouer ici.'],
+ STAGING_SCRIPT_FAILED:['A script failed, so the database was left as it was. SQL written for another kind of database can fail here.','فشل نص، فبقيت القاعدة كما كانت. قد يفشل هنا SQL المكتوب لنوع آخر من قواعد البيانات.','Un script a échoué ; la base est restée telle quelle. Du SQL écrit pour un autre type de base peut échouer ici.'],
  STAGING_NO_WAY_BACK:['There is nothing to go back to.','لا يوجد ما يمكن الرجوع إليه.','Il n’y a rien vers quoi revenir.'],
  STAGING_FIRST:['Apply exactly these scripts on a staging database first, and take them back there by script.','طبّق هذه النصوص نفسها على قاعدة تجريبية أولًا، ثم ألغها هناك بالنص.','Appliquez d’abord exactement ces scripts en préproduction, puis annulez-les là-bas par script.'],
  STAGING_MOVED_ON:['The database has changed since you were asked. Plan it again.','تغيرت القاعدة منذ سؤالك. خطط من جديد.','La base a changé depuis la demande. Refaites le plan.'],
@@ -1945,4 +1971,11 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  PROGRAM_TOOK_OTHER_TEXT:['The field now holds something else than what was written.','يحوي الحقل الآن شيئًا غير ما كُتب.','Le champ contient maintenant autre chose que ce qui a été écrit.'],
  PROGRAM_NOT_AS_EXPECTED:['The window does not show what was expected.','لا تُظهر النافذة ما كان متوقعًا.','La fenêtre n’affiche pas ce qui était attendu.'],
  TRIED_BEFORE:['The same change did not work before. The model was asked to find another way.','لم ينجح التغيير نفسه من قبل. طُلب من النموذج إيجاد طريقة أخرى.','Le même changement n’a pas marché auparavant. Le modèle a été prié de trouver une autre voie.'],
+ POSTGRES_NOT_FOUND:['PostgreSQL 12 or newer is not installed on this computer.','PostgreSQL 12 أو أحدث غير مثبت على هذا الحاسوب.','PostgreSQL 12 ou plus récent n’est pas installé sur cet ordinateur.'],
+ POSTGRES_START_FAILED:['The throwaway PostgreSQL server could not be started. Nothing was changed. PostgreSQL refuses to run with administrator rights.','تعذر تشغيل خادم PostgreSQL المؤقت. لم يتغير شيء. يرفض PostgreSQL العمل بصلاحيات المسؤول.','Le serveur PostgreSQL jetable n’a pas pu démarrer. Rien n’a changé. PostgreSQL refuse de fonctionner avec des droits d’administrateur.'],
+ POSTGRES_FAILED:['The throwaway PostgreSQL server stopped answering. Nothing was changed.','توقف خادم PostgreSQL المؤقت عن الاستجابة. لم يتغير شيء.','Le serveur PostgreSQL jetable ne répond plus. Rien n’a changé.'],
+ POSTGRES_STOPPED:['The test on PostgreSQL took too long or grew too large and was ended. Nothing was changed.','استغرق الاختبار على PostgreSQL وقتًا طويلًا أو كبر كثيرًا فأُنهي. لم يتغير شيء.','Le test sur PostgreSQL a duré trop longtemps ou est devenu trop grand et a été arrêté. Rien n’a changé.'],
+ STEP_NO_CHANGE:['The step ended without changing its file, so it does not count as done.','انتهت الخطوة دون تغيير ملفها، لذا لا تُعد منجزة.','L’étape s’est terminée sans modifier son fichier ; elle ne compte donc pas comme faite.'],
+ DOCUMENT_KIND_FIXED:['Only Word (.docx) and Excel (.xlsx) files can be changed this way.','يمكن تغيير ملفات Word (.docx) وExcel (.xlsx) فقط بهذه الطريقة.','Seuls les fichiers Word (.docx) et Excel (.xlsx) peuvent être modifiés ainsi.'],
+ SHARE_WORDS:['Enter words of 2 to 80 characters, at most 500.','أدخل كلمات من 2 إلى 80 حرفًا، 500 كحد أقصى.','Saisissez des mots de 2 à 80 caractères, 500 au plus.'],
 };

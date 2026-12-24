@@ -830,6 +830,7 @@ dependencies = [
  "flate2",
  "pdf-extract",
  "quick-xml",
+ "regex",
  "ring",
  "rusqlite",
  "serde",

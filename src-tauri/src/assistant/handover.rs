@@ -1,13 +1,13 @@
 //! Hands the work of a chat to another AI and checks what comes back. The
 //! owner reads the text and passes it on; DAKZO sends nothing. Claims about
 //! commits and files are compared with the project itself, never believed.
-use super::{classify::{self, Level}, files, redact::redact, store::{self, R}, Assistant};
+use super::{classify::{self, Level}, files, privacy, redact::redact, store::{self, R}, Assistant};
 use rusqlite::OptionalExtension;
 use serde_json::{json, Value};
 use std::{collections::BTreeMap, path::{Path, PathBuf}};
 
 const BLOCK: &str = "```dakzo-handover";
-const LEFT_OUT: &str = "Left out on purpose: attached files, tool output, saved memories, standing instructions and anything that looks like a password or key.";
+const LEFT_OUT: &str = "Left out on purpose: attached files, tool output, saved memories, standing instructions and anything that looks like a password or key. Names, addresses and similar were replaced by marks like [name] where DAKZO recognised them.";
 
 /// Secrets masked, and folders of this computer replaced.
 fn safe(text: &str, root: Option<&Path>) -> String {
@@ -33,7 +33,7 @@ fn digest(root: &Path, path: &str) -> R<String> { files::read_bytes(root, path).
 
 /// What may go along. Restricted text never does; confidential text only if
 /// the owner says so after seeing what it is. What stays is counted, not shown.
-struct Gate { with_confidential: bool, left: BTreeMap<(&'static str, Level, &'static str), usize>, top: Level }
+struct Gate { with_confidential: bool, left: BTreeMap<(&'static str, Level, &'static str), usize>, top: Level, words: privacy::Words, hidden: usize }
 impl Gate {
     fn pass(&mut self, what: &'static str, least: Level, text: &str, root: Option<&Path>) -> Option<String> {
         let masked = safe(text, root);
@@ -42,6 +42,8 @@ impl Gate {
         let (level, why) = if least > level { (least, "file") } else { (level, why) };
         if level == Level::Restricted || level == Level::Confidential && !self.with_confidential { *self.left.entry((what, level, why)).or_default() += 1; return None }
         self.top = self.top.max(level);
+        let (masked, people) = privacy::hide(&masked, &self.words);
+        self.hidden += people.len();
         Some(masked)
     }
     fn list(&self) -> Vec<Value> { self.left.iter().map(|((what, level, why), n)| json!({"what":what,"level":level,"why":why,"count":n})).collect() }
@@ -133,18 +135,18 @@ impl Assistant {
     pub(super) fn handover(&self, conversation: &str, with_confidential: bool) -> R<Value> {
         let (title, project) = self.connected(conversation)?;
         let root = project.as_ref().map(|(_, r)| r.as_path());
-        let (messages, edits, checks, steps, classes, opened) = {
+        let (messages, edits, checks, steps, classes, opened, words) = {
             let db = self.inner.db()?;
             let id = store::row(&db, "SELECT project_id FROM conversations WHERE id=?1", &[&conversation])?["project_id"].as_str().map(str::to_owned);
             let (classes, opened) = match &id { Some(p) => (classify::of(&db, p)?, classify::touched(&db, p, conversation)?), None => (classify::Classes::default(), Level::Internal) };
             (store::branch(&db, conversation, None)?,
              store::rows(&db, "SELECT e.path,e.state FROM edits e JOIN runs r ON r.id=e.run_id WHERE r.conversation_id=?1 AND e.state IN('applied','undone') ORDER BY e.created_ms,e.rowid", &[&conversation])?,
              store::rows(&db, "SELECT a.title,a.status FROM activities a JOIN runs r ON r.id=a.run_id WHERE r.conversation_id=?1 AND a.kind IN('git','test','isolate','review') AND a.status IN('done','failed') ORDER BY a.id DESC LIMIT 15", &[&conversation])?,
-             store::rows(&db, "SELECT title,status FROM goal_steps WHERE goal_id IN(SELECT goal_id FROM goal_steps WHERE conversation_id=?1) ORDER BY goal_id,position", &[&conversation])?, classes, opened)
+             store::rows(&db, "SELECT title,status FROM goal_steps WHERE goal_id IN(SELECT goal_id FROM goal_steps WHERE conversation_id=?1) ORDER BY goal_id,position", &[&conversation])?, classes, opened, match &id { Some(p) => privacy::Words::of(&db, p)?, None => privacy::Words::default() })
         };
         // The owner said that nothing of this project may leave.
         if classes.default == Level::Restricted { return Err("HANDOVER_RESTRICTED") }
-        let mut gate = Gate { with_confidential, left: BTreeMap::new(), top: Level::Internal };
+        let mut gate = Gate { with_confidential, left: BTreeMap::new(), top: Level::Internal, words, hidden: 0 };
         let mut points = self.inner.points(conversation)?;
         for r in &mut points.required { let t = gate.pass("point", classes.default, r["text"].as_str().unwrap_or(""), root); r["text"] = t.unwrap_or_else(|| NOT_HERE.into()).into() }
         for d in &mut points.decided { for k in ["what", "note"] { let t = gate.pass("point", classes.default, d[k].as_str().unwrap_or(""), root); d[k] = t.unwrap_or_else(|| NOT_HERE.into()).into() } }
@@ -190,7 +192,7 @@ impl Assistant {
         block["checkpoint"] = mark(&block).into();
         keep(&*self.inner.db()?, conversation, &block)?;
         out.push_str(&format!("\n## When you finish\n\nSay what you did, what you checked and what remains. End with the block below, updated: keep its checkpoint, the required points and the decisions as they are, name the commit you left, and the SHA-256 of every file you changed (null if deleted). DAKZO compares it with the real project.\n\n{LEFT_OUT}\n\n{BLOCK}\n{block}\n```\n"));
-        Ok(json!({"text":out,"level":gate.top,"left":gate.list()}))
+        Ok(json!({"text":out,"level":gate.top,"left":gate.list(),"hidden":gate.hidden}))
     }
     /// Compares a returned handover with the project on this computer.
     pub(super) fn check_handover(&self, conversation: &str, text: &str) -> R<Value> {

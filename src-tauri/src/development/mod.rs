@@ -9251,6 +9251,38 @@ mod tests {
         assert!(!line.contains(secret));
     }
 
+    /// "Build" and "Test in the sandbox", in a real container.
+    #[test]
+    #[ignore = "requires the owner-context Ubuntu-24.04 rootless Podman runtime"]
+    fn podman_runtime_runs_adapter_commands_and_stops_them() {
+        let t = Temp::new();
+        let (good, bad, slow) = (t.path().join("good"), t.path().join("bad"), t.path().join("slow"));
+        node_fixture(&good, 41);
+        node_fixture(&bad, 42);
+        node_fixture(&slow, 41);
+        // It writes into its copy, tries the network, and looks for the owner's files.
+        fs::write(good.join("app.test.js"), "import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import net from 'node:net';test('answer',async()=>{assert.throws(()=>fs.writeFileSync('app.js','x'));assert.equal(fs.existsSync('/home/dakzo'),false);assert.equal(process.getuid()===0,false);const e=await new Promise(r=>net.connect(80,'1.1.1.1').on('error',r).on('connect',()=>r(null)));assert.ok(e)});\n").unwrap();
+        fs::write(slow.join("app.test.js"), "import test from 'node:test';test('waits',()=>new Promise(r=>setTimeout(r,60000)));\n").unwrap();
+        let base = t.path().join("runs");
+        super::isolation::recover_owned(&base).unwrap();
+        let coder = super::DevelopmentController::new(base);
+        let command = [vec!["npm".to_owned(), "test".to_owned()]];
+        let go = |p: &Path, cancel: &Arc<AtomicBool>| coder.run_adapter(p, &command, cancel);
+        let ok = go(&good, &Arc::new(AtomicBool::new(false))).unwrap_or_else(|e| panic!("{e:?}"));
+        assert!(ok.exit_code == 0 && ok.output.contains("answer"), "{}", ok.output);
+        let no = go(&bad, &Arc::new(AtomicBool::new(false))).unwrap_or_else(|e| panic!("{e:?}"));
+        assert!(no.exit_code != 0 && no.output.contains("failing tests"), "{}", no.output);
+        let cancel = Arc::new(AtomicBool::new(false));
+        let began = Instant::now();
+        let end = std::thread::scope(|s| {
+            s.spawn(|| { std::thread::sleep(Duration::from_secs(25)); cancel.store(true, Ordering::Release) });
+            go(&slow, &cancel)
+        });
+        assert!(end.is_err() && began.elapsed() < Duration::from_secs(55), "{:?}", began.elapsed());
+        assert_eq!(super::isolation::recover_owned(&t.path().join("runs")).unwrap(), Vec::<String>::new());
+        assert_eq!(fs::read_to_string(good.join("app.js")).unwrap(), "export function answer(){return 41}\n");
+    }
+
     #[test]
     #[ignore = "requires the owner-context Ubuntu-24.04 rootless Podman runtime"]
     fn podman_runtime_completes_complete_red_to_green_workflow() {
@@ -9262,6 +9294,9 @@ mod tests {
         let run_id = Uuid::new_v4().to_string();
         let calls = AtomicUsize::new(0);
         let verifier = super::production_verifier();
+        // Like the controller at its start: it registers this installation and
+        // clears what an earlier one left behind.
+        super::isolation::recover_owned(&runs).unwrap();
         let view = super::run_workflow(&mut ||true,
             &source,
             &runs,
@@ -9309,7 +9344,7 @@ mod tests {
                     && isolation.environment_sanitized
             );
             assert_eq!(isolation.memory_limit_bytes, 268435456);
-            assert_eq!(isolation.cpu_limit_nanos, 1000000000);
+            assert_eq!(isolation.cpu_limit_nanos, 2_000_000_000);
             assert_eq!(isolation.pids_limit, 64);
             assert!(isolation.container_cleanup_verified && isolation.linux_stage_cleanup_verified);
             assert_eq!(isolation.node_version, "v24.23.0");
@@ -9363,9 +9398,12 @@ mod tests {
         let deadline = Instant::now() + super::WORKFLOW_TIMEOUT;
         let generation_model = model.clone();
         provider::ensure_model_available(&model, &cancel).unwrap();
+        super::isolation::recover_owned(&t.path().join("runs")).unwrap();
         let verifier = super::production_verifier();
         let view=super::run_workflow(&mut ||true,&source,&t.path().join("runs"),"Make catalog lookup case insensitive, calculate discounted quantity totals, and format order summaries as currency.",&model,inspection.test,&inspection.source_manifest_sha256,Uuid::new_v4().to_string(),None,false,super::WORKFLOW_TIMEOUT,cancel,Arc::new(AtomicBool::new(false)),Arc::new(AtomicBool::new(false)),
-            move|kind,prompt|provider::generate(&generation_model,kind,prompt,&provider_cancel,(Instant::now()+request_timeout).min(deadline)),
+            // Word about an answer that did not help goes to the choice of models, which
+            // this test does not have; it is no question to the model.
+            move|kind,prompt|if kind.starts_with("feedback-"){Ok(provider::Generation::synthetic("{}".into()))}else{provider::generate(&generation_model,kind,prompt,&provider_cancel,(Instant::now()+request_timeout).min(deadline))},
             move|run_root,work,test,probe,cancel,timeout,sequence|verifier(run_root,work,test,probe,cancel,timeout,sequence),|view|println!("status={} progress={} task={}/{} phase={}",view.status,view.progress,view.task_index,view.task_total,view.phase));
         assert_eq!(
             view.status, "COMPLETED",
