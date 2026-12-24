@@ -404,7 +404,7 @@ export class Ledger {
       checkSignature(b, query.signature, authority.public_key, LOOKUP);
       return {authority, snapshot};
     };
-    const {authority} = authenticate();
+    const {authority, snapshot: initial} = authenticate();
     let record = this.rows(`SELECT ${ENTRY_COLUMNS} FROM entries WHERE request_id=?`, b.request_id)[0] ?? null;
     if (record) {
       ensure(typeof record.envelope === 'string' && Buffer.byteLength(record.envelope) <= 16384 &&
@@ -415,8 +415,8 @@ export class Ledger {
         original.body?.nonce === record.nonce, 'ledger integrity');
       if (authority.role === 'writer' && record.issuer !== b.issuer) record = null;
     }
-    // No await occurs between authentication, record capture and checkpoint
-    // snapshot. The checkpoint waits for the durability barrier before signing.
+    // Bind the captured lookup to its authenticated tip even across storage
+    // transaction boundaries. The checkpoint waits for durability before signing.
     // Link older records all the way through the retained anchor, not merely
     // their self-contained hashes. No independent anchor is replaced here.
     const checkpoint = await this.checkpoint(b.challenge, b.anchor, record?.sequence ?? b.anchor.sequence);
@@ -425,8 +425,13 @@ export class Ledger {
     // The checkpoint's own final check precedes this outer async continuation.
     // Re-bind the captured tip to the freshly authenticated history before signing.
     const tip = checkpoint.body;
+    ensure(tip.sequence === initial.sequence && tip.record_hash === initial.head,
+      'history changed before checkpoint');
     const captured = tip.sequence === 0 ? ZERO : this.rows('SELECT record_hash FROM entries WHERE sequence=?', tip.sequence)[0]?.record_hash;
     ensure(snapshot.sequence >= tip.sequence && captured === tip.record_hash, 'rollback or fork before readback');
+    if (record) ensure(record.sequence <= tip.sequence &&
+      this.rows('SELECT record_hash FROM entries WHERE sequence=?', record.sequence)[0]?.record_hash === record.record_hash,
+      'record diverged before readback');
     return signed({version:1,deployment:this.config.deployment,epoch:this.config.epoch,
       key_epoch:this.config.key_epoch,config_hash:this.configHash,challenge:b.challenge,
       request_hash:hash(bytes),status:record ? 'RECORDED' : 'NOT_FOUND_OR_NOT_VISIBLE',

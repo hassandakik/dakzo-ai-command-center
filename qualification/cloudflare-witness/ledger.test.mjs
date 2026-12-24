@@ -1162,3 +1162,51 @@ test('valid genesis persists with the original pinned roots despite caller mutat
   initializeLedger(storage,config,witness.privateKey,ceremony);
   assert.doesNotThrow(()=>new Ledger(storage,f.config,witness.privateKey));
 });
+
+test('lookup refuses an old record if a valid fork replaces the history before checkpoint capture', async t => {
+  const f = setup(t); await f.enroll(); const floor = f.anchor();
+  const original = f.event(); await f.submit(original);
+  const fork = f.event({expected_seq:floor.sequence,expected_hash:floor.record_hash});
+  const b = JSON.parse(fork).body;
+  const sha = value => createHash('sha256').update(value).digest('hex');
+  const forkHash = sha(canonical({sequence:2,previous_hash:floor.record_hash,envelope:fork.toString()}));
+  const transact = f.storage.transactionSync.bind(f.storage);
+  let replaced = false;
+  f.storage.transactionSync = fn => {
+    if (!replaced) {
+      replaced = true;
+      transact(() => {
+        f.db.prepare('DELETE FROM entries WHERE sequence=2').run();
+        f.db.prepare('DELETE FROM consumptions WHERE sequence=2').run();
+        f.db.prepare('INSERT INTO entries VALUES (?,?,?,?,?,?,?,?)').run(2,b.request_id,b.issuer,b.nonce,sha(fork),floor.record_hash,forkHash,fork.toString());
+        f.db.prepare('INSERT INTO consumptions VALUES (?,2)').run(b.payload.approval_id);
+        f.db.prepare('UPDATE state SET head=?').run(forkHash);
+      });
+    }
+    return transact(fn);
+  };
+  await assert.rejects(f.ledger.reconcile(lookup(f,JSON.parse(original).body.request_id,now,writer,'writer',{anchor:floor}),()=>now),/history changed before checkpoint/);
+  assert.equal(f.ledger.integrity().head,forkHash);
+});
+
+test('lookup refuses a negative result if the target appears before checkpoint capture', async t => {
+  const f = setup(t); await f.enroll(); const floor = f.anchor();
+  const request = f.event(), b = JSON.parse(request).body;
+  const sha = value => createHash('sha256').update(value).digest('hex');
+  const nextHash = sha(canonical({sequence:2,previous_hash:floor.record_hash,envelope:request.toString()}));
+  const transact = f.storage.transactionSync.bind(f.storage);
+  let inserted = false;
+  f.storage.transactionSync = fn => {
+    if (!inserted) {
+      inserted = true;
+      transact(() => {
+        f.db.prepare('INSERT INTO entries VALUES (?,?,?,?,?,?,?,?)').run(2,b.request_id,b.issuer,b.nonce,sha(request),floor.record_hash,nextHash,request.toString());
+        f.db.prepare('INSERT INTO consumptions VALUES (?,2)').run(b.payload.approval_id);
+        f.db.prepare('UPDATE state SET sequence=2,head=?').run(nextHash);
+      });
+    }
+    return transact(fn);
+  };
+  await assert.rejects(f.ledger.reconcile(lookup(f,b.request_id),()=>now),/history changed before checkpoint/);
+  assert.equal(f.ledger.integrity().head,nextHash);
+});

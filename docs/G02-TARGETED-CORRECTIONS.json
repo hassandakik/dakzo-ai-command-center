@@ -64,13 +64,13 @@
     },
     {
       "path": "qualification/cloudflare-witness/ledger.mjs",
-      "bytes": 36258,
-      "sha256": "8f02d29411e0c515c03243586271042d41dda8b25ae3d73ab893ce500180322f"
+      "bytes": 36630,
+      "sha256": "5363dfd139354555a146841628c2022e5a837ac29c02b5756337026af15389aa"
     },
     {
       "path": "qualification/cloudflare-witness/ledger.test.mjs",
-      "bytes": 69805,
-      "sha256": "76c910a3b0e5454057dd53ddf99c9d773103f0f9cdd54e1f6bd6e2d13e56f7e6"
+      "bytes": 72405,
+      "sha256": "ea1e473f32729fec5c5675dd2df83c481a3fab1a10115116c677b6b5a161495f"
     },
     {
       "path": "qualification/cloudflare-witness/worker.mjs",
@@ -887,6 +887,26 @@
     "skipped": 0,
     "todo": 0,
     "scope": "Own configuration snapshot before genesis signature checks and constructor validation. Two regressions reproduced against the full preimage; only affected suites repeated. Historical counts are not additive. No operational qualification, protected admission, real keys, independent custody or authority.",
+    "authorizes_execution": false
+  },
+  "current_witness_lookup_tip_binding_verification": {
+    "base_commit": "58aed470b46b4e691e34055e4d0bdf27ea8d7af5",
+    "command": "node --test qualification/cloudflare-witness/ledger.test.mjs qualification/cloudflare-witness/checkpoint-boundary.test.mjs",
+    "runtime": "Node v22.16.0; synthetic in-memory SQLite",
+    "ledger_blob": "6dff72255da49a1c6cb55cec81dfb25980539ab5",
+    "test_blob": "3477b49b3135157e2c128106bda4726550e6e688",
+    "baseline_targeted": {
+      "executed": 2,
+      "passed": 0,
+      "failed": 2
+    },
+    "executed": 100,
+    "passed": 100,
+    "failed": 0,
+    "skipped": 0,
+    "cancelled": 0,
+    "todo": 0,
+    "scope": "Reject signed readbacks spanning different pre-checkpoint snapshots, including a replacement fork and target insertion. Legitimate extension after checkpoint still passes. Only directly affected offline tests repeated; no independent qualification, protected admission, custody, real keys or deployment.",
     "authorizes_execution": false
   }
 }
