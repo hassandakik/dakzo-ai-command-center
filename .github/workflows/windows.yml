@@ -18,7 +18,8 @@ jobs:
   windows:
     # GitHub refused to start jobs on 22 December 2026 because of the account's billing state.
     # Set the repository variable CI_ENABLED to true once that is settled; until then nothing runs.
-    if: vars.CI_ENABLED == 'true'
+    # In a public repository these machines are free, so there it runs without the variable.
+    if: vars.CI_ENABLED == 'true' || github.event.repository.private == false
     runs-on: windows-2025
     timeout-minutes: 60
     env:
