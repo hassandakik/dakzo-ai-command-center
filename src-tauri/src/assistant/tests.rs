@@ -3974,6 +3974,53 @@ fn another_program_is_used_only_when_named_and_only_with_the_approved_steps() {
     assert_eq!(log().len(), 3);
 }
 #[test]
+fn a_later_task_hears_what_did_not_work_and_does_not_simply_repeat_it() {
+    let edit = |to: &str| call("edit_file", json!({"path":"readme.md","find":"hello","replace":to}));
+    let lab = Lab::new(true, 0, move |turn, q| {
+        let (system, last) = (q["messages"][0]["content"].as_str().unwrap_or("").to_owned(), q["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap_or("").to_owned());
+        match turn {
+            0 => { assert!(!system.contains("did not work"), "{system}"); vec![edit("goodbye")] }
+            2 => { assert!(system.contains("- readme.md on") && system.contains("the owner took it back") && system.contains("+goodbye"), "{system}"); vec![edit("goodbye")] }
+            3 => { assert!(last.contains("Exactly this change") && last.contains("the owner took it back"), "{last}"); vec![edit("good day")] }
+            4 => { assert!(last.contains("rejected") && last.contains("too formal"), "{last}"); vec![say("done")] }
+            5 => { assert!(system.contains("too formal") && system.contains("+good day"), "{system}"); vec![edit("goodbye")] }
+            // Asked for again on purpose: the second time it goes on to the owner.
+            6 => vec![edit("goodbye")],
+            8 => { assert!(!system.contains("did not work"), "{system}"); vec![say("done")] }
+            _ => vec![say("done")],
+        }
+    });
+    let p = lab.project();
+    std::fs::write(lab.dir.join("project").join("readme.md"), "hello\n").unwrap();
+    let ask = |v: Value| lab.call(json!({"op":"work","request":v}));
+    let s = lab.send(None, Some(&p), "execute", "Change the greeting in readme.md").unwrap();
+    lab.approve(&s, true);
+    let v = lab.done(&s);
+    lab.call(json!({"op":"undo_edit","edit_id":run(&v)["edits"][0]["id"]})).unwrap();
+    let s = lab.send(None, Some(&p), "execute", "Improve readme.md").unwrap();
+    lab.until(&s, |v| v["approvals"].as_array().unwrap().iter().any(|a| a["status"] == "pending"));
+    let v = lab.view(&s);
+    assert!(run(&v)["activities"].as_array().unwrap().iter().any(|a| a["error"] == "TRIED_BEFORE"), "{v:#}");
+    let a = run(&v)["approvals"][0].clone();
+    assert!(a["detail"]["diff"].as_str().unwrap().contains("+good day"));
+    lab.call(json!({"op":"decide","approval_id":a["id"],"approve":false,"note":"too formal","allow_edits":false})).unwrap();
+    lab.done(&s);
+    let seen = ask(json!({"do":"earlier"})).unwrap();
+    assert_eq!(seen["items"].as_array().unwrap().iter().map(|m| m["why"].as_str().unwrap()).collect::<Vec<_>>(), ["refused", "undone"]);
+    let s = lab.send(None, Some(&p), "execute", "Say goodbye in readme.md after all").unwrap();
+    lab.approve(&s, true);
+    lab.done(&s);
+    assert_eq!(std::fs::read_to_string(lab.dir.join("project").join("readme.md")).unwrap(), "goodbye\n");
+    // Left out by the owner, or switched off: nothing is told any more.
+    for m in seen["items"].as_array().unwrap() { ask(json!({"do":"leave_out","id":m["id"]})).unwrap(); }
+    assert_eq!(ask(json!({"do":"earlier"})).unwrap()["items"], json!([]));
+    assert_eq!(ask(json!({"do":"leave_out","id":"nothing"})), Err("NOT_FOUND"));
+    let s = lab.send(None, Some(&p), "execute", "Look at readme.md").unwrap();
+    lab.done(&s);
+    lab.call(json!({"op":"save_setting","key":"earlier","value":"0"})).unwrap();
+    assert_eq!(ask(json!({"do":"earlier"})).unwrap()["on"], false);
+}
+#[test]
 fn a_change_that_breaks_a_standard_is_refused_until_it_is_corrected() {
     let lab = Lab::new(true, 0, |turn, _| match turn {
         0 => vec![call("create_file", json!({"path":"src/ui/list.js","content":"import db from '../data/db.js';\n"}))],

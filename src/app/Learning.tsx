@@ -1,7 +1,8 @@
 import React,{useState} from 'react';
 import {call} from './api';
+import {work} from './ProjectTools';
 import {date,label,t} from './i18n';
-import {Button,Failed,Icon,useAct,useLoad} from './ui';
+import {Button,Failed,Icon,Switch,useAct,useApp,useLoad} from './ui';
 
 type Idea={id:string;kind:'routing'|'finder'|'back';what?:string;word?:string;mode?:string;own?:[number,number,number];tasks?:[number,number,number,number];fixed?:[number,number,number];examples?:string[]};
 type State={policy:{words:Record<string,string>;finder:number};report:null|{at_ms:number;routing:{own:[number,number];corrected:number;fixed:[number,number]};finder:{own:[number,number];then?:number};context?:{needed:[number,number];unrelated:[number,number];leaks:number};progress?:Progress;ideas:Idea[]}};
@@ -22,6 +23,15 @@ function Whole({p}:{p:Progress}){
    {k.unknown>0&&<small>{t('{n} not judged',{n:k.unknown})}</small>}</span></div>)}
   {p.marks.length>0&&<><h4>{t('Before and after a change')}</h4><ul>{p.marks.map(m=><li key={m.ms}>{date(m.ms)}: {label(`mark_${m.what}`)} {m.what!=='back'&&m.what!=='finder'&&<bdi>{m.value}</bdi>} · {m.tasks[1]>0&&<>{t('after it {n} of {all} went well, before it {m} of {was}',{n:m.tasks[0],all:m.tasks[1],m:m.tasks[2],was:m.tasks[3]})}. </>}{said(m.verdict)}</li>)}</ul></>}</div>;
 }
+type Miss={id:string;project:string;path:string;ms:number;why:string;note:string;change:string};
+/** What did not work, and is therefore told to the next task. */
+function Earlier(){
+ const {settings,setSetting}=useApp(),act=useAct(),on=settings.earlier!=='0',state=useLoad(()=>work<{on:boolean;items:Miss[]}>({do:'earlier'}),[on]);
+ return <div className="dz-earlier"><h3>{t('What did not work')}</h3>
+  <Switch label={t('Tell later tasks what did not work')} hint={t('Changes you took back, refused or rated badly, or whose tests failed. A task on the same file hears of it, and exactly the same change is held back once.')} on={on} change={v=>void setSetting('earlier',v?'1':'0')}/>
+  {on&&!!state.data&&(state.data.items.length?<div className="dz-list">{state.data.items.map(m=><div className="dz-list-row" key={m.id}><Icon name="file"/><span><strong dir="ltr">{m.path}</strong><small><bdi>{m.project}</bdi> · {date(m.ms)} · {label(`miss_${m.why}`)}{m.note&&<>: <bdi>{m.note}</bdi></>}</small><small dir="ltr">{m.change}</small></span><Button onClick={()=>void act(async()=>{await work({do:'leave_out',id:m.id});state.reload()})}>{t('Leave out')}</Button></div>)}</div>:<p className="dz-muted">{t('Nothing recorded.')}</p>)}
+ </div>;
+}
 /** Measured suggestions from the owner's corrections. Nothing changes without a click. */
 export function Learning(){
  const act=useAct(),state=useLoad(()=>call<State>('tuning',{run:false}),[]),[busy,setBusy]=useState(false),s=state.data,r=s?.report;
@@ -37,6 +47,7 @@ export function Learning(){
    {r.context&&<div><dt>{t('Text sent along with a question')}</dt><dd>{t('{n} of {all} examples had the file they need; {away} of {other} unrelated files stayed out.',{n:r.context.needed[0],all:r.context.needed[1],away:r.context.unrelated[0],other:r.context.unrelated[1]})} {r.context.leaks?t('Private text was shown in {n} examples.',{n:r.context.leaks}):t('No private text was shown.')}</dd></div>}
    <div><dt>{t('Last compared')}</dt><dd>{date(r.at_ms)}</dd></div></dl>}
   {r?.progress&&<Whole p={r.progress}/>}
+  <Earlier/>
   {r?.ideas.map(i=><div className="dz-idea" key={i.id} role="group" aria-label={t('Suggestion')}><p><Icon name="spark"/> <strong>{i.kind==='routing'?t('Use {mode} mode for requests that begin with “{word}”?',{mode:label(i.mode??''),word:i.word??''}):i.kind==='back'?t('Take back what you accepted earlier: {what}?',{what:i.what==='finder'?label('mark_finder'):`${label('mark_routing')} “${i.word}”`}):t('Use the other way of searching project files?')}</strong></p>
    {i.tasks&&<p className="dz-muted">{t('Since then {n} of {all} judged tasks went well, before it {m} of {was}.',{n:i.tasks[0],all:i.tasks[1],m:i.tasks[2],was:i.tasks[3]})}</p>}
    {i.own&&<p className="dz-muted">{t('Right for {after} instead of {before} of {all} measured requests.',{before:i.own[0],after:i.own[1],all:i.own[2]})}{i.fixed&&<> {t('Fixed examples: {after} of {all}, before {before}.',{before:i.fixed[0],after:i.fixed[1],all:i.fixed[2]})}</>}</p>}
