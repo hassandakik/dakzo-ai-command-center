@@ -1,11 +1,13 @@
 //! Serious security problems go before other work. A chat that repairs one
 //! takes the next free place, and tasks that would change the same project by
 //! themselves wait until the owner starts the repair, ignores the problem or
-//! lets the work go on. Whoever waits long moves up, so nobody waits for ever.
+//! lets the work go on. When every place is taken, a running task gives its
+//! own up between two steps: background work for a message of the owner, and
+//! any other work for a repair. Whoever waits long moves up, so nobody waits for ever.
 use super::{engine::Run, findings, ledger, store::{self, R}, work, Assistant, Inner};
 use rusqlite::Connection;
 use serde_json::{json, Value};
-use std::time::Instant;
+use std::{sync::atomic::Ordering, time::Instant};
 
 const KINDS: [&str; 3] = ["secret", "secret_file", "vulnerable"];
 /// Waiting this long counts as much as one step of importance.
@@ -29,6 +31,7 @@ fn first(db: &Connection, project: &str) -> R<bool> {
 fn repairs(db: &Connection, conversation: &str) -> bool {
     store::rows(db, "SELECT id FROM records WHERE conversation_id=?1 AND (kind='urgent' OR kind='finding' AND state='repairing' AND json_extract(data,'$.severity')='critical') LIMIT 1", &[&conversation]).is_ok_and(|r| !r.is_empty())
 }
+fn class(repair: bool, background: bool) -> u64 { if repair { 0 } else if background { 2 } else { 1 } }
 #[derive(Clone)]
 pub(super) struct Waiting { run: String, class: u64, since: Instant }
 impl Waiting { fn score(&self, now: Instant) -> (u64, Instant) { (self.class.saturating_sub(now.duration_since(self.since).as_secs() / STEP_UP_SECS), self.since) } }
@@ -38,19 +41,27 @@ impl Drop for Place { fn drop(&mut self) { self.inner.line.lock().unwrap_or_else
 impl Place {
     pub(super) fn new(run: &Run) -> R<Self> {
         let repair = repairs(&*run.inner.db()?, &run.conversation);
-        run.inner.line.lock().unwrap_or_else(|e| e.into_inner()).push(Waiting { run: run.id.clone(), class: if repair { 0 } else { 1 }, since: Instant::now() });
+        run.inner.line.lock().unwrap_or_else(|e| e.into_inner()).push(Waiting { run: run.id.clone(), class: class(repair, run.control.background.load(Ordering::Acquire)), since: Instant::now() });
         Ok(Self { inner: run.inner.clone(), run: run.id.clone(), repair })
     }
     /// Whether nobody more important, or as important and earlier, waits too.
     pub(super) fn next(&self, background: bool) -> bool {
         let (mut line, now) = (self.inner.line.lock().unwrap_or_else(|e| e.into_inner()), Instant::now());
         let Some(me) = line.iter_mut().find(|w| w.run == self.run) else { return true };
-        me.class = if self.repair { 0 } else if background { 2 } else { 1 };
+        me.class = class(self.repair, background);
         let mine = me.score(now);
         line.iter().all(|w| w.run == self.run || w.score(now) > mine)
     }
 }
 impl Run {
+    /// Whether somebody more important waits for a place that only this task can free.
+    pub(super) fn outranked(&self) -> R<bool> {
+        if !self.holds_slot || self.inner.line.lock().unwrap_or_else(|e| e.into_inner()).is_empty() { return Ok(false) }
+        let mine = class(repairs(&*self.inner.db()?, &self.conversation), self.control.background.load(Ordering::Acquire));
+        let max = self.slots_now();
+        if *self.inner.slots.lock().unwrap_or_else(|e| e.into_inner()) < max { return Ok(false) }
+        Ok(self.inner.line.lock().unwrap_or_else(|e| e.into_inner()).iter().any(|w| w.class < mine))
+    }
     /// Set while this task should leave the project alone.
     pub(super) fn security_first(&self) -> R<Option<&'static str>> {
         let db = self.inner.db()?;

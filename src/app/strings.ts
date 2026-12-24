@@ -426,7 +426,6 @@ Pinned|المثبتة|Épinglées
 Plan a change|التخطيط لتغيير|Planifier un changement
 Plan the next improvement for this project. List the steps, the files involved and how to check the result.|خطط للتحسين التالي لهذا المشروع. اذكر الخطوات والملفات المعنية وكيفية التحقق من النتيجة.|Planifie la prochaine amélioration de ce projet. Liste les étapes, les fichiers concernés et comment vérifier le résultat.
 Poor answer|إجابة ضعيفة|Mauvaise réponse
-Press Windows key + H to dictate here. Windows handles speech; DAKZO does not record audio.|اضغط مفتاح Windows + H للإملاء هنا. يتولى Windows الكلام؛ ولا يسجل DAKZO الصوت.|Appuyez sur la touche Windows + H pour dicter ici. Windows gère la voix ; DAKZO n’enregistre pas le son.
 Previous version|الإصدار السابق|Version précédente
 Project|المشروع|Projet
 Project name (optional)|اسم المشروع (اختياري)|Nom du projet (facultatif)

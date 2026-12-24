@@ -7,6 +7,14 @@
   "src-tauri/src/assistant/earlier.rs src/app/Learning.tsx",
   "a_later_task_hears_what_did_not_work_and_does_not_simply_repeat_it; only_the_same_file_or_nearly_the_same_wish_counts; work-steps.mjs"
  ],
+ "DICTATE": [
+  "src-tauri/src/assistant/voice.rs src/app/Composer.tsx",
+  "dictated_words_only_reach_the_message_field_and_only_with_their_own_permission; app-logic.test.ts: dictated words continue what is written (the speech recognition of Windows itself was not run)"
+ ],
+ "PREEMPT": [
+  "src-tauri/src/assistant/urgent.rs src-tauri/src/assistant/engine.rs",
+  "a_running_background_task_gives_its_place_to_the_owner_and_goes_on_afterwards; a_serious_security_problem_goes_ahead_of_other_work"
+ ],
  "EDIT": [
   "src-tauri/src/assistant/engine.rs src-tauri/src/assistant/files.rs",
   "edit_waits_for_exact_approval_then_applies_and_undoes; rejected_or_stale_edits_never_reach_the_file; app.mjs: an edit and a commit"

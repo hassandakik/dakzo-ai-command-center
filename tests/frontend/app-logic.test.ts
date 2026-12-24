@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {applyDelta,bytes,diffStat,duration,groupByDay,mergeConversation,speakable,speechLanguage} from '../../src/app/logic.ts';
+import {applyDelta,bytes,dictated,diffStat,duration,groupByDay,mergeConversation,speakable,speechLanguage} from '../../src/app/logic.ts';
 import {highlight,inline,parse,type Block} from '../../src/app/markdown.ts';
 import type {Conversation,Summary} from '../../src/app/api.ts';
 
@@ -47,4 +47,12 @@ test('display helpers',()=>{
  assert.deepEqual(groupByDay([at(new Date(2026,11,22,0,1)),at(new Date(2026,11,21,23)),at(new Date(2026,0,1))],now).map(g=>g[0]),['Today','Yesterday','Older']);
  assert.equal(speakable('# Hi\n- **a** [b](https://x)\n```js\nx\n```'),'Hi a b');
  assert.equal(speechLanguage('مرحبا','en'),'ar');
+});
+
+test('dictated words continue what is written and only new sentences get a capital',()=>{
+ assert.equal(dictated('','fix the cart'),'Fix the cart');
+ assert.equal(dictated('Fix the cart','and test it '),'Fix the cart and test it');
+ assert.equal(dictated('Done. ','then stop'),'Done. Then stop');
+ assert.equal(dictated('Keep','  '),'Keep');
+ assert.equal(dictated('مرحبا','كيف الحال'),'مرحبا كيف الحال');
 });

@@ -21,7 +21,7 @@ pub(crate) struct Run {
     saved: Instant,
     emitted: Instant,
     pending: String,
-    holds_slot: bool,
+    pub(super) holds_slot: bool,
     edits_allowed: bool,
     /// The answer of the tool in hand holds text of a careful chat.
     pub(super) secondhand: bool,
@@ -90,17 +90,20 @@ impl Run {
     }
 
     pub(super) fn worked(&self) -> Duration { self.worked + self.since.map_or(Duration::ZERO, |s| s.elapsed()) }
+    /// How many tasks may work at once. 0 lets DAKZO decide by what the computer has left right now.
+    pub(super) fn slots_now(&self) -> usize {
+        let limit = self.inner.db().ok().and_then(|db| store::setting(&db, "max_parallel")).and_then(|v| v.parse().ok()).unwrap_or(2usize).min(4);
+        if limit == 0 || self.inner.night() { super::Assistant { inner: self.inner.clone() }.room() } else { limit }
+    }
     pub(super) fn acquire(&mut self) -> R<()> {
         if self.holds_slot { return Ok(()) }
-        let limit = || self.inner.db().ok().and_then(|db| store::setting(&db, "max_parallel")).and_then(|v| v.parse().ok()).unwrap_or(2usize).min(4);
         let (mut waiting, place) = (None, super::urgent::Place::new(self)?);
         loop {
             if let Err(code) = self.guard() {
                 if let Some(id) = waiting { self.end(id, Err(code))? }
                 return Err(code);
             }
-            // 0 lets DAKZO decide by what the computer has left right now.
-            let max = match limit() { _ if self.inner.night() => super::Assistant { inner: self.inner.clone() }.room(), 0 => super::Assistant { inner: self.inner.clone() }.room(), n => n };
+            let max = self.slots_now();
             let next = place.next(self.control.background.load(Ordering::Acquire));
             let mut used = self.inner.slots.lock().unwrap_or_else(|e| e.into_inner());
             if next && *used < max {
@@ -135,6 +138,10 @@ impl Run {
                 std::thread::sleep(Duration::from_millis(100));
             }
             self.end(id, Ok("Resumed"))?;
+        }
+        if self.outranked()? {
+            self.note("queue", "DAKZO", "Making room for a more urgent task", "This task goes on by itself afterwards")?;
+            self.release();
         }
         self.acquire()
     }

@@ -69,3 +69,9 @@ export function speakable(markdown:string):string{
  return markdown.replace(/```[\s\S]*?(```|$)/g,' ').replace(/`([^`]*)`/g,'$1').replace(/!?\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/^[#>\-*\d.\s|]+/gm,'').replace(/[*_~|]/g,'').replace(/\s+/g,' ').trim();
 }
 export function speechLanguage(text:string,fallback:string):string{return /[\u0600-\u06ff]/.test(text)?'ar':fallback}
+/** Dictated words after what is already written; only a new sentence gets a capital letter. */
+export function dictated(text:string,words:string){
+ const w=words.trim();if(!w)return text;
+ const start=!text.trim()||/[.!?؟\n]\s*$/.test(text);
+ return `${text}${!text||/\s$/.test(text)?'':' '}${start?w[0].toLocaleUpperCase()+w.slice(1):w}`;
+}

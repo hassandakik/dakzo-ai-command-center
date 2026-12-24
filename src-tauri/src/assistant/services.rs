@@ -198,16 +198,16 @@ fn expire(db: &Connection) -> R<()> {
 }
 
 #[cfg(test)]
-pub(super) struct Bench { pub a: Assistant, pub dir: std::path::PathBuf, pub stop: std::sync::Arc<std::sync::atomic::AtomicBool>, pub project: String }
+pub(super) struct Bench { pub a: Assistant, pub dir: std::path::PathBuf, pub stop: std::sync::Arc<std::sync::atomic::AtomicBool>, pub project: String, pub events: std::sync::Arc<std::sync::Mutex<Vec<Value>>> }
 #[cfg(test)]
 impl Bench {
     pub fn new() -> Self {
         let dir = std::fs::canonicalize(std::env::temp_dir()).unwrap().join(format!("dakzo-services-{}", store::id()));
         std::fs::create_dir_all(dir.join("project")).unwrap();
         let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-        let flag = stop.clone();
-        let a = Assistant::new(dir.join("data"), Box::new(move || if flag.load(std::sync::atomic::Ordering::SeqCst) { Err("EMERGENCY_STOP_LATCHED") } else { Ok(()) }), Box::new(|_| {}), None);
-        let mut bench = Self { a, dir, stop, project: String::new() };
+        let (flag, events) = (stop.clone(), std::sync::Arc::<std::sync::Mutex<Vec<Value>>>::default());
+        let a = Assistant::new(dir.join("data"), Box::new(move || if flag.load(std::sync::atomic::Ordering::SeqCst) { Err("EMERGENCY_STOP_LATCHED") } else { Ok(()) }), Box::new({ let events = events.clone(); move |e| events.lock().unwrap().push(e) }), None);
+        let mut bench = Self { a, dir, stop, project: String::new(), events };
         bench.project = bench.call(json!({"op":"add_project","path":bench.dir.join("project"),"name":"P"})).unwrap()["id"].as_str().unwrap().into();
         // Email starts switched off; these tests are about what happens after the owner allowed it.
         bench.call(json!({"op":"work","request":{"do":"set_permission","key":"email","project_id":null,"on":true}})).unwrap();

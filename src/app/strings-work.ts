@@ -680,6 +680,10 @@ Add these events?|إضافة هذه المواعيد؟|Ajouter ces événements 
 {n} events repeat in a way DAKZO cannot follow. Only their first date is added.|{n} مواعيد تتكرر بطريقة لا يدعمها DAKZO. يُضاف تاريخها الأول فقط.|{n} événements se répètent d’une façon que DAKZO ne suit pas. Seule leur première date est ajoutée.
 Unknown time zones: {list}. Their times are read as times of this computer.|مناطق زمنية غير معروفة: {list}. تُقرأ أوقاتها كأوقات هذا الحاسوب.|Fuseaux inconnus : {list}. Leurs heures sont lues comme celles de cet ordinateur.
 Add them|إضافتها|Les ajouter
+Stop dictating|إيقاف الإملاء|Arrêter la dictée
+Speak now. The microphone is on.|تحدث الآن. الميكروفون يعمل.|Parlez maintenant. Le micro est activé.
+Dictate into the message field?|الإملاء في حقل الرسالة؟|Dicter dans le champ de message ?
+Making room for a more urgent task|إفساح المجال لمهمة أكثر إلحاحًا|Laisser la place à une tâche plus urgente
 Allow this website?|السماح بهذا الموقع؟|Autoriser ce site ?
 {site}: chats may open its pages and prepare clicks and entries there. You still approve everything that is sent.|{site}: يمكن للمحادثات فتح صفحاته وتحضير النقرات والإدخالات فيه. تبقى الموافقة على كل ما يُرسل لك.|{site} : les discussions peuvent ouvrir ses pages et y préparer des clics et des saisies. Vous approuvez toujours tout ce qui est envoyé.
 Websites for the browser|مواقع للمتصفح|Sites pour le navigateur
@@ -1652,8 +1656,11 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  mark_finder:['the other way of searching','الطريقة الأخرى للبحث','l’autre façon de chercher'],
  mark_routing:['mode for requests beginning with','الوضع للطلبات التي تبدأ بـ','mode pour les demandes commençant par'],
  mark_back:['an earlier change was taken back','تم التراجع عن تغيير سابق','un changement antérieur a été annulé'],
+ perm_dictation:['Dictate messages','إملاء الرسائل','Dicter des messages'],
+ perm_dictation_why:['Windows turns your speech into text on this computer, only between two clicks on the microphone button. The words go into the message field; you send them. Nothing is recorded.','يحوّل Windows كلامك إلى نص على هذا الحاسوب، فقط بين نقرتين على زر الميكروفون. تذهب الكلمات إلى حقل الرسالة وأنت من يرسلها. لا يُسجَّل شيء.','Windows transforme votre voix en texte sur cet ordinateur, seulement entre deux clics sur le bouton du micro. Les mots vont dans le champ de message ; c’est vous qui envoyez. Rien n’est enregistré.'],
  perm_desktop:['Steps in other desktop programs','خطوات في برامج سطح مكتب أخرى','Étapes dans d’autres programmes de bureau'],
  perm_desktop_why:['Chats may read the programs you name below and prepare clicks and entries there. You see and approve every list of steps first. Windows only.','يمكن للمحادثات قراءة البرامج التي تسميها أدناه وإعداد نقرات وإدخالات فيها. ترى كل قائمة خطوات وتوافق عليها أولًا. على Windows فقط.','Les discussions peuvent lire les programmes nommés ci-dessous et y préparer des clics et des saisies. Vous voyez et approuvez d’abord chaque liste d’étapes. Windows uniquement.'],
+ policy_dictation:['Dictation may be switched on','يمكن تشغيل الإملاء','La dictée peut être activée'],
  policy_desktop:['Steps in other programs may be switched on','يمكن تشغيل الخطوات في برامج أخرى','Les étapes dans d’autres programmes peuvent être activées'],
  miss_undone:['taken back by you','تراجعت عنه','annulé par vous'],
  miss_refused:['refused by you','رفضته','refusé par vous'],
@@ -1886,7 +1893,8 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  AUTHOR_REJECTED:['Enter a name and an email address, or leave both empty.','أدخل اسمًا وعنوان بريد، أو اترك كليهما فارغين.','Entrez un nom et une adresse e-mail, ou laissez les deux vides.'],
  NOT_A_GIT_REPOSITORY:['This folder is not a Git repository yet.','هذا المجلد ليس مستودع Git بعد.','Ce dossier n’est pas encore un dépôt Git.'],
  VOICE_ONLY_WINDOWS:['Listening with the microphone works only on Windows. Dictated and typed commands work here.','الاستماع بالميكروفون يعمل على Windows فقط. تعمل هنا الأوامر المملاة والمكتوبة.','L’écoute au micro ne fonctionne que sous Windows. Les commandes dictées et écrites marchent ici.'],
- VOICE_LANGUAGE_MISSING:['Windows has no speech recognition for this language installed. Add it under Windows Settings › Time & language › Speech, or dictate the command with Windows key + H.','لا يوجد في Windows تعرف على الكلام لهذه اللغة. أضفه من إعدادات Windows › الوقت واللغة › الكلام، أو أملِ الأمر بمفتاح Windows + H.','Windows n’a pas de reconnaissance vocale pour cette langue. Ajoutez-la dans Paramètres Windows › Heure et langue › Voix, ou dictez la commande avec Windows + H.'],
+ VOICE_IN_USE:['The microphone is already in use for commands. Stop listening first.','الميكروفون مستخدم بالفعل للأوامر. أوقف الاستماع أولًا.','Le micro sert déjà aux commandes. Arrêtez d’abord l’écoute.'],
+ VOICE_LANGUAGE_MISSING:['Windows has no speech recognition for this language installed. Add it under Windows Settings › Time & language › Speech, or dictate with Windows key + H.','لا يوجد في Windows تعرف على الكلام لهذه اللغة. أضفه من إعدادات Windows › الوقت واللغة › الكلام، أو أملِ الأمر بمفتاح Windows + H.','Windows n’a pas de reconnaissance vocale pour cette langue. Ajoutez-la dans Paramètres Windows › Heure et langue › Voix, ou dictez la commande avec Windows + H.'],
  VOICE_NO_MICROPHONE:['No microphone could be used. Check that one is connected and that Windows lets desktop apps use it.','تعذر استخدام أي ميكروفون. تأكد من توصيله ومن سماح Windows لتطبيقات سطح المكتب باستخدامه.','Aucun micro utilisable. Vérifiez qu’il est branché et que Windows l’autorise pour les applications de bureau.'],
  VOICE_NOT_STARTED:['The speech recognition of Windows did not start or ended by itself.','لم يبدأ التعرف على الكلام في Windows أو انتهى من تلقاء نفسه.','La reconnaissance vocale de Windows n’a pas démarré ou s’est arrêtée d’elle-même.'],
  WORKSPACE_JOIN_OPEN:['The steps before this one worked in several folders. Commit their work first, then try this step again.','عملت الخطوات السابقة في عدة مجلدات. احفظ عملها في commit أولًا، ثم أعد محاولة هذه الخطوة.','Les étapes précédentes ont travaillé dans plusieurs dossiers. Validez d’abord leur travail, puis relancez cette étape.'],

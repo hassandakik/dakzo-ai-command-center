@@ -233,6 +233,37 @@ fn pause_resume_instructions_and_redirect_reach_the_model() {
 }
 
 #[test]
+fn a_running_background_task_gives_its_place_to_the_owner_and_goes_on_afterwards() {
+    let (asked, order) = (Arc::new(AtomicBool::new(false)), Arc::new(Mutex::new(Vec::new())));
+    let (now, seen) = (asked.clone(), order.clone());
+    let lab = Lab::new(true, 0, move |_, q| {
+        let all = q["messages"].as_array().unwrap();
+        let first = all.iter().rev().find(|m| m["role"] == "user").unwrap()["content"].as_str().unwrap().to_owned();
+        if first.contains("my question") { seen.lock().unwrap().push("owner"); return vec![say("Here you are.")] }
+        let done = all.iter().filter(|m| m["role"] == "tool").count();
+        seen.lock().unwrap().push("background");
+        // Only one place, and it is taken when the owner asks.
+        let start = Instant::now();
+        while done == 0 && !now.load(Ordering::SeqCst) && start.elapsed() < Duration::from_secs(10) { std::thread::sleep(Duration::from_millis(5)) }
+        if done < 3 { vec![call("list_files", json!({"path":""}))] } else { vec![say("All read.")] }
+    });
+    lab.call(json!({"op":"save_setting","key":"max_parallel","value":"1"})).unwrap();
+    let p = lab.project();
+    let back = lab.send(None, Some(&p), "review", "Read the project").unwrap();
+    lab.a.in_background(&back);
+    let start = Instant::now();
+    while order.lock().unwrap().is_empty() { assert!(start.elapsed() < Duration::from_secs(10)); std::thread::sleep(Duration::from_millis(5)) }
+    let mine = lab.send(None, None, "ask", "Answer my question").unwrap();
+    let start = Instant::now();
+    while lab.a.inner.line.lock().unwrap().is_empty() { assert!(start.elapsed() < Duration::from_secs(10)); std::thread::sleep(Duration::from_millis(5)) }
+    asked.store(true, Ordering::SeqCst);
+    lab.done(&mine);
+    let v = lab.done(&back);
+    assert_eq!((run(&v)["status"].clone(), order.lock().unwrap().clone()), (json!("completed"), vec!["background", "owner", "background", "background", "background"]), "{v:#}");
+    let steps = run(&v)["activities"].as_array().unwrap().iter().filter(|a| a["title"] == "Making room for a more urgent task").count();
+    assert_eq!((steps, *lab.a.inner.slots.lock().unwrap()), (1, 0));
+}
+#[test]
 fn conversations_run_in_parallel_up_to_the_limit_and_cancel_independently() {
     let lab = Lab::new(true, 40, |_, _| (0..100).map(|_| say("x")).collect());
     lab.call(json!({"op":"save_setting","key":"max_parallel","value":"2"})).unwrap();

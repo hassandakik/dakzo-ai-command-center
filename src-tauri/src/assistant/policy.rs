@@ -8,7 +8,7 @@ use rusqlite::Connection;
 use serde_json::{json, Value};
 
 /// Yes or no, where yes allows more. The defaults are what DAKZO always did.
-const SWITCHES: &[&str] = &["web", "email", "calendar", "office", "browser", "desktop", "cloud", "models", "voice", "edit_all", "standing", "advance", "push", "releases"];
+const SWITCHES: &[&str] = &["web", "email", "calendar", "office", "browser", "desktop", "cloud", "models", "voice", "dictation", "edit_all", "standing", "advance", "push", "releases"];
 /// Upper limits for permissions given in advance, with their widest value.
 const LIMITS: &[(&str, i64)] = &[("most_uses", 20), ("most_days", 30)];
 

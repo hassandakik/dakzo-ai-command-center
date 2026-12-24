@@ -4,8 +4,8 @@ UI-02|Sidebar: new chat, search, history, pinned, projects, active and scheduled
 UI-03|Dashboard and original modules kept; diagnostics under advanced settings|I|UI CTL|
 UI-04|Streaming answers with Markdown and highlighted code|I|CHAT|
 UI-05|Copy, image and file previews, downloadable files|I|ART DOC|
-UI-06|Drag and drop, several attachments|P|DOC|Dropping was not tried with a real mouse.
-UI-07|Voice input|P|UI|Shows how to use Windows dictation; no built-in recording.
+UI-06|Drag and drop, several attachments|P|DOC|Files can be chosen, pasted and dropped. With a real mouse the web view of Linux does not report files; the one of Windows does, but it was not tried.
+UI-07|Voice input|P|UI VOICE DICTATE|The microphone button dictates through the speech recognition of Windows, on this computer; not tried with a microphone.
 UI-08|Optional spoken answers|P|UI|Uses installed voices; not heard on Windows.
 UI-09|Edit, regenerate, retry and branch|I|CHAT MEM|
 UI-10|Lasting history and automatic titles|I|CHAT CRASH|
@@ -18,7 +18,7 @@ UI-16|Cloud models|X|COST|Needs an API key and spending, or an official subscrip
 UI-17|Live activity from recorded events: status, time, duration, tool, details, result, errors|I|CHAT|
 UI-18|Secrets removed from activity|I|SECRET|
 UI-19|Terminal output, changed files, diffs, tests, generated files|P|EDIT DEV|Tests run only in the sandbox, which needs Podman.
-UI-20|Browser activity|P|WEB|Shows approved page reads; no browser automation.
+UI-20|Browser activity|I|WEB BROWSER SITES|Page reads, browser tests with screenshots, and approved steps on named websites are shown as they happen. Edge on Windows not tried.
 UI-21|GitHub links|I|GIT PULL|
 UI-22|Pending approvals and remaining work|I|EDIT MAP|
 UI-23|Model usage; costs|I|USAGE|Local models cost nothing per use.

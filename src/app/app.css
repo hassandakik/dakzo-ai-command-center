@@ -94,7 +94,7 @@ kbd{font:12px var(--mono);color:var(--soft);border:1px solid var(--line);border-
 
 .dz-composer{border:1px solid var(--line);border-radius:18px;background:var(--raised);padding:11px 11px 8px;box-shadow:0 2px 12px #0000000d;transition:border-color .12s}.dz-composer:focus-within{border-color:var(--accent)}
 .dz-composer textarea{display:block;width:100%;border:0;background:none;resize:none;outline:none;padding:2px 6px 8px;max-height:260px;overflow-y:auto}.dz-composer textarea::placeholder{color:var(--soft)}
-.dz-composer-bar{display:flex;align-items:center;gap:3px;flex-wrap:wrap}.dz-send{border-radius:50%;width:36px;height:36px;padding:0;margin-inline-start:4px}
+.dz-btn.is-listening{color:var(--red)}.dz-composer-bar{display:flex;align-items:center;gap:3px;flex-wrap:wrap}.dz-send{border-radius:50%;width:36px;height:36px;padding:0;margin-inline-start:4px}
 .dz-hint{padding:4px 6px;color:var(--amber);font-size:13px}
 .dz-chips{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:8px}.dz-chip{display:inline-flex;align-items:center;gap:7px;padding:4px 10px;border:1px solid var(--line);border-radius:9px;font-size:13px;max-width:260px;background:var(--raised)}.dz-chip bdi{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dz-chip small{color:var(--soft)}
 .dz-thumb img{display:block;height:110px;max-width:220px;object-fit:cover;border-radius:12px;border:1px solid var(--line)}
