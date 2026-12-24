@@ -1,7 +1,7 @@
 //! Files that go with an email. They are copied when they are added, so what
 //! the owner approves is exactly what is sent: name, size and check sum of
 //! each file belong to the approval, and any change asks again.
-use super::{classify::{self, Level}, documents, files, services, store::{self, R}, Assistant};
+use super::{classify::{self, Level}, documents, files, store::{self, R}, Assistant};
 use rusqlite::Connection;
 use serde_json::{json, Value};
 
@@ -87,7 +87,7 @@ impl Assistant {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use super::services::Bench;
+    use super::super::services::{self, Bench};
     use base64::Engine as _;
     fn code(b: &[u8]) -> String { base64::engine::general_purpose::STANDARD.encode(b) }
     #[test]

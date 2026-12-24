@@ -16,7 +16,7 @@ const read=(f:File)=>new Promise<string>((ok,no)=>{const r=new FileReader();r.on
 /** The files of an email; each can be read before it goes out. */
 function Files({email,files}:{email:string;files:MailFile[]}){
  const act=useAct(),[seen,setSeen]=useState<{id:string;text?:string;data_url?:string}|null>(null);
- return <><h4>{t('Files that go with it')}</h4><div className="dz-list">{files.map(f=><div className="dz-list-row" key={f.id}><Icon name="file"/><span><strong><bdi dir="ltr">{f.name}</bdi></strong><small>{size(f.size)} · {label(`class_${f.level}`)}</small></span><Button onClick={()=>seen?.id===f.id?setSeen(null):void act(async()=>setSeen({id:f.id,...await ask<{text?:string;data_url?:string}>({do:'email_file',id:email,file:f.id})}))}>{seen?.id===f.id?t('Close'):t('Look inside')}</Button></div>)}</div>
+ return <><p><strong>{t('Files that go with it')}</strong></p><div className="dz-list">{files.map(f=><div className="dz-list-row" key={f.id}><Icon name="file"/><span><strong><bdi dir="ltr">{f.name}</bdi></strong><small>{size(f.size)} · {label(`class_${f.level}`)}</small></span><Button onClick={()=>seen?.id===f.id?setSeen(null):void act(async()=>setSeen({id:f.id,...await ask<{text?:string;data_url?:string}>({do:'email_file',id:email,file:f.id})}))}>{seen?.id===f.id?t('Close'):t('Look inside')}</Button></div>)}</div>
   {seen&&(seen.data_url?<img className="dz-mail-image" src={seen.data_url} alt={files.find(f=>f.id===seen.id)?.name??''}/>:seen.text?<pre className="dz-letter" dir="auto">{seen.text}</pre>:<p className="dz-muted">{t('DAKZO cannot show what is in this file. Open the original before you approve.')}</p>)}</>;
 }
 /** Every word that would be sent; the approval covers exactly this. */
