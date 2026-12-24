@@ -1251,3 +1251,29 @@ for (const ignored of ['INSERT INTO genesis', 'INSERT INTO state', 'CREATE TABLE
     assert.equal(new Ledger(storage, f.config, witness.privateKey).integrity().sequence, 0);
   });
 }
+
+test('stop comparison rejects a historical enrolled key after registry rotation', async t => {
+  const f = setup(t); await f.enroll();
+  const replacement = generateKeyPairSync('ed25519');
+  await f.submit(f.make('ENROLL', {id:'writer', public_key:pem(replacement), role:'writer',
+    key_epoch:2, expires_ms:now+3600000, eligibility_sha256:h}));
+  // Rotation cannot turn the old ordinary writer key into independent custody.
+  for (const role of ['host','custodian']) {
+    const probe = custodyRequest(f,{[role]:pem(writer).replaceAll('\n','\r\n')});
+    const proof = await f.ledger.checkpoint(probe.challenge,f.anchor());
+    assert.throws(()=>probe.compare(proof,
+      statement('HOST',proof,{},role==='host'?writer:hostSigner),
+      statement('CUSTODIAN',proof,{},role==='custodian'?writer:keeper)), /enrolled role/);
+  }
+});
+
+test('independent stop comparison keys remain usable after unrelated registry rotation', async t => {
+  const f = setup(t); await f.enroll();
+  const replacement = generateKeyPairSync('ed25519');
+  await f.submit(f.make('ENROLL', {id:'writer', public_key:pem(replacement), role:'writer',
+    key_epoch:2, expires_ms:now+3600000, eligibility_sha256:h}));
+  const probe = custodyRequest(f);
+  const proof = await f.ledger.checkpoint(probe.challenge,f.anchor());
+  assert.deepEqual(probe.compare(proof,statement('HOST',proof),statement('CUSTODIAN',proof)),
+    {matched:true,authorizes_execution:false});
+});

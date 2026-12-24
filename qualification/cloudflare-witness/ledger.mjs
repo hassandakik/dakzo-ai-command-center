@@ -348,7 +348,7 @@ export class Ledger {
     // Existing histories are still verified under the original hard ceilings;
     // no retroactive denial, truncation or reset is permitted.
     const reservedSafety = new Set();
-    const flow = {stopped:false, intents:new Map()};
+    const flow = {stopped:false, intents:new Map(), enrolledKeys:new Set()};
     let sequence = 0, previous = ZERO, replayedBytes = 0;
     while (sequence < snapshot.sequence) {
       const page = this.rows(`SELECT ${ENTRY_COLUMNS} FROM entries WHERE sequence>? ORDER BY sequence LIMIT ?`, sequence, PAGE);
@@ -363,6 +363,7 @@ export class Ledger {
           !requests.has(b.request_id) && !nonces.has(b.issuer + ':' + b.nonce), 'ledger integrity');
         this.authorize(e, b.issued_ms, derived);
         this.mutate(b, b.issued_ms, row.sequence, derived);
+        if (b.kind === 'ENROLL') flow.enrolledKeys.add(keyId(b.payload.public_key));
         transition(flow, b);
         replayedBytes += raw.length;
         const kind = safetyKind(b);
@@ -397,9 +398,10 @@ export class Ledger {
           'ledger advanced or diverged during comparison');
         ensure(this.receiptKeyId === keyId(keys.witness), 'witness identity');
         const separate = new Set([keyId(keys.host), keyId(keys.custodian)]);
-        // Include revoked rows. Key reuse does not become independent on revocation.
-        for (const row of this.rows('SELECT public_key FROM registry')) {
-          ensure(!separate.has(keyId(row.public_key)), 'stop key overlaps enrolled role');
+        // Derive every prior enrollment from authenticated replay. Revocation
+        // or rotation cannot establish independent custody of an old key.
+        for (const enrolled of flows.get(current).enrolledKeys) {
+          ensure(!separate.has(enrolled), 'stop key overlaps enrolled role');
         }
       });
     });

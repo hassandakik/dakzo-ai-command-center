@@ -64,13 +64,13 @@
     },
     {
       "path": "qualification/cloudflare-witness/ledger.mjs",
-      "bytes": 38011,
-      "sha256": "78b927d46145a0108d56b565932a5d094c7a0989e1ace41d8f550479c29d1064"
+      "bytes": 38167,
+      "sha256": "14dd252c7a6f50a8b330c35663b41bad691e9f933a8eeaf1f73a9dd95fbaa18b"
     },
     {
       "path": "qualification/cloudflare-witness/ledger.test.mjs",
-      "bytes": 74614,
-      "sha256": "f7190d08fa2fc11dc0b1458493b0cc398ee6fa7f9a53097f1e15c602d6d959bc"
+      "bytes": 76057,
+      "sha256": "0cac9c92b2603579bc20e10a9556338456ff3a6c803eaf80242aa3909ec5bae1"
     },
     {
       "path": "qualification/cloudflare-witness/worker.mjs",
@@ -947,6 +947,28 @@
     "skipped": 0,
     "todo": 0,
     "scope": "Verify exact genesis and initial empty ledger state inside the initialization transaction; silent omitted genesis/state writes or missing entries schema roll back completely and allow a fresh synthetic retry. No new root authority, independent qualification, protected admission, custody, actual keys or deployment.",
+    "authorizes_execution": false
+  },
+  "current_witness_historical_key_separation_verification": {
+    "base_commit": "905d078521cbe57fb38911058c4e9532c9a0723b",
+    "command": "node --test qualification/cloudflare-witness/ledger.test.mjs qualification/cloudflare-witness/checkpoint-boundary.test.mjs",
+    "runtime": "Node v22.16.0; synthetic in-memory SQLite and ephemeral Ed25519 keys",
+    "ledger_blob": "b837c003ec77e6266e518913a8b6b2285aa1e474",
+    "test_blob": "f1836947624a02c0f00cf4064d9c5e5cd0365bdf",
+    "baseline_targeted": {
+      "executed": 2,
+      "passed": 1,
+      "failed": 1
+    },
+    "executed": 108,
+    "passed": 108,
+    "failed": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0,
+    "patch_sha256": "679703cbd478edb19f9582b9c2807eaafc9252df33518db7ef15c4a8b721f3cc",
+    "test_log_sha256": "98764c04cb49927ae3c85363501bb15d59026ede2793b8d45539fbdc4c73edea",
+    "scope": "Reject stop-comparison host or custodian keys that appear in any authenticated historical enrollment, including after rotation. No new enrollment restrictions, record format or gate change. Synthetic authoring evidence only; independent custody, protected admission, live runtime and authority remain unqualified.",
     "authorizes_execution": false
   }
 }
