@@ -64,13 +64,13 @@
     },
     {
       "path": "qualification/cloudflare-witness/ledger.mjs",
-      "bytes": 37179,
-      "sha256": "036cb1be3e5664632b36d30e2d938ac9294a5190da74bc1f6cfef7bb5fc62e2a"
+      "bytes": 38011,
+      "sha256": "78b927d46145a0108d56b565932a5d094c7a0989e1ace41d8f550479c29d1064"
     },
     {
       "path": "qualification/cloudflare-witness/ledger.test.mjs",
-      "bytes": 73593,
-      "sha256": "3e48e1348a7bd353769f97e79c87d1cc38a19e8b823a61a52093a271b7694981"
+      "bytes": 74614,
+      "sha256": "f7190d08fa2fc11dc0b1458493b0cc398ee6fa7f9a53097f1e15c602d6d959bc"
     },
     {
       "path": "qualification/cloudflare-witness/worker.mjs",
@@ -927,6 +927,26 @@
     "skipped": 0,
     "todo": 0,
     "scope": "Reject silent partial SQL writes inside the transaction and verify exact appended tip and record before committing. Three regressions inject ignored entry, head and consumption writes and verify earlier history remains valid. Additional bounded replay needs runtime CPU/quota qualification. Only directly affected offline tests repeated; no independent qualification, protected admission, custody, real keys or deployment.",
+    "authorizes_execution": false
+  },
+  "current_witness_atomic_genesis_verification": {
+    "base_commit": "ca7500be16a662a94039a216699df663ea1223e9",
+    "command": "node --test qualification/cloudflare-witness/ledger.test.mjs qualification/cloudflare-witness/checkpoint-boundary.test.mjs",
+    "runtime": "Node v22.16.0; synthetic in-memory SQLite",
+    "ledger_blob": "958ebfa8e09a6529464a9f12a32a10882812044b",
+    "test_blob": "bc60a979d5dbf55208df2d91c04b0746e1b144a8",
+    "baseline_targeted": {
+      "executed": 3,
+      "passed": 0,
+      "failed": 3
+    },
+    "executed": 106,
+    "passed": 106,
+    "failed": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0,
+    "scope": "Verify exact genesis and initial empty ledger state inside the initialization transaction; silent omitted genesis/state writes or missing entries schema roll back completely and allow a fresh synthetic retry. No new root authority, independent qualification, protected admission, custody, actual keys or deployment.",
     "authorizes_execution": false
   }
 }

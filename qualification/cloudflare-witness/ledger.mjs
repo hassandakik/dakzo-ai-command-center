@@ -118,6 +118,18 @@ export function initializeLedger(storage, config, signer, ceremony) {
     rows('CREATE TABLE genesis (singleton INTEGER PRIMARY KEY CHECK(singleton=1), envelope TEXT NOT NULL)');
     rows('INSERT INTO genesis VALUES (1, ?)', genesisBytes.toString('utf8'));
     rows('INSERT INTO state VALUES (1, ?, 0, ?)', configHash, ZERO);
+    // Confirm the exact initialized state before committing. A storage adapter
+    // can silently ignore a write; a partial ceremony must not strand storage.
+    const persisted = rows('SELECT singleton, envelope FROM genesis LIMIT 2');
+    ensure(persisted.length === 1 && persisted[0].singleton === 1 &&
+      persisted[0].envelope === genesisBytes.toString('utf8'), 'genesis readback');
+    const initial = rows(`SELECT ${STATE_COLUMNS} FROM state LIMIT 2`);
+    ensure(initial.length === 1 && initial[0].singleton === 1 &&
+      initial[0].config_hash === configHash && initial[0].sequence === 0 &&
+      initial[0].head === ZERO, 'genesis readback');
+    for (const table of ['entries', 'registry', 'consumptions']) {
+      ensure(rows(`SELECT 1 AS unexpected FROM ${table} LIMIT 1`).length === 0, 'genesis readback');
+    }
   });
 }
 

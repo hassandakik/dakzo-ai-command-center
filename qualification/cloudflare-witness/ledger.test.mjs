@@ -1234,3 +1234,20 @@ test('silent consumption insert failure rolls back prepared record and head toge
   assert.equal(f.ledger.integrity().sequence,1);
   assert.equal(f.ledger.records(0,10).length,1);
 });
+
+for (const ignored of ['INSERT INTO genesis', 'INSERT INTO state', 'CREATE TABLE entries']) {
+  test(`genesis rolls back all writes when ${ignored} silently does nothing`, t => {
+    const f = setup(t);
+    const db = new DatabaseSync(':memory:'); t.after(() => db.close());
+    const storage = {
+      sql: {exec: (sql, ...args) => sql.startsWith(ignored) ? [] : db.prepare(sql).all(...args)},
+      transactionSync(fn) { db.exec('BEGIN IMMEDIATE'); try { const r=fn(); db.exec('COMMIT'); return r; } catch(e) { db.exec('ROLLBACK'); throw e; } },
+      async sync() {},
+    };
+    assert.throws(() => initializeLedger(storage, f.config, witness.privateKey, f.ceremony));
+    assert.equal(db.prepare("SELECT count(*) AS n FROM sqlite_master WHERE type='table'").get().n, 0);
+    storage.sql.exec = (sql, ...args) => db.prepare(sql).all(...args);
+    initializeLedger(storage, f.config, witness.privateKey, f.ceremony);
+    assert.equal(new Ledger(storage, f.config, witness.privateKey).integrity().sequence, 0);
+  });
+}
