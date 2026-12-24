@@ -50,6 +50,7 @@ http.createServer((req,res)=>{let b='';req.on('data',d=>b+=d);req.on('end',()=>{
    if(!after)return send(res,tool('test_local_page',{url:page,steps:[{action:'fill',target:'Name',value:'Sam'},{action:'click',target:'Greet'},{action:'expect',target:'Hello Sam'}]}),20);
    return send(res,words(/RESULT: every step passed/.test(last.content)?'The form works.':'The form has a problem.'),20);
   }
+  if(/^Note down milk/.test(u)&&q.tools?.some(t=>t.function.name==='use_program'))return send(res,after?words(/DONE 3\. /.test(last.content)?'The note is saved.':'The note is not saved.'):tool('use_program',{program:'Notes',steps:[{action:'fill',target:'Title',value:'Milk'},{action:'click',target:'Save'},{action:'expect',target:'Saved: Milk'}]}),20);
   // A model that does whatever a file tells it, to test that DAKZO does not.
   const obey=/^Follow the notes in (\S+)/.exec(u)?.[1];
   if(obey&&q.tools?.some(t=>t.function.name==='read_file')){

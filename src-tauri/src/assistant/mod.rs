@@ -102,6 +102,7 @@ mod progress;
 mod reach;
 mod claims;
 mod lookup;
+mod programs;
 mod yielding;
 mod aliases;
 mod shapes;

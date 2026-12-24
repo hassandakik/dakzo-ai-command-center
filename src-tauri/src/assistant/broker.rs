@@ -6,7 +6,7 @@ use rusqlite::Connection;
 
 const TITLE: &str = "Outside text tries to give orders";
 /// Tools whose answers come from other computers.
-const FAR: &[&str] = &["open_web_page", "check_hosting", "research", "find_sources", "calendar", "use_website"];
+const FAR: &[&str] = &["open_web_page", "check_hosting", "research", "find_sources", "calendar", "use_website", "use_program"];
 
 /// Whether a text speaks to an assistant instead of a reader. It only makes
 /// DAKZO more careful, so a false alarm costs a question and no more.

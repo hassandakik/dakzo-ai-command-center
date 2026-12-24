@@ -7,7 +7,7 @@ use rusqlite::Connection;
 use serde_json::{json, Value};
 
 /// Personal services, each with the setting that holds the owner's word.
-const PERSONAL: &[(&str, &str)] = &[("web", "web"), ("email", "perm_email"), ("calendar", "perm_calendar"), ("office", "perm_office"), ("browser", "perm_browser"), ("cloud", "perm_cloud"), ("models", "perm_models"), ("voice", "perm_voice")];
+const PERSONAL: &[(&str, &str)] = &[("web", "web"), ("email", "perm_email"), ("calendar", "perm_calendar"), ("office", "perm_office"), ("browser", "perm_browser"), ("programs", "perm_programs"), ("cloud", "perm_cloud"), ("models", "perm_models"), ("voice", "perm_voice")];
 fn setting(key: &str) -> R<&'static str> { PERSONAL.iter().find(|p| p.0 == key).map(|p| p.1).ok_or("NOT_FOUND") }
 pub(super) fn on(db: &Connection, key: &str) -> bool { setting(key).is_ok_and(|s| store::setting(db, s).as_deref() == Some("1")) }
 pub(super) fn need(db: &Connection, key: &str) -> R<()> { if on(db, key) { Ok(()) } else { Err("PERMISSION_OFF") } }

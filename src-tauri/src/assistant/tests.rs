@@ -2531,6 +2531,80 @@ fn the_browser_works_only_on_named_sites_and_sends_only_what_was_approved() {
     let s = lab.send(None, Some(&p), "ask", "Open example.com").unwrap();
     lab.done(&s);
 }
+#[cfg(not(windows))]
+#[test]
+fn a_named_program_is_read_and_operated_only_as_approved() {
+    use super::programs::{State, NOTES, STATE};
+    let state = || STATE.lock().unwrap_or_else(|e| e.into_inner());
+    let now = || { let s = state(); (s.saved.clone(), s.clicks) };
+    *state() = State::default();
+    let lab = Lab::new(true, 0, move |_, q| {
+        let all = q["messages"].as_array().unwrap();
+        let last = all.last().unwrap()["content"].as_str().unwrap_or("").to_owned();
+        let offered = q["tools"].to_string();
+        let go = |s: Value| vec![call("use_program", json!({"program":"notes","steps":s}))];
+        let write = |t: &str| json!([{"action":"fill","target":"Title","value":t},{"action":"click","target":"Save"},{"action":"expect","target":format!("Saved: {t}")}]);
+        if last.contains("ERROR") || last.contains("Now:") || last.contains("DATA") { return vec![say(&format!("done {last}"))] }
+        match last.as_str() {
+            "early" => { assert!(!offered.contains("use_program")); go(json!([])) }
+            "read" => { assert!(offered.contains("one of these programs: Notes") && !offered.contains("\"click\""), "{offered}"); go(json!([])) }
+            "ask mode" => go(write("a")),
+            "write" | "refuse" => go(write("Milk")),
+            "moved" => go(write("Eggs")),
+            "twice" => go(json!([{"action":"click","target":"Open"}])),
+            "pin" => go(json!([{"action":"fill","target":"Pin","value":"1"}])),
+            "delete" => go(json!([{"action":"click","target":"Delete all"},{"action":"click","target":"Yes"},{"action":"click","target":"Gone"},{"action":"click","target":"Save"}])),
+            "other" => vec![call("use_program", json!({"program":"cmd","steps":[]}))],
+            _ => vec![say("done")],
+        }
+    });
+    let ask = |v: Value| lab.call(json!({"op":"work","request":v}));
+    let run_it = |mode: &str, text: &str, answer: Option<bool>| { let s = lab.send(None, None, mode, text).unwrap(); if let Some(yes) = answer { lab.approve(&s, yes); } lab.done(&s).to_string() };
+    let v = run_it("ask", "early", None);
+    assert!(v.contains("not available in this mode"), "{v}");
+    assert_eq!((ask(json!({"do":"open_programs"})), ask(json!({"do":"add_program","path":NOTES}))), (Err("PERMISSION_OFF"), Err("PERMISSION_OFF")));
+    ask(json!({"do":"set_permission","key":"programs","project_id":null,"on":true})).unwrap();
+    let open = ask(json!({"do":"open_programs"})).unwrap();
+    assert_eq!((open[0]["closed"].clone(), open[1]["name"].clone(), open[1]["closed"].clone()), (json!(true), json!("Notes"), json!(false)));
+    assert_eq!((ask(json!({"do":"add_program","path":open[0]["path"]})), ask(json!({"do":"add_program","path":"C:\\Programs\\else.exe"}))), (Err("PROGRAM_CLOSED"), Err("PROGRAM_NOT_OPEN")));
+    ask(json!({"do":"add_program","path":NOTES})).unwrap();
+    assert_eq!(ask(json!({"do":"add_program","path":NOTES})), Err("PROGRAM_ALREADY_THERE"));
+    // Reading asks nothing, never shows the private field, and is text from outside.
+    let v = run_it("ask", "read", None);
+    assert!(v.contains("[field] Title") && v.contains("Pin (private") && !v.contains("7391") && v.contains("DATA from outside") && v.contains("Text from outside was read"), "{v}");
+    let v = run_it("ask", "ask mode", None);
+    assert!(v.contains("PROGRAM_NEEDS_EXECUTE"), "{v}");
+    assert!(run_it("execute", "other", None).contains("PROGRAM_NOT_APPROVED"));
+    assert!(run_it("execute", "twice", None).contains("PROGRAM_PART_TWICE"));
+    assert!(run_it("execute", "pin", None).contains("PROGRAM_PART_PRIVATE"));
+    run_it("execute", "refuse", Some(false));
+    assert_eq!(state().clicks, 0, "nothing happens before or without the approval");
+    let s = lab.send(None, None, "execute", "write").unwrap();
+    let a = lab.approve(&s, true);
+    assert_eq!((a["kind"].clone(), a["detail"]["files"].clone(), a["detail"]["address"].clone()), (json!("program"), json!(["1. Fill “Title” with “Milk”", "2. Click “Save”", "3. Expect the text “Saved: Milk”"]), json!("notes: Notes")));
+    assert!(lab.done(&s).to_string().contains("DONE 3."));
+    assert_eq!(now(), (vec!["Milk".to_owned()], 1));
+    // The program was started again between the question and the answer.
+    let s = lab.send(None, None, "execute", "moved").unwrap();
+    lab.until(&s, |v| v["approvals"].as_array().is_some_and(|a| !a.is_empty()));
+    state().renewed = true;
+    lab.approve(&s, true);
+    assert!(lab.done(&s).to_string().contains("PROGRAM_CHANGED"));
+    assert_eq!(state().clicks, 1);
+    // A question of the program is answered as approved; after a missing part nothing more is tried.
+    let v = run_it("execute", "delete", Some(true));
+    assert!(v.contains("DONE 2.") && v.contains("NOT DONE 3.") && !v.contains("DONE 4."), "{v}");
+    assert_eq!(now(), (vec![], 3));
+    // The emergency stop and taking the permission back both end it at once.
+    state().slow = true;
+    let s = lab.send(None, None, "execute", "write").unwrap();
+    lab.approve(&s, true);
+    std::thread::sleep(Duration::from_millis(400));
+    ask(json!({"do":"set_permission","key":"programs","project_id":null,"on":false})).unwrap();
+    lab.done(&s);
+    std::thread::sleep(Duration::from_millis(1800));
+    assert_eq!(now(), (vec![], 3), "the click after it never came");
+}
 #[test]
 fn only_the_approved_text_reaches_a_cloud_ai_and_questions_wait_without_stopping_local_work() {
     let lab = Lab::new(true, 0, |_, _| vec![say("Local answer.")]);

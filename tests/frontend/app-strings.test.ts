@@ -25,7 +25,7 @@ test('no text is left in the interface without translation',()=>{
  assert.deepEqual(literal,[]);
 });
 test('every error code the assistant can return is explained',()=>{
- const internal=new Set(['CARGO_PKG_VERSION','CARGO_MANIFEST_DIR','MERGE_HEAD','GIT_COMMITTER_IDENT','ROLLED_BACK','DATABASE_URL','NODE_ENV','AUTH_USER_MODEL','NODE_OPTIONS','LOG_LEVEL','OLLAMA_MODELS','DAKZO_UPDATE_KEY',
+ const internal=new Set(['CARGO_PKG_VERSION','CARGO_MANIFEST_DIR','CASCADIA_HOSTING_WINDOW_CLASS','MERGE_HEAD','GIT_COMMITTER_IDENT','ROLLED_BACK','DATABASE_URL','NODE_ENV','AUTH_USER_MODEL','NODE_OPTIONS','LOG_LEVEL','OLLAMA_MODELS','DAKZO_UPDATE_KEY',
   // Between DAKZO and its document reader; the owner sees WORKER_STOPPED, WORKER_FAILED or DOCUMENT_UNREADABLE.
   'WORKER_GONE','WORKER_PROTOCOL','WORKER_VERSION','WORKER_NOT_TRUSTED','WORKER_PRIVATE','WORKER_TOO_SLOW','WORKER_BUSY','WORKER_UNKNOWN_JOB']);
  const codes=new Set([...engine.matchAll(/"([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)"/g)].map(m=>m[1]));

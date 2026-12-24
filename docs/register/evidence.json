@@ -447,6 +447,10 @@
   "src-tauri/src/assistant/calendar.rs src-tauri/src/assistant/office.rs src/app/Calendar.tsx src/app/ics.ts",
   "a_chat_reads_the_calendar_and_adds_an_event_only_when_allowed_and_approved; repeats_keep_their_local_time_and_skip_days_that_do_not_exist; a_written_document_is_read_back_with_its_words_in_order; a_written_sheet_keeps_text_numbers_and_only_harmless_formulas; ics.test.ts; work-steps.mjs: events are added"
  ],
+ "PROGRAMS": [
+  "src-tauri/src/assistant/programs.rs src/app/Programs.tsx",
+  "a_named_program_is_read_and_operated_only_as_approved (simulated program); dangerous_programs_are_closed_and_an_update_of_the_store_is_the_same_program; a_step_means_exactly_one_part_or_nothing; a_real_window_is_read_filled_and_clicked (Windows; so far under Wine only); work-steps.mjs: another program is named"
+ ],
  "SITES": [
   "src-tauri/src/assistant/browsing.rs src-tauri/src/assistant/browser.rs src/app/Sites.tsx",
   "the_browser_works_only_on_named_sites_and_sends_only_what_was_approved; only_plain_names_of_public_sites_are_accepted; work-steps.mjs: a website is named for the separate browser"

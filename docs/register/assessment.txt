@@ -1,6 +1,6 @@
 # One line per original requirement: ID|status|evidence keys|what is still missing
 # I implemented and tested here, P partly implemented, O not implemented, X needs something outside the software, R review or release process
-R01-01|P|CHAT EDIT ART WEB PLACES|Desktop automation is missing. Web search covers six free places and the sites they refer to; there is no general web search without an account.
+R01-01|P|CHAT EDIT ART WEB PLACES PROGRAMS|Other desktop programs can be operated with approval; not yet tried on a real Windows. Web search covers six free places and the sites they refer to; there is no general web search without an account.
 R01-02|I|EDIT TOOLS STOP|
 R01-03|I|PROJ APART|Tested with folders on this computer as remote repositories, not GitHub.
 R01-04|P|AUTO CRASH GOON WINTEST|Works in the background, and interrupted tasks go on once by themselves if the owner chose that. Crash recovery passed on the owner’s Windows computer; starting with Windows after a real restart was not tried there.
@@ -19,7 +19,7 @@ R02-06|I|CHAT DEV CLOUD|Local work goes on while approved questions wait for a c
 R02-07|P|USAGE MEM|Results and ratings are recorded; routing uses them only through model choice.
 R02-08|P|DEV BENCH|Installed models are measured with fixed tasks and used only after approval. Only a scripted model was measured here; real ones must be measured on the owner's computer.
 R02-09|P|PAR PWR DEV PACE|Task limit, processor limit and a memory reserve apply to all AI work; folders keep changes apart. No subscription limits, as only local AI is connected.
-R02-10|P|EDIT SITES|Files, and websites the owner named, with approval before anything is sent. Other desktop programs are not automated.
+R02-10|P|EDIT SITES PROGRAMS|Files, websites and desktop programs the owner named, with approval before anything is sent, clicked or filled in. Programs were operated under Wine only; the check on a real Windows is in the test package.
 R02-11|P|WEB COMPARED PLACES|Several approved pages are compared, quotes checked, conflicts and assumptions marked. Search covers Wikipedia, Stack Overflow, GitHub, MDN, npm and Crossref. The real services were asked, but not by the app itself, because this test computer needs a proxy.
 R02-12|I|CHECK FIXER|Broken links and headings, a mistyped script name, an outdated reference and leftover files are repaired inside a permission; everything else waits for approval.
 R02-13|P|EDIT GIT IMPROVE|Suggests improvements from recorded failures and develops each in its own folder and branch. Independent review, signing and installing stay outside DAKZO.
