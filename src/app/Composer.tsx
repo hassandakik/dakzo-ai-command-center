@@ -50,7 +50,8 @@ export const Composer=React.forwardRef<ComposerHandle,{draftKey:string;pending?:
  useEffect(()=>area.current?.focus(),[]);
  useEffect(()=>{const el=area.current;if(!el)return;el.style.height='auto';el.style.height=`${Math.min(el.scrollHeight,260)}px`},[text]);
  const add=async(list:FileList|File[])=>{
-  if(p.pending||p.run||submitting.current||!area.current)return;
+  if(!area.current)return;
+  if(p.pending){toast(t('This chat is being changed. Attach the file again in a moment.'),'error');return}
   const chosen=queue.reserve(list);
   if(chosen.length<list.length)toast(t('You can attach up to 10 files to a message.'),'error');
   await uploadAttachmentBatch(chosen,()=>!!area.current,
@@ -70,17 +71,18 @@ export const Composer=React.forwardRef<ComposerHandle,{draftKey:string;pending?:
   submitting.current=true;setBusy(true);if(hearing)hush();
   try{
    const ok=p.run?await p.instruct(submitted.text,redirect):await p.send(submitted.text,current.files.map(f=>f.id));
-   if(ok){drafts.clearIfCurrent(p.draftKey,submitted);if(!p.run)queue.clear()}
+   if(ok){drafts.clearIfCurrent(p.draftKey,submitted);if(!p.run)queue.clear(current.files)}
   }finally{submitting.current=false;setBusy(false);area.current?.focus()}
  };
  return <div className="dz-composer">
   {files.length>0&&<div className="dz-chips">{files.map(f=><span key={f.id} className="dz-chip"><Icon name={f.kind==='image'?'image':'file'} size={15}/><bdi>{f.name}</bdi><small>{bytes(f.size)}</small><button type="button" aria-label={t('Remove {name}',{name:f.name})} onClick={()=>queue.remove(f.id)}><Icon name="x" size={13}/></button></span>)}</div>}
+  {!!p.run&&files.length>0&&<p className="dz-hint">{t('Files go with your next message, once this answer is finished.')}</p>}
   <textarea ref={area} dir="auto" rows={1} value={text} aria-label={t('Message')} placeholder={blocked?t('Execution is blocked. You can still read your history.'):p.run?t('Add an instruction while DAKZO works…'):t('Message DAKZO')} onChange={e=>change(e.target.value)}
-   onPaste={e=>{if(e.clipboardData.files.length&&!p.run){e.preventDefault();void add(e.clipboardData.files)}}}
+   onPaste={e=>{if(e.clipboardData.files.length){e.preventDefault();void add(e.clipboardData.files)}}}
    onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();void submit(e.ctrlKey&&!!p.run)}}}/>
   <div className="dz-composer-bar">
    <input ref={picker} type="file" multiple hidden onChange={e=>{if(e.target.files)void add(e.target.files);e.target.value=''}}/>
-   <Button kind="ghost" icon="clip" label={p.run?t('Files can be attached to your next message'):t('Attach files')} disabled={!!p.run||p.pending} onClick={()=>picker.current?.click()}/>
+   <Button kind="ghost" icon="clip" label={t('Attach files')} disabled={p.pending} onClick={()=>picker.current?.click()}/>
    <Button kind="ghost" icon="bookmark" label={t('Saved prompts')} onClick={()=>setPrompts(true)}/>
    <Button kind="ghost" icon="mic" label={hearing?t('Stop dictating'):t('Voice input')} className={hearing?'is-listening':undefined} aria-pressed={!!hearing} onClick={()=>void dictate()}/>
    <Menu label={t('Mode')} text={label(p.mode)} items={MODES.map(m=>({label:`${label(m)} — ${modeHint(m)}`,checked:p.mode===m,run:()=>p.setMode(m)}))}/>

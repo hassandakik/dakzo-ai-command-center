@@ -41,7 +41,8 @@ export function createAttachmentQueue<T extends {id:string}>(limit=10){
    });
   },
   remove:(id:string)=>update(state.files.filter(f=>f.id!==id),state.pending),
-  clear:()=>update([],state.pending),
+  // Only what was sent goes; a file added meanwhile belongs to the next message.
+  clear:(sent:readonly T[])=>update(state.files.filter(f=>!sent.some(s=>s.id===f.id)),state.pending),
  };
 }
 

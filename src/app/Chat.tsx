@@ -206,7 +206,7 @@ export function Chat({id,project,openMenu}:{id:string|null;project?:string|null;
  const projectMenu=<Menu label={t('Project')} text={<><Icon name="folder" size={15}/><bdi>{connected?.name??t('No project')}</bdi></>} items={[{label:t('No project'),checked:!projectId,disabled:projectPending,run:()=>chooseProject('')},...projects.map(p=>({label:p.name,checked:p.id===projectId,disabled:projectPending,run:()=>chooseProject(p.id)})),null,{label:t('Add a project'),icon:'plus' as const,run:()=>go({view:'projects',id:'new'})}]}/>;
  return <div className={drop?'dz-chat is-drop':'dz-chat'}
   onDragOver={e=>{if(e.dataTransfer.types.includes('Files')){e.preventDefault();setDrop(!run)}}} onDragLeave={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node))setDrop(false)}}
-  onDrop={e=>{e.preventDefault();setDrop(false);if(run)toast(t('Files can be attached to your next message'),'error');else composer.current?.add(e.dataTransfer.files)}}>
+  onDrop={e=>{e.preventDefault();setDrop(false);composer.current?.add(e.dataTransfer.files)}}>
   <header className="dz-chat-head">{openMenu}
    {id&&chat?renaming!==null?<form onSubmit={e=>{e.preventDefault();void update({title:renaming}).then(()=>setRenaming(null))}}><input autoFocus className="dz-input" value={renaming} maxLength={200} aria-label={t('Chat title')} onChange={e=>setRenaming(e.target.value)} onBlur={()=>setRenaming(null)} onKeyDown={e=>{if(e.key==='Escape')setRenaming(null)}}/></form>:<h1 dir="auto" title={t('Double-click to rename')} onDoubleClick={()=>setRenaming(chat.title)}>{chat.title}</h1>:<span className="dz-grow"/>}
    {projectMenu}

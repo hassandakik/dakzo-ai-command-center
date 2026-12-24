@@ -29,7 +29,7 @@ test('failure and removal free slots and double settlement cannot release extra 
  const [c]=q.reserve(['c','d']);c.settle({id:'c'});b.settle({id:'b'});assert.equal(q.reserve(['d']).length,0);q.remove('c');assert.equal(q.reserve(['d','e']).length,1);
 });
 test('attachment queues are instance-local and clearing does not drop pending reservations',()=>{
- const a=createAttachmentQueue<{id:string}>(1),b=createAttachmentQueue<{id:string}>(1),[slot]=a.reserve(['old']);a.clear();assert.equal(a.reserve(['other']).length,0);assert.equal(b.reserve(['new']).length,1);slot.settle({id:'old'});assert.deepEqual(b.get().files,[]);
+ const a=createAttachmentQueue<{id:string}>(1),b=createAttachmentQueue<{id:string}>(1),[slot]=a.reserve(['old']);a.clear([]);assert.equal(a.reserve(['other']).length,0);assert.equal(b.reserve(['new']).length,1);slot.settle({id:'old'});assert.deepEqual(b.get().files,[]);
 });
 test('an unscoped draft moves to the chosen project without losing text or touching other projects',()=>{
  const s=createDraftStore(),none=draftScope(null,''),a=draftScope(null,'A'),b=draftScope(null,'B');
@@ -38,4 +38,8 @@ test('an unscoped draft moves to the chosen project without losing text or touch
  s.move(none,a);assert.equal(s.get(a).text,'typed first');
  s.write(none,'more');s.move(none,a);assert.equal(s.get(a).text,'typed first\n\nmore');
  s.move(a,a);assert.equal(s.get(a).text,'typed first\n\nmore');
+});
+test('a file added while a message is sent stays for the next one',()=>{
+ const q=createAttachmentQueue<{id:string}>(),[first]=q.reserve(['a']);first.settle({id:'a'});const sent=q.get().files;
+ const [later]=q.reserve(['b']);later.settle({id:'b'});q.clear(sent);assert.deepEqual(q.get(),{files:[{id:'b'}],pending:0});
 });

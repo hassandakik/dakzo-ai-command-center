@@ -323,7 +323,8 @@ Execution is blocked. You can still read your history.|التنفيذ محظور
 Explain a project|شرح مشروع|Expliquer un projet
 Files|الملفات|Fichiers
 Files & artifacts|الملفات والمخرجات|Fichiers et créations
-Files can be attached to your next message|يمكن إرفاق الملفات برسالتك التالية|Les fichiers peuvent être joints à votre prochain message
+Files go with your next message, once this answer is finished.|تُرسل الملفات مع رسالتك التالية بعد انتهاء هذه الإجابة.|Les fichiers partent avec votre prochain message, une fois cette réponse terminée.
+This chat is being changed. Attach the file again in a moment.|يجري تعديل هذه المحادثة. أرفق الملف مجددًا بعد لحظة.|Cette conversation est en cours de modification. Joignez à nouveau le fichier dans un instant.
 Files created|الملفات المنشأة|Fichiers créés
 Filter files|تصفية الملفات|Filtrer les fichiers
 Finished|انتهى|Fin

@@ -195,6 +195,9 @@ try{
  });
  await step('tasks keep running in the background and can be cancelled',async()=>{
   await click('New chat','.dz-side');await ask('Write a long text');await text('word5','.dz-md');
+  // A file added while an answer is written waits for the next message.
+  await js(`const d=new DataTransfer();d.items.add(new File(['later'],'later.txt'));const i=document.querySelector('.dz-composer input[type=file]');i.files=d.files;i.dispatchEvent(new Event('change',{bubbles:true}))`);
+  await text('later.txt','.dz-composer .dz-chips');await text('Files go with your next message','.dz-composer');await shot('08-next-file');await click('Remove later.txt','.dz-composer');
   await click('New chat','.dz-side');await ask('write a long text');await text('This task is already running','dialog');await pause(300);await shot('08-same-task');await click('Cancel','dialog');
   await until('text kept',`return document.querySelector('.dz-composer textarea').value==='write a long text'`);
   await ask('Another long text');await text('word3','.dz-md');
