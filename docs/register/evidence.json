@@ -3,6 +3,10 @@
   "src-tauri/src/assistant/engine.rs src/app/Chat.tsx src/app/Activity.tsx",
   "streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing"
  ],
+ "EARLIER": [
+  "src-tauri/src/assistant/earlier.rs src/app/Learning.tsx",
+  "a_later_task_hears_what_did_not_work_and_does_not_simply_repeat_it; only_the_same_file_or_nearly_the_same_wish_counts; work-steps.mjs"
+ ],
  "EDIT": [
   "src-tauri/src/assistant/engine.rs src-tauri/src/assistant/files.rs",
   "edit_waits_for_exact_approval_then_applies_and_undoes; rejected_or_stale_edits_never_reach_the_file; app.mjs: an edit and a commit"

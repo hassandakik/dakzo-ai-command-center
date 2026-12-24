@@ -16,7 +16,7 @@ R02-03|I|REVIEW GATE|Significant changes wait for one good independent review, c
 R02-04|I|DEV EDIT ATTEMPTS|A failed answer is tried again in other ways, also with another installed model, and ends with its reason. The owner takes all edits of a task back with one button. Only local models can take over.
 R02-05|X|-|Needs an approved cloud provider.
 R02-06|I|CHAT DEV CLOUD|Local work goes on while approved questions wait for a cloud AI, and a local model can answer instead. The providers are simulated; the owner puts questions into the queue.
-R02-07|P|USAGE MEM|Results and ratings are recorded; routing uses them only through model choice.
+R02-07|I|USAGE MEM ROUTE2 EARLIER POLICY|Results, tests and ratings guide the model choice within the owner's rules, and later tasks hear what did not work. Tested with a scripted model.
 R02-08|P|DEV BENCH|Installed models are measured with fixed tasks and used only after approval. Only a scripted model was measured here; real ones must be measured on the owner's computer.
 R02-09|P|PAR PWR DEV PACE|Task limit, processor limit and a memory reserve apply to all AI work; folders keep changes apart. No subscription limits, as only local AI is connected.
 R02-10|P|EDIT SITES PROGRAMS|Files, websites and desktop programs the owner named, with approval before anything is sent, clicked or filled in. Programs were operated under Wine only; the check on a real Windows is in the test package.
