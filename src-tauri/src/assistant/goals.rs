@@ -155,12 +155,19 @@ fn working(db: &Connection, conversation: &str) -> R<Option<(Value, i64)>> {
     let Some(s) = store::rows(db, "SELECT goal_id,position FROM goal_steps WHERE conversation_id=?1 AND status='running'", &[&conversation])?.pop() else { return Ok(None) };
     Ok(Some((store::row(db, "SELECT * FROM goals WHERE id=?1", &[&text(&s, "goal_id")])?, s["position"].as_i64().unwrap_or(1))))
 }
+/// The last step of a new application. It names what is missing; a further step
+/// there is only another round of the same.
+pub(crate) const COMPARE: &str = "Compare code and rules";
 pub(crate) fn in_roadmap(db: &Connection, conversation: &str) -> bool { working(db, conversation).is_ok_and(|w| w.is_some()) }
+/// Whether the task of this chat may add a step to its roadmap.
+pub(crate) fn may_add(db: &Connection, conversation: &str) -> bool {
+    in_roadmap(db, conversation) && store::rows(db, "SELECT id FROM goal_steps WHERE conversation_id=?1 AND status='running' AND mode='review' AND title=?2", &[&conversation, &COMPARE]).is_ok_and(|r| r.is_empty())
+}
 /// Work discovered on the way. Reading fits the goal the owner started and is
 /// added, a few times; anything that changes files waits for the owner.
 pub(crate) fn discovered(db: &Connection, conversation: &str, step: Step, reason: &str) -> R<bool> {
     let t = db.unchecked_transaction().map_err(store::db_err)?;
-    let (g, from) = working(&t, conversation)?.ok_or("ROADMAP_NOT_RUNNING")?;
+    let (g, from) = working(&t, conversation)?.filter(|_| may_add(&t, conversation)).ok_or("ROADMAP_NOT_RUNNING")?;
     let goal = text(&g, "id");
     let mut p = plan(&t, &goal)?;
     let count = steps(&t, &goal)?.len();

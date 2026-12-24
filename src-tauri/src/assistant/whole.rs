@@ -491,6 +491,34 @@ fn answered(code: &str, python: bool) -> String {
     for (place, text) in changes { out.replace_range(place, &text) }
     out
 }
+/// “… are listed”, and the model only looks at what is stored, also when it
+/// was told. What is missing is clear then: show the list, and find in it what
+/// was entered.
+fn completed(path: &str, code: &str, wish: &str) -> Option<String> {
+    let python = path.ends_with(".py");
+    unseen(path, code, wish)?;
+    let b = bits(code, python);
+    // One test, with its own `data`, that enters something with a text in it.
+    if code.matches(if python { "def test" } else { "test(" }).count() != 1 || code.contains("__name__") || !b.windows(2).any(|w| w[0] == Bit::Word("data".into()) && w[1] == Bit::Sign('=')) { return None }
+    let entered = (0..b.len()).filter(|&i| b[i] == Bit::Word("act".into()) && matches!(b.get(i + 2), Some(Bit::Text(t)) if adds(t))).find_map(|i| {
+        let end = (i..b.len()).find(|&n| b[n] == Bit::Sign('}'))?;
+        if b.get(end + 2) != Some(&Bit::Word("data".into())) { return None }
+        let values: Vec<&String> = (i + 4..end).filter(|&n| b[n - 1] == Bit::Sign(':')).filter_map(|n| match &b[n] { Bit::Text(t) => Some(t), _ => None }).collect();
+        if values.iter().any(|v| v.trim().is_empty()) { return None }
+        values.into_iter().find(|v| v.chars().count() > 1 && v.chars().any(char::is_alphabetic) && !v.contains(['\'', '"', '\\', '\n'])).cloned()
+    })?;
+    let title = runs(&b).into_iter().map(|r| r.0).find(|t| !adds(t)).unwrap_or("Show the list".into());
+    if title.contains(['\'', '\\']) { return None }
+    if python {
+        let last = code.lines().rev().find(|l| !l.trim().is_empty())?;
+        let space: String = last.chars().take_while(|c| c.is_whitespace()).collect();
+        if space.len() < 8 || unpaired(&bits(code, true)).is_some() { return None }
+        return Some(format!("{}\n{space}self.assertIn('{entered}', str(act('{title}', {{}}, data)['body']['result']))\n", code.trim_end()));
+    }
+    let end = code.rfind("});")?;
+    if !code[end + 3..].trim().is_empty() || !code[..end].ends_with('\n') { return None }
+    Some(format!("{}  assert.ok(JSON.stringify(act('{title}', {{}}, data).body.result).includes('{entered}'));\n{}", &code[..end], &code[end..]))
+}
 /// “Show the list” in an application where nothing was entered yet: a list
 /// that is not there stops the action. No test of a model looks at that, so
 /// the list starts empty wherever an action reads it as one.
@@ -863,7 +891,7 @@ impl Run {
             // Small models leave out the list they were given; it is known.
             let listed = |c: String| match &start { Some(f) if python && entries(&c, true).is_none() && !pieces(&c, true).is_empty() => { let at = f.find("ACTIONS = {").unwrap_or(f.len()); format!("{}\n\n\n{}", c.trim_end(), &f[at..]) } _ => c };
             let whole = |c: String| match before.as_deref().filter(|_| start.is_some()).and_then(|t| put_in(t, &c, python)) { Some(done) => done, None => Ok(with_top(before.as_deref(), c, python)) };
-            let reply = match block(&said).map(listed).map(whole).map(|c| c.map(|c| if start.is_some() { filled(&mended(&c, &others, python), python) } else if !wish.is_empty() { mended_check(&c, python) } else { c })) {
+            let reply = match block(&said).map(listed).map(whole).map(|c| c.map(|c| if start.is_some() { filled(&mended(&c, &others, python), python) } else if !wish.is_empty() { let c = mended_check(&c, python); if n > 0 { completed(path, &c, wish).unwrap_or(c) } else { c } } else { c })) {
                 None => Err(if said.contains("```") { ENDLESS } else { "There is no code block in your answer." }.to_owned()),
                 Some(Err(why)) => { let a = self.begin("edit", "Files", &format!("Preparing edit to {path}"), "")?; self.end(a, Err("DRAFT_REJECTED"))?; store::exec(&*self.inner.db()?, "UPDATE activities SET result=?2 WHERE id=?1", &[&a, &redact(&why)])?; Err(why) }
                 Some(Ok(code)) => match {
@@ -1092,6 +1120,13 @@ mod tests {
         assert!(replaced(&code("    data['cost'] = entered['amount']\n"), &[], true).is_some());
         for fine in ["    data.setdefault('costs', []).append({'amount': entered['amount']})\n", "    data['costs'] = data.get('costs', []) + [entered['amount']]\n", "    data['costs'] = {}\n", "    data['costs'][entered['name']] = {'a': 1}\n"] { assert_eq!(replaced(&code(fine), &[], true), None, "{fine}") }
         assert!(replaced("export const actions = {\n  'Lend a book': {fields: ['title'], run(input, data) { data.loan = {title: input.title}; return done(1); }},\n};\n", &[], false).unwrap().contains("(data.loans ??= []).push({...})"));
+        // Told once and still only looking at what is stored: the missing line is put in.
+        let stored = "test('REQ-002', () => {\n  const data = {};\n  act('Lend a book', {title: 'Book 1', day: '2023-10-01'}, data);\n  assert.equal(data.books.length, 1);\n});\n";
+        let whole = completed("test/a.test.js", stored, "All lent books are listed").unwrap();
+        assert_eq!(whole, stored.replace("});\n", "  assert.ok(JSON.stringify(act('Show the list', {}, data).body.result).includes('Book 1'));\n});\n"));
+        assert_eq!((unseen("test/a.test.js", &whole, "All lent books are listed"), completed("test/a.test.js", &whole, "All lent books are listed"), completed("test/a.test.js", stored, "A book comes back")), (None, None, None));
+        assert!(completed("tests/a.py", &py("        act('Add a cost', {'amount': '5', 'for': 'Tea'}, data)\n        self.assertEqual(len(data['costs']), 1)\n"), "All costs are shown").unwrap().ends_with("\n        self.assertIn('Tea', str(act('Show the list', {}, data)['body']['result']))\n"));
+        assert_eq!(completed("tests/a.py", &py("        act('Add a cost', {'amount': '5'}, data)\n"), "All costs are shown"), None);
         // What an answer never has is taken from where it is.
         assert_eq!(answered("data = {}\nresult = act('Add', {'n': '1'}, data)\nself.assertTrue(result['ok'])\nself.assertEqual(result['data']['costs'][0], 1)\nself.assertEqual(result['result'], 1)\nself.assertEqual(act('Sum', {}, data)['result'], 1)\n", true), "data = {}\nresult = act('Add', {'n': '1'}, data)\nself.assertTrue(result['ok'])\nself.assertEqual(data['costs'][0], 1)\nself.assertEqual(result['body']['result'], 1)\nself.assertEqual(act('Sum', {}, data)['body']['result'], 1)\n");
         assert_eq!(answered("const data = {};\nconst r = act('Add', {n: '1'}, data);\nassert.equal(r.body.data.costs[0], 1);\nassert.equal(r.error, 'x');\n", false), "const data = {};\nconst r = act('Add', {n: '1'}, data);\nassert.equal(data.costs[0], 1);\nassert.equal(r.body.error, 'x');\n");

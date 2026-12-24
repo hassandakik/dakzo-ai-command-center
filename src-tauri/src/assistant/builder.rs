@@ -199,7 +199,7 @@ impl Assistant {
             steps.push(step(format!("{id} code: {r}"), format!("Build {id} in {doing}: {r}\nAdd or change the action so that the check in {tests} passes: the same title, the same fields, the same names in `data`. Follow the example at the top of the file and keep all other actions.{page}"), "execute", Some(doing), at + 1));
         }
         let n = steps.len() as i64;
-        steps.push(step("Compare code and rules".into(), format!("Compare {} with every rule and requirement of this project. Name what is missing or wrong.", scaffold::places(&kind, 1).0), "review", None, n));
+        steps.push(step(goals::COMPARE.into(), format!("Compare {} with every rule and requirement of this project. Name what is missing or wrong.", scaffold::places(&kind, 1).0), "review", None, n));
         let goal = self.inner.with_roadmaps(|db| goals::save(db, None, Some(&project), &format!("Build {name}"), d["idea"].as_str().unwrap_or(""), &steps))?;
         d["goal_id"] = goal.into();
         put(&*self.inner.db()?, id, "made", &d)?;

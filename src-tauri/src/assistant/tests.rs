@@ -709,6 +709,10 @@ fn a_step_adds_reading_by_itself_and_asks_before_adding_changes() {
     let c = g["steps"][0]["conversation_id"].as_str().unwrap();
     store::exec(&db, "UPDATE goal_steps SET status='running' WHERE conversation_id=?1", &[&c]).unwrap();
     assert_eq!([0; 3].map(|_| goals::discovered(&db, c, step(), "").unwrap()), [true, true, false]);
+    // The comparison at the end of a new application names what is missing and adds nothing.
+    assert!(goals::may_add(&db, c));
+    store::exec(&db, "UPDATE goal_steps SET mode='review',title=?2 WHERE conversation_id=?1", &[&c, &goals::COMPARE]).unwrap();
+    assert_eq!((goals::may_add(&db, c), goals::in_roadmap(&db, c), goals::discovered(&db, c, step(), "")), (false, true, Err("ROADMAP_NOT_RUNNING")));
 }
 #[test]
 fn urgent_roadmaps_go_first_projects_take_turns_and_waiting_counts() {
