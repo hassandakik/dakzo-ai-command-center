@@ -89,7 +89,7 @@ impl Inner {
                 &json!({"name":text,"rules":list,"requirements":list,"architecture":text,"path":list,"assumed":list}), &stop)?;
             let (requirements, path) = (lines(&v["requirements"], 8, 400), lines(&v["path"], 10, 300));
             if requirements.is_empty() || path.is_empty() { return Err("ANSWER_UNREADABLE") }
-            d["design"] = json!({"name":files::clip(&redact(v["name"].as_str().unwrap_or("").trim()), 60),"rules":lines(&v["rules"], 10, 300),"requirements":requirements,"architecture":files::clip(&redact(v["architecture"].as_str().unwrap_or("").trim()), 2000),"path":path,"assumed":lines(&v["assumed"], 10, 300)});
+            d["design"] = json!({"name":files::clip(&redact(v["name"].as_str().unwrap_or("").trim()), 60),"rules":lines(&v["rules"], 10, 300),"requirements":requirements,"architecture":files::clip(&redact(v["architecture"].as_str().unwrap_or("").trim()), 2000),"path":path,"assumed":lines(&v["assumed"], 10, 300),"pages":[],"sign_in":scaffold::signs_in(&format!("{} {}", d["idea"], v["requirements"]))});
             "design"
         };
         d["model"] = model.into();
@@ -163,9 +163,9 @@ impl Assistant {
     pub(super) fn plan_build(&self, id: &str, design: &Value, kind: &str, into: &str) -> R<Value> {
         let (state, mut d) = load(&*self.inner.db()?, id)?;
         if state != "design" { return Err("BUILD_NOT_NOW") }
-        let own = json!({"name":files::clip(design["name"].as_str().unwrap_or("").trim(), 60),"rules":lines(&design["rules"], 20, 600),"requirements":lines(&design["requirements"], 20, 600),"architecture":files::clip(&redact(design["architecture"].as_str().unwrap_or("").trim()), 4000),"path":lines(&design["path"], 20, 400),"assumed":d["design"]["assumed"]});
+        let own = json!({"name":files::clip(design["name"].as_str().unwrap_or("").trim(), 60),"rules":lines(&design["rules"], 20, 600),"requirements":lines(&design["requirements"], 20, 600),"architecture":files::clip(&redact(design["architecture"].as_str().unwrap_or("").trim()), 4000),"path":lines(&design["path"], 20, 400),"assumed":d["design"]["assumed"],"pages":design["pages"],"sign_in":design["sign_in"] == true});
         if own["requirements"].as_array().is_none_or(Vec::is_empty) || own["path"].as_array().is_none_or(Vec::is_empty) { return Err("BUILD_DESIGN_INCOMPLETE") }
-        let plan = self.plan_app(kind, own["name"].as_str().unwrap_or(""), into, &lines(&own["requirements"], 20, 600))?;
+        let plan = self.plan_app(kind, own["name"].as_str().unwrap_or(""), into, &lines(&own["requirements"], 20, 600), &scaffold::Extras::of(&own))?;
         d["design"] = own;
         (d["kind"], d["into"]) = (kind.into(), into.into());
         put(&*self.inner.db()?, id, "design", &d)?;
@@ -178,7 +178,7 @@ impl Assistant {
         if state != "design" || d["kind"].is_null() { return Err("BUILD_NOT_NOW") }
         let g = d["design"].clone();
         let (name, wanted, rules) = (g["name"].as_str().unwrap_or("").to_owned(), lines(&g["requirements"], 20, 600), lines(&g["rules"], 20, 600));
-        let project = self.create_app(d["kind"].as_str().unwrap_or(""), &name, d["into"].as_str().unwrap_or(""), &wanted, approved)?["id"].as_str().unwrap_or("").to_owned();
+        let project = self.create_app(d["kind"].as_str().unwrap_or(""), &name, d["into"].as_str().unwrap_or(""), &wanted, &scaffold::Extras::of(&g), approved)?["id"].as_str().unwrap_or("").to_owned();
         (d["project_id"], d["since"]) = (project.as_str().into(), store::now_ms().into());
         put(&*self.inner.db()?, id, "made", &d)?;
         for r in &rules { self.delivery(&project, delivery::Step::Require { id: None, text: r.clone(), rule: true })?; }
@@ -189,12 +189,14 @@ impl Assistant {
         // then follows it. A small model gets lost in anything larger.
         let kind = d["kind"].as_str().unwrap_or("").to_owned();
         let step = |title: String, prompt: String, mode: &str, file: Option<&str>, after: i64| goals::Step { id: None, title: files::clip(&title, 120), prompt, mode: mode.into(), depends: if after > 0 { vec![after] } else { vec![] }, check: String::new(), file: file.map(str::to_owned) };
+        let extras = scaffold::Extras::of(&g);
+        let page = if extras.pages.len() > 1 { format!(" Put the action on the page it belongs to; the pages are {}.", extras.pages.join(", ")) } else { String::new() };
         let mut steps: Vec<goals::Step> = Vec::new();
         for (n, r) in wanted.iter().enumerate() {
             let (id, at) = (format!("REQ-{:03}", n + 1), steps.len() as i64);
             let (doing, tests) = scaffold::places(&kind, n + 1);
             steps.push(step(format!("{id} test: {r}"), format!("Write the check of {id} in {tests}: {r}\nReplace the placeholder that fails by a real check and keep {id} in the name. Follow the example at the top of the file: `act` with a short title for the action and short names for its fields, then compare the result. If an action in {doing} already fits, use its title and its fields. The action itself is built in the next step."), "execute", Some(&tests), at));
-            steps.push(step(format!("{id} code: {r}"), format!("Build {id} in {doing}: {r}\nAdd or change the action so that the check in {tests} passes: the same title, the same fields, the same names in `data`. Follow the example at the top of the file and keep all other actions."), "execute", Some(doing), at + 1));
+            steps.push(step(format!("{id} code: {r}"), format!("Build {id} in {doing}: {r}\nAdd or change the action so that the check in {tests} passes: the same title, the same fields, the same names in `data`. Follow the example at the top of the file and keep all other actions.{page}"), "execute", Some(doing), at + 1));
         }
         let n = steps.len() as i64;
         steps.push(step("Compare code and rules".into(), format!("Compare {} with every rule and requirement of this project. Name what is missing or wrong.", scaffold::places(&kind, 1).0), "review", None, n));

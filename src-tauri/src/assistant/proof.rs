@@ -7,6 +7,8 @@ use serde_json::Value;
 
 pub(super) const PASSED: &str = "RESULT: every step passed.";
 pub(super) const FAILED: &str = "RESULT: a step failed.";
+/// A test that did not run, because the place for it is missing.
+pub(super) const NOT_RUN: &str = "Not run:";
 
 /// How a recorded step ended as a test. A test that could not run, or a page
 /// that was only opened, proves nothing.
@@ -14,7 +16,8 @@ pub(super) fn outcome(a: &Value) -> Option<bool> {
     let (kind, status, result) = (a["kind"].as_str()?, a["status"].as_str()?, a["result"].as_str().unwrap_or(""));
     match kind {
         "browser" if status == "done" => if result.starts_with(PASSED) { Some(true) } else if result.starts_with(FAILED) { Some(false) } else { None },
-        "test" if status == "done" => Some(true),
+        "test" if status == "done" => (!result.starts_with(NOT_RUN)).then_some(true),
+        "test" if a["error"] == "CHECK_FAILED" => Some(false),
         "test" if a["error"] == "MIGRATION_HAS_PROBLEMS" => Some(false),
         _ => None,
     }

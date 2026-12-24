@@ -269,6 +269,7 @@ pub(crate) fn correction_instruction(code: &str) -> &'static str {
     "UNAUTHORIZED_TARGET_PATH"=>"Return exactly one replacement and use the authorized target path exactly as supplied.",
     "EDIT_ANCHOR_MISSING"=>"The prior exact anchor was not present in the authorized source. If this task only adds a new top-level declaration, return append_text containing only that declaration and no existing source. Otherwise copy one short, unique, complete line verbatim from the supplied current-source excerpt into exact, including its original spacing and punctuation. Put that same line unchanged in replacement immediately before or after the required new code; do not reformat, summarize, or invent the anchor.",
     "NO_OP_REPLACEMENT"=>"The task is unresolved. The previous content exactly copied the current source. Re-read the same concrete failing-test evidence above, compare each actual value with its expected value and immutable assertion, and inspect every assertion argument for an input the current implementation ignores. For numeric failures, use the expected/actual relationship and assertion arguments as debugging clues. Trace and correct that behavior in the authorized target, ensuring the relevant expression differs. Return a materially changed complete replacement; an irrelevant byte-only change is also insufficient.",
+    "REPLACEMENT_IS_A_FRAGMENT"=>"The previous content was only a few lines, but content replaces the whole file. Use replace_exact instead: exact is the one line of the current source that calculates the wrong value, copied as it is, and replacement is that line written correctly. Do not add a parameter that is already declared; use it in the calculation. Keep the summary to one short sentence.",
     "CHANGE_LIMIT"=>"Return at most five unique file replacements and consolidate related work.",
     _=>"Return a new complete response that satisfies the required JSON schema and all stated constraints."
 }
@@ -509,7 +510,23 @@ fn repair_content_limit(prompt: &str) -> usize {
         .unwrap_or(1_024);
     current.saturating_add(512).clamp(1_024, 16 * 1_024)
 }
+/// The lines a model may choose from after it sent only a part of the file:
+/// changing one of them is a smaller step than writing the whole file again.
+fn lines_to_choose(prompt: &str) -> Option<Vec<&str>> {
+    if !prompt.contains("failed validation: REPLACEMENT_IS_A_FRAGMENT") { return None }
+    let (_, tail) = prompt.split_once("COMPLETE CURRENT UTF-8 CONTENT OF AUTHORIZED TARGET\n")?;
+    let (content, _) = tail.split_once('\n')?.1.split_once("\n--- END ")?;
+    let lines: Vec<&str> = content.lines().collect();
+    let once: Vec<&str> = lines.iter().copied().filter(|l| l.trim().len() > 2 && content.matches(*l).count() == 1).collect();
+    (!once.is_empty() && lines.len() <= 80).then_some(once)
+}
 fn response_schema(kind: &str, prompt: &str) -> Result<serde_json::Value, &'static str> {
+    if let Some(lines) = lines_to_choose(prompt).filter(|_| matches!(kind, "implement" | "repair")) {
+        return Ok(serde_json::json!({"type":"object","additionalProperties":false,"properties":{
+            "summary":{"type":"string"},"changes":{"type":"array","minItems":1,"maxItems":1,"items":
+                {"type":"object","additionalProperties":false,"properties":{"operation":{"const":"replace_exact"},"path":implementation_path_schema(prompt),"exact":{"type":"string","enum":lines},"replacement":{"type":"string","minLength":1,"maxLength":1_000}},"required":["operation","path","exact","replacement"]}
+            }},"required":["summary","changes"]}));
+    }
     match kind {
         "plan" => Ok(
             serde_json::json!({"type":"object","additionalProperties":false,"properties":{
@@ -1120,6 +1137,19 @@ mod tests {
         );
     }
 
+    #[test]
+    fn after_a_fragment_the_model_only_chooses_one_line_and_writes_it_new() {
+        let prompt = "EDITABLE SOURCE FILE (ONLY AUTHORIZED PATH)\nsrc/a.js\nCOMPLETE CURRENT UTF-8 CONTENT OF AUTHORIZED TARGET\n--- BEGIN src/a.js ---\nexport function a(b, c) {\n  return b;\n}\nexport const d = 1;\n--- END src/a.js ---\n";
+        assert!(super::lines_to_choose(prompt).is_none());
+        let again = format!("{prompt}The previous response failed validation: REPLACEMENT_IS_A_FRAGMENT. x");
+        let schema = super::response_schema("implement", &again).unwrap();
+        let item = &schema["properties"]["changes"]["items"]["properties"];
+        assert_eq!(item["exact"]["enum"], serde_json::json!(["export function a(b, c) {", "  return b;", "export const d = 1;"]));
+        assert_eq!(item["path"]["enum"], serde_json::json!(["src/a.js"]));
+        assert!(super::response_schema("plan", &again).unwrap()["properties"].get("tasks").is_some());
+        // A long file stays as it was: too much to choose from.
+        assert!(super::lines_to_choose(&again.replace("  return b;", &(0..90).map(|n| format!("  use({n});")).collect::<Vec<_>>().join("\n"))).is_none());
+    }
     #[test]
     fn implementation_schema_requires_one_prompt_authorized_target() {
         let prompt="EDITABLE SOURCE FILE (ONLY AUTHORIZED PATH)\nsrc/pricing.js\nNo other path is editable.";

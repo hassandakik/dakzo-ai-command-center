@@ -83,14 +83,17 @@ fn names(all: &BTreeMap<String, String>, path: &str, text: &str) -> Names {
 }
 /// The function as it stands, without its own name and what makes it public.
 fn body(text: &str, u: &Unit) -> String {
-    let t = text.lines().skip(u.line - 1).take(u.to + 1 - u.line).map(str::trim_end).collect::<Vec<_>>().join("\n");
+    // A method stands further in than a function; that makes no difference.
+    let deep = text.lines().nth(u.line - 1).map_or(0, |l| l.len() - l.trim_start().len());
+    let t = text.lines().skip(u.line - 1).take(u.to + 1 - u.line).map(|l| l.get(deep..).unwrap_or(l.trim_start()).trim_end()).collect::<Vec<_>>().join("\n");
+    let name = super::native::bare(&u.ext, &u.name);
     let t = t.strip_prefix("export ").unwrap_or(&t);
     let t = if u.ext == "rs" { ["pub ", "pub(crate) ", "pub(super) "].iter().find_map(|p| t.strip_prefix(p)).unwrap_or(t) } else { t };
     let (mut out, mut rest) = (String::new(), t);
-    while let Some(i) = rest.find(u.name.as_str()) {
-        let end = i + u.name.len();
+    while let Some(i) = rest.find(name) {
+        let end = i + name.len();
         let whole = !rest[..i].ends_with(word) && !rest[end..].starts_with(word);
-        out.push_str(&rest[..i]); out.push_str(if whole { "\0" } else { &u.name }); rest = &rest[end..];
+        out.push_str(&rest[..i]); out.push_str(if whole { "\0" } else { name }); rest = &rest[end..];
     }
     out + rest
 }
@@ -151,14 +154,21 @@ pub(super) fn joined(all: &BTreeMap<String, String>, keep: &Unit, copy: &Unit) -
 pub(super) fn find(root: &Path, code: &Code, stop: &dyn Fn() -> bool) -> R<Vec<Twin>> {
     let all = texts(root, stop)?;
     let mut same: BTreeMap<(String, String), Vec<&Unit>> = BTreeMap::new();
+    let mut methods: Vec<Unit> = all.iter().filter(|(p, _)| !super::unused::tested(p)).flat_map(|(p, t)| super::native::methods(p, t)).filter(|u| u.to + 1 - u.line >= 4).collect();
+    // Two of one name in one file, such as for two kinds of `T`, are not told apart.
+    let mut often: BTreeMap<(String, String), usize> = BTreeMap::new();
+    for u in &methods { *often.entry((u.path.clone(), u.name.clone())).or_default() += 1 }
+    methods.retain(|u| often[&(u.path.clone(), u.name.clone())] == 1);
+    for u in &mut methods { u.tests = code.mention(&u.ext, super::native::bare(&u.ext, &u.name)) }
+    for u in &methods { if let Some(o) = super::native::owner(&u.ext, &all[&u.path], u) { same.entry((u.ext.clone(), super::native::alike(&u.ext, &all, &u.path, &body(&all[&u.path], u), &o))).or_default().push(u) } }
     for u in code.units.iter().filter(|u| ["js", "py", "rs", "go"].contains(&family(&u.ext)) && u.to + 1 - u.line >= 4) { if let Some(t) = all.get(&u.path) { same.entry((u.ext.clone(), body(t, u))).or_default().push(u) } }
     let mut out = Vec::new();
     for mut g in same.into_values().filter(|g| g.len() > 1) {
         // The one others can reach already, in the shorter place, stays.
-        g.sort_by_key(|u| (!u.reachable, u.ext == "go" && !u.name.starts_with(char::is_uppercase), u.path.matches('/').count(), u.path.len(), u.path.clone(), u.line));
+        g.sort_by_key(|u| (!u.reachable, u.name.contains(['.', ':']), u.ext == "go" && !super::native::bare("go", &u.name).starts_with(char::is_uppercase), u.path.matches('/').count(), u.path.len(), u.path.clone(), u.line));
         for copy in &g[1..] {
             if stop() { return Err("CANCELLED") }
-            if copy.path == g[0].path { continue }
+            if copy.path == g[0].path && !["rs", "go"].contains(&copy.ext.as_str()) { continue }
             let tests: BTreeSet<String> = g[0].tests.iter().chain(&copy.tests).cloned().collect();
             let problem = joined(&all, g[0], copy).err().or(tests.is_empty().then_some("REFACTOR_NEEDS_TEST"));
             out.push(Twin { keep: g[0].clone(), copy: (*copy).clone(), problem, tests: tests.into_iter().collect() });

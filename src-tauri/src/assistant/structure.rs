@@ -59,6 +59,10 @@ pub(super) fn read(root: &Path, stop: &dyn Fn() -> bool) -> R<Code> {
     for u in &mut units { u.tests = known.iter().filter(|(p, w)| family(p.rsplit_once('.').map_or("", |(_, e)| e)) == family(&u.ext) && w.contains(u.name.as_str())).map(|(p, _)| (*p).clone()).take(5).collect() }
     Ok(Code { units, tests, mixed })
 }
+impl Code {
+    /// The tests that mention a name.
+    pub(super) fn mention(&self, ext: &str, name: &str) -> Vec<String> { self.tests.iter().filter(|(p, t)| family(p.rsplit_once('.').map_or("", |(_, e)| e)) == family(ext) && t.split(|c: char| !(c.is_alphanumeric() || c == '_')).any(|w| w == name)).map(|(p, _)| p.clone()).take(5).collect() }
+}
 /// The names of the test cases a text defines.
 pub(super) fn cases(text: &str, ext: &str) -> Vec<String> {
     let mut out = Vec::new();

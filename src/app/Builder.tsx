@@ -2,10 +2,11 @@ import React,{useRef,useState,useSyncExternalStore} from 'react';
 import {builderAttachment} from './builder-attachment';
 import {call} from './api';
 import {explain,t} from './i18n';
+import {Extras} from './NewApp';
 import {work} from './ProjectTools';
 import {Button,Dialog,Failed,Field,Icon,useAct,useApp,useLoad} from './ui';
 
-type Design={name:string;rules:string[];requirements:string[];architecture:string;path:string[];assumed?:string[]};
+type Design={name:string;rules:string[];requirements:string[];architecture:string;path:string[];assumed?:string[];pages?:string[];sign_in?:boolean};
 type Data={idea:string;table:{columns:string[];rows:number}|null;questions:{question:string|null;options:string[];answer:string}[];design?:Design;error?:string|null;project_id?:string;goal_id?:string};
 type Result={done:boolean;error?:string;why:string|null;uncommitted:boolean;failed:number;requirements:{id:string;text:string;passed:boolean;tests:number}[];path:{text:string;walked:boolean;note?:string|null;old:boolean}[];test:string;start:string};
 type Build={id:string;state:'asking'|'questions'|'designing'|'design'|'made';working:boolean;data:Data;result:Result|null};
@@ -48,14 +49,15 @@ function Questions({b,busy,run}:{b:Build;busy:boolean;run:(f:()=>Promise<unknown
   <div className="dz-actions"><Button kind="primary" type="submit" disabled={busy}>{t('Draft the design')}</Button></div></form>;
 }
 function Sketch({b,g,busy,run}:{b:Build;g:Design;busy:boolean;run:(f:()=>Promise<unknown>)=>Promise<boolean>}){
- const [f,setF]=useState({name:g.name,rules:g.rules.join('\n'),requirements:g.requirements.join('\n'),architecture:g.architecture,path:g.path.join('\n')}),[kind,setKind]=useState('node'),[into,setInto]=useState(''),[plan,setPlan]=useState<Plan|null>(null);
+ const [f,setF]=useState({name:g.name,rules:g.rules.join('\n'),requirements:g.requirements.join('\n'),architecture:g.architecture,path:g.path.join('\n')}),[kind,setKind]=useState('node'),[into,setInto]=useState(''),[plan,setPlan]=useState<Plan|null>(null),[pages,setPages]=useState(g.pages?.join('\n')??''),[signIn,setSignIn]=useState(!!g.sign_in);
  const area=(k:keyof typeof f,label:string,rows:number)=><Field label={label}><textarea className="dz-input" name={`design-${k}`} rows={rows} dir="auto" value={f[k]} onChange={e=>setF({...f,[k]:e.target.value})}/></Field>;
  if(plan)return <><h3>{t('These files are created in')} <bdi dir="ltr">{plan.folder}</bdi></h3>{plan.files.map(x=><details className="dz-change" key={x.path}><summary><strong dir="ltr">{x.path}</strong></summary><pre dir="ltr">{x.text}</pre></details>)}<p className="dz-muted">{t('Then a roadmap with two steps per requirement is prepared, first its check, then its code. It starts only when you start it, and every change still asks you.')}</p>
   <div className="dz-actions"><Button disabled={busy} onClick={()=>setPlan(null)}>{t('Back')}</Button><Button kind="primary" disabled={busy} onClick={()=>void run(()=>work({do:'make_build',id:b.id,approved:plan.seal}))}>{t('Approve and create')}</Button></div></>;
- return <form onSubmit={e=>{e.preventDefault();void run(async()=>setPlan(await work<Plan>({do:'plan_build',id:b.id,kind,into,design:{name:f.name,architecture:f.architecture,rules:lines(f.rules),requirements:lines(f.requirements),path:lines(f.path)}})))}}><h3>{t('The design')}</h3>
+ return <form onSubmit={e=>{e.preventDefault();void run(async()=>setPlan(await work<Plan>({do:'plan_build',id:b.id,kind,into,design:{name:f.name,architecture:f.architecture,rules:lines(f.rules),requirements:lines(f.requirements),path:lines(f.path),pages:lines(pages),sign_in:signIn}})))}}><h3>{t('The design')}</h3>
   {!!g.assumed?.length&&<div className="dz-warn"><Icon name="alert"/><span>{t('Nobody said this, the model decided it:')}<ul>{g.assumed.map((a,n)=><li key={n} dir="auto">{a}</li>)}</ul></span></div>}
   <Field label={t('Name')}><input className="dz-input" name="design-name" required maxLength={60} value={f.name} onChange={e=>setF({...f,name:e.target.value})}/></Field>
   {area('rules',t('Rules that always hold, one per line'),4)}{area('requirements',t('Requirements, one per line'),6)}{area('architecture',t('Architecture'),3)}{area('path',t('What a user does, one step per line'),4)}
+  <Extras pages={pages} setPages={setPages} signIn={signIn} setSignIn={setSignIn}/>
   <div className="dz-columns"><Field label={t('Technology')}><select className="dz-input" name="design-kind" value={kind} onChange={e=>setKind(e.target.value)}><option value="node">Node.js</option><option value="python">Python</option></select></Field><Field label={t('Create the new folder in')}><input className="dz-input" name="design-into" dir="ltr" required value={into} onChange={e=>setInto(e.target.value)}/></Field></div>
   <div className="dz-actions"><Button disabled={busy} onClick={()=>void run(()=>work({do:'answer_build',id:b.id,answers:b.data.questions.map(q=>q.answer)}))}>{t('Draft it again')}</Button><Button kind="primary" type="submit" disabled={busy}>{t('Show the files')}</Button></div></form>;
 }

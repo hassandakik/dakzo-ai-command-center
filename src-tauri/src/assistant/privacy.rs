@@ -1,5 +1,6 @@
 //! Recognises names, addresses, telephone numbers, birth dates and identity
-//! numbers in a text, in English, French, German and Arabic. It knows forms
+//! numbers and companies in a text, in English, French, German, Arabic,
+//! Spanish, Italian, Portuguese, Dutch, Turkish and Polish. It knows forms
 //! and common first names, not people: some will be missed, and now and then
 //! a harmless word is taken. The owner corrects both with two lists, and
 //! reads every text before it goes.
@@ -19,15 +20,22 @@ impl Words {
 
 /// First names that are hardly ever ordinary words, so "Will", "Mark",
 /// "Max", "Rose" and "May" are missing, and names of well-known programs.
-const FIRST: &str = "Aaron Abdul Abdullah Adam Adele Adrian Adrien Agnes Ahmad Ahmed Aicha Aisha Alain Albert Alejandro Alexander Alexandra Alexandre Alexis Alfred Ali Alice Alicia Amanda Amelia Amina Amir Amy Ana Anas Andrea Andreas Andrew Angela Anita Anja Anna Anne Annie Anthony Antoine Antonio Arnaud Arthur Audrey Ayman Aymen Aziz Barbara Beatrice Benjamin Bernard Bernd Bernhard Betty Bilal Birgit Boris Brahim Brandon Brenda Brian Brigitte Bruno Camille Carlos Carol Caroline Catherine Cecile Céline Charles Charlotte Chloe Chloé Christian Christina Christine Christophe Christopher Claire Clara Claudia Clément Cynthia Damien Daniel Daniela Danielle David Deborah Denis Dennis Diana Didier Dieter Dominique Donald Dorothy Driss Edward Elena Elias Elisabeth Elizabeth Emily Emma Emmanuel Eric Erik Esther Ethan Eugene Eva Evelyn Fabien Fatiha Fatima Felix Fernando Florence Florian François Françoise Francisco Frank Franz Frédéric Friedrich Gabriel Gary Geoffrey George Georges Gérard Gerald Gerhard Gilles Giovanni Giulia Greg Gregory Guillaume Günter Hamid Hamza Hanna Hannah Hans Harold Hassan Hassane Heather Heinz Helen Helene Hélène Helga Helmut Henri Henry Hicham Houda Hugo Hussein Ibrahim Idriss Imane Ingrid Isabel Isabella Isabelle Ismail Jacob Jacqueline Jacques James Jamal Jamila Jan Janet Jason Javier Jean Jeffrey Jennifer Jeremy Jérôme Jessica Joan Joana Johannes John Jonas Jonathan Jorge José Joseph Joshua Juan Judith Julia Julian Julie Julien Jürgen Justin Kamal Karen Karim Karin Karl Katharina Katherine Kathleen Kenneth Kevin Khadija Khalid Kimberly Klaus Kyle Lars Larry Latifa Laura Lauren Laurence Laurent Layla Leila Leon Leonie Lina Linda Lisa Lorenzo Louis Louise Luca Lucas Lucie Luis Lukas Lydia Mahmoud Malika Manfred Manuel Marc Marcel Marco Margaret Margot Maria Mariam Marie Marina Mario Marion Markus Martha Martin Martina Martine Mary Maryam Mathieu Matthew Matthias Maurice Megan Mehdi Melanie Melissa Michael Michel Michelle Miguel Mohamed Mohammad Mohammed Monika Monique Mounir Muhammad Mustafa Mustapha Nabil Nadia Najat Nancy Naoual Natalie Nathalie Nathan Nicholas Nicolas Nicole Nina Noah Noura Oliver Olivia Olivier Omar Oscar Otto Pablo Pamela Pascal Patricia Patrick Paul Paula Pauline Pedro Peter Petra Philipp Philippe Pierre Rachel Rachid Rachida Rainer Ralf Raymond Rebecca Rene René Renate Richard Rita Robert Roberto Roger Roland Romain Ronald Ruth Ryan Sabine Sabrina Said Saida Salma Sam Samantha Samir Samira Samuel Sandra Sara Sarah Sebastian Sébastien Serge Sergio Sharon Shirley Silvia Simon Simone Sofia Soufiane Sophia Sophie Stefan Stefanie Stephanie Stéphane Stephen Steven Stuart Susan Susanne Sven Sylvie Tarik Tariq Thérèse Theresa Thierry Thomas Timothy Tobias Tom Tomas Ulrich Ursula Uwe Valentin Valerie Valérie Vanessa Vincent Virginie Walter Werner William Wolfgang Xavier Yasmin Yasmina Yassine Youssef Yusuf Yves Yvonne Zakaria Zineb";
+const FIRST: &str = "Aaron Abdelaziz Abdelilah Abdelkader Abdellah Abderrahim Abderrahman Abdul Abdullah Achraf Adam Adele Adil Adrian Adrien Agata Agnes Agnieszka Ahmad Ahmed Aicha Aidan Aiko Aileen Aisha Akash Akira Alain Albert Alejandra Alejandro Aleksandra Alessandra Alessandro Alessia Alexander Alexandra Alexandre Alexis Alfonso Alfred Ali Alice Alicia Alina Alistair Alvaro Amanda Amandine Amelia Amelie Amina Amir Amit Amy Ana Anas Anastasia Anders Andrea Andreas Andrew Andrii Andrzej Angela Anil Anita Anja Anjali Anke Anna Anne Anneke Annie Annika Anouk Anthony Antoine Anton Antonella Antonia Antonio Anwar Arjun Arnaud Arnav Arthur Arturo Arun Asma Astrid Audrey Aurélie Aurélien Ayman Aymen Ayoub Ayse Ayşe Aziz Barbara Bartosz Bashir Bastian Beata Beatrice Beatriz Begoña Benjamin Benoît Bernard Bernd Bernhard Betty Bianca Bilal Birgit Birte Björn Bogdan Boris Bouchra Brahim Brahima Bram Brandon Brenda Brian Brigitte Britta Bruna Bruno Burak Caio Camila Camille Carla Carlos Carmen Carol Carolina Caroline Catherine Cecile Cedric Charles Charlotte Chiara Chinedu Chloe Chloé Christian Christina Christine Christophe Christopher Chukwuma Claire Clara Clarence Claudia Clément Cornelia Cristiano Cristina Cynthia Cyril Céline Daan Dagmar Dalila Damian Damien Daniel Daniela Danielle Danilo Daria David Deborah Declan Deepak Deirdre Denis Denise Deniz Dennis Dermot Derya Desmond Detlef Diana Didier Diego Dieter Dimitri Divya Dmitri Dmitry Dominik Dominique Donald Dorota Dorothy Dounia Driss Eberhard Edith Eduard Eduardo Edward Eileen Ekaterina Ekkehard Elena Eleonora Elias Elif Elijah Elisabeth Elizabeth Eloise Emeka Emil Emilia Emiliano Emilie Emily Emma Emmanuel Emre Enid Enrico Enrique Eoin Eric Erik Ernesto Esteban Esther Eszter Ethan Euan Eugene Eva Evelyn Ewa Fabien Fadi Fadwa Farah Farid Farida Fatiha Fatima Fatma Fatoumata Federica Federico Felipe Felix Femke Ferenc Fernanda Fernando Filippo Fiona Florence Florian Fouad Francesca Francesco Francisco Frank Franz François Françoise Frederik Fredrik Friedrich Frédéric Gabriel Gabriela Gabriele Gareth Gary Gaëlle Geoffrey George Georges Gerald Gerhard Gilles Gillian Gintaras Giorgio Giovanni Gisela Giulia Giuseppe Gonzalo Graciela Greg Gregory Greta Grzegorz Guadalupe Gudrun Guilherme Guillaume Gulsen Gustavo Gérard Günter Hafsa Hamid Hamish Hamza Hanna Hannah Hans Harold Hartmut Haruki Hasan Hassan Hassane Hayat Heather Heidrun Heike Heinz Helen Helene Helga Helmut Hendrik Henri Henrik Henry Hicham Hilary Hildegard Hiroshi Holger Houda Howard Hugo Hussein Hélène Hüseyin Ibrahim Idriss Ignacio Igor Ilaria Ilham Imane Imogen Ines Ingrid Inés Inês Irina Isabel Isabella Isabelle Ismail Ivan Iwona Jacek Jacob Jacqueline Jacques Jakub Jamal James Jamila Jan Janet Janina Jason Javier Jean Jeffrey Jennifer Jeremy Jeroen Jessica Jesús Joan Joana Joanna Joao Joaquín Johannes John Jonas Jonathan Joost Jorge Josefina Joseph Joshua José João Juan Judith Julia Julian Juliana Julie Julien Jurgen Justin Jutta Jérôme Józef Jörg Jürgen Kacper Kamal Kaoutar Karen Karim Karin Karl Karolina Katarzyna Katharina Katherine Kathleen Katja Kavita Kenji Kenneth Kerstin Kevin Khadija Khaled Khalid Kimberly Kirsten Kirsty Klaus Koen Konstantin Krzysztof Kyle Käthe Lachlan Laila Lamine Larry Lars Laszlo Latifa Laura Lauren Laurence Laurent Layla Leila Leon Leonardo Leonie Leticia Letícia Liam Lieke Lieselotte Lina Linda Lisa Lorenzo Louis Louise Luca Lucas Lucie Ludovic Luigi Luis Luiz Lukas Luísa Lydia László Maarten Maciej Magdalena Magnus Mahmoud Malcolm Malika Mamadou Manfred Manuel Manuela Marc Marcel Marcelo Marcin Marco Mareike Marek Margaret Margarita Margherita Margot Maria Mariam Mariana Marie Marijke Marina Mario Marion Marius Markus Marlies Marta Martha Martin Martina Martine Mary Maryam Mateo Mateusz Mathieu Matteo Matthew Matthias Maureen Maurice Mauricio Maxime Megan Mehdi Mehmet Melanie Melissa Meriem Michael Michał Michel Michele Michelle Miguel Mihai Mikael Mikhail Milan Mireille Mirjam Miroslav Mohamed Mohammad Mohammed Mohsin Monika Monique Mounir Moussa Muhammad Murat Muriel Mustafa Mustapha Nabil Nadia Naima Najat Nancy Naoual Natalia Natalie Natasha Nathalie Nathan Neha Niamh Nicholas Nicolas Nicole Nigel Nikhil Nikolai Nikolaus Nina Nisha Noah Norbert Noura Oleg Oleksandr Olga Oliver Olivia Olivier Olumide Omar Orhan Ortrud Oscar Otto Oumar Ousmane Pablo Pamela Paolo Pascal Patricia Patrick Patrizia Paul Paula Paulina Pauline Paulo Pavel Pawel Paweł Pedro Peter Petra Philipp Philippa Philippe Pierre Pieter Piotr Pooja Pradeep Pranav Priya Quentin Rachel Rachid Rachida Rafael Rafał Raffaele Rainer Raj Rajesh Ralf Ramón Raquel Rasmus Raymond Raúl Rebecca Reiner Reinhard Rekha Renate Rene René Rhys Ricardo Riccardo Richard Rita Robert Roberto Rodolfo Rodrigo Roger Roland Rolf Romain Ronald Rosalind Rosario Rowena Ruaridh Rubén Ruth Ruud Ryan Rüdiger Sabine Sabrina Safaa Said Saida Salim Salma Sam Samantha Samir Samira Samuel Sandra Sanjay Sanne Santiago Sara Sarah Sebastian Selin Selma Serena Serge Sergei Sergio Serhat Sharon Shauna Sheila Shirley Siegfried Sigrid Silke Silvia Simon Simone Sinéad Siobhan Slawomir Sofia Sophia Sophie Soraya Soren Soufiane Stanislav Stefan Stefanie Stefano Stephanie Stephen Steven Stijn Stuart Stéphane Sunil Suresh Susan Susanne Sven Svetlana Swati Sylvie Szymon Sébastien Søren Tadeusz Takashi Tamara Tarik Tariq Tatiana Tendai Teresa Thabo Theresa Thiago Thierry Thijs Thomas Thérèse Tiago Tilman Timothy Tobias Tom Tomas Tomasz Tomás Torsten Trevor Ulrich Umberto Ursula Ute Uwe Valentin Valentina Valerie Valérie Vanessa Vasco Veronica Verónica Vijay Vikram Viktor Viktoria Vincent Vincenzo Virginie Vittoria Vladimir Volker Wafaa Walter Waltraud Werner Wilhelm Willem William Winifred Wojciech Wolfgang Xavier Xiaoming Ximena Yann Yannick Yasin Yasmin Yasmina Yasser Yassine Yildiz Youness Youssef Yuki Yuri Yusuf Yves Yvonne Zahra Zakaria Zbigniew Zeynep Zineb Zofia Zoran Zoé Álvaro Émilie";
 /// The same in Arabic script; these can stand alone.
-const ARABIC: &str = "محمد أحمد احمد محمود مصطفى فاطمة خديجة عائشة زينب إبراهيم ابراهيم يوسف حسين خالد مريم سارة ليلى طارق هشام بلال حمزة يونس إسماعيل اسماعيل عثمان سمير نادية رنا ياسمين عبدالله";
+const ARABIC: &str = "محمد أحمد احمد محمود مصطفى فاطمة خديجة عائشة زينب إبراهيم ابراهيم يوسف حسين خالد مريم سارة ليلى طارق هشام بلال حمزة يونس إسماعيل اسماعيل عثمان سمير نادية رنا ياسمين عبدالله عبدالرحمن عمر أيمن رشيد كريمة نجاة سعيد سعاد حليمة لطيفة جمال منير أنس زكرياء هناء سلمى إيمان ادريس إدريس رضوان نبيل نوال وفاء يحيى حسناء شيماء مروان غيثة سفيان أسامة هاجر";
 /// What stands in capitals next to a first name without being a surname.
-const PLAIN: &str = "All Work Colleague Colleagues Customer Customers Friend Friends Guest Hiring Madam Manager Member Members Monsieur Madame Both Sir There Tous Alle Zusammen Damen Herren Again Monday Tuesday Wednesday Thursday Friday Saturday Sunday January February March April May June July August September October November December Add And Api App Application Avenue Book Button Cancel Cart Changelog Class Close Code Column Component Copyright Create Data Database Day Default Delete Den Der Die Does Edit Error Everyone Example Feature File Files Form Git Github Has Header Home In Is Key License Licence List Login Menu Model Module New Not Note Of On Open Order Page Plan Please Price Print Project Project's Readme Release Remove Report Request Response Road Save Screen Search Send Server Service Show Sort Status Step Store Street Submit Table Team Test Tests That The This Title To Todo Type Update User Users Value Version View Was Will With World Yes You";
+const PLAIN: &str = "Mundo Mondo Monde Welt Wereld Dünya All Work Colleague Colleagues Customer Customers Friend Friends Guest Hiring Madam Manager Member Members Monsieur Madame Both Sir There Tous Alle Zusammen Damen Herren Again Monday Tuesday Wednesday Thursday Friday Saturday Sunday January February March April May June July August September October November December Add And Api App Application Avenue Book Button Cancel Cart Changelog Class Close Code Column Component Copyright Create Data Database Day Default Delete Den Der Die Does Edit Error Everyone Example Feature File Files Form Git Github Has Header Home In Is Key License Licence List Login Menu Model Module New Not Note Of On Open Order Page Plan Please Price Print Project Project's Readme Release Remove Report Request Response Road Save Screen Search Send Server Service Show Sort Status Step Store Street Submit Table Team Test Tests That The This Title To Todo Type Update User Users Value Version View Was Will With World Yes You";
+/// What follows the name of a company in many countries, longest first.
+const FORMS: &str = r"GmbH & Co\. KG|GmbH|mbH|AG & Co\. KG|KGaA|OHG|e\. ?K\.|e\. ?V\.|Ltd\.? ?Şti\.|Pty\.? Ltd\.?|Pvt\.? Ltd\.?|Private Limited|Ltd\.?|Limited|L\.?L\.?C\.?|LLP|Inc\.?|Incorporated|Corp\.?|Corporation|PLC|plc|S\.? ?A\.? ?R\.? ?L\.?(?: ?A\.?U\.?)?|SASU?|EURL|S\. ?A\. ?S\.|S\. ?A\. de C\. ?V\.|S\. ?A\.|S\. ?r\. ?l\.|S\. ?p\. ?A\.|SpA|S\. ?L\. ?U?\.?|Ltda\.?|Lda\.?|B\. ?V\.|BV|N\. ?V\.|BVBA|ApS|A/S|Oyj?|Aktiebolag|Sp\. z o\. ?o\.|s\. ?r\. ?o\.|A\. ?Ş\.|Anonim Şirketi|Kft\.?|Zrt\.?|OOO|ООО";
+/// Makers of programs that stand in licences and lists of packages. That a
+/// project uses them says nothing about anybody.
+const KNOWN: &str = "Microsoft Google Apple Amazon Meta Facebook Oracle Mozilla Anthropic OpenAI Adobe IBM Intel Nvidia NVIDIA AMD GitHub GitLab Docker Vercel Netlify Render Neon Cloudflare HashiCorp JetBrains Canonical Twitter Netflix Yahoo Samsung Sony Automattic Elastic Elasticsearch MongoDB Redis Stripe PayPal Unity Sun Cisco Dropbox Slack Atlassian Bloomberg Uber Airbnb Tidelift Example Acme Your My This The Company Unicode Free";
+/// What also says, asks and calls without being a person, and titles.
+const THINGS: &str = "Studio Visual Bot Assistant Bank Office Department Company Group Council Agency Ministry Police University School Hospital Store Shop Support Sales Marketing Google Microsoft Amazon Apple News Times Post Court Union Party House State Mr Mrs Ms Miss Dr Prof Mme Mlle Herr Frau Sr Sra Signor Signora Senhor Senhora Pan Pani Dhr Mevrouw He She It They We If When Then But So Yes Well Today Yesterday My Our Your His Her Their Nobody Everybody Somebody Compiler Linter Browser Windows Linux Chrome Firefox Safari Edge Node Python Rust Docker";
 /// Letters of a word in a name, and up to three such words after another.
 const CAP: &str = r"(?:\p{Lu}\p{Ll}+(?:[-'’]\p{Lu}\p{Ll}+)*|\p{Lu}['’]\p{Lu}\p{Ll}+|Mc\p{Lu}\p{Ll}+)";
 
-struct Rules { forms: Vec<(&'static str, Regex)>, full: Regex, first: BTreeSet<&'static str>, plain: BTreeSet<&'static str>, bye: Regex, alone: Regex, loose: Regex, arabic: Regex }
+struct Rules { forms: Vec<(&'static str, Regex)>, full: Regex, first: BTreeSet<&'static str>, plain: BTreeSet<&'static str>, bye: Regex, alone: Regex, loose: Regex, arabic: Regex, mail: Regex, known: BTreeSet<&'static str> }
 fn rules() -> &'static Rules {
     static ALL: OnceLock<Rules> = OnceLock::new();
     ALL.get_or_init(|| {
@@ -36,8 +44,30 @@ fn rules() -> &'static Rules {
         // Only inside one line, and never across a line break.
         let s = r"[ \t]";
         let date = r"(?:\d{1,4}[./-]\d{1,2}[./-]\d{1,4}|\d{1,2}(?:st|nd|rd|th|er|\.)? \p{L}{3,10}\.? \d{4}|\p{L}{3,10} \d{1,2},? \d{4})";
+        // A part of the name of a company: `Müller`, `NOVA`, `1a`, `& Söhne`.
+        let firm = r"(?:\p{Lu}[\p{L}\d'’.-]*|\d+\p{L}*)(?:(?: (?:&|und|and|et|e|y|of|de|du|der) | ?& ?| )(?:\p{Lu}[\p{L}\d'’-]*|\d+\p{L}*)){0,5}";
         // Each rule takes out its first group.
         let forms = vec![
+            ("company", r(&format!(r"\b({firm},? (?:{FORMS}))(?:$|[^\p{{L}}\d])"))),
+            ("company", r(&format!(r"\b((?:SARL|SAS|SASU|EURL|Société|Ets|Établissements|Cabinet|Fa\.|OOO|ООО|PT|CV) [«„“]?{firm})"))),
+            ("company", r(&format!(r#"(?i:\b(?:company|employer|organi[sz]ation|supplier|vendor)(?:[ _-]?name)?|\bfirma|\bfirmenname|\barbeitgeber|\blieferant|\bsociété|\bentreprise|\bemployeur|\bfournisseur|\bempresa|\bazienda|\bbedrijf|\bşirket)["']?{s}*[:=]{s}*["']?({firm})(?:["',;)\]]|{s}*(?:$|\n|\||<))"#))),
+            ("company", r(r"(?:شركة|مؤسسة|مكتب) (ال\p{Arabic}+(?: لل\p{Arabic}+)?)")),
+            ("company", r(r"(?:اسم الشركة|الشركة)[ \t]*[:=][ \t]*(\p{Arabic}+(?: \p{Arabic}+){0,3})")),
+            // Spanish, Italian, Portuguese, Dutch, Turkish and Polish.
+            ("name", r(&format!(r"\b(?:Sr|Sra|Srta|Señora?|Don|Doña|Sig|Sig\.ra|Signora?|Dott|Dott\.ssa|Senhora?|Dhr|Mevr|Mevrouw|Meneer|Pan|Pani|Sayın)\.?{s}({name})"))),
+            ("name", r(&format!(r"\b({CAP}) (?:Bey|Hanım)\b"))),
+            ("name", r(&format!(r"(?i:\bme llamo|\bmi nombre es|\bmi chiamo|\bil mio nome è|\b(?:o )?meu nome é|\bchamo-me|\bmijn naam is|\bik heet|\bbenim adım|\badım|\bnazywam się){s}({name})"))),
+            ("name", r(&format!(r"(?m)^{s}*(?i:hola|querid[oa]|estimad[oa]|ciao|car[oa]|gentile|olá|prezad[oa]|caro|beste|geachte|hoi|merhaba|sevgili|cześć|drogi|droga){s}+({name}){s}*[,!.:]?{s}*$"))),
+            ("name", r(&format!(r#"(?i:\b(?:nombre|apellidos?|cliente|paciente|nome|cognome|sobrenome|apelido|voornaam|achternaam|klant|soyadı?|müşteri|imię|nazwisko))["']?{s}*[:=]{s}*["']?({name})(?:["',;)\]]|{s}*(?:$|\n|\||<))"#))),
+            // Two such words and then something only a person does.
+            ("did", r(&format!(r"\b({CAP} (?:(?:de|du|van|von|der|den|la|al|ben|bin) ){{0,2}}{CAP})(?:,? (?:who|qui|der|die|que|che) )? ?(?i:said|wrote|called (?:me|us|you|today|yesterday)|asked|replied|lives|phoned|told|complained|paid|agreed|is (?:married|ill|sick|pregnant|my|our|his|her)|was born|has (?:paid|asked|called|left)|a dit|a écrit|a appelé|a demandé|a payé|habite|est née?|hat (?:gesagt|geschrieben|angerufen|gefragt|bezahlt)|schrieb|sagte|wohnt|ha dicho|ha llamado|escribió|dijo|vive en|ha detto|ha scritto|abita|disse|escreveu|mora em|heeft gebeld|zei|schreef|woont)\b"))),
+            ("address", r(&format!(r"\b((?:Calle|C/|Avda\.?|Avenida|Plaza|Paseo|Via|Viale|Piazza|Corso|Rua|Travessa|Praça|Largo) (?:(?:de|del|della|dei|di|da|do|dos|das|la|las|los|el) ){{0,2}}{CAP}(?: (?:(?:de|del|di|da|do|la) ){{0,2}}{CAP}){{0,3}},?{s}*(?:n\.?º? ?|nº ?)?\d{{1,4}}[a-zA-Z]?\b(?:,?{s}*\d{{4,5}}(?:-\d{{3}})? {CAP}(?: {CAP})?)?)"))),
+            ("address", r(&format!(r"\b(\p{{Lu}}[\p{{L}}-]*(?:straat|laan|gracht|plein|kade|dijk|singel|steeg|hof) \d{{1,4}}(?: ?[a-zA-Z]|-\d+)?\b(?:,?{s}*\d{{4}} ?[A-Z]{{2}} {CAP}(?: {CAP})?)?)"))),
+            ("address", r(&format!(r"((?:{CAP} ){{1,3}}(?:Mah(?:allesi|\.)|Cad(?:desi|\.)|Sok(?:ak|ağı|\.))(?: (?:{CAP} ){{1,3}}(?:Cad(?:desi|\.)|Sok(?:ak|ağı|\.)))?,? (?:No ?[:.]? ?)?\d{{1,4}}(?:/\d+)?)"))),
+            ("address", r(&format!(r"\b((?:ul\.|al\.|pl\.|ulica|aleja) {CAP}(?: {CAP}){{0,2}} \d{{1,4}}[a-zA-Z]?(?:/\d+)?\b(?:,?{s}*\d{{2}}-\d{{3}} {CAP}(?: {CAP})?)?)"))),
+            ("birth", r(&format!(r#"(?i:\bnacid[oa](?: el)?|\bfecha de nacimiento|\bnat[oa](?: il)?|\bdata di nascita|\bnascid[oa](?: em)?|\bdata de nascimento|\bgeboren op|\bgeboortedatum|\bdoğum tarihi|\burodzon[ya]|\bdata urodzenia)["']?{s}*[:=]?{s}*["']?({date}|\d{{1,2}} de \p{{L}}{{3,10}} de \d{{4}})"#))),
+            ("id", r(r#"(?i:\bdni|\bnie|\bnif|\bpasaporte|\bcodice fiscale|\bpassaporto|\bcarta d['’]identità|\bpassaporte|\bcpf|\bcartão de cidadão|\bbsn|\bpaspoort|\bburgerservicenummer|\bt\.?c\.? kimlik|\bpasaport|\bpesel|\bdowód osobisty)[ \t]*(?i:no\.?|nº|n\.º?|número|numero|nummer|nr\.?)?["']?[ \t]*[:=#]?[ \t]*["']?([A-Z]{0,6} ?\d[A-Z0-9]*(?:[ .-][A-Z0-9]*\d[A-Z0-9]*){0,6}(?:-?[A-Z]\b)?)"#)),
+            ("phone", r(r#"(?i:\bteléfono|\bmóvil|\btelefono|\bcellulare|\btelefone|\btelemóvel|\bcelular|\btelefoon|\bmobiel|\bcep(?: telefonu)?|\btelefon)(?i: ?(?:no\.?|nº|numarası|nummer))?["'.]?[ \t]*[:=]?[ \t]*["']?(\+?\(?\d(?:[ ().\-/]{0,2}\d){6,14})"#)),
             ("name", r(&format!(r"\b(?:Mr|Mrs|Ms|Miss|Dr|Prof|Mme|Mlle|Monsieur|Madame|Mademoiselle|Herrn?|Frau)\.?{s}({name})"))),
             ("name", r(&format!(r"(?i:\bmy name is|\bje m['’]appelle|\bmon nom est|\bich hei(?:ß|ss)e|\bmein name ist){s}({name})"))),
             ("name", r(&format!(r"(?m)^{s}*(?i:dear|hi|hello|hey|bonjour|salut|cher|chère|chere|hallo|liebe|lieber){s}+({name}){s}*[,!.]?{s}*$"))),
@@ -56,9 +86,11 @@ fn rules() -> &'static Rules {
             ("phone", r(r#"(?:^|[\s"',;:|>])(\(\d{3}\) ?\d{3}[ -]\d{4}|0[1-9](?:[ .-]?\d{2}){4})(?:$|[\s"',;:|<.)])"#)),
         ];
         Rules { forms,
+            mail: r(r"\b(\p{L}{2,20})[._-](\p{L}{2,30})@[\w-]+\.[\w.-]+"),
+            known: KNOWN.split(' ').collect(),
             full: r(&format!(r"\b({CAP}) ({name})")),
             first: FIRST.split(' ').collect(), plain: PLAIN.split(' ').collect(),
-            bye: r(r"(?i)^\s*(?:(?:kind|best|warm|with kind)? ?regards|best(?: wishes)?|sincerely|yours(?: sincerely| truly)?|cheers|thanks|thank you|many thanks|cordialement|bien à vous|bien cordialement|merci|mit freundlichen grüßen|viele grüße|liebe grüße|مع التحية|تحياتي|شكرا)\s*[,،!.]?\s*$"),
+            bye: r(r"(?i)^\s*(?:(?:kind|best|warm|with kind)? ?regards|best(?: wishes)?|sincerely|yours(?: sincerely| truly)?|cheers|thanks|thank you|many thanks|cordialement|bien à vous|bien cordialement|merci|mit freundlichen grüßen|viele grüße|liebe grüße|مع التحية|تحياتي|شكرا|(?:un )?(?:cordial )?saludos?|atentamente|cordiali saluti|distinti saluti|saluti|grazie|gracias|obrigad[oa]|atenciosamente|cumprimentos|met vriendelijke groet(?:en)?|groet(?:en|jes)?|bedankt|saygılarımla|teşekkürler|z poważaniem|pozdrawiam|dzięki|med vänlig hälsning|venlig hilsen)\s*[,،!.]?\s*$"),
             alone: r(&format!(r"^\s*({name})\s*$")),
             // "name:" alone says little: in code most of these are no people.
             loose: r(&format!(r#"(?i:\bname|\bauthor|\bcustomer|\bclient|\bcontact|\brecipient|\bsender|\bkunde)["']?{s}*[:=]{s}*["']?({CAP} {name})(?:["',;)\]]|{s}*(?:$|\n|\||<))"#)),
@@ -87,7 +119,18 @@ pub(super) fn found(t: &str, words: &Words) -> Vec<(Range<usize>, &'static str)>
         let p = w.split_whitespace().map(regex::escape).collect::<Vec<_>>().join(r"[ \t]+");
         if let Ok(r) = Regex::new(&format!("(?i){p}")) { all.extend(r.find_iter(t).map(|m| m.range()).filter(|r| whole(t, r)).map(|r| (r, "own"))) }
     }
-    for (what, rule) in &rules.forms { for c in rule.captures_iter(t) { if let Some(m) = c.get(1) { let r = if *what == "name" { trimmed(t, m.range()) } else { m.start()..m.start() + m.as_str().trim_end_matches([' ', ',', '\t']).len() }; all.push((r, what)) } } }
+    for (what, rule) in &rules.forms { for c in rule.captures_iter(t) { if let Some(m) = c.get(1) { let r = if ["name", "did"].contains(what) { trimmed(t, m.range()) } else { m.start()..m.start() + m.as_str().trim_end_matches([' ', ',', '\t']).len() }; let what = if *what == "did" { if m.as_str().split(' ').any(|w| rules.plain.contains(w) || THINGS.split(' ').any(|x| x == w)) { continue } &"name" } else { what }; if *what == "company" && t[r.clone()].split([' ', ',']).next().is_some_and(|w| rules.known.contains(w)) { continue }
+        // "Via Port 443" is no street.
+        if *what == "address" && t[r.clone()].strip_prefix("Via ").and_then(|x| x.split(' ').next()).is_some_and(|w| rules.plain.contains(w) || ["Http", "Https", "Port", "Proxy", "Vpn", "Ssh"].contains(&w)) { continue }
+        // "Speed Limited to 5" is no company.
+        if *what == "company" && t[r.clone()].ends_with(" Limited") && t[r.clone()].split(' ').count() < 3 && t[r.end..].starts_with(' ') { continue }
+         all.push((r, what)) } } }
+    // `zebulon.harker@…` says that Zebulon Harker is somebody.
+    if t.contains('@') {
+        let cap = |w: &str| { let mut c = w.chars(); c.next().map(|f| f.to_uppercase().chain(c.flat_map(char::to_lowercase)).collect::<String>()).unwrap_or_default() };
+        let who: BTreeSet<String> = rules.mail.captures_iter(t).map(|c| (cap(&c[1]), cap(&c[2]))).filter(|(a, b)| !rules.plain.contains(a.as_str()) && !rules.plain.contains(b.as_str()) && !["No", "Info", "Support", "Sales"].contains(&a.as_str())).map(|(a, b)| format!("{a} {b}")).collect();
+        for w in who { all.extend(t.match_indices(&w).map(|(i, _)| i..i + w.len()).filter(|r| whole(t, r)).map(|r| (r, "name"))) }
+    }
     let mut from = 0;
     while let Some(c) = rules.full.captures_at(t, from) {
         let (Some(first), Some(rest)) = (c.get(1), c.get(2)) else { break };
@@ -130,7 +173,7 @@ pub(super) fn hide(t: &str, words: &Words) -> (String, Vec<(usize, &'static str)
     for (r, what) in found(t, words) {
         line += t[at..r.start].matches('\n').count();
         out.push_str(&t[at..r.start]);
-        out.push_str(match what { "name" => "[name]", "address" => "[address]", "phone" => "[phone]", "birth" => "[birth date]", "id" => "[id number]", _ => "[private]" });
+        out.push_str(match what { "name" => "[name]", "address" => "[address]", "phone" => "[phone]", "birth" => "[birth date]", "id" => "[id number]", "company" => "[company]", _ => "[private]" });
         list.push((line, what));
         at = r.end;
     }
@@ -140,7 +183,7 @@ pub(super) fn hide(t: &str, words: &Words) -> (String, Vec<(usize, &'static str)
 /// Whether a text looks like a record of people: at least two such things of
 /// different kinds, not counting names alone.
 pub(super) fn record(t: &str) -> bool {
-    let kinds: BTreeSet<&str> = rules().forms.iter().filter(|(k, _)| *k != "name").filter(|(_, r)| r.is_match(t)).map(|(k, _)| *k).collect();
+    let kinds: BTreeSet<&str> = rules().forms.iter().filter(|(k, _)| !["name", "company"].contains(k)).filter(|(_, r)| r.is_match(t)).map(|(k, _)| *k).collect();
     kinds.len() > 1
 }
 #[cfg(test)]
@@ -167,6 +210,41 @@ mod tests {
             ("my name is Nwosu Eze", "my name is [name]"),
         ] { assert_eq!(h(text), clean) }
         assert_eq!(hide("a\nDear Priya,\nb\ntel 0612345678", &Words::default()).1, [(2, "name"), (4, "phone")]);
+    }
+    #[test]
+    fn companies_are_recognised() {
+        for (text, clean) in [
+            ("We sold it to Müller & Söhne GmbH in May.", "We sold it to [company] in May."),
+            ("Invoice for Harker Tools Ltd., 3 items", "Invoice for [company], 3 items"),
+            ("Bright Path Consulting, Inc. and NOVA 7 LLC pay late", "[company] and [company] pay late"),
+            ("La SARL Dupont Frères a payé", "La [company] a payé"),
+            ("Contrato con Hermanos Ruiz S.L. firmado", "Contrato con [company] firmado"),
+            ("Rossi Impianti S.r.l. e Jansen Bouw B.V. e Yıldız Tekstil A.Ş.", "[company] e [company] e [company]"),
+            ("Company: Blue Harbour\nFirma: Nordlicht Verlag", "Company: [company]\nFirma: [company]"),
+            ("وقعت شركة النور العقد", "وقعت شركة [company] العقد"),
+        ] { assert_eq!(h(text), clean) }
+        for t in ["Copyright (c) Microsoft Corporation. Google LLC, Example Ltd", "class Inc { }  let total = Limited;", "company: string; employer = getEmployer()", "Speed Limited to 5", "const AG = 1; A.B.V. x"] { assert_eq!(h(t), t) }
+        let keep = Words { out: vec![], keep: vec!["Harker Tools Ltd".into()] };
+        assert_eq!(hide("Harker Tools Ltd pays", &keep).0, "Harker Tools Ltd pays");
+        assert_eq!(hide("x\nHarker Tools Ltd pays", &Words::default()).1, [(2, "company")]);
+    }
+    #[test]
+    fn rarer_names_and_more_languages_are_recognised() {
+        for (text, clean) in [
+            ("Zebulon Harker wrote yesterday. Harker is angry.", "[name] wrote yesterday. [name] is angry."),
+            ("Mail zebulon.harker@firm.example; Zebulon Harker knows", "Mail zebulon.harker@firm.example; [name] knows"),
+            ("Oluwaseun Adeyemi a appelé hier", "[name] a appelé hier"),
+            ("Krzysztof Nowak and Siobhan Byrne", "[name] and [name]"),
+            ("Hola Lucía,\nel Sr. Ibáñez vive en Calle de Alcalá 45, 28014 Madrid.\nSaludos,\nIker Etxeberria", "Hola [name],\nel Sr. [name] vive en [address].\nSaludos,\n[name]"),
+            ("Me llamo Itziar Goñi, DNI: 12345678Z, móvil 612 345 678", "Me llamo [name], DNI: [id number], móvil [phone]"),
+            ("Gentile Ornella,\nVia Garibaldi 12, 20121 Milano. Nato il 3/4/1971", "Gentile [name],\n[address]. Nato il [birth date]"),
+            ("Prezada Iracema,\nRua das Flores 88. Data de nascimento: 12 de março de 1980", "Prezada [name],\n[address]. Data de nascimento: [birth date]"),
+            ("Beste Joke,\nPrinsengracht 263, 1016 GV Amsterdam. BSN 123456782", "Beste [name],\n[address]. BSN [id number]"),
+            ("Sayın Demirtaş, Ertuğrul Bey aradı. TC Kimlik No: 12345678901", "Sayın [name], [name] Bey aradı. TC Kimlik No: [id number]"),
+            ("Pani Wiśniewska, ul. Długa 5/3, 31-147 Kraków, PESEL 80010112345", "Pani [name], [address], PESEL [id number]"),
+            ("راسل أيمن السعيد اليوم", "راسل [name] اليوم"),
+        ] { assert_eq!(h(text), clean) }
+        for t in ["Visual Studio said no", "The Build Server asked again", "Hola Mundo\nVia Http 2", "import java.util.Date; support.team@x.example Support Team"] { assert_eq!(h(t), t) }
     }
     #[test]
     fn code_and_ordinary_words_stay() {

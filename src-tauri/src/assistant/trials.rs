@@ -262,4 +262,32 @@ d=docx.Document('new-a.docx'); print([(p.text,p.style.name) for p in d.paragraph
 w=openpyxl.load_workbook('new-a.xlsx'); s=w['Costs']; print([[c.value for c in r] for r in s.iter_rows(max_col=3)],s['B4'].number_format,s['B6'].font.b,s.column_dimensions['A'].width,s['C4'].is_date,list(s.tables),len(s._charts),w['More']['C3'].value)");
     println!("{said}\n{}", dir.display());
     verdict("office", ["('Offer 2026', 'Title')", "('120 EUR', True, 'C80000')", "('Second point', 'List Bullet')", "['Milk', '2']", "Shop 2026", "['Tea', 5.5", "['Cups', 9, datetime.datetime(2026, 12, 24", "'=SUM(B2:B5)'", "0.00 True 33.0 True ['T1'] 1 =SUM(A1:B2)"].iter().all(|p| said.contains(p)));
+    // The bigger changes: looks, pictures, sheets, columns and rows.
+    let png = run("import struct,zlib,base64
+c=lambda k,d: struct.pack('>I',len(d))+k+d+struct.pack('>I',zlib.crc32(k+d))
+print(base64.b64encode(b'\\x89PNG\\r\\n\\x1a\\n'+c(b'IHDR',struct.pack('>IIBBBBB',60,30,8,2,0,0,0))+c(b'IDAT',zlib.compress((b'\\0'+b'\\x20\\x60\\xa0'*60)*30))+c(b'IEND',b'')).decode())
+import openpyxl
+from openpyxl.formatting.rule import CellIsRule
+from openpyxl.styles import PatternFill
+from openpyxl.worksheet.datavalidation import DataValidation
+from openpyxl.chart import BarChart, Reference
+from openpyxl.workbook.defined_name import DefinedName
+w=openpyxl.Workbook(); s=w.active; s.title='Shop list'
+for r in [['Item','Price','Count','Sum'],['Tea',4,2,'=B2*C2'],['Milk',2,3,'=B3*C3']]: s.append(r)
+s['D5']='=SUM(D2:D4)'; s.merge_cells('A7:D7'); s.auto_filter.ref='A1:D3'; s.freeze_panes='B2'; s.column_dimensions['D'].width=21
+s.conditional_formatting.add('D2:D4',CellIsRule(operator='greaterThan',formula=['C2'],fill=PatternFill('solid',bgColor='FFFF00')))
+v=DataValidation(type='list',formula1='$A$2:$A$3'); v.add('F2:F9'); s.add_data_validation(v)
+c=BarChart(); c.add_data(Reference(s,min_col=4,min_row=1,max_row=3),titles_from_data=True); s.add_chart(c,'H2')
+t=w.create_sheet('Totals'); t['A1']=\"='Shop list'!D5*2\"; w.defined_names['Everything']=DefinedName('Everything',attr_text=\"'Shop list'!$D$2:$D$3\"); w.save('b.xlsx')");
+    std::fs::copy(dir.join("new-a.docx"), dir.join("c.docx")).unwrap();
+    go("c.docx", json!([{"find":"Total price: 120 EUR without tax\nFirst point","replace":"Total price: 130 EUR\nAnd the first point"},{"find":"130 EUR","style":"italic, blue, 14 pt"},{"find":"Second point","style":"heading 2"},{"after":"Second point","picture":"logo.png","bytes":png,"width":3},{"find":"Milk","style":"bold"},{"after":"Tea","add":"Bread | 3"}]));
+    go("b.xlsx", json!([{"sheet":"Shop list","insert":"C"},{"sheet":"Shop list","cell":"C1","value":"Tax"},{"sheet":"Shop list","insert":"3"},{"sheet":"Shop list","cell":"A3","value":"Bread"},{"sheet":"Shop list","cell":"B2:B4","style":"0.00, bold, red, fill yellow, right"},{"add_sheet":"Notes","rows":"What | Who\nBuy | Sam"},{"sheet":"Notes","cell":"D2","picture":"logo.png","bytes":png,"width":5},{"sheet":"Shop list","cell":"J1","picture":"logo.png","bytes":png}]));
+    let said = run("import docx, openpyxl
+d=docx.Document('new-c.docx'); print([(p.text,p.style.name) for p in d.paragraphs],[(r.text,r.italic,r.font.size and r.font.size.pt,str(r.font.color.rgb)) for r in d.paragraphs[1].runs],[[(c.text,[r.bold for r in c.paragraphs[0].runs]) for c in r.cells] for r in d.tables[0].rows],len(d.inline_shapes),round(d.inline_shapes[0].width.cm,1),round(d.inline_shapes[0].height.cm,1))
+w=openpyxl.load_workbook('new-b.xlsx'); s=w['Shop list']; print(w.sheetnames,[[c.value for c in r] for r in s.iter_rows(max_col=5,max_row=6)],s.merged_cells.ranges,s.auto_filter.ref,s.freeze_panes,s.column_dimensions['E'].width,[(str(k.sqref),k.rules[0].formula) for k in s.conditional_formatting],[(str(v.sqref),v.formula1) for v in s.data_validations.dataValidation],s._charts[0].series[0].val.numRef.f,s._charts[0].anchor._from.col)
+print(w['Totals']['A1'].value,w.defined_names['Everything'].attr_text,s['B4'].number_format,s['B4'].font.b,s['B4'].font.color.rgb,s['B4'].fill.fgColor.rgb,s['B4'].alignment.horizontal,[[c.value for c in r] for r in w['Notes'].iter_rows()],len(w['Notes']._images),len(s._images),w['Notes']._images[0].anchor._from.col)");
+    println!("{said}");
+    let want = ["('Total price: 130 EUR', 'Normal'), ('And the first point', 'List Bullet'), ('Second point', 'Heading 2')", "('130 EUR', True, 14.0, '1F4E9E')", "[('Bread', ", "('Milk', [True])", "1 3.0 1.5", "['Shop list', 'Totals', 'Notes'] [['Item', 'Price', 'Tax', 'Count', 'Sum'], ['Tea', 4, None, 2, '=B2*D2'], ['Bread', None, None, None, None], ['Milk', 2, None, 3, '=B4*D4'], [None, None, None, None, None], [None, None, None, None, '=SUM(E2:E5)']]", "A8:E8", "A1:E4 B2 21.0 [('E2:E5', ['D2'])] [('G2:G10', '$A$2:$A$4')] 'Shop list'!$E$2:$E$4 8", "='Shop list'!E6*2 'Shop list'!$E$2:$E$4 0.00 True FFC00000 FFFFFF00 right [['What', 'Who'], ['Buy', 'Sam']] 1 1 3"];
+    for w in want { if !said.contains(w) { println!("MISSING {w}") } }
+    verdict("bigger changes", want.iter().all(|p| said.contains(p)));
 }

@@ -46,6 +46,7 @@ http.createServer((req,res)=>{let b='';req.on('data',d=>b+=d);req.on('end',()=>{
    return send(res,after<steps.length?steps[after]():words('I will correct it.'),20);
   }
   if(/Raise the price in the offer/.test(u)&&q.tools?.some(t=>t.function.name==='change_document'))return send(res,after?words(/100 EUR → 120 EUR/.test(last.content)?'The price is 120 EUR now.':'It did not work.'):tool('change_document',{name:'offer.docx',changes:[{find:'100 EUR',replace:'120 EUR'}]}),20);
+  if(/Give the offer a heading/.test(u)&&q.tools?.some(t=>t.function.name==='change_document'))return send(res,after?words(/heading 1/.test(last.content)&&/\+ logo\.png/.test(last.content)?'The offer has a heading and a picture now.':'It did not work: '+last.content.slice(0,200)):tool('change_document',{name:'offer.docx',changes:[{find:'Our price',style:'heading 1'},{after:'Our price',picture:'logo.png',width:4}]}),20);
   if(/Write the notice/.test(u)&&q.tools?.some(t=>t.function.name==='create_file'))return send(res,after?words('The notice is written.'):tool('create_file',{path:'NOTICE.txt',content:'Members only.\n'}),20);
   const page=/Test the page (\S+)/.exec(u)?.[1];
   if(page&&q.tools?.some(t=>t.function.name==='test_local_page')){

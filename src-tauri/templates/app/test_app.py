@@ -23,6 +23,10 @@ class App(unittest.TestCase):
         try:
             self.assertEqual((act("probe", {"a": " "}, data)["ok"], data["n"]), (False, 1))
             self.assertEqual((act("probe", {"a": "x"}, data)["ok"], data["n"]), (True, 2))
+            ACTIONS["probe"] = {"page": "Probes", "opens": True, "fields": ["a:picture"], "run": lambda entered, data, who: done([entered["a"], who])}
+            self.assertFalse(act("probe", {"a": "no picture"})["ok"])
+            self.assertEqual(act("probe", {"a": "/pictures/a.png"}, {}, "Ada")["body"]["result"], ["/pictures/a.png", "Ada"])
+            self.assertTrue("Probes" in shown()["pages"] and shown()["actions"][-1]["opens"])
             ACTIONS["probe"] = {"fields": ["a:number"], "run": lambda entered, data: done(entered["a"] + 1)}
             self.assertEqual([act("probe", {"a": "2.5"})["ok"], act("probe", {"a": "x"})["ok"], act("probe", {})["ok"]], [True, False, False])
         finally:

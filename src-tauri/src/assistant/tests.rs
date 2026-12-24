@@ -2517,6 +2517,45 @@ fn personal_services_are_refused_until_each_is_switched_on_and_again_after() {
     assert_eq!(store::rows(&b.a.inner.db().unwrap(), "SELECT count(*) AS n FROM audit WHERE kind='permission' AND subject LIKE 'Switched%'", &[]).unwrap()[0]["n"], 4);
 }
 #[test]
+fn one_date_of_a_repeating_event_is_changed_left_out_and_put_back() {
+    let lab = Lab::new(true, 0, |_, _| vec![say("done")]);
+    let ask = |v: Value| lab.call(json!({"op":"work","request":v}));
+    ask(json!({"do":"set_permission","key":"calendar","project_id":null,"on":true})).unwrap();
+    let (day, start) = (86_400_000i64, 1_893_495_600_000i64);
+    let event = |title: &str, start: i64, repeat: Value| json!({"uid":null,"title":title,"start_ms":start,"end_ms":start + 3_600_000,"all_day":false,"place":"","note":"","remind":null,"repeat":repeat,"except":[]});
+    let daily = json!({"every":"day","interval":1,"count":4,"until_ms":null,"days":[]});
+    let id = ask(json!({"do":"save_event","id":null,"event":event("Standup", start, daily.clone())})).unwrap()["id"].clone();
+    let one = |at: i64, event: Value, out: bool| ask(json!({"do":"save_event_date","id":id,"at_ms":at,"event":event,"leave_out":out}));
+    let seen = || ask(json!({"do":"calendar","from_ms":start - day,"to_ms":start + 9 * day})).unwrap()["events"].as_array().unwrap().iter().map(|e| (e["event"]["title"].as_str().unwrap().to_owned(), (e["at_ms"].as_i64().unwrap() - start) / 3_600_000, e["of_ms"].as_i64().map_or(-1, |m| (m - start) / day))).collect::<Vec<_>>();
+    let s = |n: i64| ("Standup".to_owned(), n * 24, n);
+    one(start + day, event("Trip", start + day + 7_200_000, Value::Null), false).unwrap();
+    one(start + 2 * day, Value::Null, true).unwrap();
+    assert_eq!(seen(), [s(0), ("Trip".into(), 26, 1), s(3)]);
+    // Changing it again replaces it; a date that is none, or one with a repeat of its own, is refused.
+    one(start + day, event("Trip 2", start + 5 * day, Value::Null), false).unwrap();
+    assert_eq!(seen(), [s(0), s(3), ("Trip 2".into(), 120, 1)]);
+    assert_eq!(one(start + 60_000, Value::Null, true), Err("EVENT_DATE_GONE"));
+    assert_eq!(one(start, event("x", start, daily), false), Err("EVENT_REJECTED"));
+    one(start + day, Value::Null, false).unwrap();
+    one(start + 2 * day, Value::Null, false).unwrap();
+    assert_eq!(seen(), [s(0), s(1), s(2), s(3)]);
+    let single = ask(json!({"do":"save_event","id":null,"event":event("Once", start, Value::Null)})).unwrap()["id"].clone();
+    assert_eq!(ask(json!({"do":"save_event_date","id":single,"at_ms":start,"event":null,"leave_out":true})), Err("EVENT_DATE_GONE"));
+    // A file that says the same replaces what an older import kept beside it.
+    let mut old = event("Trip", start + day + 7_200_000, Value::Null);
+    old["uid"] = format!("u#{}", start + day).into();
+    let mut whole = event("Team", start, json!({"every":"day","interval":1,"count":2,"until_ms":null,"days":[]}));
+    whole["uid"] = "u".into();
+    ask(json!({"do":"import_events","events":[old]})).unwrap();
+    whole["moved"] = json!([{"at_ms":start + day,"title":"Trip","start_ms":start + day + 7_200_000,"end_ms":start + day + 9_000_000,"all_day":false,"place":"","note":"","remind":5}]);
+    ask(json!({"do":"import_events","events":[whole]})).unwrap();
+    assert_eq!(seen().iter().filter(|e| e.0 == "Trip").count(), 1);
+    // Its own reminder comes, although the series has none.
+    let told = || store::rows(&lab.a.inner.db().unwrap(), "SELECT body FROM notifications WHERE title='An event starts soon'", &[]).unwrap();
+    lab.a.remind_events(start + day + 7_200_000 - 4 * 60_000 - 30_000).unwrap();
+    assert!(told().len() == 1 && told()[0]["body"].as_str().unwrap().contains("Trip"));
+}
+#[test]
 fn a_chat_reads_the_calendar_and_adds_an_event_only_when_allowed_and_approved() {
     let lab = Lab::new(true, 0, |turn, q| match turn {
         0 => { assert!(!q["tools"].to_string().contains("add_event"), "not offered while it is off"); vec![call("calendar", json!({"days":3}))] }
@@ -3108,6 +3147,9 @@ fn an_application_grows_from_a_dialogue_and_counts_only_when_tested_and_walked()
     // The owner corrects the draft and sees the files before anything exists.
     let mut design = b["data"]["design"].clone();
     design["requirements"] = json!(["A guest books up to four seats", "A fifth seat is refused"]);
+    assert_eq!((design["sign_in"].clone(), design["pages"].clone()), (json!(false), json!([])));
+    design["pages"] = json!(["Book", "Guests"]);
+    design["sign_in"] = true.into();
     let plan = |d: &Value| ask(json!({"do":"plan_build","id":id,"design":d,"kind":"node","into":lab.dir}));
     let mut empty = design.clone();
     empty["path"] = json!([]);
@@ -3118,8 +3160,10 @@ fn an_application_grows_from_a_dialogue_and_counts_only_when_tested_and_walked()
     let project = ask(json!({"do":"make_build","id":id,"approved":p["seal"]})).unwrap()["project_id"].clone();
     let root = lab.dir.join("seat-book");
     assert!(std::fs::read_to_string(root.join("test/req-002.test.js")).unwrap().contains("REQ-002"));
+    assert!(root.join("src/sign-in.js").exists() && std::fs::read_to_string(root.join("src/options.js")).unwrap().contains("[\"Book\",\"Guests\"]"));
     let goals = lab.call(json!({"op":"goals"})).unwrap();
     assert_eq!((goals[0]["project_id"].clone(), goals[0]["steps"].as_array().unwrap().len(), goals[0]["status"] == "running"), (project.clone(), 5, false), "it waits for the owner");
+    assert!(goals.to_string().contains("the pages are Book, Guests."));
     let info = lab.call(json!({"op":"projects"})).unwrap().to_string();
     assert!(info.contains("A guest books at most 4 seats"));
     // Nothing is proven by the start alone, by an old commit or by half a report.
@@ -4195,7 +4239,7 @@ fn a_chat_changes_an_existing_word_file_and_keeps_the_original() {
             1 => { assert!(!offered, "not offered without such a file"); vec![say("No.")] }
             2 => { assert!(offered); change(json!([{"find":"200","replace":"300"}])) }
             3 => { assert!(last.contains("Nothing was saved") && last.contains("not in the document"), "{last}"); change(json!([{"find":"100 EUR","replace":"120 EUR"}])) }
-            4 => { assert!(last.contains("100 EUR → 120 EUR") && last.contains("original stays"), "{last}"); change(json!([{"find":"120 EUR","replace":"130 EUR"}])) }
+            4 => { assert!(last.contains("100 EUR → 120 EUR") && last.contains("original stays"), "{last}"); change(json!([{"find":"120 EUR","replace":"130 EUR","style":"bold, red"},{"after":"Offer","picture":"Logo.png","bytes":"bm8="}])) }
             5 => vec![call("change_document", json!({"name":"other.pdf","changes":[]}))],
             6 => { assert!(last.contains("DOCUMENT_KIND_FIXED") || last.contains("Word"), "{last}"); vec![say("The price is 130 EUR now.")] }
             _ => vec![say("done")],
@@ -4205,16 +4249,23 @@ fn a_chat_changes_an_existing_word_file_and_keeps_the_original() {
     let up = || lab.call(json!({"op":"upload","name":"Offer.docx","data":base64::engine::general_purpose::STANDARD.encode(&before)})).unwrap()["id"].clone();
     let send = |chat: Value, text: &str, files: Value| { let s = lab.call(json!({"op":"send","conversation_id":chat,"project_id":null,"text":text,"mode":"ask","model":"small:1b","attachments":files,"edit_of":null})).unwrap(); let v = lab.done(&s); (s, v) };
     let file = up();
+    const LOGO: &str = "iVBORw0KGgoAAAANSUhEUgAAAGAAAAAwCAIAAABhdOiYAAAA";
     send(Value::Null, "Raise the price", json!([up()]));
     lab.call(json!({"op":"work","request":{"do":"set_permission","key":"office","project_id":null,"on":true}})).unwrap();
     send(Value::Null, "Raise the price", json!([]));
-    let (s, v) = send(Value::Null, "Raise the price in the offer", json!([file]));
+    let (s, v) = send(Value::Null, "Raise the price in the offer", json!([file, lab.call(json!({"op":"upload","name":"logo.png","data":LOGO})).unwrap()["id"]]));
     assert_eq!(run(&v)["status"], "completed", "{v}");
     let db = lab.a.inner.db().unwrap();
     let made = store::rows(&db, "SELECT id,version FROM artifacts WHERE name='Offer.docx' ORDER BY version", &[]).unwrap();
     drop(db);
     let text = |n: usize| lab.call(json!({"op":"artifact","id":made[n]["id"]})).unwrap()["text"].as_str().unwrap().to_owned();
     assert!(made.len() == 2 && text(0).contains("120 EUR") && text(1).contains("130 EUR"));
+    // The picture is the one of this chat, whatever the model sent along.
+    let newest = super::vault::read(&lab.a.inner.dir.join("artifacts").join(made[1]["id"].as_str().unwrap())).unwrap();
+    let mut z = zip::ZipArchive::new(std::io::Cursor::new(newest)).unwrap();
+    let mut put = Vec::new();
+    std::io::Read::read_to_end(&mut z.by_name("word/media/dakzo1.png").unwrap(), &mut put).unwrap();
+    assert_eq!(put, base64::engine::general_purpose::STANDARD.decode(LOGO).unwrap());
     let original = super::vault::read(&lab.a.inner.dir.join("attachments").join(file.as_str().unwrap())).unwrap();
     assert!(original == before && s["conversation_id"].is_string());
 }
@@ -4707,6 +4758,61 @@ fn a_night_works_harder_stays_quiet_and_reports_in_the_morning() {
     assert!(!lab.a.quiet_now());
 }
 /// A small file is written as a whole, checked, shown and only then saved.
+/// A sandbox that says what the test of a step would say.
+#[derive(Default)]
+struct Box2 { says: Mutex<Vec<Result<(i64, &'static str), &'static str>>>, given: Mutex<Vec<(Vec<String>, String)>> }
+impl Coder for Box2 {
+    fn prepare(&self, _: &std::path::Path) -> Result<Value, String> { Err("PODMAN_UNAVAILABLE".into()) }
+    fn start(&self, _: &str, _: &str, _: &str) -> Result<Value, String> { Err("PODMAN_UNAVAILABLE".into()) }
+    fn status(&self) -> Value { json!({}) }
+    fn cancel(&self) {}
+    fn pause(&self) {}
+    fn resume(&self) {}
+    fn withdraw(&self, _: &str) -> Result<(), String> { Ok(()) }
+    fn sandbox(&self, root: &std::path::Path, commands: &[Vec<String>], _: &Arc<AtomicBool>) -> Result<Value, String> {
+        self.given.lock().unwrap().push((commands[0].clone(), std::fs::read_to_string(root.join("src/app.js")).unwrap()));
+        self.says.lock().unwrap().remove(0).map(|(code, text)| json!({"exit_code":code,"output":text,"commands":commands,"image":"fixed"})).map_err(str::to_owned)
+    }
+}
+#[test]
+fn a_built_action_is_tried_in_the_sandbox_and_the_model_hears_what_failed() {
+    let action = |n: u8| format!("```js\nexport const actions = {{\n  'Add': {{fields: ['text'], run(input, data) {{ data.n = {n}; return done(data.n); }}}},\n}};\n```\nIt adds.");
+    let fail = "✖ REQ-001\n  AssertionError [ERR_ASSERTION]: 1 == 2\n      at file:///secret/place.js:4\n  actual: 1\n";
+    let test = "import {act} from '../src/answers.js';\nact('Add', {text: 'x'}, data);\nassert.equal(data.n, 2);\n";
+    let go = |says: Vec<Result<(i64, &'static str), &'static str>>| {
+        let place = Arc::new(Box2 { says: Mutex::new(says), ..Default::default() });
+        let lab = Lab::with(true, 0, Some(place.clone()), move |turn, _| vec![say(&action(turn as u8 + 1))]);
+        let root = lab.dir.join("project");
+        std::fs::create_dir_all(root.join("test")).unwrap();
+        std::fs::write(root.join("src/app.js"), "// What this application can do.\nimport {done, refuse} from './replies.js';\n\nexport const name = 'A';\nexport const actions = {\n  // The actions of this application go here.\n};\n").unwrap();
+        std::fs::write(root.join("test/req-001.test.js"), test).unwrap();
+        let p = lab.project();
+        let id = lab.call(json!({"op":"save_goal","id":null,"project_id":p,"title":"Ship","objective":"x","steps":[{"title":"Build","prompt":"Build it in src/app.js so that test/req-001.test.js passes","mode":"execute","depends":[],"check":"","file":"src/app.js"}]})).unwrap()["id"].clone();
+        lab.call(json!({"op":"goal_action","id":id,"action":"start"})).unwrap();
+        let g = drive(&lab, |g| { lab.a.inner.db().unwrap().execute("UPDATE approvals SET status='approved' WHERE status='pending'", []).unwrap(); g["status"] != "running" });
+        let v = lab.call(json!({"op":"conversation","id":g["steps"][0]["conversation_id"]})).unwrap();
+        let tests: Vec<(Value, Value, String)> = v["runs"][0]["activities"].as_array().unwrap().iter().filter(|a| a["kind"] == "test").map(|a| (a["status"].clone(), a["error"].clone(), a["result"].as_str().unwrap_or("").to_owned())).collect();
+        let seen = lab.server.seen.lock().unwrap().iter().map(Value::to_string).collect::<Vec<_>>();
+        let last = v["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap_or("").to_owned();
+        let given = place.given.lock().unwrap().clone();
+        (g, tests, seen, last, given)
+    };
+    // It fails, is corrected on top of what was saved, and passes.
+    let (g, tests, seen, _, given) = go(vec![Ok((1, fail)), Ok((0, "ok"))]);
+    assert_eq!(g["status"], "done", "{g:#}");
+    assert_eq!(given[0].0, ["node", "--test", "test/req-001.test.js"]);
+    assert!(given[0].1.contains("data.n = 1") && given[1].1.contains("data.n = 2") && !given[1].1.contains("data.n = 1"));
+    assert_eq!((tests[0].1.clone(), tests[1].0.clone()), (json!("CHECK_FAILED"), json!("done")));
+    assert!(tests[0].2.contains("1 == 2") && !tests[0].2.contains("secret/place"), "{}", tests[0].2);
+    assert!(seen[0].contains("Write only this part") && seen[1].contains("its check fails") && seen[1].contains("1 == 2") && !seen[1].contains("This was not saved"), "{}", seen[1]);
+    // Without a sandbox nothing is claimed, and it is asked only once.
+    let (g, tests, _, _, given) = go(vec![Err("PODMAN_UNAVAILABLE: no")]);
+    assert_eq!((g["status"].clone(), given.len(), tests.len()), (json!("done"), 1, 1));
+    assert!(tests[0].2.starts_with(super::proof::NOT_RUN) && super::proof::outcome(&json!({"kind":"test","status":"done","result":tests[0].2})).is_none());
+    // A check that goes on failing leaves the step open and says so.
+    let (g, _, _, last, _) = go(vec![Ok((1, fail)); 20]);
+    assert!(g["status"] != "done" && last.contains("its check still fails"), "{last}\n{g:#}");
+}
 #[test]
 fn a_small_file_is_written_as_a_whole_and_checked_before_it_is_shown() {
     let lab = Lab::new(true, 0, |turn, _| vec![say(match turn {

@@ -74,15 +74,30 @@ fn rrule(db: &Connection, text: &str) -> Option<Repeat> {
 }
 #[derive(Deserialize, Serialize, Clone)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct Event { uid: Option<String>, title: String, start_ms: i64, end_ms: i64, all_day: bool, place: String, note: String, remind: Option<i64>, repeat: Option<Repeat>, except: Vec<i64> }
+pub(crate) struct Event { uid: Option<String>, title: String, start_ms: i64, end_ms: i64, all_day: bool, place: String, note: String, remind: Option<i64>, repeat: Option<Repeat>, except: Vec<i64>,
+    /// Single dates of a repeat that are different.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")] moved: Vec<One> }
+/// One date of a repeat, by the time it would have had, and what it is instead.
+#[derive(Deserialize, Serialize, Clone)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct One { at_ms: i64, title: String, start_ms: i64, end_ms: i64, all_day: bool, place: String, note: String, remind: Option<i64> }
+impl One {
+    fn event(&self) -> Event { Event { uid: None, title: self.title.clone(), start_ms: self.start_ms, end_ms: self.end_ms, all_day: self.all_day, place: self.place.clone(), note: self.note.clone(), remind: self.remind, repeat: None, except: vec![], moved: vec![] } }
+}
 impl Event {
+    /// The event that is meant at one time: a changed date or the event itself.
+    fn times(&self, db: &Connection, from: i64, to: i64) -> R<Vec<(i64, Option<&One>)>> {
+        let mut all: Vec<(i64, Option<&One>)> = starts(db, self, from, to)?.into_iter().map(|s| (s, None)).collect();
+        all.extend(self.moved.iter().filter(|m| m.start_ms < to && (m.end_ms > from || m.end_ms == m.start_ms && m.start_ms >= from)).map(|m| (m.start_ms, Some(m))));
+        Ok(all)
+    }
     fn checked(mut self) -> R<Self> {
         self.title = self.title.trim().to_owned();
         let line = |t: &str, most: usize| t.len() <= most && !t.chars().any(char::is_control);
         let repeat = self.repeat.as_ref().is_none_or(Repeat::fits);
         // Years 1900 to 2200; one event is at most a year long.
         if self.title.is_empty() || !line(&self.title, 500) || !line(&self.place, 1000) || self.note.len() > 20_000 || self.uid.as_ref().is_some_and(|u| !line(u, 500)) || !(-2_208_988_800_000..7_258_118_400_000).contains(&self.start_ms)
-            || !(0..=366 * DAY).contains(&(self.end_ms - self.start_ms)) || self.remind.is_some_and(|m| !(0..=40_320).contains(&m)) || self.except.len() > 1000 || !repeat { return Err("EVENT_REJECTED") }
+            || !(0..=366 * DAY).contains(&(self.end_ms - self.start_ms)) || self.remind.is_some_and(|m| !(0..=40_320).contains(&m)) || self.except.len() > 1000 || !repeat || self.moved.len() > 1000 || !self.moved.is_empty() && self.repeat.is_none() || self.moved.iter().any(|m| m.event().checked().is_err()) { return Err("EVENT_REJECTED") }
         Ok(self)
     }
 }
@@ -95,7 +110,7 @@ fn later(db: &Connection, ms: i64, n: i64, unit: &str) -> R<Option<i64>> {
 /// Start times of one event that touch the asked time.
 fn starts(db: &Connection, e: &Event, from: i64, to: i64) -> R<Vec<i64>> {
     let length = e.end_ms - e.start_ms;
-    let touches = |s: i64| s < to && (s + length > from || length == 0 && s >= from) && !e.except.contains(&s);
+    let touches = |s: i64| s < to && (s + length > from || length == 0 && s >= from) && !e.except.contains(&s) && !e.moved.iter().any(|m| m.at_ms == s);
     let Some(r) = &e.repeat else { return Ok(Some(e.start_ms).filter(|s| touches(*s)).into_iter().collect()) };
     if r.inside() { return inside(db, e, r, to, &touches) }
     let first: i64 = db.query_row("SELECT CAST(strftime('%w',?1/1000,'unixepoch','localtime') AS INTEGER)", [e.start_ms], |r| r.get(0)).map_err(store::db_err)?;
@@ -143,7 +158,10 @@ fn all(db: &Connection) -> R<Vec<(String, Event)>> {
 fn between(db: &Connection, from: i64, to: i64) -> R<Vec<Value>> {
     if !(0..=400 * DAY).contains(&(to - from)) { return Err("EVENT_REJECTED") }
     let mut out = Vec::new();
-    for (id, e) in all(db)? { for s in starts(db, &e, from, to)? { out.push(json!({"id":id,"at_ms":s,"until_ms":s + e.end_ms - e.start_ms,"event":e})) } }
+    for (id, e) in all(db)? { for (s, one) in e.times(db, from, to)? { out.push(match one {
+        Some(m) => json!({"id":id,"at_ms":s,"until_ms":m.end_ms,"event":m.event(),"of_ms":m.at_ms,"series":e}),
+        None => json!({"id":id,"at_ms":s,"until_ms":s + e.end_ms - e.start_ms,"event":e,"of_ms":e.repeat.as_ref().map(|_| s)}),
+    }) } }
     out.sort_by_key(|v| (v["at_ms"].as_i64(), v["event"]["title"].as_str().map(str::to_owned)));
     out.truncate(2000);
     Ok(out)
@@ -157,9 +175,27 @@ fn put(db: &Connection, id: Option<&str>, mut e: Event) -> R<(String, bool)> {
     };
     let (new, id, now) = (known.is_none(), known.unwrap_or_else(store::id), store::now_ms());
     if e.uid.is_none() { e.uid = Some(format!("{id}@dakzo.local")) }
+    // An older import kept a changed date as an event of its own.
+    for m in &e.moved { store::exec(db, "DELETE FROM records WHERE kind='event' AND json_extract(data,'$.uid')=?1", &[&format!("{}#{}", e.uid.as_deref().unwrap_or(""), m.at_ms)])?; }
     let data = serde_json::to_string(&e).map_err(|_| "EVENT_REJECTED")?;
     store::exec(db, "INSERT INTO records VALUES(?1,NULL,NULL,'event',?2,'',?3,?4,?4) ON CONFLICT(id) DO UPDATE SET name=?2,data=?3,updated_ms=?4", &[&id, &e.title, &data, &now])?;
     Ok((id, new))
+}
+fn series(db: &Connection, id: &str) -> R<Event> { serde_json::from_str(store::row(db, "SELECT data FROM records WHERE id=?1 AND kind='event'", &[&id])?["data"].as_str().unwrap_or("")).map_err(|_| "EVENT_REJECTED") }
+/// When all dates move by some hours or days, the single dates that are
+/// different or left out go along; those that no longer exist are dropped.
+fn follow(db: &Connection, old: &Event, new: &mut Event) -> R<()> {
+    if new.repeat.is_none() { new.moved.clear(); new.except.clear(); return Ok(()) }
+    if old.start_ms == new.start_ms || new.moved.is_empty() && new.except.is_empty() { return Ok(()) }
+    // Counted on the wall clock, so that a change of clocks does not matter.
+    let moved = |at: i64| -> R<Option<i64>> { db.query_row("SELECT CAST(strftime('%s',datetime(strftime('%s',?1/1000,'unixepoch','localtime')+strftime('%s',?3/1000,'unixepoch','localtime')-strftime('%s',?2/1000,'unixepoch','localtime'),'unixepoch'),'utc') AS INTEGER)*1000", params![at, old.start_ms, new.start_ms], |r| r.get(0)).map_err(store::db_err) };
+    let bare = Event { except: vec![], moved: vec![], ..new.clone() };
+    let there = |at: i64| -> R<Option<i64>> { let Some(s) = moved(at)? else { return Ok(None) }; Ok(starts(db, &bare, s, s + 1)?.contains(&s).then_some(s)) };
+    new.except = new.except.iter().map(|s| there(*s)).collect::<R<Vec<_>>>()?.into_iter().flatten().collect();
+    let mut all = Vec::new();
+    for m in std::mem::take(&mut new.moved) { if let Some(at_ms) = there(m.at_ms)? { all.push(One { at_ms, ..m }) } }
+    new.moved = all;
+    Ok(())
 }
 fn work_uid(r: &Value, e: &mut Event) { if e.uid.is_none() { e.uid = r["data"].as_str().and_then(|t| serde_json::from_str::<Value>(t).ok()).and_then(|v| v["uid"].as_str().map(str::to_owned)) } }
 fn shown(db: &Connection, ms: i64, all_day: bool) -> R<String> { db.query_row(if all_day { "SELECT strftime('%Y-%m-%d',?1/1000,'unixepoch','localtime')" } else { "SELECT strftime('%Y-%m-%d %H:%M',?1/1000,'unixepoch','localtime')" }, [ms], |r| r.get(0)).map_err(store::db_err) }
@@ -192,7 +228,7 @@ pub(super) fn suggested(db: &Connection, args: &Value) -> R<(Event, Vec<String>)
     let text = |k: &str| args[k].as_str().unwrap_or("").to_owned();
     let start = local(db, &text("start"))?;
     let minutes = args["minutes"].as_i64().unwrap_or(60).clamp(0, 7 * 24 * 60);
-    let e = Event { uid: None, title: redact(&text("title")), start_ms: start, end_ms: start + minutes * 60_000, all_day: false, place: redact(&text("place")), note: String::new(), remind: None, repeat: match text("repeat").trim() { "" | "none" => None, t => Some(rrule(db, t).ok_or("EVENT_REPEAT_UNCLEAR")?) }, except: vec![] }.checked()?;
+    let e = Event { uid: None, title: redact(&text("title")), start_ms: start, end_ms: start + minutes * 60_000, all_day: false, place: redact(&text("place")), note: String::new(), remind: None, repeat: match text("repeat").trim() { "" | "none" => None, t => Some(rrule(db, t).ok_or("EVENT_REPEAT_UNCLEAR")?) }, except: vec![], moved: vec![] }.checked()?;
     let mut lines = vec![e.title.clone(), format!("{} – {}", shown(db, e.start_ms, false)?, shown(db, e.end_ms, false)?)];
     if !e.place.is_empty() { lines.push(e.place.clone()) }
     if let Some(r) = &e.repeat {
@@ -213,7 +249,29 @@ impl Assistant {
         let n: i64 = db.query_row("SELECT count(*) FROM records WHERE kind='event'", [], |r| r.get(0)).map_err(store::db_err)?;
         Ok(json!({"on":true,"total":n,"events":between(&db, from, to)?}))
     }
-    pub(super) fn save_event(&self, id: Option<&str>, e: Event) -> R<Value> { let db = self.inner.db()?; permissions::used(&db, "calendar")?; Ok(json!({"id":put(&db, id, e.checked()?)?.0})) }
+    pub(super) fn save_event(&self, id: Option<&str>, e: Event) -> R<Value> {
+        let db = self.inner.db()?;
+        permissions::used(&db, "calendar")?;
+        let mut e = e.checked()?;
+        if let Some(id) = id { follow(&db, &series(&db, id)?, &mut e)? }
+        Ok(json!({"id":put(&db, id, e)?.0}))
+    }
+    /// One date of a repeat: another event in its place, left out, or as the others again.
+    pub(super) fn save_event_date(&self, id: &str, at_ms: i64, event: Option<Event>, leave_out: bool) -> R<Value> {
+        let db = self.inner.db()?;
+        permissions::used(&db, "calendar")?;
+        let mut e = series(&db, id)?;
+        e.moved.retain(|m| m.at_ms != at_ms);
+        e.except.retain(|s| *s != at_ms);
+        if e.repeat.is_none() || !starts(&db, &e, at_ms, at_ms + 1)?.contains(&at_ms) { return Err("EVENT_DATE_GONE") }
+        match event {
+            Some(n) => { if n.repeat.is_some() || !n.moved.is_empty() { return Err("EVENT_REJECTED") } let n = n.checked()?; e.moved.push(One { at_ms, title: n.title, start_ms: n.start_ms, end_ms: n.end_ms, all_day: n.all_day, place: n.place, note: n.note, remind: n.remind }) }
+            None if leave_out => e.except.push(at_ms),
+            None => {}
+        }
+        put(&db, Some(id), e.checked()?)?;
+        Ok(Value::Null)
+    }
     pub(super) fn delete_event(&self, id: &str) -> R<Value> { store::one(&*self.inner.db()?, "DELETE FROM records WHERE id=?1 AND kind='event'", &[&id])?; Ok(Value::Null) }
     /// All or nothing. The same file twice changes nothing twice.
     pub(super) fn import_events(&self, events: Vec<Event>) -> R<Value> {
@@ -238,7 +296,9 @@ impl Assistant {
         let db = self.inner.db()?;
         if !permissions::on(&db, "calendar") { return Ok(()) }
         let told = store::setting(&db, "event_reminded").and_then(|v| v.parse::<i64>().ok()).unwrap_or(now - 60_000).max(now - 3_600_000);
-        for (_, e) in all(&db)?.into_iter().filter(|(_, e)| e.remind.is_some()) {
+        // A changed date has a reminder of its own.
+        let single = |e: &Event| { let mut l: Vec<Event> = e.moved.iter().map(One::event).collect(); l.push(e.clone()); l };
+        for e in all(&db)?.iter().flat_map(|(_, e)| single(e)).filter(|e| e.remind.is_some()) {
             let before = e.remind.unwrap_or(0) * 60_000;
             for s in starts(&db, &e, told.saturating_add(before), now + before + 60_000)? {
                 if s >= now && s - before > told && s - before <= now { store::notify(&db, "info", "An event starts soon", &format!("{} · {}", redact(&e.title), shown(&db, s, e.all_day)?), None)? }
@@ -254,7 +314,7 @@ mod tests {
     #[test]
     fn repeats_keep_their_local_time_and_skip_days_that_do_not_exist() {
         let db = Connection::open_in_memory().unwrap();
-        let e = |start: &str, every: &str, interval: i64, count: Option<i64>, days: Vec<i64>| Event { uid: None, title: "x".into(), start_ms: at(&db, start), end_ms: at(&db, start) + 3_600_000, all_day: false, place: String::new(), note: String::new(), remind: None, repeat: Some(Repeat { every: every.into(), interval, count, until_ms: None, days, on: vec![], dates: vec![], pos: vec![], months: vec![] }), except: vec![] };
+        let e = |start: &str, every: &str, interval: i64, count: Option<i64>, days: Vec<i64>| Event { uid: None, title: "x".into(), start_ms: at(&db, start), end_ms: at(&db, start) + 3_600_000, all_day: false, place: String::new(), note: String::new(), remind: None, repeat: Some(Repeat { every: every.into(), interval, count, until_ms: None, days, on: vec![], dates: vec![], pos: vec![], months: vec![] }), moved: vec![], except: vec![] };
         let list = |e: &Event, to: &str| -> Vec<String> { starts(&db, e, e.start_ms, at(&db, to)).unwrap().iter().map(|s| shown(&db, *s, false).unwrap()).collect() };
         assert_eq!(list(&e("2026-01-31T09:00", "month", 1, None, vec![]), "2026-06-01T00:00"), ["2026-01-31 09:00", "2026-03-31 09:00", "2026-05-31 09:00"]);
         // Wednesday start; Monday and Wednesday every second week, four times.
@@ -276,6 +336,21 @@ mod tests {
             ("2026-11-26T15:00", "FREQ=YEARLY;BYMONTH=11;BYDAY=4TH", "2029-01-01T00:00", vec!["2026-11-26 15:00", "2027-11-25 15:00", "2028-11-23 15:00"]),
             ("2026-03-31T15:00", "FREQ=MONTHLY;BYDAY=5TU", "2026-10-01T00:00", vec!["2026-03-31 15:00", "2026-06-30 15:00", "2026-09-29 15:00"]),
         ] { assert_eq!(list(&by(start, rule), to), want, "{rule}") }
+        // One date moves and has its own words; the others stay, and follow a later start.
+        let mut m = e("2026-03-18T09:00", "week", 1, Some(4), vec![]);
+        let w = |t: &str| at(&db, t);
+        m.moved = vec![One { at_ms: w("2026-04-01T09:00"), title: "Away".into(), start_ms: w("2026-04-02T14:00"), end_ms: w("2026-04-02T15:00"), all_day: false, place: "Park".into(), note: String::new(), remind: Some(5) }];
+        m.except = vec![w("2026-03-25T09:00")];
+        let seen = |m: &Event| m.times(&db, m.start_ms, w("2027-01-01T00:00")).unwrap().into_iter().map(|(s, o)| (shown(&db, s, false).unwrap(), o.is_some())).collect::<Vec<_>>();
+        assert_eq!(seen(&m), [("2026-03-18 09:00".into(), false), ("2026-04-08 09:00".into(), false), ("2026-04-02 14:00".into(), true)]);
+        let mut n = m.clone();
+        n.start_ms = w("2026-03-18T10:30");
+        n.end_ms = n.start_ms + 3_600_000;
+        follow(&db, &m, &mut n).unwrap();
+        assert_eq!((n.moved[0].at_ms, n.except[0], n.moved[0].start_ms), (w("2026-04-01T10:30"), w("2026-03-25T10:30"), w("2026-04-02T14:00")));
+        n.repeat = None;
+        follow(&db, &m, &mut n).unwrap();
+        assert!(n.moved.is_empty() && n.except.is_empty());
         for no in ["", "every second Tuesday", "FREQ=MONTHLY;BYDAY=6TU", "FREQ=WEEKLY;BYDAY=2TU", "FREQ=YEARLY;BYDAY=20MO", "FREQ=HOURLY", "FREQ=MONTHLY;BYSETPOS=1", "FREQ=DAILY;BYMONTHDAY=1", "FREQ=MONTHLY;BYDAY=ÄTU"] { assert!(rrule(&db, no).is_none(), "{no}") }
         assert_eq!((civil(1970, 1, 1), civil(2000, 3, 1), civil(1969, 12, 31)), (0, 11_017, -1));
         // An old event is still found quickly, and a rule that never fits ends.

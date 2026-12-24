@@ -11,11 +11,14 @@ test('a calendar file of another program is read with its zones, texts and excep
   'BEGIN:VEVENT','UID:b','DTSTART;VALUE=DATE:20261224','SUMMARY:Holiday','END:VEVENT',
   'BEGIN:VEVENT','UID:c','DTSTART;TZID=Mars/Base:20260101T100000','RRULE:FREQ=MONTHLY;BYDAY=2TU','SUMMARY:Odd','END:VEVENT',
   'BEGIN:VEVENT','UID:d','DTSTART:20260101T100000Z','STATUS:CANCELLED','SUMMARY:Gone','END:VEVENT'),'Europe/Paris');
- const [a,moved,b,c]=r.events;
- assert.equal(r.events.length,4);
+ // The changed date belongs to its series.
+ const [a,b,c]=r.events,moved=a.moved![0];
+ assert.equal(r.events.length,3);
  assert.deepEqual([a.title,a.note,iso(a.start_ms),a.end_ms-a.start_ms,a.remind,a.repeat],['Team, weekly','One\ntwo three','2026-07-06T07:00:00.000Z',3_600_000,15,{every:'week',interval:1,count:5,until_ms:null,days:[0,2]}]);
- assert.deepEqual(a.except.map(iso),['2026-07-08T07:00:00.000Z','2026-07-13T07:00:00.000Z']);
- assert.deepEqual([moved.uid===a.uid,iso(moved.start_ms),moved.end_ms-moved.start_ms],[false,'2026-07-13T12:00:00.000Z',1_800_000]);
+ assert.deepEqual([a.except.map(iso),iso(moved.at_ms),moved.title],[['2026-07-08T07:00:00.000Z'],'2026-07-13T07:00:00.000Z','Team moved']);
+ const again=readCalendar(writeCalendar(r.events,0,'Europe/Paris'),'Europe/Paris').events[0];
+ assert.deepEqual([again.moved,again.except],[a.moved,a.except]);
+ assert.deepEqual([iso(moved.start_ms),moved.end_ms-moved.start_ms],['2026-07-13T12:00:00.000Z',1_800_000]);
  assert.deepEqual([b.all_day,iso(b.start_ms),b.end_ms-b.start_ms],[true,'2026-12-23T23:00:00.000Z',86_400_000]);
  assert.deepEqual([c.repeat,r.rules,r.zones,r.skipped],[null,1,['Mars/Base'],1]);
 });

@@ -1,7 +1,7 @@
 //! Everything a project keeps besides its files: one document per topic in
 //! `project_data` and saved things with a state in `records`. One request type
 //! and one tool entry lead to the modules behind them.
-use super::{engine::{Project, Run}, standards, suites, store::{self, R}, Assistant};
+use super::{engine::{Project, Run}, scaffold, standards, suites, store::{self, R}, Assistant};
 use rusqlite::Connection;
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -80,6 +80,7 @@ pub(crate) enum Request {
     ForgetSites,
     Calendar { from_ms: i64, to_ms: i64 },
     SaveEvent { id: Option<String>, event: super::calendar::Event },
+    SaveEventDate { id: String, at_ms: i64, event: Option<super::calendar::Event>, leave_out: bool },
     DeleteEvent { id: String },
     ImportEvents { events: Vec<super::calendar::Event> },
     AllEvents,
@@ -162,8 +163,8 @@ pub(crate) enum Request {
     Docs { project_id: String },
     WriteDocs { project_id: String, version: String },
     WriteDecision { project_id: String, title: String, context: String, decision: String, consequences: String },
-    PlanApp { kind: String, name: String, into: String, requirements: Vec<String> },
-    CreateApp { kind: String, name: String, into: String, requirements: Vec<String>, approved: String },
+    PlanApp { kind: String, name: String, into: String, requirements: Vec<String>, #[serde(default)] extras: scaffold::Extras },
+    CreateApp { kind: String, name: String, into: String, requirements: Vec<String>, #[serde(default)] extras: scaffold::Extras, approved: String },
     Workspaces { project_id: String },
     NewWorkspace { project_id: String, task: String },
     AutoWorkspaces { project_id: String, on: bool },
@@ -265,8 +266,8 @@ impl Assistant {
             Q::NewWorkspace { project_id, task } => self.new_workspace(&project_id, &task),
             Q::AutoWorkspaces { project_id, on } => self.auto_workspaces(&project_id, on),
             Q::CloseWorkspace { id } => self.close_workspace(&id),
-            Q::PlanApp { kind, name, into, requirements } => self.plan_app(&kind, &name, &into, &requirements),
-            Q::CreateApp { kind, name, into, requirements, approved } => self.create_app(&kind, &name, &into, &requirements, &approved),
+            Q::PlanApp { kind, name, into, requirements, extras } => self.plan_app(&kind, &name, &into, &requirements, &extras),
+            Q::CreateApp { kind, name, into, requirements, extras, approved } => self.create_app(&kind, &name, &into, &requirements, &extras, &approved),
             Q::Docs { project_id } => self.docs(&project_id),
             Q::WriteDocs { project_id, version } => self.write_docs(&project_id, &version),
             Q::WriteDecision { project_id, title, context, decision, consequences } => self.write_decision(&project_id, &title, &context, &decision, &consequences),
@@ -346,6 +347,7 @@ impl Assistant {
             Q::Permissions => self.permissions(),
             Q::SetPermission { key, project_id, on } => self.set_permission(&key, project_id.as_deref(), on),
             Q::Calendar { from_ms, to_ms } => self.calendar(from_ms, to_ms),
+            Q::SaveEventDate { id, at_ms, event, leave_out } => self.save_event_date(&id, at_ms, event, leave_out),
             Q::SaveEvent { id, event } => self.save_event(id.as_deref(), event),
             Q::DeleteEvent { id } => self.delete_event(&id),
             Q::ImportEvents { events } => self.import_events(events),

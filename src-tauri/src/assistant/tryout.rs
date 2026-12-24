@@ -68,7 +68,42 @@ pub(super) fn plain(command: &str) -> R<Vec<String>> {
     Ok(words)
 }
 /// Whether the sandbox itself is missing, or it only refused this project.
-fn missing(code: &str) -> bool { ["WSL", "PODMAN", "ROOTLESS", "RECOVERY", "CONTAINMENT"].iter().any(|k| code.contains(k)) }
+pub(super) fn missing(code: &str) -> bool { ["WSL", "PODMAN", "ROOTLESS", "RECOVERY", "CONTAINMENT"].iter().any(|k| code.contains(k)) }
+
+/// What a failed test says, without the lines about where in the program.
+pub(super) fn failure(output: &str) -> String {
+    let lines: Vec<&str> = output.lines().map(str::trim_end).filter(|l| { let t = l.trim(); !t.is_empty() && !t.starts_with("at ") && !t.starts_with("duration_ms") && !t.starts_with("type:") && !t.starts_with("location:") && !t.starts_with("stack:") }).collect();
+    let from = lines.iter().position(|l| ["AssertionError", "Error:", "error:", "Error ["].iter().any(|k| l.contains(k))).or_else(|| lines.iter().position(|l| l.trim().starts_with("not ok") || l.trim().starts_with('✖'))).unwrap_or(0);
+    files::clip(&redact(&lines[from..].iter().take(14).map(|l| l.trim()).collect::<Vec<_>>().join("\n")), 900)
+}
+impl super::engine::Run {
+    /// Runs these test files on a copy in the verified sandbox. `None`: there
+    /// is no sandbox here, so nothing ran and nothing is claimed.
+    pub(super) fn tried(&mut self, root: &std::path::Path, tests: &[String]) -> R<Option<Result<(), String>>> {
+        let Some(coder) = self.inner.coder.clone() else { return Ok(None) };
+        let mut words = vec!["node".to_owned(), "--test".to_owned()];
+        words.extend(tests.iter().cloned());
+        let words = plain(&words.join(" "))?;
+        let a = self.begin("test", "Sandbox", "Running the check of this step", &words.join(" "))?;
+        let cancel = Arc::new(AtomicBool::new(false));
+        let end = std::thread::scope(|s| {
+            let run = s.spawn(|| coder.sandbox(root, std::slice::from_ref(&words), &cancel));
+            while !run.is_finished() { if self.stopped().is_some() { cancel.store(true, Ordering::Release) } std::thread::sleep(std::time::Duration::from_millis(50)) }
+            run.join().unwrap_or_else(|_| Err("SANDBOX_NOT_AVAILABLE".into()))
+        });
+        if let Err(code) = self.guard() { self.end(a, Err(code))?; return Err(code) }
+        match end {
+            Ok(v) if v["exit_code"] == 0 => { self.end(a, Ok("The check passed in the isolated sandbox."))?; Ok(Some(Ok(()))) }
+            Ok(v) => {
+                let why = failure(v["output"].as_str().unwrap_or(""));
+                self.end(a, Err("CHECK_FAILED"))?;
+                super::store::exec(&*self.inner.db()?, "UPDATE activities SET result=?2 WHERE id=?1", &[&a, &why])?;
+                Ok(Some(Err(why)))
+            }
+            Err(why) => { let code = why.split(':').next().unwrap_or(""); self.end(a, Ok(&format!("{} the isolated sandbox is not ready ({code}).", super::proof::NOT_RUN)))?; Ok(None) }
+        }
+    }
+}
 
 impl Assistant {
     pub(super) fn sandbox_state(&self, project: &str) -> R<Value> {

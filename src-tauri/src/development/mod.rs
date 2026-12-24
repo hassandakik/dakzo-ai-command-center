@@ -4851,6 +4851,7 @@ where
     }
     let mut candidate = baseline.clone();
     let mut observation = sequential::observe(&baseline);
+    let mut taken_back = std::collections::HashMap::<String, String>::new();
     let mut repair_diagnostics =
         std::collections::HashMap::<String, Vec<sequential::FailureDiagnostic>>::new();
     let mut repaired_tasks = std::collections::HashSet::new();
@@ -4998,6 +4999,10 @@ where
                 Ok(value) => value,
                 Err(code) => return failed(&mut view, code, &mut on_update),
             };
+            let prompt = match taken_back.get(&task.id) {
+                Some(note) => sequential::taken_back_prompt(&prompt, note),
+                None => prompt,
+            };
             let generation = match provider_call("implement", &prompt) {
                 Ok(value) => value,
                 Err(error) => {
@@ -5144,6 +5149,8 @@ where
             }
             if sequential::regressed(&observation, &tested_observation) {
                 log(&mut view,format!("Task {} regressed passing behavior; restoring its pre-task checkpoint before a bounded retry.",index+1),&mut on_update);
+                let changed = fs::read_to_string(work.join(&task.target)).unwrap_or_default();
+                taken_back.insert(task.id.clone(), sequential::taken_back_note(&current, &changed, &tested_observation.failures));
                 if let Err(error) = checkpoints.restore(&work, &pre_task_checkpoint) {
                     return failed_workspace(&mut view, &error, &mut on_update);
                 }
@@ -5358,6 +5365,10 @@ where
             ) {
                 Ok(value) => value,
                 Err(code) => return failed(&mut view, code, &mut on_update),
+            };
+            let prompt = match taken_back.get(&task.id) {
+                Some(note) => sequential::taken_back_prompt(&prompt, note),
+                None => prompt,
             };
             let generation = match provider_call("repair", &prompt) {
                 Ok(value) => value,

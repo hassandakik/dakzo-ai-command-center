@@ -1,6 +1,8 @@
 /** Reads and writes calendar files (.ics, RFC 5545). What cannot be kept is counted, not hidden. */
 export type Repeat={every:'day'|'week'|'month'|'year';interval:number;count:number|null;until_ms:number|null;days:number[];on?:[number,number][];dates?:number[];pos?:number[];months?:number[]};
-export type CalendarEvent={uid:string|null;title:string;start_ms:number;end_ms:number;all_day:boolean;place:string;note:string;remind:number|null;repeat:Repeat|null;except:number[]};
+export type CalendarEvent={uid:string|null;title:string;start_ms:number;end_ms:number;all_day:boolean;place:string;note:string;remind:number|null;repeat:Repeat|null;except:number[];moved?:OneDate[]};
+/** A single date of a repeat that is different; `at_ms` is the time it would have had. */
+export type OneDate={at_ms:number}&Pick<CalendarEvent,'title'|'start_ms'|'end_ms'|'all_day'|'place'|'note'|'remind'>;
 export type Read={events:CalendarEvent[];zones:string[];rules:number;skipped:number};
 type Line={name:string;params:Record<string,string>;value:string};
 const DAYS=['MO','TU','WE','TH','FR','SA','SU'];
@@ -99,7 +101,11 @@ export function readCalendar(text:string,zone=here()):Read{
   events.push({uid:instead?`${uid}#${instead.ms}`:uid,title:oneLine(one('SUMMARY')?.value??'',120)||'—',start_ms:start.ms,end_ms,all_day:start.day,place:oneLine(one('LOCATION')?.value??'',250),note:plain(one('DESCRIPTION')?.value??'').slice(0,5000),remind:early!==null&&early<=0?Math.min(40320,Math.round(-early/60000)):null,repeat,
    except:got.filter(x=>x.name==='EXDATE').flatMap(x=>x.value.split(',').map(v=>when({...x,value:v},zone,missing)?.ms)).filter((x):x is number=>x!==undefined).slice(0,1000)});
  }
- for(const m of moved)for(const e of events)if(e.uid===m.uid&&e.repeat&&!e.except.includes(m.at)&&e.except.length<1000)e.except.push(m.at);
+ for(const m of moved)for(const e of [...events])if(e.uid===m.uid&&e.repeat&&!e.except.includes(m.at)&&e.except.length<1000){
+  // A changed date belongs to its series; a cancelled one is only left out.
+  const own=events.findIndex(x=>x.uid===`${m.uid}#${m.at}`);if(own<0||(e.moved?.length??0)>=1000){e.except.push(m.at);continue}
+  const [{title,start_ms,end_ms,all_day,place,note,remind}]=events.splice(own,1);(e.moved??=[]).push({at_ms:m.at,title,start_ms,end_ms,all_day,place,note,remind});
+ }
  return {events,zones:[...missing],rules,skipped};
 }
 const two=(n:number)=>String(n).padStart(2,'0');
@@ -109,10 +115,11 @@ const safe=(v:string)=>v.replace(/\r/g,'').replace(/[\\;,]/g,c=>`\\${c}`).replac
 function fold(line:string){const out:string[]=[];let part='',size=0;for(const c of line){const n=new TextEncoder().encode(c).length;if(size+n>74){out.push(part);part=' ';size=1}part+=c;size+=n}out.push(part);return out.join('\r\n')}
 export function writeCalendar(events:CalendarEvent[],now=Date.now(),zone=here()){
  const out=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//DAKZO//Local calendar//EN',`X-WR-TIMEZONE:${zone}`];
- for(const e of events){
+ for(const e of events.flatMap(e=>[{...e,of:null as number|null,like:e},...(e.moved??[]).map(m=>({...m,uid:e.uid,repeat:null,except:[],of:m.at_ms,like:e}))])){
   // Repeats need the local clock, or they would move when clocks change.
-  const at=(n:string,ms:number)=>e.all_day?`${n};VALUE=DATE:${stamp(wall(ms,zone),true)}`:e.repeat&&zone!=='UTC'?`${n};TZID=${zone}:${stamp(wall(ms,zone))}`:`${n}:${stamp(ms)}Z`;
+  const at=(n:string,ms:number,day=e.all_day)=>day?`${n};VALUE=DATE:${stamp(wall(ms,zone),true)}`:e.like.repeat&&zone!=='UTC'?`${n};TZID=${zone}:${stamp(wall(ms,zone))}`:`${n}:${stamp(ms)}Z`;
   out.push('BEGIN:VEVENT',`UID:${e.uid??''}`,`DTSTAMP:${stamp(now)}Z`,at('DTSTART',e.start_ms),at('DTEND',e.end_ms),`SUMMARY:${safe(e.title)}`);
+  if(e.of!==null)out.push(at('RECURRENCE-ID',e.of,e.like.all_day));
   if(e.place)out.push(`LOCATION:${safe(e.place)}`);if(e.note)out.push(`DESCRIPTION:${safe(e.note)}`);
   if(e.repeat){const r=e.repeat;out.push(`RRULE:FREQ=${({day:'DAILY',week:'WEEKLY',month:'MONTHLY',year:'YEARLY'})[r.every]}${r.interval>1?`;INTERVAL=${r.interval}`:''}${r.count?`;COUNT=${r.count}`:''}${r.until_ms?`;UNTIL=${e.all_day?stamp(wall(r.until_ms,zone),true):`${stamp(r.until_ms)}Z`}`:''}${r.days.length?`;BYDAY=${r.days.map(d=>DAYS[d]).join(',')}`:''}${r.months?`;BYMONTH=${r.months.join(',')}`:''}${r.dates?`;BYMONTHDAY=${r.dates.join(',')}`:''}${r.on?`;BYDAY=${r.on.map(([n,d])=>`${n||''}${DAYS[d]}`).join(',')}`:''}${r.pos?`;BYSETPOS=${r.pos.join(',')}`:''}`)}
   for(const x of e.except)out.push(at('EXDATE',x));

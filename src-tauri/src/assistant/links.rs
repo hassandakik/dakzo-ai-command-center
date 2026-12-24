@@ -135,6 +135,12 @@ impl Links {
         for m in own { out.insert(m.into(), (file.clone(), format!("{class}$${m}"))); }
         out
     }
+    /// The file and class a class extends.
+    fn above(&self, file: &str, parent: &str, flows: &BTreeMap<String, Flow>) -> Option<Place> {
+        if flows.get(file)?.methods(parent).is_some() { return Some((file.into(), parent.into())) }
+        let far = self.through(&(file.to_owned(), parent.to_owned()), &|p| flows.get(&p.0).is_some_and(|f| f.class_of(&p.1).is_some()))?;
+        Some((far.0.clone(), flows.get(&far.0)?.class_of(&far.1)?))
+    }
     /// Functions a file can call that are defined elsewhere: `find`, or
     /// `db.find` for a whole file taken in as `db`.
     pub(super) fn functions(&self, path: &str, flows: &BTreeMap<String, Flow>) -> BTreeMap<String, Place> {
@@ -172,19 +178,50 @@ pub(super) fn connect(flows: &mut BTreeMap<String, Flow>) {
     let known: BTreeMap<String, BTreeMap<String, Place>> = flows.keys().map(|p| (p.clone(), links.functions(p, flows))).filter(|(_, k)| !k.is_empty()).collect();
     let bodies: Vec<(String, String, String)> = known.iter().flat_map(|(p, all)| all.iter().map(move |(here, at)| (p, here, at))).filter_map(|(p, here, at)| Some((p.clone(), here.clone(), flows[&at.0].body(&at.1)?))).collect();
     for (p, here, body) in bodies { if let Some(f) = flows.get_mut(&p) { f.far_bodies.insert(here, body); } }
-    for p in known.keys() { if let Some(f) = flows.get_mut(p) { f.ready() } }
-    // Three rounds, as within one file.
-    for _ in 0..3 {
+    // Classes and those that extend them in another file.
+    let up: BTreeMap<Place, Place> = flows.iter().flat_map(|(p, f)| f.extended().into_iter().filter_map(|(c, parent)| Some(((p.clone(), c.to_owned()), links.above(p, parent?, flows)?))).collect::<Vec<_>>()).collect();
+    let above = |c: &Place| { let mut out = Vec::new(); let mut at = up.get(c); while let Some(p) = at.filter(|p| !out.contains(*p) && *p != c) { out.push(p.clone()); at = up.get(p) } out };
+    // For each class those of other files that share its fields.
+    let mut kin: BTreeMap<Place, BTreeSet<Place>> = BTreeMap::new();
+    let mut below: BTreeMap<Place, BTreeSet<Place>> = BTreeMap::new();
+    for c in up.keys() { for a in above(c) { if a.0 != c.0 { kin.entry(c.clone()).or_default().insert(a.clone()); kin.entry(a.clone()).or_default().insert(c.clone()); below.entry(a).or_default().insert(c.clone()); } } }
+    let methods: Vec<(Place, Vec<(String, String, Vec<String>)>)> = below.iter().map(|(a, all)| (a.clone(), all.iter().map(|(p, c)| (p.clone(), c.clone(), flows[p].methods(c).map_or(vec![], |m| m.0.into_iter().map(str::to_owned).collect()))).collect())).collect();
+    for ((p, c), all) in methods { if let Some(f) = flows.get_mut(&p) { f.far_kin.insert(c, all); } }
+    let sign = |v: flow::Value, file: &str| match v { flow::Value::Outside(t) => flow::Value::Outside(if t.contains(": ") { t } else { format!("{file}: {t}") }), v => v };
+    // Only the names of the fields for now; nothing is certain about them.
+    let fields: BTreeMap<Place, Vec<(Place, String)>> = kin.iter().map(|(c, all)| (c.clone(), all.iter().flat_map(|k| flows[&k.0].fields_of(&k.1).into_iter().map(move |f| (k.clone(), f.to_owned()))).collect())).collect();
+    for ((p, c), all) in &fields { if let Some(f) = flows.get_mut(p) { for (_, name) in all { f.far_fields.insert((c.clone(), name.clone()), flow::Value::Unknown); } } }
+    let touched: BTreeSet<&String> = known.keys().chain(kin.keys().map(|k| &k.0)).collect();
+    for p in &touched { if let Some(f) = flows.get_mut(*p) { f.ready() } }
+    // Until nothing new is found; a few rounds, as within one file.
+    for _ in 0..5 {
         let (mut given, mut back): (BTreeMap<String, Vec<(String, usize, flow::Value)>>, Vec<(String, String, flow::Value)>) = Default::default();
+        let mut held: BTreeMap<String, BTreeMap<(String, usize), BTreeSet<String>>> = BTreeMap::new();
         for (path, all) in &known {
             let f = &flows[path];
             for (here, at) in all {
-                let sign = |v: flow::Value, file: &str| match v { flow::Value::Outside(t) => flow::Value::Outside(if t.contains(": ") { t } else { format!("{file}: {t}") }), v => v };
                 back.push((path.clone(), here.clone(), sign(flows[&at.0].gives(&at.1), &at.0)));
                 for (n, args) in f.handed(here) { for (i, a) in args.iter().enumerate() { given.entry(at.0.clone()).or_default().push((at.1.clone(), i, sign(f.of(n, a), path))) } }
             }
+            // Functions handed over as values, called in the other file.
+            for (to, i, what) in f.hands_on() {
+                let Some(at) = all.get(to) else { continue };
+                let what = if what.starts_with('@') { what.clone() } else { let (file, name) = all.get(&what.replace("$$", ".")).cloned().unwrap_or((path.clone(), what.clone())); format!("@{file}\n{name}") };
+                let what = what.strip_prefix(&format!("@{}\n", at.0)).map(str::to_owned).unwrap_or(what);
+                held.entry(at.0.clone()).or_default().entry((at.1.clone(), *i)).or_default().insert(what);
+            }
         }
+        for (path, f) in flows.iter() { for (file, name, n, args) in f.sent() { for (i, a) in args.iter().enumerate() { given.entry(file.to_owned()).or_default().push((name.to_owned(), i, sign(f.of(n, a), path))) } } }
+        let mut stored: BTreeMap<String, BTreeMap<(String, String), flow::Value>> = BTreeMap::new();
+        for ((p, c), all) in &fields { for (k, name) in all {
+            let v = sign(flows[&k.0].field_here(&k.1, name), &k.0);
+            let e = stored.entry(p.clone()).or_default().entry((c.clone(), name.clone())).or_insert_with(|| v.clone());
+            // One nobody knows makes the whole field uncertain, as in one file.
+            if v == flow::Value::Unknown || *e == flow::Value::Fixed { *e = v }
+        } }
         let mut moved = false;
+        for (path, all) in held { if let Some(f) = flows.get_mut(&path) { if f.far_held != all { f.far_held = all; f.again(); moved = true } } }
+        for (path, all) in stored { if let Some(f) = flows.get_mut(&path) { if f.far_fields != all { f.far_fields = all; f.again(); moved = true } } }
         for (path, here, v) in back { if let Some(f) = flows.get_mut(&path) { moved |= f.learn(here, v) } }
         for (path, all) in given { if let Some(f) = flows.get_mut(&path) { moved |= f.receive(all) } }
         if !moved { break }
@@ -245,6 +282,41 @@ mod tests {
         assert_eq!(f["web.ts"].of(7, "n"), out("all.ts: req.query.name (9) → Users.who() → n (7)"));
         let l = Links::read(&f);
         assert_eq!(l.functions("web.ts", &f)["shared.find"], ("store.ts".to_owned(), "Store$$find".to_owned()));
+    }
+    #[test]
+    fn classes_that_extend_one_of_another_file_share_its_fields() {
+        let out = |s: &str| flow::Value::Outside(s.into());
+        let base = "export class Base {\n  constructor(word) {\n    this.word = word;\n  }\n  start(q) {\n    this.write(q);\n  }\n  show() {\n    run(this.more);\n  }\n}\n";
+        let child = "import { Base } from './base.js';\nexport class Search extends Base {\n  constructor(word) {\n    super(word);\n    this.more = req.body.more;\n  }\n  go() {\n    run(this.word);\n  }\n  write(line) {\n    run(line);\n  }\n}\n";
+        let web = "import { Search } from './search.js';\nconst s = new Search(req.query.q);\ns.go();\ns.start(req.query.line);\n";
+        let read = |base: &str, child: &str| { let mut f = all(&[("web.js", web), ("base.js", base), ("search.js", child)]); connect(&mut f); f };
+        let f = read(base, child);
+        // Stored by the class above, used in the one that extends it, and the other way round.
+        assert_eq!(f["search.js"].of(7, "this.word"), out("web.js: req.query.q (2) → word (3) → word (2) → this.word (3)"));
+        assert_eq!(f["base.js"].of(8, "this.more"), out("search.js: req.body.more → this.more (5)"));
+        // Called above, written below.
+        assert_eq!(f["search.js"].of(10, "line"), out("web.js: req.query.line (4) → q (5) → line (10)"));
+        // Looked at in the other file, or replaced there: not certain.
+        assert_eq!(read(&base.replace("    this.word = word;", "    if (!OK.test(word)) throw 1;\n    this.word = word;"), child)["search.js"].of(7, "this.word"), flow::Value::Unknown);
+        assert_eq!(read(&base.replace("  show() {", "  write(line) {\n    run(line);\n  }\n  show() {"), child)["base.js"].of(9, "line"), flow::Value::Unknown);
+        let f = { let mut f = all(&[("app/base.py", "class Base:\n    def __init__(self, word):\n        self._word = word\n        self._t = 'x'\n\n    def go(self):\n        run(self._t)\n"), ("app/web.py", "from .base import Base as Up\n\nclass Page(Up):\n    def show(self):\n        run(self._word)\n\nPage(request.args['q']).show()\n")]); connect(&mut f); f };
+        assert_eq!(f["app/web.py"].of(4, "self._word"), out("app/web.py: request.args['q'] (7) → word (2) → self._word (3)"));
+        assert_eq!(f["app/base.py"].of(6, "self._t"), flow::Value::Unknown);
+    }
+    #[test]
+    fn functions_handed_to_another_file_are_followed() {
+        let out = |s: &str| flow::Value::Outside(s.into());
+        let mut f = all(&[
+            ("web.js", "import { each } from './each.js';\nimport { save } from './save.js';\nfunction go(v) {\n  run(v);\n}\neach(req.query.a, go);\neach(req.query.b, save);\nreq.query.c.forEach((x) => each(x, (y) => {\n  run(y);\n}));\n"),
+            ("each.js", "export function each(x, fn) {\n  fn(x);\n}\n"),
+            ("save.js", "export function save(v) {\n  run(v);\n}\n"),
+        ]);
+        connect(&mut f);
+        for (file, line, name) in [("web.js", 3, "v"), ("save.js", 1, "v")] { assert_eq!(f[file].of(line, name), out(&format!("web.js: req.query.a (6) → x (1) → v ({})", if file == "web.js" { 3 } else { 1 })), "{file}") }
+        assert!(matches!(f["web.js"].of(8, "y"), flow::Value::Outside(_)));
+        let mut f = all(&[("a.js", "import { save } from './save.js';\nreq.body.list.map(save);\n"), ("save.js", "export function save(v) {\n  run(v);\n}\n")]);
+        connect(&mut f);
+        assert_eq!(f["save.js"].of(1, "v"), out("a.js: req.body.list (2) → v (1)"));
     }
     #[test]
     fn what_a_class_stores_is_followed_from_the_file_that_makes_it() {

@@ -151,6 +151,10 @@ try{
   await click('New chat','.dz-side');await pause(200);await js(`const d=new DataTransfer();d.items.add(new File([Uint8Array.from(atob(arguments[0]),c=>c.charCodeAt(0))],'offer.docx'));const i=document.querySelector('.dz-composer input[type=file]');i.files=d.files;i.dispatchEvent(new Event('change',{bubbles:true}))`,word('Our price is 100 EUR.'));
   await until('attached',`return document.querySelectorAll('.dz-composer .dz-chip').length===1`);await fill('.dz-composer textarea','Raise the price in the offer');await js(`document.querySelector('.dz-composer button[type=submit],.dz-composer .dz-send').click()`);
   await text('The price is 120 EUR now.','.dz-thread');await until('new file',`return document.body.innerText.includes('offer.docx')`);await shot('91-word');
+  // A look and a picture go into the file as well.
+  await js(`const d=new DataTransfer();const c=document.createElement('canvas');c.width=80;c.height=40;d.items.add(new File([Uint8Array.from(atob(c.toDataURL('image/png').split(',')[1]),x=>x.charCodeAt(0))],'logo.png'));const i=document.querySelector('.dz-composer input[type=file]');i.files=d.files;i.dispatchEvent(new Event('change',{bubbles:true}))`);
+  await until('attached',`return document.querySelectorAll('.dz-composer .dz-chip').length>=1`);await fill('.dz-composer textarea','Give the offer a heading');await js(`document.querySelector('.dz-composer button[type=submit],.dz-composer .dz-send').click()`);
+  await text('The offer has a heading and a picture now.','.dz-thread');
  });
  await step('limits for processor and memory reach the AI, and a night can be set',async()=>{
   const choose=(at,v)=>fill(at,v);

@@ -174,6 +174,10 @@ To bring finished work into this branch, open the “Merge” part.|لإدخال
 Create a new application|إنشاء تطبيق جديد|Créer une nouvelle application
 Creates a small program that really starts, with Git, one test per requirement, a test pipeline and deployment files. The tests of requirements fail until they are built.|ينشئ برنامجًا صغيرًا يعمل فعلًا، مع Git واختبار لكل متطلب ومسار اختبار وملفات نشر. تفشل اختبارات المتطلبات حتى تُبنى.|Crée un petit programme qui démarre vraiment, avec Git, un test par exigence, un pipeline de tests et des fichiers de déploiement. Les tests des exigences échouent tant qu’elles ne sont pas réalisées.
 Technology|التقنية|Technologie
+Pages, one per line|الصفحات، واحدة في كل سطر|Pages, une par ligne
+Leave this empty for one page. Every page gets its own forms and lists.|اتركه فارغًا لصفحة واحدة. لكل صفحة نماذجها وقوائمها.|Laissez vide pour une seule page. Chaque page a ses propres formulaires et listes.
+People have to sign in with a name and a password|على المستخدمين تسجيل الدخول باسم وكلمة مرور|Il faut se connecter avec un nom et un mot de passe
+Actions can also take pictures and show them again.|يمكن للإجراءات أيضًا أن تأخذ صورًا وتعرضها من جديد.|Les actions peuvent aussi recevoir des images et les afficher.
 Requirements, one per line|المتطلبات، واحد في كل سطر|Exigences, une par ligne
 These files are created in|تُنشأ هذه الملفات في|Ces fichiers sont créés dans
 Nothing is downloaded, started or published. Work begins on the branch “development”.|لا يُنزَّل شيء ولا يُشغَّل ولا يُنشر. يبدأ العمل على الفرع «development».|Rien n’est téléchargé, lancé ni publié. Le travail commence sur la branche « development ».
@@ -1093,7 +1097,7 @@ PostgreSQL (not installed on this computer)|PostgreSQL (غير مثبت على �
 Each test starts a server of its own and takes some seconds.|يشغّل كل اختبار خادمًا خاصًا به ويستغرق بضع ثوانٍ.|Chaque test démarre son propre serveur et prend quelques secondes.
 To test SQL for PostgreSQL, install PostgreSQL from postgresql.org. DAKZO uses only its programs, never your databases.|لاختبار SQL الخاص بـ PostgreSQL، ثبّت PostgreSQL من postgresql.org. يستخدم DAKZO برامجه فقط، ولا يستخدم قواعد بياناتك أبدًا.|Pour tester du SQL pour PostgreSQL, installez PostgreSQL depuis postgresql.org. DAKZO n’utilise que ses programmes, jamais vos bases.
 Changes only this file:|تغيّر هذا الملف فقط:|Ne modifie que ce fichier :
-Names, addresses, telephone numbers, birth dates and identity numbers are replaced by a mark where DAKZO recognises them. It misses some and sometimes takes a harmless word. Correct it here, one entry per line.|تُستبدل الأسماء والعناوين وأرقام الهواتف وتواريخ الميلاد وأرقام الهوية بعلامة حيث يتعرف عليها DAKZO. يفوته بعضها وأحيانًا يأخذ كلمة عادية. صحّح ذلك هنا، إدخال واحد في كل سطر.|Les noms, adresses, numéros de téléphone, dates de naissance et numéros d’identité sont remplacés par une marque là où DAKZO les reconnaît. Il en manque certains et retire parfois un mot anodin. Corrigez ici, une entrée par ligne.
+Names, companies, addresses, telephone numbers, birth dates and identity numbers are replaced by a mark where DAKZO recognises them. It misses some and sometimes takes a harmless word. Correct it here, one entry per line.|تُستبدل الأسماء والشركات والعناوين وأرقام الهواتف وتواريخ الميلاد وأرقام الهوية بعلامة حيث يتعرف عليها DAKZO. يفوته بعضها وأحيانًا يأخذ كلمة عادية. صحّح ذلك هنا، إدخال واحد في كل سطر.|Les noms, entreprises, adresses, numéros de téléphone, dates de naissance et numéros d’identité sont remplacés par une marque là où DAKZO les reconnaît. Il en manque certains et retire parfois un mot anodin. Corrigez ici, une entrée par ligne.
 Always take out|احذف دائمًا|Toujours retirer
 May stay|يمكن أن يبقى|Peut rester
 Save the words|احفظ الكلمات|Enregistrer les mots
@@ -1137,6 +1141,14 @@ Add files|إضافة ملفات|Ajouter des fichiers
 Add a file a chat saved|إضافة ملف حفظته محادثة|Ajouter un fichier enregistré par une discussion
 Up to 10 files, 5 MB each and 10 MB together. An email with a file always asks for your approval.|حتى 10 ملفات، 5 ميغابايت لكل ملف و10 ميغابايت معًا. الرسالة التي تحمل ملفًا تطلب موافقتك دائمًا.|Jusqu’à 10 fichiers, 5 Mo chacun et 10 Mo au total. Un e-mail avec un fichier demande toujours votre accord.
 Files: {names}|الملفات: {names}|Fichiers : {names}
+What the change is for|ما يخصه التغيير|Ce que la modification concerne
+The other dates stay as they are.|تبقى التواريخ الأخرى كما هي.|Les autres dates restent inchangées.
+All dates of this event|كل تواريخ هذا الموعد|Toutes les dates de cet événement
+Only {date}|{date} فقط|Seulement le {date}
+{n} single dates are different. They become like the others when you change the repeat.|{n} من التواريخ المفردة مختلفة. تصبح كغيرها عندما تغيّر التكرار.|{n} dates isolées sont différentes. Elles redeviennent comme les autres quand vous modifiez la répétition.
+Leave out this date|استبعاد هذا التاريخ|Supprimer cette date
+Like the other dates again|كبقية التواريخ مرة أخرى|De nouveau comme les autres dates
+Different from the other dates|مختلف عن بقية التواريخ|Différent des autres dates
 `);
 export const WORK_TITLES=table(`
 The clock was set back|أُرجعت الساعة إلى الوراء|L’horloge a été reculée
@@ -1293,6 +1305,7 @@ DAKZO does exactly these steps in this program, once and in this order, and stop
 Using * earlier change(s) that did not work|استخدام * من التغييرات السابقة التي لم تنجح|Utilisation de * changement(s) précédent(s) qui n’ont pas marché
 Nothing to change in *|لا شيء يلزم تغييره في *|Rien à modifier dans *
 Changing *|تغيير *|Modification de *
+Running the check of this step|تشغيل فحص هذه الخطوة|Exécution de la vérification de cette étape
 `);
 export const WORK_LABELS:Record<string,[string,string,string]>={
  std_file_names:['File names','أسماء الملفات','Noms de fichiers'],std_function_names:['Function names','أسماء الدوال','Noms de fonctions'],std_forbidden:['Forbidden text','نص ممنوع','Texte interdit'],std_boundary:['Border between folders','حد بين المجلدات','Frontière entre dossiers'],std_max_lines:['Most lines per file','أقصى عدد أسطر للملف','Lignes maximum par fichier'],std_max_width:['Longest line','أطول سطر','Ligne la plus longue'],std_indent:['Indentation','المسافة البادئة','Indentation'],std_clean_ends:['No spaces at line ends, one final line break','لا مسافات في نهاية الأسطر مع سطر أخير واحد','Pas d’espace en fin de ligne, un saut de ligne final'],
@@ -1723,6 +1736,7 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  share_address:['an address','عنوان','une adresse'],
  share_phone:['a telephone number','رقم هاتف','un numéro de téléphone'],
  share_birth:['a birth date','تاريخ ميلاد','une date de naissance'],
+ share_company:['a company','اسم شركة','une entreprise'],
  share_id:['an identity number','رقم هوية','un numéro d’identité'],
  share_own:['a word from your list','كلمة من قائمتك','un mot de votre liste'],
  nth_1:['first','الأول','premier'],
@@ -1785,6 +1799,7 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  WORKSPACE_BUSY:['A task is still running in this workspace.','ما زالت مهمة تعمل في مساحة العمل هذه.','Une tâche est encore en cours dans cet espace.'],
  WORKSPACE_UNCOMMITTED:['This workspace has uncommitted work. Commit or undo it first.','في مساحة العمل هذه عمل غير محفوظ في commit. احفظه أو تراجع عنه أولًا.','Cet espace contient du travail non validé. Validez-le ou annulez-le d’abord.'],
  APP_KIND_UNKNOWN:['DAKZO cannot start an application with this technology.','لا يستطيع DAKZO بدء تطبيق بهذه التقنية.','DAKZO ne peut pas démarrer une application avec cette technologie.'],
+ APP_PAGES_REJECTED:['Up to 12 pages with names of at most 30 characters, without quotation marks. “People” is taken when people sign in.','حتى 12 صفحة، وأسماؤها لا تتجاوز 30 حرفًا ودون علامات اقتباس. الاسم “People” محجوز عند تفعيل تسجيل الدخول.','Au plus 12 pages, avec des noms de 30 caractères au plus et sans guillemets. « People » est réservé quand on se connecte.'],
  APP_NAME_REJECTED:['Give a name of up to 60 characters with at least one Latin letter or digit.','أدخل اسمًا لا يتجاوز 60 حرفًا وفيه حرف لاتيني أو رقم واحد على الأقل.','Donnez un nom de 60 caractères au plus, avec au moins une lettre latine ou un chiffre.'],
  APP_REQUIREMENTS_REJECTED:['Write 1 to 100 requirements, each with at least five characters.','اكتب من متطلب واحد إلى 100 متطلب، كل منها من خمسة أحرف على الأقل.','Écrivez de 1 à 100 exigences d’au moins cinq caractères chacune.'],
  APP_CHANGED:['This is not what was shown. Look at the files again.','هذا ليس ما عُرض. انظر إلى الملفات من جديد.','Ce n’est pas ce qui a été montré. Regardez à nouveau les fichiers.'],
@@ -2026,4 +2041,6 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  EMAIL_FILE_NAME:['This file name cannot be used in an email.','لا يمكن استخدام اسم هذا الملف في رسالة.','Ce nom de fichier ne peut pas être utilisé dans un e-mail.'],
  EMAIL_FILE_KIND:['Programs cannot go with an email.','لا يمكن إرفاق البرامج برسالة.','Un programme ne peut pas être joint à un e-mail.'],
  EMAIL_FILES_TOO_LARGE:['Too much for one email: up to 10 files, 5 MB each and 10 MB together.','أكثر من اللازم لرسالة واحدة: حتى 10 ملفات، 5 ميغابايت لكل ملف و10 ميغابايت معًا.','Trop pour un e-mail : jusqu’à 10 fichiers, 5 Mo chacun et 10 Mo au total.'],
+ CHECK_FAILED:['The check of this step ran in the sandbox and failed.','شُغّل فحص هذه الخطوة في البيئة المعزولة وفشل.','La vérification de cette étape a été exécutée dans le bac à sable et a échoué.'],
+ EVENT_DATE_GONE:['This date no longer belongs to the event. Look at the calendar again.','لم يعد هذا التاريخ تابعًا للموعد. انظر إلى التقويم مرة أخرى.','Cette date ne fait plus partie de l’événement. Regardez de nouveau le calendrier.'],
 };
