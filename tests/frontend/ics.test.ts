@@ -58,3 +58,27 @@ test('days inside a month are read, written and offered',()=>{
  for(const [start,rule] of [['20260114','FREQ=MONTHLY;BYDAY=2TU'],['20260113','FREQ=MONTHLY;BYDAY=7TU'],['20260113','FREQ=YEARLY;BYDAY=2TU'],['20260113','FREQ=MONTHLY;BYSETPOS=1'],['20260113','FREQ=DAILY;BYDAY=TU'],['20260113','FREQ=MONTHLY;BYMONTHDAY=0,13']])assert.equal(one(start,rule).rules,1,rule);
  assert.deepEqual(choices(new Date(2026,0,13).getTime()).map(c=>c.key),['date','2']);assert.deepEqual(choices(new Date(2026,5,30).getTime()).map(c=>c.key),['date','-1','end']);assert.deepEqual(choices(new Date(2026,1,24).getTime()).map(c=>c.key),['date','4','-1']);
 });
+
+test('all-day defaults end at the next local midnight even on clock-change days',()=>{
+ for(const [date,end,hours] of [['20260329','20260330',23],['20261025','20261026',25]] as const){
+  const zone='Europe/Paris',r=readCalendar(wrap('BEGIN:VEVENT','UID:day',`DTSTART;VALUE=DATE:${date}`,'END:VEVENT'),zone);
+  assert.equal(r.skipped,0);assert.equal(r.events[0].end_ms-r.events[0].start_ms,hours*3_600_000,date);
+  const out=writeCalendar(r.events,0,zone);assert.ok(out.includes(`DTEND;VALUE=DATE:${end}`),out);
+  assert.deepEqual(readCalendar(out,zone),r);
+ }
+});
+test('all-day day and week durations follow calendar days, not elapsed 24-hour blocks',()=>{
+ const zone='Europe/Paris';
+ for(const [duration,end,hours] of [['P2D','20260330',47],['P1W','20260404',167]] as const){
+  const r=readCalendar(wrap('BEGIN:VEVENT','UID:day','DTSTART;VALUE=DATE:20260328',`DURATION:${duration}`,'END:VEVENT'),zone);
+  assert.equal(r.skipped,0);assert.equal(r.events[0].end_ms-r.events[0].start_ms,hours*3_600_000,duration);
+  const out=writeCalendar(r.events,0,zone);assert.ok(out.includes(`DTEND;VALUE=DATE:${end}`),out);
+  assert.deepEqual(readCalendar(out,zone),r);
+ }
+});
+test('invalid date-event durations and conflicting end specifications are counted as skipped',()=>{
+ for(const end of ['DURATION:PT12H','DURATION:P0D','DURATION:-P1D','DURATION:P999999999999999999999999W','DTEND;VALUE=DATE:20260328','DTEND;VALUE=DATE:20260329\r\nDURATION:P1D']){
+  const r=readCalendar(wrap('BEGIN:VEVENT','DTSTART;VALUE=DATE:20260328',end,'END:VEVENT'),'Europe/Paris');
+  assert.deepEqual([r.events.length,r.skipped],[0,1],end);
+ }
+});

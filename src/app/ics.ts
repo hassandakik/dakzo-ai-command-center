@@ -89,10 +89,12 @@ export function readCalendar(text:string,zone=here()):Read{
   if(!mine)continue;
   const got=mine;mine=null;const one=(n:string)=>got.find(x=>x.name===n);
   const start=one('DTSTART')&&when(one('DTSTART')!,zone,missing);if(!start||one('STATUS')?.value.trim().toUpperCase()==='CANCELLED'){const r=one('RECURRENCE-ID'),at=r&&when(r,zone,missing);if(at&&one('UID'))moved.push({uid:one('UID')!.value.trim(),at:at.ms});skipped++;continue}
-  const end=one('DTEND')&&when(one('DTEND')!,zone,missing),long=one('DURATION')?length(one('DURATION')!.value):null;
-  if((one('DTEND')&&(!end||end.day!==start.day))||(one('DURATION')&&long===null)){skipped++;continue}
-  let end_ms=end?end.ms:start.ms+(long??(start.day?86_400_000:0));if(end_ms<start.ms||end_ms-start.ms>366*86_400_000){skipped++;continue}
-  if(start.day&&end_ms===start.ms)end_ms+=86_400_000;
+  const end=one('DTEND')&&when(one('DTEND')!,zone,missing),duration=one('DURATION'),long=duration?length(duration.value):null;
+  if((one('DTEND')&&(!end||end.day!==start.day))||(duration&&(long===null||!Number.isFinite(long)))||(end&&duration)){skipped++;continue}
+  // A DATE event spans local calendar days, which may have 23 or 25 hours.
+  if(start.day&&duration&&(!/^\+?P(?:\d+W|\d+D)$/.test(duration.value.trim())||long===null||long<=0||long>366*86_400_000)){skipped++;continue}
+  const end_ms=end?end.ms:start.day?moment(wall(start.ms,zone)+(long??86_400_000),zone):start.ms+(long??0);
+  if(end_ms<start.ms||end_ms-start.ms>366*86_400_000||start.day&&end_ms===start.ms){skipped++;continue}
   const uid=one('UID')?.value.trim().slice(0,400)||`${start.ms}-${oneLine(one('SUMMARY')?.value??'',80)}`,instead=one('RECURRENCE-ID')&&when(one('RECURRENCE-ID')!,zone,missing);
   if(instead)moved.push({uid,at:instead.ms});
   let repeat:Repeat|null=null;const r=one('RRULE');if(r&&!instead){repeat=rule(r.value,start,start.day?zone:known(one('DTSTART')!.params.TZID??'')??zone);if(!repeat)rules++}
