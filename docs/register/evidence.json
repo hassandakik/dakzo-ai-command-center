@@ -528,8 +528,28 @@
   "values_stored_in_a_field_are_followed_into_other_methods"
  ],
  "OFFICEEDIT": [
-  "src-tauri/src/assistant/office.rs src-tauri/src/assistant/worker.rs",
+  "src-tauri/src/assistant/amend.rs src-tauri/src/assistant/looks.rs src-tauri/src/assistant/sheets.rs src-tauri/src/assistant/worker.rs",
   "a_chat_changes_an_existing_word_file_and_keeps_the_original"
+ ],
+ "HANDED": [
+  "src-tauri/src/assistant/flow.rs src-tauri/src/assistant/links.rs",
+  "functions_handed_over_as_values_are_followed; functions_handed_to_another_file_are_followed; classes_that_extend_one_of_another_file_share_its_fields"
+ ],
+ "SIGNIN": [
+  "src-tauri/src/assistant/scaffold.rs src-tauri/templates/app src/app/NewApp.tsx",
+  "an_application_with_pages_and_a_sign_in_lets_only_its_people_in"
+ ],
+ "ALLTHREE": [
+  "src-tauri/src/development/sequential.rs src-tauri/src/development/provider.rs docs/ACCOUNT-2-STATUS.md",
+  "a_few_lines_do_not_replace_a_whole_file; after_a_fragment_the_model_only_chooses_one_line_and_writes_it_new. Reported by the second account, by hand: owner_qwen3b_sequential_phase2_in_production_podman"
+ ],
+ "COMPANIES": [
+  "src-tauri/src/assistant/privacy.rs",
+  "companies_are_recognised; rarer_names_and_more_languages_are_recognised"
+ ],
+ "ONEDATE": [
+  "src-tauri/src/assistant/calendar.rs src/app/ics.ts src/app/Calendar.tsx",
+  "one_date_of_a_repeating_event_is_changed_left_out_and_put_back; ics.test.ts"
  ],
  "GOON": [
   "src-tauri/src/assistant/resume.rs",

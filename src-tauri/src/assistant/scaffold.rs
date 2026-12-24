@@ -265,6 +265,7 @@ mod tests {
         assert_eq!(extras.pages, ["Stock", "Orders"]);
         for (pages, sign_in) in [(vec!["a'b"], false), (vec!["People"], true), (vec!["a"; 40], false)] { let long = pages.len() > 12; let pages: Vec<String> = pages.into_iter().enumerate().map(|(n, p)| if long { format!("{p}{n}") } else { p.into() }).collect(); assert!(matches!(Extras { pages, sign_in }.checked(), Err("APP_PAGES_REJECTED"))) }
         for (kind, action) in [("node", "'Add tea': {page: 'Stock', fields: ['name', 'photo:picture'], run(input, data, who) { (data.teas ??= []).push({...input, who}); return done(data.teas); }},"), ("python", "'Add tea': {'page': 'Stock', 'fields': ['name', 'photo:picture'], 'run': lambda e, d, who: d.setdefault('teas', []).append({**e, 'who': who}) or done(d['teas'])},")] {
+            #[cfg(windows)] if !Command::new(kind).arg("--version").output().is_ok_and(|o| o.status.success()) { println!("{kind} is not installed here, so its application was not started"); continue }
             let at = std::fs::canonicalize(std::env::temp_dir()).unwrap().join(format!("dakzo-made-{}", super::super::store::id()));
             for (f, t) in files_for(kind, "Tea", &["Tea is kept".into()], &extras).unwrap() { let f = at.join(f); std::fs::create_dir_all(f.parent().unwrap()).unwrap(); std::fs::write(f, t).unwrap() }
             let python = if cfg!(windows) { "python" } else { "python3" };
