@@ -96,7 +96,18 @@ fn attr(t: &super::amend::Tag, key: &str) -> Option<String> { let p = t.name.str
 /// The same, and a file that has no such heading or title yet gets it, as Word
 /// does when it is used for the first time.
 pub(super) fn styles_with(pack: &mut super::amend::Pack, want: &str) -> super::store::R<String> {
-    let x = pack.get("word/styles.xml")?.unwrap_or_default();
+    let x = match pack.get("word/styles.xml")? {
+        Some(x) => x,
+        None if want == "normal" => return Ok(String::new()),
+        // Some programs write files without a list of styles.
+        None => {
+            let x = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:styles xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:style w:type=\"paragraph\" w:default=\"1\" w:styleId=\"Normal\"><w:name w:val=\"Normal\"/><w:qFormat/></w:style></w:styles>".to_owned();
+            pack.add("word/styles.xml", x.clone().into_bytes());
+            super::sheets::kind(pack, "PartName", "/word/styles.xml", "application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml")?;
+            super::sheets::related(pack, "word/document.xml", "styles", "styles.xml")?;
+            x
+        }
+    };
     if let Some(id) = style_of(&x, want) { return Ok(id) }
     let Some(root) = tags(&x).find(|t| t.local() == "styles" && !t.close && !t.empty) else { return if want == "normal" { Ok(String::new()) } else { Err("DOCUMENT_UNREADABLE") } };
     if want == "normal" { return Ok(String::new()) }

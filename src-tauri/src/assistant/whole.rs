@@ -474,6 +474,33 @@ fn unfit(path: &str, old: &str, after: &str, others: &[(String, String)]) -> Opt
     }
     None
 }
+/// What a test is about: the titles it runs, what it types in, the names it
+/// looks at and the values it compares with.
+fn matter(b: &[Bit]) -> std::collections::BTreeSet<String> {
+    b.iter().enumerate().filter_map(|(i, x)| match x {
+        Bit::Text(t) if !t.contains("REQ-") && t != "ok" && !t.starts_with('.') => Some(t.trim().to_lowercase()),
+        Bit::Word(w) if w.starts_with(|c: char| c.is_ascii_digit()) => Some(if i > 0 && b[i - 1] == Bit::Sign('-') { format!("-{w}") } else { w.clone() }),
+        Bit::Word(w) if b.get(i + 1) == Some(&Bit::Sign(':')) && i > 0 && matches!(b[i - 1], Bit::Sign('{' | ',')) => Some(w.to_lowercase()),
+        Bit::Word(w) if i > 1 && b[i - 1] == Bit::Sign('.') && b[i - 2] == Bit::Word("data".into()) => Some(w.to_lowercase()),
+        _ => None,
+    }).filter(|t| t != "__main__" && !t.starts_with("node:")).collect()
+}
+/// Why the test of a requirement says nothing about it: it only repeats an
+/// earlier one, or compares with the title of the action.
+fn hollow(path: &str, code: &str, wish: &str, earlier: &[(String, String)]) -> Option<String> {
+    let python = path.ends_with(".py");
+    let b = bits(code, python);
+    let ran = runs(&b);
+    if let Some((t, _)) = ran.iter().find(|(t, _)| (1..b.len()).any(|i| b[i] == Bit::Text(t.clone()) && b[i - 1] == Bit::Sign(',') && b.get(i + 1) == Some(&Bit::Sign(')')))) { return Some(format!("'{t}' is the title of the action, not something a person typed in. Fill in every field with a value of its own in act(...) and compare with that value.")) }
+    let own = matter(&b);
+    let low = wish.to_lowercase();
+    // One refused value may well be tested twice.
+    if expected(&b, python).iter().any(|e| !e.2) && ["refus", "reject", "not allowed", "cannot", "can't", "at most", "at least", "must", "only", "more than", "less", "without", "invalid", "interdit", "au plus", "au moins", "sans", "يرفض", "تُرفض", "لا يمكن", "على الأقل", "على الأكثر"].iter().any(|w| low.contains(w)) { return None }
+    let same = earlier.iter().find(|(_, t)| { let o = bits(t, python); let other = runs(&o); !other.is_empty() && ran.len() <= other.len() && own.is_subset(&matter(&o)) })?;
+    let digits: String = same.0.rsplit('/').next().unwrap_or("").chars().filter(char::is_ascii_digit).collect();
+    let id = format!("REQ-{digits}");
+    Some(format!("This only repeats the check of {id}. This one is about: “{wish}”. Test exactly that. If no action does it yet, choose a new short title for one, run it with act(...) after something was added, and compare what it gives or what is left in data."))
+}
 /// The code block of an answer: the longest, if there are several.
 fn block(t: &str) -> Option<String> {
     let mut all: Vec<String> = Vec::new();
@@ -533,6 +560,16 @@ impl Run {
         let start = before.as_deref().filter(|t| t.contains("What this application can do")).and_then(|t| frame(t, &others, python));
         let end = match &start { Some(f) => format!("Write only this part, finished. DAKZO puts it into {path}; everything else there stays as it is, so leave it out.\n{}", fence(path, f)), None => format!("Write the complete new {path}.") };
         let system = if start.is_some() { system.replace(&format!("Answer with the complete new text of {path} in one code block, nothing left out and nothing shortened, and one sentence about it."), "Answer with the part that is asked for in one code block, and one sentence about it.") } else { system };
+        // The checks of the other requirements, for the check of this one.
+        let mut earlier = Vec::new();
+        if let (Some(old), Some((dir, own))) = (&before, path.rsplit_once('/')) {
+            if old.contains("act(") && !numbers(old).is_empty() {
+                let mut names = Vec::new();
+                files::walk(&p.root, &|| false, &mut |f, _, _| { if f.rsplit_once('/').is_some_and(|(d, n)| d == dir && n != own && n.contains("req")) { names.push(f.to_owned()) } names.len() < 40 })?;
+                for f in names { if let Ok(Some(t)) = read(&f) { if t.len() < 20_000 { earlier.push((f, t)) } } }
+            }
+        }
+        let wish = asked.lines().find_map(|l| l.strip_prefix("Write the check of ")).and_then(|l| l.split_once(": ")).map_or("", |x| x.1);
         let mut messages = vec![json!({"role":"system","content":system}), json!({"role":"user","content":format!("{asked}{shown}{now}\n\n{end}")})];
         let (mut last, mut same) = (String::new(), 0);
         // Whether the check can be run here, and whether it failed for what is saved.
@@ -549,7 +586,7 @@ impl Run {
             let reply = match block(&said).map(listed).map(whole) {
                 None => Err("There is no code block in your answer.".to_owned()),
                 Some(Err(why)) => { let a = self.begin("edit", "Files", &format!("Preparing edit to {path}"), "")?; self.end(a, Err("DRAFT_REJECTED"))?; store::exec(&*self.inner.db()?, "UPDATE activities SET result=?2 WHERE id=?1", &[&a, &redact(&why)])?; Err(why) }
-                Some(Ok(code)) => match wrong(path, before.as_deref(), &code, &others) {
+                Some(Ok(code)) => match wrong(path, before.as_deref(), &code, &others).or_else(|| (!wish.is_empty()).then(|| hollow(path, &code, wish, &earlier)).flatten()) {
                     // An earlier step may have built this already.
                     Some(why) if why == SAME && same > 0 && before.as_deref().is_some_and(|t| enough(path, t, &others)) => {
                         self.shorten(0)?;
@@ -683,6 +720,26 @@ mod tests {
         assert!(say("const {amount} = input; if (amount < -1) return refuse('x');", no).is_some());
         assert!(say("if (input.amount !== 5) return refuse('x');", "assert.ok(act('Add', {amount: 7}, {}).ok)").unwrap().contains("accepts"));
         assert_eq!(say("if (input.amount !== 5) return refuse('x');", "assert.ok(act('Add', {amount: 5}, {}).ok)"), None);
+    }
+    /// What a small model really wrote for four requirements.
+    #[test]
+    fn a_check_that_only_repeats_an_earlier_one_is_refused() {
+        let py = |n: usize, t: &str| (format!("tests/test_req_00{n}.py"), format!("import unittest\n\nfrom app.answers import act\n\n\nclass Requirement(unittest.TestCase):\n    def test_req_00{n}(self):\n        data = {{}}\n{t}"));
+        let first = py(1, "        self.assertTrue(act('Add a cost', {'amount': '100', 'for': 'Wood'}, data)['ok'])\n        self.assertEqual(data['costs'][0]['amount'], 100)\n        self.assertFalse(act('Add a cost', {'amount': '0'}, data)['ok'])\n");
+        let say = |n: usize, wish: &str, t: &str| { let (f, t) = py(n, t); hollow(&f, &t, wish, &[first.clone(), (f.clone(), "act(".into())]) };
+        let again = "        self.assertTrue(act('Add a cost', {'amount': 100}, data)['ok'])\n        self.assertEqual(data['costs'][0]['amount'], 100)\n";
+        let why = say(4, "A cost can be removed", again).unwrap();
+        assert!(why.contains("repeats the check of REQ-001.") && why.contains("“A cost can be removed”"), "{why}");
+        assert!(say(2, "The sum of all costs is shown", "        act('Add a cost', {'amount': 100}, data)\n        self.assertTrue(data['costs'])\n").is_some());
+        assert_eq!(say(4, "A cost can be removed", "        act('Add a cost', {'amount': '100'}, data)\n        act('Remove a cost', {}, data)\n        self.assertEqual(data['costs'], [])\n"), None);
+        assert_eq!(say(2, "The sum of all costs is shown", "        act('Add a cost', {'amount': '100'}, data)\n        act('Add a cost', {'amount': '20'}, data)\n        self.assertEqual(act('Add a cost', {'amount': '3'}, data)['result'], 123)\n"), None);
+        // The same refused value may be tested again.
+        assert_eq!(say(3, "An amount of zero or less is refused", "        self.assertFalse(act('Add a cost', {'amount': '0'}, data)['ok'])\n"), None);
+        assert!(say(1, "Saved with what it was for", "        act('Add a cost', {'amount': '7'}, data)\n        self.assertEqual(data['costs'][0]['for'], 'Add a cost')\n").unwrap().contains("title of the action"));
+        let js = |t: &str| TEST.replace("assert.fail('REQ-001 is not built yet');", t);
+        let one = [("test/req-001.test.js".to_owned(), js("const data = {}; act('Lend', {title: 'Dune'}, data); assert.equal(data.loans.length, 1);"))];
+        assert!(hollow("test/req-002.test.js", &js("const data = {}; const r = act('Lend', {title: 'Dune'}, data); assert.equal(data.loans.length, 1);").replace("REQ-001", "REQ-002"), "A book comes back", &one).is_some());
+        assert_eq!(hollow("test/req-002.test.js", &js("const data = {}; act('Lend', {title: 'Dune'}, data); act('Return', {title: 'Dune'}, data); assert.equal(data.loans.length, 0);"), "A book comes back", &one), None);
     }
     #[test]
     fn a_wrong_text_is_explained_before_the_owner_sees_it() {

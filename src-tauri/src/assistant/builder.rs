@@ -195,7 +195,7 @@ impl Assistant {
         for (n, r) in wanted.iter().enumerate() {
             let (id, at) = (format!("REQ-{:03}", n + 1), steps.len() as i64);
             let (doing, tests) = scaffold::places(&kind, n + 1);
-            steps.push(step(format!("{id} test: {r}"), format!("Write the check of {id} in {tests}: {r}\nReplace the placeholder that fails by a real check and keep {id} in the name. Follow the example at the top of the file: `act` with a short title for the action and short names for its fields, then compare the result. If an action in {doing} already fits, use its title and its fields. The action itself is built in the next step."), "execute", Some(&tests), at));
+            steps.push(step(format!("{id} test: {r}"), format!("Write the check of {id} in {tests}: {r}\nReplace the placeholder that fails by a real check and keep {id} in the name. Follow the example at the top of the file: `act` with a short title for the action and short names for its fields, then compare the result. If an action in {doing} already does what {id} says, use its title and its fields; otherwise choose a new title. The action itself is built in the next step."), "execute", Some(&tests), at));
             steps.push(step(format!("{id} code: {r}"), format!("Build {id} in {doing}: {r}\nAdd or change the action so that the check in {tests} passes: the same title, the same fields, the same names in `data`. Follow the example at the top of the file and keep all other actions.{page}"), "execute", Some(doing), at + 1));
         }
         let n = steps.len() as i64;

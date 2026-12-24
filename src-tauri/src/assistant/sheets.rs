@@ -223,7 +223,7 @@ pub(super) fn gap(pack: &mut Pack, sheets: &[(String, String)], sheet: usize, at
     Ok(Ok(if gap.row { format!("{name}: + {}", gap.at + 1) } else { format!("{name}: + {}", column(gap.at)) }))
 }
 /// Adds a part to the list of kinds, by its name or by its ending.
-fn kind(pack: &mut Pack, key: &str, value: &str, kind: &str) -> R<()> {
+pub(super) fn kind(pack: &mut Pack, key: &str, value: &str, kind: &str) -> R<()> {
     let x = pack.get("[Content_Types].xml")?.ok_or("DOCUMENT_UNREADABLE")?;
     let list = if key == "Extension" { "Default" } else { "Override" };
     if tags(&x).any(|t| t.local() == list && get(&t, key).is_some_and(|v| v.eq_ignore_ascii_case(value))) { return Ok(()) }
@@ -235,7 +235,7 @@ fn kind(pack: &mut Pack, key: &str, value: &str, kind: &str) -> R<()> {
 }
 const LINK: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 /// A new relation of a part; its number.
-fn related(pack: &mut Pack, path: &str, what: &str, target: &str) -> R<String> {
+pub(super) fn related(pack: &mut Pack, path: &str, what: &str, target: &str) -> R<String> {
     let (dir, file) = path.rsplit_once('/').unwrap_or(("", path));
     let at = format!("{dir}/_rels/{file}.rels");
     let x = pack.get(&at)?.unwrap_or_else(|| "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"></Relationships>".into());

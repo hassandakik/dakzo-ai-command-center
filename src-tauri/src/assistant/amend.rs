@@ -753,6 +753,9 @@ mod tests {
         assert!(get(&n, "word/styles.xml").unwrap().contains(r#"<w:name w:val="heading 1"/><w:basedOn w:val="Normal"/>"#));
         assert!(get(&n, "word/_rels/document.xml.rels").unwrap().contains(r#"Target="media/dakzo1.png""#) && get(&n, "[Content_Types].xml").unwrap().contains(r#"Extension="png" ContentType="image/png""#));
         for (c, why) in [(json!([{"find":"tea","style":"loud"}]), "no known style"), (json!([{"after":"Offer","picture":"no.png"}]), "no picture"), (json!([{"after":"Offer","picture":"a.svg","bytes":"PHN2Zz4="}]), "no PNG"), (json!([{"find":"tea","style":"percent"}]), "for Excel")] { let e = go(c).unwrap_err(); assert!(e.contains(why), "{e}") }
+        // A file without a list of styles gets one.
+        let (bare, _) = change("a.docx", &pack(&[("[Content_Types].xml", types), ("word/document.xml", DOC)]), &[json!({"find":"Offer","style":"heading 1"})]).unwrap().unwrap();
+        assert!(get(&bare, "word/styles.xml").unwrap().contains(r#"w:styleId="Heading1""#) && get(&bare, "[Content_Types].xml").unwrap().contains("wordprocessingml.styles+xml") && get(&bare, "word/_rels/document.xml.rels").unwrap().contains(r#"/styles" Target="styles.xml""#));
         // Every place gets the look, also when the new words are longer.
         let (n, _) = change("a.docx", &pack(&[("word/document.xml", r#"<w:document xmlns:w="w"><w:p><w:r><w:t>a x b x c</w:t></w:r></w:p></w:document>"#)]), &[json!({"find":"x","replace":"yes","style":"bold","all":true})]).unwrap().unwrap();
         let t = get(&n, "word/document.xml").unwrap();
