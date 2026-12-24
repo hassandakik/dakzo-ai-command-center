@@ -545,7 +545,7 @@
  ],
  "HANDED": [
   "src-tauri/src/assistant/flow.rs src-tauri/src/assistant/links.rs",
-  "functions_handed_over_as_values_are_followed; functions_handed_to_another_file_are_followed; classes_that_extend_one_of_another_file_share_its_fields"
+  "functions_handed_over_as_values_are_followed; functions_handed_to_another_file_are_followed; classes_that_extend_one_of_another_file_share_its_fields; functions_kept_in_a_list_or_an_object_are_followed; lists_objects_and_classes_of_a_package_are_followed_between_files"
  ],
  "SIGNIN": [
   "src-tauri/src/assistant/scaffold.rs src-tauri/templates/app src/app/NewApp.tsx",
@@ -701,7 +701,7 @@
  ],
  "TOGETHER": [
   "src-tauri/src/assistant/together.rs",
-  "two_npm_packages_that_bring_a_weak_one_are_updated_together; rust_and_python_packages_that_bring_a_weak_one_are_updated_together (simulated registry)"
+  "two_npm_packages_that_bring_a_weak_one_are_updated_together; rust_and_python_packages_that_bring_a_weak_one_are_updated_together (simulated registry); many_packages_at_once_and_versions_between_are_found; python_packages_meet_at_a_version_between"
  ],
  "REGISTRY": [
   "src-tauri/src/assistant/registries.rs",
@@ -746,5 +746,21 @@
  "GUARDIAN": [
   "src-tauri/src/assistant/guardian.rs src-tauri/src/main.rs src/app/System.tsx",
   "only_an_end_without_a_goodbye_counts_as_a_crash; it_gives_up_after_three_quick_crashes_and_never_acts_after_a_stop; app.mjs: a separate guardian brings DAKZO back after a crash and leaves after a normal end; final-test.mjs: DAKZO came back by itself"
+ ],
+ "ACCOUNTS": [
+  "src-tauri/templates/app src-tauri/src/assistant/scaffold.rs",
+  "an_application_with_pages_and_a_sign_in_lets_only_its_people_in; the tests every new application brings: managers look after the others"
+ ],
+ "PYTHON": [
+  "src-tauri/src/development/profile.rs src-tauri/src/development/workspace.rs src-tauri/src/assistant/tryout.rs tools/build-images/Containerfile.python",
+  "python_is_only_for_adapter_commands; a_python_command_is_inspected_as_python_and_nothing_else_is; a_python_check_tests_its_own_requirement_and_runs_in_the_sandbox_or_not_at_all; reported by the second account, by hand with real Podman: podman_runtime_runs_python_behind_the_same_walls"
+ ],
+ "LANGUAGES": [
+  "src-tauri/src/assistant/privacy.rs",
+  "names_of_many_more_languages_are_recognised"
+ ],
+ "LATERDATES": [
+  "src-tauri/src/assistant/calendar.rs src/app/Calendar.tsx",
+  "a_date_and_all_later_ones_change_while_the_earlier_ones_stay; a_chat_changes_one_date_after_approval_and_nothing_that_changed_meanwhile"
  ]
 }
