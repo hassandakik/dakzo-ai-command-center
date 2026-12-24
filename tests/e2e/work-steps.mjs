@@ -368,7 +368,7 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
   mkdirSync(join(project,'boxed'),{recursive:true});writeFileSync(join(project,'boxed/package.json'),JSON.stringify({name:'x',scripts:{test:'touch sandbox-was-here'}}));writeFileSync(join(project,'boxed/go.mod'),'module x');
   await tool('profile');await until('made',`const b=[...document.querySelectorAll('.dz-tool button')].find(b=>/Make/.test(b.innerText)&&!b.disabled);b?.click();return !!b`);
   const press=name=>until('the button of '+name,`const r=[...document.querySelectorAll('.dz-tool .dz-list-row')].find(r=>r.querySelector('strong')?.innerText===arguments[0]&&r.innerText.includes('boxed'));const b=[...(r?.querySelectorAll('button')??[])].find(b=>b.innerText.includes('Test in the sandbox')&&!b.disabled);b?.click();return !!b`,name);
-  await press('Go');await click('Run','.dz-dialog');await text('contains only Node.js and Rust tools');
+  await press('Go');await click('Run','.dz-dialog');await text('contains only Node.js, Python and Rust tools');
   await press('Node.js');await click('Run','.dz-dialog');await text('Nothing was run. The verified isolated sandbox is not ready on this computer.','.dz-sandbox');await shot('110-sandbox');
   assert.equal(existsSync(join(project,'boxed/sandbox-was-here')),false);rmSync(join(project,'boxed'),{recursive:true});
  });
