@@ -246,4 +246,13 @@ mod tests {
         let l = Links::read(&f);
         assert_eq!(l.functions("web.ts", &f)["shared.find"], ("store.ts".to_owned(), "Store$$find".to_owned()));
     }
+    #[test]
+    fn what_a_class_stores_is_followed_from_the_file_that_makes_it() {
+        let mut f = all(&[
+            ("web.ts", "import { Store } from './store.js';\nconst s = new Store(req.query.id);\ns.go();\n"),
+            ("store.ts", "export class Store {\n  constructor(private id: string) {}\n  go() {\n    run(this.id);\n  }\n}\n"),
+        ]);
+        connect(&mut f);
+        assert_eq!(f["store.ts"].of(3, "this.id"), flow::Value::Outside("web.ts: req.query.id (2) → id → this.id (2)".into()));
+    }
 }

@@ -85,7 +85,8 @@ impl Assistant {
         if !job["running"].is_i64() { store::exec(&db, "UPDATE records SET state='waiting' WHERE kind='cloud_task' AND project_id=?1 AND state='local'", &[&project])?; }
         let mut tasks = store::rows(&db, "SELECT id,name,state,data,created_ms,updated_ms FROM records WHERE kind='cloud_task' AND project_id=?1 ORDER BY created_ms DESC,rowid DESC LIMIT 50", &[&project])?;
         for t in &mut tasks { work::unpack(t, "data") }
-        Ok(json!({"job":job,"on":permissions::on(&db, "cloud"),"providers":ALL.iter().map(|p| json!({"id":p.id(),"sign_in":p.sign_in(),"room":p.room(),"can":p.can(),"state":state[p.id()].as_str().unwrap_or("ready")})).collect::<Vec<_>>(),"private":sharing::private(&db, project)?,"tasks":tasks}))
+        let words = super::privacy::Words::of(&db, project)?;
+        Ok(json!({"job":job,"on":permissions::on(&db, "cloud"),"providers":ALL.iter().map(|p| json!({"id":p.id(),"sign_in":p.sign_in(),"room":p.room(),"can":p.can(),"state":state[p.id()].as_str().unwrap_or("ready")})).collect::<Vec<_>>(),"private":sharing::private(&db, project)?,"out":words.out,"keep":words.keep,"look":super::asking::job(&db, project, "look")?,"tasks":tasks}))
     }
     /// How a simulated provider behaves, so that waiting can be tried out.
     pub(super) fn cloud_simulate(&self, provider: &str, state: &str) -> R<Value> {
@@ -131,8 +132,9 @@ impl Assistant {
             let mut d = t["data"].take();
             let text = d["text"].as_str().unwrap_or("").to_owned();
             let private = sharing::private(&db, t["project_id"].as_str().unwrap_or(""))?;
+            let out = super::privacy::Words { out: super::privacy::Words::of(&db, t["project_id"].as_str().unwrap_or(""))?.out, keep: vec![] };
             // What the owner has made private since then stays here.
-            if d["files"].as_array().into_iter().flatten().filter_map(Value::as_str).any(|f| sharing::stays(f, &private).is_some()) || files::sha(text.as_bytes()) != d["digest"].as_str().unwrap_or("") { d["error"] = "SHARE_CHANGED".into(); keep(&db, id, "failed", &d)?; continue }
+            if d["files"].as_array().into_iter().flatten().filter_map(Value::as_str).any(|f| sharing::stays(f, &private).is_some()) || super::privacy::found(&text, &out).iter().any(|x| x.1 == "own") || files::sha(text.as_bytes()) != d["digest"].as_str().unwrap_or("") { d["error"] = "SHARE_CHANGED".into(); keep(&db, id, "failed", &d)?; continue }
             let (wire, mut tried) = (Simulated { db: &db, state: simulation(&db) }, Vec::new());
             keep(&db, id, "sending", &d)?;
             let mut end = None;

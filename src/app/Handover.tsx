@@ -8,7 +8,7 @@ type Left={what:string;level:string;why:string;count:number};
 type Check={checkpoint:'known'|'unknown'|'none';base:'same'|'continued'|'apart'|'missing'|null;lost:string[];decisions:string[];claims:string[];meanwhile:string[];secret:boolean;ok:boolean;commit:'same'|'older'|'elsewhere'|'missing'|'none';claimed:string|null;files:{path:string;state:'same'|'different'|'missing'|'unchecked'}[]};
 /** Text for another AI, and a comparison of its answer with the real project. */
 export function Handover({id,close,use}:{id:string;close:()=>void;use:(text:string)=>void}){
- const [confidential,setConfidential]=useState(false),given=useLoad(()=>call<{text:string;level:string;left:Left[]}>('handover',{id,confidential}),[id,confidential]),act=useAct(),[back,setBack]=useState(''),[busy,setBusy]=useState(false),[comparison]=useState(()=>handoverComparison<Check>());
+ const [confidential,setConfidential]=useState(false),given=useLoad(()=>call<{text:string;level:string;left:Left[];hidden:number}>('handover',{id,confidential}),[id,confidential]),act=useAct(),[back,setBack]=useState(''),[busy,setBusy]=useState(false),[comparison]=useState(()=>handoverComparison<Check>());
  useLayoutEffect(()=>()=>comparison.reset(),[comparison]);
  const check=comparison.current(back);
  const compare=async()=>{
@@ -20,6 +20,7 @@ export function Handover({id,close,use}:{id:string;close:()=>void;use:(text:stri
  return <Dialog wide title={t('Hand over to another AI')} onClose={()=>{comparison.reset();close()}}>
   <p>{t('Read this text, then copy it into the other AI. DAKZO sends nothing itself. Passwords and keys it recognises are masked, but check for anything else private.')}</p>
   {given.error?<Failed text={given.error} retry={given.reload}/>:given.data&&<><textarea className="dz-input dz-handover" readOnly rows={10} dir="auto" aria-label={t('Handover text')} value={given.data.text}/>{given.data.left.length>0&&<div className="dz-warn dz-left"><Icon name="alert"/><div><p>{t('Left out because of their data level:')}</p><ul>{given.data.left.map((l,i)=><li key={i}>{label(`handover_${l.what}`)} · {l.count} · {label(`class_${l.level}`)}</li>)}</ul></div></div>}
+   {given.data.hidden>0&&<p className="dz-muted">{t('{n} names, addresses and similar were replaced by a mark. DAKZO does not recognise all of them, so please read the text.',{n:given.data.hidden})}</p>}
    {(confidential||given.data.left.some(l=>l.level==='confidential'))&&<Switch label={t('Also hand over confidential text')} hint={t('Only if you may give it to the other AI. Restricted text always stays here.')} on={confidential} change={setConfidential}/>}
    <div className="dz-actions"><CopyButton text={given.data.text} label={t('Copy')}/></div></>}
   <form onSubmit={e=>{e.preventDefault();void compare()}}>

@@ -57,7 +57,7 @@ fn numbered(z: &Zip, prefix: &str) -> Vec<String> {
     all.sort();
     all.into_iter().take(500).map(|(_, n)| n).collect()
 }
-fn entity(name: &str) -> String {
+pub(super) fn entity(name: &str) -> String {
     match name {
         "amp" => "&".into(), "lt" => "<".into(), "gt" => ">".into(), "quot" => "\"".into(), "apos" => "'".into(),
         _ => name.strip_prefix('#').and_then(|n| n.strip_prefix('x').map_or_else(|| n.parse().ok(), |h| u32::from_str_radix(h, 16).ok())).and_then(char::from_u32).map(String::from).unwrap_or_default(),

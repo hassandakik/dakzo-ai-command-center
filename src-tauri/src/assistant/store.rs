@@ -59,7 +59,10 @@ CREATE TABLE audit(seq INTEGER PRIMARY KEY, ms INTEGER NOT NULL, kind TEXT NOT N
 CREATE TRIGGER audit_no_change BEFORE UPDATE ON audit BEGIN SELECT RAISE(ABORT,'audit'); END;
 CREATE TRIGGER audit_no_delete BEFORE DELETE ON audit BEGIN SELECT RAISE(ABORT,'audit'); END;
 CREATE TABLE triggers(id TEXT PRIMARY KEY, name TEXT NOT NULL, prompt TEXT NOT NULL, mode TEXT NOT NULL CHECK(mode IN('ask','plan','review')), project_id TEXT REFERENCES projects(id), kind TEXT NOT NULL CHECK(kind IN('calendar','event')), rule TEXT NOT NULL, catch_up INTEGER NOT NULL DEFAULT 1, enabled INTEGER NOT NULL DEFAULT 1, next_ms INTEGER, last_ms INTEGER, seen TEXT NOT NULL DEFAULT '', conversation_id TEXT REFERENCES conversations(id) ON DELETE SET NULL, created_ms INTEGER NOT NULL) STRICT;
-PRAGMA user_version=6;"];
+PRAGMA user_version=6;", "
+CREATE TABLE email_files(id TEXT PRIMARY KEY, email_id TEXT NOT NULL REFERENCES emails(id) ON DELETE CASCADE, name TEXT NOT NULL, size INTEGER NOT NULL, sha256 TEXT NOT NULL, level TEXT NOT NULL, data BLOB NOT NULL, created_ms INTEGER NOT NULL) STRICT;
+CREATE INDEX email_files_email ON email_files(email_id);
+PRAGMA user_version=7;"];
 pub(crate) const VERSION: i64 = 1 + UPGRADES.len() as i64;
 
 /// The schema of an empty database of one version, used to vet a backup.

@@ -70,6 +70,7 @@ impl Assistant {
 impl Run {
     /// Refuses a file outside the scope; the model is told how to ask.
     pub(super) fn in_scope(&self, path: &str) -> Result<(), String> {
+        if let Some(f) = super::goals::only(&*self.inner.db()?, &self.conversation).filter(|f| *f != path.replace('\\', "/")) { return Err(format!("Nothing was changed. This step changes only {f}. Call edit_file with that path.")) }
         let paths = { let db = self.inner.db()?; list(&read(&db, &place(&db, &self.conversation)?.0)?["paths"]) };
         if paths.is_empty() || covers(&paths, &path.replace('\\', "/")) { Ok(()) } else { Err(format!("Nothing was changed. {path} is outside the agreed scope ({}). If it is needed, use change_scope with the reason.", paths.join(", "))) }
     }

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Application</title>
+<style>
+  :root { color-scheme: light dark; font: 16px/1.5 system-ui, sans-serif; }
+  body { max-width: 46rem; margin: 2rem auto; padding: 0 1rem; }
+  form { border: 1px solid #8886; border-radius: .6rem; padding: 1rem; margin: 1rem 0; }
+  h2 { margin: 0 0 .6rem; font-size: 1.1rem; }
+  label { display: block; margin: .5rem 0; }
+  input { display: block; width: 100%; box-sizing: border-box; font: inherit; padding: .4rem; }
+  button { font: inherit; padding: .4rem 1rem; }
+  table { border-collapse: collapse; margin-top: .8rem; }
+  th, td { border: 1px solid #8886; padding: .3rem .6rem; text-align: start; }
+  .no { color: #c22; }
+</style>
+<h1></h1>
+<main></main>
+<script type="module">
+  // Everything is set as text, so nothing that was typed in can become code.
+  const make = (tag, text = '', ...inside) => { const e = document.createElement(tag); e.textContent = text; e.append(...inside); return e; };
+  const cell = v => v === null || v === undefined ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v);
+  const told = v => {
+    if (!Array.isArray(v)) return make('p', cell(v));
+    if (!v.length) return make('p', 'Nothing here yet.');
+    if (v.some(r => r === null || typeof r !== 'object')) return make('ul', '', ...v.map(r => make('li', cell(r))));
+    const columns = [...new Set(v.flatMap(Object.keys))];
+    return make('table', '', make('tr', '', ...columns.map(c => make('th', c))), ...v.map(r => make('tr', '', ...columns.map(c => make('td', cell(r[c]))))));
+  };
+  const {name, actions} = await (await fetch('/actions')).json();
+  document.title = document.querySelector('h1').textContent = name;
+  const main = document.querySelector('main');
+  if (!actions.length) main.append(make('p', 'Nothing is built yet.'));
+  for (const {title, fields} of actions) {
+    const out = make('div'), form = make('form', '', make('h2', title), ...fields.map(f => { const [key, kind] = f.split(':'), i = make('input'); i.name = key; if (kind === 'number') { i.type = 'number'; i.step = 'any'; } return make('label', key, i); }), make('button', title), out);
+    out.setAttribute('role', 'status');
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const r = await fetch('/act', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({action: title, input: Object.fromEntries(new FormData(form))})}).then(async a => [a.ok, await a.json()], () => [false, {error: 'The application does not answer.'}]);
+      const say = r[0] ? told(r[1].result) : make('p', r[1].error);
+      if (!r[0]) say.className = 'no'; else for (const i of form.querySelectorAll('input')) i.value = '';
+      out.replaceChildren(say);
+    });
+    main.append(form);
+  }
+</script>
+</html>

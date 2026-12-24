@@ -75,6 +75,10 @@ fn perform(job: &Value) -> R<String> {
     let bytes = STANDARD.decode(job["data"].as_str().unwrap_or("")).map_err(|_| "WORKER_PROTOCOL")?;
     match job["kind"].as_str() {
         Some("document") => documents::here(job["name"].as_str().unwrap_or(""), bytes),
+        Some("change") => {
+            let v: Value = serde_json::from_str(job["name"].as_str().unwrap_or("")).map_err(|_| "WORKER_PROTOCOL")?;
+            Ok(match super::amend::change(v["name"].as_str().unwrap_or(""), &bytes, v["changes"].as_array().map_or(&[], Vec::as_slice))? { Ok((new, told)) => json!({"data":STANDARD.encode(new),"told":told}), Err(why) => json!({"why":why}) }.to_string())
+        }
         Some("echo") => String::from_utf8(bytes).map_err(|_| "WORKER_PROTOCOL"),
         _ => Err("WORKER_UNKNOWN_JOB"),
     }
@@ -301,6 +305,16 @@ fn local<T>(f: impl FnOnce(&mut Keeper) -> T) -> T {
 }
 pub(super) fn document(name: &str, bytes: &[u8]) -> R<String> {
     local(|k| k.job("document", name, bytes, Duration::from_secs(40), &|| false)).map_err(|e| match e { "WORKER_STOPPED" => e, _ if e.starts_with("WORKER_") => "DOCUMENT_UNREADABLE", _ => e })
+}
+/// A changed Word or Excel file, made by the same separate process.
+pub(super) fn changed(name: &str, bytes: &[u8], changes: &[Value]) -> R<super::amend::Outcome> {
+    if cfg!(test) { return super::amend::change(name, bytes, changes) }
+    let what = json!({"name":name,"changes":changes}).to_string();
+    let said = local(|k| k.job("change", &what, bytes, Duration::from_secs(60), &|| false)).map_err(|e| match e { "WORKER_STOPPED" => e, _ if e.starts_with("WORKER_") => "DOCUMENT_UNREADABLE", _ => e })?;
+    let v: Value = serde_json::from_str(&said).map_err(|_| "DOCUMENT_UNREADABLE")?;
+    if let Some(why) = v["why"].as_str() { return Ok(Err(why.into())) }
+    let new = STANDARD.decode(v["data"].as_str().unwrap_or("")).map_err(|_| "DOCUMENT_UNREADABLE")?;
+    Ok(Ok((new, v["told"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect())))
 }
 /// For the owner: how it is, or a fresh start with a real round trip.
 pub(super) fn look(check: bool) -> R<Value> {

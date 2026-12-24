@@ -6,7 +6,7 @@ import {local} from './Views';
 
 type Draft={id:string|null;project_id:string|null;title:string;objective:string;steps:PlanStep[];fixed:number};
 const step=(depends:number[]=[]):Draft['steps'][number]=>({title:'',prompt:'',mode:'ask',depends,check:''});
-const plain=({id,title,prompt,mode,depends,check}:PlanStep):PlanStep=>({id,title,prompt,mode,depends,check});
+const plain=({id,title,prompt,mode,depends,check,file}:PlanStep):PlanStep=>({id,title,prompt,mode,depends,check,file});
 /** Everything up to the last finished or running step stays as it is. */
 const fixed=(g:Goal)=>g.steps.reduce((n,s)=>s.status==='done'||s.status==='running'?s.position:n,0);
 /** Removing a step also removes and renumbers what later steps wait for. */
@@ -24,11 +24,12 @@ function Editor({start,close,saved}:{start:Draft;close:()=>void;saved:()=>void})
    <div className="dz-columns"><Field label={t('Name')}><input className="dz-input" required maxLength={100} dir="auto" value={s.title} onChange={e=>edit(i,{title:e.target.value})}/></Field>
    <Field label={t('Mode')}><select className="dz-input" value={s.mode} onChange={e=>edit(i,{mode:e.target.value as Mode})}>{(['ask','plan','execute','review'] as const).map(m=><option key={m} value={m}>{label(m)}</option>)}</select></Field></div>
    <Field label={t('What should DAKZO do?')}><textarea className="dz-input" required rows={3} dir="auto" value={s.prompt} onChange={e=>edit(i,{prompt:e.target.value})}/></Field>
+   {s.file&&<p className="dz-muted">{t('Changes only this file:')} <bdi dir="ltr">{s.file}</bdi></p>}
    <Field label={t('Done when')} hint={t('Optional. Another check reads the result and the files, and the next step waits until it agrees.')}><input className="dz-input dz-step-check" maxLength={500} dir="auto" value={s.check} onChange={e=>edit(i,{check:e.target.value})}/></Field>
    {i>0&&<div className="dz-row"><span className="dz-muted">{t('Starts after')}</span>{draft.steps.slice(0,i).map((_,n)=><label className="dz-check" key={n}><input type="checkbox" checked={s.depends.includes(n+1)} onChange={e=>edit(i,{depends:e.target.checked?[...s.depends,n+1].sort((a,b)=>a-b):s.depends.filter(d=>d!==n+1)})}/>{t('Step {n}',{n:n+1})}</label>)}</div>}
    {draft.steps.length>1&&i>=draft.fixed&&<Button kind="ghost" icon="trash" onClick={()=>set({steps:without(draft.steps,i)})}>{t('Remove step')}</Button>}
   </fieldset>)}
-  <Button icon="plus" disabled={draft.steps.length>=30} onClick={()=>set({steps:[...draft.steps,step([draft.steps.length])]})}>{t('Add step')}</Button>
+  <Button icon="plus" disabled={draft.steps.length>=60} onClick={()=>set({steps:[...draft.steps,step([draft.steps.length])]})}>{t('Add step')}</Button>
   <footer className="dz-actions"><Button onClick={close}>{t('Cancel')}</Button><Button kind="primary" type="submit">{t('Save')}</Button></footer>
  </form></Dialog>;
 }

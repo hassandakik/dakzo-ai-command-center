@@ -143,3 +143,74 @@ fn real_weak_packages_are_found_repaired_and_gone_afterwards() {
     assert!(left.is_empty(), "{:?}", named(&left));
     assert!(run(&root, "npm", &["ci", "--dry-run", "--ignore-scripts", "--no-audit", "--no-fund"]).0 && run(&root, "cargo", &["metadata", "--locked", "--format-version", "1"]).0);
 }
+/// One weak package that several others bring along: no single update helps.
+/// Works the repair out, says what it moves, and approves it like the owner.
+fn together(files: &[(&str, String)], system: &str, name: &str, bad: &str, safe: &str, prepare: &dyn Fn(&Path), expected: &[&str]) -> (super::services::Bench, PathBuf) {
+    let b = super::services::Bench::new();
+    let root = b.dir.join("project");
+    std::fs::create_dir_all(root.join("src")).unwrap();
+    for (f, t) in files { std::fs::write(root.join(f), t).unwrap() }
+    prepare(&root);
+    b.a.look_for_updates(&b.project, &fetch).unwrap();
+    let id = b.a.repair(&b.project, system, name, bad, safe, &fetch).unwrap()["id"].as_str().unwrap().to_owned();
+    let p = super::store::row(&b.a.inner.db().unwrap(), "SELECT name,data FROM records WHERE id=?1", &[&id]).unwrap();
+    let p: Value = serde_json::from_str(p["data"].as_str().unwrap()).unwrap();
+    println!("{}", p["why"]);
+    let moved = p["why"].as_array().unwrap().iter().find(|w| w["fact"] == "update_together").unwrap()["value"].as_str().unwrap().to_owned();
+    for e in expected { assert!(moved.contains(e), "{e} is not in {moved}") }
+    b.a.decide_proposal(&id, true, true).unwrap();
+    (b, root)
+}
+#[test]
+#[ignore = "needs the internet, npm and curl"]
+fn real_npm_packages_that_bring_a_weak_one_are_updated_together() {
+    // Both name `qs` 6.7.0 exactly.
+    let (_b, root) = together(&[("package.json", "{\n  \"name\": \"probe\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\n    \"body-parser\": \"1.19.0\",\n    \"express\": \"4.17.1\"\n  }\n}\n".into())], "npm", "qs", "6.7.0", "6.7.3",
+        &|at| assert!(run(at, "npm", &["install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund"]).0), &["body-parser 1.19.0", "express 4.17.1"]);
+    let ls = run(&root, "npm", &["ls", "qs", "--all", "--package-lock-only"]);
+    println!("{}", ls.1);
+    assert!(ls.0 && ls.1.contains("qs@") && !ls.1.contains("qs@6.7.0"));
+    let ci = run(&root, "npm", &["ci", "--dry-run", "--ignore-scripts", "--no-audit", "--no-fund"]);
+    assert!(ci.0, "{}", ci.1);
+    let before = read(&root, "package-lock.json");
+    assert!(run(&root, "npm", &["install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund"]).0);
+    assert_eq!(serde_json::from_str::<Value>(&before).unwrap()["packages"], serde_json::from_str::<Value>(&read(&root, "package-lock.json")).unwrap()["packages"], "npm changes nothing in it");
+}
+#[test]
+#[ignore = "needs the internet, cargo and curl"]
+fn real_crates_that_bring_a_weak_one_are_updated_together() {
+    // Both ask for `idna` 0.5; the safe one is 1.0.
+    let (_b, root) = together(&[("Cargo.toml", "[package]\nname = \"probe\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\ncookie_store = \"0.21\"\nurl = \"2.5\"\n".into()), ("src/lib.rs", String::new())], "crates.io", "idna", "0.5.0", "1.0.0",
+        &|at| for (n, v) in [("", ""), ("cookie_store", "0.21.0"), ("url", "2.5.2")] { let r = if n.is_empty() { run(at, "cargo", &["generate-lockfile"]) } else { run(at, "cargo", &["update", "-p", n, "--precise", v]) }; assert!(r.0, "{}", r.1) }, &["cookie_store 0.21.0", "url 2.5.2"]);
+    let before = read(&root, "Cargo.lock");
+    let r = run(&root, "cargo", &["metadata", "--locked", "--format-version", "1"]);
+    if !r.0 { run(&root, "cargo", &["metadata", "--format-version", "1"]); std::fs::write(root.join("before.lock"), &before).unwrap(); println!("{}", run(&root, "diff", &["-U4", "before.lock", "Cargo.lock"]).1) }
+    assert!(r.0 && !before.contains("name = \"idna\"\nversion = \"0.5.0\""), "{}", files_tail(&r.1));
+    assert_eq!(before, read(&root, "Cargo.lock"));
+}
+fn files_tail(t: &str) -> String { t.chars().rev().take(1500).collect::<Vec<_>>().into_iter().rev().collect() }
+#[test]
+#[ignore = "needs the internet, pip and curl"]
+fn real_python_packages_that_bring_a_weak_one_are_updated_together() {
+    // Both forbid `idna` 3.
+    let pins = |at: &Path| {
+        let r = run(at, "python3", &["-m", "pip", "install", "--dry-run", "--ignore-installed", "--only-binary", ":all:", "--disable-pip-version-check", "--quiet", "--report", "found.json", "httpx==0.13.3", "requests==2.25.1"]);
+        assert!(r.0, "{}", r.1);
+        let v: Value = serde_json::from_str(&read(at, "found.json")).unwrap();
+        let mut all: Vec<String> = v["install"].as_array().unwrap().iter().map(|p| format!("{}=={}\n", p["metadata"]["name"].as_str().unwrap().to_lowercase(), p["metadata"]["version"].as_str().unwrap())).collect();
+        all.sort();
+        println!("{}", all.concat());
+        std::fs::write(at.join("requirements.txt"), all.concat()).unwrap();
+        std::fs::remove_file(at.join("found.json")).unwrap();
+    };
+    let (_b, root) = together(&[("requirements.in", "httpx\nrequests\n".into())], "PyPI", "idna", "2.10", "3.7", &pins, &["httpx 0.13.3", "requests 2.25.1"]);
+    println!("{}", read(&root, "requirements.txt"));
+    let r = run(&root, "python3", &["-m", "pip", "install", "--dry-run", "--ignore-installed", "--no-deps", "--only-binary", ":all:", "--disable-pip-version-check", "-r", "requirements.txt"]);
+    assert!(r.0, "{}", r.1);
+    // With all needs looked at, pip still picks exactly these.
+    let r = run(&root, "python3", &["-m", "pip", "install", "--dry-run", "--ignore-installed", "--only-binary", ":all:", "--disable-pip-version-check", "--quiet", "--report", "found.json", "-r", "requirements.txt"]);
+    assert!(r.0, "{}", r.1);
+    let (v, list) = (serde_json::from_str::<Value>(&read(&root, "found.json")).unwrap(), read(&root, "requirements.txt"));
+    for p in v["install"].as_array().unwrap() { let want = format!("{}=={}", p["metadata"]["name"].as_str().unwrap().to_lowercase().replace('_', "-"), p["metadata"]["version"].as_str().unwrap()); assert!(list.to_lowercase().replace('_', "-").contains(&want), "{want} is missing in {list}") }
+    assert!(!list.contains("idna==2.10"));
+}

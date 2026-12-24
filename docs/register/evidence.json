@@ -499,6 +499,38 @@
   "src-tauri/src/assistant/kit.rs src-tauri/src/assistant/engine.rs",
   "rare_tools_are_fetched_when_needed_and_a_small_change_stays_small; rare_tools_are_named_and_described_only_when_the_words_fit"
  ],
+ "PRIVATE": [
+  "src-tauri/src/assistant/privacy.rs src-tauri/src/assistant/sharing.rs",
+  "people_are_recognised_in_four_languages; code_and_ordinary_words_stay; what_is_taken_out_here"
+ ],
+ "REALPG": [
+  "src-tauri/src/assistant/postgres.rs src-tauri/src/assistant/migrate.rs src-tauri/src/assistant/staging.rs",
+  "a_sound_migration_goes_forward_and_back_on_a_real_server; what_only_a_real_server_notices_is_reported; a_script_cannot_leave_the_throwaway_server"
+ ],
+ "EMAILFILES": [
+  "src-tauri/src/assistant/enclosed.rs src-tauri/src/assistant/mail.rs src/app/Mail.tsx",
+  "files_go_with_an_email_only_as_the_owner_approved_them; what_may_not_go_out_is_refused_before_it_is_kept"
+ ],
+ "JOINED": [
+  "src-tauri/src/assistant/native.rs",
+  "copies_in_rust_are_joined_where_one_module_can_reach_the_other; copies_in_go_call_the_kept_one_and_leave_no_unused_import"
+ ],
+ "SMALLAPP": [
+  "src-tauri/src/assistant/whole.rs src-tauri/src/assistant/scaffold.rs src-tauri/templates/app",
+  "a_wrong_text_is_explained_before_the_owner_sees_it; with a real small model by hand: trial_app"
+ ],
+ "PODMAN": [
+  "src-tauri/src/development/mod.rs docs/ACCOUNT-2-STATUS.md",
+  "Reported by the second account: a real rootless Podman in a Linux virtual machine standing in for WSL"
+ ],
+ "STORED": [
+  "src-tauri/src/assistant/flow.rs",
+  "values_stored_in_a_field_are_followed_into_other_methods"
+ ],
+ "OFFICEEDIT": [
+  "src-tauri/src/assistant/office.rs src-tauri/src/assistant/worker.rs",
+  "a_chat_changes_an_existing_word_file_and_keeps_the_original"
+ ],
  "GOON": [
   "src-tauri/src/assistant/resume.rs",
   "interrupted_tasks_go_on_after_a_restart_only_if_wanted_once_and_never_after_a_stop; app.mjs: an interrupted task goes on by itself once the owner chose that"

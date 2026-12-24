@@ -254,30 +254,58 @@ pub(super) fn lift(manifest: &Value, lock_text: &str, name: &str, bad: &str, saf
 }
 /// Whether any copy of a package has this version.
 pub(super) fn holds(lock_text: &str, name: &str, v: &str) -> bool { serde_json::from_str::<Value>(lock_text).ok().and_then(|l| l["packages"].as_object().map(|p| p.iter().any(|(k, e)| k.rsplit("node_modules/").next() == Some(name) && e["version"] == v))).unwrap_or(false) }
-/// Packages the project names itself that lead to this version of another.
+/// Packages the project names itself that lead to this version of another. One
+/// that gets there only through another of them is not the one to change.
 pub(super) fn leads(lock_text: &str, name: &str, v: &str) -> R<Vec<String>> {
     let lock = Lock::read(lock_text)?;
     let root = lock.get("");
     let mut out = Vec::new();
-    for (direct, _) in ["dependencies", "devDependencies", "optionalDependencies"].iter().flat_map(|k| pairs(&root[*k])) {
+    let named: Vec<(String, String)> = ["dependencies", "devDependencies", "optionalDependencies"].iter().flat_map(|k| pairs(&root[*k])).collect();
+    let own: BTreeSet<String> = named.iter().filter_map(|(n, _)| place(&lock, "", n)).collect();
+    for (direct, _) in named {
         let (mut seen, mut walk) = (BTreeSet::new(), place(&lock, "", &direct).into_iter().collect::<Vec<_>>());
         while let Some(k) = walk.pop() {
             if !seen.insert(k.clone()) { continue }
             let e = lock.get(&k);
             if k.rsplit("node_modules/").next() == Some(name) && e["version"] == v { out.push(direct.clone()); break }
+            if seen.len() > 1 && own.contains(&k) { continue }
             for part in ["dependencies", "optionalDependencies", "peerDependencies"] { walk.extend(pairs(&e[part]).iter().filter_map(|(n, _)| place(&lock, &k, n))) }
         }
     }
     Ok(out)
 }
 type Todo = VecDeque<(String, String, String)>;
+/// Whoever still needs the version that was shared until now gets it as its
+/// own copy, as npm does.
+fn stranded(before: &Lock, lock: &mut Lock) -> Option<(String, String, String)> {
+    let (mut seen, mut walk) = (BTreeSet::from([String::new()]), vec![String::new()]);
+    while let Some(key) = walk.pop() {
+        let e = lock.get(&key);
+        for part in ["dependencies", "optionalDependencies", "peerDependencies"] {
+            for (n, want) in pairs(&e[part]) {
+                let Some(at) = place(lock, &key, &n) else { continue };
+                let fits = |l: &Lock, k: &str| version(l.get(k)["version"].as_str().unwrap_or("")).and_then(|v| satisfies(&want, &v));
+                if part == "dependencies" && !key.is_empty() && fits(lock, &at) == Some(false) {
+                    if let Some(old) = place(before, &key, &n).filter(|k| fits(before, k) == Some(true)) {
+                        let (spot, v) = (format!("{key}/{}", at_top(&n)), before.get(&old)["version"].as_str().unwrap_or("").to_owned());
+                        if spot != at { lock.entries.insert(spot.clone(), (0, format!("    {}: {{\n      \"version\": {}\n    }}", json!(spot), json!(v)))); return Some((spot, n, v)) }
+                    }
+                }
+                if seen.insert(at.clone()) { walk.push(at) }
+            }
+        }
+        if key.is_empty() { for (n, _) in pairs(&e["devDependencies"]) { if let Some(at) = place(lock, "", &n) { if seen.insert(at.clone()) { walk.push(at) } } } }
+    }
+    None
+}
 #[allow(clippy::too_many_arguments)]
 fn finish(manifest: &Value, lock_text: &str, mut lock: Lock, mut todo: Todo, nested: Vec<String>, mut known: BTreeMap<String, Value>, goal: &str, fetch: Fetch, stop: &dyn Fn() -> bool) -> R<Plan> {
     let (mut changed, mut notes) = (Vec::new(), Vec::new());
     // Marks that were not as npm would set them are left alone.
     let before = Lock::read(lock_text)?;
     let known_marks: BTreeSet<String> = marks(&before).into_iter().filter(|(k, m)| { let e = before.get(k); MARKS.iter().zip(m).all(|(n, on)| (e[*n] == true) == *on) }).map(|(k, _)| k).collect();
-    while let Some((key, name, to)) = todo.pop_front() {
+    loop {
+        let Some((key, name, to)) = todo.pop_front().or_else(|| stranded(&before, &mut lock)) else { break };
         if stop() { return Err("CANCELLED") }
         if changed.len() > 150 { return Err("UPDATE_TOO_LARGE") }
         let info = ask(&name, fetch, &mut known)?;
@@ -558,5 +586,23 @@ pub(super) mod tests {
         let id = b.a.repair(&b.project, "npm", "base", "1.0.0", "2.0.0", &safer).unwrap()["id"].clone();
         let r = name(&b, &id);
         assert!(r["name"] == "Update list to 2.0.0" && r["data"].as_str().unwrap().contains("base 1.0.0"), "{r}");
+    }
+    /// Seen with the real `express` and `body-parser`.
+    #[test]
+    fn who_still_needs_the_shared_version_keeps_its_own_copy() {
+        let sha = "sha512-AAAA";
+        let one = |n: &str, v: &str, deps: Value| json!({"version":v,"dist":{"tarball":format!("https://registry.npmjs.org/{n}/-/{n}-{v}.tgz"),"integrity":sha},"dependencies":deps});
+        let net = |url: &str, _: Option<&Value>| -> R<(u16, Value)> { Ok((200, json!({"versions":match url.rsplit('/').next().unwrap() {
+            "inner" => json!({"1.0.0":one("inner", "1.0.0", json!({})),"2.0.0":one("inner", "2.0.0", json!({}))}),
+            _ => json!({"1.0.0":one("outer", "1.0.0", json!({"inner":"1.0.0"}))}),
+        }}))) };
+        let entry = |n: &str, deps: &str| format!("    \"node_modules/{n}\": {{\n      \"version\": \"1.0.0\",\n      \"resolved\": \"https://registry.npmjs.org/{n}/-/{n}-1.0.0.tgz\",\n      \"integrity\": \"{sha}\"{deps}\n    }}");
+        let root = "{\n  \"lockfileVersion\": 3,\n  \"requires\": true,\n  \"packages\": {\n    \"\": {\n      \"dependencies\": {\n        \"inner\": \"^1.0.0\",\n        \"outer\": \"^1.0.0\"\n      }\n    },\n";
+        let lock = format!("{root}{},\n{}\n  }}\n}}\n", entry("inner", ""), entry("outer", ",\n      \"dependencies\": {\n        \"inner\": \"1.0.0\"\n      }"));
+        assert_eq!(leads(&lock, "inner", "1.0.0").unwrap(), ["inner", "outer"]);
+        let p = plan(&json!({"dependencies":{"inner":"^1.0.0","outer":"^1.0.0"}}), &lock, "inner", "2.0.0", "^2.0.0", &net, &|| false).unwrap();
+        let v: Value = serde_json::from_str(&p.lock).unwrap();
+        assert_eq!((v["packages"]["node_modules/inner"]["version"].clone(), v["packages"]["node_modules/outer/node_modules/inner"]["version"].clone()), (json!("2.0.0"), json!("1.0.0")));
+        assert_eq!(leads(&p.lock, "inner", "1.0.0").unwrap(), ["outer"]);
     }
 }

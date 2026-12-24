@@ -7,6 +7,49 @@ use super::{delivery::Step, files, redact, store::R, Assistant};
 use serde_json::{json, Value};
 use std::path::Path;
 
+/// A checkout on Windows may have changed the line ends.
+fn part(t: &str) -> String { t.replace('\r', "") }
+/// The one file that says what the application can do, with an example that a
+/// small model can follow.
+const NODE_ACTIONS: &str = "// What this application can do. The page shows a form for every action.
+// `input` holds what was typed into the fields, as text; a field written like
+// 'amount:number' gives input.amount as a number. `data` is kept between
+// starts; put lists into it. End with done(...) or refuse('Why not.').
+//
+// An example of an action:
+//   'Add a note': {
+//     fields: ['text'],
+//     run(input, data) {
+//       if (!input.text) return refuse('A text is needed.');
+//       data.notes ??= [];
+//       data.notes.push({text: input.text});
+//       return done(data.notes);
+//     },
+//   },
+import {done, refuse} from './replies.js';
+
+";
+const PYTHON_ACTIONS: &str = "\"\"\"What this application can do. The page shows a form for every action.
+
+`entered` holds what was typed into the fields, as text; a field written like
+'amount:number' gives entered['amount'] as a number. `data` is kept between
+starts; put lists into it. End with done(...) or refuse('Why not.').
+
+An example of an action:
+    def add_note(entered, data):
+        if not entered['text']:
+            return refuse('A text is needed.')
+        data.setdefault('notes', []).append({'text': entered['text']})
+        return done(data['notes'])
+
+    ACTIONS = {'Add a note': {'fields': ['text'], 'run': add_note}}
+\"\"\"
+from app.replies import done, refuse  # noqa: F401
+
+";
+/// Which file holds the actions, and the test file of one requirement. Each
+/// has its own: small files are what a small model gets right.
+pub(super) fn places(kind: &str, requirement: usize) -> (&'static str, String) { if kind == "node" { ("src/app.js", format!("test/req-{requirement:03}.test.js")) } else { ("app/actions.py", format!("tests/test_req_{requirement:03}.py")) } }
 type Files = Vec<(String, String)>;
 fn slug(name: &str) -> String { let s: String = name.to_lowercase().chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect(); s.split('-').filter(|p| !p.is_empty()).collect::<Vec<_>>().join("-") }
 fn quoted(t: &str) -> String { json!(t).to_string() }
@@ -24,29 +67,36 @@ fn files_for(kind: &str, name: &str, requirements: &[String]) -> R<Files> {
             (run, test, image, command) = ("npm start", "npm test", "node:22-slim", "[\"node\", \"src/server.js\"]");
             add("package.json", format!("{{\n  \"name\": {},\n  \"version\": \"0.1.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {{\n    \"start\": \"node src/server.js\",\n    \"test\": \"node --test --test-reporter=junit --test-reporter-destination=report.xml\"\n  }},\n  \"engines\": {{ \"node\": \">=20\" }}\n}}\n", quoted(&short)));
             add("package-lock.json", format!("{{\n  \"name\": {0},\n  \"version\": \"0.1.0\",\n  \"lockfileVersion\": 3,\n  \"requires\": true,\n  \"packages\": {{\n    \"\": {{ \"name\": {0}, \"version\": \"0.1.0\", \"engines\": {{ \"node\": \">=20\" }} }}\n  }}\n}}\n", quoted(&short)));
-            add("src/app.js", format!("// Decides the answer to a request. It knows nothing about the network, so\n// tests can call it directly.\nexport function answer(method, path) {{\n  if (method === 'GET' && path === '/health') return {{status: 200, body: {{ok: true}}}};\n  if (method === 'GET' && path === '/') return {{status: 200, body: {{name: {}}}}};\n  return {{status: 404, body: {{error: 'not found'}}}};\n}}\n", quoted(name)));
-            add("src/server.js", "import {createServer} from 'node:http';\nimport {answer} from './app.js';\n\nconst port = Number(process.env.PORT || 3000);\ncreateServer((request, response) => {\n  const {status, body} = answer(request.method, new URL(request.url, 'http://localhost').pathname);\n  response.writeHead(status, {'content-type': 'application/json'});\n  response.end(JSON.stringify(body));\n}).listen(port, () => console.log(`Listening on port ${port}`));\n".into());
-            add("test/app.test.js", "import assert from 'node:assert/strict';\nimport {test} from 'node:test';\nimport {answer} from '../src/app.js';\n\ntest('the health check answers', () => assert.equal(answer('GET', '/health').status, 200));\ntest('an unknown path is refused', () => assert.equal(answer('GET', '/nothing').status, 404));\n".into());
-            add("test/requirements.test.js", format!("import assert from 'node:assert/strict';\nimport {{test}} from 'node:test';\n\n// One test per requirement. Replace each failure by a real check when it is built.\n{}", numbered.iter().map(|(id, r)| format!("test({}, () => assert.fail('Not built yet'));\n", quoted(&format!("{id} {}", files::clip(r, 100).lines().next().unwrap_or(""))))).collect::<String>()));
+            add("src/app.js", format!("{NODE_ACTIONS}export const name = {};\nexport const actions = {{\n  // The actions of this application go here.\n}};\n", quoted(name)));
+            add("src/replies.js", part(include_str!("../../templates/app/replies.js")));
+            add("src/answers.js", part(include_str!("../../templates/app/answers.js")));
+            add("src/server.js", part(include_str!("../../templates/app/server.js")));
+            add("src/page.html", part(include_str!("../../templates/app/page.html")));
+            add("test/app.test.js", part(include_str!("../../templates/app/app.test.js")));
+            for (n, (id, r)) in numbered.iter().enumerate() { add(&places(kind, n + 1).1, format!("import assert from 'node:assert/strict';\nimport {{test}} from 'node:test';\nimport {{act}} from '../src/answers.js';\n\n// `act` runs an action like the page does. An example of a check:\n//   const data = {{}};\n//   assert.equal(act('Add a note', {{text: 'Milk'}}, data).ok, true);\n//   assert.equal(data.notes[0].text, 'Milk');\n//   assert.equal(act('Add a note', {{text: ''}}, data).ok, false);\ntest({}, () => {{\n  assert.fail('{id} is not built yet');\n}});\n", quoted(&format!("{id} {}", files::clip(r, 100).lines().next().unwrap_or(""))))) }
         }
         "python" => {
             (run, test, image, command) = ("python -m app.server", "python tests/run.py", "python:3.12-slim", "[\"python\", \"-m\", \"app.server\"]");
             add("requirements.txt", "# No packages are needed yet.\n".into());
             add("app/__init__.py", String::from("\"\"\"The application.\"\"\"\n"));
-            add("app/answers.py", format!("\"\"\"Decides the answer to a request, without knowing about the network.\"\"\"\n\n\ndef answer(method, path):\n    if method == \"GET\" and path == \"/health\":\n        return 200, {{\"ok\": True}}\n    if method == \"GET\" and path == \"/\":\n        return 200, {{\"name\": {}}}\n    return 404, {{\"error\": \"not found\"}}\n", quoted(name)));
-            add("app/server.py", "\"\"\"Serves the answers over HTTP.\"\"\"\nimport json\nimport os\nfrom http.server import BaseHTTPRequestHandler, ThreadingHTTPServer\n\nfrom app.answers import answer\n\n\nclass Handler(BaseHTTPRequestHandler):\n    def do_GET(self):\n        status, body = answer(\"GET\", self.path.split(\"?\")[0])\n        data = json.dumps(body).encode()\n        self.send_response(status)\n        self.send_header(\"content-type\", \"application/json\")\n        self.send_header(\"content-length\", str(len(data)))\n        self.end_headers()\n        self.wfile.write(data)\n\n\nif __name__ == \"__main__\":\n    port = int(os.environ.get(\"PORT\", \"3000\"))\n    print(f\"Listening on port {port}\")\n    ThreadingHTTPServer((\"0.0.0.0\", port), Handler).serve_forever()\n".into());
+            add("app/actions.py", format!("{PYTHON_ACTIONS}NAME = {}\nACTIONS = {{\n    # The actions of this application go here.\n}}\n", quoted(name)));
+            add("app/replies.py", part(include_str!("../../templates/app/replies.py")));
+            add("app/answers.py", part(include_str!("../../templates/app/answers.py")));
+            add("app/server.py", part(include_str!("../../templates/app/server.py")));
+            add("app/page.html", part(include_str!("../../templates/app/page.html")));
+            add("tests/test_app.py", part(include_str!("../../templates/app/test_app.py")));
             add("tests/__init__.py", "\"\"\"Tests.\"\"\"\n".into());
-            add("tests/test_app.py", "import unittest\n\nfrom app.answers import answer\n\n\nclass App(unittest.TestCase):\n    def test_health_answers(self):\n        self.assertEqual(answer(\"GET\", \"/health\")[0], 200)\n\n    def test_unknown_path_is_refused(self):\n        self.assertEqual(answer(\"GET\", \"/nothing\")[0], 404)\n".into());
-            add("tests/test_requirements.py", format!("import unittest\n\n\n# One test per requirement. Replace each failure by a real check when it is built.\nclass Requirements(unittest.TestCase):\n{}", numbered.iter().map(|(id, r)| format!("    def test_{}(self):\n        self.fail({})\n", id.to_lowercase().replace('-', "_"), quoted(&format!("Not built yet: {}", files::clip(r, 100).lines().next().unwrap_or(""))))).collect::<Vec<_>>().join("\n")));
+            for (n, (id, r)) in numbered.iter().enumerate() { add(&places(kind, n + 1).1, format!("import unittest\n\nfrom app.answers import act\n\n\n# `act` runs an action like the page does. An example of a check:\n#     data = {{}}\n#     self.assertTrue(act('Add a note', {{'text': 'Milk'}}, data)['ok'])\n#     self.assertEqual(data['notes'][0]['text'], 'Milk')\n#     self.assertFalse(act('Add a note', {{'text': ''}}, data)['ok'])\nclass Requirement(unittest.TestCase):\n    def test_{}(self):\n        self.fail({})\n", id.to_lowercase().replace('-', "_"), quoted(&format!("{id} is not built yet: {}", files::clip(r, 100).lines().next().unwrap_or(""))))) }
             add("tests/run.py", "\"\"\"Runs all tests and writes report.xml in the JUnit format.\"\"\"\nimport pathlib\nimport sys\nimport unittest\nfrom xml.sax.saxutils import quoteattr\n\nROOT = pathlib.Path(__file__).resolve().parent.parent\nsys.path.insert(0, str(ROOT))\n\n\nclass Result(unittest.TextTestResult):\n    def __init__(self, *args):\n        super().__init__(*args)\n        self.lines = []\n\n    def note(self, test, inner=\"\"):\n        self.lines.append(f\"<testcase name={quoteattr(test.id())}>{inner}</testcase>\")\n\n    def addSuccess(self, test):\n        super().addSuccess(test)\n        self.note(test)\n\n    def addFailure(self, test, error):\n        super().addFailure(test, error)\n        self.note(test, \"<failure/>\")\n\n    def addError(self, test, error):\n        super().addError(test, error)\n        self.note(test, \"<error/>\")\n\n    def addSkip(self, test, reason):\n        super().addSkip(test, reason)\n        self.note(test, \"<skipped/>\")\n\n\nsuite = unittest.defaultTestLoader.discover(str(ROOT / \"tests\"), top_level_dir=str(ROOT))\nresult = unittest.TextTestRunner(resultclass=Result).run(suite)\n(ROOT / \"report.xml\").write_text(\"<testsuite>\" + \"\".join(result.lines) + \"</testsuite>\\n\")\nsys.exit(not result.wasSuccessful())\n".into());
         }
         _ => return Err("APP_KIND_UNKNOWN"),
     }
-    add(".gitignore", "node_modules/\n__pycache__/\nreport.xml\n.env\n".into());
-    add("README.md", format!("# {name}\n\n## Requirements\n\n{list}\n## Use\n\n- Start: `{run}` and open <http://localhost:3000/health>\n- Test: `{test}` writes `report.xml`\n\nTests of requirements that are not built yet fail on purpose.\n"));
-    add("docs/ARCHITECTURE.md", format!("# Architecture\n\n| Part | Task | May use |\n| --- | --- | --- |\n| `{0}` | Decides every answer; no network, no files | nothing |\n| `{1}` | Speaks HTTP and passes requests on | the part above |\n\nEvery requirement has a test that carries its number.\n", if kind == "node" { "src/app.js" } else { "app/answers.py" }, if kind == "node" { "src/server.js" } else { "app/server.py" }));
-    add("Dockerfile", format!("FROM {image}\nWORKDIR /app\nCOPY . .\nENV PORT=3000\nEXPOSE 3000\nUSER {}\nCMD {command}\n", if kind == "node" { "node" } else { "nobody" }));
-    add(".dockerignore", ".git\nnode_modules\nreport.xml\n.env\n".into());
+    add(".gitignore", "node_modules/\n__pycache__/\nreport.xml\n.env\ndata.json\ndata.json.new\n".into());
+    add("README.md", format!("# {name}\n\n## Requirements\n\n{list}\n## Use\n\n- Start: `{run}` and open <http://localhost:3000>\n- What was entered is kept in `data.json` beside the application. Only this computer can open the page; `HOST=0.0.0.0` opens it to the network.\n- Test: `{test}` writes `report.xml`\n\nTests of requirements that are not built yet fail on purpose. In a container the data lasts only until it is replaced, unless `DATA_FILE` points to a lasting place.\n"));
+    let (doing, core, server) = if kind == "node" { ("src/app.js", "src/answers.js", "src/server.js") } else { ("app/actions.py", "app/answers.py", "app/server.py") };
+    add("docs/ARCHITECTURE.md", format!("# Architecture\n\n| Part | Task | May use |\n| --- | --- | --- |\n| `{doing}` | What the application can do: one action per entry; no network, no files | nothing |\n| `{core}` | Runs an action and drops what a refused one changed | the part above |\n| `{server}` | Serves the page, passes requests on, keeps the data in one file | the parts above |\n\nThe page builds its forms from the actions. Every requirement has a test that carries its number.\n"));
+    add("Dockerfile", format!("FROM {image}\nWORKDIR /app\nCOPY . .\nENV PORT=3000 HOST=0.0.0.0 DATA_FILE=/tmp/data.json\nEXPOSE 3000\nUSER {}\nCMD {command}\n", if kind == "node" { "node" } else { "nobody" }));
+    add(".dockerignore", ".git\nnode_modules\nreport.xml\n.env\ndata.json\n".into());
     add("render.yaml", format!("services:\n  - type: web\n    name: {short}\n    runtime: docker\n    healthCheckPath: /health\n    autoDeployTrigger: \"off\"\n"));
     let setup = if kind == "node" { "      - uses: actions/setup-node@v4\n        with:\n          node-version: 22\n      - run: npm ci\n" } else { "      - uses: actions/setup-python@v5\n        with:\n          python-version: \"3.12\"\n" };
     add(".github/workflows/test.yml", format!("name: Test\non: [push, pull_request]\npermissions:\n  contents: read\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n{setup}      - run: {test}\n"));
@@ -115,6 +165,63 @@ fn start(at: &Path) -> R<()> {
 mod tests {
     use super::*;
     use super::super::services::Bench;
+    /// The started application really runs: its page, one action, the data
+    /// after a new start, and its own tests, in both languages.
+    #[test]
+    fn a_started_application_serves_its_page_and_keeps_its_data() {
+        use std::{io::{BufRead, BufReader, Read, Write}, net::TcpStream, process::{Command, Stdio}};
+        struct End(std::process::Child);
+        impl Drop for End { fn drop(&mut self) { let _ = self.0.kill(); let _ = self.0.wait(); } }
+        for (kind, action) in [("node", "'Lend a book': {fields: ['title'], run(input, data) { if (!input.title) return refuse('A title is needed.'); (data.books ??= []).push({title: input.title}); return done(data.books); }},"), ("python", "'Lend a book': {'fields': ['title'], 'run': lambda e, d: (d.setdefault('books', []).append({'title': e['title']}) or done(d['books'])) if e['title'] else refuse('A title is needed.')},")] {
+            // DAKZO needs neither; a computer of an owner may lack them.
+            #[cfg(windows)] if !Command::new(kind).arg("--version").output().is_ok_and(|o| o.status.success()) { println!("{kind} is not installed here, so its application was not started"); continue }
+            let at = std::fs::canonicalize(std::env::temp_dir()).unwrap().join(format!("dakzo-made-{}", super::super::store::id()));
+            for (f, t) in files_for(kind, "Lent \"books\"", &["A lent book is saved".into()]).unwrap() { let f = at.join(f); std::fs::create_dir_all(f.parent().unwrap()).unwrap(); std::fs::write(f, t).unwrap() }
+            let python = if cfg!(windows) { "python" } else { "python3" };
+            let (doing, _) = places(kind, 1);
+            let test = |at: &Path| if kind == "node" { Command::new("node").args(["--test"]).env_remove("NODE_TEST_CONTEXT").current_dir(at).output().unwrap() } else { Command::new(python).arg("tests/run.py").current_dir(at).output().unwrap() };
+            let all = |o: std::process::Output| format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr));
+            let first = all(test(&at));
+            assert!(first.contains("REQ-001 is not built yet") && (first.contains("fail 1") || first.contains("failures=1")), "{first}");
+            let text = std::fs::read_to_string(at.join(doing)).unwrap();
+            let mark = if kind == "node" { "// The actions of this application go here." } else { "# The actions of this application go here." };
+            assert_eq!(text.matches(mark).count(), 1);
+            std::fs::write(at.join(doing), text.replace(mark, action)).unwrap();
+            let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+            let start = || {
+                let mut c = if kind == "node" { let mut c = Command::new("node"); c.arg("src/server.js"); c } else { let mut c = Command::new(python); c.args(["-m", "app.server"]); c };
+                let mut c = End(c.current_dir(&at).env("PORT", port.to_string()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap());
+                let mut l = String::new();
+                BufReader::new(c.0.stdout.take().unwrap()).read_line(&mut l).unwrap();
+                assert!(l.contains("http://localhost:"), "{l}");
+                c
+            };
+            let ask = |way: &str, kind: &str, body: &str| {
+                for _ in 0..100 {
+                    let Ok(mut s) = TcpStream::connect(("127.0.0.1", port)) else { std::thread::sleep(std::time::Duration::from_millis(30)); continue };
+                    s.write_all(format!("{way} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\nContent-Type: {kind}\r\nContent-Length: {}\r\n\r\n{body}", body.len()).as_bytes()).unwrap();
+                    let mut t = String::new();
+                    s.read_to_string(&mut t).unwrap();
+                    return t;
+                }
+                panic!("no answer")
+            };
+            let js = "application/json";
+            let run = start();
+            assert!(ask("GET /", "", "").contains("<main></main>") && ask("GET /actions", "", "").contains("Lent \\\"books\\\""));
+            let made = ask("POST /act", js, r#"{"action":"Lend a book","input":{"title":" Dune "}}"#);
+            assert!(made.contains("200") && made.contains("\"Dune\""), "{made}");
+            let no = ask("POST /act", js, r#"{"action":"Lend a book","input":{"title":" "}}"#);
+            assert!(no.contains(" 409 ") && no.contains("A title is needed."), "{no}");
+            assert!(ask("POST /act", "text/plain", r#"{"action":"Lend a book","input":{"title":"x"}}"#).contains(" 415 ") && ask("POST /act", js, r#"{"action":"toString"}"#).contains(" 404 "));
+            drop(run);
+            let run = start();
+            let made = ask("POST /act", js, r#"{"action":"Lend a book","input":{"title":"Emma"}}"#);
+            assert!(made.contains("Dune") && made.contains("Emma"), "kept after a new start: {made}");
+            drop(run);
+            std::fs::remove_dir_all(at).unwrap();
+        }
+    }
     #[test]
     fn an_application_starts_with_git_tests_deployment_and_open_requirements() {
         let b = Bench::new();
@@ -139,7 +246,7 @@ mod tests {
         assert_eq!((g(&["branch", "--show-current"]), g(&["status", "--porcelain"]), g(&["rev-list", "--count", "main"])), ("development".into(), String::new(), "1".into()));
         for f in plan["files"].as_array().unwrap() { assert_eq!(std::fs::read_to_string(root.join(f["path"].as_str().unwrap())).unwrap(), f["text"].as_str().unwrap()) }
         for f in ["Dockerfile", "render.yaml", ".github/workflows/test.yml", "docs/ARCHITECTURE.md"] { assert!(root.join(f).exists(), "{f}") }
-        assert!(std::fs::read_to_string(root.join("test/requirements.test.js")).unwrap().contains("test(\"REQ-001 Customers can \\\"order\\\" tea\""));
+        assert!(std::fs::read_to_string(root.join("test/req-001.test.js")).unwrap().contains("test(\"REQ-001 Customers can \\\"order\\\" tea\""));
         let d = b.ask(json!({"do":"delivery","project_id":p["id"],"work":{"step":"look"}})).unwrap();
         assert_eq!((d["requirements"].as_array().unwrap().len(), d["ready"].clone()), (2, json!(false)));
         assert_eq!(create(reqs), Err("CLONE_FOLDER_EXISTS"));

@@ -20,6 +20,9 @@ pub(crate) struct Step {
     pub title: String, pub prompt: String, pub mode: String, pub depends: Vec<i64>,
     /// How to tell that the step is really done. Empty: the finished answer counts.
     #[serde(default)] pub check: String,
+    /// The only file this step changes. It gets just the tools for that, and
+    /// is done only when the records show that the file was changed.
+    #[serde(default)] pub file: Option<String>,
 }
 #[derive(Serialize, Deserialize, Clone, Default)]
 #[serde(default)]
@@ -35,7 +38,7 @@ struct Version { ms: i64, by: String, title: String, objective: String, steps: V
 /// What a roadmap has beyond its table: urgency, checks, proposals, history.
 #[derive(Serialize, Deserialize, Clone, Default)]
 #[serde(default)]
-struct Plan { careful: bool, /** Step to the workspace it worked in. */ places: BTreeMap<String, String>, retries: Option<u32>, tries: BTreeMap<String, Try>, priority: i64, due_ms: Option<i64>, served_ms: i64, added: i64, checks: BTreeMap<String, Check>, proposed: Vec<Proposal>, versions: Vec<Version> }
+struct Plan { careful: bool, /** Step to the workspace it worked in. */ places: BTreeMap<String, String>, retries: Option<u32>, tries: BTreeMap<String, Try>, /** Step to its only file. */ files: BTreeMap<String, String>, priority: i64, due_ms: Option<i64>, served_ms: i64, added: i64, checks: BTreeMap<String, Check>, proposed: Vec<Proposal>, versions: Vec<Version> }
 
 fn text(v: &Value, key: &str) -> String { v[key].as_str().unwrap_or("").to_owned() }
 fn key(goal: &str) -> String { format!("goal:{goal}") }
@@ -46,7 +49,7 @@ fn keep(db: &Connection, goal: &str, p: &Plan) -> R<()> {
 }
 fn as_step(row: &Value, p: &Plan) -> Step {
     let id = text(row, "id");
-    Step { title: text(row, "title"), prompt: text(row, "prompt"), mode: text(row, "mode"), depends: row["depends"].as_array().into_iter().flatten().filter_map(Value::as_i64).collect(), check: p.checks.get(&id).map(|c| c.when.clone()).unwrap_or_default(), id: Some(id) }
+    Step { title: text(row, "title"), prompt: text(row, "prompt"), mode: text(row, "mode"), depends: row["depends"].as_array().into_iter().flatten().filter_map(Value::as_i64).collect(), check: p.checks.get(&id).map(|c| c.when.clone()).unwrap_or_default(), file: p.files.get(&id).cloned(), id: Some(id) }
 }
 fn remember(p: &mut Plan, by: &str, title: &str, objective: &str, steps: Vec<Step>) {
     p.versions.push(Version { ms: store::now_ms(), by: by.into(), title: title.into(), objective: objective.into(), steps });
@@ -54,9 +57,10 @@ fn remember(p: &mut Plan, by: &str, title: &str, objective: &str, steps: Vec<Ste
     p.versions.drain(..extra);
 }
 fn valid(steps: &[Step], project: Option<&str>) -> R<()> {
-    if steps.is_empty() || steps.len() > 30 { return Err("ROADMAP_REJECTED") }
+    if steps.is_empty() || steps.len() > 60 { return Err("ROADMAP_REJECTED") }
     for (n, s) in steps.iter().enumerate() {
         if s.title.trim().is_empty() || s.title.len() > 200 || s.prompt.trim().is_empty() || s.prompt.len() > 20_000 || s.check.len() > 2000 || !["ask", "plan", "execute", "review"].contains(&s.mode.as_str()) { return Err("ROADMAP_REJECTED") }
+        if s.file.as_ref().is_some_and(|f| s.mode != "execute" || f.is_empty() || f.len() > 300 || f.starts_with('/') || f.contains([':', '\\', '*']) || f.split('/').any(|p| p == "..")) { return Err("ROADMAP_REJECTED") }
         if s.depends.iter().any(|d| *d < 1 || *d > n as i64) { return Err("ROADMAP_ORDER_REJECTED") }
         if s.mode == "execute" && project.is_none() { return Err("ROADMAP_NEEDS_PROJECT") }
     }
@@ -96,7 +100,7 @@ pub(crate) fn save(db: &Connection, id: Option<String>, project: Option<&str>, t
             (id, vec![], Plan::default())
         }
     };
-    let (mut checks, mut same_steps) = (BTreeMap::new(), Vec::new());
+    let (mut checks, mut same_steps, mut only) = (BTreeMap::new(), Vec::new(), BTreeMap::new());
     for (n, s) in wanted.iter().enumerate() {
         let known = s.id.as_ref().and_then(|id| old.iter().find(|o| o["id"] == id.as_str())).filter(|o| !checks.contains_key(&text(o, "id")));
         // A changed step that failed gets a fresh start.
@@ -108,11 +112,13 @@ pub(crate) fn save(db: &Connection, id: Option<String>, project: Option<&str>, t
             &[&step, &id, &(n as i64 + 1), &s.title.trim(), &s.prompt.trim(), &s.mode, &json!(s.depends).to_string(), &had("status").unwrap_or("pending"), &had("conversation_id"), &had("run_id"), &had("error")])?;
         let mut c = same.and_then(|_| p.checks.get(&step)).cloned().unwrap_or_default();
         c.when = s.check.trim().into();
+        if let Some(f) = &s.file { only.insert(step.clone(), f.clone()); }
         checks.insert(step, c);
     }
     checks.retain(|_, c| !c.when.is_empty());
     p.tries.retain(|id, _| same_steps.contains(id));
     p.checks = checks;
+    p.files = only;
     keep(&t, &id, &p)?;
     t.commit().map_err(store::db_err)?;
     Ok(id)
@@ -193,6 +199,7 @@ pub(crate) fn list(db: &Connection) -> R<Value> {
         for s in &mut rows {
             let c = p.checks.get(&text(s, "id")).cloned().unwrap_or_default();
             s["check"] = c.when.into();
+            s["file"] = json!(p.files.get(&text(s, "id")));
             s["check_conversation"] = json!(c.conversation_id);
             let tried = p.tries.get(&text(s, "id")).cloned().unwrap_or_default();
             s["tries"] = tried.count.into();
@@ -246,11 +253,17 @@ const PASSING: [&str; 9] = ["LOCAL_SERVER_UNAVAILABLE", "TIMEOUT", "TRANSPORT_ER
 /// Plans another attempt if one is left and nothing could happen twice: not
 /// after a cancel, an interruption or a refusal, and after a broken-off run
 /// only if it never got as far as asking to change something.
+fn changed_file(db: &Connection, run: &str, file: &str) -> bool { db.query_row("SELECT EXISTS(SELECT 1 FROM edits WHERE run_id=?1 AND path=?2 AND state='applied') OR EXISTS(SELECT 1 FROM activities WHERE run_id=?1 AND kind='edit' AND status='done' AND title='Nothing to change in '||?2)", [run, file], |r| r.get(0)).unwrap_or(false) }
+/// The one file the step may change that is running in this chat now.
+pub(super) fn only(db: &Connection, chat: &str) -> Option<String> {
+    let r = store::rows(db, "SELECT id,goal_id FROM goal_steps WHERE conversation_id=?1 AND status='running'", &[&chat]).ok()?.pop()?;
+    plan(db, &text(&r, "goal_id")).ok()?.files.get(&text(&r, "id")).cloned()
+}
 fn again(db: &Connection, p: &mut Plan, s: &Value, why: &str, now: i64) -> R<bool> {
     let (id, run) = (text(s, "id"), text(s, "run_id"));
     let limit = p.retries.unwrap_or(1);
     let count = p.tries.get(&id).map_or(0, |t| t.count);
-    let judged = ["STEP_NOT_CONFIRMED", "STEP_CHECK_UNCLEAR"].contains(&why);
+    let judged = ["STEP_NOT_CONFIRMED", "STEP_CHECK_UNCLEAR", "STEP_NO_CHANGE"].contains(&why);
     if count >= limit || !(judged || PASSING.contains(&why)) { return Ok(false) }
     let asked: bool = db.query_row("SELECT EXISTS(SELECT 1 FROM approvals WHERE run_id=?1 AND (?2=0 OR status<>'approved'))", rusqlite::params![run, judged], |r| r.get(0)).map_err(store::db_err)?;
     if asked { return Ok(false) }
@@ -292,6 +305,8 @@ impl Assistant {
                 if !p.careful && s["run_status"] != "running" { p.careful = super::broker::careful(&db, &text(s, "conversation_id"))? }
                 let mut stopped = false;
                 let (status, error) = match s["run_status"].as_str() {
+                    // What the records do not show was not done, whatever the answer says.
+                    Some("completed") if p.files.get(&id).is_some_and(|f| !changed_file(&db, &text(s, "run_id"), f)) => ("failed", Some("STEP_NO_CHANGE".to_owned())),
                     Some("completed") => match p.checks.get_mut(&id) {
                         None => ("done", None),
                         Some(c) => match &c.run_id {

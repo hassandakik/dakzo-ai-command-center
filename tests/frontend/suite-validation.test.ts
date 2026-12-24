@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {suiteIssue,suiteRunState} from '../../src/app/suite-validation.ts';
-const fixture=()=>({roles:[{name:'staff'},{name:'visitor'}],cases:[{name:'Staff can edit',role:'staff',steps:'click Edit\nexpect Saved'},{name:'Visitor cannot edit',role:'visitor',steps:'absent Edit'}]});
+const fixture=()=>({roles:[{name:'staff',steps:''},{name:'visitor',steps:''}],cases:[{name:'Staff can edit',role:'staff',steps:'click Edit\nexpect Saved'},{name:'Visitor cannot edit',role:'visitor',steps:'absent Edit'}]});
 test('rejects action-only cases and empty assertions, even when another case has a check',()=>{
  for(const steps of ['click Edit','fill Email = expect Saved','expect   ','absent','click expect Saved']){
   const s=fixture();s.cases[1].steps=steps;assert.equal(suiteIssue(s),'assertion',steps);
@@ -44,4 +44,24 @@ test('reordered, repeated, wrongly assigned or nonboolean case results are not e
 });
 test('even complete records cannot validate an invalid current suite',()=>{
  const s=fixture();s.cases[0].steps='click Edit';assert.equal(suiteRunState(run(),s),'historical');
+});
+
+test('invalid steps cannot save, run, or certify a case even alongside a valid assertion',()=>{
+ for(const bad of ['run something','fill Email','fill = value','fill Email = ','click','click '+ 'x'.repeat(301),'click bad\u0000target']){
+  const s=fixture();s.cases[1].steps=`${bad}\nabsent Edit`;
+  assert.equal(suiteIssue(s),'steps',bad);
+  assert.equal(suiteRunState(run(),s),'historical',bad);
+ }
+});
+test('role setup and the combined 20-step limit are checked before any case is run',()=>{
+ const s=fixture();s.roles[0].steps='fill Email';assert.equal(suiteIssue(s),'steps');
+ s.roles[0].steps=Array(19).fill('click Setup').join('\n');assert.equal(suiteIssue(s),'steps');
+ assert.equal(suiteRunState(run(),s),'historical');
+ s.roles[0].steps=Array(18).fill('click Setup').join('\n');assert.equal(suiteIssue(s),null);
+ s.roles[0].steps=Array(21).fill('click Setup').join('\n');s.cases[0].role='';assert.equal(suiteIssue(s),'steps');
+});
+test('native-compatible step whitespace, operands, and exact character bounds remain usable',()=>{
+ const s=fixture();s.roles[0].steps='fill Email = a=b';s.cases[0].steps='click\u0085Edit\nEXPECT '+ '😀'.repeat(300);
+ assert.equal(suiteIssue(s),null);assert.equal(suiteRunState(run(),s),'passed');
+ s.cases[0].steps='expect '+ '😀'.repeat(301);assert.equal(suiteIssue(s),'steps');
 });

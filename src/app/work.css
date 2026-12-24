@@ -12,3 +12,5 @@ label.dz-inline{min-height:24px}
 .dz-perm{padding:.6rem 0;border-bottom:1px solid var(--line)}
 .dz-suite-row summary strong,.dz-suite-row summary small{display:inline}
 .dz-usage{border-collapse:collapse;width:100%;margin-block:.5rem}.dz-usage th,.dz-usage td{text-align:start;padding:.4rem .5rem;border-bottom:1px solid var(--line,currentColor);font-weight:400}.dz-usage thead th{font-weight:600}
+.dz-repeat{border:1px solid var(--line);border-radius:12px;padding:6px 14px 10px;margin:0 0 12px}.dz-repeat legend{padding:0 6px;font-weight:600}.dz-weekdays{display:flex;flex-wrap:wrap;gap:2px 14px}
+.dz-mail-image{max-width:100%;max-height:420px;border-radius:10px;border:1px solid var(--line)}

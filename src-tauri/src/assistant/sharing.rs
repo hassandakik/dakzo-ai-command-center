@@ -2,9 +2,10 @@
 //! Nothing is taken along unasked: only the question and the code files the
 //! owner named. Business records, private folders and files with credentials
 //! are refused; credentials, email addresses, account and card numbers inside
-//! a text are taken out. Finding them is a help, not a proof: that is why the
-//! owner reads the exact text before it may go.
-use super::{files, redact::redact, store::R, work, Assistant};
+//! a text are taken out, and names, addresses and similar as far as they are
+//! recognised. Finding them is a help, not a proof: that is why the owner
+//! reads the exact text before it may go.
+use super::{files, privacy::{self, Words}, redact::redact, store::R, work, Assistant};
 use rusqlite::Connection;
 use serde_json::{json, Value};
 
@@ -57,7 +58,7 @@ fn swap(line: &str, allowed: fn(char) -> bool, is: fn(&str) -> bool, with: &str)
     out
 }
 /// The text without what must not leave, and what was taken out on which line.
-pub(super) fn clean(text: &str) -> (String, Vec<Value>) {
+pub(super) fn clean(text: &str, words: &Words) -> (String, Vec<Value>) {
     let mut found = Vec::new();
     let lines: Vec<String> = redact(text).split('\n').enumerate().map(|(n, line)| {
         if line.contains("[redacted") { found.push(json!({"line":n + 1,"what":"secret"})) }
@@ -72,17 +73,27 @@ pub(super) fn clean(text: &str) -> (String, Vec<Value>) {
         }
         line
     }).collect();
-    (lines.join("\n"), found)
+    let (text, people) = privacy::hide(&lines.join("\n"), words);
+    found.extend(people.into_iter().map(|(line, what)| json!({"line":line,"what":what})));
+    found.sort_by_key(|f| f["line"].as_u64());
+    (text, found)
+}
+/// A text in pieces of about this size, cut at the end of a line.
+fn pieces(t: &str, size: usize) -> Vec<&str> {
+    let (mut all, mut from, mut at) = (Vec::new(), 0, 0);
+    for l in t.split_inclusive('\n') { at += l.len(); if at - from >= size { all.push(&t[from..at]); from = at } }
+    if from < t.len() { all.push(&t[from..]) }
+    all
 }
 /// Everything that would leave, word for word.
 pub(super) struct Packet { pub text: String, pub files: Vec<String>, pub report: Value, pub digest: String }
 impl Assistant {
     pub(super) fn packet(&self, project: &str, question: &str, wanted: &[String]) -> R<Packet> {
         let root = self.project_root(project)?;
-        let private = private(&*self.inner.db()?, project)?;
+        let (private, words) = { let db = self.inner.db()?; (private(&db, project)?, Words::of(&db, project)?) };
         let question = question.trim();
         if question.is_empty() || question.len() > 20_000 || wanted.len() > 30 { return Err("SHARE_REJECTED") }
-        let (mut text, removed) = clean(question);
+        let (mut text, removed) = clean(question, &words);
         let mut report = json!({"question":removed,"files":[],"refused":[]});
         let mut paths: Vec<String> = Vec::new();
         for path in wanted.iter().map(|p| p.trim().replace('\\', "/")).filter(|p| !p.is_empty()) {
@@ -90,7 +101,7 @@ impl Assistant {
             let read = match stays(&path, &private) { Some(why) => Err(why), None => files::read_text(&root, &path) };
             match read {
                 Ok(t) => {
-                    let (t, removed) = clean(&t);
+                    let (t, removed) = clean(&t, &words);
                     text.push_str(&format!("\n\nFile {path}:\n{t}"));
                     if let Some(f) = report["files"].as_array_mut() { f.push(json!({"path":path,"size":t.len(),"removed":removed})) }
                     paths.push(path);
@@ -106,10 +117,50 @@ impl Assistant {
         let p = self.packet(project, question, wanted)?;
         Ok(json!({"text":p.text,"digest":p.digest,"report":p.report,"system":super::cloud::SYSTEM}))
     }
+    /// A model on this computer reads the text for what the fixed rules missed.
+    /// Only words that really stand there count; the owner decides about them.
+    pub(super) fn cloud_look(&self, project: &str, question: &str, wanted: &[String]) -> R<Value> {
+        let p = self.packet(project, question, wanted)?;
+        let keep = Words::of(&*self.inner.db()?, project)?.keep;
+        self.draft_later(project, "look", &p.digest.clone(), move |me, stop| {
+            let (model, max) = me.inner.writer(false)?;
+            // Pieces a small model can read with care.
+            let (mut words, mut read) = (Vec::<String>::new(), 0);
+            for piece in pieces(&p.text, 3000).into_iter().take(12) {
+                if let Some(code) = stop() { return Err(code) }
+                let v = me.inner.ask_model(&model, max, "The text goes to a stranger. List every private detail about a person or a customer that still stands in it: names of people and customers, addresses, telephone numbers, dates of birth, account numbers. Copy each exactly as written. Do not list names of programs, files, functions or variables, and no marks like [name]. If there is nothing, give an empty list.", piece, &json!({"private":{"type":"array","items":{"type":"string"}}}), stop)?;
+                words.extend(v["private"].as_array().into_iter().flatten().filter_map(Value::as_str).map(|w| w.trim().to_owned()));
+                read += piece.len();
+            }
+            let mut seen = std::collections::BTreeSet::new();
+            words.retain(|w| (2..=80).contains(&w.chars().count()) && !w.contains(['[', ']', '\n']) && p.text.contains(w.as_str()) && w.chars().any(char::is_alphanumeric) && !keep.contains(w) && seen.insert(w.clone()));
+            words.truncate(40);
+            Ok(json!({"digest":p.digest,"model":model,"words":words,"part":read < p.text.len()}))
+        })
+    }
+    /// Words that always go out of a text, and words that may stay.
+    pub(super) fn cloud_words(&self, project: &str, out: &[String], keep: &[String]) -> R<Value> {
+        let tidy = |list: &[String]| -> R<Vec<String>> {
+            let mut l: Vec<String> = Vec::new();
+            for w in list.iter().map(|w| w.split_whitespace().collect::<Vec<_>>().join(" ")).filter(|w| !w.is_empty()) { if !(2..=80).contains(&w.chars().count()) { return Err("SHARE_WORDS") } if !l.contains(&w) { l.push(w) } }
+            if l.len() > 500 { Err("SHARE_WORDS") } else { Ok(l) }
+        };
+        let (out, keep) = (tidy(out)?, tidy(keep)?);
+        let db = self.inner.db()?;
+        let mut v = work::data(&db, project, "sharing")?;
+        if !v.is_object() { v = json!({}) }
+        v["out"] = json!(out); v["keep"] = json!(keep);
+        work::put(&db, project, "sharing", &v)?;
+        Ok(Value::Null)
+    }
     pub(super) fn cloud_private(&self, project: &str, paths: &[String]) -> R<Value> {
         let paths: Vec<String> = paths.iter().map(|p| p.trim().replace('\\', "/").trim_matches('/').to_owned()).filter(|p| !p.is_empty()).collect();
         if paths.len() > 100 || paths.iter().any(|p| p.len() > 300 || p.split('/').any(|x| x == "..")) { return Err("SHARE_REJECTED") }
-        work::put(&*self.inner.db()?, project, "sharing", &json!({"private":paths}))?;
+        let db = self.inner.db()?;
+        let mut v = work::data(&db, project, "sharing")?;
+        if !v.is_object() { v = json!({}) }
+        v["private"] = json!(paths);
+        work::put(&db, project, "sharing", &v)?;
         Ok(Value::Null)
     }
 }
@@ -125,9 +176,12 @@ mod tests {
     #[test]
     fn personal_numbers_and_credentials_are_taken_out_and_code_is_kept() {
         let key = format!("ghp_{}", "a1B2".repeat(9));
-        let (t, found) = clean(&format!("mail sam.ali@shop.example now\nIBAN DE89 3704 0044 0532 0130 00.\ncard 12 4111-1111-1111-1111\nconst t = '{key}'\nimport x from '@scope/pkg@18.2.0'; id=1234567890123456"));
+        let (t, found) = clean(&format!("mail sam.ali@shop.example now\nIBAN DE89 3704 0044 0532 0130 00.\ncard 12 4111-1111-1111-1111\nconst t = '{key}'\nimport x from '@scope/pkg@18.2.0'; id=1234567890123456"), &Words::default());
         assert_eq!(t.lines().take(3).collect::<Vec<_>>(), ["mail [email] now", "IBAN [account].", "card 12 [card]"]);
         assert!(!t.contains(&key) && t.ends_with("import x from '@scope/pkg@18.2.0'; id=1234567890123456"));
         assert_eq!(found.iter().map(|f| (f["line"].as_i64().unwrap(), f["what"].as_str().unwrap())).collect::<Vec<_>>(), [(1, "email"), (2, "account"), (3, "card"), (4, "secret")]);
+        let (t, found) = clean("Ask sam@shop.example or Anna Schmidt,\n12 High Street, about Falcon", &Words { out: vec!["falcon".into()], keep: vec![] });
+        assert_eq!((t.as_str(), found.len()), ("Ask [email] or [name],\n[address], about [private]", 4));
+        assert_eq!(pieces("ab\ncd\nef", 3), ["ab\n", "cd\n", "ef"]);
     }
 }

@@ -6,7 +6,7 @@ R01-03|I|PROJ APART|Tested with folders on this computer as remote repositories,
 R01-04|P|AUTO CRASH GOON WINTEST|Works in the background, and interrupted tasks go on once by themselves if the owner chose that. Crash recovery passed on the owner’s Windows computer; starting with Windows after a real restart was not tried there.
 R01-05|X|-|Remote use is held by the original F08 gate and needs a private network the owner sets up.
 R01-06|P|GIT|Branches, commits and approved pushes work. The owner submits the pull request on GitHub's page.
-R01-07|P|SECRET CLOUD|What may leave is shown word for word, with secrets and records kept here. Only simulated providers exist, so no cloud AI was used yet.
+R01-07|P|SECRET CLOUD PRIVATE|What may leave is shown word for word, with secrets, records and recognised personal data kept here. Only simulated providers exist, so no cloud AI was used yet.
 R01-08|P|KIT|Single-owner app; licence review before distribution is open.
 R01-09|X|-|Owner must confirm the plan; it does not include API access.
 R01-10|X|-|Owner must confirm the plan; it does not include API access.
@@ -78,7 +78,7 @@ R05-07|I|SEARCH AUTOSUM TRIALS|A local model summarises chats on request or, if 
 R05-08|I|MEM PROOF LESSON|Problem, cause and failed attempts are separate fields and reach later tasks; test results come from recorded steps. Cause and attempts are the AI’s account until the owner approves them.
 R05-09|I|MEM PROOF SOLUTION|A solution keeps its test result, what it took to find and what came of it later. It is offered only for a matching question, judged by words or, with an embedding model, by meaning.
 R05-10|P|ROUTE2 RISK|Automatic choice uses ratings, results, undone edits, measured speed and the risk of the subject. Only local AI is connected, so no subscription use or allowance is measured.
-R05-11|I|TOOLS SECRET PICKED|Measured with ten labelled examples in a small project; how good a real model answers was not measured.
+R05-11|I|TOOLS SECRET PICKED KITS|Measured with ten labelled examples in a small project; how good a real model answers was not measured.
 R05-12|I|MEM KNOW TRUST LESSON|Source, time, project version, linked files, approval and reliability with its reason are kept. Changed files and contradictions are reported. Clashes are found by subject and value where given, otherwise by wording.
 R05-13|I|MEM|
 R05-14|I|MEM|
@@ -97,40 +97,40 @@ R06-04|I|GIT|
 R06-05|I|GIT PULL PULLTEXT|The text is written from recorded facts, with everything that is still open. DAKZO opens GitHub’s page with it; the owner submits it there.
 R06-06|I|GIT PULLTEXT|An approval belongs to one exact state and ends with a new commit, report, finding or target. Failed tests and added secrets stop it. The merge itself is made by the owner on GitHub.
 R06-07|I|CONFLICT MERGE|Independent means independent as written, not in meaning. DAKZO does not run the tests of a project; a test report can be given as evidence.
-R06-08|I|CHECK SCHED AUDIT FLOW SHAPES|Values are followed through files, import shortcuts and methods of classes, three steps deep; what is not certain is labelled as suspected.
+R06-08|I|CHECK SCHED AUDIT FLOW SHAPES STORED|Values are followed through files, import shortcuts and methods and stored fields of classes, three steps deep; what is not certain is labelled as suspected.
 R06-09|I|CHECK STRUCTURE|Limits for size and decisions can be changed; unrelated parts are named. A function is simplified only with a reason and the same passing tests before and after. Not tried with a real model.
-R06-10|P|CHECK UNUSED CLEAN TRYOUT|Removes certainly unused code and joins word-for-word copies after approval. The tests are run by the owner or in the sandbox, which was only simulated here.
+R06-10|I|CHECK UNUSED CLEAN TRYOUT JOINED PODMAN|Removes certainly unused code and joins word-for-word copies, also in Rust and Go, after approval. The tests are run by the owner or in the sandbox, which ran for real in a Linux virtual machine but not yet under WSL on Windows. Confirm on Windows; independent review.
 R06-11|I|CHECK UPDATE REGISTRY|npm, Cargo.lock and requirements.txt with exact versions. Checked against the real registries: npm, Cargo and pip accept the result unchanged. Other lock files are refused with the reason.
 R06-12|I|MAP EDIT FEATURE CRITERIA|One path leads a requirement through points, plan, tests, code, documents and review, each with evidence. The reviewer is another local model; no feature was built with a real model yet.
 R06-13|I|PROJ WORK FLOW|Standards set by the owner block edits and commits in chats. The check reads text and imports, not the full language.
-R06-14|I|MIGRATE STAGING|Rehearsed, approved, executed and taken back on simulated staging and production databases with SQLite. There is no connection to a real database server.
+R06-14|I|MIGRATE STAGING REALPG|Rehearsed, approved, executed and taken back on simulated staging and production databases with SQLite. Changes for PostgreSQL are tried on a real, throwaway server if PostgreSQL is installed. The owner’s databases are never contacted.
 R06-15|P|RULES DEV GUARD|Shows the tests that use a protected file, and the owner can name the one that guards the rule; a change to that test, or a missing test, stops the work. Whether a test covers the whole rule stays their judgement. Tested with a stand-in for the sandbox; the reviewer is another local model, not a person.
 R06-16|P|DEV STRUCTURE JOINT GUARD TRYOUT|Lists the tests a project has, names those a change reaches, and drafts unit, integration, browser and rule tests. A test run in the sandbox counts as evidence, but the sandbox was only simulated here, and no draft of a real model was tried.
 R06-17|P|BROWSER WIN3|Tests apps on this computer with steps, screenshot, console and network results. Tests can be saved with named roles and made-up data. Works with Edge on Linux; the checks with Edge on the owner’s Windows failed and their repeat is open.
 R06-18|P|CHECK CI|Follows, explains, fixes and reruns checks with a simulated service only. A real one such as GitHub Actions needs the owner's account.
-R06-19|P|HOSTING|Simulated providers only; the request forms were never tried on a real account.
+R06-19|P|HOSTING REALPG|PostgreSQL is a real throwaway server on this computer; the online services are simulated, and their request forms were never tried on a real account.
 R06-20|P|RELEASES|Simulated providers only; five causes are recognised.
 R06-21|P|RELEASES|Simulated providers only. No deployments.
 R06-22|P|ROLLBACK RELEASES|Simulated providers only; no real release was rolled back.
 R06-23|P|ISSUES|Works with a tracker simulated inside DAKZO only; no real tracker is connected.
-R06-24|I|EDIT GIT NEWAPP|Starts a Node.js or Python application from requirements, with Git, tests and deployment files. Features are then built in chats. Nothing was deployed. Confirm on Windows; independent review.
+R06-24|I|EDIT GIT NEWAPP SMALLAPP|Starts a Node.js or Python application from requirements, with Git, tests and deployment files. Features are then built in chats. Nothing was deployed. Confirm on Windows; independent review.
 R06-25|I|EDIT WRITTEN SHAPES|Requests and answers of web addresses are named with their fields and with the types the code states; a type nothing states is left out.
-R06-26|I|DEV STACK TRYOUT|Commands of an adapter run in the sandbox only; a real run there was not tried, because it needs WSL and Podman. The sandbox holds Node.js and Rust.
+R06-26|I|DEV STACK TRYOUT PODMAN|Commands of an adapter run in the sandbox only; it ran for real with Podman in a Linux virtual machine; WSL on Windows was not tried. The sandbox holds Node.js and Rust.
 R06-27|P|DEV|WSL sandbox path needs a Windows run.
 R06-28|I|COST|
-R06-29|P|MAP EDIT BUILDER TRIALS|A small application goes from questions through requirements to tested steps. A real small model asked the questions and wrote a design; it did not build a whole application.
+R06-29|P|MAP EDIT BUILDER TRIALS SMALLAPP|A small application goes from questions through requirements to tested steps. A real small model built a small Node.js application this way and its tests passed; with Python it did not finish, and a spreadsheet was not part of that run.
 R07-01|I|TOOLS EDIT|
 R07-02|I|PATHS EDIT WIN3|Folder links and junctions that lead out of a project were refused on the owner’s Windows too. Independent review.
 R07-03|P|KIT|Runs without administrator rights; not confirmed on Windows.
 R07-04|P|DEV CTL|Protected worker identities are an open G02 item.
 R07-05|I|DEV PATHS|
 R07-06|P|SECRET COST|No provider sign-in exists yet.
-R07-07|I|SECRET CLASS RESTRICT LEVELS|Four data levels; restricted content is refused by services, chats, Git differences and handovers, confidential content only goes with a yes. Detection knows patterns, not meaning. Confirm on Windows; independent review.
-R07-08|I|SECRET COST CLOUD|Only a text the owner read and approved may go; credentials, addresses and account numbers are taken out, and business records and private folders stay. Names are not recognised. The providers are simulated.
+R07-07|I|SECRET CLASS RESTRICT LEVELS OFFICEEDIT|Four data levels; restricted content is refused by services, chats, Git differences and handovers, confidential content only goes with a yes. Detection knows patterns, not meaning. Confirm on Windows; independent review.
+R07-08|I|SECRET COST CLOUD PRIVATE|Only a text the owner read and approved may go; credentials, addresses and account numbers are taken out, and business records and private folders stay. Names, postal addresses, telephone numbers, birth dates and identity numbers are recognised by form and taken out, but not every one is found. The providers are simulated.
 R07-09|I|WEB TOOLS EDIT BROKER|Outside text is marked as data and ends standing permissions in its chat, in copies, later roadmap steps and chats that find it again by search. The attack set was written by the developers, not by an independent tester. Independent review.
 R07-10|I|WEB COST|
 R07-11|I|BROWSER SITES|A separate profile reaches only named sites; the owner signs in by hand and can delete the profile. Tested with a shop on this computer, not with a real website or on Windows.
-R07-12|P|MAIL|The outbox is simulated; no email account is connected.
+R07-12|P|MAIL EMAILFILES|Files can go with an email and belong to the approval. The outbox is simulated; no email account is connected.
 R07-13|I|COST|
 R07-14|P|KEYS HOSTING VAULT WIN3|Simulated services only. Keys are protected by the Windows account; checked on the owner’s Windows.
 R07-15|I|EDIT|

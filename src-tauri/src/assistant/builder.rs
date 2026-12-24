@@ -5,7 +5,7 @@
 //! work then runs as a roadmap with the usual approvals. It counts as built
 //! only when a new test report covers every requirement and the owner has
 //! walked each step of the user's path on that same commit.
-use super::{delivery, documents, files, goals, redact::redact, store::{self, R}, vault, work, Assistant, Inner};
+use super::{delivery, documents, files, goals, redact::redact, scaffold, store::{self, R}, vault, work, Assistant, Inner};
 use rusqlite::Connection;
 use serde_json::{json, Value};
 use std::{collections::HashSet, sync::{LazyLock, Mutex}, time::Instant};
@@ -185,10 +185,19 @@ impl Assistant {
         let known = files::clip(&format!("Architecture: {}\nRules:\n{}\nPath of a user:\n{}\n{}", g["architecture"].as_str().unwrap_or(""), rules.iter().map(|r| format!("- {r}")).collect::<Vec<_>>().join("\n"), lines(&g["path"], 20, 400).iter().map(|r| format!("- {r}")).collect::<Vec<_>>().join("\n"),
             d["table"]["columns"].as_array().map_or(String::new(), |c| format!("Columns of the owner's table: {}", c.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(", ")))), 6000);
         store::exec(&*self.inner.db()?, "UPDATE projects SET instructions=?2 WHERE id=?1", &[&project, &known])?;
-        let step = |title: String, prompt: String, mode: &str, after: i64, check: &str| goals::Step { id: None, title: files::clip(&title, 120), prompt, mode: mode.into(), depends: if after > 0 { vec![after] } else { vec![] }, check: check.into() };
-        let mut steps: Vec<goals::Step> = wanted.iter().enumerate().map(|(n, r)| step(format!("REQ-{:03} {r}", n + 1), format!("Build REQ-{:03}: {r}\nFirst replace its failing placeholder test by real checks that keep REQ-{:03} in their name, then write the code. Keep all other tests.", n + 1, n + 1), "execute", n as i64, "The test of this requirement checks it, and the code for it exists.")).collect();
+        // One file at a time: the test names the action and its fields, the code
+        // then follows it. A small model gets lost in anything larger.
+        let kind = d["kind"].as_str().unwrap_or("").to_owned();
+        let step = |title: String, prompt: String, mode: &str, file: Option<&str>, after: i64| goals::Step { id: None, title: files::clip(&title, 120), prompt, mode: mode.into(), depends: if after > 0 { vec![after] } else { vec![] }, check: String::new(), file: file.map(str::to_owned) };
+        let mut steps: Vec<goals::Step> = Vec::new();
+        for (n, r) in wanted.iter().enumerate() {
+            let (id, at) = (format!("REQ-{:03}", n + 1), steps.len() as i64);
+            let (doing, tests) = scaffold::places(&kind, n + 1);
+            steps.push(step(format!("{id} test: {r}"), format!("Write the check of {id} in {tests}: {r}\nReplace the placeholder that fails by a real check and keep {id} in the name. Follow the example at the top of the file: `act` with a short title for the action and short names for its fields, then compare the result. If an action in {doing} already fits, use its title and its fields. The action itself is built in the next step."), "execute", Some(&tests), at));
+            steps.push(step(format!("{id} code: {r}"), format!("Build {id} in {doing}: {r}\nAdd or change the action so that the check in {tests} passes: the same title, the same fields, the same names in `data`. Follow the example at the top of the file and keep all other actions."), "execute", Some(doing), at + 1));
+        }
         let n = steps.len() as i64;
-        steps.push(step("Compare code and rules".into(), "Compare the code with every rule and requirement of this project. Name what is missing or wrong, with its file.".into(), "review", n, ""));
+        steps.push(step("Compare code and rules".into(), format!("Compare {} with every rule and requirement of this project. Name what is missing or wrong.", scaffold::places(&kind, 1).0), "review", None, n));
         let goal = self.inner.with_roadmaps(|db| goals::save(db, None, Some(&project), &format!("Build {name}"), d["idea"].as_str().unwrap_or(""), &steps))?;
         d["goal_id"] = goal.into();
         put(&*self.inner.db()?, id, "made", &d)?;

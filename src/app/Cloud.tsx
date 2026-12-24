@@ -7,17 +7,23 @@ import {Button,Dialog,Failed,Field,Icon,useAct,useApp,useLoad} from './ui';
 
 type Gone={line:number;what:string}[];
 type Task={id:string;name:string;state:'waiting'|'sending'|'local'|'done'|'failed'|'cancelled';created_ms:number;data:{text:string;files:string[];error?:string|null;tried:{provider:string;why:string}[];answer?:{by:string;text:string;simulated:boolean;cut?:boolean;part?:boolean}}};
-type State={on:boolean;providers:{id:string;sign_in:string;room:number;state:string}[];private:string[];tasks:Task[]};
+type Look={running?:number;error?:string;result?:{digest:string;model:string;words:string[];part:boolean}}|null;
+type State={on:boolean;providers:{id:string;sign_in:string;room:number;state:string}[];private:string[];out:string[];keep:string[];look:Look;tasks:Task[]};
 type Preview={text:string;system:string;digest:string;report:{question:Gone;files:{path:string;size:number;removed:Gone}[];refused:{path:string;why:string}[]}};
 const lines=(v:string)=>v.split('\n').map(l=>l.trim()).filter(Boolean);
 
 /** Questions for a cloud AI: what would leave is shown word for word before it may go. */
 export function Cloud({p}:Tool){
  const {version,status,go,toast}=useApp(),act=useAct(),chat=useChat(p),state=useLoad(()=>work<State>({do:'cloud',project_id:p.id}),[p.id,version]),s=state.data;
- const [question,setQuestion]=useState(''),[files,setFiles]=useState(''),[mine,setMine]=useState<string|null>(null),[seen,setSeen]=useState<Preview|null>(null),[busy,setBusy]=useState(false);
+ const [question,setQuestion]=useState(''),[files,setFiles]=useState(''),[mine,setMine]=useState<string|null>(null),[out,setOut]=useState<string|null>(null),[keep,setKeep]=useState<string|null>(null),[pick,setPick]=useState<string[]>([]),[seen,setSeen]=useState<Preview|null>(null),[busy,setBusy]=useState(false);
  if(!s)return state.error?<Failed text={state.error} retry={state.reload}/>:<p className="dz-muted">{t('Loading…')}</p>;
  const run=async(f:()=>Promise<unknown>)=>{setBusy(true);const ok=await act(async()=>{await f();return true});setBusy(false);state.reload();return !!ok};
  const show=()=>void run(async()=>setSeen(await work<Preview>({do:'cloud_preview',project_id:p.id,question,files:lines(files)})));
+ const words=(o:string[],k:string[])=>work({do:'cloud_words',project_id:p.id,out:o,keep:k});
+ // What the local model found belongs to exactly the text that is shown.
+ const looked=seen&&s.look?.result?.digest===seen.digest?s.look.result:null;
+ const look=()=>void run(async()=>{setPick([]);await work({do:'cloud_look',project_id:p.id,question,files:lines(files)})});
+ const take=()=>void run(async()=>{await words([...s.out,...pick],s.keep);setPick([]);setSeen(await work<Preview>({do:'cloud_preview',project_id:p.id,question,files:lines(files)}))});
  const approve=()=>void run(async()=>{await work({do:'cloud_queue',project_id:p.id,question,files:lines(files),digest:seen!.digest});setSeen(null);setQuestion('');setFiles('');toast(t('Approved. It is sent as soon as a provider can take it.'),'success')});
  const gone=(g:Gone,where:string)=>g.map((x,i)=><li key={where+i}>{t('{where}, line {n}: {what} taken out',{where,n:x.line,what:label(`share_${x.what}`)})}</li>);
  return <><p className="dz-warn"><Icon name="alert"/><span>{t('Everything here is simulated. No cloud AI is connected, nothing leaves this computer, and the answers are placeholders.')}</span></p>
@@ -27,7 +33,11 @@ export function Cloud({p}:Tool){
    <Field label={t('Code files, one per line')}><textarea className="dz-input" name="cloud-files" rows={3} dir="ltr" placeholder="src/cart.js" value={files} onChange={e=>setFiles(e.target.value)}/></Field>
    <div className="dz-actions"><Button kind="primary" type="submit" disabled={busy||!question.trim()}>{t('Show what would leave')}</Button></div></form>
   <details><summary>{t('What always stays here')}</summary><p className="dz-muted">{t('Files with credentials, tables, office files, PDFs, mail, databases and folders such as customers, invoices or contracts never go. Add your own files and folders, one per line.')}</p>
-   <Field label={t('Private files and folders')}><textarea className="dz-input" name="cloud-private" rows={3} dir="ltr" value={mine??s.private.join('\n')} onChange={e=>setMine(e.target.value)}/></Field><Button disabled={busy||mine===null} onClick={()=>void run(async()=>{await work({do:'cloud_private',project_id:p.id,paths:lines(mine??'')});setMine(null)})}>{t('Save')}</Button></details>
+   <Field label={t('Private files and folders')}><textarea className="dz-input" name="cloud-private" rows={3} dir="ltr" value={mine??s.private.join('\n')} onChange={e=>setMine(e.target.value)}/></Field><Button disabled={busy||mine===null} onClick={()=>void run(async()=>{await work({do:'cloud_private',project_id:p.id,paths:lines(mine??'')});setMine(null)})}>{t('Save')}</Button>
+   <p className="dz-muted">{t('Names, addresses, telephone numbers, birth dates and identity numbers are replaced by a mark where DAKZO recognises them. It misses some and sometimes takes a harmless word. Correct it here, one entry per line.')}</p>
+   <Field label={t('Always take out')}><textarea className="dz-input" name="cloud-out" rows={3} dir="auto" value={out??s.out.join('\n')} onChange={e=>setOut(e.target.value)}/></Field>
+   <Field label={t('May stay')}><textarea className="dz-input" name="cloud-keep" rows={3} dir="auto" value={keep??s.keep.join('\n')} onChange={e=>setKeep(e.target.value)}/></Field>
+   <Button disabled={busy||(out===null&&keep===null)} onClick={()=>void run(async()=>{await words(lines(out??s.out.join('\n')),lines(keep??s.keep.join('\n')));setOut(null);setKeep(null)})}>{t('Save the words')}</Button></details>
   <h3>{t('Questions')}</h3>{!s.tasks.length&&<p className="dz-muted">{t('No question yet.')}</p>}
   {s.tasks.map(x=><section className="dz-target dz-cloud" key={x.id} data-state={x.state}><strong dir="auto">{x.name}</strong><p><span className="dz-tag">{label(`cloud_${x.state}`)}</span> <small>{date(x.created_ms)}</small></p>
    {x.data.error&&<p className="dz-warn"><Icon name="alert"/><span>{explain(x.data.error)}</span></p>}
@@ -42,6 +52,11 @@ export function Cloud({p}:Tool){
    {!!seen.report.refused.length&&<><p className="dz-warn"><Icon name="alert"/><span>{t('These files stay here:')}</span></p><ul>{seen.report.refused.map(r=><li key={r.path}><bdi dir="ltr">{r.path}</bdi>: {explain(r.why)}</li>)}</ul></>}
    <ul>{gone(seen.report.question,t('Question'))}{seen.report.files.flatMap(f=>gone(f.removed,f.path))}</ul>
    <p className="dz-muted">{t('Files: {n}. Size: {size}. The search for private data can miss something, so please read the text.',{n:seen.report.files.length,size:bytes(new TextEncoder().encode(seen.text).length)})}</p>
+   <div className="dz-look"><Button disabled={busy||!!status.blocked||!!s.look?.running} onClick={look}>{s.look?.running?t('A local model is reading the text…'):t('Let a local model look for more')}</Button>
+    {s.look?.error&&<p className="dz-warn"><Icon name="alert"/><span>{explain(s.look.error)}</span></p>}
+    {looked&&<div role="status">{looked.words.length?<><p>{t('{model} also found these. Choose what goes out; it can be wrong.',{model:looked.model})}</p>
+     {looked.words.map(w=><label className="dz-check" key={w}><input type="checkbox" checked={pick.includes(w)} onChange={e=>setPick(e.target.checked?[...pick,w]:pick.filter(x=>x!==w))}/> <bdi>{w}</bdi></label>)}
+     <Button disabled={busy||!pick.length} onClick={take}>{t('Take these out')}</Button></>:<p>{t('{model} found nothing more. That is no proof.',{model:looked.model})}</p>}{looked.part&&<p className="dz-muted">{t('It read only the first part, because the text is long.')}</p>}</div>}</div>
    <pre dir="auto" className="dz-letter" data-focus tabIndex={0} aria-label={t('The exact text')}>{seen.text}</pre><p className="dz-muted">{t('Before it stands this instruction:')} <bdi>{seen.system}</bdi></p>
    <footer className="dz-actions"><Button onClick={()=>setSeen(null)}>{t('Cancel')}</Button><Button kind="primary" disabled={busy||!s.on||!!status.blocked} title={s.on?undefined:t('Questions for a cloud AI are switched off.')} onClick={approve}>{t('Approve exactly this text')}</Button></footer></Dialog>}
  </>;

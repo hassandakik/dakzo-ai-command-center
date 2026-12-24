@@ -1,7 +1,7 @@
 //! Emails. Writing a draft is free; sending one is a recorded change that the
 //! owner approves word for word, or that a narrow standing permission covers.
 //! The outbox is simulated: no email leaves this computer.
-use super::{files, redact::redact, services, store::{self, R}, Assistant};
+use super::{enclosed, files, redact::redact, services, store::{self, R}, Assistant};
 use rusqlite::Connection;
 use serde_json::{json, Value};
 
@@ -22,7 +22,7 @@ fn addresses(to: &[String]) -> R<Vec<String>> {
     Ok(out)
 }
 /// Characters that change what the reader sees without being visible.
-fn hidden(c: char) -> bool { matches!(c, '\u{200b}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{2069}' | '\u{feff}') }
+pub(super) fn hidden(c: char) -> bool { matches!(c, '\u{200b}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{2069}' | '\u{feff}') }
 fn line(text: &str) -> R<String> {
     let text = text.trim();
     if text.is_empty() || text.chars().count() > 200 || text.chars().any(|c| c.is_control() || hidden(c)) { return Err("EMAIL_TEXT_REJECTED") }
@@ -31,17 +31,22 @@ fn line(text: &str) -> R<String> {
 fn email(db: &Connection, id: &str) -> R<Value> {
     let mut e = store::rows(db, "SELECT * FROM emails WHERE id=?1", &[&id])?.pop().ok_or("NOT_FOUND")?;
     e["recipients"] = e["recipients"].as_str().and_then(|s| serde_json::from_str(s).ok()).unwrap_or(Value::Null);
+    e["files"] = enclosed::list(db, id)?.into();
     Ok(e)
 }
 /// Exactly what an approval covers.
 fn detail(e: &Value) -> Value {
     let text = format!("{}\n{}", e["subject"].as_str().unwrap_or(""), e["body"].as_str().unwrap_or(""));
-    json!({"email_id":e["id"],"to":e["recipients"],"subject":e["subject"],"body":e["body"],"looks_secret":redact(&text) != text})
+    let mut d = json!({"email_id":e["id"],"to":e["recipients"],"subject":e["subject"],"body":e["body"],"looks_secret":redact(&text) != text});
+    if e["files"].as_array().is_some_and(|f| !f.is_empty()) { d["files"] = e["files"].clone() }
+    d
 }
 pub(super) fn state(db: &Connection, project: &str) -> R<Value> {
     let mut emails = vec![];
     for r in store::rows(db, "SELECT id FROM emails WHERE project_id=?1 ORDER BY status<>'draft',updated_ms DESC,rowid DESC LIMIT 100", &[&project])? { emails.push(email(db, r["id"].as_str().unwrap_or(""))?) }
-    Ok(json!({"emails":emails}))
+    // Files chats saved for this project, the newest version of each.
+    let saved = store::rows(db, "SELECT a.id,a.name,a.size FROM artifacts a WHERE a.project_id=?1 AND NOT EXISTS(SELECT 1 FROM artifacts b WHERE b.project_id=a.project_id AND b.name=a.name AND b.conversation_id IS a.conversation_id AND b.version>a.version) ORDER BY a.created_ms DESC LIMIT 50", &[&project])?;
+    Ok(json!({"emails":emails,"saved":saved}))
 }
 /// Writes or changes a draft. A changed draft needs a new approval.
 pub(super) fn save(db: &Connection, project: &str, conversation: Option<&str>, id: Option<&str>, to: &[String], subject: &str, body: &str) -> R<String> {
@@ -57,7 +62,7 @@ pub(super) fn save(db: &Connection, project: &str, conversation: Option<&str>, i
     store::exec(db, "INSERT INTO emails(id,project_id,conversation_id,recipients,subject,body,status,created_ms,updated_ms) VALUES(?1,?2,?3,?4,?5,?6,'draft',?7,?7)", &[&id, &project, &conversation, &to, &subject, &body, &now])?;
     Ok(id)
 }
-fn withdraw(db: &Connection, id: &str) -> R<()> { store::exec(db, "UPDATE service_actions SET status='expired',decided_ms=?2 WHERE kind='email' AND subject=?1 AND status='pending'", &[&id, &store::now_ms()]).map(|_| ()) }
+pub(super) fn withdraw(db: &Connection, id: &str) -> R<()> { store::exec(db, "UPDATE service_actions SET status='expired',decided_ms=?2 WHERE kind='email' AND subject=?1 AND status='pending'", &[&id, &store::now_ms()]).map(|_| ()) }
 pub(super) fn delete(db: &Connection, id: &str) -> R<()> {
     withdraw(db, id)?;
     store::one(db, "DELETE FROM emails WHERE id=?1 AND status='draft'", &[&id]).map_err(|_| "EMAIL_ALREADY_SENT")
@@ -74,6 +79,8 @@ pub(super) fn grant(db: &Connection, project: &str, to: &[String], subject: &str
 /// The standing permissions that cover this exact email now.
 fn covering(db: &Connection, e: &Value) -> R<Vec<String>> {
     if detail(e)["looks_secret"] == true { return Ok(vec![]) }
+    // Nobody has read a file in advance.
+    if !detail(e)["files"].is_null() { return Ok(vec![]) }
     // A chat that opened confidential files always asks the owner.
     if let (Some(p), Some(c)) = (e["project_id"].as_str(), e["conversation_id"].as_str()) { if super::broker::tainted(db, c)? || super::classify::touched(db, p, c)? >= super::classify::Level::Confidential { return Ok(vec![]) } }
     if super::classify::value(&detail(e)) >= super::classify::Level::Confidential { return Ok(vec![]) }
@@ -99,8 +106,8 @@ impl Assistant {
         match grant { Some(g) => self.carry_out(&action, &format!("grant:{g}")).map(|_| json!({"action_id":null})), None => Ok(json!({"action_id":action})) }
     }
     /// A draft from a chat. It is sent only if the task may act and a standing permission covers it.
-    pub(super) fn draft_email(&self, project: &str, conversation: &str, may_send: bool, to: &[String], subject: &str, body: &str) -> R<String> {
-        let (id, covered) = { let db = self.inner.db()?; let id = save(&db, project, Some(conversation), None, to, subject, body)?; let c = !covering(&db, &email(&db, &id)?)?.is_empty(); (id, c) };
+    pub(super) fn draft_email(&self, project: &str, conversation: &str, may_send: bool, to: &[String], subject: &str, body: &str, with: Vec<enclosed::Ready>) -> R<String> {
+        let (id, covered) = { let db = self.inner.db()?; let id = save(&db, project, Some(conversation), None, to, subject, body)?; if !with.is_empty() { if let Err(code) = enclosed::add(&db, &id, with) { delete(&db, &id)?; return Err(code) } } let c = !covering(&db, &email(&db, &id)?)?.is_empty(); (id, c) };
         if may_send && covered { self.send_email(&id)?; return Ok("Sent to the simulated outbox under a standing permission of the owner.".into()) }
         Ok("Saved as a draft. It was not sent: the owner reads, changes and sends it under Online services.".into())
     }
@@ -121,7 +128,10 @@ impl Assistant {
         if e["status"] != "draft" { return Err("EMAIL_ALREADY_SENT") }
         if detail(&e) != *d { return Err("SERVICE_ACTION_CHANGED") }
         let (t, now) = (db.unchecked_transaction().map_err(store::db_err)?, store::now_ms());
-        services::simulate(&t, "outbox", id, &json!({"to":d["to"],"subject":d["subject"],"body":d["body"],"sent_ms":now}))?;
+        let mut out = json!({"to":d["to"],"subject":d["subject"],"body":d["body"],"sent_ms":now});
+        let with = enclosed::sent(&t, id)?;
+        if !with.is_empty() { out["files"] = with.into() }
+        services::simulate(&t, "outbox", id, &out)?;
         store::one(&t, "UPDATE emails SET status='sent',sent_ms=?2 WHERE id=?1", &[&id, &now])?;
         t.commit().map_err(store::db_err)?;
         Ok(json!({"email_id":id}))

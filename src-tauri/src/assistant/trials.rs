@@ -184,3 +184,82 @@ fn trial_builder() {
     println!("after {}s {:#}", from.elapsed().as_secs(), b["data"]["design"]);
     verdict("builder design", b["state"] == "design");
 }
+/// A whole small application, from an approved design to code that runs. The
+/// owner's part is played here: agree to everything shown. Tests a model
+/// writes for itself prove little, so the last look asks the running server.
+#[test]
+#[ignore = "needs a real model in Ollama on port 11500"]
+fn trial_app() {
+    let rules = ["A book without a title is refused"];
+    build("node", json!({"name":"Lent books","rules":rules,"requirements":["Lending a book saves its title, the friend and the date","All lent books are listed",rules[0]],
+        "architecture":"answers are decided apart from the network","path":["Lend a book","Look at the list"],"assumed":[]}), "A small list of books I lent to friends");
+}
+#[test]
+#[ignore = "needs a real model in Ollama on port 11500"]
+fn trial_python() {
+    build("python", json!({"name":"House costs","rules":["An amount of zero or less is refused"],"requirements":["Adding a cost saves its amount and what it was for","The sum of all costs is shown","An amount of zero or less is refused","A cost can be removed"],
+        "architecture":"answers are decided apart from the network","path":["Add a cost","See the sum"],"assumed":[]}), "What we spend on the house");
+}
+fn build(kind: &str, design: Value, idea: &str) {
+    let (lab, _) = lab();
+    let (id, now) = (store::id(), store::now_ms());
+    store::exec(&*lab.a.inner.db().unwrap(), "INSERT INTO records VALUES(?1,NULL,NULL,'build','Books','design',?2,?3,?3)", &[&id, &json!({"idea":idea,"questions":[],"design":design}).to_string(), &now]).unwrap();
+    let work = |r: Value| lab.call(json!({"op":"work","request":r})).unwrap();
+    lab.call(json!({"op":"save_setting","key":"default_model","value":CODER})).unwrap();
+    let plan = work(json!({"do":"plan_build","id":id,"design":design,"kind":kind,"into":lab.dir}));
+    work(json!({"do":"make_build","id":id,"approved":plan["seal"]}));
+    let root = lab.dir.join(design["name"].as_str().unwrap().to_lowercase().replace(' ', "-"));
+    let goal = lab.call(json!({"op":"goals"})).unwrap()[0]["id"].clone();
+    lab.call(json!({"op":"goal_action","id":goal,"action":"start"})).unwrap();
+    let from = Instant::now();
+    let g = loop {
+        lab.a.advance_goals(true).unwrap();
+        let open = store::rows(&*lab.a.inner.db().unwrap(), "SELECT id,title FROM approvals WHERE status='pending'", &[]).unwrap();
+        for a in open { println!("  {}s approval {}", from.elapsed().as_secs(), a["title"]); if let Err(why) = lab.call(json!({"op":"decide","approval_id":a["id"],"approve":true,"note":"","allow_edits":false})) { println!("    {why}") } }
+        let g = lab.call(json!({"op":"goals"})).unwrap()[0].clone();
+        if g["status"] != "running" || from.elapsed().as_secs() > 1000 { break g }
+        std::thread::sleep(Duration::from_millis(300));
+    };
+    for s in g["steps"].as_array().unwrap() {
+        println!("\n##### {} {} {}", s["title"], s["status"], s["error"]);
+        let Some(c) = s["conversation_id"].as_str() else { continue };
+        let v = lab.call(json!({"op":"conversation","id":c})).unwrap();
+        for r in v["runs"].as_array().unwrap() { for a in r["activities"].as_array().unwrap() { println!("  [{} {}] {} | {} {}", a["kind"], a["status"], a["title"], a["result"].as_str().unwrap_or("").chars().take(300).collect::<String>().replace('\n', "⏎"), a["error"]) } }
+        for m in v["messages"].as_array().unwrap() { println!("  {}: {}", m["role"], m["content"].as_str().unwrap().chars().take(1500).collect::<String>()) }
+    }
+    println!("after {}s {}", from.elapsed().as_secs(), g["status"]);
+    let tests = (1..=design["requirements"].as_array().unwrap().len()).map(|n| super::scaffold::places(kind, n));
+    println!("--- {}", std::fs::read_to_string(root.join(super::scaffold::places(kind, 1).0)).unwrap_or_default());
+    for (_, f) in tests { println!("--- {f}\n{}", std::fs::read_to_string(root.join(&f)).unwrap_or_default()) }
+    let args: &[&str] = if kind == "node" { &["--test", "--test-reporter=tap"] } else { &["tests/run.py"] };
+    let o = std::process::Command::new(if kind == "node" { "node" } else { "python3" }).current_dir(&root).args(args).output().unwrap();
+    println!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr));
+    verdict("app tests", o.status.success());
+}
+/// Files another program made, changed here and judged by that program again.
+/// `python3` needs python-docx and openpyxl.
+#[test]
+#[ignore = "needs python3 with python-docx and openpyxl"]
+fn trial_office() {
+    let dir = std::env::temp_dir().join(format!("dakzo-office-{}", store::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let run = |code: &str| { let o = std::process::Command::new("python3").current_dir(&dir).args(["-c", code]).output().unwrap(); assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr)); String::from_utf8_lossy(&o.stdout).trim().to_owned() };
+    run("import docx, openpyxl, datetime, struct, zlib
+from docx.shared import Pt, RGBColor
+from openpyxl.styles import Font
+from openpyxl.worksheet.table import Table
+from openpyxl.chart import BarChart, Reference
+d=docx.Document(); d.add_heading('Offer 2025',0); p=d.add_paragraph('Total price: '); r=p.add_run('100 EUR'); r.bold=True; r.font.color.rgb=RGBColor(200,0,0); p.add_run(' without tax')
+d.add_paragraph('First point',style='List Bullet'); t=d.add_table(rows=2,cols=2,style='Light Grid Accent 1'); t.cell(0,0).text='Item'; t.cell(0,1).text='Price'; t.cell(1,0).text='Tea'; t.cell(1,1).text='4'
+d.sections[0].header.paragraphs[0].text='Shop 2025'; d.save('a.docx')
+w=openpyxl.Workbook(); s=w.active; s.title='Costs'; s.append(['Item','Price','Day']); s.append(['Tea',4,datetime.date(2025,1,2)]); s.append(['Milk',2,datetime.date(2025,1,3)]); s['B6']='=SUM(B2:B5)'; s['B6'].font=Font(bold=True); s.column_dimensions['A'].width=33; s['B2'].number_format='0.00'; s['B3'].number_format='0.00'
+s.add_table(Table(displayName='T1',ref='A1:C3')); c=BarChart(); c.add_data(Reference(s,min_col=2,min_row=1,max_row=3),titles_from_data=True); s.add_chart(c,'E2'); w.create_sheet('More'); w.save('a.xlsx')");
+    let go = |name: &str, changes: Value| { let (b, told) = super::amend::change(name, &std::fs::read(dir.join(name)).unwrap(), changes.as_array().unwrap()).unwrap().unwrap(); println!("{told:?}"); std::fs::write(dir.join(format!("new-{name}")), b).unwrap() };
+    go("a.docx", json!([{"find":"100 EUR without tax","replace":"120 EUR without tax"},{"find":"2025","replace":"2026","all":true},{"after":"First point","add":"Second point"},{"after":"Tea","add":"Milk | 2"}]));
+    go("a.xlsx", json!([{"sheet":"Costs","cell":"B2","value":"5.5"},{"sheet":"Costs","cell":"A4","value":"Cups"},{"sheet":"Costs","cell":"B4","value":"9"},{"sheet":"Costs","cell":"C4","value":"2026-12-24"},{"sheet":"More","cell":"C3","value":"=SUM(A1:B2)"}]));
+    let said = run("import docx, openpyxl
+d=docx.Document('new-a.docx'); print([(p.text,p.style.name) for p in d.paragraphs],[(r.text,r.bold,str(r.font.color.rgb)) for r in d.paragraphs[1].runs],[[c.text for c in r.cells] for r in d.tables[0].rows],d.sections[0].header.paragraphs[0].text)
+w=openpyxl.load_workbook('new-a.xlsx'); s=w['Costs']; print([[c.value for c in r] for r in s.iter_rows(max_col=3)],s['B4'].number_format,s['B6'].font.b,s.column_dimensions['A'].width,s['C4'].is_date,list(s.tables),len(s._charts),w['More']['C3'].value)");
+    println!("{said}\n{}", dir.display());
+    verdict("office", ["('Offer 2026', 'Title')", "('120 EUR', True, 'C80000')", "('Second point', 'List Bullet')", "['Milk', '2']", "Shop 2026", "['Tea', 5.5", "['Cups', 9, datetime.datetime(2026, 12, 24", "'=SUM(B2:B5)'", "0.00 True 33.0 True ['T1'] 1 =SUM(A1:B2)"].iter().all(|p| said.contains(p)));
+}

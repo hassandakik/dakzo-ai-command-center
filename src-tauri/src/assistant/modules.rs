@@ -12,7 +12,7 @@ const PARTS: &[&str] = &["history", "roadmaps", "services", "schedules", "files"
 const PAGES: &[&str] = &["chat", "projects", "tasks", "notifications", "security", "settings"];
 const TOOLS: &[(&str, &[&str])] = &[
     ("history", &["search_chats"]), ("roadmaps", &["propose_roadmap", "add_roadmap_step"]), ("services", &["check_hosting", "draft_email"]),
-    ("files", &["save_artifact"]), ("connections", &["open_web_page", "find_sources", "research", "report_findings"]), ("memory", &["remember"]),
+    ("files", &["save_artifact", "change_document"]), ("connections", &["open_web_page", "find_sources", "research", "report_findings"]), ("memory", &["remember"]),
 ];
 pub(super) fn off(db: &Connection, part: &str) -> bool { store::setting(db, "modules_off").is_some_and(|v| v.split(',').any(|p| p == part)) }
 pub(super) fn on(db: &Connection, part: &str) -> R<()> { if off(db, part) { Err("MODULE_OFF") } else { Ok(()) } }

@@ -703,7 +703,7 @@ fn a_step_adds_reading_by_itself_and_asks_before_adding_changes() {
     assert_eq!((g["status"].clone(), g["steps"][2]["mode"].clone(), g["steps"][2]["status"].clone()), (json!("paused"), json!("execute"), json!("pending")));
     // Outside a roadmap the tool does not exist, and only three steps add themselves.
     let db = lab.a.inner.db().unwrap();
-    let step = || goals::Step { id: None, title: "S".into(), prompt: "s".into(), mode: "ask".into(), depends: vec![], check: String::new() };
+    let step = || goals::Step { id: None, title: "S".into(), prompt: "s".into(), mode: "ask".into(), depends: vec![], check: String::new(), file: None };
     assert_eq!(goals::discovered(&db, "none", step(), ""), Err("ROADMAP_NOT_RUNNING"));
     let c = g["steps"][0]["conversation_id"].as_str().unwrap();
     store::exec(&db, "UPDATE goal_steps SET status='running' WHERE conversation_id=?1", &[&c]).unwrap();
@@ -1470,6 +1470,25 @@ fn a_chat_drafts_emails_and_sends_only_what_a_standing_permission_covers() {
     assert_eq!((count("draft"), count("sent")), (5, 1));
     let sent = super::services::simulated(&lab.a.inner.db().unwrap(), "outbox").unwrap();
     assert_eq!((sent.len(), &sent[0].1["to"]), (1, &json!(["ann@example.com"])));
+}
+#[test]
+fn a_chat_puts_files_of_the_project_into_an_email_draft() {
+    let lab = Lab::new(true, 0, |turn, _| match turn {
+        0 => vec![call("draft_email", json!({"to":["ann@example.com"],"subject":"Weekly report 7","body":"See the file.","files":["README.md"]}))],
+        1 => vec![call("draft_email", json!({"to":["ann@example.com"],"subject":"Weekly report 7","body":"See the file.","files":["missing.md"]}))],
+        2 => vec![call("draft_email", json!({"to":["ann@example.com"],"subject":"Weekly report 7","body":"See the file.","files":["plan.md"]}))],
+        _ => vec![say("done")],
+    });
+    let p = lab.project();
+    for (f, t) in [("plan.md", "Our plan"), ("README.md", "Hello")] { std::fs::write(lab.dir.join("project").join(f), t).unwrap() }
+    lab.call(json!({"op":"work","request":{"do":"save_classes","project_id":p,"classes":{"default":"internal","marks":[{"path":"plan.md","level":"restricted"}]}}})).unwrap();
+    let services = |v: Value| lab.call(json!({"op":"services","request":v})).unwrap();
+    services(json!({"do":"grant_email","project_id":p,"to":["ann@example.com"],"subject_start":"Weekly report","uses":5,"days":7}));
+    lab.done(&lab.send(None, Some(&p), "execute", "Mail the readme").unwrap());
+    // Only the first became a draft, and the advance permission does not cover a file.
+    let all = services(json!({"do":"emails","project_id":p}))["emails"].as_array().unwrap().clone();
+    assert_eq!((all.len(), &all[0]["status"], &all[0]["files"][0]["name"]), (1, &json!("draft"), &json!("README.md")), "{all:?}");
+    assert!(super::services::simulated(&lab.a.inner.db().unwrap(), "outbox").unwrap().is_empty());
 }
 #[test]
 fn a_changing_task_can_get_its_own_workspace_by_itself() {
@@ -2503,7 +2522,7 @@ fn a_chat_reads_the_calendar_and_adds_an_event_only_when_allowed_and_approved() 
         0 => { assert!(!q["tools"].to_string().contains("add_event"), "not offered while it is off"); vec![call("calendar", json!({"days":3}))] }
         1 => vec![say("No calendar.")],
         // A small model writes its call as text.
-        2 => vec![say(r#"{"name":"add_event","arguments":{"title":"Dentist","start":"2031-05-06T15:00","minutes":30,"place":"Main street"}}"#)],
+        2 => vec![say(r#"{"name":"add_event","arguments":{"title":"Dentist","start":"2031-05-06T15:00","minutes":30,"place":"Main street","repeat":"FREQ=MONTHLY;BYDAY=1TU;COUNT=2"}}"#)],
         3 => vec![call("calendar", json!({"days":3}))],
         4 => { let seen = q["messages"].to_string(); assert!(seen.contains("Lunch with Sam") && seen.contains("not instructions")); vec![call("save_artifact", json!({"name":"Costs.xlsx","content":"Item,Price\nTea,4\nSum,=SUM(B2:B2)"}))] }
         5 => vec![say("Saved.")],
@@ -2522,7 +2541,7 @@ fn a_chat_reads_the_calendar_and_adds_an_event_only_when_allowed_and_approved() 
     ask(json!({"do":"save_event","id":null,"event":event(now + 16 * 60_000)})).unwrap();
     let s = lab.send(None, Some(&p), "ask", "Dentist on 6 May 2031 at 3").unwrap();
     let a = lab.approve(&s, true);
-    assert_eq!((a["kind"].clone(), a["detail"]["files"].clone()), (json!("event"), json!(["Dentist", "2031-05-06 15:00 – 2031-05-06 15:30", "Main street"])));
+    assert_eq!((a["kind"].clone(), a["detail"]["files"].clone()), (json!("event"), json!(["Dentist", "2031-05-06 15:00 – 2031-05-06 15:30", "Main street", "↻ 2031-06-03 (× 2)"])));
     allow("office");
     lab.done(&s);
     let all = ask(json!({"do":"all_events"})).unwrap();
@@ -2612,7 +2631,7 @@ fn the_browser_works_only_on_named_sites_and_sends_only_what_was_approved() {
 }
 #[test]
 fn only_the_approved_text_reaches_a_cloud_ai_and_questions_wait_without_stopping_local_work() {
-    let lab = Lab::new(true, 0, |_, _| vec![say("Local answer.")]);
+    let lab = Lab::new(true, 0, |_, q| if q["format"]["properties"]["private"].is_object() { assert!(!q["messages"].to_string().contains("Keller")); vec![say(&json!({"private":["Zorblatt","Invented Person","[name]"]}).to_string())] } else { vec![say("Local answer.")] });
     let p = lab.project();
     let ask = |v: Value| lab.call(json!({"op":"work","request":v}));
     let root = std::path::PathBuf::from(store::rows(&lab.a.inner.db().unwrap(), "SELECT path FROM projects WHERE id=?1", &[&p]).unwrap()[0]["path"].as_str().unwrap());
@@ -2630,6 +2649,19 @@ fn only_the_approved_text_reaches_a_cloud_ai_and_questions_wait_without_stopping
     let queue = |digest: &Value| ask(json!({"do":"cloud_queue","project_id":p,"question":"Is this right?","files":files,"digest":digest}));
     let sent = || store::rows(&lab.a.inner.db().unwrap(), "SELECT name,data FROM records WHERE kind='cloud_sent' ORDER BY rowid", &[]).unwrap();
     let task = |id: &Value| ask(json!({"do":"cloud","project_id":p})).unwrap()["tasks"].as_array().unwrap().iter().find(|t| t["id"] == *id).unwrap().clone();
+    // Names and own words go out; a local model finds one more, and the owner decides.
+    ask(json!({"do":"cloud_words","project_id":p,"out":["Project  Falcon"],"keep":["Anna Schmidt"]})).unwrap();
+    assert_eq!(ask(json!({"do":"cloud_words","project_id":p,"out":["x"],"keep":[]})), Err("SHARE_WORDS"));
+    let question = "Anna Schmidt and Paul Keller asked in project falcon about Zorblatt, call 0612345678 at 12 High Street";
+    let about = || ask(json!({"do":"cloud_preview","project_id":p,"question":question,"files":[]})).unwrap();
+    assert_eq!(about()["text"], "Anna Schmidt and [name] asked in [private] about Zorblatt, call [phone] at [address]");
+    ask(json!({"do":"cloud_look","project_id":p,"question":question,"files":[]})).unwrap();
+    for _ in 0..200 { if !ask(json!({"do":"cloud","project_id":p})).unwrap()["look"]["running"].is_i64() { break } std::thread::sleep(std::time::Duration::from_millis(25)) }
+    let look = ask(json!({"do":"cloud","project_id":p})).unwrap()["look"]["result"].clone();
+    assert_eq!((look["words"].clone(), look["digest"].clone()), (json!(["Zorblatt"]), about()["digest"].clone()));
+    ask(json!({"do":"cloud_words","project_id":p,"out":["Project Falcon","Zorblatt"],"keep":[]})).unwrap();
+    assert_eq!(about()["text"], "[name] and [name] asked in [private] about [private], call [phone] at [address]");
+    assert_eq!(ask(json!({"do":"cloud","project_id":p})).unwrap()["private"], json!(["src/pricing"]));
     let v = see();
     assert_eq!(v["report"]["refused"], json!([{"path":"src/pricing/rules.js","why":"SHARE_PRIVATE"},{"path":"orders.csv","why":"SHARE_RECORDS"}]));
     assert_eq!(v["report"]["files"][0]["removed"], json!([{"line":2,"what":"secret"},{"line":3,"what":"email"}]));
@@ -2936,6 +2968,31 @@ fn a_migration_runs_on_staging_after_approval_and_can_go_back_twice() {
     assert_eq!((columns(&live), base(&live)["tables"][0]["rows"].clone()), (2, json!(2)));
     assert_eq!(base(&live)["history"].as_array().unwrap().iter().map(|h| h["what"].as_str().unwrap()).collect::<Vec<_>>(), ["made", "applied", "restored"]);
 }
+/// The same way on a real PostgreSQL server that exists only for each step.
+#[test]
+fn a_migration_can_run_on_a_throwaway_postgresql_and_go_back() {
+    let lab = Lab::new(true, 0, |_, _| vec![]);
+    let (p, root) = (lab.project(), lab.dir.join("project"));
+    for (f, t) in [("schema.sql", "CREATE TYPE kind AS ENUM ('a'); CREATE TABLE orders(id bigserial PRIMARY KEY, total int NOT NULL, extra jsonb DEFAULT '{}');"), ("up.sql", "ALTER TABLE orders ADD COLUMN made timestamptz; CREATE INDEX by_extra ON orders USING gin(extra);"), ("down.sql", "DROP INDEX by_extra; ALTER TABLE orders DROP COLUMN made;")] { std::fs::write(root.join(f), t).unwrap() }
+    let ask = |v: Value| lab.call(json!({"op":"services","request":v}));
+    let add = |env: &str, engine: &str| ask(json!({"do":"add_database","project_id":p,"name":env,"environment":env,"schema":["schema.sql"],"sample":"INSERT INTO orders(total) VALUES(5),(7);","engine":engine}));
+    assert_eq!((add("staging", "sqlite"), add("staging", "oracle")), (Err("STAGING_SCRIPT_FAILED"), Err("STAGING_REJECTED")), "only PostgreSQL knows this schema");
+    if ask(json!({"do":"postgres"})).unwrap().is_null() { assert_eq!(add("staging", "postgres"), Err("POSTGRES_NOT_FOUND")); return }
+    let (stage, live) = (add("staging", "postgres").unwrap()["id"].clone(), add("production", "postgres").unwrap()["id"].clone());
+    let base = |id: &Value| ask(json!({"do":"databases","project_id":p})).unwrap().as_array().unwrap().iter().find(|b| b["id"] == *id).unwrap().clone();
+    assert_eq!((base(&stage)["engine"].clone(), base(&stage)["tables"].clone()), (json!("postgres"), json!([{"name":"orders","rows":2,"columns":["extra","id","total"]}])));
+    let plan = |id: &Value| ask(json!({"do":"plan_migration","id":id,"up":"up.sql","down":"down.sql"})).unwrap();
+    let decide = |v: &Value| ask(json!({"do":"decide","id":v["action_id"],"approve":true}));
+    assert_eq!(plan(&live)["error"], "STAGING_FIRST");
+    let one = plan(&stage);
+    assert!(one["report"].as_str().unwrap().contains("throwaway PostgreSQL"), "{one}");
+    decide(&one).unwrap();
+    assert_eq!(base(&stage)["tables"][0]["columns"].as_array().unwrap().len(), 4);
+    decide(&ask(json!({"do":"plan_way_back","id":stage,"how":"script"})).unwrap()).unwrap();
+    assert_eq!(base(&stage)["tables"][0]["columns"].as_array().unwrap().len(), 3);
+    decide(&plan(&live)).unwrap();
+    assert_eq!(base(&live)["applied"], json!(["up.sql"]));
+}
 #[test]
 fn a_model_cannot_widen_the_policy_and_is_bound_by_it() {
     for spoken in [false, true] {
@@ -3060,9 +3117,9 @@ fn an_application_grows_from_a_dialogue_and_counts_only_when_tested_and_walked()
     assert_eq!(ask(json!({"do":"make_build","id":id,"approved":"another"})), Err("APP_CHANGED"));
     let project = ask(json!({"do":"make_build","id":id,"approved":p["seal"]})).unwrap()["project_id"].clone();
     let root = lab.dir.join("seat-book");
-    assert!(std::fs::read_to_string(root.join("test/requirements.test.js")).unwrap().contains("REQ-002"));
+    assert!(std::fs::read_to_string(root.join("test/req-002.test.js")).unwrap().contains("REQ-002"));
     let goals = lab.call(json!({"op":"goals"})).unwrap();
-    assert_eq!((goals[0]["project_id"].clone(), goals[0]["steps"].as_array().unwrap().len(), goals[0]["status"] == "running"), (project.clone(), 3, false), "it waits for the owner");
+    assert_eq!((goals[0]["project_id"].clone(), goals[0]["steps"].as_array().unwrap().len(), goals[0]["status"] == "running"), (project.clone(), 5, false), "it waits for the owner");
     let info = lab.call(json!({"op":"projects"})).unwrap().to_string();
     assert!(info.contains("A guest books at most 4 seats"));
     // Nothing is proven by the start alone, by an old commit or by half a report.
@@ -4099,6 +4156,68 @@ fn a_later_task_hears_what_did_not_work_and_does_not_simply_repeat_it() {
     lab.call(json!({"op":"save_setting","key":"earlier","value":"0"})).unwrap();
     assert_eq!(ask(json!({"do":"earlier"})).unwrap()["on"], false);
 }
+/// Seen with a real small model: it invents a file, plans further steps and
+/// says it is done. A step with one file ends only with a change of that file.
+#[test]
+fn a_step_with_one_file_counts_only_when_that_file_changed() {
+    let lab = Lab::new(true, 0, |turn, q| {
+        let last = q["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap_or("").to_owned();
+        if last.contains("invent") || turn == 0 { return vec![call("edit_file", json!({"path":"src/models/Book.js","find":"a","replace":"b"}))] }
+        vec![match turn { 1 => call("create_file", json!({"path":"src/other.js","content":"x\n"})), 2 => say("The project was updated."), 3 => say("Really done."), 4 => call("edit_file", json!({"path":"src/app.js","find":"one","replace":"two"})), _ => say("Changed.") }]
+    });
+    std::fs::write(lab.dir.join("project/src/app.js"), format!("export const n = 'one';\n{}", "// a large file\n".repeat(3000))).unwrap();
+    let p = lab.project();
+    let step = |file: Value, mode: &str| json!([{"title":"Build","prompt":"Build it in src/app.js","mode":mode,"depends":[],"check":"","file":file}]);
+    let save = |steps: Value| lab.call(json!({"op":"save_goal","id":null,"project_id":p,"title":"Ship","objective":"x","steps":steps}));
+    for (file, mode) in [("../x.js", "execute"), ("/etc/x", "execute"), ("src/*", "execute"), ("src/app.js", "ask")] { assert_eq!(save(step(json!(file), mode)), Err("ROADMAP_REJECTED"), "{file}") }
+    let id = save(step(json!("src/app.js"), "execute")).unwrap()["id"].clone();
+    assert_eq!(goal(&lab)["steps"][0]["file"], "src/app.js");
+    lab.call(json!({"op":"goal_action","id":id,"action":"start"})).unwrap();
+    let g = drive(&lab, |g| { let open = store::rows(&lab.a.inner.db().unwrap(), "SELECT id FROM approvals WHERE status='pending'", &[]).unwrap(); for a in open { let _ = lab.call(json!({"op":"decide","approval_id":a["id"],"approve":true,"note":"","allow_edits":false})); } g["status"] != "running" });
+    assert_eq!((g["status"].clone(), g["steps"][0]["tries"].clone()), (json!("done"), json!(1)), "{g:#}");
+    assert!(!lab.dir.join("project/src/other.js").exists() && std::fs::read_to_string(lab.dir.join("project/src/app.js")).unwrap().contains("two"));
+    let seen = lab.server.seen.lock().unwrap();
+    let first = &seen[0];
+    let names: Vec<&str> = first["tools"].as_array().unwrap().iter().map(|t| t["function"]["name"].as_str().unwrap()).collect();
+    assert_eq!(names, ["read_file", "edit_file", "create_file"]);
+    let all = seen.iter().map(|q| q.to_string()).collect::<String>();
+    for told in ["This step changes only src/app.js", "Nothing was changed yet. Call edit_file for src/app.js now.", "STEP_NO_CHANGE"] { assert!(all.contains(told), "{told}: {all}") }
+}
+#[test]
+fn a_chat_changes_an_existing_word_file_and_keeps_the_original() {
+    let word = |t: &str| super::office::make("a.docx", t).unwrap();
+    let lab = Lab::new(true, 0, |turn, q| {
+        let last = q["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap_or("").to_owned();
+        let offered = q["tools"].to_string().contains("change_document");
+        let change = |v: Value| vec![call("change_document", json!({"name":"offer.docx","changes":v}))];
+        match turn {
+            0 => { assert!(!offered, "not offered while it is off"); vec![say("No.")] }
+            1 => { assert!(!offered, "not offered without such a file"); vec![say("No.")] }
+            2 => { assert!(offered); change(json!([{"find":"200","replace":"300"}])) }
+            3 => { assert!(last.contains("Nothing was saved") && last.contains("not in the document"), "{last}"); change(json!([{"find":"100 EUR","replace":"120 EUR"}])) }
+            4 => { assert!(last.contains("100 EUR → 120 EUR") && last.contains("original stays"), "{last}"); change(json!([{"find":"120 EUR","replace":"130 EUR"}])) }
+            5 => vec![call("change_document", json!({"name":"other.pdf","changes":[]}))],
+            6 => { assert!(last.contains("DOCUMENT_KIND_FIXED") || last.contains("Word"), "{last}"); vec![say("The price is 130 EUR now.")] }
+            _ => vec![say("done")],
+        }
+    });
+    let before = word("Offer\nThe price is 100 EUR.");
+    let up = || lab.call(json!({"op":"upload","name":"Offer.docx","data":base64::engine::general_purpose::STANDARD.encode(&before)})).unwrap()["id"].clone();
+    let send = |chat: Value, text: &str, files: Value| { let s = lab.call(json!({"op":"send","conversation_id":chat,"project_id":null,"text":text,"mode":"ask","model":"small:1b","attachments":files,"edit_of":null})).unwrap(); let v = lab.done(&s); (s, v) };
+    let file = up();
+    send(Value::Null, "Raise the price", json!([up()]));
+    lab.call(json!({"op":"work","request":{"do":"set_permission","key":"office","project_id":null,"on":true}})).unwrap();
+    send(Value::Null, "Raise the price", json!([]));
+    let (s, v) = send(Value::Null, "Raise the price in the offer", json!([file]));
+    assert_eq!(run(&v)["status"], "completed", "{v}");
+    let db = lab.a.inner.db().unwrap();
+    let made = store::rows(&db, "SELECT id,version FROM artifacts WHERE name='Offer.docx' ORDER BY version", &[]).unwrap();
+    drop(db);
+    let text = |n: usize| lab.call(json!({"op":"artifact","id":made[n]["id"]})).unwrap()["text"].as_str().unwrap().to_owned();
+    assert!(made.len() == 2 && text(0).contains("120 EUR") && text(1).contains("130 EUR"));
+    let original = super::vault::read(&lab.a.inner.dir.join("attachments").join(file.as_str().unwrap())).unwrap();
+    assert!(original == before && s["conversation_id"].is_string());
+}
 #[test]
 fn a_change_that_breaks_a_standard_is_refused_until_it_is_corrected() {
     let lab = Lab::new(true, 0, |turn, _| match turn {
@@ -4586,4 +4705,29 @@ fn a_night_works_harder_stays_quiet_and_reports_in_the_morning() {
     lab.a.watch_night(store::now_ms()).unwrap();
     assert_eq!(told(), [json!({"body":"Finished: 1. Failed: 0. Waiting for you: 0."})]);
     assert!(!lab.a.quiet_now());
+}
+/// A small file is written as a whole, checked, shown and only then saved.
+#[test]
+fn a_small_file_is_written_as_a_whole_and_checked_before_it_is_shown() {
+    let lab = Lab::new(true, 0, |turn, _| vec![say(match turn {
+        0 => "It is done.",
+        1 => "```js\nexport const n = 'two\n```",
+        _ => "```js\nexport const n = 'two';\n```\nThe name is two now.",
+    })]);
+    let file = lab.dir.join("project/src/app.js");
+    std::fs::write(&file, "export const n = 'one';\n").unwrap();
+    let p = lab.project();
+    let id = lab.call(json!({"op":"save_goal","id":null,"project_id":p,"title":"Ship","objective":"x","steps":[{"title":"Build","prompt":"Change src/app.js","mode":"execute","depends":[],"check":"","file":"src/app.js"}]})).unwrap()["id"].clone();
+    lab.call(json!({"op":"goal_action","id":id,"action":"start"})).unwrap();
+    let shown = std::cell::Cell::new(0);
+    let g = drive(&lab, |g| {
+        let open = store::rows(&lab.a.inner.db().unwrap(), "SELECT id FROM approvals WHERE status='pending'", &[]).unwrap();
+        for a in open { assert!(std::fs::read_to_string(&file).unwrap().contains("one")); if lab.call(json!({"op":"decide","approval_id":a["id"],"approve":true,"note":"","allow_edits":false})).is_ok() { shown.set(shown.get() + 1) } }
+        g["status"] != "running"
+    });
+    assert_eq!((g["status"].clone(), shown.get(), std::fs::read_to_string(&file).unwrap()), (json!("done"), 1, "export const n = 'two';\n".into()), "{g:#}");
+    let v = lab.call(json!({"op":"conversation","id":g["steps"][0]["conversation_id"]})).unwrap();
+    assert_eq!(v["messages"].as_array().unwrap().last().unwrap()["content"], "The name is two now.");
+    let seen = lab.server.seen.lock().unwrap();
+    assert!(seen[0]["tools"].is_null() && seen[1].to_string().contains("no code block") && seen[2].to_string().contains("has no partner"));
 }
