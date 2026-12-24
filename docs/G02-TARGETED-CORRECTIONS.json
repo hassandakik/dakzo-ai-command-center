@@ -64,8 +64,8 @@
     },
     {
       "path": "qualification/cloudflare-witness/ledger.mjs",
-      "bytes": 35995,
-      "sha256": "189b8e03a2b2dbb91e97ba947f31f819cd942e7dda3e9da70386f87e0d39915e"
+      "bytes": 36053,
+      "sha256": "1f8431badf09454bbfc4cb507b71b39c6fd4bb7530b672fa715009bd5973bb68"
     },
     {
       "path": "qualification/cloudflare-witness/ledger.test.mjs",
@@ -241,6 +241,11 @@
       "path": "qualification/cloudflare-witness/archive-model.test.mjs",
       "bytes": 4619,
       "sha256": "f3099baa6cc98e8f820590475fc0f5ac7f0828c6551226f07a1b475419581a44"
+    },
+    {
+      "path": "qualification/cloudflare-witness/checkpoint-boundary.test.mjs",
+      "bytes": 2445,
+      "sha256": "4da0cd8091a29aca3647b8f94850e54a99bebdc675c4ca690b58228d51e612b4"
     }
   ],
   "verification": [
@@ -842,6 +847,28 @@
     "archive_model": "5 passed against disposable synthetic inputs only. No provider calls or live retention.",
     "windows": "Static proposal checks only. Four synthetic cases prepared but not run. Prior approval does not transfer.",
     "review_required": "Independent review of corrected setup and separate protected recording before real use. Public witness quorum is unqualified. Keep full replay.",
+    "authorizes_execution": false
+  },
+  "current_witness_genesis_sentinel_verification": {
+    "base_commit": "e327a6f3be467f4658e722674027a35e32a831fa",
+    "command": "node --test qualification/cloudflare-witness/ledger.test.mjs qualification/cloudflare-witness/checkpoint-boundary.test.mjs",
+    "runtime": "Node v22.16.0, Linux",
+    "ledger_blob": "39ec8bf69d1cfe59a65ded0ea9b50339e7544398",
+    "test_blob": "54b49f36b07b18c2f6ed54cd2a5b3353e07bc63b",
+    "existing_ledger_test_blob": "a592d9fcbbbd3b228e56157d766de44c40074c19",
+    "authority_blob": "e6d82550aa161deaedf1bd1e0d88273c78bf8182",
+    "executed": 96,
+    "passed": 96,
+    "failed": 0,
+    "skipped": 0,
+    "cancelled": 0,
+    "todo": 0,
+    "red_before_fix": {
+      "executed": 4,
+      "passed": 2,
+      "failed": 2
+    },
+    "scope": "Full directly affected ledger regression suite plus new checkpoint-boundary cases; exact authenticated file identities verified. Unchanged G02 tooling, archive model, and locked handler do not import the ledger and were not rerun. Only the changed ledger and new test index entries refreshed; earlier index entries and historical counts retained. Offline synthetic keys and SQLite only. No operational qualification, protected admission, cloud execution, independent custody or authority.",
     "authorizes_execution": false
   }
 }

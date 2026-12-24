@@ -76,7 +76,7 @@ function configCheck(c) {
 function anchorCheck(a, c) {
   fields(a, ['deployment','epoch','sequence','record_hash']);
   ensure(a.deployment === c.deployment && a.epoch === c.epoch && integer(a.sequence) && digest(a.record_hash) &&
-    (a.sequence !== 0 || a.record_hash === ZERO), 'anchor scope');
+    (a.sequence === 0) === (a.record_hash === ZERO), 'anchor scope');
 }
 const signed = (body, signer, domain) => ({ body, signature: sign(null, Buffer.concat([domain, canonical(body)]), signer).toString('base64') });
 
@@ -469,6 +469,7 @@ export function verifyCheckpoint(proof, challenge, anchor, config, publicKey) {
     b.deployment === config.deployment && b.epoch === config.epoch && b.key_epoch === config.key_epoch &&
     b.config_hash === configurationHash(config, publicKey) && b.anchor_sequence === anchor.sequence && b.anchor_hash === anchor.record_hash &&
     integer(b.sequence) && b.sequence >= anchor.sequence && b.sequence <= config.max_records && digest(b.record_hash) &&
+    (b.sequence === 0) === (b.record_hash === ZERO) &&
     (b.sequence !== anchor.sequence || b.record_hash === anchor.record_hash), 'checkpoint');
   // Caller must durably retain this in independent protected custody BEFORE use.
   // Returning it does not establish that custody or authorize any operation.
