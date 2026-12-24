@@ -366,6 +366,8 @@ mod tests {
     #[test]
     fn no_text_of_a_project_leads_to_another_computer() {
         let root = temp();
+        // Windows can hold a file for a moment after Git has ended.
+        let free = |f: &dyn Fn() -> std::io::Result<()>| { let until = std::time::Instant::now() + std::time::Duration::from_secs(if cfg!(windows) { 10 } else { 0 }); while let Err(e) = f() { assert!(std::time::Instant::now() < until, "{e}"); std::thread::sleep(std::time::Duration::from_millis(100)) } };
         for p in ["\\\\evil\\share\\a.md", "//evil/share", "/etc/passwd", "C:/a", "C:a", "a\\..\\b", "../a", "a/../../b", "a\0"] { assert_eq!(inside(&root, p), None, "{p}") }
         assert_eq!(inside(&root, "docs/a b.md"), Some(root.join("docs/a b.md")));
         let run = |args: &[&str]| git(&root, args, false, &|| false).map(|o| o.ok);
@@ -374,12 +376,12 @@ mod tests {
         for (file, text) in [(kept.clone(), "/here\n//evil/share\n"), (root.join(".git/commondir"), "\\\\evil\\share\n")] {
             fs::write(&file, text).unwrap();
             assert_eq!(run(&["status"]), Err("GIT_ELSEWHERE"));
-            fs::remove_file(file).unwrap();
+            free(&|| fs::remove_file(&file));
         }
         assert_eq!(run(&["status"]), Ok(true));
-        fs::rename(root.join(".git"), root.join("kept")).unwrap();
+        free(&|| fs::rename(root.join(".git"), root.join("kept")));
         for (text, ok) in [("gitdir: kept\n", Ok(true)), ("gitdir: //evil/share/.git\n", Err("GIT_ELSEWHERE")), ("gitdir: \\\\evil\\share\n", Err("GIT_ELSEWHERE"))] { fs::write(root.join(".git"), text).unwrap(); assert_eq!(run(&["status"]), ok) }
-        fs::remove_dir_all(root).unwrap();
+        free(&|| fs::remove_dir_all(&root));
     }
     #[test]
     fn a_commit_works_without_a_name_in_git_and_keeps_the_owners() {
