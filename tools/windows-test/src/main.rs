@@ -87,7 +87,25 @@ impl Test {
         Err("DAKZO did not report that it is ready within 30 seconds.".into())
     }
     /// Ends only the copy this program started, without warning, to imitate a crash.
-    fn end(&self) { if let Some(mut c) = self.child.lock().unwrap().take() { let _ = c.kill(); let _ = c.wait(); } }
+    fn end(&self) { if self.app.guarded() { self.clear("--guardian"); } if let Some(mut c) = self.child.lock().unwrap().take() { let _ = c.kill(); let _ = c.wait(); } }
+    /// Ends other processes of this same test copy, found by its full path and an argument.
+    fn clear(&self, argument: &str) {
+        let program = self.app.dir.join(EXE).to_string_lossy().into_owned();
+        if cfg!(windows) {
+            let ask = format!("Get-CimInstance Win32_Process | Where-Object {{ $_.ExecutablePath -eq '{}' -and $_.CommandLine -like '*{argument}*' }} | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force }}; 'done'", program.replace('\'', "''"));
+            let _ = (0..3).find_map(|_| run("powershell", &["-NoProfile", "-NonInteractive", "-Command", &ask]));
+        } else { let _ = run("pkill", &["-9", "-f", &format!("^{program} .*{argument}")]); }
+    }
+    /// Ends the copy and leaves its guardian alone, which has to bring it back.
+    fn guard(&self, tell: &mut dyn FnMut(String)) -> Value {
+        let ended = self.app.times_back();
+        if let Some(mut c) = self.child.lock().unwrap().take() { let _ = c.kill(); let _ = c.wait(); }
+        let from = std::time::Instant::now(); let mut back = false;
+        while !back && from.elapsed() < Duration::from_secs(60) { tell(format!("DAKZO was ended. Waiting for it to come back, {} seconds", from.elapsed().as_secs())); std::thread::sleep(Duration::from_secs(1)); back = self.app.times_back() > ended; }
+        let seconds = from.elapsed().as_secs();
+        self.clear("--guardian"); self.clear("--again");
+        json!({"back":back,"seconds":seconds,"opened":self.open().is_ok()})
+    }
     /// Work that takes longer runs beside the page, which shows how far it is.
     fn beside(self: &std::sync::Arc<Self>, id: &'static str, work: impl FnOnce(&Test, &mut dyn FnMut(String)) -> Value + Send + 'static) -> Result<(), String> {
         { let mut w = self.working.lock().unwrap(); if w.is_some() { return Err("Another check is still running. Wait until it is finished.".into()) }
@@ -112,6 +130,11 @@ impl Test {
             "screen" => self.beside("screen", |t, tell| { for n in (1..=15).rev() { tell(format!("Reading in {n} seconds")); std::thread::sleep(Duration::from_secs(1)) } inside::reading(&t.package) }),
             "open" => self.open(),
             "crash" => { if self.alive().is_none() { return Err("The test copy of DAKZO is not running. Open it first.".into()) } self.end(); self.open() }
+            "again" => {
+                if self.alive().is_none() { return Err("The test copy of DAKZO is not running. Open it first.".into()) }
+                if !self.app.guarded() { return Err("Switch on Start DAKZO again after a crash in DAKZO's Settings first.".into()) }
+                self.beside("again", |t, tell| t.guard(tell))
+            }
             "restart" => { self.end(); self.open() }
             "install" => {
                 let setup = fs::read_dir(&self.package).ok().and_then(|d| d.flatten().map(|f| f.path()).find(|p| p.to_string_lossy().ends_with("-setup.exe"))).ok_or("The installer is missing from this package.")?;
@@ -131,11 +154,12 @@ impl Test {
             "backup" => self.app.backed_up(), "secret" => self.app.secret_kept(), "dictate" => self.app.dictated(), "drop" => self.app.dropped(), "program" => self.app.operated(), "stop" => self.app.stopped(),
             "groq" => self.app.asked_groq(), "gmail" => self.app.mailed(), "github" => self.app.signed_in(),
             "signin" => { let entry = run("reg", &["query", r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run", "/v", "DAKZO"]).and_then(|t| computer::started_by(&t)); let up = computer::facts().and_then(|f| f["up_seconds"].as_i64()); let runs = entry.as_deref().and_then(computer::installed_runs); computer::by_itself(entry, up, runs, (now() - self.began) as i64) }
-            "compare" | "battery" | "screen" | "speed" => {
+            "compare" | "battery" | "screen" | "speed" | "again" => {
                 let d = self.state.lock().unwrap().get(id).map(|e| e["details"].clone()).unwrap_or_default();
                 match id {
                     _ if d.is_null() => Measured::Fail("Press the button first.".into()),
                     "compare" => computer::same(&d["dakzo"], Some(&d["windows"]).filter(|w| w.is_object())),
+                    "again" => when(d["back"] == true, format!("DAKZO came back by itself after {} seconds.", d["seconds"]), "DAKZO did not come back by itself within a minute."),
                     "battery" => when(d["plugged"] == false && d["battery"].is_i64(), format!("DAKZO sees battery power, {} %.", d["battery"]), "DAKZO does not see that the charger is unplugged."),
                     "screen" => when(d["full_screen"] == true, "DAKZO sees the full-screen program.", "DAKZO sees no full-screen program."),
                     _ => computer::spoken(d.as_array().map_or(&[], Vec::as_slice)),

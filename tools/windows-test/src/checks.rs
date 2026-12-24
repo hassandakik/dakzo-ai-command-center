@@ -85,6 +85,9 @@ impl App {
             (_, Ok(n), Ok(left)) => Fail(format!("{n} task(s) marked as interrupted; {left} still shown as running.")),
         }
     }
+    pub fn guarded(&self) -> bool { self.number("SELECT count(*) FROM settings WHERE key='guardian' AND value='1'").unwrap_or(0) > 0 }
+    /// How often DAKZO noted that it was started again after a crash.
+    pub fn times_back(&self) -> i64 { self.number("SELECT count(*) FROM notifications WHERE title='DAKZO ended unexpectedly and started again by itself'").unwrap_or(0) }
     pub fn dictated(&self) -> Measured { self.count("SELECT count(*) FROM settings WHERE key='used_dictation'", "Dictation was allowed and started.", "Dictation was not started.") }
     pub fn dropped(&self) -> Measured {
         match self.number("SELECT count(DISTINCT name) FROM attachments WHERE name IN('greeting.txt','README.md')") { Ok(2) => Pass("Both files were attached.".into()), Ok(n) => Fail(format!("{n} of the 2 files were attached.")), Err(e) => Fail(e) }

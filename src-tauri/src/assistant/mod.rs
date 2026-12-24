@@ -71,6 +71,7 @@ mod sharing;
 mod cloud;
 mod gmail;
 mod groq;
+pub(crate) mod guardian;
 mod hub;
 mod downloads;
 mod better;
@@ -351,7 +352,7 @@ fn auto_title(text: &str) -> String {
     format!("{}…", cut.rsplit_once(' ').map_or(cut.as_str(), |(head, _)| head))
 }
 
-const SETTINGS: &[(&str, usize)] = &[("theme", 10), ("accent", 10), ("language", 4), ("home", 20), ("default_model", 64), ("default_mode", 10), ("max_parallel", 1), ("attempts", 1), ("limit_minutes", 4), ("limit_tokens", 9), ("context_tokens", 6), ("close_to_tray", 1), ("web", 1), ("second_review", 1), ("auto_backup", 1), ("chat_days", 3), ("file_days", 3), ("keep_minutes", 2), ("behind", 1), ("earlier", 1), ("cpu_budget", 8), ("reserve_gb", 2), ("night", 1), ("night_from", 5), ("night_to", 5), ("backup_mb", 6), ("space_gb", 5), ("battery_floor", 3), ("power_profile", 10), ("step_aside", 1), ("warm", 1), ("go_on", 1), ("meaning", 1), ("auto_summary", 1), ("heat_limit", 3), ("quiet_from", 5), ("quiet_to", 5), ("spoken", 1), ("onboarded", 1), ("daily_summary", 5), ("instructions", 8000), ("quiet", 1), ("advanced", 1), ("dashboard", 200), ("dashboards", 4000), ("modules_off", 200), ("view", 10), ("shortcuts", 1000)];
+const SETTINGS: &[(&str, usize)] = &[("theme", 10), ("accent", 10), ("language", 4), ("home", 20), ("default_model", 64), ("default_mode", 10), ("max_parallel", 1), ("attempts", 1), ("limit_minutes", 4), ("limit_tokens", 9), ("context_tokens", 6), ("close_to_tray", 1), ("web", 1), ("second_review", 1), ("auto_backup", 1), ("chat_days", 3), ("file_days", 3), ("keep_minutes", 2), ("behind", 1), ("earlier", 1), ("cpu_budget", 8), ("reserve_gb", 2), ("night", 1), ("night_from", 5), ("night_to", 5), ("backup_mb", 6), ("space_gb", 5), ("battery_floor", 3), ("power_profile", 10), ("step_aside", 1), ("warm", 1), ("go_on", 1), ("guardian", 1), ("meaning", 1), ("auto_summary", 1), ("heat_limit", 3), ("quiet_from", 5), ("quiet_to", 5), ("spoken", 1), ("onboarded", 1), ("daily_summary", 5), ("instructions", 8000), ("quiet", 1), ("advanced", 1), ("dashboard", 200), ("dashboards", 4000), ("modules_off", 200), ("view", 10), ("shortcuts", 1000)];
 
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
@@ -514,11 +515,11 @@ impl Assistant {
     pub(crate) fn start_scheduler(&self) {
         let weak = Arc::downgrade(&self.inner);
         let _ = std::thread::Builder::new().name("dakzo-scheduler".into()).spawn(move || for second in 1u64.. {
-            if second == 1 { if let Some(inner) = weak.upgrade() { Assistant { inner }.vault_at_start() } }
+            if second == 1 { if let Some(inner) = weak.upgrade() { let a = Assistant { inner }; a.vault_at_start(); a.told_after_crash() } }
             std::thread::sleep(Duration::from_secs(1));
             let Some(inner) = weak.upgrade() else { return };
             let a = Assistant { inner };
-            if second % 5 == 0 { a.watch_machine(); a.write_ends(); let _ = a.watch_clock(store::now_ms()); }
+            if second % 5 == 0 { a.watch_guardian(); a.watch_machine(); a.write_ends(); let _ = a.watch_clock(store::now_ms()); }
             if second % 15 == 0 { a.watch_heat(); let _ = a.go_on_after_restart(); }
             if second % 60 == 0 { let _ = a.watch_releases(); a.work_tick(); let _ = a.watch_space(store::now_ms()); }
             if second % 60 == 1 { a.watch_disk() }

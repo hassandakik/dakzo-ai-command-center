@@ -846,6 +846,7 @@ fn main() {
         std::process::exit(if result.is_ok() { 0 } else { 1 });
     }
     if args.get(1).is_some_and(|a| a == assistant::worker::ARGUMENT) { std::process::exit(assistant::worker::main()) }
+    if args.get(1).is_some_and(|a| a == assistant::guardian::ARGUMENT) { std::process::exit(assistant::guardian::main(&args.iter().map(|a| a.to_string_lossy().into_owned()).collect::<Vec<_>>())) }
     // Without WebView2 there is no window that could explain why none opens.
     #[cfg(windows)]
     if tauri::webview_version().is_err() { missing_webview(); std::process::exit(1) }
@@ -1012,8 +1013,9 @@ fn main() {
             development_export,
             development_create_demo
         ]))
-        .run(context)
-        .expect("Preview startup failed");
+        .build(context)
+        .expect("Preview startup failed")
+        .run(|_,event| if let tauri::RunEvent::Exit=event { assistant::guardian::goodbye() });
 }
 #[cfg(test)]
 mod tests {
