@@ -1,0 +1,594 @@
+{
+ "schema": 2,
+ "note": "Development status. The automatic tests pass on Linux and, except for those that need Linux, on a Windows Server 2025 machine of GitHub (run 51717747498, commit cdd3129: program tests, whole app with a stand-in for the AI model, installer). That machine has no real AI model, battery or microphone. Nothing here is a gate decision, an independent review or proof on the owner’s computer.",
+ "commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2",
+ "counts": {
+  "implemented": 30,
+  "partial": 8,
+  "not_implemented": 0,
+  "needs_outside_input": 1,
+  "review_or_release": 0
+ },
+ "requirements": [
+  {
+   "id": "UI-01",
+   "requirement": "Chat is the default start page",
+   "status": "implemented",
+   "sources": [
+    "src/app"
+   ],
+   "tests": [
+    "app.mjs: 20 flows in the real app on Linux"
+   ],
+   "remaining": "",
+   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+  },
+  {
+   "id": "UI-02",
+   "requirement": "Sidebar: new chat, search, history, pinned, projects, active and scheduled tasks, files, connections, memory, notifications, settings, account and model",
+   "status": "implemented",
+   "sources": [
+    "src/app"
+   ],
+   "tests": [
+    "app.mjs: 20 flows in the real app on Linux"
+   ],
+   "remaining": "",
+   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+  },
+  {
+   "id": "UI-03",
+   "requirement": "Dashboard and original modules kept; diagnostics under advanced settings",
+   "status": "implemented",
+   "sources": [
+    "src-tauri/src/controller.rs",
+    "src-tauri/src/security11a.rs",
+    "src-tauri/src/supervisor.rs",
+    "src/app"
+   ],
+   "tests": [
+    "app.mjs: 20 flows in the real app on Linux",
+    "controller, supervisor and security11a unit tests"
+   ],
+   "remaining": "",
+   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+  },
+  {
+   "id": "UI-04",
+   "requirement": "Streaming answers with Markdown and highlighted code",
+   "status": "implemented",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src/app/Activity.tsx",
+    "src/app/Chat.tsx"
+   ],
+   "tests": [
+    "streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing"
+   ],
+   "remaining": "",
+   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+  },
+  {
+   "id": "UI-05",
+   "requirement": "Copy, image and file previews, downloadable files",
+   "status": "implemented",
+   "sources": [
+    "src-tauri/src/assistant/documents.rs",
+    "src-tauri/src/assistant/engine.rs",
+    "src/app/Views.tsx"
+   ],
+   "tests": [
+    "app.mjs: every page opens",
+    "attachments_are_sniffed_and_unreadable_ones_are_reported; documents.rs unit tests"
+   ],
+   "remaining": "",
+   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+  },
+  {
+   "id": "UI-06",
+   "requirement": "Drag and drop, several attachments",
+   "status": "implemented",
+   "sources": [
+    "docs/WINDOWS-TEST-RESULTS.md",
+    "src-tauri/src/assistant/documents.rs",
+    "tools/windows-test"
+   ],
+   "tests": [
+    "attachments_are_sniffed_and_unreadable_ones_are_reported; documents.rs unit tests",
+    "Owner's test on Windows, build 5d21bff, 2026-12-24: 18 of 21 steps passed, 2 optional ones skipped; 421 of 430 inner checks passed"
+   ],
+   "remaining": "Two files were dropped with the mouse on the owner’s Windows.",
+   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+  },
+  {
+   "id": "UI-07",
+   "requirement": "Voice input",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/voice.rs",
+    "src/app",
+    "src/app/Composer.tsx",
+    "src/app/Voice.tsx"
+   ],
+   "tests": [
+    "app.mjs: 20 flows in the real app on Linux",
+    "Rust tests in voice.rs and the hands-free flow in tests/e2e/work-steps.mjs",
+    "dictated_words_only_reach_the_message_field_and_only_with_their_own_permission; app-logic.test.ts: dictated words continue what is written (the speech recognition of Windows itself was not run)"
+   ],
+   "remaining": "The microphone button dictates through the speech recognition of Windows, on this computer; not tried with a microphone.",
+   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+  },
+  {
+   "id": "UI-08",
+   "requirement": "Optional spoken answers",
+   "status": "partial",
+   "sources": [
+    "src/app"
+   ],
+   "tests": [
+    "app.mjs: 20 flows in the real app on Linux"
+   ],
+   "remaining": "Uses installed voices; not heard on Windows.",
+   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+  },
+  {
+   "id": "UI-09",
+   "requirement": "Edit, regenerate, retry and branch",
+   "status": "implemented",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/assistant/keeping.rs",
+    "src-tauri/src/assistant/mod.rs",
+    "src/app/Activity.tsx",
+    "src/app/Chat.tsx",
+    "src/app/Views.tsx"
+   ],
+   "tests": [
+    "streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing",
+    "a_protected_copy_needs_its_password_and_deleted_things_can_stay_deleted; memory_needs_approval_schedules_run_once_and_fork_copies_the_branch"
+   ],
+   "remaining": "",
+   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+  },
+  {
+   "id": "UI-10",
+   "requirement": "Lasting history and automatic titles",
+   "status": "implemented",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/assistant/mod.rs",
+    "src-tauri/src/assistant/resume.rs",
+    "src/app/Activity.tsx",
+    "src/app/Chat.tsx"
+   ],
+   "tests": [
+    "streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing",
+    "continuing_uses_the_recorded_steps_and_checks_changed_files; app.mjs: closing the app during a task; final-test.mjs"
+   ],
+   "remaining": "",
+   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+  },
+  {
+   "id": "UI-11",
+   "requirement": "Project conversations",
+   "status": "implemented",
+   "sources": [
+    "src-tauri/src/assistant/mod.rs",
+    "src/app/Views.tsx"
+   ],
+   "tests": [
+    "app.mjs: a project is added through the folder browser"
+   ],
+   "remaining": "",
+   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+  },
+  {
+   "id": "UI-12",
+   "requirement": "English, Arabic right to left, French",
+   "status": "implemented",
+   "sources": [
+    "src/app/app.css",
+    "src/app/strings.ts"
+   ],
+   "tests": [
+    "app-strings.test.ts; app.mjs: Arabic, French and dark theme"
+   ],
+   "remaining": "",
+   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+  },
+  {
+   "id": "UI-13",
+   "requirement": "Dark, light and system themes; narrow windows",
+   "status": "implemented",
+   "sources": [
+    "src/app/app.css",
+    "src/app/strings.ts"
+   ],
+   "tests": [
+    "app-strings.test.ts; app.mjs: Arabic, French and dark theme"
+   ],
+   "remaining": "",
+   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+  },
+  {
+   "id": "UI-14",
+   "requirement": "Ask, Plan, Execute, Review and automatic mode",
+   "status": "implemented",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs"
+   ],
+   "tests": [
+    "automatic_mode_covers_three_languages",
+    "tools_are_limited_by_mode_and_models_without_tools_get_search_excerpts"
+   ],
+   "remaining": "",
+   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+  },
+  {
+   "id": "UI-15",
+   "requirement": "Manual model choice and automatic routing",
+   "status": "implemented",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/development/provider.rs"
+   ],
+   "tests": [
+    "assistant whole-run tests; provider.rs tests"
+   ],
+   "remaining": "",
+   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+  },
+  {
+   "id": "UI-16",
+   "requirement": "Cloud models",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/cloud.rs",
+    "src-tauri/src/assistant/cloudchat.rs",
+    "src-tauri/src/assistant/online.rs",
+    "src-tauri/src/assistant/sharing.rs",
+    "src-tauri/src/assistant/web.rs",
+    "src/app/Cloud.tsx",
+    "src/app/CloudAsk.tsx",
+    "src/app/cloud-offer.ts"
+   ],
+   "tests": [
+    "a_key_is_checked_kept_apart_and_can_be_taken_back; a_key_of_another_service_or_for_the_whole_account_is_not_taken; only_text_approved_for_a_service_goes_there_and_once; one_question_goes_to_claude_and_chatgpt_each_in_its_own_format; the_monthly_limit_holds_before_anything_is_sent; a_declined_question_used_up_credit_and_a_busy_service_are_told_apart; a_service_that_was_never_reached_did_not_get_the_text; grok_and_deepseek_are_asked_in_their_way_and_counted_with_their_thinking; gemini_is_asked_in_its_own_form_and_its_thinking_is_paid_for; the_overview_names_each_project_and_service_and_warns_once_near_the_limit; work-steps.mjs: a question for a cloud AI, a text goes only to the cloud AI that is chosen",
+    "every_provider_keeps_the_same_contract_and_can_be_swapped; only_the_approved_text_reaches_a_cloud_ai_and_questions_wait_without_stopping_local_work; records_and_private_folders_stay_and_code_may_go; personal_numbers_and_credentials_are_taken_out_and_code_is_kept; work-steps.mjs: a question for a cloud AI",
+    "a_cloud_ai_answers_in_the_chat_and_follow_ups_carry_the_shown_earlier_part; nothing_goes_without_approval_permission_room_in_the_budget_or_after_a_stop; restricted_projects_and_broken_ends_are_told_as_they_are; a_second_opinion_sees_the_request_and_the_change_but_no_private_file; cloud-offer.test.ts"
+   ],
+   "remaining": "Groq, Claude, ChatGPT, Grok, DeepSeek and Gemini can be connected with keys of the owner and chosen in the chat; not yet tried with a real key.",
+   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+  },
+  {
+   "id": "UI-17",
+   "requirement": "Live activity from recorded events: status, time, duration, tool, details, result, errors",
+   "status": "implemented",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src/app/Activity.tsx",
+    "src/app/Chat.tsx"
+   ],
+   "tests": [
+    "streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing"
+   ],
+   "remaining": "",
+   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+  },
+  {
+   "id": "UI-18",
+   "requirement": "Secrets removed from activity",
+   "status": "implemented",
+   "sources": [
+    "src-tauri/src/assistant/files.rs",
+    "src-tauri/src/assistant/redact.rs"
+   ],
+   "tests": [
+    "redact.rs and files.rs unit tests"
+   ],
+   "remaining": "",
+   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+  },
+  {
+   "id": "UI-19",
+   "requirement": "Terminal output, changed files, diffs, tests, generated files",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/assistant/files.rs",
+    "src-tauri/src/development"
+   ],
+   "tests": [
+    "edit_waits_for_exact_approval_then_applies_and_undoes; rejected_or_stale_edits_never_reach_the_file; app.mjs: an edit and a commit",
+    "autonomous_tests.rs; sandbox tests that need Podman were not run"
+   ],
+   "remaining": "Tests run only in the sandbox, which needs Podman.",
+   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+  },
+  {
+   "id": "UI-20",
+   "requirement": "Browser activity",
+   "status": "implemented",
+   "sources": [
+    "src-tauri/src/assistant/browser.rs",
+    "src-tauri/src/assistant/browsing.rs",
+    "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/assistant/web.rs",
+    "src/app/Sites.tsx"
+   ],
+   "tests": [
+    "web_pages_are_off_by_default_and_need_the_exact_address_approved; web.rs unit tests",
+    "a_real_browser_runs_the_steps_and_cannot_leave_this_computer; a_browser_test_needs_approval_and_only_opens_this_computer; app.mjs: an app on this computer is tested",
+    "the_browser_works_only_on_named_sites_and_sends_only_what_was_approved; only_plain_names_of_public_sites_are_accepted; work-steps.mjs: a website is named for the separate browser"
+   ],
+   "remaining": "Page reads, browser tests with screenshots, and approved steps on named websites are shown as they happen. Tests with Edge pass on GitHub’s Windows.",
+   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+  },
+  {
+   "id": "UI-21",
+   "requirement": "GitHub links",
+   "status": "implemented",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src/app/Activity.tsx"
+   ],
+   "tests": [
+    "commit_uses_a_development_branch_and_push_is_verified_on_the_remote",
+    "pull_request_links_are_only_for_github_and_never_carry_credentials"
+   ],
+   "remaining": "",
+   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+  },
+  {
+   "id": "UI-22",
+   "requirement": "Pending approvals and remaining work",
+   "status": "implemented",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/assistant/files.rs",
+    "src-tauri/src/assistant/goals.rs",
+    "src/app/Roadmaps.tsx"
+   ],
+   "tests": [
+    "edit_waits_for_exact_approval_then_applies_and_undoes; rejected_or_stale_edits_never_reach_the_file; app.mjs: an edit and a commit",
+    "roadmap_runs_steps_in_order_and_passes_results_on; failed_step_blocks_only_its_dependents_until_retried; a_step_counts_only_after_its_check_and_a_retry_knows_what_was_missing; a_paused_roadmap_can_change_except_for_what_is_done; a_step_adds_reading_by_itself_and_asks_before_adding_changes; urgent_roadmaps_go_first_projects_take_turns_and_waiting_counts; app.mjs: a roadmap"
+   ],
+   "remaining": "",
+   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+  },
+  {
+   "id": "UI-23",
+   "requirement": "Model usage; costs",
+   "status": "implemented",
+   "sources": [
+    "src-tauri/src/assistant/mod.rs",
+    "src/app/Views.tsx"
+   ],
+   "tests": [
+    "app.mjs screenshots"
+   ],
+   "remaining": "Local models cost nothing per use.",
+   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+  },
+  {
+   "id": "UI-24",
+   "requirement": "Pause, resume, cancel, retry, redirect, add instructions",
+   "status": "implemented",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs"
+   ],
+   "tests": [
+    "pause_resume_instructions_and_redirect_reach_the_model; a_task_asks_before_it_takes_more_steps"
+   ],
+   "remaining": "",
+   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+  },
+  {
+   "id": "UI-25",
+   "requirement": "Emergency stop on every page, kept after restart",
+   "status": "implemented",
+   "sources": [
+    "src-tauri/src/assistant/mod.rs",
+    "src-tauri/src/main.rs",
+    "src/app/stop.ts"
+   ],
+   "tests": [
+    "emergency_stop_ends_streaming_and_pending_approval_and_blocks_new_work; app.mjs: emergency stop"
+   ],
+   "remaining": "",
+   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+  },
+  {
+   "id": "UI-26",
+   "requirement": "Keep chatting while tasks run; several at once",
+   "status": "implemented",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs"
+   ],
+   "tests": [
+    "conversations_run_in_parallel_up_to_the_limit_and_cancel_independently"
+   ],
+   "remaining": "",
+   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+  },
+  {
+   "id": "UI-27",
+   "requirement": "Activity kept after a crash; reconnect on reopening",
+   "status": "implemented",
+   "sources": [
+    "src-tauri/src/assistant/mod.rs",
+    "src-tauri/src/assistant/resume.rs"
+   ],
+   "tests": [
+    "continuing_uses_the_recorded_steps_and_checks_changed_files; app.mjs: closing the app during a task; final-test.mjs"
+   ],
+   "remaining": "",
+   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+  },
+  {
+   "id": "UI-28",
+   "requirement": "No private model reasoning, no invented progress",
+   "status": "implemented",
+   "sources": [
+    "src-tauri/src/assistant/engine.rs",
+    "src/app/Activity.tsx",
+    "src/app/Chat.tsx"
+   ],
+   "tests": [
+    "streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing"
+   ],
+   "remaining": "",
+   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+  },
+  {
+   "id": "UI-29",
+   "requirement": "Introduction, AI connection and project setup",
+   "status": "implemented",
+   "sources": [
+    "src/app"
+   ],
+   "tests": [
+    "app.mjs: 20 flows in the real app on Linux"
+   ],
+   "remaining": "",
+   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+  },
+  {
+   "id": "UI-30",
+   "requirement": "Connection health with clear explanations",
+   "status": "implemented",
+   "sources": [
+    "src/app"
+   ],
+   "tests": [
+    "app.mjs: 20 flows in the real app on Linux"
+   ],
+   "remaining": "",
+   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+  },
+  {
+   "id": "UI-31",
+   "requirement": "Notifications and background indicators",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/assistant/mod.rs",
+    "src/app/Shell.tsx"
+   ],
+   "tests": [
+    "app.mjs"
+   ],
+   "remaining": "One Windows notification was seen on the owner’s computer; the numbers on the icons were not looked at there.",
+   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+  },
+  {
+   "id": "UI-32",
+   "requirement": "Tray, shortcuts, transitions",
+   "status": "partial",
+   "sources": [
+    "src-tauri/src/main.rs",
+    "src/app"
+   ],
+   "tests": [
+    "install.mjs: a second start hands over to the running window; the tray menu was not looked at on Windows",
+    "app.mjs: 20 flows in the real app on Linux"
+   ],
+   "remaining": "A second start shows the running window on Windows; the tray menu was not looked at there.",
+   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+  },
+  {
+   "id": "UI-33",
+   "requirement": "Accessibility",
+   "status": "partial",
+   "sources": [
+    "src/app"
+   ],
+   "tests": [
+    "app.mjs: 20 flows in the real app on Linux"
+   ],
+   "remaining": "Keyboard and labels; no screen reader test.",
+   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+  },
+  {
+   "id": "UI-34",
+   "requirement": "Phone use",
+   "status": "needs_outside_input",
+   "sources": [],
+   "tests": [],
+   "remaining": "Held by the original F08 gate. Narrow layout exists.",
+   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+  },
+  {
+   "id": "UI-35",
+   "requirement": "Every button works or explains why not",
+   "status": "implemented",
+   "sources": [
+    "src/app"
+   ],
+   "tests": [
+    "app.mjs: 20 flows in the real app on Linux"
+   ],
+   "remaining": "",
+   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+  },
+  {
+   "id": "UI-36",
+   "requirement": "Settings are kept",
+   "status": "implemented",
+   "sources": [
+    "src/app"
+   ],
+   "tests": [
+    "app.mjs: 20 flows in the real app on Linux"
+   ],
+   "remaining": "",
+   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+  },
+  {
+   "id": "UI-37",
+   "requirement": "Roadmaps, saved prompts, backups, quiet hours, battery limit",
+   "status": "implemented",
+   "sources": [
+    "src-tauri/src/assistant/goals.rs",
+    "src-tauri/src/assistant/sealed.rs",
+    "src-tauri/src/assistant/upkeep.rs",
+    "src/app/Roadmaps.tsx",
+    "src/app/System.tsx"
+   ],
+   "tests": [
+    "roadmap_runs_steps_in_order_and_passes_results_on; failed_step_blocks_only_its_dependents_until_retried; a_step_counts_only_after_its_check_and_a_retry_knows_what_was_missing; a_paused_roadmap_can_change_except_for_what_is_done; a_step_adds_reading_by_itself_and_asks_before_adding_changes; urgent_roadmaps_go_first_projects_take_turns_and_waiting_counts; app.mjs: a roadmap",
+    "an_earlier_wording_of_a_saved_prompt_is_kept; app.mjs: a saved prompt",
+    "a_sealed_copy_opens_only_whole_and_with_its_password; a_protected_copy_needs_its_password_and_deleted_things_can_stay_deleted; a_backup_limit_removes_only_old_automatic_ones; backup_restores_chats_files_and_leaves_automation_off; changed_or_foreign_backups_are_refused_and_nothing_is_lost; app.mjs: backup",
+    "upkeep.rs unit tests"
+   ],
+   "remaining": "",
+   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+  },
+  {
+   "id": "UI-39",
+   "requirement": "Requirement status inside the app",
+   "status": "implemented",
+   "sources": [
+    "docs/register",
+    "src/app/Quality.tsx"
+   ],
+   "tests": [
+    "docs/register/build.py checks all 235 IDs"
+   ],
+   "remaining": "",
+   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+  },
+  {
+   "id": "UI-38",
+   "requirement": "One guided final Windows test with one results file",
+   "status": "partial",
+   "sources": [
+    "tools/windows-test"
+   ],
+   "tests": [
+    "cargo test in tools/windows-test; final-test.mjs on Linux; not run on Windows"
+   ],
+   "remaining": "Ran three times on the owner’s Windows. The last round is left: what only the owner’s computer and accounts can show.",
+   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+  }
+ ]
+}

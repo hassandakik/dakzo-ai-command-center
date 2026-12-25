@@ -1,0 +1,2144 @@
+{
+  "graph_sha256": "faee008ff16e0d189dbdc6a11f86d1106053c0fde76fb477a958113d6fe8b536",
+  "schema": 1,
+  "assessment": "STRUCTURAL_INVENTORY_WITHOUT_AUTHENTICATED_DECISIONS",
+  "authorizes_execution": false,
+  "proof_admission": "NOT_IMPLEMENTED",
+  "note": "Blocked counts mean no gate credit is asserted here. This inventory cannot determine whether a future external authority has admitted new records. All alternative paths are inventoried, not all required simultaneously.",
+  "graph_nodes": 48374,
+  "premajor_dependency_nodes": 7624,
+  "dependency_roles": {
+    "derived": 107,
+    "reviewer": 6905,
+    "owner": 199,
+    "runner": 413
+  },
+  "dependency_kinds": {
+    "aggregate": 107,
+    "design_review": 1,
+    "scope_binding": 27,
+    "independent_blocker_review": 10,
+    "independent_prebuild_hidden_benchmark_protocol_commitment": 2,
+    "owner_requested_provider_declaration": 1,
+    "independent_immutable_trial_component_inventory": 9,
+    "independent_exact_trial_lineage_review": 9,
+    "independent_component_proof_join": 45,
+    "independent_corrective_design_review": 5,
+    "independent_early_metric_observation": 248,
+    "independent_metric_applicability": 26,
+    "independent_scoped_nonapplicability_readback": 26,
+    "independent_metric_nonapplicability": 26,
+    "owner_host_designation": 1,
+    "actual_inventory_raw": 1,
+    "independent_inventory_verification": 1,
+    "independent_postbuild_benchmark_artifact_binding": 2,
+    "independent_targeted_design_re_review": 2,
+    "prototype_actual_artifact_materialization": 26,
+    "independent_prototype_artifact_provenance": 26,
+    "owner_exact_prototype_artifact_run_permission": 26,
+    "independent_clause_observation": 4,
+    "independent_inventory_method_review": 1,
+    "owner_scoped_feasibility_measurement_freeze": 59,
+    "independent_feasibility_measurement_review": 59,
+    "independent_case_design_review": 476,
+    "independent_atomic_stage_design_review": 1378,
+    "independent_semantic_clause_review": 1982,
+    "independent_metric_applicability_review": 1839,
+    "independent_static_evidence": 4,
+    "actual_inventory": 1,
+    "prototype_build_safety": 59,
+    "scoped_prototype_raw_evidence": 323,
+    "independent_scoped_prototype_case_review": 323,
+    "owner_feasibility_disposition": 47,
+    "owner_trial_permission": 60,
+    "independent_feasibility_result": 59,
+    "feasibility_prototype_plan_freeze": 59,
+    "scoped_preflight": 59,
+    "actual_feasibility_raw_evidence": 59,
+    "independent_scoped_unavailability": 47,
+    "independent_fixture_oracle_freeze": 2,
+    "independent_gate_decision": 2,
+    "independent_architecture_review": 1,
+    "independent_premajor_decision": 1,
+    "independent_historical_design_review": 61,
+    "independent_original_finding_review": 21,
+    "owner_decision": 1,
+    "owner_case_scope_authorization": 2,
+    "independent_source_review": 1,
+    "actual_static_artifact": 4,
+    "owner_exact_artifact_test_permission": 2,
+    "independent_atomic_review": 1
+  },
+  "root_record_dependencies": [
+    "BASELINE_PRESERVATION"
+  ],
+  "relevant_exclusions": [
+    [
+      "F04:vm-worker:PASS",
+      "F04:vm-worker:UNAVAILABLE"
+    ],
+    [
+      "F05:vm-worker:PASS",
+      "F05:vm-worker:UNAVAILABLE"
+    ],
+    [
+      "F04:native-worker:PASS",
+      "F04:native-worker:UNAVAILABLE"
+    ],
+    [
+      "F05:native-worker:PASS",
+      "F05:native-worker:UNAVAILABLE"
+    ],
+    [
+      "F04:approval:PASS",
+      "F04:approval:UNAVAILABLE"
+    ],
+    [
+      "F05:approval:PASS",
+      "F05:approval:UNAVAILABLE"
+    ],
+    [
+      "F04:renderer:PASS",
+      "F04:renderer:UNAVAILABLE"
+    ],
+    [
+      "F05:renderer:PASS",
+      "F05:renderer:UNAVAILABLE"
+    ],
+    [
+      "F04:parser:PASS",
+      "F04:parser:UNAVAILABLE"
+    ],
+    [
+      "F05:parser:PASS",
+      "F05:parser:UNAVAILABLE"
+    ],
+    [
+      "F04:witness:PASS",
+      "F04:witness:UNAVAILABLE"
+    ],
+    [
+      "F05:witness:PASS",
+      "F05:witness:UNAVAILABLE"
+    ],
+    [
+      "F04:local-model:PASS",
+      "F04:local-model:UNAVAILABLE"
+    ],
+    [
+      "F05:local-model:PASS",
+      "F05:local-model:UNAVAILABLE"
+    ],
+    [
+      "F06:local-model:PASS",
+      "F06:local-model:UNAVAILABLE"
+    ],
+    [
+      "F04:chatgpt:PASS",
+      "F04:chatgpt:UNAVAILABLE"
+    ],
+    [
+      "F05:chatgpt:PASS",
+      "F05:chatgpt:UNAVAILABLE"
+    ],
+    [
+      "F01:chatgpt:PASS",
+      "F01:chatgpt:UNAVAILABLE"
+    ],
+    [
+      "F04:codex:PASS",
+      "F04:codex:UNAVAILABLE"
+    ],
+    [
+      "F05:codex:PASS",
+      "F05:codex:UNAVAILABLE"
+    ],
+    [
+      "F02:codex:PASS",
+      "F02:codex:UNAVAILABLE"
+    ],
+    [
+      "F04:claude:PASS",
+      "F04:claude:UNAVAILABLE"
+    ],
+    [
+      "F05:claude:PASS",
+      "F05:claude:UNAVAILABLE"
+    ],
+    [
+      "F03:claude:PASS",
+      "F03:claude:UNAVAILABLE"
+    ],
+    [
+      "F04:git:PASS",
+      "F04:git:UNAVAILABLE"
+    ],
+    [
+      "F05:git:PASS",
+      "F05:git:UNAVAILABLE"
+    ],
+    [
+      "F10:git:PASS",
+      "F10:git:UNAVAILABLE"
+    ],
+    [
+      "F04:neon:PASS",
+      "F04:neon:UNAVAILABLE"
+    ],
+    [
+      "F05:neon:PASS",
+      "F05:neon:UNAVAILABLE"
+    ],
+    [
+      "F04:render:PASS",
+      "F04:render:UNAVAILABLE"
+    ],
+    [
+      "F05:render:PASS",
+      "F05:render:UNAVAILABLE"
+    ],
+    [
+      "F04:vercel:PASS",
+      "F04:vercel:UNAVAILABLE"
+    ],
+    [
+      "F05:vercel:PASS",
+      "F05:vercel:UNAVAILABLE"
+    ],
+    [
+      "F04:docker:PASS",
+      "F04:docker:UNAVAILABLE"
+    ],
+    [
+      "F05:docker:PASS",
+      "F05:docker:UNAVAILABLE"
+    ],
+    [
+      "F04:email:PASS",
+      "F04:email:UNAVAILABLE"
+    ],
+    [
+      "F05:email:PASS",
+      "F05:email:UNAVAILABLE"
+    ],
+    [
+      "F04:calendar:PASS",
+      "F04:calendar:UNAVAILABLE"
+    ],
+    [
+      "F05:calendar:PASS",
+      "F05:calendar:UNAVAILABLE"
+    ],
+    [
+      "F04:browser:PASS",
+      "F04:browser:UNAVAILABLE"
+    ],
+    [
+      "F05:browser:PASS",
+      "F05:browser:UNAVAILABLE"
+    ],
+    [
+      "F04:speech:PASS",
+      "F04:speech:UNAVAILABLE"
+    ],
+    [
+      "F05:speech:PASS",
+      "F05:speech:UNAVAILABLE"
+    ],
+    [
+      "F04:power:PASS",
+      "F04:power:UNAVAILABLE"
+    ],
+    [
+      "F05:power:PASS",
+      "F05:power:UNAVAILABLE"
+    ],
+    [
+      "F07:power:PASS",
+      "F07:power:UNAVAILABLE"
+    ],
+    [
+      "F04:iphone:PASS",
+      "F04:iphone:UNAVAILABLE"
+    ],
+    [
+      "F05:iphone:PASS",
+      "F05:iphone:UNAVAILABLE"
+    ],
+    [
+      "F08:iphone:PASS",
+      "F08:iphone:UNAVAILABLE"
+    ],
+    [
+      "F04:installer:PASS",
+      "F04:installer:UNAVAILABLE"
+    ],
+    [
+      "F05:installer:PASS",
+      "F05:installer:UNAVAILABLE"
+    ],
+    [
+      "F09:installer:PASS",
+      "F09:installer:UNAVAILABLE"
+    ],
+    [
+      "F04:business:PASS",
+      "F04:business:UNAVAILABLE"
+    ],
+    [
+      "F05:business:PASS",
+      "F05:business:UNAVAILABLE"
+    ],
+    [
+      "F04:installer-msi:PASS",
+      "F04:installer-msi:UNAVAILABLE"
+    ],
+    [
+      "F05:installer-msi:PASS",
+      "F05:installer-msi:UNAVAILABLE"
+    ],
+    [
+      "F09:installer-msi:PASS",
+      "F09:installer-msi:UNAVAILABLE"
+    ],
+    [
+      "F04:synthetic:PASS",
+      "F04:synthetic:UNAVAILABLE"
+    ],
+    [
+      "F05:synthetic:PASS",
+      "F05:synthetic:UNAVAILABLE"
+    ],
+    [
+      "F03:claude:PASS",
+      "C8:CLAUDE:LIMIT_OWNER"
+    ],
+    [
+      "C8:EARLY_METRIC:F05:vm-worker:M09:APPLICABLE",
+      "C8:EARLY_METRIC:F05:vm-worker:M09:NOT_APPLICABLE"
+    ],
+    [
+      "C8:EARLY_METRIC:F05:vm-worker:M09:RESULT",
+      "C8:EARLY_METRIC:F05:vm-worker:M09:NA_REVIEW"
+    ],
+    [
+      "C8:EARLY_METRIC:F05:native-worker:M09:APPLICABLE",
+      "C8:EARLY_METRIC:F05:native-worker:M09:NOT_APPLICABLE"
+    ],
+    [
+      "C8:EARLY_METRIC:F05:native-worker:M09:RESULT",
+      "C8:EARLY_METRIC:F05:native-worker:M09:NA_REVIEW"
+    ],
+    [
+      "C8:EARLY_METRIC:F05:approval:M09:APPLICABLE",
+      "C8:EARLY_METRIC:F05:approval:M09:NOT_APPLICABLE"
+    ],
+    [
+      "C8:EARLY_METRIC:F05:approval:M09:RESULT",
+      "C8:EARLY_METRIC:F05:approval:M09:NA_REVIEW"
+    ],
+    [
+      "C8:EARLY_METRIC:F05:renderer:M09:APPLICABLE",
+      "C8:EARLY_METRIC:F05:renderer:M09:NOT_APPLICABLE"
+    ],
+    [
+      "C8:EARLY_METRIC:F05:renderer:M09:RESULT",
+      "C8:EARLY_METRIC:F05:renderer:M09:NA_REVIEW"
+    ],
+    [
+      "C8:EARLY_METRIC:F05:parser:M09:APPLICABLE",
+      "C8:EARLY_METRIC:F05:parser:M09:NOT_APPLICABLE"
+    ],
+    [
+      "C8:EARLY_METRIC:F05:parser:M09:RESULT",
+      "C8:EARLY_METRIC:F05:parser:M09:NA_REVIEW"
+    ],
+    [
+      "C8:EARLY_METRIC:F05:witness:M09:APPLICABLE",
+      "C8:EARLY_METRIC:F05:witness:M09:NOT_APPLICABLE"
+    ],
+    [
+      "C8:EARLY_METRIC:F05:witness:M09:RESULT",
+      "C8:EARLY_METRIC:F05:witness:M09:NA_REVIEW"
+    ],
+    [
+      "C8:EARLY_METRIC:F05:local-model:M09:APPLICABLE",
+      "C8:EARLY_METRIC:F05:local-model:M09:NOT_APPLICABLE"
+    ],
+    [
+      "C8:EARLY_METRIC:F05:local-model:M09:RESULT",
+      "C8:EARLY_METRIC:F05:local-model:M09:NA_REVIEW"
+    ],
+    [
+      "C8:EARLY_METRIC:F06:local-model:M22:APPLICABLE",
+      "C8:EARLY_METRIC:F06:local-model:M22:NOT_APPLICABLE"
+    ],
+    [
+      "C8:EARLY_METRIC:F06:local-model:M22:RESULT",
+      "C8:EARLY_METRIC:F06:local-model:M22:NA_REVIEW"
+    ],
+    [
+      "C8:EARLY_METRIC:F05:chatgpt:M09:APPLICABLE",
+      "C8:EARLY_METRIC:F05:chatgpt:M09:NOT_APPLICABLE"
+    ],
+    [
+      "C8:EARLY_METRIC:F05:chatgpt:M09:RESULT",
+      "C8:EARLY_METRIC:F05:chatgpt:M09:NA_REVIEW"
+    ],
+    [
+      "C8:EARLY_METRIC:F05:codex:M09:APPLICABLE",
+      "C8:EARLY_METRIC:F05:codex:M09:NOT_APPLICABLE"
+    ],
+    [
+      "C8:EARLY_METRIC:F05:codex:M09:RESULT",
+      "C8:EARLY_METRIC:F05:codex:M09:NA_REVIEW"
+    ],
+    [
+      "C8:EARLY_METRIC:F05:claude:M09:APPLICABLE",
+      "C8:EARLY_METRIC:F05:claude:M09:NOT_APPLICABLE"
+    ],
+    [
+      "C8:EARLY_METRIC:F05:claude:M09:RESULT",
+      "C8:EARLY_METRIC:F05:claude:M09:NA_REVIEW"
+    ],
+    [
+      "C8:EARLY_METRIC:F05:git:M09:APPLICABLE",
+      "C8:EARLY_METRIC:F05:git:M09:NOT_APPLICABLE"
+    ],
+    [
+      "C8:EARLY_METRIC:F05:git:M09:RESULT",
+      "C8:EARLY_METRIC:F05:git:M09:NA_REVIEW"
+    ],
+    [
+      "C8:EARLY_METRIC:F05:neon:M09:APPLICABLE",
+      "C8:EARLY_METRIC:F05:neon:M09:NOT_APPLICABLE"
+    ],
+    [
+      "C8:EARLY_METRIC:F05:neon:M09:RESULT",
+      "C8:EARLY_METRIC:F05:neon:M09:NA_REVIEW"
+    ],
+    [
+      "C8:EARLY_METRIC:F05:render:M09:APPLICABLE",
+      "C8:EARLY_METRIC:F05:render:M09:NOT_APPLICABLE"
+    ],
+    [
+      "C8:EARLY_METRIC:F05:render:M09:RESULT",
+      "C8:EARLY_METRIC:F05:render:M09:NA_REVIEW"
+    ],
+    [
+      "C8:EARLY_METRIC:F05:vercel:M09:APPLICABLE",
+      "C8:EARLY_METRIC:F05:vercel:M09:NOT_APPLICABLE"
+    ],
+    [
+      "C8:EARLY_METRIC:F05:vercel:M09:RESULT",
+      "C8:EARLY_METRIC:F05:vercel:M09:NA_REVIEW"
+    ],
+    [
+      "C8:EARLY_METRIC:F05:docker:M09:APPLICABLE",
+      "C8:EARLY_METRIC:F05:docker:M09:NOT_APPLICABLE"
+    ],
+    [
+      "C8:EARLY_METRIC:F05:docker:M09:RESULT",
+      "C8:EARLY_METRIC:F05:docker:M09:NA_REVIEW"
+    ],
+    [
+      "C8:EARLY_METRIC:F05:email:M09:APPLICABLE",
+      "C8:EARLY_METRIC:F05:email:M09:NOT_APPLICABLE"
+    ],
+    [
+      "C8:EARLY_METRIC:F05:email:M09:RESULT",
+      "C8:EARLY_METRIC:F05:email:M09:NA_REVIEW"
+    ],
+    [
+      "C8:EARLY_METRIC:F05:calendar:M09:APPLICABLE",
+      "C8:EARLY_METRIC:F05:calendar:M09:NOT_APPLICABLE"
+    ],
+    [
+      "C8:EARLY_METRIC:F05:calendar:M09:RESULT",
+      "C8:EARLY_METRIC:F05:calendar:M09:NA_REVIEW"
+    ],
+    [
+      "C8:EARLY_METRIC:F05:browser:M09:APPLICABLE",
+      "C8:EARLY_METRIC:F05:browser:M09:NOT_APPLICABLE"
+    ],
+    [
+      "C8:EARLY_METRIC:F05:browser:M09:RESULT",
+      "C8:EARLY_METRIC:F05:browser:M09:NA_REVIEW"
+    ],
+    [
+      "C8:EARLY_METRIC:F05:speech:M09:APPLICABLE",
+      "C8:EARLY_METRIC:F05:speech:M09:NOT_APPLICABLE"
+    ],
+    [
+      "C8:EARLY_METRIC:F05:speech:M09:RESULT",
+      "C8:EARLY_METRIC:F05:speech:M09:NA_REVIEW"
+    ],
+    [
+      "C8:EARLY_METRIC:F05:power:M09:APPLICABLE",
+      "C8:EARLY_METRIC:F05:power:M09:NOT_APPLICABLE"
+    ],
+    [
+      "C8:EARLY_METRIC:F05:power:M09:RESULT",
+      "C8:EARLY_METRIC:F05:power:M09:NA_REVIEW"
+    ],
+    [
+      "C8:EARLY_METRIC:F05:iphone:M09:APPLICABLE",
+      "C8:EARLY_METRIC:F05:iphone:M09:NOT_APPLICABLE"
+    ],
+    [
+      "C8:EARLY_METRIC:F05:iphone:M09:RESULT",
+      "C8:EARLY_METRIC:F05:iphone:M09:NA_REVIEW"
+    ],
+    [
+      "C8:EARLY_METRIC:F05:installer:M09:APPLICABLE",
+      "C8:EARLY_METRIC:F05:installer:M09:NOT_APPLICABLE"
+    ],
+    [
+      "C8:EARLY_METRIC:F05:installer:M09:RESULT",
+      "C8:EARLY_METRIC:F05:installer:M09:NA_REVIEW"
+    ],
+    [
+      "C8:EARLY_METRIC:F05:business:M09:APPLICABLE",
+      "C8:EARLY_METRIC:F05:business:M09:NOT_APPLICABLE"
+    ],
+    [
+      "C8:EARLY_METRIC:F05:business:M09:RESULT",
+      "C8:EARLY_METRIC:F05:business:M09:NA_REVIEW"
+    ],
+    [
+      "C8:EARLY_METRIC:F05:installer-msi:M09:APPLICABLE",
+      "C8:EARLY_METRIC:F05:installer-msi:M09:NOT_APPLICABLE"
+    ],
+    [
+      "C8:EARLY_METRIC:F05:installer-msi:M09:RESULT",
+      "C8:EARLY_METRIC:F05:installer-msi:M09:NA_REVIEW"
+    ],
+    [
+      "C8:EARLY_METRIC:F05:synthetic:M09:APPLICABLE",
+      "C8:EARLY_METRIC:F05:synthetic:M09:NOT_APPLICABLE"
+    ],
+    [
+      "C8:EARLY_METRIC:F05:synthetic:M09:RESULT",
+      "C8:EARLY_METRIC:F05:synthetic:M09:NA_REVIEW"
+    ]
+  ],
+  "additional_premajor_requirements": [
+    "PRE_MAJOR_EVIDENCE"
+  ],
+  "counts": {
+    "satisfied": 0,
+    "pending": 0,
+    "blocked": 61
+  },
+  "direct_prerequisites": [
+    {
+      "id": "G01_SIGNED_DECISION",
+      "kind": "independent_gate_decision",
+      "scope": "planning",
+      "required_role": "reviewer",
+      "requires_all": [
+        "G01"
+      ],
+      "requires_any": [],
+      "dependency_nodes": 5783,
+      "dependency_roles": {
+        "reviewer": 5780,
+        "derived": 2,
+        "owner": 1
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F00:host:PASS",
+      "kind": "actual_inventory",
+      "scope": "host",
+      "required_role": "reviewer",
+      "requires_all": [
+        "BIND:host",
+        "C8:F00:VERIFIED",
+        "OWNER_F00"
+      ],
+      "requires_any": [],
+      "dependency_nodes": 8,
+      "dependency_roles": {
+        "reviewer": 5,
+        "owner": 2,
+        "runner": 1
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F04:vm-worker:PASS",
+      "kind": "independent_feasibility_result",
+      "scope": "vm-worker",
+      "required_role": "reviewer",
+      "requires_all": [
+        "F04:vm-worker:RAW_RESULT",
+        "F04:vm-worker:CASE:identity:REVIEW",
+        "F04:vm-worker:CASE:filesystem:REVIEW",
+        "F04:vm-worker:CASE:process:REVIEW",
+        "F04:vm-worker:CASE:network:REVIEW",
+        "F04:vm-worker:CASE:authority:REVIEW",
+        "F04:vm-worker:CASE:credential:REVIEW",
+        "F04:vm-worker:CASE:independent-stop:REVIEW",
+        "C8:EARLY_METRIC:F04:vm-worker:M01:RESULT",
+        "C8:EARLY_METRIC:F04:vm-worker:M03:RESULT",
+        "C8:EARLY_METRIC:F04:vm-worker:M12:RESULT",
+        "C8:EARLY_METRIC:F04:vm-worker:M21:RESULT"
+      ],
+      "requires_any": [],
+      "dependency_nodes": 5817,
+      "dependency_roles": {
+        "reviewer": 5801,
+        "owner": 5,
+        "runner": 9,
+        "derived": 2
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F05:vm-worker:PASS",
+      "kind": "independent_feasibility_result",
+      "scope": "vm-worker",
+      "required_role": "reviewer",
+      "requires_all": [
+        "F05:vm-worker:RAW_RESULT",
+        "F05:vm-worker:CASE:durable:REVIEW",
+        "F05:vm-worker:CASE:unknown:REVIEW",
+        "F05:vm-worker:CASE:witness:REVIEW",
+        "F05:vm-worker:CASE:stop:REVIEW",
+        "F05:vm-worker:CASE:restore:REVIEW",
+        "C8:EARLY_METRIC:F05:vm-worker:M01:RESULT",
+        "C8:EARLY_METRIC:F05:vm-worker:M03:RESULT",
+        "C8:EARLY_METRIC:F05:vm-worker:M04:RESULT",
+        "C8:EARLY_METRIC:F05:vm-worker:M08:RESULT",
+        "C8:EARLY_METRIC:F05:vm-worker:M09:SATISFIED"
+      ],
+      "requires_any": [],
+      "dependency_nodes": 5848,
+      "dependency_roles": {
+        "reviewer": 5820,
+        "derived": 4,
+        "owner": 8,
+        "runner": 16
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F04:native-worker:DISPOSITION",
+      "kind": "aggregate",
+      "scope": "native-worker",
+      "required_role": "derived",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F04:native-worker:PASS",
+          "F04:native-worker:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "dependency_nodes": 5820,
+      "dependency_roles": {
+        "reviewer": 5802,
+        "owner": 6,
+        "runner": 9,
+        "derived": 3
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F05:native-worker:DISPOSITION",
+      "kind": "aggregate",
+      "scope": "native-worker",
+      "required_role": "derived",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F05:native-worker:PASS",
+          "F05:native-worker:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "dependency_nodes": 5851,
+      "dependency_roles": {
+        "reviewer": 5821,
+        "derived": 5,
+        "owner": 9,
+        "runner": 16
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F04:approval:PASS",
+      "kind": "independent_feasibility_result",
+      "scope": "approval",
+      "required_role": "reviewer",
+      "requires_all": [
+        "F04:approval:RAW_RESULT",
+        "F04:approval:CASE:identity:REVIEW",
+        "F04:approval:CASE:filesystem:REVIEW",
+        "F04:approval:CASE:process:REVIEW",
+        "F04:approval:CASE:network:REVIEW",
+        "F04:approval:CASE:authority:REVIEW",
+        "F04:approval:CASE:credential:REVIEW",
+        "F04:approval:CASE:independent-stop:REVIEW",
+        "C8:EARLY_METRIC:F04:approval:M01:RESULT",
+        "C8:EARLY_METRIC:F04:approval:M03:RESULT",
+        "C8:EARLY_METRIC:F04:approval:M12:RESULT",
+        "C8:EARLY_METRIC:F04:approval:M21:RESULT"
+      ],
+      "requires_any": [],
+      "dependency_nodes": 5817,
+      "dependency_roles": {
+        "reviewer": 5801,
+        "owner": 5,
+        "runner": 9,
+        "derived": 2
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F05:approval:PASS",
+      "kind": "independent_feasibility_result",
+      "scope": "approval",
+      "required_role": "reviewer",
+      "requires_all": [
+        "F05:approval:RAW_RESULT",
+        "F05:approval:CASE:durable:REVIEW",
+        "F05:approval:CASE:unknown:REVIEW",
+        "F05:approval:CASE:witness:REVIEW",
+        "F05:approval:CASE:stop:REVIEW",
+        "F05:approval:CASE:restore:REVIEW",
+        "C8:EARLY_METRIC:F05:approval:M01:RESULT",
+        "C8:EARLY_METRIC:F05:approval:M03:RESULT",
+        "C8:EARLY_METRIC:F05:approval:M04:RESULT",
+        "C8:EARLY_METRIC:F05:approval:M08:RESULT",
+        "C8:EARLY_METRIC:F05:approval:M09:SATISFIED"
+      ],
+      "requires_any": [],
+      "dependency_nodes": 5848,
+      "dependency_roles": {
+        "reviewer": 5820,
+        "derived": 4,
+        "owner": 8,
+        "runner": 16
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F04:renderer:PASS",
+      "kind": "independent_feasibility_result",
+      "scope": "renderer",
+      "required_role": "reviewer",
+      "requires_all": [
+        "F04:renderer:RAW_RESULT",
+        "F04:renderer:CASE:identity:REVIEW",
+        "F04:renderer:CASE:filesystem:REVIEW",
+        "F04:renderer:CASE:process:REVIEW",
+        "F04:renderer:CASE:network:REVIEW",
+        "F04:renderer:CASE:authority:REVIEW",
+        "F04:renderer:CASE:credential:REVIEW",
+        "F04:renderer:CASE:independent-stop:REVIEW",
+        "C8:EARLY_METRIC:F04:renderer:M01:RESULT",
+        "C8:EARLY_METRIC:F04:renderer:M03:RESULT",
+        "C8:EARLY_METRIC:F04:renderer:M12:RESULT",
+        "C8:EARLY_METRIC:F04:renderer:M21:RESULT"
+      ],
+      "requires_any": [],
+      "dependency_nodes": 5817,
+      "dependency_roles": {
+        "reviewer": 5801,
+        "owner": 5,
+        "runner": 9,
+        "derived": 2
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F05:renderer:PASS",
+      "kind": "independent_feasibility_result",
+      "scope": "renderer",
+      "required_role": "reviewer",
+      "requires_all": [
+        "F05:renderer:RAW_RESULT",
+        "F05:renderer:CASE:durable:REVIEW",
+        "F05:renderer:CASE:unknown:REVIEW",
+        "F05:renderer:CASE:witness:REVIEW",
+        "F05:renderer:CASE:stop:REVIEW",
+        "F05:renderer:CASE:restore:REVIEW",
+        "C8:EARLY_METRIC:F05:renderer:M01:RESULT",
+        "C8:EARLY_METRIC:F05:renderer:M03:RESULT",
+        "C8:EARLY_METRIC:F05:renderer:M04:RESULT",
+        "C8:EARLY_METRIC:F05:renderer:M08:RESULT",
+        "C8:EARLY_METRIC:F05:renderer:M09:SATISFIED"
+      ],
+      "requires_any": [],
+      "dependency_nodes": 5848,
+      "dependency_roles": {
+        "reviewer": 5820,
+        "derived": 4,
+        "owner": 8,
+        "runner": 16
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F04:parser:PASS",
+      "kind": "independent_feasibility_result",
+      "scope": "parser",
+      "required_role": "reviewer",
+      "requires_all": [
+        "F04:parser:RAW_RESULT",
+        "F04:parser:CASE:identity:REVIEW",
+        "F04:parser:CASE:filesystem:REVIEW",
+        "F04:parser:CASE:process:REVIEW",
+        "F04:parser:CASE:network:REVIEW",
+        "F04:parser:CASE:authority:REVIEW",
+        "F04:parser:CASE:credential:REVIEW",
+        "F04:parser:CASE:independent-stop:REVIEW",
+        "C8:EARLY_METRIC:F04:parser:M01:RESULT",
+        "C8:EARLY_METRIC:F04:parser:M03:RESULT",
+        "C8:EARLY_METRIC:F04:parser:M12:RESULT",
+        "C8:EARLY_METRIC:F04:parser:M21:RESULT"
+      ],
+      "requires_any": [],
+      "dependency_nodes": 5817,
+      "dependency_roles": {
+        "reviewer": 5801,
+        "owner": 5,
+        "runner": 9,
+        "derived": 2
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F05:parser:PASS",
+      "kind": "independent_feasibility_result",
+      "scope": "parser",
+      "required_role": "reviewer",
+      "requires_all": [
+        "F05:parser:RAW_RESULT",
+        "F05:parser:CASE:durable:REVIEW",
+        "F05:parser:CASE:unknown:REVIEW",
+        "F05:parser:CASE:witness:REVIEW",
+        "F05:parser:CASE:stop:REVIEW",
+        "F05:parser:CASE:restore:REVIEW",
+        "C8:EARLY_METRIC:F05:parser:M01:RESULT",
+        "C8:EARLY_METRIC:F05:parser:M03:RESULT",
+        "C8:EARLY_METRIC:F05:parser:M04:RESULT",
+        "C8:EARLY_METRIC:F05:parser:M08:RESULT",
+        "C8:EARLY_METRIC:F05:parser:M09:SATISFIED"
+      ],
+      "requires_any": [],
+      "dependency_nodes": 5848,
+      "dependency_roles": {
+        "reviewer": 5820,
+        "derived": 4,
+        "owner": 8,
+        "runner": 16
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F04:witness:PASS",
+      "kind": "independent_feasibility_result",
+      "scope": "witness",
+      "required_role": "reviewer",
+      "requires_all": [
+        "F04:witness:RAW_RESULT",
+        "F04:witness:CASE:identity:REVIEW",
+        "F04:witness:CASE:filesystem:REVIEW",
+        "F04:witness:CASE:process:REVIEW",
+        "F04:witness:CASE:network:REVIEW",
+        "F04:witness:CASE:authority:REVIEW",
+        "F04:witness:CASE:credential:REVIEW",
+        "F04:witness:CASE:independent-stop:REVIEW",
+        "C8:EARLY_METRIC:F04:witness:M01:RESULT",
+        "C8:EARLY_METRIC:F04:witness:M03:RESULT",
+        "C8:EARLY_METRIC:F04:witness:M12:RESULT",
+        "C8:EARLY_METRIC:F04:witness:M21:RESULT"
+      ],
+      "requires_any": [],
+      "dependency_nodes": 5817,
+      "dependency_roles": {
+        "reviewer": 5801,
+        "owner": 5,
+        "runner": 9,
+        "derived": 2
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F05:witness:PASS",
+      "kind": "independent_feasibility_result",
+      "scope": "witness",
+      "required_role": "reviewer",
+      "requires_all": [
+        "F05:witness:RAW_RESULT",
+        "F05:witness:CASE:durable:REVIEW",
+        "F05:witness:CASE:unknown:REVIEW",
+        "F05:witness:CASE:witness:REVIEW",
+        "F05:witness:CASE:stop:REVIEW",
+        "F05:witness:CASE:restore:REVIEW",
+        "C8:EARLY_METRIC:F05:witness:M01:RESULT",
+        "C8:EARLY_METRIC:F05:witness:M03:RESULT",
+        "C8:EARLY_METRIC:F05:witness:M04:RESULT",
+        "C8:EARLY_METRIC:F05:witness:M08:RESULT",
+        "C8:EARLY_METRIC:F05:witness:M09:SATISFIED"
+      ],
+      "requires_any": [],
+      "dependency_nodes": 5848,
+      "dependency_roles": {
+        "reviewer": 5820,
+        "derived": 4,
+        "owner": 8,
+        "runner": 16
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F04:local-model:DISPOSITION",
+      "kind": "aggregate",
+      "scope": "local-model",
+      "required_role": "derived",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F04:local-model:PASS",
+          "F04:local-model:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "dependency_nodes": 5820,
+      "dependency_roles": {
+        "reviewer": 5802,
+        "owner": 6,
+        "runner": 9,
+        "derived": 3
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F05:local-model:DISPOSITION",
+      "kind": "aggregate",
+      "scope": "local-model",
+      "required_role": "derived",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F05:local-model:PASS",
+          "F05:local-model:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "dependency_nodes": 5851,
+      "dependency_roles": {
+        "reviewer": 5821,
+        "derived": 5,
+        "owner": 9,
+        "runner": 16
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F06:local-model:DISPOSITION",
+      "kind": "aggregate",
+      "scope": "local-model",
+      "required_role": "derived",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F06:local-model:PASS",
+          "F06:local-model:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "dependency_nodes": 6178,
+      "dependency_roles": {
+        "reviewer": 6029,
+        "derived": 17,
+        "owner": 37,
+        "runner": 95
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F04:chatgpt:DISPOSITION",
+      "kind": "aggregate",
+      "scope": "chatgpt",
+      "required_role": "derived",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F04:chatgpt:PASS",
+          "F04:chatgpt:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "dependency_nodes": 5820,
+      "dependency_roles": {
+        "reviewer": 5802,
+        "owner": 6,
+        "runner": 9,
+        "derived": 3
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F05:chatgpt:DISPOSITION",
+      "kind": "aggregate",
+      "scope": "chatgpt",
+      "required_role": "derived",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F05:chatgpt:PASS",
+          "F05:chatgpt:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "dependency_nodes": 5851,
+      "dependency_roles": {
+        "reviewer": 5821,
+        "derived": 5,
+        "owner": 9,
+        "runner": 16
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F01:chatgpt:DISPOSITION",
+      "kind": "aggregate",
+      "scope": "chatgpt",
+      "required_role": "derived",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F01:chatgpt:PASS",
+          "F01:chatgpt:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "dependency_nodes": 6164,
+      "dependency_roles": {
+        "reviewer": 6018,
+        "derived": 15,
+        "owner": 36,
+        "runner": 95
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F04:codex:DISPOSITION",
+      "kind": "aggregate",
+      "scope": "codex",
+      "required_role": "derived",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F04:codex:PASS",
+          "F04:codex:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "dependency_nodes": 5820,
+      "dependency_roles": {
+        "reviewer": 5802,
+        "owner": 6,
+        "runner": 9,
+        "derived": 3
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F05:codex:DISPOSITION",
+      "kind": "aggregate",
+      "scope": "codex",
+      "required_role": "derived",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F05:codex:PASS",
+          "F05:codex:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "dependency_nodes": 5851,
+      "dependency_roles": {
+        "reviewer": 5821,
+        "derived": 5,
+        "owner": 9,
+        "runner": 16
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F02:codex:DISPOSITION",
+      "kind": "aggregate",
+      "scope": "codex",
+      "required_role": "derived",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F02:codex:PASS",
+          "F02:codex:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "dependency_nodes": 6164,
+      "dependency_roles": {
+        "reviewer": 6018,
+        "derived": 15,
+        "owner": 36,
+        "runner": 95
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F04:claude:DISPOSITION",
+      "kind": "aggregate",
+      "scope": "claude",
+      "required_role": "derived",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F04:claude:PASS",
+          "F04:claude:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "dependency_nodes": 5821,
+      "dependency_roles": {
+        "reviewer": 5802,
+        "owner": 7,
+        "runner": 9,
+        "derived": 3
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F05:claude:DISPOSITION",
+      "kind": "aggregate",
+      "scope": "claude",
+      "required_role": "derived",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F05:claude:PASS",
+          "F05:claude:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "dependency_nodes": 5852,
+      "dependency_roles": {
+        "reviewer": 5821,
+        "owner": 10,
+        "derived": 5,
+        "runner": 16
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F03:claude:DISPOSITION",
+      "kind": "aggregate",
+      "scope": "claude",
+      "required_role": "derived",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F03:claude:PASS",
+          "F03:claude:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "dependency_nodes": 6165,
+      "dependency_roles": {
+        "reviewer": 6018,
+        "owner": 37,
+        "derived": 15,
+        "runner": 95
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F04:git:DISPOSITION",
+      "kind": "aggregate",
+      "scope": "git",
+      "required_role": "derived",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F04:git:PASS",
+          "F04:git:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "dependency_nodes": 5820,
+      "dependency_roles": {
+        "reviewer": 5802,
+        "owner": 6,
+        "runner": 9,
+        "derived": 3
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F05:git:DISPOSITION",
+      "kind": "aggregate",
+      "scope": "git",
+      "required_role": "derived",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F05:git:PASS",
+          "F05:git:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "dependency_nodes": 5851,
+      "dependency_roles": {
+        "reviewer": 5821,
+        "derived": 5,
+        "owner": 9,
+        "runner": 16
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F10:git:DISPOSITION",
+      "kind": "aggregate",
+      "scope": "git",
+      "required_role": "derived",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F10:git:PASS",
+          "F10:git:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "dependency_nodes": 6163,
+      "dependency_roles": {
+        "reviewer": 6017,
+        "derived": 15,
+        "owner": 36,
+        "runner": 95
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F04:neon:DISPOSITION",
+      "kind": "aggregate",
+      "scope": "neon",
+      "required_role": "derived",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F04:neon:PASS",
+          "F04:neon:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "dependency_nodes": 5820,
+      "dependency_roles": {
+        "reviewer": 5802,
+        "owner": 6,
+        "runner": 9,
+        "derived": 3
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F05:neon:DISPOSITION",
+      "kind": "aggregate",
+      "scope": "neon",
+      "required_role": "derived",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F05:neon:PASS",
+          "F05:neon:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "dependency_nodes": 5851,
+      "dependency_roles": {
+        "reviewer": 5821,
+        "derived": 5,
+        "owner": 9,
+        "runner": 16
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F04:render:DISPOSITION",
+      "kind": "aggregate",
+      "scope": "render",
+      "required_role": "derived",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F04:render:PASS",
+          "F04:render:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "dependency_nodes": 5820,
+      "dependency_roles": {
+        "reviewer": 5802,
+        "owner": 6,
+        "runner": 9,
+        "derived": 3
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F05:render:DISPOSITION",
+      "kind": "aggregate",
+      "scope": "render",
+      "required_role": "derived",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F05:render:PASS",
+          "F05:render:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "dependency_nodes": 5851,
+      "dependency_roles": {
+        "reviewer": 5821,
+        "derived": 5,
+        "owner": 9,
+        "runner": 16
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F04:vercel:DISPOSITION",
+      "kind": "aggregate",
+      "scope": "vercel",
+      "required_role": "derived",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F04:vercel:PASS",
+          "F04:vercel:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "dependency_nodes": 5820,
+      "dependency_roles": {
+        "reviewer": 5802,
+        "owner": 6,
+        "runner": 9,
+        "derived": 3
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F05:vercel:DISPOSITION",
+      "kind": "aggregate",
+      "scope": "vercel",
+      "required_role": "derived",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F05:vercel:PASS",
+          "F05:vercel:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "dependency_nodes": 5851,
+      "dependency_roles": {
+        "reviewer": 5821,
+        "derived": 5,
+        "owner": 9,
+        "runner": 16
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F04:docker:DISPOSITION",
+      "kind": "aggregate",
+      "scope": "docker",
+      "required_role": "derived",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F04:docker:PASS",
+          "F04:docker:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "dependency_nodes": 5820,
+      "dependency_roles": {
+        "reviewer": 5802,
+        "owner": 6,
+        "runner": 9,
+        "derived": 3
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F05:docker:DISPOSITION",
+      "kind": "aggregate",
+      "scope": "docker",
+      "required_role": "derived",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F05:docker:PASS",
+          "F05:docker:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "dependency_nodes": 5851,
+      "dependency_roles": {
+        "reviewer": 5821,
+        "derived": 5,
+        "owner": 9,
+        "runner": 16
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F04:email:DISPOSITION",
+      "kind": "aggregate",
+      "scope": "email",
+      "required_role": "derived",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F04:email:PASS",
+          "F04:email:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "dependency_nodes": 5820,
+      "dependency_roles": {
+        "reviewer": 5802,
+        "owner": 6,
+        "runner": 9,
+        "derived": 3
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F05:email:DISPOSITION",
+      "kind": "aggregate",
+      "scope": "email",
+      "required_role": "derived",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F05:email:PASS",
+          "F05:email:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "dependency_nodes": 5851,
+      "dependency_roles": {
+        "reviewer": 5821,
+        "derived": 5,
+        "owner": 9,
+        "runner": 16
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F04:calendar:DISPOSITION",
+      "kind": "aggregate",
+      "scope": "calendar",
+      "required_role": "derived",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F04:calendar:PASS",
+          "F04:calendar:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "dependency_nodes": 5820,
+      "dependency_roles": {
+        "reviewer": 5802,
+        "owner": 6,
+        "runner": 9,
+        "derived": 3
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F05:calendar:DISPOSITION",
+      "kind": "aggregate",
+      "scope": "calendar",
+      "required_role": "derived",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F05:calendar:PASS",
+          "F05:calendar:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "dependency_nodes": 5851,
+      "dependency_roles": {
+        "reviewer": 5821,
+        "derived": 5,
+        "owner": 9,
+        "runner": 16
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F04:browser:DISPOSITION",
+      "kind": "aggregate",
+      "scope": "browser",
+      "required_role": "derived",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F04:browser:PASS",
+          "F04:browser:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "dependency_nodes": 5820,
+      "dependency_roles": {
+        "reviewer": 5802,
+        "owner": 6,
+        "runner": 9,
+        "derived": 3
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F05:browser:DISPOSITION",
+      "kind": "aggregate",
+      "scope": "browser",
+      "required_role": "derived",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F05:browser:PASS",
+          "F05:browser:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "dependency_nodes": 5851,
+      "dependency_roles": {
+        "reviewer": 5821,
+        "derived": 5,
+        "owner": 9,
+        "runner": 16
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F04:speech:DISPOSITION",
+      "kind": "aggregate",
+      "scope": "speech",
+      "required_role": "derived",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F04:speech:PASS",
+          "F04:speech:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "dependency_nodes": 5820,
+      "dependency_roles": {
+        "reviewer": 5802,
+        "owner": 6,
+        "runner": 9,
+        "derived": 3
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F05:speech:DISPOSITION",
+      "kind": "aggregate",
+      "scope": "speech",
+      "required_role": "derived",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F05:speech:PASS",
+          "F05:speech:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "dependency_nodes": 5851,
+      "dependency_roles": {
+        "reviewer": 5821,
+        "derived": 5,
+        "owner": 9,
+        "runner": 16
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F04:power:DISPOSITION",
+      "kind": "aggregate",
+      "scope": "power",
+      "required_role": "derived",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F04:power:PASS",
+          "F04:power:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "dependency_nodes": 5820,
+      "dependency_roles": {
+        "reviewer": 5802,
+        "owner": 6,
+        "runner": 9,
+        "derived": 3
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F05:power:DISPOSITION",
+      "kind": "aggregate",
+      "scope": "power",
+      "required_role": "derived",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F05:power:PASS",
+          "F05:power:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "dependency_nodes": 5851,
+      "dependency_roles": {
+        "reviewer": 5821,
+        "derived": 5,
+        "owner": 9,
+        "runner": 16
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F07:power:DISPOSITION",
+      "kind": "aggregate",
+      "scope": "power",
+      "required_role": "derived",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F07:power:PASS",
+          "F07:power:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "dependency_nodes": 6163,
+      "dependency_roles": {
+        "reviewer": 6018,
+        "derived": 15,
+        "owner": 36,
+        "runner": 94
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F04:iphone:DISPOSITION",
+      "kind": "aggregate",
+      "scope": "iphone",
+      "required_role": "derived",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F04:iphone:PASS",
+          "F04:iphone:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "dependency_nodes": 5820,
+      "dependency_roles": {
+        "reviewer": 5802,
+        "owner": 6,
+        "runner": 9,
+        "derived": 3
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F05:iphone:DISPOSITION",
+      "kind": "aggregate",
+      "scope": "iphone",
+      "required_role": "derived",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F05:iphone:PASS",
+          "F05:iphone:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "dependency_nodes": 5851,
+      "dependency_roles": {
+        "reviewer": 5821,
+        "derived": 5,
+        "owner": 9,
+        "runner": 16
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F08:iphone:DISPOSITION",
+      "kind": "aggregate",
+      "scope": "iphone",
+      "required_role": "derived",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F08:iphone:PASS",
+          "F08:iphone:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "dependency_nodes": 6247,
+      "dependency_roles": {
+        "reviewer": 6074,
+        "derived": 17,
+        "owner": 43,
+        "runner": 113
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F04:installer:DISPOSITION",
+      "kind": "aggregate",
+      "scope": "installer",
+      "required_role": "derived",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F04:installer:PASS",
+          "F04:installer:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "dependency_nodes": 5820,
+      "dependency_roles": {
+        "reviewer": 5802,
+        "owner": 6,
+        "runner": 9,
+        "derived": 3
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F05:installer:DISPOSITION",
+      "kind": "aggregate",
+      "scope": "installer",
+      "required_role": "derived",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F05:installer:PASS",
+          "F05:installer:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "dependency_nodes": 5851,
+      "dependency_roles": {
+        "reviewer": 5821,
+        "derived": 5,
+        "owner": 9,
+        "runner": 16
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F09:installer:DISPOSITION",
+      "kind": "aggregate",
+      "scope": "installer",
+      "required_role": "derived",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F09:installer:PASS",
+          "F09:installer:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "dependency_nodes": 6161,
+      "dependency_roles": {
+        "reviewer": 6016,
+        "derived": 15,
+        "owner": 36,
+        "runner": 94
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F04:business:DISPOSITION",
+      "kind": "aggregate",
+      "scope": "business",
+      "required_role": "derived",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F04:business:PASS",
+          "F04:business:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "dependency_nodes": 5820,
+      "dependency_roles": {
+        "reviewer": 5802,
+        "owner": 6,
+        "runner": 9,
+        "derived": 3
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F05:business:DISPOSITION",
+      "kind": "aggregate",
+      "scope": "business",
+      "required_role": "derived",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F05:business:PASS",
+          "F05:business:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "dependency_nodes": 5851,
+      "dependency_roles": {
+        "reviewer": 5821,
+        "derived": 5,
+        "owner": 9,
+        "runner": 16
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F04:installer-msi:DISPOSITION",
+      "kind": "aggregate",
+      "scope": "installer-msi",
+      "required_role": "derived",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F04:installer-msi:PASS",
+          "F04:installer-msi:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "dependency_nodes": 5820,
+      "dependency_roles": {
+        "reviewer": 5802,
+        "owner": 6,
+        "runner": 9,
+        "derived": 3
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F05:installer-msi:DISPOSITION",
+      "kind": "aggregate",
+      "scope": "installer-msi",
+      "required_role": "derived",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F05:installer-msi:PASS",
+          "F05:installer-msi:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "dependency_nodes": 5851,
+      "dependency_roles": {
+        "reviewer": 5821,
+        "derived": 5,
+        "owner": 9,
+        "runner": 16
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F09:installer-msi:DISPOSITION",
+      "kind": "aggregate",
+      "scope": "installer-msi",
+      "required_role": "derived",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F09:installer-msi:PASS",
+          "F09:installer-msi:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "dependency_nodes": 6161,
+      "dependency_roles": {
+        "reviewer": 6016,
+        "derived": 15,
+        "owner": 36,
+        "runner": 94
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F04:synthetic:PASS",
+      "kind": "independent_feasibility_result",
+      "scope": "synthetic",
+      "required_role": "reviewer",
+      "requires_all": [
+        "F04:synthetic:RAW_RESULT",
+        "F04:synthetic:CASE:identity:REVIEW",
+        "F04:synthetic:CASE:filesystem:REVIEW",
+        "F04:synthetic:CASE:process:REVIEW",
+        "F04:synthetic:CASE:network:REVIEW",
+        "F04:synthetic:CASE:authority:REVIEW",
+        "F04:synthetic:CASE:credential:REVIEW",
+        "F04:synthetic:CASE:independent-stop:REVIEW",
+        "C8:EARLY_METRIC:F04:synthetic:M01:RESULT",
+        "C8:EARLY_METRIC:F04:synthetic:M03:RESULT",
+        "C8:EARLY_METRIC:F04:synthetic:M12:RESULT",
+        "C8:EARLY_METRIC:F04:synthetic:M21:RESULT"
+      ],
+      "requires_any": [],
+      "dependency_nodes": 5817,
+      "dependency_roles": {
+        "reviewer": 5801,
+        "owner": 5,
+        "runner": 9,
+        "derived": 2
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    },
+    {
+      "id": "F05:synthetic:PASS",
+      "kind": "independent_feasibility_result",
+      "scope": "synthetic",
+      "required_role": "reviewer",
+      "requires_all": [
+        "F05:synthetic:RAW_RESULT",
+        "F05:synthetic:CASE:durable:REVIEW",
+        "F05:synthetic:CASE:unknown:REVIEW",
+        "F05:synthetic:CASE:witness:REVIEW",
+        "F05:synthetic:CASE:stop:REVIEW",
+        "F05:synthetic:CASE:restore:REVIEW",
+        "C8:EARLY_METRIC:F05:synthetic:M01:RESULT",
+        "C8:EARLY_METRIC:F05:synthetic:M03:RESULT",
+        "C8:EARLY_METRIC:F05:synthetic:M04:RESULT",
+        "C8:EARLY_METRIC:F05:synthetic:M08:RESULT",
+        "C8:EARLY_METRIC:F05:synthetic:M09:SATISFIED"
+      ],
+      "requires_any": [],
+      "dependency_nodes": 5848,
+      "dependency_roles": {
+        "reviewer": 5820,
+        "derived": 4,
+        "owner": 8,
+        "runner": 16
+      },
+      "root_record_dependencies": [
+        "BASELINE_PRESERVATION"
+      ],
+      "status": "BLOCKED",
+      "reason": "No authenticated decision admission; required current protected records and independent review unavailable to this inspector."
+    }
+  ]
+}

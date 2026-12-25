@@ -4,10 +4,29 @@ mod autonomous_tests;
 mod checkpoint;
 mod intelligence;
 mod isolation;
+mod path_security;
 mod profile;
 mod provider;
 mod sequential;
 mod workspace;
+/// Narrow shared helpers for the assistant, so both paths apply one denylist.
+pub(crate) mod project_access {
+    use std::path::Path;
+    pub(crate) use super::{
+        intelligence::secret_name,
+        path_security::is_redirect,
+        provider::{local_origin, parse_models},
+        workspace::ignored_dir,
+    };
+    /// Fixed Git executable resolution, but with the owner's own Git identity
+    /// and credential helper. Callers disable hooks, pagers and monitors.
+    pub(crate) fn git_command(root: &Path) -> Result<std::process::Command, &'static str> {
+        super::checkpoint::owner_git(root).map_err(|error| error.code())
+    }
+    pub(crate) fn summary(root: &Path) -> Result<super::intelligence::RepositorySummary, &'static str> {
+        super::intelligence::scan(root).map(|index| index.summary()).map_err(|error| error.code())
+    }
+}
 pub(crate) use provider::InstalledModel;
 
 use serde::{Deserialize, Serialize};
@@ -29,7 +48,7 @@ const WORKFLOW_TIMEOUT: Duration = Duration::from_secs(autonomous::DEFAULT_PROJE
 fn verification_attempt_timeout(test: &workspace::TestSpec) -> Duration {
     match test.profile {
         profile::VerificationProfile::Node => Duration::from_secs(90),
-        profile::VerificationProfile::TypeScript | profile::VerificationProfile::ReactVite => {
+        profile::VerificationProfile::TypeScript | profile::VerificationProfile::ReactVite | profile::VerificationProfile::Python => {
             Duration::from_secs(5 * 60)
         }
         profile::VerificationProfile::Cargo => Duration::from_secs(15 * 60),
@@ -180,6 +199,7 @@ struct Authorization {
 }
 struct State {
     authorization: Option<Authorization>,
+    pending_preparation: Option<Uuid>,
     view: DevelopmentView,
     active_cancel: Option<Arc<AtomicBool>>,
     active_pause: Option<Arc<AtomicBool>>,
@@ -289,17 +309,141 @@ pub(crate) struct StartRequest {
     pub recovery_run_id: Option<String>,
 }
 
+pub(crate) fn stop_marker_present(base: &Path) -> bool {
+    match fs::symlink_metadata(base.join("emergency-stop.latch")) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => false,
+        _ => true,
+    }
+}
+
+pub(crate) fn marker_id(base:&Path)->String {
+    let path=base.join("emergency-stop.latch");
+    let valid=(|| {
+        let metadata=fs::symlink_metadata(&path).ok()?;
+        if !metadata.is_file() || metadata.len()>512 {return None}
+        let value:serde_json::Value=serde_json::from_slice(&fs::read(path).ok()?).ok()?;
+        if value["schema"]!=1 {return None}
+        Some(Uuid::parse_str(value["incident"].as_str()?).ok()?.to_string())
+    })();
+    valid.unwrap_or_else(||Uuid::nil().to_string())
+}
+
+// One linearization point for local stop and publication. The filesystem
+// check observes other processes but is not an interprocess atomic fence.
+#[derive(Default)]
+struct CommitGate(std::sync::atomic::AtomicU8);
+struct Admission<'a>(&'a CommitGate);
+impl Drop for Admission<'_> {
+    fn drop(&mut self) { self.0.0.fetch_and(!2,Ordering::AcqRel); }
+}
+impl CommitGate {
+    fn stop(&self)->u8 { self.0.fetch_or(1,Ordering::AcqRel) }
+    // The controller-loss bit shares the publication CAS. It cannot turn a
+    // lost heartbeat into an emergency incident, or be cleared by a late poll.
+    fn disconnect(&self) { self.0.fetch_or(4, Ordering::AcqRel); }
+    fn disconnected(&self)->bool { self.0.load(Ordering::Acquire) & 4 != 0 }
+    fn stopped(&self)->bool { self.0.load(Ordering::Acquire)&1!=0 }
+    fn admit(&self,base:&Path)->Result<Admission<'_>,DevelopmentError> {
+        if stop_marker_present(base) { self.stop(); }
+        self.0.compare_exchange(0,2,Ordering::AcqRel,Ordering::Acquire)
+            .map(|_|Admission(self)).map_err(|bits|DevelopmentError::new(
+                if bits&1!=0 {"EMERGENCY_STOP_LATCHED"}else if bits&4!=0 {"CONTROLLER_LOST"}else{"COMMIT_IN_PROGRESS"}))
+    }
+    fn failure(&self,code:&'static str)->DevelopmentError {
+        DevelopmentError::new(if self.stopped() {"ADMITTED_BEFORE_STOP_OUTCOME_UNCERTAIN"}
+            else if self.disconnected() {"ADMITTED_BEFORE_CONTROLLER_LOSS_OUTCOME_UNCERTAIN"}
+            else {code})
+    }
+    fn report(&self,view:&mut DevelopmentView) {
+        if self.stopped() { view.logs.push("Operation admitted before emergency stop. Verify its recorded outcome.".into()); }
+        else if self.disconnected() {
+            view.logs.push("Controller lost after admission. Verify the recorded outcome.".into());
+        }
+    }
+}
+
+struct MarkerWatch(Option<std::sync::mpsc::Sender<()>>,Option<std::thread::JoinHandle<()>>);
+impl MarkerWatch {
+    fn start(base:PathBuf,gate:Arc<CommitGate>,cancel:Arc<AtomicBool>)->Result<Self,DevelopmentError>{
+        let (end,rx)=std::sync::mpsc::channel();
+        let worker=std::thread::Builder::new().name("dakzo-stop-watch".into()).spawn(move||{
+            loop {
+                if gate.stopped() || stop_marker_present(&base) {
+                    gate.stop();
+                    cancel.store(true,Ordering::Release);
+                    break;
+                }
+                if !matches!(rx.recv_timeout(Duration::from_millis(75)),Err(std::sync::mpsc::RecvTimeoutError::Timeout)){break}
+            }
+        }).map_err(|_|DevelopmentError::new("STOP_WATCH_UNAVAILABLE"))?;
+        Ok(Self(Some(end),Some(worker)))
+    }
+}
+impl Drop for MarkerWatch {
+    fn drop(&mut self){
+        drop(self.0.take());
+        if let Some(worker)=self.1.take(){let _=worker.join();}
+    }
+}
+
 pub(crate) struct DevelopmentController {
+    recovery: Arc<std::sync::atomic::AtomicU8>,
+    generation: std::sync::atomic::AtomicI64,
+    verified: AtomicBool,
+    gate: Arc<CommitGate>,
+    // No workflow, filesystem or controller IPC runs while this slot is held.
+    stop_slot: Mutex<Option<std::sync::Weak<AtomicBool>>>,
     base_dir: PathBuf,
     state: Arc<Mutex<State>>,
 }
 impl DevelopmentController {
-    pub(crate) fn new(base_dir: PathBuf) -> Self {
+    #[cfg(test)]
+    pub(crate) fn new(base_dir:PathBuf)->Self {
+        let dev=Self::pending(base_dir);
+        dev.recovery.store(1,Ordering::Release);
+        dev.verified.store(true,Ordering::Release);
+        dev
+    }
+    // Both local records can be deleted by a same-user process. This is
+    // recovery redundancy, not protected custody or a rearm mechanism.
+    pub(crate) fn observe_journal(&self,status:Option<&crate::supervisor::Status>){
+        if let Some(s)=status {
+            if s.stop_state=="EMERGENCY_STOPPED" {
+                self.emergency_signal();
+                if let Some(id)=&s.incident {
+                    if !stop_marker_present(&self.base_dir){let _=self.persist_incident(id);}
+                }
+            }
+        }
+        let ready = status.is_some_and(|s| {
+            s.stop_state == "STARTUP_DENY" && s.incident.is_none() && s.stop_latched
+                && !s.dispatch_allowed && s.active_leases == 0 && s.unresolved_operations == 0
+                && s.stop_generation >= 0
+                && self.generation.fetch_max(s.stop_generation, Ordering::AcqRel) <= s.stop_generation
+        });
+        if !ready {
+            // Pending startup without proof stays blocked. Losing proof after
+            // verification also revokes publication and cancels the current job.
+            if self.verified.load(Ordering::Acquire) && !self.gate.stopped() {
+                self.controller_lost();
+            }
+            self.verified.store(false, Ordering::Release);
+        } else if !self.gate.disconnected() && !self.gate.stopped() {
+            self.verified.store(true, Ordering::Release);
+        }
+    }
+    pub(crate) fn pending(base_dir: PathBuf) -> Self {
         let view = reconcile_persisted(&base_dir).unwrap_or_default();
         Self {
+            recovery: Arc::new(std::sync::atomic::AtomicU8::new(0)),
+            generation: std::sync::atomic::AtomicI64::new(-1),
+            verified: AtomicBool::new(false),
+            gate: Arc::new(CommitGate(std::sync::atomic::AtomicU8::new(u8::from(!base_dir.as_os_str().is_empty() && stop_marker_present(&base_dir))))),
+            stop_slot: Mutex::new(None),
             base_dir,
             state: Arc::new(Mutex::new(State {
                 authorization: None,
+                pending_preparation: None,
                 view,
                 active_cancel: None,
                 active_pause: None,
@@ -309,21 +453,193 @@ impl DevelopmentController {
             })),
         }
     }
+    pub(crate) fn desktop_lock(&self)->Option<rusqlite::Connection>{
+        if self.base_dir.as_os_str().is_empty(){return None}
+        fs::create_dir_all(&self.base_dir).ok()?;
+        crate::supervisor::acquire(&self.base_dir.join("development-lock.sqlite")).ok()
+    }
+    pub(crate) fn controller_lost(&self){
+        self.gate.disconnect();
+        self.verified.store(false,Ordering::Release);
+        let slot=self.stop_slot.lock().unwrap_or_else(|e|e.into_inner());
+        if let Some(cancel)=slot.as_ref().and_then(std::sync::Weak::upgrade){
+            cancel.store(true,Ordering::Release);
+        }
+    }
+    pub(crate) fn recover_containers(&self) {
+        if self.base_dir.as_os_str().is_empty() {return}
+        let result=isolation::recover_owned(&self.base_dir);
+        if let Ok(ids)=&result {
+            if let Ok(mut state)=self.state.lock(){
+                for id in ids {state.view.logs.push(id.clone());}
+            }
+        }
+        if let Err(e)=&result {
+            if let Ok(mut state)=self.state.lock(){
+                state.view.logs.push(format!("Recovery failed {} {}",e.code(),e.diagnostic().unwrap_or("")));
+            }
+        }
+        self.recovery.store(if result.is_ok(){1}else{2},Ordering::Release);
+    }
+    fn check_stop(&self) -> Result<(), DevelopmentError> {
+        self.check_journal()?;
+        match self.recovery.load(Ordering::Acquire) {
+            1=>Ok(()),
+            0=>Err(DevelopmentError::new("CONTAINER_RECOVERY_PENDING")),
+            _=>Err(DevelopmentError::new("CONTAINER_RECOVERY_FAILED")),
+        }
+    }
+    /// Stop latch and verified controller journal, required by every AI run.
+    /// Container recovery additionally gates work that can start a container.
+    pub(crate) fn ai_admitted(&self) -> Result<(), &'static str> {
+        self.check_journal().map_err(|error| error.code)
+    }
+    fn check_journal(&self) -> Result<(), DevelopmentError> {
+        if self.gate.stopped() || (!self.base_dir.as_os_str().is_empty() && stop_marker_present(&self.base_dir)) {
+            self.emergency_signal();
+            return Err(DevelopmentError::new("EMERGENCY_STOP_LATCHED"));
+        }
+        if self.gate.disconnected(){return Err(DevelopmentError::new("CONTROLLER_LOST"))}
+        if self.base_dir.as_os_str().is_empty() || !self.verified.load(Ordering::Acquire) {
+            return Err(DevelopmentError::new("RECOVERY_BLOCKED"));
+        }
+        Ok(())
+    }
+    fn register_stop(&self, cancel: &Arc<AtomicBool>) -> Result<(), DevelopmentError> {
+        let mut slot = self.stop_slot.lock().unwrap_or_else(|e| e.into_inner());
+        if self.gate.stopped() {
+            return Err(DevelopmentError::new("EMERGENCY_STOP_LATCHED"));
+        }
+        if self.gate.disconnected() {
+            return Err(DevelopmentError::new("CONTROLLER_LOST"));
+        }
+        *slot = Some(Arc::downgrade(cancel));
+        Ok(())
+    }
+    pub(crate) fn emergency_signal(&self) {
+        self.gate.stop();
+        let slot = self.stop_slot.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(cancel) = slot.as_ref().and_then(std::sync::Weak::upgrade) {
+            cancel.store(true, Ordering::Release);
+        }
+    }
+    pub(crate) fn saved_incident(&self,id:&str)->bool{
+        !self.base_dir.as_os_str().is_empty() && marker_id(&self.base_dir)==id
+    }
+    pub(crate) fn persist_stop(&self) -> std::io::Result<()> {
+        self.persist_incident(&Uuid::new_v4().to_string())
+    }
+    pub(crate) fn persist_incident(&self,id:&str)->std::io::Result<()> {
+        Self::write_incident(&self.base_dir,id)
+    }
+    pub(crate) fn write_incident(base:&Path,id:&str)->std::io::Result<()> {
+        use std::io::Write;
+        if base.as_os_str().is_empty(){return Err(std::io::ErrorKind::InvalidInput.into())}
+        fs::create_dir_all(base)?;
+        let path=base.join("emergency-stop.latch");
+        // Publish complete bytes without ever overwriting the first incident.
+        let temp=base.join(format!(".incident-{}",Uuid::new_v4()));
+        let mut file=fs::OpenOptions::new().create_new(true).write(true).open(&temp)?;
+        let result=(|| {
+            let time=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs();
+            file.write_all(serde_json::json!({"schema":1,"incident":id,"unix_seconds":time}).to_string().as_bytes())?;
+            file.sync_all()?;
+            drop(file);
+            match fs::hard_link(&temp,&path) {
+                Err(e) if e.kind()==std::io::ErrorKind::AlreadyExists && fs::symlink_metadata(&path)?.is_file()=>Ok(()),
+                Ok(())=>Ok(()),
+                Err(e) if e.kind()==std::io::ErrorKind::AlreadyExists=>Err(e),
+                Err(_)=>{
+                    let bytes=fs::read(&temp)?;
+                    let mut fallback=fs::OpenOptions::new().write(true).create_new(true).open(&path)?;
+                    fallback.write_all(&bytes)?;
+                    fallback.sync_all()
+                },
+            }
+        })();
+        let _=fs::remove_file(temp);
+        result
+    }
+    /// Runs commands of a technology adapter in the verified sandbox, or not
+    /// at all. The same admission, stop signal, single job and copy of the
+    /// project apply as for a coding run; the project itself is only read.
+    pub(crate) fn run_adapter(&self, project: &Path, commands: &[Vec<String>], cancel: &Arc<AtomicBool>) -> Result<isolation::AdapterRun, DevelopmentError> {
+        self.check_stop()?;
+        let run_id = Uuid::new_v4().to_string();
+        let before = {
+            let mut state = self.state.lock().map_err(|_| DevelopmentError::new("DEVELOPMENT_STATE_UNAVAILABLE"))?;
+            if state.active_cancel.is_some() {
+                return Err(DevelopmentError::new("DEVELOPMENT_ALREADY_RUNNING"));
+            }
+            self.register_stop(cancel)?;
+            state.authorization = None;
+            state.pending_preparation = None;
+            state.active_cancel = Some(cancel.clone());
+            state.active_run = Some(run_id.clone());
+            state.view.clone()
+        };
+        let run_root = self.base_dir.join(&run_id);
+        let result = (|| {
+            let _watch = MarkerWatch::start(self.base_dir.clone(), self.gate.clone(), cancel.clone())?;
+            isolation::bind_recovery(self.recovery.clone());
+            let seen = workspace::inspect_for(project, commands).map_err(DevelopmentError::workspace)?;
+            fs::create_dir_all(&run_root).map_err(|_| DevelopmentError::new("DEVELOPMENT_STORAGE_UNAVAILABLE"))?;
+            // The sandbox is verified before anything of the project is copied.
+            let staged = isolation::stage_for_spec(&run_root, &seen.test, cancel).map_err(DevelopmentError::workspace)?;
+            let work = run_root.join("workspace");
+            workspace::copy_for(Path::new(&seen.canonical_path), &work, &seen.test).map_err(DevelopmentError::workspace)?;
+            self.check_stop()?;
+            isolation::run_adapter(&run_root, &work, &staged, &seen.test, commands, cancel).map_err(DevelopmentError::workspace)
+        })();
+        // Only this folder, made above. It holds a copy and no approved result.
+        let _ = fs::remove_dir_all(&run_root);
+        if let Ok(mut state) = self.state.lock() {
+            if state.active_run.as_deref() == Some(run_id.as_str()) {
+                state.active_cancel = None;
+                state.active_run = None;
+                state.view = before;
+            }
+        }
+        result
+    }
     pub(crate) fn prepare(&self, project_path: String) -> Result<Preparation, DevelopmentError> {
+        self.prepare_with_inspection(project_path, workspace::inspect_project)
+    }
+
+    fn prepare_with_inspection(
+        &self,
+        project_path: String,
+        inspect: impl FnOnce(&Path) -> Result<workspace::Inspection, workspace::WorkspaceError>,
+    ) -> Result<Preparation, DevelopmentError> {
+        self.check_stop()?;
         if project_path.len() > 1024 || project_path.trim() != project_path {
             return Err(DevelopmentError::new("PROJECT_PATH_REJECTED"));
         }
-        if self
-            .state
-            .lock()
-            .map_err(|_| DevelopmentError::new("DEVELOPMENT_STATE_UNAVAILABLE"))?
-            .active_cancel
-            .is_some()
+        let preparation_id = Uuid::new_v4();
         {
-            return Err(DevelopmentError::new("DEVELOPMENT_ALREADY_RUNNING"));
+            let mut state = self
+                .state
+                .lock()
+                .map_err(|_| DevelopmentError::new("DEVELOPMENT_STATE_UNAVAILABLE"))?;
+            if state.active_cancel.is_some() {
+                return Err(DevelopmentError::new("DEVELOPMENT_ALREADY_RUNNING"));
+            }
+            // A later preparation, cancellation or launch invalidates this inspection.
+            state.authorization = None;
+            state.pending_preparation = Some(preparation_id);
         }
-        let inspection = workspace::inspect_project(std::path::Path::new(&project_path))
-            .map_err(|e| DevelopmentError::new(e.code()))?;
+        let inspection = match inspect(Path::new(&project_path)) {
+            Ok(value) => value,
+            Err(error) => {
+                let mut state = self.state.lock()
+                    .map_err(|_| DevelopmentError::new("DEVELOPMENT_STATE_UNAVAILABLE"))?;
+                if state.pending_preparation != Some(preparation_id) {
+                    return Err(DevelopmentError::new("PREPARATION_INVALIDATED"));
+                }
+                state.pending_preparation = None;
+                return Err(DevelopmentError::new(error.code()));
+            }
+        };
         let expires_unix_ms = SystemTime::now()
             .checked_add(AUTHORIZATION_TTL)
             .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
@@ -347,6 +663,11 @@ impl DevelopmentController {
         if state.active_cancel.is_some() {
             return Err(DevelopmentError::new("DEVELOPMENT_ALREADY_RUNNING"));
         }
+        if state.pending_preparation != Some(preparation_id) {
+            return Err(DevelopmentError::new("PREPARATION_INVALIDATED"));
+        }
+        state.pending_preparation = None;
+        self.check_stop()?;
         state.authorization = Some(Authorization {
             token,
             canonical_path: inspection.canonical_path.clone(),
@@ -378,10 +699,25 @@ impl DevelopmentController {
         Ok(prepared)
     }
     pub(crate) fn status(&self) -> DevelopmentView {
+        let blocked=self.check_stop().err();
         self.state
             .lock()
             .map(|state| {
                 let mut view = state.view.clone();
+                if let (Some(reason),None)=(&blocked,&state.active_cancel) {
+                    // Overlay the lock without replacing retained terminal evidence.
+                    view.status = "BLOCKED".into();
+                    view.phase = "Emergency stop latched. Restart requires protected authorization.".into();
+                    if reason.code=="RECOVERY_BLOCKED" {view.phase="Controller journal unverified. Development blocked.".into();}
+                    match reason.code {
+                        "CONTROLLER_LOST"=>view.phase="Controller lost. Restart required.".into(),
+                        "CONTAINER_RECOVERY_PENDING"=>view.phase="Container recovery pending".into(),
+                        "CONTAINER_RECOVERY_FAILED"=>view.phase="Cannot verify container cleanup. Check WSL and Podman.".into(),
+                        _=>{}
+                    }
+                    view.error = Some(reason.code.into());
+                    view.rollback_available = false;
+                }
                 if let (Some(started), Some(budget)) = (state.active_started, view.budget.as_mut())
                 {
                     budget.elapsed_ms = budget
@@ -453,6 +789,23 @@ impl DevelopmentController {
         provider_fn: ProviderFn,
         verifier: VerifierFn,
     ) -> Result<DevelopmentView, DevelopmentError> {
+        self.launch_with_clock(request, recovery, project_budget, provider_fn, verifier, || {
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map(|d| d.as_millis().min(u64::MAX as u128) as u64)
+                .unwrap_or(u64::MAX)
+        })
+    }
+    fn launch_with_clock(
+        &self,
+        request: StartRequest,
+        recovery: bool,
+        project_budget: Duration,
+        provider_fn: ProviderFn,
+        verifier: VerifierFn,
+        clock: impl Fn() -> u64,
+    ) -> Result<DevelopmentView, DevelopmentError> {
+        self.check_stop()?;
         if request.api_version != 1
             || request.objective.trim().len() < 3
             || request.objective.len() > 2_000
@@ -473,10 +826,6 @@ impl DevelopmentController {
         if !recovery && request.recovery_run_id.is_some() {
             return Err(DevelopmentError::new("DEVELOPMENT_REQUEST_REJECTED"));
         }
-        let now = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map(|d| d.as_millis() as u64)
-            .unwrap_or(u64::MAX);
         let mut state = self
             .state
             .lock()
@@ -504,6 +853,8 @@ impl DevelopmentController {
         if !recovery && state.view.status != "READY" {
             return Err(DevelopmentError::new("DEVELOPMENT_NOT_READY"));
         }
+        // Sample after lock acquisition and any retained recovery lookup.
+        let now = clock();
         let auth = state
             .authorization
             .clone()
@@ -631,6 +982,16 @@ impl DevelopmentController {
             approval_sha256: None,
             export_path: None,
         };
+        // Reinspection and preparation of the view may outlive the grant.
+        // Reject before writing any run journal or starting a worker.
+        if clock() > auth.expires_unix_ms {
+            state.authorization = None;
+            return Err(DevelopmentError::new("AUTHORIZATION_REJECTED"));
+        }
+        self.check_stop()?;
+        self.register_stop(&cancel)?;
+        let watch=MarkerWatch::start(self.base_dir.clone(),self.gate.clone(),cancel.clone())?;
+        self.check_stop()?;
         let run_root = self.base_dir.join(&run_id);
         if interrupted_continuation {
             let active: ActiveRun = fs::read(run_root.join("active-run.json"))
@@ -689,6 +1050,11 @@ impl DevelopmentController {
                 })
                 .map_err(|_| DevelopmentError::new("STATE_PERSIST_FAILED"))?;
         }
+        self.check_stop()?;
+        // Consume once while holding the same lock that reserves the active run.
+        // A failed spawn or cancelled run requires a fresh preparation.
+        state.authorization = None;
+        state.pending_preparation = None;
         state.active_cancel = Some(cancel.clone());
         state.active_pause = Some(pause.clone());
         state.active_paused = Some(paused.clone());
@@ -703,10 +1069,18 @@ impl DevelopmentController {
         let model = request.model;
         let test = auth.test;
         let source_manifest_sha256 = auth.source_manifest_sha256;
+        let gate=self.gate.clone();
+        let recovery_flag=self.recovery.clone();
         let thread_run_id = run_id.clone();
         let spawn=std::thread::Builder::new().name("dakzo-development-worker".into()).spawn(move||{
+            let _watch=watch;
+            isolation::bind_recovery(recovery_flag);
             let update_shared=shared.clone();let update_run=thread_run_id.clone();let provider_cancel=cancel.clone();let update_pause=pause.clone();let update_paused=paused.clone();let terminal_cancel=cancel.clone();let update_cancel=terminal_cancel.clone();
-            let failed_inference=Arc::new(FailedInferenceSink::new(Vec::new()));let provider_failed_inference=failed_inference.clone();let mut terminal=run_workflow(&source,&runs,&objective,&model,test,&source_manifest_sha256,thread_run_id.clone(),recovery_of,continuation,project_budget,cancel,pause,paused,
+            let failed_inference=Arc::new(FailedInferenceSink::new(Vec::new()));let provider_failed_inference=failed_inference.clone();let mut admission=None;
+            let mut terminal=run_workflow(&mut ||{
+                admission=gate.admit(&runs).ok();
+                admission.is_some()
+            },&source,&runs,&objective,&model,test,&source_manifest_sha256,thread_run_id.clone(),recovery_of,continuation,project_budget,cancel,pause,paused,
                 move|kind,prompt|provider_fn(kind,prompt,&provider_cancel,&provider_failed_inference),move|run_root,work,test,probe,cancel,timeout,sequence|verifier(run_root,work,test,probe,cancel,timeout,sequence),move|view|{
                     if matches!(view.status.as_str(),"COMPLETED"|"FAILED"|"CANCELLED"){return}
                     if let Ok(mut state)=update_shared.lock(){if state.active_run.as_deref()==Some(update_run.as_str()){
@@ -718,11 +1092,16 @@ impl DevelopmentController {
             if let Ok(mut failures)=failed_inference.lock(){for failure in failures.drain(..){let role=if failure.kind=="plan"{autonomous::AiRole::Architect}else if failure.kind=="review"{autonomous::AiRole::Reviewer}else{autonomous::AiRole::Developer};let attempt=failure.attempt;terminal.current_role=Some(role);terminal.selected_model=Some(attempt.model.clone());terminal.inference.push(autonomous::InferenceRecord{role,model:attempt.model,duration_ms:attempt.duration_ms,tokens:attempt.tokens,tokens_per_second:attempt.tokens_per_second,outcome:attempt.outcome});}}
             let run_root=runs.join(&thread_run_id);let terminal_path=run_root.join("terminal-state.json");
             if let Ok(mut state)=shared.lock(){if state.active_run.as_deref()==terminal.run_id.as_deref(){
-                apply_cancellation_priority(&mut terminal,terminal_cancel.load(Ordering::Acquire)||state.view.status=="CANCELLING");
-                persist_terminal_project_state(&run_root,&terminal);
+                if admission.is_none() {
+                    apply_cancellation_priority(&mut terminal,gate.stopped()||terminal_cancel.load(Ordering::Acquire)||state.view.status=="CANCELLING");
+                } else {
+                    terminal.logs.push("Completion admitted before final persistence.".into());
+                    gate.report(&mut terminal);
+                }
+                let saved=persist_terminal_project_state(&run_root,&terminal).is_ok();
                 if terminal.status!="INTERRUPTED"{let persisted=serde_json::to_vec_pretty(&serde_json::json!({"schema":1,"run_id":thread_run_id,"status":terminal.status,"phase":terminal.phase,"error":terminal.error,"progress":terminal.progress,"current_role":terminal.current_role,"selected_model":terminal.selected_model,"inference":terminal.inference}))
                     .ok().and_then(|bytes|fs::OpenOptions::new().create_new(true).write(true).open(&terminal_path).ok().and_then(|mut file|{use std::io::Write;file.write_all(&bytes).ok()?;file.sync_all().ok()?;Some(())})).is_some();
-                if persisted{let _=fs::remove_file(runs.join(&thread_run_id).join("active-run.json"));}else{terminal.status="FAILED".into();terminal.phase="Terminal state could not be persisted; run retained for recovery".into();terminal.error=Some("STATE_PERSIST_FAILED".into());terminal.report=None;terminal.evidence=None;terminal.rollback_available=false;}}
+                if saved && persisted && terminal.error.as_deref()!=Some("REPORT_WRITE_FAILED"){let _=fs::remove_file(runs.join(&thread_run_id).join("active-run.json"));}else{terminal.status="FAILED".into();terminal.phase="Terminal state could not be persisted; run retained for recovery".into();terminal.error=Some("STATE_PERSIST_FAILED".into());terminal.report=None;terminal.evidence=None;terminal.rollback_available=false;}}
                 if let (Some(started),Some(budget))=(state.active_started,terminal.budget.as_mut()){budget.elapsed_ms=budget.elapsed_ms.max(started.elapsed().as_millis().min(u64::MAX as u128) as u64).min(budget.authorized_ms);budget.remaining_ms=budget.authorized_ms.saturating_sub(budget.elapsed_ms);}state.view=terminal;state.active_cancel=None;state.active_pause=None;state.active_paused=None;state.active_run=None;state.active_started=None;
             }}
         });
@@ -743,12 +1122,20 @@ impl DevelopmentController {
         Ok(starting)
     }
     pub(crate) fn start(&self, request: StartRequest) -> Result<DevelopmentView, DevelopmentError> {
+        self.check_stop()?;
         self.require_qualified_profile()?;
         let project_budget = Duration::from_secs(
             request
                 .project_budget_seconds
                 .unwrap_or(autonomous::DEFAULT_PROJECT_BUDGET_SECONDS),
         );
+        let budget = Arc::new(Mutex::new(
+            autonomous::ExecutionBudget::new(project_budget.as_secs())
+                .map_err(DevelopmentError::new)?,
+        ));
+        if request.recovery_run_id.is_some() {
+            return Err(DevelopmentError::new("DEVELOPMENT_REQUEST_REJECTED"));
+        }
         let started = Instant::now();
         let planning_deadline = started + project_budget.min(Duration::from_secs(15 * 60));
         let run_deadline = started + project_budget;
@@ -767,10 +1154,6 @@ impl DevelopmentController {
         .map_err(DevelopmentError::new)?;
         let router = Arc::new(Mutex::new(
             autonomous::ModelRouter::new(policy, &installed).map_err(DevelopmentError::new)?,
-        ));
-        let budget = Arc::new(Mutex::new(
-            autonomous::ExecutionBudget::new(project_budget.as_secs())
-                .map_err(DevelopmentError::new)?,
         ));
         self.launch(
             request,
@@ -798,12 +1181,22 @@ impl DevelopmentController {
         &self,
         request: StartRequest,
     ) -> Result<DevelopmentView, DevelopmentError> {
+        self.check_stop()?;
         self.require_qualified_profile()?;
         let project_budget = Duration::from_secs(
             request
                 .project_budget_seconds
                 .unwrap_or(autonomous::DEFAULT_PROJECT_BUDGET_SECONDS),
         );
+        let budget = Arc::new(Mutex::new(
+            autonomous::ExecutionBudget::new(project_budget.as_secs())
+                .map_err(DevelopmentError::new)?,
+        ));
+        if request.recovery_run_id.as_deref().is_some_and(|id|
+            Uuid::parse_str(id).ok().map(|value| value.to_string()).as_deref() != Some(id)
+        ) {
+            return Err(DevelopmentError::new("RECOVERY_RUN_NOT_AVAILABLE"));
+        }
         let run_deadline = Instant::now() + project_budget;
         let installed = provider::discover_models(&AtomicBool::new(false))
             .map_err(DevelopmentError::new)?
@@ -824,6 +1217,11 @@ impl DevelopmentController {
                 .ok()
                 .and_then(|state| state.view.run_id.clone())
         });
+        if recovery_id.as_deref().is_some_and(|id|
+            Uuid::parse_str(id).ok().map(|value| value.to_string()).as_deref() != Some(id)
+        ) {
+            return Err(DevelopmentError::new("RECOVERY_RUN_NOT_AVAILABLE"));
+        }
         let history = recovery_id
             .as_deref()
             .and_then(|id| {
@@ -840,10 +1238,6 @@ impl DevelopmentController {
             .restore_from_history(&history)
             .map_err(DevelopmentError::new)?;
         let router = Arc::new(Mutex::new(restored_router));
-        let budget = Arc::new(Mutex::new(
-            autonomous::ExecutionBudget::new(project_budget.as_secs())
-                .map_err(DevelopmentError::new)?,
-        ));
         self.launch(
             request,
             true,
@@ -977,6 +1371,8 @@ impl DevelopmentController {
                 }
             }
         };
+        state.authorization = None;
+        state.pending_preparation = None;
         if let Some(cancel) = &state.active_cancel {
             cancel.store(true, Ordering::Release);
             if let Some(pause) = &state.active_pause {
@@ -1016,6 +1412,7 @@ impl DevelopmentController {
         Ok(state.view.clone())
     }
     pub(crate) fn resume(&self) -> Result<DevelopmentView, DevelopmentError> {
+        self.check_stop()?;
         let mut state = self
             .state
             .lock()
@@ -1047,6 +1444,7 @@ impl DevelopmentController {
         Ok(state.view.clone())
     }
     pub(crate) fn create_demo(&self) -> Result<String, DevelopmentError> {
+        self.check_stop()?;
         let parent = self
             .base_dir
             .parent()
@@ -1070,6 +1468,7 @@ impl DevelopmentController {
         Ok(root.to_string_lossy().into_owned())
     }
     pub(crate) fn rollback(&self, run_id: String) -> Result<DevelopmentView, DevelopmentError> {
+        self.check_stop()?;
         let mut state = self
             .state
             .lock()
@@ -1092,9 +1491,10 @@ impl DevelopmentController {
             store: root.join("checkpoint.git"),
             baseline,
         };
-        points
-            .rollback(&work)
-            .map_err(|e| DevelopmentError::new(e.code()))?;
+        self.check_stop()?;
+        let _permit=self.gate.admit(&self.base_dir)?;
+        points.rollback(&work).map_err(|e|self.gate.failure(e.code()))?;
+        self.gate.report(&mut state.view);
         state.view.status = "ROLLED_BACK".into();
         state.view.phase = "Workspace restored to verified baseline".into();
         state.view.rollback_available = false;
@@ -1108,6 +1508,7 @@ impl DevelopmentController {
         Ok(state.view.clone())
     }
     pub(crate) fn approve(&self, run_id: &str) -> Result<DevelopmentView, DevelopmentError> {
+        self.check_stop()?;
         let mut state = self
             .state
             .lock()
@@ -1149,6 +1550,8 @@ impl DevelopmentController {
         let bytes = serde_json::to_vec_pretty(&value)
             .map_err(|_| DevelopmentError::new("APPROVAL_WRITE_FAILED"))?;
         let approval_path = root.join("owner-approval.json");
+        self.check_stop()?;
+        let _permit=self.gate.admit(&self.base_dir)?;
         if approval_path.exists() {
             if fs::read(&approval_path).ok().as_deref() != Some(bytes.as_slice()) {
                 return Err(DevelopmentError::new("APPROVAL_EVIDENCE_REJECTED"));
@@ -1163,8 +1566,9 @@ impl DevelopmentController {
                     file.write_all(&bytes)?;
                     file.sync_all()
                 })
-                .map_err(|_| DevelopmentError::new("APPROVAL_WRITE_FAILED"))?;
+                .map_err(|_| self.gate.failure("APPROVAL_WRITE_FAILED"))?;
         }
+        self.gate.report(&mut state.view);
         state.view.approved = true;
         state.view.approval_sha256 = Some(format!("{:x}", Sha256::digest(&bytes)));
         state.view.phase = "Verified changes explicitly approved for export".into();
@@ -1179,6 +1583,7 @@ impl DevelopmentController {
         run_id: &str,
         destination: String,
     ) -> Result<DevelopmentView, DevelopmentError> {
+        self.check_stop()?;
         let mut state = self
             .state
             .lock()
@@ -1287,10 +1692,13 @@ impl DevelopmentController {
             let _ = fs::remove_dir_all(&staging);
             return Err(DevelopmentError::new("EXPORT_EVIDENCE_REJECTED"));
         }
+        let _permit=self.check_stop().and_then(|_|self.gate.admit(&self.base_dir))
+            .map_err(|e|{let _=fs::remove_dir_all(&staging);e})?;
         if target.exists() || fs::rename(&staging, &target).is_err() {
             let _ = fs::remove_dir_all(&staging);
-            return Err(DevelopmentError::new("EXPORT_PUBLISH_FAILED"));
+            return Err(self.gate.failure("EXPORT_PUBLISH_FAILED"));
         }
+        self.gate.report(&mut state.view);
         state.view.export_path = Some(target.to_string_lossy().into_owned());
         state.view.phase = "Approved project exported without overwriting existing files".into();
         state.view.logs.push(format!(
@@ -1668,29 +2076,30 @@ fn latest_transition_modified(root: &Path) -> Option<SystemTime> {
         .max()
 }
 
-fn persist_terminal_project_state(run_root: &Path, view: &DevelopmentView) {
+fn persist_terminal_project_state(run_root: &Path, view: &DevelopmentView) -> Result<(),()> {
     let desired = match view.status.as_str() {
         "FAILED" => Some(autonomous::ProjectStatus::Failed),
         "CANCELLED" => Some(autonomous::ProjectStatus::Cancelled),
         "INTERRUPTED" => Some(autonomous::ProjectStatus::Interrupted),
         _ => None,
     };
-    let Some(desired) = desired else { return };
+    let Some(desired) = desired else { return Ok(()) };
+    if !run_root.join("project-state").try_exists().map_err(|_|())? {return Ok(())}
     let Ok(store) = autonomous::DurableStore::open(&run_root.join("project-state")) else {
-        return;
+        return Err(());
     };
-    let Ok(project) = store.load() else { return };
+    let Ok(project) = store.load() else { return Err(()) };
     if matches!(
         project.status,
         autonomous::ProjectStatus::Failed | autonomous::ProjectStatus::Cancelled
     ) || (project.status == autonomous::ProjectStatus::Completed
         && desired != autonomous::ProjectStatus::Cancelled)
     {
-        return;
+        return Ok(());
     }
     let error = view.error.clone();
     let inference = view.inference.clone();
-    let _=store.transition(project.sequence,|state|{state.status=desired;state.active_task=None;state.inference=inference;if desired==autonomous::ProjectStatus::Cancelled{state.final_evidence_valid=false;state.final_evidence_digest=None;state.blockers.push("Owner cancellation won the terminal-state decision; any earlier completion artifact is retained only as invalid historical evidence.".into());}if let Some(error)=error{state.blockers.push(error);}for task in &mut state.tasks{if matches!(task.status,autonomous::TaskStatus::Implementing|autonomous::TaskStatus::Testing|autonomous::TaskStatus::Reviewing|autonomous::TaskStatus::Repairing){task.status=if desired==autonomous::ProjectStatus::Cancelled{autonomous::TaskStatus::Cancelled}else if desired==autonomous::ProjectStatus::Interrupted{autonomous::TaskStatus::Interrupted}else{autonomous::TaskStatus::Failed};}}});
+    store.transition(project.sequence,|state|{state.status=desired;state.active_task=None;state.inference=inference;if desired==autonomous::ProjectStatus::Cancelled{state.final_evidence_valid=false;state.final_evidence_digest=None;state.blockers.push("Owner cancellation won the terminal-state decision; any earlier completion artifact is retained only as invalid historical evidence.".into());}if let Some(error)=error{state.blockers.push(error);}for task in &mut state.tasks{if matches!(task.status,autonomous::TaskStatus::Implementing|autonomous::TaskStatus::Testing|autonomous::TaskStatus::Reviewing|autonomous::TaskStatus::Repairing){task.status=if desired==autonomous::ProjectStatus::Cancelled{autonomous::TaskStatus::Cancelled}else if desired==autonomous::ProjectStatus::Interrupted{autonomous::TaskStatus::Interrupted}else{autonomous::TaskStatus::Failed};}}}).map(|_|()).map_err(|_|())
 }
 
 fn terminal_project_view(run_root: &Path, project: autonomous::DurableProject) -> DevelopmentView {
@@ -1703,6 +2112,18 @@ fn terminal_project_view(run_root: &Path, project: autonomous::DurableProject) -
         _ => "FAILED",
     }
     .to_owned();
+    if status=="COMPLETED" {
+        let path=run_root.join("terminal-state.json");
+        match fs::read(path) {
+            Ok(bytes)=>match serde_json::from_slice::<serde_json::Value>(&bytes).ok().and_then(|v|v["status"].as_str().map(str::to_owned)).as_deref(){
+                Some("CANCELLED")=>status="CANCELLED".into(),
+                Some("COMPLETED")=>{},
+                _=>status="FAILED".into(),
+            },
+            Err(e) if e.kind()==std::io::ErrorKind::NotFound=>{},
+            Err(_)=>status="FAILED".into(),
+        }
+    }
     let mut phase = match status.as_str() {
         "COMPLETED" => "Verified project restored from durable state",
         "CANCELLED" => "Cancelled project restored from durable state",
@@ -2581,6 +3002,26 @@ where
         );
         error.failure_code(kind)
     })?;
+    // It chose the line and gave it back as it was. That line is named, once.
+    let unchanged = match (first_code, validate(&edits), edits.changes.first()) {
+        ("REPLACEMENT_IS_A_FRAGMENT", Err(error), Some(provider::FileChange::Targeted(provider::TargetedChange::ReplaceExact { exact, .. })))
+            if error.code() == "NO_OP_REPLACEMENT" =>
+        {
+            Some(exact.trim().to_owned())
+        }
+        _ => None,
+    };
+    let edits = match unchanged {
+        None => edits,
+        Some(line) => {
+            log(view, "Corrected edit response changed nothing: NO_OP_REPLACEMENT. Requesting one last correction of the chosen line.", on_update);
+            let last_prompt = format!("{correction_prompt}\n\nThe previous correction chose this line and gave it back unchanged: {line}\nThe tests above still fail because of the wrong value. In replacement write the line so that it gives the expected value; every parameter of the function has its purpose. Or choose the other line that is wrong.");
+            let last = provider_call(kind, &last_prompt).map_err(|error| provider_failure(kind, error))?;
+            log_inference(view, &format!("{kind} last correction"), &last, on_update);
+            if last.truncated { return Err("NO_OP_REPLACEMENT") }
+            provider::parse_edits(&last.response).map_err(|error| error.failure_code(kind))?
+        }
+    };
     validate(&edits).map_err(|error| {
         log(
             view,
@@ -3057,6 +3498,7 @@ fn record_review_approval(
 
 #[allow(clippy::too_many_arguments)]
 fn resume_workflow<P, V, U>(
+    admit: &mut dyn FnMut()->bool,
     source: &Path,
     runs: &Path,
     objective: &str,
@@ -3881,6 +4323,10 @@ where
         diff_sha256: candidate_checkpoint.diff_sha256.clone(),
         rollback_verified: false,
     };
+    if cancel.load(Ordering::Acquire) || !admit() {
+        apply_cancellation_priority(&mut view,true);
+        return view;
+    }
     let report_value = serde_json::json!({"schema":1,"run_id":run_id,"objective":objective,"model":model,"status":"COMPLETED","source_project":source,"workspace":work,"changed_files":view.changed_files,"baseline_checkpoint":checkpoints.baseline,"candidate_checkpoint":candidate_checkpoint.commit,"diff_sha256":candidate_checkpoint.diff_sha256,"verification":completion,"reviews":durable_project.reviews,"summary":report});
     let bytes = match serde_json::to_vec_pretty(&report_value) {
         Ok(value) => value,
@@ -3928,6 +4374,7 @@ where
 }
 
 fn run_workflow<P, V, U>(
+    admit: &mut dyn FnMut()->bool,
     source: &Path,
     runs: &Path,
     objective: &str,
@@ -3959,7 +4406,7 @@ where
     U: FnMut(&DevelopmentView),
 {
     if continuation {
-        return resume_workflow(
+        return resume_workflow(admit,
             source,
             runs,
             objective,
@@ -4424,6 +4871,7 @@ where
     }
     let mut candidate = baseline.clone();
     let mut observation = sequential::observe(&baseline);
+    let mut taken_back = std::collections::HashMap::<String, String>::new();
     let mut repair_diagnostics =
         std::collections::HashMap::<String, Vec<sequential::FailureDiagnostic>>::new();
     let mut repaired_tasks = std::collections::HashSet::new();
@@ -4571,6 +5019,10 @@ where
                 Ok(value) => value,
                 Err(code) => return failed(&mut view, code, &mut on_update),
             };
+            let prompt = match taken_back.get(&task.id) {
+                Some(note) => sequential::taken_back_prompt(&prompt, note),
+                None => prompt,
+            };
             let generation = match provider_call("implement", &prompt) {
                 Ok(value) => value,
                 Err(error) => {
@@ -4717,6 +5169,8 @@ where
             }
             if sequential::regressed(&observation, &tested_observation) {
                 log(&mut view,format!("Task {} regressed passing behavior; restoring its pre-task checkpoint before a bounded retry.",index+1),&mut on_update);
+                let changed = fs::read_to_string(work.join(&task.target)).unwrap_or_default();
+                taken_back.insert(task.id.clone(), sequential::taken_back_note(&current, &changed, &tested_observation.failures));
                 if let Err(error) = checkpoints.restore(&work, &pre_task_checkpoint) {
                     return failed_workspace(&mut view, &error, &mut on_update);
                 }
@@ -4931,6 +5385,10 @@ where
             ) {
                 Ok(value) => value,
                 Err(code) => return failed(&mut view, code, &mut on_update),
+            };
+            let prompt = match taken_back.get(&task.id) {
+                Some(note) => sequential::taken_back_prompt(&prompt, note),
+                None => prompt,
             };
             let generation = match provider_call("repair", &prompt) {
                 Ok(value) => value,
@@ -5469,6 +5927,10 @@ where
     if fs::create_dir_all(&run_root).is_err() {
         return failed(&mut view, "REPORT_WRITE_FAILED", &mut on_update);
     }
+    if cancel.load(Ordering::Acquire) || !admit() {
+        apply_cancellation_priority(&mut view,true);
+        return view;
+    }
     let report_value = serde_json::json!({"schema":1,"run_id":run_id,"objective":objective,"model":model,"status":"COMPLETED","source_project":source,
         "workspace":work,"plan":plan,"execution_tasks":tasks,"changed_files":view.changed_files,"test_attempts":view.test_attempts,"source_untouched":source_verified,
         "baseline_checkpoint":checkpoints.baseline,"candidate_checkpoint":candidate_checkpoint.commit,"diff_sha256":candidate_checkpoint.diff_sha256,
@@ -5532,9 +5994,23 @@ fn run_workflow_for_test<P>(
 where
     P: FnMut(&str, &str) -> Result<String, &'static str>,
 {
+    workflow_with_admission(&mut ||true,source,runs,objective,model,cancel,provider)
+}
+#[cfg(test)]
+fn workflow_with_admission<P>(admit:&mut dyn FnMut()->bool,
+    source: &Path,
+    runs: &Path,
+    objective: &str,
+    model: &str,
+    cancel: Arc<AtomicBool>,
+    provider: P,
+) -> DevelopmentView
+where
+    P: FnMut(&str, &str) -> Result<String, &'static str>,
+{
     let inspection = workspace::inspect_project(source).unwrap();
     let mut provider = provider;
-    run_workflow(
+    run_workflow(admit,
         source,
         runs,
         objective,
@@ -5558,6 +6034,237 @@ where
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn stop_persists_while_32_controller_calls_are_blocked(){
+        let t=Temp::new();
+        let root=t.path().join("runs");
+        let dev=Arc::new(DevelopmentController::new(root.clone()));
+        let cancel=Arc::new(AtomicBool::new(false));
+        dev.register_stop(&cancel).unwrap();
+        let controller=Arc::new(crate::Controller{
+            client:std::sync::Mutex::new(None),startup:crate::StartupStatus::ready()
+        });
+        let held=controller.client.lock().unwrap();
+        let (tx,rx)=std::sync::mpsc::channel();
+        let mut workers=Vec::new();
+        for _ in 0..32 {
+            let c=controller.clone();
+            let ready=tx.clone();
+            workers.push(std::thread::spawn(move||{
+                assert!(c.client.try_lock().is_err());
+                ready.send(()).unwrap();
+                let _=c.call(crate::Request::Status{});
+            }));
+        }
+        for _ in 0..32 {rx.recv_timeout(Duration::from_secs(10)).unwrap();}
+        let c=controller.clone();
+        let run=dev.clone();
+        let id=Uuid::new_v4().to_string();
+        let expected=id.clone();
+        let start=Instant::now();
+        let writer=std::thread::Builder::new().name("dakzo-stop".into()).spawn(move||{
+            crate::attempt_stop(&c,&run,&id).0
+        }).unwrap();
+        while (!cancel.load(Ordering::Acquire)||super::marker_id(&root)!=expected)
+            && start.elapsed()<Duration::from_secs(3){
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        let observed=cancel.load(Ordering::Acquire)&&super::marker_id(&root)==expected;
+        drop(held);
+        assert!(writer.join().unwrap());
+        for worker in workers {worker.join().unwrap();}
+        assert!(observed);
+    }
+
+    #[test]
+    fn controller_loss_fences_admission_and_preserves_stop_priority() {
+        let t = Temp::new();
+        let dev = DevelopmentController::new(t.path().to_owned());
+        let permit = dev.gate.admit(t.path()).unwrap();
+        dev.controller_lost();
+        assert_eq!(dev.gate.failure("FAILED").code, "ADMITTED_BEFORE_CONTROLLER_LOSS_OUTCOME_UNCERTAIN");
+        drop(permit);
+        assert_eq!(dev.gate.admit(t.path()).err().unwrap().code, "CONTROLLER_LOST");
+        assert!(dev.register_stop(&Arc::new(AtomicBool::new(false))).is_err());
+        assert!(!super::stop_marker_present(t.path()));
+        dev.emergency_signal();
+        assert_eq!(dev.gate.admit(t.path()).err().unwrap().code, "EMERGENCY_STOP_LATCHED");
+    }
+
+    #[test]
+    fn stale_journal_cancels_and_late_poll_cannot_restore_admission() {
+        for case in 0..4 {
+            let t = Temp::new();
+            let dev = DevelopmentController::new(t.path().to_owned());
+            let mut db = rusqlite::Connection::open_in_memory().unwrap();
+            crate::init(&mut db).unwrap();
+            let mut good = crate::supervisor::status(&db).unwrap();
+            good.stop_generation = 7;
+            dev.observe_journal(Some(&good));
+            let cancel = Arc::new(AtomicBool::new(false));
+            dev.register_stop(&cancel).unwrap();
+            let mut bad = crate::supervisor::status(&db).unwrap();
+            bad.stop_generation = 7;
+            match case {
+                0 => bad.stop_generation = 6,
+                1 => bad.unresolved_operations = 1,
+                2 => bad.dispatch_allowed = true,
+                _ => {}
+            }
+            dev.observe_journal(if case == 3 { None } else { Some(&bad) });
+            dev.observe_journal(Some(&good));
+            assert!(cancel.load(Ordering::Acquire));
+            assert_eq!(dev.check_stop().unwrap_err().code, "CONTROLLER_LOST");
+            assert!(dev.gate.admit(t.path()).is_err());
+        }
+    }
+
+    #[test]
+    fn lost_controller_cancels_without_emergency_and_requires_restart(){
+        let t=Temp::new();
+        let dev=DevelopmentController::new(t.path().to_owned());
+        let cancel=Arc::new(AtomicBool::new(false));
+        dev.register_stop(&cancel).unwrap();
+        let _lock=dev.desktop_lock().unwrap();
+        assert!(dev.desktop_lock().is_none());
+        drop(_lock);
+        let _reacquired=dev.desktop_lock().expect("desktop reservation released");
+        dev.controller_lost();
+        assert!(cancel.load(Ordering::Acquire));
+        assert!(!super::stop_marker_present(t.path()));
+        assert_eq!(dev.check_stop().unwrap_err().code,"CONTROLLER_LOST");
+    }
+
+    #[test]
+    fn malformed_or_empty_marker_survives_replay() {
+        for bytes in [b"".as_slice(),b"{broken".as_slice()] {
+            let t=Temp::new();
+            let marker=t.path().join("emergency-stop.latch");
+            fs::write(&marker,bytes).unwrap();
+            let mut db=rusqlite::Connection::open_in_memory().unwrap();
+            crate::init(&mut db).unwrap();
+            for _ in 0..10 {
+                let dev=DevelopmentController::new(t.path().to_owned());
+                assert!(dev.check_stop().is_err());
+                dev.persist_stop().unwrap();
+                assert_eq!(fs::read(&marker).unwrap(),bytes);
+                assert_eq!(crate::supervisor::stop_incident(&mut db,&super::marker_id(t.path())).unwrap().stop_generation,1);
+            }
+        }
+    }
+    #[test]
+    fn missing_controller_never_grants_development() {
+        let t=Temp::new();
+        let dev=DevelopmentController::pending(t.path().to_owned());
+        dev.observe_journal(None);
+        assert_eq!(dev.status().error.as_deref(),Some("RECOVERY_BLOCKED"));
+        assert_eq!(dev.prepare("unused".into()).unwrap_err().code,"RECOVERY_BLOCKED");
+        fs::write(t.path().join("emergency-stop.latch"),b"").unwrap();
+        assert_eq!(dev.status().error.as_deref(),Some("EMERGENCY_STOP_LATCHED"));
+    }
+
+    #[test]
+    fn journal_restores_lost_or_unwritten_marker() {
+        for lost in [true,false] {
+            let t=Temp::new();
+            let base=t.path().join("runs");
+            let mut db=rusqlite::Connection::open_in_memory().unwrap();
+            crate::init(&mut db).unwrap();
+            let dev=DevelopmentController::pending(base.clone());
+            assert!(dev.prepare("unused".into()).is_err());
+            let id=Uuid::new_v4().to_string();
+            if lost {
+                dev.persist_incident(&id).unwrap();
+                fs::remove_file(base.join("emergency-stop.latch")).unwrap();
+            }
+            crate::supervisor::stop_incident(&mut db,&id).unwrap();
+            let reopened=DevelopmentController::pending(base.clone());
+            reopened.observe_journal(Some(&crate::supervisor::recover_startup(&mut db).unwrap()));
+            assert_eq!(super::marker_id(&base),id);
+            assert_eq!(reopened.prepare("unused".into()).unwrap_err().code,"EMERGENCY_STOP_LATCHED");
+        }
+    }
+
+    fn probe_start(t:&Temp)->(DevelopmentController,PathBuf,Arc<AtomicBool>,std::sync::mpsc::Receiver<()>,Arc<AtomicBool>){
+        let source=t.path().join("source");node_fixture(&source,42);
+        let runs=t.path().join("runs");
+        let c=DevelopmentController::new(runs.clone());
+        let p=c.prepare(source.to_string_lossy().into_owned()).unwrap();
+        let request=StartRequest{api_version:1,authorization_token:p.authorization_token,objective:"Make answer return 42".into(),model:"synthetic:3b".into(),fallback_models:Vec::new(),allow_model_escalation:false,project_budget_seconds:None,recovery_run_id:None};
+        let (tx,rx)=std::sync::mpsc::sync_channel(1);let release=Arc::new(AtomicBool::new(false));let r=release.clone();let saw=Arc::new(AtomicBool::new(false));let s2=saw.clone();let calls=AtomicUsize::new(0);
+        c.start_with(request,Arc::new(move|_,_,cancel|{let call=calls.fetch_add(1,Ordering::SeqCst);
+            if call==1{let _=tx.send(());while !r.load(Ordering::Acquire){if cancel.load(Ordering::Acquire){s2.store(true,Ordering::Release);return Err("CANCELLED")}std::thread::sleep(Duration::from_millis(5));}}
+            Ok(match call{0=>r#"{"summary":"fix","tasks":[{"id":"app","title":"fix","files":["app.js"],"dependencies":[] }]}"#.into(),
+              1=>r#"{"summary":"fixed","changes":[{"path":"app.js","content":"export function answer(){return 42}\n"}]}"#.into(),_=>panic!("extra")})})).unwrap();
+        (c,runs,release,rx,saw)
+    }
+
+    #[test]
+    fn outside_marker_cancels_without_status_lock() {
+        for poll in [false,true] {
+            for _ in 0..20 {
+                let t=Temp::new();
+                let (c,runs,release,rx,saw)=probe_start(&t);
+                rx.recv_timeout(Duration::from_secs(10)).unwrap();
+                let start=Instant::now();
+                fs::write(runs.join("emergency-stop.latch"),b"").unwrap();
+                while !saw.load(Ordering::Acquire) && start.elapsed()<Duration::from_millis(500) {
+                    if poll {let _=c.status();}
+                    std::thread::sleep(Duration::from_millis(2));
+                }
+                release.store(true,Ordering::Release);
+                assert!(saw.load(Ordering::Acquire)&&start.elapsed()<Duration::from_millis(500));
+                while c.state.lock().unwrap().active_run.is_some() {
+                    assert!(start.elapsed()<Duration::from_secs(20));
+                    std::thread::sleep(Duration::from_millis(10));
+                }
+                assert_eq!(c.state.lock().unwrap().view.status,"CANCELLED");
+            }
+        }
+    }
+
+    #[test]
+    fn probe_stop_during_export(){
+        let t=Temp::new();let runs=t.path().join("runs");let run_id=Uuid::new_v4().to_string();let run_root=runs.join(&run_id);let work=run_root.join("workspace");
+        fs::create_dir_all(&work).unwrap();
+        fs::write(work.join("package.json"),"{\"type\":\"module\"}\n").unwrap();fs::write(work.join("app.js"),"export const answer = 41;\n").unwrap();fs::write(work.join("app.test.js"),"test('answer',()=>{});\n").unwrap();
+        for i in 0..600{fs::write(work.join(format!("m{i}.js")),format!("export const v={i};\n")).unwrap();}
+        let points=checkpoint::Checkpoints::create(&work,&run_root).unwrap();fs::write(work.join("app.js"),"export const answer = 42;\n").unwrap();
+        let candidate=points.candidate(&work).unwrap();let c=DevelopmentController::new(runs.clone());
+        {let mut state=c.state.lock().unwrap();state.view=super::DevelopmentView{status:"COMPLETED".into(),phase:"verified".into(),run_id:Some(run_id.clone()),workspace_path:Some(work.to_string_lossy().into_owned()),project_path:Some(t.path().join("source").to_string_lossy().into_owned()),candidate_checkpoint:Some(candidate.commit.clone()),diff:Some(candidate.diff.clone()),
+          evidence:Some(super::CompletionEvidence{baseline:verified_result(false).evidence,candidate:workspace::TestEvidence{tests:1,passed:1,failed:0,skipped:0,todo:0,cancelled:0,exit_code:0},baseline_isolation:verified_result(false).isolation,candidate_isolation:verified_result(true).isolation,tests_immutable:true,source_manifest_verified:true,baseline_checkpoint:points.baseline.clone(),candidate_checkpoint:candidate.commit.clone(),diff_sha256:candidate.diff_sha256.clone(),rollback_verified:false}),..super::DevelopmentView::default()};}
+        c.approve(&run_id).unwrap();
+        let export=t.path().join("exported");let base=t.path().to_path_buf();let c=Arc::new(c);let c2=c.clone();let r2=run_id.clone();let e2=export.clone();
+        let worker=std::thread::spawn(move||c2.export(&r2,e2.to_string_lossy().into_owned()).map(|_|()).map_err(|e|e.code));
+        // Deterministic trigger: act when the staging directory first appears.
+        let d=Instant::now()+Duration::from_secs(20);
+        loop{if fs::read_dir(&base).unwrap().flatten().any(|e|e.file_name().to_string_lossy().starts_with(".dakzo-export-")){break}assert!(Instant::now()<d);std::thread::yield_now();}
+        c.emergency_signal();c.persist_stop().unwrap();let target_at_stop=export.exists();
+        let r=worker.join().unwrap();
+        assert!(!target_at_stop && !export.exists());
+        assert_eq!(r.unwrap_err(),"EMERGENCY_STOP_LATCHED");
+    }
+
+    #[test]
+    fn admission_and_stop_have_one_order() {
+        let temp=Temp::new();
+        for _ in 0..1000 {
+            let gate=Arc::new(super::CommitGate::default());
+            std::thread::scope(|s| {
+                let g=gate.clone();
+                let barrier=Arc::new(std::sync::Barrier::new(2));
+                let b=barrier.clone();
+                let stop=s.spawn(move||{b.wait();g.stop()});
+                barrier.wait();
+                let permit=gate.admit(temp.path());
+                let previous=stop.join().unwrap();
+                assert_eq!(permit.is_ok(),previous & 2 != 0);
+                drop(permit);
+                assert!(gate.admit(temp.path()).is_err());
+            });
+        }
+    }
+
     use super::{
         autonomous, checkpoint, isolation, profile, provider, workspace, DevelopmentController,
         StartRequest,
@@ -6058,6 +6765,34 @@ mod tests {
     }
 
     #[test]
+    fn invalid_budget_and_recovery_identity_fail_before_provider_preflight() {
+        let t = Temp::new();
+        let source = t.path().join("source");
+        node_fixture(&source, 42);
+        let controller = DevelopmentController::new(t.path().join("runs"));
+        let prepared = controller.prepare(source.to_string_lossy().into_owned()).unwrap();
+        let request = StartRequest {
+            api_version: 1, authorization_token: prepared.authorization_token.clone(),
+            objective: "Keep the existing answer".into(), model: "qwen2.5-coder:3b".into(),
+            fallback_models: Vec::new(), allow_model_escalation: false,
+            project_budget_seconds: None, recovery_run_id: None,
+        };
+        for seconds in [0, u64::MAX] {
+            let mut bad = request.clone();
+            bad.project_budget_seconds = Some(seconds);
+            assert_eq!(controller.start(bad.clone()).unwrap_err().code, "PROJECT_BUDGET_REJECTED");
+            assert_eq!(controller.recover(bad).unwrap_err().code, "PROJECT_BUDGET_REJECTED");
+        }
+        for id in ["../outside", "not-a-run", "00000000-0000-0000-0000-00000000000A"] {
+            let mut bad = request.clone();
+            bad.recovery_run_id = Some(id.into());
+            assert_eq!(controller.start(bad.clone()).unwrap_err().code, "DEVELOPMENT_REQUEST_REJECTED");
+            assert_eq!(controller.recover(bad).unwrap_err().code, "RECOVERY_RUN_NOT_AVAILABLE");
+        }
+        assert!(controller.authorization_matches(&prepared.authorization_token, &prepared.canonical_path));
+    }
+
+    #[test]
     fn preparation_binds_expiring_authorization_to_canonical_project() {
         let t = Temp::new();
         let source = t.path().join("source");
@@ -6108,6 +6843,164 @@ mod tests {
         .unwrap();
         fs::write(root.join("app.js"), "export function answer(){return 41}\n").unwrap();
         fs::write(root.join("app.test.js"),format!("import test from 'node:test';import assert from 'node:assert/strict';import {{answer}} from './app.js';test('answer',()=>assert.equal(answer(),{expected}));\n")).unwrap();
+    }
+
+    /// Here there is no WSL with the verified Podman, so the refusal is real.
+    #[cfg(not(windows))]
+    #[test]
+    fn adapter_commands_run_nothing_without_the_verified_sandbox() {
+        let t = Temp::new();
+        let source = t.path().join("source");
+        node_fixture(&source, 42);
+        let marker = t.path().join("it-ran");
+        fs::write(source.join("mark.test.js"), format!("require('fs').writeFileSync({:?}, 'x')", marker)).unwrap();
+        let runs = t.path().join("runs");
+        let command = [vec!["node".to_owned(), "--test".to_owned()]];
+        let cancel = || Arc::new(AtomicBool::new(false));
+        let pending = DevelopmentController::pending(t.path().join("other"));
+        assert_eq!(pending.run_adapter(&source, &command, &cancel()).unwrap_err().code, "RECOVERY_BLOCKED");
+        let controller = DevelopmentController::new(runs.clone());
+        let refused = controller.run_adapter(&source, &command, &cancel()).unwrap_err().code;
+        assert!(refused.contains("WSL") || refused.contains("PODMAN"), "{refused}");
+        assert!(!marker.exists());
+        assert!(controller.state.lock().unwrap().active_cancel.is_none(), "the next run is free to begin");
+        assert!(!fs::read_dir(&runs).unwrap().flatten().any(|e| e.path().is_dir()), "no copy is left");
+        controller.emergency_signal();
+        assert_eq!(controller.run_adapter(&source, &command, &cancel()).unwrap_err().code, "EMERGENCY_STOP_LATCHED");
+    }
+    #[test]
+    fn cancellation_revokes_an_unconsumed_preparation() {
+        let t = Temp::new();
+        let source = t.path().join("source");
+        node_fixture(&source, 42);
+        let controller = DevelopmentController::new(t.path().join("runs"));
+        let prepared = controller.prepare(source.to_string_lossy().into_owned()).unwrap();
+        controller.cancel();
+        assert!(!controller.authorization_matches(&prepared.authorization_token, &prepared.canonical_path));
+        let renewed = controller.prepare(source.to_string_lossy().into_owned()).unwrap();
+        assert_ne!(renewed.authorization_token, prepared.authorization_token);
+        assert!(controller.authorization_matches(&renewed.authorization_token, &renewed.canonical_path));
+    }
+
+    #[test]
+    fn cancellation_during_inspection_cannot_restore_authorization() {
+        let t = Temp::new();
+        let source = t.path().join("source");
+        node_fixture(&source, 42);
+        let controller = DevelopmentController::new(t.path().join("runs"));
+        let path = source.to_string_lossy().into_owned();
+        let prior = controller.prepare(path.clone()).unwrap();
+        let rejected = controller.prepare_with_inspection(path.clone(), |path| {
+            assert!(!controller.authorization_matches(&prior.authorization_token, &prior.canonical_path));
+            let inspected = workspace::inspect_project(path)?;
+            controller.cancel();
+            Ok(inspected)
+        }).unwrap_err();
+        assert_eq!(rejected.code, "PREPARATION_INVALIDATED");
+        assert!(controller.state.lock().unwrap().authorization.is_none());
+        assert!(!controller.authorization_matches(&prior.authorization_token, &prior.canonical_path));
+        let fresh = controller.prepare(path).unwrap();
+        assert!(controller.authorization_matches(&fresh.authorization_token, &fresh.canonical_path));
+    }
+
+    #[test]
+    fn failed_replacement_inspection_revokes_prior_authorization() {
+        let t = Temp::new();
+        let source = t.path().join("source");
+        node_fixture(&source, 42);
+        let controller = DevelopmentController::new(t.path().join("runs"));
+        let path = source.to_string_lossy().into_owned();
+        let prior = controller.prepare(path.clone()).unwrap();
+        let rejected = controller.prepare_with_inspection(path.clone(), |_| {
+            assert!(!controller.authorization_matches(&prior.authorization_token, &prior.canonical_path));
+            Err(workspace::WorkspaceError::new("TEST_FIXTURE_STOP"))
+        }).unwrap_err();
+        assert_eq!(rejected.code, "TEST_FIXTURE_STOP");
+        let state = controller.state.lock().unwrap();
+        assert!(state.authorization.is_none());
+        assert!(state.pending_preparation.is_none());
+        drop(state);
+        let fresh = controller.prepare(path).unwrap();
+        assert!(controller.authorization_matches(&fresh.authorization_token, &fresh.canonical_path));
+    }
+
+    #[test]
+    fn older_inspection_cannot_replace_newer_preparation() {
+        let t = Temp::new();
+        let source = t.path().join("source");
+        node_fixture(&source, 42);
+        let controller = DevelopmentController::new(t.path().join("runs"));
+        let path = source.to_string_lossy().into_owned();
+        let mut newer = None;
+        let rejected = controller.prepare_with_inspection(path.clone(), |source| {
+            let inspected = workspace::inspect_project(source)?;
+            newer = Some(controller.prepare(path.clone()).unwrap());
+            Ok(inspected)
+        }).unwrap_err();
+        assert_eq!(rejected.code, "PREPARATION_INVALIDATED");
+        let newer = newer.unwrap();
+        assert!(controller.authorization_matches(&newer.authorization_token, &newer.canonical_path));
+    }
+
+    #[test]
+    fn launch_rechecks_expiry_before_persisting_or_spawning() {
+        let t = Temp::new();
+        let source = t.path().join("source");
+        node_fixture(&source, 42);
+        let runs = t.path().join("runs");
+        let controller = DevelopmentController::new(runs.clone());
+        let prepared = controller.prepare(source.to_string_lossy().into_owned()).unwrap();
+        let request = StartRequest {
+            api_version: 1, authorization_token: prepared.authorization_token.clone(),
+            objective: "Keep the existing answer".into(), model: "qwen2.5-coder:3b".into(),
+            fallback_models: Vec::new(), allow_model_escalation: false,
+            project_budget_seconds: None, recovery_run_id: None,
+        };
+        let reads = std::cell::Cell::new(0);
+        let deadline = prepared.expires_unix_ms;
+        let result = controller.launch_with_clock(
+            request, false, super::WORKFLOW_TIMEOUT,
+            Arc::new(|_, _, _, _| panic!("expired authorization must not invoke provider")),
+            Arc::new(|_, _, _, _, _, _, _| panic!("expired authorization must not invoke verifier")),
+            || {
+                let prior = reads.get();
+                reads.set(prior + 1);
+                if prior == 0 { deadline } else { deadline + 1 }
+            },
+        );
+        assert_eq!(result.unwrap_err().code, "AUTHORIZATION_REJECTED");
+        assert_eq!(reads.get(), 2);
+        let state = controller.state.lock().unwrap();
+        assert!(state.authorization.is_none());
+        assert!(state.active_cancel.is_none());
+        assert!(!runs.exists() || fs::read_dir(&runs).unwrap().next().is_none());
+    }
+
+    #[test]
+    fn launch_consumes_authorization_and_failed_recovery_rejects_replay() {
+        let t = Temp::new();
+        let source = t.path().join("source");
+        node_fixture(&source, 42);
+        let controller = DevelopmentController::new(t.path().join("runs"));
+        let prepared = controller.prepare(source.to_string_lossy().into_owned()).unwrap();
+        let request = StartRequest {
+            api_version: 1, authorization_token: prepared.authorization_token.clone(),
+            objective: "Keep the existing answer".into(), model: "qwen2.5-coder:3b".into(),
+            fallback_models: Vec::new(), allow_model_escalation: false,
+            project_budget_seconds: None, recovery_run_id: None,
+        };
+        controller.start_with_verifier(request.clone(),
+            Arc::new(|_,_,_| panic!("no inference after failed verification")),
+            Arc::new(|_,_,_,_,_,_,_| Err(workspace::WorkspaceError::new("TEST_FIXTURE_STOP")))).unwrap();
+        let consumed = !controller.authorization_matches(&prepared.authorization_token, &prepared.canonical_path);
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while controller.state.lock().unwrap().active_cancel.is_some() {
+            assert!(Instant::now() < deadline);
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert!(consumed, "launch token remained reusable");
+        assert_eq!(controller.recover_with(request, Arc::new(|_,_,_| panic!("replay must not infer"))).unwrap_err().code,
+            "AUTHORIZATION_REJECTED");
     }
 
     fn verified_result(passed: bool) -> workspace::TestResult {
@@ -6203,7 +7096,7 @@ mod tests {
         let inspection = workspace::inspect_project(&source).unwrap();
         let calls = AtomicUsize::new(0);
         let run_id = Uuid::new_v4().to_string();
-        let view = super::run_workflow(
+        let view = super::run_workflow(&mut ||true,
             &source,
             &t.path().join("runs"),
             "Make answer return 42",
@@ -6246,7 +7139,7 @@ mod tests {
         let inspection = workspace::inspect_project(&source).unwrap();
         let calls = AtomicUsize::new(0);
         let run_id = Uuid::new_v4().to_string();
-        let view = super::run_workflow(
+        let view = super::run_workflow(&mut ||true,
             &source,
             &t.path().join("runs"),
             "Make answer return 42",
@@ -6316,6 +7209,30 @@ mod tests {
         );
     }
 
+    #[test]
+    fn denied_completion_never_writes_report() {
+        let t = Temp::new();
+        let source = t.path().join("source");
+        node_fixture(&source, 42);
+        let calls = AtomicUsize::new(0);
+        let cancel = Arc::new(AtomicBool::new(false));
+        let view = super::workflow_with_admission(&mut ||false,
+            &source,
+            &t.path().join("runs"),
+            "Make answer return 42",
+            "qwen2.5-coder:1.5b",
+            cancel,
+            |_, _| {
+                Ok(match calls.fetch_add(1,Ordering::SeqCst){
+                0=>r#"{"summary":"Return the expected answer","tasks":[{"title":"Fix answer","files":["app.js"]}]}"#.into(),
+                1=>r#"{"summary":"Fixed answer","changes":[{"path":"app.js","content":"export function answer(){return 42}\n"}]}"#.into(),
+                _=>panic!("unexpected provider call")
+            })
+            },
+        );
+        assert_eq!(view.status,"CANCELLED");
+        assert!(!t.path().join("runs").join(view.run_id.unwrap()).join("completion-report.json").exists());
+    }
     #[test]
     fn workflow_plans_edits_tests_and_reports_without_touching_source() {
         let t = Temp::new();
@@ -6419,6 +7336,31 @@ mod tests {
     }
 
     #[test]
+    fn a_line_given_back_unchanged_after_a_fragment_gets_one_last_try_and_no_more() {
+        let answer = |exact: &str, new: &str| provider::Generation::synthetic(serde_json::json!({"summary":"x","changes":[{"operation":"replace_exact","path":"src/a.js","exact":exact,"replacement":new}]}).to_string());
+        let run = |first: &'static str, later: [(&'static str, &'static str); 3]| {
+            let (mut calls, mut asked) = (0, Vec::new());
+            let mut checked = 0;
+            let end = super::parse_edits_with_correction("implement", "PROMPT", &answer("a", "b"), &mut super::DevelopmentView::default(),
+                &mut |_: &str, p: &str| { asked.push(p.to_owned()); calls += 1; Ok(answer(later[calls - 1].0, later[calls - 1].1)) },
+                &mut |e: &provider::EditResponse| {
+                    checked += 1;
+                    if checked == 1 { return Err(workspace::WorkspaceError::new(first)) }
+                    match &e.changes[0] { provider::FileChange::Targeted(provider::TargetedChange::ReplaceExact { exact, replacement, .. }) if exact == replacement => Err(workspace::WorkspaceError::new("NO_OP_REPLACEMENT")), _ => Ok(()) }
+                }, &mut |_: &super::DevelopmentView| {});
+            (end.map(|_| ()), asked)
+        };
+        let (end, asked) = run("REPLACEMENT_IS_A_FRAGMENT", [("  return p;", "  return p;"), ("  return p;", "  return p * q;"), ("", "")]);
+        assert_eq!((end, asked.len()), (Ok(()), 2));
+        assert!(asked[1].contains("gave it back unchanged: return p;") && asked[1].contains("failed validation: REPLACEMENT_IS_A_FRAGMENT"));
+        // Not a third time, and not for any other mistake.
+        let (end, asked) = run("REPLACEMENT_IS_A_FRAGMENT", [("  return p;", "  return p;"), ("  return p;", "  return p;"), ("a", "b")]);
+        assert_eq!((end, asked.len()), (Err("NO_OP_REPLACEMENT"), 2));
+        let (end, asked) = run("NO_OP_REPLACEMENT", [("  return p;", "  return p;"), ("a", "b"), ("a", "b")]);
+        assert_eq!((end, asked.len()), (Err("NO_OP_REPLACEMENT"), 1));
+    }
+
+    #[test]
     fn initial_and_noop_correction_prompts_keep_concrete_checkpoint_failure_evidence() {
         let t = Temp::new();
         let source = t.path().join("source");
@@ -6426,7 +7368,7 @@ mod tests {
         let inspection = workspace::inspect_project(&source).unwrap();
         let provider_calls = AtomicUsize::new(0);
         let test_calls = AtomicUsize::new(0);
-        let view = super::run_workflow(
+        let view = super::run_workflow(&mut ||true,
             &source,
             &t.path().join("runs"),
             "Make answer return 42",
@@ -6860,7 +7802,7 @@ mod tests {
         let event = |kind: &str, name: &str, expected: i32, actual: i32| {
             serde_json::json!({"type":kind,"data":{"name":name,"details":{"type":"test","error":{"message":"strict equality","expected":expected,"actual":actual,"operator":"strictEqual"}},"file":"/workspace/app.test.js","line":1}}).to_string()
         };
-        let view = super::run_workflow(
+        let view = super::run_workflow(&mut ||true,
             &source,
             &t.path().join("runs"),
             "Fix answer while preserving stable behavior",
@@ -7034,7 +7976,7 @@ mod tests {
         node_fixture(&source, 42);
         let inspection = workspace::inspect_project(&source).unwrap();
         let provider_calls = AtomicUsize::new(0);
-        let view = super::run_workflow(
+        let view = super::run_workflow(&mut ||true,
             &source,
             &t.path().join("runs"),
             "Correct the answer",
@@ -7307,7 +8249,9 @@ mod tests {
             if matches!(view.status.as_str(), "COMPLETED" | "FAILED") {
                 break view;
             }
-            assert!(Instant::now() < deadline);
+            assert!(Instant::now() < deadline,
+                "controller polling deadline: status={} phase={} error={:?} logs={:?}",
+                view.status, view.phase, view.error, view.logs);
             std::thread::sleep(Duration::from_millis(10));
         };
         assert_eq!(terminal.status, "COMPLETED", "{:?}", terminal.error);
@@ -7379,6 +8323,11 @@ mod tests {
         assert!(terminal.report.is_none());
         assert_ne!(terminal.progress, 100);
         let cancelled_run = terminal.run_id.clone().unwrap();
+        assert_eq!(controller.recover_with(request.clone(), Arc::new(|_,_,_| panic!("replayed token"))).unwrap_err().code,
+            "AUTHORIZATION_REJECTED");
+        let renewed = controller.prepare(source.to_string_lossy().into_owned()).unwrap();
+        let mut request = request;
+        request.authorization_token = renewed.authorization_token;
         let calls = Arc::new(AtomicUsize::new(0));
         let recovery_calls = calls.clone();
         let recovered=controller.recover_with(request,Arc::new(move|_,_,_|Ok(match recovery_calls.fetch_add(1,Ordering::SeqCst){
@@ -7453,6 +8402,75 @@ mod tests {
             assert!(Instant::now() < deadline);
             std::thread::sleep(Duration::from_millis(10));
         }
+    }
+
+    #[test]
+    fn independent_stop_reaches_process_under_state_contention() {
+        let t = Temp::new();
+        let source = t.path().join("source");
+        node_fixture(&source, 41);
+        fs::write(source.join("slow.test.js"),"import test from 'node:test';test('slow',async()=>{await new Promise(resolve=>setTimeout(resolve,60000))});\n").unwrap();
+        let spec = workspace::inspect_project(&source).unwrap().test;
+        let cancel = Arc::new(AtomicBool::new(false));
+        let controller = DevelopmentController::new(t.path().join("runs"));
+        controller.register_stop(&cancel).unwrap();
+        let worker_cancel = cancel.clone();
+        let worker_source = source.clone();
+        let (started_tx, started_rx) = std::sync::mpsc::sync_channel(0);
+        let started = Instant::now();
+        let worker = std::thread::spawn(move || {
+            workspace::run_test_observed(
+                &worker_source,
+                &spec,
+                &worker_cancel,
+                Instant::now() + Duration::from_secs(10),
+                Some(started_tx),
+            )
+            .unwrap()
+        });
+        started_rx
+            .recv_timeout(Duration::from_secs(2))
+            .expect("test process did not reach the deterministic spawn barrier");
+        let guard = controller.state.lock().unwrap();
+        controller.emergency_signal();
+        assert!(cancel.load(Ordering::Acquire));
+        drop(guard);
+        let result = worker.join().unwrap();
+        assert!(result.cancelled);
+        assert!(!result.passed);
+        assert!(started.elapsed() < Duration::from_secs(5));
+    }
+
+    #[test]
+    fn restart_denies_stale_controller_and_preserves_recovery_evidence() {
+        let t = Temp::new();
+        let root = t.path().join("runs");
+        let stale = DevelopmentController::new(root.clone());
+        let owner = DevelopmentController::new(root.clone());
+        owner.emergency_signal();
+        owner.persist_stop().unwrap();
+        let evidence = root.join("retained-test-evidence");
+        fs::write(&evidence,b"unchanged").unwrap();
+        for controller in [stale, DevelopmentController::new(root)] {
+            assert_eq!(controller.status().status, "BLOCKED");
+            assert_eq!(controller.resume().unwrap_err().code,"EMERGENCY_STOP_LATCHED");
+            assert_eq!(controller.create_demo().unwrap_err().code,"EMERGENCY_STOP_LATCHED");
+            assert_eq!(controller.prepare("ignored".into()).unwrap_err().code,"EMERGENCY_STOP_LATCHED");
+            assert_eq!(fs::read(&evidence).unwrap(),b"unchanged");
+        }
+    }
+
+    #[test]
+    fn independent_stop_survives_reopen_and_denies_fresh_launch() {
+        let t = Temp::new();
+        let root = t.path().join("runs");
+        let c = DevelopmentController::new(root.clone());
+        c.emergency_signal();
+        c.persist_stop().unwrap();
+        c.persist_stop().unwrap();
+        let reopened = DevelopmentController::new(root);
+        assert_eq!(reopened.prepare("unused".into()).unwrap_err().code, "EMERGENCY_STOP_LATCHED");
+        assert!(reopened.register_stop(&Arc::new(AtomicBool::new(false))).is_err());
     }
 
     #[test]
@@ -8289,6 +9307,63 @@ mod tests {
         assert!(!line.contains(secret));
     }
 
+    /// "Build" and "Test in the sandbox", in a real container.
+    #[test]
+    #[ignore = "requires the owner-context Ubuntu-24.04 rootless Podman runtime"]
+    fn podman_runtime_runs_adapter_commands_and_stops_them() {
+        let t = Temp::new();
+        let (good, bad, slow) = (t.path().join("good"), t.path().join("bad"), t.path().join("slow"));
+        node_fixture(&good, 41);
+        node_fixture(&bad, 42);
+        node_fixture(&slow, 41);
+        // It writes into its copy, tries the network, and looks for the owner's files.
+        fs::write(good.join("app.test.js"), "import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import net from 'node:net';test('answer',async()=>{assert.throws(()=>fs.writeFileSync('app.js','x'));assert.equal(fs.existsSync('/home/dakzo'),false);assert.equal(process.getuid()===0,false);const e=await new Promise(r=>net.connect(80,'1.1.1.1').on('error',r).on('connect',()=>r(null)));assert.ok(e)});\n").unwrap();
+        fs::write(slow.join("app.test.js"), "import test from 'node:test';test('waits',()=>new Promise(r=>setTimeout(r,60000)));\n").unwrap();
+        let base = t.path().join("runs");
+        super::isolation::recover_owned(&base).unwrap();
+        let coder = super::DevelopmentController::new(base);
+        let command = [vec!["npm".to_owned(), "test".to_owned()]];
+        let go = |p: &Path, cancel: &Arc<AtomicBool>| coder.run_adapter(p, &command, cancel);
+        let ok = go(&good, &Arc::new(AtomicBool::new(false))).unwrap_or_else(|e| panic!("{e:?}"));
+        assert!(ok.exit_code == 0 && ok.output.contains("answer"), "{}", ok.output);
+        let no = go(&bad, &Arc::new(AtomicBool::new(false))).unwrap_or_else(|e| panic!("{e:?}"));
+        assert!(no.exit_code != 0 && no.output.contains("failing tests"), "{}", no.output);
+        let cancel = Arc::new(AtomicBool::new(false));
+        let began = Instant::now();
+        let end = std::thread::scope(|s| {
+            s.spawn(|| { std::thread::sleep(Duration::from_secs(25)); cancel.store(true, Ordering::Release) });
+            go(&slow, &cancel)
+        });
+        assert!(end.is_err() && began.elapsed() < Duration::from_secs(55), "{:?}", began.elapsed());
+        assert_eq!(super::isolation::recover_owned(&t.path().join("runs")).unwrap(), Vec::<String>::new());
+        assert_eq!(fs::read_to_string(good.join("app.js")).unwrap(), "export function answer(){return 41}\n");
+    }
+
+    /// Python in its own image, behind the same walls.
+    #[test]
+    #[ignore = "requires the owner-context Ubuntu-24.04 rootless Podman runtime with localhost/dakzo/python-build:1"]
+    fn podman_runtime_runs_python_behind_the_same_walls() {
+        let t = Temp::new();
+        let (good, bad) = (t.path().join("good"), t.path().join("bad"));
+        for (at, n) in [(&good, 41), (&bad, 42)] {
+            fs::create_dir_all(at.join("tests")).unwrap();
+            fs::create_dir_all(at.join("app")).unwrap();
+            fs::write(at.join("requirements.txt"), "# none\n").unwrap();
+            fs::write(at.join("app/__init__.py"), "def answer():\n    return 41\n").unwrap();
+            fs::write(at.join("tests/__init__.py"), "").unwrap();
+            fs::write(at.join("tests/test_app.py"), format!("import os\nimport socket\nimport unittest\n\nfrom app import answer\n\n\nclass App(unittest.TestCase):\n    def test_answer(self):\n        self.assertEqual(answer(), {n})\n\n    def test_walls(self):\n        self.assertEqual(os.getuid(), 1000)\n        self.assertFalse(os.path.exists('/home/dakzo'))\n        with self.assertRaises(OSError):\n            open('/workspace/app/__init__.py', 'w')\n        with self.assertRaises(OSError):\n            socket.create_connection(('1.1.1.1', 80), 3)\n")).unwrap();
+        }
+        let base = t.path().join("runs");
+        super::isolation::recover_owned(&base).unwrap();
+        let coder = super::DevelopmentController::new(base);
+        let go = |p: &Path, words: &str| coder.run_adapter(p, &[words.split(' ').map(str::to_owned).collect()], &Arc::new(AtomicBool::new(false))).unwrap_or_else(|e| panic!("{e:?}"));
+        let ok = go(&good, "python -m pytest");
+        assert!(ok.exit_code == 0 && ok.output.contains("tests/test_app.py::App::test_walls PASSED") && ok.image == "localhost/dakzo/python-build:1", "{}", ok.output);
+        let no = go(&bad, "python -m unittest tests/test_app.py");
+        assert!(no.exit_code == 1 && no.output.contains("AssertionError: 41 != 42") && no.output.contains("failures=1"), "{}", no.output);
+        assert_eq!(super::isolation::recover_owned(&t.path().join("runs")).unwrap(), Vec::<String>::new());
+    }
+
     #[test]
     #[ignore = "requires the owner-context Ubuntu-24.04 rootless Podman runtime"]
     fn podman_runtime_completes_complete_red_to_green_workflow() {
@@ -8300,7 +9375,10 @@ mod tests {
         let run_id = Uuid::new_v4().to_string();
         let calls = AtomicUsize::new(0);
         let verifier = super::production_verifier();
-        let view = super::run_workflow(
+        // Like the controller at its start: it registers this installation and
+        // clears what an earlier one left behind.
+        super::isolation::recover_owned(&runs).unwrap();
+        let view = super::run_workflow(&mut ||true,
             &source,
             &runs,
             "Make answer return 42",
@@ -8347,7 +9425,7 @@ mod tests {
                     && isolation.environment_sanitized
             );
             assert_eq!(isolation.memory_limit_bytes, 268435456);
-            assert_eq!(isolation.cpu_limit_nanos, 1000000000);
+            assert_eq!(isolation.cpu_limit_nanos, 2_000_000_000);
             assert_eq!(isolation.pids_limit, 64);
             assert!(isolation.container_cleanup_verified && isolation.linux_stage_cleanup_verified);
             assert_eq!(isolation.node_version, "v24.23.0");
@@ -8401,9 +9479,12 @@ mod tests {
         let deadline = Instant::now() + super::WORKFLOW_TIMEOUT;
         let generation_model = model.clone();
         provider::ensure_model_available(&model, &cancel).unwrap();
+        super::isolation::recover_owned(&t.path().join("runs")).unwrap();
         let verifier = super::production_verifier();
-        let view=super::run_workflow(&source,&t.path().join("runs"),"Make catalog lookup case insensitive, calculate discounted quantity totals, and format order summaries as currency.",&model,inspection.test,&inspection.source_manifest_sha256,Uuid::new_v4().to_string(),None,false,super::WORKFLOW_TIMEOUT,cancel,Arc::new(AtomicBool::new(false)),Arc::new(AtomicBool::new(false)),
-            move|kind,prompt|provider::generate(&generation_model,kind,prompt,&provider_cancel,(Instant::now()+request_timeout).min(deadline)),
+        let view=super::run_workflow(&mut ||true,&source,&t.path().join("runs"),"Make catalog lookup case insensitive, calculate discounted quantity totals, and format order summaries as currency.",&model,inspection.test,&inspection.source_manifest_sha256,Uuid::new_v4().to_string(),None,false,super::WORKFLOW_TIMEOUT,cancel,Arc::new(AtomicBool::new(false)),Arc::new(AtomicBool::new(false)),
+            // Word about an answer that did not help goes to the choice of models, which
+            // this test does not have; it is no question to the model.
+            move|kind,prompt|if kind.starts_with("feedback-"){Ok(provider::Generation::synthetic("{}".into()))}else{provider::generate(&generation_model,kind,prompt,&provider_cancel,(Instant::now()+request_timeout).min(deadline))},
             move|run_root,work,test,probe,cancel,timeout,sequence|verifier(run_root,work,test,probe,cancel,timeout,sequence),|view|println!("status={} progress={} task={}/{} phase={}",view.status,view.progress,view.task_index,view.task_total,view.phase));
         assert_eq!(
             view.status, "COMPLETED",
@@ -9538,7 +10619,9 @@ mod tests {
             if matches!(view.status.as_str(), "COMPLETED" | "FAILED") {
                 break view;
             }
-            assert!(Instant::now() < deadline);
+            assert!(Instant::now() < deadline,
+                "recovery polling deadline: status={} phase={} error={:?} logs={:?}",
+                view.status, view.phase, view.error, view.logs);
             std::thread::sleep(Duration::from_millis(10));
         };
         assert_eq!(
@@ -9619,7 +10702,7 @@ mod tests {
         let update_cancel = cancel.clone();
         let calls = Arc::new(AtomicUsize::new(0));
         let first_calls = calls.clone();
-        let first = super::run_workflow(
+        let first = super::run_workflow(&mut ||true,
             &source,
             &runs,
             "repair both modules",

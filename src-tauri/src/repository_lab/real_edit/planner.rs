@@ -382,7 +382,7 @@ mod tests{
             real_edit_apply_sha256:PARENT_APPLY.into(),real_edit_validation_sha256:PARENT_VALIDATION.into(),
             real_edit_rollback_sha256:PARENT_ROLLBACK.into(),restored_manifest_sha256:PARENT_MANIFEST.into(),
             base_commit:BASE.into(),tracked_files:78,sources:vec![
-                excerpt(HTTP,include_bytes!("../../model_http.rs")).unwrap(),
+                excerpt(HTTP,include_bytes!("../fixtures/model_http-cbf1b59.rs.txt")).unwrap(),
                 excerpt(IDS,include_bytes!("../../repository_review.rs")).unwrap()
             ]}
     }

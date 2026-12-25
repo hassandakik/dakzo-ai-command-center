@@ -1,0 +1,52 @@
+# Runs on GitHub's included minutes only: one Linux job per push, cancelled when a newer push arrives.
+name: Check
+on:
+  push:
+    branches: [development/autonomous-engine]
+    paths-ignore: ['**.md', 'docs/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  linux:
+    # GitHub refused to start jobs on 22 December 2026 because of the account's billing state.
+    # Set the repository variable CI_ENABLED to true once that is settled; until then nothing runs.
+    # In a public repository these machines are free, so there it runs without the variable.
+    if: vars.CI_ENABLED == 'true' || github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: 22, cache: npm}
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev webkit2gtk-driver xvfb
+      - run: rustup toolchain install 1.97.0 --profile minimal && rustup default 1.97.0
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/bin/tauri-driver
+            target
+          key: linux-1.97.0-${{ hashFiles('src-tauri/Cargo.lock', 'tools/windows-test/Cargo.lock') }}
+          restore-keys: linux-1.97.0-
+      - run: npm ci
+      - run: .github/check.sh "Interface tests" npm test
+      - run: .github/check.sh "Qualification model tests" bash -c 'node --test qualification/g02/*.test.mjs qualification/cloudflare-witness/*.test.mjs'
+      - run: .github/check.sh "SQL preview tests" python3 -m unittest tests/test_sql_preview.py
+      - run: .github/check.sh "Build" npx tauri build --debug --no-bundle
+      - run: .github/check.sh "Rust tests" cargo test --locked --manifest-path src-tauri/Cargo.toml
+      - run: .github/check.sh "Final test program" bash -c 'cargo test --locked --manifest-path tools/windows-test/Cargo.toml && cargo build --locked --manifest-path tools/windows-test/Cargo.toml'
+      - run: command -v tauri-driver || cargo install tauri-driver --locked --root ~/.cargo --target-dir "$RUNNER_TEMP/driver"
+      - run: .github/check.sh "App end to end" timeout 900 xvfb-run -a -s "-screen 0 1400x1000x24 -noreset" node tests/e2e/app.mjs target/debug/dakzo-foundation shots
+      - run: .github/check.sh "Final test end to end" timeout 200 xvfb-run -a -s "-noreset" node tests/e2e/final-test.mjs target/debug/dakzo-final-test target/debug/dakzo-foundation
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with: {name: screenshots, path: shots, retention-days: 3, if-no-files-found: ignore}

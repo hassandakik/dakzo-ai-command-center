@@ -1,0 +1,173 @@
+{
+  "schema": 1,
+  "status": "DRAFT_NOT_VALID_FOR_PREFLIGHT",
+  "host_designation": "DAKZO-HOST-01",
+  "nonce": null,
+  "accepted_c9_sha256": "526a12e51a1e6e6a778e86357113985b655880d2691b9c506ea77442b1a14fef",
+  "effective_graph_sha256": "faee008ff16e0d189dbdc6a11f86d1106053c0fde76fb477a958113d6fe8b536",
+  "accepted_baseline_archive_sha256": "7a0b32dd9786e302d94dbaf426b6fdf0af27a2eaae3c6edfc28d5961f8749531",
+  "collector_sha256": "4c91b19fdb2defb246e9d1921e6e863125310a29c423ff409c74ec868654698c",
+  "support_sha256": {
+    "media": "f726ff4117ec81880959028393b497992200f7baa2b842549b1142447127d0e6",
+    "windows_job": "f947acb3a2fd4563bca47e22552f171131575f48f0e5c459d1443f9420b47087"
+  },
+  "transient_cim_fields": {
+    "disks": [
+      "UniqueId",
+      "UniqueIdFormat"
+    ],
+    "physical_media": [
+      "UniqueId",
+      "UniqueIdFormat"
+    ]
+  },
+  "valid_from_utc": null,
+  "expires_utc": null,
+  "local_output_filename": null,
+  "local_output_directory": "%LOCALAPPDATA%\\DAKZO-F00-Inventory",
+  "collection_authorized": false,
+  "authority_status": "OFFLINE DRAFT ONLY. No new nonce, validity interval, designation, protected enrollment, review, pre-run receipt or owner approval issued. This is not an executable method. A fresh exact proposal is required after the outstanding controls and scope have been reviewed. Earlier method and expiry remain unchanged.",
+  "allowed_cim_output_fields": {
+    "windows": [
+      "BuildNumber",
+      "Caption",
+      "FreePhysicalMemory",
+      "OSArchitecture",
+      "OperatingSystemSKU",
+      "SystemDrive",
+      "Version"
+    ],
+    "system": [
+      "HypervisorPresent",
+      "Manufacturer",
+      "Model",
+      "NumberOfLogicalProcessors",
+      "TotalPhysicalMemory"
+    ],
+    "cpu": [
+      "Architecture",
+      "MaxClockSpeed",
+      "Name",
+      "NumberOfCores",
+      "NumberOfLogicalProcessors",
+      "SecondLevelAddressTranslationExtensions",
+      "VMMonitorModeExtensions",
+      "VirtualizationFirmwareEnabled"
+    ],
+    "gpu": [
+      "AdapterRAM",
+      "DriverVersion",
+      "Name"
+    ],
+    "fixed_volumes": [
+      "DeviceID",
+      "FileSystem",
+      "FreeSpace",
+      "Size"
+    ],
+    "physical_media": [
+      "BusType",
+      "IsPartial",
+      "MediaType",
+      "Size",
+      "SpindleSpeed"
+    ],
+    "partitions": [
+      "DiskNumber",
+      "DriveLetter"
+    ],
+    "disks": [
+      "BusType",
+      "IsBoot",
+      "IsSystem",
+      "Number",
+      "Size"
+    ],
+    "encryption_protection": [
+      "DriveLetter",
+      "ProtectionStatus"
+    ],
+    "encryption_conversion": [
+      "ConversionStatus",
+      "DriveLetter"
+    ],
+    "firmware": [
+      "Manufacturer",
+      "SMBIOSBIOSVersion"
+    ],
+    "tpm_capability": [
+      "IsActivated_InitialValue",
+      "IsEnabled_InitialValue",
+      "SpecVersion"
+    ],
+    "device_guard": [
+      "AvailableSecurityProperties",
+      "RequiredSecurityProperties",
+      "SecurityServicesConfigured",
+      "SecurityServicesRunning",
+      "VirtualizationBasedSecurityStatus"
+    ],
+    "optional_features": [
+      "InstallState",
+      "Name"
+    ],
+    "battery_sensor": [
+      "BatteryStatus"
+    ],
+    "acpi_thermal_sensor": [
+      "Active"
+    ]
+  },
+  "allowed_registry_output_groups": [
+    "display_version",
+    "edition_id",
+    "firmware_type_registry",
+    "secure_boot",
+    "update_build_revision"
+  ],
+  "other_methods": [
+    "GetSystemDirectoryW trusted executable directory; fixed/non-reparse paths; no environment-root resolution",
+    "Proposed output root resolution: current-user SHGetKnownFolderPath(FOLDERID_LocalAppData), compare current and default using KF_FLAG_DONT_VERIFY without KF_FLAG_CREATE; reject explicit redirection and invalid absolute path before filesystem access; require existing fixed non-reparse directory. No LOCALAPPDATA environment fallback. Native API, unsynced storage, handle binding and ACL/custody remain unqualified.",
+    "GetFirmwareType read-only kernel32 call (run remains blocked)",
+    "powercfg.exe /a transient text only, max 16384 characters; publish recognized canonical available-state enums or UNKNOWN, never raw text",
+    "Proposed two separately acquired bounded observations of the fixed-volume, partition, logical-disk and physical-media groups. Positive association requires a unique partition/disk number, matching typed VPD83 identity, compatible local bus and capacity, globally unique known disk numbers and fixed-volume identities, each fixed volume uniquely linked to a known disk, combined logical volume sizes within each disk capacity, explicit IsPartial=False, and unchanged relevant topology across both captures. Free bytes are from the first observation; both measurements must be valid. Missing, changed or unsupported observations stay UNKNOWN. Matching snapshots are non-atomic and not hardware attestation.",
+    "Transient UniqueId/UniqueIdFormat and repeated reads plus IsPartial require new exact method and privacy review. Reject unsupported identifier formats before pipe output; redact both identity fields before report publication. Do not publish the second raw snapshot, identifiers or identifier hashes. Reference deletion does not guarantee memory zeroization.",
+    "Native Windows x64 job-at-creation with explicit inherited pipe handle list; no breakaway, 8-process and 512 MiB committed-job-memory limits, kill-on-close. Verify membership before resume and empty job plus process signaling before success; this is process ownership, not an untrusted-code sandbox"
+  ],
+  "allowed_local_writes": [
+    "After separately reviewed admission only: create %LOCALAPPDATA%\\DAKZO-F00-Inventory if absent",
+    "Create same-directory .pending-*.quarantine file; flush and fsync; publish complete bytes via atomic hard link that refuses an existing target; remove staging name",
+    "Interrupted .pending-*.quarantine files are not reports; no automatic recovery or reuse. Cleanup/custody procedure requires review"
+  ],
+  "constraints": [
+    "Normal non-admin Windows session; no elevation or policy bypass",
+    "No installs, feature enablement, security configuration, reboot, sleep, workload, credentials, SerialNumber properties, keys or key protectors. Proposed transient VPD83 equality fields require explicit new privacy/method review; no persistent identifiers in reports",
+    "No network calls, automatic uploads, remote CIM or automatic transmission; fixed local drive and non-reparse paths required",
+    "No repository operations, file enumeration, application code or production effect",
+    "Unknown/denied/empty results remain explicit; no assumed capability",
+    "No production keys or signed authority created; local pre-run guard is syntactic only",
+    "Execution is unconditionally blocked in this proposal; local JSON cannot unlock it. A separately reviewed protected admission integration and new exact hashes/approval are required.",
+    "Every original field remains present. Free-form names, vendors, models, captions and firmware strings are null; field-specific bounded values only. Null means UNKNOWN, never unsupported or qualified.",
+    "Pipe capture is bounded to 262144 stdout bytes and 8192 counted/discarded stderr bytes, with 300-second deadline and one 2-second process-tree cleanup budget; overflow/read failure/nonzero exit/uncertain cleanup reject publication. Synthetic Windows transport tests are not inventory qualification. CIM rows stop at 257 and reject over 256; sleep text capped while accumulating",
+    "Native job behavior and pure association have focused tests, not F00 qualification. Windows CIM/provider conversions, filesystem crash/ACL behavior, protected custody, hardware associations and actual collector execution remain unqualified. Jobs do not contain work brokered through external services; no such creation methods are requested",
+    "The original total pipe/time/row budgets apply to both observations together; any overflow or uncertain cleanup denies publication. No atomic topology or actual independent Windows provider behavior is claimed.",
+    "The draft intentionally has null nonce, validity and output filename and a non-admissible status. Do not edit an earlier approval or use this draft as a live method.",
+    "Known-folder resolution is a proposed exact method change, not authority. %LOCALAPPDATA% in the output description denotes the Windows known folder, not the inherited variable. Current/default equality does not prove independent storage or absence of sync software.",
+    "Reader threads accept only binary bytes, require explicit empty bytes for EOF, and record any abnormal read or close before completion without exporting exception diagnostics. Synthetic transport fault injection is not native Windows qualification.",
+    "Recheck the monotonic capture deadline after native exit/empty-job readback and byte capture, and the separate cleanup deadline after closing/joining. Late completion rejects the report; this is not a guarantee of interrupting a blocked native OS call.",
+    "Local time-window accident guard checks both observed UTC and monotonic elapsed time before output-directory creation and collection, before firmware query, at report completion, before staging and after staging-file flush before publication. Expiry of either method or approval or observed clock rollback denies continuation. This is not protected time, revocation, lease, or atomic publication-time authorization.",
+    "If staging-name cleanup fails before or after linking, fail with publication/cleanup uncertainty, preserve possible final and quarantine files, and prohibit retry or deletion pending reviewed reconciliation. A successful link is not rolled back. This is not native crash or custody qualification.",
+    "On reader startup failure, attempt to close every pipe without an owning reader; a close error denies capture as cleanup uncertainty without exporting raw diagnostics. Do not interrupt or cross-close an active reader.",
+    "Job cleanup must observe successful process and job handle closure; a failed close denies capture and latches uncertainty without retrying an ambiguous handle. Synthetic API fault injection does not prove native handle release.",
+    "Ordinary process cleanup and reader join/readback exceptions deny capture without raw diagnostics; attempt the remaining job and reader cleanup without retrying an uncertain job close. This is not proof of native cleanup.",
+    "Require the exact staging write count, descriptor size and bounded exact-byte readback from the same descriptor after flush before linking; a detected incomplete or mismatched staging file never becomes a final report. This is not protected handle custody, protection against subsequent concurrent modification, or crash durability qualification."
+  ],
+  "command_after_approval": "DISABLED: this draft is not valid for preflight or execution.",
+  "pre_run_record": "None. No admission or authority generated. New exact method, protected parent proof and pre-run receipt required.",
+  "repeated_cim_groups": [
+    "disks",
+    "fixed_volumes",
+    "partitions",
+    "physical_media"
+  ]
+}

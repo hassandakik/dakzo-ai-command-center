@@ -1,0 +1,84 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {choices,moment,readCalendar,writeCalendar} from '../../src/app/ics.ts';
+
+const wrap=(...lines:string[])=>['BEGIN:VCALENDAR','VERSION:2.0',...lines,'END:VCALENDAR',''].join('\r\n');
+const iso=(ms:number)=>new Date(ms).toISOString();
+test('a calendar file of another program is read with its zones, texts and exceptions',()=>{
+ const r=readCalendar(wrap('BEGIN:VTIMEZONE','TZID:W. Europe Standard Time','BEGIN:STANDARD','DTSTART:16010101T030000','RRULE:FREQ=YEARLY;BYDAY=-1SU;BYMONTH=10','END:STANDARD','END:VTIMEZONE',
+  'BEGIN:VEVENT','UID:a','DTSTART;TZID="W. Europe Standard Time":20260706T090000','DTEND;TZID=W. Europe Standard Time:20260706T100000','SUMMARY:Team\\, weekly','DESCRIPTION:One\\ntwo thr',' ee','RRULE:FREQ=WEEKLY;BYDAY=MO,WE;COUNT=5','EXDATE;TZID=W. Europe Standard Time:20260708T090000','BEGIN:VALARM','TRIGGER:-PT15M','DESCRIPTION:not the note','END:VALARM','END:VEVENT',
+  'BEGIN:VEVENT','UID:a','RECURRENCE-ID;TZID=W. Europe Standard Time:20260713T090000','DTSTART;TZID=W. Europe Standard Time:20260713T140000','DURATION:PT30M','SUMMARY:Team moved','END:VEVENT',
+  'BEGIN:VEVENT','UID:b','DTSTART;VALUE=DATE:20261224','SUMMARY:Holiday','END:VEVENT',
+  'BEGIN:VEVENT','UID:c','DTSTART;TZID=Mars/Base:20260101T100000','RRULE:FREQ=MONTHLY;BYDAY=2TU','SUMMARY:Odd','END:VEVENT',
+  'BEGIN:VEVENT','UID:d','DTSTART:20260101T100000Z','STATUS:CANCELLED','SUMMARY:Gone','END:VEVENT'),'Europe/Paris');
+ // The changed date belongs to its series.
+ const [a,b,c]=r.events,moved=a.moved![0];
+ assert.equal(r.events.length,3);
+ assert.deepEqual([a.title,a.note,iso(a.start_ms),a.end_ms-a.start_ms,a.remind,a.repeat],['Team, weekly','One\ntwo three','2026-07-06T07:00:00.000Z',3_600_000,15,{every:'week',interval:1,count:5,until_ms:null,days:[0,2]}]);
+ assert.deepEqual([a.except.map(iso),iso(moved.at_ms),moved.title],[['2026-07-08T07:00:00.000Z'],'2026-07-13T07:00:00.000Z','Team moved']);
+ const again=readCalendar(writeCalendar(r.events,0,'Europe/Paris'),'Europe/Paris').events[0];
+ assert.deepEqual([again.moved,again.except],[a.moved,a.except]);
+ assert.deepEqual([iso(moved.start_ms),moved.end_ms-moved.start_ms],['2026-07-13T12:00:00.000Z',1_800_000]);
+ assert.deepEqual([b.all_day,iso(b.start_ms),b.end_ms-b.start_ms],[true,'2026-12-23T23:00:00.000Z',86_400_000]);
+ assert.deepEqual([c.repeat,r.rules,r.zones,r.skipped],[null,1,['Mars/Base'],1]);
+});
+test('what is written is read back the same, also across a change of clocks and in Arabic',()=>{
+ for(const zone of ['Europe/Paris','Asia/Riyadh','UTC']){
+  const start=moment(Date.UTC(2026,2,27,9),zone),e={uid:'x@dakzo',title:'اجتماع; مع, فريق '+'طويل '.repeat(15).trim(),start_ms:start,end_ms:start+3_600_000,all_day:false,place:'Room 1',note:'a\\b\nc',remind:0,repeat:{every:'week' as const,interval:2,count:null,until_ms:start+90*86_400_000,days:[4]},except:[moment(Date.UTC(2026,3,10,9),zone)]};
+  const day={...e,uid:'y',all_day:true,start_ms:moment(Date.UTC(2026,11,24),zone),end_ms:moment(Date.UTC(2026,11,26),zone),repeat:null,except:[],remind:null,place:'',note:''};
+  const text=writeCalendar([e,day],0,zone);assert.deepEqual(readCalendar(text,zone),{events:[e,day],zones:[],rules:0,skipped:0});
+  assert.ok(text.split('\r\n').every(l=>new TextEncoder().encode(l).length<=75));
+ }
+});
+test('something that is no calendar is refused',()=>{assert.throws(()=>readCalendar('hello'),/CALENDAR_FILE_REJECTED/);assert.equal(readCalendar(wrap('BEGIN:VEVENT','DTSTART:20260231T100000Z','END:VEVENT')).skipped,1)});
+test('invalid calendar dates never silently roll into another date or time',()=>{
+ for(const start of ['20261301T100000Z','20260001T100000Z','20260229T100000Z','20261201T006000Z','20261201T000060Z','20261201T240000Z']){
+  const r=readCalendar(wrap('BEGIN:VEVENT',`DTSTART:${start}`,'END:VEVENT'),'UTC');
+  assert.deepEqual([r.events.length,r.skipped],[0,1],start);
+ }
+ const r=readCalendar(wrap('BEGIN:VEVENT','DTSTART:20240229T235959Z','END:VEVENT'),'UTC');
+ assert.equal(iso(r.events[0].start_ms),'2024-02-29T23:59:59.000Z');
+});
+test('an invalid explicit end is not replaced with a silent default',()=>{
+ for(const end of ['DTEND:20261201T106000Z','DTEND:not-a-date','DURATION:not-a-duration','DTEND;VALUE=DATE:20261202']){
+  const r=readCalendar(wrap('BEGIN:VEVENT','DTSTART:20261201T100000Z',end,'END:VEVENT'),'UTC');
+  assert.deepEqual([r.events.length,r.skipped],[0,1],end);
+ }
+ const r=readCalendar(wrap('BEGIN:VEVENT','DTSTART:20261201T100000Z','DTEND:20261201T110000Z','END:VEVENT'),'UTC');
+ assert.equal(r.events[0].end_ms-r.events[0].start_ms,3_600_000);
+});
+test('days inside a month are read, written and offered',()=>{
+ const zone='UTC',one=(start:string,rule:string)=>readCalendar(['BEGIN:VCALENDAR','BEGIN:VEVENT','UID:x',`DTSTART:${start}T150000Z`,`RRULE:${rule}`,'SUMMARY:x','END:VEVENT','END:VCALENDAR'].join('\r\n'),zone);
+ for(const [start,rule,want] of [
+  ['20260113','FREQ=MONTHLY;BYDAY=2TU',{on:[[2,1]]}],['20260113','FREQ=MONTHLY;BYDAY=TU;BYSETPOS=2',{on:[[2,1]]}],['20260130','FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1',{on:[[0,0],[0,1],[0,2],[0,3],[0,4]],pos:[-1]}],
+  ['20260131','FREQ=MONTHLY;BYMONTHDAY=-1',{dates:[-1]}],['20260115','FREQ=MONTHLY;BYMONTHDAY=1,15',{dates:[1,15]}],['20261126','FREQ=YEARLY;BYMONTH=11;BYDAY=4TH',{on:[[4,3]],months:[11]}],['20260115','FREQ=MONTHLY;BYMONTHDAY=15',{}],['20260115','FREQ=YEARLY;BYMONTH=1;BYMONTHDAY=15',{}]] as const){
+  const r=one(start,rule);assert.equal(r.rules,0,rule);const {every:_,interval:__,count:___,until_ms:____,days,...rest}=r.events[0].repeat!;assert.deepEqual([days,rest],[[],want],rule);
+  assert.deepEqual(readCalendar(writeCalendar(r.events,0,zone),zone).events,r.events,rule);
+ }
+ for(const [start,rule] of [['20260114','FREQ=MONTHLY;BYDAY=2TU'],['20260113','FREQ=MONTHLY;BYDAY=7TU'],['20260113','FREQ=YEARLY;BYDAY=2TU'],['20260113','FREQ=MONTHLY;BYSETPOS=1'],['20260113','FREQ=DAILY;BYDAY=TU'],['20260113','FREQ=MONTHLY;BYMONTHDAY=0,13']])assert.equal(one(start,rule).rules,1,rule);
+ assert.deepEqual(choices(new Date(2026,0,13).getTime()).map(c=>c.key),['date','2']);assert.deepEqual(choices(new Date(2026,5,30).getTime()).map(c=>c.key),['date','-1','end']);assert.deepEqual(choices(new Date(2026,1,24).getTime()).map(c=>c.key),['date','4','-1']);
+});
+
+test('all-day defaults end at the next local midnight even on clock-change days',()=>{
+ for(const [date,end,hours] of [['20260329','20260330',23],['20261025','20261026',25]] as const){
+  const zone='Europe/Paris',r=readCalendar(wrap('BEGIN:VEVENT','UID:day',`DTSTART;VALUE=DATE:${date}`,'END:VEVENT'),zone);
+  assert.equal(r.skipped,0);assert.equal(r.events[0].end_ms-r.events[0].start_ms,hours*3_600_000,date);
+  const out=writeCalendar(r.events,0,zone);assert.ok(out.includes(`DTEND;VALUE=DATE:${end}`),out);
+  assert.deepEqual(readCalendar(out,zone),r);
+ }
+});
+test('all-day day and week durations follow calendar days, not elapsed 24-hour blocks',()=>{
+ const zone='Europe/Paris';
+ for(const [duration,end,hours] of [['P2D','20260330',47],['P1W','20260404',167]] as const){
+  const r=readCalendar(wrap('BEGIN:VEVENT','UID:day','DTSTART;VALUE=DATE:20260328',`DURATION:${duration}`,'END:VEVENT'),zone);
+  assert.equal(r.skipped,0);assert.equal(r.events[0].end_ms-r.events[0].start_ms,hours*3_600_000,duration);
+  const out=writeCalendar(r.events,0,zone);assert.ok(out.includes(`DTEND;VALUE=DATE:${end}`),out);
+  assert.deepEqual(readCalendar(out,zone),r);
+ }
+});
+test('invalid date-event durations and conflicting end specifications are counted as skipped',()=>{
+ for(const end of ['DURATION:PT12H','DURATION:P0D','DURATION:-P1D','DURATION:P999999999999999999999999W','DTEND;VALUE=DATE:20260328','DTEND;VALUE=DATE:20260329\r\nDURATION:P1D']){
+  const r=readCalendar(wrap('BEGIN:VEVENT','DTSTART;VALUE=DATE:20260328',end,'END:VEVENT'),'Europe/Paris');
+  assert.deepEqual([r.events.length,r.skipped],[0,1],end);
+ }
+});

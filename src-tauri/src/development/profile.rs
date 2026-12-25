@@ -9,6 +9,8 @@ pub(crate) enum VerificationProfile {
     ReactVite,
     Cargo,
     Tauri,
+    /// Only for the commands of a technology adapter, never for the engine.
+    Python,
     Unsupported,
 }
 
@@ -43,6 +45,18 @@ pub(crate) fn descriptor(profile: VerificationProfile) -> ProfileDescriptor {
         VerificationProfile::ReactVite => profile_for_kind(RepositoryKind::ReactVite),
         VerificationProfile::Cargo => profile_for_kind(RepositoryKind::RustCargo),
         VerificationProfile::Tauri => profile_for_kind(RepositoryKind::Tauri),
+        // No kind of repository leads here: the engine writes no Python by itself.
+        VerificationProfile::Python => ProfileDescriptor {
+            profile,
+            image_reference: "localhost/dakzo/python-build:1",
+            commands: vec![vec!["python", "-m", "pytest"]],
+            unavailable_code: None,
+            memory_limit_bytes: 1_073_741_824,
+            pids_limit: 128,
+            tmpfs_limit_bytes: 536_870_912,
+            image_profile: "python-v1",
+            linux_platform_notice: None,
+        },
         VerificationProfile::Unsupported => profile_for_kind(RepositoryKind::Unknown),
     }
 }
@@ -51,6 +65,15 @@ pub(crate) fn descriptor(profile: VerificationProfile) -> ProfileDescriptor {
 mod tests {
     use super::{profile_for_kind, VerificationProfile};
     use crate::development::intelligence::RepositoryKind;
+
+    #[test]
+    fn python_is_only_for_adapter_commands() {
+        let python = super::descriptor(VerificationProfile::Python);
+        assert_eq!((python.image_reference, python.image_profile, python.pids_limit), ("localhost/dakzo/python-build:1", "python-v1", 128));
+        for kind in [RepositoryKind::JavaScript, RepositoryKind::TypeScript, RepositoryKind::ReactVite, RepositoryKind::RustCargo, RepositoryKind::Tauri, RepositoryKind::Unknown] {
+            assert_ne!(profile_for_kind(kind).profile, VerificationProfile::Python);
+        }
+    }
 
     #[test]
     fn profiles_use_only_fixed_offline_commands_and_exact_local_images() {

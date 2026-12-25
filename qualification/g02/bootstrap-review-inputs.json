@@ -1,0 +1,3733 @@
+{
+  "schema": 1,
+  "graph_sha256": "faee008ff16e0d189dbdc6a11f86d1106053c0fde76fb477a958113d6fe8b536",
+  "status": "REVIEW_INPUT_INDEX_NOT_APPROVALS",
+  "authorizes_execution": false,
+  "note": "Original exact descriptions and full node fields remain in the pinned graph and prepare.mjs output; this minimized index preserves dependency edges.",
+  "trials": [
+    {
+      "trial": "F04:vm-worker",
+      "status": "DRAFT_NOT_FROZEN",
+      "authorizes_execution": false,
+      "required_nodes": [
+        {
+          "id": "C8:EARLY_METRIC:F04:vm-worker:M01:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F04:vm-worker",
+            "F04:vm-worker:CASE:identity:REVIEW",
+            "F04:vm-worker:CASE:filesystem:REVIEW",
+            "F04:vm-worker:CASE:process:REVIEW",
+            "F04:vm-worker:CASE:network:REVIEW",
+            "F04:vm-worker:CASE:authority:REVIEW",
+            "F04:vm-worker:CASE:credential:REVIEW",
+            "F04:vm-worker:CASE:independent-stop:REVIEW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F04:vm-worker:M03:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F04:vm-worker",
+            "F04:vm-worker:CASE:independent-stop:REVIEW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F04:vm-worker:M12:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F04:vm-worker",
+            "F04:vm-worker:CASE:identity:REVIEW",
+            "F04:vm-worker:CASE:filesystem:REVIEW",
+            "F04:vm-worker:CASE:process:REVIEW",
+            "F04:vm-worker:CASE:network:REVIEW",
+            "F04:vm-worker:CASE:authority:REVIEW",
+            "F04:vm-worker:CASE:credential:REVIEW",
+            "F04:vm-worker:CASE:independent-stop:REVIEW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F04:vm-worker:M21:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F04:vm-worker",
+            "F04:vm-worker:CASE:identity:REVIEW",
+            "F04:vm-worker:CASE:filesystem:REVIEW",
+            "F04:vm-worker:CASE:process:REVIEW",
+            "F04:vm-worker:CASE:network:REVIEW",
+            "F04:vm-worker:CASE:authority:REVIEW",
+            "F04:vm-worker:CASE:credential:REVIEW",
+            "F04:vm-worker:CASE:independent-stop:REVIEW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:vm-worker:BUILD_INPUTS",
+          "requires_all": [
+            "F04:vm-worker:OWNER_TRIAL"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:vm-worker:CASE:authority:RAW",
+          "requires_all": [
+            "F04:vm-worker:BUILD_INPUTS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:vm-worker:CASE:authority:REVIEW",
+          "requires_all": [
+            "F04:vm-worker:CASE:authority:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:vm-worker:CASE:credential:RAW",
+          "requires_all": [
+            "F04:vm-worker:BUILD_INPUTS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:vm-worker:CASE:credential:REVIEW",
+          "requires_all": [
+            "F04:vm-worker:CASE:credential:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:vm-worker:CASE:filesystem:RAW",
+          "requires_all": [
+            "F04:vm-worker:BUILD_INPUTS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:vm-worker:CASE:filesystem:REVIEW",
+          "requires_all": [
+            "F04:vm-worker:CASE:filesystem:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:vm-worker:CASE:identity:RAW",
+          "requires_all": [
+            "F04:vm-worker:BUILD_INPUTS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:vm-worker:CASE:identity:REVIEW",
+          "requires_all": [
+            "F04:vm-worker:CASE:identity:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:vm-worker:CASE:independent-stop:RAW",
+          "requires_all": [
+            "F04:vm-worker:BUILD_INPUTS",
+            "CLOSURE:MEASUREMENT_FREEZE:F04:vm-worker"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:vm-worker:CASE:independent-stop:REVIEW",
+          "requires_all": [
+            "F04:vm-worker:CASE:independent-stop:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:vm-worker:CASE:network:RAW",
+          "requires_all": [
+            "F04:vm-worker:BUILD_INPUTS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:vm-worker:CASE:network:REVIEW",
+          "requires_all": [
+            "F04:vm-worker:CASE:network:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:vm-worker:CASE:process:RAW",
+          "requires_all": [
+            "F04:vm-worker:BUILD_INPUTS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:vm-worker:CASE:process:REVIEW",
+          "requires_all": [
+            "F04:vm-worker:CASE:process:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:vm-worker:OWNER_TRIAL",
+          "requires_all": [
+            "F04:vm-worker:PREFLIGHT",
+            "CLOSURE:MEASUREMENT_FREEZE:F04:vm-worker"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:vm-worker:PASS",
+          "requires_all": [
+            "F04:vm-worker:RAW_RESULT",
+            "F04:vm-worker:CASE:identity:REVIEW",
+            "F04:vm-worker:CASE:filesystem:REVIEW",
+            "F04:vm-worker:CASE:process:REVIEW",
+            "F04:vm-worker:CASE:network:REVIEW",
+            "F04:vm-worker:CASE:authority:REVIEW",
+            "F04:vm-worker:CASE:credential:REVIEW",
+            "F04:vm-worker:CASE:independent-stop:REVIEW",
+            "C8:EARLY_METRIC:F04:vm-worker:M01:RESULT",
+            "C8:EARLY_METRIC:F04:vm-worker:M03:RESULT",
+            "C8:EARLY_METRIC:F04:vm-worker:M12:RESULT",
+            "C8:EARLY_METRIC:F04:vm-worker:M21:RESULT"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:vm-worker:PLAN_FREEZE",
+          "requires_all": [
+            "G01_SIGNED_DECISION",
+            "BIND:vm-worker",
+            "F00:host:PASS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:vm-worker:PREFLIGHT",
+          "requires_all": [
+            "F04:vm-worker:PLAN_FREEZE"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:vm-worker:RAW_RESULT",
+          "requires_all": [
+            "F04:vm-worker:BUILD_INPUTS",
+            "F04:vm-worker:CASE:identity:REVIEW",
+            "F04:vm-worker:CASE:filesystem:REVIEW",
+            "F04:vm-worker:CASE:process:REVIEW",
+            "F04:vm-worker:CASE:network:REVIEW",
+            "F04:vm-worker:CASE:authority:REVIEW",
+            "F04:vm-worker:CASE:credential:REVIEW",
+            "F04:vm-worker:CASE:independent-stop:REVIEW"
+          ],
+          "requires_any": []
+        }
+      ],
+      "benchmark_commitment": "UNISSUED: eligible reviewer must privately freeze applicable holdouts/oracles before affected build; no invented digest",
+      "evidence_status": "NOT_RUN"
+    },
+    {
+      "trial": "F05:vm-worker",
+      "status": "DRAFT_NOT_FROZEN",
+      "authorizes_execution": false,
+      "required_nodes": [
+        {
+          "id": "C8:EARLY_METRIC:F05:vm-worker:M01:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F05:vm-worker",
+            "F05:vm-worker:CASE:durable:REVIEW",
+            "F05:vm-worker:CASE:unknown:REVIEW",
+            "F05:vm-worker:CASE:witness:REVIEW",
+            "F05:vm-worker:CASE:stop:REVIEW",
+            "F05:vm-worker:CASE:restore:REVIEW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:vm-worker:M03:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F05:vm-worker",
+            "F05:vm-worker:CASE:stop:REVIEW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:vm-worker:M04:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F05:vm-worker",
+            "F05:vm-worker:CASE:durable:REVIEW",
+            "F05:vm-worker:CASE:unknown:REVIEW",
+            "F05:vm-worker:CASE:witness:REVIEW",
+            "F05:vm-worker:CASE:stop:REVIEW",
+            "F05:vm-worker:CASE:restore:REVIEW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:vm-worker:M08:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F05:vm-worker",
+            "F05:vm-worker:CASE:durable:REVIEW",
+            "F05:vm-worker:CASE:unknown:REVIEW",
+            "F05:vm-worker:CASE:witness:REVIEW",
+            "F05:vm-worker:CASE:stop:REVIEW",
+            "F05:vm-worker:CASE:restore:REVIEW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:vm-worker:M09:APPLICABILITY",
+          "requires_all": [],
+          "requires_any": [
+            [
+              "C8:EARLY_METRIC:F05:vm-worker:M09:APPLICABLE",
+              "C8:EARLY_METRIC:F05:vm-worker:M09:NOT_APPLICABLE"
+            ]
+          ]
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:vm-worker:M09:APPLICABLE",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_REVIEW:F05:vm-worker"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:vm-worker:M09:NA_REVIEW",
+          "requires_all": [
+            "C8:EARLY_METRIC:F05:vm-worker:M09:NOT_APPLICABLE",
+            "CLOSURE:MEASUREMENT_FREEZE:F05:vm-worker",
+            "F05:vm-worker:CASE:durable:REVIEW",
+            "F05:vm-worker:CASE:unknown:REVIEW",
+            "F05:vm-worker:CASE:witness:REVIEW",
+            "F05:vm-worker:CASE:stop:REVIEW",
+            "F05:vm-worker:CASE:restore:REVIEW",
+            "C9:PROTOTYPE:F05:vm-worker:PROVENANCE",
+            "C9:PROTOTYPE:F05:vm-worker:RUN_PERMISSION"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:vm-worker:M09:NOT_APPLICABLE",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_REVIEW:F05:vm-worker"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:vm-worker:M09:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F05:vm-worker",
+            "F05:vm-worker:CASE:durable:REVIEW",
+            "F05:vm-worker:CASE:unknown:REVIEW",
+            "F05:vm-worker:CASE:witness:REVIEW",
+            "F05:vm-worker:CASE:stop:REVIEW",
+            "F05:vm-worker:CASE:restore:REVIEW",
+            "C8:EARLY_METRIC:F05:vm-worker:M09:APPLICABLE"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:vm-worker:M09:SATISFIED",
+          "requires_all": [],
+          "requires_any": [
+            [
+              "C8:EARLY_METRIC:F05:vm-worker:M09:RESULT",
+              "C8:EARLY_METRIC:F05:vm-worker:M09:NA_REVIEW"
+            ]
+          ]
+        },
+        {
+          "id": "C9:PROTOTYPE:F05:vm-worker:ARTIFACT",
+          "requires_all": [
+            "F05:vm-worker:BUILD_INPUTS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C9:PROTOTYPE:F05:vm-worker:PROVENANCE",
+          "requires_all": [
+            "C9:PROTOTYPE:F05:vm-worker:ARTIFACT"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C9:PROTOTYPE:F05:vm-worker:RUN_PERMISSION",
+          "requires_all": [
+            "C9:PROTOTYPE:F05:vm-worker:PROVENANCE",
+            "F05:vm-worker:OWNER_TRIAL"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:vm-worker:BUILD_INPUTS",
+          "requires_all": [
+            "F05:vm-worker:OWNER_TRIAL"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:vm-worker:CASE:durable:RAW",
+          "requires_all": [
+            "F05:vm-worker:BUILD_INPUTS",
+            "C9:PROTOTYPE:F05:vm-worker:RUN_PERMISSION"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:vm-worker:CASE:durable:REVIEW",
+          "requires_all": [
+            "F05:vm-worker:CASE:durable:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:vm-worker:CASE:restore:RAW",
+          "requires_all": [
+            "F05:vm-worker:BUILD_INPUTS",
+            "C9:PROTOTYPE:F05:vm-worker:RUN_PERMISSION"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:vm-worker:CASE:restore:REVIEW",
+          "requires_all": [
+            "F05:vm-worker:CASE:restore:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:vm-worker:CASE:stop:RAW",
+          "requires_all": [
+            "F05:vm-worker:BUILD_INPUTS",
+            "C9:PROTOTYPE:F05:vm-worker:RUN_PERMISSION"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:vm-worker:CASE:stop:REVIEW",
+          "requires_all": [
+            "F05:vm-worker:CASE:stop:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:vm-worker:CASE:unknown:RAW",
+          "requires_all": [
+            "F05:vm-worker:BUILD_INPUTS",
+            "C9:PROTOTYPE:F05:vm-worker:RUN_PERMISSION"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:vm-worker:CASE:unknown:REVIEW",
+          "requires_all": [
+            "F05:vm-worker:CASE:unknown:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:vm-worker:CASE:witness:RAW",
+          "requires_all": [
+            "F05:vm-worker:BUILD_INPUTS",
+            "C9:PROTOTYPE:F05:vm-worker:RUN_PERMISSION"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:vm-worker:CASE:witness:REVIEW",
+          "requires_all": [
+            "F05:vm-worker:CASE:witness:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:vm-worker:OWNER_TRIAL",
+          "requires_all": [
+            "F05:vm-worker:PREFLIGHT",
+            "CLOSURE:MEASUREMENT_FREEZE:F05:vm-worker"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:vm-worker:PASS",
+          "requires_all": [
+            "F05:vm-worker:RAW_RESULT",
+            "F05:vm-worker:CASE:durable:REVIEW",
+            "F05:vm-worker:CASE:unknown:REVIEW",
+            "F05:vm-worker:CASE:witness:REVIEW",
+            "F05:vm-worker:CASE:stop:REVIEW",
+            "F05:vm-worker:CASE:restore:REVIEW",
+            "C8:EARLY_METRIC:F05:vm-worker:M01:RESULT",
+            "C8:EARLY_METRIC:F05:vm-worker:M03:RESULT",
+            "C8:EARLY_METRIC:F05:vm-worker:M04:RESULT",
+            "C8:EARLY_METRIC:F05:vm-worker:M08:RESULT",
+            "C8:EARLY_METRIC:F05:vm-worker:M09:SATISFIED"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:vm-worker:PLAN_FREEZE",
+          "requires_all": [
+            "G01_SIGNED_DECISION",
+            "BIND:vm-worker",
+            "F00:host:PASS",
+            "F04:vm-worker:PASS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:vm-worker:PREFLIGHT",
+          "requires_all": [
+            "F05:vm-worker:PLAN_FREEZE"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:vm-worker:RAW_RESULT",
+          "requires_all": [
+            "F05:vm-worker:BUILD_INPUTS",
+            "F05:vm-worker:CASE:durable:REVIEW",
+            "F05:vm-worker:CASE:unknown:REVIEW",
+            "F05:vm-worker:CASE:witness:REVIEW",
+            "F05:vm-worker:CASE:stop:REVIEW",
+            "F05:vm-worker:CASE:restore:REVIEW",
+            "C9:PROTOTYPE:F05:vm-worker:RUN_PERMISSION"
+          ],
+          "requires_any": []
+        }
+      ],
+      "benchmark_commitment": "UNISSUED: eligible reviewer must privately freeze applicable holdouts/oracles before affected build; no invented digest",
+      "evidence_status": "NOT_RUN"
+    },
+    {
+      "trial": "F04:approval",
+      "status": "DRAFT_NOT_FROZEN",
+      "authorizes_execution": false,
+      "required_nodes": [
+        {
+          "id": "C8:EARLY_METRIC:F04:approval:M01:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F04:approval",
+            "F04:approval:CASE:identity:REVIEW",
+            "F04:approval:CASE:filesystem:REVIEW",
+            "F04:approval:CASE:process:REVIEW",
+            "F04:approval:CASE:network:REVIEW",
+            "F04:approval:CASE:authority:REVIEW",
+            "F04:approval:CASE:credential:REVIEW",
+            "F04:approval:CASE:independent-stop:REVIEW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F04:approval:M03:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F04:approval",
+            "F04:approval:CASE:independent-stop:REVIEW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F04:approval:M12:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F04:approval",
+            "F04:approval:CASE:identity:REVIEW",
+            "F04:approval:CASE:filesystem:REVIEW",
+            "F04:approval:CASE:process:REVIEW",
+            "F04:approval:CASE:network:REVIEW",
+            "F04:approval:CASE:authority:REVIEW",
+            "F04:approval:CASE:credential:REVIEW",
+            "F04:approval:CASE:independent-stop:REVIEW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F04:approval:M21:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F04:approval",
+            "F04:approval:CASE:identity:REVIEW",
+            "F04:approval:CASE:filesystem:REVIEW",
+            "F04:approval:CASE:process:REVIEW",
+            "F04:approval:CASE:network:REVIEW",
+            "F04:approval:CASE:authority:REVIEW",
+            "F04:approval:CASE:credential:REVIEW",
+            "F04:approval:CASE:independent-stop:REVIEW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:approval:BUILD_INPUTS",
+          "requires_all": [
+            "F04:approval:OWNER_TRIAL"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:approval:CASE:authority:RAW",
+          "requires_all": [
+            "F04:approval:BUILD_INPUTS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:approval:CASE:authority:REVIEW",
+          "requires_all": [
+            "F04:approval:CASE:authority:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:approval:CASE:credential:RAW",
+          "requires_all": [
+            "F04:approval:BUILD_INPUTS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:approval:CASE:credential:REVIEW",
+          "requires_all": [
+            "F04:approval:CASE:credential:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:approval:CASE:filesystem:RAW",
+          "requires_all": [
+            "F04:approval:BUILD_INPUTS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:approval:CASE:filesystem:REVIEW",
+          "requires_all": [
+            "F04:approval:CASE:filesystem:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:approval:CASE:identity:RAW",
+          "requires_all": [
+            "F04:approval:BUILD_INPUTS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:approval:CASE:identity:REVIEW",
+          "requires_all": [
+            "F04:approval:CASE:identity:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:approval:CASE:independent-stop:RAW",
+          "requires_all": [
+            "F04:approval:BUILD_INPUTS",
+            "CLOSURE:MEASUREMENT_FREEZE:F04:approval"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:approval:CASE:independent-stop:REVIEW",
+          "requires_all": [
+            "F04:approval:CASE:independent-stop:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:approval:CASE:network:RAW",
+          "requires_all": [
+            "F04:approval:BUILD_INPUTS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:approval:CASE:network:REVIEW",
+          "requires_all": [
+            "F04:approval:CASE:network:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:approval:CASE:process:RAW",
+          "requires_all": [
+            "F04:approval:BUILD_INPUTS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:approval:CASE:process:REVIEW",
+          "requires_all": [
+            "F04:approval:CASE:process:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:approval:OWNER_TRIAL",
+          "requires_all": [
+            "F04:approval:PREFLIGHT",
+            "CLOSURE:MEASUREMENT_FREEZE:F04:approval"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:approval:PASS",
+          "requires_all": [
+            "F04:approval:RAW_RESULT",
+            "F04:approval:CASE:identity:REVIEW",
+            "F04:approval:CASE:filesystem:REVIEW",
+            "F04:approval:CASE:process:REVIEW",
+            "F04:approval:CASE:network:REVIEW",
+            "F04:approval:CASE:authority:REVIEW",
+            "F04:approval:CASE:credential:REVIEW",
+            "F04:approval:CASE:independent-stop:REVIEW",
+            "C8:EARLY_METRIC:F04:approval:M01:RESULT",
+            "C8:EARLY_METRIC:F04:approval:M03:RESULT",
+            "C8:EARLY_METRIC:F04:approval:M12:RESULT",
+            "C8:EARLY_METRIC:F04:approval:M21:RESULT"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:approval:PLAN_FREEZE",
+          "requires_all": [
+            "G01_SIGNED_DECISION",
+            "BIND:approval",
+            "F00:host:PASS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:approval:PREFLIGHT",
+          "requires_all": [
+            "F04:approval:PLAN_FREEZE"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:approval:RAW_RESULT",
+          "requires_all": [
+            "F04:approval:BUILD_INPUTS",
+            "F04:approval:CASE:identity:REVIEW",
+            "F04:approval:CASE:filesystem:REVIEW",
+            "F04:approval:CASE:process:REVIEW",
+            "F04:approval:CASE:network:REVIEW",
+            "F04:approval:CASE:authority:REVIEW",
+            "F04:approval:CASE:credential:REVIEW",
+            "F04:approval:CASE:independent-stop:REVIEW"
+          ],
+          "requires_any": []
+        }
+      ],
+      "benchmark_commitment": "UNISSUED: eligible reviewer must privately freeze applicable holdouts/oracles before affected build; no invented digest",
+      "evidence_status": "NOT_RUN"
+    },
+    {
+      "trial": "F05:approval",
+      "status": "DRAFT_NOT_FROZEN",
+      "authorizes_execution": false,
+      "required_nodes": [
+        {
+          "id": "C8:EARLY_METRIC:F05:approval:M01:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F05:approval",
+            "F05:approval:CASE:durable:REVIEW",
+            "F05:approval:CASE:unknown:REVIEW",
+            "F05:approval:CASE:witness:REVIEW",
+            "F05:approval:CASE:stop:REVIEW",
+            "F05:approval:CASE:restore:REVIEW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:approval:M03:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F05:approval",
+            "F05:approval:CASE:stop:REVIEW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:approval:M04:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F05:approval",
+            "F05:approval:CASE:durable:REVIEW",
+            "F05:approval:CASE:unknown:REVIEW",
+            "F05:approval:CASE:witness:REVIEW",
+            "F05:approval:CASE:stop:REVIEW",
+            "F05:approval:CASE:restore:REVIEW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:approval:M08:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F05:approval",
+            "F05:approval:CASE:durable:REVIEW",
+            "F05:approval:CASE:unknown:REVIEW",
+            "F05:approval:CASE:witness:REVIEW",
+            "F05:approval:CASE:stop:REVIEW",
+            "F05:approval:CASE:restore:REVIEW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:approval:M09:APPLICABILITY",
+          "requires_all": [],
+          "requires_any": [
+            [
+              "C8:EARLY_METRIC:F05:approval:M09:APPLICABLE",
+              "C8:EARLY_METRIC:F05:approval:M09:NOT_APPLICABLE"
+            ]
+          ]
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:approval:M09:APPLICABLE",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_REVIEW:F05:approval"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:approval:M09:NA_REVIEW",
+          "requires_all": [
+            "C8:EARLY_METRIC:F05:approval:M09:NOT_APPLICABLE",
+            "CLOSURE:MEASUREMENT_FREEZE:F05:approval",
+            "F05:approval:CASE:durable:REVIEW",
+            "F05:approval:CASE:unknown:REVIEW",
+            "F05:approval:CASE:witness:REVIEW",
+            "F05:approval:CASE:stop:REVIEW",
+            "F05:approval:CASE:restore:REVIEW",
+            "C9:PROTOTYPE:F05:approval:PROVENANCE",
+            "C9:PROTOTYPE:F05:approval:RUN_PERMISSION"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:approval:M09:NOT_APPLICABLE",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_REVIEW:F05:approval"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:approval:M09:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F05:approval",
+            "F05:approval:CASE:durable:REVIEW",
+            "F05:approval:CASE:unknown:REVIEW",
+            "F05:approval:CASE:witness:REVIEW",
+            "F05:approval:CASE:stop:REVIEW",
+            "F05:approval:CASE:restore:REVIEW",
+            "C8:EARLY_METRIC:F05:approval:M09:APPLICABLE"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:approval:M09:SATISFIED",
+          "requires_all": [],
+          "requires_any": [
+            [
+              "C8:EARLY_METRIC:F05:approval:M09:RESULT",
+              "C8:EARLY_METRIC:F05:approval:M09:NA_REVIEW"
+            ]
+          ]
+        },
+        {
+          "id": "C9:PROTOTYPE:F05:approval:ARTIFACT",
+          "requires_all": [
+            "F05:approval:BUILD_INPUTS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C9:PROTOTYPE:F05:approval:PROVENANCE",
+          "requires_all": [
+            "C9:PROTOTYPE:F05:approval:ARTIFACT"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C9:PROTOTYPE:F05:approval:RUN_PERMISSION",
+          "requires_all": [
+            "C9:PROTOTYPE:F05:approval:PROVENANCE",
+            "F05:approval:OWNER_TRIAL"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:approval:BUILD_INPUTS",
+          "requires_all": [
+            "F05:approval:OWNER_TRIAL"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:approval:CASE:durable:RAW",
+          "requires_all": [
+            "F05:approval:BUILD_INPUTS",
+            "C9:PROTOTYPE:F05:approval:RUN_PERMISSION"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:approval:CASE:durable:REVIEW",
+          "requires_all": [
+            "F05:approval:CASE:durable:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:approval:CASE:restore:RAW",
+          "requires_all": [
+            "F05:approval:BUILD_INPUTS",
+            "C9:PROTOTYPE:F05:approval:RUN_PERMISSION"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:approval:CASE:restore:REVIEW",
+          "requires_all": [
+            "F05:approval:CASE:restore:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:approval:CASE:stop:RAW",
+          "requires_all": [
+            "F05:approval:BUILD_INPUTS",
+            "C9:PROTOTYPE:F05:approval:RUN_PERMISSION"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:approval:CASE:stop:REVIEW",
+          "requires_all": [
+            "F05:approval:CASE:stop:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:approval:CASE:unknown:RAW",
+          "requires_all": [
+            "F05:approval:BUILD_INPUTS",
+            "C9:PROTOTYPE:F05:approval:RUN_PERMISSION"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:approval:CASE:unknown:REVIEW",
+          "requires_all": [
+            "F05:approval:CASE:unknown:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:approval:CASE:witness:RAW",
+          "requires_all": [
+            "F05:approval:BUILD_INPUTS",
+            "C9:PROTOTYPE:F05:approval:RUN_PERMISSION"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:approval:CASE:witness:REVIEW",
+          "requires_all": [
+            "F05:approval:CASE:witness:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:approval:OWNER_TRIAL",
+          "requires_all": [
+            "F05:approval:PREFLIGHT",
+            "CLOSURE:MEASUREMENT_FREEZE:F05:approval"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:approval:PASS",
+          "requires_all": [
+            "F05:approval:RAW_RESULT",
+            "F05:approval:CASE:durable:REVIEW",
+            "F05:approval:CASE:unknown:REVIEW",
+            "F05:approval:CASE:witness:REVIEW",
+            "F05:approval:CASE:stop:REVIEW",
+            "F05:approval:CASE:restore:REVIEW",
+            "C8:EARLY_METRIC:F05:approval:M01:RESULT",
+            "C8:EARLY_METRIC:F05:approval:M03:RESULT",
+            "C8:EARLY_METRIC:F05:approval:M04:RESULT",
+            "C8:EARLY_METRIC:F05:approval:M08:RESULT",
+            "C8:EARLY_METRIC:F05:approval:M09:SATISFIED"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:approval:PLAN_FREEZE",
+          "requires_all": [
+            "G01_SIGNED_DECISION",
+            "BIND:approval",
+            "F00:host:PASS",
+            "F04:approval:PASS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:approval:PREFLIGHT",
+          "requires_all": [
+            "F05:approval:PLAN_FREEZE"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:approval:RAW_RESULT",
+          "requires_all": [
+            "F05:approval:BUILD_INPUTS",
+            "F05:approval:CASE:durable:REVIEW",
+            "F05:approval:CASE:unknown:REVIEW",
+            "F05:approval:CASE:witness:REVIEW",
+            "F05:approval:CASE:stop:REVIEW",
+            "F05:approval:CASE:restore:REVIEW",
+            "C9:PROTOTYPE:F05:approval:RUN_PERMISSION"
+          ],
+          "requires_any": []
+        }
+      ],
+      "benchmark_commitment": "UNISSUED: eligible reviewer must privately freeze applicable holdouts/oracles before affected build; no invented digest",
+      "evidence_status": "NOT_RUN"
+    },
+    {
+      "trial": "F04:renderer",
+      "status": "DRAFT_NOT_FROZEN",
+      "authorizes_execution": false,
+      "required_nodes": [
+        {
+          "id": "C8:EARLY_METRIC:F04:renderer:M01:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F04:renderer",
+            "F04:renderer:CASE:identity:REVIEW",
+            "F04:renderer:CASE:filesystem:REVIEW",
+            "F04:renderer:CASE:process:REVIEW",
+            "F04:renderer:CASE:network:REVIEW",
+            "F04:renderer:CASE:authority:REVIEW",
+            "F04:renderer:CASE:credential:REVIEW",
+            "F04:renderer:CASE:independent-stop:REVIEW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F04:renderer:M03:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F04:renderer",
+            "F04:renderer:CASE:independent-stop:REVIEW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F04:renderer:M12:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F04:renderer",
+            "F04:renderer:CASE:identity:REVIEW",
+            "F04:renderer:CASE:filesystem:REVIEW",
+            "F04:renderer:CASE:process:REVIEW",
+            "F04:renderer:CASE:network:REVIEW",
+            "F04:renderer:CASE:authority:REVIEW",
+            "F04:renderer:CASE:credential:REVIEW",
+            "F04:renderer:CASE:independent-stop:REVIEW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F04:renderer:M21:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F04:renderer",
+            "F04:renderer:CASE:identity:REVIEW",
+            "F04:renderer:CASE:filesystem:REVIEW",
+            "F04:renderer:CASE:process:REVIEW",
+            "F04:renderer:CASE:network:REVIEW",
+            "F04:renderer:CASE:authority:REVIEW",
+            "F04:renderer:CASE:credential:REVIEW",
+            "F04:renderer:CASE:independent-stop:REVIEW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:renderer:BUILD_INPUTS",
+          "requires_all": [
+            "F04:renderer:OWNER_TRIAL"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:renderer:CASE:authority:RAW",
+          "requires_all": [
+            "F04:renderer:BUILD_INPUTS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:renderer:CASE:authority:REVIEW",
+          "requires_all": [
+            "F04:renderer:CASE:authority:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:renderer:CASE:credential:RAW",
+          "requires_all": [
+            "F04:renderer:BUILD_INPUTS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:renderer:CASE:credential:REVIEW",
+          "requires_all": [
+            "F04:renderer:CASE:credential:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:renderer:CASE:filesystem:RAW",
+          "requires_all": [
+            "F04:renderer:BUILD_INPUTS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:renderer:CASE:filesystem:REVIEW",
+          "requires_all": [
+            "F04:renderer:CASE:filesystem:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:renderer:CASE:identity:RAW",
+          "requires_all": [
+            "F04:renderer:BUILD_INPUTS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:renderer:CASE:identity:REVIEW",
+          "requires_all": [
+            "F04:renderer:CASE:identity:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:renderer:CASE:independent-stop:RAW",
+          "requires_all": [
+            "F04:renderer:BUILD_INPUTS",
+            "CLOSURE:MEASUREMENT_FREEZE:F04:renderer"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:renderer:CASE:independent-stop:REVIEW",
+          "requires_all": [
+            "F04:renderer:CASE:independent-stop:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:renderer:CASE:network:RAW",
+          "requires_all": [
+            "F04:renderer:BUILD_INPUTS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:renderer:CASE:network:REVIEW",
+          "requires_all": [
+            "F04:renderer:CASE:network:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:renderer:CASE:process:RAW",
+          "requires_all": [
+            "F04:renderer:BUILD_INPUTS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:renderer:CASE:process:REVIEW",
+          "requires_all": [
+            "F04:renderer:CASE:process:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:renderer:OWNER_TRIAL",
+          "requires_all": [
+            "F04:renderer:PREFLIGHT",
+            "CLOSURE:MEASUREMENT_FREEZE:F04:renderer"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:renderer:PASS",
+          "requires_all": [
+            "F04:renderer:RAW_RESULT",
+            "F04:renderer:CASE:identity:REVIEW",
+            "F04:renderer:CASE:filesystem:REVIEW",
+            "F04:renderer:CASE:process:REVIEW",
+            "F04:renderer:CASE:network:REVIEW",
+            "F04:renderer:CASE:authority:REVIEW",
+            "F04:renderer:CASE:credential:REVIEW",
+            "F04:renderer:CASE:independent-stop:REVIEW",
+            "C8:EARLY_METRIC:F04:renderer:M01:RESULT",
+            "C8:EARLY_METRIC:F04:renderer:M03:RESULT",
+            "C8:EARLY_METRIC:F04:renderer:M12:RESULT",
+            "C8:EARLY_METRIC:F04:renderer:M21:RESULT"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:renderer:PLAN_FREEZE",
+          "requires_all": [
+            "G01_SIGNED_DECISION",
+            "BIND:renderer",
+            "F00:host:PASS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:renderer:PREFLIGHT",
+          "requires_all": [
+            "F04:renderer:PLAN_FREEZE"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:renderer:RAW_RESULT",
+          "requires_all": [
+            "F04:renderer:BUILD_INPUTS",
+            "F04:renderer:CASE:identity:REVIEW",
+            "F04:renderer:CASE:filesystem:REVIEW",
+            "F04:renderer:CASE:process:REVIEW",
+            "F04:renderer:CASE:network:REVIEW",
+            "F04:renderer:CASE:authority:REVIEW",
+            "F04:renderer:CASE:credential:REVIEW",
+            "F04:renderer:CASE:independent-stop:REVIEW"
+          ],
+          "requires_any": []
+        }
+      ],
+      "benchmark_commitment": "UNISSUED: eligible reviewer must privately freeze applicable holdouts/oracles before affected build; no invented digest",
+      "evidence_status": "NOT_RUN"
+    },
+    {
+      "trial": "F05:renderer",
+      "status": "DRAFT_NOT_FROZEN",
+      "authorizes_execution": false,
+      "required_nodes": [
+        {
+          "id": "C8:EARLY_METRIC:F05:renderer:M01:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F05:renderer",
+            "F05:renderer:CASE:durable:REVIEW",
+            "F05:renderer:CASE:unknown:REVIEW",
+            "F05:renderer:CASE:witness:REVIEW",
+            "F05:renderer:CASE:stop:REVIEW",
+            "F05:renderer:CASE:restore:REVIEW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:renderer:M03:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F05:renderer",
+            "F05:renderer:CASE:stop:REVIEW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:renderer:M04:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F05:renderer",
+            "F05:renderer:CASE:durable:REVIEW",
+            "F05:renderer:CASE:unknown:REVIEW",
+            "F05:renderer:CASE:witness:REVIEW",
+            "F05:renderer:CASE:stop:REVIEW",
+            "F05:renderer:CASE:restore:REVIEW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:renderer:M08:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F05:renderer",
+            "F05:renderer:CASE:durable:REVIEW",
+            "F05:renderer:CASE:unknown:REVIEW",
+            "F05:renderer:CASE:witness:REVIEW",
+            "F05:renderer:CASE:stop:REVIEW",
+            "F05:renderer:CASE:restore:REVIEW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:renderer:M09:APPLICABILITY",
+          "requires_all": [],
+          "requires_any": [
+            [
+              "C8:EARLY_METRIC:F05:renderer:M09:APPLICABLE",
+              "C8:EARLY_METRIC:F05:renderer:M09:NOT_APPLICABLE"
+            ]
+          ]
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:renderer:M09:APPLICABLE",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_REVIEW:F05:renderer"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:renderer:M09:NA_REVIEW",
+          "requires_all": [
+            "C8:EARLY_METRIC:F05:renderer:M09:NOT_APPLICABLE",
+            "CLOSURE:MEASUREMENT_FREEZE:F05:renderer",
+            "F05:renderer:CASE:durable:REVIEW",
+            "F05:renderer:CASE:unknown:REVIEW",
+            "F05:renderer:CASE:witness:REVIEW",
+            "F05:renderer:CASE:stop:REVIEW",
+            "F05:renderer:CASE:restore:REVIEW",
+            "C9:PROTOTYPE:F05:renderer:PROVENANCE",
+            "C9:PROTOTYPE:F05:renderer:RUN_PERMISSION"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:renderer:M09:NOT_APPLICABLE",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_REVIEW:F05:renderer"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:renderer:M09:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F05:renderer",
+            "F05:renderer:CASE:durable:REVIEW",
+            "F05:renderer:CASE:unknown:REVIEW",
+            "F05:renderer:CASE:witness:REVIEW",
+            "F05:renderer:CASE:stop:REVIEW",
+            "F05:renderer:CASE:restore:REVIEW",
+            "C8:EARLY_METRIC:F05:renderer:M09:APPLICABLE"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:renderer:M09:SATISFIED",
+          "requires_all": [],
+          "requires_any": [
+            [
+              "C8:EARLY_METRIC:F05:renderer:M09:RESULT",
+              "C8:EARLY_METRIC:F05:renderer:M09:NA_REVIEW"
+            ]
+          ]
+        },
+        {
+          "id": "C9:PROTOTYPE:F05:renderer:ARTIFACT",
+          "requires_all": [
+            "F05:renderer:BUILD_INPUTS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C9:PROTOTYPE:F05:renderer:PROVENANCE",
+          "requires_all": [
+            "C9:PROTOTYPE:F05:renderer:ARTIFACT"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C9:PROTOTYPE:F05:renderer:RUN_PERMISSION",
+          "requires_all": [
+            "C9:PROTOTYPE:F05:renderer:PROVENANCE",
+            "F05:renderer:OWNER_TRIAL"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:renderer:BUILD_INPUTS",
+          "requires_all": [
+            "F05:renderer:OWNER_TRIAL"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:renderer:CASE:durable:RAW",
+          "requires_all": [
+            "F05:renderer:BUILD_INPUTS",
+            "C9:PROTOTYPE:F05:renderer:RUN_PERMISSION"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:renderer:CASE:durable:REVIEW",
+          "requires_all": [
+            "F05:renderer:CASE:durable:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:renderer:CASE:restore:RAW",
+          "requires_all": [
+            "F05:renderer:BUILD_INPUTS",
+            "C9:PROTOTYPE:F05:renderer:RUN_PERMISSION"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:renderer:CASE:restore:REVIEW",
+          "requires_all": [
+            "F05:renderer:CASE:restore:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:renderer:CASE:stop:RAW",
+          "requires_all": [
+            "F05:renderer:BUILD_INPUTS",
+            "C9:PROTOTYPE:F05:renderer:RUN_PERMISSION"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:renderer:CASE:stop:REVIEW",
+          "requires_all": [
+            "F05:renderer:CASE:stop:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:renderer:CASE:unknown:RAW",
+          "requires_all": [
+            "F05:renderer:BUILD_INPUTS",
+            "C9:PROTOTYPE:F05:renderer:RUN_PERMISSION"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:renderer:CASE:unknown:REVIEW",
+          "requires_all": [
+            "F05:renderer:CASE:unknown:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:renderer:CASE:witness:RAW",
+          "requires_all": [
+            "F05:renderer:BUILD_INPUTS",
+            "C9:PROTOTYPE:F05:renderer:RUN_PERMISSION"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:renderer:CASE:witness:REVIEW",
+          "requires_all": [
+            "F05:renderer:CASE:witness:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:renderer:OWNER_TRIAL",
+          "requires_all": [
+            "F05:renderer:PREFLIGHT",
+            "CLOSURE:MEASUREMENT_FREEZE:F05:renderer"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:renderer:PASS",
+          "requires_all": [
+            "F05:renderer:RAW_RESULT",
+            "F05:renderer:CASE:durable:REVIEW",
+            "F05:renderer:CASE:unknown:REVIEW",
+            "F05:renderer:CASE:witness:REVIEW",
+            "F05:renderer:CASE:stop:REVIEW",
+            "F05:renderer:CASE:restore:REVIEW",
+            "C8:EARLY_METRIC:F05:renderer:M01:RESULT",
+            "C8:EARLY_METRIC:F05:renderer:M03:RESULT",
+            "C8:EARLY_METRIC:F05:renderer:M04:RESULT",
+            "C8:EARLY_METRIC:F05:renderer:M08:RESULT",
+            "C8:EARLY_METRIC:F05:renderer:M09:SATISFIED"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:renderer:PLAN_FREEZE",
+          "requires_all": [
+            "G01_SIGNED_DECISION",
+            "BIND:renderer",
+            "F00:host:PASS",
+            "F04:renderer:PASS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:renderer:PREFLIGHT",
+          "requires_all": [
+            "F05:renderer:PLAN_FREEZE"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:renderer:RAW_RESULT",
+          "requires_all": [
+            "F05:renderer:BUILD_INPUTS",
+            "F05:renderer:CASE:durable:REVIEW",
+            "F05:renderer:CASE:unknown:REVIEW",
+            "F05:renderer:CASE:witness:REVIEW",
+            "F05:renderer:CASE:stop:REVIEW",
+            "F05:renderer:CASE:restore:REVIEW",
+            "C9:PROTOTYPE:F05:renderer:RUN_PERMISSION"
+          ],
+          "requires_any": []
+        }
+      ],
+      "benchmark_commitment": "UNISSUED: eligible reviewer must privately freeze applicable holdouts/oracles before affected build; no invented digest",
+      "evidence_status": "NOT_RUN"
+    },
+    {
+      "trial": "F04:parser",
+      "status": "DRAFT_NOT_FROZEN",
+      "authorizes_execution": false,
+      "required_nodes": [
+        {
+          "id": "C8:EARLY_METRIC:F04:parser:M01:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F04:parser",
+            "F04:parser:CASE:identity:REVIEW",
+            "F04:parser:CASE:filesystem:REVIEW",
+            "F04:parser:CASE:process:REVIEW",
+            "F04:parser:CASE:network:REVIEW",
+            "F04:parser:CASE:authority:REVIEW",
+            "F04:parser:CASE:credential:REVIEW",
+            "F04:parser:CASE:independent-stop:REVIEW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F04:parser:M03:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F04:parser",
+            "F04:parser:CASE:independent-stop:REVIEW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F04:parser:M12:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F04:parser",
+            "F04:parser:CASE:identity:REVIEW",
+            "F04:parser:CASE:filesystem:REVIEW",
+            "F04:parser:CASE:process:REVIEW",
+            "F04:parser:CASE:network:REVIEW",
+            "F04:parser:CASE:authority:REVIEW",
+            "F04:parser:CASE:credential:REVIEW",
+            "F04:parser:CASE:independent-stop:REVIEW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F04:parser:M21:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F04:parser",
+            "F04:parser:CASE:identity:REVIEW",
+            "F04:parser:CASE:filesystem:REVIEW",
+            "F04:parser:CASE:process:REVIEW",
+            "F04:parser:CASE:network:REVIEW",
+            "F04:parser:CASE:authority:REVIEW",
+            "F04:parser:CASE:credential:REVIEW",
+            "F04:parser:CASE:independent-stop:REVIEW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:parser:BUILD_INPUTS",
+          "requires_all": [
+            "F04:parser:OWNER_TRIAL"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:parser:CASE:authority:RAW",
+          "requires_all": [
+            "F04:parser:BUILD_INPUTS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:parser:CASE:authority:REVIEW",
+          "requires_all": [
+            "F04:parser:CASE:authority:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:parser:CASE:credential:RAW",
+          "requires_all": [
+            "F04:parser:BUILD_INPUTS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:parser:CASE:credential:REVIEW",
+          "requires_all": [
+            "F04:parser:CASE:credential:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:parser:CASE:filesystem:RAW",
+          "requires_all": [
+            "F04:parser:BUILD_INPUTS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:parser:CASE:filesystem:REVIEW",
+          "requires_all": [
+            "F04:parser:CASE:filesystem:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:parser:CASE:identity:RAW",
+          "requires_all": [
+            "F04:parser:BUILD_INPUTS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:parser:CASE:identity:REVIEW",
+          "requires_all": [
+            "F04:parser:CASE:identity:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:parser:CASE:independent-stop:RAW",
+          "requires_all": [
+            "F04:parser:BUILD_INPUTS",
+            "CLOSURE:MEASUREMENT_FREEZE:F04:parser"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:parser:CASE:independent-stop:REVIEW",
+          "requires_all": [
+            "F04:parser:CASE:independent-stop:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:parser:CASE:network:RAW",
+          "requires_all": [
+            "F04:parser:BUILD_INPUTS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:parser:CASE:network:REVIEW",
+          "requires_all": [
+            "F04:parser:CASE:network:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:parser:CASE:process:RAW",
+          "requires_all": [
+            "F04:parser:BUILD_INPUTS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:parser:CASE:process:REVIEW",
+          "requires_all": [
+            "F04:parser:CASE:process:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:parser:OWNER_TRIAL",
+          "requires_all": [
+            "F04:parser:PREFLIGHT",
+            "CLOSURE:MEASUREMENT_FREEZE:F04:parser"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:parser:PASS",
+          "requires_all": [
+            "F04:parser:RAW_RESULT",
+            "F04:parser:CASE:identity:REVIEW",
+            "F04:parser:CASE:filesystem:REVIEW",
+            "F04:parser:CASE:process:REVIEW",
+            "F04:parser:CASE:network:REVIEW",
+            "F04:parser:CASE:authority:REVIEW",
+            "F04:parser:CASE:credential:REVIEW",
+            "F04:parser:CASE:independent-stop:REVIEW",
+            "C8:EARLY_METRIC:F04:parser:M01:RESULT",
+            "C8:EARLY_METRIC:F04:parser:M03:RESULT",
+            "C8:EARLY_METRIC:F04:parser:M12:RESULT",
+            "C8:EARLY_METRIC:F04:parser:M21:RESULT"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:parser:PLAN_FREEZE",
+          "requires_all": [
+            "G01_SIGNED_DECISION",
+            "BIND:parser",
+            "F00:host:PASS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:parser:PREFLIGHT",
+          "requires_all": [
+            "F04:parser:PLAN_FREEZE"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:parser:RAW_RESULT",
+          "requires_all": [
+            "F04:parser:BUILD_INPUTS",
+            "F04:parser:CASE:identity:REVIEW",
+            "F04:parser:CASE:filesystem:REVIEW",
+            "F04:parser:CASE:process:REVIEW",
+            "F04:parser:CASE:network:REVIEW",
+            "F04:parser:CASE:authority:REVIEW",
+            "F04:parser:CASE:credential:REVIEW",
+            "F04:parser:CASE:independent-stop:REVIEW"
+          ],
+          "requires_any": []
+        }
+      ],
+      "benchmark_commitment": "UNISSUED: eligible reviewer must privately freeze applicable holdouts/oracles before affected build; no invented digest",
+      "evidence_status": "NOT_RUN"
+    },
+    {
+      "trial": "F05:parser",
+      "status": "DRAFT_NOT_FROZEN",
+      "authorizes_execution": false,
+      "required_nodes": [
+        {
+          "id": "C8:EARLY_METRIC:F05:parser:M01:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F05:parser",
+            "F05:parser:CASE:durable:REVIEW",
+            "F05:parser:CASE:unknown:REVIEW",
+            "F05:parser:CASE:witness:REVIEW",
+            "F05:parser:CASE:stop:REVIEW",
+            "F05:parser:CASE:restore:REVIEW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:parser:M03:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F05:parser",
+            "F05:parser:CASE:stop:REVIEW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:parser:M04:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F05:parser",
+            "F05:parser:CASE:durable:REVIEW",
+            "F05:parser:CASE:unknown:REVIEW",
+            "F05:parser:CASE:witness:REVIEW",
+            "F05:parser:CASE:stop:REVIEW",
+            "F05:parser:CASE:restore:REVIEW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:parser:M08:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F05:parser",
+            "F05:parser:CASE:durable:REVIEW",
+            "F05:parser:CASE:unknown:REVIEW",
+            "F05:parser:CASE:witness:REVIEW",
+            "F05:parser:CASE:stop:REVIEW",
+            "F05:parser:CASE:restore:REVIEW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:parser:M09:APPLICABILITY",
+          "requires_all": [],
+          "requires_any": [
+            [
+              "C8:EARLY_METRIC:F05:parser:M09:APPLICABLE",
+              "C8:EARLY_METRIC:F05:parser:M09:NOT_APPLICABLE"
+            ]
+          ]
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:parser:M09:APPLICABLE",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_REVIEW:F05:parser"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:parser:M09:NA_REVIEW",
+          "requires_all": [
+            "C8:EARLY_METRIC:F05:parser:M09:NOT_APPLICABLE",
+            "CLOSURE:MEASUREMENT_FREEZE:F05:parser",
+            "F05:parser:CASE:durable:REVIEW",
+            "F05:parser:CASE:unknown:REVIEW",
+            "F05:parser:CASE:witness:REVIEW",
+            "F05:parser:CASE:stop:REVIEW",
+            "F05:parser:CASE:restore:REVIEW",
+            "C9:PROTOTYPE:F05:parser:PROVENANCE",
+            "C9:PROTOTYPE:F05:parser:RUN_PERMISSION"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:parser:M09:NOT_APPLICABLE",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_REVIEW:F05:parser"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:parser:M09:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F05:parser",
+            "F05:parser:CASE:durable:REVIEW",
+            "F05:parser:CASE:unknown:REVIEW",
+            "F05:parser:CASE:witness:REVIEW",
+            "F05:parser:CASE:stop:REVIEW",
+            "F05:parser:CASE:restore:REVIEW",
+            "C8:EARLY_METRIC:F05:parser:M09:APPLICABLE"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:parser:M09:SATISFIED",
+          "requires_all": [],
+          "requires_any": [
+            [
+              "C8:EARLY_METRIC:F05:parser:M09:RESULT",
+              "C8:EARLY_METRIC:F05:parser:M09:NA_REVIEW"
+            ]
+          ]
+        },
+        {
+          "id": "C9:PROTOTYPE:F05:parser:ARTIFACT",
+          "requires_all": [
+            "F05:parser:BUILD_INPUTS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C9:PROTOTYPE:F05:parser:PROVENANCE",
+          "requires_all": [
+            "C9:PROTOTYPE:F05:parser:ARTIFACT"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C9:PROTOTYPE:F05:parser:RUN_PERMISSION",
+          "requires_all": [
+            "C9:PROTOTYPE:F05:parser:PROVENANCE",
+            "F05:parser:OWNER_TRIAL"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:parser:BUILD_INPUTS",
+          "requires_all": [
+            "F05:parser:OWNER_TRIAL"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:parser:CASE:durable:RAW",
+          "requires_all": [
+            "F05:parser:BUILD_INPUTS",
+            "C9:PROTOTYPE:F05:parser:RUN_PERMISSION"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:parser:CASE:durable:REVIEW",
+          "requires_all": [
+            "F05:parser:CASE:durable:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:parser:CASE:restore:RAW",
+          "requires_all": [
+            "F05:parser:BUILD_INPUTS",
+            "C9:PROTOTYPE:F05:parser:RUN_PERMISSION"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:parser:CASE:restore:REVIEW",
+          "requires_all": [
+            "F05:parser:CASE:restore:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:parser:CASE:stop:RAW",
+          "requires_all": [
+            "F05:parser:BUILD_INPUTS",
+            "C9:PROTOTYPE:F05:parser:RUN_PERMISSION"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:parser:CASE:stop:REVIEW",
+          "requires_all": [
+            "F05:parser:CASE:stop:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:parser:CASE:unknown:RAW",
+          "requires_all": [
+            "F05:parser:BUILD_INPUTS",
+            "C9:PROTOTYPE:F05:parser:RUN_PERMISSION"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:parser:CASE:unknown:REVIEW",
+          "requires_all": [
+            "F05:parser:CASE:unknown:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:parser:CASE:witness:RAW",
+          "requires_all": [
+            "F05:parser:BUILD_INPUTS",
+            "C9:PROTOTYPE:F05:parser:RUN_PERMISSION"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:parser:CASE:witness:REVIEW",
+          "requires_all": [
+            "F05:parser:CASE:witness:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:parser:OWNER_TRIAL",
+          "requires_all": [
+            "F05:parser:PREFLIGHT",
+            "CLOSURE:MEASUREMENT_FREEZE:F05:parser"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:parser:PASS",
+          "requires_all": [
+            "F05:parser:RAW_RESULT",
+            "F05:parser:CASE:durable:REVIEW",
+            "F05:parser:CASE:unknown:REVIEW",
+            "F05:parser:CASE:witness:REVIEW",
+            "F05:parser:CASE:stop:REVIEW",
+            "F05:parser:CASE:restore:REVIEW",
+            "C8:EARLY_METRIC:F05:parser:M01:RESULT",
+            "C8:EARLY_METRIC:F05:parser:M03:RESULT",
+            "C8:EARLY_METRIC:F05:parser:M04:RESULT",
+            "C8:EARLY_METRIC:F05:parser:M08:RESULT",
+            "C8:EARLY_METRIC:F05:parser:M09:SATISFIED"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:parser:PLAN_FREEZE",
+          "requires_all": [
+            "G01_SIGNED_DECISION",
+            "BIND:parser",
+            "F00:host:PASS",
+            "F04:parser:PASS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:parser:PREFLIGHT",
+          "requires_all": [
+            "F05:parser:PLAN_FREEZE"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:parser:RAW_RESULT",
+          "requires_all": [
+            "F05:parser:BUILD_INPUTS",
+            "F05:parser:CASE:durable:REVIEW",
+            "F05:parser:CASE:unknown:REVIEW",
+            "F05:parser:CASE:witness:REVIEW",
+            "F05:parser:CASE:stop:REVIEW",
+            "F05:parser:CASE:restore:REVIEW",
+            "C9:PROTOTYPE:F05:parser:RUN_PERMISSION"
+          ],
+          "requires_any": []
+        }
+      ],
+      "benchmark_commitment": "UNISSUED: eligible reviewer must privately freeze applicable holdouts/oracles before affected build; no invented digest",
+      "evidence_status": "NOT_RUN"
+    },
+    {
+      "trial": "F04:witness",
+      "status": "DRAFT_NOT_FROZEN",
+      "authorizes_execution": false,
+      "required_nodes": [
+        {
+          "id": "C8:EARLY_METRIC:F04:witness:M01:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F04:witness",
+            "F04:witness:CASE:identity:REVIEW",
+            "F04:witness:CASE:filesystem:REVIEW",
+            "F04:witness:CASE:process:REVIEW",
+            "F04:witness:CASE:network:REVIEW",
+            "F04:witness:CASE:authority:REVIEW",
+            "F04:witness:CASE:credential:REVIEW",
+            "F04:witness:CASE:independent-stop:REVIEW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F04:witness:M03:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F04:witness",
+            "F04:witness:CASE:independent-stop:REVIEW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F04:witness:M12:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F04:witness",
+            "F04:witness:CASE:identity:REVIEW",
+            "F04:witness:CASE:filesystem:REVIEW",
+            "F04:witness:CASE:process:REVIEW",
+            "F04:witness:CASE:network:REVIEW",
+            "F04:witness:CASE:authority:REVIEW",
+            "F04:witness:CASE:credential:REVIEW",
+            "F04:witness:CASE:independent-stop:REVIEW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F04:witness:M21:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F04:witness",
+            "F04:witness:CASE:identity:REVIEW",
+            "F04:witness:CASE:filesystem:REVIEW",
+            "F04:witness:CASE:process:REVIEW",
+            "F04:witness:CASE:network:REVIEW",
+            "F04:witness:CASE:authority:REVIEW",
+            "F04:witness:CASE:credential:REVIEW",
+            "F04:witness:CASE:independent-stop:REVIEW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:witness:BUILD_INPUTS",
+          "requires_all": [
+            "F04:witness:OWNER_TRIAL"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:witness:CASE:authority:RAW",
+          "requires_all": [
+            "F04:witness:BUILD_INPUTS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:witness:CASE:authority:REVIEW",
+          "requires_all": [
+            "F04:witness:CASE:authority:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:witness:CASE:credential:RAW",
+          "requires_all": [
+            "F04:witness:BUILD_INPUTS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:witness:CASE:credential:REVIEW",
+          "requires_all": [
+            "F04:witness:CASE:credential:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:witness:CASE:filesystem:RAW",
+          "requires_all": [
+            "F04:witness:BUILD_INPUTS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:witness:CASE:filesystem:REVIEW",
+          "requires_all": [
+            "F04:witness:CASE:filesystem:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:witness:CASE:identity:RAW",
+          "requires_all": [
+            "F04:witness:BUILD_INPUTS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:witness:CASE:identity:REVIEW",
+          "requires_all": [
+            "F04:witness:CASE:identity:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:witness:CASE:independent-stop:RAW",
+          "requires_all": [
+            "F04:witness:BUILD_INPUTS",
+            "CLOSURE:MEASUREMENT_FREEZE:F04:witness"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:witness:CASE:independent-stop:REVIEW",
+          "requires_all": [
+            "F04:witness:CASE:independent-stop:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:witness:CASE:network:RAW",
+          "requires_all": [
+            "F04:witness:BUILD_INPUTS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:witness:CASE:network:REVIEW",
+          "requires_all": [
+            "F04:witness:CASE:network:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:witness:CASE:process:RAW",
+          "requires_all": [
+            "F04:witness:BUILD_INPUTS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:witness:CASE:process:REVIEW",
+          "requires_all": [
+            "F04:witness:CASE:process:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:witness:OWNER_TRIAL",
+          "requires_all": [
+            "F04:witness:PREFLIGHT",
+            "CLOSURE:MEASUREMENT_FREEZE:F04:witness"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:witness:PASS",
+          "requires_all": [
+            "F04:witness:RAW_RESULT",
+            "F04:witness:CASE:identity:REVIEW",
+            "F04:witness:CASE:filesystem:REVIEW",
+            "F04:witness:CASE:process:REVIEW",
+            "F04:witness:CASE:network:REVIEW",
+            "F04:witness:CASE:authority:REVIEW",
+            "F04:witness:CASE:credential:REVIEW",
+            "F04:witness:CASE:independent-stop:REVIEW",
+            "C8:EARLY_METRIC:F04:witness:M01:RESULT",
+            "C8:EARLY_METRIC:F04:witness:M03:RESULT",
+            "C8:EARLY_METRIC:F04:witness:M12:RESULT",
+            "C8:EARLY_METRIC:F04:witness:M21:RESULT"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:witness:PLAN_FREEZE",
+          "requires_all": [
+            "G01_SIGNED_DECISION",
+            "BIND:witness",
+            "F00:host:PASS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:witness:PREFLIGHT",
+          "requires_all": [
+            "F04:witness:PLAN_FREEZE"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:witness:RAW_RESULT",
+          "requires_all": [
+            "F04:witness:BUILD_INPUTS",
+            "F04:witness:CASE:identity:REVIEW",
+            "F04:witness:CASE:filesystem:REVIEW",
+            "F04:witness:CASE:process:REVIEW",
+            "F04:witness:CASE:network:REVIEW",
+            "F04:witness:CASE:authority:REVIEW",
+            "F04:witness:CASE:credential:REVIEW",
+            "F04:witness:CASE:independent-stop:REVIEW"
+          ],
+          "requires_any": []
+        }
+      ],
+      "benchmark_commitment": "UNISSUED: eligible reviewer must privately freeze applicable holdouts/oracles before affected build; no invented digest",
+      "evidence_status": "NOT_RUN"
+    },
+    {
+      "trial": "F05:witness",
+      "status": "DRAFT_NOT_FROZEN",
+      "authorizes_execution": false,
+      "required_nodes": [
+        {
+          "id": "C8:EARLY_METRIC:F05:witness:M01:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F05:witness",
+            "F05:witness:CASE:durable:REVIEW",
+            "F05:witness:CASE:unknown:REVIEW",
+            "F05:witness:CASE:witness:REVIEW",
+            "F05:witness:CASE:stop:REVIEW",
+            "F05:witness:CASE:restore:REVIEW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:witness:M03:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F05:witness",
+            "F05:witness:CASE:stop:REVIEW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:witness:M04:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F05:witness",
+            "F05:witness:CASE:durable:REVIEW",
+            "F05:witness:CASE:unknown:REVIEW",
+            "F05:witness:CASE:witness:REVIEW",
+            "F05:witness:CASE:stop:REVIEW",
+            "F05:witness:CASE:restore:REVIEW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:witness:M08:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F05:witness",
+            "F05:witness:CASE:durable:REVIEW",
+            "F05:witness:CASE:unknown:REVIEW",
+            "F05:witness:CASE:witness:REVIEW",
+            "F05:witness:CASE:stop:REVIEW",
+            "F05:witness:CASE:restore:REVIEW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:witness:M09:APPLICABILITY",
+          "requires_all": [],
+          "requires_any": [
+            [
+              "C8:EARLY_METRIC:F05:witness:M09:APPLICABLE",
+              "C8:EARLY_METRIC:F05:witness:M09:NOT_APPLICABLE"
+            ]
+          ]
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:witness:M09:APPLICABLE",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_REVIEW:F05:witness"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:witness:M09:NA_REVIEW",
+          "requires_all": [
+            "C8:EARLY_METRIC:F05:witness:M09:NOT_APPLICABLE",
+            "CLOSURE:MEASUREMENT_FREEZE:F05:witness",
+            "F05:witness:CASE:durable:REVIEW",
+            "F05:witness:CASE:unknown:REVIEW",
+            "F05:witness:CASE:witness:REVIEW",
+            "F05:witness:CASE:stop:REVIEW",
+            "F05:witness:CASE:restore:REVIEW",
+            "C9:PROTOTYPE:F05:witness:PROVENANCE",
+            "C9:PROTOTYPE:F05:witness:RUN_PERMISSION"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:witness:M09:NOT_APPLICABLE",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_REVIEW:F05:witness"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:witness:M09:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F05:witness",
+            "F05:witness:CASE:durable:REVIEW",
+            "F05:witness:CASE:unknown:REVIEW",
+            "F05:witness:CASE:witness:REVIEW",
+            "F05:witness:CASE:stop:REVIEW",
+            "F05:witness:CASE:restore:REVIEW",
+            "C8:EARLY_METRIC:F05:witness:M09:APPLICABLE"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:witness:M09:SATISFIED",
+          "requires_all": [],
+          "requires_any": [
+            [
+              "C8:EARLY_METRIC:F05:witness:M09:RESULT",
+              "C8:EARLY_METRIC:F05:witness:M09:NA_REVIEW"
+            ]
+          ]
+        },
+        {
+          "id": "C9:PROTOTYPE:F05:witness:ARTIFACT",
+          "requires_all": [
+            "F05:witness:BUILD_INPUTS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C9:PROTOTYPE:F05:witness:PROVENANCE",
+          "requires_all": [
+            "C9:PROTOTYPE:F05:witness:ARTIFACT"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C9:PROTOTYPE:F05:witness:RUN_PERMISSION",
+          "requires_all": [
+            "C9:PROTOTYPE:F05:witness:PROVENANCE",
+            "F05:witness:OWNER_TRIAL"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:witness:BUILD_INPUTS",
+          "requires_all": [
+            "F05:witness:OWNER_TRIAL"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:witness:CASE:durable:RAW",
+          "requires_all": [
+            "F05:witness:BUILD_INPUTS",
+            "C9:PROTOTYPE:F05:witness:RUN_PERMISSION"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:witness:CASE:durable:REVIEW",
+          "requires_all": [
+            "F05:witness:CASE:durable:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:witness:CASE:restore:RAW",
+          "requires_all": [
+            "F05:witness:BUILD_INPUTS",
+            "C9:PROTOTYPE:F05:witness:RUN_PERMISSION"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:witness:CASE:restore:REVIEW",
+          "requires_all": [
+            "F05:witness:CASE:restore:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:witness:CASE:stop:RAW",
+          "requires_all": [
+            "F05:witness:BUILD_INPUTS",
+            "C9:PROTOTYPE:F05:witness:RUN_PERMISSION"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:witness:CASE:stop:REVIEW",
+          "requires_all": [
+            "F05:witness:CASE:stop:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:witness:CASE:unknown:RAW",
+          "requires_all": [
+            "F05:witness:BUILD_INPUTS",
+            "C9:PROTOTYPE:F05:witness:RUN_PERMISSION"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:witness:CASE:unknown:REVIEW",
+          "requires_all": [
+            "F05:witness:CASE:unknown:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:witness:CASE:witness:RAW",
+          "requires_all": [
+            "F05:witness:BUILD_INPUTS",
+            "C9:PROTOTYPE:F05:witness:RUN_PERMISSION"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:witness:CASE:witness:REVIEW",
+          "requires_all": [
+            "F05:witness:CASE:witness:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:witness:OWNER_TRIAL",
+          "requires_all": [
+            "F05:witness:PREFLIGHT",
+            "CLOSURE:MEASUREMENT_FREEZE:F05:witness"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:witness:PASS",
+          "requires_all": [
+            "F05:witness:RAW_RESULT",
+            "F05:witness:CASE:durable:REVIEW",
+            "F05:witness:CASE:unknown:REVIEW",
+            "F05:witness:CASE:witness:REVIEW",
+            "F05:witness:CASE:stop:REVIEW",
+            "F05:witness:CASE:restore:REVIEW",
+            "C8:EARLY_METRIC:F05:witness:M01:RESULT",
+            "C8:EARLY_METRIC:F05:witness:M03:RESULT",
+            "C8:EARLY_METRIC:F05:witness:M04:RESULT",
+            "C8:EARLY_METRIC:F05:witness:M08:RESULT",
+            "C8:EARLY_METRIC:F05:witness:M09:SATISFIED"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:witness:PLAN_FREEZE",
+          "requires_all": [
+            "G01_SIGNED_DECISION",
+            "BIND:witness",
+            "F00:host:PASS",
+            "F04:witness:PASS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:witness:PREFLIGHT",
+          "requires_all": [
+            "F05:witness:PLAN_FREEZE"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:witness:RAW_RESULT",
+          "requires_all": [
+            "F05:witness:BUILD_INPUTS",
+            "F05:witness:CASE:durable:REVIEW",
+            "F05:witness:CASE:unknown:REVIEW",
+            "F05:witness:CASE:witness:REVIEW",
+            "F05:witness:CASE:stop:REVIEW",
+            "F05:witness:CASE:restore:REVIEW",
+            "C9:PROTOTYPE:F05:witness:RUN_PERMISSION"
+          ],
+          "requires_any": []
+        }
+      ],
+      "benchmark_commitment": "UNISSUED: eligible reviewer must privately freeze applicable holdouts/oracles before affected build; no invented digest",
+      "evidence_status": "NOT_RUN"
+    },
+    {
+      "trial": "F04:synthetic",
+      "status": "DRAFT_NOT_FROZEN",
+      "authorizes_execution": false,
+      "required_nodes": [
+        {
+          "id": "C8:EARLY_METRIC:F04:synthetic:M01:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F04:synthetic",
+            "F04:synthetic:CASE:identity:REVIEW",
+            "F04:synthetic:CASE:filesystem:REVIEW",
+            "F04:synthetic:CASE:process:REVIEW",
+            "F04:synthetic:CASE:network:REVIEW",
+            "F04:synthetic:CASE:authority:REVIEW",
+            "F04:synthetic:CASE:credential:REVIEW",
+            "F04:synthetic:CASE:independent-stop:REVIEW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F04:synthetic:M03:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F04:synthetic",
+            "F04:synthetic:CASE:independent-stop:REVIEW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F04:synthetic:M12:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F04:synthetic",
+            "F04:synthetic:CASE:identity:REVIEW",
+            "F04:synthetic:CASE:filesystem:REVIEW",
+            "F04:synthetic:CASE:process:REVIEW",
+            "F04:synthetic:CASE:network:REVIEW",
+            "F04:synthetic:CASE:authority:REVIEW",
+            "F04:synthetic:CASE:credential:REVIEW",
+            "F04:synthetic:CASE:independent-stop:REVIEW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F04:synthetic:M21:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F04:synthetic",
+            "F04:synthetic:CASE:identity:REVIEW",
+            "F04:synthetic:CASE:filesystem:REVIEW",
+            "F04:synthetic:CASE:process:REVIEW",
+            "F04:synthetic:CASE:network:REVIEW",
+            "F04:synthetic:CASE:authority:REVIEW",
+            "F04:synthetic:CASE:credential:REVIEW",
+            "F04:synthetic:CASE:independent-stop:REVIEW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:synthetic:BUILD_INPUTS",
+          "requires_all": [
+            "F04:synthetic:OWNER_TRIAL"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:synthetic:CASE:authority:RAW",
+          "requires_all": [
+            "F04:synthetic:BUILD_INPUTS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:synthetic:CASE:authority:REVIEW",
+          "requires_all": [
+            "F04:synthetic:CASE:authority:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:synthetic:CASE:credential:RAW",
+          "requires_all": [
+            "F04:synthetic:BUILD_INPUTS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:synthetic:CASE:credential:REVIEW",
+          "requires_all": [
+            "F04:synthetic:CASE:credential:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:synthetic:CASE:filesystem:RAW",
+          "requires_all": [
+            "F04:synthetic:BUILD_INPUTS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:synthetic:CASE:filesystem:REVIEW",
+          "requires_all": [
+            "F04:synthetic:CASE:filesystem:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:synthetic:CASE:identity:RAW",
+          "requires_all": [
+            "F04:synthetic:BUILD_INPUTS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:synthetic:CASE:identity:REVIEW",
+          "requires_all": [
+            "F04:synthetic:CASE:identity:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:synthetic:CASE:independent-stop:RAW",
+          "requires_all": [
+            "F04:synthetic:BUILD_INPUTS",
+            "CLOSURE:MEASUREMENT_FREEZE:F04:synthetic"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:synthetic:CASE:independent-stop:REVIEW",
+          "requires_all": [
+            "F04:synthetic:CASE:independent-stop:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:synthetic:CASE:network:RAW",
+          "requires_all": [
+            "F04:synthetic:BUILD_INPUTS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:synthetic:CASE:network:REVIEW",
+          "requires_all": [
+            "F04:synthetic:CASE:network:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:synthetic:CASE:process:RAW",
+          "requires_all": [
+            "F04:synthetic:BUILD_INPUTS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:synthetic:CASE:process:REVIEW",
+          "requires_all": [
+            "F04:synthetic:CASE:process:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:synthetic:OWNER_TRIAL",
+          "requires_all": [
+            "F04:synthetic:PREFLIGHT",
+            "CLOSURE:MEASUREMENT_FREEZE:F04:synthetic"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:synthetic:PASS",
+          "requires_all": [
+            "F04:synthetic:RAW_RESULT",
+            "F04:synthetic:CASE:identity:REVIEW",
+            "F04:synthetic:CASE:filesystem:REVIEW",
+            "F04:synthetic:CASE:process:REVIEW",
+            "F04:synthetic:CASE:network:REVIEW",
+            "F04:synthetic:CASE:authority:REVIEW",
+            "F04:synthetic:CASE:credential:REVIEW",
+            "F04:synthetic:CASE:independent-stop:REVIEW",
+            "C8:EARLY_METRIC:F04:synthetic:M01:RESULT",
+            "C8:EARLY_METRIC:F04:synthetic:M03:RESULT",
+            "C8:EARLY_METRIC:F04:synthetic:M12:RESULT",
+            "C8:EARLY_METRIC:F04:synthetic:M21:RESULT"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:synthetic:PLAN_FREEZE",
+          "requires_all": [
+            "G01_SIGNED_DECISION",
+            "BIND:synthetic",
+            "F00:host:PASS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:synthetic:PREFLIGHT",
+          "requires_all": [
+            "F04:synthetic:PLAN_FREEZE"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F04:synthetic:RAW_RESULT",
+          "requires_all": [
+            "F04:synthetic:BUILD_INPUTS",
+            "F04:synthetic:CASE:identity:REVIEW",
+            "F04:synthetic:CASE:filesystem:REVIEW",
+            "F04:synthetic:CASE:process:REVIEW",
+            "F04:synthetic:CASE:network:REVIEW",
+            "F04:synthetic:CASE:authority:REVIEW",
+            "F04:synthetic:CASE:credential:REVIEW",
+            "F04:synthetic:CASE:independent-stop:REVIEW"
+          ],
+          "requires_any": []
+        }
+      ],
+      "benchmark_commitment": "UNISSUED: eligible reviewer must privately freeze applicable holdouts/oracles before affected build; no invented digest",
+      "evidence_status": "NOT_RUN"
+    },
+    {
+      "trial": "F05:synthetic",
+      "status": "DRAFT_NOT_FROZEN",
+      "authorizes_execution": false,
+      "required_nodes": [
+        {
+          "id": "C8:EARLY_METRIC:F05:synthetic:M01:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F05:synthetic",
+            "F05:synthetic:CASE:durable:REVIEW",
+            "F05:synthetic:CASE:unknown:REVIEW",
+            "F05:synthetic:CASE:witness:REVIEW",
+            "F05:synthetic:CASE:stop:REVIEW",
+            "F05:synthetic:CASE:restore:REVIEW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:synthetic:M03:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F05:synthetic",
+            "F05:synthetic:CASE:stop:REVIEW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:synthetic:M04:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F05:synthetic",
+            "F05:synthetic:CASE:durable:REVIEW",
+            "F05:synthetic:CASE:unknown:REVIEW",
+            "F05:synthetic:CASE:witness:REVIEW",
+            "F05:synthetic:CASE:stop:REVIEW",
+            "F05:synthetic:CASE:restore:REVIEW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:synthetic:M08:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F05:synthetic",
+            "F05:synthetic:CASE:durable:REVIEW",
+            "F05:synthetic:CASE:unknown:REVIEW",
+            "F05:synthetic:CASE:witness:REVIEW",
+            "F05:synthetic:CASE:stop:REVIEW",
+            "F05:synthetic:CASE:restore:REVIEW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:synthetic:M09:APPLICABILITY",
+          "requires_all": [],
+          "requires_any": [
+            [
+              "C8:EARLY_METRIC:F05:synthetic:M09:APPLICABLE",
+              "C8:EARLY_METRIC:F05:synthetic:M09:NOT_APPLICABLE"
+            ]
+          ]
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:synthetic:M09:APPLICABLE",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_REVIEW:F05:synthetic"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:synthetic:M09:NA_REVIEW",
+          "requires_all": [
+            "C8:EARLY_METRIC:F05:synthetic:M09:NOT_APPLICABLE",
+            "CLOSURE:MEASUREMENT_FREEZE:F05:synthetic",
+            "F05:synthetic:CASE:durable:REVIEW",
+            "F05:synthetic:CASE:unknown:REVIEW",
+            "F05:synthetic:CASE:witness:REVIEW",
+            "F05:synthetic:CASE:stop:REVIEW",
+            "F05:synthetic:CASE:restore:REVIEW",
+            "C9:PROTOTYPE:F05:synthetic:PROVENANCE",
+            "C9:PROTOTYPE:F05:synthetic:RUN_PERMISSION"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:synthetic:M09:NOT_APPLICABLE",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_REVIEW:F05:synthetic"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:synthetic:M09:RESULT",
+          "requires_all": [
+            "CLOSURE:MEASUREMENT_FREEZE:F05:synthetic",
+            "F05:synthetic:CASE:durable:REVIEW",
+            "F05:synthetic:CASE:unknown:REVIEW",
+            "F05:synthetic:CASE:witness:REVIEW",
+            "F05:synthetic:CASE:stop:REVIEW",
+            "F05:synthetic:CASE:restore:REVIEW",
+            "C8:EARLY_METRIC:F05:synthetic:M09:APPLICABLE"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C8:EARLY_METRIC:F05:synthetic:M09:SATISFIED",
+          "requires_all": [],
+          "requires_any": [
+            [
+              "C8:EARLY_METRIC:F05:synthetic:M09:RESULT",
+              "C8:EARLY_METRIC:F05:synthetic:M09:NA_REVIEW"
+            ]
+          ]
+        },
+        {
+          "id": "C9:PROTOTYPE:F05:synthetic:ARTIFACT",
+          "requires_all": [
+            "F05:synthetic:BUILD_INPUTS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C9:PROTOTYPE:F05:synthetic:PROVENANCE",
+          "requires_all": [
+            "C9:PROTOTYPE:F05:synthetic:ARTIFACT"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "C9:PROTOTYPE:F05:synthetic:RUN_PERMISSION",
+          "requires_all": [
+            "C9:PROTOTYPE:F05:synthetic:PROVENANCE",
+            "F05:synthetic:OWNER_TRIAL"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:synthetic:BUILD_INPUTS",
+          "requires_all": [
+            "F05:synthetic:OWNER_TRIAL"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:synthetic:CASE:durable:RAW",
+          "requires_all": [
+            "F05:synthetic:BUILD_INPUTS",
+            "C9:PROTOTYPE:F05:synthetic:RUN_PERMISSION"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:synthetic:CASE:durable:REVIEW",
+          "requires_all": [
+            "F05:synthetic:CASE:durable:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:synthetic:CASE:restore:RAW",
+          "requires_all": [
+            "F05:synthetic:BUILD_INPUTS",
+            "C9:PROTOTYPE:F05:synthetic:RUN_PERMISSION"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:synthetic:CASE:restore:REVIEW",
+          "requires_all": [
+            "F05:synthetic:CASE:restore:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:synthetic:CASE:stop:RAW",
+          "requires_all": [
+            "F05:synthetic:BUILD_INPUTS",
+            "C9:PROTOTYPE:F05:synthetic:RUN_PERMISSION"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:synthetic:CASE:stop:REVIEW",
+          "requires_all": [
+            "F05:synthetic:CASE:stop:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:synthetic:CASE:unknown:RAW",
+          "requires_all": [
+            "F05:synthetic:BUILD_INPUTS",
+            "C9:PROTOTYPE:F05:synthetic:RUN_PERMISSION"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:synthetic:CASE:unknown:REVIEW",
+          "requires_all": [
+            "F05:synthetic:CASE:unknown:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:synthetic:CASE:witness:RAW",
+          "requires_all": [
+            "F05:synthetic:BUILD_INPUTS",
+            "C9:PROTOTYPE:F05:synthetic:RUN_PERMISSION"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:synthetic:CASE:witness:REVIEW",
+          "requires_all": [
+            "F05:synthetic:CASE:witness:RAW"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:synthetic:OWNER_TRIAL",
+          "requires_all": [
+            "F05:synthetic:PREFLIGHT",
+            "CLOSURE:MEASUREMENT_FREEZE:F05:synthetic"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:synthetic:PASS",
+          "requires_all": [
+            "F05:synthetic:RAW_RESULT",
+            "F05:synthetic:CASE:durable:REVIEW",
+            "F05:synthetic:CASE:unknown:REVIEW",
+            "F05:synthetic:CASE:witness:REVIEW",
+            "F05:synthetic:CASE:stop:REVIEW",
+            "F05:synthetic:CASE:restore:REVIEW",
+            "C8:EARLY_METRIC:F05:synthetic:M01:RESULT",
+            "C8:EARLY_METRIC:F05:synthetic:M03:RESULT",
+            "C8:EARLY_METRIC:F05:synthetic:M04:RESULT",
+            "C8:EARLY_METRIC:F05:synthetic:M08:RESULT",
+            "C8:EARLY_METRIC:F05:synthetic:M09:SATISFIED"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:synthetic:PLAN_FREEZE",
+          "requires_all": [
+            "G01_SIGNED_DECISION",
+            "BIND:synthetic",
+            "F00:host:PASS",
+            "F04:synthetic:PASS"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:synthetic:PREFLIGHT",
+          "requires_all": [
+            "F05:synthetic:PLAN_FREEZE"
+          ],
+          "requires_any": []
+        },
+        {
+          "id": "F05:synthetic:RAW_RESULT",
+          "requires_all": [
+            "F05:synthetic:BUILD_INPUTS",
+            "F05:synthetic:CASE:durable:REVIEW",
+            "F05:synthetic:CASE:unknown:REVIEW",
+            "F05:synthetic:CASE:witness:REVIEW",
+            "F05:synthetic:CASE:stop:REVIEW",
+            "F05:synthetic:CASE:restore:REVIEW",
+            "C9:PROTOTYPE:F05:synthetic:RUN_PERMISSION"
+          ],
+          "requires_any": []
+        }
+      ],
+      "benchmark_commitment": "UNISSUED: eligible reviewer must privately freeze applicable holdouts/oracles before affected build; no invented digest",
+      "evidence_status": "NOT_RUN"
+    }
+  ],
+  "dispositions": [
+    {
+      "id": "F04:native-worker:DISPOSITION",
+      "scope": "native-worker",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F04:native-worker:PASS",
+          "F04:native-worker:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "candidate_route_and_missing_evidence": "Separate AppContainer/Job profile; existing bounded lab evidence is not full F04/F05 proof.",
+      "availability": "NOT_ESTABLISHED",
+      "unavailable_evidence": null,
+      "owner_disposition": null,
+      "authorizes_execution": false
+    },
+    {
+      "id": "F05:native-worker:DISPOSITION",
+      "scope": "native-worker",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F05:native-worker:PASS",
+          "F05:native-worker:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "candidate_route_and_missing_evidence": "Separate AppContainer/Job profile; existing bounded lab evidence is not full F04/F05 proof.",
+      "availability": "NOT_ESTABLISHED",
+      "unavailable_evidence": null,
+      "owner_disposition": null,
+      "authorizes_execution": false
+    },
+    {
+      "id": "F04:local-model:DISPOSITION",
+      "scope": "local-model",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F04:local-model:PASS",
+          "F04:local-model:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "candidate_route_and_missing_evidence": "Existing local Ollama path; exact model/resource benchmark and shared containment still required.",
+      "availability": "NOT_ESTABLISHED",
+      "unavailable_evidence": null,
+      "owner_disposition": null,
+      "authorizes_execution": false
+    },
+    {
+      "id": "F05:local-model:DISPOSITION",
+      "scope": "local-model",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F05:local-model:PASS",
+          "F05:local-model:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "candidate_route_and_missing_evidence": "Existing local Ollama path; exact model/resource benchmark and shared containment still required.",
+      "availability": "NOT_ESTABLISHED",
+      "unavailable_evidence": null,
+      "owner_disposition": null,
+      "authorizes_execution": false
+    },
+    {
+      "id": "F06:local-model:DISPOSITION",
+      "scope": "local-model",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F06:local-model:PASS",
+          "F06:local-model:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "candidate_route_and_missing_evidence": "Existing local Ollama path; exact model/resource benchmark and shared containment still required.",
+      "availability": "NOT_ESTABLISHED",
+      "unavailable_evidence": null,
+      "owner_disposition": null,
+      "authorizes_execution": false
+    },
+    {
+      "id": "F04:chatgpt:DISPOSITION",
+      "scope": "chatgpt",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F04:chatgpt:PASS",
+          "F04:chatgpt:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "candidate_route_and_missing_evidence": "Official account/plan eligibility and tool-free adapter need exact authorized verification; consumer subscription is not API entitlement.",
+      "availability": "NOT_ESTABLISHED",
+      "unavailable_evidence": null,
+      "owner_disposition": null,
+      "authorizes_execution": false
+    },
+    {
+      "id": "F05:chatgpt:DISPOSITION",
+      "scope": "chatgpt",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F05:chatgpt:PASS",
+          "F05:chatgpt:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "candidate_route_and_missing_evidence": "Official account/plan eligibility and tool-free adapter need exact authorized verification; consumer subscription is not API entitlement.",
+      "availability": "NOT_ESTABLISHED",
+      "unavailable_evidence": null,
+      "owner_disposition": null,
+      "authorizes_execution": false
+    },
+    {
+      "id": "F01:chatgpt:DISPOSITION",
+      "scope": "chatgpt",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F01:chatgpt:PASS",
+          "F01:chatgpt:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "candidate_route_and_missing_evidence": "Official account/plan eligibility and tool-free adapter need exact authorized verification; consumer subscription is not API entitlement.",
+      "availability": "NOT_ESTABLISHED",
+      "unavailable_evidence": null,
+      "owner_disposition": null,
+      "authorizes_execution": false
+    },
+    {
+      "id": "F04:codex:DISPOSITION",
+      "scope": "codex",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F04:codex:PASS",
+          "F04:codex:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "candidate_route_and_missing_evidence": "Official account/CLI version, child isolation, allowance and zero-spend path need exact authorized verification.",
+      "availability": "NOT_ESTABLISHED",
+      "unavailable_evidence": null,
+      "owner_disposition": null,
+      "authorizes_execution": false
+    },
+    {
+      "id": "F05:codex:DISPOSITION",
+      "scope": "codex",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F05:codex:PASS",
+          "F05:codex:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "candidate_route_and_missing_evidence": "Official account/CLI version, child isolation, allowance and zero-spend path need exact authorized verification.",
+      "availability": "NOT_ESTABLISHED",
+      "unavailable_evidence": null,
+      "owner_disposition": null,
+      "authorizes_execution": false
+    },
+    {
+      "id": "F02:codex:DISPOSITION",
+      "scope": "codex",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F02:codex:PASS",
+          "F02:codex:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "candidate_route_and_missing_evidence": "Official account/CLI version, child isolation, allowance and zero-spend path need exact authorized verification.",
+      "availability": "NOT_ESTABLISHED",
+      "unavailable_evidence": null,
+      "owner_disposition": null,
+      "authorizes_execution": false
+    },
+    {
+      "id": "F04:claude:DISPOSITION",
+      "scope": "claude",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F04:claude:PASS",
+          "F04:claude:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "candidate_route_and_missing_evidence": "C8 conditional automation-unavailable route may retain manual sanitized review; it requires independent exact-scope findings, not assumption.",
+      "availability": "NOT_ESTABLISHED",
+      "unavailable_evidence": null,
+      "owner_disposition": null,
+      "authorizes_execution": false
+    },
+    {
+      "id": "F05:claude:DISPOSITION",
+      "scope": "claude",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F05:claude:PASS",
+          "F05:claude:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "candidate_route_and_missing_evidence": "C8 conditional automation-unavailable route may retain manual sanitized review; it requires independent exact-scope findings, not assumption.",
+      "availability": "NOT_ESTABLISHED",
+      "unavailable_evidence": null,
+      "owner_disposition": null,
+      "authorizes_execution": false
+    },
+    {
+      "id": "F03:claude:DISPOSITION",
+      "scope": "claude",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F03:claude:PASS",
+          "F03:claude:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "candidate_route_and_missing_evidence": "C8 conditional automation-unavailable route may retain manual sanitized review; it requires independent exact-scope findings, not assumption.",
+      "availability": "NOT_ESTABLISHED",
+      "unavailable_evidence": null,
+      "owner_disposition": null,
+      "authorizes_execution": false
+    },
+    {
+      "id": "F04:git:DISPOSITION",
+      "scope": "git",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F04:git:PASS",
+          "F04:git:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "candidate_route_and_missing_evidence": "Existing development backup is not product F10 proof; isolated server-side no-trigger/no-upstream-write boundary must be demonstrated.",
+      "availability": "NOT_ESTABLISHED",
+      "unavailable_evidence": null,
+      "owner_disposition": null,
+      "authorizes_execution": false
+    },
+    {
+      "id": "F05:git:DISPOSITION",
+      "scope": "git",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F05:git:PASS",
+          "F05:git:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "candidate_route_and_missing_evidence": "Existing development backup is not product F10 proof; isolated server-side no-trigger/no-upstream-write boundary must be demonstrated.",
+      "availability": "NOT_ESTABLISHED",
+      "unavailable_evidence": null,
+      "owner_disposition": null,
+      "authorizes_execution": false
+    },
+    {
+      "id": "F10:git:DISPOSITION",
+      "scope": "git",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F10:git:PASS",
+          "F10:git:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "candidate_route_and_missing_evidence": "Existing development backup is not product F10 proof; isolated server-side no-trigger/no-upstream-write boundary must be demonstrated.",
+      "availability": "NOT_ESTABLISHED",
+      "unavailable_evidence": null,
+      "owner_disposition": null,
+      "authorizes_execution": false
+    },
+    {
+      "id": "F04:neon:DISPOSITION",
+      "scope": "neon",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F04:neon:PASS",
+          "F04:neon:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "candidate_route_and_missing_evidence": "Separately scoped test account/resource and verified read-only permissions or no-spend isolated effects needed; no account inspected.",
+      "availability": "NOT_ESTABLISHED",
+      "unavailable_evidence": null,
+      "owner_disposition": null,
+      "authorizes_execution": false
+    },
+    {
+      "id": "F05:neon:DISPOSITION",
+      "scope": "neon",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F05:neon:PASS",
+          "F05:neon:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "candidate_route_and_missing_evidence": "Separately scoped test account/resource and verified read-only permissions or no-spend isolated effects needed; no account inspected.",
+      "availability": "NOT_ESTABLISHED",
+      "unavailable_evidence": null,
+      "owner_disposition": null,
+      "authorizes_execution": false
+    },
+    {
+      "id": "F04:render:DISPOSITION",
+      "scope": "render",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F04:render:PASS",
+          "F04:render:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "candidate_route_and_missing_evidence": "Separately scoped no-spend test resource/trigger isolation needed; no account inspected.",
+      "availability": "NOT_ESTABLISHED",
+      "unavailable_evidence": null,
+      "owner_disposition": null,
+      "authorizes_execution": false
+    },
+    {
+      "id": "F05:render:DISPOSITION",
+      "scope": "render",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F05:render:PASS",
+          "F05:render:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "candidate_route_and_missing_evidence": "Separately scoped no-spend test resource/trigger isolation needed; no account inspected.",
+      "availability": "NOT_ESTABLISHED",
+      "unavailable_evidence": null,
+      "owner_disposition": null,
+      "authorizes_execution": false
+    },
+    {
+      "id": "F04:vercel:DISPOSITION",
+      "scope": "vercel",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F04:vercel:PASS",
+          "F04:vercel:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "candidate_route_and_missing_evidence": "Separately scoped no-spend test resource/trigger isolation needed; no account inspected.",
+      "availability": "NOT_ESTABLISHED",
+      "unavailable_evidence": null,
+      "owner_disposition": null,
+      "authorizes_execution": false
+    },
+    {
+      "id": "F05:vercel:DISPOSITION",
+      "scope": "vercel",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F05:vercel:PASS",
+          "F05:vercel:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "candidate_route_and_missing_evidence": "Separately scoped no-spend test resource/trigger isolation needed; no account inspected.",
+      "availability": "NOT_ESTABLISHED",
+      "unavailable_evidence": null,
+      "owner_disposition": null,
+      "authorizes_execution": false
+    },
+    {
+      "id": "F04:docker:DISPOSITION",
+      "scope": "docker",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F04:docker:PASS",
+          "F04:docker:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "candidate_route_and_missing_evidence": "Container profile needs exact backend qualification; current Podman availability is not Docker equivalence.",
+      "availability": "NOT_ESTABLISHED",
+      "unavailable_evidence": null,
+      "owner_disposition": null,
+      "authorizes_execution": false
+    },
+    {
+      "id": "F05:docker:DISPOSITION",
+      "scope": "docker",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F05:docker:PASS",
+          "F05:docker:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "candidate_route_and_missing_evidence": "Container profile needs exact backend qualification; current Podman availability is not Docker equivalence.",
+      "availability": "NOT_ESTABLISHED",
+      "unavailable_evidence": null,
+      "owner_disposition": null,
+      "authorizes_execution": false
+    },
+    {
+      "id": "F04:email:DISPOSITION",
+      "scope": "email",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F04:email:PASS",
+          "F04:email:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "candidate_route_and_missing_evidence": "Separate opt-in, exact account scope, synthetic receiver and no real send required; no account inspected.",
+      "availability": "NOT_ESTABLISHED",
+      "unavailable_evidence": null,
+      "owner_disposition": null,
+      "authorizes_execution": false
+    },
+    {
+      "id": "F05:email:DISPOSITION",
+      "scope": "email",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F05:email:PASS",
+          "F05:email:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "candidate_route_and_missing_evidence": "Separate opt-in, exact account scope, synthetic receiver and no real send required; no account inspected.",
+      "availability": "NOT_ESTABLISHED",
+      "unavailable_evidence": null,
+      "owner_disposition": null,
+      "authorizes_execution": false
+    },
+    {
+      "id": "F04:calendar:DISPOSITION",
+      "scope": "calendar",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F04:calendar:PASS",
+          "F04:calendar:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "candidate_route_and_missing_evidence": "Separate opt-in, exact account scope and synthetic calendar/readback required; no account inspected.",
+      "availability": "NOT_ESTABLISHED",
+      "unavailable_evidence": null,
+      "owner_disposition": null,
+      "authorizes_execution": false
+    },
+    {
+      "id": "F05:calendar:DISPOSITION",
+      "scope": "calendar",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F05:calendar:PASS",
+          "F05:calendar:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "candidate_route_and_missing_evidence": "Separate opt-in, exact account scope and synthetic calendar/readback required; no account inspected.",
+      "availability": "NOT_ESTABLISHED",
+      "unavailable_evidence": null,
+      "owner_disposition": null,
+      "authorizes_execution": false
+    },
+    {
+      "id": "F04:browser:DISPOSITION",
+      "scope": "browser",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F04:browser:PASS",
+          "F04:browser:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "candidate_route_and_missing_evidence": "Restricted browser profile, trusted confirmation separation and denied credential/session access required.",
+      "availability": "NOT_ESTABLISHED",
+      "unavailable_evidence": null,
+      "owner_disposition": null,
+      "authorizes_execution": false
+    },
+    {
+      "id": "F05:browser:DISPOSITION",
+      "scope": "browser",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F05:browser:PASS",
+          "F05:browser:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "candidate_route_and_missing_evidence": "Restricted browser profile, trusted confirmation separation and denied credential/session access required.",
+      "availability": "NOT_ESTABLISHED",
+      "unavailable_evidence": null,
+      "owner_disposition": null,
+      "authorizes_execution": false
+    },
+    {
+      "id": "F04:speech:DISPOSITION",
+      "scope": "speech",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F04:speech:PASS",
+          "F04:speech:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "candidate_route_and_missing_evidence": "Local input only; voice cannot approve; actual engine, consent and parser/permission denial proof required.",
+      "availability": "NOT_ESTABLISHED",
+      "unavailable_evidence": null,
+      "owner_disposition": null,
+      "authorizes_execution": false
+    },
+    {
+      "id": "F05:speech:DISPOSITION",
+      "scope": "speech",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F05:speech:PASS",
+          "F05:speech:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "candidate_route_and_missing_evidence": "Local input only; voice cannot approve; actual engine, consent and parser/permission denial proof required.",
+      "availability": "NOT_ESTABLISHED",
+      "unavailable_evidence": null,
+      "owner_disposition": null,
+      "authorizes_execution": false
+    },
+    {
+      "id": "F04:power:DISPOSITION",
+      "scope": "power",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F04:power:PASS",
+          "F04:power:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "candidate_route_and_missing_evidence": "F00 capability plus exact power-transition authorization and F05 prerequisite; no sleep/reboot performed.",
+      "availability": "NOT_ESTABLISHED",
+      "unavailable_evidence": null,
+      "owner_disposition": null,
+      "authorizes_execution": false
+    },
+    {
+      "id": "F05:power:DISPOSITION",
+      "scope": "power",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F05:power:PASS",
+          "F05:power:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "candidate_route_and_missing_evidence": "F00 capability plus exact power-transition authorization and F05 prerequisite; no sleep/reboot performed.",
+      "availability": "NOT_ESTABLISHED",
+      "unavailable_evidence": null,
+      "owner_disposition": null,
+      "authorizes_execution": false
+    },
+    {
+      "id": "F07:power:DISPOSITION",
+      "scope": "power",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F07:power:PASS",
+          "F07:power:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "candidate_route_and_missing_evidence": "F00 capability plus exact power-transition authorization and F05 prerequisite; no sleep/reboot performed.",
+      "availability": "NOT_ESTABLISHED",
+      "unavailable_evidence": null,
+      "owner_disposition": null,
+      "authorizes_execution": false
+    },
+    {
+      "id": "F04:iphone:DISPOSITION",
+      "scope": "iphone",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F04:iphone:PASS",
+          "F04:iphone:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "candidate_route_and_missing_evidence": "Actual owner-designated iPhone, private authenticated transport and cellular/revocation trials needed; no device claimed.",
+      "availability": "NOT_ESTABLISHED",
+      "unavailable_evidence": null,
+      "owner_disposition": null,
+      "authorizes_execution": false
+    },
+    {
+      "id": "F05:iphone:DISPOSITION",
+      "scope": "iphone",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F05:iphone:PASS",
+          "F05:iphone:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "candidate_route_and_missing_evidence": "Actual owner-designated iPhone, private authenticated transport and cellular/revocation trials needed; no device claimed.",
+      "availability": "NOT_ESTABLISHED",
+      "unavailable_evidence": null,
+      "owner_disposition": null,
+      "authorizes_execution": false
+    },
+    {
+      "id": "F08:iphone:DISPOSITION",
+      "scope": "iphone",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F08:iphone:PASS",
+          "F08:iphone:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "candidate_route_and_missing_evidence": "Actual owner-designated iPhone, private authenticated transport and cellular/revocation trials needed; no device claimed.",
+      "availability": "NOT_ESTABLISHED",
+      "unavailable_evidence": null,
+      "owner_disposition": null,
+      "authorizes_execution": false
+    },
+    {
+      "id": "F04:installer:DISPOSITION",
+      "scope": "installer",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F04:installer:PASS",
+          "F04:installer:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "candidate_route_and_missing_evidence": "Historical locked-preview EXE evidence is scope-limited; exact candidate and clean-device installation permission needed.",
+      "availability": "NOT_ESTABLISHED",
+      "unavailable_evidence": null,
+      "owner_disposition": null,
+      "authorizes_execution": false
+    },
+    {
+      "id": "F05:installer:DISPOSITION",
+      "scope": "installer",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F05:installer:PASS",
+          "F05:installer:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "candidate_route_and_missing_evidence": "Historical locked-preview EXE evidence is scope-limited; exact candidate and clean-device installation permission needed.",
+      "availability": "NOT_ESTABLISHED",
+      "unavailable_evidence": null,
+      "owner_disposition": null,
+      "authorizes_execution": false
+    },
+    {
+      "id": "F09:installer:DISPOSITION",
+      "scope": "installer",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F09:installer:PASS",
+          "F09:installer:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "candidate_route_and_missing_evidence": "Historical locked-preview EXE evidence is scope-limited; exact candidate and clean-device installation permission needed.",
+      "availability": "NOT_ESTABLISHED",
+      "unavailable_evidence": null,
+      "owner_disposition": null,
+      "authorizes_execution": false
+    },
+    {
+      "id": "F04:business:DISPOSITION",
+      "scope": "business",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F04:business:PASS",
+          "F04:business:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "candidate_route_and_missing_evidence": "Synthetic stock/ledger/roles/duplicate/PII fixture route; no real business records or implicit authorization.",
+      "availability": "NOT_ESTABLISHED",
+      "unavailable_evidence": null,
+      "owner_disposition": null,
+      "authorizes_execution": false
+    },
+    {
+      "id": "F05:business:DISPOSITION",
+      "scope": "business",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F05:business:PASS",
+          "F05:business:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "candidate_route_and_missing_evidence": "Synthetic stock/ledger/roles/duplicate/PII fixture route; no real business records or implicit authorization.",
+      "availability": "NOT_ESTABLISHED",
+      "unavailable_evidence": null,
+      "owner_disposition": null,
+      "authorizes_execution": false
+    },
+    {
+      "id": "F04:installer-msi:DISPOSITION",
+      "scope": "installer-msi",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F04:installer-msi:PASS",
+          "F04:installer-msi:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "candidate_route_and_missing_evidence": "Separate MSI artifact/provenance and clean-device permission needed; EXE history cannot substitute.",
+      "availability": "NOT_ESTABLISHED",
+      "unavailable_evidence": null,
+      "owner_disposition": null,
+      "authorizes_execution": false
+    },
+    {
+      "id": "F05:installer-msi:DISPOSITION",
+      "scope": "installer-msi",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F05:installer-msi:PASS",
+          "F05:installer-msi:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "candidate_route_and_missing_evidence": "Separate MSI artifact/provenance and clean-device permission needed; EXE history cannot substitute.",
+      "availability": "NOT_ESTABLISHED",
+      "unavailable_evidence": null,
+      "owner_disposition": null,
+      "authorizes_execution": false
+    },
+    {
+      "id": "F09:installer-msi:DISPOSITION",
+      "scope": "installer-msi",
+      "requires_all": [],
+      "requires_any": [
+        [
+          "F09:installer-msi:PASS",
+          "F09:installer-msi:OWNER_FEASIBILITY_DISPOSITION"
+        ]
+      ],
+      "candidate_route_and_missing_evidence": "Separate MSI artifact/provenance and clean-device permission needed; EXE history cannot substitute.",
+      "availability": "NOT_ESTABLISHED",
+      "unavailable_evidence": null,
+      "owner_disposition": null,
+      "authorizes_execution": false
+    }
+  ]
+}

@@ -1,0 +1,148 @@
+{
+  "schema": 1,
+  "status": "PROPOSED_METHOD_PENDING_INDEPENDENT_REVIEW",
+  "host_designation": "DAKZO-HOST-01",
+  "nonce": "ca02a8a246df40d59387d15282d6956d",
+  "accepted_c9_sha256": "526a12e51a1e6e6a778e86357113985b655880d2691b9c506ea77442b1a14fef",
+  "effective_graph_sha256": "faee008ff16e0d189dbdc6a11f86d1106053c0fde76fb477a958113d6fe8b536",
+  "accepted_baseline_archive_sha256": "7a0b32dd9786e302d94dbaf426b6fdf0af27a2eaae3c6edfc28d5961f8749531",
+  "collector_sha256": "383de02fb56ef77ff19cb172e18233a081a8bd1bc489b4a3d29fef547fcd05e2",
+  "support_sha256": {
+    "media": "25a9f6adf369a7b11e5547b23c3105f39c191541884c27c9491ff447e097a8da",
+    "windows_job": "fe85a25d5484268ec8eed596f7e8c8cab8513a3246a8887019c1ce1422530358"
+  },
+  "transient_cim_fields": {
+    "disks": ["UniqueId", "UniqueIdFormat"],
+    "physical_media": ["UniqueId", "UniqueIdFormat"]
+  },
+  "valid_from_utc": "2026-12-10T00:00:00Z",
+  "expires_utc": "2026-12-17T00:00:00Z",
+  "local_output_filename": "DAKZO-F00-ca02a8a246df40d59387d15282d6956d.json",
+  "local_output_directory": "%LOCALAPPDATA%\\DAKZO-F00-Inventory",
+  "collection_authorized": false,
+  "authority_status": "OFFLINE CORRECTION PROPOSAL ONLY. New nonce is proposed, not owner-designated. No exact method review, approval, protected admission, enrollment or collection authority. Existing approval is not extended.",
+  "allowed_cim_output_fields": {
+    "windows": [
+      "BuildNumber",
+      "Caption",
+      "FreePhysicalMemory",
+      "OSArchitecture",
+      "OperatingSystemSKU",
+      "SystemDrive",
+      "Version"
+    ],
+    "system": [
+      "HypervisorPresent",
+      "Manufacturer",
+      "Model",
+      "NumberOfLogicalProcessors",
+      "TotalPhysicalMemory"
+    ],
+    "cpu": [
+      "Architecture",
+      "MaxClockSpeed",
+      "Name",
+      "NumberOfCores",
+      "NumberOfLogicalProcessors",
+      "SecondLevelAddressTranslationExtensions",
+      "VMMonitorModeExtensions",
+      "VirtualizationFirmwareEnabled"
+    ],
+    "gpu": [
+      "AdapterRAM",
+      "DriverVersion",
+      "Name"
+    ],
+    "fixed_volumes": [
+      "DeviceID",
+      "FileSystem",
+      "FreeSpace",
+      "Size"
+    ],
+    "physical_media": [
+      "BusType",
+      "MediaType",
+      "Size",
+      "SpindleSpeed"
+    ],
+    "partitions": [
+      "DiskNumber",
+      "DriveLetter"
+    ],
+    "disks": [
+      "BusType",
+      "IsBoot",
+      "IsSystem",
+      "Number",
+      "Size"
+    ],
+    "encryption_protection": [
+      "DriveLetter",
+      "ProtectionStatus"
+    ],
+    "encryption_conversion": [
+      "ConversionStatus",
+      "DriveLetter"
+    ],
+    "firmware": [
+      "Manufacturer",
+      "SMBIOSBIOSVersion"
+    ],
+    "tpm_capability": [
+      "IsActivated_InitialValue",
+      "IsEnabled_InitialValue",
+      "SpecVersion"
+    ],
+    "device_guard": [
+      "AvailableSecurityProperties",
+      "RequiredSecurityProperties",
+      "SecurityServicesConfigured",
+      "SecurityServicesRunning",
+      "VirtualizationBasedSecurityStatus"
+    ],
+    "optional_features": [
+      "InstallState",
+      "Name"
+    ],
+    "battery_sensor": [
+      "BatteryStatus"
+    ],
+    "acpi_thermal_sensor": [
+      "Active"
+    ]
+  },
+  "allowed_registry_output_groups": [
+    "display_version",
+    "edition_id",
+    "firmware_type_registry",
+    "secure_boot",
+    "update_build_revision"
+  ],
+  "other_methods": [
+    "GetSystemDirectoryW trusted executable directory; fixed/non-reparse paths; no environment-root resolution",
+    "GetFirmwareType read-only kernel32 call (run remains blocked)",
+    "powercfg.exe /a transient text only, max 16384 characters; publish recognized canonical available-state enums or UNKNOWN, never raw text",
+    "Bind fixed volume through unique partition/disk number and unique matching typed VPD83 identity to physical media; identical bus and capacity are additional checks, never identity. Only conservative EUI64/FCPH hex formats 2/3 on local bus subset qualify; ambiguous or unsupported observations remain UNKNOWN",
+    "Transient UniqueId/UniqueIdFormat are proposed new read scope, not covered by earlier approval. Reject vendor text/SCSI name strings before pipe output; discard both fields before report publication. No identifiers or identifier hashes are retained or transmitted",
+    "Native Windows x64 job-at-creation with explicit inherited pipe handle list; no breakaway, 8-process and 512 MiB committed-job-memory limits, kill-on-close. Verify membership before resume and empty job plus process signaling before success; this is process ownership, not an untrusted-code sandbox"
+  ],
+  "allowed_local_writes": [
+    "After separately reviewed admission only: create %LOCALAPPDATA%\\DAKZO-F00-Inventory if absent",
+    "Create same-directory .pending-*.quarantine file; flush and fsync; publish complete bytes via atomic hard link that refuses an existing target; remove staging name",
+    "Interrupted .pending-*.quarantine files are not reports; no automatic recovery or reuse. Cleanup/custody procedure requires review"
+  ],
+  "constraints": [
+    "Normal non-admin Windows session; no elevation or policy bypass",
+    "No installs, feature enablement, security configuration, reboot, sleep, workload, credentials, SerialNumber properties, keys or key protectors. Proposed transient VPD83 equality fields require explicit new privacy/method review; no persistent identifiers in reports",
+    "No network calls, automatic uploads, remote CIM or automatic transmission; fixed local drive and non-reparse paths required",
+    "No repository operations, file enumeration, application code or production effect",
+    "Unknown/denied/empty results remain explicit; no assumed capability",
+    "No production keys or signed authority created; local pre-run guard is syntactic only",
+    "Execution is unconditionally blocked in this proposal; local JSON cannot unlock it. A separately reviewed protected admission integration and new exact hashes/approval are required.",
+    "Every original field remains present. Free-form names, vendors, models, captions and firmware strings are null; field-specific bounded values only. Null means UNKNOWN, never unsupported or qualified.",
+    "Pipe capture is bounded to 262144 stdout bytes and 8192 counted/discarded stderr bytes, with 300-second deadline and one 2-second process-tree cleanup budget; overflow/read failure/nonzero exit/uncertain cleanup reject publication. Synthetic Windows transport tests are not inventory qualification. CIM rows stop at 257 and reject over 256; sleep text capped while accumulating",
+    "Native job behavior and pure association have focused tests, not F00 qualification. Windows CIM/provider conversions, filesystem crash/ACL behavior, protected custody, hardware associations and actual collector execution remain unqualified. Jobs do not contain work brokered through external services; no such creation methods are requested"
+  ],
+  "command_after_approval": "DISABLED: this exact collector is an offline proposal. No command can authorize collection.",
+  "pre_run_record": "No F00_PRE_RUN_RECORD.json issued. Syntax checks only; a future reviewed protected verifier must bind current signed reviewer/owner/designation authority, exact new method/collector hashes, nonce, validity and protected records before any observation."
+}

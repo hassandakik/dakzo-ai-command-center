@@ -836,6 +836,8 @@ pub(crate) struct DurableStore {
 
 impl DurableStore {
     pub(crate) fn create(root: &Path, project: DurableProject) -> Result<Self, &'static str> {
+        super::path_security::reject_redirects(&root.join("transitions"))
+            .map_err(|_| "PROJECT_STORE_UNAVAILABLE")?;
         if root.join("transitions").exists() {
             return Err("PROJECT_STORE_EXISTS");
         }
@@ -847,8 +849,9 @@ impl DurableStore {
         Ok(store)
     }
     pub(crate) fn open(root: &Path) -> Result<Self, &'static str> {
+        super::path_security::reject_redirects(root).map_err(|_| "PROJECT_STORE_UNAVAILABLE")?;
         let meta = fs::symlink_metadata(root).map_err(|_| "PROJECT_STORE_UNAVAILABLE")?;
-        if !meta.is_dir() || meta.file_type().is_symlink() {
+        if !meta.is_dir() || super::path_security::is_redirect(&meta) {
             return Err("PROJECT_STORE_UNAVAILABLE");
         }
         Ok(Self {
@@ -861,6 +864,8 @@ impl DurableStore {
             .join(format!("{sequence:020}.json"))
     }
     fn write(&self, project: &DurableProject) -> Result<(), &'static str> {
+        super::path_security::reject_redirects(&self.root.join("transitions"))
+            .map_err(|_| "PROJECT_STORE_UNAVAILABLE")?;
         let bytes = serde_json::to_vec_pretty(project).map_err(|_| "PROJECT_STATE_INVALID")?;
         if bytes.len() > 2 * 1024 * 1024 {
             return Err("PROJECT_STATE_LIMIT");
@@ -899,6 +904,8 @@ impl DurableStore {
         Ok(())
     }
     pub(crate) fn load(&self) -> Result<DurableProject, &'static str> {
+        super::path_security::reject_redirects(&self.root.join("transitions"))
+            .map_err(|_| "PROJECT_STORE_UNAVAILABLE")?;
         let entries = fs::read_dir(self.root.join("transitions"))
             .map_err(|_| "PROJECT_STORE_UNAVAILABLE")?
             .collect::<Result<Vec<_>, _>>()
@@ -922,8 +929,8 @@ impl DurableStore {
             if entry.file_name().to_str() != Some(format!("{expected:020}.json").as_str()) {
                 return Err("PROJECT_JOURNAL_INVALID");
             }
-            let meta = entry.metadata().map_err(|_| "PROJECT_STATE_INVALID")?;
-            if !meta.is_file() || meta.len() > 2 * 1024 * 1024 {
+            let meta = fs::symlink_metadata(entry.path()).map_err(|_| "PROJECT_STATE_INVALID")?;
+            if !meta.is_file() || super::path_security::is_redirect(&meta) || meta.len() > 2 * 1024 * 1024 {
                 return Err("PROJECT_STATE_INVALID");
             }
             let project: DurableProject = serde_json::from_slice(

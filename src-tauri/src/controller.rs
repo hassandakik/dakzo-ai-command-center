@@ -9,13 +9,13 @@ use std::{io::{self,Read,Write},path::Path,process::{Child,ChildStdin,ChildStdou
 
 const MAX_FRAME:usize=128*1024;
 const DEADLINE:Duration=Duration::from_secs(15);
-const PROTOCOL:u32=9;
+const PROTOCOL:u32=10;
 const fn release_app_data_dir()->&'static str{"com.dakzo.autonomous"}
 pub(crate) const APP_DATA_DIR:&str=if cfg!(debug_assertions){"dakzo-development-data-v1"}else{release_app_data_dir()};
 #[derive(Debug,Serialize,Deserialize)]
 #[serde(tag="op",rename_all="snake_case",deny_unknown_fields)]
 // Zero-argument operations use empty struct variants for strict field validation.
-pub(crate) enum Request { DashboardSnapshot{}, List{}, Submit{key:String}, Status{}, Stop{}, IntegrationHistory{}, DashboardStatus{}, DashboardStart{run_id:String,generation:i64}, ModelStatus{}, ModelStart{run_id:String,generation:i64}, RepositoryStatus{}, RepositoryLiveStatus{}, RepositoryLiveStart{run_id:String,generation:i64}, RealSourceStatus{}, PatchStatus{}, PatchAction{run_id:String,approval_sha256:String,generation:i64,action:patch_dashboard::Action} }
+pub(crate) enum Request { DashboardSnapshot{}, List{}, Submit{key:String}, Status{}, Stop{}, StopIncident{incident:String}, IntegrationHistory{}, DashboardStatus{}, DashboardStart{run_id:String,generation:i64}, ModelStatus{}, ModelStart{run_id:String,generation:i64}, RepositoryStatus{}, RepositoryLiveStatus{}, RepositoryLiveStart{run_id:String,generation:i64}, RealSourceStatus{}, PatchStatus{}, PatchAction{run_id:String,approval_sha256:String,generation:i64,action:patch_dashboard::Action} }
 #[derive(Debug,Serialize,Deserialize)]
 #[serde(tag="result",rename_all="snake_case",deny_unknown_fields)]
 pub(crate) enum Reply { Snapshot{snapshot:Snapshot}, Ready{}, StartupFailed{code:StartupFailure}, Tasks{tasks:Vec<Task>}, Submitted{id:String}, Supervisor{status:supervisor::Status}, IntegrationHistory{runs:Vec<integration::LabResult>}, Dashboard{view:Option<dashboard::View>}, Model{view:Option<model_lab::View>}, Repository{view:Option<repository_review::View>}, RepositoryLive{view:Option<repository_live::View>}, RealSource{view:Option<real_source_review::View>}, Patch{view:Option<patch_dashboard::View>}, Rejected{} }
@@ -59,10 +59,10 @@ impl StartupFailure {
     }}
 }
 #[derive(Clone,Debug,Serialize)]
-pub(crate) struct StartupStatus { pub available:bool, pub code:Option<StartupFailure>, pub message:&'static str }
+pub(crate) struct StartupStatus { #[serde(skip_serializing_if="Option::is_none")] pub stop_state:Option<&'static str>, pub available:bool, pub code:Option<StartupFailure>, pub message:&'static str }
 impl StartupStatus {
-    pub(crate) fn ready()->Self {Self{available:true,code:None,message:"Controller startup completed."}}
-    pub(crate) fn failed(code:StartupFailure)->Self {Self{available:false,code:Some(code),message:code.message()}}
+    pub(crate) fn ready()->Self {Self{stop_state:None,available:true,code:None,message:"Controller startup completed."}}
+    pub(crate) fn failed(code:StartupFailure)->Self {Self{stop_state:Some("RECOVERY_BLOCKED"),available:false,code:Some(code),message:code.message()}}
 }
 
 // One current read-only projection; no cached grant, no effect payload.
@@ -248,14 +248,17 @@ fn dispatch(path:&Path,db:&mut Connection,request:Request,lab:&mut Option<dashbo
         },
         Request::IntegrationHistory{}=>integration::history(path).map(|runs|Reply::IntegrationHistory{runs}).unwrap_or(Reply::Rejected{}),
         Request::Status{}=>supervisor::status(db).map(|status|Reply::Supervisor{status}).unwrap_or(Reply::Rejected{}),
-        Request::Stop{}=>{
+        Request::Stop{} | Request::StopIncident{..}=>{
             // Cancel the local request immediately, without claiming server-side compute stopped.
             if let Some(p)=patch.as_mut(){p.cancel()}
             if let Some(l)=live.as_mut(){l.cancel()}
             if let Some(model)=model.as_mut(){model.cancel()}
             // Stop the lab worker regardless of the main journal's availability.
             let lab_ok=lab.as_mut().map(|l|l.stop().is_ok()).unwrap_or(true);
-            let main=supervisor::emergency_stop(db);
+            let main=match request {
+                Request::StopIncident{incident} if uuid::Uuid::parse_str(&incident).is_ok()=>supervisor::stop_incident(db,&incident),
+                _=>supervisor::emergency_stop(db),
+            };
             match main{Ok(status) if lab_ok=>Reply::Supervisor{status},_=>Reply::Rejected{}}
         },
         Request::List{}=>list(db).map(|tasks|Reply::Tasks{tasks}).unwrap_or(Reply::Rejected{}),
@@ -269,7 +272,7 @@ fn dispatch(path:&Path,db:&mut Connection,request:Request,lab:&mut Option<dashbo
         Request::PatchStatus{}=>Reply::Patch{view:patch.as_ref().map(|p|p.view())},
         Request::PatchAction{run_id,approval_sha256,generation,action}=>{
             if real_source.is_some()||repository.is_some()||lab.is_some()||model.is_some()||live.is_some()||
-                !supervisor::status(db).map(|s|s.stop_latched&&!s.dispatch_allowed&&s.stop_generation==generation).unwrap_or(false){
+                !supervisor::status(db).map(|s|s.stop_state=="STARTUP_DENY"&&s.stop_latched&&!s.dispatch_allowed&&s.stop_generation==generation).unwrap_or(false){
                 return Reply::Rejected{}
             }
             match patch.as_mut(){
@@ -280,7 +283,7 @@ fn dispatch(path:&Path,db:&mut Connection,request:Request,lab:&mut Option<dashbo
         Request::RepositoryLiveStatus{}=>Reply::RepositoryLive{view:live.as_ref().map(|l|l.view())},
         Request::RepositoryLiveStart{run_id,generation}=>{
             if patch.is_some()||real_source.is_some()||repository.is_some()||lab.is_some()||model.is_some()||
-                !supervisor::status(db).map(|s|s.stop_latched&&!s.dispatch_allowed&&s.stop_generation==generation).unwrap_or(false){
+                !supervisor::status(db).map(|s|s.stop_state=="STARTUP_DENY"&&s.stop_latched&&!s.dispatch_allowed&&s.stop_generation==generation).unwrap_or(false){
                 return Reply::Rejected{}
             }
             match live.as_mut(){
@@ -292,7 +295,7 @@ fn dispatch(path:&Path,db:&mut Connection,request:Request,lab:&mut Option<dashbo
         Request::ModelStart{run_id,generation}=>{
             // Stop latch remains SET: inference is a separate, inert synthetic
             // evaluation. No model result can authorize any worker execution.
-            if patch.is_some()||real_source.is_some()||live.is_some()||repository.is_some()||lab.is_some()||!supervisor::status(db).map(|s|s.stop_latched&&!s.dispatch_allowed&&s.stop_generation==generation).unwrap_or(false){return Reply::Rejected{}}
+            if patch.is_some()||real_source.is_some()||live.is_some()||repository.is_some()||lab.is_some()||!supervisor::status(db).map(|s|s.stop_state=="STARTUP_DENY"&&s.stop_latched&&!s.dispatch_allowed&&s.stop_generation==generation).unwrap_or(false){return Reply::Rejected{}}
             match model.as_mut(){
                 Some(m)=>match m.start(&run_id){Ok(())=>Reply::Model{view:Some(m.view())},Err(_)=>Reply::Rejected{}},
                 None=>Reply::Rejected{}
@@ -301,7 +304,7 @@ fn dispatch(path:&Path,db:&mut Connection,request:Request,lab:&mut Option<dashbo
         Request::DashboardStart{run_id,generation}=>{
             // Main dispatch stays locked. Only a separately armed debug lab
             // can consume this request; no user path, executable, args or mode.
-            if patch.is_some()||real_source.is_some()||live.is_some()||repository.is_some()||model.is_some()||!supervisor::status(db).map(|s|s.stop_latched&&!s.dispatch_allowed).unwrap_or(false){return Reply::Rejected{}}
+            if patch.is_some()||real_source.is_some()||live.is_some()||repository.is_some()||model.is_some()||!supervisor::status(db).map(|s|s.stop_state=="STARTUP_DENY"&&s.stop_latched&&!s.dispatch_allowed).unwrap_or(false){return Reply::Rejected{}}
             match lab.as_mut(){
                 Some(l)=>match l.start(&run_id,generation){
                     Ok(())=>l.view().map(|view|Reply::Dashboard{view:Some(view)}).unwrap_or(Reply::Rejected{}),
@@ -326,7 +329,7 @@ fn effect_call(request:&Request)->Option<SecCall>{
         },
         // These are fixed read-only/status operations, blocked task metadata,
         // and emergency stop. No new request or general dispatch is enabled.
-        Request::DashboardSnapshot{}|Request::List{}|Request::Submit{..}|Request::Status{}|Request::Stop{}|
+        Request::DashboardSnapshot{}|Request::List{}|Request::Submit{..}|Request::Status{}|Request::Stop{}|Request::StopIncident{..}|
         Request::IntegrationHistory{}|Request::DashboardStatus{}|Request::ModelStatus{}|
         Request::RepositoryStatus{}|Request::RepositoryLiveStatus{}|Request::RealSourceStatus{}|Request::PatchStatus{}=>return None,
     };
@@ -334,7 +337,7 @@ fn effect_call(request:&Request)->Option<SecCall>{
 }
 fn stop_fence(db:&Connection)->Option<i64>{
     let status=supervisor::status(db).ok()?;
-    if status.stop_latched&&!status.dispatch_allowed{Some(status.stop_generation)}else{None}
+    if status.stop_state=="STARTUP_DENY"&&status.stop_latched&&!status.dispatch_allowed{Some(status.stop_generation)}else{None}
 }
 fn initial_scope(db:&Connection,lab:&Option<dashboard::Dashboard>,model:&Option<model_lab::Lab>,repository:&Option<repository_review::View>,live:&Option<repository_live::Lab>,real_source:&Option<real_source_review::View>,patch:&Option<patch_dashboard::Lab>)->Option<SecScope>{
     let stop_generation=stop_fence(db)?;
@@ -380,7 +383,12 @@ fn restrict_view(mut reply:Reply,gate:&SecGate,db:&Connection)->Reply{
     reply
 }
 fn dispatch_guarded(path:&Path,db:&mut Connection,request:Request,gate:&mut SecGate,session_id:&str,lab:&mut Option<dashboard::Dashboard>,model:&mut Option<model_lab::Lab>,repository:&Option<repository_review::View>,live:&mut Option<repository_live::Lab>,real_source:&Option<real_source_review::View>,patch:&mut Option<patch_dashboard::Lab>)->Reply{
-    if matches!(&request,Request::Stop{}){gate.revoke();return dispatch(path,db,request,lab,model,repository,live,real_source,patch)}
+    if matches!(&request,Request::Stop{}|Request::StopIncident{..}){gate.revoke();return dispatch(path,db,request,lab,model,repository,live,real_source,patch)}
+    if (effect_call(&request).is_some() || matches!(&request,Request::Submit{..}))
+        && (stop_fence(db).is_none() || path.parent().map(|dir|crate::development::stop_marker_present(&dir.join("development-runs"))).unwrap_or(true)) {
+        gate.revoke();
+        return Reply::Rejected{}
+    }
     let Some(call)=effect_call(&request) else{let reply=dispatch(path,db,request,lab,model,repository,live,real_source,patch);return restrict_view(reply,gate,db)};
     // Recheck the live supervisor fence and the specific stage immediately
     // before reserving. A missing/inconsistent lab cannot consume a grant.
@@ -393,7 +401,12 @@ fn dispatch_guarded(path:&Path,db:&mut Connection,request:Request,gate:&mut SecG
     // This receipt records dispatch return, NOT successful execution. If the
     // receipt cannot be persisted, cancel/revoke and never publish success.
     if gate.finish(pending,outcome).is_err(){
-        gate.revoke();let _=dispatch(path,db,Request::Stop{},lab,model,repository,live,real_source,patch);return Reply::Rejected{}
+        gate.revoke();
+        let incident=uuid::Uuid::new_v4().to_string();
+        if let Some(dir)=path.parent(){
+            let _=crate::development::DevelopmentController::write_incident(&dir.join("development-runs"),&incident);
+        }
+        let _=dispatch(path,db,Request::StopIncident{incident},lab,model,repository,live,real_source,patch);return Reply::Rejected{}
     }
     restrict_view(reply,gate,db)
 }
@@ -402,7 +415,13 @@ fn serve_live(path:&Path,db:&mut Connection,mut session:Session,output:&mut impl
     let scope=initial_scope(db,lab,model,repository,live,real_source,patch);
     let mut gate=SecGate::new(&session.id,scope,path.parent(),Instant::now());
     write_frame(output,&session.frame(0,Reply::Ready{}))?;
+    let stop_dir=path.parent().ok_or_else(invalid)?.join("development-runs");
+    let mut marker_handled=false;
     loop{
+        if !marker_handled && crate::development::stop_marker_present(&stop_dir) {
+            gate.revoke();
+            marker_handled=matches!(dispatch(path,db,Request::StopIncident{incident:crate::development::marker_id(&stop_dir)},lab,model,repository,live,real_source,patch),Reply::Supervisor{..});
+        }
         // Give an incoming stop request priority over periodic reconciliation.
         let frame=match rx.recv_timeout(Duration::from_millis(50)){
             Ok(Ok(frame))=>frame,
@@ -412,7 +431,7 @@ fn serve_live(path:&Path,db:&mut Connection,mut session:Session,output:&mut impl
             Err(mpsc::RecvTimeoutError::Timeout)=>{if let Some(l)=lab.as_mut(){l.poll()}if let Some(m)=model.as_mut(){m.poll()}if let Some(l)=live.as_mut(){l.poll()}if let Some(p)=patch.as_mut(){p.poll()}continue}
         };
         let (sequence,request)=session.accept(frame)?;
-        if !matches!(&request,Request::Stop{}){if let Some(l)=lab.as_mut(){l.poll()}if let Some(m)=model.as_mut(){m.poll()}if let Some(l)=live.as_mut(){l.poll()}if let Some(p)=patch.as_mut(){p.poll()}}
+        if !matches!(&request,Request::Stop{}|Request::StopIncident{..}){if let Some(l)=lab.as_mut(){l.poll()}if let Some(m)=model.as_mut(){m.poll()}if let Some(l)=live.as_mut(){l.poll()}if let Some(p)=patch.as_mut(){p.poll()}}
         let reply=dispatch_guarded(path,db,request,&mut gate,&session.id,lab,model,repository,live,real_source,patch);
         write_frame(output,&session.frame(sequence,reply))?;
     }
@@ -727,6 +746,24 @@ mod tests{
         assert!(matches!(read_frame::<Frame<Reply>>(&mut input).unwrap().payload,Reply::Supervisor{..}));
         assert!(matches!(read_frame::<Frame<Reply>>(&mut input).unwrap().payload,Reply::Tasks{tasks} if tasks.is_empty()));assert!(input.is_empty());
         let status=supervisor::status(&db).unwrap();assert!(status.stop_latched&&!status.dispatch_allowed);assert_eq!(status.stop_generation,1);
+    }
+    #[test]
+    fn independent_stop_marker_denies_broker_submission() {
+        let root=std::env::temp_dir().join(format!("dakzo-stop-{}",uuid::Uuid::new_v4()));
+        let dir=root.join("development-runs");
+        std::fs::create_dir_all(&dir).unwrap();
+        let marker=dir.join("emergency-stop.latch");
+        std::fs::File::create_new(&marker).unwrap();
+        let mut db=Connection::open_in_memory().unwrap();
+        init(&mut db).unwrap();
+        let session=Session::new();
+        let mut gate=SecGate::new(&session.id,None,None,Instant::now());
+        let reply=dispatch_guarded(&root.join("synthetic-preview.sqlite"),&mut db,Request::Submit{key:uuid::Uuid::new_v4().to_string()},&mut gate,&session.id,&mut None,&mut None,&None,&mut None,&None,&mut None);
+        assert!(matches!(reply,Reply::Rejected{}));
+        assert!(list(&db).unwrap().is_empty());
+        std::fs::remove_file(marker).unwrap();
+        std::fs::remove_dir(dir).unwrap();
+        std::fs::remove_dir(root).unwrap();
     }
     #[test]fn phase11a_stop_not_dependent_on_audit_or_grant(){
         let mut db=Connection::open_in_memory().unwrap();init(&mut db).unwrap();let session=Session::new();

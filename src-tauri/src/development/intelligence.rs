@@ -171,7 +171,7 @@ fn fixed_ignored_dir(name: &str) -> bool {
             | ".dakzo-test-temp"
     )
 }
-fn secret_name(name: &str) -> bool {
+pub(crate) fn secret_name(name: &str) -> bool {
     let lower = name.to_ascii_lowercase();
     lower == ".env"
         || lower.starts_with(".env.")
@@ -637,7 +637,7 @@ fn walk(
             format!("{relative_dir}/{name}")
         };
         let meta = fs::symlink_metadata(entry.path()).map_err(|_| err("PROJECT_READ_FAILED"))?;
-        if meta.file_type().is_symlink() {
+        if super::path_security::is_redirect(&meta) {
             excluded.ignored += 1;
             continue;
         }
@@ -720,8 +720,9 @@ fn walk(
     Ok(())
 }
 pub(crate) fn scan(root: &Path) -> R<RepositoryIndex> {
+    super::path_security::reject_redirects(root).map_err(|_| err("PROJECT_UNAVAILABLE"))?;
     let meta = fs::symlink_metadata(root).map_err(|_| err("PROJECT_UNAVAILABLE"))?;
-    if !meta.is_dir() || meta.file_type().is_symlink() {
+    if !meta.is_dir() || super::path_security::is_redirect(&meta) {
         return Err(err("PROJECT_UNAVAILABLE"));
     }
     let mut files = Vec::new();
@@ -1089,8 +1090,9 @@ pub(crate) fn render_context(
     }
     for relative in &selection.files {
         let path = root.join(relative);
+        super::path_security::reject_redirects(&path).map_err(|_| err("WORKSPACE_CHANGED_UNSAFELY"))?;
         let meta = fs::symlink_metadata(&path).map_err(|_| err("WORKSPACE_READ_FAILED"))?;
-        if !meta.is_file() || meta.file_type().is_symlink() || meta.len() > MAX_FILE_BYTES {
+        if !meta.is_file() || super::path_security::is_redirect(&meta) || meta.len() > MAX_FILE_BYTES {
             return Err(err("WORKSPACE_CHANGED_UNSAFELY"));
         }
         let bytes = fs::read(path).map_err(|_| err("WORKSPACE_READ_FAILED"))?;

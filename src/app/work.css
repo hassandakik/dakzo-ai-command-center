@@ -1,0 +1,26 @@
+.dz-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 14px}.dz-tabs button{padding:6px 13px;border-radius:20px;border:1px solid var(--line);background:none;color:inherit;font:inherit;cursor:pointer}.dz-tabs button[aria-current]{background:var(--hover);border-color:currentColor;font-weight:600}
+.dz-tool h3{margin:0 0 6px;font-size:15px}.dz-tool>.dz-row{margin:10px 0}.dz-tool h4{margin:16px 0 4px;font-size:13.5px}
+.dz-suite fieldset,.dz-build-questions fieldset{border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:8px 0}.dz-suite h3{margin:16px 0 4px}.dz-page-shot{max-width:100%;border:1px solid var(--line);border-radius:9px}.dz-target button.dz-list-row{width:100%;text-align:start;background:none;border-inline:0;border-bottom:0;font:inherit;color:inherit;cursor:pointer}.dz-build-questions fieldset .dz-actions{justify-content:start;margin:4px 0 8px}.dz-built ul{list-style:none;padding:0}
+.dz-proposals .dz-approval{margin-bottom:14px}.dz-warned dt,.dz-warned dd{color:var(--amber)}
+.dz-certainty{color:var(--soft)}
+.dz-contract{font-family:var(--mono,monospace);font-size:12.5px;text-align:left}.dz-contract ins{text-decoration:none;color:var(--green)}.dz-contract del{color:var(--soft)}
+
+summary{min-height:24px}
+.dz-bench td input[type=checkbox]{width:24px;height:24px;margin:0}
+label.dz-inline{min-height:24px}
+.dz-stages{list-style:none;margin:8px 0;padding:0;display:grid;gap:4px}.dz-stages li{display:flex;gap:9px;align-items:flex-start;padding:6px 10px;border-radius:10px;opacity:.72}.dz-stages li.is-next{border:1px solid var(--line);opacity:1}.dz-stages li.is-met{opacity:1}.dz-stages small{display:block}
+.dz-perm{padding:.6rem 0;border-bottom:1px solid var(--line)}
+.dz-suite-row summary strong,.dz-suite-row summary small{display:inline}
+.dz-usage{border-collapse:collapse;width:100%;margin-block:.5rem}.dz-usage th,.dz-usage td{text-align:start;padding:.4rem .5rem;border-bottom:1px solid var(--line,currentColor);font-weight:400}.dz-usage thead th{font-weight:600}
+.dz-repeat{border:1px solid var(--line);border-radius:12px;padding:6px 14px 10px;margin:0 0 12px}.dz-repeat legend{padding:0 6px;font-weight:600}.dz-weekdays{display:flex;flex-wrap:wrap;gap:2px 14px}
+.dz-mail-image{max-width:100%;max-height:420px;border-radius:10px;border:1px solid var(--line)}
+.dz-account{margin:14px 0 18px}.dz-account>summary{margin-bottom:8px}.dz-account>form{display:grid;gap:10px;justify-items:start;margin-top:10px}.dz-account>form>*{margin:0}.dz-account>form>label,.dz-account>form>.dz-field{width:100%}.dz-ok.dz-account>span{flex:1}
+.dz-spend{display:grid;gap:8px;justify-items:start;margin:14px 0 18px}.dz-spend>*{margin:0}.dz-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px}.dz-pair>.dz-target{min-width:0}.dz-to{border:1px solid var(--line);border-radius:12px;padding:8px 14px;margin:10px 0}
+.dz-cloud-run{border:1px solid var(--line);border-radius:11px;padding:8px 13px;margin-bottom:10px}.dz-cloud-run>*{margin:4px 0}.dz-cloud-run>p:first-child{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.dz-cloud-run pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.dz-cloud-offer{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0;padding:8px 13px;border:1px solid var(--line);border-radius:11px}.dz-cloud-offer>span{flex:1 1 220px}
+.dz-cloud-accounts>div{min-width:0;flex:1}.dz-costs table{border-collapse:collapse;margin:6px 0 12px;width:100%}.dz-costs caption{text-align:start;font-weight:600;padding-bottom:4px}.dz-costs th{font-weight:400;text-align:start;padding:4px 0;overflow-wrap:anywhere}.dz-costs td{text-align:end;font-variant-numeric:tabular-nums}.dz-costs tr{border-bottom:1px solid var(--line)}
+.dz-phone fieldset{display:grid;gap:8px;border:0;margin:14px 0;padding:0}.dz-phone legend{padding:0;margin-bottom:6px;font-weight:600}.dz-phone .dz-check{display:flex;gap:8px;align-items:center;margin:0}.dz-phone code{overflow-wrap:anywhere}
+.dz-feeds form{display:grid;gap:10px;justify-items:start;margin-top:12px}.dz-feeds form>*{margin:0}.dz-feeds form>label,.dz-feeds form>.dz-field{width:100%}.dz-feeds details{margin-top:12px}
+.dz-tracker-place{margin:10px 0 14px}.dz-tracker-place p{margin:0 0 8px}
+.dz-choose{display:grid;gap:8px;justify-items:start;margin:10px 0 18px}.dz-choose p{margin:0}.dz-choose .dz-check{display:flex;gap:8px;align-items:center;margin:0}
+.dz-opinions h2{font-size:14px;margin:0 0 6px}
