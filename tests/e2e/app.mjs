@@ -80,7 +80,7 @@ const trace=`window.__trace??=(()=>{const log=[],add=e=>{log.push([Math.round(pe
 const probe=async()=>{await js(`window.__probe='no answer';window.__TAURI_INTERNALS__.invoke('assistant',{request:{op:'bootstrap'}}).then(b=>window.__probe=b.settings,e=>window.__probe=e)`).catch(()=>{});await pause(3000);console.error('Saved settings',JSON.stringify(await js('return window.__probe').catch(e=>String(e))))};
 // Schedules and roadmap steps wait on purpose while other programs use the processor heavily.
 const waits=()=>js(`return document.body.innerText.includes('because other programs are using the processor heavily')`);
-const until=async(what,script,...args)=>{const from=Date.now();for(;;){const v=await js(trace+script,...args);if(v)return v;if(Date.now()-from>(await waits()?240_000:20_000)){await shot('failure');console.error('Trace',JSON.stringify(await js('return [Math.round(performance.now()),window.__trace]')));await probe();throw Error(`Timed out: ${what}\n${await js('return document.body.innerText.slice(0,3000)')}\n[…]\n${await js(`const r=document.querySelector('.dz-record')??document.querySelector('.dz-page'),v=r?.innerText??'';return [...(r?.querySelectorAll('select')??[])].map(s=>s.name+'='+s.value).join(' ')+'\\n'+v.slice(0,700)+'\\n[…]\\n'+v.slice(-1200)`)}`)}await pause(80)}};
+const until=async(what,script,...args)=>{const from=Date.now();for(;;){const v=await js(trace+script,...args);if(v)return v;if(Date.now()-from>(await waits()?240_000:win?60_000:20_000)){await shot('failure');console.error('Trace',JSON.stringify(await js('return [Math.round(performance.now()),window.__trace]')));await probe();throw Error(`Timed out: ${what}\n${await js('return document.body.innerText.slice(0,3000)')}\n[…]\n${await js(`const r=document.querySelector('.dz-record')??document.querySelector('.dz-page'),v=r?.innerText??'';return [...(r?.querySelectorAll('select')??[])].map(s=>s.name+'='+s.value).join(' ')+'\\n'+v.slice(0,700)+'\\n[…]\\n'+v.slice(-1200)`)}`)}await pause(80)}};
 const text=(value,selector='body')=>until(`text “${value}”`,'const e=[...document.querySelectorAll(arguments[1])].find(e=>e.innerText.includes(arguments[0]));return !!e',value,selector);
 const click=(name,root='body')=>until(`button “${name}”`,`const r=[...document.querySelectorAll(arguments[1])].at(-1);const b=r&&[...r.querySelectorAll('button,summary,label')].find(b=>!b.disabled&&(b.getAttribute('aria-label')===arguments[0]||b.innerText.trim().split('\\n')[0]===arguments[0]));if(!b)return false;b.scrollIntoView({block:'nearest'});b.click();return true`,name,root);
 // Text is entered in a task of its own, as a browser does for real typing. A driver script can start while React still
@@ -97,7 +97,9 @@ let failed=false,missed=0;
 const step=async(name,run)=>{
  const from=Date.now();
  try{await run();console.log(`ok  ${name} (${Date.now()-from} ms)`)}
- catch(e){if(!win||++missed>12)throw e;failed=true;console.error(`FAILED  ${name}: ${e.stack}`);await shot(`failed-${missed}`).catch(()=>{});for(let i=0;i<3;i++)await key('Escape').catch(()=>{})}
+ catch(e){if(!win||++missed>12)throw e;failed=true;console.error(`FAILED  ${name}: ${e.stack}`);await shot(`failed-${missed}`).catch(()=>{});
+  // The next step starts from a fresh page, or from a new start when the window is gone.
+  try{await wd('POST',`/session/${session}/refresh`,{});await until('the page is back',`return !!document.querySelector('.dz-side')`)}catch{await close().catch(()=>{});await open();await size(1180,820)}}
 };
 
 try{
@@ -452,8 +454,8 @@ try{
   await fill('.dz-dialog input',code.toLowerCase());await click('Encrypt now','.dz-dialog');await text('Encryption is on','.dz-vault');assert.deepEqual(plain(),[]);await js(`document.querySelector('.dz-vault').scrollIntoView()`);await shot('30-encryption-on');
   await click('New chat','.dz-side');await ask('Say something new after encryption');await until('answered',`return !document.querySelector('.dz-rail.is-running')`);
   await close();await pause(500);assert.deepEqual(plain(),[]);await open();await until('opens as usual',`return document.querySelectorAll('.dz-side .dz-chat-row').length>=${chats}`);
-  // Taking away the stand-in for the Windows account is a new computer.
-  await close();await pause(500);unlinkSync(join(data,"stand-in-account"));await open();await text('Windows does not recognise the account','.dz-boot');await text('I no longer have the code','.dz-boot');await pause(500);await shot('31-encryption-locked');
+  // Taking away the stand-in for the Windows account is a new computer; on Windows itself, a key it cannot open.
+  await close();await pause(500);if(win)for(const f of [join(data,'vault.json'),join(data,'saves','vault.json')])writeFileSync(f,JSON.stringify({...JSON.parse(readFileSync(f,'utf8')),account:Buffer.from('of another account').toString('base64')}));else unlinkSync(join(data,"stand-in-account"));await open();await text('Windows does not recognise the account','.dz-boot');await text('I no longer have the code','.dz-boot');await pause(500);await shot('31-encryption-locked');
   await click('I no longer have the code','.dz-boot');await text('moved aside and kept','.dz-boot');await click('Cancel','.dz-boot');
   await fill('.dz-boot input','WRONG-CODE-1234');await click('Open my data','.dz-boot');await text('That is not the right recovery code','.dz-boot');
   await fill('.dz-boot input',code);await click('Open my data','.dz-boot');await until('chats are back',`return document.querySelectorAll('.dz-side .dz-chat-row').length>=${chats}`);

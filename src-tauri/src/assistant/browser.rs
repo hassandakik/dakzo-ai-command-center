@@ -229,7 +229,8 @@ pub(super) fn flags(proxy: u16, profile: &Path) -> Vec<String> {
     if proxy != 1 { all.push("--proxy-bypass-list=<-loopback>".into()) }
     // The build machine runs as root, where Chromium has no sandbox. Never in a release.
     if cfg!(all(debug_assertions, target_os = "linux")) { all.push("--no-sandbox".into()) }
-    all.push(format!("--user-data-dir={}", super::plain(profile)));
+    // A browser on Windows works from its own folder, where a relative path would mean another place.
+    all.push(format!("--user-data-dir={}", super::plain(&std::path::absolute(profile).unwrap_or_else(|_| profile.into()))));
     all
 }
 fn start(program: &Path, profile: PathBuf, proxy: u16, keep: bool, stop: &dyn Fn() -> bool) -> R<(Browser, WebSocket<TcpStream>)> {
