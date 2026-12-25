@@ -98,6 +98,12 @@ From then on, an email you approve is really sent. Earlier advance permissions e
 
 Only the text you approve word for word is sent. The free plan has daily limits; when one is reached, the question waits or a local model answers it.
 
+**Claude and ChatGPT** (both cost money for each question): in the same place you can connect them with a key you create at platform.claude.com or platform.openai.com. You do not need them; DAKZO works without.
+
+- Pay in only what you are ready to spend, and leave automatic top-up off there.
+- Under **What cloud AI may cost**, set a monthly limit; it starts at $5 for all together, and 0 allows no paid question. Before each question you see the most it can cost, and what could go over the limit is not sent.
+- The limit counts only questions from DAKZO, with the prices this version knows. The bill of the provider counts.
+
 ## Emergency stop
 
 The red button ends all AI work at once and stays in force after a restart. DAKZO has no button to clear it: releasing the stop needs the separate procedure in `qualification/g02/REARM-RECOVERY.md`, which is not in operation yet. Use it only when you mean it.
