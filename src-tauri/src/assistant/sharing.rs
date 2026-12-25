@@ -115,7 +115,8 @@ impl Assistant {
     }
     pub(super) fn cloud_preview(&self, project: &str, question: &str, wanted: &[String]) -> R<Value> {
         let p = self.packet(project, question, wanted)?;
-        Ok(json!({"text":p.text,"digest":p.digest,"report":p.report,"system":super::cloud::SYSTEM}))
+        let costs = super::online::costs(&*self.inner.db()?, &p.text);
+        Ok(json!({"costs":costs,"text":p.text,"digest":p.digest,"report":p.report,"system":super::cloud::SYSTEM}))
     }
     /// A model on this computer reads the text for what the fixed rules missed.
     /// Only words that really stand there count; the owner decides about them.

@@ -1,3 +1,5 @@
+import {CloudAccounts} from './CloudAccounts';
+import {Phone} from './Phone';
 import {Reader} from './Resident';
 import React,{useEffect,useRef,useState} from 'react';
 import {Urgent} from './Urgent';
@@ -186,7 +188,7 @@ export function Connections(){
    <Reader/>
    {card('globe',t('Browser testing'),h.browser?'on':'off',h.browser?t('Ready'):t('Not found'),<p>{h.browser?t('In Execute mode, DAKZO can test an app that runs on this computer in {browser}. You approve the steps. The browser starts empty, without your sign-ins, and cannot reach other sites.',{browser:h.browser}):t('Install Microsoft Edge or Google Chrome to test your apps in a browser.')}</p>)}
    {card('globe',t('Web pages'),web?'on':'off',web?t('On'):t('Off'),<><p>{t('Lets DAKZO read a public web page after you approve its exact address. It can also search Wikipedia, Stack Overflow, GitHub, MDN, npm and Crossref, and compare several pages. It sends no cookies, files or chat text. There is no general web search.')}</p><Switch label={t('Allow DAKZO to ask to open web pages')} on={web} change={on=>void setSetting('web',on?'1':'0')}/></>)}
-   {card('spark','ChatGPT, Claude, Gemini','locked',t('Not available'),<p>{t('These are not connected. A ChatGPT or Claude subscription does not include API access, and API use costs money. Groq has a free plan; you can connect it in a project under Cloud AI.')}</p>)}
+   <CloudAccounts/><Phone/>
    {card('plug',t('iPhone and remote access'),'locked',t('Not available'),<p>{t('DAKZO accepts no connections from other devices. Remote access needs a separate security approval first.')}</p>)}
   </>}
  </Page>;

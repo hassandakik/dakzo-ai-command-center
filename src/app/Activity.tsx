@@ -11,6 +11,7 @@ import {missing} from './review-completeness';
 import {VerdictBox} from './Criteria';
 import {criterionVerdictState} from './criteria-save';
 import {Settle,useSettlement} from './Settle';
+import {CloudRun,Opinions} from './CloudAsk';
 
 export function useNow(active:boolean){
  const [now,setNow]=useState(Date.now());
@@ -73,6 +74,7 @@ export function ApprovalCard({a,compact}:{a:Approval;compact?:boolean}){
   {commits&&<pre dir="ltr">{commits}</pre>}
   {rules.length>0&&<div className="dz-warn"><Icon name="shield"/><span><b>{t('Your rules for this file')}</b>{rules.map(r=><span className="dz-rule" key={r.rule} dir="auto">{r.rule}{r.tests.length>0&&<> · {t('Tests that guard it')}: <bdi dir="ltr">{r.tests.join(', ')}</bdi></>}</span>)}</span></div>}
   {text(a.detail,'diff')&&<details open={a.status==='pending'}><summary>{t('Review the exact change')}</summary><Diff text={text(a.detail,'diff')}/></details>}
+  {a.status==='pending'&&!!text(a.detail,'diff')&&<Opinions id={a.id}/>}
   {a.kind==='isolated'&&<details><summary>{t('Checks and environment')}</summary><pre dir="ltr">{JSON.stringify({checks:a.detail?.checks,image:a.detail?.image},null,2)}</pre></details>}</>}
   {a.status==='pending'&&<footer>
    {a.kind==='edit'&&<label className="dz-inline"><input type="checkbox" checked={all} onChange={e=>setAll(e.target.checked)}/>{t('Allow all file edits in this task')}</label>}
@@ -104,6 +106,7 @@ export function Timeline({run,openFile,spoken}:{run:Run;openFile?:()=>void;spoke
  const verdict=run.verdict?criterionVerdictState(run.verdict):null;
  const unproven=run.status==='completed'&&verdict!==null&&verdict!=='done',headline=active?current?title(current.title):label(run.status):unproven?label(`verdict_${verdict}`):label(run.status);
  const applied=run.edits.filter(e=>e.state==='applied'||e.state==='undone');
+ if(run.cloud)return <CloudRun run={run} active={active} cancel={<Button icon="stop" onClick={()=>void act(()=>call('control',{run_id:run.id,action:'cancel'}))}>{t('Cancel')}</Button>}/>;
  return <section className={`dz-rail is-${run.status}${unproven?' is-unproven':''}`} aria-label={t('Activity')}>
   <button type="button" className="dz-rail-head" aria-expanded={shown} onClick={()=>setOpen(!shown)}>
    <i className="dz-pulse" aria-hidden="true"/><span className="dz-rail-title" aria-live={active?'polite':undefined}>{headline}</span>

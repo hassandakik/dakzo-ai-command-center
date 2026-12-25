@@ -283,7 +283,7 @@ Created a separate chat from this point|تم إنشاء محادثة منفصل�
 Customise|تخصيص|Personnaliser
 DAKZO accepts no connections from other devices. Remote access needs a separate security approval first.|لا يقبل DAKZO أي اتصال من أجهزة أخرى. يحتاج الوصول عن بُعد إلى موافقة أمنية منفصلة أولًا.|DAKZO n’accepte aucune connexion d’autres appareils. L’accès à distance nécessite d’abord une approbation de sécurité distincte.
 DAKZO could not open its saved data|تعذر على DAKZO فتح بياناته المحفوظة|DAKZO n’a pas pu ouvrir ses données enregistrées
-These are not connected. A ChatGPT or Claude subscription does not include API access, and API use costs money. Groq has a free plan; you can connect it in a project under Cloud AI.|هذه غير متصلة. لا يشمل اشتراك ChatGPT أو Claude الوصول إلى API، واستخدام API مكلف. لدى Groq خطة مجانية؛ ويمكنك وصلها في مشروع ضمن ذكاء سحابي.|Ces services ne sont pas reliés. Un abonnement ChatGPT ou Claude n’inclut pas l’accès à l’API, qui est payante. Groq propose une offre gratuite ; vous pouvez la relier dans un projet, sous IA en ligne.
+With your own key|بمفتاحك الخاص|Avec votre clé
 DAKZO has no online account. Chats, files, memory and settings stay on this computer.|لا يوجد حساب عبر الإنترنت في DAKZO. تبقى المحادثات والملفات والذاكرة والإعدادات على هذا الحاسوب.|DAKZO n’a pas de compte en ligne. Les discussions, fichiers, la mémoire et les réglages restent sur cet ordinateur.
 DAKZO picks one for each request.|يختار DAKZO واحدًا لكل طلب.|DAKZO en choisit un pour chaque demande.
 Dark|داكن|Sombre

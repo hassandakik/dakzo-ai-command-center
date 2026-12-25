@@ -18,10 +18,19 @@ export async function serviceSteps({step,click,text,until,js,fill,shot,pause,pro
   await connect('render','Shop staging','tea-a/srv-staging','staging','develop');await connect('render','Shop live','tea-a/srv-live','production','main');await connect('postgres','Shop data','db.example.com:5432/shop','staging');
   await until('three running',`return [...document.querySelectorAll('.dz-target')].filter(e=>e.innerText.includes('Running')).length===3`);await shot('33-hosting');
  });
+ await step('real hosting asks for a key of the right service, and the tracker says that it is simulated',async()=>{
+  await text('It cannot start, change or delete anything there','.dz-real-hosting');
+  await until('form',`const d=document.querySelector('[data-house=vercel] details');if(d)d.open=true;return !!d`);await text('Choose one team and an end date.','[data-house=vercel]');
+  await fill('[data-house=vercel] [name=account-secret]','hello');await click('Connect','[data-house=vercel] form');await text('This does not look like a key of this service','.dz-toasts');
+  await js(`document.querySelector('.dz-real-hosting').scrollIntoView({block:'start'})`);await shot('121-real-hosting');
+  await text('This tracker exists only inside DAKZO.','.dz-tracker-place');await text('To use GitHub issues,','.dz-tracker-place');await js(`document.querySelector('.dz-tracker').scrollIntoView({block:'start'})`);await shot('122-tracker-place');
+ });
  await step('keys are kept apart: missing ones are named, replaced and never shown',async()=>{
-  const file=join(home,readdirSync(home,{recursive:true}).find(f=>f.endsWith('service-keys.json'))),saved=readFileSync(file,'utf8');rmSync(file);
+  const file=join(home,readdirSync(home,{recursive:true}).find(f=>f.endsWith('service-keys.json'))),win=process.platform==='win32',saved=readFileSync(file,'latin1');rmSync(file);
   await click('Projects','.dz-side');await click('Online services','.dz-side');await text('The keys for this resource are not on this computer','.dz-target');
   for(let left=3;left;left--){await until('options',`const c=[...document.querySelectorAll('.dz-target')].find(e=>e.innerText.includes('are not on this computer'));const b=c?.querySelector('[aria-haspopup=menu]');if(b)b.click();return !!b`);await shot(`40-keys-${left}`);await click('Replace the keys','[role=menu]');await until('replaced',`return [...document.querySelectorAll('.dz-target')].filter(e=>e.innerText.includes('are not on this computer')).length===arguments[0]`,left-1)}
+  // Windows itself seals the file there, so its content cannot be compared, only that it is sealed.
+  if(win){for(const text of [saved,readFileSync(file,'latin1')])assert.ok(text.startsWith('DAKZO-WIN-')&&!text.includes('{"'));return}
   const page=await js('return document.documentElement.outerHTML');for(const pair of Object.values({...JSON.parse(saved),...JSON.parse(readFileSync(file,'utf8'))}))for(const key of Object.values(pair))assert.ok(!page.includes(key));
  });
  // Works on the card of one connected resource.

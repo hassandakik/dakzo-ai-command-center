@@ -1,7 +1,7 @@
 {
  "schema": 2,
- "note": "Development status on Linux. Nothing here is a gate decision, an independent review or proof on Windows.",
- "commit": "177c374ec51200845443f77c717a387b749b4e78",
+ "note": "Development status. The automatic tests pass on Linux and, except for those that need Linux, on a Windows Server 2025 machine of GitHub (run 51717747498, commit cdd3129: program tests, whole app with a stand-in for the AI model, installer). That machine has no real AI model, battery or microphone. Nothing here is a gate decision, an independent review or proof on the owner’s computer.",
+ "commit": "823409e98afb5f4c54aed470aabc014726372388",
  "counts": {
   "implemented": 134,
   "partial": 71,
@@ -42,9 +42,9 @@
     "Owner's test on Windows, build 5d21bff, 2026-12-24: 18 of 21 steps passed, 2 optional ones skipped; 421 of 430 inner checks passed"
    ],
    "remaining": "Other desktop programs can be operated with approval; tried with Notepad on the owner’s Windows. Web search covers six free places and the sites they refer to; there is no general web search without an account.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R01-02",
@@ -65,10 +65,10 @@
     "tools_are_limited_by_mode_and_models_without_tools_get_search_excerpts",
     "emergency_stop_ends_streaming_and_pending_approval_and_blocks_new_work; app.mjs: emergency stop"
    ],
-   "remaining": "Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R01-03",
@@ -87,9 +87,9 @@
     "three_connected_projects_and_a_folder_work_at_once_and_a_fifth_changes_nothing_for_them; four projects stand side by side and a fifth is added"
    ],
    "remaining": "Tested with folders on this computer as remote repositories, not GitHub.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R01-04",
@@ -115,9 +115,9 @@
     "Owner's test on Windows, build d6232aa, 15 of 15 checks passed (start, chat, edit with approval, parallel tasks, crash recovery, backup, emergency stop, installation)"
    ],
    "remaining": "Works in the background, and interrupted tasks go on once by themselves if the owner chose that. Crash recovery passed on the owner’s Windows computer; starting with Windows after a real restart was not tried there.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R01-05",
@@ -151,9 +151,9 @@
     "exactly_the_approved_pull_request_is_opened; a_token_goes_only_to_the_service_it_belongs_to; a_github_token_is_checked_kept_apart_and_can_be_taken_back; work-steps.mjs: a pull request text names its gaps"
    ],
    "remaining": "Branches, commits and approved pushes work. With a GitHub token the approved pull request is created by DAKZO, otherwise the owner submits it on GitHub's page. Not yet tried with a real token.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R01-07",
@@ -175,10 +175,10 @@
     "every_provider_keeps_the_same_contract_and_can_be_swapped; only_the_approved_text_reaches_a_cloud_ai_and_questions_wait_without_stopping_local_work; records_and_private_folders_stay_and_code_may_go; personal_numbers_and_credentials_are_taken_out_and_code_is_kept; work-steps.mjs: a question for a cloud AI",
     "people_are_recognised_in_four_languages; code_and_ordinary_words_stay; what_is_taken_out_here"
    ],
-   "remaining": "What may leave is shown word for word, with secrets, records and recognised personal data kept here. A real provider, Groq, can be connected with the owner’s key; no real question has been sent yet.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "What may leave is shown word for word, with secrets, records and recognised personal data kept here. Groq, Claude, ChatGPT, Grok, DeepSeek and Gemini can be connected with the owner’s keys; no real question has been sent yet.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R01-08",
@@ -194,9 +194,9 @@
     "cargo test in tools/windows-test; final-test.mjs on Linux; not run on Windows"
    ],
    "remaining": "Single-owner app; licence review before distribution is open.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R01-09",
@@ -241,9 +241,9 @@
     "assistant whole-run tests; provider.rs tests"
    ],
    "remaining": "Routes among local models only.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R02-02",
@@ -263,10 +263,10 @@
     "roadmap_runs_steps_in_order_and_passes_results_on; failed_step_blocks_only_its_dependents_until_retried; a_step_counts_only_after_its_check_and_a_retry_knows_what_was_missing; a_paused_roadmap_can_change_except_for_what_is_done; a_step_adds_reading_by_itself_and_asks_before_adding_changes; urgent_roadmaps_go_first_projects_take_turns_and_waiting_counts; app.mjs: a roadmap",
     "cargo test trial_ -- --ignored (run by the second session with Qwen2.5-Coder 3B, Qwen3 1.7B and all-minilm in Ollama, 2026-12-23); a_named_file_is_read_first_and_a_missed_edit_is_corrected"
    ],
-   "remaining": "Steps run in order and those with an aim are checked before the next starts. The check is another local model, or the same one if only one is installed. A small roadmap ran with a real small model; letting a real model write one was not tried. Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Steps run in order and those with an aim are checked before the next starts. The check is another local model, or the same one if only one is installed. A small roadmap ran with a real small model; letting a real model write one was not tried. Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R02-03",
@@ -286,10 +286,10 @@
     "larger_commits_get_a_second_review_that_sees_only_the_request_and_the_change; review.rs unit tests; app.mjs: a critical commit shows",
     "only_enough_good_independent_reviews_open_the_gate; a_critical_commit_waits_for_reviews_and_a_test_settles_a_disagreement"
    ],
-   "remaining": "Significant changes wait for one good independent review, critical ones for two, unless the owner goes on without them. Reviewers are local models only. Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Significant changes wait for one good independent review, critical ones for two, unless the owner goes on without them. Reviewers are local models only. Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R02-04",
@@ -311,9 +311,9 @@
     "a_failed_answer_is_tried_in_other_ways_within_a_limit_and_says_why; a_model_that_uses_no_tool_hands_over_and_all_its_edits_can_be_taken_back; time_and_tokens_run_out_and_only_the_owner_extends_them"
    ],
    "remaining": "A failed answer is tried again in other ways, also with another installed model, and ends with its reason. The owner takes all edits of a task back with one button. Only local models can take over.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R02-05",
@@ -324,19 +324,23 @@
    "status": "partial",
    "sources": [
     "src-tauri/src/assistant/cloud.rs",
-    "src-tauri/src/assistant/groq.rs",
+    "src-tauri/src/assistant/cloudchat.rs",
+    "src-tauri/src/assistant/online.rs",
     "src-tauri/src/assistant/sharing.rs",
     "src-tauri/src/assistant/web.rs",
-    "src/app/Cloud.tsx"
+    "src/app/Cloud.tsx",
+    "src/app/CloudAsk.tsx",
+    "src/app/cloud-offer.ts"
    ],
    "tests": [
-    "a_key_is_checked_kept_apart_and_can_be_taken_back; only_text_approved_for_groq_goes_there_and_once; work-steps.mjs: a question for a cloud AI",
-    "every_provider_keeps_the_same_contract_and_can_be_swapped; only_the_approved_text_reaches_a_cloud_ai_and_questions_wait_without_stopping_local_work; records_and_private_folders_stay_and_code_may_go; personal_numbers_and_credentials_are_taken_out_and_code_is_kept; work-steps.mjs: a question for a cloud AI"
+    "a_key_is_checked_kept_apart_and_can_be_taken_back; a_key_of_another_service_or_for_the_whole_account_is_not_taken; only_text_approved_for_a_service_goes_there_and_once; one_question_goes_to_claude_and_chatgpt_each_in_its_own_format; the_monthly_limit_holds_before_anything_is_sent; a_declined_question_used_up_credit_and_a_busy_service_are_told_apart; a_service_that_was_never_reached_did_not_get_the_text; grok_and_deepseek_are_asked_in_their_way_and_counted_with_their_thinking; gemini_is_asked_in_its_own_form_and_its_thinking_is_paid_for; the_overview_names_each_project_and_service_and_warns_once_near_the_limit; work-steps.mjs: a question for a cloud AI, a text goes only to the cloud AI that is chosen",
+    "every_provider_keeps_the_same_contract_and_can_be_swapped; only_the_approved_text_reaches_a_cloud_ai_and_questions_wait_without_stopping_local_work; records_and_private_folders_stay_and_code_may_go; personal_numbers_and_credentials_are_taken_out_and_code_is_kept; work-steps.mjs: a question for a cloud AI",
+    "a_cloud_ai_answers_in_the_chat_and_follow_ups_carry_the_shown_earlier_part; nothing_goes_without_approval_permission_room_in_the_budget_or_after_a_stop; restricted_projects_and_broken_ends_are_told_as_they_are; a_second_opinion_sees_the_request_and_the_change_but_no_private_file; cloud-offer.test.ts"
    ],
-   "remaining": "Groq can be connected with a key of the owner. Not yet tried with a real key.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Groq, Claude, ChatGPT, Grok, DeepSeek and Gemini can be connected with keys of the owner. Not yet tried with a real key. In the chat, each message to a cloud AI is shown and approved first; without that choice local models answer.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R02-06",
@@ -360,9 +364,9 @@
     "every_provider_keeps_the_same_contract_and_can_be_swapped; only_the_approved_text_reaches_a_cloud_ai_and_questions_wait_without_stopping_local_work; records_and_private_folders_stay_and_code_may_go; personal_numbers_and_credentials_are_taken_out_and_code_is_kept; work-steps.mjs: a question for a cloud AI"
    ],
    "remaining": "Local work goes on while approved questions wait for a cloud AI, and a local model can answer instead. The owner puts questions into the queue. Without a key the providers are simulated.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R02-07",
@@ -389,9 +393,9 @@
     "a_policy_is_loosened_only_point_by_point_and_every_version_stays; a_model_cannot_widen_the_policy_and_is_bound_by_it; restoring_a_backup_never_loosens_the_policy"
    ],
    "remaining": "Results, tests and ratings guide the model choice within the owner's rules, and later tasks hear what did not work. Tested with a scripted model.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R02-08",
@@ -410,9 +414,9 @@
     "models_are_compared_with_fixed_tasks_and_replaced_only_after_approval; answers_are_graded_by_plain_comparison; work-steps.mjs"
    ],
    "remaining": "Installed models are measured with fixed tasks and used only after approval. Only a scripted model was measured here; real ones must be measured on the owner's computer.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R02-09",
@@ -435,9 +439,9 @@
     "limits_for_processor_and_memory_reach_every_request_and_choose_a_model_that_fits; a_night_works_harder_stays_quiet_and_reports_in_the_morning; threads_follow_the_owner_then_power_and_night; a_model_fits_only_beside_the_reserve; limits for processor and memory reach the AI, and a night can be set"
    ],
    "remaining": "Task limit, processor limit and a memory reserve apply to all AI work; folders keep changes apart. No subscription limits, as only local AI is connected.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R02-10",
@@ -465,9 +469,9 @@
     "Owner's test on Windows, build 5d21bff, 2026-12-24: 18 of 21 steps passed, 2 optional ones skipped; 421 of 430 inner checks passed"
    ],
    "remaining": "Files, websites and desktop programs the owner named, with approval before anything is sent, clicked or filled in. Notepad was operated on the owner’s Windows. Four checks with Edge and one with a second program failed there; their repeat is open.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R02-11",
@@ -488,9 +492,9 @@
     "a_search_goes_to_the_named_free_place_only_after_approval; real_places_answer_and_their_addresses_can_be_read (run by hand, 2026-12-23)"
    ],
    "remaining": "Several approved pages are compared, quotes checked, conflicts and assumptions marked. Search covers Wikipedia, Stack Overflow, GitHub, MDN, npm and Crossref. The real services were asked, but not by the app itself, because this test computer needs a proxy.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R02-12",
@@ -509,9 +513,9 @@
     "a_small_defect_is_fixed_within_the_permission_and_a_large_one_only_proposed; work-steps.mjs; headings_commands_ignored_folders_and_leftovers_are_mended_only_where_allowed"
    ],
    "remaining": "Broken links and headings, a mistyped script name, an outdated reference and leftover files are repaired inside a permission; everything else waits for approval.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R02-13",
@@ -532,9 +536,9 @@
     "dakzo_improves_itself_only_in_a_branch_and_never_installs_anything"
    ],
    "remaining": "Suggests improvements from recorded failures and develops each in its own folder and branch. Independent review, signing and installing stay outside DAKZO.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R02-14",
@@ -554,10 +558,10 @@
     "larger_commits_get_a_second_review_that_sees_only_the_request_and_the_change; review.rs unit tests; app.mjs: a critical commit shows",
     "only_enough_good_independent_reviews_open_the_gate; a_critical_commit_waits_for_reviews_and_a_test_settles_a_disagreement"
    ],
-   "remaining": "A reported problem keeps a commit closed until a named test report or a reasoned decision settles it. DAKZO reads the report but does not run the test. Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "A reported problem keeps a commit closed until a named test report or a reasoned decision settles it. DAKZO reads the report but does not run the test. Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R02-15",
@@ -580,9 +584,9 @@
     "a_task_counts_as_done_only_with_its_evidence_and_a_later_change_takes_it_back; work_starts_only_after_the_owner_agreed_on_its_points; work-steps.mjs: a changed file is not a finished task until its evidence is there"
    ],
    "remaining": "The owner can name what must be shown. Without evidence, changed files are shown as \"Not done\" in the chat, the lists and the report.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R02-16",
@@ -597,11 +601,13 @@
     "src-tauri/src/assistant/calendar.rs",
     "src-tauri/src/assistant/documents.rs",
     "src-tauri/src/assistant/engine.rs",
+    "src-tauri/src/assistant/feeds.rs",
     "src-tauri/src/assistant/mod.rs",
     "src-tauri/src/assistant/office.rs",
     "src/app/Activity.tsx",
     "src/app/Calendar.tsx",
     "src/app/Chat.tsx",
+    "src/app/Feeds.tsx",
     "src/app/Sites.tsx",
     "src/app/Views.tsx",
     "src/app/ics.ts"
@@ -612,12 +618,13 @@
     "memory_needs_approval_schedules_run_once_and_fork_copies_the_branch",
     "attachments_are_sniffed_and_unreadable_ones_are_reported; documents.rs unit tests",
     "a_chat_reads_the_calendar_and_adds_an_event_only_when_allowed_and_approved; repeats_keep_their_local_time_and_skip_days_that_do_not_exist; a_written_document_is_read_back_with_its_words_in_order; a_written_sheet_keeps_text_numbers_and_only_harmless_formulas; ics.test.ts; work-steps.mjs: events are added",
-    "the_browser_works_only_on_named_sites_and_sends_only_what_was_approved; only_plain_names_of_public_sites_are_accepted; work-steps.mjs: a website is named for the separate browser"
+    "the_browser_works_only_on_named_sites_and_sends_only_what_was_approved; only_plain_names_of_public_sites_are_accepted; work-steps.mjs: a website is named for the separate browser",
+    "a_calendar_from_elsewhere_is_shown_and_never_changed_here"
    ],
-   "remaining": "Research, documents, Word and Excel files, a local calendar, schedules, email drafts and tasks on named websites exist. Email can go through the owner’s Gmail account, not yet tried with a real one; no calendar account is connected.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Research, documents, Word and Excel files, a local calendar, schedules, email drafts and tasks on named websites exist. Email can go through the owner’s Gmail account, not yet tried with a real one; a calendar from elsewhere can be shown by its private address, reading only, not yet tried with a real one.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R03-01",
@@ -632,10 +639,10 @@
    "tests": [
     "app.mjs: 20 flows in the real app on Linux"
    ],
-   "remaining": "Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R03-02",
@@ -651,10 +658,10 @@
    "tests": [
     "app-strings.test.ts; app.mjs: Arabic, French and dark theme"
    ],
-   "remaining": "Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R03-03",
@@ -673,10 +680,10 @@
     "app.mjs: 20 flows in the real app on Linux",
     "a_part_that_is_off_does_nothing_and_hiding_allows_nothing; a_change_still_waits_for_approval_in_every_view; saved_choices_keep_a_way_back; work-steps.mjs"
    ],
-   "remaining": "The owner later asked for the chat as the first page, so the dashboard is a choice and not the default. Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "The owner later asked for the chat as the first page, so the dashboard is a choice and not the default. Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R03-04",
@@ -692,10 +699,10 @@
     "tools_are_limited_by_mode_and_models_without_tools_get_search_excerpts",
     "automatic_mode_covers_three_languages"
    ],
-   "remaining": "Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R03-05",
@@ -715,9 +722,9 @@
     "several_models_answer_alone_and_their_answers_are_compared_without_names; only_numbers_that_an_answer_lacks_are_named; work-steps.mjs: two local models answer one question"
    ],
    "remaining": "A model is chosen automatically or by hand, and two to four local models can answer one question and be compared. Cloud models do not take part.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R03-06",
@@ -742,10 +749,10 @@
     "chats_files_and_memories_are_found_by_meaning_and_nothing_stays_after_turning_it_off; a_chat_finds_earlier_chats_of_its_own_project_only; a_summary_is_marked_old_when_the_chat_goes_on_and_goes_with_it; old_chats_go_only_when_chosen_and_never_pinned_ones; search_lists_title_matches_before_text_matches; app.mjs: search",
     "an_earlier_wording_of_a_saved_prompt_is_kept; app.mjs: a saved prompt"
    ],
-   "remaining": "Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R03-07",
@@ -767,9 +774,9 @@
     "Owner's test on Windows, build 5d21bff, 2026-12-24: 18 of 21 steps passed, 2 optional ones skipped; 421 of 430 inner checks passed"
    ],
    "remaining": "Folders are added as projects. The text recognition of Windows reads pictures and scanned PDF pages without an AI model; both read correctly on the owner’s Windows. Independent review.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R03-08",
@@ -790,9 +797,9 @@
     "dictated_words_only_reach_the_message_field_and_only_with_their_own_permission; app-logic.test.ts: dictated words continue what is written (the speech recognition of Windows itself was not run)"
    ],
    "remaining": "Dictation into the message field and hands-free commands from a fixed list, both off by default, and never for approvals. The speech recognition of Windows was not tried with a microphone.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R03-09",
@@ -811,10 +818,10 @@
     "streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing",
     "edit_waits_for_exact_approval_then_applies_and_undoes; rejected_or_stale_edits_never_reach_the_file; app.mjs: an edit and a commit"
    ],
-   "remaining": "Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R03-10",
@@ -826,19 +833,22 @@
    "sources": [
     "docs/WINDOWS-TEST-RESULTS.md",
     "src-tauri/src/assistant/mod.rs",
+    "src-tauri/src/assistant/phone.rs",
     "src-tauri/src/assistant/upkeep.rs",
+    "src/app/Phone.tsx",
     "src/app/Shell.tsx",
     "tools/windows-test"
    ],
    "tests": [
     "app.mjs",
     "upkeep.rs unit tests",
-    "Owner's test on Windows, build 5d21bff, 2026-12-24: 18 of 21 steps passed, 2 optional ones skipped; 421 of 430 inner checks passed"
+    "Owner's test on Windows, build 5d21bff, 2026-12-24: 18 of 21 steps passed, 2 optional ones skipped; 421 of 430 inner checks passed",
+    "the_phone_hears_once_what_was_chosen_and_nothing_private"
    ],
-   "remaining": "In-app messages, taskbar signal and quiet hours work. A Windows notification appeared on the owner’s computer. No phone messages.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "In-app messages, taskbar signal and quiet hours work. A Windows notification appeared on the owner’s computer. Messages to a phone through ntfy.sh can be switched on; no real one was sent yet.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R03-11",
@@ -854,10 +864,10 @@
    "tests": [
     "edit_waits_for_exact_approval_then_applies_and_undoes; rejected_or_stale_edits_never_reach_the_file; app.mjs: an edit and a commit"
    ],
-   "remaining": "Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R03-12",
@@ -878,14 +888,14 @@
    ],
    "tests": [
     "emergency_stop_ends_streaming_and_pending_approval_and_blocks_new_work; app.mjs: emergency stop",
-    "Not run on Windows",
+    "install.mjs: a second start hands over to the running window; the tray menu was not looked at on Windows",
     "controller, supervisor and security11a unit tests",
     "only_an_end_without_a_goodbye_counts_as_a_crash; it_gives_up_after_three_quick_crashes_and_never_acts_after_a_stop; app.mjs: a separate guardian brings DAKZO back after a crash and leaves after a normal end; final-test.mjs: DAKZO came back by itself"
    ],
    "remaining": "The app itself does the work and keeps running in the tray. If switched on, a separate small process starts it again after a crash; tasks do not run on while the app is closed. Not yet tried on Windows.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R03-13",
@@ -915,10 +925,10 @@
    "tests": [
     "app-strings.test.ts; app.mjs: Arabic, French and dark theme"
    ],
-   "remaining": "Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R03-15",
@@ -936,9 +946,9 @@
     "cargo test in tools/windows-test; final-test.mjs on Linux; not run on Windows"
    ],
    "remaining": "The introduction checks the AI connection, models and Git and opens the official download pages; without WebView2 a message says so before the window. DAKZO installs none of them by itself. Not tried on a clean Windows.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R03-16",
@@ -962,10 +972,10 @@
     "app.mjs: 20 flows in the real app on Linux",
     "a_part_that_is_off_does_nothing_and_hiding_allows_nothing; a_change_still_waits_for_approval_in_every_view; saved_choices_keep_a_way_back; work-steps.mjs"
    ],
-   "remaining": "Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R03-17",
@@ -981,10 +991,10 @@
    "tests": [
     "app.mjs: every page opens"
    ],
-   "remaining": "Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R03-18",
@@ -1004,10 +1014,10 @@
     "streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing",
     "app.mjs screenshots"
    ],
-   "remaining": "Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R03-19",
@@ -1024,10 +1034,10 @@
     "support_report_holds_no_private_text",
     "app.mjs: 20 flows in the real app on Linux"
    ],
-   "remaining": "Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R03-20",
@@ -1046,10 +1056,10 @@
     "app.mjs: 20 flows in the real app on Linux",
     "a_part_that_is_off_does_nothing_and_hiding_allows_nothing; a_change_still_waits_for_approval_in_every_view; saved_choices_keep_a_way_back; work-steps.mjs"
    ],
-   "remaining": "Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R04-01",
@@ -1070,9 +1080,9 @@
     "cargo test trial_ -- --ignored (run by the second session with Qwen2.5-Coder 3B, Qwen3 1.7B and all-minilm in Ollama, 2026-12-23); a_named_file_is_read_first_and_a_missed_edit_is_corrected"
    ],
    "remaining": "A running step can add up to three reading steps; steps that change files wait for the owner. A small roadmap ran with a real small model, but without steps found on the way.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R04-02",
@@ -1089,10 +1099,10 @@
     "edit_waits_for_exact_approval_then_applies_and_undoes; rejected_or_stale_edits_never_reach_the_file; app.mjs: an edit and a commit",
     "tools_are_limited_by_mode_and_models_without_tools_get_search_excerpts"
    ],
-   "remaining": "Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R04-03",
@@ -1115,9 +1125,9 @@
     "a_serious_security_problem_goes_ahead_of_other_work; a_repair_goes_first_and_long_waiting_moves_up"
    ],
    "remaining": "Serious security problems go first and long waiting moves up. A running task is not interrupted; it gives way at its next step.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R04-04",
@@ -1139,9 +1149,9 @@
     "two_chats_change_one_folder_in_turn_unless_the_owner_says_otherwise"
    ],
    "remaining": "The number of tasks follows the computer. Tasks can have their own folder and branch; in a shared folder they change files one after another unless the owner lets one go on, and a waiting task is told what changed.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R04-05",
@@ -1157,10 +1167,10 @@
    "tests": [
     "roadmap_runs_steps_in_order_and_passes_results_on; failed_step_blocks_only_its_dependents_until_retried; a_step_counts_only_after_its_check_and_a_retry_knows_what_was_missing; a_paused_roadmap_can_change_except_for_what_is_done; a_step_adds_reading_by_itself_and_asks_before_adding_changes; urgent_roadmaps_go_first_projects_take_turns_and_waiting_counts; app.mjs: a roadmap"
    ],
-   "remaining": "Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R04-06",
@@ -1183,9 +1193,9 @@
     "a_failed_answer_is_tried_in_other_ways_within_a_limit_and_says_why; a_model_that_uses_no_tool_hands_over_and_all_its_edits_can_be_taken_back; time_and_tokens_run_out_and_only_the_owner_extends_them"
    ],
    "remaining": "Chat answers and roadmap steps are repeated within a set limit, each time in another way, with every reason shown.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R04-07",
@@ -1204,9 +1214,9 @@
     "a_task_adapts_inside_its_scope_and_only_proposes_more"
    ],
    "remaining": "A chat or roadmap can have a scope of files. More is only proposed, and every version is kept. The limit is on files, not on the meaning of the work.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R04-08",
@@ -1228,10 +1238,10 @@
     "continuing_uses_the_recorded_steps_and_checks_changed_files; app.mjs: closing the app during a task; final-test.mjs",
     "a_sealed_copy_opens_only_whole_and_with_its_password; a_protected_copy_needs_its_password_and_deleted_things_can_stay_deleted; a_backup_limit_removes_only_old_automatic_ones; backup_restores_chats_files_and_leaves_automation_off; changed_or_foreign_backups_are_refused_and_nothing_is_lost; app.mjs: backup"
    ],
-   "remaining": "Each step is recorded as it happens, and an unfinished task can continue from there. The model's own working state is not kept. Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Each step is recorded as it happens, and an unfinished task can continue from there. The model's own working state is not kept. Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R04-09",
@@ -1258,9 +1268,9 @@
     "Owner's test on Windows, build d6232aa, 15 of 15 checks passed (start, chat, edit with approval, parallel tasks, crash recovery, backup, emergency stop, installation)"
    ],
    "remaining": "Interrupted work goes on from its records: by itself after a restart if the owner chose that, otherwise with one click. Finished steps are passed on; changed files and unclear steps are checked first.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R04-10",
@@ -1278,10 +1288,10 @@
     "edit_waits_for_exact_approval_then_applies_and_undoes; rejected_or_stale_edits_never_reach_the_file; app.mjs: an edit and a commit",
     "autonomous_tests.rs; sandbox tests that need Podman were not run"
    ],
-   "remaining": "Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R04-11",
@@ -1300,10 +1310,10 @@
     "memory_needs_approval_schedules_run_once_and_fork_copies_the_branch",
     "calendar_and_event_triggers_start_once_however_much_was_missed; calendar_rules_find_the_right_days; work-steps.mjs"
    ],
-   "remaining": "Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R04-12",
@@ -1319,10 +1329,10 @@
    "tests": [
     "a_project_check_reports_new_problems_once_and_goes_online_only_with_consent; checks.rs unit tests; app.mjs: a project check finds"
    ],
-   "remaining": "Projects, builds, releases and models are checked on a schedule. Hosting and private builds are simulated only.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Projects, builds, releases and models are checked on a schedule. The scheduled checks look at simulated hosting and private builds only.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R04-13",
@@ -1352,9 +1362,9 @@
     "two_chats_change_one_folder_in_turn_unless_the_owner_says_otherwise"
    ],
    "remaining": "Similar requests are noticed and can be joined before they start; two that already run are not merged. Search by meaning was tested with a stand-in model.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R04-14",
@@ -1379,9 +1389,9 @@
     "a_task_counts_as_done_only_with_its_evidence_and_a_later_change_takes_it_back; work_starts_only_after_the_owner_agreed_on_its_points; work-steps.mjs: a changed file is not a finished task until its evidence is there"
    ],
    "remaining": "Points are judged from tests, newer reports, files and reviews; a later change takes evidence back. Reviews come from other local models.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R04-15",
@@ -1402,9 +1412,9 @@
     "a_harmless_choice_is_written_down_and_a_weighty_one_is_asked"
    ],
    "remaining": "Harmless choices are written down and weighty ones are asked, decided by fixed words in three languages. Whether an open point is named at all depends on the model.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R04-16",
@@ -1427,9 +1437,9 @@
     "a_running_background_task_gives_its_place_to_the_owner_and_goes_on_afterwards; a_serious_security_problem_goes_ahead_of_other_work"
    ],
    "remaining": "A running background task gives its place to the owner's message, and any task to a security repair, between two steps, and goes on afterwards. The step that is running is finished first. Nothing was tried across a real Windows restart.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R04-17",
@@ -1451,9 +1461,9 @@
     "a_failed_answer_is_tried_in_other_ways_within_a_limit_and_says_why; a_model_that_uses_no_tool_hands_over_and_all_its_edits_can_be_taken_back; time_and_tokens_run_out_and_only_the_owner_extends_them"
    ],
    "remaining": "Steps, time, tokens and attempts have limits; only the owner extends them, up to four times. Isolated runs keep fixed limits.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R04-18",
@@ -1475,9 +1485,9 @@
     "a_saved_prompt_learns_from_its_results_only_after_a_yes"
    ],
    "remaining": "Earlier versions of roadmaps and prompts are kept. Better prompt wordings are drafted from results, further roadmap steps are suggested; both need a yes.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R04-19",
@@ -1501,10 +1511,10 @@
     "the_daily_summary_counts_recorded_work_and_is_announced_once; app.mjs: the daily summary",
     "reports_come_at_the_chosen_points_and_show_only_recorded_evidence; work-steps.mjs"
    ],
-   "remaining": "Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R04-20",
@@ -1530,9 +1540,9 @@
     "only_a_plain_statement_against_the_records_is_corrected; false_statements_are_corrected_and_questions_come_with_lines_of_the_project"
    ],
    "remaining": "Every chat has a report made from records, with what is still open, and plain false claims of a commit, upload or test are corrected from the records. The owner opens the pull request; finding one on real GitHub was not tried.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R04-21",
@@ -1553,10 +1563,10 @@
     "upkeep.rs unit tests",
     "edit_waits_for_exact_approval_then_applies_and_undoes; rejected_or_stale_edits_never_reach_the_file; app.mjs: an edit and a commit"
    ],
-   "remaining": "Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R04-22",
@@ -1577,9 +1587,9 @@
     "roadmap_steps_of_several_projects_work_apart_take_turns_and_stay_under_the_limit; a_step_goes_on_where_its_steps_worked_and_joins_only_committed_fitting_work; a roadmap step that changes files gets its own folder"
    ],
    "remaining": "Own folders for roadmap steps are off until the owner switches them on for a project. Four tasks at once is a fixed limit.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R05-01",
@@ -1600,10 +1610,10 @@
     "a_protected_copy_needs_its_password_and_deleted_things_can_stay_deleted; memory_needs_approval_schedules_run_once_and_fork_copies_the_branch",
     "streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing"
    ],
-   "remaining": "Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R05-02",
@@ -1620,10 +1630,10 @@
    "tests": [
     "a_protected_copy_needs_its_password_and_deleted_things_can_stay_deleted; memory_needs_approval_schedules_run_once_and_fork_copies_the_branch"
    ],
-   "remaining": "Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R05-03",
@@ -1646,9 +1656,9 @@
     "tables_are_read_from_migrations_in_their_order; prisma_models_show_keys_and_where_they_lead; code_that_uses_tables_and_functions_that_are_called_are_named; changes_written_in_rails_django_and_knex_are_read_in_their_order"
    ],
    "remaining": "Tables are read from SQL, Prisma models and changes written in Rails, Django (in their true order) and Knex, not from a running database. Business rules stay suspected until the owner confirms them.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R05-04",
@@ -1666,9 +1676,9 @@
     "only_changed_files_are_read_again_and_results_are_never_old; a_commit_or_another_branch_makes_it_look_again; text_that_changed_elsewhere_during_a_task_is_taken_out_of_the_conversation"
    ],
    "remaining": "The index is kept in memory, so the first search after a start reads everything. A change without a new size, time or commit is noticed after an hour at the latest.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R05-05",
@@ -1688,9 +1698,9 @@
     "a_handover_keeps_allowed_context_and_the_return_is_checked_against_the_project; app.mjs: a handover for another AI is checked; a_handover_leaves_out_what_its_data_level_forbids; a_returned_handover_is_compared_with_what_was_given"
    ],
    "remaining": "A handover holds the request, required points, decisions, changed files, recorded steps and what remains. An interrupted task continues with the same record.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R05-06",
@@ -1713,9 +1723,9 @@
     "rules_clash_by_subject_value_and_days_and_old_details_are_kept; a_task_shows_whether_its_change_was_tested; app.mjs: rules clash by what they are about"
    ],
    "remaining": "Rules have versions, a source, approval, valid days, linked files and tests. Clashes are found by subject and value where the owner gives them, otherwise by wording. Applying rules show with each change.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R05-07",
@@ -1739,10 +1749,10 @@
     "quiet_chats_are_summarised_only_when_wanted_and_give_way_to_the_owner",
     "cargo test trial_ -- --ignored (run by the second session with Qwen2.5-Coder 3B, Qwen3 1.7B and all-minilm in Ollama, 2026-12-23); a_named_file_is_read_first_and_a_missed_edit_is_corrected"
    ],
-   "remaining": "A local model summarises chats on request or, if turned on, by itself; tried once with a real small model. Earlier chats are found by words and, with an embedding model installed, by meaning. Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "A local model summarises chats on request or, if turned on, by itself; tried once with a real small model. Earlier chats are found by words and, with an embedding model installed, by meaning. Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R05-08",
@@ -1766,9 +1776,9 @@
     "rules_clash_by_subject_value_and_days_and_old_details_are_kept; a_task_shows_whether_its_change_was_tested; app.mjs: rules clash by what they are about"
    ],
    "remaining": "Problem, cause and failed attempts are separate fields and reach later tasks; test results come from recorded steps. Cause and attempts are the AI’s account until the owner approves them.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R05-09",
@@ -1792,9 +1802,9 @@
     "a_solution_is_reused_only_for_its_problem_and_learns_what_came_of_it"
    ],
    "remaining": "A solution keeps its test result, what it took to find and what came of it later. It is offered only for a matching question, judged by words or, with an embedding model, by meaning.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R05-10",
@@ -1813,9 +1823,9 @@
     "a_critical_subject_goes_to_the_model_that_proved_itself"
    ],
    "remaining": "Automatic choice uses ratings, results, undone edits, measured speed and the risk of the subject. Only local AI is connected, so no subscription use or allowance is measured.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R05-11",
@@ -1838,9 +1848,9 @@
     "rare_tools_are_fetched_when_needed_and_a_small_change_stays_small; rare_tools_are_named_and_described_only_when_the_words_fit"
    ],
    "remaining": "Measured with ten labelled examples in a small project; how good a real model answers was not measured.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R05-12",
@@ -1864,9 +1874,9 @@
     "rules_clash_by_subject_value_and_days_and_old_details_are_kept; a_task_shows_whether_its_change_was_tested; app.mjs: rules clash by what they are about"
    ],
    "remaining": "Source, time, project version, linked files, approval and reliability with its reason are kept. Changed files and contradictions are reported. Clashes are found by subject and value where given, otherwise by wording.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R05-13",
@@ -1883,10 +1893,10 @@
    "tests": [
     "a_protected_copy_needs_its_password_and_deleted_things_can_stay_deleted; memory_needs_approval_schedules_run_once_and_fork_copies_the_branch"
    ],
-   "remaining": "Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R05-14",
@@ -1903,10 +1913,10 @@
    "tests": [
     "a_protected_copy_needs_its_password_and_deleted_things_can_stay_deleted; memory_needs_approval_schedules_run_once_and_fork_copies_the_branch"
    ],
-   "remaining": "Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R05-15",
@@ -1925,9 +1935,9 @@
     "attachments_are_sniffed_and_unreadable_ones_are_reported; documents.rs unit tests"
    ],
    "remaining": "Files and pictures inside an export come along. Tested with constructed ChatGPT and Claude exports, not with a real one.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R05-16",
@@ -1954,10 +1964,10 @@
     "intelligence.rs unit tests",
     "cargo test trial_ -- --ignored (run by the second session with Qwen2.5-Coder 3B, Qwen3 1.7B and all-minilm in Ollama, 2026-12-23); a_named_file_is_read_first_and_a_missed_edit_is_corrected"
    ],
-   "remaining": "Text, symbol and meaning search; large projects are read completely, a little at a time. A real small embedding model found 7 of 8 answers in English, French and Arabic. Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Text, symbol and meaning search; large projects are read completely, a little at a time. A real small embedding model found 7 of 8 answers in English, French and Arabic. Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R05-17",
@@ -1985,9 +1995,9 @@
     "Owner's test on Windows, build 5d21bff, 2026-12-24: 18 of 21 steps passed, 2 optional ones skipped; 421 of 430 inner checks passed"
    ],
    "remaining": "Chats, settings, files and local backups can be encrypted under the Windows account; off until the owner turns it on; its checks passed on the owner’s Windows. The Engine room's data stays readable on purpose: it holds the emergency-stop record and the journal, which must be checkable at any time. Sensitivity is recognised by patterns only.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R05-18",
@@ -2008,9 +2018,9 @@
     "a_second_place_gets_sealed_copies_waits_for_its_disk_and_restores; also run as a Windows program under Wine; app.mjs: every backup also goes to a second place"
    ],
    "remaining": "Backups are automatic, checked and restored in tests. A folder the owner chooses, also one a cloud program uploads, gets a copy sealed with a password. DAKZO has no cloud storage of its own.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R05-19",
@@ -2034,9 +2044,9 @@
     "old_versions_and_undo_copies_go_only_when_chosen_and_the_newest_stays"
    ],
    "remaining": "Limits for chats, earlier file versions and undo copies are off until the owner chooses them. The newest version of a file and the security record always stay.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R05-20",
@@ -2060,9 +2070,9 @@
     "tables_are_read_from_migrations_in_their_order; prisma_models_show_keys_and_where_they_lead; code_that_uses_tables_and_functions_that_are_called_are_named; changes_written_in_rails_django_and_knex_are_read_in_their_order"
    ],
    "remaining": "Dependencies come from import lines. The documents are in English.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R05-21",
@@ -2082,9 +2092,9 @@
     "rules_clash_by_subject_value_and_days_and_old_details_are_kept; a_task_shows_whether_its_change_was_tested; app.mjs: rules clash by what they are about"
    ],
    "remaining": "Clashes are found by subject and value where given, otherwise by wording. DAKZO suggests which one to keep; the owner decides, and the other is set aside, not lost.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R05-22",
@@ -2106,9 +2116,9 @@
     "whole_tasks_are_judged_by_what_is_recorded_and_a_harmful_change_can_be_taken_back; a_difference_is_only_named_when_chance_hardly_explains_it"
    ],
    "remaining": "Ways of searching and whole tasks are compared on what is recorded, and only the owner accepts a change or takes it back. At least five judged tasks on each side are needed.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R06-01",
@@ -2130,9 +2140,9 @@
     "an_application_with_pages_and_a_sign_in_lets_only_its_people_in; the tests every new application brings: managers look after the others"
    ],
    "remaining": "Each repository is allowed separately with its own saved sign-in; others are refused, also after moving the folder. Tested with a local Git server, not real GitHub accounts.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R06-02",
@@ -2154,10 +2164,10 @@
     "intelligence.rs unit tests",
     "work-steps.mjs"
    ],
-   "remaining": "Cloning and a project profile were added by the second session and tested with local repositories. Business rules are guessed from wording until the owner confirms them. Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Cloning and a project profile were added by the second session and tested with local repositories. Business rules are guessed from wording until the owner confirms them. Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R06-03",
@@ -2181,10 +2191,10 @@
     "a_restricted_file_stays_out_of_the_difference_and_a_workspace_knows_its_project",
     "competing_tasks_get_their_own_folder_and_branch_and_clashes_are_seen_early; a_changing_task_can_get_its_own_workspace_by_itself; submodules_come_along_without_a_download_or_the_workspace_is_refused_with_the_reason; files_in_a_submodule_are_committed_there_and_the_project_names_the_new_version"
    ],
-   "remaining": "Submodules come along from the copies on this computer, and commits inside them wait for the same approval. Submodules were not tried on Windows.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Submodules come along from the copies on this computer, and commits inside them wait for the same approval. The same tests pass on GitHub’s Windows.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R06-04",
@@ -2199,10 +2209,10 @@
    "tests": [
     "commit_uses_a_development_branch_and_push_is_verified_on_the_remote"
    ],
-   "remaining": "Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R06-05",
@@ -2226,9 +2236,9 @@
     "exactly_the_approved_pull_request_is_opened; a_token_goes_only_to_the_service_it_belongs_to; a_github_token_is_checked_kept_apart_and_can_be_taken_back; work-steps.mjs: a pull request text names its gaps"
    ],
    "remaining": "The text is written from recorded facts, with everything that is still open. DAKZO opens GitHub’s page with it, or creates the pull request itself once a token is connected.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R06-06",
@@ -2247,9 +2257,9 @@
     "a_pull_request_names_what_is_open_and_its_approval_ends_with_any_change; work-steps.mjs: a pull request text names its gaps"
    ],
    "remaining": "An approval belongs to one exact state and ends with a new commit, report, finding or target. Failed tests and added secrets stop it. The merge itself is made by the owner on GitHub.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R06-07",
@@ -2269,9 +2279,9 @@
     "a_merge_keeps_both_sides_escalates_the_rest_and_is_verified_before_the_commit; every_file_of_a_very_large_merge_is_looked_at; a_merge_can_be_given_up_without_a_trace; work-steps.mjs; only_independent_changes_inside_a_line_are_joined"
    ],
    "remaining": "Independent means independent as written, not in meaning. DAKZO does not run the tests of a project; a test report can be given as evidence.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R06-08",
@@ -2303,9 +2313,9 @@
     "functions_handed_over_as_values_are_followed; functions_handed_to_another_file_are_followed; classes_that_extend_one_of_another_file_share_its_fields; functions_kept_in_a_list_or_an_object_are_followed; lists_objects_and_classes_of_a_package_are_followed_between_files"
    ],
    "remaining": "Values are followed through files, import shortcuts and methods and stored fields of classes, three steps deep, also through functions handed over as values or kept in lists and objects, and classes that extend one of another file; what is not certain is labelled as suspected.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R06-09",
@@ -2325,9 +2335,9 @@
     "a_missing_test_is_drafted_and_counts_only_when_it_fails_without_the_function; a_function_is_simplified_only_with_a_reason_and_the_same_tests_before_and_after; unrelated_parts_of_a_file_are_named; work-steps.mjs: a missing test is drafted"
    ],
    "remaining": "Limits for size and decisions can be changed; unrelated parts are named. A function is simplified only with a reason and the same passing tests before and after. Not tried with a real model.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R06-10",
@@ -2359,10 +2369,10 @@
     "copies_in_rust_are_joined_where_one_module_can_reach_the_other; copies_in_go_call_the_kept_one_and_leave_no_unused_import",
     "Reported by the second account: a real rootless Podman in a Linux virtual machine standing in for WSL"
    ],
-   "remaining": "Removes certainly unused code and joins word-for-word copies of functions and methods, also in Rust and Go, after approval. The tests are run by the owner or in the sandbox, which ran for real in a Linux virtual machine but not yet under WSL on Windows. Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Removes certainly unused code and joins word-for-word copies of functions and methods, also in Rust and Go, after approval. The tests are run by the owner or in the sandbox, which ran for real in a Linux virtual machine but not yet under WSL on Windows. Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R06-11",
@@ -2388,9 +2398,9 @@
     "real_crates_give_a_lock_file_cargo_accepts_unchanged; real_npm_packages_give_a_lock_file_npm_accepts_unchanged; real_python_packages_give_a_list_pip_accepts_with_its_checksums; real_weak_packages_are_found_repaired_and_gone_afterwards (run by hand against the public registries and osv.dev, 2026-12-23)"
    ],
    "remaining": "npm, Cargo.lock and requirements.txt with exact versions. Checked against the real registries: npm, Cargo and pip accept the result unchanged. Other lock files are refused with the reason.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R06-12",
@@ -2416,9 +2426,9 @@
     "a_task_counts_as_done_only_with_its_evidence_and_a_later_change_takes_it_back; work_starts_only_after_the_owner_agreed_on_its_points; work-steps.mjs: a changed file is not a finished task until its evidence is there"
    ],
    "remaining": "One path leads a requirement through points, plan, tests, code, documents and review, each with evidence. The reviewer is another local model; no feature was built with a real model yet.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R06-13",
@@ -2443,9 +2453,9 @@
     "values_are_followed_through_lines_and_functions; seeded_mistakes_are_found_and_labelled_by_what_the_text_proves; names_given_to_forbidden_things_are_followed_and_comments_are_no_violation; names_are_followed_to_the_file_that_defines_them; values_are_followed_from_one_file_into_another; weak_places_reached_from_another_file_are_confirmed; a_border_is_not_passed_through_a_file_that_hands_names_on"
    ],
    "remaining": "Standards set by the owner block edits and commits in chats. The check reads text and imports, not the full language.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R06-14",
@@ -2466,9 +2476,9 @@
     "a_sound_migration_goes_forward_and_back_on_a_real_server; what_only_a_real_server_notices_is_reported; a_script_cannot_leave_the_throwaway_server"
    ],
    "remaining": "Rehearsed, approved, executed and taken back on simulated staging and production databases with SQLite. Changes for PostgreSQL are tried on a real, throwaway server if PostgreSQL is installed. The owner’s databases are never contacted.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R06-15",
@@ -2490,9 +2500,9 @@
     "protected_rules_need_the_sandbox_passing_tests_and_another_models_review; only_a_change_inside_the_guarding_test_counts; a_missing_test_is_drafted_and_counts_only_when_it_fails_without_the_function; a protected rule stops direct changes until the owner removes it; a_test_counts_for_a_rule_only_if_it_uses_the_protected_file; a_test_for_protected_code_is_asked_to_guard_the_owners_rule"
    ],
    "remaining": "Shows the tests that use a protected file, and the owner can name the one that guards the rule; a change to that test, or a missing test, stops the work. Whether a test covers the whole rule stays their judgement. Tested with a stand-in for the sandbox; the reviewer is another local model, not a person.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R06-16",
@@ -2522,9 +2532,9 @@
     "adapter_commands_go_to_the_sandbox_only_and_as_the_adapter_says; without_a_sandbox_no_command_is_run; adapter_commands_run_nothing_without_the_verified_sandbox; tests_are_read_from_what_the_programs_print; a_test_run_in_the_sandbox_counts_like_a_report"
    ],
    "remaining": "Lists the tests a project has, names those a change reaches, and drafts unit, integration, browser and rule tests. A test run in the sandbox counts as evidence, but the sandbox was only simulated here, and no draft of a real model was tried.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R06-17",
@@ -2544,9 +2554,9 @@
     "Owner's test on Windows, build 5d21bff, 2026-12-24: 18 of 21 steps passed, 2 optional ones skipped; 421 of 430 inner checks passed"
    ],
    "remaining": "Tests apps on this computer with steps, screenshot, console and network results. Tests can be saved with named roles and made-up data. Works with Edge on Linux; the checks with Edge on the owner’s Windows failed and their repeat is open.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R06-18",
@@ -2565,9 +2575,9 @@
     "Not started by GitHub"
    ],
    "remaining": "Follows, explains, fixes and reruns checks with a simulated service. Failed runs of GitHub Actions are read for private repositories once the owner connects a token; not yet tried with one.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R06-19",
@@ -2577,21 +2587,24 @@
    "acceptance": "Exercise scoped test adapters for Render/Vercel/Neon/Postgres/Docker; report unsupported paths.",
    "status": "partial",
    "sources": [
+    "src-tauri/src/assistant/hosted.rs",
     "src-tauri/src/assistant/hosting.rs",
     "src-tauri/src/assistant/migrate.rs",
     "src-tauri/src/assistant/postgres.rs",
     "src-tauri/src/assistant/practice.rs",
     "src-tauri/src/assistant/staging.rs",
-    "src/app/Hosting.tsx"
+    "src/app/Hosting.tsx",
+    "src/app/RealHosting.tsx"
    ],
    "tests": [
     "every_provider_does_what_it_can_and_reports_the_rest; requests_have_the_providers_own_form_and_name_only_the_connected_resource; services-steps.mjs: a hosting resource is connected",
-    "a_sound_migration_goes_forward_and_back_on_a_real_server; what_only_a_real_server_notices_is_reported; a_script_cannot_leave_the_throwaway_server"
+    "a_sound_migration_goes_forward_and_back_on_a_real_server; what_only_a_real_server_notices_is_reported; a_script_cannot_leave_the_throwaway_server",
+    "real_places_are_read_in_the_form_of_each_provider; a_hosting_key_is_checked_kept_apart_and_goes_only_to_its_own_provider"
    ],
-   "remaining": "PostgreSQL is a real throwaway server on this computer; the online services are simulated, and their request forms were never tried on a real account.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "PostgreSQL is a real throwaway server on this computer; Render, Vercel and Neon can be connected for looking only, not yet tried with a real account; publishing there is simulated.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R06-20",
@@ -2608,9 +2621,9 @@
     "a_failed_release_is_explained_fixed_in_staging_and_gated_before_production; the_first_explaining_line_names_the_cause_and_unknown_stays_unknown; no_indirect_route_reaches_production_without_the_owner; staging_follows_its_branch_alone_and_production_never_does; services-steps.mjs: a failed deployment is explained"
    ],
    "remaining": "Simulated providers only; five causes are recognised.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R06-21",
@@ -2627,9 +2640,9 @@
     "a_failed_release_is_explained_fixed_in_staging_and_gated_before_production; the_first_explaining_line_names_the_cause_and_unknown_stays_unknown; no_indirect_route_reaches_production_without_the_owner; staging_follows_its_branch_alone_and_production_never_does; services-steps.mjs: a failed deployment is explained"
    ],
    "remaining": "Simulated providers only. No deployments.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R06-22",
@@ -2649,9 +2662,9 @@
     "a_failed_release_is_explained_fixed_in_staging_and_gated_before_production; the_first_explaining_line_names_the_cause_and_unknown_stays_unknown; no_indirect_route_reaches_production_without_the_owner; staging_follows_its_branch_alone_and_production_never_does; services-steps.mjs: a failed deployment is explained"
    ],
    "remaining": "Simulated providers only; no real release was rolled back.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R06-23",
@@ -2663,15 +2676,17 @@
    "sources": [
     "src-tauri/src/assistant/issues.rs",
     "src-tauri/src/assistant/services.rs",
+    "src-tauri/src/assistant/tracked.rs",
     "src/app/Tracker.tsx"
    ],
    "tests": [
-    "a_second_sync_creates_no_second_record; a_run_cut_off_halfway_is_continued_without_duplicates; an_approval_covers_one_exact_change_once; services-steps.mjs: issues are sent once"
+    "a_second_sync_creates_no_second_record; a_run_cut_off_halfway_is_continued_without_duplicates; an_approval_covers_one_exact_change_once; services-steps.mjs: issues are sent once",
+    "roadmaps_become_real_issues_once_and_news_from_github_is_kept; a_broken_connection_creates_nothing_twice; weak_places_never_go_into_a_public_repository; issues_of_others_are_listed_and_closed_only_after_approval"
    ],
-   "remaining": "Works with a tracker simulated inside DAKZO only; no real tracker is connected.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "The issues of the project’s GitHub repository can be the tracker, written only after approval; tested with made-up answers, not yet with a real repository. Findings stay out of public ones.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R06-24",
@@ -2696,10 +2711,10 @@
     "an_application_with_pages_and_a_sign_in_lets_only_its_people_in",
     "an_application_with_pages_and_a_sign_in_lets_only_its_people_in; the tests every new application brings: managers look after the others"
    ],
-   "remaining": "Starts a Node.js or Python application from requirements, with Git, tests and deployment files. It can start with several pages, pictures and a sign-in with managers and members. Features are then built in chats. Nothing was deployed. Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Starts a Node.js or Python application from requirements, with Git, tests and deployment files. It can start with several pages, pictures and a sign-in with managers and members. Features are then built in chats. Nothing was deployed. Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R06-25",
@@ -2724,9 +2739,9 @@
     "fields_of_an_address_show_the_types_the_code_states; a_weak_place_behind_a_shortcut_and_a_class_is_confirmed"
    ],
    "remaining": "Requests and answers of web addresses are named with their fields and with the types the code states; a type nothing states is left out.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R06-26",
@@ -2760,9 +2775,9 @@
     "python_is_only_for_adapter_commands; a_python_command_is_inspected_as_python_and_nothing_else_is; a_python_check_tests_its_own_requirement_and_runs_in_the_sandbox_or_not_at_all; reported by the second account, by hand with real Podman: podman_runtime_runs_python_behind_the_same_walls"
    ],
    "remaining": "Commands of an adapter run in the sandbox only; it ran for real with Podman in a Linux virtual machine, where a real small model finished one sample project; WSL on Windows was not tried. The sandbox holds Node.js, Rust and, once its image is built, Python.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R06-27",
@@ -2778,9 +2793,9 @@
     "autonomous_tests.rs; sandbox tests that need Podman were not run"
    ],
    "remaining": "WSL sandbox path needs a Windows run.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R06-28",
@@ -2796,10 +2811,10 @@
    "tests": [
     "Only the local AI address is used; provider.rs tests"
    ],
-   "remaining": "Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R06-29",
@@ -2835,10 +2850,10 @@
     "an_application_with_pages_and_a_sign_in_lets_only_its_people_in; the tests every new application brings: managers look after the others",
     "python_is_only_for_adapter_commands; a_python_command_is_inspected_as_python_and_nothing_else_is; a_python_check_tests_its_own_requirement_and_runs_in_the_sandbox_or_not_at_all; reported by the second account, by hand with real Podman: podman_runtime_runs_python_behind_the_same_walls"
    ],
-   "remaining": "A small application goes from questions through requirements to tested steps. A real small model built a small Node.js application this way and its tests passed; in reported trials 1 of 3 runs with Python and 1 of 3 with Node.js gave a complete application, and each failure led to a stricter check. A spreadsheet was not part of that run.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "A small application goes from questions through requirements to tested steps. A real small model built a small Node.js application this way and its tests passed; in reported trials 2 of 5 runs with Python and 2 of 4 with Node.js gave a complete application, and 1 of 3 with a larger model did so without a flaw; each failure led to a stricter check. A spreadsheet was not part of that run.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R07-01",
@@ -2855,10 +2870,10 @@
     "tools_are_limited_by_mode_and_models_without_tools_get_search_excerpts",
     "edit_waits_for_exact_approval_then_applies_and_undoes; rejected_or_stale_edits_never_reach_the_file; app.mjs: an edit and a commit"
    ],
-   "remaining": "Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R07-02",
@@ -2880,9 +2895,9 @@
     "Owner's test on Windows, build 5d21bff, 2026-12-24: 18 of 21 steps passed, 2 optional ones skipped; 421 of 430 inner checks passed"
    ],
    "remaining": "Folder links and junctions that lead out of a project were refused on the owner’s Windows too. Independent review.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R07-03",
@@ -2898,9 +2913,9 @@
     "cargo test in tools/windows-test; final-test.mjs on Linux; not run on Windows"
    ],
    "remaining": "Runs without administrator rights; not confirmed on Windows.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R07-04",
@@ -2920,9 +2935,9 @@
     "controller, supervisor and security11a unit tests"
    ],
    "remaining": "Protected worker identities are an open G02 item.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R07-05",
@@ -2940,10 +2955,10 @@
     "autonomous_tests.rs; sandbox tests that need Podman were not run",
     "path_security.rs and files.rs unit tests"
    ],
-   "remaining": "Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R07-06",
@@ -2963,9 +2978,9 @@
     "Only the local AI address is used; provider.rs tests"
    ],
    "remaining": "No provider sign-in exists yet.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R07-07",
@@ -2995,10 +3010,10 @@
     "a_handover_leaves_out_what_its_data_level_forbids; a_returned_handover_is_compared_with_what_was_given",
     "a_chat_changes_an_existing_word_file_and_keeps_the_original"
    ],
-   "remaining": "Four data levels; restricted content is refused by services, chats, Git differences and handovers, confidential content only goes with a yes. Detection knows patterns, not meaning. Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Four data levels; restricted content is refused by services, chats, Git differences and handovers, confidential content only goes with a yes. Detection knows patterns, not meaning. Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R07-08",
@@ -3026,9 +3041,9 @@
     "names_of_many_more_languages_are_recognised"
    ],
    "remaining": "Only a text the owner read and approved may go; credentials, addresses and account numbers are taken out, and business records and private folders stay. Names, companies with a legal form or label, postal addresses, telephone numbers, birth dates and identity numbers are recognised by form and taken out, but not every one is found. An approval names its recipient.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R07-09",
@@ -3050,9 +3065,9 @@
     "a_model_that_obeys_hostile_text_still_cannot_do_harm; hostile_text_ends_the_permission_for_all_edits; copies_and_later_steps_of_a_chat_with_outside_text_stay_careful; a_chat_that_finds_text_of_a_careful_chat_becomes_careful; work-steps.mjs"
    ],
    "remaining": "Outside text is marked as data and ends standing permissions in its chat, in copies, later roadmap steps and chats that find it again by search. The attack set was written by the developers, not by an independent tester. Independent review.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R07-10",
@@ -3070,10 +3085,10 @@
     "web_pages_are_off_by_default_and_need_the_exact_address_approved; web.rs unit tests",
     "Only the local AI address is used; provider.rs tests"
    ],
-   "remaining": "Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R07-11",
@@ -3093,9 +3108,9 @@
     "the_browser_works_only_on_named_sites_and_sends_only_what_was_approved; only_plain_names_of_public_sites_are_accepted; work-steps.mjs: a website is named for the separate browser"
    ],
    "remaining": "A separate profile reaches only named sites; the owner signs in by hand and can delete the profile. Tested with a shop on this computer, not with a real website or on Windows.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R07-12",
@@ -3122,9 +3137,9 @@
     "the_whole_letter_arrives_and_its_text_cannot_become_a_command_or_header; a_server_that_cannot_prove_who_it_is_never_sees_the_password; a_refusal_means_nobody_got_it_and_a_lost_answer_means_it_is_unsure; a_real_email_names_its_sender_goes_once_and_old_permissions_do_not_count_for_it; services-steps.mjs: a Gmail account takes only an app password"
    ],
    "remaining": "Files can go with an email and belong to the approval. Approved emails go through Gmail once the owner connects it; tried against a test mail server, not yet with a real account.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R07-13",
@@ -3140,10 +3155,10 @@
    "tests": [
     "Only the local AI address is used; provider.rs tests"
    ],
-   "remaining": "Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R07-14",
@@ -3169,9 +3184,9 @@
     "Owner's test on Windows, build 5d21bff, 2026-12-24: 18 of 21 steps passed, 2 optional ones skipped; 421 of 430 inner checks passed"
    ],
    "remaining": "Simulated services only. Keys are protected by the Windows account; checked on the owner’s Windows.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R07-15",
@@ -3187,10 +3202,10 @@
    "tests": [
     "edit_waits_for_exact_approval_then_applies_and_undoes; rejected_or_stale_edits_never_reach_the_file; app.mjs: an edit and a commit"
    ],
-   "remaining": "Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R07-16",
@@ -3210,10 +3225,10 @@
     "controller, supervisor and security11a unit tests",
     "only_narrow_places_and_harmless_files_can_be_named; a_permission_ends_by_number_time_withdrawal_stop_and_restore; a_standing_permission_answers_small_edits_until_it_is_withdrawn; work-steps.mjs"
    ],
-   "remaining": "Small edits and commits can be allowed ahead for named files, lines, uses and days; pushes and sending never. Email and rollback have their own permissions; those for the simulated outbox end when a real account is connected. Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Small edits and commits can be allowed ahead for named files, lines, uses and days; pushes and sending never. Email and rollback have their own permissions; those for the simulated outbox end when a real account is connected. Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R07-17",
@@ -3244,10 +3259,10 @@
    "tests": [
     "a_locked_window_shows_nothing_private_while_work_continues; lock.rs unit tests; app.mjs: the lock hides everything"
    ],
-   "remaining": "Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R07-19",
@@ -3271,9 +3286,9 @@
     "Owner's test on Windows, build 5d21bff, 2026-12-24: 18 of 21 steps passed, 2 optional ones skipped; 421 of 430 inner checks passed"
    ],
    "remaining": "Encryption of the live data and its backups exists, with a recovery code, and is off until the owner turns it on. Its checks passed on the owner’s Windows with made-up data; opening it from a second Windows account was not tried. The Engine room's data stays readable on purpose: it holds the emergency-stop record and the journal, which must be checkable at any time.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R07-20",
@@ -3295,9 +3310,9 @@
     "encryption_leaves_nothing_readable_and_goes_back_without_loss; a_new_account_needs_the_code_and_a_lost_code_only_a_new_start; an_interrupted_change_is_readable_and_continues; a_damaged_encrypted_file_is_rescued_like_any_other; also run as a Windows program under Wine; app.mjs: encryption hides the saved data"
    ],
    "remaining": "Backups are versioned, checked and restored in tests. Local ones are encrypted once encryption is on; copies for elsewhere can have a password and are moved by the owner.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R07-21",
@@ -3317,10 +3332,10 @@
     "controller, supervisor and security11a unit tests",
     "every_kind_of_tampering_is_noticed_and_stays_noticed; decisions_are_recorded_without_secrets_and_failures_are_named; work-steps.mjs"
    ],
-   "remaining": "Decisions, permissions and refusals are chained and checked daily. Whoever can rewrite both the database and the file beside it could hide a change. Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Decisions, permissions and refusals are chained and checked daily. Whoever can rewrite both the database and the file beside it could hide a change. Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R07-22",
@@ -3340,10 +3355,10 @@
     "controller, supervisor and security11a unit tests",
     "a_suspicious_task_is_contained_with_evidence_and_waits_for_the_owner; an_address_that_carries_a_secret_ends_the_task_at_once; work-steps.mjs"
    ],
-   "remaining": "A task that tries several forbidden things is ended, its chat held and permissions withdrawn. It sees what a task tries, with fixed limits. Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "A task that tries several forbidden things is ended, its chat held and permissions withdrawn. It sees what a task tries, with fixed limits. Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R07-23",
@@ -3365,9 +3380,9 @@
     "controller, supervisor and security11a unit tests"
    ],
    "remaining": "Works in the app; an independent guard outside it is an open G02 item.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R07-24",
@@ -3395,9 +3410,9 @@
     "real_crates_give_a_lock_file_cargo_accepts_unchanged; real_npm_packages_give_a_lock_file_npm_accepts_unchanged; real_python_packages_give_a_list_pip_accepts_with_its_checksums; real_weak_packages_are_found_repaired_and_gone_afterwards (run by hand against the public registries and osv.dev, 2026-12-23)"
    ],
    "remaining": "npm, Rust and Python packages are added as an exact change of the project files; downloading them stays with the owner. Programs for the computer are only asked for.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R07-25",
@@ -3432,9 +3447,9 @@
     "a_policy_is_loosened_only_point_by_point_and_every_version_stays; a_model_cannot_widen_the_policy_and_is_bound_by_it; restoring_a_backup_never_loosens_the_policy"
    ],
    "remaining": "Versions with date and reason; every looser point needs its own yes, and restoring a backup keeps the present policy. Versions are not signed with a key.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R07-27",
@@ -3455,9 +3470,9 @@
     "the_owner_may_everything_and_prepared_roles_only_their_own_projects"
    ],
    "remaining": "Every request passes one check for person, role and project. Only the owner exists; sign-in for others is not built.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R07-28",
@@ -3475,10 +3490,10 @@
     "web_pages_are_off_by_default_and_need_the_exact_address_approved; web.rs unit tests",
     "personal_services_are_refused_until_each_is_switched_on_and_again_after; services-steps.mjs: every permission is on one page"
    ],
-   "remaining": "Every personal service is off until it is switched on by itself, shows its last use and can be withdrawn. The microphone is not used. Services are simulated.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Every personal service is off until it is switched on by itself, shows its last use and can be withdrawn. The microphone is not used for this. Real services were tested with made-up answers only.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R07-29",
@@ -3508,10 +3523,10 @@
     "real_crates_give_a_lock_file_cargo_accepts_unchanged; real_npm_packages_give_a_lock_file_npm_accepts_unchanged; real_python_packages_give_a_list_pip_accepts_with_its_checksums; real_weak_packages_are_found_repaired_and_gone_afterwards (run by hand against the public registries and osv.dev, 2026-12-23)",
     "two_npm_packages_that_bring_a_weak_one_are_updated_together; rust_and_python_packages_that_bring_a_weak_one_are_updated_together (simulated registry); many_packages_at_once_and_versions_between_are_found; python_packages_meet_at_a_version_between"
    ],
-   "remaining": "Repairs are prepared for npm, Rust and Python packages, also for those that only came along or that need up to twelve packages moved together, and critical ones need other local reviewers. Tried with seven weak packages against the real osv.dev, npm, crates.io and PyPI until none was left. Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Repairs are prepared for npm, Rust and Python packages, also for those that only came along or that need up to twelve packages moved together, and critical ones need other local reviewers. Tried with seven weak packages against the real osv.dev, npm, crates.io and PyPI until none was left. Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R07-30",
@@ -3527,10 +3542,10 @@
    "tests": [
     "Only the local AI address is used; provider.rs tests"
    ],
-   "remaining": "Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R08-01",
@@ -3546,9 +3561,9 @@
     "upkeep.rs unit tests"
    ],
    "remaining": "Reacts to battery, memory, processor use, a full-screen app and temperature where it is reported. Needs a Windows run.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R08-02",
@@ -3569,9 +3584,9 @@
     "only_named_processes_step_back_and_only_what_was_lowered_is_raised; app.mjs with a stand-in process on Linux"
    ],
    "remaining": "The owner sets how many processor threads the AI gets, or leaves it to power and time of day, and Ollama steps back for other programs. This limits threads, not an exact percentage. The Windows calls for the priority were not run, and the effect on a real computer was not measured.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R08-03",
@@ -3594,9 +3609,9 @@
     "limits_for_processor_and_memory_reach_every_request_and_choose_a_model_that_fits; a_night_works_harder_stays_quiet_and_reports_in_the_morning; threads_follow_the_owner_then_power_and_night; a_model_fits_only_beside_the_reserve; limits for processor and memory reach the AI, and a night can be set"
    ],
    "remaining": "A reserve stays free: automatic choice prefers a model that fits, and idle models go first. A model the owner names is still used, with a note. Tested with given memory figures, not under real pressure on Windows.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R08-04",
@@ -3618,9 +3633,9 @@
     "a_model_is_downloaded_only_in_the_version_that_was_approved_and_can_be_taken_back; the_fit_leaves_room_for_other_programs_and_odd_names_are_refused"
    ],
    "remaining": "Models are compared by fixed tasks, speed and memory. Needs a benchmark on the owner’s computer.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R08-05",
@@ -3641,9 +3656,9 @@
     "a_model_is_loaded_on_demand_reused_and_let_go_when_memory_is_short; a_model_in_use_is_not_let_go"
    ],
    "remaining": "Tested with a stand-in for Ollama, not with a real one under memory pressure.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R08-06",
@@ -3662,9 +3677,9 @@
     "a_model_is_downloaded_only_in_the_version_that_was_approved_and_can_be_taken_back; the_fit_leaves_room_for_other_programs_and_odd_names_are_refused"
    ],
    "remaining": "Size, licence and fingerprint are shown before a download, and only that version is accepted; the old one is kept. Tested with a stand-in for Ollama, not with a real download.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R08-07",
@@ -3683,9 +3698,9 @@
     "the_number_of_tasks_follows_the_computer"
    ],
    "remaining": "If chosen, the number of parallel tasks follows free memory, processor and power. Chosen in Settings, not by default; no cloud workers.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R08-08",
@@ -3701,9 +3716,9 @@
     "background_work_steps_aside_until_the_computer_is_free_or_the_owner_resumes_it; only_lasting_load_from_other_programs_counts_as_busy"
    ],
    "remaining": "Background work waits or pauses between steps during a full-screen app; new work also waits during lasting high processor use, which is not measured while DAKZO itself works. Needs a Windows run.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R08-09",
@@ -3722,9 +3737,9 @@
     "limits_for_processor_and_memory_reach_every_request_and_choose_a_model_that_fits; a_night_works_harder_stays_quiet_and_reports_in_the_morning; threads_follow_the_owner_then_power_and_night; a_model_fits_only_beside_the_reserve; limits for processor and memory reach the AI, and a night can be set"
    ],
    "remaining": "Own hours with full processor use, as many tasks as fit, a limit of 80 °C, quiet notifications and a morning summary. Tested with a set clock; no real night was run on Windows.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R08-10",
@@ -3740,9 +3755,9 @@
     "upkeep.rs unit tests"
    ],
    "remaining": "Holds new work and pauses running background work between steps. Needs a run on a real battery.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R08-11",
@@ -3762,9 +3777,9 @@
     "Owner's test on Windows, build 5d21bff, 2026-12-24: 18 of 21 steps passed, 2 optional ones skipped; 421 of 430 inner checks passed"
    ],
    "remaining": "Reads system sensors and NVIDIA cards where they report without administrator rights, otherwise shown as unavailable. On the owner’s Windows computer a system sensor answered; pausing was tested with given temperatures. Independent review.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R08-12",
@@ -3788,9 +3803,9 @@
     "only_an_end_without_a_goodbye_counts_as_a_crash; it_gives_up_after_three_quick_crashes_and_never_acts_after_a_stop; app.mjs: a separate guardian brings DAKZO back after a crash and leaves after a normal end; final-test.mjs: DAKZO came back by itself"
    ],
    "remaining": "Starts in the tray when the owner signs in, and unfinished tasks can go on by themselves. Needs a Windows restart test.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R08-13",
@@ -3828,9 +3843,9 @@
     "Owner's test on Windows, build d6232aa, 15 of 15 checks passed (start, chat, edit with approval, parallel tasks, crash recovery, backup, emergency stop, installation)"
    ],
    "remaining": "Each step is recorded as it happens; after an unexpected end the records are put in order. Passed on the owner’s Windows computer.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R08-15",
@@ -3850,9 +3865,9 @@
     "Owner's test on Windows, build 5d21bff, 2026-12-24: 18 of 21 steps passed, 2 optional ones skipped; 421 of 430 inner checks passed"
    ],
    "remaining": "Three profiles. Staying awake uses a request that ends with DAKZO and changes no Windows setting; Windows accepted it on the owner’s Windows computer. Independent review.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R08-16",
@@ -3873,9 +3888,9 @@
     "interrupted_tasks_go_on_after_a_restart_only_if_wanted_once_and_never_after_a_stop; app.mjs: an interrupted task goes on by itself once the owner chose that"
    ],
    "remaining": "Unfinished operations are checked before work goes on, by itself if the owner chose that. Real power loss was not tried.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R08-17",
@@ -3895,10 +3910,10 @@
     "streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing",
     "Only the local AI address is used; provider.rs tests"
    ],
-   "remaining": "Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R08-18",
@@ -3919,9 +3934,9 @@
     "a_separate_process_reads_documents_and_a_killed_one_is_replaced; a_frozen_process_is_noticed_by_its_silence; a_worker_that_always_crashes_is_given_up_until_the_owner_asks; a_simulated_distant_worker_speaks_the_same_protocol_and_gets_nothing_private; a document is read by a separate process that comes back after a crash"
    ],
    "remaining": "Covers the safety controller and the document reader. The frozen-process test ran on Linux only.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R08-19",
@@ -3997,9 +4012,9 @@
     "only_finished_workspaces_go_and_a_passed_limit_is_told_once_a_week; a_model_is_removed_only_on_request_and_never_during_work"
    ],
    "remaining": "Limits for automatic backups and for everything together, with a warning. Models are removed on request; finished workspaces are closed in one step, and uncommitted, unmerged or ignored files stay. Project folders themselves are not measured.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R08-24",
@@ -4023,10 +4038,10 @@
     "a_second_place_gets_sealed_copies_waits_for_its_disk_and_restores; also run as a Windows program under Wine; app.mjs: every backup also goes to a second place",
     "encryption_leaves_nothing_readable_and_goes_back_without_loss; a_new_account_needs_the_code_and_a_lost_code_only_a_new_start; an_interrupted_change_is_readable_and_continues; a_damaged_encrypted_file_is_rescued_like_any_other; also run as a Windows program under Wine; app.mjs: encryption hides the saved data"
    ],
-   "remaining": "Automatic, checked and restored in tests, with sealed copies on a second disk. Not tried on real Windows.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Automatic, checked and restored in tests, with sealed copies on a second disk. The same tests pass on GitHub’s Windows, with a folder in place of the disk.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R08-25",
@@ -4052,9 +4067,9 @@
     "Owner's test on Windows, build 5d21bff, 2026-12-24: 18 of 21 steps passed, 2 optional ones skipped; 421 of 430 inner checks passed"
    ],
    "remaining": "Battery, memory, processor, disk space, temperature where reported, the AI connection, and what each part of DAKZO uses. The readings were compared with the system on Linux, and on the owner’s Windows they were plausible but not compared.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R08-26",
@@ -4072,9 +4087,9 @@
     "only_a_signed_file_updates_and_the_way_back_keeps_lock_and_policy; settings list only correctly signed update files"
    ],
    "remaining": "Tampered or unsigned updates are refused and there is a way back. Needs the owner’s signing key and a first real update on Windows.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R08-27",
@@ -4095,9 +4110,9 @@
     "a_separate_process_reads_documents_and_a_killed_one_is_replaced; a_frozen_process_is_noticed_by_its_silence; a_worker_that_always_crashes_is_given_up_until_the_owner_asks; a_simulated_distant_worker_speaks_the_same_protocol_and_gets_nothing_private; a document is read by a separate process that comes back after a crash"
    ],
    "remaining": "The protocol is tested with a simulated distant worker. No second computer can be connected in this version.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R08-28",
@@ -4117,9 +4132,9 @@
     "a_project_moves_as_one_sealed_file_and_keeps_its_chats; names_of_packed_projects_never_leave_the_folder; app.mjs: storage names models and a project moves to another place as one sealed file"
    ],
    "remaining": "Backups move chats, memory, settings and plans; projects move as sealed files with their Git history; restored work waits until the owner turns it on; logins are made anew. Tested between folders, not between two computers.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R08-29",
@@ -4144,9 +4159,9 @@
     "a_small_defect_is_fixed_within_the_permission_and_a_large_one_only_proposed; work-steps.mjs; headings_commands_ignored_folders_and_leftovers_are_mended_only_where_allowed"
    ],
    "remaining": "Small faults in a project are repaired inside a permission; a damaged chat file only after the owner chooses how.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R08-30",
@@ -4162,10 +4177,10 @@
    "tests": [
     "Only the local AI address is used; provider.rs tests"
    ],
-   "remaining": "Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R09-01",
@@ -4182,9 +4197,9 @@
     "Reviewed by reading"
    ],
    "remaining": "Performance and Windows use are unmeasured.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R09-02",
@@ -4228,10 +4243,10 @@
    "tests": [
     "docs/register/build.py checks all 235 IDs"
    ],
-   "remaining": "Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R09-05",
@@ -4247,10 +4262,10 @@
    "tests": [
     "Complete automated suites on Linux"
    ],
-   "remaining": "Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R09-06",
@@ -4276,9 +4291,9 @@
     "a_finding_closes_only_after_its_test_failed_and_passed_and_another_model_looked; a_problem_from_the_project_check_closes_when_it_is_gone_and_opens_when_it_returns; work-steps.mjs: a problem is noted, disputed, kept"
    ],
    "remaining": "A project can require that points are agreed before the work, and a repair needs a test that failed first. This is off until the owner turns it on for a project.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R09-07",
@@ -4295,9 +4310,9 @@
     "Complete automated suites on Linux"
    ],
    "remaining": "Independent check is open.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R09-08",
@@ -4318,9 +4333,9 @@
     "npm audit: 0 known problems in shipped packages"
    ],
    "remaining": "Independent review is open.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R09-09",
@@ -4345,9 +4360,9 @@
     "a_sudden_end_at_every_stage_loses_nothing_and_repeats_nothing; a_full_disk_leaves_the_file_whole_and_the_end_is_recorded_later; a_connection_lost_in_the_middle_repeats_no_change; a_damaged_safety_copy_is_never_written_back; a_clock_that_is_set_back_ends_timed_permissions_and_plans_work_again"
    ],
    "remaining": "Sudden ends of the program, refused writes, a lost connection and a clock set back were tried on Linux. A real power cut and a Windows crash were not.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R09-10",
@@ -4365,10 +4380,10 @@
     "routing_benchmark",
     "labelled_requests_reach_the_right_mode_model_and_place; private_content_stays_whatever_is_allowed_and_connected; a_failed_browser_test_proves_nothing; work-steps.mjs"
    ],
-   "remaining": "Mode, model and leaving are measured with labelled examples written by the developer of the rules. Cloud use cannot be measured until the owner connects Groq.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Mode, model and leaving are measured with labelled examples written by the developer of the rules. Cloud use cannot be measured until the owner connects a real service.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R09-11",
@@ -4400,9 +4415,9 @@
     "a_handover_leaves_out_what_its_data_level_forbids; a_returned_handover_is_compared_with_what_was_given"
    ],
    "remaining": "The owner copies the text by hand; no second AI engine is connected and none was tried. Private facts in plain words are not recognised.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R09-13",
@@ -4419,9 +4434,9 @@
     "a_finding_closes_only_after_its_test_failed_and_passed_and_another_model_looked; a_problem_from_the_project_check_closes_when_it_is_gone_and_opens_when_it_returns; work-steps.mjs: a problem is noted, disputed, kept"
    ],
    "remaining": "Findings have number, severity, evidence, requirements, steps, disputes and a lasting history; a new scan or another local model looks again after a repair.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R09-14",
@@ -4454,9 +4469,9 @@
     "Not started by GitHub"
    ],
    "remaining": "GitHub does not start CI because of the account's billing state.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R09-16",
@@ -4474,7 +4489,7 @@
    "remaining": "Final test on the owner's laptop.",
    "depends_on": "Owner, reviewer or outside service",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R09-17",
@@ -4540,9 +4555,9 @@
     "Owner's test on Windows, build 5d21bff, 2026-12-24: 18 of 21 steps passed, 2 optional ones skipped; 421 of 430 inner checks passed"
    ],
    "remaining": "The checks of backup, restore, database upgrades and crash recovery were repeated on the owner’s Windows with made-up data and passed. Independent review.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R09-21",
@@ -4563,15 +4578,15 @@
    ],
    "tests": [
     "cargo test in tools/windows-test; final-test.mjs on Linux; not run on Windows",
-    "Installer built; install test not run",
+    "install.mjs on GitHub’s Windows, run 51717747498: installed, opened, a second start handed over, removed, data kept",
     "Owner's test on Windows, build d6232aa, 15 of 15 checks passed (start, chat, edit with approval, parallel tasks, crash recovery, backup, emergency stop, installation)",
     "Under Wine: refused without WebView2, installed, upgraded, went back, removed; data kept",
     "only_a_signed_file_updates_and_the_way_back_keeps_lock_and_policy; settings list only correctly signed update files"
    ],
    "remaining": "EXE installation passed on the owner’s Windows. MSI, update and rollback were not run there yet.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R09-22",
@@ -4592,9 +4607,9 @@
     "work-steps.mjs: accessibility of every page, mistakes put in on purpose, an approval with the keyboard alone"
    ],
    "remaining": "More than 100 page views are checked for names, contrast, size and keyboard use. Nobody has used it with a real screen reader yet.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R09-23",
@@ -4611,9 +4626,9 @@
     "numbers_stay_and_every_gate_is_needed_before_acceptance; failing_missing_and_one_sided_tests_close_their_gates; evidence_belongs_to_one_commit_and_security_to_the_newest_check; production_takes_only_the_accepted_commit; test_names_point_at_requirements; services-steps.mjs: a system is accepted only when"
    ],
    "remaining": "Reads the test report of the owner's own tool and cannot prove that the tests are honest. The architecture review is the owner's own.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R09-24",
@@ -4645,10 +4660,10 @@
     "docs/register/build.py checks all 235 IDs",
     "app.mjs: 20 flows in the real app on Linux"
    ],
-   "remaining": "Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R09-26",
@@ -4666,7 +4681,7 @@
    "remaining": "Needs Windows results and an independent review.",
    "depends_on": "Owner, reviewer or outside service",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R09-27",
@@ -4710,10 +4725,10 @@
    "tests": [
     "docs/register/build.py checks all 235 IDs"
    ],
-   "remaining": "Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R09-30",
@@ -4733,9 +4748,9 @@
     "changed_health_provider_security_and_tests_are_noticed_once_and_answered_within_the_permission; a_missing_model_matters_only_where_it_is_used; work-steps.mjs"
    ],
    "remaining": "Models, places, health, findings and tests are compared hourly. Hosting providers are simulated, so a real change there was never seen.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R09-31",
@@ -4751,10 +4766,10 @@
    "tests": [
     "Complete automated suites on Linux"
    ],
-   "remaining": "Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R09-32",
@@ -4772,10 +4787,10 @@
     "docs/register/build.py checks all 235 IDs",
     "cargo test in tools/windows-test; final-test.mjs on Linux; not run on Windows"
    ],
-   "remaining": "Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R10-01",
@@ -4792,10 +4807,10 @@
     "app.mjs: 20 flows in the real app on Linux",
     "cargo test in tools/windows-test; final-test.mjs on Linux; not run on Windows"
    ],
-   "remaining": "Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R10-02",
@@ -4811,10 +4826,10 @@
    "tests": [
     "Complete automated suites on Linux"
    ],
-   "remaining": "Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R10-03",
@@ -4834,10 +4849,10 @@
     "controller, supervisor and security11a unit tests",
     "memory_needs_approval_schedules_run_once_and_fork_copies_the_branch"
    ],
-   "remaining": "Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R10-04",
@@ -4854,9 +4869,9 @@
     "Complete automated suites on Linux"
    ],
    "remaining": "No mobile part.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R10-05",
@@ -4872,10 +4887,10 @@
    "tests": [
     "Reviewed by reading"
    ],
-   "remaining": "Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R10-06",
@@ -4896,10 +4911,10 @@
     "a_sealed_copy_opens_only_whole_and_with_its_password; a_protected_copy_needs_its_password_and_deleted_things_can_stay_deleted; a_backup_limit_removes_only_old_automatic_ones; backup_restores_chats_files_and_leaves_automation_off; changed_or_foreign_backups_are_refused_and_nothing_is_lost; app.mjs: backup",
     "streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing"
    ],
-   "remaining": "Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R10-07",
@@ -4911,7 +4926,7 @@
    "sources": [
     "src-tauri/src/assistant/cloud.rs",
     "src-tauri/src/assistant/engine.rs",
-    "src-tauri/src/assistant/groq.rs",
+    "src-tauri/src/assistant/online.rs",
     "src-tauri/src/assistant/sharing.rs",
     "src-tauri/src/assistant/web.rs",
     "src-tauri/src/development/provider.rs",
@@ -4920,12 +4935,12 @@
    "tests": [
     "assistant whole-run tests; provider.rs tests",
     "every_provider_keeps_the_same_contract_and_can_be_swapped; only_the_approved_text_reaches_a_cloud_ai_and_questions_wait_without_stopping_local_work; records_and_private_folders_stay_and_code_may_go; personal_numbers_and_credentials_are_taken_out_and_code_is_kept; work-steps.mjs: a question for a cloud AI",
-    "a_key_is_checked_kept_apart_and_can_be_taken_back; only_text_approved_for_groq_goes_there_and_once; work-steps.mjs: a question for a cloud AI"
+    "a_key_is_checked_kept_apart_and_can_be_taken_back; a_key_of_another_service_or_for_the_whole_account_is_not_taken; only_text_approved_for_a_service_goes_there_and_once; one_question_goes_to_claude_and_chatgpt_each_in_its_own_format; the_monthly_limit_holds_before_anything_is_sent; a_declined_question_used_up_credit_and_a_busy_service_are_told_apart; a_service_that_was_never_reached_did_not_get_the_text; grok_and_deepseek_are_asked_in_their_way_and_counted_with_their_thinking; gemini_is_asked_in_its_own_form_and_its_thinking_is_paid_for; the_overview_names_each_project_and_service_and_warns_once_near_the_limit; work-steps.mjs: a question for a cloud AI, a text goes only to the cloud AI that is chosen"
    ],
-   "remaining": "Two simulated providers and one real one, Groq, share one contract. Sign-in with the real one awaits a key of the owner.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Two simulated providers and six real ones, Groq, Claude, ChatGPT, Grok, DeepSeek and Gemini, share one contract. A monthly limit holds before anything is sent. Real answers await keys of the owner, and for all but Groq also money.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R10-08",
@@ -4959,9 +4974,9 @@
     "streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing"
    ],
    "remaining": "Benchmark is open.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R10-10",
@@ -4988,9 +5003,9 @@
     "only_an_end_without_a_goodbye_counts_as_a_crash; it_gives_up_after_three_quick_crashes_and_never_acts_after_a_stop; app.mjs: a separate guardian brings DAKZO back after a crash and leaves after a normal end; final-test.mjs: DAKZO came back by itself"
    ],
    "remaining": "App, safety controller, document reader and the guardian that restarts the app are separate processes. The guardian runs as the owner, not as a protected service, and neither it nor starting with Windows was tried on Windows yet.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R10-11",
@@ -5010,9 +5025,9 @@
     "tools_are_limited_by_mode_and_models_without_tools_get_search_excerpts"
    ],
    "remaining": "Independent enforcement is an open G02 item.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R10-12",
@@ -5042,10 +5057,10 @@
    "tests": [
     "docs/register/build.py checks all 235 IDs"
    ],
-   "remaining": "Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R10-14",
@@ -5067,9 +5082,9 @@
     "streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing"
    ],
    "remaining": "Provider feasibility is open.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R10-15",
@@ -5114,9 +5129,9 @@
     "Reviewed by reading"
    ],
    "remaining": "The takeover changed who does this work.",
-   "depends_on": "Windows run and independent review",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R10-18",
@@ -5135,10 +5150,10 @@
     "Reviewed by reading",
     "docs/register/build.py checks all 235 IDs"
    ],
-   "remaining": "Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R10-19",
@@ -5159,15 +5174,15 @@
    ],
    "tests": [
     "cargo test in tools/windows-test; final-test.mjs on Linux; not run on Windows",
-    "Installer built; install test not run",
+    "install.mjs on GitHub’s Windows, run 51717747498: installed, opened, a second start handed over, removed, data kept",
     "Owner's test on Windows, build d6232aa, 15 of 15 checks passed (start, chat, edit with approval, parallel tasks, crash recovery, backup, emergency stop, installation)",
     "only_a_signed_file_updates_and_the_way_back_keeps_lock_and_policy; settings list only correctly signed update files",
     "Under Wine: refused without WebView2, installed, upgraded, went back, removed; data kept"
    ],
-   "remaining": "The EXE installer passed on the owner’s Windows. MSI, signed update files and the way back exist; the MSI was tried under Wine only, and updates need the owner’s signing key.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "The EXE installer passed on the owner’s Windows and on GitHub’s. MSI, signed update files and the way back exist; the MSI was tried under Wine only, and updates need the owner’s signing key.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R10-20",
@@ -5183,10 +5198,10 @@
    "tests": [
     "Only the local AI address is used; provider.rs tests"
    ],
-   "remaining": "Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R10-21",
@@ -5216,10 +5231,10 @@
    "tests": [
     "Reviewed by reading"
    ],
-   "remaining": "Confirm on Windows; independent review.",
-   "depends_on": "Windows run and independent review",
+   "remaining": "Confirm on the owner’s computer; independent review.",
+   "depends_on": "Owner’s run and independent review",
    "qualification": "NOT_QUALIFIED",
-   "verified_commit": "177c374ec51200845443f77c717a387b749b4e78"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "R10-23",

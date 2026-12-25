@@ -1,10 +1,10 @@
-# Windows minutes count double, so this runs only when the Windows package or this file changes, or by hand.
+# In a private repository Windows minutes count double, so this runs only when the parts below change, or by hand.
 # Everything, including the install, happens on GitHub's disposable machine.
 name: Windows package
 on:
   push:
     branches: [development/autonomous-engine]
-    paths: ['.github/workflows/windows.yml', 'tools/windows-test/**']
+    paths: ['.github/workflows/windows.yml', 'tools/windows-test/**', 'src-tauri/**', 'tests/e2e/**']
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,12 +18,21 @@ jobs:
   windows:
     # GitHub refused to start jobs on 22 December 2026 because of the account's billing state.
     # Set the repository variable CI_ENABLED to true once that is settled; until then nothing runs.
-    if: vars.CI_ENABLED == 'true'
+    # In a public repository these machines are free, so there it runs without the variable.
+    if: vars.CI_ENABLED == 'true' || github.event.repository.private == false
     runs-on: windows-2025
-    timeout-minutes: 60
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [programs, app, installer]
+    name: windows ${{ matrix.part }}
     env:
       CARGO_PROFILE_DEV_DEBUG: '0'
       CARGO_PROFILE_TEST_DEBUG: '0'
+      # The Perl of Git for Windows, which comes first in this shell, lacks parts that OpenSSL's build needs.
+      OPENSSL_SRC_PERL: C:\Strawberry\perl\bin\perl.exe
+      AWS_LC_SYS_PREBUILT_NASM: '1'
     steps:
       - run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
@@ -31,33 +40,51 @@ jobs:
       - uses: actions/setup-node@v4
         with: {node-version: 22, cache: npm}
       - run: rustup toolchain install 1.97.0 --profile minimal && rustup default 1.97.0
-      - uses: actions/cache@v4
+      - id: cache
+        uses: actions/cache/restore@v4
         with:
           path: |
             ~/.cargo/registry
-            ~/.cargo/bin/tauri-driver.exe
             src-tauri/target
             tools/windows-test/target
-          key: windows-1.97.0-${{ hashFiles('src-tauri/Cargo.lock', 'tools/windows-test/Cargo.lock') }}
-          restore-keys: windows-1.97.0-
+          key: windows-${{ matrix.part }}-1.97.0-${{ hashFiles('src-tauri/Cargo.lock', 'tools/windows-test/Cargo.lock') }}
+          restore-keys: windows-${{ matrix.part }}-1.97.0-
       - run: npm ci
-      - run: .github/check.sh "Build" npx tauri build --debug --no-bundle
-      - id: rust
-        continue-on-error: true
+      - if: matrix.part == 'programs'
+        run: npm run build
+      - if: matrix.part == 'programs'
         run: .github/check.sh "Rust tests on Windows" cargo test --locked --manifest-path src-tauri/Cargo.toml
-      - run: .github/check.sh "Final test program" bash -c 'cargo test --locked --manifest-path tools/windows-test/Cargo.toml && cargo build --release --locked --manifest-path tools/windows-test/Cargo.toml'
-      - run: command -v tauri-driver || cargo install tauri-driver --locked
-      - id: app
-        continue-on-error: true
-        run: EDGEDRIVER="$EDGEWEBDRIVER\\msedgedriver.exe" .github/check.sh "App end to end on Windows" timeout 400 node tests/e2e/app.mjs src-tauri/target/debug/dakzo-foundation.exe shots
-      - id: final
-        continue-on-error: true
+      - if: matrix.part == 'app'
+        run: node tests/e2e/windows-config.mjs > "$RUNNER_TEMP/test.json" && .github/check.sh "Build" npx tauri build --debug --no-bundle --config "$RUNNER_TEMP/test.json"
+      - if: matrix.part == 'app'
+        run: .github/check.sh "Final test program" bash -c 'cargo test --locked --manifest-path tools/windows-test/Cargo.toml && cargo build --release --locked --manifest-path tools/windows-test/Cargo.toml'
+      - if: matrix.part == 'app'
         run: .github/check.sh "Final test end to end on Windows" timeout 200 node tests/e2e/final-test.mjs tools/windows-test/target/release/dakzo-final-test.exe src-tauri/target/debug/dakzo-foundation.exe
-      - run: .github/check.sh "Installer" npx tauri build --bundles nsis
-      - id: install
-        continue-on-error: true
+      # The Edge driver only serves its own version, and the machine's may be newer than its WebView2.
+      - if: matrix.part == 'app' && !cancelled()
+        run: |
+          version=$(ls "/c/Program Files (x86)/Microsoft/EdgeWebView/Application" | grep -E '^[0-9]+(\.[0-9]+){3}$' | sort -V | tail -1)
+          get() { curl -fsSL --retry 3 -o "$RUNNER_TEMP/driver.zip" "https://msedgedriver.microsoft.com/$1/edgedriver_win64.zip"; }
+          get "$version" || get "$(curl -fsSL "https://msedgedriver.microsoft.com/LATEST_RELEASE_${version%%.*}_WINDOWS" | tr -cd '0-9.')"
+          mkdir "$RUNNER_TEMP/driver" && /c/Windows/System32/tar.exe -xf "$RUNNER_TEMP\\driver.zip" -C "$RUNNER_TEMP\\driver"
+          "$RUNNER_TEMP/driver/msedgedriver.exe" --version
+          echo "EDGEDRIVER=$(cygpath -w "$RUNNER_TEMP/driver/msedgedriver.exe")" >> "$GITHUB_ENV"
+      # Also after a failure above, so that one run shows everything.
+      - if: matrix.part == 'app' && !cancelled()
+        run: .github/check.sh "App end to end on Windows" timeout 1500 node tests/e2e/app.mjs src-tauri/target/debug/dakzo-foundation.exe shots
+      - if: matrix.part == 'installer'
+        run: .github/check.sh "Installer" npx tauri build --bundles nsis
+      - if: matrix.part == 'installer'
         run: .github/check.sh "Install, open and remove" node tests/e2e/install.mjs src-tauri/target/release/bundle/nsis
-      - if: always()
+      - if: always() && matrix.part == 'app'
         uses: actions/upload-artifact@v4
         with: {name: windows-screenshots, path: shots, retention-days: 3, if-no-files-found: ignore}
-      - run: test "${{ steps.rust.outcome }}${{ steps.app.outcome }}${{ steps.final.outcome }}${{ steps.install.outcome }}" = successsuccesssuccesssuccess
+      # Kept after a failure too: building everything again takes a quarter of an hour.
+      - if: "!cancelled() && steps.cache.outputs.cache-hit != 'true'"
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            src-tauri/target
+            tools/windows-test/target
+          key: ${{ steps.cache.outputs.cache-primary-key }}

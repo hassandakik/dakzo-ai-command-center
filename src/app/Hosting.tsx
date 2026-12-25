@@ -38,7 +38,7 @@ function TargetCard({x,can,turn,changed}:{x:Target;can:string[];turn:number;chan
 }
 export function Hosting({p,turn,changed}:{p:Project;turn:number;changed:()=>void}){
  const [adding,setAdding]=useState(false),state=useLoad(()=>ask<{providers:Provider[];targets:Target[]}>({do:'targets',project_id:p.id}),[p.id,turn]),s=state.data;
- return <section className="dz-hosting"><h2>{t('Hosting')}</h2><p className="dz-muted">{t('Each place has its own two keys. DAKZO and the chat look with one that cannot change anything; the other is used only while a change you allowed is carried out.')}</p>
+ return <section className="dz-hosting"><h2>{t('Practice hosting (simulated)')}</h2><p className="dz-muted">{t('Each place has its own two keys. DAKZO and the chat look with one that cannot change anything; the other is used only while a change you allowed is carried out.')}</p>
   {state.error&&<Failed text={state.error} retry={state.reload}/>}
   {s?.targets.map(x=><TargetCard key={x.id} x={x} can={s.providers.find(a=>a.id===x.provider)?.can??[]} turn={turn} changed={changed}/>)}
   {s&&<Button icon="plus" onClick={()=>setAdding(true)}>{t('Connect a hosting resource')}</Button>}

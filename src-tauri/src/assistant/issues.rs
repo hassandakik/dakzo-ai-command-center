@@ -11,11 +11,13 @@ const SERVICE: &str = "tracker";
 
 /// One outside record: number, DAKZO key, kind and its fields.
 #[derive(Clone, Debug)]
-pub(super) struct Record { id: String, key: String, kind: String, fields: Value }
-/// What a tracker must be able to do. A real service would be another
-/// implementation; only the simulated one exists.
-trait Tracker {
+pub(super) struct Record { pub id: String, pub key: String, pub kind: String, pub fields: Value }
+/// What a tracker must be able to do. One is simulated; the other is the
+/// issues of the owner's GitHub repository (`tracked.rs`).
+pub(super) trait Tracker {
     fn list(&self) -> R<Vec<Record>>;
+    /// The record as it is right now, by its number or else by its key.
+    fn now(&self, id: &str, key: &str) -> R<Option<Record>> { Ok(self.list()?.into_iter().find(|r| if id.is_empty() { r.key == key } else { r.id == id })) }
     fn create(&self, kind: &str, key: &str, fields: &Value) -> R<Record>;
     fn update(&self, id: &str, fields: &Value) -> R<Record>;
 }
@@ -39,7 +41,7 @@ impl Tracker for Simulated<'_> {
     }
 }
 
-fn text(v: &Value, key: &str) -> String { v[key].as_str().unwrap_or("").to_owned() }
+pub(super) fn text(v: &Value, key: &str) -> String { v[key].as_str().unwrap_or("").to_owned() }
 fn digest(v: &Value) -> String { files::sha(v.to_string().as_bytes()) }
 fn clean(s: &str, max: usize) -> String { files::clip(&redact(s.trim()), max) }
 
@@ -102,16 +104,16 @@ fn local(db: &Connection, project: &str, roadmaps: bool, findings: bool, outside
     Ok(out)
 }
 
-fn links(db: &Connection, project: &str) -> R<BTreeMap<String, (String, Value)>> {
-    Ok(store::rows(db, "SELECT * FROM service_links WHERE project_id=?1 AND service=?2", &[&project, &SERVICE])?.into_iter()
+pub(super) fn links(db: &Connection, project: &str, service: &str) -> R<BTreeMap<String, (String, Value)>> {
+    Ok(store::rows(db, "SELECT * FROM service_links WHERE project_id=?1 AND service=?2", &[&project, &service])?.into_iter()
         .map(|r| (text(&r, "local_key"), (text(&r, "external_id"), r["data"].as_str().and_then(|s| serde_json::from_str(s).ok()).unwrap_or(Value::Null)))).collect())
 }
 /// Remembers both sides as they were when they last matched.
-fn link(db: &Connection, project: &str, key: &str, id: &str, mine: &Value, theirs: &Value) -> R<()> {
+fn link(db: &Connection, project: &str, service: &str, key: &str, id: &str, mine: &Value, theirs: &Value) -> R<()> {
     // A number can be given out again after its record was deleted there.
-    store::exec(db, "DELETE FROM service_links WHERE project_id=?1 AND service=?2 AND external_id=?3 AND local_key<>?4", &[&project, &SERVICE, &id, &key])?;
+    store::exec(db, "DELETE FROM service_links WHERE project_id=?1 AND service=?2 AND external_id=?3 AND local_key<>?4", &[&project, &service, &id, &key])?;
     store::exec(db, "INSERT INTO service_links VALUES(?1,?2,?3,?4,?5,?6) ON CONFLICT(project_id,service,local_key) DO UPDATE SET external_id=?4,data=?5,synced_ms=?6",
-        &[&project, &SERVICE, &key, &id, &json!({"mine":mine,"theirs":theirs}).to_string(), &store::now_ms()]).map(|_| ())
+        &[&project, &service, &key, &id, &json!({"mine":mine,"theirs":theirs}).to_string(), &store::now_ms()]).map(|_| ())
 }
 /// Field by field: a side that did not change since the last time gives way.
 /// Returns the wanted fields and the names of those changed on both sides.
@@ -131,12 +133,17 @@ fn merge(kind: &str, mine: &Value, theirs: &Value, base: Option<&Value>, force: 
 /// Compares both sides. Changes to the tracker are only recorded as a question
 /// for the owner; news from the tracker is taken over at once.
 pub(super) fn plan(db: &Connection, project: &str, roadmaps: bool, findings: bool, overwrite: &[String]) -> R<Value> {
+    let outside = Simulated::new(db, project).list()?;
+    compare(db, project, roadmaps, findings, overwrite, SERVICE, &outside)
+}
+/// The same for the records of any tracker, already read.
+pub(super) fn compare(db: &Connection, project: &str, roadmaps: bool, findings: bool, overwrite: &[String], service: &str, outside: &[Record]) -> R<Value> {
     store::row(db, "SELECT id FROM projects WHERE id=?1 AND archived=0", &[&project])?;
-    let service = Simulated::new(db, project);
-    let outside = service.list()?;
-    let known = links(db, project)?;
+    let known = links(db, project, service)?;
     let (mut changes, mut conflicts, mut removed, mut news) = (Vec::new(), Vec::new(), Vec::new(), 0);
-    for item in local(db, project, roadmaps, findings, &outside)? {
+    for item in local(db, project, roadmaps, findings, outside)? {
+        // A real pull request is opened only with its own approval.
+        if service != SERVICE && item.kind == "pull_request" { continue }
         let force = overwrite.contains(&item.key);
         let old = known.get(&item.key);
         let there = old.and_then(|(id, _)| outside.iter().find(|r| r.id == *id)).or_else(|| outside.iter().find(|r| r.key == item.key));
@@ -152,7 +159,7 @@ pub(super) fn plan(db: &Connection, project: &str, roadmaps: bool, findings: boo
         if changed.is_empty() {
             if base.is_none_or(|b| b["theirs"] != there.fields || b["mine"] != item.fields) {
                 if base.is_some_and(|b| b["theirs"] != there.fields) { news += 1 }
-                link(db, project, &item.key, &there.id, &item.fields, &there.fields)?;
+                link(db, project, service, &item.key, &there.id, &item.fields, &there.fields)?;
             }
         } else {
             changes.push(json!({"what":"update","key":item.key,"kind":item.kind,"id":there.id,"changed":changed,"fields":wanted,"mine":item.fields,"seen":digest(&there.fields)}));
@@ -161,35 +168,59 @@ pub(super) fn plan(db: &Connection, project: &str, roadmaps: bool, findings: boo
     let action = if changes.is_empty() {
         store::exec(db, "UPDATE service_actions SET status='expired' WHERE kind='sync' AND subject=?1 AND status='pending'", &[&project])?;
         None
-    } else { Some(services::propose(db, Some(project), "sync", project, &format!("Update the issue tracker: {} change(s)", changes.len()), &json!({"service":"simulated","changes":changes}))?) };
+    } else { Some(services::propose(db, Some(project), "sync", project, &format!("Update the issue tracker: {} change(s)", changes.len()), &json!({"service":if service == SERVICE { "simulated" } else { service },"changes":changes}))?) };
     Ok(json!({"action_id":action,"changes":changes.len(),"conflicts":conflicts,"removed":removed,"news":news}))
 }
 
 /// Writes the approved changes. The tracker is read again first: a record that
 /// exists by now is not created again, and one that changed is left alone.
 pub(super) fn apply(a: &Assistant, project: &str, detail: &Value) -> R<Value> {
+    match detail["service"].as_str().and_then(|s| s.strip_prefix("github:")) {
+        Some(place) => a.track(project, place, detail),
+        None => write(a, project, SERVICE, detail, &|f| { let db = a.inner.db()?; f(&Simulated::new(&db, project)) }),
+    }
+}
+/// `with` lends the tracker for one step, so that the database is free while a
+/// real service answers.
+pub(super) fn write(a: &Assistant, project: &str, name: &str, detail: &Value, with: &dyn Fn(&mut dyn FnMut(&dyn Tracker) -> R<()>) -> R<()>) -> R<Value> {
     let (mut created, mut updated, mut skipped) = (0, 0, Vec::new());
     for change in detail["changes"].as_array().ok_or("SERVICE_ACTION_CHANGED")? {
         // An emergency stop also ends a list that is half done.
         (a.inner.fence)()?;
-        let db = a.inner.db()?;
-        let service = Simulated::new(&db, project);
         let (key, id) = (text(change, "key"), text(change, "id"));
-        let there = service.list()?.into_iter().find(|r| if id.is_empty() { r.key == key } else { r.id == id });
-        let done = match (change["what"].as_str(), there) {
-            (Some("create"), None) => { created += 1; service.create(&text(change, "kind"), &key, &change["fields"])? }
-            (Some("update"), Some(r)) if digest(&r.fields) == text(change, "seen") => { updated += 1; service.update(&r.id, &change["fields"])? }
-            _ => { skipped.push(change["fields"]["title"].clone()); continue }
-        };
-        link(&db, project, &key, &done.id, &change["mine"], &done.fields)?;
+        let mut done = None;
+        with(&mut |service| {
+            done = match (change["what"].as_str(), service.now(&id, &key)?) {
+                (Some("create"), None) => { created += 1; Some(service.create(&text(change, "kind"), &key, &change["fields"])?) }
+                (Some("update"), Some(r)) if digest(&r.fields) == text(change, "seen") => { updated += 1; Some(service.update(&r.id, &change["fields"])?) }
+                _ => None,
+            };
+            Ok(())
+        })?;
+        match done {
+            // A record made there by somebody belongs to nothing here.
+            Some(_) if key.is_empty() => {}
+            Some(done) => link(&*a.inner.db()?, project, name, &key, &done.id, &change["mine"], &done.fields)?,
+            None => skipped.push(change["fields"]["title"].clone()),
+        }
     }
     Ok(json!({"created":created,"updated":updated,"skipped":skipped}))
 }
+/// Asks the owner whether an issue somebody made there may be closed or reopened.
+pub(super) fn turn(db: &Connection, project: &str, service: &str, r: &Record, state: &str) -> R<Value> {
+    if r.kind != "issue" || !["open", "closed"].contains(&state) { return Err("SERVICE_UNSUPPORTED") }
+    let mut fields = r.fields.clone();
+    fields["state"] = state.into();
+    let change = json!({"what":"update","key":r.key,"kind":r.kind,"id":r.id,"changed":["state"],"fields":fields,"mine":fields,"seen":digest(&r.fields)});
+    let id = services::propose(db, Some(project), "sync", project, "Update the issue tracker: 1 change(s)", &json!({"service":service,"changes":[change]}))?;
+    Ok(json!({"action_id":id}))
+}
 
-pub(super) fn state(db: &Connection, project: &str) -> R<Value> {
-    let known = links(db, project)?;
-    let records: Vec<Value> = Simulated::new(db, project).list()?.into_iter().map(|r| json!({"id":r.id,"key":r.key,"kind":r.kind,"fields":r.fields,"linked":known.contains_key(&r.key)})).collect();
-    let last: Option<i64> = db.query_row("SELECT MAX(synced_ms) FROM service_links WHERE project_id=?1 AND service=?2", [project, SERVICE], |r| r.get(0)).map_err(store::db_err)?;
+pub(super) fn state(db: &Connection, project: &str, real: Option<&str>) -> R<Value> {
+    let name = real.unwrap_or(SERVICE);
+    let known = links(db, project, name)?;
+    let records: Vec<Value> = if real.is_some() { vec![] } else { Simulated::new(db, project).list()? }.into_iter().map(|r| json!({"id":r.id,"key":r.key,"kind":r.kind,"fields":r.fields,"linked":known.contains_key(&r.key)})).collect();
+    let last: Option<i64> = db.query_row("SELECT MAX(synced_ms) FROM service_links WHERE project_id=?1 AND service=?2", [project, name], |r| r.get(0)).map_err(store::db_err)?;
     Ok(json!({"records":records,"synced_ms":last}))
 }
 /// Plays the part of someone who works in the tracker directly.

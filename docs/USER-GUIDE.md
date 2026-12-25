@@ -6,7 +6,7 @@
 - **Ollama** provides the AI. Start it and download at least one model that supports tools. DAKZO finds it by itself.
 - Running a project's tests in a sandbox also needs WSL 2 with Podman. Everything else works without them.
 
-DAKZO uses only AI on your own computer. A ChatGPT or Claude subscription does not include the access DAKZO would need, so those appear as unavailable.
+DAKZO uses AI on your own computer. You can add a cloud AI with a key of your own; see “Connecting real accounts”. A ChatGPT subscription does not include such a key.
 
 ## Working with DAKZO
 
@@ -97,6 +97,28 @@ From then on, an email you approve is really sent. Earlier advance permissions e
 3. Create a key and copy it into DAKZO.
 
 Only the text you approve word for word is sent. The free plan has daily limits; when one is reached, the question waits or a local model answers it.
+
+**Claude, ChatGPT, Grok and DeepSeek** (all cost money for each question): in the same place you can connect them with a key you create at platform.claude.com, platform.openai.com, console.x.ai or platform.deepseek.com. Grok (from xAI) and Groq are two different companies. You do not need them; DAKZO works without.
+
+- Pay in only what you are ready to spend, and leave automatic top-up off there.
+- Under **What cloud AI may cost**, set a monthly limit; it starts at $5 for all together, and 0 allows no paid question. Before each question you see the most it can cost, and what could go over the limit is not sent.
+- Grok 4.7 thinks without a limit, so DAKZO holds back about $3 until its answer is there. Grok 4.3 has a small fixed limit.
+- DeepSeek keeps texts in China and may train its models with them. Send nothing there that must stay private.
+- The limit counts only questions from DAKZO, with the prices this version knows. The bill of the provider counts.
+
+**Gemini** connects the same way, with a key from aistudio.google.com. Without billing there, Google may use the texts to improve its products. Under **Connected applications** you see all cloud AIs, what each service and project cost this month, and a warning when 80 % of the limit is used.
+
+- **In the chat:** choose a cloud AI in the list of models. You see the exact text and the most it can cost, approve it, and can ask further questions. It only answers in words; it cannot open files or change anything.
+- **When a local answer fails or is poor,** DAKZO offers to ask a cloud AI. Nothing is sent before you approve.
+- **Second opinion:** on a waiting change, choose a cloud AI to look at it. You still decide.
+
+**Render, Vercel and Neon** (looking only): open **Online services → Your real hosting**, connect with a key and choose what belongs to the project. You see whether it runs and what went online last. The keys of these services could do more; DAKZO only reads with them.
+
+**GitHub issues as the task list:** connect GitHub with a token that has **Issues read and write**, then choose **Use the issues of …** under **Online services**. DAKZO writes there only the list you approve. In a public repository, findings about weak places are left out.
+
+**Google, Apple or Outlook calendar** (looking only): under **Scheduled tasks**, open **Add a calendar from elsewhere** and paste its private address. For Google this is the **Secret address in iCal format**; it can lag some hours. Apple only offers a public link: whoever has it can read that calendar.
+
+**Messages to your phone:** under **Connected applications**, switch them on, install the free app **ntfy** and enter the name DAKZO shows. They pass through ntfy.sh. By default they say only that something finished or needs you. You cannot approve anything from the phone.
 
 ## Emergency stop
 

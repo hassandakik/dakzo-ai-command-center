@@ -217,6 +217,27 @@ removed. A click without effect and a window that stops answering were not seen 
 | R06-24, R06-29, R04-01 (smaller steps) | Work of a small model on one action at a time. It writes only that action, DAKZO puts it into the file. What can only mean one thing is put right without asking (a field that is a number, a result without `done(...)`, one shared `data` in a check). A check of a requirement has to test that requirement: one that only repeats an earlier one, adds up by itself or compares with the title of the action goes back with the reason; if the model cannot do better, the answer says so. A check that takes what the requirement forbids is questioned once. An answer that goes round in circles is ended. What the isolated sandbox cannot run (Python) is said to be not run. | `whole.rs`, `builder.rs`, `development/sequential.rs` | `one_action_is_put_into_the_file_and_the_rest_stays`, `simple_conditions_are_worked_out_for_the_values_of_the_test`, `a_check_that_only_repeats_an_earlier_one_is_refused`, `a_check_against_its_requirement_is_questioned_once`, `a_check_that_goes_on_repeating_is_saved_with_a_warning`, `what_can_only_mean_one_thing_is_put_right`, `an_answer_that_goes_round_in_circles_is_ended`, `a_python_check_tests_its_own_requirement_and_runs_in_the_sandbox_or_not_at_all`, `a_built_action_is_tried_in_the_sandbox_and_the_model_hears_what_failed`; by hand with the real model `trial_python`, `trial_app` | Tried by hand with the real qwen2.5-coder:3b, one run each with the final code. Node.js: finished in 3 minutes and all 6 tests passed; nothing on the page lists the lent books, because the check of that requirement only looked at the stored data. Python: all steps ended in 10 minutes, but 1 of 7 tests failed when run by hand afterwards: a new cost replaces the last one, so the sum is 0. **No Python run gave a right application without help.** DAKZO cannot notice this itself, because its sandbox has no Python; it says that the tests were not run. A larger model was not tried. |
 <!-- eighth list ends -->
 
+## Tenth list: cloud AI in daily use, and real services
+
+No layout change; version 7 stays. New places: settings `cloud_spent_projects`, `cloud_warned`,
+`calendar_feeds` and `phone`; `project_data` kinds `hosted` and `tracker`; `records` kind `feed_event`;
+`service_links` with the service name `github:owner/repository`. Keys, private calendar addresses and
+the phone channel stay in the key store. Every service was tested with made-up answers only: no real
+account, no key, no sent message and no spending.
+
+| # | What works | Tests | Still open |
+|---|---|---|---|
+| 1 | A cloud AI can be chosen in the normal chat, with follow-up questions, the exact text and the highest price before each approval | `cloudchat.rs`; window step "a cloud AI is chosen in the chat …" | Real answers need the owner's key |
+| 2 | After a failed or poor local answer DAKZO offers to ask a cloud AI | `cloud-offer.test.ts`; same window step | It goes by signs of failure, not by a judgement of the answer |
+| 3 | A second opinion on a waiting change; the owner still decides | `cloudchat.rs`; window step "a cloud AI gives a second opinion …" | As 1 |
+| 4 | Costs of the month by service and project, a warning at 80 % of the limit | `online.rs`; window step "a text goes only to the cloud AI that is chosen …" | Only questions from DAKZO count; the provider's bill decides |
+| 5 | Gemini | `online.rs`, `cloud.rs` | As 1 |
+| 6 | Render, Vercel and Neon: state and latest releases, reading only | `hosted.rs`; window step "real hosting asks for a key …" | Real keys; nothing can be deployed. These services' keys could do more than read |
+| 7 | GitHub issues as the tracker: read, compare, write the approved list once, close and reopen; findings stay out of public repositories | `tracked.rs`, `issues.rs`; same window step | A real token and repository |
+| 8 | Calendars from Google, Apple and Outlook by private address, reading only, with reminders and in the chat | `feeds.rs`; window step "a calendar from elsewhere …" | A real address; looks again only while the calendar page is open; Apple offers only a public link |
+| 9 | Messages to the phone through ntfy.sh: off at first, without names by default, none during an emergency stop | `phone.rs`; window step "messages to the phone …" | A real phone; one direction only |
+| 10 | Changing "this and all later dates" existed already (listed by mistake) | `calendar.rs`; window step of the calendar ("Evening walk") | Nothing |
+
 ## Ninth list: Python in the protected area, accounts in starter apps, and deeper checks
 
 | Item | What works | Where | Proven by | Still open |
@@ -231,11 +252,22 @@ removed. A click without effect and a window that stops answering were not seen 
 | R07-29 (many at once) | Up to twelve packages of a project move together (four before). If the newest version does not fit, those between are tried: the newest of each main version, then a few older ones. For npm a version that every other package accepts goes before a newer one that some do not. In Python one package can stop at a version between while the others go on. | `together.rs`, `updates.rs`, `systems.rs`, `crates.rs`, `pypi.rs` | `many_packages_at_once_and_versions_between_are_found`, `python_packages_meet_at_a_version_between` | At most 24 combinations in Python and 150 changed packages in all; beyond that DAKZO says that it found no way. |
 <!-- ninth list ends -->
 
+**Claude and ChatGPT with the owner's own keys** (asked for on 25 December 2026):
+
+| Requirement | What works | Where | Tests | Still open |
+|---|---|---|---|---|
+| R10-07, R07-08 (Claude, ChatGPT) | Beside Groq, Claude and ChatGPT can be connected under Cloud AI, each with a key the owner made there. A key is checked without sending any text, goes only to the service that made it, and is never shown again; keys for managing an account are refused. The owner chooses the model and ticks who gets a text: one service, or several, whose answers then stand side by side. The approval counts for this text, this service and this model. Before sending, the most a question can cost is shown and taken off a monthly limit (first $5, for all together, 0 to 1000); what does not fit is not sent. Afterwards the real use replaces it; an unclear end counts in full, a missing internet connection counts nothing and is tried again. Declined questions, used-up credit and a busy service are told apart, and a busy one does not hold up the other. Permission, emergency stop, private data and the record work as for Groq. | `online.rs` (was `groq.rs`), `cloud.rs`, `web.rs`, `Cloud.tsx` | `a_key_is_checked_kept_apart_and_can_be_taken_back`, `a_key_of_another_service_or_for_the_whole_account_is_not_taken`, `only_text_approved_for_a_service_goes_there_and_once`, `one_question_goes_to_claude_and_chatgpt_each_in_its_own_format`, `the_monthly_limit_holds_before_anything_is_sent`, `a_declined_question_used_up_credit_and_a_busy_service_are_told_apart`, `a_service_that_was_never_reached_did_not_get_the_text`; window steps "a question for a cloud AI …" and "a text goes only to the cloud AI that is chosen …" | No real answer was ever received: that needs the owner's keys and money. The answers in the tests are made up after the published formats; only the refusal of a made-up key was seen from both real services, by hand and outside the app. Prices and models are fixed in the program as of 25 December 2026 and need an update when they change. The limit knows only questions of DAKZO. For ChatGPT the price of reading includes the quarter OpenAI may add for its cache. A question already on its way cannot be called back. The ordinary chat still uses local models only. |
+| R10-07, R07-08 (Grok, DeepSeek) | Grok of xAI (4.3 and 4.7) and DeepSeek (V4 Pro and Flash) are connected, chosen, limited and asked in the same way, alone or beside the others. Keys of OpenAI and DeepSeek both begin with sk-; they are told apart, and none can go to the other company. Grok 4.3 is asked without thinking, so its highest cost is sure. The thinking of Grok 4.7 cannot be limited, so its whole room (about $3) is held back until xAI names the real cost. DeepSeek is counted with the prices of its busy hours. That it keeps texts in China and may train with them stands beside the key and again at every approval. | `online.rs`, `cloud.rs`, `web.rs`, `redact.rs`, `Cloud.tsx` | `grok_and_deepseek_are_asked_in_their_way_and_counted_with_their_thinking`, `a_key_of_another_service_or_for_the_whole_account_is_not_taken`; the same two window steps | No real answer was received; only a made-up key was tried by hand, outside the app, and refused by both real services. How xAI says that credit is used up is not in its documents; other words end as a refused key or a reached limit. That the answer limit of DeepSeek includes its thinking is not stated there in so many words. The shapes of both keys are known from use, not from the documents. |
+
+Corrected afterwards by the first session: Grok's address was `api.grok.com`, which xAI's documents do not name; it is now `api.x.ai`, and a key for Grok is refused for any other address.
+
+No new database layout: the model, the limit and the monthly sum are three settings (`cloud_model_…`, `cloud_limit`, `cloud_spent`).
+
 The first eight requirements are finished.
 
 **The second list is worked through.**
 
-**The seventh, the eighth and the ninth list are worked through.** What they leave open stands in the last column of their rows.
+**The seventh to the tenth list are worked through.** What they leave open stands in the last column of their rows.
 
 **The third list is worked through.**
 
@@ -251,7 +283,7 @@ Still open, and not possible with software alone here:
 - On Windows: listening with the microphone (R03-08), the account list of Git Credential Manager
   (R06-01), the browser sign-in window (R07-11), a real model download (R08-04).
 - With real local models: how good drafted tests, refactorings, designs and small applications are.
-- With real accounts: GitHub, hosting, email, calendar, databases and cloud AI. All stay simulated.
+- With real accounts: GitHub, hosting, email, calendar, databases and cloud AI. None was used here.
 - One whole-app test step ("a suspicious task is ended …") failed twice at the filter of the security
   record while other tests ran beside it, and passed in eleven repetitions since, also under load. The
   cause is not known. The test was not changed; a failure now prints the state of that section.

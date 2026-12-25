@@ -10,7 +10,8 @@ import {basename,dirname,join,resolve} from 'node:path';
 const [tool,app]=process.argv.slice(2,4).map(p=>resolve(p)),win=process.platform==='win32',shots=process.argv[4];
 const dir=mkdtempSync(join(tmpdir(),'dakzo-final-')),exe=win?'dakzo-foundation.exe':'dakzo-foundation',program=join(dir,basename(tool));
 mkdirSync(join(dir,'app'));copyFileSync(tool,program);copyFileSync(app,join(dir,'app',exe));
-if(win)copyFileSync(join(dirname(app),'WebView2Loader.dll'),join(dir,'app','WebView2Loader.dll'));else{chmodSync(program,0o755);chmodSync(join(dir,'app',exe),0o755)}
+// Only a build with the GNU tools has the loader beside the program.
+if(win){const l=join(dirname(app),'WebView2Loader.dll');if(existsSync(l))copyFileSync(l,join(dir,'app','WebView2Loader.dll'))}else{chmodSync(program,0o755);chmodSync(join(dir,'app',exe),0o755)}
 const checks=process.env.CHECKS;if(checks){mkdirSync(join(dir,'checks'));const to=join(dir,'checks',win?'dakzo-checks.exe':'dakzo-checks');copyFileSync(checks,to);chmodSync(to,0o755)}
 writeFileSync(join(dir,'BUILD.txt'),'test build');
 const sums=()=>writeFileSync(join(dir,'SHA256SUMS'),readdirSync(join(dir,'app')).map(f=>`${createHash('sha256').update(readFileSync(join(dir,'app',f))).digest('hex')}  app/${f}\n`).join(''));sums();
@@ -51,14 +52,14 @@ try{
  await post({op:'answer',id:'stop',answer:'pass',note:''});
  v=await post({op:'action',name:'results'});assert.equal(v.error,undefined);assert.equal(v.answers.stop.measured,'fail','an unchecked step is checked before saving');
  const file=join(dir,'DAKZO test data',v.answers.results.file);
- const out=win?execFileSync('tar',['-xOf',file,'results.json'],{encoding:'utf8',cwd:dirname(file)}):execFileSync('unzip',['-p',file,'results.json'],{encoding:'utf8'});
+ const out=win?execFileSync(join(process.env.SystemRoot,'System32','tar.exe'),['-xOf',file,'results.json'],{encoding:'utf8',cwd:dirname(file)}):execFileSync('unzip',['-p',file,'results.json'],{encoding:'utf8'});
  const all=JSON.parse(out);assert.ok(Array.isArray(all.tasks)&&Array.isArray(all.models));
  const edit=all.results.find(r=>r.id==='edit');assert.equal(edit.outcome,'failed');assert.equal(edit.note.includes('ghp_')||edit.note.includes('b.example')||(user.length>3&&edit.note.includes(user)),false,edit.note);
  console.log('ok  results are sanitized and a measured failure stays a failure');
  if(shots){
   const {chromium}=await import('playwright').catch(()=>import(join(execFileSync('npm',['root','-g'],{encoding:'utf8'}).trim(),'playwright/index.mjs')));
   const b=await chromium.launch(),p=await b.newPage({viewport:{width:1100,height:760}});
-  for(const [i,name] of [[2,'inside'],[7,'edit'],[22,'results']]){await p.goto(url);await p.locator('nav button').nth(i).click();await p.waitForTimeout(300);await p.screenshot({path:join(shots,`final-${name}.png`)})}
+  for(const [text,name] of [['On battery','battery'],['Change a file','edit'],['Results','results']]){await p.goto(url);await p.locator('nav button',{hasText:text}).last().click();await p.mouse.move(1000,5);await p.waitForTimeout(300);await p.screenshot({path:join(shots,`final-${name}.png`)})}
   await b.close();
  }
 }catch(e){failed=true;console.error(`FAILED  ${e.stack}`)}

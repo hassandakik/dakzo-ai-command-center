@@ -1,6 +1,6 @@
 //! A replaceable interface for cloud AI, and a queue for questions that wait
 //! for one. The providers here are simulated: their answers are made on this
-//! computer and nothing is sent. The real one is in `groq.rs`. What goes to a provider is only the text the
+//! computer and nothing is sent. The real ones are in `online.rs`. What goes to a provider is only the text the
 //! owner read and approved, kept unchanged until then.
 use super::{files, ledger, permissions, sharing, store::{self, R}, work, Assistant};
 use rusqlite::Connection;
@@ -8,7 +8,8 @@ use serde_json::{json, Value};
 
 pub(super) const SYSTEM: &str = "Answer the question about the given code. Be exact and say what you are not sure of.";
 const LONGEST_ANSWER: i64 = 4096;
-pub(super) struct Call { pub path: &'static str, pub headers: Vec<(&'static str, String)>, pub body: Value }
+pub(super) struct Call { pub path: String, pub headers: Vec<(&'static str, String)>, pub body: Value }
+#[derive(Debug, PartialEq)]
 pub(super) struct Answer { pub text: String, pub cut: bool, pub read: i64, pub written: i64 }
 /// What a provider must offer. Adding one means one more of these.
 pub(super) trait Provider: Sync {
@@ -27,10 +28,9 @@ impl Provider for Messages {
     fn sign_in(&self) -> &'static str { "x-api-key" }
     fn room(&self) -> usize { 400_000 }
     fn can(&self) -> &'static [&'static str] { &["text", "code"] }
-    fn call(&self, system: &str, text: &str) -> Call { Call { path: "/v1/messages", headers: vec![("anthropic-version", "2023-06-01".into())], body: json!({"model":"simulated-large","max_tokens":LONGEST_ANSWER,"system":system,"messages":[{"role":"user","content":text}]}) } }
+    fn call(&self, system: &str, text: &str) -> Call { Call { path: "/v1/messages".into(), headers: vec![("anthropic-version", "2023-06-01".into())], body: json!({"model":"simulated-large","max_tokens":LONGEST_ANSWER,"system":system,"messages":[{"role":"user","content":text}]}) } }
     fn read(&self, a: &Value) -> Option<Answer> {
-        let text = a["content"].as_array()?.iter().filter(|c| c["type"] == "text").filter_map(|c| c["text"].as_str()).collect::<String>();
-        Some(Answer { text, cut: a["stop_reason"] == "max_tokens", read: a["usage"]["input_tokens"].as_i64()?, written: a["usage"]["output_tokens"].as_i64()? })
+        message(a)
     }
 }
 struct Completions;
@@ -39,14 +39,37 @@ impl Provider for Completions {
     fn sign_in(&self) -> &'static str { "authorization" }
     fn room(&self) -> usize { 300_000 }
     fn can(&self) -> &'static [&'static str] { &["text", "code"] }
-    fn call(&self, system: &str, text: &str) -> Call { Call { path: "/v1/chat/completions", headers: vec![], body: json!({"model":"simulated-large","max_completion_tokens":LONGEST_ANSWER,"messages":[{"role":"system","content":system},{"role":"user","content":text}]}) } }
+    fn call(&self, system: &str, text: &str) -> Call { Call { path: "/v1/chat/completions".into(), headers: vec![], body: json!({"model":"simulated-large","max_completion_tokens":LONGEST_ANSWER,"messages":[{"role":"system","content":system},{"role":"user","content":text}]}) } }
     fn read(&self, a: &Value) -> Option<Answer> {
         completion(a)
     }
 }
+pub(super) fn message(a: &Value) -> Option<Answer> {
+    let text = a["content"].as_array()?.iter().filter(|c| c["type"] == "text").filter_map(|c| c["text"].as_str()).collect::<String>();
+    Some(Answer { text, cut: a["stop_reason"] == "max_tokens", read: a["usage"]["input_tokens"].as_i64()?, written: a["usage"]["output_tokens"].as_i64()? })
+}
+/// A service may decline a question for safety reasons; that is no error to it.
+fn declined(a: &Value) -> bool { let c = &a["choices"][0]; a["promptFeedback"]["blockReason"].is_string() || a["candidates"][0]["finishReason"].as_str().is_some_and(|w| !["stop", "max_tokens"].contains(&w.to_ascii_lowercase().as_str())) || a["stop_reason"] == "refusal" || c["finish_reason"] == "content_filter" || c["message"]["refusal"].as_str().is_some_and(|t| !t.is_empty()) }
+/// Most give an error a type and a message; Grok gives only a sentence.
+fn said(a: &Value) -> &str { let e = &a["error"]; e.as_str().or(e["message"].as_str()).unwrap_or("") }
+/// The money paid in advance is used up; each says so in its own way.
+pub(super) fn no_credit(code: u16, a: &Value) -> bool {
+    let e = &a["error"];
+    code == 402 || e["type"] == "billing_error" || e["code"] == "insufficient_quota" || e["type"] == "insufficient_quota" || (code == 400 && said(a).contains("credit balance is too low"))
+        || (code == 429 && said(a).contains("credits are depleted")) || (matches!(code, 403 | 429) && e.is_string() && ["available credits", "spending limit"].iter().any(|w| said(a).contains(w)))
+}
+pub(super) fn bad_key(code: u16, a: &Value) -> bool { matches!(code, 401 | 403) || (code == 400 && (said(a).starts_with("Incorrect API key") || said(a).contains("valid API key"))) }
 pub(super) fn completion(a: &Value) -> Option<Answer> {
     let c = a["choices"].get(0)?;
-    Some(Answer { text: c["message"]["content"].as_str()?.to_owned(), cut: c["finish_reason"] == "length", read: a["usage"]["prompt_tokens"].as_i64()?, written: a["usage"]["completion_tokens"].as_i64()? })
+    Some(Answer { text: c["message"]["content"].as_str()?.to_owned(), cut: ["length", "insufficient_system_resource", "aborted"].iter().any(|w| c["finish_reason"] == *w), read: a["usage"]["prompt_tokens"].as_i64()?, written: a["usage"]["completion_tokens"].as_i64()? })
+}
+/// Gemini's own form. The thinking is counted apart from the answer.
+pub(super) fn candidate(a: &Value) -> Option<Answer> {
+    let (c, u) = (a["candidates"].get(0)?, &a["usageMetadata"]);
+    let text = c["content"]["parts"].as_array()?.iter().filter(|p| p["thought"] != true).filter_map(|p| p["text"].as_str()).collect::<String>();
+    let read = u["promptTokenCount"].as_i64()?;
+    let written = u["candidatesTokenCount"].as_i64().unwrap_or(0) + u["thoughtsTokenCount"].as_i64().unwrap_or(0);
+    Some(Answer { text, cut: c["finishReason"].as_str().is_some_and(|w| w.eq_ignore_ascii_case("max_tokens")), read, written: written.max(u["totalTokenCount"].as_i64().unwrap_or(0) - read) })
 }
 pub(super) const ALL: &[&dyn Provider] = &[&Messages, &Completions];
 
@@ -70,12 +93,18 @@ impl Wire for Simulated<'_> {
     }
 }
 /// One question to one provider, with the same errors for all of them.
-pub(super) fn ask(p: &dyn Provider, wire: &dyn Wire, text: &str) -> R<Answer> {
+pub(super) fn ask(p: &dyn Provider, wire: &dyn Wire, text: &str) -> R<Answer> { ask_as(p, wire, SYSTEM, text) }
+/// The same with another instruction in front, which the owner was shown.
+pub(super) fn ask_as(p: &dyn Provider, wire: &dyn Wire, system: &str, text: &str) -> R<Answer> {
     if text.chars().count() > p.room() { return Err("CLOUD_TOO_LARGE") }
-    let (code, answer) = wire.send(p, &p.call(SYSTEM, text))?;
-    match code { 200..=299 => p.read(&answer).filter(|a| !a.text.trim().is_empty()).ok_or("CLOUD_ANSWER_UNREADABLE"), 401 | 403 => Err("CLOUD_KEY_REFUSED"), 404 => Err("CLOUD_MODEL_GONE"), 413 => Err("CLOUD_TOO_LARGE"), 429 => Err("CLOUD_LIMIT_REACHED"), 500..=599 => Err("CLOUD_NOT_REACHABLE"), _ => Err("CLOUD_ANSWER_UNREADABLE") }
+    let (code, answer) = wire.send(p, &p.call(system, text))?;
+    if !(200..=299).contains(&code) && no_credit(code, &answer) { return Err("CLOUD_NO_CREDIT") }
+    if bad_key(code, &answer) { return Err("CLOUD_KEY_REFUSED") }
+    match code { 200..=299 if declined(&answer) => Err("CLOUD_DECLINED"), 200..=299 => p.read(&answer).filter(|a| !a.text.trim().is_empty()).ok_or("CLOUD_ANSWER_UNREADABLE"), 404 => Err("CLOUD_MODEL_GONE"), 413 => Err("CLOUD_TOO_LARGE"), 429 => Err("CLOUD_LIMIT_REACHED"), 500..=599 => Err("CLOUD_NOT_REACHABLE"), 400..=499 => Err("CLOUD_NOT_ACCEPTED"), _ => Err("CLOUD_ANSWER_UNREADABLE") }
 }
 fn simulation(db: &Connection) -> Value { store::setting(db, "cloud_simulated").and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(json!({})) }
+/// One text for the simulation, answered at once. Nothing leaves.
+pub(super) fn pretend(db: &Connection, system: &str, text: &str) -> R<Answer> { ask_as(&Messages, &Simulated { db, state: simulation(db) }, system, text) }
 fn load(db: &Connection, id: &str) -> R<Value> { let mut r = store::row(db, "SELECT id,project_id,name,state,data,created_ms,updated_ms FROM records WHERE id=?1 AND kind='cloud_task'", &[&id])?; work::unpack(&mut r, "data"); Ok(r) }
 pub(super) fn keep(db: &Connection, id: &str, state: &str, data: &Value) -> R<()> { store::one(db, "UPDATE records SET state=?2,data=?3,updated_ms=?4 WHERE id=?1 AND kind='cloud_task'", &[&id, &state, &data.to_string(), &store::now_ms()]) }
 
@@ -100,7 +129,7 @@ pub(super) fn unfit(db: &Connection, project: &str, d: &Value, to: Option<&str>)
 
 impl Assistant {
     pub(super) fn cloud(&self, project: &str) -> R<Value> {
-        let connected = self.groq_connected();
+        let open = self.online();
         let db = self.inner.db()?;
         let state = simulation(&db);
         // An answer that was cut off when the app closed waits again.
@@ -109,7 +138,7 @@ impl Assistant {
         let mut tasks = store::rows(&db, "SELECT id,name,state,data,created_ms,updated_ms FROM records WHERE kind='cloud_task' AND project_id=?1 ORDER BY created_ms DESC,rowid DESC LIMIT 50", &[&project])?;
         for t in &mut tasks { work::unpack(t, "data") }
         let words = super::privacy::Words::of(&db, project)?;
-        Ok(json!({"job":job,"connected":connected,"model":super::groq::MODEL,"on":permissions::on(&db, "cloud"),"providers":ALL.iter().map(|p| json!({"id":p.id(),"sign_in":p.sign_in(),"room":p.room(),"can":p.can(),"state":state[p.id()].as_str().unwrap_or("ready")})).collect::<Vec<_>>(),"private":sharing::private(&db, project)?,"out":words.out,"keep":words.keep,"look":super::asking::job(&db, project, "look")?,"tasks":tasks}))
+        Ok(json!({"job":job,"connected":!open.is_empty(),"online":self.online_state(&open, &db)?,"on":permissions::on(&db, "cloud"),"providers":ALL.iter().map(|p| json!({"id":p.id(),"sign_in":p.sign_in(),"room":p.room(),"can":p.can(),"state":state[p.id()].as_str().unwrap_or("ready")})).collect::<Vec<_>>(),"private":sharing::private(&db, project)?,"out":words.out,"keep":words.keep,"look":super::asking::job(&db, project, "look")?,"tasks":tasks}))
     }
     /// How a simulated provider behaves, so that waiting can be tried out.
     pub(super) fn cloud_simulate(&self, provider: &str, state: &str) -> R<Value> {
@@ -125,28 +154,33 @@ impl Assistant {
         Ok(Value::Null)
     }
     /// The approval belongs to exactly the text that was shown.
-    pub(super) fn cloud_queue(&self, project: &str, question: &str, wanted: &[String], digest: &str) -> R<Value> {
+    pub(super) fn cloud_queue(&self, project: &str, question: &str, wanted: &[String], digest: &str, to: &[String]) -> R<Value> {
         (self.inner.fence)()?;
         permissions::need(&*self.inner.db()?, "cloud")?;
         let p = self.packet(project, question, wanted)?;
         if p.digest != digest { return Err("SHARE_CHANGED") }
-        // The approval names who gets it.
-        let to = self.groq_connected().then_some(super::groq::ID);
-        if to.is_some() && p.text.chars().count() > super::groq::Groq.room() { return Err("CLOUD_TOO_LARGE") }
-        let (id, now) = (store::id(), store::now_ms());
+        let (open, now) = (self.online(), store::now_ms());
+        let mut ids = vec![];
         {
             let db = self.inner.db()?;
             let title = files::clip(p.text.lines().next().unwrap_or(""), 120);
-            store::exec(&db, "INSERT INTO records VALUES(?1,?2,NULL,'cloud_task',?3,'waiting',?4,?5,?5)", &[&id, &project, &title, &json!({"text":p.text,"digest":p.digest,"files":p.files,"to":to,"tried":[],"next_ms":0}).to_string(), &now])?;
+            // The approval names who gets it, and with which model. Each has its own question.
+            let to = super::online::recipients(&db, &open, to, &p.text)?;
+            let pair = (to.len() > 1).then(store::id);
+            for one in if to.is_empty() { vec![None] } else { to.into_iter().map(Some).collect() } {
+                let id = store::id();
+                store::exec(&db, "INSERT INTO records VALUES(?1,?2,NULL,'cloud_task',?3,'waiting',?4,?5,?5)", &[&id, &project, &title, &json!({"text":p.text,"digest":p.digest,"files":p.files,"to":one.map(|o| o.0),"model":one.map(|o| o.1),"pair":pair,"tried":[],"next_ms":0}).to_string(), &now])?;
+                ids.push(id);
+            }
             ledger::add(&self.inner, &db, "cloud", "Approved a text for a cloud AI", &format!("{}\n{}", p.digest, p.files.join("\n")))?;
         }
         self.cloud_tick(now)?;
-        Ok(json!({"id":id}))
+        Ok(json!({"id":ids[0],"ids":ids}))
     }
     /// Sends what may go now; what cannot go keeps waiting.
     pub(super) fn cloud_tick(&self, now: i64) -> R<()> {
         (self.inner.fence)()?;
-        if self.groq_connected() { self.groq_later(); return Ok(()) }
+        if !self.online().is_empty() { self.online_later(); return Ok(()) }
         // Still under way to the real one, whose key was just taken back.
         let Ok(_one) = self.inner.sending.try_lock() else { return Ok(()) };
         let db = self.inner.db()?;

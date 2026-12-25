@@ -50,8 +50,14 @@ fn command(bin: &Path, name: &str) -> Command {
 }
 #[cfg(all(unix, debug_assertions))]
 fn root() -> bool { use std::os::unix::fs::MetadataExt; std::fs::metadata("/proc/self").is_ok_and(|m| m.uid() == 0) }
-fn remove(dir: &Path, bin: &Path) {
+/// On Windows the server refuses to run for an administrator. Its own tool
+/// starts it without those rights, and then it is no child of DAKZO.
+fn by_tool() -> bool { cfg!(windows) }
+fn halt(bin: &Path, dir: &Path) {
     if dir.join("data/postmaster.pid").exists() { let _ = command(bin, "pg_ctl").arg("stop").arg("-D").arg(dir.join("data")).args(["-m", "immediate", "-w", "-t", "10"]).status(); }
+}
+fn remove(dir: &Path, bin: &Path) {
+    halt(bin, dir);
     for _ in 0..20 { if std::fs::remove_dir_all(dir).is_ok() || !dir.exists() { break } std::thread::sleep(Duration::from_millis(100)) }
 }
 /// Servers a crash of DAKZO left behind; younger ones may still be at work.
@@ -95,18 +101,26 @@ fn start(bin: &Path, stop: &dyn Fn() -> bool) -> R<Server> {
         }
         let _ = std::fs::remove_file(&file);
         // A port is free only until someone else takes it: then once more.
-        for _ in 0..3 {
+        for again in 0..3 {
+            if again > 0 && by_tool() { halt(bin, &dir); }
             let port = TcpListener::bind(("127.0.0.1", 0)).and_then(|l| l.local_addr()).map_err(|_| bad)?.port();
-            let mut c = command(bin, "postgres");
+            let mut c = command(bin, if by_tool() { "pg_ctl" } else { "postgres" });
+            if by_tool() { c.arg("start"); }
             c.arg("-D").arg(&data);
+            let mut written = String::new();
             for s in [&format!("port={port}"), "listen_addresses=127.0.0.1", "unix_socket_directories=", "max_connections=6", "superuser_reserved_connections=1", "shared_buffers=16MB", "dynamic_shared_memory_type=mmap", "fsync=off", "full_page_writes=off", "autovacuum=off", "jit=off", "max_wal_size=64MB", "min_wal_size=32MB", "temp_file_limit=200MB", "max_parallel_workers=0", "logging_collector=off"] {
                 if s.starts_with("dynamic") && cfg!(windows) { continue }
-                c.args(["-c", s]);
+                if by_tool() { if let Some((k, v)) = s.split_once('=') { written += &format!("{k} = '{v}'\n"); } } else { c.args(["-c", s]); }
+            }
+            if by_tool() {
+                use std::io::Write as _;
+                std::fs::OpenOptions::new().append(true).open(data.join("postgresql.conf")).and_then(|mut f| f.write_all(written.as_bytes())).map_err(|_| bad)?;
+                c.arg("-W").arg("-l").arg(dir.join("log"));
             }
             let mut child = c.spawn().map_err(|_| bad)?;
             let from = Instant::now();
             loop {
-                if stop() || matches!(child.try_wait(), Ok(Some(_))) || from.elapsed() > Duration::from_secs(30) { break }
+                if stop() || matches!(child.try_wait(), Ok(Some(s)) if !by_tool() || !s.success()) || from.elapsed() > Duration::from_secs(30) { break }
                 if let Ok(mut l) = Line::open(port, "keeper", "postgres", &key) {
                     let ready = l.ask(&format!("CREATE ROLE {ROLE} LOGIN PASSWORD '{key}t'"), stop).and_then(|_| l.ask(&format!("CREATE DATABASE {ROLE} OWNER {ROLE}"), stop)).and_then(|_| l.ask("REVOKE CONNECT ON DATABASE postgres, template1 FROM PUBLIC", stop));
                     // Versions before 15 let everybody create in `public`; its owner may in all.
@@ -122,7 +136,10 @@ fn start(bin: &Path, stop: &dyn Fn() -> bool) -> R<Server> {
         }
         Err(bad)
     })();
-    if made.is_err() { remove(&dir, bin) }
+    if made.is_err() {
+        #[cfg(test)] println!("{:?}", std::fs::read_to_string(dir.join("log")));
+        remove(&dir, bin)
+    }
     made
 }
 

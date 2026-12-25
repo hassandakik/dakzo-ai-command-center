@@ -158,12 +158,13 @@ pub(super) mod tests {
     pub(in super::super) fn shop() -> String {
         let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://127.0.0.1:{}/", server.local_addr().unwrap().port());
-        std::thread::spawn(move || for mut c in server.incoming().flatten() {
+        // A browser also opens lines in advance and says nothing on them.
+        std::thread::spawn(move || for mut c in server.incoming().flatten() { std::thread::spawn(move || {
             let mut b = [0; 4096];
             let _ = c.read(&mut b);
             let body = r#"<title>Shop</title><main id=m><label>Email <input id=e></label><label>Role <select id=r><option>visitor<option>staff</select></label><button onclick="const e=document.getElementById('e').value,r=document.getElementById('r').value;document.getElementById('m').innerHTML='Hello '+e+(r==='staff'?'<button>Delete order</button>':'')">Sign in</button></main><script>console.error('slow query')</script>"#;
             let _ = c.write_all(format!("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).as_bytes());
-        });
+        }); });
         url
     }
     #[test]

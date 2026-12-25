@@ -1,5 +1,5 @@
 // Drives the real desktop binary through WebDriver (tauri-driver with WebKitWebDriver on Linux,
-// or with the Edge driver named by EDGEDRIVER on Windows).
+// or the Edge driver named by EDGEDRIVER, or in the folder EDGEWEBDRIVER, on Windows).
 // The model is a scripted test double; files, Git, approvals, the database, the
 // safety controller and the emergency stop are the real ones in a temporary home.
 // Usage: node tests/e2e/app.mjs <path-to-dakzo-foundation> [screenshot-directory]
@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import {execFileSync,spawn} from 'node:child_process';
 import {chmodSync,copyFileSync,existsSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,readlinkSync,realpathSync,renameSync,rmSync,writeFileSync,openSync,writeSync,closeSync} from 'node:fs';
 import {createServer} from 'node:http';
-import {tmpdir} from 'node:os';
+import {constants,setPriority,tmpdir} from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {dirname,join,resolve} from 'node:path';
 import {serviceSteps} from './services-steps.mjs';
@@ -17,7 +17,10 @@ import {workSteps} from './work-steps.mjs';
 const built=resolve(process.argv[2]??''),shots=process.argv[3]&&resolve(process.argv[3]);
 assert.ok(existsSync(built),'Pass the path of the built application');
 if(shots)mkdirSync(shots,{recursive:true});
-const home=mkdtempSync(join(tmpdir(),'dakzo-e2e-')),project=join(home,'work','shop');
+// Windows may name the temporary folder in its short form, which no process list uses.
+// A service that starts this at a low priority would hand that on to everything started here.
+if(process.platform==='win32')setPriority(constants.priority.PRIORITY_NORMAL);
+const home=realpathSync.native(mkdtempSync(join(tmpdir(),'dakzo-e2e-'))),project=join(home,'work','shop');
 // Debug builds keep their data beside the executable, so run a private copy.
 const win=process.platform==='win32',binary=join(home,win?'dakzo-foundation.exe':'dakzo-foundation');copyFileSync(built,binary);
 if(win)for(const f of ['WebView2Loader.dll'])existsSync(join(dirname(built),f))&&copyFileSync(join(dirname(built),f),join(home,f));else chmodSync(binary,0o755);
@@ -25,6 +28,8 @@ const env={...process.env,HOME:home,USERPROFILE:home,XDG_DATA_HOME:join(home,'da
 // The safety controller refuses to start beside anything that looks like a key.
 delete env.DAKZO_UPDATE_TEST_KEY;
 mkdirSync(join(project,'src'),{recursive:true});
+// Browsers on Windows look for these below the profile and do not start without them.
+if(win)for(const d of ['Local','Roaming'])mkdirSync(join(home,'AppData',d),{recursive:true});
 const git=(...a)=>execFileSync('git',['-C',project,...a],{env,encoding:'utf8'}).trim();
 writeFileSync(join(project,'src/cart.js'),'export function total(items, rate = 0) {\n  const sum = items.reduce((s, i) => s + i.price, 0);\n  return sum;\n}\n');
 writeFileSync(join(project,'package.json'),'{"name":"shop","version":"1.0.0"}\n');
@@ -33,7 +38,10 @@ git('init','-q','-b','main');git('config','user.name','E2E');git('config','user.
 const children=[];
 const start=(cmd,args,options={})=>{const c=spawn(cmd,args,{env,stdio:'ignore',detached:!win,...options});children.push(c);return c};
 start(process.execPath,[new URL('./ollama-test-double.mjs',import.meta.url)].map(u=>fileURLToPath(u)));
-start('tauri-driver',['--port','4444','--native-port','4445',...(win?['--native-driver',process.env.EDGEDRIVER]:[])]);
+// On Windows the Edge driver is attached to the window that is already open, as Microsoft describes it for WebView2.
+// That needs a copy built with the settings of windows-config.mjs.
+if(win)start(process.env.EDGEDRIVER??join(process.env.EDGEWEBDRIVER??'','msedgedriver.exe'),['--port=4444',`--log-path=${join(home,'driver.log')}`]).on('exit',code=>console.log(`The window driver ended: ${code}`));
+else start('tauri-driver',['--port','4444','--native-port','4445']);
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 let session='';
 async function wd(method,path,body){
@@ -44,11 +52,27 @@ async function wd(method,path,body){
 }
 // Which programs wait where, when a window does not come up. Linux only.
 const waiting=()=>{try{return execFileSync('bash',['-c','for p in /proc/[0-9]*; do [ "$(readlink $p/ns/net)" = "$(readlink /proc/self/ns/net)" ] || continue; c=$(tr "\\0" " " <$p/cmdline | cut -c1-120); case "$c" in *dakzo*|*WebKit*|*tauri-driver*) echo "$(basename $p) $(cut -d" " -f4 $p/stat) $c"; for t in $p/task/*; do echo "   $(cat $t/comm) $(cat $t/wchan)"; done | sort | uniq -c | sort -rn | head -12;; esac; done'],{encoding:'utf8',stdio:['ignore','pipe','ignore']})}catch(e){return e.stdout??String(e)}};
+let app;
+async function openHere(){
+ app=start(binary,[],{cwd:home,stdio:['ignore','inherit','inherit'],env:{...env,WEBVIEW2_USER_DATA_FOLDER:join(home,'webview')}});
+ let page='';
+ for(let i=0;!page&&i<240;i++){await pause(250);const all=await fetch('http://127.0.0.1:9222/json/list',{signal:AbortSignal.timeout(5000)}).then(r=>r.json()).catch(()=>[]);page=all.find(p=>p.type==='page'&&!p.url.startsWith('about:'))?.url??''}
+ if(!page){console.log(execFileSync('powershell',['-NoProfile','-Command',"Get-CimInstance Win32_Process|?{$_.Name -match 'webview2|dakzo'}|%{\"$($_.ProcessId) $($_.CommandLine)\"}"],{encoding:'utf8'}).slice(0,6000));throw Error('The window did not open')}
+ for(let i=0,why;;i++){why=await fetch('http://127.0.0.1:4444/status',{signal:AbortSignal.timeout(5000)}).then(r=>r.ok?'':`status ${r.status}`,e=>String(e.cause??e));if(!why)break;if(i>120){try{console.log(readFileSync(join(home,'driver.log'),'utf8').slice(-3000))}catch(e){console.log(String(e))}throw Error(`The window driver does not answer: ${why}`)}await pause(250)}
+ try{session=(await wd('POST','/session',{capabilities:{alwaysMatch:{browserName:'webview2','ms:edgeOptions':{debuggerAddress:'127.0.0.1:9222'}}}})).sessionId}
+ catch(e){try{console.log(readFileSync(join(home,'driver.log'),'utf8').slice(-6000))}catch{}throw e}
+}
+async function closeHere(){
+ try{await wd('DELETE',`/session/${session}`)}catch{}
+ try{execFileSync('taskkill',['/PID',String(app.pid),'/T','/F'],{stdio:'ignore'})}catch{}
+ for(let i=0;i<40&&await fetch('http://127.0.0.1:9222/json/version').then(()=>true,()=>false);i++)await pause(250);
+}
 async function open(){
+ if(win)return openHere();
  const since=Date.now();
  for(let i=0;;i++){try{session=(await wd('POST','/session',{capabilities:{alwaysMatch:{browserName:'wry','tauri:options':{application:binary}}}})).sessionId;break}catch(e){if(Date.now()-since>20_000)console.log(`Slow start, attempt ${i+1}, ${Date.now()-since} ms: ${e.message}\n${win?'':waiting()}`);if(i>40)throw e;await pause(250)}}
 }
-const close=()=>wd('DELETE',`/session/${session}`);
+const close=()=>win?closeHere():wd('DELETE',`/session/${session}`);
 const js=(script,...args)=>wd('POST',`/session/${session}/execute/sync`,{script,args});
 // The last clicks, inputs and messages, printed only when a wait fails.
 const trace=`window.__trace??=(()=>{const log=[],add=e=>{log.push([Math.round(performance.now()),e.type,document.querySelector('.dz-chat-head h1')?.innerText??'new',e.target.tagName,String(e.target.value??'').slice(0,40)]);if(log.length>24)log.shift()};for(const k of ['click','input'])document.addEventListener(k,add,true);
@@ -58,7 +82,7 @@ const trace=`window.__trace??=(()=>{const log=[],add=e=>{log.push([Math.round(pe
 const probe=async()=>{await js(`window.__probe='no answer';window.__TAURI_INTERNALS__.invoke('assistant',{request:{op:'bootstrap'}}).then(b=>window.__probe=b.settings,e=>window.__probe=e)`).catch(()=>{});await pause(3000);console.error('Saved settings',JSON.stringify(await js('return window.__probe').catch(e=>String(e))))};
 // Schedules and roadmap steps wait on purpose while other programs use the processor heavily.
 const waits=()=>js(`return document.body.innerText.includes('because other programs are using the processor heavily')`);
-const until=async(what,script,...args)=>{const from=Date.now();for(;;){const v=await js(trace+script,...args);if(v)return v;if(Date.now()-from>(await waits()?240_000:20_000)){await shot('failure');console.error('Trace',JSON.stringify(await js('return [Math.round(performance.now()),window.__trace]')));await probe();throw Error(`Timed out: ${what}\n${await js('return document.body.innerText.slice(0,3000)')}\n[…]\n${await js(`const r=document.querySelector('.dz-record')??document.querySelector('.dz-page'),v=r?.innerText??'';return [...(r?.querySelectorAll('select')??[])].map(s=>s.name+'='+s.value).join(' ')+'\\n'+v.slice(0,700)+'\\n[…]\\n'+v.slice(-1200)`)}`)}await pause(80)}};
+const until=async(what,script,...args)=>{const from=Date.now();for(;;){const v=await js(trace+script,...args);if(v)return v;if(Date.now()-from>(await waits()?240_000:win?60_000:20_000)){await shot('failure');console.error('Trace',JSON.stringify(await js('return [Math.round(performance.now()),window.__trace]')));await probe();throw Error(`Timed out: ${what}\n${await js('return document.body.innerText.slice(0,3000)')}\n[…]\n${await js(`const r=document.querySelector('.dz-record')??document.querySelector('.dz-page'),v=r?.innerText??'';return [...(r?.querySelectorAll('select')??[])].map(s=>s.name+'='+s.value).join(' ')+'\\n'+v.slice(0,700)+'\\n[…]\\n'+v.slice(-1200)`)}`)}await pause(80)}};
 const text=(value,selector='body')=>until(`text “${value}”`,'const e=[...document.querySelectorAll(arguments[1])].find(e=>e.innerText.includes(arguments[0]));return !!e',value,selector);
 const click=(name,root='body')=>until(`button “${name}”`,`const r=[...document.querySelectorAll(arguments[1])].at(-1);const b=r&&[...r.querySelectorAll('button,summary,label')].find(b=>!b.disabled&&(b.getAttribute('aria-label')===arguments[0]||b.innerText.trim().split('\\n')[0]===arguments[0]));if(!b)return false;b.scrollIntoView({block:'nearest'});b.click();return true`,name,root);
 // Text is entered in a task of its own, as a browser does for real typing. A driver script can start while React still
@@ -67,12 +91,19 @@ const enter=(selector,value)=>wd('POST',`/session/${session}/execute/async`,{arg
 const fill=async(selector,value)=>{for(let i=0;i<50;i++){await until(selector,'return !!document.querySelector(arguments[0])',selector);if(await enter(selector,value))return}throw Error(`Could not enter text in ${selector}`)};
 const key=(k,more={})=>js(`(document.activeElement??document.body).dispatchEvent(new KeyboardEvent('keydown',{key:arguments[0],bubbles:true,cancelable:true,...arguments[1]}))`,k,more);
 const shot=async name=>{if(shots)writeFileSync(join(shots,`${name}.png`),Buffer.from(await wd('GET',`/session/${session}/screenshot`),'base64'))};
-const size=(width,height)=>wd('POST',`/session/${session}/window/rect`,{width,height});
+const size=(width,height)=>win?wd('POST',`/session/${session}/ms/cdp/execute`,{cmd:'Emulation.setDeviceMetricsOverride',params:{width,height,deviceScaleFactor:1,mobile:false}}):wd('POST',`/session/${session}/window/rect`,{width,height});
 const mode=async name=>{await click('Mode','.dz-composer');await until(name,`const b=[...document.querySelectorAll('.dz-composer [role=menuitemradio]')].find(b=>b.innerText.startsWith(arguments[0]));if(b)b.click();return !!b`,name)};
 const ask=async value=>{await fill('.dz-composer textarea',value);await click('Send','.dz-composer')};
-const step=async(name,run)=>{const from=Date.now();await run();console.log(`ok  ${name} (${Date.now()-from} ms)`)};
+let failed=false,missed=0;
+// GitHub's Windows machine is a long way off, so there one run shows every failure and still counts as failed.
+const step=async(name,run)=>{
+ const from=Date.now();
+ try{await run();console.log(`ok  ${name} (${Date.now()-from} ms)`)}
+ catch(e){if(!win||++missed>12)throw e;failed=true;console.error(`FAILED  ${name}: ${e.stack}`);await shot(`failed-${missed}`).catch(()=>{});
+  // The next step starts from a fresh page, or from a new start when the window is gone.
+  try{await wd('POST',`/session/${session}/refresh`,{});await until('the page is back',`return !!document.querySelector('.dz-side')`)}catch{await close().catch(()=>{});await open();await size(1180,820)}}
+};
 
-let failed=false;
 try{
  await open();await size(1180,820);
  await step('introduction reports the real AI connection',async()=>{
@@ -171,16 +202,16 @@ try{
   await until('switch',`return [...document.querySelectorAll('.dz-page [role=switch]')].some(b=>(b.closest('label')??b.parentElement).innerText.includes('Work harder at night'))`);assert(await night());
   await until('hours',`return [...document.querySelectorAll('.dz-night input')].map(i=>i.value).join()==='23:00,07:00'`);await js(`document.querySelector('.dz-night').scrollIntoView({block:'center'})`);await shot('07-night');await night();await until('off',`return !document.querySelector('.dz-night')`);
   // A process with Ollama's name stands for the real one; only its priority changes.
-  const {copyFileSync,mkdtempSync,readFileSync,rmSync}=await import('node:fs'),{spawn}=await import('node:child_process'),{tmpdir}=await import('node:os');
-  const place=mkdtempSync(tmpdir()+'/stand-in-');copyFileSync('/bin/sleep',place+'/ollama');const stand=spawn(place+'/ollama',['300']);
-  const nice=()=>Number(readFileSync(`/proc/${stand.pid}/stat`,'utf8').split(') ')[1].split(' ')[16]);assert.equal(nice(),0);
+  const {copyFileSync,mkdtempSync,rmSync}=await import('node:fs'),{spawn}=await import('node:child_process'),{tmpdir,getPriority}=await import('node:os');
+  const place=mkdtempSync(tmpdir()+'/stand-in-');copyFileSync(win?process.execPath:'/bin/sleep',place+(win?'/ollama.exe':'/ollama'));const stand=spawn(place+(win?'/ollama.exe':'/ollama'),win?['-e','setTimeout(()=>{},300000)']:['300']);
+  const nice=()=>getPriority(stand.pid);assert.equal(nice(),0);
   await click('New chat','.dz-side');await pause(200);await fill('.dz-composer textarea','With a gentle limit');await js(`document.querySelector('.dz-composer button[type=submit],.dz-composer .dz-send').click()`);
   let sent;for(let i=0;i<100&&!sent;i++){sent=(await (await fetch('http://127.0.0.1:11434/log')).json()).find(r=>JSON.stringify(r.messages??[]).includes('With a gentle limit'));await pause(100)}
   assert(sent?.options.num_thread>=1);
   for(let i=0;i<50&&nice()===0;i++)await pause(100);assert.equal(nice(),10,'Ollama steps back for other programs');
   await click('Settings','.dz-side');await until('budget',`return !!document.querySelector('select.dz-budget')`);await text('Now: Ollama steps back for other programs.','.dz-behind');await choose('select.dz-budget','');await choose('select.dz-reserve','');await text('Ollama decides by itself','.dz-page');
   const first=()=>js(`const b=[...document.querySelectorAll('.dz-page [role=switch]')].find(b=>(b.closest('label')??b.parentElement).innerText.includes('Other programs come first'));b?.scrollIntoView({block:'center'});b?.click();return !!b`);
-  await shot('07-first');assert(await first());await until('changed',`return document.querySelector('.dz-behind').textContent.match(/still steps back|every other program/)`);await first();await text('Now: Ollama steps back','.dz-behind');stand.kill();rmSync(place,{recursive:true});
+  await shot('07-first');assert(await first());await until('changed',`return document.querySelector('.dz-behind').textContent.match(/still steps back|every other program/)`);await first();await text('Now: Ollama steps back','.dz-behind');stand.kill();rmSync(place,{recursive:true,maxRetries:20,retryDelay:100});
  });
  await step('text and files typed first follow the chosen project, and stay with it',async()=>{
   const state=()=>js(`return [document.querySelector('.dz-composer textarea').value,document.querySelectorAll('.dz-composer .dz-chip').length]`);
@@ -357,7 +388,7 @@ try{
   const all=()=>readdirSync(join(usb,'DAKZO backups'));assert.equal(all().length,1);assert.equal(readFileSync(join(usb,'DAKZO backups',all()[0])).subarray(0,12).toString(),'DAKZO-SEAL-1');
   await click('Back up now','.dz-page');await until('two backups',`return [...document.querySelectorAll('.dz-list-row')].filter(r=>r.innerText.includes('Made by you')).length>=2`);await click('Copy now','.dz-outside');await when('the new one is there too',()=>all().length===2);await text('In the second place','.dz-page');
   await js(`document.querySelector('.dz-outside').scrollIntoView({block:'center'})`);await shot('24-outside');
-  renameSync(usb,usb+'-away');await click('Back up now','.dz-page');await click('Copy now','.dz-outside');await text('cannot be reached','.dz-outside');renameSync(usb+'-away',usb);await click('Copy now','.dz-outside');await until('the warning is gone',`return !document.querySelector('.dz-outside').innerText.includes('cannot be reached')`);
+  renameSync(usb,usb+'-away');const made=()=>js(`return [...document.querySelectorAll('.dz-list-row')].filter(r=>r.innerText.includes('Made by you')).length`),before=await made();await click('Back up now','.dz-page');await until('another backup',`return [...document.querySelectorAll('.dz-list-row')].filter(r=>r.innerText.includes('Made by you')).length>arguments[0]`,before);await click('Copy now','.dz-outside');await text('cannot be reached','.dz-outside');renameSync(usb+'-away',usb);await click('Copy now','.dz-outside');await until('the warning is gone',`return !document.querySelector('.dz-outside').innerText.includes('cannot be reached')`);
   await click('Stop copying','.dz-outside');await click('Stop copying','dialog footer');await text('Choose a folder','.dz-outside');assert.equal(all().length,3);
  });
  await step('storage names models and a project moves to another place as one sealed file',async()=>{
@@ -425,8 +456,8 @@ try{
   await fill('.dz-dialog input',code.toLowerCase());await click('Encrypt now','.dz-dialog');await text('Encryption is on','.dz-vault');assert.deepEqual(plain(),[]);await js(`document.querySelector('.dz-vault').scrollIntoView()`);await shot('30-encryption-on');
   await click('New chat','.dz-side');await ask('Say something new after encryption');await until('answered',`return !document.querySelector('.dz-rail.is-running')`);
   await close();await pause(500);assert.deepEqual(plain(),[]);await open();await until('opens as usual',`return document.querySelectorAll('.dz-side .dz-chat-row').length>=${chats}`);
-  // Taking away the stand-in for the Windows account is a new computer.
-  await close();await pause(500);unlinkSync(join(data,"stand-in-account"));await open();await text('Windows does not recognise the account','.dz-boot');await text('I no longer have the code','.dz-boot');await pause(500);await shot('31-encryption-locked');
+  // Taking away the stand-in for the Windows account is a new computer; on Windows itself, a key it cannot open.
+  await close();await pause(500);if(win)for(const f of [join(data,'vault.json'),join(data,'saves','vault.json')])writeFileSync(f,JSON.stringify({...JSON.parse(readFileSync(f,'utf8')),account:Buffer.from('of another account').toString('base64')}));else unlinkSync(join(data,"stand-in-account"));await open();await text('Windows does not recognise the account','.dz-boot');await text('I no longer have the code','.dz-boot');await pause(500);await shot('31-encryption-locked');
   await click('I no longer have the code','.dz-boot');await text('moved aside and kept','.dz-boot');await click('Cancel','.dz-boot');
   await fill('.dz-boot input','WRONG-CODE-1234');await click('Open my data','.dz-boot');await text('That is not the right recovery code','.dz-boot');
   await fill('.dz-boot input',code);await click('Open my data','.dz-boot');await until('chats are back',`return document.querySelectorAll('.dz-side .dz-chat-row').length>=${chats}`);

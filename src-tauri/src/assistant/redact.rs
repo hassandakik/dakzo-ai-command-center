@@ -13,6 +13,7 @@ const PREFIXES: &[(&str, usize)] = &[
     ("ghr_", 20),
     ("glpat-", 16),
     ("sk-", 16),
+    ("xai-", 20),
     ("gsk_", 20),
     ("sk_live_", 12),
     ("rk_live_", 12),
@@ -21,6 +22,7 @@ const PREFIXES: &[(&str, usize)] = &[
     ("AKIA", 16),
     ("ASIA", 16),
     ("AIza", 30),
+    ("AQ.", 30),
     ("eyJ", 40),
 ];
 const NAMES: &[&str] = &[

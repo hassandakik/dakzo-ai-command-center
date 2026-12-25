@@ -2,8 +2,8 @@
 //! HTTPS GET only: no cookies, no credentials, no automatic redirects, and no
 //! access to this computer or its private network.
 use super::store::R;
-use std::{net::{IpAddr, SocketAddr}, time::Duration};
-use ureq::{http::Uri, unversioned::{resolver::{DefaultResolver, ResolvedSocketAddrs, Resolver}, transport::{DefaultConnector, NextTimeout}}};
+use std::{net::{IpAddr, SocketAddr}, sync::{atomic::{AtomicBool, Ordering}, Arc}, time::Duration};
+use ureq::{http::Uri, unversioned::{resolver::{DefaultResolver, ResolvedSocketAddrs, Resolver}, transport::{ConnectionDetails, Connector, DefaultConnector, NextTimeout, Transport}}};
 
 const MAX_BODY: u64 = 3 * 1024 * 1024;
 
@@ -96,23 +96,77 @@ pub(crate) fn service(url: &str, body: Option<&serde_json::Value>) -> R<(u16, se
     let bytes = answer.body_mut().with_config().limit(12 * MAX_BODY).read_to_vec().map_err(|_| "CHECK_SERVICE_UNREACHABLE")?;
     Ok((answer.status().as_u16(), shaped(url, &bytes)))
 }
+/// Remembers whether a connection came about. Before that nothing can have left.
+#[derive(Debug)]
+struct Noted(DefaultConnector, Arc<AtomicBool>);
+impl Connector for Noted {
+    type Out = Box<dyn Transport>;
+    fn connect(&self, details: &ConnectionDetails, chained: Option<()>) -> Result<Option<Self::Out>, ureq::Error> {
+        let way = self.0.connect(details, chained)?;
+        self.1.store(true, Ordering::SeqCst);
+        Ok(way)
+    }
+}
+const CLAUDE_VERSION: &str = "2026-10-21";
+/// OpenAI and DeepSeek both begin their keys with sk-. DeepSeek follows with 32
+/// hexadecimal characters, which no key of OpenAI looks like.
+pub(super) fn deepseek(key: &str) -> bool { key.strip_prefix("sk-").is_some_and(|r| r.len() == 32 && r.chars().all(|c| matches!(c, '0'..='9' | 'a'..='f'))) }
+/// Google makes two kinds: the older begins with AIza, the newer with AQ.
+pub(super) fn gemini(key: &str) -> bool {
+    let plain = |r: &str, dot: bool| r.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_') || dot && c == '.');
+    key.strip_prefix("AIza").is_some_and(|r| r.len() == 35 && plain(r, false)) || key.strip_prefix("AQ.").is_some_and(|r| (30..300).contains(&r.len()) && plain(r, true))
+}
 /// One JSON request with a key of the owner, to the one service that key is for.
 /// `CLOUD_UNSURE`: it may have arrived before the connection broke.
-pub(super) fn keyed(url: &str, key: &str, body: Option<&serde_json::Value>) -> R<(u16, serde_json::Value)> {
-    let ours = if key.starts_with("gsk_") { "https://api.groq.com/openai/v1/" } else if key.starts_with("ghp_") || key.starts_with("github_pat_") { "https://api.github.com/" } else { return Err("WEB_ADDRESS_REJECTED") };
-    if !url.starts_with(ours) { return Err("WEB_ADDRESS_REJECTED") }
-    let config = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(90))).timeout_connect(Some(Duration::from_secs(15))).max_redirects(0).max_redirects_will_error(false)
+pub(super) fn keyed(url: &str, key: &str, body: Option<&serde_json::Value>) -> R<(u16, serde_json::Value)> { with_key(url, key, body, false) }
+/// The same, for a change of something that exists; only GitHub is asked so.
+pub(super) fn patched(url: &str, key: &str, body: Option<&serde_json::Value>) -> R<(u16, serde_json::Value)> { if url.starts_with("https://api.github.com/repos/") { with_key(url, key, body, true) } else { Err("WEB_ADDRESS_REJECTED") } }
+/// One look at a hosting provider. It can only read: there is no way to send anything.
+pub(super) fn looked(home: &str, path: &str, key: &str) -> R<(u16, serde_json::Value)> {
+    if !super::hosted::HOUSES.iter().any(|h| h.home == home) || !path.starts_with('/') || path.contains("..") || !path.bytes().all(|b| b.is_ascii_alphanumeric() || b"/-_.?=&".contains(&b)) { return Err("WEB_ADDRESS_REJECTED") }
+    let mut answer = agent(0).get(&format!("{home}{path}")).header("Authorization", &format!("Bearer {key}")).header("Accept", "application/json").call().map_err(|_| "HOSTED_NOT_REACHABLE")?;
+    let bytes = answer.body_mut().with_config().limit(12 * MAX_BODY).read_to_vec().map_err(|_| "HOSTED_NOT_REACHABLE")?;
+    Ok((answer.status().as_u16(), serde_json::from_slice(&bytes).unwrap_or(serde_json::Value::Null)))
+}
+fn agent(redirects: u32) -> ureq::Agent {
+    let config = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(40))).timeout_connect(Some(Duration::from_secs(15))).max_redirects(redirects).max_redirects_will_error(false)
         .http_status_as_error(false).https_only(true).proxy(None).user_agent("DAKZO").build();
-    let agent = ureq::Agent::with_parts(config, DefaultConnector::default(), PublicOnly(DefaultResolver::default()));
-    let bearer = format!("Bearer {key}");
+    ureq::Agent::with_parts(config, DefaultConnector::default(), PublicOnly(DefaultResolver::default()))
+}
+/// The text of a calendar the owner subscribed to.
+pub(super) fn calendar(url: &str) -> R<String> {
+    let mut answer = agent(3).get(url).header("Accept", "text/calendar").call().map_err(|_| "FEED_NOT_REACHABLE")?;
+    match answer.status().as_u16() { 200 => {} 401 | 403 | 404 | 410 => return Err("FEED_ADDRESS_GONE"), _ => return Err("FEED_NOT_REACHABLE") }
+    let bytes = answer.body_mut().with_config().limit(10 << 20).read_to_vec().map_err(|_| "FEED_TOO_LARGE")?;
+    let text = String::from_utf8_lossy(&bytes);
+    let text = text.trim_start_matches('\u{feff}').trim_start();
+    if text.get(..15).is_some_and(|t| t.eq_ignore_ascii_case("BEGIN:VCALENDAR")) { Ok(text.to_owned()) } else { Err("FEED_ADDRESS_WRONG") }
+}
+/// One message to the owner's channel at ntfy.sh.
+pub(super) fn ntfy(message: &serde_json::Value) -> R<u16> {
+    let reached = Arc::new(AtomicBool::new(false));
+    let config = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(20))).max_redirects(0).max_redirects_will_error(false).http_status_as_error(false).https_only(true).proxy(None).user_agent("DAKZO").build();
+    let agent = ureq::Agent::with_parts(config, Noted(DefaultConnector::default(), reached.clone()), PublicOnly(DefaultResolver::default()));
+    let answer = agent.post("https://ntfy.sh/").header("Content-Type", "application/json").send(message.to_string()).map_err(|_| if reached.load(Ordering::SeqCst) { "PHONE_UNSURE" } else { "PHONE_NOT_REACHABLE" })?;
+    Ok(answer.status().as_u16())
+}
+fn with_key(url: &str, key: &str, body: Option<&serde_json::Value>, change: bool) -> R<(u16, serde_json::Value)> {
+    let claude = key.starts_with("sk-ant-");
+    let ours = if claude { "https://api.anthropic.com/v1/" } else if deepseek(key) { "https://api.deepseek.com/" } else if key.starts_with("sk-") { "https://api.openai.com/v1/" } else if key.starts_with("xai-") { "https://api.x.ai/v1/" } else if gemini(key) { "https://generativelanguage.googleapis.com/v1beta/" } else if key.starts_with("gsk_") { "https://api.groq.com/openai/v1/" } else if key.starts_with("ghp_") || key.starts_with("github_pat_") { "https://api.github.com/" } else { return Err("WEB_ADDRESS_REJECTED") };
+    if !url.starts_with(ours) { return Err("WEB_ADDRESS_REJECTED") }
+    // A thorough answer of the large models takes minutes, and it comes in one piece.
+    let wait = if (key.starts_with("sk-") || key.starts_with("xai-") || gemini(key)) && body.is_some() { 600 } else { 90 };
+    let config = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(wait))).timeout_connect(Some(Duration::from_secs(15))).max_redirects(0).max_redirects_will_error(false)
+        .http_status_as_error(false).https_only(true).proxy(None).user_agent("DAKZO").build();
+    let reached = Arc::new(AtomicBool::new(false));
+    let agent = ureq::Agent::with_parts(config, Noted(DefaultConnector::default(), reached.clone()), PublicOnly(DefaultResolver::default()));
+    // Google takes its keys in a header of its own.
+    let (header, bearer) = if gemini(key) { ("x-goog-api-key", key.to_owned()) } else { ("Authorization", format!("Bearer {key}")) };
     let sent = match body {
-        Some(b) => agent.post(url).header("Authorization", &bearer).header("Content-Type", "application/json").send(b.to_string()),
-        None => agent.get(url).header("Authorization", &bearer).header("Accept", "application/json").call(),
+        Some(b) => { let q = if change { agent.patch(url) } else { agent.post(url) }.header(header, &bearer).header("Content-Type", "application/json"); if claude { q.header("anthropic-version", CLAUDE_VERSION) } else { q }.send(b.to_string()) }
+        None => { let q = agent.get(url).header(header, &bearer).header("Accept", "application/json"); if claude { q.header("anthropic-version", CLAUDE_VERSION) } else { q }.call() }
     };
-    let mut answer = sent.map_err(|e| match e {
-        ureq::Error::HostNotFound | ureq::Error::ConnectionFailed | ureq::Error::Timeout(ureq::Timeout::Resolve | ureq::Timeout::Connect) => "CLOUD_NOT_REACHABLE",
-        _ => "CLOUD_UNSURE",
-    })?;
+    let mut answer = sent.map_err(|_| if reached.load(Ordering::SeqCst) { "CLOUD_UNSURE" } else { "CLOUD_NOT_REACHABLE" })?;
     let bytes = answer.body_mut().with_config().limit(MAX_BODY).read_to_vec().map_err(|_| "CLOUD_UNSURE")?;
     Ok((answer.status().as_u16(), serde_json::from_slice(&bytes).unwrap_or(serde_json::Value::Null)))
 }
@@ -207,5 +261,22 @@ mod tests {
     fn pages_become_readable_text() {
         let t = plain("<title>A &amp; B</title><style>x{}</style><script>if(a<b){}</script><h1>Prix&nbsp;: 5&#8364;</h1><!-- <p>no</p> --><p>مرحبا <b>é</b> &unknown; 1 < 2</p>");
         assert_eq!(t, "A & B\nPrix : 5€\nمرحبا é &unknown; 1 < 2\n");
+    }
+    /// Otherwise a question asked without internet would count as sent and paid.
+    #[test]
+    fn a_service_that_was_never_reached_did_not_get_the_text() {
+        let reached = |url: &str| {
+            let (config, reached) = (ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(20))).proxy(None).build(), Arc::new(AtomicBool::new(false)));
+            assert!(ureq::Agent::with_parts(config, Noted(DefaultConnector::default(), reached.clone()), DefaultResolver::default()).post(url).send("text").is_err());
+            reached.load(Ordering::SeqCst)
+        };
+        // No such name, nobody listening, and someone who takes the text and hangs up.
+        assert!(!reached("https://nobody.invalid/"));
+        let door = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let at = format!("http://{}/", door.local_addr().unwrap());
+        let taker = std::thread::spawn(move || { use std::io::Read; let (mut c, _) = door.accept().unwrap(); let _ = c.read(&mut [0; 64]); });
+        assert!(reached(&at));
+        taker.join().unwrap();
+        assert!(!reached(&at));
     }
 }

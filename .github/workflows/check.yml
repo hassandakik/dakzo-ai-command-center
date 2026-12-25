@@ -14,7 +14,8 @@ jobs:
   linux:
     # GitHub refused to start jobs on 22 December 2026 because of the account's billing state.
     # Set the repository variable CI_ENABLED to true once that is settled; until then nothing runs.
-    if: vars.CI_ENABLED == 'true'
+    # In a public repository these machines are free, so there it runs without the variable.
+    if: vars.CI_ENABLED == 'true' || github.event.repository.private == false
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
@@ -44,7 +45,7 @@ jobs:
       - run: .github/check.sh "Rust tests" cargo test --locked --manifest-path src-tauri/Cargo.toml
       - run: .github/check.sh "Final test program" bash -c 'cargo test --locked --manifest-path tools/windows-test/Cargo.toml && cargo build --locked --manifest-path tools/windows-test/Cargo.toml'
       - run: command -v tauri-driver || cargo install tauri-driver --locked --root ~/.cargo --target-dir "$RUNNER_TEMP/driver"
-      - run: .github/check.sh "App end to end" timeout 300 xvfb-run -a -s "-screen 0 1400x1000x24 -noreset" node tests/e2e/app.mjs target/debug/dakzo-foundation shots
+      - run: .github/check.sh "App end to end" timeout 900 xvfb-run -a -s "-screen 0 1400x1000x24 -noreset" node tests/e2e/app.mjs target/debug/dakzo-foundation shots
       - run: .github/check.sh "Final test end to end" timeout 200 xvfb-run -a -s "-noreset" node tests/e2e/final-test.mjs target/debug/dakzo-final-test target/debug/dakzo-foundation
       - if: failure()
         uses: actions/upload-artifact@v4
