@@ -2,8 +2,8 @@
 //! HTTPS GET only: no cookies, no credentials, no automatic redirects, and no
 //! access to this computer or its private network.
 use super::store::R;
-use std::{net::{IpAddr, SocketAddr}, time::Duration};
-use ureq::{http::Uri, unversioned::{resolver::{DefaultResolver, ResolvedSocketAddrs, Resolver}, transport::{DefaultConnector, NextTimeout}}};
+use std::{net::{IpAddr, SocketAddr}, sync::{atomic::{AtomicBool, Ordering}, Arc}, time::Duration};
+use ureq::{http::Uri, unversioned::{resolver::{DefaultResolver, ResolvedSocketAddrs, Resolver}, transport::{ConnectionDetails, Connector, DefaultConnector, NextTimeout, Transport}}};
 
 const MAX_BODY: u64 = 3 * 1024 * 1024;
 
@@ -28,8 +28,7 @@ impl Resolver for PublicOnly {
     fn resolve(&self, uri: &Uri, config: &ureq::config::Config, timeout: NextTimeout) -> Result<ResolvedSocketAddrs, ureq::Error> {
         // The connection uses these same addresses, so a second DNS answer
         // cannot redirect it to a private one.
-        // Without internet the system reports a general error; no connection was made then either.
-        let found = self.0.resolve(uri, config, timeout).map_err(|e| if matches!(e, ureq::Error::Io(_)) { ureq::Error::HostNotFound } else { e })?;
+        let found = self.0.resolve(uri, config, timeout)?;
         if found.iter().all(|a: &SocketAddr| public(a.ip())) { Ok(found) } else { Err(ureq::Error::HostNotFound) }
     }
 }
@@ -97,12 +96,15 @@ pub(crate) fn service(url: &str, body: Option<&serde_json::Value>) -> R<(u16, se
     let bytes = answer.body_mut().with_config().limit(12 * MAX_BODY).read_to_vec().map_err(|_| "CHECK_SERVICE_UNREACHABLE")?;
     Ok((answer.status().as_u16(), shaped(url, &bytes)))
 }
-/// Whether a request that failed can have left this computer at all.
-fn broke(e: &ureq::Error) -> &'static str {
-    match e {
-        ureq::Error::HostNotFound | ureq::Error::ConnectionFailed | ureq::Error::Timeout(ureq::Timeout::Resolve | ureq::Timeout::Connect) => "CLOUD_NOT_REACHABLE",
-        ureq::Error::Io(e) if e.kind() == std::io::ErrorKind::ConnectionRefused => "CLOUD_NOT_REACHABLE",
-        _ => "CLOUD_UNSURE",
+/// Remembers whether a connection came about. Before that nothing can have left.
+#[derive(Debug)]
+struct Noted(DefaultConnector, Arc<AtomicBool>);
+impl Connector for Noted {
+    type Out = Box<dyn Transport>;
+    fn connect(&self, details: &ConnectionDetails, chained: Option<()>) -> Result<Option<Self::Out>, ureq::Error> {
+        let way = self.0.connect(details, chained)?;
+        self.1.store(true, Ordering::SeqCst);
+        Ok(way)
     }
 }
 const CLAUDE_VERSION: &str = "2026-10-21";
@@ -116,13 +118,14 @@ pub(super) fn keyed(url: &str, key: &str, body: Option<&serde_json::Value>) -> R
     let wait = if key.starts_with("sk-") && body.is_some() { 600 } else { 90 };
     let config = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(wait))).timeout_connect(Some(Duration::from_secs(15))).max_redirects(0).max_redirects_will_error(false)
         .http_status_as_error(false).https_only(true).proxy(None).user_agent("DAKZO").build();
-    let agent = ureq::Agent::with_parts(config, DefaultConnector::default(), PublicOnly(DefaultResolver::default()));
+    let reached = Arc::new(AtomicBool::new(false));
+    let agent = ureq::Agent::with_parts(config, Noted(DefaultConnector::default(), reached.clone()), PublicOnly(DefaultResolver::default()));
     let bearer = format!("Bearer {key}");
     let sent = match body {
         Some(b) => { let q = agent.post(url).header("Authorization", &bearer).header("Content-Type", "application/json"); if claude { q.header("anthropic-version", CLAUDE_VERSION) } else { q }.send(b.to_string()) }
         None => { let q = agent.get(url).header("Authorization", &bearer).header("Accept", "application/json"); if claude { q.header("anthropic-version", CLAUDE_VERSION) } else { q }.call() }
     };
-    let mut answer = sent.map_err(|e| broke(&e))?;
+    let mut answer = sent.map_err(|_| if reached.load(Ordering::SeqCst) { "CLOUD_UNSURE" } else { "CLOUD_NOT_REACHABLE" })?;
     let bytes = answer.body_mut().with_config().limit(MAX_BODY).read_to_vec().map_err(|_| "CLOUD_UNSURE")?;
     Ok((answer.status().as_u16(), serde_json::from_slice(&bytes).unwrap_or(serde_json::Value::Null)))
 }
@@ -221,11 +224,18 @@ mod tests {
     /// Otherwise a question asked without internet would count as sent and paid.
     #[test]
     fn a_service_that_was_never_reached_did_not_get_the_text() {
-        let config = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(20))).proxy(None).build();
-        let agent = ureq::Agent::with_parts(config, DefaultConnector::default(), PublicOnly(DefaultResolver::default()));
-        assert_eq!(broke(&agent.get("https://nobody.invalid/").call().unwrap_err()), "CLOUD_NOT_REACHABLE");
-        let io = |k: std::io::ErrorKind| ureq::Error::Io(k.into());
-        assert_eq!(broke(&io(std::io::ErrorKind::ConnectionRefused)), "CLOUD_NOT_REACHABLE");
-        assert_eq!(broke(&io(std::io::ErrorKind::ConnectionReset)), "CLOUD_UNSURE");
+        let reached = |url: &str| {
+            let (config, reached) = (ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(20))).proxy(None).build(), Arc::new(AtomicBool::new(false)));
+            assert!(ureq::Agent::with_parts(config, Noted(DefaultConnector::default(), reached.clone()), DefaultResolver::default()).post(url).send("text").is_err());
+            reached.load(Ordering::SeqCst)
+        };
+        // No such name, nobody listening, and someone who takes the text and hangs up.
+        assert!(!reached("https://nobody.invalid/"));
+        let door = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let at = format!("http://{}/", door.local_addr().unwrap());
+        let taker = std::thread::spawn(move || { use std::io::Read; let (mut c, _) = door.accept().unwrap(); let _ = c.read(&mut [0; 64]); });
+        assert!(reached(&at));
+        taker.join().unwrap();
+        assert!(!reached(&at));
     }
 }
