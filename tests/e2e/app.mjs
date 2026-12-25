@@ -1,5 +1,5 @@
 // Drives the real desktop binary through WebDriver (tauri-driver with WebKitWebDriver on Linux,
-// or with the Edge driver named by EDGEDRIVER, or in the folder EDGEWEBDRIVER, on Windows).
+// or the Edge driver named by EDGEDRIVER, or in the folder EDGEWEBDRIVER, on Windows).
 // The model is a scripted test double; files, Git, approvals, the database, the
 // safety controller and the emergency stop are the real ones in a temporary home.
 // Usage: node tests/e2e/app.mjs <path-to-dakzo-foundation> [screenshot-directory]
@@ -17,7 +17,8 @@ import {workSteps} from './work-steps.mjs';
 const built=resolve(process.argv[2]??''),shots=process.argv[3]&&resolve(process.argv[3]);
 assert.ok(existsSync(built),'Pass the path of the built application');
 if(shots)mkdirSync(shots,{recursive:true});
-const home=mkdtempSync(join(tmpdir(),'dakzo-e2e-')),project=join(home,'work','shop');
+// Windows may name the temporary folder in its short form, which no process list uses.
+const home=realpathSync.native(mkdtempSync(join(tmpdir(),'dakzo-e2e-'))),project=join(home,'work','shop');
 // Debug builds keep their data beside the executable, so run a private copy.
 const win=process.platform==='win32',binary=join(home,win?'dakzo-foundation.exe':'dakzo-foundation');copyFileSync(built,binary);
 if(win)for(const f of ['WebView2Loader.dll'])existsSync(join(dirname(built),f))&&copyFileSync(join(dirname(built),f),join(home,f));else chmodSync(binary,0o755);
@@ -33,7 +34,9 @@ git('init','-q','-b','main');git('config','user.name','E2E');git('config','user.
 const children=[];
 const start=(cmd,args,options={})=>{const c=spawn(cmd,args,{env,stdio:'ignore',detached:!win,...options});children.push(c);return c};
 start(process.execPath,[new URL('./ollama-test-double.mjs',import.meta.url)].map(u=>fileURLToPath(u)));
-start('tauri-driver',['--port','4444','--native-port','4445',...(win?['--native-driver',process.env.EDGEDRIVER??join(process.env.EDGEWEBDRIVER??'','msedgedriver.exe')]:[])],win?{stdio:['ignore','inherit','inherit']}:{}).on('exit',code=>console.log(`The window driver ended: ${code}`));
+// On Windows the Edge driver is attached to the window that is already open, as Microsoft describes it for WebView2.
+if(win)start(process.env.EDGEDRIVER??join(process.env.EDGEWEBDRIVER??'','msedgedriver.exe'),['--port=4444',`--log-path=${join(home,'driver.log')}`]).on('exit',code=>console.log(`The window driver ended: ${code}`));
+else start('tauri-driver',['--port','4444','--native-port','4445']);
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 let session='';
 async function wd(method,path,body){
@@ -44,11 +47,26 @@ async function wd(method,path,body){
 }
 // Which programs wait where, when a window does not come up. Linux only.
 const waiting=()=>{try{return execFileSync('bash',['-c','for p in /proc/[0-9]*; do [ "$(readlink $p/ns/net)" = "$(readlink /proc/self/ns/net)" ] || continue; c=$(tr "\\0" " " <$p/cmdline | cut -c1-120); case "$c" in *dakzo*|*WebKit*|*tauri-driver*) echo "$(basename $p) $(cut -d" " -f4 $p/stat) $c"; for t in $p/task/*; do echo "   $(cat $t/comm) $(cat $t/wchan)"; done | sort | uniq -c | sort -rn | head -12;; esac; done'],{encoding:'utf8',stdio:['ignore','pipe','ignore']})}catch(e){return e.stdout??String(e)}};
+let app;
+async function openHere(){
+ app=start(binary,[],{cwd:home,stdio:['ignore','inherit','inherit'],env:{...env,WEBVIEW2_USER_DATA_FOLDER:join(home,'webview'),WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:'--remote-debugging-port=9222'}});
+ let page='';
+ for(let i=0;!page&&i<240;i++){await pause(250);const all=await fetch('http://127.0.0.1:9222/json/list',{signal:AbortSignal.timeout(5000)}).then(r=>r.json()).catch(()=>[]);page=all.find(p=>p.type==='page'&&!p.url.startsWith('about:'))?.url??''}
+ if(!page){console.log(execFileSync('powershell',['-NoProfile','-Command',"Get-CimInstance Win32_Process|?{$_.Name -match 'webview2|dakzo'}|%{\"$($_.ProcessId) $($_.CommandLine)\"}"],{encoding:'utf8'}).slice(0,6000));throw Error('The window did not open')}
+ try{session=(await wd('POST','/session',{capabilities:{alwaysMatch:{browserName:'webview2','ms:edgeOptions':{debuggerAddress:'127.0.0.1:9222'}}}})).sessionId}
+ catch(e){try{console.log(readFileSync(join(home,'driver.log'),'utf8').slice(-6000))}catch{}throw e}
+}
+async function closeHere(){
+ try{await wd('DELETE',`/session/${session}`)}catch{}
+ try{execFileSync('taskkill',['/PID',String(app.pid),'/T','/F'],{stdio:'ignore'})}catch{}
+ for(let i=0;i<40&&await fetch('http://127.0.0.1:9222/json/version').then(()=>true,()=>false);i++)await pause(250);
+}
 async function open(){
+ if(win)return openHere();
  const since=Date.now();
  for(let i=0;;i++){try{session=(await wd('POST','/session',{capabilities:{alwaysMatch:{browserName:'wry','tauri:options':{application:binary}}}})).sessionId;break}catch(e){if(Date.now()-since>20_000)console.log(`Slow start, attempt ${i+1}, ${Date.now()-since} ms: ${e.message}\n${win?'':waiting()}`);if(i>40)throw e;await pause(250)}}
 }
-const close=()=>wd('DELETE',`/session/${session}`);
+const close=()=>win?closeHere():wd('DELETE',`/session/${session}`);
 const js=(script,...args)=>wd('POST',`/session/${session}/execute/sync`,{script,args});
 // The last clicks, inputs and messages, printed only when a wait fails.
 const trace=`window.__trace??=(()=>{const log=[],add=e=>{log.push([Math.round(performance.now()),e.type,document.querySelector('.dz-chat-head h1')?.innerText??'new',e.target.tagName,String(e.target.value??'').slice(0,40)]);if(log.length>24)log.shift()};for(const k of ['click','input'])document.addEventListener(k,add,true);
@@ -67,7 +85,7 @@ const enter=(selector,value)=>wd('POST',`/session/${session}/execute/async`,{arg
 const fill=async(selector,value)=>{for(let i=0;i<50;i++){await until(selector,'return !!document.querySelector(arguments[0])',selector);if(await enter(selector,value))return}throw Error(`Could not enter text in ${selector}`)};
 const key=(k,more={})=>js(`(document.activeElement??document.body).dispatchEvent(new KeyboardEvent('keydown',{key:arguments[0],bubbles:true,cancelable:true,...arguments[1]}))`,k,more);
 const shot=async name=>{if(shots)writeFileSync(join(shots,`${name}.png`),Buffer.from(await wd('GET',`/session/${session}/screenshot`),'base64'))};
-const size=(width,height)=>wd('POST',`/session/${session}/window/rect`,{width,height});
+const size=(width,height)=>win?wd('POST',`/session/${session}/ms/cdp/execute`,{cmd:'Emulation.setDeviceMetricsOverride',params:{width,height,deviceScaleFactor:1,mobile:false}}):wd('POST',`/session/${session}/window/rect`,{width,height});
 const mode=async name=>{await click('Mode','.dz-composer');await until(name,`const b=[...document.querySelectorAll('.dz-composer [role=menuitemradio]')].find(b=>b.innerText.startsWith(arguments[0]));if(b)b.click();return !!b`,name)};
 const ask=async value=>{await fill('.dz-composer textarea',value);await click('Send','.dz-composer')};
 const step=async(name,run)=>{const from=Date.now();await run();console.log(`ok  ${name} (${Date.now()-from} ms)`)};
@@ -171,16 +189,16 @@ try{
   await until('switch',`return [...document.querySelectorAll('.dz-page [role=switch]')].some(b=>(b.closest('label')??b.parentElement).innerText.includes('Work harder at night'))`);assert(await night());
   await until('hours',`return [...document.querySelectorAll('.dz-night input')].map(i=>i.value).join()==='23:00,07:00'`);await js(`document.querySelector('.dz-night').scrollIntoView({block:'center'})`);await shot('07-night');await night();await until('off',`return !document.querySelector('.dz-night')`);
   // A process with Ollama's name stands for the real one; only its priority changes.
-  const {copyFileSync,mkdtempSync,readFileSync,rmSync}=await import('node:fs'),{spawn}=await import('node:child_process'),{tmpdir}=await import('node:os');
-  const place=mkdtempSync(tmpdir()+'/stand-in-');copyFileSync('/bin/sleep',place+'/ollama');const stand=spawn(place+'/ollama',['300']);
-  const nice=()=>Number(readFileSync(`/proc/${stand.pid}/stat`,'utf8').split(') ')[1].split(' ')[16]);assert.equal(nice(),0);
+  const {copyFileSync,mkdtempSync,rmSync}=await import('node:fs'),{spawn}=await import('node:child_process'),{tmpdir,getPriority}=await import('node:os');
+  const place=mkdtempSync(tmpdir()+'/stand-in-');copyFileSync(win?process.execPath:'/bin/sleep',place+(win?'/ollama.exe':'/ollama'));const stand=spawn(place+(win?'/ollama.exe':'/ollama'),win?['-e','setTimeout(()=>{},300000)']:['300']);
+  const nice=()=>getPriority(stand.pid);assert.equal(nice(),0);
   await click('New chat','.dz-side');await pause(200);await fill('.dz-composer textarea','With a gentle limit');await js(`document.querySelector('.dz-composer button[type=submit],.dz-composer .dz-send').click()`);
   let sent;for(let i=0;i<100&&!sent;i++){sent=(await (await fetch('http://127.0.0.1:11434/log')).json()).find(r=>JSON.stringify(r.messages??[]).includes('With a gentle limit'));await pause(100)}
   assert(sent?.options.num_thread>=1);
   for(let i=0;i<50&&nice()===0;i++)await pause(100);assert.equal(nice(),10,'Ollama steps back for other programs');
   await click('Settings','.dz-side');await until('budget',`return !!document.querySelector('select.dz-budget')`);await text('Now: Ollama steps back for other programs.','.dz-behind');await choose('select.dz-budget','');await choose('select.dz-reserve','');await text('Ollama decides by itself','.dz-page');
   const first=()=>js(`const b=[...document.querySelectorAll('.dz-page [role=switch]')].find(b=>(b.closest('label')??b.parentElement).innerText.includes('Other programs come first'));b?.scrollIntoView({block:'center'});b?.click();return !!b`);
-  await shot('07-first');assert(await first());await until('changed',`return document.querySelector('.dz-behind').textContent.match(/still steps back|every other program/)`);await first();await text('Now: Ollama steps back','.dz-behind');stand.kill();rmSync(place,{recursive:true});
+  await shot('07-first');assert(await first());await until('changed',`return document.querySelector('.dz-behind').textContent.match(/still steps back|every other program/)`);await first();await text('Now: Ollama steps back','.dz-behind');stand.kill();rmSync(place,{recursive:true,maxRetries:20,retryDelay:100});
  });
  await step('text and files typed first follow the chosen project, and stay with it',async()=>{
   const state=()=>js(`return [document.querySelector('.dz-composer textarea').value,document.querySelectorAll('.dz-composer .dz-chip').length]`);

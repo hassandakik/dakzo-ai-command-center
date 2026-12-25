@@ -366,7 +366,8 @@ pub(super) mod tests {
                 }
                 SetTimer(Some(top), 1, 40_000, None);
                 let mut m = MSG::default();
-                while GetMessageW(&mut m, None, 0, 0).0 > 0 && m.message != WM_TIMER { let _ = TranslateMessage(&m); DispatchMessageW(&m); }
+                // Windows has timers of its own in here.
+                while GetMessageW(&mut m, None, 0, 0).0 > 0 && !(m.message == WM_TIMER && m.hwnd == top && m.wParam.0 == 1) { let _ = TranslateMessage(&m); DispatchMessageW(&m); }
             }
         }
         #[test]

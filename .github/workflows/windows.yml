@@ -45,7 +45,6 @@ jobs:
         with:
           path: |
             ~/.cargo/registry
-            ~/.cargo/bin/tauri-driver.exe
             src-tauri/target
             tools/windows-test/target
           key: windows-${{ matrix.part }}-1.97.0-${{ hashFiles('src-tauri/Cargo.lock', 'tools/windows-test/Cargo.lock') }}
@@ -59,8 +58,6 @@ jobs:
         run: .github/check.sh "Build" npx tauri build --debug --no-bundle
       - if: matrix.part == 'app'
         run: .github/check.sh "Final test program" bash -c 'cargo test --locked --manifest-path tools/windows-test/Cargo.toml && cargo build --release --locked --manifest-path tools/windows-test/Cargo.toml'
-      - if: matrix.part == 'app'
-        run: command -v tauri-driver || cargo install tauri-driver --locked
       - if: matrix.part == 'app'
         run: .github/check.sh "Final test end to end on Windows" timeout 200 node tests/e2e/final-test.mjs tools/windows-test/target/release/dakzo-final-test.exe src-tauri/target/debug/dakzo-foundation.exe
       # Also after a failure above, so that one run shows everything.
@@ -79,7 +76,6 @@ jobs:
         with:
           path: |
             ~/.cargo/registry
-            ~/.cargo/bin/tauri-driver.exe
             src-tauri/target
             tools/windows-test/target
           key: ${{ steps.cache.outputs.cache-primary-key }}
