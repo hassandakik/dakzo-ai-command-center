@@ -1,3 +1,4 @@
+import {CLOUD,TRIAL,cloudName,type Accounts} from './CloudAsk';
 import React,{useEffect,useImperativeHandle,useRef,useState,useSyncExternalStore} from 'react';
 import {call,type Attachment,type Mode,type Model,type Run} from './api';
 import {bytes,dictated} from './logic';
@@ -20,7 +21,7 @@ const warm=(model:string)=>{if(Date.now()-warmed<240_000)return;warmed=Date.now(
 
 const encode=(file:File)=>new Promise<string>((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]??'');r.onerror=()=>reject(r.error);r.onabort=()=>reject(Error('Attachment read cancelled'));r.readAsDataURL(file)});
 
-export const Composer=React.forwardRef<ComposerHandle,{draftKey:string;pending?:boolean;run:Run|null;mode:Mode;setMode:(m:Mode)=>void;model:string;setModel:(m:string)=>void;models:Model[]|null;modelError:string;canAct:boolean;send:(text:string,attachments:string[])=>Promise<boolean>;instruct:(text:string,redirect:boolean)=>Promise<boolean>}>(function Composer(p,ref){
+export const Composer=React.forwardRef<ComposerHandle,{draftKey:string;pending?:boolean;run:Run|null;mode:Mode;setMode:(m:Mode)=>void;model:string;setModel:(m:string)=>void;models:Model[]|null;modelError:string;cloud?:Accounts;canAct:boolean;send:(text:string,attachments:string[])=>Promise<boolean>;instruct:(text:string,redirect:boolean)=>Promise<boolean>}>(function Composer(p,ref){
  const {status,toast,go,settings,confirm,reload}=useApp(),act=useAct();
  const {text}=useSyncExternalStore(drafts.subscribe,()=>drafts.get(p.draftKey));
  const [queue]=useState(()=>createAttachmentQueue<Attachment>());
@@ -28,7 +29,7 @@ export const Composer=React.forwardRef<ComposerHandle,{draftKey:string;pending?:
  const [busy,setBusy]=useState(false),[prompts,setPrompts]=useState(false),[council,setCouncil]=useState(false),submitting=useRef(false);
  const area=useRef<HTMLTextAreaElement>(null),picker=useRef<HTMLInputElement>(null);
  const listen=useRef(0);useEffect(()=>()=>clearTimeout(listen.current),[]);
- const change=(v:string)=>{if(v&&!p.run&&!status.blocked)warm(p.model);drafts.write(p.draftKey,v);
+ const change=(v:string)=>{if(v&&!p.run&&!status.blocked&&!p.model.startsWith(CLOUD))warm(p.model);drafts.write(p.draftKey,v);
   // A dictated command is complete when no more words follow for a moment.
   clearTimeout(listen.current);
   if(settings.perm_voice==='1')listen.current=window.setTimeout(()=>void spokenIn(v).then(s=>{if(!s||!area.current||drafts.get(p.draftKey).text!==v)return;drafts.write(p.draftKey,s.rest);window.setTimeout(()=>obey(s.command))}),900)};
@@ -74,6 +75,9 @@ export const Composer=React.forwardRef<ComposerHandle,{draftKey:string;pending?:
    if(ok){drafts.clearIfCurrent(p.draftKey,submitted);if(!p.run)queue.clear(current.files)}
   }finally{submitting.current=false;setBusy(false);area.current?.focus()}
  };
+ const away=p.model.startsWith(CLOUD)?p.model.slice(CLOUD.length):'',linked=p.cloud?.online.services.filter(s=>s.connected)??[];
+ const cloudItems=linked.length?linked.map(s=>({label:`${s.name} · ${s.models.find(m=>m.id===s.model)?.name??''} · ${t('cloud')}`,icon:'globe' as const,checked:away===s.id,run:()=>p.setModel(CLOUD+s.id)}))
+  :[{label:t('Try a simulated cloud AI'),icon:'globe' as const,checked:away===TRIAL,run:()=>p.setModel(CLOUD+TRIAL)},{label:t('Connect a cloud AI'),icon:'plug' as const,run:()=>go({view:'connections'})}];
  return <div className="dz-composer">
   {files.length>0&&<div className="dz-chips">{files.map(f=><span key={f.id} className="dz-chip"><Icon name={f.kind==='image'?'image':'file'} size={15}/><bdi>{f.name}</bdi><small>{bytes(f.size)}</small><button type="button" aria-label={t('Remove {name}',{name:f.name})} onClick={()=>queue.remove(f.id)}><Icon name="x" size={13}/></button></span>)}</div>}
   {!!p.run&&files.length>0&&<p className="dz-hint">{t('Files go with your next message, once this answer is finished.')}</p>}
@@ -86,7 +90,7 @@ export const Composer=React.forwardRef<ComposerHandle,{draftKey:string;pending?:
    <Button kind="ghost" icon="bookmark" label={t('Saved prompts')} onClick={()=>setPrompts(true)}/>
    <Button kind="ghost" icon="mic" label={hearing?t('Stop dictating'):t('Voice input')} className={hearing?'is-listening':undefined} aria-pressed={!!hearing} onClick={()=>void dictate()}/>
    <Menu label={t('Mode')} text={label(p.mode)} items={MODES.map(m=>({label:`${label(m)} — ${modeHint(m)}`,checked:p.mode===m,run:()=>p.setMode(m)}))}/>
-   <Menu label={t('AI model')} text={<bdi>{p.model||t('Automatic model')}</bdi>} items={[{label:t('Automatic model'),checked:!p.model,run:()=>p.setModel('')},...(p.models??[]).map(m=>({label:`${m.name} · ${bytes(m.size)}`,checked:p.model===m.name,run:()=>p.setModel(m.name)})),null,{label:t('Ask several models…'),icon:'spark' as const,run:()=>setCouncil(true)},{label:p.modelError||t('Manage AI models'),icon:p.modelError?'alert' as const:'gear' as const,run:()=>go({view:'connections'})}]}/>
+   <Menu label={t('AI model')} text={<bdi>{away?cloudName(p.cloud,away):p.model||t('Automatic model')}</bdi>} items={[{label:t('Automatic model'),checked:!p.model,run:()=>p.setModel('')},...(p.models??[]).map(m=>({label:`${m.name} · ${bytes(m.size)}`,checked:p.model===m.name,run:()=>p.setModel(m.name)})),null,...cloudItems,null,{label:t('Ask several models…'),icon:'spark' as const,run:()=>setCouncil(true)},{label:p.modelError||t('Manage AI models'),icon:p.modelError?'alert' as const:'gear' as const,run:()=>go({view:'connections'})}]}/>
    <span className="dz-grow"/>
    {hearing&&<span className="dz-muted" role="status">{hearing==='on'?t('Speak now. The microphone is on.'):t('Starting the speech recognition of Windows…')}</span>}
    {uploading>0&&<span className="dz-muted" role="status">{t('Attaching…')}</span>}
@@ -95,6 +99,7 @@ export const Composer=React.forwardRef<ComposerHandle,{draftKey:string;pending?:
   </div>
   {council&&<Council question={text} close={()=>setCouncil(false)} use={v=>change(text.trim()?`${text.trimEnd()}\n\n${v}`:v)}/>}
   {prompts&&<Prompts close={()=>setPrompts(false)} use={v=>change(text.trim()?`${text.trimEnd()}\n\n${v}`:v)}/>}
-  {p.mode==='execute'&&!p.canAct&&<p className="dz-hint">{t('Connect a project to this chat so DAKZO can change files.')}</p>}
+  {away&&<p className="dz-hint" data-away>{t('{name} gets a message only after you approved its exact text. It answers in words: it cannot open files, use tools or change anything.',{name:cloudName(p.cloud,away)})}</p>}
+  {!away&&p.mode==='execute'&&!p.canAct&&<p className="dz-hint">{t('Connect a project to this chat so DAKZO can change files.')}</p>}
  </div>;
 });

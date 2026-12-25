@@ -71,6 +71,7 @@ mod sharing;
 mod cloud;
 mod gmail;
 mod online;
+mod cloudchat;
 pub(crate) mod guardian;
 mod hub;
 mod downloads;
@@ -126,6 +127,7 @@ mod digest;
 mod documents;
 mod enclosed;
 mod engine;
+mod feeds;
 mod files;
 mod goals;
 mod imports;
@@ -144,6 +146,7 @@ mod review;
 mod sealed;
 mod services;
 mod issues;
+mod hosted;
 mod hosting;
 mod keeping;
 mod keys;
@@ -161,6 +164,8 @@ mod store;
 mod tuning;
 #[cfg(test)]
 mod tests;
+mod phone;
+mod tracked;
 mod upkeep;
 mod web;
 
@@ -524,6 +529,7 @@ impl Assistant {
             if second % 60 == 0 { let _ = a.watch_releases(); a.work_tick(); let _ = a.watch_space(store::now_ms()); }
             if second % 60 == 1 { a.watch_disk() }
             if second % 60 == 40 { a.watch_memory() }
+            if second % 20 == 7 { a.tell_phone() }
             if second % 60 == 20 && worker::gave_up() { if let Ok(db) = a.inner.db() { let _ = store::notify(&db, "error", "The document reader stopped working", "WORKER_STOPPED", None); } }
             if second % 60 == 30 { a.watch_meaning(second / 60) }
             if second % 60 == 45 { a.watch_summaries(store::now_ms()) }
@@ -641,31 +647,34 @@ impl Assistant {
         let project = if conversation.is_none() { self.own_workspace(project, mode, text)? } else { project };
         let mut active = self.inner.active.lock().unwrap_or_else(|e| e.into_inner());
         if conversation.as_ref().is_some_and(|c| active.values().any(|r| &r.conversation == c)) { return Err("CONVERSATION_BUSY") }
-        let (conversation, message) = {
-            let db = self.inner.db()?;
-            let t = db.unchecked_transaction().map_err(store::db_err)?;
-            let conversation = match conversation { Some(c) => c, None => store::new_conversation(&t, project.as_deref(), mode, model)? };
-            let (leaf, untitled): (Option<String>, bool) = t.query_row("SELECT leaf_id,title_auto=1 AND leaf_id IS NULL FROM conversations WHERE id=?1", [&conversation], |r| Ok((r.get(0)?, r.get(1)?))).optional().map_err(store::db_err)?.ok_or("NOT_FOUND")?;
-            let parent = match &edit_of {
-                Some(m) => t.query_row("SELECT parent_id FROM messages WHERE id=?1 AND conversation_id=?2 AND role='user'", [m, &conversation], |r| r.get(0)).optional().map_err(store::db_err)?.ok_or("NOT_FOUND")?,
-                None => leaf,
-            };
-            let message = store::id();
-            store::exec(&t, "INSERT INTO messages(id,conversation_id,parent_id,role,content,status,created_ms) VALUES(?1,?2,?3,'user',?4,'done',?5)", &[&message, &conversation, &parent, &text, &store::now_ms()])?;
-            for a in attachments { store::one(&t, "UPDATE attachments SET message_id=?2,conversation_id=?3 WHERE id=?1 AND message_id IS NULL", &[a, &message, &conversation])? }
-            if let Some(old) = &edit_of {
-                for a in store::rows(&t, "SELECT id FROM attachments WHERE message_id=?1", &[old])? {
-                    let (from, to) = (a["id"].as_str().unwrap_or("").to_owned(), store::id());
-                    let dir = self.inner.dir.join("attachments");
-                    std::fs::copy(dir.join(&from), dir.join(&to)).map_err(|_| "ATTACHMENT_UNAVAILABLE")?;
-                    store::exec(&t, "INSERT INTO attachments SELECT ?2,conversation_id,?3,name,mime,kind,size,sha256,created_ms FROM attachments WHERE id=?1", &[&from, &to, &message])?;
-                }
-            }
-            if untitled { store::exec(&t, "UPDATE conversations SET title=?2 WHERE id=?1", &[&conversation, &auto_title(if text.is_empty() { "Attachment" } else { text })])?; }
-            t.commit().map_err(store::db_err)?;
-            (conversation, message)
-        };
+        let (conversation, message) = self.enter(conversation, project, text, mode, model, attachments, edit_of)?;
         self.launch(&conversation, &message, mode, model, None, &mut active)
+    }
+    /// Writes a message of the owner into its chat, or into a new one.
+    #[allow(clippy::too_many_arguments)]
+    fn enter(&self, conversation: Option<String>, project: Option<String>, text: &str, mode: &str, model: &str, attachments: &[String], edit_of: Option<String>) -> R<(String, String)> {
+        let db = self.inner.db()?;
+        let t = db.unchecked_transaction().map_err(store::db_err)?;
+        let conversation = match conversation { Some(c) => c, None => store::new_conversation(&t, project.as_deref(), mode, model)? };
+        let (leaf, untitled): (Option<String>, bool) = t.query_row("SELECT leaf_id,title_auto=1 AND leaf_id IS NULL FROM conversations WHERE id=?1", [&conversation], |r| Ok((r.get(0)?, r.get(1)?))).optional().map_err(store::db_err)?.ok_or("NOT_FOUND")?;
+        let parent = match &edit_of {
+            Some(m) => t.query_row("SELECT parent_id FROM messages WHERE id=?1 AND conversation_id=?2 AND role='user'", [m, &conversation], |r| r.get(0)).optional().map_err(store::db_err)?.ok_or("NOT_FOUND")?,
+            None => leaf,
+        };
+        let message = store::id();
+        store::exec(&t, "INSERT INTO messages(id,conversation_id,parent_id,role,content,status,created_ms) VALUES(?1,?2,?3,'user',?4,'done',?5)", &[&message, &conversation, &parent, &text, &store::now_ms()])?;
+        for a in attachments { store::one(&t, "UPDATE attachments SET message_id=?2,conversation_id=?3 WHERE id=?1 AND message_id IS NULL", &[a, &message, &conversation])? }
+        if let Some(old) = &edit_of {
+            for a in store::rows(&t, "SELECT id FROM attachments WHERE message_id=?1", &[old])? {
+                let (from, to) = (a["id"].as_str().unwrap_or("").to_owned(), store::id());
+                let dir = self.inner.dir.join("attachments");
+                std::fs::copy(dir.join(&from), dir.join(&to)).map_err(|_| "ATTACHMENT_UNAVAILABLE")?;
+                store::exec(&t, "INSERT INTO attachments SELECT ?2,conversation_id,?3,name,mime,kind,size,sha256,created_ms FROM attachments WHERE id=?1", &[&from, &to, &message])?;
+            }
+        }
+        if untitled { store::exec(&t, "UPDATE conversations SET title=?2 WHERE id=?1", &[&conversation, &auto_title(if text.is_empty() { "Attachment" } else { text })])?; }
+        t.commit().map_err(store::db_err)?;
+        Ok((conversation, message))
     }
 
     /// A folder that may become a project: never DAKZO's own data.
@@ -710,7 +719,7 @@ impl Assistant {
                 let db = inner.db()?;
                 let mut c = store::row(&db, "SELECT * FROM conversations WHERE id=?1", &[&id])?;
                 let mut messages = store::branch(&db, &id, None)?;
-                c["runs"] = store::runs(&db, &id)?.into();
+                c["runs"] = cloudchat::noted(&db, &id, store::runs(&db, &id)?)?.into();
                 c["imported"] = imports::origin(&db, &id)?.into();
                 c["summary"] = recall::of(&db, &id)?;
                 drop(db);
@@ -799,7 +808,8 @@ impl Assistant {
                 if active.values().any(|r| r.conversation == conversation) { return Err("CONVERSATION_BUSY") }
                 self.launch(&conversation, &parent, &mode, &model, None, &mut active)
             }
-            Q::ContinueRun { run_id } => self.continue_run(run_id),
+            // A text for a cloud AI is approved each time, so nothing goes on with it.
+            Q::ContinueRun { run_id } => { if cloudchat::is_cloud(&*inner.db()?, &run_id)? { return Err("CLOUD_ASK_AGAIN") } self.continue_run(run_id) }
             Q::Instruct { run_id, text, redirect } => {
                 let text = text.trim();
                 if text.is_empty() || text.len() > 20_000 { return Err("MESSAGE_EMPTY") }

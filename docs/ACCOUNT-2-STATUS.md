@@ -217,6 +217,27 @@ removed. A click without effect and a window that stops answering were not seen 
 | R06-24, R06-29, R04-01 (smaller steps) | Work of a small model on one action at a time. It writes only that action, DAKZO puts it into the file. What can only mean one thing is put right without asking (a field that is a number, a result without `done(...)`, one shared `data` in a check). A check of a requirement has to test that requirement: one that only repeats an earlier one, adds up by itself or compares with the title of the action goes back with the reason; if the model cannot do better, the answer says so. A check that takes what the requirement forbids is questioned once. An answer that goes round in circles is ended. What the isolated sandbox cannot run (Python) is said to be not run. | `whole.rs`, `builder.rs`, `development/sequential.rs` | `one_action_is_put_into_the_file_and_the_rest_stays`, `simple_conditions_are_worked_out_for_the_values_of_the_test`, `a_check_that_only_repeats_an_earlier_one_is_refused`, `a_check_against_its_requirement_is_questioned_once`, `a_check_that_goes_on_repeating_is_saved_with_a_warning`, `what_can_only_mean_one_thing_is_put_right`, `an_answer_that_goes_round_in_circles_is_ended`, `a_python_check_tests_its_own_requirement_and_runs_in_the_sandbox_or_not_at_all`, `a_built_action_is_tried_in_the_sandbox_and_the_model_hears_what_failed`; by hand with the real model `trial_python`, `trial_app` | Tried by hand with the real qwen2.5-coder:3b, one run each with the final code. Node.js: finished in 3 minutes and all 6 tests passed; nothing on the page lists the lent books, because the check of that requirement only looked at the stored data. Python: all steps ended in 10 minutes, but 1 of 7 tests failed when run by hand afterwards: a new cost replaces the last one, so the sum is 0. **No Python run gave a right application without help.** DAKZO cannot notice this itself, because its sandbox has no Python; it says that the tests were not run. A larger model was not tried. |
 <!-- eighth list ends -->
 
+## Tenth list: cloud AI in daily use, and real services
+
+No layout change; version 7 stays. New places: settings `cloud_spent_projects`, `cloud_warned`,
+`calendar_feeds` and `phone`; `project_data` kinds `hosted` and `tracker`; `records` kind `feed_event`;
+`service_links` with the service name `github:owner/repository`. Keys, private calendar addresses and
+the phone channel stay in the key store. Every service was tested with made-up answers only: no real
+account, no key, no sent message and no spending.
+
+| # | What works | Tests | Still open |
+|---|---|---|---|
+| 1 | A cloud AI can be chosen in the normal chat, with follow-up questions, the exact text and the highest price before each approval | `cloudchat.rs`; window step "a cloud AI is chosen in the chat …" | Real answers need the owner's key |
+| 2 | After a failed or poor local answer DAKZO offers to ask a cloud AI | `cloud-offer.test.ts`; same window step | It goes by signs of failure, not by a judgement of the answer |
+| 3 | A second opinion on a waiting change; the owner still decides | `cloudchat.rs`; window step "a cloud AI gives a second opinion …" | As 1 |
+| 4 | Costs of the month by service and project, a warning at 80 % of the limit | `online.rs`; window step "a text goes only to the cloud AI that is chosen …" | Only questions from DAKZO count; the provider's bill decides |
+| 5 | Gemini | `online.rs`, `cloud.rs` | As 1 |
+| 6 | Render, Vercel and Neon: state and latest releases, reading only | `hosted.rs`; window step "real hosting asks for a key …" | Real keys; nothing can be deployed. These services' keys could do more than read |
+| 7 | GitHub issues as the tracker: read, compare, write the approved list once, close and reopen; findings stay out of public repositories | `tracked.rs`, `issues.rs`; same window step | A real token and repository |
+| 8 | Calendars from Google, Apple and Outlook by private address, reading only, with reminders and in the chat | `feeds.rs`; window step "a calendar from elsewhere …" | A real address; looks again only while the calendar page is open; Apple offers only a public link |
+| 9 | Messages to the phone through ntfy.sh: off at first, without names by default, none during an emergency stop | `phone.rs`; window step "messages to the phone …" | A real phone; one direction only |
+| 10 | Changing "this and all later dates" existed already (listed by mistake) | `calendar.rs`; window step of the calendar ("Evening walk") | Nothing |
+
 ## Ninth list: Python in the protected area, accounts in starter apps, and deeper checks
 
 | Item | What works | Where | Proven by | Still open |
@@ -246,7 +267,7 @@ The first eight requirements are finished.
 
 **The second list is worked through.**
 
-**The seventh, the eighth and the ninth list are worked through.** What they leave open stands in the last column of their rows.
+**The seventh to the tenth list are worked through.** What they leave open stands in the last column of their rows.
 
 **The third list is worked through.**
 

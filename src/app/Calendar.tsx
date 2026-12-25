@@ -4,9 +4,10 @@ import {clock,date,explain,format,label,t} from './i18n';
 import {choices,readCalendar,writeCalendar,type CalendarEvent,type Read,type Repeat} from './ics';
 import {work} from './ProjectTools';
 import {Button,Dialog,Failed,Field,Icon,Switch,useAct,useApp,useLoad} from './ui';
+import {Feeds,type Feed} from './Feeds';
 import {local} from './Views';
 
-type Shown={id:string;at_ms:number;until_ms:number;event:CalendarEvent;of_ms?:number|null;series?:CalendarEvent;left?:number|null};
+type Shown={id:string;at_ms:number;until_ms:number;event:CalendarEvent;of_ms?:number|null;series?:CalendarEvent;left?:number|null;feed?:string};
 const midnight=(ms:number,days=0)=>{const d=new Date(ms);return new Date(d.getFullYear(),d.getMonth(),d.getDate()+days).getTime()};
 const monday=(ms:number)=>midnight(ms,-((new Date(ms).getDay()+6)%7));
 const day=(ms:number)=>format({dateStyle:'full'}).format(ms);
@@ -61,18 +62,20 @@ function EventForm({at,start,close,done}:{at:Shown|null;start:number;close:()=>v
 /** The calendar of this computer, one week at a time. */
 export function CalendarPart(){
  const {version,go,toast}=useApp(),act=useAct(),[week,setWeek]=useState(()=>monday(Date.now())),state=useLoad(()=>work<{on:boolean;total?:number;events:Shown[]}>({do:'calendar',from_ms:week,to_ms:midnight(week,7)}),[week,version]),s=state.data;
- const [open,setOpen]=useState<Shown|'new'|null>(null),[file,setFile]=useState<Read|null>(null),picker=useRef<HTMLInputElement>(null);
+ const feeds=useLoad(()=>work<Feed[]>({do:'feeds'}),[]),owner=(id:string)=>feeds.data?.find(f=>f.id===id)?.name??'',[open,setOpen]=useState<Shown|'new'|null>(null),[file,setFile]=useState<Read|null>(null),picker=useRef<HTMLInputElement>(null);
  const read=async(f:File)=>{try{if(f.size>5<<20)throw Error('FILE_TOO_LARGE');setFile(readCalendar(await f.text()))}catch(e){toast(explain(errorCode(e)),'error')}};
  const save=()=>void act(async()=>{const r=await work<{path:string}>({do:'save_calendar_file',text:writeCalendar(await work<CalendarEvent[]>({do:'all_events'}))});toast(t('Saved to {path}',{path:r.path}),'success')});
  const bring=()=>void act(async()=>{const r=await work<{added:number;changed:number}>({do:'import_events',events:file!.events});toast(t('{n} events added, {m} updated.',{n:r.added,m:r.changed}),'success');setFile(null);state.reload()});
  return <section className="dz-calendar"><h2>{t('Calendar')}</h2>{!s?state.error?<Failed text={state.error} retry={state.reload}/>:<p className="dz-muted">{t('Loading…')}</p>:!s.on?<p className="dz-muted">{t('The calendar is switched off.')} <button type="button" className="dz-link" onClick={()=>go({view:'security'})}>{t('Open the permissions')}</button></p>:<>
-  <p className="dz-muted">{t('Stored only on this computer. No calendar account is connected; other calendars exchange .ics files with it.')}</p>
+  <p className="dz-muted">{t('Your own events are stored only on this computer. Calendars from elsewhere are shown, not changed.')}</p>
   <div className="dz-row"><Button onClick={()=>setWeek(w=>midnight(w,-7))}>{t('Week before')}</Button><Button onClick={()=>setWeek(monday(Date.now()))}>{t('This week')}</Button><Button onClick={()=>setWeek(w=>midnight(w,7))}>{t('Week after')}</Button><span>{format({dateStyle:'medium'}).format(week)} – {format({dateStyle:'medium'}).format(midnight(week,6))}</span></div>
-  {[0,1,2,3,4,5,6].map(n=>{const from=midnight(week,n),to=midnight(week,n+1),mine=s.events.filter(e=>e.at_ms<to&&(e.until_ms>from||e.at_ms>=from));return !!mine.length&&<div key={n}><h3>{day(from)}</h3><div className="dz-list">{mine.map(e=><button type="button" className="dz-list-row" key={e.id+e.at_ms} onClick={()=>setOpen(e)}><Icon name={e.of_ms!=null?'retry':'clock'}/><span><strong dir="auto">{e.event.title}</strong><small>{e.event.all_day?t('Whole day'):`${clock(e.at_ms)} – ${clock(e.until_ms)}`}{e.event.place&&<> · <bdi>{e.event.place}</bdi></>}{e.series&&<> · {t('Different from the other dates')}</>}</small></span></button>)}</div></div>})}
+  {[0,1,2,3,4,5,6].map(n=>{const from=midnight(week,n),to=midnight(week,n+1),mine=s.events.filter(e=>e.at_ms<to&&(e.until_ms>from||e.at_ms>=from));return !!mine.length&&<div key={n}><h3>{day(from)}</h3><div className="dz-list">{mine.map(e=><button type="button" className="dz-list-row" key={e.id+e.at_ms} data-feed={e.feed} onClick={()=>setOpen(e)}><Icon name={e.feed?'globe':e.of_ms!=null?'retry':'clock'}/><span><strong dir="auto">{e.event.title}</strong><small>{e.event.all_day?t('Whole day'):`${clock(e.at_ms)} – ${clock(e.until_ms)}`}{e.event.place&&<> · <bdi>{e.event.place}</bdi></>}{e.feed?<> · <bdi>{owner(e.feed)}</bdi></>:e.series&&<> · {t('Different from the other dates')}</>}</small></span></button>)}</div></div>})}
   {!s.events.length&&<p className="dz-muted">{t('No events in this week.')}</p>}
   <input ref={picker} type="file" name="calendar-file" accept=".ics,text/calendar" hidden onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void read(f)}}/>
   <div className="dz-actions"><Button icon="plus" onClick={()=>setOpen('new')}>{t('New event')}</Button><Button onClick={()=>picker.current?.click()}>{t('Read an .ics file')}</Button><Button icon="download" disabled={!s.total} title={s.total?undefined:t('There is no event to save.')} onClick={save}>{t('Save as an .ics file')}</Button></div></>}
-  {open&&<EventForm at={open==='new'?null:open} start={Math.max(week,midnight(Date.now()))+9*3_600_000} close={()=>setOpen(null)} done={state.reload}/>}
+  {s?.on&&<Feeds feeds={feeds} changed={state.reload}/>}
+  {open&&open!=='new'&&open.feed&&<Dialog title={open.event.title} onClose={()=>setOpen(null)}><p>{open.event.all_day?`${format({dateStyle:'full'}).format(open.at_ms)} · ${t('Whole day')}`:`${date(open.at_ms)} – ${date(open.until_ms)}`}</p>{open.event.place&&<p dir="auto">{open.event.place}</p>}{open.event.note&&<p dir="auto" className="dz-note">{open.event.note}</p>}<p className="dz-muted">{t('This event belongs to {name} and can only be changed there.',{name:owner(open.feed)})}</p></Dialog>}
+  {open&&(open==='new'||!open.feed)&&<EventForm at={open==='new'?null:open} start={Math.max(week,midnight(Date.now()))+9*3_600_000} close={()=>setOpen(null)} done={state.reload}/>}
   {file&&<Dialog title={t('Add these events?')} onClose={()=>setFile(null)}><p>{t('{n} events were read.',{n:file.events.length})}</p><ul>{file.events.slice(0,5).map((e,i)=><li key={i}><bdi>{e.title}</bdi> · {date(e.start_ms)}</li>)}</ul>
    {!!file.skipped&&<p className="dz-warn"><Icon name="alert"/><span>{t('{n} entries are cancelled or have no readable time and are left out.',{n:file.skipped})}</span></p>}{!!file.rules&&<p className="dz-warn"><Icon name="alert"/><span>{t('{n} events repeat in a way DAKZO cannot follow. Only their first date is added.',{n:file.rules})}</span></p>}{!!file.zones.length&&<p className="dz-warn"><Icon name="alert"/><span>{t('Unknown time zones: {list}. Their times are read as times of this computer.',{list:file.zones.join(', ')})}</span></p>}
    <footer className="dz-actions"><Button onClick={()=>setFile(null)}>{t('Cancel')}</Button><Button kind="primary" disabled={!file.events.length} onClick={bring}>{t('Add them')}</Button></footer></Dialog>}

@@ -1,4 +1,4 @@
-//! The real cloud AIs: Groq, Claude, ChatGPT, Grok and DeepSeek, each with a key the owner made
+//! The real cloud AIs: Groq, Claude, ChatGPT, Grok, DeepSeek and Gemini, each with a key the owner made
 //! there. A key is checked by asking about the model, which carries no text.
 //! After that only texts leave that the owner approved word for word, for this
 //! one service and this one model. All but Groq cost money, so before
@@ -13,7 +13,7 @@ use serde_json::{json, Value};
 use std::cell::RefCell;
 
 #[derive(PartialEq, Clone, Copy)]
-enum Speech { Messages, Completions }
+enum Speech { Messages, Completions, Gemini }
 /// Prices are billionths of a dollar for one token: 4_000 is $4 for a million.
 /// `longest`: the most tokens it can write, thinking included.
 /// `long`: a question above so many tokens costs these prices instead.
@@ -51,6 +51,13 @@ pub(super) const ALL: &[Service] = &[
         Model { id: "deepseek-v4-pro", name: "DeepSeek V4 Pro", read: 1_320, write: 3_960, longest: 32_000, long: None },
         Model { id: "deepseek-flash", name: "DeepSeek Flash", read: 300, write: 1_200, longest: 32_000, long: None },
     ] },
+    // Counted with the paid prices, also where the free plan would cost nothing.
+    // Google's limit for an answer includes the thinking.
+    Service { id: "gemini", name: "Gemini", home: "https://generativelanguage.googleapis.com/v1beta/", slot: "cloud:gemini", room: 100_000, speech: Speech::Gemini, models: &[
+        Model { id: "gemini-helium", name: "Gemini Helium", read: 1_500, write: 7_500, longest: LONGEST, long: None },
+        Model { id: "gemini-4-neon", name: "Gemini Neon", read: 3_000, write: 15_000, longest: LONGEST, long: None },
+        Model { id: "gemini-4-carbon", name: "Gemini Carbon", read: 4_000, write: 20_000, longest: LONGEST, long: None },
+    ] },
 ];
 fn service(id: &str) -> R<&'static Service> { ALL.iter().find(|s| s.id == id).ok_or("NOT_FOUND") }
 impl Model {
@@ -71,15 +78,16 @@ impl Provider for To {
     fn call(&self, system: &str, text: &str) -> Call {
         let both = json!([{"role":"system","content":system},{"role":"user","content":text}]);
         let (path, body) = match (self.s.id, self.s.speech) {
+            (_, Speech::Gemini) => return Call { path: format!("models/{}:generateContent", self.m.id), headers: vec![], body: json!({"systemInstruction":{"parts":[{"text":system}]},"contents":[{"role":"user","parts":[{"text":text}]}],"generationConfig":{"maxOutputTokens":self.m.longest,"thinkingConfig":{"thinkingLevel":"medium"}}}) },
             (_, Speech::Messages) => ("messages", json!({"model":self.m.id,"max_tokens":LONGEST,"output_config":{"effort":"medium"},"system":system,"messages":[{"role":"user","content":text}]})),
             ("groq", _) => ("chat/completions", json!({"model":self.m.id,"max_completion_tokens":3000,"reasoning_effort":"low","include_reasoning":false,"messages":both})),
             ("grok", _) => ("chat/completions", json!({"model":self.m.id,"max_completion_tokens":LONGEST,"reasoning_effort":if self.m.id == "grok-4.3" { "none" } else { "medium" },"messages":both})),
             ("deepseek", _) => ("chat/completions", json!({"model":self.m.id,"max_tokens":self.m.longest,"thinking":{"type":"enabled"},"reasoning_effort":"high","messages":both})),
             _ => ("chat/completions", json!({"model":self.m.id,"max_completion_tokens":LONGEST,"reasoning_effort":"medium","store":false,"messages":both})),
         };
-        Call { path, headers: vec![], body }
+        Call { path: path.into(), headers: vec![], body }
     }
-    fn read(&self, a: &Value) -> Option<Answer> { if self.s.speech == Speech::Messages { cloud::message(a) } else { cloud::completion(a) } }
+    fn read(&self, a: &Value) -> Option<Answer> { match self.s.speech { Speech::Messages => cloud::message(a), Speech::Completions => cloud::completion(a), Speech::Gemini => cloud::candidate(a) } }
 }
 /// The way out. The key is only in the header and in no error, record or log.
 struct Net { home: &'static str, key: String }
@@ -94,6 +102,11 @@ impl Meter<'_> {
         // Grok names the price itself, in ten-billionths of a dollar, also for a text it declined.
         if let Some(t) = back.as_ref().and_then(|b| b.as_ref().ok()).and_then(|(_, v)| v["usage"]["cost_in_usd_ticks"].as_i64()).filter(|t| *t > 0) { return t.saturating_add(9) / 10 }
         match &*back {
+            Some(Ok((200..=299, v))) if v["usageMetadata"].is_object() => {
+                let u = &v["usageMetadata"];
+                let n = |k: &str| u[k].as_i64().unwrap_or(0);
+                match u["promptTokenCount"].as_i64() { Some(r) => m.cost(r, (n("candidatesTokenCount") + n("thoughtsTokenCount")).max(n("totalTokenCount") - r)), None => most }
+            }
             Some(Ok((200..=299, v))) => {
                 let u = &v["usage"];
                 let n = |a: &str, b: &str| u[a].as_i64().or(u[b].as_i64());
@@ -113,6 +126,7 @@ fn shaped(id: &str, key: &str) -> R<()> {
         // A key for managing the account can do far more than ask questions.
         "claude" => (key.strip_prefix("sk-ant-").is_some_and(|r| !r.starts_with("admin") && plain(r)), "CLOUD_KEY_SHAPE_CLAUDE"),
         "grok" => (key.strip_prefix("xai-").is_some_and(plain), "CLOUD_KEY_SHAPE_GROK"),
+        "gemini" => (web::gemini(key), "CLOUD_KEY_SHAPE_GEMINI"),
         // These two look alike, and a key must not end up at the other company.
         "deepseek" => (web::deepseek(key), "CLOUD_KEY_SHAPE_DEEPSEEK"),
         _ => (key.strip_prefix("sk-").is_some_and(|r| !r.starts_with("ant-") && !r.starts_with("admin") && plain(r)) && !web::deepseek(key), "CLOUD_KEY_SHAPE_CHATGPT"),
@@ -122,7 +136,7 @@ fn shaped(id: &str, key: &str) -> R<()> {
 /// Whether the service knows the key and still offers the model.
 fn check(answer: R<(u16, Value)>, model: &str) -> R<()> {
     match answer.map_err(|_| "CLOUD_NOT_REACHABLE")? {
-        (200, v) => if v["id"] == model || v["data"].as_array().is_some_and(|l| l.iter().any(|m| m["id"] == model)) { Ok(()) } else { Err("CLOUD_MODEL_GONE") },
+        (200, v) => if v["id"] == model || v["name"].as_str().and_then(|n| n.strip_prefix("models/")) == Some(model) || v["data"].as_array().is_some_and(|l| l.iter().any(|m| m["id"] == model)) { Ok(()) } else { Err("CLOUD_MODEL_GONE") },
         (code, v) if cloud::no_credit(code, &v) => Err("CLOUD_NO_CREDIT"),
         (code, v) if cloud::bad_key(code, &v) => Err("CLOUD_KEY_REFUSED"),
         (404, _) => Err("CLOUD_MODEL_GONE"),
@@ -139,11 +153,28 @@ pub(super) fn limit(db: &Connection) -> i64 { store::setting(db, "cloud_limit").
 fn month(db: &Connection, now: i64) -> R<String> { Ok(store::row(db, "SELECT strftime('%Y-%m',?1/1000,'unixepoch') AS m", &[&now])?["m"].as_str().unwrap_or("").to_owned()) }
 fn book(db: &Connection) -> Value { store::setting(db, "cloud_spent").and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(json!({})) }
 pub(super) fn spent(db: &Connection, now: i64) -> R<i64> { Ok(book(db)[month(db, now)?].as_object().map_or(0, |o| o.values().filter_map(Value::as_i64).sum())) }
-fn spend(db: &Connection, month: &str, id: &str, more: i64) -> R<()> {
+/// The same sums once more by project; an empty name stands for none.
+fn projects(db: &Connection) -> Value { store::setting(db, "cloud_spent_projects").and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(json!({})) }
+fn spend(db: &Connection, month: &str, project: &str, id: &str, more: i64) -> R<()> {
     let mut b = book(db);
     let was = b[month][id].as_i64().unwrap_or(0);
     b[month][id] = (was + more).max(0).into();
-    put(db, "cloud_spent", &b.to_string())
+    let mut p = projects(db);
+    let was = p[month][project][id].as_i64().unwrap_or(0);
+    p[month][project][id] = (was + more).max(0).into();
+    let t = db.unchecked_transaction().map_err(store::db_err)?;
+    put(&t, "cloud_spent", &b.to_string())?;
+    put(&t, "cloud_spent_projects", &p.to_string())?;
+    t.commit().map_err(store::db_err)
+}
+/// Four fifths of the limit are used: one word about it, once for this limit and month.
+fn near(spent: i64, limit: i64) -> bool { limit > 0 && spent.saturating_mul(5) >= limit.saturating_mul(4) }
+fn warn(db: &Connection, now: i64) -> R<()> {
+    let (s, l) = (spent(db, now)?, limit(db));
+    let mark = format!("{} {l}", month(db, now)?);
+    if !near(s, l) || store::setting(db, "cloud_warned").as_deref() == Some(&mark) { return Ok(()) }
+    put(db, "cloud_warned", &mark)?;
+    store::notify(db, "warning", "Cloud AI has almost reached your monthly limit", &format!("${:.2} / ${:.2}", s as f64 / DOLLAR as f64, l as f64 / DOLLAR as f64), None)
 }
 /// The most each service would cost for this text, with the model chosen now.
 pub(super) fn costs(db: &Connection, text: &str) -> Value { ALL.iter().map(|s| (s.id.to_owned(), json!(chosen(db, s).most(text)))).collect::<serde_json::Map<_, _>>().into() }
@@ -166,14 +197,95 @@ pub(super) fn recipients(db: &Connection, open: &[&'static str], wanted: &[Strin
     Ok(out)
 }
 
+/// A text the owner approved a moment ago, for one service and one model.
+pub(super) struct Once { pub to: String, pub model: String, pub system: &'static str, pub text: String, pub digest: String, pub project: String }
+/// Stands in for a service while none is connected. Nothing leaves.
+pub(super) const TRIAL: &str = "simulated";
+/// Opens the way to a service, with its key.
+pub(super) type Way = std::sync::Arc<dyn Fn(&'static Service) -> Option<Box<dyn Wire>> + Send + Sync>;
+/// What is known before one text goes to one service: its model and the most it can cost.
+pub(super) fn offer(db: &Connection, open: &[&'static str], to: &str, text: &str) -> R<Value> {
+    if to == TRIAL { return if open.is_empty() { Ok(json!({"model":"","model_name":"","most":0,"room":400_000})) } else { Err("CLOUD_TARGET_CHANGED") } }
+    let s = service(to)?;
+    if !open.contains(&s.id) { return Err("CLOUD_TARGET_CHANGED") }
+    let m = chosen(db, s);
+    Ok(json!({"model":m.id,"model_name":m.name,"most":m.most(text),"room":s.room}))
+}
+pub(super) fn room(to: &str) -> R<usize> { if to == TRIAL { Ok(400_000) } else { Ok(service(to)?.room) } }
+/// A service or its model by the names the owner knows.
+pub(super) fn named(to: &str, model: &str) -> (String, String) { match service(to) { Ok(s) => (s.name.into(), s.models.iter().find(|m| m.id == model).map_or(model, |m| m.name).into()), Err(_) => (to.into(), model.into()) } }
+
 impl Assistant {
+    /// The real way out. Tests give their own and never use the network.
+    pub(super) fn door(&self) -> Way {
+        let me = Assistant { inner: self.inner.clone() };
+        std::sync::Arc::new(move |s| if cfg!(test) { None } else { me.keys().secret(s.slot, None).map(|key| Box::new(Net { home: s.home, key }) as Box<dyn Wire>) })
+    }
+    /// Sends one text now and waits for the answer. `stop` counts only until it leaves:
+    /// afterwards the answer is awaited, because it is paid for.
+    pub(super) fn online_once(&self, o: &Once, way: &Way, stop: &dyn Fn() -> Option<&'static str>) -> (R<Answer>, i64) {
+        let _one = loop {
+            if let Some(why) = stop().or((self.inner.fence)().err()) { return (Err(why), 0) }
+            match self.inner.sending.try_lock() { Ok(l) => break l, Err(std::sync::TryLockError::Poisoned(p)) => break p.into_inner(), _ => std::thread::sleep(std::time::Duration::from_millis(100)) }
+        };
+        let before = || -> R<Option<(To, i64, String)>> {
+            if let Some(why) = stop() { return Err(why) }
+            let open = self.online();
+            let db = self.inner.db()?;
+            permissions::need(&db, "cloud")?;
+            if files::sha(o.text.as_bytes()) != o.digest { return Err("SHARE_CHANGED") }
+            if o.to == TRIAL {
+                if !open.is_empty() { return Err("CLOUD_TARGET_CHANGED") }
+                ledger::add(&self.inner, &db, "cloud", "Gave approved text to a simulated cloud AI", &o.digest)?;
+                permissions::used(&db, "cloud")?;
+                return Ok(None);
+            }
+            let s = service(&o.to)?;
+            let to = To { s, m: s.models.iter().find(|m| m.id == o.model).filter(|_| open.contains(&s.id)).ok_or("CLOUD_TARGET_CHANGED")? };
+            let (most, now) = (to.m.most(&o.text), store::now_ms());
+            if most > 0 && spent(&db, now)? + most > limit(&db) { return Err("CLOUD_BUDGET") }
+            let month = month(&db, now)?;
+            ledger::add(&self.inner, &db, "cloud", &format!("Sent approved text to {}", s.name), &o.digest)?;
+            permissions::used(&db, "cloud")?;
+            spend(&db, &month, &o.project, s.id, most)?;
+            Ok(Some((to, most, month)))
+        };
+        match before() {
+            Err(why) => (Err(why), 0),
+            Ok(None) => (self.inner.db().and_then(|db| cloud::pretend(&db, o.system, &o.text)), 0),
+            Ok(Some((to, most, month))) => {
+                // The key may have been taken back a moment ago.
+                let (end, cost) = match way(to.s).filter(|_| self.online().contains(&to.s.id)) {
+                    Some(wire) => { let m = Meter { wire: &*wire, back: RefCell::new(None) }; let end = cloud::ask_as(&to, &m, o.system, &o.text); let cost = m.cost(to.m, most); (end, cost) }
+                    None => (Err("CLOUD_TARGET_CHANGED"), 0),
+                };
+                let settled = self.inner.db().and_then(|db| { spend(&db, &month, &o.project, to.s.id, cost - most)?; warn(&db, store::now_ms()) });
+                (settled.and(end), cost)
+            }
+        }
+    }
+    /// All services and what they cost, without a project.
+    pub(super) fn online_accounts(&self) -> R<Value> {
+        let open = self.online();
+        let db = self.inner.db()?;
+        let now = store::now_ms();
+        let names: std::collections::HashMap<String, String> = store::rows(&db, "SELECT id,name FROM projects", &[])?.iter().filter_map(|r| Some((r["id"].as_str()?.to_owned(), r["name"].as_str()?.to_owned()))).collect();
+        let by = |list: &Value| -> Vec<Value> { list.as_object().into_iter().flatten().filter_map(|(id, n)| n.as_i64().filter(|n| *n > 0).map(|n| json!({"id":id,"name":named(id, "").0,"cost":n}))).collect() };
+        let (book, projects, month) = (book(&db), projects(&db), month(&db, now)?);
+        let mut each: Vec<Value> = projects[&month].as_object().into_iter().flatten().filter_map(|(p, n)| { let s = by(n); let sum: i64 = s.iter().filter_map(|x| x["cost"].as_i64()).sum(); (sum > 0).then(|| json!({"project_id":p,"name":names.get(p),"cost":sum,"services":s})) }).collect();
+        each.sort_by_key(|x| std::cmp::Reverse(x["cost"].as_i64()));
+        let mut months: Vec<Value> = book.as_object().into_iter().flatten().map(|(m, n)| json!({"month":m,"cost":n.as_object().into_iter().flatten().filter_map(|x| x.1.as_i64()).sum::<i64>()})).collect();
+        months.sort_by(|a, b| b["month"].as_str().cmp(&a["month"].as_str()));
+        months.truncate(6);
+        Ok(json!({"on":permissions::on(&db, "cloud"),"connected":!open.is_empty(),"online":self.online_state(&open, &db)?,"month":month,"by_service":by(&book[&month]),"by_project":each,"months":months,"near":near(spent(&db, now)?, limit(&db))}))
+    }
     pub(super) fn online(&self) -> Vec<&'static str> { let k = self.keys(); ALL.iter().filter(|s| k.secret(s.slot, None).is_some()).map(|s| s.id).collect() }
     pub(super) fn online_state(&self, open: &[&str], db: &Connection) -> R<Value> {
         Ok(json!({"limit":limit(db),"spent":spent(db, store::now_ms())?,"prices_from":PRICES_FROM,"services":ALL.iter().map(|s| json!({"id":s.id,"name":s.name,"connected":open.contains(&s.id),"model":chosen(db, s).id,"room":s.room,
             "models":s.models.iter().map(|m| json!({"id":m.id,"name":m.name,"read":m.read,"write":m.write})).collect::<Vec<_>>()})).collect::<Vec<_>>()}))
     }
     pub(super) fn online_connect(&self, id: &str, key: &str) -> R<Value> { self.online_connect_by(id, key, &|url, k| web::keyed(url, k, None)) }
-    fn online_connect_by(&self, id: &str, key: &str, look: &dyn Fn(&str, &str) -> R<(u16, Value)>) -> R<Value> {
+    pub(super) fn online_connect_by(&self, id: &str, key: &str, look: &dyn Fn(&str, &str) -> R<(u16, Value)>) -> R<Value> {
         (self.inner.fence)()?;
         let (s, key) = (service(id)?, key.trim());
         shaped(id, key)?;
@@ -226,7 +338,7 @@ impl Assistant {
         for _ in 0..20 {
             (self.inner.fence)()?;
             let open = self.online();
-            let (id, name, mut d, to, most, month) = {
+            let (id, name, mut d, to, most, month, project) = {
                 let db = self.inner.db()?;
                 if !permissions::on(&db, "cloud") { return Ok(()) }
                 let Some(mut t) = cloud::next(&db, now)? else { return Ok(()) };
@@ -242,9 +354,9 @@ impl Assistant {
                 // Written down before it leaves, with the most it can cost.
                 ledger::add(&self.inner, &db, "cloud", &format!("Sent approved text to {}", to.s.name), d["digest"].as_str().unwrap_or(""))?;
                 permissions::used(&db, "cloud")?;
-                spend(&db, &month, to.s.id, most)?;
+                spend(&db, &month, t["project_id"].as_str().unwrap_or(""), to.s.id, most)?;
                 cloud::keep(&db, &id, "sending", &d)?;
-                (id, name, d, to, most, month)
+                (id, name, d, to, most, month, t["project_id"].as_str().unwrap_or("").to_owned())
             };
             (self.inner.emit)(json!({"type":"changed","conversation_id":null}));
             // The key may have been taken back a moment ago.
@@ -253,7 +365,8 @@ impl Assistant {
                 None => (Err("CLOUD_TARGET_CHANGED"), 0),
             };
             let db = self.inner.db()?;
-            spend(&db, &month, to.s.id, cost - most)?;
+            spend(&db, &month, &project, to.s.id, cost - most)?;
+            warn(&db, store::now_ms())?;
             if cost > 0 { d["cost"] = cost.into() }
             match end {
                 Ok(a) => {
@@ -287,6 +400,7 @@ mod tests {
     const CHATGPT: &str = concat!("sk-", "proj-0123456789_abcdefghij-ABCDEFGHIJ");
     const GROK: &str = concat!("xai", "-0123456789abcdefghijABCDEFGHIJ");
     const DEEPSEEK: &str = concat!("sk-", "0123456789abcdef0123456789abcdef");
+    const GEMINI: &str = concat!("AQ", ".Ab8R0123456789_abcdefghij-ABCDEFGHIJ");
     const MODEL: &str = "openai/gpt-oss-120b";
     /// Every service gets the same way out.
     fn send(b: &Bench, now: i64, wire: &std::sync::Arc<Fake>) -> R<()> { b.a.online_send(now, &|_| Some(Box::new(Shared(wire.clone())) as Box<dyn Wire>)) }
@@ -320,7 +434,7 @@ mod tests {
     fn real_doors_answer_for_each_cloud_ai() {
         let b = Bench::new();
         b.call(json!({"op":"work","request":{"do":"set_permission","key":"cloud","project_id":null,"on":true}})).unwrap();
-        for (id, key) in [("groq", KEY), ("claude", CLAUDE), ("chatgpt", CHATGPT), ("grok", GROK), ("deepseek", DEEPSEEK)] { assert_eq!(b.a.online_connect(id, key), Err("CLOUD_KEY_REFUSED"), "{id}") }
+        for (id, key) in [("groq", KEY), ("claude", CLAUDE), ("chatgpt", CHATGPT), ("grok", GROK), ("deepseek", DEEPSEEK), ("gemini", GEMINI)] { assert_eq!(b.a.online_connect(id, key), Err("CLOUD_KEY_REFUSED"), "{id}") }
     }
     #[test]
     fn only_text_approved_for_a_service_goes_there_and_once() {
@@ -386,7 +500,7 @@ mod tests {
         const OLD_OPENAI: &str = concat!("sk-", "0123456789abcdefghijT3BlbkFJ0123456789abcdefghij");
         let b = Bench::new();
         ask(&b, json!({"do":"set_permission","key":"cloud","project_id":null,"on":true})).unwrap();
-        for (id, key, why) in [("claude", CHATGPT, "CLOUD_KEY_SHAPE_CLAUDE"), ("claude", concat!("sk-", "ant-admin01-0123456789abcdefghijABCDEF"), "CLOUD_KEY_SHAPE_CLAUDE"), ("claude", concat!("sk-", "ant-api03-0123456789abcdefghij\r\nHost: x"), "CLOUD_KEY_SHAPE_CLAUDE"), ("chatgpt", CLAUDE, "CLOUD_KEY_SHAPE_CHATGPT"), ("chatgpt", concat!("sk-", "admin-0123456789abcdefghijABCDEF"), "CLOUD_KEY_SHAPE_CHATGPT"), ("chatgpt", KEY, "CLOUD_KEY_SHAPE_CHATGPT"), ("chatgpt", DEEPSEEK, "CLOUD_KEY_SHAPE_CHATGPT"), ("deepseek", CHATGPT, "CLOUD_KEY_SHAPE_DEEPSEEK"), ("deepseek", CLAUDE, "CLOUD_KEY_SHAPE_DEEPSEEK"), ("deepseek", OLD_OPENAI, "CLOUD_KEY_SHAPE_DEEPSEEK"), ("deepseek", concat!("sk-", "0123456789abcdef01234567\r\nHost: x"), "CLOUD_KEY_SHAPE_DEEPSEEK"), ("grok", KEY, "CLOUD_KEY_SHAPE_GROK"), ("grok", DEEPSEEK, "CLOUD_KEY_SHAPE_GROK"), ("groq", GROK, "CLOUD_KEY_SHAPE"), ("gemini", KEY, "NOT_FOUND")] {
+        for (id, key, why) in [("claude", CHATGPT, "CLOUD_KEY_SHAPE_CLAUDE"), ("claude", concat!("sk-", "ant-admin01-0123456789abcdefghijABCDEF"), "CLOUD_KEY_SHAPE_CLAUDE"), ("claude", concat!("sk-", "ant-api03-0123456789abcdefghij\r\nHost: x"), "CLOUD_KEY_SHAPE_CLAUDE"), ("chatgpt", CLAUDE, "CLOUD_KEY_SHAPE_CHATGPT"), ("chatgpt", concat!("sk-", "admin-0123456789abcdefghijABCDEF"), "CLOUD_KEY_SHAPE_CHATGPT"), ("chatgpt", KEY, "CLOUD_KEY_SHAPE_CHATGPT"), ("chatgpt", DEEPSEEK, "CLOUD_KEY_SHAPE_CHATGPT"), ("deepseek", CHATGPT, "CLOUD_KEY_SHAPE_DEEPSEEK"), ("deepseek", CLAUDE, "CLOUD_KEY_SHAPE_DEEPSEEK"), ("deepseek", OLD_OPENAI, "CLOUD_KEY_SHAPE_DEEPSEEK"), ("deepseek", concat!("sk-", "0123456789abcdef01234567\r\nHost: x"), "CLOUD_KEY_SHAPE_DEEPSEEK"), ("grok", KEY, "CLOUD_KEY_SHAPE_GROK"), ("grok", DEEPSEEK, "CLOUD_KEY_SHAPE_GROK"), ("groq", GROK, "CLOUD_KEY_SHAPE"), ("gemini", KEY, "CLOUD_KEY_SHAPE_GEMINI"), ("gemini", concat!("AIza", "Sy0123456789"), "CLOUD_KEY_SHAPE_GEMINI"), ("gemini", concat!("AQ", ".0123456789abcdefghijABCDEFGHIJ\r\nHost: x"), "CLOUD_KEY_SHAPE_GEMINI"), ("claude", GEMINI, "CLOUD_KEY_SHAPE_CLAUDE"), ("chatgpt", GEMINI, "CLOUD_KEY_SHAPE_CHATGPT"), ("copilot", KEY, "NOT_FOUND")] {
             assert_eq!(b.a.online_connect_by(id, key, &|_, _| panic!("asked")), Err(why), "{id} {key}");
         }
         // A key only ever goes to the service that made it.
@@ -528,5 +642,61 @@ mod tests {
         send(&b, store::now_ms() + 3_600_000, &fake(|| panic!("sent"))).unwrap();
         assert_eq!(task(&b, &ids[0])["data"]["error"], "CLOUD_TARGET_CHANGED");
         assert_eq!(b.a.online(), ["chatgpt"]);
+    }
+
+    #[test]
+    fn gemini_is_asked_in_its_own_form_and_its_thinking_is_paid_for() {
+        let b = Bench::new();
+        ask(&b, json!({"do":"set_permission","key":"cloud","project_id":null,"on":true})).unwrap();
+        // Google says 400 for a wrong older key and 401 for a wrong newer one.
+        for code in [400, 401] { assert_eq!(b.a.online_connect_by("gemini", GEMINI, &|_, _| Ok((code, json!({"error":{"code":code,"message":"API key not valid. Please pass a valid API key."}})))), Err("CLOUD_KEY_REFUSED")) }
+        b.a.online_connect_by("gemini", GEMINI, &|url, _| { assert_eq!(url, "https://generativelanguage.googleapis.com/v1beta/models/gemini-helium"); Ok((200, json!({"name":"models/gemini-helium"}))) }).unwrap();
+        let id = queue(&b, "Is seven prime?", &["gemini"]).unwrap().remove(0);
+        let wire = fake(|| Ok((200, json!({"candidates":[{"content":{"parts":[{"text":"Hm.","thought":true},{"text":"Yes."}]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":100,"candidatesTokenCount":10,"thoughtsTokenCount":90,"totalTokenCount":200}}))));
+        send(&b, store::now_ms(), &wire).unwrap();
+        let sent = wire.0.lock().unwrap().clone();
+        assert_eq!((sent[0]["contents"][0]["parts"][0]["text"].clone(), sent[0]["generationConfig"]["maxOutputTokens"].clone()), (json!("Is seven prime?"), json!(16_000)));
+        let t = task(&b, &id);
+        assert_eq!((t["data"]["answer"]["text"].clone(), t["data"]["cost"].clone()), (json!("Yes."), json!(100 * 1_500 + 100 * 7_500)));
+        for (answer, why) in [(json!({"promptFeedback":{"blockReason":"SAFETY"},"usageMetadata":{"promptTokenCount":9}}), "CLOUD_DECLINED"), (json!({"candidates":[{"finishReason":"SAFETY"}],"usageMetadata":{"promptTokenCount":9}}), "CLOUD_DECLINED")] {
+            let id = queue(&b, "Again?", &["gemini"]).unwrap().remove(0);
+            send(&b, store::now_ms(), &fake(move || Ok((200, answer.clone())))).unwrap();
+            assert_eq!(task(&b, &id)["data"]["error"], why);
+        }
+        let id = queue(&b, "No money?", &["gemini"]).unwrap().remove(0);
+        send(&b, store::now_ms(), &fake(|| Ok((429, json!({"error":{"message":"Your prepayment credits are depleted."}}))))).unwrap();
+        assert_eq!(task(&b, &id)["data"]["tried"][0]["why"], "CLOUD_NO_CREDIT");
+    }
+    #[test]
+    fn the_overview_names_each_project_and_service_and_warns_once_near_the_limit() {
+        let b = ready();
+        let other = b.dir.join("other"); std::fs::create_dir(&other).unwrap();
+        let second = b.call(json!({"op":"add_project","path":other,"name":"Second"})).unwrap()["id"].as_str().unwrap().to_owned();
+        let db = b.a.inner.db().unwrap();
+        let now = month(&db, store::now_ms()).unwrap();
+        for (p, s, n) in [(b.project.as_str(), "claude", 2 * DOLLAR), (&second, "chatgpt", DOLLAR), ("", "claude", DOLLAR / 2), ("gone", "claude", 0)] { spend(&db, &now, p, s, n).unwrap() }
+        warn(&db, store::now_ms()).unwrap();
+        let told = |db: &Connection| store::rows(db, "SELECT body FROM notifications WHERE title LIKE 'Cloud AI has almost%'", &[]).unwrap();
+        assert!(told(&db).is_empty());
+        drop(db);
+        let v = ask(&b, json!({"do":"cloud_accounts"})).unwrap();
+        let each: Vec<_> = v["by_project"].as_array().unwrap().iter().map(|p| (p["name"].as_str().unwrap_or(""), p["cost"].as_i64().unwrap() * 10 / DOLLAR)).collect();
+        assert_eq!(each, [("P", 20), ("Second", 10), ("", 5)]);
+        assert_eq!((v["near"].clone(), v["months"][0]["cost"].clone(), v["by_service"].as_array().unwrap().len()), (json!(false), json!(3 * DOLLAR + DOLLAR / 2), 2));
+        // The next answer crosses four fifths of $5: one warning, not one for each answer.
+        for _ in 0..2 {
+            queue(&b, "Is seven prime?", &["claude"]).unwrap();
+            send(&b, store::now_ms(), &fake(|| Ok((200, json!({"content":[{"type":"text","text":"Yes."}],"usage":{"input_tokens":10,"output_tokens":27_500}}))))).unwrap();
+        }
+        assert_eq!(told(&b.a.inner.db().unwrap()), [json!({"body":"$4.05 / $5.00"})]);
+        assert_eq!(ask(&b, json!({"do":"cloud_accounts"})).unwrap()["near"], true);
+        // Another limit is another warning.
+        ask(&b, json!({"do":"cloud_limit","dollars":6})).unwrap();
+        let db = b.a.inner.db().unwrap();
+        warn(&db, store::now_ms()).unwrap();
+        assert_eq!(told(&db).len(), 1, "$4.05 is not near $6");
+        spend(&db, &now, "", "claude", DOLLAR).unwrap();
+        for _ in 0..2 { warn(&db, store::now_ms()).unwrap() }
+        assert_eq!(told(&db).len(), 2);
     }
 }

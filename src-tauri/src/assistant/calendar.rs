@@ -91,7 +91,8 @@ impl Event {
         all.extend(self.moved.iter().filter(|m| m.start_ms < to && (m.end_ms > from || m.end_ms == m.start_ms && m.start_ms >= from)).map(|m| (m.start_ms, Some(m))));
         Ok(all)
     }
-    fn checked(mut self) -> R<Self> {
+    pub(super) fn title(&self) -> &str { &self.title }
+    pub(super) fn checked(mut self) -> R<Self> {
         self.title = self.title.trim().to_owned();
         let line = |t: &str, most: usize| t.len() <= most && !t.chars().any(char::is_control);
         let repeat = self.repeat.as_ref().is_none_or(Repeat::fits);
@@ -152,13 +153,18 @@ fn inside(db: &Connection, e: &Event, r: &Repeat, to: i64, touches: &dyn Fn(i64)
     }
     Ok(out)
 }
+/// The owner's events and those of subscribed calendars, with whose they are.
+fn both(db: &Connection) -> R<Vec<(String, Event, Value)>> {
+    Ok(store::rows(db, "SELECT id,data,state FROM records WHERE kind='feed_event'", &[])?.into_iter().filter_map(|r| Some((r["id"].as_str()?.to_owned(), serde_json::from_str(r["data"].as_str()?).ok()?, r["state"].clone())))
+        .chain(all(db)?.into_iter().map(|(id, e)| (id, e, Value::Null))).collect())
+}
 fn all(db: &Connection) -> R<Vec<(String, Event)>> {
     Ok(store::rows(db, "SELECT id,data FROM records WHERE kind='event'", &[])?.into_iter().filter_map(|r| Some((r["id"].as_str()?.to_owned(), serde_json::from_str(r["data"].as_str()?).ok()?))).collect())
 }
 fn between(db: &Connection, from: i64, to: i64) -> R<Vec<Value>> {
     if !(0..=400 * DAY).contains(&(to - from)) { return Err("EVENT_REJECTED") }
     let mut out = Vec::new();
-    for (id, e) in all(db)? {
+    for (id, e, feed) in both(db)? {
         let times = e.times(db, from, to)?;
         // How many times are left from a date on, when the times are counted.
         let bare = if times.is_empty() { None } else { e.repeat.as_ref().and_then(|r| r.count).map(|n| (n, Event { except: vec![], moved: vec![], ..e.clone() })) };
@@ -166,10 +172,12 @@ fn between(db: &Connection, from: i64, to: i64) -> R<Vec<Value>> {
         for (s, one) in times {
             let of = one.map_or(s, |m| m.at_ms);
             let left = bare.as_ref().and_then(|(n, _)| Some(n - dates.iter().position(|d| *d == of)? as i64));
-            out.push(match one {
+            let mut v = match one {
                 Some(m) => json!({"id":id,"at_ms":s,"until_ms":m.end_ms,"event":m.event(),"of_ms":of,"series":e,"left":left}),
                 None => json!({"id":id,"at_ms":s,"until_ms":s + e.end_ms - e.start_ms,"event":e,"of_ms":e.repeat.as_ref().map(|_| s),"left":left}),
-            })
+            };
+            if !feed.is_null() { v["feed"] = feed.clone() }
+            out.push(v)
         }
     }
     out.sort_by_key(|v| (v["at_ms"].as_i64(), v["event"]["title"].as_str().map(str::to_owned)));
@@ -299,6 +307,8 @@ pub(super) fn altered(db: &Connection, args: &Value) -> R<(Change, Vec<String>)>
     // A model knows the title only as it was told, without private parts.
     let found: Vec<Value> = between(db, at, at + if whole_day { DAY } else { 60_000 })?.into_iter().filter(|v| { let began = v["at_ms"].as_i64().unwrap_or(0); began >= at && redact(v["event"]["title"].as_str().unwrap_or("")).to_lowercase() == title }).collect();
     let [v] = found.as_slice() else { return Err("EVENT_NOT_FOUND") };
+    // It belongs to another calendar and can only be changed there.
+    if !v["feed"].is_null() { return Err("EVENT_ELSEWHERE") }
     let was: Event = serde_json::from_value(v["event"].clone()).map_err(|_| "EVENT_REJECTED")?;
     let (began, ended, of) = (v["at_ms"].as_i64().unwrap_or(0), v["until_ms"].as_i64().unwrap_or(0), v["of_ms"].as_i64());
     let later = args["later_dates_too"] == true && of.is_some();
@@ -398,7 +408,7 @@ impl Assistant {
         let told = store::setting(&db, "event_reminded").and_then(|v| v.parse::<i64>().ok()).unwrap_or(now - 60_000).max(now - 3_600_000);
         // A changed date has a reminder of its own.
         let single = |e: &Event| { let mut l: Vec<Event> = e.moved.iter().map(One::event).collect(); l.push(e.clone()); l };
-        for e in all(&db)?.iter().flat_map(|(_, e)| single(e)).filter(|e| e.remind.is_some()) {
+        for e in both(&db)?.iter().flat_map(|(_, e, _)| single(e)).filter(|e| e.remind.is_some()) {
             let before = e.remind.unwrap_or(0) * 60_000;
             for s in starts(&db, &e, told.saturating_add(before), now + before + 60_000)? {
                 if s >= now && s - before > told && s - before <= now { store::notify(&db, "info", "An event starts soon", &format!("{} · {}", redact(&e.title), shown(&db, s, e.all_day)?), None)? }

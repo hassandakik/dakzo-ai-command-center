@@ -1,6 +1,7 @@
 import React,{useState} from 'react';
 import {date,explain,label,t} from './i18n';
 import {bytes} from './logic';
+import {ceiling,DOLLAR,dollars} from './money';
 import {useChat,work,type Tool} from './ProjectTools';
 import {Markdown} from './Rich';
 import {Button,Dialog,Failed,Field,Icon,useAct,useApp,useLoad} from './ui';
@@ -8,21 +9,16 @@ import {Button,Dialog,Failed,Field,Icon,useAct,useApp,useLoad} from './ui';
 type Gone={line:number;what:string}[];
 type Task={id:string;name:string;state:'waiting'|'sending'|'local'|'done'|'failed'|'cancelled';created_ms:number;data:{text:string;files:string[];error?:string|null;cost?:number;pair?:string|null;to?:string|null;tried:{provider:string;why:string}[];answer?:{by:string;text:string;simulated:boolean;cloud?:boolean;model?:string;cut?:boolean;part?:boolean}}};
 type Look={running?:number;error?:string;result?:{digest:string;model:string;words:string[];part:boolean}}|null;
-type Service={id:string;name:string;connected:boolean;model:string;models:{id:string;name:string;read:number;write:number}[]};
-type Online={limit:number;spent:number;prices_from:string;services:Service[]};
+export type Service={id:string;name:string;connected:boolean;model:string;models:{id:string;name:string;read:number;write:number}[]};
+export type Online={limit:number;spent:number;prices_from:string;services:Service[]};
 type State={on:boolean;connected:boolean;online:Online;providers:{id:string;sign_in:string;room:number;state:string}[];private:string[];out:string[];keep:string[];look:Look;tasks:Task[]};
 type Preview={text:string;costs:Record<string,number>;system:string;digest:string;report:{question:Gone;files:{path:string;size:number;removed:Gone}[];refused:{path:string;why:string}[]}};
 const lines=(v:string)=>v.split('\n').map(l=>l.trim()).filter(Boolean);
 
-/** Amounts are kept in billionths of a dollar. */
-const DOLLAR=1e9;
-const dollars=(n:number)=>`$${(n/DOLLAR).toFixed(n>0&&n<DOLLAR/100?4:2)}`;
-/** A highest amount is rounded up, never down. */
-const ceiling=(n:number)=>dollars(Math.ceil(n/(DOLLAR/100))*(DOLLAR/100));
 const paid=(x:Service)=>x.models.some(m=>m.write>0);
 
 /** One real cloud AI: its key, its model and what it costs. */
-function Account({x,s,busy,run,blocked}:{x:Service;s:State;busy:boolean;run:(f:()=>Promise<unknown>)=>Promise<boolean>;blocked:boolean}){
+export function Account({x,on,busy,run,blocked}:{x:Service;on:boolean;busy:boolean;run:(f:()=>Promise<unknown>)=>Promise<boolean>;blocked:boolean}){
  const {toast}=useApp(),[key,setKey]=useState(''),model=x.models.find(m=>m.id===x.model)??x.models[0];
  const connect=async()=>{const k=key;setKey('');if(await run(()=>work({do:'cloud_connect',service:x.id,key:k})))toast(t('{name} is connected.',{name:x.name}),'success')};
  const why:Record<string,string[]>={
@@ -30,19 +26,28 @@ function Account({x,s,busy,run,blocked}:{x:Service;s:State;busy:boolean;run:(f:(
   claude:[t('Create a key at platform.claude.com. It is paid by use. The plans Max, Ultra and Team include a monthly credit for this, which you claim in the billing settings of claude.ai; the plans Free and Pro do not.'),t('Leave automatic top-up switched off there. Then no more than your credit can be spent. Anthropic normally deletes the texts within 30 days.')],
   chatgpt:[t('Create a key at platform.openai.com. It is paid by use and separate from a ChatGPT subscription.'),t('Leave automatic top-up switched off there. Then no more than your credit can be spent. OpenAI normally keeps the texts for up to 30 days.')],
   grok:[t('Create a key at console.x.ai. It is paid by use. Grok is made by xAI and has nothing to do with Groq.'),t('Leave automatic top-up and monthly invoices switched off there. xAI normally deletes the texts after 30 days, does not train with them, and does not say in which country it works on them.')],
-  deepseek:[t('Create a key at platform.deepseek.com. It is paid by use, from money you pay in first. DAKZO counts with the prices of the busy hours; at other times DeepSeek takes half.'),t('DeepSeek keeps the texts in China, names no time after which it deletes them, and may use them to train its models. Send nothing there that must stay private.')]};
+  deepseek:[t('Create a key at platform.deepseek.com. It is paid by use, from money you pay in first. DAKZO counts with the prices of the busy hours; at other times DeepSeek takes half.'),t('DeepSeek keeps the texts in China, names no time after which it deletes them, and may use them to train its models. Send nothing there that must stay private.')],
+  gemini:[t('Create a key at aistudio.google.com. With billing switched on it is paid by use. A subscription to the Gemini app does not include it.'),t('Without billing it is free, but then Google uses the texts to improve its products and people may read them. Send nothing private there unless billing is on.')]};
  return <details className="dz-account" data-service={x.id} open={x.connected||undefined}><summary>{t('Real cloud AI: {name}',{name:x.name})}</summary>
   {x.connected?<p className="dz-muted">{t('Model: {model}. The key is kept on this computer only and is never shown.',{model:model.name})}</p>:why[x.id].map(w=><p className="dz-muted" key={w}>{w}</p>)}
   {x.models.length>1&&<Field label={t('Model for {name}',{name:x.name})}><select className="dz-input" name={`cloud-model-${x.id}`} disabled={busy} value={x.model} onChange={e=>void run(()=>work({do:'cloud_model',service:x.id,model:e.target.value}))}>{x.models.map(m=><option key={m.id} value={m.id}>{t('{model}: {read} to read and {write} to write a million tokens',{model:m.name,read:dollars(m.read*1e6),write:dollars(m.write*1e6)})}</option>)}</select></Field>}
   {x.model==='grok-4.7'&&<p className="dz-muted">{t('Grok 4.7 thinks before it answers, and that cannot be limited. So DAKZO holds back the most it could possibly cost until the answer is there; usually it is far less.')}</p>}
   {x.connected?<Button disabled={busy} onClick={()=>void run(async()=>{await work({do:'cloud_disconnect',service:x.id});toast(t('{name} is disconnected and the key was deleted here.',{name:x.name}),'info')})}>{t('Disconnect')}</Button>
-   :<form onSubmit={e=>{e.preventDefault();void connect()}}><Field label={t('{name} key',{name:x.name})}><input className="dz-input" name={x.id==='groq'?'cloud-key':`cloud-key-${x.id}`} type="password" autoComplete="off" spellCheck={false} dir="ltr" required maxLength={300} value={key} onChange={e=>setKey(e.target.value)}/></Field><Button type="submit" disabled={busy||!s.on||blocked||!key.trim()} title={s.on?undefined:t('Questions for a cloud AI are switched off.')}>{busy?t('Checking the key…'):t('Connect')}</Button></form>}</details>;
+   :<form onSubmit={e=>{e.preventDefault();void connect()}}><Field label={t('{name} key',{name:x.name})}><input className="dz-input" name={x.id==='groq'?'cloud-key':`cloud-key-${x.id}`} type="password" autoComplete="off" spellCheck={false} dir="ltr" required maxLength={300} value={key} onChange={e=>setKey(e.target.value)}/></Field><Button type="submit" disabled={busy||!on||blocked||!key.trim()} title={on?undefined:t('Questions for a cloud AI are switched off.')}>{busy?t('Checking the key…'):t('Connect')}</Button></form>}</details>;
+}
+
+/** The monthly limit for all of them together. */
+export function Spend({online,busy,run}:{online:Online;busy:boolean;run:(f:()=>Promise<unknown>)=>Promise<boolean>}){
+ const {toast}=useApp(),[most,setMost]=useState<string|null>(null);
+ return <form className="dz-spend" onSubmit={e=>{e.preventDefault();void run(async()=>{await work({do:'cloud_limit',dollars:Number(most??online.limit/DOLLAR)});setMost(null);toast(t('The monthly limit is saved.'),'success')})}}><h3>{t('What cloud AI may cost')}</h3>
+   <p role="status">{t('This month: {spent} of {limit}',{spent:dollars(online.spent),limit:dollars(online.limit)})}</p><p className="dz-muted">{t('Before each question DAKZO counts the most it can cost, and sends nothing that could go over your limit. It knows only its own questions, with the prices of {date}; the bill of the provider counts.',{date:online.prices_from})}</p>
+   <Field label={t('Monthly limit in US dollars, for all together')}><input className="dz-input" name="cloud-limit" type="number" min={0} max={1000} step={1} required dir="ltr" value={most??online.limit/DOLLAR} onChange={e=>setMost(e.target.value)}/></Field><Button type="submit" disabled={busy||most===null}>{t('Save the limit')}</Button></form>;
 }
 
 /** Questions for a cloud AI: what would leave is shown word for word before it may go. */
 export function Cloud({p}:Tool){
  const {version,status,go,toast}=useApp(),act=useAct(),chat=useChat(p),state=useLoad(()=>work<State>({do:'cloud',project_id:p.id}),[p.id,version]),s=state.data;
- const [question,setQuestion]=useState(''),[files,setFiles]=useState(''),[mine,setMine]=useState<string|null>(null),[out,setOut]=useState<string|null>(null),[keep,setKeep]=useState<string|null>(null),[pick,setPick]=useState<string[]>([]),[seen,setSeen]=useState<Preview|null>(null),[busy,setBusy]=useState(false),[to,setTo]=useState<string[]>([]),[most,setMost]=useState<string|null>(null);
+ const [question,setQuestion]=useState(''),[files,setFiles]=useState(''),[mine,setMine]=useState<string|null>(null),[out,setOut]=useState<string|null>(null),[keep,setKeep]=useState<string|null>(null),[pick,setPick]=useState<string[]>([]),[seen,setSeen]=useState<Preview|null>(null),[busy,setBusy]=useState(false),[to,setTo]=useState<string[]>([]);
  if(!s)return state.error?<Failed text={state.error} retry={state.reload}/>:<p className="dz-muted">{t('Loading…')}</p>;
  const run=async(f:()=>Promise<unknown>)=>{setBusy(true);const ok=await act(async()=>{await f();return true});setBusy(false);state.reload();return !!ok};
  const open=s.online.services.filter(x=>x.connected),name=(id?:string|null)=>s.online.services.find(x=>x.id===id)?.name??label(`cloud_p_${id}`);
@@ -63,10 +68,8 @@ export function Cloud({p}:Tool){
     {['waiting','failed','cancelled'].includes(x.state)&&<Button disabled={busy||!!status.blocked} onClick={()=>void run(()=>work({do:'cloud_here',id:x.id}))}>{t('Answer with a local model')}</Button>}{['done','failed','cancelled'].includes(x.state)&&<Button kind="ghost" icon="trash" label={t('Delete')} onClick={()=>void run(()=>work({do:'cloud_forget',id:x.id}))}/>}</div></section>;
  return <>{s.connected?<p className="dz-warn"><Icon name="globe"/><span>{t('Connected: {names}. Texts you approve here really leave this computer and go to the companies you choose.',{names:open.map(x=>x.name).join(', ')})}</span></p>
   :<p className="dz-warn"><Icon name="alert"/><span>{t('Everything here is simulated. No cloud AI is connected, nothing leaves this computer, and the answers are placeholders.')}</span></p>}
-  {s.online.services.map(x=><Account key={x.id} x={x} s={s} busy={busy} run={run} blocked={!!status.blocked}/>)}
-  <form className="dz-spend" onSubmit={e=>{e.preventDefault();void run(async()=>{await work({do:'cloud_limit',dollars:Number(most??s.online.limit/DOLLAR)});setMost(null);toast(t('The monthly limit is saved.'),'success')})}}><h3>{t('What cloud AI may cost')}</h3>
-   <p role="status">{t('This month: {spent} of {limit}',{spent:dollars(s.online.spent),limit:dollars(s.online.limit)})}</p><p className="dz-muted">{t('Before each question DAKZO counts the most it can cost, and sends nothing that could go over your limit. It knows only its own questions, with the prices of {date}; the bill of the provider counts.',{date:s.online.prices_from})}</p>
-   <Field label={t('Monthly limit in US dollars, for all together')}><input className="dz-input" name="cloud-limit" type="number" min={0} max={1000} step={1} required dir="ltr" value={most??s.online.limit/DOLLAR} onChange={e=>setMost(e.target.value)}/></Field><Button type="submit" disabled={busy||most===null}>{t('Save the limit')}</Button></form>
+  {s.online.services.map(x=><Account key={x.id} x={x} on={s.on} busy={busy} run={run} blocked={!!status.blocked}/>)}
+  <Spend online={s.online} busy={busy} run={run}/>
   {!s.on&&<p className="dz-muted">{t('Questions for a cloud AI are switched off.')} <button type="button" className="dz-link" onClick={()=>go({view:'security'})}>{t('Open the permissions')}</button></p>}
   <h3>{t('Ask a question')}</h3><p className="dz-muted">{t('Only the question and the files you name would go. Chats, memory and other files are never taken along. Local work goes on while a question waits.')}</p>
   <form onSubmit={e=>{e.preventDefault();show()}}><Field label={t('Question')}><textarea className="dz-input" name="cloud-question" required rows={3} maxLength={20000} dir="auto" value={question} onChange={e=>setQuestion(e.target.value)}/></Field>

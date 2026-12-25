@@ -106,6 +106,20 @@ Only the text you approve word for word is sent. The free plan has daily limits;
 - DeepSeek keeps texts in China and may train its models with them. Send nothing there that must stay private.
 - The limit counts only questions from DAKZO, with the prices this version knows. The bill of the provider counts.
 
+**Gemini** connects the same way, with a key from aistudio.google.com. Without billing there, Google may use the texts to improve its products. Under **Connected applications** you see all cloud AIs, what each service and project cost this month, and a warning when 80 % of the limit is used.
+
+- **In the chat:** choose a cloud AI in the list of models. You see the exact text and the most it can cost, approve it, and can ask further questions. It only answers in words; it cannot open files or change anything.
+- **When a local answer fails or is poor,** DAKZO offers to ask a cloud AI. Nothing is sent before you approve.
+- **Second opinion:** on a waiting change, choose a cloud AI to look at it. You still decide.
+
+**Render, Vercel and Neon** (looking only): open **Online services → Your real hosting**, connect with a key and choose what belongs to the project. You see whether it runs and what went online last. The keys of these services could do more; DAKZO only reads with them.
+
+**GitHub issues as the task list:** connect GitHub with a token that has **Issues read and write**, then choose **Use the issues of …** under **Online services**. DAKZO writes there only the list you approve. In a public repository, findings about weak places are left out.
+
+**Google, Apple or Outlook calendar** (looking only): under **Scheduled tasks**, open **Add a calendar from elsewhere** and paste its private address. For Google this is the **Secret address in iCal format**; it can lag some hours. Apple only offers a public link: whoever has it can read that calendar.
+
+**Messages to your phone:** under **Connected applications**, switch them on, install the free app **ntfy** and enter the name DAKZO shows. They pass through ntfy.sh. By default they say only that something finished or needs you. You cannot approve anything from the phone.
+
 ## Emergency stop
 
 The red button ends all AI work at once and stays in force after a restart. DAKZO has no button to clear it: releasing the stop needs the separate procedure in `qualification/g02/REARM-RECOVERY.md`, which is not in operation yet. Use it only when you mean it.

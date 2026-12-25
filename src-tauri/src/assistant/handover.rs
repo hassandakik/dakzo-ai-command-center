@@ -33,9 +33,11 @@ fn digest(root: &Path, path: &str) -> R<String> { files::read_bytes(root, path).
 
 /// What may go along. Restricted text never does; confidential text only if
 /// the owner says so after seeing what it is. What stays is counted, not shown.
-struct Gate { with_confidential: bool, left: BTreeMap<(&'static str, Level, &'static str), usize>, top: Level, words: privacy::Words, hidden: usize }
+pub(super) struct Gate { with_confidential: bool, left: BTreeMap<(&'static str, Level, &'static str), usize>, top: Level, words: privacy::Words, hidden: usize }
 impl Gate {
-    fn pass(&mut self, what: &'static str, least: Level, text: &str, root: Option<&Path>) -> Option<String> {
+    /// For a cloud AI: nothing confidential goes along.
+    pub(super) fn strict(words: privacy::Words) -> Self { Gate { with_confidential: false, left: BTreeMap::new(), top: Level::Internal, words, hidden: 0 } }
+    pub(super) fn pass(&mut self, what: &'static str, least: Level, text: &str, root: Option<&Path>) -> Option<String> {
         let masked = safe(text, root);
         // A masked secret is gone; the rest of the words are judged by themselves.
         let (level, why) = classify::text(&masked);
@@ -46,9 +48,9 @@ impl Gate {
         self.hidden += people.len();
         Some(masked)
     }
-    fn list(&self) -> Vec<Value> { self.left.iter().map(|((what, level, why), n)| json!({"what":what,"level":level,"why":why,"count":n})).collect() }
+    pub(super) fn list(&self) -> Vec<Value> { self.left.iter().map(|((what, level, why), n)| json!({"what":what,"level":level,"why":why,"count":n})).collect() }
 }
-const NOT_HERE: &str = "[left out because of its data level]";
+pub(super) const NOT_HERE: &str = "[left out because of its data level]";
 /// The block that was given names itself, so that a returned one can be
 /// compared with exactly what left this computer.
 fn mark(block: &Value) -> String { let mut b = block.clone(); if let Some(o) = b.as_object_mut() { o.remove("checkpoint"); } files::sha(b.to_string().as_bytes())[..32].to_owned() }

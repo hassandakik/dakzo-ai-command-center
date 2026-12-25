@@ -8,7 +8,8 @@ use serde_json::{json, Value};
 
 pub(super) const SYSTEM: &str = "Answer the question about the given code. Be exact and say what you are not sure of.";
 const LONGEST_ANSWER: i64 = 4096;
-pub(super) struct Call { pub path: &'static str, pub headers: Vec<(&'static str, String)>, pub body: Value }
+pub(super) struct Call { pub path: String, pub headers: Vec<(&'static str, String)>, pub body: Value }
+#[derive(Debug, PartialEq)]
 pub(super) struct Answer { pub text: String, pub cut: bool, pub read: i64, pub written: i64 }
 /// What a provider must offer. Adding one means one more of these.
 pub(super) trait Provider: Sync {
@@ -27,7 +28,7 @@ impl Provider for Messages {
     fn sign_in(&self) -> &'static str { "x-api-key" }
     fn room(&self) -> usize { 400_000 }
     fn can(&self) -> &'static [&'static str] { &["text", "code"] }
-    fn call(&self, system: &str, text: &str) -> Call { Call { path: "/v1/messages", headers: vec![("anthropic-version", "2023-06-01".into())], body: json!({"model":"simulated-large","max_tokens":LONGEST_ANSWER,"system":system,"messages":[{"role":"user","content":text}]}) } }
+    fn call(&self, system: &str, text: &str) -> Call { Call { path: "/v1/messages".into(), headers: vec![("anthropic-version", "2023-06-01".into())], body: json!({"model":"simulated-large","max_tokens":LONGEST_ANSWER,"system":system,"messages":[{"role":"user","content":text}]}) } }
     fn read(&self, a: &Value) -> Option<Answer> {
         message(a)
     }
@@ -38,7 +39,7 @@ impl Provider for Completions {
     fn sign_in(&self) -> &'static str { "authorization" }
     fn room(&self) -> usize { 300_000 }
     fn can(&self) -> &'static [&'static str] { &["text", "code"] }
-    fn call(&self, system: &str, text: &str) -> Call { Call { path: "/v1/chat/completions", headers: vec![], body: json!({"model":"simulated-large","max_completion_tokens":LONGEST_ANSWER,"messages":[{"role":"system","content":system},{"role":"user","content":text}]}) } }
+    fn call(&self, system: &str, text: &str) -> Call { Call { path: "/v1/chat/completions".into(), headers: vec![], body: json!({"model":"simulated-large","max_completion_tokens":LONGEST_ANSWER,"messages":[{"role":"system","content":system},{"role":"user","content":text}]}) } }
     fn read(&self, a: &Value) -> Option<Answer> {
         completion(a)
     }
@@ -48,19 +49,27 @@ pub(super) fn message(a: &Value) -> Option<Answer> {
     Some(Answer { text, cut: a["stop_reason"] == "max_tokens", read: a["usage"]["input_tokens"].as_i64()?, written: a["usage"]["output_tokens"].as_i64()? })
 }
 /// A service may decline a question for safety reasons; that is no error to it.
-fn declined(a: &Value) -> bool { let c = &a["choices"][0]; a["stop_reason"] == "refusal" || c["finish_reason"] == "content_filter" || c["message"]["refusal"].as_str().is_some_and(|t| !t.is_empty()) }
+fn declined(a: &Value) -> bool { let c = &a["choices"][0]; a["promptFeedback"]["blockReason"].is_string() || a["candidates"][0]["finishReason"].as_str().is_some_and(|w| !["stop", "max_tokens"].contains(&w.to_ascii_lowercase().as_str())) || a["stop_reason"] == "refusal" || c["finish_reason"] == "content_filter" || c["message"]["refusal"].as_str().is_some_and(|t| !t.is_empty()) }
 /// Most give an error a type and a message; Grok gives only a sentence.
 fn said(a: &Value) -> &str { let e = &a["error"]; e.as_str().or(e["message"].as_str()).unwrap_or("") }
 /// The money paid in advance is used up; each says so in its own way.
 pub(super) fn no_credit(code: u16, a: &Value) -> bool {
     let e = &a["error"];
     code == 402 || e["type"] == "billing_error" || e["code"] == "insufficient_quota" || e["type"] == "insufficient_quota" || (code == 400 && said(a).contains("credit balance is too low"))
-        || (matches!(code, 403 | 429) && e.is_string() && ["available credits", "spending limit"].iter().any(|w| said(a).contains(w)))
+        || (code == 429 && said(a).contains("credits are depleted")) || (matches!(code, 403 | 429) && e.is_string() && ["available credits", "spending limit"].iter().any(|w| said(a).contains(w)))
 }
-pub(super) fn bad_key(code: u16, a: &Value) -> bool { matches!(code, 401 | 403) || (code == 400 && said(a).starts_with("Incorrect API key")) }
+pub(super) fn bad_key(code: u16, a: &Value) -> bool { matches!(code, 401 | 403) || (code == 400 && (said(a).starts_with("Incorrect API key") || said(a).contains("valid API key"))) }
 pub(super) fn completion(a: &Value) -> Option<Answer> {
     let c = a["choices"].get(0)?;
     Some(Answer { text: c["message"]["content"].as_str()?.to_owned(), cut: ["length", "insufficient_system_resource", "aborted"].iter().any(|w| c["finish_reason"] == *w), read: a["usage"]["prompt_tokens"].as_i64()?, written: a["usage"]["completion_tokens"].as_i64()? })
+}
+/// Gemini's own form. The thinking is counted apart from the answer.
+pub(super) fn candidate(a: &Value) -> Option<Answer> {
+    let (c, u) = (a["candidates"].get(0)?, &a["usageMetadata"]);
+    let text = c["content"]["parts"].as_array()?.iter().filter(|p| p["thought"] != true).filter_map(|p| p["text"].as_str()).collect::<String>();
+    let read = u["promptTokenCount"].as_i64()?;
+    let written = u["candidatesTokenCount"].as_i64().unwrap_or(0) + u["thoughtsTokenCount"].as_i64().unwrap_or(0);
+    Some(Answer { text, cut: c["finishReason"].as_str().is_some_and(|w| w.eq_ignore_ascii_case("max_tokens")), read, written: written.max(u["totalTokenCount"].as_i64().unwrap_or(0) - read) })
 }
 pub(super) const ALL: &[&dyn Provider] = &[&Messages, &Completions];
 
@@ -84,14 +93,18 @@ impl Wire for Simulated<'_> {
     }
 }
 /// One question to one provider, with the same errors for all of them.
-pub(super) fn ask(p: &dyn Provider, wire: &dyn Wire, text: &str) -> R<Answer> {
+pub(super) fn ask(p: &dyn Provider, wire: &dyn Wire, text: &str) -> R<Answer> { ask_as(p, wire, SYSTEM, text) }
+/// The same with another instruction in front, which the owner was shown.
+pub(super) fn ask_as(p: &dyn Provider, wire: &dyn Wire, system: &str, text: &str) -> R<Answer> {
     if text.chars().count() > p.room() { return Err("CLOUD_TOO_LARGE") }
-    let (code, answer) = wire.send(p, &p.call(SYSTEM, text))?;
+    let (code, answer) = wire.send(p, &p.call(system, text))?;
     if !(200..=299).contains(&code) && no_credit(code, &answer) { return Err("CLOUD_NO_CREDIT") }
     if bad_key(code, &answer) { return Err("CLOUD_KEY_REFUSED") }
     match code { 200..=299 if declined(&answer) => Err("CLOUD_DECLINED"), 200..=299 => p.read(&answer).filter(|a| !a.text.trim().is_empty()).ok_or("CLOUD_ANSWER_UNREADABLE"), 404 => Err("CLOUD_MODEL_GONE"), 413 => Err("CLOUD_TOO_LARGE"), 429 => Err("CLOUD_LIMIT_REACHED"), 500..=599 => Err("CLOUD_NOT_REACHABLE"), 400..=499 => Err("CLOUD_NOT_ACCEPTED"), _ => Err("CLOUD_ANSWER_UNREADABLE") }
 }
 fn simulation(db: &Connection) -> Value { store::setting(db, "cloud_simulated").and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(json!({})) }
+/// One text for the simulation, answered at once. Nothing leaves.
+pub(super) fn pretend(db: &Connection, system: &str, text: &str) -> R<Answer> { ask_as(&Messages, &Simulated { db, state: simulation(db) }, system, text) }
 fn load(db: &Connection, id: &str) -> R<Value> { let mut r = store::row(db, "SELECT id,project_id,name,state,data,created_ms,updated_ms FROM records WHERE id=?1 AND kind='cloud_task'", &[&id])?; work::unpack(&mut r, "data"); Ok(r) }
 pub(super) fn keep(db: &Connection, id: &str, state: &str, data: &Value) -> R<()> { store::one(db, "UPDATE records SET state=?2,data=?3,updated_ms=?4 WHERE id=?1 AND kind='cloud_task'", &[&id, &state, &data.to_string(), &store::now_ms()]) }
 

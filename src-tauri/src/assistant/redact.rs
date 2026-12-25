@@ -22,6 +22,7 @@ const PREFIXES: &[(&str, usize)] = &[
     ("AKIA", 16),
     ("ASIA", 16),
     ("AIza", 30),
+    ("AQ.", 30),
     ("eyJ", 40),
 ];
 const NAMES: &[&str] = &[
