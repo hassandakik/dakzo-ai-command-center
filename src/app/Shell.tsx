@@ -37,7 +37,9 @@ function Palette({close,commands}:{close:()=>void;commands:{name:string;icon:Ico
  useEffect(()=>{let live=true;const timer=setTimeout(()=>void call<Summary[]>('conversations',{query}).then(r=>{if(live)setFound({query,list:r.slice(0,12)})},()=>{}),query?120:0);setAt(0);return()=>{live=false;clearTimeout(timer)}},[query]);
  const app=React.useContext(AppContext);
  // Results for an earlier query must not be opened by a quick Enter.
- const chats=found.query===query?found.list:found.list.filter(c=>c.title.toLowerCase().includes(query.toLowerCase()));
+ // Chats named after the words come first, so the first result stays where it was when the others arrive.
+ const named=(c:Summary)=>c.title.toLowerCase().includes(query.toLowerCase());
+ const chats=[...found.list.filter(named),...(found.query===query?found.list.filter(c=>!named(c)):[])];
  const matches=[...commands.filter(c=>c.name.toLowerCase().includes(query.toLowerCase())),...chats.map(c=>({name:c.title,icon:'history' as IconName,run:()=>app.go({view:'chat',id:c.id})}))];
  useEffect(()=>{list.current?.children[at]?.scrollIntoView({block:'nearest'})},[at]);
  return <Dialog title={t('Search and commands')} onClose={close}><input className="dz-input" role="combobox" aria-expanded="true" aria-controls="dz-results" aria-activedescendant={matches[at]?`dz-r${at}`:undefined} value={query} onChange={e=>setQuery(e.target.value)} placeholder={t('Search chats or type a command')} aria-label={t('Search chats or type a command')} onKeyDown={e=>{

@@ -28,6 +28,8 @@ const env={...process.env,HOME:home,USERPROFILE:home,XDG_DATA_HOME:join(home,'da
 // The safety controller refuses to start beside anything that looks like a key.
 delete env.DAKZO_UPDATE_TEST_KEY;
 mkdirSync(join(project,'src'),{recursive:true});
+// Browsers on Windows look for these below the profile and do not start without them.
+if(win)for(const d of ['Local','Roaming'])mkdirSync(join(home,'AppData',d),{recursive:true});
 const git=(...a)=>execFileSync('git',['-C',project,...a],{env,encoding:'utf8'}).trim();
 writeFileSync(join(project,'src/cart.js'),'export function total(items, rate = 0) {\n  const sum = items.reduce((s, i) => s + i.price, 0);\n  return sum;\n}\n');
 writeFileSync(join(project,'package.json'),'{"name":"shop","version":"1.0.0"}\n');
@@ -386,7 +388,7 @@ try{
   const all=()=>readdirSync(join(usb,'DAKZO backups'));assert.equal(all().length,1);assert.equal(readFileSync(join(usb,'DAKZO backups',all()[0])).subarray(0,12).toString(),'DAKZO-SEAL-1');
   await click('Back up now','.dz-page');await until('two backups',`return [...document.querySelectorAll('.dz-list-row')].filter(r=>r.innerText.includes('Made by you')).length>=2`);await click('Copy now','.dz-outside');await when('the new one is there too',()=>all().length===2);await text('In the second place','.dz-page');
   await js(`document.querySelector('.dz-outside').scrollIntoView({block:'center'})`);await shot('24-outside');
-  renameSync(usb,usb+'-away');await click('Back up now','.dz-page');await click('Copy now','.dz-outside');await text('cannot be reached','.dz-outside');renameSync(usb+'-away',usb);await click('Copy now','.dz-outside');await until('the warning is gone',`return !document.querySelector('.dz-outside').innerText.includes('cannot be reached')`);
+  renameSync(usb,usb+'-away');const made=()=>js(`return [...document.querySelectorAll('.dz-list-row')].filter(r=>r.innerText.includes('Made by you')).length`),before=await made();await click('Back up now','.dz-page');await until('another backup',`return [...document.querySelectorAll('.dz-list-row')].filter(r=>r.innerText.includes('Made by you')).length>arguments[0]`,before);await click('Copy now','.dz-outside');await text('cannot be reached','.dz-outside');renameSync(usb+'-away',usb);await click('Copy now','.dz-outside');await until('the warning is gone',`return !document.querySelector('.dz-outside').innerText.includes('cannot be reached')`);
   await click('Stop copying','.dz-outside');await click('Stop copying','dialog footer');await text('Choose a folder','.dz-outside');assert.equal(all().length,3);
  });
  await step('storage names models and a project moves to another place as one sealed file',async()=>{

@@ -252,7 +252,7 @@ fn start(program: &Path, profile: PathBuf, proxy: u16, keep: bool, stop: &dyn Fn
             tungstenite::client(format!("ws://127.0.0.1:{port}{path}"), stream).map_err(|e| broke("greeting", &e)).ok().map(|(socket, _)| socket)
         }) { break socket }
         if Instant::now() > end {
-            if cfg!(test) { eprintln!("the browser did not answer: ended {:?}, address {place:?}, files {:?}", browser.child.try_wait(), std::fs::read_dir(&browser.profile).map(|d| d.flatten().take(12).map(|e| e.file_name()).collect::<Vec<_>>())) }
+            if cfg!(any(test, all(debug_assertions, windows))) { eprintln!("the browser did not answer: ended {:?}, address {place:?}, files {:?}", browser.child.try_wait(), std::fs::read_dir(&browser.profile).map(|d| d.flatten().take(12).map(|e| e.file_name()).collect::<Vec<_>>())) }
             return Err(if place.is_some() { "BROWSER_FAILED" } else { "BROWSER_START_FAILED" })
         }
         std::thread::sleep(Duration::from_millis(50));
