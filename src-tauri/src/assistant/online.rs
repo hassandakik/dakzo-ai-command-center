@@ -39,9 +39,10 @@ pub(super) const ALL: &[Service] = &[
         Model { id: "gpt-6.3-astra", name: "GPT-6.3 Astra", read: 10_000, write: 40_000, longest: LONGEST, long: Some((272_000, 20_000, 60_000)) },
         Model { id: "gpt-6-luna", name: "GPT-6 Luna", read: 125, write: 500, longest: LONGEST, long: Some((272_000, 250, 750)) },
     ] },
+    // xAI's documents name api.x.ai and no other address for its keys.
     // Grok limits only the visible answer, not the thinking. 4.3 can answer without
     // thinking; for 4.7 only its whole room of 500,000 tokens is a sure limit.
-    Service { id: "grok", name: "Grok (xAI)", home: "https://api.grok.com/v1/", slot: "cloud:grok", room: 100_000, speech: Speech::Completions, models: &[
+    Service { id: "grok", name: "Grok (xAI)", home: "https://api.x.ai/v1/", slot: "cloud:grok", room: 100_000, speech: Speech::Completions, models: &[
         Model { id: "grok-4.3", name: "Grok 4.3", read: 1_250, write: 2_500, longest: LONGEST, long: Some((199_999, 2_500, 5_000)) },
         Model { id: "grok-4.7", name: "Grok 4.7", read: 2_000, write: 6_000, longest: 500_000, long: Some((199_999, 4_000, 12_000)) },
     ] },
@@ -389,7 +390,7 @@ mod tests {
             assert_eq!(b.a.online_connect_by(id, key, &|_, _| panic!("asked")), Err(why), "{id} {key}");
         }
         // A key only ever goes to the service that made it.
-        for (url, key) in [("https://api.openai.com/v1/models", CLAUDE), ("https://api.anthropic.com/v1/models", CHATGPT), ("https://api.anthropic.com.example.com/v1/models", CLAUDE), ("http://api.openai.com/v1/models", CHATGPT), ("https://api.openai.com/v1/models", DEEPSEEK), ("https://api.deepseek.com/models", CHATGPT), ("https://api.deepseek.com/models", OLD_OPENAI), ("https://api.deepseek.com/models", CLAUDE), ("https://api.groq.com/openai/v1/models", GROK), ("https://api.grok.com/v1/models", KEY), ("https://api.grok.com.example.com/v1/models", GROK)] { assert_eq!(web::keyed(url, key, None), Err("WEB_ADDRESS_REJECTED"), "{url}") }
+        for (url, key) in [("https://api.openai.com/v1/models", CLAUDE), ("https://api.anthropic.com/v1/models", CHATGPT), ("https://api.anthropic.com.example.com/v1/models", CLAUDE), ("http://api.openai.com/v1/models", CHATGPT), ("https://api.openai.com/v1/models", DEEPSEEK), ("https://api.deepseek.com/models", CHATGPT), ("https://api.deepseek.com/models", OLD_OPENAI), ("https://api.deepseek.com/models", CLAUDE), ("https://api.groq.com/openai/v1/models", GROK), ("https://api.x.ai/v1/models", KEY), ("https://api.grok.com/v1/models", GROK), ("https://api.x.ai.example.com/v1/models", GROK)] { assert_eq!(web::keyed(url, key, None), Err("WEB_ADDRESS_REJECTED"), "{url}") }
         for key in [CLAUDE, CHATGPT, GROK, DEEPSEEK] { assert!(!super::super::redact::redact(&format!("key {key}.")).contains(&key[key.len() - 10..])) }
         assert!(b.a.online().is_empty());
     }
@@ -427,7 +428,7 @@ mod tests {
         let bad = json!({"code":"invalid-argument","error":"Incorrect API key provided. You can obtain an API key from https://console.x.ai."});
         assert_eq!(b.a.online_connect_by("grok", GROK, &|_, _| Ok((400, bad.clone()))), Err("CLOUD_KEY_REFUSED"), "xAI says it with 400");
         assert_eq!(b.a.online_connect_by("grok", GROK, &|_, _| Ok((400, json!({"error":"Bad data"})))), Err("CLOUD_NOT_REACHABLE"));
-        for (id, key, url, model) in [("grok", GROK, "https://api.grok.com/v1/models", "grok-4.3"), ("deepseek", DEEPSEEK, "https://api.deepseek.com/models", "deepseek-v4-pro")] {
+        for (id, key, url, model) in [("grok", GROK, "https://api.x.ai/v1/models", "grok-4.3"), ("deepseek", DEEPSEEK, "https://api.deepseek.com/models", "deepseek-v4-pro")] {
             b.a.online_connect_by(id, key, &|u, _| { assert_eq!(u, url); Ok((200, json!({"object":"list","data":[{"id":"other"},{"id":model}]}))) }).unwrap();
         }
         let once = |q: &str, to: &str, back: (u16, Value)| {

@@ -115,7 +115,7 @@ pub(super) fn deepseek(key: &str) -> bool { key.strip_prefix("sk-").is_some_and(
 /// `CLOUD_UNSURE`: it may have arrived before the connection broke.
 pub(super) fn keyed(url: &str, key: &str, body: Option<&serde_json::Value>) -> R<(u16, serde_json::Value)> {
     let claude = key.starts_with("sk-ant-");
-    let ours = if claude { "https://api.anthropic.com/v1/" } else if deepseek(key) { "https://api.deepseek.com/" } else if key.starts_with("sk-") { "https://api.openai.com/v1/" } else if key.starts_with("xai-") { "https://api.grok.com/v1/" } else if key.starts_with("gsk_") { "https://api.groq.com/openai/v1/" } else if key.starts_with("ghp_") || key.starts_with("github_pat_") { "https://api.github.com/" } else { return Err("WEB_ADDRESS_REJECTED") };
+    let ours = if claude { "https://api.anthropic.com/v1/" } else if deepseek(key) { "https://api.deepseek.com/" } else if key.starts_with("sk-") { "https://api.openai.com/v1/" } else if key.starts_with("xai-") { "https://api.x.ai/v1/" } else if key.starts_with("gsk_") { "https://api.groq.com/openai/v1/" } else if key.starts_with("ghp_") || key.starts_with("github_pat_") { "https://api.github.com/" } else { return Err("WEB_ADDRESS_REJECTED") };
     if !url.starts_with(ours) { return Err("WEB_ADDRESS_REJECTED") }
     // A thorough answer of the large models takes minutes, and it comes in one piece.
     let wait = if (key.starts_with("sk-") || key.starts_with("xai-")) && body.is_some() { 600 } else { 90 };
