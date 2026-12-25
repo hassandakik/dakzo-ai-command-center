@@ -1,7 +1,7 @@
 {
  "schema": 2,
  "note": "Development status. The automatic tests pass on Linux and, except for those that need Linux, on a Windows Server 2025 machine of GitHub (run 51717747498, commit cdd3129: program tests, whole app with a stand-in for the AI model, installer). That machine has no real AI model, battery or microphone. Nothing here is a gate decision, an independent review or proof on the owner’s computer.",
- "commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2",
+ "commit": "823409e98afb5f4c54aed470aabc014726372388",
  "counts": {
   "implemented": 30,
   "partial": 8,
@@ -21,7 +21,7 @@
     "app.mjs: 20 flows in the real app on Linux"
    ],
    "remaining": "",
-   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "UI-02",
@@ -34,7 +34,7 @@
     "app.mjs: 20 flows in the real app on Linux"
    ],
    "remaining": "",
-   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "UI-03",
@@ -51,7 +51,7 @@
     "controller, supervisor and security11a unit tests"
    ],
    "remaining": "",
-   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "UI-04",
@@ -66,7 +66,7 @@
     "streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing"
    ],
    "remaining": "",
-   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "UI-05",
@@ -82,7 +82,7 @@
     "attachments_are_sniffed_and_unreadable_ones_are_reported; documents.rs unit tests"
    ],
    "remaining": "",
-   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "UI-06",
@@ -98,7 +98,7 @@
     "Owner's test on Windows, build 5d21bff, 2026-12-24: 18 of 21 steps passed, 2 optional ones skipped; 421 of 430 inner checks passed"
    ],
    "remaining": "Two files were dropped with the mouse on the owner’s Windows.",
-   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "UI-07",
@@ -116,7 +116,7 @@
     "dictated_words_only_reach_the_message_field_and_only_with_their_own_permission; app-logic.test.ts: dictated words continue what is written (the speech recognition of Windows itself was not run)"
    ],
    "remaining": "The microphone button dictates through the speech recognition of Windows, on this computer; not tried with a microphone.",
-   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "UI-08",
@@ -129,7 +129,7 @@
     "app.mjs: 20 flows in the real app on Linux"
    ],
    "remaining": "Uses installed voices; not heard on Windows.",
-   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "UI-09",
@@ -148,7 +148,7 @@
     "a_protected_copy_needs_its_password_and_deleted_things_can_stay_deleted; memory_needs_approval_schedules_run_once_and_fork_copies_the_branch"
    ],
    "remaining": "",
-   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "UI-10",
@@ -166,7 +166,7 @@
     "continuing_uses_the_recorded_steps_and_checks_changed_files; app.mjs: closing the app during a task; final-test.mjs"
    ],
    "remaining": "",
-   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "UI-11",
@@ -180,7 +180,7 @@
     "app.mjs: a project is added through the folder browser"
    ],
    "remaining": "",
-   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "UI-12",
@@ -194,7 +194,7 @@
     "app-strings.test.ts; app.mjs: Arabic, French and dark theme"
    ],
    "remaining": "",
-   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "UI-13",
@@ -208,7 +208,7 @@
     "app-strings.test.ts; app.mjs: Arabic, French and dark theme"
    ],
    "remaining": "",
-   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "UI-14",
@@ -222,7 +222,7 @@
     "tools_are_limited_by_mode_and_models_without_tools_get_search_excerpts"
    ],
    "remaining": "",
-   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "UI-15",
@@ -236,7 +236,7 @@
     "assistant whole-run tests; provider.rs tests"
    ],
    "remaining": "",
-   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "UI-16",
@@ -258,7 +258,7 @@
     "a_cloud_ai_answers_in_the_chat_and_follow_ups_carry_the_shown_earlier_part; nothing_goes_without_approval_permission_room_in_the_budget_or_after_a_stop; restricted_projects_and_broken_ends_are_told_as_they_are; a_second_opinion_sees_the_request_and_the_change_but_no_private_file; cloud-offer.test.ts"
    ],
    "remaining": "Groq, Claude, ChatGPT, Grok, DeepSeek and Gemini can be connected with keys of the owner and chosen in the chat; not yet tried with a real key.",
-   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "UI-17",
@@ -273,7 +273,7 @@
     "streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing"
    ],
    "remaining": "",
-   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "UI-18",
@@ -287,7 +287,7 @@
     "redact.rs and files.rs unit tests"
    ],
    "remaining": "",
-   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "UI-19",
@@ -303,7 +303,7 @@
     "autonomous_tests.rs; sandbox tests that need Podman were not run"
    ],
    "remaining": "Tests run only in the sandbox, which needs Podman.",
-   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "UI-20",
@@ -322,7 +322,7 @@
     "the_browser_works_only_on_named_sites_and_sends_only_what_was_approved; only_plain_names_of_public_sites_are_accepted; work-steps.mjs: a website is named for the separate browser"
    ],
    "remaining": "Page reads, browser tests with screenshots, and approved steps on named websites are shown as they happen. Tests with Edge pass on GitHub’s Windows.",
-   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "UI-21",
@@ -337,7 +337,7 @@
     "pull_request_links_are_only_for_github_and_never_carry_credentials"
    ],
    "remaining": "",
-   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "UI-22",
@@ -354,7 +354,7 @@
     "roadmap_runs_steps_in_order_and_passes_results_on; failed_step_blocks_only_its_dependents_until_retried; a_step_counts_only_after_its_check_and_a_retry_knows_what_was_missing; a_paused_roadmap_can_change_except_for_what_is_done; a_step_adds_reading_by_itself_and_asks_before_adding_changes; urgent_roadmaps_go_first_projects_take_turns_and_waiting_counts; app.mjs: a roadmap"
    ],
    "remaining": "",
-   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "UI-23",
@@ -368,7 +368,7 @@
     "app.mjs screenshots"
    ],
    "remaining": "Local models cost nothing per use.",
-   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "UI-24",
@@ -381,7 +381,7 @@
     "pause_resume_instructions_and_redirect_reach_the_model; a_task_asks_before_it_takes_more_steps"
    ],
    "remaining": "",
-   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "UI-25",
@@ -396,7 +396,7 @@
     "emergency_stop_ends_streaming_and_pending_approval_and_blocks_new_work; app.mjs: emergency stop"
    ],
    "remaining": "",
-   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "UI-26",
@@ -409,7 +409,7 @@
     "conversations_run_in_parallel_up_to_the_limit_and_cancel_independently"
    ],
    "remaining": "",
-   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "UI-27",
@@ -423,7 +423,7 @@
     "continuing_uses_the_recorded_steps_and_checks_changed_files; app.mjs: closing the app during a task; final-test.mjs"
    ],
    "remaining": "",
-   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "UI-28",
@@ -438,7 +438,7 @@
     "streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing"
    ],
    "remaining": "",
-   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "UI-29",
@@ -451,7 +451,7 @@
     "app.mjs: 20 flows in the real app on Linux"
    ],
    "remaining": "",
-   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "UI-30",
@@ -464,7 +464,7 @@
     "app.mjs: 20 flows in the real app on Linux"
    ],
    "remaining": "",
-   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "UI-31",
@@ -478,7 +478,7 @@
     "app.mjs"
    ],
    "remaining": "One Windows notification was seen on the owner’s computer; the numbers on the icons were not looked at there.",
-   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "UI-32",
@@ -493,7 +493,7 @@
     "app.mjs: 20 flows in the real app on Linux"
    ],
    "remaining": "A second start shows the running window on Windows; the tray menu was not looked at there.",
-   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "UI-33",
@@ -506,7 +506,7 @@
     "app.mjs: 20 flows in the real app on Linux"
    ],
    "remaining": "Keyboard and labels; no screen reader test.",
-   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "UI-34",
@@ -515,7 +515,7 @@
    "sources": [],
    "tests": [],
    "remaining": "Held by the original F08 gate. Narrow layout exists.",
-   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "UI-35",
@@ -528,7 +528,7 @@
     "app.mjs: 20 flows in the real app on Linux"
    ],
    "remaining": "",
-   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "UI-36",
@@ -541,7 +541,7 @@
     "app.mjs: 20 flows in the real app on Linux"
    ],
    "remaining": "",
-   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "UI-37",
@@ -561,7 +561,7 @@
     "upkeep.rs unit tests"
    ],
    "remaining": "",
-   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "UI-39",
@@ -575,7 +575,7 @@
     "docs/register/build.py checks all 235 IDs"
    ],
    "remaining": "",
-   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   },
   {
    "id": "UI-38",
@@ -588,7 +588,7 @@
     "cargo test in tools/windows-test; final-test.mjs on Linux; not run on Windows"
    ],
    "remaining": "Ran three times on the owner’s Windows. The last round is left: what only the owner’s computer and accounts can show.",
-   "verified_commit": "095d8c3399451704d5b8dc3c48f9499a7d9fd0d2"
+   "verified_commit": "823409e98afb5f4c54aed470aabc014726372388"
   }
  ]
 }
