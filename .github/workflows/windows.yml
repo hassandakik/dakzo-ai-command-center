@@ -66,7 +66,7 @@ jobs:
           version=$(ls "/c/Program Files (x86)/Microsoft/EdgeWebView/Application" | grep -E '^[0-9]+(\.[0-9]+){3}$' | sort -V | tail -1)
           get() { curl -fsSL --retry 3 -o "$RUNNER_TEMP/driver.zip" "https://msedgedriver.microsoft.com/$1/edgedriver_win64.zip"; }
           get "$version" || get "$(curl -fsSL "https://msedgedriver.microsoft.com/LATEST_RELEASE_${version%%.*}_WINDOWS" | tr -cd '0-9.')"
-          mkdir "$RUNNER_TEMP/driver" && unzip -q "$RUNNER_TEMP/driver.zip" -d "$RUNNER_TEMP/driver"
+          mkdir "$RUNNER_TEMP/driver" && /c/Windows/System32/tar.exe -xf "$RUNNER_TEMP\\driver.zip" -C "$RUNNER_TEMP\\driver"
           "$RUNNER_TEMP/driver/msedgedriver.exe" --version
           echo "EDGEDRIVER=$(cygpath -w "$RUNNER_TEMP/driver/msedgedriver.exe")" >> "$GITHUB_ENV"
       # Also after a failure above, so that one run shows everything.
