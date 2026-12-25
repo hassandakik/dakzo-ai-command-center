@@ -6,7 +6,7 @@
 - **Ollama** provides the AI. Start it and download at least one model that supports tools. DAKZO finds it by itself.
 - Running a project's tests in a sandbox also needs WSL 2 with Podman. Everything else works without them.
 
-DAKZO uses only AI on your own computer. A ChatGPT or Claude subscription does not include the access DAKZO would need, so those appear as unavailable.
+DAKZO uses AI on your own computer. You can add a cloud AI with a key of your own; see “Connecting real accounts”. A ChatGPT subscription does not include such a key.
 
 ## Working with DAKZO
 
