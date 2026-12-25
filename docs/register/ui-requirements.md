@@ -1,8 +1,8 @@
 # New interface requirements
 
-Development status on Linux. Nothing here is a gate decision, an independent review or proof on Windows.
+Development status. The automatic tests pass on Linux and, except for those that need Linux, on a Windows Server 2025 machine of GitHub (run 51717747498, commit cdd3129: program tests, whole app with a stand-in for the AI model, installer). That machine has no real AI model, battery or microphone. Nothing here is a gate decision, an independent review or proof on the owner’s computer.
 
-Commit `df85bc5a1d6857658ed7b0ddc0221d68d5a6c78e`. implemented: 30, partial: 8, not implemented: 0, needs outside input: 1, review or release: 0.
+Commit `12221763e35f6243083aeb321707c8e80b39ee0b`. implemented: 30, partial: 8, not implemented: 0, needs outside input: 1, review or release: 0.
 
 | ID | Requirement | Status | Tests | Still missing |
 | --- | --- | --- | --- | --- |
@@ -25,7 +25,7 @@ Commit `df85bc5a1d6857658ed7b0ddc0221d68d5a6c78e`. implemented: 30, partial: 8, 
 | UI-17 | Live activity from recorded events: status, time, duration, tool, details, result, errors | implemented | streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing |  |
 | UI-18 | Secrets removed from activity | implemented | redact.rs and files.rs unit tests |  |
 | UI-19 | Terminal output, changed files, diffs, tests, generated files | partial | edit_waits_for_exact_approval_then_applies_and_undoes; rejected_or_stale_edits_never_reach_the_file; app.mjs: an edit and a commit; autonomous_tests.rs; sandbox tests that need Podman were not run | Tests run only in the sandbox, which needs Podman. |
-| UI-20 | Browser activity | implemented | web_pages_are_off_by_default_and_need_the_exact_address_approved; web.rs unit tests; a_real_browser_runs_the_steps_and_cannot_leave_this_computer; a_browser_test_needs_approval_and_only_opens_this_computer; app.mjs: an app on this computer is tested; the_browser_works_only_on_named_sites_and_sends_only_what_was_approved; only_plain_names_of_public_sites_are_accepted; work-steps.mjs: a website is named for the separate browser | Page reads, browser tests with screenshots, and approved steps on named websites are shown as they happen. Edge on Windows not tried. |
+| UI-20 | Browser activity | implemented | web_pages_are_off_by_default_and_need_the_exact_address_approved; web.rs unit tests; a_real_browser_runs_the_steps_and_cannot_leave_this_computer; a_browser_test_needs_approval_and_only_opens_this_computer; app.mjs: an app on this computer is tested; the_browser_works_only_on_named_sites_and_sends_only_what_was_approved; only_plain_names_of_public_sites_are_accepted; work-steps.mjs: a website is named for the separate browser | Page reads, browser tests with screenshots, and approved steps on named websites are shown as they happen. Tests with Edge pass on GitHub’s Windows. |
 | UI-21 | GitHub links | implemented | commit_uses_a_development_branch_and_push_is_verified_on_the_remote; pull_request_links_are_only_for_github_and_never_carry_credentials |  |
 | UI-22 | Pending approvals and remaining work | implemented | edit_waits_for_exact_approval_then_applies_and_undoes; rejected_or_stale_edits_never_reach_the_file; app.mjs: an edit and a commit; roadmap_runs_steps_in_order_and_passes_results_on; failed_step_blocks_only_its_dependents_until_retried; a_step_counts_only_after_its_check_and_a_retry_knows_what_was_missing; a_paused_roadmap_can_change_except_for_what_is_done; a_step_adds_reading_by_itself_and_asks_before_adding_changes; urgent_roadmaps_go_first_projects_take_turns_and_waiting_counts; app.mjs: a roadmap |  |
 | UI-23 | Model usage; costs | implemented | app.mjs screenshots | Local models cost nothing per use. |
@@ -36,12 +36,12 @@ Commit `df85bc5a1d6857658ed7b0ddc0221d68d5a6c78e`. implemented: 30, partial: 8, 
 | UI-28 | No private model reasoning, no invented progress | implemented | streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing |  |
 | UI-29 | Introduction, AI connection and project setup | implemented | app.mjs: 20 flows in the real app on Linux |  |
 | UI-30 | Connection health with clear explanations | implemented | app.mjs: 20 flows in the real app on Linux |  |
-| UI-31 | Notifications and background indicators | partial | app.mjs | Windows notifications not yet seen on Windows. |
-| UI-32 | Tray, shortcuts, transitions | partial | Not run on Windows; app.mjs: 20 flows in the real app on Linux | Tray not run on Windows. |
+| UI-31 | Notifications and background indicators | partial | app.mjs | One Windows notification was seen on the owner’s computer; the numbers on the icons were not looked at there. |
+| UI-32 | Tray, shortcuts, transitions | partial | install.mjs: a second start hands over to the running window; the tray menu was not looked at on Windows; app.mjs: 20 flows in the real app on Linux | A second start shows the running window on Windows; the tray menu was not looked at there. |
 | UI-33 | Accessibility | partial | app.mjs: 20 flows in the real app on Linux | Keyboard and labels; no screen reader test. |
 | UI-34 | Phone use | needs outside input |  | Held by the original F08 gate. Narrow layout exists. |
 | UI-35 | Every button works or explains why not | implemented | app.mjs: 20 flows in the real app on Linux |  |
 | UI-36 | Settings are kept | implemented | app.mjs: 20 flows in the real app on Linux |  |
 | UI-37 | Roadmaps, saved prompts, backups, quiet hours, battery limit | implemented | roadmap_runs_steps_in_order_and_passes_results_on; failed_step_blocks_only_its_dependents_until_retried; a_step_counts_only_after_its_check_and_a_retry_knows_what_was_missing; a_paused_roadmap_can_change_except_for_what_is_done; a_step_adds_reading_by_itself_and_asks_before_adding_changes; urgent_roadmaps_go_first_projects_take_turns_and_waiting_counts; app.mjs: a roadmap; an_earlier_wording_of_a_saved_prompt_is_kept; app.mjs: a saved prompt; a_sealed_copy_opens_only_whole_and_with_its_password; a_protected_copy_needs_its_password_and_deleted_things_can_stay_deleted; a_backup_limit_removes_only_old_automatic_ones; backup_restores_chats_files_and_leaves_automation_off; changed_or_foreign_backups_are_refused_and_nothing_is_lost; app.mjs: backup; upkeep.rs unit tests |  |
 | UI-39 | Requirement status inside the app | implemented | docs/register/build.py checks all 235 IDs |  |
-| UI-38 | One guided final Windows test with one results file | partial | cargo test in tools/windows-test; final-test.mjs on Linux; not run on Windows | Not yet run on Windows. |
+| UI-38 | One guided final Windows test with one results file | partial | cargo test in tools/windows-test; final-test.mjs on Linux; not run on Windows | Ran three times on the owner’s Windows. The last round is left: what only the owner’s computer and accounts can show. |
