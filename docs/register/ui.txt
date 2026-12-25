@@ -18,7 +18,7 @@ UI-16|Cloud models|P|GROQ CLOUD|Groq can be connected with a key of the owner; n
 UI-17|Live activity from recorded events: status, time, duration, tool, details, result, errors|I|CHAT|
 UI-18|Secrets removed from activity|I|SECRET|
 UI-19|Terminal output, changed files, diffs, tests, generated files|P|EDIT DEV|Tests run only in the sandbox, which needs Podman.
-UI-20|Browser activity|I|WEB BROWSER SITES|Page reads, browser tests with screenshots, and approved steps on named websites are shown as they happen. Edge on Windows not tried.
+UI-20|Browser activity|I|WEB BROWSER SITES|Page reads, browser tests with screenshots, and approved steps on named websites are shown as they happen. Tests with Edge pass on GitHub’s Windows.
 UI-21|GitHub links|I|GIT PULL|
 UI-22|Pending approvals and remaining work|I|EDIT MAP|
 UI-23|Model usage; costs|I|USAGE|Local models cost nothing per use.
@@ -29,12 +29,12 @@ UI-27|Activity kept after a crash; reconnect on reopening|I|CRASH|
 UI-28|No private model reasoning, no invented progress|I|CHAT|
 UI-29|Introduction, AI connection and project setup|I|UI|
 UI-30|Connection health with clear explanations|I|UI|
-UI-31|Notifications and background indicators|P|NOTE|Windows notifications not yet seen on Windows.
-UI-32|Tray, shortcuts, transitions|P|TRAY UI|Tray not run on Windows.
+UI-31|Notifications and background indicators|P|NOTE|One Windows notification was seen on the owner’s computer; the numbers on the icons were not looked at there.
+UI-32|Tray, shortcuts, transitions|P|TRAY UI|A second start shows the running window on Windows; the tray menu was not looked at there.
 UI-33|Accessibility|P|UI|Keyboard and labels; no screen reader test.
 UI-34|Phone use|X|-|Held by the original F08 gate. Narrow layout exists.
 UI-35|Every button works or explains why not|I|UI|
 UI-36|Settings are kept|I|UI|
 UI-37|Roadmaps, saved prompts, backups, quiet hours, battery limit|I|MAP PROMPT SAVE PWR|
 UI-39|Requirement status inside the app|I|TRACE|
-UI-38|One guided final Windows test with one results file|P|KIT|Not yet run on Windows.
+UI-38|One guided final Windows test with one results file|P|KIT|Ran three times on the owner’s Windows. The last round is left: what only the owner’s computer and accounts can show.

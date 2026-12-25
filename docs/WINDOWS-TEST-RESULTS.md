@@ -1,5 +1,25 @@
 # Tests on Windows
 
+## GitHub's Windows machine, commit `cdd3129`, 2026-12-25
+
+Windows Server 2025 (10.0.26100) with WebView2 158 and Edge, run 51717747498. Everything passed:
+
+| Part | Result |
+| --- | --- |
+| Program tests | 990 and 11 passed, 112 left out (they need Podman, the internet, a real model or the owner) |
+| Whole app, with a stand-in for the AI model | 113 of 113 steps |
+| Final test program | its own tests and its run from start to results file |
+| Installer | installed, opened, a second start handed over, removed, data kept |
+
+Earlier runs there found two faults in DAKZO, both corrected: the practice PostgreSQL server did not
+start for an administrator, and a mouse pointer resting where the search opens changed what Enter
+opened. The other failures came from the tests. In one run the installed app had made no data after
+8 seconds; the test now waits up to a minute, and in the next run it took 6. The cause of the slow
+start is not proven.
+
+Not covered there: a real AI model, battery, microphone and loudspeaker, real accounts, a restart of
+Windows, and the restart of DAKZO after a crash. The guided test now asks the owner for these first.
+
 ## Third run, build `5d21bff`, 2026-12-24
 
 **18 of 21 steps passed**, two optional ones (reading aloud, dictation) were skipped, one failed.

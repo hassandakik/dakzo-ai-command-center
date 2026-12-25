@@ -321,7 +321,7 @@
  ],
  "TRAY": [
   "src-tauri/src/main.rs",
-  "Not run on Windows"
+  "install.mjs: a second start hands over to the running window; the tray menu was not looked at on Windows"
  ],
  "NOTE": [
   "src/app/Shell.tsx src-tauri/src/assistant/mod.rs",
@@ -409,7 +409,7 @@
  ],
  "INSTALL": [
   "tests/e2e/install.mjs src-tauri/tauri.conf.json",
-  "Installer built; install test not run"
+  "install.mjs on GitHub’s Windows, run 51717747498: installed, opened, a second start handed over, removed, data kept"
  ],
  "DOCS": [
   "docs/USER-GUIDE.md docs/CONTINUATION-2026-12-23.md",
@@ -616,8 +616,8 @@
   "an_application_grows_from_a_dialogue_and_counts_only_when_tested_and_walked"
  ],
  "ACCOUNTS": [
-  "src-tauri/src/assistant/accounts.rs src/app/Accounts.tsx",
-  "a_project_uses_several_git_sign_ins_and_refuses_what_was_not_allowed; an_address_shows_its_site_and_place_but_never_a_key"
+  "src-tauri/templates/app src-tauri/src/assistant/scaffold.rs",
+  "an_application_with_pages_and_a_sign_in_lets_only_its_people_in; the tests every new application brings: managers look after the others"
  ],
  "VOICE": [
   "src-tauri/src/assistant/voice.rs src/app/Voice.tsx",
@@ -746,10 +746,6 @@
  "GUARDIAN": [
   "src-tauri/src/assistant/guardian.rs src-tauri/src/main.rs src/app/System.tsx",
   "only_an_end_without_a_goodbye_counts_as_a_crash; it_gives_up_after_three_quick_crashes_and_never_acts_after_a_stop; app.mjs: a separate guardian brings DAKZO back after a crash and leaves after a normal end; final-test.mjs: DAKZO came back by itself"
- ],
- "ACCOUNTS": [
-  "src-tauri/templates/app src-tauri/src/assistant/scaffold.rs",
-  "an_application_with_pages_and_a_sign_in_lets_only_its_people_in; the tests every new application brings: managers look after the others"
  ],
  "PYTHON": [
   "src-tauri/src/development/profile.rs src-tauri/src/development/workspace.rs src-tauri/src/assistant/tryout.rs tools/build-images/Containerfile.python",

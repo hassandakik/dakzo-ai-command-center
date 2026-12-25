@@ -216,8 +216,12 @@ impl Test {
             let id = s["id"].as_str().unwrap_or(""); let a = state.get(id).cloned().unwrap_or(json!({}));
             let text = |k: &str| clean(a[k].as_str().unwrap_or(""), &private);
             let (measured, answer) = (text("measured"), text("answer"));
-            let outcome = outcome(&measured, &answer, s["confirm"].is_string(), checks_itself(s));
-            counts[["passed", "failed", "skipped", "not finished"].iter().position(|o| *o == outcome).unwrap_or(3)] += 1;
+            let outcome = match outcome(&measured, &answer, s["confirm"].is_string(), checks_itself(s)) {
+                // Not asked for here, and never counted as passed here.
+                "not finished" if s["covered"] == true && measured.is_empty() && answer.is_empty() => "checked elsewhere",
+                o => o,
+            };
+            if let Some(n) = ["passed", "failed", "skipped", "not finished"].iter().position(|o| *o == outcome) { counts[n] += 1 }
             lines += &format!("[{}] {}\r\n    Checked by the test: {}\r\n    Your answer: {}{}\r\n", outcome.to_uppercase(), s["title"].as_str().unwrap_or(""), if measured.is_empty() { "-".into() } else { format!("{measured} - {}", text("evidence")) }, if answer.is_empty() { "-" } else { &answer }, if text("note").is_empty() { String::new() } else { format!("\r\n    Note: {}", text("note")) });
             json!({"id": id, "title": s["title"], "outcome": outcome, "measured": measured, "evidence": text("evidence"), "answer": answer, "note": text("note"), "details": tidy(&a["details"], &private), "checked_at": a["checked_at"]})
         }).collect();

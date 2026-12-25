@@ -22,11 +22,13 @@ for o in original:
     _, s, keys, left = mine[o['Requirement ID']]; files, tests = proof(keys)
     assert s == 'I' or left or s == 'O', o['Requirement ID']; assert s != 'I' or files, o['Requirement ID']
     out.append({'id': o['Requirement ID'], 'acceptance_id': o['Original acceptance ID'], 'phase': o['Working completion phase'], 'requirement': o['Original approved requirement'], 'acceptance': o['Original acceptance assertion'],
-                'status': STATUS[s], 'sources': files, 'tests': tests, 'remaining': left or ('No implementation yet.' if s == 'O' else 'Confirm on Windows; independent review.'),
-                'depends_on': 'Windows run and independent review' if s in 'IPO' else 'Owner, reviewer or outside service', 'qualification': 'NOT_QUALIFIED', 'verified_commit': commit if files else None})
+                'status': STATUS[s], 'sources': files, 'tests': tests, 'remaining': left or ('No implementation yet.' if s == 'O' else 'Confirm on the owner’s computer; independent review.'),
+                'depends_on': 'Owner’s run and independent review' if s in 'IPO' else 'Owner, reviewer or outside service', 'qualification': 'NOT_QUALIFIED', 'verified_commit': commit if files else None})
 ui = [{'id': i, 'requirement': t, 'status': STATUS[s], 'sources': proof(k)[0], 'tests': proof(k)[1], 'remaining': n, 'verified_commit': commit} for i, t, s, k, n in rows('ui.txt', 4)]
 count = lambda a: {v: sum(r['status'] == v for r in a) for v in STATUS.values()}
-note = 'Development status on Linux. Nothing here is a gate decision, an independent review or proof on Windows.'
+note = ('Development status. The automatic tests pass on Linux and, except for those that need Linux, on a Windows Server 2025 machine of GitHub '
+        '(run 51717747498, commit cdd3129: program tests, whole app with a stand-in for the AI model, installer). That machine has no real AI model, battery '
+        'or microphone. Nothing here is a gate decision, an independent review or proof on the owner’s computer.')
 for name, data in (('requirements', out), ('ui-requirements', ui)):
     (here / f'{name}.json').write_text(json.dumps({'schema': 2, 'note': note, 'commit': commit, 'counts': count(data), 'requirements': data}, ensure_ascii=False, indent=1) + '\n', 'utf8')
     lines = [f'# {"Original 235 requirements" if name == "requirements" else "New interface requirements"}', '', note, '', f'Commit `{commit}`. ' + ', '.join(f'{v.replace("_", " ")}: {n}' for v, n in count(data).items()) + '.', '', '| ID | Requirement | Status | Tests | Still missing |', '| --- | --- | --- | --- | --- |']

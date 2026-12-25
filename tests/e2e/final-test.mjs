@@ -57,7 +57,7 @@ try{
  if(shots){
   const {chromium}=await import('playwright').catch(()=>import(join(execFileSync('npm',['root','-g'],{encoding:'utf8'}).trim(),'playwright/index.mjs')));
   const b=await chromium.launch(),p=await b.newPage({viewport:{width:1100,height:760}});
-  for(const [i,name] of [[2,'inside'],[7,'edit'],[22,'results']]){await p.goto(url);await p.locator('nav button').nth(i).click();await p.waitForTimeout(300);await p.screenshot({path:join(shots,`final-${name}.png`)})}
+  for(const [text,name] of [['On battery','battery'],['Change a file','edit'],['Results','results']]){await p.goto(url);await p.locator('nav button',{hasText:text}).last().click();await p.mouse.move(1000,5);await p.waitForTimeout(300);await p.screenshot({path:join(shots,`final-${name}.png`)})}
   await b.close();
  }
 }catch(e){failed=true;console.error(`FAILED  ${e.stack}`)}
