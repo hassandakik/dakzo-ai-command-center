@@ -909,6 +909,7 @@ Use the issues of {name}|استخدام مشكلات {name}|Utiliser les tickets
 To use GitHub issues, the project needs a repository on GitHub.|لاستخدام مشكلات GitHub يحتاج المشروع إلى مستودع على GitHub.|Pour utiliser les tickets de GitHub, le projet doit avoir un dépôt sur GitHub.
 To use GitHub issues, connect GitHub with a token first.|لاستخدام مشكلات GitHub، صل GitHub برمز أولًا.|Pour utiliser les tickets de GitHub, reliez d’abord GitHub avec un jeton.
 Open the connections|فتح الاتصالات|Ouvrir les connexions
+This repository is public: everyone on the internet can read what you approve here.|هذا المستودع عام: يستطيع كل من على الإنترنت قراءة ما توافق عليه هنا.|Ce dépôt est public : tout le monde sur Internet peut lire ce que vous approuvez ici.
 Everyone can see this repository. Project findings name weak places, so they stay here.|يمكن للجميع رؤية هذا المستودع. نتائج فحص المشروع تسمّي مواضع ضعيفة، لذا تبقى هنا.|Tout le monde peut voir ce dépôt. Les constats du projet nomment des points faibles, ils restent donc ici.
 Written on GitHub|كُتبت على GitHub|Écrit sur GitHub
 Models for this computer|نماذج لهذا الحاسوب|Modèles pour cet ordinateur

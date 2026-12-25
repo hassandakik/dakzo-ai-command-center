@@ -6,7 +6,7 @@ R01-03|I|PROJ APART|Tested with folders on this computer as remote repositories,
 R01-04|P|AUTO CRASH GOON GUARDIAN WINTEST|Works in the background, and interrupted tasks go on once by themselves if the owner chose that. Crash recovery passed on the owner’s Windows computer; starting with Windows after a real restart was not tried there.
 R01-05|X|-|Remote use is held by the original F08 gate and needs a private network the owner sets up.
 R01-06|P|GIT HUB|Branches, commits and approved pushes work. With a GitHub token the approved pull request is created by DAKZO, otherwise the owner submits it on GitHub's page. Not yet tried with a real token.
-R01-07|P|SECRET CLOUD PRIVATE|What may leave is shown word for word, with secrets, records and recognised personal data kept here. Groq, Claude, ChatGPT, Grok and DeepSeek can be connected with the owner’s keys; no real question has been sent yet.
+R01-07|P|SECRET CLOUD PRIVATE|What may leave is shown word for word, with secrets, records and recognised personal data kept here. Groq, Claude, ChatGPT, Grok, DeepSeek and Gemini can be connected with the owner’s keys; no real question has been sent yet.
 R01-08|P|KIT|Single-owner app; licence review before distribution is open.
 R01-09|X|-|Owner must confirm the plan; it does not include API access.
 R01-10|X|-|Owner must confirm the plan; it does not include API access.
@@ -14,7 +14,7 @@ R02-01|P|ROUTE|Routes among local models only.
 R02-02|I|MAP TRIALS|Steps run in order and those with an aim are checked before the next starts. The check is another local model, or the same one if only one is installed. A small roadmap ran with a real small model; letting a real model write one was not tried. Confirm on the owner’s computer; independent review.
 R02-03|I|REVIEW GATE|Significant changes wait for one good independent review, critical ones for two, unless the owner goes on without them. Reviewers are local models only. Confirm on the owner’s computer; independent review.
 R02-04|I|DEV EDIT ATTEMPTS|A failed answer is tried again in other ways, also with another installed model, and ends with its reason. The owner takes all edits of a task back with one button. Only local models can take over.
-R02-05|P|GROQ CLOUD|Groq, Claude, ChatGPT, Grok and DeepSeek can be connected with keys of the owner. Not yet tried with a real key. The ordinary chat uses local models only.
+R02-05|P|GROQ CLOUD CHATAI|Groq, Claude, ChatGPT, Grok, DeepSeek and Gemini can be connected with keys of the owner. Not yet tried with a real key. In the chat, each message to a cloud AI is shown and approved first; without that choice local models answer.
 R02-06|I|CHAT DEV CLOUD|Local work goes on while approved questions wait for a cloud AI, and a local model can answer instead. The owner puts questions into the queue. Without a key the providers are simulated.
 R02-07|I|USAGE MEM ROUTE2 EARLIER POLICY|Results, tests and ratings guide the model choice within the owner's rules, and later tasks hear what did not work. Tested with a scripted model.
 R02-08|P|DEV BENCH|Installed models are measured with fixed tasks and used only after approval. Only a scripted model was measured here; real ones must be measured on the owner's computer.
@@ -25,7 +25,7 @@ R02-12|I|CHECK FIXER|Broken links and headings, a mistyped script name, an outda
 R02-13|P|EDIT GIT IMPROVE|Suggests improvements from recorded failures and develops each in its own folder and branch. Independent review, signing and installing stay outside DAKZO.
 R02-14|I|REVIEW GATE|A reported problem keeps a commit closed until a named test report or a reasoned decision settles it. DAKZO reads the report but does not run the test. Confirm on the owner’s computer; independent review.
 R02-15|I|DEV CHAT CRITERIA|The owner can name what must be shown. Without evidence, changed files are shown as "Not done" in the chat, the lists and the report.
-R02-16|P|CHAT ART SCHED DOC OFFICE SITES|Research, documents, Word and Excel files, a local calendar, schedules, email drafts and tasks on named websites exist. Email can go through the owner’s Gmail account, not yet tried with a real one; no calendar account is connected.
+R02-16|P|CHAT ART SCHED DOC OFFICE SITES FEEDS|Research, documents, Word and Excel files, a local calendar, schedules, email drafts and tasks on named websites exist. Email can go through the owner’s Gmail account, not yet tried with a real one; a calendar from elsewhere can be shown by its private address, reading only, not yet tried with a real one.
 R03-01|I|UI|
 R03-02|I|LANG|
 R03-03|I|UI PARTS|The owner later asked for the chat as the first page, so the dashboard is a choice and not the default. Confirm on the owner’s computer; independent review.
@@ -35,7 +35,7 @@ R03-06|I|CHAT SEARCH PROMPT|
 R03-07|I|DOC SCAN WIN3|Folders are added as projects. The text recognition of Windows reads pictures and scanned PDF pages without an AI model; both read correctly on the owner’s Windows. Independent review.
 R03-08|P|UI VOICE DICTATE|Dictation into the message field and hands-free commands from a fixed list, both off by default, and never for approvals. The speech recognition of Windows was not tried with a microphone.
 R03-09|I|CHAT EDIT|
-R03-10|P|NOTE PWR WIN3|In-app messages, taskbar signal and quiet hours work. A Windows notification appeared on the owner’s computer. No phone messages.
+R03-10|P|NOTE PWR WIN3 PHONE|In-app messages, taskbar signal and quiet hours work. A Windows notification appeared on the owner’s computer. Messages to a phone through ntfy.sh can be switched on; no real one was sent yet.
 R03-11|I|EDIT|
 R03-12|P|STOP TRAY CTL GUARDIAN|The app itself does the work and keeps running in the tray. If switched on, a separate small process starts it again after a crash; tasks do not run on while the app is closed. Not yet tried on Windows.
 R03-13|X|-|Held by the original F08 gate.
@@ -57,7 +57,7 @@ R04-08|I|DEV CRASH SAVE|Each step is recorded as it happens, and an unfinished t
 R04-09|I|CRASH EDIT CTL GOON WINTEST|Interrupted work goes on from its records: by itself after a restart if the owner chose that, otherwise with one click. Finished steps are passed on; changed files and unclear steps are checked first.
 R04-10|I|EDIT DEV|
 R04-11|I|SCHED TRIGGERS|Confirm on the owner’s computer; independent review.
-R04-12|P|CHECK|Projects, builds, releases and models are checked on a schedule. Hosting and private builds are simulated only.
+R04-12|P|CHECK|Projects, builds, releases and models are checked on a schedule. The scheduled checks look at simulated hosting and private builds only.
 R04-13|I|EDIT GIT CTL TWICE SIMILAR TURNS|Similar requests are noticed and can be joined before they start; two that already run are not merged. Search by meaning was tested with a stand-in model.
 R04-14|I|DEV PROOF MAP CRITERIA|Points are judged from tests, newer reports, files and reviews; a later change takes evidence back. Reviews come from other local models.
 R04-15|I|CHAT ASSUME|Harmless choices are written down and weighty ones are asked, decided by fixed words in three languages. Whether an open point is named at all depends on the model.
@@ -108,11 +108,11 @@ R06-15|P|RULES DEV GUARD|Shows the tests that use a protected file, and the owne
 R06-16|P|DEV STRUCTURE JOINT GUARD TRYOUT|Lists the tests a project has, names those a change reaches, and drafts unit, integration, browser and rule tests. A test run in the sandbox counts as evidence, but the sandbox was only simulated here, and no draft of a real model was tried.
 R06-17|P|BROWSER WIN3|Tests apps on this computer with steps, screenshot, console and network results. Tests can be saved with named roles and made-up data. Works with Edge on Linux; the checks with Edge on the owner’s Windows failed and their repeat is open.
 R06-18|P|CHECK CI|Follows, explains, fixes and reruns checks with a simulated service. Failed runs of GitHub Actions are read for private repositories once the owner connects a token; not yet tried with one.
-R06-19|P|HOSTING REALPG|PostgreSQL is a real throwaway server on this computer; the online services are simulated, and their request forms were never tried on a real account.
+R06-19|P|HOSTING REALPG HOSTED|PostgreSQL is a real throwaway server on this computer; Render, Vercel and Neon can be connected for looking only, not yet tried with a real account; publishing there is simulated.
 R06-20|P|RELEASES|Simulated providers only; five causes are recognised.
 R06-21|P|RELEASES|Simulated providers only. No deployments.
 R06-22|P|ROLLBACK RELEASES|Simulated providers only; no real release was rolled back.
-R06-23|P|ISSUES|Works with a tracker simulated inside DAKZO only; no real tracker is connected.
+R06-23|P|ISSUES TRACKED|The issues of the project’s GitHub repository can be the tracker, written only after approval; tested with made-up answers, not yet with a real repository. Findings stay out of public ones.
 R06-24|I|EDIT GIT NEWAPP SMALLAPP SIGNIN ACCOUNTS|Starts a Node.js or Python application from requirements, with Git, tests and deployment files. It can start with several pages, pictures and a sign-in with managers and members. Features are then built in chats. Nothing was deployed. Confirm on the owner’s computer; independent review.
 R06-25|I|EDIT WRITTEN SHAPES|Requests and answers of web addresses are named with their fields and with the types the code states; a type nothing states is left out.
 R06-26|I|DEV STACK TRYOUT PODMAN ALLTHREE PYTHON|Commands of an adapter run in the sandbox only; it ran for real with Podman in a Linux virtual machine, where a real small model finished one sample project; WSL on Windows was not tried. The sandbox holds Node.js, Rust and, once its image is built, Python.
@@ -146,7 +146,7 @@ R07-24|I|DEV PACKAGE UPDATE REGISTRY|npm, Rust and Python packages are added as 
 R07-25|R|-|Needs an independent reviewer.
 R07-26|I|CTL POLICY|Versions with date and reason; every looser point needs its own yes, and restoring a backup keeps the present policy. Versions are not signed with a key.
 R07-27|I|CTL ROLES|Every request passes one check for person, role and project. Only the owner exists; sign-in for others is not built.
-R07-28|I|WEB PERMS|Every personal service is off until it is switched on by itself, shows its last use and can be withdrawn. The microphone is not used. Services are simulated.
+R07-28|I|WEB PERMS|Every personal service is off until it is switched on by itself, shows its last use and can be withdrawn. The microphone is not used for this. Real services were tested with made-up answers only.
 R07-29|I|AUDIT TRIAGE UPDATE REGISTRY TOGETHER|Repairs are prepared for npm, Rust and Python packages, also for those that only came along or that need up to twelve packages moved together, and critical ones need other local reviewers. Tried with seven weak packages against the real osv.dev, npm, crates.io and PyPI until none was left. Confirm on the owner’s computer; independent review.
 R07-30|I|COST|
 R08-01|P|PWR|Reacts to battery, memory, processor use, a full-screen app and temperature where it is reported. Needs a Windows run.
@@ -217,7 +217,7 @@ R10-03|I|CTL SCHED|
 R10-04|P|ALL|No mobile part.
 R10-05|I|DOCS|
 R10-06|I|SAVE CHAT|
-R10-07|P|ROUTE CLOUD GROQ|Two simulated providers and five real ones, Groq, Claude, ChatGPT, Grok and DeepSeek, share one contract. A monthly limit holds before anything is sent. Real answers await keys of the owner, and for all but Groq also money.
+R10-07|P|ROUTE CLOUD GROQ|Two simulated providers and six real ones, Groq, Claude, ChatGPT, Grok, DeepSeek and Gemini, share one contract. A monthly limit holds before anything is sent. Real answers await keys of the owner, and for all but Groq also money.
 R10-08|X|-|Needs provider evidence.
 R10-09|P|DEV CHAT|Benchmark is open.
 R10-10|P|CTL AUTO WORKER GUARDIAN|App, safety controller, document reader and the guardian that restarts the app are separate processes. The guardian runs as the owner, not as a protected service, and neither it nor starting with Windows was tried on Windows yet.

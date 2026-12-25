@@ -10,7 +10,7 @@ import {Button,Failed,Icon,Menu,Switch,useAct,useApp,useLoad} from './ui';
 type Item={id:string;key:string;kind:string;fields:Record<string,string>;url?:string};
 type Left={key:string;kind:string;title:string;fields?:string[]};
 type Plan={action_id:string|null;changes:number;conflicts:Left[];removed:Left[];news:number;withheld?:boolean};
-type State={records:Item[];synced_ms:number|null;place:string|null;origin:string|null;user:string|null};
+type State={records:Item[];synced_ms:number|null;place:string|null;public:boolean;origin:string|null;user:string|null};
 export function Tracker({p,turn,changed}:{p:Project;turn:number;changed:()=>void}){
  const act=useAct(),[roadmaps,setRoadmaps]=useState(true),[findings,setFindings]=useState(true),[plan,setPlan]=useState<Plan|null>(null),[busy,setBusy]=useState(false);
  const state=useLoad(()=>ask<State>({do:'tracker',project_id:p.id}),[p.id,turn]),s=state.data,place=s?.place??'';
@@ -24,6 +24,7 @@ export function Tracker({p,turn,changed}:{p:Project;turn:number;changed:()=>void
  return <section className="dz-tracker"><h2>{t('Issue tracker')}</h2><p className="dz-muted">{t('Shows started roadmaps as milestones, their steps as issues, and important project findings. Pushed branches become pull requests.')}</p>
   {s&&<div className="dz-tracker-place"><p>{place?<><span className="dz-tag is-on">{t('Real')}</span> {t('The issues of {name} on GitHub.',{name:place})} {t('DAKZO writes there only what you approve. Pull requests are opened only with their own approval.')}</>:<><span className="dz-tag is-off">{t('Simulated')}</span> {t('This tracker exists only inside DAKZO.')}</>}</p>
    {place?<Button onClick={()=>use(false)}>{t('Use the practice tracker')}</Button>:s.user&&s.origin?<Button icon="plug" onClick={()=>use(true)}>{t('Use the issues of {name}',{name:s.origin})}</Button>:<p className="dz-muted">{!s.origin?t('To use GitHub issues, the project needs a repository on GitHub.'):<>{t('To use GitHub issues, connect GitHub with a token first.')} <button type="button" className="dz-link" onClick={()=>go({view:'connections'})}>{t('Open the connections')}</button></>}</p>}</div>}
+  {place&&s?.public&&<p className="dz-warn"><Icon name="alert"/><span>{t('This repository is public: everyone on the internet can read what you approve here.')}</span></p>}
   {far.error&&place&&<Failed text={far.error} retry={far.reload}/>}{place&&far.loading&&!far.data&&<p role="status">{t('Loading…')}</p>}
   {plan?.withheld&&<p className="dz-warn"><Icon name="alert"/><span>{t('Everyone can see this repository. Project findings name weak places, so they stay here.')}</span></p>}
   <Switch label={t('Include roadmaps and steps')} on={roadmaps} change={setRoadmaps}/><Switch label={t('Include project findings')} on={findings} change={setFindings}/>

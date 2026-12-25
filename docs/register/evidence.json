@@ -481,7 +481,27 @@
  ],
  "GROQ": [
   "src-tauri/src/assistant/online.rs src-tauri/src/assistant/web.rs src/app/Cloud.tsx",
-  "a_key_is_checked_kept_apart_and_can_be_taken_back; a_key_of_another_service_or_for_the_whole_account_is_not_taken; only_text_approved_for_a_service_goes_there_and_once; one_question_goes_to_claude_and_chatgpt_each_in_its_own_format; the_monthly_limit_holds_before_anything_is_sent; a_declined_question_used_up_credit_and_a_busy_service_are_told_apart; a_service_that_was_never_reached_did_not_get_the_text; grok_and_deepseek_are_asked_in_their_way_and_counted_with_their_thinking; work-steps.mjs: a question for a cloud AI, a text goes only to the cloud AI that is chosen"
+  "a_key_is_checked_kept_apart_and_can_be_taken_back; a_key_of_another_service_or_for_the_whole_account_is_not_taken; only_text_approved_for_a_service_goes_there_and_once; one_question_goes_to_claude_and_chatgpt_each_in_its_own_format; the_monthly_limit_holds_before_anything_is_sent; a_declined_question_used_up_credit_and_a_busy_service_are_told_apart; a_service_that_was_never_reached_did_not_get_the_text; grok_and_deepseek_are_asked_in_their_way_and_counted_with_their_thinking; gemini_is_asked_in_its_own_form_and_its_thinking_is_paid_for; the_overview_names_each_project_and_service_and_warns_once_near_the_limit; work-steps.mjs: a question for a cloud AI, a text goes only to the cloud AI that is chosen"
+ ],
+ "CHATAI": [
+  "src-tauri/src/assistant/cloudchat.rs src/app/CloudAsk.tsx src/app/cloud-offer.ts",
+  "a_cloud_ai_answers_in_the_chat_and_follow_ups_carry_the_shown_earlier_part; nothing_goes_without_approval_permission_room_in_the_budget_or_after_a_stop; restricted_projects_and_broken_ends_are_told_as_they_are; a_second_opinion_sees_the_request_and_the_change_but_no_private_file; cloud-offer.test.ts"
+ ],
+ "HOSTED": [
+  "src-tauri/src/assistant/hosted.rs src/app/RealHosting.tsx",
+  "real_places_are_read_in_the_form_of_each_provider; a_hosting_key_is_checked_kept_apart_and_goes_only_to_its_own_provider"
+ ],
+ "TRACKED": [
+  "src-tauri/src/assistant/tracked.rs src/app/Tracker.tsx",
+  "roadmaps_become_real_issues_once_and_news_from_github_is_kept; a_broken_connection_creates_nothing_twice; weak_places_never_go_into_a_public_repository; issues_of_others_are_listed_and_closed_only_after_approval"
+ ],
+ "FEEDS": [
+  "src-tauri/src/assistant/feeds.rs src/app/Feeds.tsx",
+  "a_calendar_from_elsewhere_is_shown_and_never_changed_here"
+ ],
+ "PHONE": [
+  "src-tauri/src/assistant/phone.rs src/app/Phone.tsx",
+  "the_phone_hears_once_what_was_chosen_and_nothing_private"
  ],
  "CLOUD": [
   "src-tauri/src/assistant/cloud.rs src-tauri/src/assistant/sharing.rs src/app/Cloud.tsx",

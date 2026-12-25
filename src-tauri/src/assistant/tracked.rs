@@ -120,6 +120,7 @@ impl Assistant {
         let remote = self.project_root(project).ok().and_then(|root| files::git(&root, &["remote", "get-url", "origin"], false, &|| false).ok()).filter(|o| o.ok).and_then(|r| engine::github(r.text.trim())).map(|(o, n)| format!("{o}/{n}"));
         let place = self.track_place(project)?;
         let mut v = issues::state(&*self.inner.db()?, project, place.as_ref().map(|p| format!("github:{p}")).as_deref())?;
+        v["public"] = (work::data(&*self.inner.db()?, project, "tracker")?["public"] == true).into();
         (v["place"], v["origin"], v["user"]) = (place.into(), remote.into(), self.github_state()?["user"].clone());
         Ok(v)
     }
@@ -154,6 +155,8 @@ impl Assistant {
         let (code, v) = fetch(&format!("{API}/{place}"), None).map_err(|_| "GITHUB_UNREACHED")?;
         if code != 200 { return Err(why(code)) }
         let public = v["private"] != true;
+        // The window warns beside the list, so it has to know what is true now.
+        work::put(&*self.inner.db()?, project, "tracker", &json!({"place":place,"public":public}))?;
         let known = self.known(project, &place)?;
         let outside = Hub::new(&place, fetch, patch, &known)?.list()?;
         let mut plan = issues::compare(&*self.inner.db()?, project, roadmaps, findings && !public, overwrite, &format!("github:{place}"), &outside)?;
@@ -286,6 +289,7 @@ mod tests {
         assert_eq!(carry(&b, &f, &private), Err("GITHUB_PUBLIC_NOW"));
         let p = plan(&b, &f);
         assert_eq!((p["changes"].clone(), p["withheld"].clone()), (json!(3), json!(true)));
+        assert_eq!(b.a.tracker(&b.project).unwrap()["public"], true);
         carry(&b, &f, &p).unwrap();
         assert!(!json!(f.lock().unwrap().issues).to_string().contains("a.js"));
     }
