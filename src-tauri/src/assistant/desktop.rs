@@ -373,12 +373,14 @@ pub(super) mod tests {
         fn another_process_is_used_from_reading_to_the_last_step() {
             let me = std::env::current_exe().unwrap();
             struct End(std::process::Child);
+            let said = std::env::temp_dir().join(format!("dakzo-stand-in-{}", std::process::id()));
+            let out = std::fs::File::create(&said).unwrap();
             impl Drop for End { fn drop(&mut self) { let _ = self.0.kill(); let _ = self.0.wait(); } }
-            let end = End(std::process::Command::new(&me).args(["--ignored", "--exact", "assistant::desktop::tests::real::stand_in_window"]).stdout(std::process::Stdio::null()).spawn().unwrap());
+            let mut end = End(std::process::Command::new(&me).args(["--ignored", "--exact", "assistant::desktop::tests::real::stand_in_window"]).stderr(out.try_clone().unwrap()).stdout(out).spawn().unwrap());
             let d = Patient { desk: Arc::from(desk::here().unwrap()), stop: Arc::new(|| false), most: Duration::from_secs(20) };
             let me = super::super::super::plain(&me);
             let until = Instant::now() + Duration::from_secs(20);
-            let view = loop { match look(&d, &me) { Ok(v) if meant(&v, "Save", false).is_ok() => break v, r => { assert!(Instant::now() < until, "{:?} {me} {:?}", r.err(), d.windows().map(|all| all.into_iter().map(|w| (w.program, w.title)).collect::<Vec<_>>())); std::thread::sleep(Duration::from_millis(200)) } } };
+            let view = loop { match look(&d, &me) { Ok(v) if meant(&v, "Save", false).is_ok() => break v, r => { assert!(Instant::now() < until, "{:?} {me} {:?} {:?} {:?}", r.err(), end.0.try_wait(), std::fs::read_to_string(&said), d.windows().map(|all| all.into_iter().map(|w| (w.program, w.title)).collect::<Vec<_>>())); std::thread::sleep(Duration::from_millis(200)) } } };
             let text = told(&view);
             println!("{text}");
             assert!(!text.contains("7391") && text.contains("Login: (only by the owner)"), "{text}");
@@ -388,6 +390,7 @@ pub(super) mod tests {
             println!("{}", r.text);
             assert_eq!((r.steps, r.failed), (3, None), "{}", r.text);
             drop(end);
+            let _ = std::fs::remove_file(&said);
             assert_eq!(look(&d, &me).err(), Some("PROGRAM_NOT_OPEN"));
         }
     }

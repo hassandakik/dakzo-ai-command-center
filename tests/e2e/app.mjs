@@ -1,5 +1,5 @@
 // Drives the real desktop binary through WebDriver (tauri-driver with WebKitWebDriver on Linux,
-// or with the Edge driver named by EDGEDRIVER on Windows).
+// or with the Edge driver named by EDGEDRIVER, or in the folder EDGEWEBDRIVER, on Windows).
 // The model is a scripted test double; files, Git, approvals, the database, the
 // safety controller and the emergency stop are the real ones in a temporary home.
 // Usage: node tests/e2e/app.mjs <path-to-dakzo-foundation> [screenshot-directory]
@@ -33,7 +33,7 @@ git('init','-q','-b','main');git('config','user.name','E2E');git('config','user.
 const children=[];
 const start=(cmd,args,options={})=>{const c=spawn(cmd,args,{env,stdio:'ignore',detached:!win,...options});children.push(c);return c};
 start(process.execPath,[new URL('./ollama-test-double.mjs',import.meta.url)].map(u=>fileURLToPath(u)));
-start('tauri-driver',['--port','4444','--native-port','4445',...(win?['--native-driver',process.env.EDGEDRIVER]:[])],win?{stdio:['ignore','inherit','inherit']}:{}).on('exit',code=>console.log(`The window driver ended: ${code}`));
+start('tauri-driver',['--port','4444','--native-port','4445',...(win?['--native-driver',process.env.EDGEDRIVER??join(process.env.EDGEWEBDRIVER??'','msedgedriver.exe')]:[])],win?{stdio:['ignore','inherit','inherit']}:{}).on('exit',code=>console.log(`The window driver ended: ${code}`));
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 let session='';
 async function wd(method,path,body){

@@ -65,7 +65,7 @@ jobs:
         run: .github/check.sh "Final test end to end on Windows" timeout 200 node tests/e2e/final-test.mjs tools/windows-test/target/release/dakzo-final-test.exe src-tauri/target/debug/dakzo-foundation.exe
       # Also after a failure above, so that one run shows everything.
       - if: matrix.part == 'app' && !cancelled()
-        run: EDGEDRIVER="$EDGEWEBDRIVER\\msedgedriver.exe" .github/check.sh "App end to end on Windows" timeout 1500 node tests/e2e/app.mjs src-tauri/target/debug/dakzo-foundation.exe shots
+        run: .github/check.sh "App end to end on Windows" timeout 1500 node tests/e2e/app.mjs src-tauri/target/debug/dakzo-foundation.exe shots
       - if: matrix.part == 'installer'
         run: .github/check.sh "Installer" npx tauri build --bundles nsis
       - if: matrix.part == 'installer'

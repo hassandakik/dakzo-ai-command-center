@@ -336,14 +336,14 @@ mod tests {
         let Some((_, program)) = find() else { eprintln!("no browser here"); return };
         let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://127.0.0.1:{}/", server.local_addr().unwrap().port());
-        std::thread::spawn(move || for c in server.incoming().flatten() {
-            let mut c = c;
+        // One line that says nothing must not hold up the others.
+        std::thread::spawn(move || for mut c in server.incoming().flatten() { std::thread::spawn(move || {
             let mut b = [0; 4096];
             let n = c.read(&mut b).unwrap_or(0);
             let first = String::from_utf8_lossy(&b[..n]).lines().next().unwrap_or("").to_owned();
             let (code, body) = if first.starts_with("GET / ") { ("200 OK", r#"<title>Shop</title><label>Name <input id=n></label><label><input type=checkbox> Agree</label><button onclick="alert(1);fetch('/missing');console.error('low stock');document.body.append('Hello '+n.value+(document.querySelector('[type=checkbox]').checked?' agreed':''))">Send</button><img src="https://example.com/x.png"><img src="http://93.184.215.14/y.png">"#) } else { ("404 Not Found", "") };
             let _ = c.write_all(format!("HTTP/1.1 {code}\r\nContent-Type: text/html\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).as_bytes());
-        });
+        }); });
         let dir = std::env::temp_dir().join(format!("dakzo-browser-{}", store::id()));
         let plan = |last: &str| steps(&json!([{"action":"fill","target":"Name","value":"Sam \"x\""},{"action":"fill","target":"Agree","value":"yes"},{"action":"click","target":"send"},{"action":"expect","target":last},{"action":"click","target":"Send"}])).unwrap();
         let r = test(&program, &dir, &url, &plan("Hello Sam \"x\" agreed"), &|| false).unwrap();
