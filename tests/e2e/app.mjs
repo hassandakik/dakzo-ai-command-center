@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import {execFileSync,spawn} from 'node:child_process';
 import {chmodSync,copyFileSync,existsSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,readlinkSync,realpathSync,renameSync,rmSync,writeFileSync,openSync,writeSync,closeSync} from 'node:fs';
 import {createServer} from 'node:http';
-import {tmpdir} from 'node:os';
+import {constants,setPriority,tmpdir} from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {dirname,join,resolve} from 'node:path';
 import {serviceSteps} from './services-steps.mjs';
@@ -18,6 +18,8 @@ const built=resolve(process.argv[2]??''),shots=process.argv[3]&&resolve(process.
 assert.ok(existsSync(built),'Pass the path of the built application');
 if(shots)mkdirSync(shots,{recursive:true});
 // Windows may name the temporary folder in its short form, which no process list uses.
+// A service that starts this at a low priority would hand that on to everything started here.
+if(process.platform==='win32')setPriority(constants.priority.PRIORITY_NORMAL);
 const home=realpathSync.native(mkdtempSync(join(tmpdir(),'dakzo-e2e-'))),project=join(home,'work','shop');
 // Debug builds keep their data beside the executable, so run a private copy.
 const win=process.platform==='win32',binary=join(home,win?'dakzo-foundation.exe':'dakzo-foundation');copyFileSync(built,binary);
@@ -90,9 +92,14 @@ const shot=async name=>{if(shots)writeFileSync(join(shots,`${name}.png`),Buffer.
 const size=(width,height)=>win?wd('POST',`/session/${session}/ms/cdp/execute`,{cmd:'Emulation.setDeviceMetricsOverride',params:{width,height,deviceScaleFactor:1,mobile:false}}):wd('POST',`/session/${session}/window/rect`,{width,height});
 const mode=async name=>{await click('Mode','.dz-composer');await until(name,`const b=[...document.querySelectorAll('.dz-composer [role=menuitemradio]')].find(b=>b.innerText.startsWith(arguments[0]));if(b)b.click();return !!b`,name)};
 const ask=async value=>{await fill('.dz-composer textarea',value);await click('Send','.dz-composer')};
-const step=async(name,run)=>{const from=Date.now();await run();console.log(`ok  ${name} (${Date.now()-from} ms)`)};
+let failed=false,missed=0;
+// GitHub's Windows machine is a long way off, so there one run shows every failure and still counts as failed.
+const step=async(name,run)=>{
+ const from=Date.now();
+ try{await run();console.log(`ok  ${name} (${Date.now()-from} ms)`)}
+ catch(e){if(!win||++missed>12)throw e;failed=true;console.error(`FAILED  ${name}: ${e.stack}`);await shot(`failed-${missed}`).catch(()=>{});for(let i=0;i<3;i++)await key('Escape').catch(()=>{})}
+};
 
-let failed=false;
 try{
  await open();await size(1180,820);
  await step('introduction reports the real AI connection',async()=>{
