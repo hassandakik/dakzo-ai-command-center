@@ -378,7 +378,7 @@ pub(super) mod tests {
             let d = Patient { desk: Arc::from(desk::here().unwrap()), stop: Arc::new(|| false), most: Duration::from_secs(20) };
             let me = super::super::super::plain(&me);
             let until = Instant::now() + Duration::from_secs(20);
-            let view = loop { match look(&d, &me) { Ok(v) if meant(&v, "Save", false).is_ok() => break v, r => { assert!(Instant::now() < until, "{:?}", r.err()); std::thread::sleep(Duration::from_millis(200)) } } };
+            let view = loop { match look(&d, &me) { Ok(v) if meant(&v, "Save", false).is_ok() => break v, r => { assert!(Instant::now() < until, "{:?} {me} {:?}", r.err(), d.windows().map(|all| all.into_iter().map(|w| (w.program, w.title)).collect::<Vec<_>>())); std::thread::sleep(Duration::from_millis(200)) } } };
             let text = told(&view);
             println!("{text}");
             assert!(!text.contains("7391") && text.contains("Login: (only by the owner)"), "{text}");

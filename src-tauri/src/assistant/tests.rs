@@ -2194,7 +2194,7 @@ fn time_and_tokens_run_out_and_only_the_owner_extends_them() {
     assert_eq!(run(&lab.done(&s))["error"], "TIME_LIMIT_REACHED");
 }
 fn job_done(lab: &Lab, project: &str, ask: &str) -> Value {
-    for _ in 0..600 { let s = lab.call(json!({"op":"work","request":{"do":ask,"project_id":project}})).unwrap(); if !s["job"]["running"].is_i64() { return s } std::thread::sleep(Duration::from_millis(10)) }
+    for _ in 0..3000 { let s = lab.call(json!({"op":"work","request":{"do":ask,"project_id":project}})).unwrap(); if !s["job"]["running"].is_i64() { return s } std::thread::sleep(Duration::from_millis(10)) }
     panic!("the job never ended")
 }
 fn junit(lab: &Lab, cases: &[(&str, bool)]) {

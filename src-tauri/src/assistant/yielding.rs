@@ -93,7 +93,13 @@ mod tests {
         let db = b.a.inner.db().unwrap();
         assert!(wanted(&db, false) && !wanted(&db, true));
         // Windows has no `sleep`; asking itself once a second lasts as long.
-        let start = || if cfg!(windows) { std::process::Command::new("ping").args(["-n", "21", "127.0.0.1"]).stdout(std::process::Stdio::null()).spawn() } else { std::process::Command::new("sleep").arg("20").spawn() }.unwrap();
+        let start = || {
+            let mut c = std::process::Command::new(if cfg!(windows) { "ping" } else { "sleep" });
+            if cfg!(windows) { c.args(["-n", "21", "127.0.0.1"]).stdout(std::process::Stdio::null()); } else { c.arg("20"); }
+            // Started by a program that has stepped back itself, it would do the same.
+            #[cfg(windows)] std::os::windows::process::CommandExt::creation_flags(&mut c, 0x20);
+            c.spawn().unwrap()
+        };
         let (mut one, mut other) = (start(), start());
         let list = [(one.id(), 5)];
         arrange(&db, &list, true).unwrap();

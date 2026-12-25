@@ -33,7 +33,7 @@ git('init','-q','-b','main');git('config','user.name','E2E');git('config','user.
 const children=[];
 const start=(cmd,args,options={})=>{const c=spawn(cmd,args,{env,stdio:'ignore',detached:!win,...options});children.push(c);return c};
 start(process.execPath,[new URL('./ollama-test-double.mjs',import.meta.url)].map(u=>fileURLToPath(u)));
-start('tauri-driver',['--port','4444','--native-port','4445',...(win?['--native-driver',process.env.EDGEDRIVER]:[])]);
+start('tauri-driver',['--port','4444','--native-port','4445',...(win?['--native-driver',process.env.EDGEDRIVER]:[])],win?{stdio:['ignore','inherit','inherit']}:{}).on('exit',code=>console.log(`The window driver ended: ${code}`));
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 let session='';
 async function wd(method,path,body){

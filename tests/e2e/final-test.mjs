@@ -10,7 +10,8 @@ import {basename,dirname,join,resolve} from 'node:path';
 const [tool,app]=process.argv.slice(2,4).map(p=>resolve(p)),win=process.platform==='win32',shots=process.argv[4];
 const dir=mkdtempSync(join(tmpdir(),'dakzo-final-')),exe=win?'dakzo-foundation.exe':'dakzo-foundation',program=join(dir,basename(tool));
 mkdirSync(join(dir,'app'));copyFileSync(tool,program);copyFileSync(app,join(dir,'app',exe));
-if(win)copyFileSync(join(dirname(app),'WebView2Loader.dll'),join(dir,'app','WebView2Loader.dll'));else{chmodSync(program,0o755);chmodSync(join(dir,'app',exe),0o755)}
+// Only a build with the GNU tools has the loader beside the program.
+if(win){const l=join(dirname(app),'WebView2Loader.dll');if(existsSync(l))copyFileSync(l,join(dir,'app','WebView2Loader.dll'))}else{chmodSync(program,0o755);chmodSync(join(dir,'app',exe),0o755)}
 const checks=process.env.CHECKS;if(checks){mkdirSync(join(dir,'checks'));const to=join(dir,'checks',win?'dakzo-checks.exe':'dakzo-checks');copyFileSync(checks,to);chmodSync(to,0o755)}
 writeFileSync(join(dir,'BUILD.txt'),'test build');
 const sums=()=>writeFileSync(join(dir,'SHA256SUMS'),readdirSync(join(dir,'app')).map(f=>`${createHash('sha256').update(readFileSync(join(dir,'app',f))).digest('hex')}  app/${f}\n`).join(''));sums();
