@@ -117,3 +117,17 @@ test('observed stop invalidates older actions and polls without disabling a late
  assert.deepEqual(seen,[]);assert.equal(currentStatusMutation(development,rev),false);
  await runStatusPoll(dashboard,async()=>({...ready,stop_state:'EMERGENCY_STOPPED'}),v=>assert.equal(controllerMutationAllowed(v,dev),false),()=>assert.fail());
 });
+
+test('container recovery denial is not a usable preview observation',()=>{
+ for(const error of ['CONTAINER_RECOVERY_PENDING','CONTAINER_RECOVERY_FAILED']){
+  assert.equal(controllerMutationAllowed(ready,{status:'BLOCKED',error}),false,error);
+  assert.equal(controllerMutationAllowed(ready,{error}),false,error);
+ }
+});
+test('a blocked native status stays blocked even when the reason is missing or new',()=>{
+ for(const error of [null,'NEW_RECOVERY_FAILURE','MODEL_RECOVERY_EXHAUSTED']){
+  assert.equal(controllerMutationAllowed(ready,{status:'BLOCKED',error}),false);
+ }
+ assert.equal(controllerMutationAllowed(ready,{status:'FAILED',error:'MODEL_RECOVERY_EXHAUSTED'}),true);
+ assert.equal(controllerMutationAllowed(ready,{status:'READY',error:null}),true);
+});

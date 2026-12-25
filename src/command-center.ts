@@ -67,7 +67,11 @@ export function controllerMutationAllowed(supervisor:unknown,development:unknown
   !('stop_latched' in supervisor)||!('dispatch_allowed' in supervisor)||
   supervisor.stop_state!=='STARTUP_DENY'||supervisor.stop_latched!==true||supervisor.dispatch_allowed!==false)return false;
  if(typeof development!=='object'||development===null||!('error' in development))return false;
+ // Native status() overlays BLOCKED for any stop/journal/container recovery denial.
+ // Do not reinterpret an unknown denial reason as permission.
+ if('status' in development&&development.status==='BLOCKED')return false;
  const error=development.error;
  return error===null||(typeof error==='string'&&!['CONTROLLER_LOST','RECOVERY_BLOCKED',
-  'EMERGENCY_STOP_LATCHED','DEVELOPMENT_STATE_UNAVAILABLE'].includes(error));
+  'EMERGENCY_STOP_LATCHED','DEVELOPMENT_STATE_UNAVAILABLE',
+  'CONTAINER_RECOVERY_PENDING','CONTAINER_RECOVERY_FAILED'].includes(error));
 }
