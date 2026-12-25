@@ -480,8 +480,8 @@
   "exactly_the_approved_pull_request_is_opened; a_token_goes_only_to_the_service_it_belongs_to; a_github_token_is_checked_kept_apart_and_can_be_taken_back; work-steps.mjs: a pull request text names its gaps"
  ],
  "GROQ": [
-  "src-tauri/src/assistant/groq.rs src-tauri/src/assistant/web.rs src/app/Cloud.tsx",
-  "a_key_is_checked_kept_apart_and_can_be_taken_back; only_text_approved_for_groq_goes_there_and_once; work-steps.mjs: a question for a cloud AI"
+  "src-tauri/src/assistant/online.rs src-tauri/src/assistant/web.rs src/app/Cloud.tsx",
+  "a_key_is_checked_kept_apart_and_can_be_taken_back; a_key_of_another_service_or_for_the_whole_account_is_not_taken; only_text_approved_for_a_service_goes_there_and_once; one_question_goes_to_claude_and_chatgpt_each_in_its_own_format; the_monthly_limit_holds_before_anything_is_sent; a_declined_question_used_up_credit_and_a_busy_service_are_told_apart; a_service_that_was_never_reached_did_not_get_the_text; work-steps.mjs: a question for a cloud AI, a text goes only to the cloud AI that is chosen"
  ],
  "CLOUD": [
   "src-tauri/src/assistant/cloud.rs src-tauri/src/assistant/sharing.rs src/app/Cloud.tsx",

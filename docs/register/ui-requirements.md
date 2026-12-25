@@ -2,7 +2,7 @@
 
 Development status. The automatic tests pass on Linux and, except for those that need Linux, on a Windows Server 2025 machine of GitHub (run 51717747498, commit cdd3129: program tests, whole app with a stand-in for the AI model, installer). That machine has no real AI model, battery or microphone. Nothing here is a gate decision, an independent review or proof on the owner’s computer.
 
-Commit `effc87f5d736553611900f58b34264d2015feb55`. implemented: 30, partial: 8, not implemented: 0, needs outside input: 1, review or release: 0.
+Commit `0b94ca1f07c269312d9aea7a1b22d0444c7275f2`. implemented: 30, partial: 8, not implemented: 0, needs outside input: 1, review or release: 0.
 
 | ID | Requirement | Status | Tests | Still missing |
 | --- | --- | --- | --- | --- |
@@ -21,7 +21,7 @@ Commit `effc87f5d736553611900f58b34264d2015feb55`. implemented: 30, partial: 8, 
 | UI-13 | Dark, light and system themes; narrow windows | implemented | app-strings.test.ts; app.mjs: Arabic, French and dark theme |  |
 | UI-14 | Ask, Plan, Execute, Review and automatic mode | implemented | automatic_mode_covers_three_languages; tools_are_limited_by_mode_and_models_without_tools_get_search_excerpts |  |
 | UI-15 | Manual model choice and automatic routing | implemented | assistant whole-run tests; provider.rs tests |  |
-| UI-16 | Cloud models | partial | a_key_is_checked_kept_apart_and_can_be_taken_back; only_text_approved_for_groq_goes_there_and_once; work-steps.mjs: a question for a cloud AI; every_provider_keeps_the_same_contract_and_can_be_swapped; only_the_approved_text_reaches_a_cloud_ai_and_questions_wait_without_stopping_local_work; records_and_private_folders_stay_and_code_may_go; personal_numbers_and_credentials_are_taken_out_and_code_is_kept; work-steps.mjs: a question for a cloud AI | Groq can be connected with a key of the owner; not yet tried with a real key. ChatGPT, Claude and Gemini are shown as unavailable. |
+| UI-16 | Cloud models | partial | a_key_is_checked_kept_apart_and_can_be_taken_back; a_key_of_another_service_or_for_the_whole_account_is_not_taken; only_text_approved_for_a_service_goes_there_and_once; one_question_goes_to_claude_and_chatgpt_each_in_its_own_format; the_monthly_limit_holds_before_anything_is_sent; a_declined_question_used_up_credit_and_a_busy_service_are_told_apart; a_service_that_was_never_reached_did_not_get_the_text; work-steps.mjs: a question for a cloud AI, a text goes only to the cloud AI that is chosen; every_provider_keeps_the_same_contract_and_can_be_swapped; only_the_approved_text_reaches_a_cloud_ai_and_questions_wait_without_stopping_local_work; records_and_private_folders_stay_and_code_may_go; personal_numbers_and_credentials_are_taken_out_and_code_is_kept; work-steps.mjs: a question for a cloud AI | Groq, Claude and ChatGPT can be connected with keys of the owner; not yet tried with a real key. Gemini is shown as unavailable. |
 | UI-17 | Live activity from recorded events: status, time, duration, tool, details, result, errors | implemented | streams_answer_records_real_activity_and_titles_conversation; app-stream.test.ts; app.mjs: chat streams, editing |  |
 | UI-18 | Secrets removed from activity | implemented | redact.rs and files.rs unit tests |  |
 | UI-19 | Terminal output, changed files, diffs, tests, generated files | partial | edit_waits_for_exact_approval_then_applies_and_undoes; rejected_or_stale_edits_never_reach_the_file; app.mjs: an edit and a commit; autonomous_tests.rs; sandbox tests that need Podman were not run | Tests run only in the sandbox, which needs Podman. |

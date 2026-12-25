@@ -6,7 +6,7 @@ R01-03|I|PROJ APART|Tested with folders on this computer as remote repositories,
 R01-04|P|AUTO CRASH GOON GUARDIAN WINTEST|Works in the background, and interrupted tasks go on once by themselves if the owner chose that. Crash recovery passed on the owner’s Windows computer; starting with Windows after a real restart was not tried there.
 R01-05|X|-|Remote use is held by the original F08 gate and needs a private network the owner sets up.
 R01-06|P|GIT HUB|Branches, commits and approved pushes work. With a GitHub token the approved pull request is created by DAKZO, otherwise the owner submits it on GitHub's page. Not yet tried with a real token.
-R01-07|P|SECRET CLOUD PRIVATE|What may leave is shown word for word, with secrets, records and recognised personal data kept here. A real provider, Groq, can be connected with the owner’s key; no real question has been sent yet.
+R01-07|P|SECRET CLOUD PRIVATE|What may leave is shown word for word, with secrets, records and recognised personal data kept here. Groq, Claude and ChatGPT can be connected with the owner’s keys; no real question has been sent yet.
 R01-08|P|KIT|Single-owner app; licence review before distribution is open.
 R01-09|X|-|Owner must confirm the plan; it does not include API access.
 R01-10|X|-|Owner must confirm the plan; it does not include API access.
@@ -14,7 +14,7 @@ R02-01|P|ROUTE|Routes among local models only.
 R02-02|I|MAP TRIALS|Steps run in order and those with an aim are checked before the next starts. The check is another local model, or the same one if only one is installed. A small roadmap ran with a real small model; letting a real model write one was not tried. Confirm on the owner’s computer; independent review.
 R02-03|I|REVIEW GATE|Significant changes wait for one good independent review, critical ones for two, unless the owner goes on without them. Reviewers are local models only. Confirm on the owner’s computer; independent review.
 R02-04|I|DEV EDIT ATTEMPTS|A failed answer is tried again in other ways, also with another installed model, and ends with its reason. The owner takes all edits of a task back with one button. Only local models can take over.
-R02-05|P|GROQ CLOUD|Groq can be connected with a key of the owner. Not yet tried with a real key.
+R02-05|P|GROQ CLOUD|Groq, Claude and ChatGPT can be connected with keys of the owner. Not yet tried with a real key. The ordinary chat uses local models only.
 R02-06|I|CHAT DEV CLOUD|Local work goes on while approved questions wait for a cloud AI, and a local model can answer instead. The owner puts questions into the queue. Without a key the providers are simulated.
 R02-07|I|USAGE MEM ROUTE2 EARLIER POLICY|Results, tests and ratings guide the model choice within the owner's rules, and later tasks hear what did not work. Tested with a scripted model.
 R02-08|P|DEV BENCH|Installed models are measured with fixed tasks and used only after approval. Only a scripted model was measured here; real ones must be measured on the owner's computer.
@@ -188,7 +188,7 @@ R09-06|I|ALL CRITERIA FEATURE FINDING|A project can require that points are agre
 R09-07|P|ALL|Independent check is open.
 R09-08|P|PATHS SECRET AUDIT|Independent review is open.
 R09-09|I|CRASH CTL DEV ENDS|Sudden ends of the program, refused writes, a lost connection and a clock set back were tried on Linux. A real power cut and a Windows crash were not.
-R09-10|P|ROUTING ROUTED|Mode, model and leaving are measured with labelled examples written by the developer of the rules. Cloud use cannot be measured until the owner connects Groq.
+R09-10|P|ROUTING ROUTED|Mode, model and leaving are measured with labelled examples written by the developer of the rules. Cloud use cannot be measured until the owner connects a real service.
 R09-11|X|-|Needs an official provider sign-in.
 R09-12|P|HANDOVER LEVELS|The owner copies the text by hand; no second AI engine is connected and none was tried. Private facts in plain words are not recognised.
 R09-13|I|FINDING|Findings have number, severity, evidence, requirements, steps, disputes and a lasting history; a new scan or another local model looks again after a repair.
@@ -217,7 +217,7 @@ R10-03|I|CTL SCHED|
 R10-04|P|ALL|No mobile part.
 R10-05|I|DOCS|
 R10-06|I|SAVE CHAT|
-R10-07|P|ROUTE CLOUD GROQ|Two simulated providers and one real one, Groq, share one contract. Sign-in with the real one awaits a key of the owner.
+R10-07|P|ROUTE CLOUD GROQ|Two simulated providers and three real ones, Groq, Claude and ChatGPT, share one contract. A monthly limit holds before anything is sent. Real answers await keys of the owner, and for Claude and ChatGPT also money.
 R10-08|X|-|Needs provider evidence.
 R10-09|P|DEV CHAT|Benchmark is open.
 R10-10|P|CTL AUTO WORKER GUARDIAN|App, safety controller, document reader and the guardian that restarts the app are separate processes. The guardian runs as the owner, not as a protected service, and neither it nor starting with Windows was tried on Windows yet.
