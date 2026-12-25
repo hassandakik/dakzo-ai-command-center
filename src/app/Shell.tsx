@@ -45,7 +45,8 @@ function Palette({close,commands}:{close:()=>void;commands:{name:string;icon:Ico
  return <Dialog title={t('Search and commands')} onClose={close}><input className="dz-input" role="combobox" aria-expanded="true" aria-controls="dz-results" aria-activedescendant={matches[at]?`dz-r${at}`:undefined} value={query} onChange={e=>setQuery(e.target.value)} placeholder={t('Search chats or type a command')} aria-label={t('Search chats or type a command')} onKeyDown={e=>{
    if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(matches.length)setAt((at+(e.key==='ArrowDown'?1:-1)+matches.length)%matches.length)}
    else if(e.key==='Enter'&&matches[at]){e.preventDefault();close();matches[at].run()}}}/>
-  <div id="dz-results" role="listbox" className="dz-results" ref={list}>{matches.map((m,i)=><button type="button" id={`dz-r${i}`} role="option" aria-selected={i===at} key={i} onMouseEnter={()=>setAt(i)} onClick={()=>{close();m.run()}}><Icon name={m.icon} size={16}/><bdi>{m.name}</bdi></button>)}{!matches.length&&<p className="dz-muted">{t('Nothing found')}</p>}</div></Dialog>;
+  {/* Only a pointer that moves chooses; one that merely rests where the list appears must not change what Enter opens. */}
+  <div id="dz-results" role="listbox" className="dz-results" ref={list}>{matches.map((m,i)=><button type="button" id={`dz-r${i}`} role="option" aria-selected={i===at} key={i} onMouseMove={e=>{if((e.movementX||e.movementY)&&i!==at)setAt(i)}} onClick={()=>{close();m.run()}}><Icon name={m.icon} size={16}/><bdi>{m.name}</bdi></button>)}{!matches.length&&<p className="dz-muted">{t('Nothing found')}</p>}</div></Dialog>;
 }
 
 export function Shell(){
