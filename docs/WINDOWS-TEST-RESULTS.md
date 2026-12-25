@@ -13,9 +13,10 @@ Windows Server 2025 (10.0.26100) with WebView2 158 and Edge, run 51717747498. Ev
 
 Earlier runs there found two faults in DAKZO, both corrected: the practice PostgreSQL server did not
 start for an administrator, and a mouse pointer resting where the search opens changed what Enter
-opened. The other failures came from the tests. In one run the installed app had made no data after
-8 seconds; the test now waits up to a minute, and in the next run it took 6. The cause of the slow
-start is not proven.
+opened. The other failures came from the tests. In two runs in a row the installed app had made no
+data after 8 seconds, the old limit of the test. The test now waits up to a minute, and the next two
+runs took 6.1 and 7.4 seconds, so that limit was too close. Why a first start takes this long is not
+examined yet.
 
 Not covered there: a real AI model, battery, microphone and loudspeaker, real accounts, a restart of
 Windows, and the restart of DAKZO after a crash. The guided test now asks the owner for these first.
