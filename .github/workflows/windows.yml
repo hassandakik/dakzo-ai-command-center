@@ -55,7 +55,7 @@ jobs:
       - if: matrix.part == 'programs'
         run: .github/check.sh "Rust tests on Windows" cargo test --locked --manifest-path src-tauri/Cargo.toml
       - if: matrix.part == 'app'
-        run: .github/check.sh "Build" npx tauri build --debug --no-bundle
+        run: node tests/e2e/windows-config.mjs > "$RUNNER_TEMP/test.json" && .github/check.sh "Build" npx tauri build --debug --no-bundle --config "$RUNNER_TEMP/test.json"
       - if: matrix.part == 'app'
         run: .github/check.sh "Final test program" bash -c 'cargo test --locked --manifest-path tools/windows-test/Cargo.toml && cargo build --release --locked --manifest-path tools/windows-test/Cargo.toml'
       - if: matrix.part == 'app'

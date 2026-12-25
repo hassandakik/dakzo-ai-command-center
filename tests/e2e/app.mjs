@@ -35,6 +35,7 @@ const children=[];
 const start=(cmd,args,options={})=>{const c=spawn(cmd,args,{env,stdio:'ignore',detached:!win,...options});children.push(c);return c};
 start(process.execPath,[new URL('./ollama-test-double.mjs',import.meta.url)].map(u=>fileURLToPath(u)));
 // On Windows the Edge driver is attached to the window that is already open, as Microsoft describes it for WebView2.
+// That needs a copy built with the settings of windows-config.mjs.
 if(win)start(process.env.EDGEDRIVER??join(process.env.EDGEWEBDRIVER??'','msedgedriver.exe'),['--port=4444',`--log-path=${join(home,'driver.log')}`]).on('exit',code=>console.log(`The window driver ended: ${code}`));
 else start('tauri-driver',['--port','4444','--native-port','4445']);
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
@@ -49,7 +50,7 @@ async function wd(method,path,body){
 const waiting=()=>{try{return execFileSync('bash',['-c','for p in /proc/[0-9]*; do [ "$(readlink $p/ns/net)" = "$(readlink /proc/self/ns/net)" ] || continue; c=$(tr "\\0" " " <$p/cmdline | cut -c1-120); case "$c" in *dakzo*|*WebKit*|*tauri-driver*) echo "$(basename $p) $(cut -d" " -f4 $p/stat) $c"; for t in $p/task/*; do echo "   $(cat $t/comm) $(cat $t/wchan)"; done | sort | uniq -c | sort -rn | head -12;; esac; done'],{encoding:'utf8',stdio:['ignore','pipe','ignore']})}catch(e){return e.stdout??String(e)}};
 let app;
 async function openHere(){
- app=start(binary,[],{cwd:home,stdio:['ignore','inherit','inherit'],env:{...env,WEBVIEW2_USER_DATA_FOLDER:join(home,'webview'),WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:'--remote-debugging-port=9222'}});
+ app=start(binary,[],{cwd:home,stdio:['ignore','inherit','inherit'],env:{...env,WEBVIEW2_USER_DATA_FOLDER:join(home,'webview')}});
  let page='';
  for(let i=0;!page&&i<240;i++){await pause(250);const all=await fetch('http://127.0.0.1:9222/json/list',{signal:AbortSignal.timeout(5000)}).then(r=>r.json()).catch(()=>[]);page=all.find(p=>p.type==='page'&&!p.url.startsWith('about:'))?.url??''}
  if(!page){console.log(execFileSync('powershell',['-NoProfile','-Command',"Get-CimInstance Win32_Process|?{$_.Name -match 'webview2|dakzo'}|%{\"$($_.ProcessId) $($_.CommandLine)\"}"],{encoding:'utf8'}).slice(0,6000));throw Error('The window did not open')}
