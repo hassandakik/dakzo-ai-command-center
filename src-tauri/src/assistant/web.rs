@@ -108,14 +108,17 @@ impl Connector for Noted {
     }
 }
 const CLAUDE_VERSION: &str = "2026-10-21";
+/// OpenAI and DeepSeek both begin their keys with sk-. DeepSeek follows with 32
+/// hexadecimal characters, which no key of OpenAI looks like.
+pub(super) fn deepseek(key: &str) -> bool { key.strip_prefix("sk-").is_some_and(|r| r.len() == 32 && r.chars().all(|c| matches!(c, '0'..='9' | 'a'..='f'))) }
 /// One JSON request with a key of the owner, to the one service that key is for.
 /// `CLOUD_UNSURE`: it may have arrived before the connection broke.
 pub(super) fn keyed(url: &str, key: &str, body: Option<&serde_json::Value>) -> R<(u16, serde_json::Value)> {
     let claude = key.starts_with("sk-ant-");
-    let ours = if claude { "https://api.anthropic.com/v1/" } else if key.starts_with("sk-") { "https://api.openai.com/v1/" } else if key.starts_with("gsk_") { "https://api.groq.com/openai/v1/" } else if key.starts_with("ghp_") || key.starts_with("github_pat_") { "https://api.github.com/" } else { return Err("WEB_ADDRESS_REJECTED") };
+    let ours = if claude { "https://api.anthropic.com/v1/" } else if deepseek(key) { "https://api.deepseek.com/" } else if key.starts_with("sk-") { "https://api.openai.com/v1/" } else if key.starts_with("xai-") { "https://api.grok.com/v1/" } else if key.starts_with("gsk_") { "https://api.groq.com/openai/v1/" } else if key.starts_with("ghp_") || key.starts_with("github_pat_") { "https://api.github.com/" } else { return Err("WEB_ADDRESS_REJECTED") };
     if !url.starts_with(ours) { return Err("WEB_ADDRESS_REJECTED") }
     // A thorough answer of the large models takes minutes, and it comes in one piece.
-    let wait = if key.starts_with("sk-") && body.is_some() { 600 } else { 90 };
+    let wait = if (key.starts_with("sk-") || key.starts_with("xai-")) && body.is_some() { 600 } else { 90 };
     let config = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(wait))).timeout_connect(Some(Duration::from_secs(15))).max_redirects(0).max_redirects_will_error(false)
         .http_status_as_error(false).https_only(true).proxy(None).user_agent("DAKZO").build();
     let reached = Arc::new(AtomicBool::new(false));

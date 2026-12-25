@@ -49,11 +49,18 @@ pub(super) fn message(a: &Value) -> Option<Answer> {
 }
 /// A service may decline a question for safety reasons; that is no error to it.
 fn declined(a: &Value) -> bool { let c = &a["choices"][0]; a["stop_reason"] == "refusal" || c["finish_reason"] == "content_filter" || c["message"]["refusal"].as_str().is_some_and(|t| !t.is_empty()) }
-/// The money paid in advance is used up; both say so with a different number.
-fn no_credit(code: u16, a: &Value) -> bool { let e = &a["error"]; code == 402 || e["type"] == "billing_error" || e["code"] == "insufficient_quota" || e["type"] == "insufficient_quota" || (code == 400 && e["message"].as_str().is_some_and(|m| m.contains("credit balance is too low"))) }
+/// Most give an error a type and a message; Grok gives only a sentence.
+fn said(a: &Value) -> &str { let e = &a["error"]; e.as_str().or(e["message"].as_str()).unwrap_or("") }
+/// The money paid in advance is used up; each says so in its own way.
+pub(super) fn no_credit(code: u16, a: &Value) -> bool {
+    let e = &a["error"];
+    code == 402 || e["type"] == "billing_error" || e["code"] == "insufficient_quota" || e["type"] == "insufficient_quota" || (code == 400 && said(a).contains("credit balance is too low"))
+        || (matches!(code, 403 | 429) && e.is_string() && ["available credits", "spending limit"].iter().any(|w| said(a).contains(w)))
+}
+pub(super) fn bad_key(code: u16, a: &Value) -> bool { matches!(code, 401 | 403) || (code == 400 && said(a).starts_with("Incorrect API key")) }
 pub(super) fn completion(a: &Value) -> Option<Answer> {
     let c = a["choices"].get(0)?;
-    Some(Answer { text: c["message"]["content"].as_str()?.to_owned(), cut: c["finish_reason"] == "length", read: a["usage"]["prompt_tokens"].as_i64()?, written: a["usage"]["completion_tokens"].as_i64()? })
+    Some(Answer { text: c["message"]["content"].as_str()?.to_owned(), cut: ["length", "insufficient_system_resource", "aborted"].iter().any(|w| c["finish_reason"] == *w), read: a["usage"]["prompt_tokens"].as_i64()?, written: a["usage"]["completion_tokens"].as_i64()? })
 }
 pub(super) const ALL: &[&dyn Provider] = &[&Messages, &Completions];
 
@@ -81,7 +88,8 @@ pub(super) fn ask(p: &dyn Provider, wire: &dyn Wire, text: &str) -> R<Answer> {
     if text.chars().count() > p.room() { return Err("CLOUD_TOO_LARGE") }
     let (code, answer) = wire.send(p, &p.call(SYSTEM, text))?;
     if !(200..=299).contains(&code) && no_credit(code, &answer) { return Err("CLOUD_NO_CREDIT") }
-    match code { 200..=299 if declined(&answer) => Err("CLOUD_DECLINED"), 200..=299 => p.read(&answer).filter(|a| !a.text.trim().is_empty()).ok_or("CLOUD_ANSWER_UNREADABLE"), 401 | 403 => Err("CLOUD_KEY_REFUSED"), 404 => Err("CLOUD_MODEL_GONE"), 413 => Err("CLOUD_TOO_LARGE"), 429 => Err("CLOUD_LIMIT_REACHED"), 500..=599 => Err("CLOUD_NOT_REACHABLE"), 400..=499 => Err("CLOUD_NOT_ACCEPTED"), _ => Err("CLOUD_ANSWER_UNREADABLE") }
+    if bad_key(code, &answer) { return Err("CLOUD_KEY_REFUSED") }
+    match code { 200..=299 if declined(&answer) => Err("CLOUD_DECLINED"), 200..=299 => p.read(&answer).filter(|a| !a.text.trim().is_empty()).ok_or("CLOUD_ANSWER_UNREADABLE"), 404 => Err("CLOUD_MODEL_GONE"), 413 => Err("CLOUD_TOO_LARGE"), 429 => Err("CLOUD_LIMIT_REACHED"), 500..=599 => Err("CLOUD_NOT_REACHABLE"), 400..=499 => Err("CLOUD_NOT_ACCEPTED"), _ => Err("CLOUD_ANSWER_UNREADABLE") }
 }
 fn simulation(db: &Connection) -> Value { store::setting(db, "cloud_simulated").and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(json!({})) }
 fn load(db: &Connection, id: &str) -> R<Value> { let mut r = store::row(db, "SELECT id,project_id,name,state,data,created_ms,updated_ms FROM records WHERE id=?1 AND kind='cloud_task'", &[&id])?; work::unpack(&mut r, "data"); Ok(r) }

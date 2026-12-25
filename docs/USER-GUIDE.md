@@ -98,10 +98,12 @@ From then on, an email you approve is really sent. Earlier advance permissions e
 
 Only the text you approve word for word is sent. The free plan has daily limits; when one is reached, the question waits or a local model answers it.
 
-**Claude and ChatGPT** (both cost money for each question): in the same place you can connect them with a key you create at platform.claude.com or platform.openai.com. You do not need them; DAKZO works without.
+**Claude, ChatGPT, Grok and DeepSeek** (all cost money for each question): in the same place you can connect them with a key you create at platform.claude.com, platform.openai.com, console.x.ai or platform.deepseek.com. Grok (from xAI) and Groq are two different companies. You do not need them; DAKZO works without.
 
 - Pay in only what you are ready to spend, and leave automatic top-up off there.
 - Under **What cloud AI may cost**, set a monthly limit; it starts at $5 for all together, and 0 allows no paid question. Before each question you see the most it can cost, and what could go over the limit is not sent.
+- Grok 4.7 thinks without a limit, so DAKZO holds back about $3 until its answer is there. Grok 4.3 has a small fixed limit.
+- DeepSeek keeps texts in China and may train its models with them. Send nothing there that must stay private.
 - The limit counts only questions from DAKZO, with the prices this version knows. The bill of the provider counts.
 
 ## Emergency stop

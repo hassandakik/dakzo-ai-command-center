@@ -747,7 +747,13 @@ Opened a pull request on GitHub|فُتح طلب سحب على GitHub|Pull reques
 Connected Gmail for sending|وُصل Gmail للإرسال|Gmail relié pour l’envoi
 Disconnected Gmail|فُصل Gmail|Gmail déconnecté
 {name} is connected.|تم وصل {name}.|{name} est relié.
-Connected: {names}. Texts you approve here really leave this computer and go to the companies you choose, in the USA.|متصل: {names}. النصوص التي توافق عليها هنا تغادر هذا الحاسوب فعلًا وتذهب إلى الشركات التي تختارها في الولايات المتحدة.|Reliés : {names}. Les textes que vous approuvez ici quittent vraiment cet ordinateur et vont aux entreprises que vous choisissez, aux États-Unis.
+Connected: {names}. Texts you approve here really leave this computer and go to the companies you choose.|متصل: {names}. النصوص التي توافق عليها هنا تغادر هذا الحاسوب فعلًا وتذهب إلى الشركات التي تختارها.|Reliés : {names}. Les textes que vous approuvez ici quittent vraiment cet ordinateur et vont aux entreprises que vous choisissez.
+Create a key at console.x.ai. It is paid by use. Grok is made by xAI and has nothing to do with Groq.|أنشئ مفتاحًا على console.x.ai. الدفع حسب الاستخدام. تصنع xAI نموذج Grok ولا علاقة له بـ Groq.|Créez une clé sur console.x.ai. Elle est payée à l’usage. Grok est fait par xAI et n’a rien à voir avec Groq.
+Leave automatic top-up and monthly invoices switched off there. xAI normally deletes the texts after 30 days, does not train with them, and does not say in which country it works on them.|اترك إعادة الشحن التلقائي والفواتير الشهرية متوقفة هناك. تحذف xAI النصوص عادة بعد 30 يومًا ولا تدرّب بها، ولا تذكر البلد الذي تعالجها فيه.|Laissez-y la recharge automatique et les factures mensuelles désactivées. xAI supprime normalement les textes après 30 jours, ne s’entraîne pas avec eux et ne dit pas dans quel pays ils sont traités.
+Grok 4.7 thinks before it answers, and that cannot be limited. So DAKZO holds back the most it could possibly cost until the answer is there; usually it is far less.|يفكر Grok 4.7 قبل أن يجيب ولا يمكن تحديد ذلك. لذلك يحجز DAKZO أقصى تكلفة ممكنة حتى يصل الجواب، وعادة تكون أقل بكثير.|Grok 4.7 réfléchit avant de répondre, et cela ne peut pas être limité. DAKZO réserve donc le coût le plus élevé possible jusqu’à la réponse ; en général, c’est bien moins.
+Create a key at platform.deepseek.com. It is paid by use, from money you pay in first. DAKZO counts with the prices of the busy hours; at other times DeepSeek takes half.|أنشئ مفتاحًا على platform.deepseek.com. الدفع حسب الاستخدام من مال تدفعه مسبقًا. يحسب DAKZO بأسعار ساعات الذروة، وفي غيرها تأخذ DeepSeek النصف.|Créez une clé sur platform.deepseek.com. Elle est payée à l’usage, avec l’argent versé d’avance. DAKZO compte avec les prix des heures chargées ; le reste du temps, DeepSeek prend la moitié.
+DeepSeek keeps the texts in China, names no time after which it deletes them, and may use them to train its models. Send nothing there that must stay private.|تحتفظ DeepSeek بالنصوص في الصين ولا تذكر متى تحذفها، وقد تستخدمها لتدريب نماذجها. لا ترسل إليها ما يجب أن يبقى خاصًا.|DeepSeek garde les textes en Chine, n’indique aucun délai de suppression et peut les utiliser pour entraîner ses modèles. N’y envoyez rien qui doive rester privé.
+It is kept in China and may be used for training.|يُحفظ في الصين وقد يُستخدم للتدريب.|Il est gardé en Chine et peut servir à l’entraînement.
 Real cloud AI: {name}|ذكاء سحابي حقيقي: {name}|IA en ligne réelle : {name}
 Model: {model}. The key is kept on this computer only and is never shown.|النموذج: {model}. يُحفظ المفتاح على هذا الحاسوب فقط ولا يُعرض أبدًا.|Modèle : {model}. La clé reste sur cet ordinateur et n’est jamais affichée.
 {name} is disconnected and the key was deleted here.|فُصل {name} وحُذف المفتاح هنا.|{name} est déconnecté et la clé a été supprimée ici.
@@ -1328,6 +1334,12 @@ Sent approved text to Claude|أُرسل نص موافق عليه إلى Claude|T
 Connected ChatGPT as a cloud AI|وُصل ChatGPT كذكاء سحابي|ChatGPT relié comme IA en ligne
 Disconnected ChatGPT|فُصل ChatGPT|ChatGPT déconnecté
 Sent approved text to ChatGPT|أُرسل نص موافق عليه إلى ChatGPT|Texte approuvé envoyé à ChatGPT
+Connected Grok (xAI) as a cloud AI|وُصل Grok (xAI) كذكاء سحابي|Grok (xAI) relié comme IA en ligne
+Disconnected Grok (xAI)|فُصل Grok (xAI)|Grok (xAI) déconnecté
+Sent approved text to Grok (xAI)|أُرسل نص موافق عليه إلى Grok (xAI)|Texte approuvé envoyé à Grok (xAI)
+Connected DeepSeek as a cloud AI|وُصل DeepSeek كذكاء سحابي|DeepSeek relié comme IA en ligne
+Disconnected DeepSeek|فُصل DeepSeek|DeepSeek déconnecté
+Sent approved text to DeepSeek|أُرسل نص موافق عليه إلى DeepSeek|Texte approuvé envoyé à DeepSeek
 Chose a cloud model|اختير نموذج سحابي|Modèle en ligne choisi
 Changed the monthly limit for cloud AI|تغيّر الحد الشهري للذكاء السحابي|Limite mensuelle de l’IA en ligne modifiée
 Gave approved text to a simulated cloud AI|أُعطي نص موافق عليه لذكاء سحابي محاكى|Texte approuvé remis à une IA en ligne simulée
@@ -2010,6 +2022,8 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  CLOUD_KEY_REFUSED:['The provider refused the key.','رفض المزود المفتاح.','Le fournisseur a refusé la clé.'],
  CLOUD_KEY_SHAPE:['This is not a Groq key. It begins with gsk_ and has only letters and numbers.','هذا ليس مفتاح Groq. يبدأ بـ gsk_ ولا يحتوي إلا على أحرف وأرقام.','Ce n’est pas une clé Groq. Elle commence par gsk_ et ne contient que des lettres et des chiffres.'],
  CLOUD_KEY_SHAPE_CLAUDE:['This is not a Claude key for questions. It begins with sk-ant-. A key for managing the account is not taken.','هذا ليس مفتاح Claude للأسئلة. يبدأ بـ sk-ant-. لا يُقبل مفتاح إدارة الحساب.','Ce n’est pas une clé Claude pour des questions. Elle commence par sk-ant-. Une clé de gestion du compte n’est pas acceptée.'],
+ CLOUD_KEY_SHAPE_GROK:['This is not a key of xAI. It begins with xai-. A Groq key belongs to another company.','هذا ليس مفتاح xAI. يبدأ بـ xai-. مفتاح Groq يخص شركة أخرى.','Ce n’est pas une clé de xAI. Elle commence par xai-. Une clé Groq appartient à une autre entreprise.'],
+ CLOUD_KEY_SHAPE_DEEPSEEK:['This is not a DeepSeek key. It begins with sk- and then has 32 numbers and letters from a to f.','هذا ليس مفتاح DeepSeek. يبدأ بـ sk- ويليه 32 رقمًا وحرفًا من a إلى f.','Ce n’est pas une clé DeepSeek. Elle commence par sk-, suivi de 32 chiffres et lettres de a à f.'],
  CLOUD_KEY_SHAPE_CHATGPT:['This is not an OpenAI key for questions. It begins with sk-. A key for managing the account is not taken.','هذا ليس مفتاح OpenAI للأسئلة. يبدأ بـ sk-. لا يُقبل مفتاح إدارة الحساب.','Ce n’est pas une clé OpenAI pour des questions. Elle commence par sk-. Une clé de gestion du compte n’est pas acceptée.'],
  CLOUD_PICK:['Choose who gets the text.','اختر من يستلم النص.','Choisissez qui reçoit le texte.'],
  CLOUD_BUDGET:['It could go over your monthly limit, so it is not sent. Raise the limit, or wait for the next month.','قد يتجاوز حدك الشهري، لذا لا يُرسل. ارفع الحد أو انتظر الشهر القادم.','Cela pourrait dépasser votre limite mensuelle ; ce n’est donc pas envoyé. Augmentez la limite ou attendez le mois prochain.'],

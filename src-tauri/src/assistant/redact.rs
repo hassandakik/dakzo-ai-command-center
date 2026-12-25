@@ -13,6 +13,7 @@ const PREFIXES: &[(&str, usize)] = &[
     ("ghr_", 20),
     ("glpat-", 16),
     ("sk-", 16),
+    ("xai-", 20),
     ("gsk_", 20),
     ("sk_live_", 12),
     ("rk_live_", 12),

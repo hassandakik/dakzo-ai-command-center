@@ -1,7 +1,7 @@
-//! The real cloud AIs: Groq, Claude and ChatGPT, each with a key the owner made
+//! The real cloud AIs: Groq, Claude, ChatGPT, Grok and DeepSeek, each with a key the owner made
 //! there. A key is checked by asking about the model, which carries no text.
 //! After that only texts leave that the owner approved word for word, for this
-//! one service and this one model. Claude and ChatGPT cost money, so before
+//! one service and this one model. All but Groq cost money, so before
 //! each question the most it can cost is taken off the monthly limit, and only
 //! afterwards replaced by what was really used.
 //!
@@ -15,8 +15,9 @@ use std::cell::RefCell;
 #[derive(PartialEq, Clone, Copy)]
 enum Speech { Messages, Completions }
 /// Prices are billionths of a dollar for one token: 4_000 is $4 for a million.
+/// `longest`: the most tokens it can write, thinking included.
 /// `long`: a question above so many tokens costs these prices instead.
-pub(super) struct Model { pub id: &'static str, name: &'static str, read: i64, write: i64, long: Option<(i64, i64, i64)> }
+pub(super) struct Model { pub id: &'static str, name: &'static str, read: i64, write: i64, longest: i64, long: Option<(i64, i64, i64)> }
 pub(super) struct Service { pub id: &'static str, name: &'static str, home: &'static str, slot: &'static str, room: usize, speech: Speech, models: &'static [Model] }
 /// When the prices below were read from the lists of the makers.
 const PRICES_FROM: &str = "2026-12-25";
@@ -26,17 +27,28 @@ const FIRST_LIMIT: i64 = 5;
 /// The first model of a service is the one it starts with.
 pub(super) const ALL: &[Service] = &[
     // The free plan of Groq counts question and answer together, a few thousand tokens a minute.
-    Service { id: "groq", name: "Groq", home: "https://api.groq.com/openai/v1/", slot: "cloud:groq", room: 16_000, speech: Speech::Completions, models: &[Model { id: "openai/gpt-oss-120b", name: "gpt-oss-120b", read: 0, write: 0, long: None }] },
+    Service { id: "groq", name: "Groq", home: "https://api.groq.com/openai/v1/", slot: "cloud:groq", room: 16_000, speech: Speech::Completions, models: &[Model { id: "openai/gpt-oss-120b", name: "gpt-oss-120b", read: 0, write: 0, longest: LONGEST, long: None }] },
     Service { id: "claude", name: "Claude", home: "https://api.anthropic.com/v1/", slot: "cloud:claude", room: 100_000, speech: Speech::Messages, models: &[
-        Model { id: "claude-opus-5-6", name: "Claude Opus 5.6", read: 4_000, write: 20_000, long: None },
-        Model { id: "claude-sonnet-5-6", name: "Claude Sonnet 5.6", read: 2_000, write: 10_000, long: None },
-        Model { id: "claude-haiku-5-5", name: "Claude Haiku 5.5", read: 100, write: 500, long: Some((100_000, 500, 2_500)) },
+        Model { id: "claude-opus-5-6", name: "Claude Opus 5.6", read: 4_000, write: 20_000, longest: LONGEST, long: None },
+        Model { id: "claude-sonnet-5-6", name: "Claude Sonnet 5.6", read: 2_000, write: 10_000, longest: LONGEST, long: None },
+        Model { id: "claude-haiku-5-5", name: "Claude Haiku 5.5", read: 100, write: 500, longest: LONGEST, long: Some((100_000, 500, 2_500)) },
     ] },
     // OpenAI may bill a question as written to its cache, which costs a quarter more; that is in these prices.
     Service { id: "chatgpt", name: "ChatGPT", home: "https://api.openai.com/v1/", slot: "cloud:chatgpt", room: 100_000, speech: Speech::Completions, models: &[
-        Model { id: "gpt-6.2-sol", name: "GPT-6.2 Sol", read: 2_500, write: 10_000, long: Some((272_000, 5_000, 15_000)) },
-        Model { id: "gpt-6.3-astra", name: "GPT-6.3 Astra", read: 10_000, write: 40_000, long: Some((272_000, 20_000, 60_000)) },
-        Model { id: "gpt-6-luna", name: "GPT-6 Luna", read: 125, write: 500, long: Some((272_000, 250, 750)) },
+        Model { id: "gpt-6.2-sol", name: "GPT-6.2 Sol", read: 2_500, write: 10_000, longest: LONGEST, long: Some((272_000, 5_000, 15_000)) },
+        Model { id: "gpt-6.3-astra", name: "GPT-6.3 Astra", read: 10_000, write: 40_000, longest: LONGEST, long: Some((272_000, 20_000, 60_000)) },
+        Model { id: "gpt-6-luna", name: "GPT-6 Luna", read: 125, write: 500, longest: LONGEST, long: Some((272_000, 250, 750)) },
+    ] },
+    // Grok limits only the visible answer, not the thinking. 4.3 can answer without
+    // thinking; for 4.7 only its whole room of 500,000 tokens is a sure limit.
+    Service { id: "grok", name: "Grok (xAI)", home: "https://api.grok.com/v1/", slot: "cloud:grok", room: 100_000, speech: Speech::Completions, models: &[
+        Model { id: "grok-4.3", name: "Grok 4.3", read: 1_250, write: 2_500, longest: LONGEST, long: Some((199_999, 2_500, 5_000)) },
+        Model { id: "grok-4.7", name: "Grok 4.7", read: 2_000, write: 6_000, longest: 500_000, long: Some((199_999, 4_000, 12_000)) },
+    ] },
+    // The prices of the busy hours; at other times DeepSeek takes half.
+    Service { id: "deepseek", name: "DeepSeek", home: "https://api.deepseek.com/", slot: "cloud:deepseek", room: 100_000, speech: Speech::Completions, models: &[
+        Model { id: "deepseek-v4-pro", name: "DeepSeek V4 Pro", read: 1_320, write: 3_960, longest: 32_000, long: None },
+        Model { id: "deepseek-flash", name: "DeepSeek Flash", read: 300, write: 1_200, longest: 32_000, long: None },
     ] },
 ];
 fn service(id: &str) -> R<&'static Service> { ALL.iter().find(|s| s.id == id).ok_or("NOT_FOUND") }
@@ -46,7 +58,7 @@ impl Model {
         read.max(0).saturating_mul(r).saturating_add(written.max(0).saturating_mul(w))
     }
     /// The most a question can cost. A token is at least one byte, and the answer is cut at its longest.
-    fn most(&self, text: &str) -> i64 { self.cost((text.len() + cloud::SYSTEM.len() + 200) as i64, LONGEST) }
+    fn most(&self, text: &str) -> i64 { self.cost((text.len() + cloud::SYSTEM.len() + 200) as i64, self.longest) }
 }
 /// One service with the model the owner approved.
 struct To { s: &'static Service, m: &'static Model }
@@ -60,6 +72,8 @@ impl Provider for To {
         let (path, body) = match (self.s.id, self.s.speech) {
             (_, Speech::Messages) => ("messages", json!({"model":self.m.id,"max_tokens":LONGEST,"output_config":{"effort":"medium"},"system":system,"messages":[{"role":"user","content":text}]})),
             ("groq", _) => ("chat/completions", json!({"model":self.m.id,"max_completion_tokens":3000,"reasoning_effort":"low","include_reasoning":false,"messages":both})),
+            ("grok", _) => ("chat/completions", json!({"model":self.m.id,"max_completion_tokens":LONGEST,"reasoning_effort":if self.m.id == "grok-4.3" { "none" } else { "medium" },"messages":both})),
+            ("deepseek", _) => ("chat/completions", json!({"model":self.m.id,"max_tokens":self.m.longest,"thinking":{"type":"enabled"},"reasoning_effort":"high","messages":both})),
             _ => ("chat/completions", json!({"model":self.m.id,"max_completion_tokens":LONGEST,"reasoning_effort":"medium","store":false,"messages":both})),
         };
         Call { path, headers: vec![], body }
@@ -75,11 +89,15 @@ impl Wire for Meter<'_> { fn send(&self, p: &dyn Provider, call: &Call) -> R<(u1
 impl Meter<'_> {
     /// What was used; where that is not certain, the most it can have been.
     fn cost(&self, m: &Model, most: i64) -> i64 {
-        match &*self.back.borrow() {
+        let back = self.back.borrow();
+        // Grok names the price itself, in ten-billionths of a dollar, also for a text it declined.
+        if let Some(t) = back.as_ref().and_then(|b| b.as_ref().ok()).and_then(|(_, v)| v["usage"]["cost_in_usd_ticks"].as_i64()).filter(|t| *t > 0) { return t.saturating_add(9) / 10 }
+        match &*back {
             Some(Ok((200..=299, v))) => {
                 let u = &v["usage"];
                 let n = |a: &str, b: &str| u[a].as_i64().or(u[b].as_i64());
-                match (n("input_tokens", "prompt_tokens"), n("output_tokens", "completion_tokens")) { (Some(r), Some(w)) => m.cost(r, w), _ => most }
+                match (n("input_tokens", "prompt_tokens"), n("output_tokens", "completion_tokens")) { // Some count the thinking only in the total.
+                    (Some(r), Some(w)) => m.cost(r, w.max(u["total_tokens"].as_i64().unwrap_or(0) - r)), _ => most }
             }
             Some(Err("CLOUD_UNSURE")) => most,
             _ => 0,
@@ -93,7 +111,10 @@ fn shaped(id: &str, key: &str) -> R<()> {
         "groq" => (key.strip_prefix("gsk_").is_some_and(plain), "CLOUD_KEY_SHAPE"),
         // A key for managing the account can do far more than ask questions.
         "claude" => (key.strip_prefix("sk-ant-").is_some_and(|r| !r.starts_with("admin") && plain(r)), "CLOUD_KEY_SHAPE_CLAUDE"),
-        _ => (key.strip_prefix("sk-").is_some_and(|r| !r.starts_with("ant-") && !r.starts_with("admin") && plain(r)), "CLOUD_KEY_SHAPE_CHATGPT"),
+        "grok" => (key.strip_prefix("xai-").is_some_and(plain), "CLOUD_KEY_SHAPE_GROK"),
+        // These two look alike, and a key must not end up at the other company.
+        "deepseek" => (web::deepseek(key), "CLOUD_KEY_SHAPE_DEEPSEEK"),
+        _ => (key.strip_prefix("sk-").is_some_and(|r| !r.starts_with("ant-") && !r.starts_with("admin") && plain(r)) && !web::deepseek(key), "CLOUD_KEY_SHAPE_CHATGPT"),
     };
     if ok { Ok(()) } else { Err(why) }
 }
@@ -101,13 +122,14 @@ fn shaped(id: &str, key: &str) -> R<()> {
 fn check(answer: R<(u16, Value)>, model: &str) -> R<()> {
     match answer.map_err(|_| "CLOUD_NOT_REACHABLE")? {
         (200, v) => if v["id"] == model || v["data"].as_array().is_some_and(|l| l.iter().any(|m| m["id"] == model)) { Ok(()) } else { Err("CLOUD_MODEL_GONE") },
-        (401 | 403, _) => Err("CLOUD_KEY_REFUSED"),
+        (code, v) if cloud::no_credit(code, &v) => Err("CLOUD_NO_CREDIT"),
+        (code, v) if cloud::bad_key(code, &v) => Err("CLOUD_KEY_REFUSED"),
         (404, _) => Err("CLOUD_MODEL_GONE"),
         (429, _) => Err("CLOUD_LIMIT_REACHED"),
         _ => Err("CLOUD_NOT_REACHABLE"),
     }
 }
-fn question(s: &Service, model: &str) -> String { if s.id == "groq" { format!("{}models", s.home) } else { format!("{}models/{model}", s.home) } }
+fn question(s: &Service, model: &str) -> String { if matches!(s.id, "groq" | "grok" | "deepseek") { format!("{}models", s.home) } else { format!("{}models/{model}", s.home) } }
 
 fn put(db: &Connection, key: &str, value: &str) -> R<()> { store::exec(db, "INSERT INTO settings VALUES(?1,?2) ON CONFLICT(key) DO UPDATE SET value=?2", &[&key, &value]).map(|_| ()) }
 fn chosen(db: &Connection, s: &'static Service) -> &'static Model { let id = store::setting(db, &format!("cloud_model_{}", s.id)); s.models.iter().find(|m| Some(m.id) == id.as_deref()).unwrap_or(&s.models[0]) }
@@ -262,6 +284,8 @@ mod tests {
     const KEY: &str = "gsk_0123456789abcdefghijABCDEFGHIJ";
     const CLAUDE: &str = concat!("sk-", "ant-api03-0123456789_abcdefghij-ABCDEFGHIJ");
     const CHATGPT: &str = concat!("sk-", "proj-0123456789_abcdefghij-ABCDEFGHIJ");
+    const GROK: &str = concat!("xai", "-0123456789abcdefghijABCDEFGHIJ");
+    const DEEPSEEK: &str = concat!("sk-", "0123456789abcdef0123456789abcdef");
     const MODEL: &str = "openai/gpt-oss-120b";
     /// Every service gets the same way out.
     fn send(b: &Bench, now: i64, wire: &std::sync::Arc<Fake>) -> R<()> { b.a.online_send(now, &|_| Some(Box::new(Shared(wire.clone())) as Box<dyn Wire>)) }
@@ -295,7 +319,7 @@ mod tests {
     fn real_doors_answer_for_each_cloud_ai() {
         let b = Bench::new();
         b.call(json!({"op":"work","request":{"do":"set_permission","key":"cloud","project_id":null,"on":true}})).unwrap();
-        for (id, key) in [("groq", KEY), ("claude", CLAUDE), ("chatgpt", CHATGPT)] { assert_eq!(b.a.online_connect(id, key), Err("CLOUD_KEY_REFUSED"), "{id}") }
+        for (id, key) in [("groq", KEY), ("claude", CLAUDE), ("chatgpt", CHATGPT), ("grok", GROK), ("deepseek", DEEPSEEK)] { assert_eq!(b.a.online_connect(id, key), Err("CLOUD_KEY_REFUSED"), "{id}") }
     }
     #[test]
     fn only_text_approved_for_a_service_goes_there_and_once() {
@@ -358,14 +382,15 @@ mod tests {
 
     #[test]
     fn a_key_of_another_service_or_for_the_whole_account_is_not_taken() {
+        const OLD_OPENAI: &str = concat!("sk-", "0123456789abcdefghijT3BlbkFJ0123456789abcdefghij");
         let b = Bench::new();
         ask(&b, json!({"do":"set_permission","key":"cloud","project_id":null,"on":true})).unwrap();
-        for (id, key, why) in [("claude", CHATGPT, "CLOUD_KEY_SHAPE_CLAUDE"), ("claude", concat!("sk-", "ant-admin01-0123456789abcdefghijABCDEF"), "CLOUD_KEY_SHAPE_CLAUDE"), ("claude", concat!("sk-", "ant-api03-0123456789abcdefghij\r\nHost: x"), "CLOUD_KEY_SHAPE_CLAUDE"), ("chatgpt", CLAUDE, "CLOUD_KEY_SHAPE_CHATGPT"), ("chatgpt", concat!("sk-", "admin-0123456789abcdefghijABCDEF"), "CLOUD_KEY_SHAPE_CHATGPT"), ("chatgpt", KEY, "CLOUD_KEY_SHAPE_CHATGPT"), ("gemini", KEY, "NOT_FOUND")] {
+        for (id, key, why) in [("claude", CHATGPT, "CLOUD_KEY_SHAPE_CLAUDE"), ("claude", concat!("sk-", "ant-admin01-0123456789abcdefghijABCDEF"), "CLOUD_KEY_SHAPE_CLAUDE"), ("claude", concat!("sk-", "ant-api03-0123456789abcdefghij\r\nHost: x"), "CLOUD_KEY_SHAPE_CLAUDE"), ("chatgpt", CLAUDE, "CLOUD_KEY_SHAPE_CHATGPT"), ("chatgpt", concat!("sk-", "admin-0123456789abcdefghijABCDEF"), "CLOUD_KEY_SHAPE_CHATGPT"), ("chatgpt", KEY, "CLOUD_KEY_SHAPE_CHATGPT"), ("chatgpt", DEEPSEEK, "CLOUD_KEY_SHAPE_CHATGPT"), ("deepseek", CHATGPT, "CLOUD_KEY_SHAPE_DEEPSEEK"), ("deepseek", CLAUDE, "CLOUD_KEY_SHAPE_DEEPSEEK"), ("deepseek", OLD_OPENAI, "CLOUD_KEY_SHAPE_DEEPSEEK"), ("deepseek", concat!("sk-", "0123456789abcdef01234567\r\nHost: x"), "CLOUD_KEY_SHAPE_DEEPSEEK"), ("grok", KEY, "CLOUD_KEY_SHAPE_GROK"), ("grok", DEEPSEEK, "CLOUD_KEY_SHAPE_GROK"), ("groq", GROK, "CLOUD_KEY_SHAPE"), ("gemini", KEY, "NOT_FOUND")] {
             assert_eq!(b.a.online_connect_by(id, key, &|_, _| panic!("asked")), Err(why), "{id} {key}");
         }
         // A key only ever goes to the service that made it.
-        for (url, key) in [("https://api.openai.com/v1/models", CLAUDE), ("https://api.anthropic.com/v1/models", CHATGPT), ("https://api.anthropic.com.example.com/v1/models", CLAUDE), ("http://api.openai.com/v1/models", CHATGPT)] { assert_eq!(web::keyed(url, key, None), Err("WEB_ADDRESS_REJECTED"), "{url}") }
-        for key in [CLAUDE, CHATGPT] { assert!(!super::super::redact::redact(&format!("key {key}.")).contains("ABCDEFGHIJ")) }
+        for (url, key) in [("https://api.openai.com/v1/models", CLAUDE), ("https://api.anthropic.com/v1/models", CHATGPT), ("https://api.anthropic.com.example.com/v1/models", CLAUDE), ("http://api.openai.com/v1/models", CHATGPT), ("https://api.openai.com/v1/models", DEEPSEEK), ("https://api.deepseek.com/models", CHATGPT), ("https://api.deepseek.com/models", OLD_OPENAI), ("https://api.deepseek.com/models", CLAUDE), ("https://api.groq.com/openai/v1/models", GROK), ("https://api.grok.com/v1/models", KEY), ("https://api.grok.com.example.com/v1/models", GROK)] { assert_eq!(web::keyed(url, key, None), Err("WEB_ADDRESS_REJECTED"), "{url}") }
+        for key in [CLAUDE, CHATGPT, GROK, DEEPSEEK] { assert!(!super::super::redact::redact(&format!("key {key}.")).contains(&key[key.len() - 10..])) }
         assert!(b.a.online().is_empty());
     }
     #[test]
@@ -394,6 +419,59 @@ mod tests {
         // The sum stays when the question is deleted.
         ask(&b, json!({"do":"cloud_forget","id":ids[0]})).unwrap();
         assert_eq!(state(&b)["online"]["spent"], 6_000_000 + 52_500);
+    }
+    #[test]
+    fn grok_and_deepseek_are_asked_in_their_way_and_counted_with_their_thinking() {
+        let b = Bench::new();
+        ask(&b, json!({"do":"set_permission","key":"cloud","project_id":null,"on":true})).unwrap();
+        let bad = json!({"code":"invalid-argument","error":"Incorrect API key provided. You can obtain an API key from https://console.x.ai."});
+        assert_eq!(b.a.online_connect_by("grok", GROK, &|_, _| Ok((400, bad.clone()))), Err("CLOUD_KEY_REFUSED"), "xAI says it with 400");
+        assert_eq!(b.a.online_connect_by("grok", GROK, &|_, _| Ok((400, json!({"error":"Bad data"})))), Err("CLOUD_NOT_REACHABLE"));
+        for (id, key, url, model) in [("grok", GROK, "https://api.grok.com/v1/models", "grok-4.3"), ("deepseek", DEEPSEEK, "https://api.deepseek.com/models", "deepseek-v4-pro")] {
+            b.a.online_connect_by(id, key, &|u, _| { assert_eq!(u, url); Ok((200, json!({"object":"list","data":[{"id":"other"},{"id":model}]}))) }).unwrap();
+        }
+        let once = |q: &str, to: &str, back: (u16, Value)| {
+            let id = queue(&b, q, &[to]).unwrap().remove(0);
+            let (wire, before) = (fake(move || Ok(back.clone())), state(&b)["online"]["spent"].as_i64().unwrap());
+            send(&b, store::now_ms(), &wire).unwrap();
+            let (t, body) = (task(&b, &id), wire.0.lock().unwrap()[0].clone());
+            if t["state"] == "waiting" { ask(&b, json!({"do":"cloud_cancel","id":id})).unwrap(); }
+            (t, body, state(&b)["online"]["spent"].as_i64().unwrap() - before)
+        };
+        let answer = |usage: Value| (200, json!({"choices":[{"message":{"content":"Yes.","reasoning_content":"hidden thought"},"finish_reason":"stop"}],"usage":usage}));
+        // Without thinking the length of the answer is a sure limit.
+        let (t, body, cost) = once("First", "grok", answer(json!({"prompt_tokens":100,"completion_tokens":10,"total_tokens":110})));
+        assert_eq!((t["data"]["answer"]["text"].clone(), body["model"].clone(), body["reasoning_effort"].clone(), body["max_completion_tokens"].clone()), (json!("Yes."), json!("grok-4.3"), json!("none"), json!(LONGEST)));
+        assert_eq!(cost, 100 * 1_250 + 10 * 2_500);
+        // 4.7 always thinks, and only the total tells how much.
+        ask(&b, json!({"do":"cloud_model","service":"grok","model":"grok-4.7"})).unwrap();
+        let (_, body, cost) = once("Second", "grok", answer(json!({"prompt_tokens":32,"completion_tokens":9,"total_tokens":135})));
+        assert_eq!((body["reasoning_effort"].clone(), cost), (json!("medium"), 32 * 2_000 + 103 * 6_000));
+        // Its own price goes before ours, also for a text it declined.
+        assert_eq!(once("Third", "grok", answer(json!({"prompt_tokens":32,"completion_tokens":9,"total_tokens":135,"cost_in_usd_ticks":5_000_001}))).2, 500_001);
+        assert_eq!(once("Fourth", "grok", (400, json!({"error":"Declined","usage":{"cost_in_usd_ticks":500_000_000}}))).2, 50_000_000);
+        // What cannot be limited is counted with all it could be: three dollars, and twice that is more than five.
+        assert_eq!(queue(&b, "Fifth", &["grok"]).map(|v| v.len()), Ok(1));
+        send(&b, store::now_ms(), &fake(|| Err("CLOUD_UNSURE"))).unwrap();
+        let spent = state(&b)["online"]["spent"].as_i64().unwrap();
+        assert!(spent > 3 * DOLLAR && spent < 4 * DOLLAR, "{spent}");
+        assert_eq!(queue(&b, "Sixth", &["grok"]), Err("CLOUD_BUDGET"));
+        // DeepSeek: thinking has its own switch, and empty lines or a cut answer are told.
+        let (t, body, cost) = once("Seventh", "deepseek", answer(json!({"prompt_tokens":100,"completion_tokens":50,"total_tokens":150,"completion_tokens_details":{"reasoning_tokens":40}})));
+        assert_eq!((t["data"]["answer"]["text"].clone(), t["data"]["answer"]["cut"].clone(), body["thinking"]["type"].clone(), body["max_tokens"].clone()), (json!("Yes."), json!(false), json!("enabled"), json!(32_000)));
+        assert!(!t.to_string().contains("hidden thought") && body.get("store").is_none());
+        assert_eq!(cost, 100 * 1_320 + 50 * 3_960);
+        let (t, ..) = once("Eighth", "deepseek", (200, json!({"choices":[{"message":{"content":"Half"},"finish_reason":"insufficient_system_resource"}],"usage":{"prompt_tokens":1,"completion_tokens":1}})));
+        assert_eq!(t["data"]["answer"]["cut"], true);
+        for (to, code, v, why) in [("deepseek", 402, json!({"error":{"message":"Insufficient Balance"}}), "CLOUD_NO_CREDIT"), ("deepseek", 503, Value::Null, "CLOUD_NOT_REACHABLE")] {
+            let (t, _, cost) = once(&format!("Case {to} {code}"), to, (code, v));
+            assert_eq!((t["data"]["tried"][0]["why"].clone(), cost), (json!(why), 0));
+        }
+        ask(&b, json!({"do":"cloud_model","service":"grok","model":"grok-4.3"})).unwrap();
+        let (t, ..) = once("Ninth", "grok", (403, json!({"code":"x","error":"Your team has used all available credits."})));
+        assert_eq!(t["data"]["tried"][0]["why"], "CLOUD_NO_CREDIT");
+        let (t, ..) = once("Tenth", "grok", (400, bad.clone()));
+        assert_eq!(t["data"]["error"], "CLOUD_KEY_REFUSED");
     }
     #[test]
     fn the_monthly_limit_holds_before_anything_is_sent() {

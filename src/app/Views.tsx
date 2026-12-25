@@ -186,7 +186,7 @@ export function Connections(){
    <Reader/>
    {card('globe',t('Browser testing'),h.browser?'on':'off',h.browser?t('Ready'):t('Not found'),<p>{h.browser?t('In Execute mode, DAKZO can test an app that runs on this computer in {browser}. You approve the steps. The browser starts empty, without your sign-ins, and cannot reach other sites.',{browser:h.browser}):t('Install Microsoft Edge or Google Chrome to test your apps in a browser.')}</p>)}
    {card('globe',t('Web pages'),web?'on':'off',web?t('On'):t('Off'),<><p>{t('Lets DAKZO read a public web page after you approve its exact address. It can also search Wikipedia, Stack Overflow, GitHub, MDN, npm and Crossref, and compare several pages. It sends no cookies, files or chat text. There is no general web search.')}</p><Switch label={t('Allow DAKZO to ask to open web pages')} on={web} change={on=>void setSetting('web',on?'1':'0')}/></>)}
-   {card('spark','Claude, ChatGPT','off',t('With your own key'),<p>{t('You can connect Claude and ChatGPT with a key of your own, in a project under Cloud AI. They are paid by use. Groq has a free plan and can be connected there too. Gemini is not available.')}</p>)}
+   {card('spark','Claude, ChatGPT, Grok, DeepSeek','off',t('With your own key'),<p>{t('You can connect Claude, ChatGPT, Grok and DeepSeek with a key of your own, in a project under Cloud AI. They are paid by use. Groq has a free plan and can be connected there too. Gemini is not available.')}</p>)}
    {card('plug',t('iPhone and remote access'),'locked',t('Not available'),<p>{t('DAKZO accepts no connections from other devices. Remote access needs a separate security approval first.')}</p>)}
   </>}
  </Page>;
