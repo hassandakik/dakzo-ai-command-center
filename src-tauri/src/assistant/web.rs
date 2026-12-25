@@ -28,7 +28,8 @@ impl Resolver for PublicOnly {
     fn resolve(&self, uri: &Uri, config: &ureq::config::Config, timeout: NextTimeout) -> Result<ResolvedSocketAddrs, ureq::Error> {
         // The connection uses these same addresses, so a second DNS answer
         // cannot redirect it to a private one.
-        let found = self.0.resolve(uri, config, timeout)?;
+        // Without internet the system reports a general error; no connection was made then either.
+        let found = self.0.resolve(uri, config, timeout).map_err(|e| if matches!(e, ureq::Error::Io(_)) { ureq::Error::HostNotFound } else { e })?;
         if found.iter().all(|a: &SocketAddr| public(a.ip())) { Ok(found) } else { Err(ureq::Error::HostNotFound) }
     }
 }
@@ -96,6 +97,14 @@ pub(crate) fn service(url: &str, body: Option<&serde_json::Value>) -> R<(u16, se
     let bytes = answer.body_mut().with_config().limit(12 * MAX_BODY).read_to_vec().map_err(|_| "CHECK_SERVICE_UNREACHABLE")?;
     Ok((answer.status().as_u16(), shaped(url, &bytes)))
 }
+/// Whether a request that failed can have left this computer at all.
+fn broke(e: &ureq::Error) -> &'static str {
+    match e {
+        ureq::Error::HostNotFound | ureq::Error::ConnectionFailed | ureq::Error::Timeout(ureq::Timeout::Resolve | ureq::Timeout::Connect) => "CLOUD_NOT_REACHABLE",
+        ureq::Error::Io(e) if e.kind() == std::io::ErrorKind::ConnectionRefused => "CLOUD_NOT_REACHABLE",
+        _ => "CLOUD_UNSURE",
+    }
+}
 const CLAUDE_VERSION: &str = "2026-10-21";
 /// One JSON request with a key of the owner, to the one service that key is for.
 /// `CLOUD_UNSURE`: it may have arrived before the connection broke.
@@ -113,10 +122,7 @@ pub(super) fn keyed(url: &str, key: &str, body: Option<&serde_json::Value>) -> R
         Some(b) => { let q = agent.post(url).header("Authorization", &bearer).header("Content-Type", "application/json"); if claude { q.header("anthropic-version", CLAUDE_VERSION) } else { q }.send(b.to_string()) }
         None => { let q = agent.get(url).header("Authorization", &bearer).header("Accept", "application/json"); if claude { q.header("anthropic-version", CLAUDE_VERSION) } else { q }.call() }
     };
-    let mut answer = sent.map_err(|e| match e {
-        ureq::Error::HostNotFound | ureq::Error::ConnectionFailed | ureq::Error::Timeout(ureq::Timeout::Resolve | ureq::Timeout::Connect) => "CLOUD_NOT_REACHABLE",
-        _ => "CLOUD_UNSURE",
-    })?;
+    let mut answer = sent.map_err(|e| broke(&e))?;
     let bytes = answer.body_mut().with_config().limit(MAX_BODY).read_to_vec().map_err(|_| "CLOUD_UNSURE")?;
     Ok((answer.status().as_u16(), serde_json::from_slice(&bytes).unwrap_or(serde_json::Value::Null)))
 }
@@ -211,5 +217,15 @@ mod tests {
     fn pages_become_readable_text() {
         let t = plain("<title>A &amp; B</title><style>x{}</style><script>if(a<b){}</script><h1>Prix&nbsp;: 5&#8364;</h1><!-- <p>no</p> --><p>مرحبا <b>é</b> &unknown; 1 < 2</p>");
         assert_eq!(t, "A & B\nPrix : 5€\nمرحبا é &unknown; 1 < 2\n");
+    }
+    /// Otherwise a question asked without internet would count as sent and paid.
+    #[test]
+    fn a_service_that_was_never_reached_did_not_get_the_text() {
+        let config = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(20))).proxy(None).build();
+        let agent = ureq::Agent::with_parts(config, DefaultConnector::default(), PublicOnly(DefaultResolver::default()));
+        assert_eq!(broke(&agent.get("https://nobody.invalid/").call().unwrap_err()), "CLOUD_NOT_REACHABLE");
+        let io = |k: std::io::ErrorKind| ureq::Error::Io(k.into());
+        assert_eq!(broke(&io(std::io::ErrorKind::ConnectionRefused)), "CLOUD_NOT_REACHABLE");
+        assert_eq!(broke(&io(std::io::ErrorKind::ConnectionReset)), "CLOUD_UNSURE");
     }
 }
