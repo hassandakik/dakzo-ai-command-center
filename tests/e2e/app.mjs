@@ -54,6 +54,7 @@ async function openHere(){
  let page='';
  for(let i=0;!page&&i<240;i++){await pause(250);const all=await fetch('http://127.0.0.1:9222/json/list',{signal:AbortSignal.timeout(5000)}).then(r=>r.json()).catch(()=>[]);page=all.find(p=>p.type==='page'&&!p.url.startsWith('about:'))?.url??''}
  if(!page){console.log(execFileSync('powershell',['-NoProfile','-Command',"Get-CimInstance Win32_Process|?{$_.Name -match 'webview2|dakzo'}|%{\"$($_.ProcessId) $($_.CommandLine)\"}"],{encoding:'utf8'}).slice(0,6000));throw Error('The window did not open')}
+ for(let i=0,why;;i++){why=await fetch('http://127.0.0.1:4444/status',{signal:AbortSignal.timeout(5000)}).then(r=>r.ok?'':`status ${r.status}`,e=>String(e.cause??e));if(!why)break;if(i>120){try{console.log(readFileSync(join(home,'driver.log'),'utf8').slice(-3000))}catch(e){console.log(String(e))}throw Error(`The window driver does not answer: ${why}`)}await pause(250)}
  try{session=(await wd('POST','/session',{capabilities:{alwaysMatch:{browserName:'webview2','ms:edgeOptions':{debuggerAddress:'127.0.0.1:9222'}}}})).sessionId}
  catch(e){try{console.log(readFileSync(join(home,'driver.log'),'utf8').slice(-6000))}catch{}throw e}
 }
