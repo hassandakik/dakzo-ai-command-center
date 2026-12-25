@@ -1,9 +1,9 @@
 // Steps of the project tools, run by app.mjs inside the same application window.
 import assert from 'node:assert/strict';
-import {existsSync,mkdirSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
+import {existsSync,mkdirSync,readFileSync,readdirSync,rmSync,writeFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 import {createServer} from 'node:http';
-import {join} from 'node:path';
+import {dirname,join} from 'node:path';
 export async function workSteps({step,click,text,until,js,fill,shot,pause,project,git,home,key,ask,mode,open,close}){
  const openProject=async()=>{await click('Projects','.dz-side');await until('project',`const b=[...document.querySelectorAll('.dz-page button')].find(b=>b.innerText.includes('shop'));if(b)b.click();return !!b`);await text('Project tools','.dz-page')};
  const tool=async id=>{await openProject();await until(id,`const b=document.querySelector('[data-tool='+arguments[0]+']');b?.click();return !!document.querySelector('[data-open='+arguments[0]+']')`,id);await js(`document.querySelector('.dz-tools').scrollIntoView({block:'start'})`)};
@@ -233,13 +233,32 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
  await step('a question for a cloud AI shows what would leave, waits and gets a simulated answer',async()=>{
   await click('Security','.dz-side');await until('switch',`const r=[...document.querySelectorAll('.dz-perms .dz-perm')].find(r=>r.innerText.includes('Questions for a cloud AI'));if(r)r.querySelector('[role=switch]').click();return !!r`);await click('Switch on','.dz-dialog');
   await openProject();await tool('cloud');await text('Everything here is simulated','.dz-tool');const set=(who,v)=>fill(`[name=cloud-${who}]`,v);
-  await click('Real cloud AI: Groq','.dz-tool');await fill('.dz-tool [name=cloud-key]','not-a-key');await click('Connect','.dz-tool .dz-account');await text('This is not a Groq key','.dz-toasts');assert.equal(await js(`return document.querySelector('[name=cloud-key]').value`),'');await shot('112-groq');
+  await click('Real cloud AI: Groq','.dz-tool');await fill('.dz-tool [name=cloud-key]','not-a-key');await click('Connect','.dz-tool [data-service=groq]');await text('This is not a Groq key','.dz-toasts');assert.equal(await js(`return document.querySelector('[name=cloud-key]').value`),'');await shot('112-groq');
+  await click('Real cloud AI: Claude','.dz-tool');await until('prices',`return document.querySelector('[name=cloud-model-claude]').selectedOptions[0].textContent.startsWith('Claude Opus 5.6: $4.00 to read')`);await fill('.dz-tool [name=cloud-key-claude]',`sk-proj-${'made'.repeat(6)}`);await click('Connect','.dz-tool [data-service=claude]');await text('This is not a Claude key','.dz-toasts');assert.equal(await js(`return document.querySelector('[name=cloud-key-claude]').value`),'');
+  await fill('.dz-tool [name=cloud-model-claude]','claude-sonnet-5-6');await until('model',`const m=document.querySelector('[name=cloud-model-claude]');return m.value==='claude-sonnet-5-6'&&!m.disabled`);
+  await click('Real cloud AI: ChatGPT','.dz-tool');await fill('.dz-tool [name=cloud-key-chatgpt]',`sk-ant-${'made'.repeat(6)}`);await click('Connect','.dz-tool [data-service=chatgpt]');await text('This is not an OpenAI key','.dz-toasts');await shot('112b-claude-chatgpt');
+  await text('This month: $0.00 of $5.00','.dz-spend');await fill('.dz-tool [name=cloud-limit]','12');await click('Save the limit','.dz-spend');await text('This month: $0.00 of $12.00','.dz-spend');
   await set('messages','limit');await until('limit',`return document.querySelector('[name=cloud-messages]').value==='limit'`);await set('completions','down');await until('down',`return document.querySelector('[name=cloud-completions]').value==='down'`);
   await fill('.dz-tool [name=cloud-question]','Is this right for Zorblatt? Ask Anna Schmidt or sam@shop.example. It is for Harker Tools Ltd.');await fill('.dz-tool [name=cloud-files]','src/cart.js\norders.csv');await click('Show what would leave','.dz-tool');await text('email address taken out','dialog');await text('usually holds business','dialog');await text('File src/cart.js','dialog');await shot('84-cloud');
   await text('a name taken out','dialog');await text('a company taken out','dialog');await text('Ask [name] or [email]','dialog');await click('Let a local model look for more','dialog');await text('also found these','dialog');assert(!(await js(`return document.querySelector('.dz-look').innerText`)).includes('Nobody Here'));
   await js(`const l=document.querySelector('.dz-look label');l.scrollIntoView({block:'center'});l.querySelector('input').click()`);await shot('92-private');await click('Take these out','dialog');await text('Is this right for [private]?','dialog');
   await text('It goes to: nobody','dialog');await click('Approve exactly this text','dialog');await text('Waiting for a provider','.dz-tool');await text('The limit of this provider is reached','.dz-tool');
   await set('completions','ready');await text('Simulated answer of Simulated provider B','.dz-tool');
+ });
+ // The keys are made up and the limit is nothing, so not even a mistake could send the text.
+ await step('a text goes only to the cloud AI that is chosen, with the most it can cost, and never above the limit',async()=>{
+  const file=join(home,dirname(readdirSync(home,{recursive:true}).map(String).find(f=>f.endsWith('assistant.sqlite'))),'service-keys.json'),before=existsSync(file)?readFileSync(file):null;
+  const own=(()=>{try{return JSON.parse(String(before))}catch{return{}}})()??{};
+  await tool('cloud');await fill('.dz-tool [name=cloud-limit]','0');await click('Save the limit','.dz-spend');await text('of $0.00','.dz-spend');
+  try{
+   writeFileSync(file,JSON.stringify({...own,'cloud:claude':{user:null,key:'made-up'},'cloud:chatgpt':{user:null,key:'made-up'}}));
+   await click('All projects','.dz-page');await tool('cloud');await text('Connected: Claude, ChatGPT.','.dz-tool');
+   await fill('.dz-tool [name=cloud-question]','Is seven a prime number?');await click('Show what would leave','.dz-tool');await text('Who gets this text?','dialog');await text('Claude Sonnet 5.6 · at most $0.17','dialog');await text('GPT-6.2 Sol · at most $0.17','dialog');
+   const yes=`[...document.querySelectorAll('dialog button')].find(b=>b.innerText.trim()==='Approve exactly this text')`;assert.equal(await js(`return ${yes}.disabled`),true);
+   await js(`document.querySelector('[name=cloud-to-claude]').click()`);await js(`document.querySelector('[name=cloud-to-chatgpt]').click()`);await until('chosen',`return !${yes}.disabled`);await js(`document.querySelector('.dz-to').scrollIntoView({block:'center'})`);await shot('112c-who');
+   await click('Approve exactly this text','dialog');await text('could go over your monthly limit','.dz-toasts');await click('Cancel','dialog');
+   await click('Disconnect','.dz-tool [data-service=claude]');await click('Disconnect','.dz-tool [data-service=chatgpt]');await text('Everything here is simulated','.dz-tool');
+  }finally{if(before)writeFileSync(file,before);else rmSync(file,{force:true})}
  });
  await step('models for this computer are listed, and nothing is downloaded without a yes',async()=>{
   await click('Settings','.dz-side');await text('Models for this computer');await text('switched off','.dz-downloads');await click('Show all known models','.dz-downloads');await text('qwen3:4b','.dz-downloads');await until('buttons',`const b=[...document.querySelectorAll('.dz-downloads [data-model] button')];return b.length>5&&b.every(x=>x.disabled)`);await js(`document.querySelector('.dz-downloads').scrollIntoView({block:'start'})`);await shot('85-models');

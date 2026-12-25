@@ -231,6 +231,14 @@ removed. A click without effect and a window that stops answering were not seen 
 | R07-29 (many at once) | Up to twelve packages of a project move together (four before). If the newest version does not fit, those between are tried: the newest of each main version, then a few older ones. For npm a version that every other package accepts goes before a newer one that some do not. In Python one package can stop at a version between while the others go on. | `together.rs`, `updates.rs`, `systems.rs`, `crates.rs`, `pypi.rs` | `many_packages_at_once_and_versions_between_are_found`, `python_packages_meet_at_a_version_between` | At most 24 combinations in Python and 150 changed packages in all; beyond that DAKZO says that it found no way. |
 <!-- ninth list ends -->
 
+**Claude and ChatGPT with the owner's own keys** (asked for on 25 December 2026):
+
+| Requirement | What works | Where | Tests | Still open |
+|---|---|---|---|---|
+| R10-07, R07-08 (Claude, ChatGPT) | Beside Groq, Claude and ChatGPT can be connected under Cloud AI, each with a key the owner made there. A key is checked without sending any text, goes only to the service that made it, and is never shown again; keys for managing an account are refused. The owner chooses the model and ticks who gets a text: one service, or several, whose answers then stand side by side. The approval counts for this text, this service and this model. Before sending, the most a question can cost is shown and taken off a monthly limit (first $5, for all together, 0 to 1000); what does not fit is not sent. Afterwards the real use replaces it; an unclear end counts in full. Declined questions, used-up credit and a busy service are told apart, and a busy one does not hold up the other. Permission, emergency stop, private data and the record work as for Groq. | `online.rs` (was `groq.rs`), `cloud.rs`, `web.rs`, `Cloud.tsx` | `a_key_is_checked_kept_apart_and_can_be_taken_back`, `a_key_of_another_service_or_for_the_whole_account_is_not_taken`, `only_text_approved_for_a_service_goes_there_and_once`, `one_question_goes_to_claude_and_chatgpt_each_in_its_own_format`, `the_monthly_limit_holds_before_anything_is_sent`, `a_declined_question_used_up_credit_and_a_busy_service_are_told_apart`; window steps "a question for a cloud AI …" and "a text goes only to the cloud AI that is chosen …" | No real answer was ever received: that needs the owner's keys and money. The answers in the tests are made up after the published formats; only the refusal of a made-up key was seen from both real services, by hand and outside the app. Prices and models are fixed in the program as of 25 December 2026 and need an update when they change. The limit knows only questions of DAKZO. For ChatGPT the price of reading includes the quarter OpenAI may add for its cache. A question already on its way cannot be called back. The ordinary chat still uses local models only. |
+
+No new database layout: the model, the limit and the monthly sum are three settings (`cloud_model_…`, `cloud_limit`, `cloud_spent`).
+
 The first eight requirements are finished.
 
 **The second list is worked through.**
@@ -251,7 +259,7 @@ Still open, and not possible with software alone here:
 - On Windows: listening with the microphone (R03-08), the account list of Git Credential Manager
   (R06-01), the browser sign-in window (R07-11), a real model download (R08-04).
 - With real local models: how good drafted tests, refactorings, designs and small applications are.
-- With real accounts: GitHub, hosting, email, calendar, databases and cloud AI. All stay simulated.
+- With real accounts: GitHub, hosting, email, calendar, databases and cloud AI. None was used here.
 - One whole-app test step ("a suspicious task is ended …") failed twice at the filter of the security
   record while other tests ran beside it, and passed in eleven repetitions since, also under load. The
   cause is not known. The test was not changed; a failure now prints the state of that section.

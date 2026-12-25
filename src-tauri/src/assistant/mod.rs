@@ -70,7 +70,7 @@ mod browsing;
 mod sharing;
 mod cloud;
 mod gmail;
-mod groq;
+mod online;
 pub(crate) mod guardian;
 mod hub;
 mod downloads;

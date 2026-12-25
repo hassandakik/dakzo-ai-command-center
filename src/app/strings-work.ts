@@ -746,17 +746,33 @@ Disconnected GitHub|فُصل GitHub|GitHub déconnecté
 Opened a pull request on GitHub|فُتح طلب سحب على GitHub|Pull request ouverte sur GitHub
 Connected Gmail for sending|وُصل Gmail للإرسال|Gmail relié pour l’envoi
 Disconnected Gmail|فُصل Gmail|Gmail déconnecté
-Groq is connected.|تم وصل Groq.|Groq est relié.
-Groq is connected. Texts you approve here really leave this computer and go to Groq in the USA.|تم وصل Groq. النصوص التي توافق عليها هنا تغادر هذا الحاسوب فعلًا وتذهب إلى Groq في الولايات المتحدة.|Groq est relié. Les textes que vous approuvez ici quittent vraiment cet ordinateur et vont chez Groq, aux États-Unis.
-Real cloud AI: Groq|ذكاء سحابي حقيقي: Groq|IA en ligne réelle : Groq
+{name} is connected.|تم وصل {name}.|{name} est relié.
+Connected: {names}. Texts you approve here really leave this computer and go to the companies you choose, in the USA.|متصل: {names}. النصوص التي توافق عليها هنا تغادر هذا الحاسوب فعلًا وتذهب إلى الشركات التي تختارها في الولايات المتحدة.|Reliés : {names}. Les textes que vous approuvez ici quittent vraiment cet ordinateur et vont aux entreprises que vous choisissez, aux États-Unis.
+Real cloud AI: {name}|ذكاء سحابي حقيقي: {name}|IA en ligne réelle : {name}
 Model: {model}. The key is kept on this computer only and is never shown.|النموذج: {model}. يُحفظ المفتاح على هذا الحاسوب فقط ولا يُعرض أبدًا.|Modèle : {model}. La clé reste sur cet ordinateur et n’est jamais affichée.
-Groq is disconnected and the key was deleted here.|فُصل Groq وحُذف المفتاح هنا.|Groq est déconnecté et la clé a été supprimée ici.
+{name} is disconnected and the key was deleted here.|فُصل {name} وحُذف المفتاح هنا.|{name} est déconnecté et la clé a été supprimée ici.
 Groq has a free plan. Create a key at console.groq.com and add no payment card there; then Groq cannot charge you. DAKZO cannot see which plan you have.|لدى Groq خطة مجانية. أنشئ مفتاحًا على console.groq.com ولا تضف بطاقة دفع هناك؛ عندها لا يستطيع Groq أن يحاسبك. لا يستطيع DAKZO معرفة خطتك.|Groq propose une offre gratuite. Créez une clé sur console.groq.com et n’y ajoutez pas de carte de paiement ; Groq ne pourra alors rien vous facturer. DAKZO ne peut pas voir votre offre.
 In Groq’s Data Controls, switch on Zero Data Retention, so that your texts are not kept there.|في Data Controls لدى Groq، شغّل Zero Data Retention حتى لا تُحفظ نصوصك هناك.|Dans Data Controls chez Groq, activez Zero Data Retention pour que vos textes n’y soient pas conservés.
-Groq key|مفتاح Groq|Clé Groq
+{name} key|مفتاح {name}|Clé {name}
 Checking the key…|جارٍ فحص المفتاح…|Vérification de la clé…
 Answer of {name} (cloud)|إجابة {name} (سحابي)|Réponse de {name} (en ligne)
-It goes to: Groq, a company in the USA.|يذهب إلى: Groq، شركة في الولايات المتحدة.|Il va à : Groq, une entreprise aux États-Unis.
+Create a key at platform.claude.com. It is paid by use. The plans Max, Ultra and Team include a monthly credit for this, which you claim in the billing settings of claude.ai; the plans Free and Pro do not.|أنشئ مفتاحًا على platform.claude.com. الدفع حسب الاستخدام. تشمل خطط Max وUltra وTeam رصيدًا شهريًا لذلك تطلبه من إعدادات الفوترة في claude.ai؛ أما خطتا Free وPro فلا تشملانه.|Créez une clé sur platform.claude.com. Elle est payée à l’usage. Les offres Max, Ultra et Team incluent pour cela un crédit mensuel, à demander dans les réglages de facturation de claude.ai ; les offres Free et Pro ne l’incluent pas.
+Leave automatic top-up switched off there. Then no more than your credit can be spent. Anthropic normally deletes the texts within 30 days.|اترك إعادة الشحن التلقائي متوقفة هناك. عندها لا يمكن إنفاق أكثر من رصيدك. تحذف Anthropic النصوص عادة خلال 30 يومًا.|Laissez-y la recharge automatique désactivée. Rien ne peut alors être dépensé au-delà de votre crédit. Anthropic supprime normalement les textes sous 30 jours.
+Create a key at platform.openai.com. It is paid by use and separate from a ChatGPT subscription.|أنشئ مفتاحًا على platform.openai.com. الدفع حسب الاستخدام وهو منفصل عن اشتراك ChatGPT.|Créez une clé sur platform.openai.com. Elle est payée à l’usage, séparément d’un abonnement ChatGPT.
+Leave automatic top-up switched off there. Then no more than your credit can be spent. OpenAI normally keeps the texts for up to 30 days.|اترك إعادة الشحن التلقائي متوقفة هناك. عندها لا يمكن إنفاق أكثر من رصيدك. تحتفظ OpenAI بالنصوص عادة حتى 30 يومًا.|Laissez-y la recharge automatique désactivée. Rien ne peut alors être dépensé au-delà de votre crédit. OpenAI conserve normalement les textes jusqu’à 30 jours.
+Model for {name}|نموذج {name}|Modèle pour {name}
+{model}: {read} to read and {write} to write a million tokens|{model}: {read} لقراءة مليون رمز و{write} لكتابته|{model} : {read} pour lire et {write} pour écrire un million de jetons
+What cloud AI may cost|ما قد يكلفه الذكاء السحابي|Ce que l’IA en ligne peut coûter
+This month: {spent} of {limit}|هذا الشهر: {spent} من {limit}|Ce mois-ci : {spent} sur {limit}
+Before each question DAKZO counts the most it can cost, and sends nothing that could go over your limit. It knows only its own questions, with the prices of {date}; the bill of the provider counts.|قبل كل سؤال يحسب DAKZO أقصى تكلفة ممكنة ولا يرسل شيئًا قد يتجاوز حدك. وهو يعرف أسئلته فقط وبأسعار {date}؛ والمعتمد هو فاتورة المزود.|Avant chaque question, DAKZO compte ce qu’elle peut coûter au plus et n’envoie rien qui pourrait dépasser votre limite. Il ne connaît que ses propres questions, aux prix du {date} ; la facture du fournisseur fait foi.
+Monthly limit in US dollars, for all together|الحد الشهري بالدولار الأمريكي للجميع معًا|Limite mensuelle en dollars US, pour tous ensemble
+Save the limit|حفظ الحد|Enregistrer la limite
+The monthly limit is saved.|حُفظ الحد الشهري.|La limite mensuelle est enregistrée.
+about {cost}|نحو {cost}|environ {cost}
+at most {cost}|بحد أقصى {cost}|au plus {cost}
+The same question to several|السؤال نفسه لعدة جهات|La même question à plusieurs
+Who gets this text?|من يستلم هذا النص؟|Qui reçoit ce texte ?
+Choose who gets the text.|اختر من يستلم النص.|Choisissez qui reçoit le texte.
 It goes to: nobody. The answer is simulated.|لا يذهب إلى أحد. الإجابة محاكاة.|Il ne va à personne. La réponse est simulée.
 Simulated answer of {name}|إجابة محاكاة من {name}|Réponse simulée de {name}
 Answer of the local model {name}|إجابة النموذج المحلي {name}|Réponse du modèle local {name}
@@ -1306,6 +1322,14 @@ Approved a text for a cloud AI|تمت الموافقة على نص لذكاء س
 Connected Groq as a cloud AI|وُصل Groq كذكاء سحابي|Groq relié comme IA en ligne
 Disconnected Groq|فُصل Groq|Groq déconnecté
 Sent approved text to Groq|أُرسل نص موافق عليه إلى Groq|Texte approuvé envoyé à Groq
+Connected Claude as a cloud AI|وُصل Claude كذكاء سحابي|Claude relié comme IA en ligne
+Disconnected Claude|فُصل Claude|Claude déconnecté
+Sent approved text to Claude|أُرسل نص موافق عليه إلى Claude|Texte approuvé envoyé à Claude
+Connected ChatGPT as a cloud AI|وُصل ChatGPT كذكاء سحابي|ChatGPT relié comme IA en ligne
+Disconnected ChatGPT|فُصل ChatGPT|ChatGPT déconnecté
+Sent approved text to ChatGPT|أُرسل نص موافق عليه إلى ChatGPT|Texte approuvé envoyé à ChatGPT
+Chose a cloud model|اختير نموذج سحابي|Modèle en ligne choisi
+Changed the monthly limit for cloud AI|تغيّر الحد الشهري للذكاء السحابي|Limite mensuelle de l’IA en ligne modifiée
 Gave approved text to a simulated cloud AI|أُعطي نص موافق عليه لذكاء سحابي محاكى|Texte approuvé remis à une IA en ligne simulée
 A waiting question has an answer|لسؤال منتظر إجابة|Une question en attente a une réponse
 Approved a model download|تمت الموافقة على تنزيل نموذج|Téléchargement d’un modèle approuvé
@@ -1651,7 +1675,7 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  perm_browser:['Browser tasks on chosen websites','مهام المتصفح على مواقع مختارة','Tâches de navigateur sur des sites choisis'],
  perm_browser_why:['Chats may use a separate browser on the sites you name below. Before anything is sent, you see it and approve it.','يمكن للمحادثات استخدام متصفح منفصل على المواقع التي تسميها أدناه. قبل إرسال أي شيء تراه وتوافق عليه.','Les discussions peuvent utiliser un navigateur à part sur les sites que vous nommez plus bas. Avant tout envoi, vous le voyez et l’approuvez.'],
  perm_cloud:['Questions for a cloud AI','أسئلة للذكاء السحابي','Questions à une IA en ligne'],
- perm_cloud_why:['You see and approve the exact text of each question. Without your own Groq key the providers are only simulated and nothing leaves this computer.','ترى النص الدقيق لكل سؤال وتوافق عليه. من دون مفتاح Groq خاص بك يكون المزودون محاكاة فقط ولا يغادر شيء هذا الحاسوب.','Vous voyez et approuvez le texte exact de chaque question. Sans votre propre clé Groq, les fournisseurs sont seulement simulés et rien ne quitte cet ordinateur.'],
+ perm_cloud_why:['You see and approve the exact text of each question. Without a key of your own the providers are only simulated and nothing leaves this computer.','ترى النص الدقيق لكل سؤال وتوافق عليه. من دون مفتاح خاص بك يكون المزودون محاكاة فقط ولا يغادر شيء هذا الحاسوب.','Vous voyez et approuvez le texte exact de chaque question. Sans clé à vous, les fournisseurs sont seulement simulés et rien ne quitte cet ordinateur.'],
  share_secret:['a secret','سرّ','un secret'],
  share_email:['an email address','عنوان بريد','une adresse e-mail'],
  share_account:['an account number','رقم حساب','un numéro de compte'],
@@ -1985,6 +2009,14 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  SHARE_CHANGED:['Something changed since you read it. Nothing was sent. Look at the text again.','تغيّر شيء منذ قرأته. لم يُرسل شيء. راجع النص مرة أخرى.','Quelque chose a changé depuis votre lecture. Rien n’a été envoyé. Relisez le texte.'],
  CLOUD_KEY_REFUSED:['The provider refused the key.','رفض المزود المفتاح.','Le fournisseur a refusé la clé.'],
  CLOUD_KEY_SHAPE:['This is not a Groq key. It begins with gsk_ and has only letters and numbers.','هذا ليس مفتاح Groq. يبدأ بـ gsk_ ولا يحتوي إلا على أحرف وأرقام.','Ce n’est pas une clé Groq. Elle commence par gsk_ et ne contient que des lettres et des chiffres.'],
+ CLOUD_KEY_SHAPE_CLAUDE:['This is not a Claude key for questions. It begins with sk-ant-. A key for managing the account is not taken.','هذا ليس مفتاح Claude للأسئلة. يبدأ بـ sk-ant-. لا يُقبل مفتاح إدارة الحساب.','Ce n’est pas une clé Claude pour des questions. Elle commence par sk-ant-. Une clé de gestion du compte n’est pas acceptée.'],
+ CLOUD_KEY_SHAPE_CHATGPT:['This is not an OpenAI key for questions. It begins with sk-. A key for managing the account is not taken.','هذا ليس مفتاح OpenAI للأسئلة. يبدأ بـ sk-. لا يُقبل مفتاح إدارة الحساب.','Ce n’est pas une clé OpenAI pour des questions. Elle commence par sk-. Une clé de gestion du compte n’est pas acceptée.'],
+ CLOUD_PICK:['Choose who gets the text.','اختر من يستلم النص.','Choisissez qui reçoit le texte.'],
+ CLOUD_BUDGET:['It could go over your monthly limit, so it is not sent. Raise the limit, or wait for the next month.','قد يتجاوز حدك الشهري، لذا لا يُرسل. ارفع الحد أو انتظر الشهر القادم.','Cela pourrait dépasser votre limite mensuelle ; ce n’est donc pas envoyé. Augmentez la limite ou attendez le mois prochain.'],
+ CLOUD_LIMIT_RANGE:['Choose a monthly limit from 0 to 1000 dollars.','اختر حدًا شهريًا من 0 إلى 1000 دولار.','Choisissez une limite mensuelle de 0 à 1000 dollars.'],
+ CLOUD_NO_CREDIT:['Your credit with this provider is used up. Add credit there; it is tried again by itself.','نفد رصيدك لدى هذا المزود. أضف رصيدًا هناك؛ وتُعاد المحاولة تلقائيًا.','Votre crédit chez ce fournisseur est épuisé. Ajoutez-en là-bas ; un nouvel essai se fait tout seul.'],
+ CLOUD_DECLINED:['The provider declined this question for safety reasons. Ask differently, or ask another one.','رفض المزود هذا السؤال لأسباب تتعلق بالسلامة. اسأل بطريقة أخرى أو اسأل مزودًا آخر.','Le fournisseur a décliné cette question pour des raisons de sécurité. Demandez autrement, ou à un autre.'],
+ CLOUD_NOT_ACCEPTED:['The provider did not accept this request.','لم يقبل المزود هذا الطلب.','Le fournisseur n’a pas accepté cette demande.'],
  CLOUD_MODEL_GONE:['The provider no longer offers the model DAKZO uses. DAKZO needs an update.','لم يعد المزود يقدم النموذج الذي يستخدمه DAKZO. يحتاج DAKZO إلى تحديث.','Le fournisseur ne propose plus le modèle utilisé par DAKZO. DAKZO doit être mis à jour.'],
  CLOUD_TARGET_CHANGED:['This text was approved for another recipient. It was not sent. Ask again.','تمت الموافقة على هذا النص لمستلم آخر. لم يُرسل. اطرح السؤال مجددًا.','Ce texte avait été approuvé pour un autre destinataire. Il n’a pas été envoyé. Posez de nouveau la question.'],
  CLOUD_LIMIT_REACHED:['The limit of this provider is reached.','بُلغ حد هذا المزود.','La limite de ce fournisseur est atteinte.'],
