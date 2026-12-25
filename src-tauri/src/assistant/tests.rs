@@ -2169,7 +2169,7 @@ fn a_model_that_uses_no_tool_hands_over_and_all_its_edits_can_be_taken_back() {
 }
 #[test]
 fn time_and_tokens_run_out_and_only_the_owner_extends_them() {
-    let lab = Lab::new(true, 60, |turn, _| if turn % 4 == 3 { vec![say("Fin"), say("ished.")] } else { vec![call("list_files", json!({}))] });
+    let lab = Lab::new(true, 60, |_, q| if q["messages"].as_array().unwrap().iter().filter(|m| m["role"] == "tool").count() == 3 { vec![say("Fin"), say("ished.")] } else { vec![call("list_files", json!({}))] });
     let p = lab.project();
     let set = |k: &str, v: &str| lab.a.inner.db().unwrap().execute("INSERT INTO settings VALUES(?1,?2) ON CONFLICT(key) DO UPDATE SET value=?2", [k, v]).unwrap();
     // Each answer of the scripted model counts twelve tokens.
@@ -2186,11 +2186,17 @@ fn time_and_tokens_run_out_and_only_the_owner_extends_them() {
     // Waiting for the owner costs no working time.
     set("limit_tokens", "0");
     set("limit_minutes", "0.0008");
+    let begun = Instant::now();
     let s = lab.send(None, Some(&p), "ask", "List them once more").unwrap();
     lab.until(&s, |r| r["status"] == "waiting_approval");
-    std::thread::sleep(Duration::from_millis(400));
+    std::thread::sleep(Duration::from_secs(2));
+    assert_eq!(lab.approve(&s, true)["title"], "Let this task work longer");
+    // The second question names the time worked until then. A slow computer
+    // may work for long, but never longer than all the time without the wait.
     let asked = lab.approve(&s, false);
-    assert_eq!((asked["title"].clone(), asked["detail"]["used"].clone()), (json!("Let this task work longer"), json!(0)));
+    assert_eq!((asked["title"].clone(), asked["detail"]["times"].clone()), (json!("Let this task work longer"), json!(2)));
+    let (used, rest) = (asked["detail"]["used"].as_f64().unwrap(), begun.elapsed().as_secs_f64() - 2.0);
+    assert!(used <= rest, "{used} s counted, {rest} s without the wait");
     assert_eq!(run(&lab.done(&s))["error"], "TIME_LIMIT_REACHED");
 }
 fn job_done(lab: &Lab, project: &str, ask: &str) -> Value {
