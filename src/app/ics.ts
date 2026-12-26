@@ -63,7 +63,7 @@ function inside(r:Record<string,string>,every:'month'|'year',d:Date):Partial<Rep
  return (!out.months||out.months.includes(month+1))&&((!out.on&&!out.dates)||monthDays(d.getUTCFullYear(),month,full).includes(own))?out:null;
 }
 /** A rule DAKZO can follow exactly, or null. */
-function rule(value:string,start:{ms:number},zone:string):Repeat|null{
+function rule(value:string,start:{ms:number;day:boolean},zone:string):Repeat|null{
  const r:Record<string,string>=Object.create(null);
  for(const part of value.split(';')){const m=/^([A-Z]+)=([^=;]+)$/.exec(part);if(!m||Object.hasOwn(r,m[1]))return null;r[m[1]]=m[2]}
  if(r.COUNT&&r.UNTIL)return null;
@@ -75,9 +75,12 @@ function rule(value:string,start:{ms:number},zone:string):Repeat|null{
  const within=every==='month'||every==='year'?inside(r,every,d):{};
  if(!every||Object.keys(r).some(k=>!['FREQ','INTERVAL','COUNT','UNTIL','BYDAY','WKST','BYMONTHDAY','BYMONTH','BYSETPOS'].includes(k))||!within||(r.BYMONTHDAY||r.BYMONTH||r.BYSETPOS)&&every!=='month'&&every!=='year')return null;
  if(every==='day'&&days.length||every==='week'&&(days.some(x=>!DAYS.includes(x))||days.length>0&&!days.includes(DAYS[(d.getUTCDay()+6)%7]))||r.WKST&&r.WKST!=='MO'&&+(r.INTERVAL??1)>1&&days.length>1)return null;
- const until=r.UNTIL?when({name:'UNTIL',params:{},value:r.UNTIL},zone,new Set()):null;if(r.UNTIL&&!until)return null;
+ const until=r.UNTIL?when({name:'UNTIL',params:{},value:r.UNTIL},zone,new Set()):null;if(r.UNTIL&&(!until||until.day!==start.day))return null;
+ // A DATE limit includes its whole local calendar day, not a fixed 24 hours.
+ const until_ms=until?(until.day?moment(wall(until.ms,zone)+86_400_000,zone)-1000:until.ms):null;
+ if(until_ms!==null&&until_ms<start.ms)return null;
  const interval=+(r.INTERVAL??1),count=r.COUNT?+r.COUNT:null;if(!Number.isInteger(interval)||interval<1||interval>400||count!==null&&(!Number.isInteger(count)||count<1||count>10000))return null;
- return {every,interval,count,until_ms:until?until.ms+(until.day?86_399_000:0):null,days:every==='week'?days.map(x=>DAYS.indexOf(x)):[],...within};
+ return {every,interval,count,until_ms,days:every==='week'?days.map(x=>DAYS.indexOf(x)):[],...within};
 }
 /** The simple ways to repeat within a month that fit this date: its number, its weekday, and the last ones. */
 export function choices(ms:number):{key:string;rule:Partial<Repeat>}[]{

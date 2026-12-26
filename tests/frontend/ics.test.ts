@@ -123,3 +123,23 @@ test('valid decimal integers, signed month days and aligned weekly rules are ret
   assert.deepEqual(readCalendar(writeCalendar(r.events,0,'UTC'),'UTC').events,r.events,rule);
  }
 });
+
+test('all-day recurrence UNTIL ends on its named local day across clock changes',()=>{
+ const zone='Europe/Paris';
+ for(const [date,next] of [['20260329','20260330'],['20261025','20261026']]){
+  const r=readCalendar(wrap('BEGIN:VEVENT','UID:day',`DTSTART;VALUE=DATE:${date}`,`RRULE:FREQ=DAILY;UNTIL=${date}`,'END:VEVENT'),zone);
+  assert.equal(r.rules,0,date);
+  const [y,m,d]=[+next.slice(0,4),+next.slice(4,6),+next.slice(6,8)];
+  assert.equal(r.events[0].repeat?.until_ms,moment(Date.UTC(y,m-1,d),zone)-1000,date);
+  const out=writeCalendar(r.events,0,zone);assert.ok(out.includes(`RRULE:FREQ=DAILY;UNTIL=${date}`),out);
+  assert.deepEqual(readCalendar(out,zone),r);
+ }
+});
+test('recurrence end must match the start value type and include the first occurrence',()=>{
+ for(const [start,end] of [['DTSTART;VALUE=DATE:20260329','20260329T230000Z'],['DTSTART:20260329T100000Z','20260329'],['DTSTART:20260329T100000Z','20260328T100000Z']]){
+  const r=readCalendar(wrap('BEGIN:VEVENT','UID:recur',start,`RRULE:FREQ=DAILY;UNTIL=${end}`,'END:VEVENT'),'UTC');
+  assert.deepEqual([r.events.length,r.events[0].repeat,r.rules,r.skipped],[1,null,1,0],`${start} ${end}`);
+ }
+ const r=readCalendar(wrap('BEGIN:VEVENT','UID:recur','DTSTART:20260329T100000Z','RRULE:FREQ=DAILY;UNTIL=20260329T100000Z','END:VEVENT'),'UTC');
+ assert.equal(r.events[0].repeat?.until_ms,r.events[0].start_ms);assert.equal(r.rules,0);
+});
