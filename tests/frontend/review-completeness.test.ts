@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {missing,passed,type ReviewState} from '../../src/app/review-completeness.ts';
 type Opinion=ReviewState['reviews'][number];
-const opinion=(model:string,extra:Partial<Opinion>={}):Opinion=>({model,independent:true,part:false,ok:true,problems:[],error:null,...extra});
+const opinion=(model:string,extra:Partial<Opinion>={}):Opinion=>({model,independent:true,part:false,ok:true,problems:extra.ok===false?['Reported defect']:[],error:null,...extra});
 const state=(...reviews:Opinion[]):ReviewState=>({reviews});
 const kept={result:'kept' as const};
 test('a complete distinct local review satisfies the configured risk threshold',()=>{
@@ -60,4 +60,23 @@ test('invalid review times cannot turn a settlement into current evidence',()=>{
   const review={...state(opinion('a',{ok:false,problems:['Defect']})),ms};
   assert.equal(passed('significant',review,{...kept,ms:200}),false,String(ms));
  }
+});
+
+test('contradictory and malformed verdict evidence cannot mark review complete',()=>{
+ for(const bad of [opinion('b',{problems:['Defect']}),opinion('b',{ok:false,problems:[]}),opinion('b',{problems:[' ']}),opinion('b',{problems:null as unknown as string[]}),opinion('b',{problems:[42 as unknown as string]})]){
+  assert.equal(missing('significant',state(bad)),1);
+  assert.equal(passed('significant',state(bad),kept),false);
+  assert.equal(passed('significant',state(opinion('a'),bad),kept),false);
+ }
+});
+test('malformed records neither crash coverage calculations nor certify a review',()=>{
+ for(const bad of [null,undefined,42,{},[]] as unknown as Opinion[]){
+  assert.equal(missing('critical',state(opinion('a'),bad)),1);
+  assert.equal(passed('significant',state(opinion('a'),bad)),false);
+ }
+});
+test('a well-formed failed attempt does not invalidate other complete reviews',()=>{
+ const failure=opinion('b',{ok:null,error:'REVIEW_UNREADABLE'});
+ assert.equal(passed('significant',state(opinion('a'),failure)),true);
+ assert.equal(missing('critical',state(opinion('a'),failure)),1);
 });
