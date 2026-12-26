@@ -36,8 +36,8 @@ type IdentityVerdict={own:boolean;state:VerdictState;criteria:readonly {id:strin
 /** The native implicit test point alone may use the reserved ID. */
 export function validVerdictIds(v:IdentityVerdict):boolean{
  const [c]=v.criteria;
- if(!v.own&&v.criteria.length===1&&c.id==='tests'&&c.text===''&&c.proof==='tests'&&c.path==='')return true;
- return v.criteria.length>0&&validCriterionIds(v.criteria);
+ if(v.own===false)return v.criteria.length===1&&c.id==='tests'&&c.text===''&&c.proof==='tests'&&c.path==='';
+ return v.own===true&&v.criteria.length>0&&validCriterionIds(v.criteria);
 }
 /** Do not advertise completion from ambiguous or inconsistent evidence. */
 export function criterionVerdictState(v:IdentityVerdict):VerdictState{
