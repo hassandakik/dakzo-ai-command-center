@@ -122,9 +122,17 @@ def operate(root, mode, install, ident="", run=""):
             except FileNotFoundError:
                 if mode == "recover":
                     verify_root()
+                    parent_before = os.fstat(fd)
                     try:
                         os.stat(part, dir_fd=fd, follow_symlinks=False)
                     except FileNotFoundError:
+                        # Absence in a detached or concurrently changed parent
+                        # is not evidence that the staging root is absent.
+                        verify_root()
+                        parent_after = os.fstat(fd)
+                        if (parent_after.st_mtime_ns != parent_before.st_mtime_ns
+                                or parent_after.st_ctime_ns != parent_before.st_ctime_ns):
+                            raise RuntimeError("staging root identity changed")
                         return []
                     raise RuntimeError("staging root identity changed")
                 if mode != "create":
