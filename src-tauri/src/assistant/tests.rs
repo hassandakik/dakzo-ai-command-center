@@ -5047,3 +5047,62 @@ fn an_answer_that_goes_round_in_circles_is_ended() {
     let g = drive(&lab, |g| { lab.a.inner.db().unwrap().execute("UPDATE approvals SET status='approved' WHERE status='pending'", []).unwrap(); g["status"] != "running" });
     assert_eq!((g["status"].clone(), std::fs::read_to_string(root.join("src/small.js")).unwrap()), (json!("done"), "export const small = 1;\n".to_owned()), "{g:#}");
 }
+/// Runs the command for real, without walls: the tests here are our own.
+struct Bare;
+impl Coder for Bare {
+    fn prepare(&self, _: &std::path::Path) -> Result<Value, String> { Err("PODMAN_UNAVAILABLE".into()) }
+    fn start(&self, _: &str, _: &str, _: &str) -> Result<Value, String> { Err("PODMAN_UNAVAILABLE".into()) }
+    fn status(&self) -> Value { json!({}) }
+    fn cancel(&self) {}
+    fn pause(&self) {}
+    fn resume(&self) {}
+    fn withdraw(&self, _: &str) -> Result<(), String> { Ok(()) }
+    fn sandbox(&self, root: &std::path::Path, commands: &[Vec<String>], _: &Arc<AtomicBool>) -> Result<Value, String> {
+        let o = std::process::Command::new(&commands[0][0]).current_dir(root).args(&commands[0][1..]).output().map_err(|_| "PODMAN_UNAVAILABLE".to_owned())?;
+        Ok(json!({"exit_code":o.status.code(),"output":format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr)),"commands":commands,"image":"fixed"}))
+    }
+}
+#[test]
+fn a_drafted_test_is_tried_on_a_copy_before_the_owner_sees_it() {
+    let case = |name: &str, body: &str| format!("import {{test}} from 'node:test';\nimport assert from 'node:assert/strict';\nimport {{tax}} from './tax.js';\ntest('{name}', () => {{ {body} }});\n");
+    let go = |coder: Option<Arc<dyn Coder>>, drafts: Vec<String>| {
+        let asked = Arc::new(Mutex::new(vec![]));
+        let (seen, n) = (asked.clone(), Mutex::new(0));
+        let lab = Lab::with(true, 0, coder, move |_, q| { seen.lock().unwrap().push(q["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap_or("").to_owned()); let mut n = n.lock().unwrap(); *n += 1; vec![say(&json!({"code":drafts[(*n - 1).min(drafts.len() - 1)]}).to_string())] });
+        let p = lab.project();
+        let at = lab.dir.join("project/src/tax.js");
+        std::fs::write(lab.dir.join("project/package.json"), "{\"type\":\"module\"}").unwrap();
+        std::fs::write(&at, "export function tax(a) {\n  return a + 1;\n}\n").unwrap();
+        lab.call(json!({"op":"work","request":{"do":"draft_test","project_id":p,"path":"src/tax.js","name":"tax"}})).unwrap();
+        let s = job_done(&lab, &p, "structure");
+        assert_eq!(std::fs::read_to_string(&at).unwrap(), "export function tax(a) {\n  return a + 1;\n}\n");
+        assert!(!lab.dir.join("project/src/tax-tax.test.js").exists() && std::fs::read_dir(lab.dir.join("data/tried")).map_or(0, |d| d.count()) == 0, "nothing is left behind");
+        let facts: Vec<(String, String)> = store::rows(&lab.a.inner.db().unwrap(), "SELECT data FROM records WHERE kind='proposal'", &[]).unwrap().iter().flat_map(|r| { let d: Value = serde_json::from_str(r["data"].as_str().unwrap()).unwrap(); d["why"].as_array().unwrap().iter().map(|f| (f["fact"].as_str().unwrap().to_owned(), f["value"].as_str().unwrap_or("").to_owned())).collect::<Vec<_>>() }).filter(|f| f.0.starts_with("tried")).collect();
+        let asked = asked.lock().unwrap().clone();
+        (s["job"]["error"].clone(), facts, asked)
+    };
+    let (wrong, hollow, good) = (case("adds", "assert.equal(tax(1), 3)"), case("is there", "assert.ok(tax)"), case("adds one", "assert.equal(tax(1), 2)"));
+    let (error, facts, asked) = go(Some(Arc::new(Bare)), vec![wrong.clone(), hollow.clone(), good.clone()]);
+    assert_eq!((error, facts), (Value::Null, vec![("tried_proven".to_owned(), "adds one".to_owned())]));
+    assert!(asked.len() == 3 && asked[1].contains("It fails:") && asked[1].contains("2 !== 3") && asked[2].contains("test nothing: is there"), "{asked:?}");
+    assert_eq!(go(Some(Arc::new(Bare)), vec![hollow.clone(), wrong.clone()]).1, [("tried_weak".to_owned(), "is there".to_owned())], "the best attempt is shown");
+    assert_eq!(go(Some(Arc::new(Bare)), vec![wrong]).1[0].0, "tried_failed");
+    // Without the protected area nothing is claimed, and one attempt is enough.
+    let (_, facts, asked) = go(None, vec![good.clone()]);
+    assert_eq!((facts.len(), asked.len()), (0, 1));
+    assert_eq!(go(Some(Arc::new(Box1::default())), vec![good]).1, [("tried_not".to_owned(), "PODMAN_IMAGE_NOT_INSTALLED".to_owned())]);
+}
+#[test]
+fn models_write_functions_that_fixed_tests_judge_where_there_is_a_place_for_it() {
+    let lab = Lab::with(true, 0, Some(Arc::new(Bare)), |_, q| {
+        let text = q["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap_or("").to_owned();
+        if q["format"]["properties"]["code"].is_object() { return vec![say(&json!({"code":if text.contains("slug(") { "```js\nfunction slug(t) { return t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }\n```" } else if q["model"] == "small:1b" && text.contains("average(") { "export function average(l) { return l.length ? l.reduce((a, b) => a + b) / l.length : 0 }" } else { "function group() { return [] }" }}).to_string())] }
+        vec![say("{\"answer\":\"no\"}")]
+    });
+    lab.call(json!({"op":"work","request":{"do":"benchmark","models":["coder:7b","small:1b"]}})).unwrap();
+    for _ in 0..1500 { if !lab.a.benching() { break } std::thread::sleep(Duration::from_millis(20)) }
+    let b = lab.call(json!({"op":"work","request":{"do":"benchmarks"}})).unwrap();
+    let of = |n: &str| b["models"].as_array().unwrap().iter().find(|m| m["name"] == n).cloned().unwrap();
+    assert_eq!((of("coder:7b")["result"]["skills"]["doing"].clone(), of("small:1b")["result"]["skills"]["doing"].clone()), (json!(33), json!(66)), "{b:#}");
+    assert_eq!((of("small:1b")["result"]["total"].clone(), of("small:1b")["code"].clone(), of("coder:7b")["code"].clone()), (json!(15), json!(33), json!(16)));
+}

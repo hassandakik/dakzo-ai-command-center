@@ -1057,6 +1057,7 @@ Stopped watching the real applications|توقفت مراقبة التطبيقا�
 Allowed changes of a real application after approval|سُمح بتغييرات على تطبيق حقيقي بعد الموافقة|Changements d’une vraie application autorisés après accord
 Ended changes of a real application|أُنهيت التغييرات على تطبيق حقيقي|Changements d’une vraie application arrêtés
 Changed a real application after approval|غُيّر تطبيق حقيقي بعد الموافقة|Vraie application modifiée après accord
+Where the protected area is ready, each model also writes {n} functions that fixed tests judge there. Without it that column stays empty.|حيث تكون المنطقة المحمية جاهزة، يكتب كل نموذج أيضًا {n} دوال تحكم عليها اختبارات ثابتة هناك. وبدونها يبقى هذا العمود فارغًا.|Là où la zone protégée est prête, chaque modèle écrit aussi {n} fonctions que des tests fixes y jugent. Sans elle, cette colonne reste vide.
 Models for this computer|نماذج لهذا الحاسوب|Modèles pour cet ordinateur
 This computer has {memory} of memory and {free} free on the disk with DAKZO’s data. A model should leave room for your other programs.|لهذا الحاسوب {memory} من الذاكرة و{free} حرة على قرص بيانات DAKZO. يجب أن يترك النموذج مكانًا لبرامجك الأخرى.|Cet ordinateur a {memory} de mémoire et {free} libres sur le disque des données de DAKZO. Un modèle doit laisser de la place à vos autres programmes.
 The speed is estimated from your measured models.|السرعة مقدّرة من نماذجك المقيسة.|La vitesse est estimée d’après vos modèles mesurés.
@@ -1885,6 +1886,7 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  skill_reasoning:['Reasoning','الاستنتاج','Raisonnement'],
  skill_language:['Languages','اللغات','Langues'],
  skill_reading:['Long text','نص طويل','Texte long'],
+ skill_doing:['Written and run','كُتب وشُغّل','Écrit et exécuté'],
  skill_tools:['Tools','الأدوات','Outils'],
  model_default:['Default model from the settings','النموذج الافتراضي من الإعدادات','Modèle par défaut des réglages'],
  model_approved:['Approved by you','بموافقتك','Approuvé par vous'],
@@ -1929,6 +1931,11 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  shown_owner:['You confirmed it','أكدتَه بنفسك','Vous l’avez confirmé'],
  fact_test_for:['Tests this function','يختبر هذه الدالة','Teste cette fonction'],
  fact_test_cases:['Test cases','حالات الاختبار','Cas de test'],
+ fact_tried_proven:['Tried in the protected area: passes, and fails once the function is switched off','جُرّب في المنطقة المحمية: ينجح، ويفشل عند إيقاف الدالة','Essayé dans la zone protégée : réussit, et échoue quand la fonction est coupée'],
+ fact_tried_weak:['Tried in the protected area: these cases pass even without the function, so they prove nothing','جُرّب في المنطقة المحمية: تنجح هذه الحالات حتى دون الدالة، فلا تثبت شيئًا','Essayé dans la zone protégée : ces cas réussissent même sans la fonction et ne prouvent rien'],
+ fact_tried_failed:['Tried in the protected area: it fails. The test or the function is wrong','جُرّب في المنطقة المحمية: يفشل. الاختبار أو الدالة خاطئ','Essayé dans la zone protégée : échec. Le test ou la fonction est faux'],
+ fact_tried_passed:['Tried in the protected area: it passes','جُرّب في المنطقة المحمية: ينجح','Essayé dans la zone protégée : réussit'],
+ fact_tried_not:['Could not be tried in the protected area','تعذّرت تجربته في المنطقة المحمية','N’a pas pu être essayé dans la zone protégée'],
  fact_written_by:['Written by the local model','كتبه النموذج المحلي','Écrit par le modèle local'],
  fact_probe:['The inside of this function is replaced by an error. Reading the next test report, or Undo, puts it back','يُستبدل محتوى هذه الدالة بخطأ. تعيده قراءة تقرير الاختبار التالي أو التراجع','L’intérieur de cette fonction est remplacé par une erreur. Lire le prochain rapport, ou Annuler, le rétablit'],
  fact_refactor_decisions:['Most decisions in one function','أكثر التفرعات في دالة واحدة','Plus grand nombre de décisions dans une fonction'],

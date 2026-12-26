@@ -110,6 +110,8 @@ mod picked;
 mod privacy;
 mod processes;
 mod ends;
+mod doing;
+mod tried;
 mod tryout;
 mod links;
 mod migrations;

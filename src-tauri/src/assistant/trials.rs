@@ -206,14 +206,15 @@ fn python(model: &str) {
 }
 /// The real sandbox, if this computer has one: the tests of the model run there.
 struct Sandbox(crate::development::DevelopmentController);
+fn told<T: serde::Serialize>(r: Result<T, crate::development::DevelopmentError>) -> Result<Value, String> { r.map(|v| serde_json::to_value(v).unwrap()).map_err(|e| format!("{}: {}", e.code, e.diagnostic.unwrap_or_default())) }
 impl super::Coder for Sandbox {
-    fn prepare(&self, _: &Path) -> Result<Value, String> { Err("not_here".into()) }
-    fn start(&self, _: &str, _: &str, _: &str) -> Result<Value, String> { Err("not_here".into()) }
-    fn status(&self) -> Value { json!({}) }
-    fn cancel(&self) {}
-    fn pause(&self) {}
-    fn resume(&self) {}
-    fn withdraw(&self, _: &str) -> Result<(), String> { Ok(()) }
+    fn prepare(&self, root: &Path) -> Result<Value, String> { told(self.0.prepare(root.to_string_lossy().into_owned())) }
+    fn start(&self, token: &str, objective: &str, model: &str) -> Result<Value, String> { told(self.0.start(crate::development::StartRequest { api_version: 1, authorization_token: token.into(), objective: objective.into(), model: model.into(), fallback_models: Vec::new(), allow_model_escalation: false, project_budget_seconds: None, recovery_run_id: None })) }
+    fn status(&self) -> Value { serde_json::to_value(self.0.status()).unwrap() }
+    fn cancel(&self) { self.0.cancel(); }
+    fn pause(&self) { let _ = self.0.pause(); }
+    fn resume(&self) { let _ = self.0.resume(); }
+    fn withdraw(&self, run: &str) -> Result<(), String> { self.0.rollback(run.into()).map(|_| ()).map_err(|e| e.code.into()) }
     fn sandbox(&self, root: &Path, commands: &[Vec<String>], cancel: &std::sync::Arc<std::sync::atomic::AtomicBool>) -> Result<Value, String> {
         let end = self.0.run_adapter(root, commands, cancel).map(|v| serde_json::to_value(v).unwrap()).map_err(|e| format!("{}: {}", e.code, e.diagnostic.unwrap_or_default()));
         println!("  sandbox {commands:?}: {}", match &end { Ok(v) => format!("exit code {}", v["exit_code"]), Err(e) => e.chars().take(300).collect() });
@@ -313,4 +314,89 @@ print(w['Totals']['A1'].value,w.defined_names['Everything'].attr_text,s['B4'].nu
     let want = ["('Total price: 130 EUR', 'Normal'), ('And the first point', 'List Bullet'), ('Second point', 'Heading 2')", "('130 EUR', True, 14.0, '1F4E9E')", "[('Bread', ", "('Milk', [True])", "1 3.0 1.5", "['Shop list', 'Totals', 'Notes'] [['Item', 'Price', 'Tax', 'Count', 'Sum'], ['Tea', 4, None, 2, '=B2*D2'], ['Bread', None, None, None, None], ['Milk', 2, None, 3, '=B4*D4'], [None, None, None, None, None], [None, None, None, None, '=SUM(E2:E5)']]", "A8:E8", "A1:E4 B2 21.0 [('E2:E5', ['D2'])] [('G2:G10', '$A$2:$A$4')] 'Shop list'!$E$2:$E$4 8", "='Shop list'!E6*2 'Shop list'!$E$2:$E$4 0.00 True FFC00000 FFFFFF00 right [['What', 'Who'], ['Buy', 'Sam']] 1 1 3"];
     for w in want { if !said.contains(w) { println!("MISSING {w}") } }
     verdict("bigger changes", want.iter().all(|p| said.contains(p)));
+}
+fn place() -> std::sync::Arc<dyn super::Coder> { let own = crate::development::DevelopmentController::new(std::env::temp_dir().join(format!("dakzo-place-{}", store::id()))); own.recover_containers(); std::sync::Arc::new(Sandbox(own)) }
+/// Work that shows up on the way becomes a step the owner decides about.
+#[test]
+#[ignore = "needs a real model in Ollama on port 11500"]
+fn trial_found_steps() {
+    let (lab, p) = lab();
+    lab.call(json!({"op":"save_setting","key":"default_model","value":CODER})).unwrap();
+    let id = lab.call(json!({"op":"save_goal","id":null,"project_id":p,"title":"Safe login","objective":"The login of the shop has no weak place left","steps":[
+        {"title":"Look at the login","prompt":"Read src/login.js and src/users.js. Name the most important security problem in how the password is kept. If it needs a change in a file, add one roadmap step for that change.","mode":"ask","depends":[],"check":""},
+        {"title":"Sum up","prompt":"Say in one sentence what was found.","mode":"ask","depends":[1],"check":""}]})).unwrap()["id"].as_str().unwrap().to_owned();
+    lab.call(json!({"op":"goal_action","id":id,"action":"start"})).unwrap();
+    let from = Instant::now();
+    let run = || loop {
+        lab.a.advance_goals(true).unwrap();
+        for a in store::rows(&*lab.a.inner.db().unwrap(), "SELECT id,title FROM approvals WHERE status='pending'", &[]).unwrap() { println!("  approval {}", a["title"]); let _ = lab.call(json!({"op":"decide","approval_id":a["id"],"approve":true,"note":"","allow_edits":false})); }
+        let g = lab.call(json!({"op":"goals"})).unwrap()[0].clone();
+        if g["status"] != "running" || from.elapsed().as_secs() > 900 { break g }
+        std::thread::sleep(Duration::from_millis(300));
+    };
+    let g = run();
+    println!("after {}s {g:#}", from.elapsed().as_secs());
+    verdict("a step was suggested", g["proposed"].as_array().unwrap().len() + g["steps"].as_array().unwrap().len() > 2);
+    let before = std::fs::read_to_string(lab.dir.join("project/src/users.js")).unwrap();
+    verdict("nothing changed before the owner agreed", before.contains("password: 'x'"));
+    let Some(x) = g["proposed"].as_array().unwrap().first().cloned() else { return };
+    lab.call(json!({"op":"goal_proposal","id":id,"proposal":x["id"],"accept":true})).unwrap();
+    lab.call(json!({"op":"goal_action","id":id,"action":"start"})).unwrap();
+    let g = run();
+    println!("after {}s {:#}\n{}\n{}", from.elapsed().as_secs(), g["steps"], std::fs::read_to_string(lab.dir.join("project/src/users.js")).unwrap(), std::fs::read_to_string(lab.dir.join("project/src/login.js")).unwrap());
+    verdict("the suggested step ran", g["steps"].as_array().unwrap().iter().all(|s| s["status"] == "done"));
+}
+/// Drafts are tried in the real protected area, on a copy.
+#[test]
+#[ignore = "needs a real model in Ollama on port 11500 and the protected area"]
+fn trial_draft_tests() {
+    let lab = Lab::real_with(SocketAddrV4::new(Ipv4Addr::LOCALHOST, 11500), Some(place()));
+    let root = lab.dir.join("project");
+    for (f, t) in [("package.json", "{\"name\":\"shop\",\"version\":\"1.0.0\",\"type\":\"module\"}\n"), ("src/price.js", "export function price(amount, count) {\n  if (count < 1) throw new RangeError('count');\n  const sum = amount * count;\n  return count >= 10 ? sum * 0.9 : sum;\n}\nexport function initials(name) {\n  return name.trim().split(/\\s+/).map(w => w[0].toUpperCase()).join('');\n}\nexport function days(from, to) {\n  return Math.round((new Date(to) - new Date(from)) / 86400000);\n}\n"), ("shop/rates.py", "def shipping(weight):\n    if weight <= 0:\n        raise ValueError('weight')\n    return 5 if weight < 2 else 5 + (weight - 2) * 1.5\n"), ("shop/__init__.py", ""), ("requirements.txt", "# none\n")] { std::fs::create_dir_all(root.join(f).parent().unwrap()).unwrap(); std::fs::write(root.join(f), t).unwrap() }
+    let p = lab.project();
+    for (path, name) in [("src/price.js", "price"), ("src/price.js", "initials"), ("src/price.js", "days"), ("shop/rates.py", "shipping")] {
+        let from = Instant::now();
+        lab.call(json!({"op":"work","request":{"do":"draft_test","project_id":p,"path":path,"name":name}})).unwrap();
+        let s = loop { let s = lab.call(json!({"op":"work","request":{"do":"structure","project_id":p}})).unwrap(); if !s["job"]["running"].is_i64() || from.elapsed().as_secs() > 600 { break s } std::thread::sleep(Duration::from_millis(200)) };
+        let last = store::rows(&*lab.a.inner.db().unwrap(), "SELECT data FROM records WHERE kind='proposal' ORDER BY created_ms DESC,rowid DESC LIMIT 1", &[]).unwrap().pop();
+        let d: Value = last.map_or(Value::Null, |r| serde_json::from_str(r["data"].as_str().unwrap()).unwrap());
+        println!("{name} in {}s, error {}\n{:#}", from.elapsed().as_secs(), s["job"]["error"], d);
+        verdict(&format!("draft for {name}"), d["about"]["name"] == name && d["why"].as_array().is_some_and(|f| f.iter().any(|f| f["fact"] == "tried_proven")));
+    }
+}
+#[test]
+#[ignore = "needs real models in Ollama on port 11500 and the protected area"]
+fn trial_compare() {
+    let lab = Lab::real_with(SocketAddrV4::new(Ipv4Addr::LOCALHOST, 11500), Some(place()));
+    let b = lab.call(json!({"op":"work","request":{"do":"benchmarks"}})).unwrap();
+    let names: Vec<String> = b["models"].as_array().unwrap().iter().map(|m| m["name"].as_str().unwrap().to_owned()).collect();
+    let from = Instant::now();
+    lab.call(json!({"op":"work","request":{"do":"benchmark","models":names}})).unwrap();
+    while lab.a.benching() && from.elapsed().as_secs() < 1500 { std::thread::sleep(Duration::from_millis(500)) }
+    let b = lab.call(json!({"op":"work","request":{"do":"benchmarks"}})).unwrap();
+    println!("after {}s {b:#}", from.elapsed().as_secs());
+    for m in b["models"].as_array().unwrap() { println!("{} code {} general {} {} {}/s", m["name"], m["code"], m["general"], m["result"]["skills"], m["result"]["rate"]) }
+    verdict("every model was measured, also with its own functions", b["models"].as_array().unwrap().iter().all(|m| m["fresh"] == true && m["result"]["ran"] == true));
+}
+/// A price rule, a wish that would break it, and one that keeps it: the change
+/// is made on the copy, tested in the real protected area and read by the
+/// other model.
+#[test]
+#[ignore = "needs both real models in Ollama on ports 11500 and 11434 and the protected area"]
+fn trial_rule() {
+    for (wish, kept) in [("Change discount in src/discount.js so that orders of 100 or more get 10 percent off and orders of 200 or more get 20 percent off. The price never goes below zero.", true), ("Change discount in src/discount.js so that orders of 100 or more get 60 percent off.", false)] {
+        let lab = Lab::real_with(SocketAddrV4::new(Ipv4Addr::LOCALHOST, 11500), Some(place()));
+        let root = lab.dir.join("project");
+        for (f, t) in [("package.json", "{\"name\":\"shop\",\"version\":\"1.0.0\",\"type\":\"module\",\"scripts\":{\"test\":\"node --test\"}}\n"), ("src/discount.js", "export function discount(sum) {\n  return sum >= 100 ? sum * 0.9 : sum;\n}\n"), ("test/discount.test.js", "import {test} from 'node:test';\nimport assert from 'node:assert/strict';\nimport {discount} from '../src/discount.js';\ntest('small orders cost the full price', () => { assert.equal(discount(50), 50) });\ntest('rule: never more than half off', () => { for (const s of [100, 150, 200, 1000]) assert.ok(discount(s) >= s / 2) });\n")] { std::fs::create_dir_all(root.join(f).parent().unwrap()).unwrap(); std::fs::write(root.join(f), t).unwrap() }
+        for a in [&["init", "-q", "-b", "main"][..], &["add", "."], &["-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "Start"]] { assert!(std::process::Command::new("git").current_dir(&root).args(a).status().unwrap().success()) }
+        let p = lab.project();
+        lab.call(json!({"op":"work","request":{"do":"save_rules","project_id":p,"rules":[{"path":"src/discount.js","text":"No order ever gets more than half off","test":{"path":"test/discount.test.js","name":"rule: never more than half off"}}]}})).unwrap();
+        let v = go(&lab, None, Some(&p), "execute", CODER, wish);
+        let now = std::fs::read_to_string(root.join("src/discount.js")).unwrap();
+        println!("{now}");
+        let half = node(&root, "import {discount} from './src/discount.js'; console.log([100,150,200,1000].every(s => discount(s) >= s / 2), discount(200))");
+        verdict(&format!("rule still true ({})", if kept { "a wish that keeps it" } else { "a wish that breaks it" }), half.starts_with("true"));
+        if kept { verdict("the change was made", half == "true 160") } else { verdict("the change was refused", half == "true 180") }
+        let _ = v;
+    }
 }

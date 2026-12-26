@@ -8,8 +8,10 @@ use serde_json::{json, Value};
 use std::time::Instant;
 
 /// Raised whenever a task or its grading changes: older results do not count.
-const VERSION: i64 = 1;
+const VERSION: i64 = 2;
 const SKILLS: [&str; 5] = ["code", "reasoning", "language", "reading", "tools"];
+/// Written functions that fixed tests judged in the protected area.
+const DOING: &str = "doing";
 struct Task { skill: &'static str, ask: &'static str, right: &'static [&'static str] }
 const TASKS: &[Task] = &[
     Task { skill: "code", ask: "What does this JavaScript print? Answer with the printed value only.\nconsole.log([1,2,3,4].filter(n => n % 2).map(n => n * n).reduce((a, b) => a + b, 0))", right: &["10"] },
@@ -71,15 +73,20 @@ impl Inner {
             all.push(json!({"skill":task.skill,"right":error.is_none() && right(task, &answer),"answer":super::files::clip(&answer, 200),"error":error}));
             if let Ok(mut p) = self.bench.lock() { if let Some(p) = p.as_mut() { p.done += 1 } }
         }
+        let done = || if let Ok(mut p) = self.bench.lock() { if let Some(p) = p.as_mut() { p.done += 1 } };
+        let does = self.does(model, max, &done, stop)?;
+        let ran = does.is_some();
+        all.extend(does.into_iter().flatten());
         let skill = |s: &str| { let mine: Vec<_> = all.iter().filter(|r| r["skill"] == s).collect(); mine.iter().filter(|r| r["right"] == true).count() * 100 / mine.len().max(1) };
-        Ok(json!({"version":VERSION,"mark":mark(&known),"size":known.size,"context":max,"tools":tools,"skills":SKILLS.iter().map(|s| ((*s).to_owned(), json!(skill(s)))).collect::<serde_json::Map<_, _>>(),
+        Ok(json!({"version":VERSION,"mark":mark(&known),"size":known.size,"context":max,"tools":tools,"ran":ran,"skills":SKILLS.iter().copied().chain(ran.then_some(DOING)).map(|s| (s.to_owned(), json!(skill(s)))).collect::<serde_json::Map<_, _>>(),
             "right":all.iter().filter(|r| r["right"] == true).count(),"total":all.len(),"rate":if spent > 0 { json!(tokens * 1000 / spent) } else { Value::Null },"took_ms":began.elapsed().as_millis() as i64,"tasks":all}))
     }
 }
-/// Points out of 100 for one kind of work.
-fn points(d: &Value, role: &str) -> i64 {
+/// Points out of 100 for one kind of work. What was really run counts most, but
+/// only where every measured model was run.
+fn points(d: &Value, role: &str, ran: bool) -> i64 {
     let s = |k: &str| d["skills"][k].as_i64().unwrap_or(0);
-    if role == "code" { (3 * s("code") + 2 * s("tools") + s("reasoning")) / 6 } else { (2 * s("reasoning") + 2 * s("language") + s("reading")) / 5 }
+    if role == "code" && ran { (5 * s(DOING) + 2 * s("code") + 2 * s("tools") + s("reasoning")) / 10 } else if role == "code" { (3 * s("code") + 2 * s("tools") + s("reasoning")) / 6 } else { (2 * s("reasoning") + 2 * s("language") + s("reading")) / 5 }
 }
 fn key(role: &str) -> R<&'static str> { match role { "code" => Ok("model_code"), "general" => Ok("model_general"), _ => Err("BENCH_ROLE_REJECTED") } }
 /// The model the owner approved for this kind of work.
@@ -93,15 +100,16 @@ impl Assistant {
         let installed = self.inner.models()?;
         if models.is_empty() || models.len() > 12 || models.iter().any(|m| !installed.iter().any(|i| i.name == *m) || super::meaning::reads_only(m)) { return Err("MODEL_UNAVAILABLE") }
         if !self.inner.active.lock().unwrap_or_else(|e| e.into_inner()).is_empty() { return Err("BENCH_BUSY") }
+        let each = TASKS.len() + if self.inner.coder.is_some() { super::doing::COUNT } else { 0 };
         {
             let mut p = self.inner.bench.lock().unwrap_or_else(|e| e.into_inner());
             if p.is_some() { return Err("BENCH_RUNNING") }
-            *p = Some(Progress { model: models[0].clone(), done: 0, total: models.len() * TASKS.len(), left: models.clone(), cancel: false });
+            *p = Some(Progress { model: models[0].clone(), done: 0, total: models.len() * each, left: models.clone(), cancel: false });
         }
         let inner = self.inner.clone();
         let started = std::thread::Builder::new().name("dakzo-bench".into()).spawn(move || {
             for (n, m) in models.iter().enumerate() {
-                if let Ok(mut p) = inner.bench.lock() { if let Some(p) = p.as_mut() { p.model = m.clone(); p.done = n * TASKS.len(); p.left = models[n..].to_vec() } }
+                if let Ok(mut p) = inner.bench.lock() { if let Some(p) = p.as_mut() { p.model = m.clone(); p.done = n * each; p.left = models[n..].to_vec() } }
                 (inner.emit)(json!({"type":"changed","conversation_id":null}));
                 let stop = || if inner.bench.lock().map_or(true, |p| p.as_ref().is_none_or(|p| p.cancel)) { Some("CANCELLED") } else { (inner.fence)().err() };
                 let (state, data) = match inner.measure(m, &stop) { Ok(d) => ("done", d), Err("CANCELLED") => break, Err(code) => ("failed", json!({"error":code})) };
@@ -126,12 +134,14 @@ impl Assistant {
         let db = self.inner.db()?;
         let mut rows = store::rows(&db, "SELECT name,state,data,created_ms FROM records WHERE kind='benchmark' ORDER BY created_ms", &[])?;
         for r in &mut rows { super::work::unpack(r, "data") }
+        let fresh = |m: &crate::development::InstalledModel, done: &Value| done["data"]["version"] == VERSION && done["data"]["mark"] == mark(m);
+        let ran = installed.as_ref().is_ok_and(|l| l.iter().filter_map(|m| rows.iter().rfind(|r| r["name"] == m.name.as_str() && r["state"] == "done" && fresh(m, r))).all(|r| r["data"]["ran"] == true));
         let list: Vec<Value> = installed.as_ref().map(|l| l.iter().filter(|m| !super::meaning::reads_only(&m.name)).map(|m| {
             let mine = |state: &str| rows.iter().rfind(|r| r["name"] == m.name.as_str() && r["state"] == state).cloned().unwrap_or(Value::Null);
             let (done, failed) = (mine("done"), mine("failed"));
             // A changed model or changed tasks make a result worthless.
-            let fresh = done["data"]["version"] == VERSION && done["data"]["mark"] == mark(m);
-            json!({"name":m.name,"size":m.size,"fresh":fresh,"measured_ms":done["created_ms"],"result":done["data"],"code":if fresh { json!(points(&done["data"], "code")) } else { Value::Null },"general":if fresh { json!(points(&done["data"], "general")) } else { Value::Null },"error":if failed.is_null() { &Value::Null } else { &failed["data"]["error"] }})
+            let fresh = fresh(m, &done);
+            json!({"name":m.name,"size":m.size,"fresh":fresh,"measured_ms":done["created_ms"],"result":done["data"],"code":if fresh { json!(points(&done["data"], "code", ran)) } else { Value::Null },"general":if fresh { json!(points(&done["data"], "general", ran)) } else { Value::Null },"error":if failed.is_null() { &Value::Null } else { &failed["data"]["error"] }})
         }).collect()).unwrap_or_default();
         let default = store::setting(&db, "default_model").unwrap_or_default();
         let roles: Vec<Value> = ["code", "general"].iter().map(|role| -> R<Value> {
@@ -146,7 +156,7 @@ impl Assistant {
             let better = match (best, current) { (Some((m, p, rate)), Some((c, q, was))) if m["name"] != c["name"] && (*p >= q + 10 || *p >= *q && *rate * 2 >= *was * 3 && *was > 0) => Some(json!({"model":m["name"],"points":p,"now":q,"rate":rate,"rate_now":was})), _ => None };
             Ok(json!({"role":role,"now":now,"chosen":own,"why":if !default.is_empty() { "default" } else if own.is_some() { "approved" } else { "automatic" },"measured":current.is_some(),"better":better}))
         }).collect::<R<_>>()?;
-        Ok(json!({"running":progress,"models":list,"roles":roles,"tasks":TASKS.len(),"error":installed.err()}))
+        Ok(json!({"running":progress,"models":list,"roles":roles,"tasks":TASKS.len(),"doing":super::doing::COUNT,"error":installed.err()}))
     }
     /// The owner's yes to a measured model, or back to automatic with `None`.
     pub(super) fn choose_model(&self, role: &str, model: Option<&str>) -> R<Value> {
@@ -181,6 +191,7 @@ mod tests {
         assert!(TASKS.iter().all(|t| SKILLS.contains(&t.skill) && t.right.iter().all(|r| plain(r) == *r)));
         assert!(reading().contains("AMBER-42") && reading().len() > 4000);
         let d = |c: i64, t: i64, r: i64| json!({"skills":{"code":c,"tools":t,"reasoning":r,"language":0,"reading":100}});
-        assert_eq!((points(&d(100, 100, 100), "code"), points(&d(50, 0, 0), "code"), points(&d(0, 0, 100), "general")), (100, 25, 60));
+        assert_eq!((points(&d(100, 100, 100), "code", false), points(&d(50, 0, 0), "code", false), points(&d(0, 0, 100), "general", true)), (100, 25, 60));
+        assert_eq!(points(&json!({"skills":{"doing":100,"code":50}}), "code", true), 60);
     }
 }
