@@ -80,3 +80,22 @@ test('a well-formed failed attempt does not invalidate other complete reviews',(
  assert.equal(passed('significant',state(opinion('a'),failure)),true);
  assert.equal(missing('critical',state(opinion('a'),failure)),1);
 });
+
+test('malformed reviewer identity or flags cannot be hidden behind a valid approval',()=>{
+ const good=opinion('a');
+ for(const [key,values] of Object.entries({model:[undefined,null,42,' ',''],independent:[undefined,null,0,'true'],part:[undefined,null,0,'false']})){
+  for(const value of values){
+   const bad={...opinion('b'),[key]:value};
+   assert.equal(passed('significant',state(good,bad)),false,`${key}: ${String(value)}`);
+   const dissent={...bad,ok:false,problems:['Defect']};
+   assert.equal(passed('significant',state(good,dissent),kept),false,`${key}: ${String(value)} (settled)`);
+  }
+ }
+});
+test('valid non-independent and partial opinions retain their advisory behavior',()=>{
+ const good=opinion('a');
+ for(const extra of [{independent:false},{part:true}]){
+  assert.equal(passed('significant',state(good,opinion('b',extra))),true);
+  assert.equal(passed('significant',state(good,opinion('b',{...extra,ok:false}))),false);
+ }
+});

@@ -5,14 +5,15 @@ export const needed=(level?:string)=>level==='simple'?0:level==='significant'?1:
 function reviews(r?:ReviewState){return Array.isArray(r?.reviews)?r.reviews:[]}
 // Native review results carry a consistent verdict and a list of actual findings.
 // Corrupt or contradictory records must not be counted or silently ignored.
-function validVerdict(r:ReviewState['reviews'][number]){
+function validRecord(r:ReviewState['reviews'][number]){
  if(!r||typeof r!=='object'||!Array.isArray(r.problems)||!r.problems.every(p=>typeof p==='string'&&!!p.trim()))return false;
+ if(typeof r.model!=='string'||!r.model.trim()||typeof r.independent!=='boolean'||typeof r.part!=='boolean')return false;
  if(r.ok===true)return r.error===null&&r.problems.length===0;
  if(r.ok===false)return r.error===null&&r.problems.length>0;
  return r.ok===null&&typeof r.error==='string'&&!!r.error.trim()&&r.problems.length===0;
 }
 function complete(r:ReviewState['reviews'][number]){
- return validVerdict(r)&&r.independent===true&&r.part===false&&r.error===null&&(r.ok===true||r.ok===false)&&typeof r.model==='string'&&!!r.model.trim();
+ return validRecord(r)&&r.independent===true&&r.part===false&&r.error===null&&(r.ok===true||r.ok===false);
 }
 function distinct(r:ReviewState|undefined,good:boolean){
  return new Set(reviews(r).filter(x=>complete(x)&&(!good||x.ok===true)).map(x=>x.model.trim().toLowerCase())).size;
@@ -30,7 +31,7 @@ function currentSettlement(r:ReviewState|undefined,s: Settlement|undefined){
 /** A conservative presentation check. Native approval enforcement is separate. */
 export function passed(level?:string,r?:ReviewState,s?:Settlement){
  if(level==='simple')return true;
- if(level!=='critical'&&level!=='significant'||r?.running!==undefined||reviews(r).some(x=>!validVerdict(x)))return false;
+ if(level!=='critical'&&level!=='significant'||r?.running!==undefined||reviews(r).some(x=>!validRecord(x)))return false;
  const n=needed(level);
  return distinct(r,true)>=n&&!doubted(r)||distinct(r,false)>=n&&doubted(r)&&currentSettlement(r,s);
 }
