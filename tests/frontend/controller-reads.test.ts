@@ -26,7 +26,10 @@ test('timer ticks never queue while a registry refresh is waiting',async()=>{
 test('same-revision registry requests are coalesced',async()=>{
  const s=state(),reads:ControllerReads={},gate=deferred();let calls=0;
  const first=coordinateReads(reads,s,true,[async()=>{calls++;await gate.promise}]);await tick();
- await coordinateReads(reads,s,true,[async()=>{calls++}]);gate.resolve();await first;assert.equal(calls,1);
+ let finished=false;
+ const joined=coordinateReads(reads,s,true,[async()=>{calls++}]).then(()=>{finished=true});await tick();
+ try{assert.equal(finished,false);assert.equal(calls,1)}finally{gate.resolve();await Promise.all([first,joined]);}
+ assert.equal(finished,true);assert.equal(calls,1);
 });
 test('stop revision invalidates queued reads and the remaining active steps',async()=>{
  const s=state(),reads:ControllerReads={},gate=deferred(),seen:string[]=[];
@@ -109,3 +112,34 @@ for(const stop of [true,false]){
   assert.deepEqual(seen,['active','fresh']);
  });
 }
+
+
+test('coalesced queued registry callers wait for the same completion',async()=>{
+ const s=state(),reads:ControllerReads={},activeGate=deferred(),registryGate=deferred(),seen:string[]=[];
+ const active=coordinateReads(reads,s,false,[async()=>{await activeGate.promise}]);await tick();
+ const first=coordinateReads(reads,s,true,[async()=>{seen.push('registry');await registryGate.promise}]);
+ let finished=false;
+ const joined=coordinateReads(reads,s,true,[async()=>{seen.push('duplicate')}]).then(()=>{finished=true});await tick();
+ try{assert.equal(finished,false);activeGate.resolve();await active;await tick();assert.equal(finished,false);assert.deepEqual(seen,['registry']);}
+ finally{activeGate.resolve();registryGate.resolve();await Promise.all([active,first,joined]);}
+ assert.equal(finished,true);assert.deepEqual(seen,['registry']);
+});
+test('coalesced queued callers are both released by revision invalidation',async()=>{
+ const s=state(),reads:ControllerReads={},gate=deferred();const active=coordinateReads(reads,s,false,[async()=>{await gate.promise}]);await tick();
+ let settled=0,calls=0;
+ const first=coordinateReads(reads,s,true,[async()=>{calls++}]).then(()=>{settled++});
+ const joined=coordinateReads(reads,s,true,[async()=>{calls++}]).then(()=>{settled++});await tick();
+ try{assert.equal(settled,0);++s.revision.current;await coordinateReads(reads,s,false,[]);await tick();assert.equal(settled,2);assert.equal(calls,0);assert.ok(reads.active);}
+ finally{gate.resolve();await Promise.all([active,first,joined]);}
+ assert.equal(calls,0);
+});
+test('coalesced registry callers receive the same rejection without replaying a read',async()=>{
+ for(const queued of [false,true]){
+  const s=state(),reads:ControllerReads={},gate=deferred(),hold=deferred();let calls=0;
+  const active=queued?coordinateReads(reads,s,false,[async()=>{await hold.promise}]):Promise.resolve();await tick();
+  const first=coordinateReads(reads,s,true,[async()=>{calls++;await gate.promise;throw Error('synthetic registry error')}]);
+  const joined=coordinateReads(reads,s,true,[async()=>{calls++}]);
+  const checked=Promise.all([assert.rejects(first,/synthetic registry error/),assert.rejects(joined,/synthetic registry error/)]);
+  hold.resolve();await active;gate.resolve();await checked;assert.equal(calls,1);
+ }
+});

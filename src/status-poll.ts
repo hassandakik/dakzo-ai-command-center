@@ -38,7 +38,7 @@ export async function runStatusPoll<T>(state:PollState,load:()=>Promise<T>,apply
 // A full refresh waits for the current controller read. Timer ticks never queue.
 // Retain only the latest queued registry revision, settling superseded callers
 // immediately. In-flight native IPC is never cancelled or overlapped.
-type QueuedRead = {revision:number;run:()=>Promise<void>;resolve:()=>void;reject:(error:unknown)=>void};
+type QueuedRead = {revision:number;run:()=>Promise<void>;promise:Promise<void>;resolve:()=>void;reject:(error:unknown)=>void};
 export type ControllerReads = {
  active?: Promise<void>;
  registryRevision?: number;
@@ -61,10 +61,14 @@ export async function coordinateReads(
  }
  if(!current())return;
  if(reads.active){
-  if(!registry||reads.registryRevision===revision||reads.queued?.revision===revision)return;
-  return new Promise<void>((resolve,reject)=>{
-   reads.queued={revision,run:execute,resolve,reject};
-  });
+  if(!registry)return;
+  // Coalesced manual refreshes must observe the same completion or failure.
+  if(reads.registryRevision===revision)return reads.active;
+  if(reads.queued?.revision===revision)return reads.queued.promise;
+  let resolve!:()=>void,reject!:(error:unknown)=>void;
+  const promise=new Promise<void>((done,failed)=>{resolve=done;reject=failed});
+  reads.queued={revision,run:execute,promise,resolve,reject};
+  return promise;
  }
  return execute();
  function execute():Promise<void>{
