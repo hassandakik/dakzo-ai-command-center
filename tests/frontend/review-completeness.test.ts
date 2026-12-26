@@ -44,3 +44,20 @@ test('missing coverage counts only distinct complete responses, including dissen
  assert.equal(missing('critical',state(opinion('a'),opinion('b',{ok:false}))),0);
  assert.equal(missing('significant',state(opinion('a',{error:'failed'}))),1);
 });
+
+test('a fresh proposal review cannot reuse a previous disagreement settlement',()=>{
+ const review={...state(opinion('a',{ok:false,problems:['New defect']})),ms:200};
+ for(const ms of [undefined,199,200,NaN,Infinity,-1,200.5]){
+  const settlement={...kept,ms};
+  assert.equal(passed('significant',review,settlement),false,String(ms));
+ }
+ assert.equal(passed('significant',review,{...kept,ms:201}),true);
+ assert.equal(passed('significant',review,{result:'passed',ms:201}),true);
+ assert.equal(passed('significant',review,{result:'failed',ms:201}),false);
+});
+test('invalid review times cannot turn a settlement into current evidence',()=>{
+ for(const ms of [NaN,Infinity,-1,0,1.5]){
+  const review={...state(opinion('a',{ok:false,problems:['Defect']})),ms};
+  assert.equal(passed('significant',review,{...kept,ms:200}),false,String(ms));
+ }
+});
