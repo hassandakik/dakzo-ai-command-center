@@ -51,6 +51,8 @@ function inside(r:Record<string,string>,every:'month'|'year',d:Date):Partial<Rep
  for(const [k,l] of [['BYMONTHDAY',dates],['BYSETPOS',pos],['BYMONTH',months]] as const)if(r[k]&&r[k].split(',').length!==l.length)return null;
  // Without a month, days are counted through the whole year; that is not followed.
  if(every==='year'&&(on.length||dates.length)&&!months.length||pos.length&&!on.length&&!dates.length)return null;
+ // YEARLY positions select across the entire year, not separately per month.
+ if(every==='year'&&pos.length&&new Set(months).size>1)return null;
  if(on.length===1&&!on[0][0]&&pos.length===1&&Math.abs(pos[0])<=5&&!dates.length)out.on=[[pos[0],on[0][1]]];
  else{if(on.length)out.on=on;if(pos.length)out.pos=pos}
  const own=d.getUTCDate(),month=d.getUTCMonth();
@@ -62,7 +64,10 @@ function inside(r:Record<string,string>,every:'month'|'year',d:Date):Partial<Rep
 }
 /** A rule DAKZO can follow exactly, or null. */
 function rule(value:string,start:{ms:number},zone:string):Repeat|null{
- const r=Object.fromEntries(value.split(';').filter(Boolean).map(p=>p.split('=') as [string,string])),every=({DAILY:'day',WEEKLY:'week',MONTHLY:'month',YEARLY:'year'} as const)[r.FREQ as 'DAILY'|'WEEKLY'|'MONTHLY'|'YEARLY'];
+ const r:Record<string,string>=Object.create(null);
+ for(const part of value.split(';')){const m=/^([A-Z]+)=([^=;]+)$/.exec(part);if(!m||Object.hasOwn(r,m[1]))return null;r[m[1]]=m[2]}
+ if(r.COUNT&&r.UNTIL)return null;
+ const every=({DAILY:'day',WEEKLY:'week',MONTHLY:'month',YEARLY:'year'} as const)[r.FREQ as 'DAILY'|'WEEKLY'|'MONTHLY'|'YEARLY'];
  const days=(r.BYDAY??'').split(',').filter(Boolean),d=new Date(wall(start.ms,zone));
  const within=every==='month'||every==='year'?inside(r,every,d):{};
  if(!every||Object.keys(r).some(k=>!['FREQ','INTERVAL','COUNT','UNTIL','BYDAY','WKST','BYMONTHDAY','BYMONTH','BYSETPOS'].includes(k))||!within||(r.BYMONTHDAY||r.BYMONTH||r.BYSETPOS)&&every!=='month'&&every!=='year')return null;
