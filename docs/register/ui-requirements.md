@@ -2,7 +2,7 @@
 
 Development status. The automatic tests pass on Linux and, except for those that need Linux, on a Windows Server 2025 machine of GitHub (run 51717747498, commit cdd3129: program tests, whole app with a stand-in for the AI model, installer). That machine has no real AI model, battery or microphone. Nothing here is a gate decision, an independent review or proof on the owner’s computer.
 
-Commit `503dca8b80c51c252d7d9a30c2c49d6be78151b7`. implemented: 30, partial: 8, not implemented: 0, needs outside input: 1, review or release: 0.
+Commit `9b669acde8804e2813eb4876dfe7aebbe2ad1f04`. implemented: 30, partial: 8, not implemented: 0, needs outside input: 1, review or release: 0.
 
 | ID | Requirement | Status | Tests | Still missing |
 | --- | --- | --- | --- | --- |
