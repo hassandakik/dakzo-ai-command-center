@@ -303,7 +303,7 @@ try{
   if(win)await text('DAKZO runs','.dz-rights');else await text(process.getuid()?'DAKZO runs without administrator rights.':'DAKZO runs as administrator now.','.dz-rights');
   await text('gave up further rights before it opened anything','.dz-rights');
   if(win){await click('Set up WSL as administrator','.dz-rights');await text('wsl.exe --install --no-distribution','dialog');await click('Cancel','dialog')}else await text('On Windows one single step','.dz-rights');
-  await js(`document.querySelector('.dz-rights').scrollIntoView()`);await js(`document.querySelector('.dz-rights').scrollIntoView({block:'center'})`);await shot('131-rights');
+  await js(`document.querySelector('.dz-rights').scrollIntoView({block:'center'})`);await pause(400);assert.ok(await js(`const r=document.querySelector('.dz-rights').getBoundingClientRect();return r.top>=0&&r.top<innerHeight`),'the section is in view');await shot('131-rights');
   await click('Settings','.dz-side');
   if(win){await fill('.dz-cap','50');await until('saved',`return document.querySelector('.dz-cap')?.value==='50'`);await fill('.dz-cap','')}else await text('An exact limit in percent is available on Windows only.','.dz-page');
  });

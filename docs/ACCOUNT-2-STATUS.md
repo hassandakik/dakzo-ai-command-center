@@ -252,6 +252,15 @@ made-up answers only: no real account, no key, no sent message and no spending.
 | 24 (R07-03) | Security shows the rights of DAKZO and of its document reader, each asked of the process itself. The reader gives up its rights before its first byte: on Windows low trust, so it cannot write the owner's files. One fixed command, setting up WSL, may ask Windows for an administrator after the owner agreed twice | `rights`: `a_helper_gives_up_rights_for_good_and_says_so_itself`, `only_one_fixed_command_may_ask_for_more_and_never_after_a_stop`; window step "the rights of DAKZO and of its reader …" | The question of Windows and the setup of WSL were not carried out in a test |
 | 25 (R08-02) | On Windows a hard limit of 75, 50 or 25 percent for Ollama that Windows itself keeps, lifted at the end and at night. What stepping back brings is measured with busy programs | `yielding`: `a_busy_processor_goes_to_the_other_programs_first`, `windows_keeps_a_hard_limit_and_lifts_it` (Windows only), `the_limit_is_one_of_three_and_not_for_the_night` | Measured with busy test programs, not with a real model on the owner's computer. Processor only, not the graphics card |
 
+**Real Windows:** commit `34df98a` passed on a Windows machine at GitHub (run 51897411499): all Rust tests
+(1,052 and 11), all window steps and the installer. Items 23 to 25 ran there too: the hard processor limit, the
+reader with fewer rights, and the start without a window for scheduled work. It is a server edition of Windows
+without Ollama, WSL or a person at the screen, so this is no trial on the owner's computer. Runs before failed at
+“a chat changes a Word file …”: a message sent just as a task ended was lost with an error. That is corrected.
+
+**Where to continue:** all 25 pieces are built. Open is only what needs the owner: keys and accounts for 1 to 17,
+the Windows question for WSL (24), and larger local models for 18 to 22.
+
 ## Tenth list: cloud AI in daily use, and real services
 
 No layout change; version 7 stays. New places: settings `cloud_spent_projects`, `cloud_warned`,
