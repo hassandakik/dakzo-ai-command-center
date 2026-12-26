@@ -2,6 +2,7 @@ import React,{useRef,useState} from 'react';
 import type {Project} from './api';
 import {date,label,t} from './i18n';
 import {Gmail} from './Signins';
+import {Inbox} from './Inbox';
 import {ask} from './Services';
 import {Button,Dialog,Failed,Field,Icon,useAct,useApp,useLoad} from './ui';
 
@@ -64,6 +65,7 @@ export function Mail({p,turn,changed}:{p:Project;turn:number;changed:()=>void}){
  const send=(e:Email)=>void act(async()=>{const r=await ask<{action_id:string|null}>({do:'send_email',id:e.id});toast(r.action_id?t('Waiting for your approval'):t('Sent with your advance permission'),'success');changed()});
  return <section className="dz-mail"><h2>{t('Email')}</h2><p className="dz-muted">{from?t('The chat can write drafts. Sending needs your approval of the exact text. Approved emails are really sent through Gmail.'):t('The chat can write drafts. Sending needs your approval of the exact text. Sent emails stay in a simulated outbox and reach nobody.')}</p>
   {list.data&&<Gmail from={from} on={list.data.on} done={changed}/>}
+  <Inbox p={p} changed={changed}/>
   {(list.error||grants.error)&&<Failed text={(list.error||grants.error)!} retry={()=>{list.reload();grants.reload()}}/>}
   {drafts.length>0&&<div className="dz-list">{drafts.map(e=><div className="dz-list-row" key={e.id}><Icon name="edit"/><span><strong><bdi>{e.subject}</bdi></strong><small><bdi dir="ltr">{e.recipients.join(', ')}</bdi> · {date(e.updated_ms)}{e.conversation_id&&` · ${t('written in a chat')}`}{e.files.length>0&&` · ${t('Files: {names}',{names:e.files.map(f=>f.name).join(', ')})}`}</small></span><Button onClick={()=>setOpen(e)}>{t('Edit')}</Button><Button disabled={!!status.blocked} onClick={()=>send(e)}>{t('Send')}</Button><Button onClick={()=>void confirm({title:t('Delete this draft?'),body:e.subject,action:t('Delete')}).then(ok=>{if(ok)void act(async()=>{await ask({do:'delete_email',id:e.id});changed()})})}>{t('Delete')}</Button></div>)}</div>}
   <div className="dz-row"><Button icon="plus" onClick={()=>setOpen('write')}>{t('New draft')}</Button><Button onClick={()=>setOpen('allow')}>{t('Allow certain emails in advance')}</Button></div>

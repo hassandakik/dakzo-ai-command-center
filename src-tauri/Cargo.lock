@@ -827,6 +827,7 @@ dependencies = [
  "cargo_toml",
  "cc",
  "chacha20poly1305",
+ "encoding_rs",
  "flate2",
  "pdf-extract",
  "quick-xml",

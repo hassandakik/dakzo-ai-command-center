@@ -5,9 +5,9 @@ import {readCalendar} from './ics';
 import {work} from './ProjectTools';
 import {Button,Failed,Field,Icon,useAct,useApp,useLoad} from './ui';
 
-export type Feed={id:string;name:string;read_ms:number|null;error:string|null;events?:number;left_out?:number};
+export type Feed={id:string;name:string;read_ms:number|null;error:string|null;events?:number;left_out?:number;apple?:boolean;write?:boolean};
 /** Reads what a calendar says now and puts it in the place of what it said before. */
-async function take(id:string,text:string){const r=readCalendar(text);await work({do:'feed_events',id,events:r.events.slice(0,5000),left_out:r.skipped+r.rules+Math.max(0,r.events.length-5000)})}
+export async function take(id:string,text:string){const r=readCalendar(text);await work({do:'feed_events',id,events:r.events.slice(0,5000),left_out:r.skipped+r.rules+Math.max(0,r.events.length-5000)})}
 const look=async(id:string)=>{const r=await work<{text:string}>({do:'feed_get',id});await take(id,r.text)};
 const LOOKED='dakzo-feeds-looked';
 /** Looks at calendars from elsewhere again when they are due, whichever page is open. Reminders of moved events stay right this way. */

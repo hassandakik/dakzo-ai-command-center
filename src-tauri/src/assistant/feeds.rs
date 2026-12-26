@@ -17,7 +17,7 @@ fn address(text: &str) -> R<String> {
     if t.len() > 2000 || !host.contains('.') || host.contains('@') || t.chars().any(|c| c.is_control() || c.is_whitespace()) { return Err("FEED_ADDRESS_WRONG") }
     Ok(t)
 }
-fn list(db: &rusqlite::Connection) -> Vec<Value> { store::setting(db, LIST).and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default() }
+pub(super) fn list(db: &rusqlite::Connection) -> Vec<Value> { store::setting(db, LIST).and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default() }
 fn save(db: &rusqlite::Connection, l: &[Value]) -> R<()> { store::exec(db, "INSERT INTO settings VALUES(?1,?2) ON CONFLICT(key) DO UPDATE SET value=?2", &[&LIST, &json!(l).to_string()]).map(|_| ()) }
 fn note(db: &rusqlite::Connection, id: &str, put: &dyn Fn(&mut Value)) -> R<()> { let mut l = list(db); put(l.iter_mut().find(|f| f["id"] == id).ok_or("NOT_FOUND")?); save(db, &l) }
 
@@ -35,15 +35,27 @@ impl Assistant {
         if list(&*self.inner.db()?).len() >= 10 { return Err("FEED_TOO_MANY") }
         let said = get(&url)?;
         (self.inner.fence)()?;
-        let id = store::id();
-        keys.set_secret(&slot(&id), None, &url)?;
-        let db = self.inner.db()?;
-        let mut l = list(&db);
-        l.push(json!({"id":id,"name":name,"read_ms":Value::Null,"error":Value::Null}));
-        save(&db, &l)?;
-        ledger::add(&self.inner, &db, "calendar", "Subscribed to a calendar", name)?;
+        let id = self.feed_keep(name, &url, json!({}))?;
         Ok(json!({"id":id,"text":said}))
     }
+    /// Writes a calendar into the list; its address goes to the keys.
+    pub(super) fn feed_keep(&self, name: &str, url: &str, more: Value) -> R<String> {
+        (self.inner.fence)()?;
+        let keys = self.keys();
+        if list(&*self.inner.db()?).iter().any(|f| f["id"].as_str().and_then(|i| keys.secret(&slot(i), None)).as_deref() == Some(url)) { return Err("FEED_ALREADY") }
+        let id = store::id();
+        keys.set_secret(&slot(&id), None, url)?;
+        let db = self.inner.db()?;
+        let mut l = list(&db);
+        if l.len() >= 10 { drop(db); keys.forget(&slot(&id))?; return Err("FEED_TOO_MANY") }
+        let mut one = json!({"id":id,"name":name,"read_ms":Value::Null,"error":Value::Null});
+        for (k, v) in more.as_object().into_iter().flatten() { one[k] = v.clone() }
+        l.push(one);
+        save(&db, &l)?;
+        ledger::add(&self.inner, &db, "calendar", "Subscribed to a calendar", name)?;
+        Ok(id)
+    }
+    pub(super) fn feed_address(&self, id: &str) -> R<String> { self.keys().secret(&slot(id), None).ok_or("FEED_ADDRESS_GONE") }
     /// The calendars that should be looked at again: an hour after they were
     /// read, a quarter of an hour after a look failed. The window asks once a
     /// minute, whichever page it shows and also while it is hidden.
@@ -63,7 +75,10 @@ impl Assistant {
         if !due.is_empty() { save(&db, &l)? }
         Ok(due.into())
     }
-    pub(super) fn feed_get(&self, id: &str) -> R<Value> { self.feed_get_by(id, &web::calendar) }
+    pub(super) fn feed_get(&self, id: &str) -> R<Value> {
+        let apple = list(&*self.inner.db()?).iter().any(|f| f["id"] == id && f["apple"] == true);
+        if apple { self.feed_get_by(id, &|url| self.apple_read(url)) } else { self.feed_get_by(id, &web::calendar) }
+    }
     fn feed_get_by(&self, id: &str, get: &dyn Fn(&str) -> R<String>) -> R<Value> {
         (self.inner.fence)()?;
         permissions::used(&*self.inner.db()?, "calendar")?;

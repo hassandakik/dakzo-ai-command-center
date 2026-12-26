@@ -44,7 +44,7 @@ impl Repeat {
     }
 }
 /// The number of a day, counted from 1970.
-fn civil(y: i64, m: i64, d: i64) -> i64 {
+pub(super) fn civil(y: i64, m: i64, d: i64) -> i64 {
     let y = if m <= 2 { y - 1 } else { y };
     let (era, moy) = (y.div_euclid(400), (m + 9) % 12);
     let yoe = y - era * 400;

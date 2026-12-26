@@ -133,6 +133,22 @@ fn agent(redirects: u32) -> ureq::Agent {
         .http_status_as_error(false).https_only(true).proxy(None).user_agent("DAKZO").build();
     ureq::Agent::with_parts(config, DefaultConnector::default(), PublicOnly(DefaultResolver::default()))
 }
+/// One question to Apple's calendar server, or one event written there.
+pub(super) fn dav(user: &str, key: &str, a: &super::apple::Ask) -> R<super::apple::Said> {
+    use base64::Engine as _;
+    let url = super::apple::own(a.url)?;
+    let reached = Arc::new(AtomicBool::new(false));
+    let config = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(60))).timeout_connect(Some(Duration::from_secs(15))).max_redirects(0).max_redirects_will_error(false).allow_non_standard_methods(true).http_status_as_error(false).https_only(true).proxy(None).user_agent("DAKZO").build();
+    let agent = ureq::Agent::with_parts(config, Noted(DefaultConnector::default(), reached.clone()), PublicOnly(DefaultResolver::default()));
+    let far = "APPLE_NOT_REACHABLE";
+    let mut q = ureq::http::Request::builder().method(a.way).uri(&url).header("Authorization", format!("Basic {}", base64::engine::general_purpose::STANDARD.encode(format!("{user}:{key}")))).header("Content-Type", a.kind);
+    if let Some(d) = a.depth { q = q.header("Depth", d) }
+    if let Some((k, v)) = a.only_if { q = q.header(k, v) }
+    let mut answer = agent.run(q.body(a.body.clone()).map_err(|_| far)?).map_err(|_| if a.way == "PUT" && reached.load(Ordering::SeqCst) { "APPLE_UNSURE" } else { far })?;
+    let mark = answer.headers().get("etag").and_then(|v| v.to_str().ok()).unwrap_or("").to_owned();
+    let bytes = answer.body_mut().with_config().limit(20 << 20).read_to_vec().map_err(|_| if a.way == "PUT" { "APPLE_UNSURE" } else { far })?;
+    Ok(super::apple::Said { code: answer.status().as_u16(), mark, text: String::from_utf8_lossy(&bytes).into_owned() })
+}
 /// The text of a calendar the owner subscribed to.
 pub(super) fn calendar(url: &str) -> R<String> {
     let mut answer = agent(3).get(url).header("Accept", "text/calendar").call().map_err(|_| "FEED_NOT_REACHABLE")?;

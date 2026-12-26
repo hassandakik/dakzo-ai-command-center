@@ -77,7 +77,7 @@ pub(super) const NO_RELEASES: &str = "UPDATE service_actions SET status='expired
 /// change replaces the older one, so only the latest can be approved.
 pub(super) fn propose(db: &Connection, project: Option<&str>, kind: &str, subject: &str, title: &str, detail: &Value) -> R<String> {
     // Free text goes to people outside; settings of a place are shown hidden.
-    if ["email", "sync"].contains(&kind) && classify::value(detail) == classify::Level::Restricted { return Err("CLASS_RESTRICTED") }
+    if ["email", "sync", "pull_reply"].contains(&kind) && classify::value(detail) == classify::Level::Restricted { return Err("CLASS_RESTRICTED") }
     if RELEASES.contains(&kind) { super::policy::need(db, "releases")? }
     let (id, text, now) = (store::id(), detail.to_string(), store::now_ms());
     let t = db.unchecked_transaction().map_err(store::db_err)?;
@@ -88,7 +88,7 @@ pub(super) fn propose(db: &Connection, project: Option<&str>, kind: &str, subjec
 }
 fn shown(mut row: Value) -> Value {
     for key in ["detail", "result"] { row[key] = row[key].as_str().and_then(|s| serde_json::from_str(s).ok()).unwrap_or(Value::Null) }
-    if row["kind"] == "email" || row["kind"] == "sync" {
+    if row["kind"] == "email" || row["kind"] == "sync" || row["kind"] == "pull_reply" {
         let mut level = classify::value(&row["detail"]);
         // Files were looked at when they were added.
         if row["detail"]["files"].as_array().into_iter().flatten().any(|f| f["level"] == "confidential") { level = level.max(classify::Level::Confidential) }
@@ -199,6 +199,8 @@ impl Assistant {
             match action["kind"].as_str() {
                 Some("sync") => issues::apply(self, action["project_id"].as_str().unwrap_or(""), &action["detail"]),
                 Some("email") => self.deliver(&action["detail"]),
+                Some("pull_reply") => self.remark_send(&action["detail"]),
+                Some("apple_event") => self.apple_write(&action["detail"]),
                 Some("change") => self.change(&action["detail"], &permit),
                 Some("rollback") => self.roll_back(id, &action["detail"], &permit),
                 Some("rehearsal") => self.rehearse(id, &action["detail"], &permit),

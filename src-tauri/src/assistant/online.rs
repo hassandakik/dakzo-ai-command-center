@@ -250,7 +250,7 @@ pub(super) fn named(to: &str, model: &str) -> (String, String) { match service(t
 
 /// What is on its way now, and services that asked for a pause.
 #[derive(Default)]
-pub(super) struct Lanes { busy: std::collections::HashMap<String, usize>, until: std::collections::HashMap<String, i64> }
+pub(super) struct Lanes { busy: std::collections::HashMap<String, usize>, until: std::collections::HashMap<String, i64>, /* Reserved for answers on their way; part of it comes back. */ held: i64 }
 /// How many may go at once. Waiting for an answer needs little, but a small
 /// computer, a low battery or a nearly used limit is no time for many.
 fn wide(tight: bool, near: bool, free: usize) -> usize { if near { 1 } else if tight { free.min(2) } else { free } }
@@ -277,6 +277,8 @@ impl super::Inner {
         *l.busy.entry(to.to_owned()).or_default() += 1;
         Some(Lane { inner: self, to: to.to_owned() })
     }
+    fn hold(&self, most: i64) { self.lanes.lock().unwrap_or_else(|e| e.into_inner()).held += most }
+    fn held(&self) -> i64 { self.lanes.lock().unwrap_or_else(|e| e.into_inner()).held }
     fn paused(&self, to: &str) -> i64 { self.lanes.lock().unwrap_or_else(|e| e.into_inner()).until.get(to).map_or(0, |t| (t - store::now_ms()).max(0)) }
     fn rest(&self, to: &str, ms: i64) { self.lanes.lock().unwrap_or_else(|e| e.into_inner()).until.insert(to.to_owned(), store::now_ms() + ms); }
 }
@@ -293,13 +295,16 @@ impl Assistant {
     pub(super) fn online_once(&self, o: &Once, way: &Way, stop: &dyn Fn() -> Option<&'static str>) -> (R<Answer>, i64) {
         let mut tries = 0;
         loop {
-            let (end, cost, busy) = self.online_try(o, way, stop, tries);
+            let room = std::cell::Cell::new(false);
+            let (end, cost, busy) = self.online_try(o, way, stop, tries, &room);
+            // Only what others have reserved is in the way: wait for what they give back.
+            if room.get() { std::thread::sleep(std::time::Duration::from_millis(100)); continue }
             tries += 1;
             if end.as_ref().err() != Some(&"CLOUD_LIMIT_REACHED") || !busy || tries > 2 || self.inner.paused(&o.to) > PATIENCE { return (end, cost) }
         }
     }
     /// One try. The last part says whether the service was asked and too busy.
-    fn online_try(&self, o: &Once, way: &Way, stop: &dyn Fn() -> Option<&'static str>, tries: i64) -> (R<Answer>, i64, bool) {
+    fn online_try(&self, o: &Once, way: &Way, stop: &dyn Fn() -> Option<&'static str>, tries: i64, room: &std::cell::Cell<bool>) -> (R<Answer>, i64, bool) {
         let _one = loop {
             if let Some(why) = stop().or((self.inner.fence)().err()) { return (Err(why), 0, false) }
             if self.inner.paused(&o.to) > PATIENCE { return (Err("CLOUD_LIMIT_REACHED"), 0, false) }
@@ -321,11 +326,13 @@ impl Assistant {
             let to = To { s, m: s.models.iter().find(|m| m.id == o.model).filter(|_| open.contains(&s.id)).ok_or("CLOUD_TARGET_CHANGED")?, pictures: &o.pictures };
             if !o.pictures.is_empty() && !to.m.sees { return Err("CLOUD_BLIND") }
             let (most, now) = (to.m.most_with(&o.text, o.pictures.len()), store::now_ms());
-            if most > 0 && spent(&db, now)? + most > limit(&db) { return Err("CLOUD_BUDGET") }
+            let used = spent(&db, now)?;
+            if most > 0 && used + most > limit(&db) { room.set(used - self.inner.held() + most <= limit(&db)); return Err("CLOUD_BUDGET") }
             let month = month(&db, now)?;
             ledger::add(&self.inner, &db, "cloud", &format!("Sent approved text to {}", s.name), &o.digest)?;
             permissions::used(&db, "cloud")?;
             spend(&db, &month, &o.project, s.id, most)?;
+            self.inner.hold(most);
             Ok(Some((to, most, month)))
         };
         match before() {
@@ -337,7 +344,7 @@ impl Assistant {
                     Some(wire) => { let m = Meter { wire: &*wire, back: RefCell::new(None) }; let end = cloud::ask_as(&to, &m, o.system, &o.text); let cost = m.cost(to.m, most); if end == Err("CLOUD_LIMIT_REACHED") { self.inner.rest(to.s.id, m.pause(tries)) } (end, cost) }
                     None => (Err("CLOUD_TARGET_CHANGED"), 0),
                 };
-                let settled = self.inner.db().and_then(|db| { spend(&db, &month, &o.project, to.s.id, cost - most)?; warn(&db, store::now_ms()) });
+                let settled = self.inner.db().and_then(|db| { let end = spend(&db, &month, &o.project, to.s.id, cost - most); self.inner.hold(-most); end?; warn(&db, store::now_ms()) });
                 let busy = end == Err("CLOUD_LIMIT_REACHED");
                 (settled.and(end), cost, busy)
             }
@@ -813,6 +820,11 @@ mod tests {
         let got: Vec<_> = std::thread::scope(|t| { let all: Vec<_> = (0..2).map(|_| { let (o, way, b) = (once("claude", "claude-opus-5-6"), way.clone(), &b); t.spawn(move || b.a.online_once(&o, &way, &|| None).0.map(|a| a.text)) }).collect(); all.into_iter().map(|x| x.join().unwrap()).collect() });
         // Near the limit they go one after the other, so the second still finds what the first gave back.
         assert!(got.iter().all(|g| g.is_ok()), "{got:?}");
+        assert_eq!(b.a.inner.held(), 0);
+        // Both already on their way when the money is counted: the second waits for what is only reserved.
+        { let db = b.a.inner.db().unwrap(); let (m, now) = (month(&db, store::now_ms()).unwrap(), store::now_ms()); let left = limit(&db) - spent(&db, now).unwrap(); spend(&db, &m, "", "claude", left - 10_000_000).unwrap(); b.a.inner.hold(1_000_000_000); }
+        std::thread::scope(|t| { let (o, way, a) = (once("claude", "claude-opus-5-6"), way.clone(), &b.a); let one = t.spawn(move || a.online_once(&o, &way, &|| None).0.map(|x| x.text)); std::thread::sleep(std::time::Duration::from_millis(300)); assert!(!one.is_finished());
+            { let db = a.inner.db().unwrap(); let m = month(&db, store::now_ms()).unwrap(); spend(&db, &m, "", "claude", -400_000_000).unwrap(); a.inner.hold(-1_000_000_000); } assert!(one.join().unwrap().is_ok()); });
         // Too busy: the same text waits as long as it is told and goes again. Nothing is paid for the refusals.
         ask(&b, json!({"do":"cloud_limit","dollars":50})).unwrap();
         let tries = std::sync::Arc::new(Mutex::new(0));

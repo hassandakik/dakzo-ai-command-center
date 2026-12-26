@@ -191,7 +191,7 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
   const from=git('branch','--show-current');git('stash','-q');git('checkout','-q','-b','pull-try');writeFileSync(join(project,'pull.txt'),'one\n');git('add','pull.txt');git('commit','-qm','Add the pull note');
   await tool('pull');await fill('.dz-tool [name=pull-base]',from);await click('Read again','.dz-tool');await until('text',`return document.querySelector('.dz-tool [name=pull-text]')?.value.includes('Add the pull note')`);assert.ok((await js(`return document.querySelector('.dz-tool [name=pull-text]').value`)).includes('No test report was read.'));
   await click('Approve this state','.dz-tool');await click('Approve anyway','.dz-dialog');await seen('You approved exactly this state.');await js(`document.querySelector('.dz-tool').scrollIntoView({block:'start'})`);await shot('79-pull');
-  await until('github',`const d=document.querySelector('.dz-tool details.dz-account');if(d)d.open=true;return !!d`);await fill('.dz-tool [name=account-secret]','hello');await click('Connect','.dz-tool');await text('This is not a GitHub token','.dz-toasts');await shot('114-github');
+  await until('github',`const d=document.querySelector('.dz-tool details.dz-account');if(d)d.open=true;return !!d`);await fill('.dz-tool [name=account-secret]','hello');await click('Connect','.dz-tool');await text('This is not a GitHub token','.dz-toasts');await text('Connect your GitHub account above to read and answer remarks here.','.dz-remarks');await shot('114-github');
   writeFileSync(join(project,'pull.txt'),'two\n');git('commit','-qam','Change the pull note');await click('Read again','.dz-tool');await seen('no longer counts');git('checkout','-q',from);git('stash','pop','-q');
  });
  await step('two local models answer one question and their difference is shown',async()=>{
@@ -232,6 +232,10 @@ export async function workSteps({step,click,text,until,js,fill,shot,pause,projec
   assert.equal(await js(`return document.querySelector('.dz-feeds [name=feed-address]').value`),'');
   await add('webcal://calendar.invalid/team.ics','The calendar cannot be reached now');
   await until('nothing kept',`return !document.querySelector('.dz-feeds .dz-list-row')`);await js(`document.querySelector('.dz-feeds').scrollIntoView({block:'start'})`);await shot('119-feeds');
+ });
+ await step('an Apple calendar takes only an app-specific password, and nothing is kept without one',async()=>{
+  await until('form',`const d=document.querySelector('.dz-apple details.dz-account');if(d)d.open=true;return !!d`);await fill('.dz-apple [name=account-address]','me@icloud.com');await fill('.dz-apple [name=account-secret]','My-Normal-Password');await click('Connect','.dz-apple');
+  await text('This is not an app-specific password','.dz-toasts');assert.equal(await js(`return document.querySelector('.dz-apple [name=account-secret]').value`),'');assert.equal(await js(`return document.querySelector('.dz-calendar').innerText.includes('New event in the Apple calendar')`),false);await js(`document.querySelector('.dz-apple').scrollIntoView({block:'start'})`);await shot('129-apple');
  });
  await step('messages to the phone are off, name a channel when switched on, and stop again',async()=>{
   await click('Connected applications','.dz-side');await text('They leave this computer.','.dz-phone');await click('Switch on','.dz-phone');

@@ -88,6 +88,8 @@ All three are optional and off until you connect them. Enter each key only in DA
 2. Open myaccount.google.com/apppasswords and create an app password named DAKZO. Google does not offer this for some work accounts and for Advanced Protection.
 3. Enter your address and the 16 letters. DAKZO only signs in to check them; it sends nothing.
 
+To see your inbox too, switch on **Read received emails** under Security. DAKZO then shows unread or new emails, sums them up with a model on this computer and drafts answers. It changes nothing in the mailbox, and no cloud AI sees an email.
+
 From then on, an email you approve is really sent. Earlier advance permissions end when you connect or disconnect.
 
 **Cloud AI with Groq** (has a free plan): switch on **Questions for a cloud AI** under Security, then open a project, **Cloud AI → Real cloud AI: Groq**.
@@ -121,6 +123,14 @@ Only the text you approve word for word is sent. The free plan has daily limits;
 **GitHub issues as the task list:** connect GitHub with a token that has **Issues read and write**, then choose **Use the issues of …** under **Online services**. DAKZO writes there only the list you approve. In a public repository, findings about weak places are left out.
 
 **Google, Apple or Outlook calendar** (looking only): under **Scheduled tasks**, open **Add a calendar from elsewhere** and paste its private address. For Google this is the **Secret address in iCal format**; it can lag some hours. DAKZO looks again every hour while it runs. Apple only offers a public link: whoever has it can read that calendar.
+
+**Apple calendar, also for changes:** switch on **Calendar** under Security and open **Scheduled tasks → Connect your Apple calendar**.
+
+1. On account.apple.com open **Sign-In and Security → App-Specific Passwords** and create one named DAKZO.
+2. Enter the address of your Apple Account and this password, then choose the calendars to show.
+3. Add or open an event, press **Show what will be written** and approve it. Repeats and events with guests must be changed in the Apple calendar itself.
+
+**Remarks on a pull request:** with GitHub connected, open the pull request tool of the project and press **Read the remarks**. You can take one into a chat to get a fix suggested, or answer it. An answer appears on GitHub only after you approve its exact words.
 
 **Messages to your phone:** under **Connected applications**, switch them on, install the free app **ntfy** and enter the name DAKZO shows. They pass through ntfy.sh. By default they say only that something finished or needs you. You cannot approve anything from the phone. **A message every morning** tells how many events the day has, what finished and what waits for you.
 

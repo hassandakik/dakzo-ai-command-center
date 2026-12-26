@@ -3,6 +3,8 @@ import {call,type Json,type Project} from './api';
 import {date,explain,label,t,title} from './i18n';
 import {Hosting} from './Hosting';
 import {RealHosting} from './RealHosting';
+import {AppleApproval,type Face} from './Apple';
+import {ReplyApproval,type ReplyDetail} from './Remarks';
 import {EmailApproval,Mail,type EmailDetail} from './Mail';
 import {RollbackDetail,type RollbackPlan} from './Rollback';
 import {MigrationDetail,Staging} from './Staging';
@@ -21,6 +23,8 @@ function Detail({a}:{a:Action}){
  if(a.kind==='rollback'||a.kind==='rehearsal')return <RollbackDetail d={a.detail as RollbackPlan}/>;
  if(a.kind==='migrate'||a.kind==='migrate_back')return <MigrationDetail d={a.detail}/>;
  if(a.kind==='email')return <EmailApproval d={a.detail as EmailDetail}/>;
+ if(a.kind==='pull_reply')return <ReplyApproval d={a.detail as ReplyDetail}/>;
+ if(a.kind==='apple_event')return <AppleApproval d={a.detail as {calendar:string;before:Face|null;after:Face}}/>;
  if(a.kind==='change'){const d=a.detail as {environment:string;resource:string};return <dl className="dz-facts"><div><dt>{t('Used for')}</dt><dd>{label(`env_${d.environment}`)}</dd></div><div><dt>{t('Address at the provider')}</dt><dd dir="ltr">{d.resource}</dd></div></dl>}
  return <pre dir="ltr">{JSON.stringify(a.detail,null,1)}</pre>;
 }

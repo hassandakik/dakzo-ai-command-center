@@ -75,6 +75,10 @@ export async function serviceSteps({step,click,text,until,js,fill,shot,pause,pro
   await until('gmail',`const d=document.querySelector('.dz-mail details.dz-account');if(d)d.open=true;return !!d`);await fill('.dz-mail [name=account-address]','me@gmail.com');await fill('.dz-mail [name=account-secret]','My-Normal-Password');await click('Connect','.dz-mail');
   await text('This is not an app password','.dz-toasts');assert.equal(await js(`return document.querySelector('.dz-mail [name=account-secret]').value`),'');await shot('113-gmail');
  });
+ await step('received emails are read only when that is switched on, and only from a connected Gmail',async()=>{
+  await text('Reading your emails is switched off.','.dz-inbox');await click('Open the permissions','.dz-inbox');await until('switch',`const r=[...document.querySelectorAll('.dz-perms .dz-perm')].find(r=>r.innerText.includes('Read received emails'));if(r)r.querySelector('[role=switch]').click();return !!r`);await click('Switch on','.dz-dialog');
+  await click('Online services','.dz-side');await text('Connect your Gmail account above to see your emails here.','.dz-inbox');assert.equal(await js(`return document.querySelectorAll('.dz-inbox .dz-row button').length`),0);await js(`document.querySelector('.dz-inbox').scrollIntoView({block:'center'})`);await shot('128-inbox');
+ });
  await step('an email is a draft until its exact text is approved or a narrow permission covers it',async()=>{
   const write=async(to,subject,body)=>{await click('New draft','.dz-mail');await fill('.dz-dialog [name=to]',to);await fill('.dz-dialog [name=subject]',subject);await fill('.dz-dialog [name=body]',body);await click('Save draft','.dz-dialog');await text(subject,'.dz-mail')};
   await write('ann@example.com','Shop is ready','The new shop is ready.\nPlease have a look.');assert.equal(await js(`return document.querySelector('.dz-mail').innerText.includes('Simulated outbox')`),false);
