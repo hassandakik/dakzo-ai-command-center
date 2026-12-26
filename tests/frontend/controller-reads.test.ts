@@ -93,3 +93,19 @@ test('queued registry observation starts its freshness clock at actual load, not
  now=6000;first.resolve('old');await started.promise;now=8999;second.resolve('new');await Promise.all([a,b]);
  assert.deepEqual(seen,['unavailable',['new',6000]]);
 });
+
+for(const stop of [true,false]){
+ test(`invalidated queued refresh settles on the next timer tick (${stop?'during stop':'after revision change'}) without overlapping IPC`,async()=>{
+  const s=state(),reads:ControllerReads={},gate=deferred(),seen:string[]=[];
+  const active=coordinateReads(reads,s,false,[async()=>{seen.push('active');await gate.promise}]);await tick();
+  let settled=false;
+  const queued=coordinateReads(reads,s,true,[async()=>{seen.push('stale')}]).then(()=>{settled=true});
+  ++s.revision.current;s.stopPending.current=stop;
+  await coordinateReads(reads,s,false,[async()=>{seen.push('timer')}]);await tick();
+  try{assert.equal(settled,true);assert.deepEqual(seen,['active']);assert.ok(reads.active);assert.equal(reads.queued,undefined);}
+  finally{gate.resolve();await Promise.all([active,queued]);}
+  s.stopPending.current=false;
+  await coordinateReads(reads,s,true,[async()=>{seen.push('fresh')}]);
+  assert.deepEqual(seen,['active','fresh']);
+ });
+}

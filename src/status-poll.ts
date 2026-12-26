@@ -53,11 +53,16 @@ export async function coordinateReads(
 ):Promise<void>{
  const revision=state.revision.current;
  const current=()=>revision===state.revision.current&&!state.pending.current&&!state.stopPending.current;
+ // Timer ticks also retire invalidated registry callers, even during a stop.
+ // Keep the active IPC reservation until the actual call settles.
+ const queued=reads.queued;
+ if(queued&&(queued.revision!==revision||!current())){
+  delete reads.queued;queued.resolve();
+ }
  if(!current())return;
  if(reads.active){
   if(!registry||reads.registryRevision===revision||reads.queued?.revision===revision)return;
   return new Promise<void>((resolve,reject)=>{
-   reads.queued?.resolve();
    reads.queued={revision,run:execute,resolve,reject};
   });
  }
