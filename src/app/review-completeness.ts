@@ -1,6 +1,6 @@
 /** Local-model review coverage for the approval UI, not formal reviewer eligibility. */
 export type ReviewState={running?:number;disagree?:boolean;missing?:number;ms?:number;reviews:{model:string;independent:boolean;part:boolean;ok:boolean|null;problems:string[];error:string|null}[]};
-type Settlement={result:'passed'|'failed'|'kept';ms?:number;by?:'test'|'owner';answer?:string;test?:string;report?:string}|null;
+type Settlement={result:'passed'|'failed'|'kept';ms?:number;by?:'test'|'owner';answer?:string;test?:string;report?:string;sha256?:string}|null;
 export const needed=(level?:string)=>level==='simple'?0:level==='significant'?1:2;
 function reviews(r?:ReviewState){return Array.isArray(r?.reviews)?r.reviews:[]}
 // Native review results carry a consistent verdict and a list of actual findings.
@@ -27,7 +27,7 @@ function currentSettlement(r:ReviewState|undefined,s: Settlement|undefined){
  if(!s||typeof s.ms!=='number'||!Number.isSafeInteger(s.ms)||s.ms<=0)return false;
  const nonempty=(v:unknown)=>typeof v==='string'&&!!v.trim();
  if(s.result==='kept'){if(s.by!=='owner'||!nonempty(s.answer))return false}
- else if(s.result==='passed'){if(s.by!=='test'||!nonempty(s.test)||!nonempty(s.report))return false}
+ else if(s.result==='passed'){if(s.by!=='test'||!nonempty(s.test)||!nonempty(s.report)||typeof s.sha256!=='string'||!/^[0-9a-f]{64}$/.test(s.sha256))return false}
  else return false;
  if(r?.ms===undefined)return true;
  return Number.isSafeInteger(r.ms)&&r.ms>0&&s.ms>r.ms;

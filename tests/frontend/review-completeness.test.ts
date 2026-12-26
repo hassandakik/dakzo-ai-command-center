@@ -4,6 +4,7 @@ import {missing,passed,type ReviewState} from '../../src/app/review-completeness
 type Opinion=ReviewState['reviews'][number];
 const opinion=(model:string,extra:Partial<Opinion>={}):Opinion=>({model,independent:true,part:false,ok:true,problems:extra.ok===false?['Reported defect']:[],error:null,...extra});
 const state=(...reviews:Opinion[]):ReviewState=>({reviews});
+const reportDigest='a'.repeat(64);
 const kept={result:'kept' as const,by:'owner' as const,answer:'Reviewed the evidence',ms:201};
 test('a complete distinct local review satisfies the configured risk threshold',()=>{
  assert.equal(passed('simple'),true);
@@ -52,7 +53,7 @@ test('a fresh proposal review cannot reuse a previous disagreement settlement',(
   assert.equal(passed('significant',review,settlement),false,String(ms));
  }
  assert.equal(passed('significant',review,{...kept,ms:201}),true);
- assert.equal(passed('significant',review,{result:'passed',by:'test',test:'regression',report:'report.xml',ms:201}),true);
+ assert.equal(passed('significant',review,{result:'passed',by:'test',test:'regression',report:'report.xml',sha256:reportDigest,ms:201}),true);
  assert.equal(passed('significant',review,{result:'failed',ms:201}),false);
 });
 test('invalid review times cannot turn a settlement into current evidence',()=>{
@@ -103,10 +104,19 @@ test('valid non-independent and partial opinions retain their advisory behavior'
 test('a settlement must contain consistent recorded evidence even for an untimestamped commit',()=>{
  const review=state(opinion('a',{ok:false}));
  const owner={result:'kept' as const,by:'owner' as const,answer:'Inspected the business rule',ms:201};
- const proof={result:'passed' as const,by:'test' as const,test:'regression',report:'report.xml',ms:201};
+ const proof={result:'passed' as const,by:'test' as const,test:'regression',report:'report.xml',sha256:reportDigest,ms:201};
  for(const bad of [{result:'kept' as const},{...owner,ms:undefined},{...owner,ms:0},{...owner,ms:Infinity},{...owner,answer:' '},{...owner,by:'test' as const},{...proof,by:'owner' as const},{...proof,test:''},{...proof,report:' '}]){
   assert.equal(passed('significant',review,bad),false,JSON.stringify(bad));
  }
  assert.equal(passed('significant',review,owner),true);
  assert.equal(passed('significant',review,proof),true);
+});
+
+test('a test settlement must identify the recorded report bytes, not just its filename',()=>{
+ const review=state(opinion('a',{ok:false}));
+ const proof={result:'passed' as const,by:'test' as const,test:'regression',report:'report.xml',ms:201};
+ for(const sha256 of [undefined,null,42,'','a'.repeat(63),'a'.repeat(65),'g'.repeat(64),'A'.repeat(64)]){
+  assert.equal(passed('significant',review,{...proof,sha256} as Parameters<typeof passed>[2]),false,String(sha256));
+ }
+ assert.equal(passed('significant',review,{...proof,sha256:reportDigest} as Parameters<typeof passed>[2]),true);
 });
