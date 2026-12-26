@@ -82,3 +82,24 @@ test('invalid date-event durations and conflicting end specifications are counte
   assert.deepEqual([r.events.length,r.skipped],[0,1],end);
  }
 });
+
+test('duplicate and malformed recurrence parts are reported instead of silently normalized',()=>{
+ for(const rule of ['FREQ=DAILY;FREQ=WEEKLY','FREQ=DAILY;INTERVAL=2;INTERVAL=3','FREQ=DAILY;COUNT=','FREQ=DAILY;COUNT=3=4','FREQ=DAILY;;COUNT=3']){
+  const r=readCalendar(wrap('BEGIN:VEVENT','UID:recur','DTSTART:20261201T100000Z',`RRULE:${rule}`,'END:VEVENT'),'UTC');
+  assert.deepEqual([r.events.length,r.events[0].repeat,r.rules,r.skipped],[1,null,1,0],rule);
+ }
+});
+test('COUNT and UNTIL cannot both limit one recurrence',()=>{
+ const r=readCalendar(wrap('BEGIN:VEVENT','UID:recur','DTSTART:20261201T100000Z','RRULE:FREQ=DAILY;COUNT=2;UNTIL=20261205T100000Z','END:VEVENT'),'UTC');
+ assert.deepEqual([r.events.length,r.events[0].repeat,r.rules,r.skipped],[1,null,1,0]);
+});
+test('year-wide positional recurrence cannot silently become a per-month selection',()=>{
+ const one=(start:string,rule:string)=>readCalendar(wrap('BEGIN:VEVENT','UID:recur',`DTSTART:${start}T100000Z`,`RRULE:${rule}`,'END:VEVENT'),'UTC');
+ for(const [start,rule] of [['20260105','FREQ=YEARLY;BYMONTH=1,2;BYDAY=MO;BYSETPOS=1'],['20261228','FREQ=YEARLY;BYMONTH=11,12;BYDAY=MO;BYSETPOS=-1']]){
+  const r=one(start,rule);assert.deepEqual([r.events.length,r.events[0].repeat,r.rules,r.skipped],[1,null,1,0],rule);
+ }
+ for(const rule of ['FREQ=YEARLY;BYMONTH=1;BYDAY=MO;BYSETPOS=1','FREQ=MONTHLY;BYMONTH=1,2;BYDAY=MO;BYSETPOS=1']){
+  const r=one('20260105',rule);assert.equal(r.rules,0,rule);assert.deepEqual(r.events[0].repeat?.on,[[1,0]],rule);
+  assert.deepEqual(readCalendar(writeCalendar(r.events,0,'UTC'),'UTC').events,r.events,rule);
+ }
+});
