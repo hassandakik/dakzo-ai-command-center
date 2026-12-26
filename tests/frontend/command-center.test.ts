@@ -192,11 +192,18 @@ test('registry waits for dashboard and duplicate refreshes and ticks are dropped
  const dashboard=f.run(false,f.slow);
  await f.started.promise;
  const registry=f.run(true,f.record,f.record);
- await f.run(true,f.record);
- await f.run(false,f.record);
- assert.deepEqual(f.events,['start']);
- f.gate.resolve();
- await Promise.all([dashboard,registry]);
+ let duplicateFinished=false;
+ const duplicate=f.run(true,f.record).then(()=>{duplicateFinished=true});
+ try{
+  await f.run(false,f.record);
+  await new Promise<void>(resolve=>setImmediate(resolve));
+  assert.equal(duplicateFinished,false);
+  assert.deepEqual(f.events,['start']);
+ }finally{
+  f.gate.resolve();
+  await Promise.all([dashboard,registry,duplicate]);
+ }
+ assert.equal(duplicateFinished,true);
  assert.deepEqual(f.events,['start','finish','read','read']);
 });
 
