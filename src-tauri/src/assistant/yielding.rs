@@ -156,9 +156,14 @@ mod tests {
     fn busy() -> std::process::Child {
         let mut c = std::process::Command::new(if cfg!(windows) { "powershell" } else { "sh" });
         // All on the first processor, so that they compete and the other tests go on.
-        if cfg!(windows) { c.args(["-NoProfile", "-Command", "[Diagnostics.Process]::GetCurrentProcess().ProcessorAffinity = 1; while (1) {}"]); } else { c.args(["-c", "taskset -cp 0 $$ > /dev/null; while :; do :; done"]); }
+        if cfg!(windows) { c.args(["-NoProfile", "-Command", "[Diagnostics.Process]::GetCurrentProcess().ProcessorAffinity = 1; [Console]::Out.WriteLine('ready'); while (1) {}"]); } else { c.args(["-c", "taskset -cp 0 $$ > /dev/null; echo ready; while :; do :; done"]); }
         #[cfg(windows)] std::os::windows::process::CommandExt::creation_flags(&mut c, 0x20);
-        c.stdout(std::process::Stdio::null()).spawn().unwrap()
+        let mut c = c.stdout(std::process::Stdio::piped()).spawn().unwrap();
+        // It says itself when it has started; on a busy machine that can take long.
+        let mut said = String::new();
+        std::io::BufRead::read_line(&mut std::io::BufReader::new(c.stdout.take().unwrap()), &mut said).unwrap();
+        assert_eq!(said.trim(), "ready");
+        c
     }
     #[cfg(not(windows))]
     fn time(id: u32) -> u64 { let s = std::fs::read_to_string(format!("/proc/{id}/stat")).unwrap(); let f: Vec<&str> = s.rsplit_once(')').unwrap().1.split_whitespace().collect(); (f[11].parse::<u64>().unwrap() + f[12].parse::<u64>().unwrap()) * 10 }
@@ -176,10 +181,10 @@ mod tests {
         let n = 2;
         let mut all: Vec<_> = (0..n * 2).map(|_| busy()).collect();
         let ids: Vec<u32> = all.iter().map(|c| c.id()).collect();
-        // The programs themselves have started.
-        std::thread::sleep(std::time::Duration::from_millis(if cfg!(windows) { 3000 } else { 200 }));
         let low = ids[..n].iter().all(|i| set(*i, true));
-        let used = over(&ids, 2500);
+        // Other tests may use this processor too: measured until these had enough of it to compare.
+        let mut used = vec![0; n * 2];
+        for _ in 0..12 { for (all, now) in used.iter_mut().zip(over(&ids, 2500)) { *all += now } if used.iter().sum::<u64>() >= 2000 { break } }
         for c in &mut all { c.kill().unwrap(); c.wait().unwrap(); }
         let (behind, first): (u64, u64) = (used[..n].iter().sum(), used[n..].iter().sum());
         println!("milliseconds of processor time: {behind} for those that stepped back, {first} for the others");
@@ -189,7 +194,6 @@ mod tests {
     #[test]
     fn windows_keeps_a_hard_limit_and_lifts_it() {
         let mut one = busy();
-        std::thread::sleep(std::time::Duration::from_millis(3000));
         let ids = [one.id()];
         // A quarter of all processors is one whole one of four, so less than that is asked here.
         let least = (100 / std::thread::available_parallelism().map_or(2, |n| n.get()) as u32 / 4).max(1);
