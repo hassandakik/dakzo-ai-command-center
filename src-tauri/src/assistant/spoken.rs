@@ -75,6 +75,28 @@ pub(super) fn calls(text: &str, names: &[&str], read: &[&str]) -> Option<(usize,
     all.truncate(8);
     Some((from, all))
 }
+/// More calls than are ever carried out, or the same words without end. Small
+/// models do that and would go on until a limit of many thousand words.
+pub(super) fn endless(text: &str) -> bool {
+    if text.lines().filter(|l| l.trim_start().starts_with("{\"name\":") && l.contains("\"arguments\":")).count() > 9 || super::whole::circles(text, false) { return true }
+    let tail: Vec<char> = text.chars().rev().take(2400).collect();
+    if tail.len() < 2400 { return false }
+    let (all, last): (String, String) = (tail.iter().collect(), tail[..60].iter().collect());
+    // A line of a table or a row of dots is no loop of words.
+    last.chars().filter(|c| c.is_alphabetic()).count() > 20 && all.matches(&last).count() >= 12
+}
+/// Such an answer up to the point where it only repeats itself.
+pub(super) fn unrolled(text: &str) -> &str {
+    let lines: Vec<(usize, &str)> = text.split_inclusive('\n').scan(0, |at, l| { let from = *at; *at += l.len(); Some((from, l)) }).collect();
+    let mut seen: std::collections::HashMap<&str, usize> = Default::default();
+    for (n, (_, l)) in lines.iter().enumerate() { if !l.trim().is_empty() { seen.entry(l.trim()).or_insert(n); } }
+    // The last line may be cut off in the middle and counts as repeated too.
+    let first = lines.iter().enumerate().rev().take_while(|(n, (_, l))| l.trim().is_empty() || *n + 1 == lines.len() || seen[l.trim()] < *n).last().map_or(lines.len(), |(n, _)| n);
+    let end = lines.get(first).map_or(text.len(), |l| l.0);
+    if end > 0 { return text[..end].trim_end() }
+    // One long line: its first part is enough.
+    text.char_indices().nth(400).map_or(text, |(n, _)| &text[..n])
+}
 /// An answer that is nothing but a call of something that is no tool here.
 pub(super) fn foreign(text: &str) -> bool {
     let t = text.trim().trim_start_matches("```json").trim_matches('`').trim();
@@ -96,6 +118,21 @@ pub(super) fn manual(tools: &[Value]) -> String {
 mod tests {
     use super::*;
     const N: &[&str] = &["read_file", "edit_file"];
+    #[test]
+    fn an_answer_that_only_repeats_itself_is_noticed_and_cut() {
+        let call = |q: &str| format!("{{\"name\": \"search_code\", \"arguments\": {{\"query\":\"{q}\"}}}}\n");
+        assert!(endless(&(0..10).map(|n| call(&n.to_string())).collect::<String>()) && !endless(&(0..8).map(|n| call(&n.to_string())).collect::<String>()));
+        let start = "The price is wrong.\nIt has to be rounded.\n";
+        let turning = format!("{start}{}", "Look at the file.\nLook at the test.\n".repeat(25));
+        assert!(endless(&turning) && !endless(start));
+        assert_eq!(unrolled(&turning), format!("{start}Look at the file.\nLook at the test."));
+        assert_eq!(unrolled(&format!("{turning}Look at th")), format!("{start}Look at the file.\nLook at the test."));
+        let long = "and then the price is checked again by the other part of the program ".repeat(60);
+        assert!(endless(&long) && unrolled(&long).len() == 400);
+        assert!(!endless(&(0..12).map(|n| format!("{{\"name\":\"Ana {n}\",\"age\":{n}}}\n")).collect::<String>()), "a list of people");
+        let table: String = (0..80).map(|n| format!("| row {n} | {} | open |\n", n * 7)).collect();
+        assert!(!endless(&table) && !endless(&"-".repeat(3000)) && !endless(&"0, ".repeat(1500)));
+    }
     #[test]
     fn calls_written_as_text_are_found_in_every_usual_form() {
         let read = "{\"name\": \"read_file\", \"arguments\": {\"path\": \"greeting.txt\"}}";

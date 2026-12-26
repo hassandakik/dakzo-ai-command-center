@@ -79,6 +79,8 @@ fn perform(job: &Value) -> R<String> {
             let v: Value = serde_json::from_str(job["name"].as_str().unwrap_or("")).map_err(|_| "WORKER_PROTOCOL")?;
             Ok(match super::amend::change(v["name"].as_str().unwrap_or(""), &bytes, v["changes"].as_array().map_or(&[], Vec::as_slice))? { Ok((new, told)) => json!({"data":STANDARD.encode(new),"told":told}), Err(why) => json!({"why":why}) }.to_string())
         }
+        // What the system says about this process, asked in this process.
+        Some("rights") => Ok(super::rights::mine().to_string()),
         Some("echo") => String::from_utf8(bytes).map_err(|_| "WORKER_PROTOCOL"),
         _ => Err("WORKER_UNKNOWN_JOB"),
     }
@@ -134,6 +136,7 @@ fn serve(mut from: impl Read, to: impl Write + Send + 'static, shared: &Key, res
 }
 /// The whole life of the separate process.
 pub(crate) fn main() -> i32 {
+    super::rights::give_up();
     let mut key = [0; 32];
     let mut from = std::io::stdin();
     if from.read_exact(&mut key).is_err() { return 2 }
@@ -315,6 +318,12 @@ pub(super) fn changed(name: &str, bytes: &[u8], changes: &[Value]) -> R<super::a
     if let Some(why) = v["why"].as_str() { return Ok(Err(why.into())) }
     let new = STANDARD.decode(v["data"].as_str().unwrap_or("")).map_err(|_| "DOCUMENT_UNREADABLE")?;
     Ok(Ok((new, v["told"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect())))
+}
+/// With which rights the separate process works.
+pub(super) fn rights() -> R<Value> {
+    // A test program would only start itself.
+    if cfg!(test) { return Err("WORKER_FAILED") }
+    serde_json::from_str(&local(|k| k.job("rights", "", b"", Duration::from_secs(20), &|| false))?).map_err(|_| "WORKER_PROTOCOL")
 }
 /// For the owner: how it is, or a fresh start with a real round trip.
 pub(super) fn look(check: bool) -> R<Value> {

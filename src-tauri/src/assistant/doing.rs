@@ -2,7 +2,7 @@
 //! the model writes one function, and fixed tests judge it in the protected
 //! area. A known right answer goes first. Only if that passes there is a place
 //! to measure in; otherwise these tasks are left out and nothing is claimed.
-use super::{store::{self, R}, tried::{self, Copy}, tryout, Coder, Inner};
+use super::{store::R, tried::{self, Copy}, tryout, Coder, Inner};
 use serde_json::{json, Value};
 
 struct Doing { name: &'static str, ask: &'static str, test: &'static str, known: &'static str }

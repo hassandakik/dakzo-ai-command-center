@@ -168,7 +168,7 @@ export function Chat({id,project,openMenu}:{id:string|null;project?:string|null;
  })??false,[id,projectId,mode,model,load,assignment,confirm,wanted,accounts.data?.on,accounts.data?.connected,accounts.data?.advice]);
  const instruct=async(text:string,redirect:boolean)=>{
   const target=run;if(!target)return false;
-  return await act(async()=>{await call('instruct',{run_id:target.id,text,redirect});toast(redirect?t('Redirected'):t('Instruction added. It applies at the next step.'),'success');return true})??false;
+  return await act(async()=>{try{await call('instruct',{run_id:target.id,text,redirect})}catch(error){if(errorCode(error)==='TASK_NOT_RUNNING')return'over' as const;throw error}toast(redirect?t('Redirected'):t('Instruction added. It applies at the next step.'),'success');return true})??false;
  };
  const busy=!!run||!!status.blocked||mutationBusy||!!error;
  const actions=useRef<Actions>(null as unknown as Actions);

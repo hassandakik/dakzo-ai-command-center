@@ -2,7 +2,7 @@
 //! own sign-in, and answers to it. The words of others are data: a local model
 //! may read them to prepare an answer, without any tool. An answer goes out
 //! only after the owner approved its exact words.
-use super::{asking, checks::Fetch, classify, engine, files, ledger, services, store::{self, R}, web, Assistant};
+use super::{asking, checks::Fetch, classify, engine, files, ledger, services, store::R, web, Assistant};
 use serde_json::{json, Value};
 
 const API: &str = "https://api.github.com/repos";

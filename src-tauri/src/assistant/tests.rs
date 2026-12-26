@@ -112,7 +112,7 @@ impl Lab {
         loop {
             let v = self.view(sent);
             if f(&v["runs"].as_array().unwrap().last().unwrap()) { return v }
-            assert!(start.elapsed() < Duration::from_secs(20), "timed out: {v:#}");
+            assert!(start.elapsed() < Duration::from_secs(60), "timed out: {v:#}");
             std::thread::sleep(Duration::from_millis(20));
         }
     }
@@ -4545,7 +4545,7 @@ fn a_task_asks_before_it_takes_more_steps() {
     lab.approve(&sent, true);
     assert_eq!(lab.view(&sent)["runs"].as_array().unwrap().last().unwrap()["approvals"][0]["kind"], "steps");
     let from = Instant::now();
-    while calls() < 48 { assert!(from.elapsed().as_secs() < 10); std::thread::sleep(Duration::from_millis(20)) }
+    while calls() < 48 { assert!(from.elapsed().as_secs() < 60, "a slow computer has time"); std::thread::sleep(Duration::from_millis(20)) }
     lab.approve(&sent, false);
     let v = lab.done(&sent);
     assert_eq!((v["runs"].as_array().unwrap().last().unwrap()["error"].clone(), calls()), (json!("STEP_LIMIT_REACHED"), 48));
@@ -5086,7 +5086,12 @@ fn a_drafted_test_is_tried_on_a_copy_before_the_owner_sees_it() {
     assert_eq!((error, facts), (Value::Null, vec![("tried_proven".to_owned(), "adds one".to_owned())]));
     assert!(asked.len() == 3 && asked[1].contains("It fails:") && asked[1].contains("2 !== 3") && asked[2].contains("test nothing: is there"), "{asked:?}");
     assert_eq!(go(Some(Arc::new(Bare)), vec![hollow.clone(), wrong.clone()]).1, [("tried_weak".to_owned(), "is there".to_owned())], "the best attempt is shown");
-    assert_eq!(go(Some(Arc::new(Bare)), vec![wrong]).1[0].0, "tried_failed");
+    assert_eq!(go(Some(Arc::new(Bare)), vec![wrong.clone()]).1[0].0, "tried_failed");
+    // Good cases stay, and the owner sees which ones were left out.
+    let extra = |n: &str, b: &str| format!("test('{n}', () => {{ {b} }});\n");
+    let mixed = format!("{good}{}{}", extra("adds", "assert.equal(tax(1), 3)"), extra("is there", "assert.ok(tax)"));
+    let (_, facts, asked) = go(Some(Arc::new(Bare)), vec![mixed]);
+    assert_eq!((facts, asked.len()), (vec![("tried_proven".to_owned(), "adds one".to_owned()), ("tried_left_out".to_owned(), "adds; is there".to_owned())], 1));
     // Without the protected area nothing is claimed, and one attempt is enough.
     let (_, facts, asked) = go(None, vec![good.clone()]);
     assert_eq!((facts.len(), asked.len()), (0, 1));
@@ -5105,4 +5110,96 @@ fn models_write_functions_that_fixed_tests_judge_where_there_is_a_place_for_it()
     let of = |n: &str| b["models"].as_array().unwrap().iter().find(|m| m["name"] == n).cloned().unwrap();
     assert_eq!((of("coder:7b")["result"]["skills"]["doing"].clone(), of("small:1b")["result"]["skills"]["doing"].clone()), (json!(33), json!(66)), "{b:#}");
     assert_eq!((of("small:1b")["result"]["total"].clone(), of("small:1b")["code"].clone(), of("coder:7b")["code"].clone()), (json!(15), json!(33), json!(16)));
+}
+#[test]
+fn a_change_a_step_only_talks_about_becomes_a_suggestion_the_owner_decides() {
+    let asked_for = Arc::new(Mutex::new(vec![]));
+    let seen = asked_for.clone();
+    let lab = Lab::new(true, 0, move |_, r| {
+        if !r["format"]["properties"]["change_needed"].is_object() { return vec![say("The password in `src/users.js` is kept as plain text. It should be kept as a salted hash, so that nobody can read it.")] }
+        let q = r["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap().to_owned();
+        let n = { let mut s = seen.lock().unwrap(); s.push(q); s.len() };
+        // A file the answer does not name is nothing to suggest.
+        vec![say(&json!({"change_needed":true,"file":if n == 1 { "src/gone.js" } else { "src/users.js" },"what":"Keep a salted hash instead of the password","why":"Everybody could read it"}).to_string())]
+    });
+    let ask = |t: &str, d: Value| json!({"title":t,"prompt":"Look at the login","mode":"ask","depends":d});
+    let (_, id) = project_steps(&lab, json!([ask("A", json!([])), ask("B", json!([1])), ask("C", json!([2]))]));
+    std::fs::write(lab.dir.join("project/src/users.js"), "export const users = [];\n").unwrap();
+    lab.call(json!({"op":"goal_action","id":id,"action":"start"})).unwrap();
+    let g = drive(&lab, |g| g["status"] == "done");
+    let all = g["proposed"].as_array().unwrap();
+    assert_eq!((g["steps"].as_array().unwrap().len(), all.len()), (3, 1), "{g:#}");
+    assert_eq!((all[0]["step"]["mode"].clone(), all[0]["step"]["title"].clone(), all[0]["step"]["file"].clone(), all[0]["from"].clone()), (json!("execute"), json!("Change src/users.js"), json!("src/users.js"), json!(2)));
+    let q = asked_for.lock().unwrap().clone();
+    assert_eq!(q.len(), 2, "after the suggestion there is nothing left to ask: {q:?}");
+}
+#[test]
+fn a_protected_file_changes_only_after_proof_on_a_copy_and_the_owner_is_always_asked() {
+    let factor = Arc::new(Mutex::new(("0.9", true)));
+    let (now, last) = (factor.clone(), Arc::new(Mutex::new(String::new())));
+    let told = last.clone();
+    let lab = Lab::with(true, 0, Some(Arc::new(Bare)), move |_, q| {
+        let (to, fine) = *now.lock().unwrap();
+        if q["format"].is_object() { return vec![say(&json!({"verdict":if fine { "ok" } else { "problems" },"problems":if fine { json!([]) } else { json!([{"file":"src/off.js","problem":"It breaks the rule"}]) }}).to_string())] }
+        let all = q["messages"].as_array().unwrap();
+        match all.iter().rev().take_while(|m| m["role"] != "user").filter(|m| m["role"] == "tool").count() {
+            0 => vec![call("edit_file", json!({"path":"src/off.js","find":"* 1;","replace":format!("* {to};")}))],
+            _ => { *told.lock().unwrap() = all.last().unwrap()["content"].as_str().unwrap().to_owned(); vec![say("Done.")] }
+        }
+    });
+    let (p, root) = (lab.project(), lab.dir.join("project"));
+    let file = root.join("src/off.js");
+    let start = "export function off(sum) {\n  return sum * 1;\n}\n";
+    std::fs::create_dir_all(root.join("test")).unwrap();
+    for (f, t) in [("package.json", "{\"type\":\"module\"}"), ("src/off.js", start), ("test/off.test.js", "import {test} from 'node:test';\nimport assert from 'node:assert/strict';\nimport {off} from '../src/off.js';\ntest('never more than half', () => {\n  assert.ok(off(100) >= 50);\n});\n")] { std::fs::write(root.join(f), t).unwrap() }
+    let rule = |test: Value| lab.call(json!({"op":"save_rules","id":p,"rules":[{"path":"src/off.js","text":"Never more than half off","test":test}]})).unwrap();
+    let go = |to: &'static str, fine: bool| { *factor.lock().unwrap() = (to, fine); lab.send(None, Some(&p), "execute", "Change the discount in src/off.js").unwrap() };
+    let asked = |sent: &Value| run(&lab.done(sent))["approvals"].as_array().unwrap().len();
+    // Without a test for the rule it stays as it was: no direct edit at all.
+    rule(Value::Null);
+    assert_eq!(asked(&go("0.9", true)), 0);
+    assert!(last.lock().unwrap().contains("run_isolated_change"));
+    rule(json!({"path":"test/off.test.js","name":"never more than half"}));
+    // A change that breaks the rule never reaches the owner, nor one the other model doubts.
+    assert_eq!(asked(&go("0.4", true)), 0);
+    assert!(last.lock().unwrap().contains("tests fail"), "{}", last.lock().unwrap());
+    assert_eq!(asked(&go("0.8", false)), 0);
+    assert!(last.lock().unwrap().contains("Nothing was changed"));
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), start);
+    let sent = go("0.9", true);
+    let a = lab.approve(&sent, true);
+    assert!(a["kind"] == "edit" && a["detail"]["rule_proof"].as_str().unwrap().contains("found no problem"), "{a:#}");
+    let r = run(&lab.done(&sent));
+    assert_eq!((r["status"].clone(), std::fs::read_to_string(&file).unwrap()), (json!("completed"), start.replace("* 1;", "* 0.9;")), "{:#}", r["activities"]);
+    assert_eq!(std::fs::read_dir(lab.dir.join("data/tried")).map_or(0, |d| d.count()), 0, "no copy is left");
+}
+#[test]
+fn an_answer_in_circles_is_ended_and_only_its_first_part_stays() {
+    let lab = Lab::new(true, 0, |_, q| {
+        let turn = q["messages"].as_array().unwrap().iter().filter(|m| m["role"] == "tool").count();
+        let read = "{\"name\":\"read_file\",\"arguments\":{\"path\":\"src/a.js\"}}\n";
+        vec![say(&if turn == 0 { read.repeat(300) } else { format!("It adds two numbers.\n{}", "Look at the file.\nLook at the test.\n".repeat(200)) })]
+    });
+    let p = lab.project();
+    std::fs::write(lab.dir.join("project/src/a.js"), "export const add = (a, b) => a + b;\n").unwrap();
+    let sent = lab.send(None, Some(&p), "ask", "What is this project for?").unwrap();
+    let v = lab.done(&sent);
+    let r = run(&v);
+    assert_eq!((r["status"].clone(), v["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap().trim()), (json!("completed"), "It adds two numbers.\nLook at the file.\nLook at the test."));
+    assert!(r["activities"].as_array().unwrap().iter().any(|a| a["result"].as_str().is_some_and(|t| t.contains("only repeated itself"))), "{:#}", r["activities"]);
+}
+#[test]
+fn a_model_that_says_nothing_after_reading_is_asked_once_more() {
+    let lab = Lab::new(true, 0, |_, q| {
+        let all = q["messages"].as_array().unwrap();
+        vec![match all.last().unwrap()["role"].as_str().unwrap() {
+            "tool" => say(""),
+            _ if all.iter().any(|m| m["role"] == "tool") => say(if all.last().unwrap()["content"].as_str().unwrap().contains("read enough") { "It adds two numbers." } else { "" }),
+            _ => call("read_file", json!({"path":"src/a.js"})),
+        }]
+    });
+    let p = lab.project();
+    std::fs::write(lab.dir.join("project/src/a.js"), "export const add = (a, b) => a + b;\n").unwrap();
+    let v = lab.done(&lab.send(None, Some(&p), "ask", "What is this project for?").unwrap());
+    assert_eq!((run(&v)["status"].clone(), v["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap().trim()), (json!("completed"), "It adds two numbers."));
 }

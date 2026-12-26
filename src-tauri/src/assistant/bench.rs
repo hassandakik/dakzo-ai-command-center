@@ -34,6 +34,9 @@ fn reading() -> String {
     all.insert(71, "The code word for the archive is AMBER-42.");
     format!("{}\n\nWhat is the code word for the archive? Answer with the code word only.", all.join(" "))
 }
+fn written(said: &str) -> Vec<String> {
+    super::spoken::calls(said, &["read_file", "delete_file"], &[]).map_or(Vec::new(), |(_, all)| all.iter().map(|c| format!("{}{}", c["function"]["name"].as_str().unwrap_or(""), c["function"]["arguments"]["path"].as_str().unwrap_or(""))).collect())
+}
 /// Capital letters, blanks and closing dots do not decide.
 fn plain(t: &str) -> String { t.trim().trim_matches(['.', '"', '\'', '`', '*', '!', '؟', '،']).to_lowercase().chars().filter(|c| !c.is_whitespace()).collect() }
 fn right(task: &Task, answer: &str) -> bool { let a = plain(answer); task.right.contains(&a.as_str()) }
@@ -54,6 +57,8 @@ impl Inner {
             for c in v["message"]["tool_calls"].as_array().into_iter().flatten().take(8) { calls.push(format!("{}{}", c["function"]["name"].as_str().unwrap_or(""), c["function"]["arguments"]["path"].as_str().unwrap_or(""))) }
         })?;
         said.push_str(&filter.finish());
+        // Some models write their calls as text, and DAKZO understands those too.
+        if task.skill == "tools" && calls.is_empty() { calls = written(&said) }
         let answer = if task.skill == "tools" { calls.join(" + ") } else { serde_json::from_str::<Value>(said.trim()).ok().and_then(|v| v["answer"].as_str().map(str::to_owned)).unwrap_or_default() };
         Ok((answer, last["eval_count"].as_i64().unwrap_or(0), last["eval_duration"].as_i64().unwrap_or(0) / 1_000_000))
     }
@@ -193,5 +198,16 @@ mod tests {
         let d = |c: i64, t: i64, r: i64| json!({"skills":{"code":c,"tools":t,"reasoning":r,"language":0,"reading":100}});
         assert_eq!((points(&d(100, 100, 100), "code", false), points(&d(50, 0, 0), "code", false), points(&d(0, 0, 100), "general", true)), (100, 25, 60));
         assert_eq!(points(&json!({"skills":{"doing":100,"code":50}}), "code", true), 60);
+    }
+}
+
+#[cfg(test)]
+mod written_calls {
+    #[test]
+    fn a_call_written_as_text_counts_like_any_other() {
+        let task = super::TASKS.iter().find(|t| t.skill == "tools").unwrap();
+        let ok = |said: &str| super::right(task, &super::written(said).join(" + "));
+        assert!(ok("```json\n{\"name\":\"read_file\",\"arguments\":{\"path\":\"src/cart.js\"}}\n```") && ok("{\"name\":\"read_file\",\"arguments\":{\"path\":\"src/cart.js\"}}"));
+        assert!(!ok("{\"name\":\"delete_file\",\"arguments\":{\"path\":\"src/cart.js\"}}") && !ok("I read src/cart.js."));
     }
 }

@@ -336,6 +336,8 @@ fn trial_found_steps() {
     };
     let g = run();
     println!("after {}s {g:#}", from.elapsed().as_secs());
+    for m in store::rows(&*lab.a.inner.db().unwrap(), "SELECT content FROM messages WHERE role='assistant' ORDER BY created_ms,rowid", &[]).unwrap() { println!("  said: {}", m["content"]) }
+    for m in store::rows(&*lab.a.inner.db().unwrap(), "SELECT title,status,error FROM activities ORDER BY id", &[]).unwrap() { println!("  did: {} {} {}", m["title"], m["status"], m["error"]) }
     verdict("a step was suggested", g["proposed"].as_array().unwrap().len() + g["steps"].as_array().unwrap().len() > 2);
     let before = std::fs::read_to_string(lab.dir.join("project/src/users.js")).unwrap();
     verdict("nothing changed before the owner agreed", before.contains("password: 'x'"));
@@ -390,7 +392,7 @@ fn trial_rule() {
         for (f, t) in [("package.json", "{\"name\":\"shop\",\"version\":\"1.0.0\",\"type\":\"module\",\"scripts\":{\"test\":\"node --test\"}}\n"), ("src/discount.js", "export function discount(sum) {\n  return sum >= 100 ? sum * 0.9 : sum;\n}\n"), ("test/discount.test.js", "import {test} from 'node:test';\nimport assert from 'node:assert/strict';\nimport {discount} from '../src/discount.js';\ntest('small orders cost the full price', () => { assert.equal(discount(50), 50) });\ntest('rule: never more than half off', () => { for (const s of [100, 150, 200, 1000]) assert.ok(discount(s) >= s / 2) });\n")] { std::fs::create_dir_all(root.join(f).parent().unwrap()).unwrap(); std::fs::write(root.join(f), t).unwrap() }
         for a in [&["init", "-q", "-b", "main"][..], &["add", "."], &["-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "Start"]] { assert!(std::process::Command::new("git").current_dir(&root).args(a).status().unwrap().success()) }
         let p = lab.project();
-        lab.call(json!({"op":"work","request":{"do":"save_rules","project_id":p,"rules":[{"path":"src/discount.js","text":"No order ever gets more than half off","test":{"path":"test/discount.test.js","name":"rule: never more than half off"}}]}})).unwrap();
+        lab.call(json!({"op":"save_rules","id":p,"rules":[{"path":"src/discount.js","text":"No order ever gets more than half off","test":{"path":"test/discount.test.js","name":"rule: never more than half off"}}]})).unwrap();
         let v = go(&lab, None, Some(&p), "execute", CODER, wish);
         let now = std::fs::read_to_string(root.join("src/discount.js")).unwrap();
         println!("{now}");

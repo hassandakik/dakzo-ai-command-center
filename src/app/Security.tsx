@@ -1,4 +1,5 @@
 import React,{useState} from 'react';
+import {call} from './api';
 import {Changes} from './Changes';
 import {date,explain,label,t,title} from './i18n';
 import {work} from './ProjectTools';
@@ -36,4 +37,15 @@ function Record(){
   <div className="dz-list">{s?.entries.map(e=><div className="dz-list-row" key={e.seq}><Icon name={e.kind==='violation'||e.kind==='security'?'alert':'check'}/><span><strong>{title(e.subject)}</strong><small dir="auto">{e.detail.split('\n').filter(l=>l&&!l.startsWith('task ')).map(l=>/^[A-Z][A-Z_]+$/.test(l)?explain(l):l).join(' · ')}</small></span><small>{label(`audit_kind_${e.kind}`)} · {date(e.ms)} · <code dir="ltr">{e.mark}</code></small></div>)}</div>
   {s&&!s.entries.length&&<p className="dz-muted">{t('Nothing recorded yet')}</p>}</section>;
 }
-export function Security(){return <Page title={t('Security')} intro={t('What was allowed, refused and stopped.')}><section><h2>{t('Permissions')}</h2><Permissions/></section><Policy/><Incidents/><section><h2>{t('Standing permissions')}</h2><StandingList/></section><Roles/><Changes/><Record/></Page>}
+type Rights={own:{administrator:boolean|null;low:boolean|null};reader:{administrator:boolean|null;low:boolean|null}|null;wsl:boolean};
+/** What the system says about DAKZO's processes, and the one step that needs more. */
+function Admin(){
+ const {confirm,toast}=useApp(),act=useAct(),state=useLoad(()=>call<Rights>('rights'),[]),r=state.data,own=r?.own.administrator;
+ const wsl=()=>void confirm({title:t('Set up WSL as administrator?'),body:t('Windows asks you next and then runs only this command: {name}. DAKZO itself gets no more rights. Restart the computer afterwards.',{name:'wsl.exe --install --no-distribution'}),action:t('Ask Windows')}).then(ok=>{if(ok)void act(async()=>{await call('set_up_wsl');toast(t('Windows is setting up WSL in its own window'),'success')})});
+ return <section className="dz-rights"><h2>{t('Administrator rights')}</h2>
+  {state.error&&<Failed text={state.error} retry={state.reload}/>}
+  {r&&<p className={own===false?'dz-ok':'dz-warn'}><Icon name={own===false?'check':'alert'}/><span>{own===false?t('DAKZO runs without administrator rights.'):own?t('DAKZO runs as administrator now. It never needs that: close it and start it normally.'):t('The system did not say with which rights DAKZO runs.')}</span></p>}
+  {r&&<p className={r.reader?.low?'dz-ok':'dz-muted'}>{r.reader?.low&&<Icon name="check"/>}<span>{r.reader?.low?t('The document reader gave up further rights before it opened anything, and cannot get them back.'):t('The document reader did not answer, so its rights are not known.')}</span></p>}
+  {r&&(r.wsl?<div className="dz-row"><Button icon="shield" onClick={wsl}>{t('Set up WSL as administrator')}</Button></div>:<p className="dz-muted">{t('On Windows one single step can ask for an administrator: setting up WSL for the protected area.')}</p>)}</section>;
+}
+export function Security(){return <Page title={t('Security')} intro={t('What was allowed, refused and stopped.')}><section><h2>{t('Permissions')}</h2><Permissions/></section><Policy/><Incidents/><section><h2>{t('Standing permissions')}</h2><StandingList/></section><Roles/><Admin/><Changes/><Record/></Page>}

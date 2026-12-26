@@ -2,7 +2,7 @@
 //! Only the owner sets them. Chat tasks cannot edit these files directly: the
 //! change is made on the isolated copy, the project's tests must pass and
 //! another model must find no problem, or the result is withdrawn.
-use super::{engine::{Project, Run}, files, joint, stacks, store::{self, R}, structure, unused, Assistant};
+use super::{engine::{Project, Run}, files, joint, stacks, store::{self, R}, structure, unused, work, Assistant};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::path::Path;
@@ -14,6 +14,9 @@ pub(crate) struct Rule { pub path: String, pub text: String, #[serde(default, sk
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Guard { pub path: String, pub name: String }
+
+/// Protected files as an approved change with proof left them.
+const PROVEN: &str = "rules-proven";
 
 fn key(project: &str) -> String { format!("rules:{project}") }
 pub(super) fn of(db: &rusqlite::Connection, project: &str) -> R<Vec<Rule>> {
@@ -143,7 +146,59 @@ impl Run {
     pub(super) fn unprotected(&self, p: &Project, path: &str) -> Result<(), String> {
         let rules = self.rules(p)?;
         let hit = covering(&p.root, &rules, path)?;
-        if hit.is_empty() { Ok(()) } else { Err(format!("{path} is protected by the owner's rules and cannot be changed directly. Use run_isolated_change with a precise objective that keeps these rules true. Only the owner can change a rule.\n{}", listed(&hit))) }
+        if hit.is_empty() || self.kept_as_proven(p, path) { Ok(()) } else { self.refused(path, &hit) }
+    }
+    /// Whether the file still is what an approved change with proof made of it.
+    fn kept_as_proven(&self, p: &Project, path: &str) -> bool {
+        let known = self.inner.db().and_then(|db| work::data(&db, &p.id, PROVEN)).unwrap_or_default();
+        known[path.replace('\\', "/")].as_str().is_some_and(|sha| files::read_text(&p.root, path).is_ok_and(|t| files::sha(t.as_bytes()) == sha))
+    }
+    pub(super) fn note_proven(&self, p: &Project, path: &str, after: &str) -> R<()> {
+        let db = self.inner.db()?;
+        let mut known = work::data(&db, &p.id, PROVEN)?;
+        if !known.is_object() { known = json!({}) }
+        known[path.replace('\\', "/")] = files::sha(after.as_bytes()).into();
+        work::put(&db, &p.id, PROVEN, &known)
+    }
+    /// Whether a direct change of this file can be proven: every rule for it has
+    /// a test chosen by the owner, and this is not the file of such a test.
+    /// `Ok(false)`: no rule covers it.
+    pub(super) fn needs_proof(&self, p: &Project, path: &str) -> Result<bool, String> {
+        let rules = self.rules(p)?;
+        let hit = covering(&p.root, &rules, path)?;
+        if hit.is_empty() { return Ok(false) }
+        let name = path.replace('\\', "/");
+        let own = rules.iter().filter_map(|r| r.test.as_ref()).any(|g| g.path.eq_ignore_ascii_case(name.trim_start_matches("./")));
+        if self.inner.coder.is_some() && !own && hit.iter().all(|r| r.test.is_some()) { return Ok(true) }
+        self.refused(path, &hit).map(|()| false)
+    }
+    fn refused(&self, path: &str, hit: &[&Rule]) -> Result<(), String> { Err(format!("{path} is protected by the owner's rules and cannot be changed directly. Use run_isolated_change with a precise objective that keeps these rules true. Only the owner can change a rule.\n{}", listed(hit))) }
+    /// Tries a direct change of a protected file on a copy in the protected
+    /// area: all tests of the project and those chosen for its rules must pass,
+    /// and another model must find no problem. Only then the owner is asked.
+    pub(super) fn proven(&mut self, p: &Project, path: &str, diff: &str, after: &str) -> Result<String, String> {
+        let rules = self.rules(p)?;
+        let hit = covering(&p.root, &rules, path)?;
+        let tests: Vec<&Guard> = hit.iter().filter_map(|r| r.test.as_ref()).collect();
+        let sort = tests.first().ok_or("RULE_TEST_UNCLEAR")?.path.clone();
+        let names: Vec<&str> = tests.iter().map(|g| g.name.as_str()).collect();
+        let a = self.begin("review", "Sandbox", "Trying the change with all tests on a copy", &listed(&hit))?;
+        let (inner, control) = (self.inner.clone(), self.control.clone());
+        let stop = || if control.cancel.load(std::sync::atomic::Ordering::Acquire) { Some("CANCELLED") } else { (inner.fence)().err() };
+        let count = match super::tried::whole(&inner, &p.root, &sort, (path, after), &names, &stop) {
+            Err(code) => { self.end(a, Err(code))?; self.guard()?; return Err(code.into()) }
+            // Without the proof it stays as strict as before.
+            Ok(Err(why)) => { self.end(a, Err(why.split(':').next().unwrap_or("")))?; self.refused(path, &hit)?; return Err(why) }
+            Ok(Ok((_, Some(failed)))) => { self.end(a, Err("RULE_TEST_FAILED"))?; return Err(format!("Nothing was changed. With this edit of {path} the project's tests fail, so a rule of the owner would no longer hold. If what the owner asked for breaks the rule itself, say so and stop. Otherwise correct the edit.\n{}\n{failed}", listed(&hit))) }
+            Ok(Ok((n, None))) => { self.end(a, Ok(&format!("{n} tests passed")))?; n }
+        };
+        let run = store::row(&*self.inner.db()?, "SELECT r.model,m.content FROM runs r JOIN conversations c ON c.id=r.conversation_id JOIN messages m ON m.conversation_id=c.id AND m.role='user' WHERE r.id=?1 ORDER BY m.created_ms DESC,m.rowid DESC LIMIT 1", &[&self.id])?;
+        let name = path.replace('\\', "/");
+        let view = json!({"changed_files":[name],"diff":format!("diff --git a/{name} b/{name}\n{diff}"),"evidence":{"candidate":{"tests":count,"passed":count}}});
+        match self.rules_kept(p, &view, run["model"].as_str().unwrap_or(""), run["content"].as_str().unwrap_or("")) {
+            Ok(v) => Ok(v.unwrap_or_default()),
+            Err(why) => Err(format!("Nothing was changed, because {path} is protected by the owner's rules. {why}")),
+        }
     }
     /// Whether an isolated result that touches protected files may be offered.
     /// `Ok(None)`: no rule is affected. `Err`: why the result is not acceptable.

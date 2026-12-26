@@ -11,7 +11,7 @@ type Fact={fact:string;value:string;warn?:boolean};
 type Proposal={id:string;name:string;state:'open'|'applying'|'applied'|'verified'|'rejected'|'undone'|'failed'|'expired';updated_ms:number;stale?:boolean;
  data:{kind:string;why:Fact[];level?:string;review?:ReviewState;changes:{path:string;before:string|null;after:string|null;diff:string}[];error?:string;tests?:{report:string;passed:number;failed:number;names:string[]}}};
 
-const Facts=({all}:{all:Fact[]})=><dl className="dz-facts">{all.map((f,i)=><div key={i} className={f.warn?'dz-warned':undefined}><dt>{label(`fact_${f.fact}`)}</dt>{f.value&&<dd dir="auto">{f.value}</dd>}</div>)}</dl>;
+const Facts=({all}:{all:Fact[]})=><dl className="dz-facts">{all.map((f,i)=><div key={i} className={f.warn?'dz-warned':undefined}><dt>{label(`fact_${f.fact}`)}</dt>{f.value&&<dd dir="auto">{f.fact==='tried_not'?explain(f.value):f.value}</dd>}</div>)}</dl>;
 const Changes=({x}:{x:Proposal})=><>{x.data.changes.map(c=><details className="dz-change" key={c.path} open={x.data.changes.length<4&&c.diff.length<6000}><summary><strong dir="ltr">{c.path}</strong> <small>{c.after===null?t('is removed'):c.before===null?t('is new'):''}</small></summary><Diff text={c.diff}/></details>)}</>;
 
 function Open({x,busy,run,again}:{x:Proposal;busy:boolean;again:()=>void;run:(request:Record<string,unknown>)=>Promise<boolean>}){
