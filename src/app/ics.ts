@@ -108,7 +108,7 @@ export function readCalendar(text:string,zone=here()):Read{
   if(end_ms<start.ms||end_ms-start.ms>366*86_400_000||start.day&&end_ms===start.ms){skipped++;continue}
   const uid=one('UID')?.value.trim().slice(0,400)||`${start.ms}-${oneLine(one('SUMMARY')?.value??'',80)}`,instead=one('RECURRENCE-ID')&&when(one('RECURRENCE-ID')!,zone,missing);
   if(instead)moved.push({uid,at:instead.ms});
-  let repeat:Repeat|null=null;const r=one('RRULE');if(r&&!instead){repeat=rule(r.value,start,start.day?zone:known(one('DTSTART')!.params.TZID??'')??zone);if(!repeat)rules++}
+  let repeat:Repeat|null=null;const recurrence=got.filter(x=>x.name==='RRULE');if(recurrence.length&&!instead){if(recurrence.length===1)repeat=rule(recurrence[0].value,start,start.day?zone:known(one('DTSTART')!.params.TZID??'')??zone);if(!repeat)rules++}
   if(got.some(x=>x.name==='RDATE'))rules++;
   const early=trigger?length(trigger):null;
   events.push({uid:instead?`${uid}#${instead.ms}`:uid,title:oneLine(one('SUMMARY')?.value??'',120)||'—',start_ms:start.ms,end_ms,all_day:start.day,place:oneLine(one('LOCATION')?.value??'',250),note:plain(one('DESCRIPTION')?.value??'').slice(0,5000),remind:early!==null&&early<=0?Math.min(40320,Math.round(-early/60000)):null,repeat,

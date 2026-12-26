@@ -157,3 +157,10 @@ test('a position outside the sole selected day cannot become a recurrence',()=>{
   assert.deepEqual([r.events.length,r.events[0].repeat,r.rules,r.skipped],[1,null,1,0],rule);
  }
 });
+
+test('multiple recurrence rule properties are not silently reduced to the first',()=>{
+ for(const rules of [['FREQ=DAILY','FREQ=WEEKLY'],['FREQ=DAILY','FREQ=DAILY']]){
+  const r=readCalendar(wrap('BEGIN:VEVENT','UID:recur','DTSTART:20260115T100000Z',...rules.map(rule=>`RRULE:${rule}`),'END:VEVENT'),'UTC');
+  assert.deepEqual([r.events.length,r.events[0].repeat,r.rules,r.skipped],[1,null,1,0]);
+ }
+});
