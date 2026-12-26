@@ -56,3 +56,12 @@ test('dictated words continue what is written and only new sentences get a capit
  assert.equal(dictated('Keep','  '),'Keep');
  assert.equal(dictated('مرحبا','كيف الحال'),'مرحبا كيف الحال');
 });
+
+test('native edit summaries count source lines that look like diff headers',()=>{
+ assert.deepEqual(diffStat('@@ line 4 @@\n context\n---old\n--- old header\n+++new\n+++ new header\n+\n'),{added:3,removed:2});
+});
+test('unified patches count header-like content but not file headers across hunks and files',()=>{
+ const patch=['diff --git a/a b/a','--- a/a','+++ b/a','@@ -1,2 +1,2 @@','--- old','+++ new',' context','@@ -9 +9 @@','---','+++','\\ No newline at end of file','--- a/b','+++ b/b','@@ -0,0 +1 @@','+++ created','diff --git a/c b/c','--- a/c','+++ /dev/null','@@ -1 +0,0 @@','--- removed',''].join('\n');
+ assert.deepEqual(diffStat(patch),{added:3,removed:3});
+ assert.deepEqual(diffStat('diff --git a/a b/a\nBinary files a/a and b/a differ\n'),{added:0,removed:0});
+});

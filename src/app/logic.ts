@@ -57,9 +57,18 @@ export function groupByDay(items:Summary[],now:Date):[Period,Summary[]][]{
  return limits.flatMap(([p])=>groups.has(p)?[[p,groups.get(p)!] as [Period,Summary[]]]:[]);
 }
 export function diffStat(diff:string):{added:number;removed:number}{
- let added=0,removed=0;
+ let added=0,removed=0,oldLines=0,newLines=0;
  for(const line of diff.split('\n')){
-  if(line.startsWith('+')&&!line.startsWith('+++'))added++;
+  if(line.startsWith('diff --git ')){oldLines=newLines=0;continue}
+  const hunk=/^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@/.exec(line);
+  if(hunk){oldLines=Number(hunk[1]??1);newLines=Number(hunk[2]??1);continue}
+  // Native edit summaries use an unbounded @@ line N @@ hunk.
+  if(line==='@@'||/^@@ line \d+ @@/.test(line)){oldLines=newLines=Infinity;continue}
+  if(oldLines>0||newLines>0){
+   if(line.startsWith('+')&&newLines>0){added++;newLines--}
+   else if(line.startsWith('-')&&oldLines>0){removed++;oldLines--}
+   else if(line.startsWith(' ')&&oldLines>0&&newLines>0){oldLines--;newLines--}
+  }else if(line.startsWith('+')&&!line.startsWith('+++'))added++;
   else if(line.startsWith('-')&&!line.startsWith('---'))removed++;
  }
  return {added,removed};
