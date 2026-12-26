@@ -118,7 +118,7 @@ fn recover(db: &mut Connection) -> R<()> {
     // A text for a cloud AI may have arrived, so nothing goes on with it by itself.
     t.execute("UPDATE messages SET status='failed',error='CLOUD_UNSURE' WHERE status='streaming' AND id IN(SELECT message_id FROM runs WHERE route LIKE 'cloud:%')", []).map_err(db_err)?;
     t.execute("UPDATE runs SET status='failed',error='CLOUD_UNSURE',ended_ms=?1 WHERE ended_ms IS NULL AND route LIKE 'cloud:%'", [now]).map_err(db_err)?;
-    t.execute("UPDATE records SET state='failed',data=json_set(data,'$.error','CLOUD_UNSURE') WHERE kind IN('cloud_chat','cloud_review') AND state='sending'", []).map_err(db_err)?;
+    t.execute("UPDATE records SET state='failed',data=json_set(data,'$.error','CLOUD_UNSURE') WHERE kind IN('cloud_chat','cloud_review','cloud_handover') AND state='sending'", []).map_err(db_err)?;
     t.execute("UPDATE messages SET status='interrupted',error='INTERRUPTED' WHERE status='streaming'", []).map_err(db_err)?;
     t.execute("UPDATE activities SET status='interrupted',ended_ms=?1 WHERE status IN('running','waiting')", [now]).map_err(db_err)?;
     t.execute("UPDATE approvals SET status='expired',decided_ms=?1 WHERE status='pending'", [now]).map_err(db_err)?;

@@ -106,15 +106,15 @@ export function Timeline({run,openFile,spoken}:{run:Run;openFile?:()=>void;spoke
  const verdict=run.verdict?criterionVerdictState(run.verdict):null;
  const unproven=run.status==='completed'&&verdict!==null&&verdict!=='done',headline=active?current?title(current.title):label(run.status):unproven?label(`verdict_${verdict}`):label(run.status);
  const applied=run.edits.filter(e=>e.state==='applied'||e.state==='undone');
- if(run.cloud)return <CloudRun run={run} active={active} cancel={<Button icon="stop" onClick={()=>void act(()=>call('control',{run_id:run.id,action:'cancel'}))}>{t('Cancel')}</Button>}/>;
- return <section className={`dz-rail is-${run.status}${unproven?' is-unproven':''}`} aria-label={t('Activity')}>
+ if(run.cloud&&!run.approvals.length&&!run.edits.length)return <CloudRun run={run} active={active} cancel={<Button icon="stop" onClick={()=>void act(()=>call('control',{run_id:run.id,action:'cancel'}))}>{t('Cancel')}</Button>}/>;
+ return <>{run.cloud&&<CloudRun run={run} active={false} cancel={null}/>}<section className={`dz-rail is-${run.status}${unproven?' is-unproven':''}`} aria-label={t('Activity')}>
   <button type="button" className="dz-rail-head" aria-expanded={shown} onClick={()=>setOpen(!shown)}>
    <i className="dz-pulse" aria-hidden="true"/><span className="dz-rail-title" aria-live={active?'polite':undefined}>{headline}</span>
    <span className="dz-muted">{t(run.activities.length===1?'{n} step':'{n} steps',{n:run.activities.length})}{failures>0&&<> · {t('{n} failed',{n:failures})}</>}{elapsed&&<> · {elapsed}</>}</span><Icon name="chevron" size={15}/>
   </button>
   {shown&&<>
    <ol>{run.activities.map(a=><Step key={a.id} a={a} now={now} quiet={spoken}/>)}</ol>
-   <p className="dz-usage">{label(run.mode)}{run.model&&<> · <bdi>{run.model}</bdi></>} · {t('{a} in / {b} out tokens',{a:run.input_tokens.toLocaleString(),b:run.output_tokens.toLocaleString()})} · {t('No cost: runs on this computer')}</p>
+   <p className="dz-usage">{label(run.mode)}{run.model&&<> · <bdi>{run.model}</bdi></>} · {t('{a} in / {b} out tokens',{a:run.input_tokens.toLocaleString(),b:run.output_tokens.toLocaleString()})} · {run.cloud?t('The cost stands above'):t('No cost: runs on this computer')}</p>
   </>}
   {active&&<RunControls run={run}/>}
   {run.approvals.filter(a=>a.status==='pending').map(a=>a.kind==='question'?<Question key={a.id} a={a}/>:<ApprovalCard key={a.id} a={a}/>)}
@@ -124,7 +124,7 @@ export function Timeline({run,openFile,spoken}:{run:Run;openFile?:()=>void;spoke
   <Tried run={run}/>
   <Research run={run}/>
   {run.artifacts.length>0&&<div className="dz-changes"><h4>{t('Files created')}</h4>{run.artifacts.map(f=><ArtifactRow key={f.id} id={f.id} name={f.name} size={f.size} version={f.version}/>)}</div>}
- </section>;
+ </section></>;
 }
 /** Every failed attempt with its reason, so a late answer is not a mystery. */
 function Tried({run}:{run:Run}){

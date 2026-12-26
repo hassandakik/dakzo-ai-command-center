@@ -168,7 +168,15 @@ fn with_key(url: &str, key: &str, body: Option<&serde_json::Value>, change: bool
     };
     let mut answer = sent.map_err(|_| if reached.load(Ordering::SeqCst) { "CLOUD_UNSURE" } else { "CLOUD_NOT_REACHABLE" })?;
     let bytes = answer.body_mut().with_config().limit(MAX_BODY).read_to_vec().map_err(|_| "CLOUD_UNSURE")?;
-    Ok((answer.status().as_u16(), serde_json::from_slice(&bytes).unwrap_or(serde_json::Value::Null)))
+    let mut body = serde_json::from_slice(&bytes).unwrap_or(serde_json::Value::Null);
+    // Too many questions: how long to wait stands beside the answer, not in it.
+    if answer.status().as_u16() == 429 {
+        if let Some(s) = answer.headers().get("retry-after").and_then(|v| v.to_str().ok()).and_then(|v| v.trim().parse::<f64>().ok()) {
+            if !body.is_object() { body = serde_json::json!({}) }
+            body["retry_after"] = s.into();
+        }
+    }
+    Ok((answer.status().as_u16(), body))
 }
 /// The Rust index has one version on each line; a crate itself is only looked into.
 pub(super) fn shaped(url: &str, bytes: &[u8]) -> serde_json::Value {

@@ -44,6 +44,25 @@ impl Assistant {
         ledger::add(&self.inner, &db, "calendar", "Subscribed to a calendar", name)?;
         Ok(json!({"id":id,"text":said}))
     }
+    /// The calendars that should be looked at again: an hour after they were
+    /// read, a quarter of an hour after a look failed. The window asks once a
+    /// minute, whichever page it shows and also while it is hidden.
+    pub(super) fn feeds_due(&self, now: i64) -> R<Value> {
+        (self.inner.fence)()?;
+        let db = self.inner.db()?;
+        if !permissions::on(&db, "calendar") { return Ok(json!([])) }
+        let (mut l, mut due) = (list(&db), vec![]);
+        for f in &mut l {
+            let wait = if f["error"].is_null() { 3_600_000 } else { 900_000 };
+            let last = f["read_ms"].as_i64().unwrap_or(0).max(f["tried_ms"].as_i64().unwrap_or(0));
+            // A clock that was set back must not stop this for years.
+            if (0..wait).contains(&(now - last)) { continue }
+            f["tried_ms"] = now.into();
+            due.push(f["id"].clone());
+        }
+        if !due.is_empty() { save(&db, &l)? }
+        Ok(due.into())
+    }
     pub(super) fn feed_get(&self, id: &str) -> R<Value> { self.feed_get_by(id, &web::calendar) }
     fn feed_get_by(&self, id: &str, get: &dyn Fn(&str) -> R<String>) -> R<Value> {
         (self.inner.fence)()?;
@@ -103,12 +122,20 @@ mod tests {
         assert!(b.a.save_event(Some(one), e("Mine")).is_err() && b.a.delete_event(one).is_err());
         assert_eq!(b.a.all_events().unwrap(), json!([]));
         assert!(!b.a.feeds().unwrap().to_string().contains("private-0123"));
+        // Each is looked at again after an hour, whichever page is open, and never by two askers at once.
+        let now = store::now_ms();
+        assert_eq!((b.a.feeds_due(now), b.a.feeds_due(now + 3_700_000), b.a.feeds_due(now + 3_700_001)), (Ok(json!([])), Ok(json!([id])), Ok(json!([]))));
+        assert_eq!(b.a.feeds_due(now - 400 * 86_400_000), Ok(json!([id])), "the clock was set back");
         // A failed look keeps what was read and says so.
         assert_eq!(b.a.feed_get_by(&id, &|_| Err("FEED_NOT_REACHABLE")), Err("FEED_NOT_REACHABLE"));
         assert_eq!(b.a.feeds().unwrap()[0]["error"], "FEED_NOT_REACHABLE");
+        assert_eq!((b.a.feeds_due(now + 1_000_000), b.a.feeds_due(now + 1_000_001)), (Ok(json!([id])), Ok(json!([]))), "sooner again after a failure");
+        b.call(json!({"op":"work","request":{"do":"set_permission","key":"calendar","on":false}})).unwrap();
+        assert_eq!(b.a.feeds_due(now + 90_000_000), Ok(json!([])), "not without the permission");
+        b.call(json!({"op":"work","request":{"do":"set_permission","key":"calendar","on":true}})).unwrap();
         assert_eq!(b.a.calendar(1_797_900_000_000, 1_798_100_000_000).unwrap()["events"].as_array().unwrap().len(), 1);
         b.stop.store(true, std::sync::atomic::Ordering::SeqCst);
-        assert!(b.a.feed_get_by(&id, &|_| panic!("asked")).is_err());
+        assert!(b.a.feed_get_by(&id, &|_| panic!("asked")).is_err() && b.a.feeds_due(now + 90_000_000).is_err());
         b.a.feed_remove(&id).unwrap();
         assert_eq!((b.a.feeds().unwrap(), b.a.calendar(1_797_900_000_000, 1_798_100_000_000).unwrap()["events"].clone()), (json!([]), json!([])));
         assert!(b.a.keys().secret(&slot(&id), None).is_none());

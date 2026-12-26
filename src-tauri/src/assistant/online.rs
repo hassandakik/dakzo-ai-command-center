@@ -17,46 +17,56 @@ enum Speech { Messages, Completions, Gemini }
 /// Prices are billionths of a dollar for one token: 4_000 is $4 for a million.
 /// `longest`: the most tokens it can write, thinking included.
 /// `long`: a question above so many tokens costs these prices instead.
-pub(super) struct Model { pub id: &'static str, name: &'static str, read: i64, write: i64, longest: i64, long: Option<(i64, i64, i64)> }
+/// `grade`: 1 for small work, 2 for most, 3 for the hardest. That is DAKZO's own
+/// estimate from what the makers say; the owner's ratings move it.
+/// `sees`: takes pictures, by the documents of its maker.
+pub(super) struct Model { pub id: &'static str, name: &'static str, read: i64, write: i64, longest: i64, long: Option<(i64, i64, i64)>, grade: u8, sees: bool }
 pub(super) struct Service { pub id: &'static str, name: &'static str, home: &'static str, slot: &'static str, room: usize, speech: Speech, models: &'static [Model] }
 /// When the prices below were read from the lists of the makers.
 const PRICES_FROM: &str = "2026-12-25";
 const LONGEST: i64 = 16_000;
+/// More tokens than any of them counts for a picture of the size DAKZO lets through.
+const PICTURE: i64 = 8_000;
+/// Questions that may be on their way at once: in all, and to one service.
+const LANES: usize = 4;
+const EACH: usize = 2;
+/// A longer pause than this is not waited for.
+const PATIENCE: i64 = 120_000;
 const DOLLAR: i64 = 1_000_000_000;
 const FIRST_LIMIT: i64 = 5;
 /// The first model of a service is the one it starts with.
 pub(super) const ALL: &[Service] = &[
     // The free plan of Groq counts question and answer together, a few thousand tokens a minute.
-    Service { id: "groq", name: "Groq", home: "https://api.groq.com/openai/v1/", slot: "cloud:groq", room: 16_000, speech: Speech::Completions, models: &[Model { id: "openai/gpt-oss-120b", name: "gpt-oss-120b", read: 0, write: 0, longest: LONGEST, long: None }] },
+    Service { id: "groq", name: "Groq", home: "https://api.groq.com/openai/v1/", slot: "cloud:groq", room: 16_000, speech: Speech::Completions, models: &[Model { id: "openai/gpt-oss-120b", name: "gpt-oss-120b", read: 0, write: 0, longest: LONGEST, long: None, grade: 2, sees: false }] },
     Service { id: "claude", name: "Claude", home: "https://api.anthropic.com/v1/", slot: "cloud:claude", room: 100_000, speech: Speech::Messages, models: &[
-        Model { id: "claude-opus-5-6", name: "Claude Opus 5.6", read: 4_000, write: 20_000, longest: LONGEST, long: None },
-        Model { id: "claude-sonnet-5-6", name: "Claude Sonnet 5.6", read: 2_000, write: 10_000, longest: LONGEST, long: None },
-        Model { id: "claude-haiku-5-5", name: "Claude Haiku 5.5", read: 100, write: 500, longest: LONGEST, long: Some((100_000, 500, 2_500)) },
+        Model { id: "claude-opus-5-6", name: "Claude Opus 5.6", read: 4_000, write: 20_000, longest: LONGEST, long: None, grade: 3, sees: true },
+        Model { id: "claude-sonnet-5-6", name: "Claude Sonnet 5.6", read: 2_000, write: 10_000, longest: LONGEST, long: None, grade: 2, sees: true },
+        Model { id: "claude-haiku-5-5", name: "Claude Haiku 5.5", read: 100, write: 500, longest: LONGEST, long: Some((100_000, 500, 2_500)), grade: 1, sees: true },
     ] },
     // OpenAI may bill a question as written to its cache, which costs a quarter more; that is in these prices.
     Service { id: "chatgpt", name: "ChatGPT", home: "https://api.openai.com/v1/", slot: "cloud:chatgpt", room: 100_000, speech: Speech::Completions, models: &[
-        Model { id: "gpt-6.2-sol", name: "GPT-6.2 Sol", read: 2_500, write: 10_000, longest: LONGEST, long: Some((272_000, 5_000, 15_000)) },
-        Model { id: "gpt-6.3-astra", name: "GPT-6.3 Astra", read: 10_000, write: 40_000, longest: LONGEST, long: Some((272_000, 20_000, 60_000)) },
-        Model { id: "gpt-6-luna", name: "GPT-6 Luna", read: 125, write: 500, longest: LONGEST, long: Some((272_000, 250, 750)) },
+        Model { id: "gpt-6.2-sol", name: "GPT-6.2 Sol", read: 2_500, write: 10_000, longest: LONGEST, long: Some((272_000, 5_000, 15_000)), grade: 3, sees: true },
+        Model { id: "gpt-6.3-astra", name: "GPT-6.3 Astra", read: 10_000, write: 40_000, longest: LONGEST, long: Some((272_000, 20_000, 60_000)), grade: 3, sees: true },
+        Model { id: "gpt-6-luna", name: "GPT-6 Luna", read: 125, write: 500, longest: LONGEST, long: Some((272_000, 250, 750)), grade: 1, sees: true },
     ] },
     // xAI's documents name api.x.ai and no other address for its keys.
     // Grok limits only the visible answer, not the thinking. 4.3 can answer without
     // thinking; for 4.7 only its whole room of 500,000 tokens is a sure limit.
     Service { id: "grok", name: "Grok (xAI)", home: "https://api.x.ai/v1/", slot: "cloud:grok", room: 100_000, speech: Speech::Completions, models: &[
-        Model { id: "grok-4.3", name: "Grok 4.3", read: 1_250, write: 2_500, longest: LONGEST, long: Some((199_999, 2_500, 5_000)) },
-        Model { id: "grok-4.7", name: "Grok 4.7", read: 2_000, write: 6_000, longest: 500_000, long: Some((199_999, 4_000, 12_000)) },
+        Model { id: "grok-4.3", name: "Grok 4.3", read: 1_250, write: 2_500, longest: LONGEST, long: Some((199_999, 2_500, 5_000)), grade: 2, sees: true },
+        Model { id: "grok-4.7", name: "Grok 4.7", read: 2_000, write: 6_000, longest: 500_000, long: Some((199_999, 4_000, 12_000)), grade: 3, sees: true },
     ] },
     // The prices of the busy hours; at other times DeepSeek takes half.
     Service { id: "deepseek", name: "DeepSeek", home: "https://api.deepseek.com/", slot: "cloud:deepseek", room: 100_000, speech: Speech::Completions, models: &[
-        Model { id: "deepseek-v4-pro", name: "DeepSeek V4 Pro", read: 1_320, write: 3_960, longest: 32_000, long: None },
-        Model { id: "deepseek-flash", name: "DeepSeek Flash", read: 300, write: 1_200, longest: 32_000, long: None },
+        Model { id: "deepseek-v4-pro", name: "DeepSeek V4 Pro", read: 1_320, write: 3_960, longest: 32_000, long: None, grade: 2, sees: false },
+        Model { id: "deepseek-flash", name: "DeepSeek Flash", read: 300, write: 1_200, longest: 32_000, long: None, grade: 1, sees: false },
     ] },
     // Counted with the paid prices, also where the free plan would cost nothing.
     // Google's limit for an answer includes the thinking.
     Service { id: "gemini", name: "Gemini", home: "https://generativelanguage.googleapis.com/v1beta/", slot: "cloud:gemini", room: 100_000, speech: Speech::Gemini, models: &[
-        Model { id: "gemini-helium", name: "Gemini Helium", read: 1_500, write: 7_500, longest: LONGEST, long: None },
-        Model { id: "gemini-4-neon", name: "Gemini Neon", read: 3_000, write: 15_000, longest: LONGEST, long: None },
-        Model { id: "gemini-4-carbon", name: "Gemini Carbon", read: 4_000, write: 20_000, longest: LONGEST, long: None },
+        Model { id: "gemini-helium", name: "Gemini Helium", read: 1_500, write: 7_500, longest: LONGEST, long: None, grade: 2, sees: true },
+        Model { id: "gemini-4-neon", name: "Gemini Neon", read: 3_000, write: 15_000, longest: LONGEST, long: None, grade: 3, sees: true },
+        Model { id: "gemini-4-carbon", name: "Gemini Carbon", read: 4_000, write: 20_000, longest: LONGEST, long: None, grade: 3, sees: true },
     ] },
 ];
 fn service(id: &str) -> R<&'static Service> { ALL.iter().find(|s| s.id == id).ok_or("NOT_FOUND") }
@@ -66,20 +76,29 @@ impl Model {
         read.max(0).saturating_mul(r).saturating_add(written.max(0).saturating_mul(w))
     }
     /// The most a question can cost. A token is at least one byte, and the answer is cut at its longest.
-    fn most(&self, text: &str) -> i64 { self.cost((text.len() + cloud::SYSTEM.len() + 200) as i64, self.longest) }
+    fn most(&self, text: &str) -> i64 { self.most_with(text, 0) }
+    fn most_with(&self, text: &str, pictures: usize) -> i64 { self.cost((text.len() + 1200) as i64 + pictures as i64 * PICTURE, self.longest) }
 }
 /// One service with the model the owner approved.
-struct To { s: &'static Service, m: &'static Model }
-impl Provider for To {
+struct To<'a> { s: &'static Service, m: &'static Model, pictures: &'a [Picture] }
+/// A picture the owner saw and approved, already checked and without hidden data.
+pub(super) struct Picture { pub data: String, pub sha: String }
+const PICTURE_KIND: &str = "image/jpeg";
+impl Provider for To<'_> {
     fn id(&self) -> &'static str { self.s.id }
     fn sign_in(&self) -> &'static str { "authorization" }
     fn room(&self) -> usize { self.s.room }
     fn can(&self) -> &'static [&'static str] { &["text", "code"] }
     fn call(&self, system: &str, text: &str) -> Call {
-        let both = json!([{"role":"system","content":system},{"role":"user","content":text}]);
+        let with = !self.pictures.is_empty();
+        // Without a picture the question stays a plain text.
+        let parts = |picture: &dyn Fn(&Picture) -> Value, words: Value| -> Value { if with { self.pictures.iter().map(picture).chain([words]).collect() } else { text.into() } };
+        let both = json!([{"role":"system","content":system},{"role":"user","content":parts(&|p| json!({"type":"image_url","image_url":{"url":format!("data:{PICTURE_KIND};base64,{}", p.data),"detail":"high"}}), json!({"type":"text","text":text}))}]);
+        let shown = parts(&|p| json!({"type":"image","source":{"type":"base64","media_type":PICTURE_KIND,"data":p.data}}), json!({"type":"text","text":text}));
+        let seen: Vec<Value> = self.pictures.iter().map(|p| json!({"inlineData":{"mimeType":PICTURE_KIND,"data":p.data}})).chain([json!({"text":text})]).collect();
         let (path, body) = match (self.s.id, self.s.speech) {
-            (_, Speech::Gemini) => return Call { path: format!("models/{}:generateContent", self.m.id), headers: vec![], body: json!({"systemInstruction":{"parts":[{"text":system}]},"contents":[{"role":"user","parts":[{"text":text}]}],"generationConfig":{"maxOutputTokens":self.m.longest,"thinkingConfig":{"thinkingLevel":"medium"}}}) },
-            (_, Speech::Messages) => ("messages", json!({"model":self.m.id,"max_tokens":LONGEST,"output_config":{"effort":"medium"},"system":system,"messages":[{"role":"user","content":text}]})),
+            (_, Speech::Gemini) => return Call { path: format!("models/{}:generateContent", self.m.id), headers: vec![], body: json!({"systemInstruction":{"parts":[{"text":system}]},"contents":[{"role":"user","parts":seen}],"generationConfig":{"maxOutputTokens":self.m.longest,"thinkingConfig":{"thinkingLevel":"medium"}}}) },
+            (_, Speech::Messages) => ("messages", json!({"model":self.m.id,"max_tokens":LONGEST,"output_config":{"effort":"medium"},"system":system,"messages":[{"role":"user","content":shown}]})),
             ("groq", _) => ("chat/completions", json!({"model":self.m.id,"max_completion_tokens":3000,"reasoning_effort":"low","include_reasoning":false,"messages":both})),
             ("grok", _) => ("chat/completions", json!({"model":self.m.id,"max_completion_tokens":LONGEST,"reasoning_effort":if self.m.id == "grok-4.3" { "none" } else { "medium" },"messages":both})),
             ("deepseek", _) => ("chat/completions", json!({"model":self.m.id,"max_tokens":self.m.longest,"thinking":{"type":"enabled"},"reasoning_effort":"high","messages":both})),
@@ -96,6 +115,9 @@ impl Wire for Net { fn send(&self, _: &dyn Provider, call: &Call) -> R<(u16, Val
 struct Meter<'a> { wire: &'a dyn Wire, back: RefCell<Option<R<(u16, Value)>>> }
 impl Wire for Meter<'_> { fn send(&self, p: &dyn Provider, call: &Call) -> R<(u16, Value)> { let r = self.wire.send(p, call); *self.back.borrow_mut() = Some(r.clone()); r } }
 impl Meter<'_> {
+    /// The pause a busy service asked for by itself.
+    fn told(&self) -> Option<i64> { match &*self.back.borrow() { Some(Ok((429, v))) if v["retry_after"].is_number() => Some(pause(v, 0)), _ => None } }
+    fn pause(&self, tries: i64) -> i64 { match &*self.back.borrow() { Some(Ok((_, v))) => pause(v, tries), _ => pause(&Value::Null, tries) } }
     /// What was used; where that is not certain, the most it can have been.
     fn cost(&self, m: &Model, most: i64) -> i64 {
         let back = self.back.borrow();
@@ -198,22 +220,66 @@ pub(super) fn recipients(db: &Connection, open: &[&'static str], wanted: &[Strin
 }
 
 /// A text the owner approved a moment ago, for one service and one model.
-pub(super) struct Once { pub to: String, pub model: String, pub system: &'static str, pub text: String, pub digest: String, pub project: String }
+pub(super) struct Once { pub to: String, pub model: String, pub system: &'static str, pub text: String, pub digest: String, pub project: String, pub pictures: Vec<Picture> }
 /// Stands in for a service while none is connected. Nothing leaves.
 pub(super) const TRIAL: &str = "simulated";
 /// Opens the way to a service, with its key.
 pub(super) type Way = std::sync::Arc<dyn Fn(&'static Service) -> Option<Box<dyn Wire>> + Send + Sync>;
 /// What is known before one text goes to one service: its model and the most it can cost.
-pub(super) fn offer(db: &Connection, open: &[&'static str], to: &str, text: &str) -> R<Value> {
-    if to == TRIAL { return if open.is_empty() { Ok(json!({"model":"","model_name":"","most":0,"room":400_000})) } else { Err("CLOUD_TARGET_CHANGED") } }
+/// `model`: another one than the chosen one, for this text only.
+pub(super) fn offer(db: &Connection, open: &[&'static str], to: &str, model: Option<&str>, text: &str, pictures: usize) -> R<Value> {
+    if to == TRIAL { return if pictures > 0 { Err("CLOUD_BLIND") } else if open.is_empty() { Ok(json!({"model":"","model_name":"","most":0,"room":400_000})) } else { Err("CLOUD_TARGET_CHANGED") } }
     let s = service(to)?;
     if !open.contains(&s.id) { return Err("CLOUD_TARGET_CHANGED") }
-    let m = chosen(db, s);
-    Ok(json!({"model":m.id,"model_name":m.name,"most":m.most(text),"room":s.room}))
+    let m = match model { Some(id) => s.models.iter().find(|m| m.id == id).ok_or("NOT_FOUND")?, None => chosen(db, s) };
+    if pictures > 0 && !m.sees { return Err("CLOUD_BLIND") }
+    Ok(json!({"model":m.id,"model_name":m.name,"most":m.most_with(text, pictures),"room":s.room}))
+}
+/// One model that could answer now: what it is good for and the most it would cost.
+pub(super) struct Able { pub to: &'static str, pub name: &'static str, pub model: &'static str, pub model_name: &'static str, pub grade: u8, pub most: i64, pub sees: bool, pub fits: bool, pub chosen: bool }
+pub(super) fn able(db: &Connection, open: &[&'static str], text: &str, pictures: usize) -> R<Vec<Able>> {
+    let left = limit(db) - spent(db, store::now_ms())?;
+    Ok(ALL.iter().filter(|s| open.contains(&s.id)).flat_map(|s| s.models.iter().map(move |m| (s, m))).map(|(s, m)| {
+        let most = m.most_with(text, pictures);
+        Able { to: s.id, name: s.name, model: m.id, model_name: m.name, grade: m.grade, most, sees: m.sees, fits: text.chars().count() <= s.room && (most == 0 || most <= left), chosen: chosen(db, s).id == m.id }
+    }).collect())
 }
 pub(super) fn room(to: &str) -> R<usize> { if to == TRIAL { Ok(400_000) } else { Ok(service(to)?.room) } }
 /// A service or its model by the names the owner knows.
 pub(super) fn named(to: &str, model: &str) -> (String, String) { match service(to) { Ok(s) => (s.name.into(), s.models.iter().find(|m| m.id == model).map_or(model, |m| m.name).into()), Err(_) => (to.into(), model.into()) } }
+
+/// What is on its way now, and services that asked for a pause.
+#[derive(Default)]
+pub(super) struct Lanes { busy: std::collections::HashMap<String, usize>, until: std::collections::HashMap<String, i64> }
+/// How many may go at once. Waiting for an answer needs little, but a small
+/// computer, a low battery or a nearly used limit is no time for many.
+fn wide(tight: bool, near: bool, free: usize) -> usize { if near { 1 } else if tight { free.min(2) } else { free } }
+/// Held while a text is with a service.
+struct Lane<'a> { inner: &'a super::Inner, to: String }
+impl Drop for Lane<'_> { fn drop(&mut self) { let mut l = self.inner.lanes.lock().unwrap_or_else(|e| e.into_inner()); if let Some(n) = l.busy.get_mut(&self.to) { *n = n.saturating_sub(1) } } }
+/// How long a busy service wants to be left alone, in thousandths of a second.
+fn pause(answer: &Value, tries: i64) -> i64 { answer["retry_after"].as_f64().filter(|s| (0.0..86_400.0).contains(s)).map_or(20_000 * (tries + 1), |s| (s * 1000.0) as i64) }
+impl super::Inner {
+    /// Memory, battery and processor are short right now.
+    pub(super) fn strained(&self) -> bool {
+        let (m, used) = (self.machine(), self.load.lock().unwrap_or_else(|e| e.into_inner()).used);
+        m.memory_free.is_some_and(|f| f < 3 << 29) || m.plugged == Some(false) && m.battery.is_some_and(|b| b < 20) || used.is_some_and(|u| u >= 90)
+    }
+    pub(super) fn wide(&self) -> usize {
+        let tight = self.strained();
+        self.db().map_or(1, |db| wide(tight, spent(&db, store::now_ms()).is_ok_and(|s| near(s, limit(&db))), LANES))
+    }
+    fn lane(&self, to: &str, wide: usize) -> Option<Lane<'_>> {
+        let mut l = self.lanes.lock().unwrap_or_else(|e| e.into_inner());
+        let all: usize = l.busy.values().sum();
+        // The free plan of Groq counts so little a minute that two would only disturb each other.
+        if all >= wide || l.busy.get(to).is_some_and(|n| *n >= if to == "groq" { 1 } else { EACH }) || l.until.get(to).is_some_and(|t| *t > store::now_ms()) { return None }
+        *l.busy.entry(to.to_owned()).or_default() += 1;
+        Some(Lane { inner: self, to: to.to_owned() })
+    }
+    fn paused(&self, to: &str) -> i64 { self.lanes.lock().unwrap_or_else(|e| e.into_inner()).until.get(to).map_or(0, |t| (t - store::now_ms()).max(0)) }
+    fn rest(&self, to: &str, ms: i64) { self.lanes.lock().unwrap_or_else(|e| e.into_inner()).until.insert(to.to_owned(), store::now_ms() + ms); }
+}
 
 impl Assistant {
     /// The real way out. Tests give their own and never use the network.
@@ -222,13 +288,24 @@ impl Assistant {
         std::sync::Arc::new(move |s| if cfg!(test) { None } else { me.keys().secret(s.slot, None).map(|key| Box::new(Net { home: s.home, key }) as Box<dyn Wire>) })
     }
     /// Sends one text now and waits for the answer. `stop` counts only until it leaves:
-    /// afterwards the answer is awaited, because it is paid for.
+    /// afterwards the answer is awaited, because it is paid for. A service that is
+    /// busy took nothing, so the same text waits as long as it asks and goes again.
     pub(super) fn online_once(&self, o: &Once, way: &Way, stop: &dyn Fn() -> Option<&'static str>) -> (R<Answer>, i64) {
+        let mut tries = 0;
+        loop {
+            let (end, cost, busy) = self.online_try(o, way, stop, tries);
+            tries += 1;
+            if end.as_ref().err() != Some(&"CLOUD_LIMIT_REACHED") || !busy || tries > 2 || self.inner.paused(&o.to) > PATIENCE { return (end, cost) }
+        }
+    }
+    /// One try. The last part says whether the service was asked and too busy.
+    fn online_try(&self, o: &Once, way: &Way, stop: &dyn Fn() -> Option<&'static str>, tries: i64) -> (R<Answer>, i64, bool) {
         let _one = loop {
-            if let Some(why) = stop().or((self.inner.fence)().err()) { return (Err(why), 0) }
-            match self.inner.sending.try_lock() { Ok(l) => break l, Err(std::sync::TryLockError::Poisoned(p)) => break p.into_inner(), _ => std::thread::sleep(std::time::Duration::from_millis(100)) }
+            if let Some(why) = stop().or((self.inner.fence)().err()) { return (Err(why), 0, false) }
+            if self.inner.paused(&o.to) > PATIENCE { return (Err("CLOUD_LIMIT_REACHED"), 0, false) }
+            match self.inner.lane(&o.to, self.inner.wide()) { Some(l) => break l, None => std::thread::sleep(std::time::Duration::from_millis(100)) }
         };
-        let before = || -> R<Option<(To, i64, String)>> {
+        let before = || -> R<Option<(To<'_>, i64, String)>> {
             if let Some(why) = stop() { return Err(why) }
             let open = self.online();
             let db = self.inner.db()?;
@@ -241,8 +318,9 @@ impl Assistant {
                 return Ok(None);
             }
             let s = service(&o.to)?;
-            let to = To { s, m: s.models.iter().find(|m| m.id == o.model).filter(|_| open.contains(&s.id)).ok_or("CLOUD_TARGET_CHANGED")? };
-            let (most, now) = (to.m.most(&o.text), store::now_ms());
+            let to = To { s, m: s.models.iter().find(|m| m.id == o.model).filter(|_| open.contains(&s.id)).ok_or("CLOUD_TARGET_CHANGED")?, pictures: &o.pictures };
+            if !o.pictures.is_empty() && !to.m.sees { return Err("CLOUD_BLIND") }
+            let (most, now) = (to.m.most_with(&o.text, o.pictures.len()), store::now_ms());
             if most > 0 && spent(&db, now)? + most > limit(&db) { return Err("CLOUD_BUDGET") }
             let month = month(&db, now)?;
             ledger::add(&self.inner, &db, "cloud", &format!("Sent approved text to {}", s.name), &o.digest)?;
@@ -251,22 +329,24 @@ impl Assistant {
             Ok(Some((to, most, month)))
         };
         match before() {
-            Err(why) => (Err(why), 0),
-            Ok(None) => (self.inner.db().and_then(|db| cloud::pretend(&db, o.system, &o.text)), 0),
+            Err(why) => (Err(why), 0, false),
+            Ok(None) => (self.inner.db().and_then(|db| cloud::pretend(&db, o.system, &o.text)), 0, false),
             Ok(Some((to, most, month))) => {
                 // The key may have been taken back a moment ago.
                 let (end, cost) = match way(to.s).filter(|_| self.online().contains(&to.s.id)) {
-                    Some(wire) => { let m = Meter { wire: &*wire, back: RefCell::new(None) }; let end = cloud::ask_as(&to, &m, o.system, &o.text); let cost = m.cost(to.m, most); (end, cost) }
+                    Some(wire) => { let m = Meter { wire: &*wire, back: RefCell::new(None) }; let end = cloud::ask_as(&to, &m, o.system, &o.text); let cost = m.cost(to.m, most); if end == Err("CLOUD_LIMIT_REACHED") { self.inner.rest(to.s.id, m.pause(tries)) } (end, cost) }
                     None => (Err("CLOUD_TARGET_CHANGED"), 0),
                 };
                 let settled = self.inner.db().and_then(|db| { spend(&db, &month, &o.project, to.s.id, cost - most)?; warn(&db, store::now_ms()) });
-                (settled.and(end), cost)
+                let busy = end == Err("CLOUD_LIMIT_REACHED");
+                (settled.and(end), cost, busy)
             }
         }
     }
     /// All services and what they cost, without a project.
     pub(super) fn online_accounts(&self) -> R<Value> {
-        let open = self.online();
+        let (open, wide) = (self.online(), self.inner.wide());
+        let on_way: usize = self.inner.lanes.lock().unwrap_or_else(|e| e.into_inner()).busy.values().sum();
         let db = self.inner.db()?;
         let now = store::now_ms();
         let names: std::collections::HashMap<String, String> = store::rows(&db, "SELECT id,name FROM projects", &[])?.iter().filter_map(|r| Some((r["id"].as_str()?.to_owned(), r["name"].as_str()?.to_owned()))).collect();
@@ -277,12 +357,12 @@ impl Assistant {
         let mut months: Vec<Value> = book.as_object().into_iter().flatten().map(|(m, n)| json!({"month":m,"cost":n.as_object().into_iter().flatten().filter_map(|x| x.1.as_i64()).sum::<i64>()})).collect();
         months.sort_by(|a, b| b["month"].as_str().cmp(&a["month"].as_str()));
         months.truncate(6);
-        Ok(json!({"on":permissions::on(&db, "cloud"),"connected":!open.is_empty(),"online":self.online_state(&open, &db)?,"month":month,"by_service":by(&book[&month]),"by_project":each,"months":months,"near":near(spent(&db, now)?, limit(&db))}))
+        Ok(json!({"on":permissions::on(&db, "cloud"),"connected":!open.is_empty(),"online":self.online_state(&open, &db)?,"month":month,"by_service":by(&book[&month]),"by_project":each,"months":months,"near":near(spent(&db, now)?, limit(&db)),"wide":wide,"on_way":on_way,"advice":store::setting(&db, "cloud_advice").as_deref() != Some("0")}))
     }
     pub(super) fn online(&self) -> Vec<&'static str> { let k = self.keys(); ALL.iter().filter(|s| k.secret(s.slot, None).is_some()).map(|s| s.id).collect() }
     pub(super) fn online_state(&self, open: &[&str], db: &Connection) -> R<Value> {
         Ok(json!({"limit":limit(db),"spent":spent(db, store::now_ms())?,"prices_from":PRICES_FROM,"services":ALL.iter().map(|s| json!({"id":s.id,"name":s.name,"connected":open.contains(&s.id),"model":chosen(db, s).id,"room":s.room,
-            "models":s.models.iter().map(|m| json!({"id":m.id,"name":m.name,"read":m.read,"write":m.write})).collect::<Vec<_>>()})).collect::<Vec<_>>()}))
+            "models":s.models.iter().map(|m| json!({"id":m.id,"name":m.name,"read":m.read,"write":m.write,"sees":m.sees})).collect::<Vec<_>>()})).collect::<Vec<_>>()}))
     }
     pub(super) fn online_connect(&self, id: &str, key: &str) -> R<Value> { self.online_connect_by(id, key, &|url, k| web::keyed(url, k, None)) }
     pub(super) fn online_connect_by(&self, id: &str, key: &str, look: &dyn Fn(&str, &str) -> R<(u16, Value)>) -> R<Value> {
@@ -337,31 +417,34 @@ impl Assistant {
         let mut busy: Vec<(&str, &str)> = vec![];
         for _ in 0..20 {
             (self.inner.fence)()?;
-            let open = self.online();
-            let (id, name, mut d, to, most, month, project) = {
+            let (open, wide) = (self.online(), self.inner.wide());
+            let (id, name, mut d, to, most, month, project, _lane) = {
                 let db = self.inner.db()?;
                 if !permissions::on(&db, "cloud") { return Ok(()) }
                 let Some(mut t) = cloud::next(&db, now)? else { return Ok(()) };
                 let (id, name, mut d) = (t["id"].as_str().unwrap_or("").to_owned(), t["name"].as_str().unwrap_or("").to_owned(), t["data"].take());
                 let s = d["to"].as_str().and_then(|x| service(x).ok()).filter(|s| open.contains(&s.id));
                 // Approved for one service and one model; an older approval was for the only one there was.
-                let to = s.and_then(|s| match d["model"].as_str() { Some(m) => s.models.iter().find(|x| x.id == m), None => Some(&s.models[0]) }.map(|m| To { s, m }));
+                let to = s.and_then(|s| match d["model"].as_str() { Some(m) => s.models.iter().find(|x| x.id == m), None => Some(&s.models[0]) }.map(|m| To { s, m, pictures: &[] }));
                 if let Some(why) = cloud::unfit(&db, t["project_id"].as_str().unwrap_or(""), &d, Some(to.as_ref().map_or("", |t| t.s.id)))? { cloud::fail(&db, &id, d, why)?; continue }
                 let Some(to) = to else { cloud::fail(&db, &id, d, "CLOUD_TARGET_CHANGED")?; continue };
                 let (most, month) = (to.m.most(d["text"].as_str().unwrap_or("")), month(&db, store::now_ms())?);
                 let why = busy.iter().find(|b| b.0 == to.s.id).map(|b| b.1).or((most > 0 && spent(&db, store::now_ms())? + most > limit(&db)).then_some("CLOUD_BUDGET"));
-                if let Some(why) = why { d["tried"] = json!([{"provider":to.s.id,"why":why}]); d["next_ms"] = (now + 5 * 60_000).into(); cloud::keep(&db, &id, "waiting", &d)?; continue }
+                // Questions the owner waits for in a chat go first.
+                let lane = if why.is_none() { self.inner.lane(to.s.id, wide) } else { None };
+                let why = why.or(lane.is_none().then_some("CLOUD_LIMIT_REACHED"));
+                if let Some(why) = why { d["tried"] = json!([{"provider":to.s.id,"why":why}]); d["next_ms"] = (now + if why == "CLOUD_LIMIT_REACHED" && !busy.iter().any(|b| b.0 == to.s.id) { 60_000 } else { 5 * 60_000 }).into(); cloud::keep(&db, &id, "waiting", &d)?; continue }
                 // Written down before it leaves, with the most it can cost.
                 ledger::add(&self.inner, &db, "cloud", &format!("Sent approved text to {}", to.s.name), d["digest"].as_str().unwrap_or(""))?;
                 permissions::used(&db, "cloud")?;
                 spend(&db, &month, t["project_id"].as_str().unwrap_or(""), to.s.id, most)?;
                 cloud::keep(&db, &id, "sending", &d)?;
-                (id, name, d, to, most, month, t["project_id"].as_str().unwrap_or("").to_owned())
+                (id, name, d, to, most, month, t["project_id"].as_str().unwrap_or("").to_owned(), lane)
             };
             (self.inner.emit)(json!({"type":"changed","conversation_id":null}));
             // The key may have been taken back a moment ago.
             let (end, cost) = match way(to.s).filter(|_| self.online().contains(&to.s.id)) {
-                Some(wire) => { let m = Meter { wire: &*wire, back: RefCell::new(None) }; let end = cloud::ask(&to, &m, d["text"].as_str().unwrap_or("")); let cost = m.cost(to.m, most); (end, cost) }
+                Some(wire) => { let m = Meter { wire: &*wire, back: RefCell::new(None) }; let end = cloud::ask(&to, &m, d["text"].as_str().unwrap_or("")); let cost = m.cost(to.m, most); if let Some(ms) = m.told() { self.inner.rest(to.s.id, ms) } (end, cost) }
                 None => (Err("CLOUD_TARGET_CHANGED"), 0),
             };
             let db = self.inner.db()?;
@@ -698,5 +781,53 @@ mod tests {
         spend(&db, &now, "", "claude", DOLLAR).unwrap();
         for _ in 0..2 { warn(&db, store::now_ms()).unwrap() }
         assert_eq!(told(&db).len(), 2);
+    }
+    #[test]
+    fn several_questions_go_at_once_within_the_limits_and_a_busy_service_is_waited_for() {
+        assert_eq!([wide(false, false, LANES), wide(true, false, LANES), wide(false, true, LANES), wide(true, true, LANES)], [4, 2, 1, 1]);
+        assert_eq!([pause(&json!({"retry_after":7.5}), 0), pause(&Value::Null, 0), pause(&json!({"retry_after":"x"}), 1), pause(&json!({"retry_after":-1}), 0)], [7500, 20_000, 40_000, 20_000]);
+        let b = ready();
+        let once = |to: &str, model: &str| Once { to: to.into(), model: model.into(), system: "s", text: "Is seven prime?".into(), digest: files::sha(b"Is seven prime?"), project: String::new(), pictures: vec![] };
+        // Three for Claude and two for ChatGPT: never more than two at one service and four in all.
+        let (now, high): (std::sync::Arc<Mutex<Vec<String>>>, std::sync::Arc<Mutex<(usize, usize)>>) = Default::default();
+        struct Slow(std::sync::Arc<Mutex<Vec<String>>>, std::sync::Arc<Mutex<(usize, usize)>>, String);
+        impl Wire for Slow { fn send(&self, _: &dyn Provider, _: &Call) -> R<(u16, Value)> {
+            { let mut n = self.0.lock().unwrap(); n.push(self.2.clone()); let mut h = self.1.lock().unwrap(); h.0 = h.0.max(n.len()); h.1 = h.1.max(n.iter().filter(|x| **x == self.2).count()) }
+            std::thread::sleep(std::time::Duration::from_millis(400));
+            let mut n = self.0.lock().unwrap(); let at = n.iter().position(|x| *x == self.2).unwrap(); n.remove(at);
+            if self.2 == "claude" { claude() } else { good() }
+        } }
+        let way: Way = { let (n, h) = (now.clone(), high.clone()); std::sync::Arc::new(move |s| Some(Box::new(Slow(n.clone(), h.clone(), s.id.into())) as Box<dyn Wire>)) };
+        std::thread::scope(|t| {
+            let all: Vec<_> = [("claude", "claude-sonnet-5-6"), ("claude", "claude-sonnet-5-6"), ("claude", "claude-sonnet-5-6"), ("chatgpt", "gpt-6-luna"), ("chatgpt", "gpt-6-luna")].into_iter().map(|(to, m)| { let (o, way, b) = (once(to, m), way.clone(), &b); t.spawn(move || b.a.online_once(&o, &way, &|| None).0.map(|a| a.text)) }).collect();
+            for x in all { x.join().unwrap().unwrap(); }
+        });
+        let h = *high.lock().unwrap();
+        assert!(h.1 == 2 && (2..=4).contains(&h.0), "{h:?}");
+        assert!(b.a.inner.lanes.lock().unwrap().busy.values().all(|n| *n == 0));
+        // Reserved before each, and settled to what was used.
+        assert_eq!(spent(&b.a.inner.db().unwrap(), store::now_ms()).unwrap(), 3 * (1000 * 2000 + 100 * 10_000) + 2 * (9 * 125 + 3 * 500));
+        // Two that do not fit together into what is left: one goes, the other is refused, never both.
+        ask(&b, json!({"do":"cloud_limit","dollars":1})).unwrap();
+        { let db = b.a.inner.db().unwrap(); let (m, now) = (month(&db, store::now_ms()).unwrap(), store::now_ms()); let left = limit(&db) - spent(&db, now).unwrap(); spend(&db, &m, "", "claude", left - 400_000_000).unwrap(); }
+        let got: Vec<_> = std::thread::scope(|t| { let all: Vec<_> = (0..2).map(|_| { let (o, way, b) = (once("claude", "claude-opus-5-6"), way.clone(), &b); t.spawn(move || b.a.online_once(&o, &way, &|| None).0.map(|a| a.text)) }).collect(); all.into_iter().map(|x| x.join().unwrap()).collect() });
+        // Near the limit they go one after the other, so the second still finds what the first gave back.
+        assert!(got.iter().all(|g| g.is_ok()), "{got:?}");
+        // Too busy: the same text waits as long as it is told and goes again. Nothing is paid for the refusals.
+        ask(&b, json!({"do":"cloud_limit","dollars":50})).unwrap();
+        let tries = std::sync::Arc::new(Mutex::new(0));
+        let before = spent(&b.a.inner.db().unwrap(), store::now_ms()).unwrap();
+        let busy: Way = { let tries = tries.clone(); std::sync::Arc::new(move |_| { let tries = tries.clone(); Some(Box::new(Shared(fake(move || { let mut n = tries.lock().unwrap(); *n += 1; if *n < 3 { Ok((429, json!({"retry_after":0.2}))) } else { claude() } }))) as Box<dyn Wire>) }) };
+        let (end, cost) = b.a.online_once(&once("claude", "claude-sonnet-5-6"), &busy, &|| None);
+        assert_eq!((end.map(|a| a.text), cost, *tries.lock().unwrap()), (Ok("Yes.".into()), 3_000_000, 3));
+        assert_eq!(spent(&b.a.inner.db().unwrap(), store::now_ms()).unwrap() - before, 3_000_000);
+        // A pause of an hour is told at once, also to the next question, and other services go on.
+        let hour: Way = std::sync::Arc::new(|_| Some(Box::new(Shared(fake(|| Ok((429, json!({"retry_after":3600})))))) as Box<dyn Wire>));
+        assert_eq!(b.a.online_once(&once("claude", "claude-sonnet-5-6"), &hour, &|| None).0, Err("CLOUD_LIMIT_REACHED"));
+        assert_eq!(b.a.online_once(&once("claude", "claude-sonnet-5-6"), &way, &|| None).0, Err("CLOUD_LIMIT_REACHED"));
+        assert!(b.a.online_once(&once("chatgpt", "gpt-6-luna"), &way, &|| None).0.is_ok());
+        // A small computer at work, or a low battery, lets fewer go.
+        *b.a.inner.pretend.lock().unwrap() = super::super::upkeep::Machine { battery: Some(9), plugged: Some(false), memory_total: Some(8 << 30), memory_free: Some(4 << 30) };
+        assert_eq!((b.a.inner.wide(), ask(&b, json!({"do":"cloud_accounts"})).unwrap()["wide"].clone()), (2, json!(2)));
     }
 }

@@ -108,7 +108,11 @@ Only the text you approve word for word is sent. The free plan has daily limits;
 
 **Gemini** connects the same way, with a key from aistudio.google.com. Without billing there, Google may use the texts to improve its products. Under **Connected applications** you see all cloud AIs, what each service and project cost this month, and a warning when 80 % of the limit is used.
 
-- **In the chat:** choose a cloud AI in the list of models. You see the exact text and the most it can cost, approve it, and can ask further questions. It only answers in words; it cannot open files or change anything.
+- **In the chat:** choose a cloud AI in the list of models. You see the exact text and the most it can cost, approve it, and can ask further questions. It cannot open files or run anything on this computer.
+- **Suggested for hard questions:** with the automatic model DAKZO says when a cloud AI would do better, why, and what it costs at most. Choose **Answer on this computer** to stay local. Switch this off under **Connected applications**.
+- **Pictures:** up to three go along with a question, made smaller and without place or time. Look at them first: DAKZO cannot find private things in a picture.
+- **Changes to files:** in **Execute** mode a cloud AI can suggest changes. You choose which files it may see and approve each change, as usual.
+- **Handing a chat over:** in the chat's menu choose **Hand over to another AI → Send to a cloud AI**. You approve the text, then compare the answer with your project.
 - **When a local answer fails or is poor,** DAKZO offers to ask a cloud AI. Nothing is sent before you approve.
 - **Second opinion:** on a waiting change, choose a cloud AI to look at it. You still decide.
 
@@ -116,9 +120,9 @@ Only the text you approve word for word is sent. The free plan has daily limits;
 
 **GitHub issues as the task list:** connect GitHub with a token that has **Issues read and write**, then choose **Use the issues of …** under **Online services**. DAKZO writes there only the list you approve. In a public repository, findings about weak places are left out.
 
-**Google, Apple or Outlook calendar** (looking only): under **Scheduled tasks**, open **Add a calendar from elsewhere** and paste its private address. For Google this is the **Secret address in iCal format**; it can lag some hours. Apple only offers a public link: whoever has it can read that calendar.
+**Google, Apple or Outlook calendar** (looking only): under **Scheduled tasks**, open **Add a calendar from elsewhere** and paste its private address. For Google this is the **Secret address in iCal format**; it can lag some hours. DAKZO looks again every hour while it runs. Apple only offers a public link: whoever has it can read that calendar.
 
-**Messages to your phone:** under **Connected applications**, switch them on, install the free app **ntfy** and enter the name DAKZO shows. They pass through ntfy.sh. By default they say only that something finished or needs you. You cannot approve anything from the phone.
+**Messages to your phone:** under **Connected applications**, switch them on, install the free app **ntfy** and enter the name DAKZO shows. They pass through ntfy.sh. By default they say only that something finished or needs you. You cannot approve anything from the phone. **A message every morning** tells how many events the day has, what finished and what waits for you.
 
 ## Emergency stop
 

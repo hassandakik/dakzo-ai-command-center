@@ -814,14 +814,12 @@ Send the earlier messages of this chat too, so that it understands the question|
 Taken out: {what}|أُزيل: {what}|Retiré : {what}
 {n} message(s) stay here because of their data level.|تبقى {n} رسالة هنا بسبب مستوى بياناتها.|{n} message(s) restent ici à cause de leur niveau de données.
 The oldest {n} message(s) do not fit and stay here.|أقدم {n} رسالة لا تتسع وتبقى هنا.|Les {n} message(s) les plus anciens ne tiennent pas et restent ici.
-Attached files stay on this computer. Only text goes to a cloud AI.|تبقى الملفات المرفقة على هذا الحاسوب. النص وحده يذهب إلى الذكاء السحابي.|Les fichiers joints restent sur cet ordinateur. Seul le texte va à une IA en ligne.
 It costs at most {most}, usually far less. This month: {spent} of {limit}.|يكلف {most} بحد أقصى، وعادة أقل بكثير. هذا الشهر: {spent} من {limit}.|Cela coûte au plus {most}, en général bien moins. Ce mois-ci : {spent} sur {limit}.
 This model is free of charge on the free plan of {name}.|هذا النموذج مجاني في الخطة المجانية لدى {name}.|Ce modèle est gratuit avec l’offre gratuite de {name}.
 The search for private data can miss something, so please read the text.|قد يفوت البحث عن البيانات الخاصة شيئًا، لذا اقرأ النص من فضلك.|La recherche de données privées peut manquer quelque chose, lisez donc le texte.
 {name} is answering…|{name} يجيب…|{name} répond…
 A thorough answer can take some minutes. If you cancel after the text has left, it is still paid for.|قد تستغرق الإجابة الدقيقة بضع دقائق. إذا ألغيت بعد مغادرة النص فستُدفع تكلفتها مع ذلك.|Une réponse approfondie peut prendre quelques minutes. Si vous annulez après le départ du texte, elle est quand même payée.
 The answer that came after you cancelled|الإجابة التي وصلت بعد إلغائك|La réponse arrivée après votre annulation
-{name} gets a message only after you approved its exact text. It answers in words: it cannot open files, use tools or change anything.|لا يتلقى {name} رسالة إلا بعد موافقتك على نصها الدقيق. يجيب بالكلمات: لا يمكنه فتح ملفات أو استخدام أدوات أو تغيير أي شيء.|{name} ne reçoit un message qu’après votre accord sur son texte exact. Sa réponse est en mots : ni fichiers, ni outils, ni modifications.
 The AI on this computer did not manage this well. A cloud AI may do better. It can only answer in words.|لم ينجح الذكاء على هذا الحاسوب في هذا جيدًا. قد يؤديه ذكاء سحابي أفضل. يمكنه الإجابة بالكلمات فقط.|L’IA de cet ordinateur n’y est pas bien arrivée. Une IA en ligne peut faire mieux. Elle ne peut répondre qu’en mots.
 Second opinion of a cloud AI|رأي ثانٍ من ذكاء سحابي|Deuxième avis d’une IA en ligne
 Ask a cloud AI to check this change|اطلب من ذكاء سحابي فحص هذا التغيير|Faire vérifier ce changement par une IA en ligne
@@ -842,7 +840,6 @@ Without billing it is free, but then Google uses the texts to improve its produc
 Your own events are stored only on this computer. Calendars from elsewhere are shown, not changed.|أحداثك الخاصة محفوظة على هذا الحاسوب فقط. التقويمات من أماكن أخرى تُعرض ولا تُغيَّر.|Vos propres événements restent sur cet ordinateur. Les calendriers d’ailleurs sont montrés, pas modifiés.
 This event belongs to {name} and can only be changed there.|هذا الحدث تابع لـ{name} ولا يمكن تغييره إلا هناك.|Cet événement appartient à {name} et ne peut être modifié que là-bas.
 Calendars from elsewhere|تقويمات من أماكن أخرى|Calendriers d’ailleurs
-Google, Apple, Outlook and others give a private address for a calendar. DAKZO shows it here and looks again once an hour while the calendar is open. It cannot change it.|تعطي Google وApple وOutlook وغيرها عنوانًا خاصًا للتقويم. يعرضه DAKZO هنا وينظر مجددًا مرة كل ساعة ما دام التقويم مفتوحًا. لا يمكنه تغييره.|Google, Apple, Outlook et d’autres donnent une adresse privée pour un calendrier. DAKZO le montre ici et regarde à nouveau une fois par heure tant que le calendrier est ouvert. Il ne peut pas le modifier.
 {n} events, read {time}|{n} من الأحداث، قُرئت {time}|{n} événements, lus {time}
 Not read yet|لم يُقرأ بعد|Pas encore lu
 {n} could not be read|تعذرت قراءة {n}|{n} n’ont pas pu être lus
@@ -872,7 +869,6 @@ What it tells you|بماذا يخبرك|Ce qu’il vous annonce
 Something needs you|شيء يحتاج إليك|Quelque chose a besoin de vous
 A task is finished|انتهت مهمة|Une tâche est terminée
 Something went wrong|حدث خطأ ما|Quelque chose a mal tourné
-Also send the name of the task|أرسل أيضًا اسم المهمة|Envoyer aussi le nom de la tâche
 Last message: {time}|آخر رسالة: {time}|Dernier message : {time}
 This is a test. Messages from DAKZO arrive here.|هذه تجربة. تصل رسائل DAKZO إلى هنا.|Ceci est un essai. Les messages de DAKZO arrivent ici.
 The test message is sent.|أُرسلت الرسالة التجريبية.|Le message d’essai est envoyé.
@@ -912,6 +908,46 @@ Open the connections|فتح الاتصالات|Ouvrir les connexions
 This repository is public: everyone on the internet can read what you approve here.|هذا المستودع عام: يستطيع كل من على الإنترنت قراءة ما توافق عليه هنا.|Ce dépôt est public : tout le monde sur Internet peut lire ce que vous approuvez ici.
 Everyone can see this repository. Project findings name weak places, so they stay here.|يمكن للجميع رؤية هذا المستودع. نتائج فحص المشروع تسمّي مواضع ضعيفة، لذا تبقى هنا.|Tout le monde peut voir ce dépôt. Les constats du projet nomment des points faibles, ils restent donc ici.
 Written on GitHub|كُتبت على GitHub|Écrit sur GitHub
+The cost stands above|التكلفة مذكورة أعلاه|Le coût est indiqué ci-dessus
+Suggest a cloud AI for hard questions|اقتراح ذكاء سحابي للأسئلة الصعبة|Proposer une IA cloud pour les questions difficiles
+Only with the automatic model. You see why, what it costs at most and the exact text, and can always answer on this computer.|مع النموذج التلقائي فقط. ترى السبب وأقصى تكلفة والنص الدقيق، ويمكنك دائمًا الإجابة على هذا الحاسوب.|Seulement avec le modèle automatique. Vous voyez pourquoi, le coût maximal et le texte exact, et pouvez toujours répondre sur cet ordinateur.
+Up to {n} questions can be on their way at once right now, and {m} are. DAKZO lowers this when memory, battery or your limit runs short.|يمكن إرسال ما يصل إلى {n} من الأسئلة معًا الآن، والجاري منها {m}. يخفض DAKZO هذا العدد عندما تقل الذاكرة أو البطارية أو يقترب حدك.|Jusqu’à {n} questions peuvent être en route en même temps, et {m} le sont. DAKZO réduit ce nombre quand la mémoire, la batterie ou votre limite s’épuise.
+cannot see pictures|لا يرى الصور|ne voit pas les images
+Your message tells something private: {what}. It goes along, because you wrote it for this question.|رسالتك تذكر أمرًا خاصًا: {what}. سيُرسل لأنك كتبته لهذا السؤال.|Votre message dit quelque chose de privé : {what}. Cela part avec, car vous l’avez écrit pour cette question.
+{n} attached file(s) stay on this computer. Only text and the pictures shown here go to a cloud AI.|تبقى {n} من الملفات المرفقة على هذا الحاسوب. لا يذهب إلى الذكاء السحابي إلا النص والصور المعروضة هنا.|{n} fichier(s) joint(s) restent sur cet ordinateur. Seuls le texte et les images montrées ici vont à une IA cloud.
+Answer on this computer|الإجابة على هذا الحاسوب|Répondre sur cet ordinateur
+This looks like hard work. The AI on this computer is small and may not manage it well.|يبدو هذا عملًا صعبًا. الذكاء الموجود على هذا الحاسوب صغير وقد لا يتقنه.|Cela semble difficile. L’IA de cet ordinateur est petite et pourrait mal s’en sortir.
+There is no AI model on this computer yet that could answer.|لا يوجد بعد نموذج ذكاء على هذا الحاسوب يستطيع الإجابة.|Aucun modèle d’IA de cet ordinateur ne peut encore répondre.
+The AI on this computer did poorly with this kind of work lately.|كان أداء الذكاء على هذا الحاسوب ضعيفًا في هذا النوع من العمل مؤخرًا.|L’IA de cet ordinateur a mal réussi ce genre de travail récemment.
+No AI model on this computer can see pictures.|لا يوجد نموذج على هذا الحاسوب يستطيع رؤية الصور.|Aucun modèle d’IA de cet ordinateur ne voit les images.
+Suggested: {name}. It is the cheapest connected cloud AI that should manage this. You decide.|المقترح: {name}. إنه أرخص ذكاء سحابي متصل يُتوقع أن يتقن هذا. القرار لك.|Proposition : {name}. C’est l’IA cloud connectée la moins chère qui devrait y arriver. Vous décidez.
+Only this question goes to {model}. Your usual choice for {name} stays.|هذا السؤال فقط يذهب إلى {model}. يبقى اختيارك المعتاد لـ {name} كما هو.|Seule cette question va à {model}. Votre choix habituel pour {name} reste.
+Use my usual model instead|استخدام نموذجي المعتاد بدلًا منه|Utiliser plutôt mon modèle habituel
+It may suggest changes to files of this project. You see and approve each one before it is made.|يمكنه اقتراح تغييرات على ملفات هذا المشروع. ترى كل تغيير وتوافق عليه قبل تنفيذه.|Elle peut proposer des modifications de fichiers de ce projet. Vous voyez et approuvez chacune avant qu’elle soit faite.
+Files it may see, one per line|الملفات التي يمكنه رؤيتها، واحد في كل سطر|Fichiers qu’elle peut voir, un par ligne
+It sees nothing else of the project, except the names of other files.|لا يرى شيئًا آخر من المشروع سوى أسماء الملفات الأخرى.|Elle ne voit rien d’autre du projet, sauf les noms des autres fichiers.
+Show the new text|عرض النص الجديد|Afficher le nouveau texte
+These pictures go along exactly as you see them, made smaller and without place, time or camera. DAKZO cannot find private things in a picture: look at each one.|تُرسل هذه الصور كما تراها تمامًا، مصغّرة وبدون مكان أو وقت أو كاميرا. لا يستطيع DAKZO اكتشاف الأمور الخاصة في الصورة: انظر إلى كل واحدة.|Ces images partent exactement comme vous les voyez, réduites et sans lieu, heure ni appareil. DAKZO ne peut pas trouver ce qui est privé dans une image : regardez chacune.
+Picture that would leave: {name}|الصورة التي ستغادر: {name}|Image qui partirait : {name}
+Leave {name} here|اترك {name} هنا|Laisser {name} ici
+{n} picture(s) stay here: they could not be read, or there are more than three.|تبقى {n} من الصور هنا: تعذرت قراءتها أو زاد عددها عن ثلاث.|{n} image(s) restent ici : illisibles, ou il y en a plus de trois.
+Let a cloud AI suggest changes|دع ذكاءً سحابيًا يقترح تغييرات|Laisser une IA cloud proposer des modifications
+{name} gets a message only after you approved its exact text. It answers in words. It can suggest changes to files, which you approve one by one.|لا يتلقى {name} رسالة إلا بعد موافقتك على نصها الدقيق. يجيب بالكلمات، ويمكنه اقتراح تغييرات على الملفات توافق عليها واحدًا واحدًا.|{name} ne reçoit un message qu’après votre accord sur le texte exact. Elle répond par des mots et peut proposer des modifications de fichiers, que vous approuvez une par une.
+Hand this chat over to a cloud AI|تسليم هذه المحادثة إلى ذكاء سحابي|Confier cette discussion à une IA cloud
+Read this text, then copy it into the other AI, or let DAKZO send it to a connected cloud AI after you approved it. Passwords and keys it recognises are masked, but check for anything else private.|اقرأ هذا النص ثم انسخه إلى الذكاء الآخر، أو دع DAKZO يرسله إلى ذكاء سحابي متصل بعد موافقتك. تُخفى كلمات المرور والمفاتيح التي يتعرف عليها، لكن تحقق من أي شيء خاص آخر.|Lisez ce texte, puis copiez-le dans l’autre IA, ou laissez DAKZO l’envoyer à une IA cloud connectée après votre accord. Les mots de passe et clés reconnus sont masqués, mais vérifiez s’il reste autre chose de privé.
+Send to a cloud AI…|إرسال إلى ذكاء سحابي…|Envoyer à une IA cloud…
+It is reading the handover…|يقرأ التسليم…|Elle lit la transmission…
+Look at its answer and compare|عرض جوابه ومقارنته|Voir sa réponse et comparer
+Good morning from DAKZO.|صباح الخير من DAKZO.|Bonjour de la part de DAKZO.
+Events today: {n}|أحداث اليوم: {n}|Événements aujourd’hui : {n}
+Tasks finished since yesterday: {n}|المهام المنتهية منذ الأمس: {n}|Tâches terminées depuis hier : {n}
+Waiting for you: {n}|بانتظارك: {n}|En attente de vous : {n}
+Nothing is waiting for you.|لا شيء ينتظرك.|Rien ne vous attend.
+A message every morning|رسالة كل صباح|Un message chaque matin
+It says how many events today has, how many tasks finished and what waits for you. If the computer is off then, it comes up to six hours later.|تذكر عدد أحداث اليوم وعدد المهام المنتهية وما ينتظرك. إذا كان الحاسوب مغلقًا حينها، تصل خلال ست ساعات بعده.|Il dit combien d’événements a la journée, combien de tâches sont terminées et ce qui vous attend. Si l’ordinateur est éteint à ce moment, il arrive jusqu’à six heures plus tard.
+Time of the morning message|وقت رسالة الصباح|Heure du message du matin
+Also send the names of tasks and events|إرسال أسماء المهام والأحداث أيضًا|Envoyer aussi les noms des tâches et des événements
+Google, Apple, Outlook and others give a private address for a calendar. DAKZO shows it here and looks again once an hour, also when another page is open or the window is hidden. It cannot change it.|تعطي Google وApple وOutlook وغيرها عنوانًا خاصًا للتقويم. يعرضه DAKZO هنا ويعيد النظر كل ساعة، حتى عند فتح صفحة أخرى أو إخفاء النافذة. لا يستطيع تغييره.|Google, Apple, Outlook et d’autres donnent une adresse privée pour un calendrier. DAKZO l’affiche ici et regarde de nouveau toutes les heures, même si une autre page est ouverte ou si la fenêtre est cachée. Il ne peut pas le modifier.
 Models for this computer|نماذج لهذا الحاسوب|Modèles pour cet ordinateur
 This computer has {memory} of memory and {free} free on the disk with DAKZO’s data. A model should leave room for your other programs.|لهذا الحاسوب {memory} من الذاكرة و{free} حرة على قرص بيانات DAKZO. يجب أن يترك النموذج مكانًا لبرامجك الأخرى.|Cet ordinateur a {memory} de mémoire et {free} libres sur le disque des données de DAKZO. Un modèle doit laisser de la place à vos autres programmes.
 The speed is estimated from your measured models.|السرعة مقدّرة من نماذجك المقيسة.|La vitesse est estimée d’après vos modèles mesurés.
@@ -2201,6 +2237,10 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  GITHUB_TOO_MANY:['This repository has more than 2,000 issues. DAKZO cannot follow that many.','في هذا المستودع أكثر من 2,000 مشكلة. لا يستطيع DAKZO متابعة هذا العدد.','Ce dépôt a plus de 2 000 tickets. DAKZO ne peut pas en suivre autant.'],
  GITHUB_ISSUES_OFF:['Issues are switched off in this repository. Switch them on in its settings on GitHub.','المشكلات متوقفة في هذا المستودع. شغّلها في إعداداته على GitHub.','Les tickets sont désactivés dans ce dépôt. Activez-les dans ses réglages sur GitHub.'],
  GITHUB_PUBLIC_NOW:['This repository has become public since. Findings name weak places, so nothing was sent. Compare again.','أصبح هذا المستودع عامًا منذ ذلك الحين. النتائج تسمّي مواضع ضعيفة، لذا لم يُرسل شيء. قارن مجددًا.','Ce dépôt est devenu public entre-temps. Les constats nomment des points faibles, rien n’a donc été envoyé. Comparez à nouveau.'],
+ CLOUD_BLIND:['This cloud AI cannot see pictures. Choose another one or leave the picture here.','لا يستطيع هذا الذكاء السحابي رؤية الصور. اختر غيره أو اترك الصورة هنا.','Cette IA cloud ne voit pas les images. Choisissez-en une autre ou laissez l’image ici.'],
+ PICTURE_REJECTED:['This picture could not be prepared, so nothing was sent.','تعذّر تجهيز هذه الصورة، لذلك لم يُرسل شيء.','Cette image n’a pas pu être préparée, donc rien n’a été envoyé.'],
+ PICTURE_HAS_NOTES:['The picture still holds notes about the camera or the place, so it stays here.','ما زالت الصورة تحمل معلومات عن الكاميرا أو المكان، لذلك تبقى هنا.','L’image contient encore des notes sur l’appareil ou le lieu, elle reste donc ici.'],
+ PICTURES_TOO_MANY:['At most three pictures can go along with one question.','يمكن إرفاق ثلاث صور على الأكثر بسؤال واحد.','Trois images au plus peuvent accompagner une question.'],
  CLOUD_PICK:['Choose who gets the text.','اختر من يستلم النص.','Choisissez qui reçoit le texte.'],
  CLOUD_BUDGET:['It could go over your monthly limit, so it is not sent. Raise the limit, or wait for the next month.','قد يتجاوز حدك الشهري، لذا لا يُرسل. ارفع الحد أو انتظر الشهر القادم.','Cela pourrait dépasser votre limite mensuelle ; ce n’est donc pas envoyé. Augmentez la limite ou attendez le mois prochain.'],
  CLOUD_LIMIT_RANGE:['Choose a monthly limit from 0 to 1000 dollars.','اختر حدًا شهريًا من 0 إلى 1000 دولار.','Choisissez une limite mensuelle de 0 à 1000 dollars.'],
