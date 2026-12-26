@@ -56,7 +56,7 @@ function inside(r:Record<string,string>,every:'month'|'year',d:Date):Partial<Rep
  if(on.length===1&&!on[0][0]&&pos.length===1&&Math.abs(pos[0])<=5&&!dates.length)out.on=[[pos[0],on[0][1]]];
  else{if(on.length)out.on=on;if(pos.length)out.pos=pos}
  const own=d.getUTCDate(),month=d.getUTCMonth();
- if(dates.length&&!(dates.length===1&&dates[0]===own&&!on.length))out.dates=dates;
+ if(dates.length&&!(dates.length===1&&dates[0]===own&&!on.length&&!pos.length))out.dates=dates;
  if(months.length&&!(every==='year'&&months.length===1&&months[0]===month+1&&!out.on&&!out.dates))out.months=months;
  // The first date has to be one of them, or the rule means something else.
  const full={on:out.on,dates:out.dates,pos:out.pos} as Repeat;

@@ -143,3 +143,17 @@ test('recurrence end must match the start value type and include the first occur
  const r=readCalendar(wrap('BEGIN:VEVENT','UID:recur','DTSTART:20260329T100000Z','RRULE:FREQ=DAILY;UNTIL=20260329T100000Z','END:VEVENT'),'UTC');
  assert.equal(r.events[0].repeat?.until_ms,r.events[0].start_ms);assert.equal(r.rules,0);
 });
+
+test('positional recurrence keeps the sole month day as its selection set',()=>{
+ for(const rule of ['FREQ=MONTHLY;BYMONTHDAY=15;BYSETPOS=1','FREQ=YEARLY;BYMONTH=1;BYMONTHDAY=15;BYSETPOS=-1']){
+  const r=readCalendar(wrap('BEGIN:VEVENT','UID:recur','DTSTART:20260115T100000Z',`RRULE:${rule}`,'END:VEVENT'),'UTC');
+  assert.equal(r.rules,0,rule);assert.deepEqual(r.events[0].repeat?.dates,[15],rule);
+  assert.deepEqual(readCalendar(writeCalendar(r.events,0,'UTC'),'UTC'),r,rule);
+ }
+});
+test('a position outside the sole selected day cannot become a recurrence',()=>{
+ for(const rule of ['FREQ=MONTHLY;BYMONTHDAY=15;BYSETPOS=2','FREQ=YEARLY;BYMONTH=1;BYMONTHDAY=15;BYSETPOS=-2']){
+  const r=readCalendar(wrap('BEGIN:VEVENT','UID:recur','DTSTART:20260115T100000Z',`RRULE:${rule}`,'END:VEVENT'),'UTC');
+  assert.deepEqual([r.events.length,r.events[0].repeat,r.rules,r.skipped],[1,null,1,0],rule);
+ }
+});
