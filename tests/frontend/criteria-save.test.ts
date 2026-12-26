@@ -44,7 +44,7 @@ test('draft points permit fresh IDs but reject duplicate and reserved persisted 
 });
 
 test('duplicate IDs or a forged reserved ID cannot present a completed verdict',()=>{
- const c={id:'same',text:'First point',proof:'owner',path:'',state:'met' as const};
+ const c={id:'same',text:'First point',proof:'owner',path:'',state:'met' as const,by:'owner',why:'',note:''};
  const v={own:true,state:'done' as const,criteria:[c,{...c,text:'Second point'}]};
  assert.equal(validVerdictIds(v),false);
  assert.equal(criterionVerdictState(v),'open');
@@ -56,7 +56,7 @@ test('duplicate IDs or a forged reserved ID cannot present a completed verdict',
 });
 
 test('the actual implicit test point remains supported',()=>{
- const c={id:'tests',text:'',proof:'tests',path:'',state:'met' as const};
+ const c={id:'tests',text:'',proof:'tests',path:'',state:'met' as const,by:'tests',why:'',note:null};
  const v={own:false,state:'done' as const,criteria:[c]};
  assert.equal(validVerdictIds(v),true);
  assert.equal(criterionVerdictState(v),'done');
@@ -65,12 +65,38 @@ test('the actual implicit test point remains supported',()=>{
 });
 
 test('a non-owner verdict can only describe the single native implicit test point',()=>{
- const c={id:'first',text:'Owner point',proof:'owner',path:'',state:'met' as const};
+ const c={id:'first',text:'Owner point',proof:'owner',path:'',state:'met' as const,by:'owner',why:'',note:''};
  const v={own:false,state:'done' as const,criteria:[c]};
  for(const criteria of [[c],[c,{...c,id:'second'}],[{...c,proof:'tests'}]]){
   assert.equal(validVerdictIds({...v,criteria}),false);
   assert.equal(criterionVerdictState({...v,criteria}),'open');
  }
  assert.equal(criterionVerdictState({...v,own:true}),'done');
+ assert.equal(criterionVerdictState({...v,criteria:[{...c,state:'failed'}]}),'failed');
+});
+
+test('an explicit completion must identify the actual evidence for its proof',()=>{
+ const c={id:'first',text:'Owner point',proof:'owner',path:'',state:'met' as const,by:'owner',why:'',note:''};
+ const v={own:true,state:'done' as const,criteria:[c]};
+ for(const bad of [{...c,proof:'invented'},{...c,by:'tests'},{...c,by:''},{...c,why:'TESTS_MISSING'},{...c,text:''},{...c,proof:'file',by:'file'},{...c,proof:'report',path:'report.xml',by:'owner',note:''}]){
+  assert.equal(criterionVerdictState({...v,criteria:[bad]}),'open',JSON.stringify(bad));
+ }
+ assert.equal(criterionVerdictState(v),'done');
+ for(const proof of ['tests','review','file','report']){
+  const point={...c,proof,path:['file','report'].includes(proof)?'evidence.txt':'',by:proof,note:null};
+  assert.equal(criterionVerdictState({...v,criteria:[point]}),'done');
+  assert.equal(criterionVerdictState({...v,criteria:[{...point,by:'owner',note:'Inspected the result'}]}),'done');
+ }
+});
+
+test('malformed native verdict records cannot crash or advertise completion',()=>{
+ const c={id:'first',text:'Owner point',proof:'owner',path:'',state:'met' as const,by:'owner',why:'',note:''};
+ const v={own:true,state:'done' as const,criteria:[c]};
+ for(const criteria of [null,{},[null],[42],[{...c,id:null}],[{...c,text:{}}],[{...c,note:{}}]] as unknown as typeof v.criteria[]){
+  const bad={...v,criteria};
+  assert.equal(validVerdictIds(bad),false);
+  assert.equal(criterionVerdictState(bad),'open');
+ }
+ assert.equal(criterionVerdictState({...v,state:'unknown' as 'done'}),'open');
  assert.equal(criterionVerdictState({...v,criteria:[{...c,state:'failed'}]}),'failed');
 });
