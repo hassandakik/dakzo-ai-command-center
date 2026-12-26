@@ -73,6 +73,7 @@ mod apple;
 mod gmail;
 mod inbox;
 mod remarks;
+mod real;
 mod online;
 mod advice;
 mod cloudcode;
@@ -540,6 +541,7 @@ impl Assistant {
             if second % 20 == 7 { a.tell_phone() }
             if second % 60 == 20 && worker::gave_up() { if let Ok(db) = a.inner.db() { let _ = store::notify(&db, "error", "The document reader stopped working", "WORKER_STOPPED", None); } }
             if second % 60 == 30 { a.watch_meaning(second / 60) }
+            if second % 60 == 50 { a.watch_real() }
             if second % 60 == 45 { a.watch_summaries(store::now_ms()) }
             if second % 5 == 0 { let _ = a.tick(store::now_ms()); }
             else if (a.inner.fence)().is_ok() { let _ = a.defer_background().and_then(|wait| a.advance_goals(wait.is_none() && !modules::off(&*a.inner.db()?, "roadmaps"))); }

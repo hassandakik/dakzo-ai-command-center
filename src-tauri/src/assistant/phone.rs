@@ -19,8 +19,8 @@ fn kind(n: &Value) -> Option<&'static str> {
         ("approval", _) => Some("approval"),
         (_, "An event starts soon") => Some("event"),
         (_, "Roadmap needs you") => Some("approval"),
-        (_, "Task finished" | "Roadmap finished" | "Work done overnight" | "Task ended without its evidence" | "A model was downloaded" | "A waiting question has an answer") => Some("done"),
-        ("error", _) | (_, "Something DAKZO depends on changed") => Some("problem"),
+        (_, "Task finished" | "Roadmap finished" | "Work done overnight" | "Task ended without its evidence" | "A model was downloaded" | "A waiting question has an answer" | "A change is online") => Some("done"),
+        ("error", _) | (_, "Something DAKZO depends on changed" | "A real application changed") => Some("problem"),
         _ => None,
     }
 }

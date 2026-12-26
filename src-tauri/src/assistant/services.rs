@@ -71,8 +71,8 @@ impl Permit {
 }
 
 /// Changes to running systems; going back stays possible under every policy.
-const RELEASES: &[&str] = &["deploy", "change", "migrate"];
-pub(super) const NO_RELEASES: &str = "UPDATE service_actions SET status='expired' WHERE status='pending' AND kind IN('deploy','change','migrate')";
+const RELEASES: &[&str] = &["deploy", "change", "migrate", "real"];
+pub(super) const NO_RELEASES: &str = "UPDATE service_actions SET status='expired' WHERE status='pending' AND kind IN('deploy','change','migrate','real')";
 /// Records a change that waits for the owner. A newer version of the same
 /// change replaces the older one, so only the latest can be approved.
 pub(super) fn propose(db: &Connection, project: Option<&str>, kind: &str, subject: &str, title: &str, detail: &Value) -> R<String> {
@@ -199,6 +199,7 @@ impl Assistant {
             match action["kind"].as_str() {
                 Some("sync") => issues::apply(self, action["project_id"].as_str().unwrap_or(""), &action["detail"]),
                 Some("email") => self.deliver(&action["detail"]),
+                Some("real") => self.real_change(action["project_id"].as_str().unwrap_or(""), &action["detail"], &permit),
                 Some("pull_reply") => self.remark_send(&action["detail"]),
                 Some("apple_event") => self.apple_write(&action["detail"]),
                 Some("change") => self.change(&action["detail"], &permit),

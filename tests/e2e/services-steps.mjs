@@ -19,11 +19,23 @@ export async function serviceSteps({step,click,text,until,js,fill,shot,pause,pro
   await until('three running',`return [...document.querySelectorAll('.dz-target')].filter(e=>e.innerText.includes('Running')).length===3`);await shot('33-hosting');
  });
  await step('real hosting asks for a key of the right service, and the tracker says that it is simulated',async()=>{
-  await text('It cannot start, change or delete anything there','.dz-real-hosting');
+  await text('Changes are off until you allow them for one application','.dz-real-hosting');
   await until('form',`const d=document.querySelector('[data-house=vercel] details');if(d)d.open=true;return !!d`);await text('Choose one team and an end date.','[data-house=vercel]');
   await fill('[data-house=vercel] [name=account-secret]','hello');await click('Connect','[data-house=vercel] form');await text('This does not look like a key of this service','.dz-toasts');
   await js(`document.querySelector('.dz-real-hosting').scrollIntoView({block:'start'})`);await shot('121-real-hosting');
   await text('This tracker exists only inside DAKZO.','.dz-tracker-place');await text('To use GitHub issues,','.dz-tracker-place');await js(`document.querySelector('.dz-tracker').scrollIntoView({block:'start'})`);await shot('122-tracker-place');
+ });
+ await step('a real application is watched and changed only when both are switched on, and nothing is prepared without a key',async()=>{
+  const ask=r=>js(`window.real=0;window.__TAURI_INTERNALS__.invoke('assistant',{request:{op:'projects'}}).then(l=>window.__TAURI_INTERNALS__.invoke('assistant',{request:{op:'work',request:{project_id:l.find(p=>p.name==='shop').id,...arguments[0]}}})).then(()=>window.real='done',e=>window.real=e.code??String(e))`,r).then(()=>until('an answer','return window.real'));
+  // Without a key no list can be read, so the place is entered the way the list would do it.
+  await ask({do:'hosted_choose',list:[{provider:'render',id:'srv-test',team:'',name:'Test shop',kind:'web_service'}]});await click('Projects','.dz-side');await click('Online services','.dz-side');
+  await text('Test shop','[data-place=srv-test]');await text('This hosting service is not connected','[data-place=srv-test]');assert.equal(await js(`return !!document.querySelector('[name=real-commit]')`),false);
+  await ask({do:'real_plan',provider:'render',id:'srv-test',what:'publish',step:'',commit:'',at_ms:0});assert.equal(await js('return window.real'),'HOSTED_KEY_MISSING');
+  await js(`document.querySelector('[data-place=srv-test] [role=switch]').click()`);await text('Each one still waits for your approval.','dialog');await click('Allow','dialog');await until('allowed',`return !!document.querySelector('[data-place=srv-test] [name=real-commit]')`);
+  await click('Prepare publishing','[data-place=srv-test]');await text('This hosting service is not connected','.dz-toasts');assert.equal(await js(`return document.querySelectorAll('.dz-approval.is-pending').length`),0);
+  await js(`const e=document.querySelector('[name=real-every]');e.value='15';e.dispatchEvent(new Event('change',{bubbles:true}))`);await until('watched',`return document.querySelector('[name=real-every]').value==='15'`);
+  await js(`document.querySelector('.dz-real-hosting').scrollIntoView({block:'start'})`);await shot('130-real-place');
+  await ask({do:'hosted_choose',list:[]});assert.equal(await js('return window.real'),'done');await click('Projects','.dz-side');await click('Online services','.dz-side');await until('gone',`return !document.querySelector('[data-place=srv-test]')&&!!document.querySelector('.dz-real-hosting')`);
  });
  await step('keys are kept apart: missing ones are named, replaced and never shown',async()=>{
   const file=join(home,readdirSync(home,{recursive:true}).find(f=>f.endsWith('service-keys.json'))),win=process.platform==='win32',saved=readFileSync(file,'latin1');rmSync(file);

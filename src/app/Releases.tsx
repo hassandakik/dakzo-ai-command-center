@@ -12,13 +12,14 @@ type Cause={kind?:string;name?:string;needs?:string[];settings?:Record<string,st
 type Release={id:string;external_id:string;revision:string;settings:Record<string,string>;status:string;health:string;cause:Cause;created_ms:number};
 const FAULTS=['','missing_setting','wrong_port','out_of_memory','missing_module','failed_migration','unhealthy','broken_now'];
 
-function why(c:Cause):string{
+export function why(c:Cause):string{
  switch(c.kind){
   case 'missing_setting':return t('The setting {name} is missing.',{name:c.name??''});
   case 'wrong_port':return t('The app does not listen on the port the provider expects.');
   case 'out_of_memory':return t('The app ran out of memory.');
   case 'missing_module':return t('The package {name} is used but not installed. This needs a change in the code.',{name:c.name??''});
   case 'failed_migration':return t('A database migration failed. This needs a change in the code.');
+  case 'lock_file':case 'wrong_engine':case 'code_error':case 'wrong_command':case 'no_database':case 'no_space':return label(`cause_${c.kind}`);
   default:return t('The log does not show a cause DAKZO knows.');
  }
 }

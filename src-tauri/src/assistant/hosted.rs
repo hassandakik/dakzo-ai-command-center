@@ -1,6 +1,7 @@
-//! The owner's own hosting accounts, for looking only. Every question here is a
+//! The owner's own hosting accounts, for looking. Every question here is a
 //! GET to one fixed address of the provider the key belongs to; nothing in this
-//! file can start, change or delete anything there. Names and states are read,
+//! file can start, change or delete anything there (`real.rs` can, after an
+//! approval). Names and states are read,
 //! never settings, passwords or connection strings.
 use super::{ledger, redact::redact, store::R, web, work, Assistant};
 use serde_json::{json, Value};
@@ -67,10 +68,11 @@ fn places(h: &House, ask: Ask) -> R<Vec<Value>> {
     out.retain(|x| x["id"].as_str().is_some_and(word));
     Ok(out)
 }
+fn source(v: &Value) -> String { v.as_str().and_then(super::engine::github).map(|(o, n)| format!("{o}/{n}")).unwrap_or_default() }
 fn of(team: &str) -> String { if team.is_empty() { String::new() } else { format!("&teamId={team}") } }
 fn step(id: &Value, state: &str, revision: &Value, words: String, at: &Value) -> Value { json!({"id":id,"state":state,"revision":revision.as_str().map(|r| r.chars().take(12).collect::<String>()),"words":words,"at":at}) }
 /// State and latest releases of one place, in one common form.
-fn look(h: &House, id: &str, team: &str, ask: Ask) -> R<Value> {
+pub(super) fn look(h: &House, id: &str, team: &str, ask: Ask) -> R<Value> {
     if !word(id) || !team.is_empty() && !word(team) { return Err("HOSTING_TARGET_REJECTED") }
     Ok(match h.id {
         "render" if id.starts_with("dpg-") => {
@@ -80,17 +82,19 @@ fn look(h: &House, id: &str, team: &str, ask: Ask) -> R<Value> {
         "render" => {
             let v = there(ask, &format!("/services/{id}"))?;
             let steps: Vec<Value> = list(&there(ask, &format!("/services/{id}/deploys?limit=8"))?).map(|x| { let d = &x["deploy"]; step(&d["id"], match d["status"].as_str() { Some("live") => "live", Some("deactivated") => "replaced", Some(s) if s.ends_with("_failed") || s == "canceled" => "failed", _ => "building" }, &d["commit"]["id"], short(&d["commit"]["message"], 120), &d["createdAt"]) }).collect();
-            json!({"state":if v["suspended"] == "suspended" { "stopped" } else { "running" },"address":v["serviceDetails"]["url"].as_str().unwrap_or(""),"branch":v["branch"],"facts":{"plan":v["serviceDetails"]["plan"],"by_itself":v["autoDeploy"] == "yes"},"steps":steps})
+            json!({"state":if v["suspended"] == "suspended" { "stopped" } else { "running" },"address":v["serviceDetails"]["url"].as_str().unwrap_or(""),"branch":v["branch"],"to":{"repo":source(&v["repo"])},"facts":{"plan":v["serviceDetails"]["plan"],"by_itself":v["autoDeploy"] == "yes"},"steps":steps})
         }
         "vercel" => {
             let v = there(ask, &format!("/v9/projects/{id}?x=1{}", of(team)))?;
+            // After going back, the newest version for everyone is not the one that is online.
+            let named = v["targets"]["production"]["id"].as_str();
             let mut live = false;
             let steps: Vec<Value> = list(&there(ask, &format!("/v7/deployments?projectId={id}&limit=8{}", of(team)))?["deployments"]).map(|d| {
-                let state = match d["readyState"].as_str().or(d["state"].as_str()) { Some("READY") if d["target"] == "production" && !live => { live = true; "live" } Some("READY") if d["target"] == "production" => "replaced", Some("READY") => "ready", Some("ERROR" | "CANCELED" | "BLOCKED" | "DELETED") => "failed", _ => "building" };
+                let state = match d["readyState"].as_str().or(d["state"].as_str()) { Some("READY") if d["target"] == "production" && !live && named.is_none_or(|n| d["uid"] == n || d["id"] == n) => { live = true; "live" } Some("READY") if d["target"] == "production" => "replaced", Some("READY") => "ready", Some("ERROR" | "CANCELED" | "BLOCKED" | "DELETED") => "failed", _ => "building" };
                 step(if d["uid"].is_null() { &d["id"] } else { &d["uid"] }, state, &d["meta"]["githubCommitSha"], short(&d["meta"]["githubCommitMessage"], 120), if d["created"].is_null() { &d["createdAt"] } else { &d["created"] })
             }).collect();
             let site = v["targets"]["production"]["alias"][0].as_str().filter(|a| a.len() < 200 && a.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-'));
-            json!({"state":if v["paused"] == true { "stopped" } else { "running" },"address":site.map(|s| format!("https://{s}")).unwrap_or_default(),"branch":v["link"]["productionBranch"],"facts":{"by_itself":!v["link"].is_null()},"steps":steps})
+            json!({"state":if v["paused"] == true { "stopped" } else { "running" },"address":site.map(|s| format!("https://{s}")).unwrap_or_default(),"branch":v["link"]["productionBranch"],"to":{"type":v["link"]["type"],"repo_id":v["link"]["repoId"],"repo":match (v["link"]["org"].as_str(), v["link"]["repo"].as_str()) { (Some(o), Some(r)) => format!("{o}/{r}"), _ => String::new() }},"facts":{"by_itself":!v["link"].is_null()},"steps":steps})
         }
         _ => {
             let v = there(ask, &format!("/projects/{id}"))?;
@@ -98,13 +102,14 @@ fn look(h: &House, id: &str, team: &str, ask: Ask) -> R<Value> {
             let branches = there(ask, &format!("/projects/{id}/branches?limit=100"))?;
             let main = list(&branches["branches"]).find(|b| b["default"] == true).cloned().unwrap_or_default();
             let steps: Vec<Value> = list(&there(ask, &format!("/projects/{id}/operations?limit=8"))?["operations"]).map(|o| step(&o["id"], match o["status"].as_str() { Some("finished" | "skipped") => "ready", Some("failed" | "error" | "cancelled") => "failed", _ => "building" }, &Value::Null, short(&o["action"], 60).replace('_', " "), &o["created_at"])).collect();
-            json!({"state":if main["current_state"] == "ready" { "running" } else { "building" },"address":"","branch":main["name"],"facts":{"version":v["pg_version"],"size":main["logical_size"],"branches":list(&branches["branches"]).count()},"steps":steps})
+            json!({"state":if main["current_state"] == "ready" { "running" } else { "building" },"address":"","branch":main["name"],"to":{"branch_id":main["id"]},"facts":{"version":v["pg_version"],"size":main["logical_size"],"branches":list(&branches["branches"]).count()},"steps":steps})
         }
     })
 }
 
 impl Assistant {
-    fn hosted_ask(&self, h: &'static House) -> R<impl Fn(&str) -> R<(u16, Value)>> {
+    pub(super) fn hosted_key(&self, h: &House) -> R<String> { self.keys().secret(&slot(h.id), None).ok_or("HOSTED_KEY_MISSING") }
+    pub(super) fn hosted_ask(&self, h: &'static House) -> R<impl Fn(&str) -> R<(u16, Value)>> {
         let key = self.keys().secret(&slot(h.id), None).ok_or("HOSTED_KEY_MISSING")?;
         Ok(move |path: &str| web::looked(h.home, path, &key))
     }
@@ -135,8 +140,12 @@ impl Assistant {
     pub(super) fn hosted_choose(&self, project: &str, wanted: &[Value]) -> R<Value> {
         let fine = |x: &Value| house(x["provider"].as_str().unwrap_or("")).is_ok() && x["id"].as_str().is_some_and(word) && x["team"].as_str().is_some_and(|t| t.is_empty() || word(t)) && x["name"].as_str().is_some_and(|n| n.chars().count() <= 100) && x["kind"].as_str().is_some_and(word);
         if wanted.len() > 20 || !wanted.iter().all(fine) { return Err("HOSTING_TARGET_REJECTED") }
-        let list: Vec<Value> = wanted.iter().map(|x| json!({"provider":x["provider"],"id":x["id"],"team":x["team"],"name":x["name"],"kind":x["kind"]})).collect();
-        work::put(&*self.inner.db()?, project, "hosted", &json!({"list":list}))?;
+        let db = self.inner.db()?;
+        let old = work::data(&db, project, "hosted")?;
+        // What the owner allowed for a place stays; a new place starts without it.
+        let may = |x: &Value| old["list"].as_array().into_iter().flatten().any(|o| o["provider"] == x["provider"] && o["id"] == x["id"] && o["change"] == true);
+        let list: Vec<Value> = wanted.iter().map(|x| { let mut v = json!({"provider":x["provider"],"id":x["id"],"team":x["team"],"name":x["name"],"kind":x["kind"]}); if may(x) { v["change"] = true.into() } v }).collect();
+        work::put(&db, project, "hosted", &json!({"list":list,"every":old["every"].as_i64().unwrap_or(0)}))?;
         Ok(Value::Null)
     }
 }

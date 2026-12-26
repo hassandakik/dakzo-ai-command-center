@@ -118,7 +118,12 @@ Only the text you approve word for word is sent. The free plan has daily limits;
 - **When a local answer fails or is poor,** DAKZO offers to ask a cloud AI. Nothing is sent before you approve.
 - **Second opinion:** on a waiting change, choose a cloud AI to look at it. You still decide.
 
-**Render, Vercel and Neon** (looking only): open **Online services → Your real hosting**, connect with a key and choose what belongs to the project. You see whether it runs and what went online last. The keys of these services could do more; DAKZO only reads with them.
+**Render, Vercel and Neon**: open **Online services → Your real hosting**, connect with a key and choose what belongs to the project. You see whether it runs and what went online last.
+
+- **Look by itself**: choose 5, 15 or 60 minutes. DAKZO tells you when an address stops answering (two looks in a row, while the provider itself answers), answers again, when a new version is online or failed, and when a setting there changed. This works only while DAKZO runs.
+- **Why?** beside a failed version reads the log of the provider and names a cause DAKZO knows, with the lines that show it. **Fix it in a chat** hands them to a chat.
+- **Changes after my approval** is off for each application until you switch it on. Then you can prepare publishing a pushed commit, going back to an earlier version and a restart (Render), or a copy and going back in time (Neon). Nothing is sent before you approve that one change under **Waiting for your approval**. DAKZO then looks each minute whether it arrived and answers. If the new version stays silent, DAKZO prepares the way back; you decide.
+- Publishing can use up building minutes, and a copy can use up storage of your plan. Changes of a database are not undone by going back to an earlier version of an application.
 
 **GitHub issues as the task list:** connect GitHub with a token that has **Issues read and write**, then choose **Use the issues of …** under **Online services**. DAKZO writes there only the list you approve. In a public repository, findings about weak places are left out.
 

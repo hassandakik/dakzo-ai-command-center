@@ -883,10 +883,7 @@ Ends on {date}|ينتهي في {date}|Se termine le {date}
 Open dashboard.render.com, Account Settings, API Keys, and create a key.|افتح dashboard.render.com ثم Account Settings ثم API Keys وأنشئ مفتاحًا.|Ouvrez dashboard.render.com, Account Settings, API Keys, et créez une clé.
 Open vercel.com/account/tokens and create a token. Choose one team and an end date.|افتح vercel.com/account/tokens وأنشئ رمزًا. اختر فريقًا واحدًا وتاريخ انتهاء.|Ouvrez vercel.com/account/tokens et créez un jeton. Choisissez une seule équipe et une date de fin.
 Open console.neon.tech, Account settings, API keys, and create a key.|افتح console.neon.tech ثم Account settings ثم API keys وأنشئ مفتاحًا.|Ouvrez console.neon.tech, Account settings, API keys, et créez une clé.
-The key itself can do more. DAKZO only ever reads with it.|يستطيع المفتاح نفسه أكثر من ذلك. لا يستخدمه DAKZO إلا للقراءة.|La clé elle-même permet davantage. DAKZO ne fait que lire avec elle.
-Best is a key for one organization. The key itself can do more; DAKZO only ever reads with it.|الأفضل مفتاح لمؤسسة واحدة. يستطيع المفتاح نفسه أكثر من ذلك؛ لا يستخدمه DAKZO إلا للقراءة.|Le mieux est une clé pour une seule organisation. La clé elle-même permet davantage ; DAKZO ne fait que lire avec elle.
 Your real hosting|استضافتك الحقيقية|Votre hébergement réel
-DAKZO looks at your services with your own key: whether they run and what went online last. It cannot start, change or delete anything there, and it never reads passwords or settings.|ينظر DAKZO إلى خدماتك بمفتاحك الخاص: هل تعمل وما الذي نُشر آخرًا. لا يمكنه بدء شيء هناك أو تغييره أو حذفه، ولا يقرأ أبدًا كلمات المرور أو الإعدادات.|DAKZO regarde vos services avec votre propre clé : s’ils fonctionnent et ce qui a été mis en ligne en dernier. Il ne peut rien y démarrer, modifier ou supprimer, et il ne lit jamais les mots de passe ni les réglages.
 Connect {name}|وصل {name}|Relier {name}
 Which of these belong to {name}?|أي من هذه تابع لـ{name}؟|Lesquels font partie de {name} ?
 This key sees nothing there.|لا يرى هذا المفتاح شيئًا هناك.|Cette clé n’y voit rien.
@@ -1021,6 +1018,45 @@ Answer {name}|الرد على {name}|Répondre à {name}
 Write it yourself, or write a few words and let a local model make sentences of them.|اكتبه بنفسك أو اكتب بضع كلمات ودع نموذجًا محليًا يصوغها جملًا.|Écrivez-la vous-même, ou notez quelques mots et laissez un modèle local en faire des phrases.
 Let a local model write it|دع نموذجًا محليًا يكتبه|Laisser un modèle local l’écrire
 Write this answer on GitHub?|هل تريد كتابة هذا الرد على GitHub؟|Écrire cette réponse sur GitHub ?
+Application|التطبيق|Application
+State of|الحالة في|État du
+The present state is kept as|تُحفظ الحالة الحالية باسم|L’état actuel est gardé sous
+Name of the copy|اسم النسخة|Nom de la copie
+This makes a copy in your real account. With a paid plan its storage can cost money.|ينشئ هذا نسخة في حسابك الحقيقي. في الخطة المدفوعة قد تكلّف مساحتها مالًا.|Ceci crée une copie dans votre vrai compte. Avec une offre payante, son stockage peut coûter de l’argent.
+This sets your real database back. Everything written since then is missing in it; the present state stays beside it under its own name.|يعيد هذا قاعدة بياناتك الحقيقية إلى الوراء. سيُفقد منها كل ما كُتب منذ ذلك الحين، وتبقى الحالة الحالية بجانبها باسمها الخاص.|Ceci ramène votre vraie base de données en arrière. Tout ce qui a été écrit depuis y manquera ; l’état actuel reste à côté sous son propre nom.
+This restarts your real application. It can be away for a short time.|يعيد هذا تشغيل تطبيقك الحقيقي. قد يتوقف لوقت قصير.|Ceci redémarre votre vraie application. Elle peut être absente un court instant.
+This changes your real application for everyone who uses it. The provider may count the building time.|يغيّر هذا تطبيقك الحقيقي لكل من يستخدمه. قد يحتسب المزوّد وقت البناء.|Ceci change votre vraie application pour tous ses utilisateurs. L’hébergeur peut compter le temps de construction.
+Changes of a database are not undone by this.|لا يتراجع هذا عن تغييرات قاعدة البيانات.|Les changements d’une base de données ne sont pas annulés ainsi.
+The next push to the branch goes online again by itself.|الدفع التالي إلى الفرع يُنشر تلقائيًا من جديد.|Le prochain envoi vers la branche se remettra en ligne tout seul.
+Reading the log…|جارٍ قراءة السجل…|Lecture du journal…
+The last lines of the log|آخر أسطر السجل|Les dernières lignes du journal
+Allow changes of {name}?|هل تسمح بتغييرات على {name}؟|Autoriser les changements de {name} ?
+DAKZO may then prepare changes of this real application. Each one still waits for your approval.|يمكن لـ DAKZO عندئذ تحضير تغييرات لهذا التطبيق الحقيقي. وكل تغيير ينتظر موافقتك.|DAKZO pourra alors préparer des changements de cette vraie application. Chacun attend toujours votre accord.
+Its address has not answered since {time}.|لا يجيب عنوانه منذ {time}.|Son adresse ne répond plus depuis {time}.
+An approved change is on its way. DAKZO looks each minute whether it arrived.|تغيير موافَق عليه في الطريق. يتحقق DAKZO كل دقيقة من وصوله.|Un changement approuvé est en route. DAKZO vérifie chaque minute s’il est arrivé.
+Why?|لماذا؟|Pourquoi ?
+Go back to this|العودة إلى هذا|Revenir à ceci
+Publish this|انشر هذا|Publier ceci
+Changes after my approval|تغييرات بعد موافقتي|Changements après mon accord
+Empty means the newest commit of this project. It must already be pushed.|الفراغ يعني أحدث إيداع لهذا المشروع. يجب أن يكون قد دُفع بالفعل.|Vide signifie le dernier commit de ce projet. Il doit déjà être envoyé.
+Prepare publishing|تحضير النشر|Préparer la publication
+Prepare a restart|تحضير إعادة التشغيل|Préparer un redémarrage
+Prepare a copy|تحضير نسخة|Préparer une copie
+Set the database back to|إعادة قاعدة البيانات إلى|Ramener la base de données au
+How far back is possible depends on your plan.|يعتمد مدى الرجوع الممكن على خطتك.|La durée possible dépend de votre offre.
+Prepare going back|تحضير الرجوع|Préparer le retour
+The key can also change things. DAKZO only does that for an application you allow, and only after you approved the exact change.|يمكن للمفتاح أيضًا أن يغيّر أشياء. لا يفعل DAKZO ذلك إلا لتطبيق تسمح به، وبعد موافقتك على التغيير بعينه.|La clé peut aussi modifier des choses. DAKZO ne le fait que pour une application que vous autorisez, et après votre accord sur le changement exact.
+Best is a key for one organization. DAKZO changes something with it only for a database you allow, after you approved the exact change.|الأفضل مفتاح لمؤسسة واحدة. لا يغيّر DAKZO به شيئًا إلا لقاعدة بيانات تسمح بها، وبعد موافقتك على التغيير بعينه.|Le mieux est une clé pour une seule organisation. DAKZO ne modifie quelque chose avec elle que pour une base que vous autorisez, après votre accord sur le changement exact.
+DAKZO looks at your services with your own key: whether they run and what went online last. It never reads passwords or settings and deletes nothing. Changes are off until you allow them for one application, and each waits for your approval.|ينظر DAKZO إلى خدماتك بمفتاحك الخاص: هل تعمل وما آخر ما نُشر. لا يقرأ كلمات المرور أو الإعدادات أبدًا ولا يحذف شيئًا. التغييرات متوقفة حتى تسمح بها لتطبيق واحد، وكل تغيير ينتظر موافقتك.|DAKZO regarde vos services avec votre propre clé : s’ils fonctionnent et ce qui a été mis en ligne en dernier. Il ne lit jamais les mots de passe ni les réglages et ne supprime rien. Les changements sont désactivés jusqu’à ce que vous les autorisiez pour une application, et chacun attend votre accord.
+Look by itself|النظر تلقائيًا|Regarder tout seul
+DAKZO then tells you when an address stops answering or something changes there. Only while DAKZO runs.|يخبرك DAKZO عندئذ حين يتوقف عنوان عن الإجابة أو يتغير شيء هناك. فقط أثناء تشغيل DAKZO.|DAKZO vous prévient alors quand une adresse ne répond plus ou que quelque chose y change. Seulement pendant que DAKZO fonctionne.
+What happened there|ما حدث هناك|Ce qui s’y est passé
+after {n} minutes|بعد {n} دقيقة|après {n} minutes
+Began to watch the real applications|بدأت مراقبة التطبيقات الحقيقية|Surveillance des vraies applications commencée
+Stopped watching the real applications|توقفت مراقبة التطبيقات الحقيقية|Surveillance des vraies applications arrêtée
+Allowed changes of a real application after approval|سُمح بتغييرات على تطبيق حقيقي بعد الموافقة|Changements d’une vraie application autorisés après accord
+Ended changes of a real application|أُنهيت التغييرات على تطبيق حقيقي|Changements d’une vraie application arrêtés
+Changed a real application after approval|غُيّر تطبيق حقيقي بعد الموافقة|Vraie application modifiée après accord
 Models for this computer|نماذج لهذا الحاسوب|Modèles pour cet ordinateur
 This computer has {memory} of memory and {free} free on the disk with DAKZO’s data. A model should leave room for your other programs.|لهذا الحاسوب {memory} من الذاكرة و{free} حرة على قرص بيانات DAKZO. يجب أن يترك النموذج مكانًا لبرامجك الأخرى.|Cet ordinateur a {memory} de mémoire et {free} libres sur le disque des données de DAKZO. Un modèle doit laisser de la place à vos autres programmes.
 The speed is estimated from your measured models.|السرعة مقدّرة من نماذجك المقيسة.|La vitesse est estimée d’après vos modèles mesurés.
@@ -1585,6 +1621,27 @@ Change an event in the Apple calendar|تغيير موعد في تقويم Apple|
 Add an event to the Apple calendar|إضافة موعد إلى تقويم Apple|Ajouter un événement au calendrier Apple
 Answer a remark on GitHub|الرد على ملاحظة على GitHub|Répondre à une remarque sur GitHub
 Answered a remark on GitHub|تم الرد على ملاحظة على GitHub|Réponse donnée à une remarque sur GitHub
+Publish a version of a real application|نشر إصدار من تطبيق حقيقي|Publier une version d’une vraie application
+Go back to an earlier state of a real application|العودة إلى حالة سابقة لتطبيق حقيقي|Revenir à un état antérieur d’une vraie application
+Make a copy of a real database|إنشاء نسخة من قاعدة بيانات حقيقية|Faire une copie d’une vraie base de données
+Restart a real application|إعادة تشغيل تطبيق حقيقي|Redémarrer une vraie application
+A change is online|أصبح تغيير منشورًا|Un changement est en ligne
+A real application needs attention|تطبيق حقيقي يحتاج إلى انتباه|Une vraie application demande votre attention
+A real application changed|تغيّر تطبيق حقيقي|Une vraie application a changé
+* no longer exists at the provider|لم يعد * موجودًا لدى المزوّد|* n’existe plus chez l’hébergeur
+The key for * is no longer accepted|لم يعد مفتاح * مقبولًا|La clé de * n’est plus acceptée
+* runs again|يعمل * من جديد|* fonctionne à nouveau
+* was stopped at the provider|أُوقف * لدى المزوّد|* a été arrêté chez l’hébergeur
+A new version of * could not go online|تعذّر نشر إصدار جديد من *|Une nouvelle version de * n’a pas pu être mise en ligne
+* now runs another version|يعمل * الآن بإصدار آخر|* utilise maintenant une autre version
+* has other settings at the provider|لدى * إعدادات أخرى لدى المزوّد|* a d’autres réglages chez l’hébergeur
+* answers again|يجيب * من جديد|* répond à nouveau
+* no longer answers at its address|لم يعد * يجيب على عنوانه|* ne répond plus à son adresse
+* ends in less than 7 days|ينتهي * خلال أقل من 7 أيام|* prend fin dans moins de 7 jours
+* is online with the approved change and answers|* منشور مع التغيير الموافَق عليه ويجيب|* est en ligne avec le changement approuvé et répond
+* does not answer after the approved change|لا يجيب * بعد التغيير الموافَق عليه|* ne répond pas après le changement approuvé
+The approved change of * did not come online|لم يُنشر التغيير الموافَق عليه لـ *|Le changement approuvé de * n’a pas été mis en ligne
+It is not clear whether the approved change of * came online|ليس واضحًا هل نُشر التغيير الموافَق عليه لـ *|On ne sait pas si le changement approuvé de * est en ligne
 Chose a cloud model|اختير نموذج سحابي|Modèle en ligne choisi
 Changed the monthly limit for cloud AI|تغيّر الحد الشهري للذكاء السحابي|Limite mensuelle de l’IA en ligne modifiée
 Gave approved text to a simulated cloud AI|أُعطي نص موافق عليه لذكاء سحابي محاكى|Texte approuvé remis à une IA en ligne simulée
@@ -1940,6 +1997,26 @@ export const WORK_LABELS:Record<string,[string,string,string]>={
  share_account:['an account number','رقم حساب','un numéro de compte'],
  share_card:['a card number','رقم بطاقة','un numéro de carte'],
  state_building:['Busy','قيد العمل','En cours'],
+ cause_lock_file:['The lock file does not fit the package list. This needs a change in the code.','ملف القفل لا يطابق قائمة الحزم. يحتاج هذا إلى تغيير في الشيفرة.','Le fichier de verrouillage ne correspond pas à la liste des paquets. Il faut modifier le code.'],
+ cause_wrong_engine:['The provider uses a version of Node.js or Python the project does not accept.','يستخدم المزوّد إصدارًا من Node.js أو Python لا يقبله المشروع.','L’hébergeur utilise une version de Node.js ou Python que le projet n’accepte pas.'],
+ cause_code_error:['The code has an error that stops the build.','في الشيفرة خطأ يوقف البناء.','Le code contient une erreur qui arrête la construction.'],
+ cause_wrong_command:['The build or start command does not exist.','أمر البناء أو التشغيل غير موجود.','La commande de construction ou de démarrage n’existe pas.'],
+ cause_no_database:['The app cannot reach its database or may not sign in there.','لا يصل التطبيق إلى قاعدة بياناته أو لا يُسمح له بالدخول إليها.','L’application n’atteint pas sa base de données ou ne peut pas s’y connecter.'],
+ cause_no_space:['There was no space left while building.','لم تبقَ مساحة أثناء البناء.','Il n’y avait plus d’espace pendant la construction.'],
+ news_gone:['no longer exists at the provider','لم يعد موجودًا لدى المزوّد','n’existe plus chez l’hébergeur'],
+ news_key:['the key is no longer accepted','لم يعد المفتاح مقبولًا','la clé n’est plus acceptée'],
+ news_running:['runs again','يعمل من جديد','fonctionne à nouveau'],
+ news_stopped:['was stopped at the provider','أُوقف لدى المزوّد','a été arrêté chez l’hébergeur'],
+ news_failed:['a new version could not go online','تعذّر نشر إصدار جديد','une nouvelle version n’a pas pu être mise en ligne'],
+ news_live:['another version is online','إصدار آخر منشور','une autre version est en ligne'],
+ news_changed:['a setting at the provider changed','تغيّر إعداد لدى المزوّد','un réglage chez l’hébergeur a changé'],
+ news_up:['answers again','يجيب من جديد','répond à nouveau'],
+ news_down:['no longer answers','لم يعد يجيب','ne répond plus'],
+ news_ends:['ends soon','ينتهي قريبًا','prend bientôt fin'],
+ news_arrived:['the approved change is online','التغيير الموافَق عليه منشور','le changement approuvé est en ligne'],
+ news_mute:['does not answer after the approved change','لا يجيب بعد التغيير الموافَق عليه','ne répond pas après le changement approuvé'],
+ news_missed:['the approved change did not come online','لم يُنشر التغيير الموافَق عليه','le changement approuvé n’est pas en ligne'],
+ news_unclear:['unclear whether the approved change arrived','ليس واضحًا هل وصل التغيير الموافَق عليه','on ne sait pas si le changement approuvé est arrivé'],
  real_live:['Online','منشور','En ligne'],
  real_ready:['Ready','جاهز','Prêt'],
  real_replaced:['Replaced','استُبدل','Remplacé'],
@@ -2347,6 +2424,18 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  INBOX_NO_ADDRESS:['This email names no address to answer to.','لا تذكر هذه الرسالة عنوانًا للرد.','Cet e-mail n’indique aucune adresse de réponse.'],
  REMARK_GONE:['This remark is no longer on GitHub. Read the remarks again.','لم تعد هذه الملاحظة على GitHub. اقرأ الملاحظات مجددًا.','Cette remarque n’est plus sur GitHub. Relisez les remarques.'],
  REMARK_TEXT:['Write an answer without hidden characters, up to 20,000 letters.','اكتب ردًا بلا أحرف مخفية وبحد أقصى 20000 حرف.','Écrivez une réponse sans caractères cachés, 20 000 lettres au plus.'],
+ REAL_PAYMENT:['The provider asks for a payment first. Nothing was changed.','يطلب المزوّد الدفع أولًا. لم يتغير شيء.','L’hébergeur demande d’abord un paiement. Rien n’a été modifié.'],
+ REAL_REFUSED:['The provider refused this change. Nothing was changed.','رفض المزوّد هذا التغيير. لم يتغير شيء.','L’hébergeur a refusé ce changement. Rien n’a été modifié.'],
+ REAL_UNSURE:['The connection broke after sending. Look again whether the change arrived before you repeat it.','انقطع الاتصال بعد الإرسال. تحقق هل وصل التغيير قبل أن تكرره.','La connexion a été coupée après l’envoi. Vérifiez si le changement est arrivé avant de recommencer.'],
+ REAL_LOG_GONE:['The provider has no log for this version.','لا يملك المزوّد سجلًا لهذا الإصدار.','L’hébergeur n’a pas de journal pour cette version.'],
+ REAL_EVERY:['Choose 5, 15 or 60 minutes.','اختر 5 أو 15 أو 60 دقيقة.','Choisissez 5, 15 ou 60 minutes.'],
+ REAL_NOTHING_CHOSEN:['First choose which applications belong to this project.','اختر أولًا التطبيقات التي تخص هذا المشروع.','Choisissez d’abord les applications de ce projet.'],
+ REAL_NOT_ALLOWED:['Changes are not allowed for this application. Switch them on first.','التغييرات غير مسموحة لهذا التطبيق. شغّلها أولًا.','Les changements ne sont pas autorisés pour cette application. Activez-les d’abord.'],
+ REAL_STEP:['This version is not one you can go to. Look again.','لا يمكن الانتقال إلى هذا الإصدار. حدّث العرض.','Impossible d’aller à cette version. Regardez à nouveau.'],
+ REAL_NO_SOURCE:['This application is not built from a GitHub branch of this project, so DAKZO cannot publish it.','لا يُبنى هذا التطبيق من فرع GitHub لهذا المشروع، لذا لا يستطيع DAKZO نشره.','Cette application n’est pas construite depuis une branche GitHub de ce projet ; DAKZO ne peut donc pas la publier.'],
+ REAL_OTHER_REPO:['This application is built from another repository than this project.','يُبنى هذا التطبيق من مستودع غير مستودع هذا المشروع.','Cette application est construite depuis un autre dépôt que ce projet.'],
+ REAL_MOMENT:['Choose a moment in the past 30 days.','اختر وقتًا ضمن آخر 30 يومًا.','Choisissez un moment des 30 derniers jours.'],
+ REAL_CHANGED:['Another version went online since you approved. Nothing was changed. Look again and prepare it anew.','نُشر إصدار آخر منذ موافقتك. لم يتغير شيء. حدّث العرض وحضّره من جديد.','Une autre version a été mise en ligne depuis votre accord. Rien n’a été modifié. Regardez à nouveau et préparez-le encore.'],
  CLOUD_PICK:['Choose who gets the text.','اختر من يستلم النص.','Choisissez qui reçoit le texte.'],
  CLOUD_BUDGET:['It could go over your monthly limit, so it is not sent. Raise the limit, or wait for the next month.','قد يتجاوز حدك الشهري، لذا لا يُرسل. ارفع الحد أو انتظر الشهر القادم.','Cela pourrait dépasser votre limite mensuelle ; ce n’est donc pas envoyé. Augmentez la limite ou attendez le mois prochain.'],
  CLOUD_LIMIT_RANGE:['Choose a monthly limit from 0 to 1000 dollars.','اختر حدًا شهريًا من 0 إلى 1000 دولار.','Choisissez une limite mensuelle de 0 à 1000 dollars.'],
