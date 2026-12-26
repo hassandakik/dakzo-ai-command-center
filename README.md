@@ -20,10 +20,10 @@ You chat with DAKZO. It answers, reads your project, plans, proposes changes and
 | Service | What DAKZO does with it |
 | --- | --- |
 | Groq, Claude, ChatGPT, Grok, DeepSeek, Gemini | Sends only the text you approved. A monthly limit holds before anything is sent. All but Groq are counted at paid prices |
-| GitHub | Opens pull requests and keeps issues, after your approval. It never merges |
-| Gmail | Sends an email you approved |
-| Render, Vercel, Neon | Only looks |
-| Google, Apple or Outlook calendar | Only reads |
+| GitHub | Opens pull requests, answers remarks on them and keeps issues, after your approval. It never merges |
+| Gmail | Sends an email you approved. Reads received emails only if you switch that on |
+| Render, Vercel, Neon | Watches your applications. Publishes, changes or goes back only if you switch that on, after your approval |
+| Google, Apple or Outlook calendar | Reads. Single events of an Apple calendar can be added or changed after your approval |
 | ntfy | Sends short messages to your phone |
 
 ## Safety

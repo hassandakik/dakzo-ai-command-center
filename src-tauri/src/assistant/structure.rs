@@ -110,6 +110,11 @@ fn with(text: &str, u: &Unit, new: &str) -> String {
     let lines: Vec<&str> = text.split_inclusive('\n').collect();
     format!("{}{}\n{}", lines[..u.from - 1].concat(), new.trim_end(), lines[u.to.min(lines.len())..].concat())
 }
+/// A Rust file with the new cases in a module of their own at its end.
+fn inside_rust(source: &str, label: &str, draft: &str) -> String {
+    let inside = draft.lines().filter(|l| l.trim() != "use super::*;").map(|l| if l.is_empty() { String::new() } else { format!("    {l}") }).collect::<Vec<_>>().join("\n");
+    format!("{}\n\n#[cfg(test)]\nmod {label}_tests {{\n    use super::*;\n{inside}\n}}\n", source.trim_end())
+}
 /// The function with its inside replaced by a stop, so its tests must fail.
 fn off(text: &str, u: &Unit) -> Option<String> {
     let lines: Vec<&str> = text.lines().collect();
@@ -210,7 +215,12 @@ impl Assistant {
             let (mut best, mut hint): (Option<(u8, String, Vec<String>, Tried, Vec<String>)>, String) = (None, String::new());
             for turn in 1..=3 {
                 let (mut draft, mut names) = match write(&hint) { Ok(d) => d, Err(code) if best.is_none() || ["CANCELLED", "EMERGENCY_STOP_LATCHED"].contains(&code) => return Err(code), Err(_) => break };
-                let look = |draft: &str, names: &[String]| if u.ext == "rs" { Ok(Tried::Not(String::new())) } else { me.try_draft(&root, (&target, &format!("{draft}\n")), dead.as_deref().map(|t| (gone.path.as_str(), t)), names, stop) };
+                let look = |draft: &str, names: &[String]| if u.ext == "rs" {
+                    // The cases stand below the function; it is switched off in the same file, or in the other one.
+                    let below = |source: &str| inside_rust(source, &label, draft);
+                    let without = dead.as_deref().map(|t| if gone.path == u.path { below(t) } else { t.to_owned() });
+                    me.try_draft(&root, (&target, &below(&text)), without.as_deref().map(|t| (gone.path.as_str(), t)), names, Some(&format!("{label}_tests")), stop)
+                } else { me.try_draft(&root, (&target, &format!("{draft}\n")), dead.as_deref().map(|t| (gone.path.as_str(), t)), names, None, stop) };
                 let mut tried = look(&draft, &names)?;
                 // Good cases are not lost because of others that fail or prove nothing.
                 let mut left_out: Vec<String> = vec![];
@@ -234,7 +244,7 @@ impl Assistant {
                 if good > 2 || turn == 3 { break }
             }
             let (_, draft, names, tried, left_out) = best.ok_or("TEST_DRAFT_EMPTY")?;
-            let new = if u.ext == "rs" { let inside = draft.lines().filter(|l| l.trim() != "use super::*;").map(|l| if l.is_empty() { String::new() } else { format!("    {l}") }).collect::<Vec<_>>().join("\n"); format!("{}\n\n#[cfg(test)]\nmod {}_tests {{\n    use super::*;\n{inside}\n}}\n", files::read_text(&root, &u.path)?.trim_end(), label) } else { format!("{draft}\n") };
+            let new = if u.ext == "rs" { inside_rust(&files::read_text(&root, &u.path)?, &label, &draft) } else { format!("{draft}\n") };
             let mut facts = vec![json!({"fact":"test_for","value":format!("{} · {}:{}{}", u.name, u.path, u.line, mate.as_ref().map_or(String::new(), |(v, _)| format!(" + {} · {}:{}", v.name, v.path, v.line)))}), json!({"fact":"test_cases","value":names.join("; ")})];
             // Whether a test speaks about the rule at all; the owner judges how well.
             if !rules.is_empty() {

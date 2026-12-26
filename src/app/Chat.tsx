@@ -90,7 +90,8 @@ export function Chat({id,project,openMenu}:{id:string|null;project?:string|null;
  useEffect(()=>{if(wasLocked.current&&!lock?.locked)void load();wasLocked.current=!!lock?.locked},[lock?.locked,load]);
  useEffect(()=>{
   assignment.invalidate();setChat(null);setError('');stick.current=true;setRenaming(null);
-  if(!id){setMode((settings.default_mode as Mode)||'auto');setModel(settings.default_model??'');setNewProjectId(project??'');return}
+  // Every new chat is a page of its own and starts with the defaults above; setting them again here could undo a quick choice.
+  if(!id)return;
   let gapTimer=0,last=-Infinity;
   const f=conversationLoader(
    ()=>call<Conversation>('conversation',{id}),

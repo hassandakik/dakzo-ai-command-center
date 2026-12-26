@@ -778,5 +778,61 @@
  "LATERDATES": [
   "src-tauri/src/assistant/calendar.rs src/app/Calendar.tsx",
   "a_date_and_all_later_ones_change_while_the_earlier_ones_stay; a_chat_changes_one_date_after_approval_and_nothing_that_changed_meanwhile"
+ ],
+ "ADVICE": [
+  "src-tauri/src/assistant/advice.rs src/app/cloud-offer.ts",
+  "advice.rs unit tests; work-steps.mjs: a text goes only to the cloud AI that is chosen"
+ ],
+ "SEVERAL": [
+  "src-tauri/src/assistant/online.rs src-tauri/src/assistant/engine.rs",
+  "online.rs and engine.rs unit tests"
+ ],
+ "GIVEN": [
+  "src-tauri/src/assistant/cloudchat.rs src-tauri/src/assistant/privacy.rs src/app/Handover.tsx",
+  "privacy.rs unit tests; work-steps.mjs: a chat is handed over to a cloud AI"
+ ],
+ "INBOX": [
+  "src-tauri/src/assistant/inbox.rs src/app/Inbox.tsx",
+  "inbox.rs tests against a small mail server; received emails are read only when the owner switched it on"
+ ],
+ "APPLE": [
+  "src-tauri/src/assistant/apple.rs src/app/Apple.tsx",
+  "apple.rs tests against a small calendar server; an Apple calendar takes only an app-specific password"
+ ],
+ "REMARKS": [
+  "src-tauri/src/assistant/remarks.rs src/app/Remarks.tsx",
+  "remarks.rs unit tests; work-steps.mjs: a pull request text names its gaps"
+ ],
+ "REAL": [
+  "src-tauri/src/assistant/real.rs src/app/RealHosting.tsx",
+  "places_are_looked_at_only_as_often_as_the_owner_chose; outages_and_changes_are_told_once_and_silence_of_the_provider_means_nothing; the_log_of_a_failed_version_is_read_and_its_cause_named; each_provider_gets_its_own_form_of_a_change; a_version_goes_online_only_after_approval_is_followed_and_the_way_back_is_prepared; services-steps.mjs: a real application is watched"
+ ],
+ "FOUND": [
+  "src-tauri/src/assistant/missing.rs src-tauri/src/assistant/goals.rs",
+  "a_change_a_step_only_talks_about_becomes_a_suggestion_the_owner_decides; trial_found_steps"
+ ],
+ "KEPTRULE": [
+  "src-tauri/src/assistant/rules.rs src-tauri/src/assistant/tried.rs",
+  "a_protected_file_changes_only_after_proof_on_a_copy_and_the_owner_is_always_asked; trial_rule"
+ ],
+ "TRIED": [
+  "src-tauri/src/assistant/tried.rs src-tauri/src/assistant/structure.rs",
+  "a_drafted_test_is_tried_on_a_copy_before_the_owner_sees_it; drafted_rust_and_typescript_tests_are_proven_too_and_missing_packages_are_not_their_fault; a_project_that_cannot_start_there_is_not_blamed_on_the_test; trial_draft_tests"
+ ],
+ "DOING": [
+  "src-tauri/src/assistant/doing.rs",
+  "models_write_functions_that_fixed_tests_judge_where_there_is_a_place_for_it; a_call_written_as_text_counts_like_any_other; trial_compare"
+ ],
+ "CLOSED": [
+  "src-tauri/src/assistant/guardian.rs src-tauri/src/main.rs",
+  "it_waits_for_due_work_until_dakzo_is_opened_or_everything_was_stopped; closed_work_is_due_only_when_wanted_and_ends_when_nothing_is_left; app.mjs: closed, DAKZO opens without a window for scheduled work"
+ ],
+ "RIGHTS": [
+  "src-tauri/src/assistant/rights.rs src/app/Security.tsx",
+  "a_helper_gives_up_rights_for_good_and_says_so_itself; only_one_fixed_command_may_ask_for_more_and_never_after_a_stop; app.mjs: the rights of DAKZO and of its reader"
+ ],
+ "HARDCAP": [
+  "src-tauri/src/assistant/yielding.rs",
+  "a_busy_processor_goes_to_the_other_programs_first; windows_keeps_a_hard_limit_and_lifts_it (Windows only); the_limit_is_one_of_three_and_not_for_the_night"
  ]
 }
