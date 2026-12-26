@@ -42,12 +42,12 @@ function monthDays(y:number,m:number,r:Repeat){
   return (!r.on||r.on.some(([n,x])=>x===w&&(!n||(n>0?Math.ceil(d/7)===n:Math.floor((long-d)/7)+1===-n))))&&(!r.dates||r.dates.includes(d)||r.dates.includes(d-long-1))});
  return r.pos?all.filter((_,i)=>r.pos!.includes(i+1)||r.pos!.includes(i-all.length)):all;
 }
-const whole=(v:string|undefined,least:number,most:number)=>v?v.split(',').map(Number).filter(n=>Number.isInteger(n)&&n!==0&&n>=least&&n<=most):[];
+const whole=(v:string|undefined,least:number,most:number,syntax:RegExp)=>v?v.split(',').filter(x=>syntax.test(x)).map(Number).filter(n=>Number.isInteger(n)&&n!==0&&n>=least&&n<=most):[];
 /** Days inside months: the second Tuesday, the last working day, the 1st and the 15th. */
 function inside(r:Record<string,string>,every:'month'|'year',d:Date):Partial<Repeat>|null{
- const days=(r.BYDAY??'').split(',').filter(Boolean).map(x=>/^([+-]?\d{1,2})?(MO|TU|WE|TH|FR|SA|SU)$/.exec(x)),out:Partial<Repeat>={};
+ const days=(r.BYDAY?r.BYDAY.split(','):[]).map(x=>/^([+-]?\d{1,2})?(MO|TU|WE|TH|FR|SA|SU)$/.exec(x)),out:Partial<Repeat>={};
  if(days.some(m=>!m||Math.abs(+(m[1]??0))>5||m[1]&&!+m[1]))return null;
- const on=days.map(m=>[+(m![1]??0),DAYS.indexOf(m![2])] as [number,number]),dates=whole(r.BYMONTHDAY,-31,31),pos=whole(r.BYSETPOS,-31,31),months=whole(r.BYMONTH,1,12);
+ const on=days.map(m=>[+(m![1]??0),DAYS.indexOf(m![2])] as [number,number]),dates=whole(r.BYMONTHDAY,-31,31,/^[+-]?\d{1,2}$/),pos=whole(r.BYSETPOS,-31,31,/^[+-]?\d{1,3}$/),months=whole(r.BYMONTH,1,12,/^\d{1,2}$/);
  for(const [k,l] of [['BYMONTHDAY',dates],['BYSETPOS',pos],['BYMONTH',months]] as const)if(r[k]&&r[k].split(',').length!==l.length)return null;
  // Without a month, days are counted through the whole year; that is not followed.
  if(every==='year'&&(on.length||dates.length)&&!months.length||pos.length&&!on.length&&!dates.length)return null;
@@ -67,11 +67,14 @@ function rule(value:string,start:{ms:number},zone:string):Repeat|null{
  const r:Record<string,string>=Object.create(null);
  for(const part of value.split(';')){const m=/^([A-Z]+)=([^=;]+)$/.exec(part);if(!m||Object.hasOwn(r,m[1]))return null;r[m[1]]=m[2]}
  if(r.COUNT&&r.UNTIL)return null;
- const every=({DAILY:'day',WEEKLY:'week',MONTHLY:'month',YEARLY:'year'} as const)[r.FREQ as 'DAILY'|'WEEKLY'|'MONTHLY'|'YEARLY'];
- const days=(r.BYDAY??'').split(',').filter(Boolean),d=new Date(wall(start.ms,zone));
+ const frequencies={DAILY:'day',WEEKLY:'week',MONTHLY:'month',YEARLY:'year'} as const;
+ if(!Object.hasOwn(frequencies,r.FREQ))return null;
+ const every=frequencies[r.FREQ as keyof typeof frequencies];
+ if((r.INTERVAL&&!/^\d+$/.test(r.INTERVAL))||(r.COUNT&&!/^\d+$/.test(r.COUNT))||(r.WKST&&!DAYS.includes(r.WKST)))return null;
+ const days=r.BYDAY?r.BYDAY.split(','):[],d=new Date(wall(start.ms,zone));
  const within=every==='month'||every==='year'?inside(r,every,d):{};
  if(!every||Object.keys(r).some(k=>!['FREQ','INTERVAL','COUNT','UNTIL','BYDAY','WKST','BYMONTHDAY','BYMONTH','BYSETPOS'].includes(k))||!within||(r.BYMONTHDAY||r.BYMONTH||r.BYSETPOS)&&every!=='month'&&every!=='year')return null;
- if(every==='day'&&days.length||every==='week'&&days.some(x=>!DAYS.includes(x))||r.WKST&&r.WKST!=='MO'&&+(r.INTERVAL??1)>1&&days.length>1)return null;
+ if(every==='day'&&days.length||every==='week'&&(days.some(x=>!DAYS.includes(x))||days.length>0&&!days.includes(DAYS[(d.getUTCDay()+6)%7]))||r.WKST&&r.WKST!=='MO'&&+(r.INTERVAL??1)>1&&days.length>1)return null;
  const until=r.UNTIL?when({name:'UNTIL',params:{},value:r.UNTIL},zone,new Set()):null;if(r.UNTIL&&!until)return null;
  const interval=+(r.INTERVAL??1),count=r.COUNT?+r.COUNT:null;if(!Number.isInteger(interval)||interval<1||interval>400||count!==null&&(!Number.isInteger(count)||count<1||count>10000))return null;
  return {every,interval,count,until_ms:until?until.ms+(until.day?86_399_000:0):null,days:every==='week'?days.map(x=>DAYS.indexOf(x)):[],...within};

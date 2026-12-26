@@ -103,3 +103,23 @@ test('year-wide positional recurrence cannot silently become a per-month selecti
   assert.deepEqual(readCalendar(writeCalendar(r.events,0,'UTC'),'UTC').events,r.events,rule);
  }
 });
+
+test('recurrence numeric values must use calendar integer syntax, not JavaScript coercion',()=>{
+ for(const rule of ['FREQ=DAILY;INTERVAL=1e1','FREQ=DAILY;COUNT=0x2','FREQ=DAILY;COUNT=2.0','FREQ=DAILY;INTERVAL=+2','FREQ=DAILY;COUNT= 2','FREQ=MONTHLY;BYMONTHDAY=1e0','FREQ=MONTHLY;BYMONTH=0x1','FREQ=MONTHLY;BYMONTH=+1','FREQ=MONTHLY;BYDAY=TH;BYSETPOS=1.0']){
+  const r=readCalendar(wrap('BEGIN:VEVENT','UID:recur','DTSTART:20260101T100000Z',`RRULE:${rule}`,'END:VEVENT'),'UTC');
+  assert.deepEqual([r.events.length,r.events[0].repeat,r.rules,r.skipped],[1,null,1,0],rule);
+ }
+});
+test('invalid frequency, weekday list and week start cannot become a supported recurrence',()=>{
+ for(const rule of ['FREQ=constructor','FREQ=toString','FREQ=WEEKLY;BYDAY=TH,','FREQ=WEEKLY;BYDAY=,TH','FREQ=MONTHLY;BYDAY=TH,,FR','FREQ=DAILY;BYDAY=,','FREQ=WEEKLY;WKST=ZZ','FREQ=WEEKLY;BYDAY=FR']){
+  const r=readCalendar(wrap('BEGIN:VEVENT','UID:recur','DTSTART:20260101T100000Z',`RRULE:${rule}`,'END:VEVENT'),'UTC');
+  assert.deepEqual([r.events.length,r.events[0].repeat,r.rules,r.skipped],[1,null,1,0],rule);
+ }
+});
+test('valid decimal integers, signed month days and aligned weekly rules are retained',()=>{
+ for(const rule of ['FREQ=DAILY;INTERVAL=02;COUNT=003','FREQ=MONTHLY;BYMONTHDAY=+01,-1','FREQ=MONTHLY;BYMONTH=01;BYDAY=TH;BYSETPOS=+001','FREQ=WEEKLY;BYDAY=TH,FR;WKST=MO','FREQ=WEEKLY;BYDAY=TH;WKST=SU']){
+  const r=readCalendar(wrap('BEGIN:VEVENT','UID:recur','DTSTART:20260101T100000Z',`RRULE:${rule}`,'END:VEVENT'),'UTC');
+  assert.equal(r.rules,0,rule);assert.ok(r.events[0].repeat,rule);
+  assert.deepEqual(readCalendar(writeCalendar(r.events,0,'UTC'),'UTC').events,r.events,rule);
+ }
+});
