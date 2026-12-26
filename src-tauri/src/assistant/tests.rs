@@ -5058,7 +5058,7 @@ impl Coder for Bare {
     fn resume(&self) {}
     fn withdraw(&self, _: &str) -> Result<(), String> { Ok(()) }
     fn sandbox(&self, root: &std::path::Path, commands: &[Vec<String>], _: &Arc<AtomicBool>) -> Result<Value, String> {
-        let o = std::process::Command::new(&commands[0][0]).current_dir(root).args(&commands[0][1..]).output().map_err(|_| "PODMAN_UNAVAILABLE".to_owned())?;
+        let o = std::process::Command::new(&commands[0][0]).current_dir(root).args(&commands[0][1..]).env("CARGO_TARGET_DIR", root.join("target")).output().map_err(|_| "PODMAN_UNAVAILABLE".to_owned())?;
         Ok(json!({"exit_code":o.status.code(),"output":format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr)),"commands":commands,"image":"fixed"}))
     }
 }
@@ -5096,6 +5096,42 @@ fn a_drafted_test_is_tried_on_a_copy_before_the_owner_sees_it() {
     let (_, facts, asked) = go(None, vec![good.clone()]);
     assert_eq!((facts.len(), asked.len()), (0, 1));
     assert_eq!(go(Some(Arc::new(Box1::default())), vec![good]).1, [("tried_not".to_owned(), "PODMAN_IMAGE_NOT_INSTALLED".to_owned())]);
+}
+#[test]
+fn drafted_rust_and_typescript_tests_are_proven_too_and_missing_packages_are_not_their_fault() {
+    let go = |files: &[(&str, &str)], path: &str, drafts: &[&str]| {
+        let drafts: Vec<String> = drafts.iter().map(|d| d.to_string()).collect();
+        let asked = Arc::new(Mutex::new(vec![]));
+        let seen = asked.clone();
+        let lab = Lab::with(true, 0, Some(Arc::new(Bare)), move |_, q| { let mut s = seen.lock().unwrap(); s.push(q["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap_or("").to_owned()); vec![say(&json!({"code":drafts[(s.len() - 1).min(drafts.len() - 1)]}).to_string())] });
+        let p = lab.project();
+        for (at, text) in files { let to = lab.dir.join("project").join(at); std::fs::create_dir_all(to.parent().unwrap()).unwrap(); std::fs::write(to, text).unwrap() }
+        lab.call(json!({"op":"work","request":{"do":"draft_test","project_id":p,"path":path,"name":"tax"}})).unwrap();
+        // A compiler needs longer than the other jobs.
+        for _ in 0..12000 { if !lab.call(json!({"op":"work","request":{"do":"structure","project_id":p}})).unwrap()["job"]["running"].is_i64() { break } std::thread::sleep(Duration::from_millis(10)) }
+        assert_eq!(job_done(&lab, &p, "structure")["job"]["error"], Value::Null);
+        for (at, text) in files { assert_eq!(std::fs::read_to_string(lab.dir.join("project").join(at)).unwrap(), *text) }
+        let facts: Vec<(String, String)> = store::rows(&lab.a.inner.db().unwrap(), "SELECT data FROM records WHERE kind='proposal'", &[]).unwrap().iter().flat_map(|r| { let d: Value = serde_json::from_str(r["data"].as_str().unwrap()).unwrap(); d["why"].as_array().unwrap().iter().map(|f| (f["fact"].as_str().unwrap().to_owned(), f["value"].as_str().unwrap_or("").to_owned())).collect::<Vec<_>>() }).filter(|f| f.0.starts_with("tried")).collect();
+        let asked = asked.lock().unwrap().clone();
+        (facts, asked)
+    };
+    let fact = |k: &str, v: &str| (k.to_owned(), v.to_owned());
+    let crated = |source: &'static str| [("Cargo.toml", "[package]\nname = \"shop\"\nversion = \"0.1.0\"\nedition = \"2021\"\n"), ("Cargo.lock", "version = 4\n\n[[package]]\nname = \"shop\"\nversion = \"0.1.0\"\n"), ("src/lib.rs", source)];
+    let rust = crated("pub fn tax(a: u32) -> u32 {\n    a + 1\n}\n");
+    let case = |n: &str, b: &str| format!("#[test]\nfn {n}() {{\n    {b}\n}}\n\n");
+    // A wrong result is told with its reason; a case that proves nothing is left out.
+    let (facts, asked) = go(&rust, "src/lib.rs", &[&case("adds", "assert_eq!(tax(1), 3);"), &(case("adds_one", "assert_eq!(tax(1), 2);") + &case("is_there", "let _ = tax; assert!(true);"))]);
+    assert_eq!(facts, [fact("tried_proven", "adds_one"), fact("tried_left_out", "is_there")], "{asked:#?}");
+    assert!(asked.len() == 2 && asked[1].contains("panicked at") && asked[1].contains("left: 2") && asked[1].contains("right: 3"), "{asked:#?}");
+    // A function that cannot be switched off is not called proven.
+    let open = crated("pub fn tax(a: u32) -> impl Iterator<Item = u32> {\n    0..a\n}\n");
+    assert_eq!(go(&open, "src/lib.rs", &[&case("counts", "assert_eq!(tax(2).count(), 2);")]).0, [fact("tried_not", "TEST_NOT_SWITCHED_OFF")]);
+    let good = "import {test} from 'node:test';\nimport assert from 'node:assert/strict';\nimport {tax} from './tax';\ntest('adds one', () => { assert.equal(tax(1), 2) });";
+    let typed = |source: &'static str| [("package.json", "{\"type\":\"module\"}"), ("src/tax.ts", source)];
+    assert_eq!(go(&typed("export function tax(a: number): number {\n  return a + 1;\n}\n"), "src/tax.ts", &[good]).0, [fact("tried_proven", "adds one")]);
+    // One attempt is enough when the project itself cannot start there.
+    let (facts, asked) = go(&typed("import {round} from 'money-tools';\nexport function tax(a: number): number {\n  return round(a + 1);\n}\n"), "src/tax.ts", &[good]);
+    assert_eq!((facts, asked.len()), (vec![fact("tried_not", "TEST_NEEDS_PACKAGES")], 1));
 }
 #[test]
 fn models_write_functions_that_fixed_tests_judge_where_there_is_a_place_for_it() {

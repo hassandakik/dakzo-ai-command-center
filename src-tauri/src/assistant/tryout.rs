@@ -87,6 +87,8 @@ pub(super) fn missing(code: &str) -> bool { ["WSL", "PODMAN", "ROOTLESS", "RECOV
 /// What a failed test says, without the lines about where in the program.
 pub(super) fn failure(output: &str) -> String {
     let lines: Vec<&str> = output.lines().map(str::trim_end).filter(|l| { let t = l.trim(); !t.is_empty() && !t.starts_with("at ") && !t.starts_with("duration_ms") && !t.starts_with("type:") && !t.starts_with("location:") && !t.starts_with("stack:") }).collect();
+    // Rust: what a compiler refused, or where a test ended and why.
+    if let Some(at) = lines.iter().position(|l| l.starts_with("error[E") || l.starts_with("thread '") && l.contains("panicked at")) { return files::clip(&redact(&lines[at..].iter().take(14).map(|l| l.trim()).collect::<Vec<_>>().join("\n")), 900) }
     let from = lines.iter().position(|l| ["AssertionError", "Error:", "error:", "Error ["].iter().any(|k| l.contains(k))).or_else(|| lines.iter().position(|l| l.trim().starts_with("not ok") || l.trim().starts_with('✖'))).unwrap_or(0);
     // Python says the line of the test before the error, and that is what helps.
     if let Some(at) = lines.iter().position(|l| l.starts_with("FAIL: ") || l.starts_with("ERROR: ")).filter(|_| output.contains("Traceback")) {
