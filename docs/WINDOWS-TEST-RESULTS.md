@@ -19,7 +19,8 @@ runs took 6.1 and 7.4 seconds, so that limit was too close. Why a first start ta
 examined yet.
 
 Not covered there: a real AI model, battery, microphone and loudspeaker, real accounts, a restart of
-Windows, and the restart of DAKZO after a crash. The guided test now asks the owner for these first.
+Windows, and the restart of DAKZO after a crash. The guided test now asks the owner only for these. The
+steps that passed in the owner's earlier runs are left out, and one button runs all checks that need nobody.
 
 ## Third run, build `5d21bff`, 2026-12-24
 

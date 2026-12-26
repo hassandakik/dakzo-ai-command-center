@@ -135,4 +135,4 @@ Open Connected applications to see what is missing. Settings has **Save support 
 3. Follow the page that opens. It leads you step by step through a separate copy with its own data. You can stop and continue later.
 4. On the last page, choose **Save results file**.
 
-The test changes no Windows settings and needs no administrator rights. Only the optional last step installs anything.
+The test changes no Windows settings and needs no administrator rights. It installs nothing. Steps that already passed on the owner’s computer are left out, and one button runs everything that needs nobody. The installer lies in the same folder, if you want this version as your normal DAKZO.

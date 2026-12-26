@@ -92,7 +92,7 @@ impl App {
     pub fn dropped(&self) -> Measured {
         match self.number("SELECT count(DISTINCT name) FROM attachments WHERE name IN('greeting.txt','README.md')") { Ok(2) => Pass("Both files were attached.".into()), Ok(n) => Fail(format!("{n} of the 2 files were attached.")), Err(e) => Fail(e) }
     }
-    pub fn asked_groq(&self) -> Measured { self.count("SELECT count(*) FROM records WHERE kind='cloud_task' AND state='done' AND json_extract(data,'$.answer.cloud')=1 AND length(json_extract(data,'$.answer.text'))>0", "{n} approved question(s) answered by Groq.", "No answer from Groq was recorded.") }
+    pub fn asked_groq(&self) -> Measured { self.count("SELECT count(*) FROM records WHERE (kind='cloud_chat' AND state='done' AND json_extract(data,'$.to')='groq') OR (kind='cloud_task' AND state='done' AND json_extract(data,'$.answer.cloud')=1 AND length(json_extract(data,'$.answer.text'))>0)", "{n} approved question(s) answered by Groq.", "No answer from Groq was recorded.") }
     pub fn mailed(&self) -> Measured { self.count("SELECT count(*) FROM simulated WHERE service='outbox' AND json_extract(data,'$.real')=1 AND json_extract(data,'$.state')='sent'", "Gmail accepted {n} approved email(s).", "No email was accepted by Gmail.") }
     pub fn signed_in(&self) -> Measured { self.count("SELECT count(*) FROM audit WHERE kind='github' AND subject='Connected GitHub'", "GitHub accepted the token.", "No GitHub token was accepted.") }
     pub fn operated(&self) -> Measured {

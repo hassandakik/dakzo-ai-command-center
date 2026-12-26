@@ -46,6 +46,10 @@ try{
   assert.equal(execFileSync('pgrep',['-fc','DAKZO test data/app/dakzo-foundation$'],{encoding:'utf8'}).trim(),'1','no second copy beside the reopened one');
   console.log('ok ',v.answers.again.evidence)}
  if(win){v=await post({op:'check',id:'network'});assert.equal(v.answers.network.measured,'pass',v.answers.network.evidence);console.log('ok  no port is open to other computers')}
+ // One button runs what needs nobody; without a real AI model it must not pass, and each part keeps its own result.
+ v=await post({op:'action',name:'automatic'});assert.equal(v.error,undefined);const since=Date.now();while(v.working){assert.ok(Date.now()-since<(checks?900_000:150_000));await new Promise(r=>setTimeout(r,1000));v=await fetch(url+'state').then(r=>r.json())}
+ const parts=v.steps.filter(s=>s.together);assert.ok(parts.length>5&&parts.every(s=>v.answers[s.id]?.measured),JSON.stringify(v.answers));
+ assert.equal(v.answers.package.measured,'pass');assert.equal(v.answers.automatic.measured,parts.every(s=>v.answers[s.id].measured==='pass')?'pass':'fail');console.log('ok  one button runs the automatic checks:',parts.map(s=>`${s.id} ${v.answers[s.id].measured}`).join(', '));
  v=await post({op:'check',id:'edit'});assert.equal(v.answers.edit.measured,'fail');
  const user=process.env.USERNAME??process.env.USER??'root';
  await post({op:'answer',id:'edit',answer:'pass',note:`by a@b.example, key ghp_abcdefghij, in ${process.env.USERPROFILE??process.env.HOME}`});
@@ -59,7 +63,7 @@ try{
  if(shots){
   const {chromium}=await import('playwright').catch(()=>import(join(execFileSync('npm',['root','-g'],{encoding:'utf8'}).trim(),'playwright/index.mjs')));
   const b=await chromium.launch(),p=await b.newPage({viewport:{width:1100,height:760}});
-  for(const [text,name] of [['On battery','battery'],['Change a file','edit'],['Results','results']]){await p.goto(url);await p.locator('nav button',{hasText:text}).last().click();await p.mouse.move(1000,5);await p.waitForTimeout(300);await p.screenshot({path:join(shots,`final-${name}.png`)})}
+  for(const [text,name] of [['On battery','battery'],['Automatic checks','automatic'],['Results','results']]){await p.goto(url);await p.locator('nav button',{hasText:text}).last().click();await p.mouse.move(1000,5);await p.waitForTimeout(300);await p.screenshot({path:join(shots,`final-${name}.png`)})}
   await b.close();
  }
 }catch(e){failed=true;console.error(`FAILED  ${e.stack}`)}

@@ -122,6 +122,24 @@ impl Test {
     }
     fn action(self: &std::sync::Arc<Self>, name: &str) -> Result<(), String> {
         match name {
+            // One button for everything that needs nobody. Each check keeps its own result.
+            "automatic" => self.beside("automatic", |t, tell| {
+                for id in TOGETHER {
+                    let details = match *id {
+                        "compare" => json!({"dakzo":inside::reading(&t.package),"windows":computer::facts()}),
+                        "speed" => json!(computer::speeds(&mut |s| tell(format!("AI models: {s}")))),
+                        "online" | "inside" => {
+                            let mut told = |s: &inside::Seen| if s.total > 1 { tell(format!("{}: {} of {} done", if *id == "online" { "Online services" } else { "Own checks" }, s.passed + s.failed.len(), s.total)) };
+                            let (seen, error) = if *id == "online" { inside::online(&t.package, &mut told) } else { inside::run(&t.package, &mut told) };
+                            inside::record(&seen, &error)
+                        }
+                        _ => Value::Null,
+                    };
+                    if !details.is_null() { t.note(id, |e| { e.insert("details".into(), details); }) }
+                    t.check(id);
+                }
+                Value::Null
+            }),
             "inside" => self.beside("inside", |t, tell| { let (seen, error) = inside::run(&t.package, &mut |s| if s.total > 1 { tell(format!("{} of {} checks done", s.passed + s.failed.len(), s.total)) }); inside::record(&seen, &error) }),
             "online" => self.beside("online", |t, tell| { let (seen, error) = inside::online(&t.package, &mut |s| if s.total > 1 { tell(format!("{} of {} checks done", s.passed + s.failed.len(), s.total)) }); inside::record(&seen, &error) }),
             "speed" => self.beside("speed", |_, tell| json!(computer::speeds(tell))),
@@ -152,6 +170,13 @@ impl Test {
             "ai" => match models() { Some(n) if n > 0 => Measured::Pass(format!("Ollama answers and has {n} model(s).")), Some(_) => Measured::Fail("Ollama is running but has no model.".into()), None => Measured::Fail("Ollama is not running on this computer.".into()) },
             "chat" => self.app.chat(), "project" => self.app.added(), "edit" => self.app.edited(), "background" => self.app.together(), "crash" => self.app.recovered(),
             "backup" => self.app.backed_up(), "secret" => self.app.secret_kept(), "dictate" => self.app.dictated(), "drop" => self.app.dropped(), "program" => self.app.operated(), "stop" => self.app.stopped(),
+            "automatic" => {
+                let state = self.state.lock().unwrap();
+                let said: Vec<(&str, bool, &str)> = TOGETHER.iter().filter_map(|id| { let a = state.get(*id)?; Some((*id, a["measured"] == "pass", a["evidence"].as_str().unwrap_or(""))) }).collect();
+                if said.len() < TOGETHER.len() { Measured::Fail("The checks have not run yet.".into()) }
+                else if said.iter().all(|s| s.1) { Measured::Pass(format!("All {} groups of checks passed.", said.len())) }
+                else { Measured::Fail(said.iter().filter(|s| !s.1).map(|s| s.2).collect::<Vec<_>>().join(" ")) }
+            }
             "groq" => self.app.asked_groq(), "gmail" => self.app.mailed(), "github" => self.app.signed_in(),
             "signin" => { let entry = run("reg", &["query", r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run", "/v", "DAKZO"]).and_then(|t| computer::started_by(&t)); let up = computer::facts().and_then(|f| f["up_seconds"].as_i64()); let runs = entry.as_deref().and_then(computer::installed_runs); computer::by_itself(entry, up, runs, (now() - self.began) as i64) }
             "compare" | "battery" | "screen" | "speed" | "again" => {
@@ -238,6 +263,8 @@ impl Test {
     }
 }
 use checks::clean;
+/// The checks behind one button, the quick ones first.
+const TOGETHER: &[&str] = &["computer", "package", "ai", "compare", "online", "speed", "inside"];
 /// The reasons of failed checks can name folders of this computer.
 fn tidy(v: &Value, private: &[(String, &str)]) -> Value {
     match v { Value::String(t) => clean(&t.replace("\\\\", "\\"), private).into(), Value::Array(a) => a.iter().map(|x| tidy(x, private)).collect(), Value::Object(m) => m.iter().map(|(k, x)| (k.clone(), tidy(x, private))).collect::<Map<_, _>>().into(), _ => v.clone() }
@@ -322,6 +349,9 @@ mod tests {
         let t = Test { package: d.clone(), work: d.clone(), app: App { dir: d.clone(), project: d.clone() }, child: Mutex::new(None), working: Mutex::new(None), state: Mutex::new(Map::new()), began: 0 };
         let steps = t.view()["steps"].as_array().unwrap().clone();
         assert!(steps.len() > 10);
+        let mut one: Vec<&str> = steps.iter().filter(|s| s["together"] == true).filter_map(|s| s["id"].as_str()).collect();
+        let mut all = TOGETHER.to_vec(); one.sort_unstable(); all.sort_unstable();
+        assert_eq!(one, all, "the button runs exactly the steps that are not shown");
         for s in steps { assert_eq!(t.measure(s["id"].as_str().unwrap()).is_some(), checks_itself(&s), "{s}"); }
     }
 }
