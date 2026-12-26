@@ -170,20 +170,31 @@ def operate(root, mode, install, ident="", run=""):
         if not shutil.rmtree.avoids_symlink_attacks:
             raise RuntimeError("unsafe removal unavailable")
         skipped = []
+        skipped_entries = {}
         names = bounded_inventory(fd) if mode == "recover" else [ident]
         for name in names:
             verify_root()
             if not re.fullmatch("[0-9a-f]{32}", name):
                 skipped.append("invalid-name")
+                skipped_entries[name] = None
                 continue
             # Only known non-directory or missing entries may be skipped.
             # Permission and IO failures mean ownership could not be checked.
             try:
                 directory = os.open(name, DIRECTORY, dir_fd=fd)
-            except (FileNotFoundError, NotADirectoryError):
+            except FileNotFoundError:
                 if mode == "remove":
                     raise
                 skipped.append(name)
+                continue
+            except NotADirectoryError:
+                if mode == "remove":
+                    raise
+                current = os.stat(name, dir_fd=fd, follow_symlinks=False)
+                if stat.S_ISDIR(current.st_mode):
+                    raise RuntimeError("staging inventory changed")
+                skipped.append(name)
+                skipped_entries[name] = (current, None, None)
                 continue
             try:
                 before = os.fstat(directory)
@@ -209,6 +220,7 @@ def operate(root, mode, install, ident="", run=""):
                     if mode == "remove":
                         raise ValueError("staging owner mismatch")
                     skipped.append(name)
+                    skipped_entries[name] = (before, info, owner_bytes)
                     continue
             finally:
                 os.close(directory)
@@ -219,6 +231,38 @@ def operate(root, mode, install, ident="", run=""):
                 continue
             raise RuntimeError("staging removal unconfirmed")
         verify_root()
+        if mode == "recover":
+            # A successful cleanup is not proof that the initial inventory is
+            # still complete. Recheck all remaining entries without deleting
+            # anything that appeared or changed during recovery.
+            snapshot = os.fstat(fd)
+            for name in bounded_inventory(fd):
+                if name not in skipped_entries:
+                    raise RuntimeError("staging inventory changed")
+                entry = skipped_entries[name]
+                if entry is None:  # Previously observed invalid stage name.
+                    continue
+                before, owner_info, owner_bytes = entry
+                current = os.stat(name, dir_fd=fd, follow_symlinks=False)
+                if (not os.path.samestat(before, current)
+                        or stat.S_IFMT(before.st_mode) != stat.S_IFMT(current.st_mode)):
+                    raise RuntimeError("staging inventory changed")
+                if owner_info is not None:
+                    directory = os.open(name, DIRECTORY, dir_fd=fd)
+                    try:
+                        if not os.path.samestat(before, os.fstat(directory)):
+                            raise RuntimeError("staging inventory changed")
+                        if read_owner(directory, owner_info) != owner_bytes:
+                            raise RuntimeError("staging owner changed")
+                        if not os.path.samestat(before, os.stat(name, dir_fd=fd, follow_symlinks=False)):
+                            raise RuntimeError("staging inventory changed")
+                    finally:
+                        os.close(directory)
+            verify_root()
+            current = os.fstat(fd)
+            if (current.st_mtime_ns != snapshot.st_mtime_ns
+                    or current.st_ctime_ns != snapshot.st_ctime_ns):
+                raise RuntimeError("staging inventory changed")
         return skipped
     finally:
         for directory_fd in reversed(opened):
