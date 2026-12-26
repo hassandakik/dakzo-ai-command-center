@@ -175,6 +175,63 @@ class Recovery(unittest.TestCase):
                 self.call("recover")
         self.assertTrue((self.folder / module.OWNER).is_file())
 
+    def test_create_refuses_detached_stage_before_owner_write(self):
+        name = uuid.uuid4().hex
+        stage = self.root / name
+        moved = self.base / "detached-create"
+        original = module.os.open
+
+        def move_after_open(path, *args, **kwargs):
+            fd = original(path, *args, **kwargs)
+            if path == name:
+                stage.rename(moved)
+                stage.mkdir()
+                (stage / "keep.txt").write_text("fixture")
+            return fd
+
+        with patch.object(module.os, "open", side_effect=move_after_open):
+            with self.assertRaisesRegex(RuntimeError, "staging identity changed"):
+                module.operate(str(self.root), "create", self.install, name, self.run)
+        self.assertFalse((moved / module.OWNER).exists())
+        self.assertEqual((stage / "keep.txt").read_text(), "fixture")
+
+    def test_create_refuses_stage_replaced_during_sync(self):
+        name = uuid.uuid4().hex
+        stage = self.root / name
+        moved = self.base / "detached-synced"
+        original = module.os.fsync
+
+        def move_after_sync(fd):
+            original(fd)
+            if stage.exists() and os.path.samestat(os.fstat(fd), stage.stat()):
+                stage.rename(moved)
+                stage.mkdir()
+                (stage / "keep.txt").write_text("fixture")
+
+        with patch.object(module.os, "fsync", side_effect=move_after_sync):
+            with self.assertRaisesRegex(RuntimeError, "staging identity changed"):
+                module.operate(str(self.root), "create", self.install, name, self.run)
+        self.assertTrue((moved / module.OWNER).is_file())
+        self.assertEqual((stage / "keep.txt").read_text(), "fixture")
+
+    def test_create_refuses_replaced_owner_after_sync(self):
+        name = uuid.uuid4().hex
+        stage = self.root / name
+        owner = stage / module.OWNER
+        original = module.os.fsync
+
+        def replace_after_sync(fd):
+            original(fd)
+            if owner.exists() and os.path.samestat(os.fstat(fd), owner.stat()):
+                saved = self.base / "detached-owner"
+                owner.rename(saved)
+                owner.write_bytes(saved.read_bytes())
+
+        with patch.object(module.os, "fsync", side_effect=replace_after_sync):
+            with self.assertRaisesRegex(RuntimeError, "staging owner changed"):
+                module.operate(str(self.root), "create", self.install, name, self.run)
+        self.assertTrue(owner.exists() and (self.base / "detached-owner").exists())
+
     def test_stage_moved_after_open_preserves_detached_contents(self):
         (self.folder / "keep.txt").write_text("fixture")
         moved = self.base / "moved"

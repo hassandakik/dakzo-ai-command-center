@@ -138,19 +138,34 @@ def operate(root, mode, install, ident="", run=""):
         verify_root()
         if mode == "create":
             os.mkdir(ident, 0o700, dir_fd=fd)
+            before = os.stat(ident, dir_fd=fd, follow_symlinks=False)
             directory = os.open(ident, DIRECTORY, dir_fd=fd)
             try:
+                def verify_created():
+                    verify_root()
+                    if (not os.path.samestat(before, os.fstat(directory))
+                            or not os.path.samestat(before, os.stat(ident, dir_fd=fd, follow_symlinks=False))):
+                        raise RuntimeError("staging identity changed")
+
+                # Do not write ownership into an already detached stage, or
+                # acknowledge creation after a different stage takes its name.
+                verify_created()
+                owner_bytes = f"v1 {install} {run} {ident}".encode()
                 owner = os.open(OWNER, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
                                 0o400, dir_fd=directory)
                 with os.fdopen(owner, "wb") as out:
-                    out.write(f"v1 {install} {run} {ident}".encode())
+                    out.write(owner_bytes)
                     out.flush()
                     os.fsync(out.fileno())
+                    owner_info = os.fstat(out.fileno())
                 os.fsync(directory)
                 os.fsync(fd)
+                verify_created()
+                if read_owner(directory, owner_info) != owner_bytes:
+                    raise RuntimeError("staging owner changed")
+                verify_created()
             finally:
                 os.close(directory)
-            verify_root()
             return []
         if not shutil.rmtree.avoids_symlink_attacks:
             raise RuntimeError("unsafe removal unavailable")
