@@ -17,7 +17,7 @@ fn address(text: &str) -> R<String> {
     if t.len() > 2000 || !host.contains('.') || host.contains('@') || t.chars().any(|c| c.is_control() || c.is_whitespace()) { return Err("FEED_ADDRESS_WRONG") }
     Ok(t)
 }
-fn list(db: &rusqlite::Connection) -> Vec<Value> { store::setting(db, LIST).and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default() }
+pub(super) fn list(db: &rusqlite::Connection) -> Vec<Value> { store::setting(db, LIST).and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default() }
 fn save(db: &rusqlite::Connection, l: &[Value]) -> R<()> { store::exec(db, "INSERT INTO settings VALUES(?1,?2) ON CONFLICT(key) DO UPDATE SET value=?2", &[&LIST, &json!(l).to_string()]).map(|_| ()) }
 fn note(db: &rusqlite::Connection, id: &str, put: &dyn Fn(&mut Value)) -> R<()> { let mut l = list(db); put(l.iter_mut().find(|f| f["id"] == id).ok_or("NOT_FOUND")?); save(db, &l) }
 
@@ -35,16 +35,50 @@ impl Assistant {
         if list(&*self.inner.db()?).len() >= 10 { return Err("FEED_TOO_MANY") }
         let said = get(&url)?;
         (self.inner.fence)()?;
-        let id = store::id();
-        keys.set_secret(&slot(&id), None, &url)?;
-        let db = self.inner.db()?;
-        let mut l = list(&db);
-        l.push(json!({"id":id,"name":name,"read_ms":Value::Null,"error":Value::Null}));
-        save(&db, &l)?;
-        ledger::add(&self.inner, &db, "calendar", "Subscribed to a calendar", name)?;
+        let id = self.feed_keep(name, &url, json!({}))?;
         Ok(json!({"id":id,"text":said}))
     }
-    pub(super) fn feed_get(&self, id: &str) -> R<Value> { self.feed_get_by(id, &web::calendar) }
+    /// Writes a calendar into the list; its address goes to the keys.
+    pub(super) fn feed_keep(&self, name: &str, url: &str, more: Value) -> R<String> {
+        (self.inner.fence)()?;
+        let keys = self.keys();
+        if list(&*self.inner.db()?).iter().any(|f| f["id"].as_str().and_then(|i| keys.secret(&slot(i), None)).as_deref() == Some(url)) { return Err("FEED_ALREADY") }
+        let id = store::id();
+        keys.set_secret(&slot(&id), None, url)?;
+        let db = self.inner.db()?;
+        let mut l = list(&db);
+        if l.len() >= 10 { drop(db); keys.forget(&slot(&id))?; return Err("FEED_TOO_MANY") }
+        let mut one = json!({"id":id,"name":name,"read_ms":Value::Null,"error":Value::Null});
+        for (k, v) in more.as_object().into_iter().flatten() { one[k] = v.clone() }
+        l.push(one);
+        save(&db, &l)?;
+        ledger::add(&self.inner, &db, "calendar", "Subscribed to a calendar", name)?;
+        Ok(id)
+    }
+    pub(super) fn feed_address(&self, id: &str) -> R<String> { self.keys().secret(&slot(id), None).ok_or("FEED_ADDRESS_GONE") }
+    /// The calendars that should be looked at again: an hour after they were
+    /// read, a quarter of an hour after a look failed. The window asks once a
+    /// minute, whichever page it shows and also while it is hidden.
+    pub(super) fn feeds_due(&self, now: i64) -> R<Value> {
+        (self.inner.fence)()?;
+        let db = self.inner.db()?;
+        if !permissions::on(&db, "calendar") { return Ok(json!([])) }
+        let (mut l, mut due) = (list(&db), vec![]);
+        for f in &mut l {
+            let wait = if f["error"].is_null() { 3_600_000 } else { 900_000 };
+            let last = f["read_ms"].as_i64().unwrap_or(0).max(f["tried_ms"].as_i64().unwrap_or(0));
+            // A clock that was set back must not stop this for years.
+            if (0..wait).contains(&(now - last)) { continue }
+            f["tried_ms"] = now.into();
+            due.push(f["id"].clone());
+        }
+        if !due.is_empty() { save(&db, &l)? }
+        Ok(due.into())
+    }
+    pub(super) fn feed_get(&self, id: &str) -> R<Value> {
+        let apple = list(&*self.inner.db()?).iter().any(|f| f["id"] == id && f["apple"] == true);
+        if apple { self.feed_get_by(id, &|url| self.apple_read(url)) } else { self.feed_get_by(id, &web::calendar) }
+    }
     fn feed_get_by(&self, id: &str, get: &dyn Fn(&str) -> R<String>) -> R<Value> {
         (self.inner.fence)()?;
         permissions::used(&*self.inner.db()?, "calendar")?;
@@ -103,12 +137,20 @@ mod tests {
         assert!(b.a.save_event(Some(one), e("Mine")).is_err() && b.a.delete_event(one).is_err());
         assert_eq!(b.a.all_events().unwrap(), json!([]));
         assert!(!b.a.feeds().unwrap().to_string().contains("private-0123"));
+        // Each is looked at again after an hour, whichever page is open, and never by two askers at once.
+        let now = store::now_ms();
+        assert_eq!((b.a.feeds_due(now), b.a.feeds_due(now + 3_700_000), b.a.feeds_due(now + 3_700_001)), (Ok(json!([])), Ok(json!([id])), Ok(json!([]))));
+        assert_eq!(b.a.feeds_due(now - 400 * 86_400_000), Ok(json!([id])), "the clock was set back");
         // A failed look keeps what was read and says so.
         assert_eq!(b.a.feed_get_by(&id, &|_| Err("FEED_NOT_REACHABLE")), Err("FEED_NOT_REACHABLE"));
         assert_eq!(b.a.feeds().unwrap()[0]["error"], "FEED_NOT_REACHABLE");
+        assert_eq!((b.a.feeds_due(now + 1_000_000), b.a.feeds_due(now + 1_000_001)), (Ok(json!([id])), Ok(json!([]))), "sooner again after a failure");
+        b.call(json!({"op":"work","request":{"do":"set_permission","key":"calendar","on":false}})).unwrap();
+        assert_eq!(b.a.feeds_due(now + 90_000_000), Ok(json!([])), "not without the permission");
+        b.call(json!({"op":"work","request":{"do":"set_permission","key":"calendar","on":true}})).unwrap();
         assert_eq!(b.a.calendar(1_797_900_000_000, 1_798_100_000_000).unwrap()["events"].as_array().unwrap().len(), 1);
         b.stop.store(true, std::sync::atomic::Ordering::SeqCst);
-        assert!(b.a.feed_get_by(&id, &|_| panic!("asked")).is_err());
+        assert!(b.a.feed_get_by(&id, &|_| panic!("asked")).is_err() && b.a.feeds_due(now + 90_000_000).is_err());
         b.a.feed_remove(&id).unwrap();
         assert_eq!((b.a.feeds().unwrap(), b.a.calendar(1_797_900_000_000, 1_798_100_000_000).unwrap()["events"].clone()), (json!([]), json!([])));
         assert!(b.a.keys().secret(&slot(&id), None).is_none());

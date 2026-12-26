@@ -138,7 +138,7 @@ try{
   rmSync(guard);await again();await text('The chosen test is gone','.dz-rule-test');
   await fill('.dz-rule-test select[aria-label="Test for this rule"]','');await text('No test uses it yet','.dz-rule-test');
   await click('New chat in this project');await mode('Execute');await ask('Apply the discount in the cart');
-  await text('Your rules protect this file');await until('the refused task has ended',`const r=[...document.querySelectorAll('.dz-rail')].at(-1);return !!r&&/is-(completed|failed)/.test(r.className)`);assert.match(readFileSync(join(project,'src/cart.js'),'utf8'),/return sum;/);
+  await text('Your rules protect this file');await until('the refused task has ended',`const r=[...document.querySelectorAll('.dz-rail')].at(-1);return !!r&&/is-(completed|failed)/.test(r.className)`);assert.match(readFileSync(join(project,'src/cart.js'),'utf8'),/return sum;/);await text('No project file was changed','.dz-unchanged');
   await click('Projects','.dz-side');await click('shop','.dz-page');await until('rule listed',`const b=document.querySelector('.dz-page button[aria-label="Remove rule"]');if(b)b.click();return !!b`);await click('Remove rule','dialog');
   await until('rule removed',`return !document.querySelector('.dz-page button[aria-label="Remove rule"]')`);
  });
@@ -270,6 +270,42 @@ try{
   execFileSync('python3',[fileURLToPath(new URL('./close-window.py',import.meta.url))],{env});await wait('closed',()=>!apps().length);
   await pause(5500);assert.deepEqual(all(),[],'a normal end stays an end');try{await close()}catch{}
   await open();await click('Settings','.dz-side');await until('switch off',flip);await wait('gone',()=>!guards().length);
+ });
+ await step('closed, DAKZO opens without a window for scheduled work and closes again',async()=>{
+  const all=()=>win?JSON.parse(execFileSync('powershell',['-NoProfile','-Command',"ConvertTo-Json -Compress @(Get-CimInstance Win32_Process -Filter \"Name='dakzo-foundation.exe'\"|%{@{pid=$_.ProcessId;line=[string]$_.CommandLine}})"],{encoding:'utf8'})||'[]').filter(p=>p.line.includes(home)).map(p=>({pid:p.pid,args:p.line.replace(/^("[^"]*"|\S+)\s*/,'').split(/\s+/).filter(Boolean)}))
+   :readdirSync('/proc').filter(p=>/^\d+$/.test(p)).flatMap(p=>{try{const a=readFileSync(`/proc/${p}/cmdline`,'utf8').split('\0').filter(Boolean);return readlinkSync(`/proc/${p}/exe`)===realpathSync(binary)?[{pid:+p,args:a.slice(1)}]:[]}catch{return[]}});
+  const guards=()=>all().filter(p=>p.args[0]==='--guardian'),apps=()=>all().filter(p=>!p.args.length||p.args.includes('--background')&&p.args[0]!=='--guardian');
+  const wait=async(what,f)=>{const from=Date.now();for(;;){const v=f();if(v)return v;if(Date.now()-from>(win?120_000:60_000))throw Error(`${what}: ${JSON.stringify(all())}`);await pause(win?500:200)}};
+  const flip=`const b=document.querySelector('[role=switch][aria-label="Do scheduled work while DAKZO is closed"]');if(!b)return false;b.click();return true`,is=v=>until(`switch ${v}`,`return document.querySelector('[role=switch][aria-label="Do scheduled work while DAKZO is closed"]')?.getAttribute('aria-checked')===arguments[0]`,String(v));
+  const {DatabaseSync}=await import('node:sqlite'),file=join(home,String(readdirSync(home,{recursive:true}).find(f=>/(^|[\\/])assistant\.sqlite$/.test(String(f)))));
+  const db=(sql,...a)=>{const d=new DatabaseSync(file,{timeout:20_000});try{const q=d.prepare(sql);return sql.startsWith('SELECT')?q.all(...a):q.run(...a)}finally{d.close()}};
+  await click('Settings','.dz-side');await until('switch',flip);await is(true);
+  db("INSERT INTO schedules(id,name,prompt,mode,kind,minutes,weekday,catch_up,enabled,next_ms,created_ms) VALUES('closed-work','Work while closed','Say hello','ask','once',0,0,1,1,?,0)",Date.now()+(win?25_000:12_000));
+  const old=apps();assert.equal(old.length,1);
+  if(win)execFileSync('taskkill',['/PID',String(old[0].pid)],{stdio:'ignore'});else execFileSync('python3',[fileURLToPath(new URL('./close-window.py',import.meta.url))],{env});
+  await wait('closed',()=>!apps().some(p=>p.pid===old[0].pid));try{await close()}catch{}
+  await wait('it waits',()=>guards().length===1||apps().length===1);
+  const back=await wait('opened for the work',()=>apps()[0]);assert.deepEqual(back.args,['--background','--due']);
+  await wait('closed again by itself',()=>!apps().length);
+  const runs=db("SELECT r.status FROM runs r JOIN schedules s ON s.conversation_id=r.conversation_id WHERE s.id='closed-work'").map(r=>r.status);assert.deepEqual(runs,['completed']);
+  await wait('nothing is left to wait for',()=>!all().length);
+  // Work far ahead: the small process waits, and leaves when DAKZO is opened.
+  db("UPDATE schedules SET enabled=1,next_ms=? WHERE id='closed-work'",Date.now()+7_200_000);
+  await open();const now=apps()[0];if(win)execFileSync('taskkill',['/PID',String(now.pid)],{stdio:'ignore'});else execFileSync('python3',[fileURLToPath(new URL('./close-window.py',import.meta.url))],{env});
+  await wait('closed',()=>!apps().length);try{await close()}catch{}
+  await wait('it waits for later work',()=>guards().length===1);await pause(3000);assert.equal(all().length,1);
+  await open();await wait('nobody waits beside an open DAKZO',()=>!guards().length);
+  db("DELETE FROM conversations WHERE id=(SELECT conversation_id FROM schedules WHERE id='closed-work')");db("DELETE FROM schedules WHERE id='closed-work'");
+  await click('Settings','.dz-side');await until('switch',flip);await is(false);
+ });
+ await step('the rights of DAKZO and of its reader are what the system says',async()=>{
+  await click('Security','.dz-side');await text('Administrator rights','.dz-rights');
+  if(win)await text('DAKZO runs','.dz-rights');else await text(process.getuid()?'DAKZO runs without administrator rights.':'DAKZO runs as administrator now.','.dz-rights');
+  await text('gave up further rights before it opened anything','.dz-rights');
+  if(win){await click('Set up WSL as administrator','.dz-rights');await text('wsl.exe --install --no-distribution','dialog');await click('Cancel','dialog')}else await text('On Windows one single step','.dz-rights');
+  await js(`document.querySelector('.dz-rights').scrollIntoView({block:'center'})`);await pause(400);assert.ok(await js(`const r=document.querySelector('.dz-rights').getBoundingClientRect();return r.top>=0&&r.top<innerHeight`),'the section is in view');await shot('131-rights');
+  await click('Settings','.dz-side');
+  if(win){await fill('.dz-cap','50');await until('saved',`return document.querySelector('.dz-cap')?.value==='50'`);await fill('.dz-cap','')}else await text('An exact limit in percent is available on Windows only.','.dz-page');
  });
  await step('every page opens',async()=>{
   for(const [name,expected] of [['History','Search titles'],['Scheduled tasks','No scheduled tasks'],['Files & artifacts','Report Apply the discount'],['Connected applications','127.0.0.1:11434'],['Memory','Nothing remembered yet'],['Notifications','Interrupted work'],['Dashboard','Recent chats'],['Settings','Accent colour']]){await click(name,'.dz-side');await text(expected,'.dz-page');await pause(150);await shot(`09-${name.toLowerCase().replace(/\W+/g,'-')}`)}

@@ -1,4 +1,5 @@
 import React,{Suspense,lazy,useCallback,useEffect,useMemo,useRef,useState} from 'react';
+import {useFeedWatch} from './Feeds';
 import {call,errorCode,type Notice,type Project,type Settings,type Status,type Summary} from './api';
 import {Rescue} from './Rescue';
 import {subscribe} from './bus';
@@ -111,6 +112,7 @@ export function Shell(){
   try{await call('save_setting',{key,value});written.current++;setReady(r=>r&&{...r,settings:{...r.settings,[key]:value}})}
   catch(e){toast(explain(errorCode(e)),'error');throw e}
  },[]);
+ useFeedWatch(!!observed.blocked);
  const dark=useDark(settings.theme||'system');
  useEffect(()=>{const r=document.documentElement;r.lang=lang;r.dir=lang==='ar'?'rtl':'ltr';r.dataset.theme=dark?'dark':'light';r.dataset.accent=settings.accent||'jade'},[lang,dark,settings.accent]);
 

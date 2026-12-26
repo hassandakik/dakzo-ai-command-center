@@ -239,6 +239,53 @@ pub(super) fn found(t: &str, words: &Words) -> Vec<(Range<usize>, &'static str)>
 }
 /// Words of the names that were found.
 fn parts_of<'a>(t: &'a str, all: &[(Range<usize>, &'static str)]) -> BTreeSet<&'a str> { all.iter().filter(|(_, k)| *k == "name").flat_map(|(r, _)| t[r.clone()].split(' ')).filter(|w| w.chars().next().is_some_and(char::is_uppercase)).collect() }
+/// Facts about a person's life in ordinary words: health, money, family, faith,
+/// age, home and work, said by or about somebody. Written for English, French
+/// and Arabic. A help, not a proof: what is said in another way stays.
+pub(super) fn facts(t: &str) -> Vec<Range<usize>> {
+    static ALL: OnceLock<Vec<Regex>> = OnceLock::new();
+    let all = ALL.get_or_init(|| {
+        const REST: &str = r"[^.!?؟\n]{0,80}";
+        const WHO: &str = r"(?:i|he|she|my (?:wife|husband|son|daughter|mother|father|mom|mum|dad|child|partner|brother|sister|boss|girlfriend|boyfriend))";
+        const QUI: &str = r"(?:je|j['’]|il|elle|(?:ma|mon) (?:femme|mari|fils|fille|mère|père|enfant|conjointe?|frère|sœur|soeur|patronn?e?|copine|copain))";
+        const ILL: &str = r"(?:cancer|diabetes|depression|asthma|epilepsy|hiv|aids|adhd|autism|anxiety|migraines?|hepatitis|arthritis|dementia|alzheimer['’]?s|parkinson['’]?s|multiple sclerosis|bipolar disorder|schizophrenia|high blood pressure|an? (?:tumou?r|miscarriage|heart attack|stroke|heart condition|eating disorder|disability))";
+        const MAL: &str = r"(?:(?:le |un |du |de l['’]|une |la )?(?:cancer|diabète|dépression|asthme|épilepsie|vih|sida|autisme|migraines?|hépatite|arthrose|démence|sclérose en plaques|tumeur|fausse couche|crise cardiaque|avc|hypertension|handicap))";
+        const DAA: &str = r"(?:السكري|السرطان|سرطان|الاكتئاب|اكتئاب|الربو|الصرع|الإيدز|التوحد|القلق|الشقيقة|التهاب الكبد|ضغط الدم|الضغط|القلب|ورم|إعاقة)";
+        [
+            format!(r"(?i)\b{WHO}(?:['’]m|['’]s|['’]ve| am| is| was| have| has| had)?(?: been)?(?: just| recently)? (?:diagnosed with|suffer(?:s|ing)? from|(?:being )?treated for|allergic to|pregnant|hiv[- ]positive|disabled|depressed|in therapy|take antidepressants|on (?:antidepressants|insulin|chemo\w*))\b{REST}"),
+            format!(r"(?i)\b{WHO}(?:['’]ve(?: got)?| have(?: got)?| has(?: got)?| had) (?:\w+ )?{ILL}\b"),
+            format!(r"(?i)\b(?:my|his|her) (?:(?:monthly|yearly|annual|net|gross) )?(?:salary|income|wages?|mortgage|debts?|savings|pension) (?:is|was|are|were|of)\b{REST}"),
+            r"(?i)\b(?:i|he|she) (?:earns?|makes?|owes?|inherited) (?:about |around |only |almost )?(?:[$€£] ?\d[\d,. ]*k?|\d[\d,. ]*k?(?: ?(?:dollars|euros|pounds|dirhams|dh|mad|usd|eur|gbp|a month|a year|per month|per year))+)(?: ?(?:a|per) (?:month|year|week|hour))?".into(),
+            format!(r"(?i)\b(?:i['’]m|i am|he['’]s|he is|she['’]s|she is) (?:getting )?(?:divorced|widowed|separated from|gay|lesbian|bisexual|transgender|muslim|christian|catholic|jewish|hindu|buddhist|an atheist|unemployed|bankrupt|undocumented|in prison|\d{{1,3}} years old)\b"),
+            r"(?i)\bmy (?:son|daughter|child|wife|husband|mother|father) is (?:\d{1,3}\b(?: years old)?|adopted|dead|dying|in hospital)".into(),
+            r"(?i)\bi (?:live|was born|grew up) (?:in|at|near|on) [^.!?,;\n]{2,60}".into(),
+            r"(?i)\bi (?:work|worked) (?:at|for) (?:the )?\p{L}[^.!?,;\n]{1,60}".into(),
+            format!(r"(?i)\b{QUI} ?(?:suis|est|ai|a|avais|avait|souffre|prends) ?(?:été |récemment )?(?:diagnostiquée? |atteinte? |allergique |enceinte\b|séropositi(?:f|ve)\b|handicapée?\b|dépressi(?:f|ve)\b|des antidépresseurs|de l['’]insuline|(?:d['’]|de |du ){MAL}){REST}"),
+            format!(r"(?i)\b{QUI} ?(?:ai|a|avais|avait|ai eu|a eu) {MAL}\b"),
+            format!(r"(?i)\b(?:mon|son) (?:salaire|revenu|loyer|crédit)(?: (?:mensuel|annuel|net|brut))? (?:est|était)\b{REST}|\b(?:mes|ses) (?:dettes|économies|revenus) (?:sont|étaient)\b{REST}"),
+            r"(?i)\b(?:je gagne|il gagne|elle gagne|je dois|j['’]ai hérité de) (?:environ |seulement |presque )?\d[\d,. ]*(?: ?(?:€|euros?|dirhams?|dh|dollars?|mad))(?: (?:par|net par|brut par) (?:mois|an))?".into(),
+            r"(?i)\bje suis (?:en instance de divorce|divorcée?|veuf|veuve|gay|homosexuel(?:le)?|lesbienne|bisexuel(?:le)?|musulmane?|chrétien(?:ne)?|catholique|jui(?:f|ve)|hindoue?|bouddhiste|athée|au chômage|sans papiers)\b|\bj['’]ai \d{1,3} ans\b".into(),
+            r"(?i)\b(?:j['’]habite|je vis|je suis née?|je travaille) (?:à|au|aux|en|dans|chez|pour|près de|le) [^.!?,;\n]{2,60}".into(),
+            format!(r"(?:أنا |انا )?(?:أعاني|اعاني|يعاني|تعاني|أصبت|اصبت|مصاب|مصابة|مريض|مريضة)(?: من| ب)? ?(?:مرض |ب)?{DAA}{REST}"),
+            r"(?:زوجتي|زوجي|ابني|ابنتي|أمي|امي|أبي|ابي|أخي|أختي) (?:مريضة?|حاملا?|متوفاة?|مصابة?|في المستشفى)[^.!?؟\n]{0,80}|(?:أنا|انا) (?:حامل|معاقة?|مطلقة?|أرملة?|مسلمة?|مسيحية?|يهودية?|ملحدة?|عاطلة?)\b".into(),
+            format!(r"(?:راتبي|دخلي|معاشي|ديوني|مدخراتي|راتبه|راتبها)(?: الشهري| السنوي)? (?:هو |هي )?\S{REST}|(?:أكسب|اكسب|أتقاضى) (?:حوالي )?[\d٠-٩]{REST}"),
+            r"(?:أسكن|اسكن|أعيش|اعيش|ولدت|وُلدت|أعمل|اعمل) (?:في|بـ?|لدى|عند|قرب) ?[^.!?؟،,;\n]{2,60}|عمري [\d٠-٩]{1,3}(?: سنة| عاما| عامًا)?".into(),
+        ].iter().map(|p| Regex::new(p).expect("a fixed pattern")).collect()
+    });
+    let mut out: Vec<Range<usize>> = all.iter().flat_map(|r| r.find_iter(t)).map(|m| m.start()..m.start() + m.as_str().trim_end().len()).filter(|r| whole(t, r)).collect();
+    out.sort_by_key(|r| (r.start, std::cmp::Reverse(r.end)));
+    let mut kept: Vec<Range<usize>> = Vec::new();
+    for r in out { match kept.last_mut() { Some(k) if r.start < k.end => k.end = k.end.max(r.end), _ => kept.push(r) } }
+    kept
+}
+/// The text without such facts, and how many there were.
+pub(super) fn hide_facts(t: &str) -> (String, usize) {
+    let (mut out, mut at) = (String::with_capacity(t.len()), 0);
+    let all = facts(t);
+    for r in &all { out.push_str(&t[at..r.start]); out.push_str("[private]"); at = r.end }
+    out.push_str(&t[at..]);
+    (out, all.len())
+}
 /// The text with a mark for each, and what was taken out on which line.
 pub(super) fn hide(t: &str, words: &Words) -> (String, Vec<(usize, &'static str)>) {
     let (mut out, mut at, mut line, mut list) = (String::with_capacity(t.len()), 0, 1, Vec::new());
@@ -282,6 +329,29 @@ mod tests {
             ("my name is Nwosu Eze", "my name is [name]"),
         ] { assert_eq!(h(text), clean) }
         assert_eq!(hide("a\nDear Priya,\nb\ntel 0612345678", &Words::default()).1, [(2, "name"), (4, "phone")]);
+    }
+    #[test]
+    fn facts_of_a_life_in_ordinary_words_are_recognised_in_three_languages() {
+        for (text, clean) in [
+            ("I was diagnosed with diabetes last year. Fix the menu.", "[private]. Fix the menu."),
+            ("My wife has cancer, so I need a calendar", "[private], so I need a calendar"),
+            ("My salary is 3200 a month. Make a budget.", "[private]. Make a budget."),
+            ("I earn $4,000 a month and want to save", "[private] and want to save"),
+            ("I'm 43 years old and I live in Casablanca, near the sea", "[private] and [private], near the sea"),
+            ("My son is 7. I work for the city council.", "[private]. [private]."),
+            ("Je suis enceinte de trois mois. Fais un plan.", "[private]. Fais un plan."),
+            ("J'ai le diabète et j'habite à Rabat, au centre", "[private] et [private], au centre"),
+            ("Mon salaire est de 9000 dirhams. Aide-moi", "[private]. Aide-moi"),
+            ("أعاني من السكري منذ سنة. اكتب خطة", "[private]. اكتب خطة"),
+            ("راتبي 9000 درهم. اعمل ميزانية", "[private]. اعمل ميزانية"),
+            ("أسكن في الرباط، قرب البحر", "[private]، قرب البحر"),
+        ] { assert_eq!(hide_facts(text).0, clean, "{text}") }
+        // Ordinary work stays readable.
+        for text in ["The salary field is empty", "Fix the pregnancy calculator", "This works for me", "const age = 43 // years old", "I have a bug in cart.js", "She has the file", "It lives in src/app", "I am sure", "What is diabetes?", "Je travaille sur le panier", "J'ai un problème avec le total", "Le salaire est affiché en double", "أضف حقل الراتب", "أعمل على السلة", "let income = salary * 12;", "The cancer research page is slow", "I make 3 copies"] { assert_eq!(hide_facts(text), (text.to_owned(), 0)) }
+        let long = "I have a bug and the total is wrong. ".repeat(6000);
+        let began = std::time::Instant::now();
+        assert_eq!(facts(&long).len(), 0);
+        assert!(began.elapsed().as_secs() < 5, "{:?}", began.elapsed());
     }
     #[test]
     fn companies_are_recognised() {

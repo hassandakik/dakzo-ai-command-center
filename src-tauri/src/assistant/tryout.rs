@@ -30,7 +30,7 @@ pub(super) fn last(root: &Path) -> Option<(Vec<Case>, i64, String)> {
 /// The tests a program named while it ran: Node.js, Jest, Vitest, Mocha,
 /// Cargo, or a JUnit report in the output. Nothing is guessed: a line of
 /// another form names no test.
-fn named(output: &str, ok: bool) -> Vec<Case> {
+pub(super) fn named(output: &str, ok: bool) -> Vec<Case> {
     if let Some(all) = output.find("<testsuite").and_then(|a| Some(&output[a..["</testsuites>", "</testsuite>"].iter().find_map(|e| output.rfind(e).map(|i| i + e.len()))?])).and_then(|t| delivery::junit(t).ok()) { return all }
     let (mut all, mut last): (Vec<Case>, Vec<Case>) = Default::default();
     for l in output.lines() {

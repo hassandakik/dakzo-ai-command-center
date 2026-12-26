@@ -791,15 +791,17 @@ struct TrayReady;
 fn background_signal(app:&tauri::AppHandle,event:&serde_json::Value){
     match event["type"].as_str() {
         // The installer of a new version is running. The answer still reaches the window.
-        Some("leave")=>{let app=app.clone();std::thread::spawn(move||{std::thread::sleep(std::time::Duration::from_millis(1200));app.exit(0)});},
+        Some("leave")=>{assistant::guardian::LEAVING.store(true,std::sync::atomic::Ordering::Release);let app=app.clone();std::thread::spawn(move||{std::thread::sleep(std::time::Duration::from_millis(1200));app.exit(0)});},
+        // Opened without a window for due work, which is done now.
+        Some("rest")=>if app.get_webview_window("main").is_none(){app.exit(0)},
         Some("attention")=>if let Some(w)=app.get_webview_window("main"){
             if !w.is_focused().unwrap_or(true)&&!app.state::<assistant::Assistant>().quiet_now(){let _=w.request_user_attention(Some(tauri::UserAttentionType::Informational));}
         },
         // Windows shows these under the installed app's name; a failure only loses the pop-up.
         #[cfg(windows)]
-        Some("notice")=>if let Some(w)=app.get_webview_window("main"){
+        Some("notice")=>{
             use tauri_plugin_notification::NotificationExt;
-            if !w.is_focused().unwrap_or(true)&&!app.state::<assistant::Assistant>().quiet_now(){let _=app.notification().builder().title("DAKZO").body(event["text"].as_str().unwrap_or_default()).show();}
+            if !app.get_webview_window("main").is_some_and(|w|w.is_focused().unwrap_or(true))&&!app.state::<assistant::Assistant>().quiet_now(){let _=app.notification().builder().title("DAKZO").body(event["text"].as_str().unwrap_or_default()).show();}
         },
         Some("activity")=>if let Some(tray)=app.tray_by_id("dakzo"){
             let _=tray.set_tooltip(Some(match event["active"].as_u64(){Some(n) if n>0=>format!("DAKZO · {n} running"),_=>"DAKZO".into()}));
@@ -807,19 +809,45 @@ fn background_signal(app:&tauri::AppHandle,event:&serde_json::Value){
         _=>{}
     }
 }
+/// What the window looks like, for a start without one.
+struct Look(tauri::utils::config::WindowConfig);
 fn show_main(app:&tauri::AppHandle){
-    if let Some(w)=app.get_webview_window("main"){let _=w.show();let _=w.unminimize();let _=w.set_focus();}
+    if let Some(w)=app.get_webview_window("main"){let _=w.show();let _=w.unminimize();let _=w.set_focus();return}
+    // Windows waits forever for a window that is built inside an event of another.
+    static BUILDING:std::sync::atomic::AtomicBool=std::sync::atomic::AtomicBool::new(false);
+    let Some(permit)=CommandSlot::take(&BUILDING) else {return};
+    let app=app.clone();
+    std::thread::spawn(move||{
+        let _permit=permit;
+        let Some(look)=app.try_state::<Look>() else {return};
+        match tauri::WebviewWindowBuilder::from_config(&app,&look.0).and_then(|w|w.build()) {
+            Ok(w)=>{let _=w.set_focus();},
+            Err(error)=>eprintln!("DAKZO window unavailable: {error}"),
+        }
+    });
+}
+/// The words of the tray menu in the language of the owner.
+fn tray_words(language:&str)->[&'static str;4]{
+    match language {
+        "ar"=>["فتح DAKZO","إلغاء المهام الجارية","إيقاف الطوارئ","إنهاء DAKZO"],
+        "fr"=>["Ouvrir DAKZO","Annuler les tâches en cours","Arrêt d’urgence","Quitter DAKZO"],
+        _=>["Open DAKZO","Cancel running tasks","Emergency stop","Quit DAKZO"],
+    }
 }
 fn build_tray(app:&tauri::App)->tauri::Result<()> {
     use tauri::{menu::{MenuBuilder,MenuItemBuilder},tray::{MouseButton,MouseButtonState,TrayIconBuilder,TrayIconEvent}};
-    let open=MenuItemBuilder::with_id("open","Open DAKZO").build(app)?;
-    let cancel=MenuItemBuilder::with_id("cancel","Cancel running tasks").build(app)?;
-    let quit=MenuItemBuilder::with_id("quit","Quit DAKZO").build(app)?;
-    let menu=MenuBuilder::new(app).items(&[&open,&cancel]).separator().item(&quit).build()?;
+    let words=tray_words(&app.state::<assistant::Assistant>().language());
+    let open=MenuItemBuilder::with_id("open",words[0]).build(app)?;
+    let cancel=MenuItemBuilder::with_id("cancel",words[1]).build(app)?;
+    let stop=MenuItemBuilder::with_id("stop",words[2]).build(app)?;
+    let quit=MenuItemBuilder::with_id("quit",words[3]).build(app)?;
+    let menu=MenuBuilder::new(app).items(&[&open,&cancel]).separator().item(&stop).separator().item(&quit).build()?;
     let mut tray=TrayIconBuilder::with_id("dakzo").tooltip("DAKZO").menu(&menu).show_menu_on_left_click(false)
         .on_menu_event(|app,event|match event.id().as_ref(){
             "open"=>show_main(app),
             "cancel"=>{app.state::<assistant::Assistant>().cancel_all();app.state::<development::DevelopmentController>().cancel();},
+            // The same stop as in the window: at once and without a question.
+            "stop"=>{let app=app.clone();tauri::async_runtime::spawn(async move{let _=supervisor_stop(app).await;});},
             "quit"=>app.exit(0),
             _=>{}
         })
@@ -860,6 +888,10 @@ fn main() {
                 std::path::PathBuf::from(format!("./{}", controller::APP_DATA_DIR)),
             ));
     }
+    // Work in the background needs no window; it is built when somebody opens it.
+    let look=context.config().app.windows.first().cloned();
+    let without=args.iter().any(|a|a=="--background")&&look.is_some();
+    if without { context.config_mut().app.windows.clear(); }
     let builder=tauri::Builder::default();
     // A second start shows the running window instead of competing for its data.
     // Isolated builds have their own data and must not hand over to the installed app.
@@ -868,7 +900,8 @@ fn main() {
     #[cfg(windows)]
     let builder=builder.plugin(tauri_plugin_notification::init());
     builder
-        .setup(|app| {
+        .setup(move |app| {
+            if let Some(look)=look { app.manage(Look(look)); }
             let started = (|| -> Result<Client, StartupFailure> {
                 let dir = app
                     .path()
@@ -930,12 +963,9 @@ fn main() {
             match build_tray(app) {
                 Ok(())=>{
                     app.manage(TrayReady);
-                    // Started with Windows: stay in the tray until opened.
-                    if std::env::args().any(|a|a=="--background") {
-                        if let Some(w)=app.get_webview_window("main"){let _=w.hide();}
-                    }
                 },
-                Err(error)=>eprintln!("DAKZO tray unavailable: {error}"),
+                // Without a tray nobody could open the window later.
+                Err(error)=>{eprintln!("DAKZO tray unavailable: {error}");if without&&!std::env::args().any(|a|a==assistant::guardian::DUE){show_main(app.handle())}},
             }
             if app.state::<Controller>().startup.available {
                 let handle=app.handle().clone();
@@ -1015,7 +1045,7 @@ fn main() {
         ]))
         .build(context)
         .expect("Preview startup failed")
-        .run(|_,event| if let tauri::RunEvent::Exit=event { assistant::guardian::goodbye() });
+        .run(|app,event| if let tauri::RunEvent::Exit=event { let a=app.try_state::<assistant::Assistant>();assistant::guardian::goodbye(a.as_deref()) });
 }
 #[cfg(test)]
 mod tests {

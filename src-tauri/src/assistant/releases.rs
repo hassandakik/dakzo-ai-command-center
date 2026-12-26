@@ -34,6 +34,18 @@ pub(super) fn cause(log: &[String]) -> Value {
             Some(json!({"kind":"missing_module","name":redact(m),"code":true}))
         } else if low.contains("migration") && (low.contains("failed") || low.contains("error")) {
             Some(json!({"kind":"failed_migration","name":"","code":true}))
+        } else if low.contains("npm ci can only install") || low.contains("frozen-lockfile") || low.contains("lockfile is not up to date") || low.contains("lockfile would have been modified") {
+            Some(json!({"kind":"lock_file","name":"","code":true}))
+        } else if low.contains("is incompatible with this module") || low.contains("unsupported engine") && low.contains("error") || low.contains("requires node.js version") {
+            Some(json!({"kind":"wrong_engine","name":"","code":true}))
+        } else if low.contains("error ts") && line.contains("): ") || ["SyntaxError", "IndentationError", "error[E"].iter().any(|w| line.contains(w)) {
+            Some(json!({"kind":"code_error","name":"","code":true}))
+        } else if low.contains("missing script") || low.ends_with("command not found") || low.ends_with(": not found") && low.starts_with("sh: ") {
+            Some(json!({"kind":"wrong_command","name":"","code":true}))
+        } else if (low.contains("econnrefused") || low.contains("connection refused")) && [":5432", ":3306", ":27017", ":6379"].iter().any(|p| low.contains(p)) || low.contains("password authentication failed") {
+            Some(json!({"kind":"no_database","name":"","code":true}))
+        } else if low.contains("no space left on device") {
+            Some(json!({"kind":"no_space","name":"","code":true}))
         } else { None };
         if let Some(mut v) = found {
             v["evidence"] = log.iter().skip(n.saturating_sub(1)).take(4).map(|l| redact(l)).collect();
@@ -44,7 +56,7 @@ pub(super) fn cause(log: &[String]) -> Value {
 }
 
 /// Exact commit in the project; without Git the provider's own name for it.
-fn revision(a: &Assistant, project: &str, wanted: &str) -> R<String> {
+pub(super) fn revision(a: &Assistant, project: &str, wanted: &str) -> R<String> {
     let root = a.project_root(project)?;
     let wanted = wanted.trim();
     if root.join(".git").exists() {

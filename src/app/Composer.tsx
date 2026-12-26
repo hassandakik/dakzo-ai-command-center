@@ -21,7 +21,7 @@ const warm=(model:string)=>{if(Date.now()-warmed<240_000)return;warmed=Date.now(
 
 const encode=(file:File)=>new Promise<string>((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]??'');r.onerror=()=>reject(r.error);r.onabort=()=>reject(Error('Attachment read cancelled'));r.readAsDataURL(file)});
 
-export const Composer=React.forwardRef<ComposerHandle,{draftKey:string;pending?:boolean;run:Run|null;mode:Mode;setMode:(m:Mode)=>void;model:string;setModel:(m:string)=>void;models:Model[]|null;modelError:string;cloud?:Accounts;canAct:boolean;send:(text:string,attachments:string[])=>Promise<boolean>;instruct:(text:string,redirect:boolean)=>Promise<boolean>}>(function Composer(p,ref){
+export const Composer=React.forwardRef<ComposerHandle,{draftKey:string;pending?:boolean;run:Run|null;mode:Mode;setMode:(m:Mode)=>void;model:string;setModel:(m:string)=>void;models:Model[]|null;modelError:string;cloud?:Accounts;canAct:boolean;send:(text:string,attachments:string[],pictures:string[])=>Promise<boolean>;instruct:(text:string,redirect:boolean)=>Promise<boolean|'over'>}>(function Composer(p,ref){
  const {status,toast,go,settings,confirm,reload}=useApp(),act=useAct();
  const {text}=useSyncExternalStore(drafts.subscribe,()=>drafts.get(p.draftKey));
  const [queue]=useState(()=>createAttachmentQueue<Attachment>());
@@ -71,8 +71,10 @@ export const Composer=React.forwardRef<ComposerHandle,{draftKey:string;pending?:
   if(p.pending||submitting.current||current.pending||blocked||(!submitted.text.trim()&&(p.run||!current.files.length)))return;
   submitting.current=true;setBusy(true);if(hearing)hush();
   try{
-   const ok=p.run?await p.instruct(submitted.text,redirect):await p.send(submitted.text,current.files.map(f=>f.id));
-   if(ok){drafts.clearIfCurrent(p.draftKey,submitted);if(!p.run)queue.clear(current.files)}
+   const added=p.run?await p.instruct(submitted.text,redirect):'over';
+   // The task ended just before: the text is an ordinary message then, with its files.
+   const ok=added==='over'?await p.send(submitted.text,current.files.map(f=>f.id),current.files.filter(f=>f.kind==='image').map(f=>f.id)):added;
+   if(ok){drafts.clearIfCurrent(p.draftKey,submitted);if(added==='over')queue.clear(current.files)}
   }finally{submitting.current=false;setBusy(false);area.current?.focus()}
  };
  const away=p.model.startsWith(CLOUD)?p.model.slice(CLOUD.length):'',linked=p.cloud?.online.services.filter(s=>s.connected)??[];
@@ -99,7 +101,7 @@ export const Composer=React.forwardRef<ComposerHandle,{draftKey:string;pending?:
   </div>
   {council&&<Council question={text} close={()=>setCouncil(false)} use={v=>change(text.trim()?`${text.trimEnd()}\n\n${v}`:v)}/>}
   {prompts&&<Prompts close={()=>setPrompts(false)} use={v=>change(text.trim()?`${text.trimEnd()}\n\n${v}`:v)}/>}
-  {away&&<p className="dz-hint" data-away>{t('{name} gets a message only after you approved its exact text. It answers in words: it cannot open files, use tools or change anything.',{name:cloudName(p.cloud,away)})}</p>}
+  {away&&<p className="dz-hint" data-away>{t('{name} gets a message only after you approved its exact text. It answers in words. It can suggest changes to files, which you approve one by one.',{name:cloudName(p.cloud,away)})}</p>}
   {!away&&p.mode==='execute'&&!p.canAct&&<p className="dz-hint">{t('Connect a project to this chat so DAKZO can change files.')}</p>}
  </div>;
 });

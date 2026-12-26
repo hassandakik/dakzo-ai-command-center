@@ -33,10 +33,11 @@ fn digest(root: &Path, path: &str) -> R<String> { files::read_bytes(root, path).
 
 /// What may go along. Restricted text never does; confidential text only if
 /// the owner says so after seeing what it is. What stays is counted, not shown.
-pub(super) struct Gate { with_confidential: bool, left: BTreeMap<(&'static str, Level, &'static str), usize>, top: Level, words: privacy::Words, hidden: usize }
+pub(super) struct Gate { with_confidential: bool, left: BTreeMap<(&'static str, Level, &'static str), usize>, top: Level, words: privacy::Words, hidden: usize, pub(super) told: Vec<String>, pub(super) own: bool }
 impl Gate {
+    /// `own` is set while the question itself passes; `told` is what it says about its owner.
     /// For a cloud AI: nothing confidential goes along.
-    pub(super) fn strict(words: privacy::Words) -> Self { Gate { with_confidential: false, left: BTreeMap::new(), top: Level::Internal, words, hidden: 0 } }
+    pub(super) fn strict(words: privacy::Words) -> Self { Gate { with_confidential: false, left: BTreeMap::new(), top: Level::Internal, words, hidden: 0, told: vec![], own: false } }
     pub(super) fn pass(&mut self, what: &'static str, least: Level, text: &str, root: Option<&Path>) -> Option<String> {
         let masked = safe(text, root);
         // A masked secret is gone; the rest of the words are judged by themselves.
@@ -46,6 +47,10 @@ impl Gate {
         self.top = self.top.max(level);
         let (masked, people) = privacy::hide(&masked, &self.words);
         self.hidden += people.len();
+        // Facts of a life leave only where the owner wrote them for this very question.
+        if self.own { self.told.extend(privacy::facts(&masked).into_iter().map(|r| masked[r].to_owned())); return Some(masked) }
+        let (masked, facts) = privacy::hide_facts(&masked);
+        self.hidden += facts;
         Some(masked)
     }
     pub(super) fn list(&self) -> Vec<Value> { self.left.iter().map(|((what, level, why), n)| json!({"what":what,"level":level,"why":why,"count":n})).collect() }
@@ -148,7 +153,7 @@ impl Assistant {
         };
         // The owner said that nothing of this project may leave.
         if classes.default == Level::Restricted { return Err("HANDOVER_RESTRICTED") }
-        let mut gate = Gate { with_confidential, left: BTreeMap::new(), top: Level::Internal, words, hidden: 0 };
+        let mut gate = Gate { with_confidential, left: BTreeMap::new(), top: Level::Internal, words, hidden: 0, told: vec![], own: false };
         let mut points = self.inner.points(conversation)?;
         for r in &mut points.required { let t = gate.pass("point", classes.default, r["text"].as_str().unwrap_or(""), root); r["text"] = t.unwrap_or_else(|| NOT_HERE.into()).into() }
         for d in &mut points.decided { for k in ["what", "note"] { let t = gate.pass("point", classes.default, d[k].as_str().unwrap_or(""), root); d[k] = t.unwrap_or_else(|| NOT_HERE.into()).into() } }

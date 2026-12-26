@@ -44,7 +44,7 @@ impl Repeat {
     }
 }
 /// The number of a day, counted from 1970.
-fn civil(y: i64, m: i64, d: i64) -> i64 {
+pub(super) fn civil(y: i64, m: i64, d: i64) -> i64 {
     let y = if m <= 2 { y - 1 } else { y };
     let (era, moy) = (y.div_euclid(400), (m + 9) % 12);
     let yoe = y - era * 400;
@@ -161,7 +161,7 @@ fn both(db: &Connection) -> R<Vec<(String, Event, Value)>> {
 fn all(db: &Connection) -> R<Vec<(String, Event)>> {
     Ok(store::rows(db, "SELECT id,data FROM records WHERE kind='event'", &[])?.into_iter().filter_map(|r| Some((r["id"].as_str()?.to_owned(), serde_json::from_str(r["data"].as_str()?).ok()?))).collect())
 }
-fn between(db: &Connection, from: i64, to: i64) -> R<Vec<Value>> {
+pub(super) fn between(db: &Connection, from: i64, to: i64) -> R<Vec<Value>> {
     if !(0..=400 * DAY).contains(&(to - from)) { return Err("EVENT_REJECTED") }
     let mut out = Vec::new();
     for (id, e, feed) in both(db)? {

@@ -33,7 +33,7 @@ DAKZO uses AI on your own computer. You can add a cloud AI with a key of your ow
 - **Second review:** before a larger commit, another installed model looks at the change, and critical ones such as sign-in or payments should get two reviews. The commit card shows what was found, and says when a review is missing. Reviewers can be wrong; you decide. You can turn this off in Settings.
 - **Handing work to another AI:** choose **Hand over to another AI** in a chat's menu. Read the text and copy it into the other AI; DAKZO sends nothing itself. Paste the answer back, and DAKZO compares the commit and files it names with your project before you continue here. Restricted text never goes along, and confidential text only if you switch that on.
 - **Learning from your corrections:** when you regenerate an answer in another mode, DAKZO notes it. Once a day, or when you choose **Compare versions now** in Settings, it measures whether a changed rule would have understood more of your requests without breaking its fixed examples. It then suggests the change; nothing happens until you accept, and you can remove it later. The way it searches project files for models without tools is compared in the same way. Approvals and safety rules cannot be learned.
-- **Protected rules:** on a project's page, name a file or folder and what must stay true, such as "A discount never makes the total negative". DAKZO then cannot edit it directly. It must work on an isolated copy, all project tests must pass and another local model must find no problem; otherwise the result is withdrawn. Only you can change the rules. The other model can be wrong, so look at the change yourself. For each rule you can choose the test that shows it holds, or let a local model draft one. DAKZO refuses any change that touches that test.
+- **Protected rules:** on a project's page, name a file or folder and what must stay true, such as "A discount never makes the total negative". DAKZO then cannot edit it directly. It must work on an isolated copy, all project tests must pass and another local model must find no problem; otherwise the result is withdrawn. If you chose a test for the rule, a small change of the file can also be tried directly on a copy: all tests must pass, another local model must find no problem, and then you are always asked, even if you allowed all edits. Only you can change the rules. The other model can be wrong, so look at the change yourself. For each rule you can choose the test that shows it holds, or let a local model draft one. DAKZO refuses any change that touches that test.
 - **Database changes:** in Plan, Execute or Review mode, ask DAKZO to test a migration. It tries the SQL and its way back on a throwaway SQLite database with invented rows, and reports lost data, broken links or an incomplete way back. It cannot connect to a real database; you run the migration yourself. SQL written for another kind of database may fail here without being wrong. If PostgreSQL 12 or newer is installed, a change written for it is tried on a real server that DAKZO starts for a moment and then deletes; your own databases are never contacted.
 - **Files in emails and documents:** add files to an email draft, or ask a chat to. You approve exactly these files. A chat can also change words in a Word file or cells in an Excel file; it saves a new file and leaves the original as it was.
 - **Private details:** before a text leaves for another AI, DAKZO marks names, addresses, telephone numbers, birth dates and identity numbers. It does not find every one, so read the text. Two lists per project hold words that always go out and words that may stay.
@@ -68,6 +68,12 @@ DAKZO uses AI on your own computer. You can add a cloud AI with a key of your ow
 - **AI model in memory:** **Settings → AI and models** shows which model takes memory now, how long it stays after an answer, and lets you free it. When memory runs short and nothing runs, DAKZO lets its models go by itself.
 - **Processor and memory limits:** in the same place, choose how much of the processor the AI may use and how much memory stays free for your other programs. Automatic model choice then prefers a model that fits.
 - **Work at night:** **Settings → Startup and background work → Work harder at night** lets DAKZO use the whole computer during the hours you set, only while plugged in. It stays quiet, pauses at 80 °C, and tells you in the morning what was done.
+- **An exact limit on Windows:** **Most of the processor Ollama may take** holds Ollama at 75, 50 or 25 percent, even on a free computer, so answers take longer. It does not apply at night and ends when DAKZO is closed.
+- **Work while DAKZO is closed:** switch on **Do scheduled work while DAKZO is closed** in the same place. After you quit, a small process waits. When a schedule is due or a started roadmap can go on, it opens DAKZO in the tray without a window; after the work DAKZO closes again. After a restart of the computer this works only if DAKZO starts with Windows. After an emergency stop nothing starts.
+- **Tray menu:** open DAKZO, cancel running tasks, emergency stop, quit.
+- **Administrator rights:** **Security** shows with which rights DAKZO runs. It needs none. One button there lets Windows set up WSL as administrator; Windows asks you itself.
+- **Drafted tests:** when DAKZO writes a missing test, it first runs it in the protected area on a copy, once as it is and once with the function switched off. You see whether it passed and whether it would notice a fault. Nothing changes before you approve.
+- **Comparing models:** where the protected area is ready, each model also writes small functions that fixed tests judge.
 - **Document reader:** PDF and Office files are opened in a separate process. If a file makes it fail, it starts again. If it stays off, open **Connected applications** and select **Test it**.
 - **Saved solutions:** DAKZO notes what a solution took to find and whether it helped later. It uses one only for a similar question, and no longer when it failed more often than it helped.
 
@@ -87,6 +93,8 @@ All three are optional and off until you connect them. Enter each key only in DA
 1. Switch on 2-Step Verification in your Google account.
 2. Open myaccount.google.com/apppasswords and create an app password named DAKZO. Google does not offer this for some work accounts and for Advanced Protection.
 3. Enter your address and the 16 letters. DAKZO only signs in to check them; it sends nothing.
+
+To see your inbox too, switch on **Read received emails** under Security. DAKZO then shows unread or new emails, sums them up with a model on this computer and drafts answers. It changes nothing in the mailbox, and no cloud AI sees an email.
 
 From then on, an email you approve is really sent. Earlier advance permissions end when you connect or disconnect.
 
@@ -108,17 +116,34 @@ Only the text you approve word for word is sent. The free plan has daily limits;
 
 **Gemini** connects the same way, with a key from aistudio.google.com. Without billing there, Google may use the texts to improve its products. Under **Connected applications** you see all cloud AIs, what each service and project cost this month, and a warning when 80 % of the limit is used.
 
-- **In the chat:** choose a cloud AI in the list of models. You see the exact text and the most it can cost, approve it, and can ask further questions. It only answers in words; it cannot open files or change anything.
+- **In the chat:** choose a cloud AI in the list of models. You see the exact text and the most it can cost, approve it, and can ask further questions. It cannot open files or run anything on this computer.
+- **Suggested for hard questions:** with the automatic model DAKZO says when a cloud AI would do better, why, and what it costs at most. Choose **Answer on this computer** to stay local. Switch this off under **Connected applications**.
+- **Pictures:** up to three go along with a question, made smaller and without place or time. Look at them first: DAKZO cannot find private things in a picture.
+- **Changes to files:** in **Execute** mode a cloud AI can suggest changes. You choose which files it may see and approve each change, as usual.
+- **Handing a chat over:** in the chat's menu choose **Hand over to another AI → Send to a cloud AI**. You approve the text, then compare the answer with your project.
 - **When a local answer fails or is poor,** DAKZO offers to ask a cloud AI. Nothing is sent before you approve.
 - **Second opinion:** on a waiting change, choose a cloud AI to look at it. You still decide.
 
-**Render, Vercel and Neon** (looking only): open **Online services → Your real hosting**, connect with a key and choose what belongs to the project. You see whether it runs and what went online last. The keys of these services could do more; DAKZO only reads with them.
+**Render, Vercel and Neon**: open **Online services → Your real hosting**, connect with a key and choose what belongs to the project. You see whether it runs and what went online last.
+
+- **Look by itself**: choose 5, 15 or 60 minutes. DAKZO tells you when an address stops answering (two looks in a row, while the provider itself answers), answers again, when a new version is online or failed, and when a setting there changed. This works only while DAKZO runs.
+- **Why?** beside a failed version reads the log of the provider and names a cause DAKZO knows, with the lines that show it. **Fix it in a chat** hands them to a chat.
+- **Changes after my approval** is off for each application until you switch it on. Then you can prepare publishing a pushed commit, going back to an earlier version and a restart (Render), or a copy and going back in time (Neon). Nothing is sent before you approve that one change under **Waiting for your approval**. DAKZO then looks each minute whether it arrived and answers. If the new version stays silent, DAKZO prepares the way back; you decide.
+- Publishing can use up building minutes, and a copy can use up storage of your plan. Changes of a database are not undone by going back to an earlier version of an application.
 
 **GitHub issues as the task list:** connect GitHub with a token that has **Issues read and write**, then choose **Use the issues of …** under **Online services**. DAKZO writes there only the list you approve. In a public repository, findings about weak places are left out.
 
-**Google, Apple or Outlook calendar** (looking only): under **Scheduled tasks**, open **Add a calendar from elsewhere** and paste its private address. For Google this is the **Secret address in iCal format**; it can lag some hours. Apple only offers a public link: whoever has it can read that calendar.
+**Google, Apple or Outlook calendar** (looking only): under **Scheduled tasks**, open **Add a calendar from elsewhere** and paste its private address. For Google this is the **Secret address in iCal format**; it can lag some hours. DAKZO looks again every hour while it runs. Apple only offers a public link: whoever has it can read that calendar.
 
-**Messages to your phone:** under **Connected applications**, switch them on, install the free app **ntfy** and enter the name DAKZO shows. They pass through ntfy.sh. By default they say only that something finished or needs you. You cannot approve anything from the phone.
+**Apple calendar, also for changes:** switch on **Calendar** under Security and open **Scheduled tasks → Connect your Apple calendar**.
+
+1. On account.apple.com open **Sign-In and Security → App-Specific Passwords** and create one named DAKZO.
+2. Enter the address of your Apple Account and this password, then choose the calendars to show.
+3. Add or open an event, press **Show what will be written** and approve it. Repeats and events with guests must be changed in the Apple calendar itself.
+
+**Remarks on a pull request:** with GitHub connected, open the pull request tool of the project and press **Read the remarks**. You can take one into a chat to get a fix suggested, or answer it. An answer appears on GitHub only after you approve its exact words.
+
+**Messages to your phone:** under **Connected applications**, switch them on, install the free app **ntfy** and enter the name DAKZO shows. They pass through ntfy.sh. By default they say only that something finished or needs you. You cannot approve anything from the phone. **A message every morning** tells how many events the day has, what finished and what waits for you.
 
 ## Emergency stop
 

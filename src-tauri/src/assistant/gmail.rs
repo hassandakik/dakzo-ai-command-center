@@ -7,12 +7,12 @@ use serde_json::{json, Value};
 use std::{io::{BufRead, BufReader, Read, Write}, net::{TcpStream, ToSocketAddrs}, sync::Arc, time::Duration};
 
 const HOST: &str = "smtp.gmail.com";
-const NAME: &str = "mail:gmail";
+pub(super) const NAME: &str = "mail:gmail";
 /// The address emails come from. It is shown with every approval.
 pub(super) const FROM: &str = "mail_from";
 
 /// One email, complete, as it was approved.
-pub(super) struct Letter { pub id: String, pub from: String, pub to: Vec<String>, pub subject: String, pub body: String, pub files: Vec<(String, Vec<u8>)>, pub ms: i64 }
+pub(super) struct Letter { pub id: String, pub from: String, pub to: Vec<String>, pub subject: String, pub body: String, pub files: Vec<(String, Vec<u8>)>, pub ms: i64, pub answers: Vec<String> }
 
 fn lines(bytes: &[u8]) -> String { STANDARD.encode(bytes).as_bytes().chunks(76).map(|c| String::from_utf8_lossy(c).into_owned() + "\r\n").collect() }
 /// Any language in a header, in pieces of whole characters.
@@ -36,9 +36,10 @@ fn date(ms: i64) -> String {
 }
 /// The email as it goes over the wire. Text and files are encoded, so nothing
 /// in them can end the message early or add a header.
-fn written(l: &Letter) -> String {
+pub(super) fn written(l: &Letter) -> String {
     let text = format!("Content-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n{}", lines(l.body.replace("\r\n", "\n").replace('\n', "\r\n").as_bytes()));
     let head = format!("From: {}\r\nTo: {}\r\nSubject: {}\r\nDate: {}\r\nMessage-ID: <{}@dakzo.invalid>\r\nMIME-Version: 1.0\r\n", l.from, l.to.join(",\r\n "), header(&l.subject), date(l.ms), l.id);
+    let head = match l.answers.last() { Some(last) => format!("{head}In-Reply-To: {last}\r\nReferences: {}\r\n", l.answers.join("\r\n ")), None => head };
     if l.files.is_empty() { return head + &text }
     let edge = format!("dakzo-{}", l.id);
     let mut out = format!("{head}Content-Type: multipart/mixed; boundary=\"{edge}\"\r\n\r\n--{edge}\r\n{text}");
@@ -86,17 +87,17 @@ fn talk<S: Read + Write>(stream: S, user: &str, pass: &str, letter: Option<&Lett
     Ok(())
 }
 /// Only a server that proves to be Google's is talked to.
-fn secure() -> R<rustls::ClientConnection> {
+fn secure(host: &'static str) -> R<rustls::ClientConnection> {
     let far = "EMAIL_NOT_REACHABLE";
     let roots = rustls::RootCertStore { roots: webpki_roots::TLS_SERVER_ROOTS.to_vec() };
     let config = rustls::ClientConfig::builder_with_provider(Arc::new(rustls::crypto::aws_lc_rs::default_provider())).with_safe_default_protocol_versions().map_err(|_| far)?.with_root_certificates(roots).with_no_client_auth();
-    rustls::ClientConnection::new(Arc::new(config), HOST.try_into().map_err(|_| far)?).map_err(|_| far)
+    rustls::ClientConnection::new(Arc::new(config), host.try_into().map_err(|_| far)?).map_err(|_| far)
 }
-fn connect() -> R<rustls::StreamOwned<rustls::ClientConnection, TcpStream>> {
+pub(super) fn connect(host: &'static str, port: u16) -> R<rustls::StreamOwned<rustls::ClientConnection, TcpStream>> {
     let far = "EMAIL_NOT_REACHABLE";
-    let tcp = (HOST, 465).to_socket_addrs().map_err(|_| far)?.filter(|a| web::public(a.ip())).take(4).find_map(|a| TcpStream::connect_timeout(&a, Duration::from_secs(10)).ok()).ok_or(far)?;
+    let tcp = (host, port).to_socket_addrs().map_err(|_| far)?.filter(|a| web::public(a.ip())).take(4).find_map(|a| TcpStream::connect_timeout(&a, Duration::from_secs(10)).ok()).ok_or(far)?;
     for set in [TcpStream::set_read_timeout, TcpStream::set_write_timeout] { set(&tcp, Some(Duration::from_secs(60))).map_err(|_| far)? }
-    Ok(rustls::StreamOwned::new(secure()?, tcp))
+    Ok(rustls::StreamOwned::new(secure(host)?, tcp))
 }
 
 fn put(db: &rusqlite::Connection, from: Option<&str>) -> R<()> {
@@ -106,7 +107,7 @@ fn put(db: &rusqlite::Connection, from: Option<&str>) -> R<()> {
     match from { Some(f) => store::exec(db, "INSERT INTO settings(key,value) VALUES(?1,?2) ON CONFLICT(key) DO UPDATE SET value=?2", &[&FROM, &f]), None => store::exec(db, "DELETE FROM settings WHERE key=?1", &[&FROM]) }.map(|_| ())
 }
 impl Assistant {
-    pub(super) fn gmail_connect(&self, address: &str, password: &str) -> R<Value> { self.gmail_connect_by(address, password, &|user, pass| talk(connect()?, user, pass, None, &|| Ok(()))) }
+    pub(super) fn gmail_connect(&self, address: &str, password: &str) -> R<Value> { self.gmail_connect_by(address, password, &|user, pass| talk(connect(HOST, 465)?, user, pass, None, &|| Ok(()))) }
     fn gmail_connect_by(&self, address: &str, password: &str, look: &dyn Fn(&str, &str) -> R<()>) -> R<Value> {
         (self.inner.fence)()?;
         let address = super::mail::addresses(&[address.to_owned()])?.remove(0);
@@ -131,7 +132,7 @@ impl Assistant {
     }
     pub(super) fn gmail_send(&self, l: &Letter) -> R<()> {
         let pass = self.keys().secret(NAME, Some(&l.from)).ok_or("EMAIL_KEY_MISSING")?;
-        talk(connect()?, &l.from, &pass, Some(l), &*self.inner.fence)
+        talk(connect(HOST, 465)?, &l.from, &pass, Some(l), &*self.inner.fence)
     }
     /// Puts an email on record before it leaves, and says afterwards how it went.
     pub(super) fn mail_out(&self, d: &Value, l: &Letter, send: &dyn Fn(&Letter) -> R<()>) -> R<()> {
@@ -163,7 +164,7 @@ mod tests {
     use super::super::services::Bench;
     use std::sync::Mutex;
     const PASS: &str = "abcdefghijklmnop";
-    fn letter() -> Letter { Letter { id: "77".into(), from: "me@gmail.com".into(), to: vec!["ann@example.com".into(), "bob@example.com".into()], subject: "Grüße, der Bericht für diese Woche ist fertig مرحبا".into(), body: "Hello\n.\nBcc: eve@example.com\nBye".into(), files: vec![("Bericht für Ann.txt".into(), b"Total 13".to_vec())], ms: 1_766_534_400_000 } }
+    fn letter() -> Letter { Letter { id: "77".into(), from: "me@gmail.com".into(), to: vec!["ann@example.com".into(), "bob@example.com".into()], subject: "Grüße, der Bericht für diese Woche ist fertig مرحبا".into(), body: "Hello\n.\nBcc: eve@example.com\nBye".into(), files: vec![("Bericht für Ann.txt".into(), b"Total 13".to_vec())], ms: 1_766_534_400_000, answers: vec![] } }
     /// A mail server that answers each line with what the test wants.
     fn server(reply: impl Fn(&str) -> &'static str + Send + 'static) -> (TcpStream, std::thread::JoinHandle<Vec<String>>) {
         let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
@@ -209,14 +210,14 @@ mod tests {
     fn a_server_that_cannot_prove_who_it_is_never_sees_the_password() {
         let (c, job) = server(usual);
         // It answers without encryption, as an impostor would.
-        assert_eq!(talk(rustls::StreamOwned::new(secure().unwrap(), c), "me@gmail.com", PASS, None, &|| Ok(())), Err("EMAIL_NOT_REACHABLE"));
+        assert_eq!(talk(rustls::StreamOwned::new(secure(HOST).unwrap(), c), "me@gmail.com", PASS, None, &|| Ok(())), Err("EMAIL_NOT_REACHABLE"));
         assert!(!job.join().unwrap().join("").contains("AUTH"));
     }
     /// Says hello to Google's server and leaves. No address and no password is sent.
     #[test]
     #[ignore = "needs a direct way to the internet"]
     fn real_doors_answer_for_mail() {
-        let mut s = BufReader::new(connect().unwrap());
+        let mut s = BufReader::new(connect(HOST, 465).unwrap());
         assert_eq!(answer(&mut s).unwrap().0, 220);
         let (code, words) = say(&mut s, "EHLO localhost").unwrap();
         assert!(code == 250 && words.contains("PLAIN") && words.contains("SIZE"), "{code} {words}");

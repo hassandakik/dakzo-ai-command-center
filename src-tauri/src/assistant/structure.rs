@@ -4,7 +4,7 @@
 //! function. Every draft is checked and waits as a change for the owner. A
 //! test counts as proven only when it passed with the function and failed
 //! while the function was switched off, both read from newer test reports.
-use super::{asking, cleanup, delivery, docs, files, fixer, proposals, store::{self, R}, unused, work, Assistant};
+use super::{asking, cleanup, delivery, docs, files, fixer, proposals, store::{self, R}, tried::Tried, unused, work, Assistant};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{collections::{BTreeMap, HashSet}, path::Path};
@@ -186,16 +186,54 @@ impl Assistant {
         let (p, what) = (project.to_owned(), format!("{name}{} · {path}", mate.as_ref().map_or(String::new(), |m| format!(" + {}", m.0.name))));
         self.draft_later(project, "structure", &what, move |me, stop| {
             let (model, max) = me.inner.writer(true)?;
-            let v = me.inner.ask_model(&model, max, "You write tests for one existing function. Test what it does now: normal values, limits and errors. The tests only calculate: no files, network or programs.",
-                &format!("{how}\n\nThe function in {}:\n{}", u.path, cut(&text, &u)), &json!({"code":{"type":"string"}}), stop)?;
-            let mut draft = v["code"].as_str().unwrap_or("").trim().to_owned();
-            if let Some(inner) = draft.strip_prefix("```") { draft = inner.split_once('\n').map_or("", |x| x.1).trim_end().trim_end_matches("```").trim_end().to_owned() }
-            let names = cases(&draft, &u.ext);
-            if names.is_empty() || !words(&draft).contains(u.name.as_str()) || !["assert", "expect(", "t.Error", "t.Fatal"].iter().any(|a| draft.contains(a)) { return Err("TEST_DRAFT_EMPTY") }
-            if REACHING.iter().any(|w| draft.contains(w)) { return Err("TEST_DRAFT_REACHES") }
-            if mate.is_some() && STANDING_IN.iter().any(|w| draft.contains(w)) { return Err("TEST_DRAFT_MOCKS") }
-            // The function that is switched off later: the other one, if two work together.
-            let (off, label) = match &mate { Some((v, l)) => (v, l.clone()), None => (&u, u.name.clone()) };
+            // The function that is switched off: the other one, if two work together.
+            let (gone, label) = match &mate { Some((v, l)) => (v, l.clone()), None => (&u, u.name.clone()) };
+            let source = files::read_text(&root, &gone.path)?;
+            let dead = off(&source, gone);
+            let write = |hint: &str| -> R<(String, Vec<String>)> {
+                let mut draft = me.inner.code_model(&model, max, "You write tests for one existing function. Test what it does now: normal values, limits and errors, in two to five short cases with different names. The tests only calculate: no files, network or programs.",
+                    &format!("{how}\n\nThe function in {}:\n{}{hint}", u.path, cut(&text, &u)), stop)?;
+                // A case that was cut off in the middle is no case.
+                if family(&u.ext) == "js" && !draft.ends_with(')') && !draft.ends_with(';') { if let Some(end) = draft.rfind("\n});") { draft.truncate(end + 4) } }
+                if u.ext == "py" || family(&u.ext) == "js" {
+                    let mut taken = vec![(u.name.as_str(), u.path.as_str(), text.as_str())];
+                    if let Some((v, _)) = &mate { if words(&draft).contains(v.name.as_str()) { taken.push((v.name.as_str(), v.path.as_str(), source.as_str())) } }
+                    draft = super::tried::joined(&draft, &target, &taken);
+                }
+                let names = cases(&draft, &u.ext);
+                if names.is_empty() || !words(&draft).contains(u.name.as_str()) || !["assert", "expect(", "t.Error", "t.Fatal"].iter().any(|a| draft.contains(a)) { return Err("TEST_DRAFT_EMPTY") }
+                if REACHING.iter().any(|w| draft.contains(w)) { return Err("TEST_DRAFT_REACHES") }
+                if mate.is_some() && STANDING_IN.iter().any(|w| draft.contains(w)) { return Err("TEST_DRAFT_MOCKS") }
+                Ok((draft, names))
+            };
+            // Tried up to three times; the best attempt is shown, with what the runs said.
+            let (mut best, mut hint): (Option<(u8, String, Vec<String>, Tried, Vec<String>)>, String) = (None, String::new());
+            for turn in 1..=3 {
+                let (mut draft, mut names) = match write(&hint) { Ok(d) => d, Err(code) if best.is_none() || ["CANCELLED", "EMERGENCY_STOP_LATCHED"].contains(&code) => return Err(code), Err(_) => break };
+                let look = |draft: &str, names: &[String]| if u.ext == "rs" { Ok(Tried::Not(String::new())) } else { me.try_draft(&root, (&target, &format!("{draft}\n")), dead.as_deref().map(|t| (gone.path.as_str(), t)), names, stop) };
+                let mut tried = look(&draft, &names)?;
+                // Good cases are not lost because of others that fail or prove nothing.
+                let mut left_out: Vec<String> = vec![];
+                loop {
+                    let bad: Vec<String> = match &tried { Tried::Failed(_, good) if !good.is_empty() => names.iter().filter(|n| !good.contains(n)).cloned().collect(), Tried::Passed(weak) if dead.is_some() => weak.clone(), _ => break };
+                    if bad.is_empty() || bad.len() >= names.len() { break }
+                    let Some(less) = super::tried::without(&draft, &target, &bad) else { break };
+                    draft = less;
+                    names.retain(|n| !bad.contains(n));
+                    left_out.extend(bad);
+                    tried = look(&draft, &names)?;
+                }
+                let (good, told) = match &tried {
+                    Tried::Not(_) => (4, String::new()),
+                    Tried::Passed(weak) if weak.is_empty() => (3, String::new()),
+                    Tried::Passed(weak) => (2, format!("These cases also pass when the function is switched off, so they test nothing: {}. Check the result for fixed values in every case.", weak.join("; "))),
+                    Tried::Failed(why, _) => (1, format!("It fails:\n{why}\nWork out the right results from the function itself. Test only what it really does.")),
+                };
+                hint = format!("\n\nYour last test:\n{draft}\n\n{told}");
+                if best.as_ref().is_none_or(|b| b.0 < good) { best = Some((good, draft, names, tried, left_out)) }
+                if good > 2 || turn == 3 { break }
+            }
+            let (_, draft, names, tried, left_out) = best.ok_or("TEST_DRAFT_EMPTY")?;
             let new = if u.ext == "rs" { let inside = draft.lines().filter(|l| l.trim() != "use super::*;").map(|l| if l.is_empty() { String::new() } else { format!("    {l}") }).collect::<Vec<_>>().join("\n"); format!("{}\n\n#[cfg(test)]\nmod {}_tests {{\n    use super::*;\n{inside}\n}}\n", files::read_text(&root, &u.path)?.trim_end(), label) } else { format!("{draft}\n") };
             let mut facts = vec![json!({"fact":"test_for","value":format!("{} · {}:{}{}", u.name, u.path, u.line, mate.as_ref().map_or(String::new(), |(v, _)| format!(" + {} · {}:{}", v.name, v.path, v.line)))}), json!({"fact":"test_cases","value":names.join("; ")})];
             // Whether a test speaks about the rule at all; the owner judges how well.
@@ -204,9 +242,18 @@ impl Assistant {
                 facts.push(json!({"fact":if own.is_empty() { "test_rule_none" } else { "test_rule" },"value":rules.join("; ")}));
                 if !own.is_empty() { facts.push(json!({"fact":"test_rule_cases","value":own.join("; ")})) }
             }
+            match &tried {
+                Tried::Not(why) if why.is_empty() => {}
+                Tried::Not(why) => facts.push(json!({"fact":"tried_not","value":why})),
+                Tried::Failed(why, _) => facts.push(json!({"fact":"tried_failed","value":why,"warn":true})),
+                Tried::Passed(weak) if weak.is_empty() => facts.push(json!({"fact":"tried_proven","value":names.join("; ")})),
+                Tried::Passed(weak) if dead.is_some() => facts.push(json!({"fact":"tried_weak","value":weak.join("; "),"warn":true})),
+                Tried::Passed(_) => facts.push(json!({"fact":"tried_passed","value":""})),
+            }
+            if !left_out.is_empty() { facts.push(json!({"fact":"tried_left_out","value":left_out.join("; "),"warn":true})) }
             facts.push(json!({"fact":"written_by","value":model}));
             let id = proposals::propose(&me.inner, &p, "test", &match &mate { Some((v, _)) => format!("Add tests for {} with {}", u.name, v.name), None => format!("Add tests for {}", u.name) }, &json!(facts), vec![(target, Some(new))])?;
-            about(&*me.inner.db()?, &id, &json!({"path":off.path,"name":off.name,"with":mate.is_some(),"cases":names}))?;
+            about(&*me.inner.db()?, &id, &json!({"path":gone.path,"name":gone.name,"with":mate.is_some(),"cases":names}))?;
             Ok(json!({"id":id}))
         })
     }

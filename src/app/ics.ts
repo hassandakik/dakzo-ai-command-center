@@ -42,34 +42,45 @@ function monthDays(y:number,m:number,r:Repeat){
   return (!r.on||r.on.some(([n,x])=>x===w&&(!n||(n>0?Math.ceil(d/7)===n:Math.floor((long-d)/7)+1===-n))))&&(!r.dates||r.dates.includes(d)||r.dates.includes(d-long-1))});
  return r.pos?all.filter((_,i)=>r.pos!.includes(i+1)||r.pos!.includes(i-all.length)):all;
 }
-const whole=(v:string|undefined,least:number,most:number)=>v?v.split(',').map(Number).filter(n=>Number.isInteger(n)&&n!==0&&n>=least&&n<=most):[];
+const whole=(v:string|undefined,least:number,most:number,syntax:RegExp)=>v?v.split(',').filter(x=>syntax.test(x)).map(Number).filter(n=>Number.isInteger(n)&&n!==0&&n>=least&&n<=most):[];
 /** Days inside months: the second Tuesday, the last working day, the 1st and the 15th. */
 function inside(r:Record<string,string>,every:'month'|'year',d:Date):Partial<Repeat>|null{
- const days=(r.BYDAY??'').split(',').filter(Boolean).map(x=>/^([+-]?\d{1,2})?(MO|TU|WE|TH|FR|SA|SU)$/.exec(x)),out:Partial<Repeat>={};
+ const days=(r.BYDAY?r.BYDAY.split(','):[]).map(x=>/^([+-]?\d{1,2})?(MO|TU|WE|TH|FR|SA|SU)$/.exec(x)),out:Partial<Repeat>={};
  if(days.some(m=>!m||Math.abs(+(m[1]??0))>5||m[1]&&!+m[1]))return null;
- const on=days.map(m=>[+(m![1]??0),DAYS.indexOf(m![2])] as [number,number]),dates=whole(r.BYMONTHDAY,-31,31),pos=whole(r.BYSETPOS,-31,31),months=whole(r.BYMONTH,1,12);
+ const on=days.map(m=>[+(m![1]??0),DAYS.indexOf(m![2])] as [number,number]),dates=whole(r.BYMONTHDAY,-31,31,/^[+-]?\d{1,2}$/),pos=whole(r.BYSETPOS,-31,31,/^[+-]?\d{1,3}$/),months=whole(r.BYMONTH,1,12,/^\d{1,2}$/);
  for(const [k,l] of [['BYMONTHDAY',dates],['BYSETPOS',pos],['BYMONTH',months]] as const)if(r[k]&&r[k].split(',').length!==l.length)return null;
  // Without a month, days are counted through the whole year; that is not followed.
  if(every==='year'&&(on.length||dates.length)&&!months.length||pos.length&&!on.length&&!dates.length)return null;
+ // YEARLY positions select across the entire year, not separately per month.
+ if(every==='year'&&pos.length&&new Set(months).size>1)return null;
  if(on.length===1&&!on[0][0]&&pos.length===1&&Math.abs(pos[0])<=5&&!dates.length)out.on=[[pos[0],on[0][1]]];
  else{if(on.length)out.on=on;if(pos.length)out.pos=pos}
  const own=d.getUTCDate(),month=d.getUTCMonth();
- if(dates.length&&!(dates.length===1&&dates[0]===own&&!on.length))out.dates=dates;
+ if(dates.length&&!(dates.length===1&&dates[0]===own&&!on.length&&!pos.length))out.dates=dates;
  if(months.length&&!(every==='year'&&months.length===1&&months[0]===month+1&&!out.on&&!out.dates))out.months=months;
  // The first date has to be one of them, or the rule means something else.
  const full={on:out.on,dates:out.dates,pos:out.pos} as Repeat;
  return (!out.months||out.months.includes(month+1))&&((!out.on&&!out.dates)||monthDays(d.getUTCFullYear(),month,full).includes(own))?out:null;
 }
 /** A rule DAKZO can follow exactly, or null. */
-function rule(value:string,start:{ms:number},zone:string):Repeat|null{
- const r=Object.fromEntries(value.split(';').filter(Boolean).map(p=>p.split('=') as [string,string])),every=({DAILY:'day',WEEKLY:'week',MONTHLY:'month',YEARLY:'year'} as const)[r.FREQ as 'DAILY'|'WEEKLY'|'MONTHLY'|'YEARLY'];
- const days=(r.BYDAY??'').split(',').filter(Boolean),d=new Date(wall(start.ms,zone));
+function rule(value:string,start:{ms:number;day:boolean},zone:string):Repeat|null{
+ const r:Record<string,string>=Object.create(null);
+ for(const part of value.split(';')){const m=/^([A-Z]+)=([^=;]+)$/.exec(part);if(!m||Object.hasOwn(r,m[1]))return null;r[m[1]]=m[2]}
+ if(r.COUNT&&r.UNTIL)return null;
+ const frequencies={DAILY:'day',WEEKLY:'week',MONTHLY:'month',YEARLY:'year'} as const;
+ if(!Object.hasOwn(frequencies,r.FREQ))return null;
+ const every=frequencies[r.FREQ as keyof typeof frequencies];
+ if((r.INTERVAL&&!/^\d+$/.test(r.INTERVAL))||(r.COUNT&&!/^\d+$/.test(r.COUNT))||(r.WKST&&!DAYS.includes(r.WKST)))return null;
+ const days=r.BYDAY?r.BYDAY.split(','):[],d=new Date(wall(start.ms,zone));
  const within=every==='month'||every==='year'?inside(r,every,d):{};
  if(!every||Object.keys(r).some(k=>!['FREQ','INTERVAL','COUNT','UNTIL','BYDAY','WKST','BYMONTHDAY','BYMONTH','BYSETPOS'].includes(k))||!within||(r.BYMONTHDAY||r.BYMONTH||r.BYSETPOS)&&every!=='month'&&every!=='year')return null;
- if(every==='day'&&days.length||every==='week'&&days.some(x=>!DAYS.includes(x))||r.WKST&&r.WKST!=='MO'&&+(r.INTERVAL??1)>1&&days.length>1)return null;
- const until=r.UNTIL?when({name:'UNTIL',params:{},value:r.UNTIL},zone,new Set()):null;if(r.UNTIL&&!until)return null;
+ if(every==='day'&&days.length||every==='week'&&(days.some(x=>!DAYS.includes(x))||days.length>0&&!days.includes(DAYS[(d.getUTCDay()+6)%7]))||r.WKST&&r.WKST!=='MO'&&+(r.INTERVAL??1)>1&&days.length>1)return null;
+ const until=r.UNTIL?when({name:'UNTIL',params:{},value:r.UNTIL},zone,new Set()):null;if(r.UNTIL&&(!until||until.day!==start.day))return null;
+ // A DATE limit includes its whole local calendar day, not a fixed 24 hours.
+ const until_ms=until?(until.day?moment(wall(until.ms,zone)+86_400_000,zone)-1000:until.ms):null;
+ if(until_ms!==null&&until_ms<start.ms)return null;
  const interval=+(r.INTERVAL??1),count=r.COUNT?+r.COUNT:null;if(!Number.isInteger(interval)||interval<1||interval>400||count!==null&&(!Number.isInteger(count)||count<1||count>10000))return null;
- return {every,interval,count,until_ms:until?until.ms+(until.day?86_399_000:0):null,days:every==='week'?days.map(x=>DAYS.indexOf(x)):[],...within};
+ return {every,interval,count,until_ms,days:every==='week'?days.map(x=>DAYS.indexOf(x)):[],...within};
 }
 /** The simple ways to repeat within a month that fit this date: its number, its weekday, and the last ones. */
 export function choices(ms:number):{key:string;rule:Partial<Repeat>}[]{
@@ -97,7 +108,7 @@ export function readCalendar(text:string,zone=here()):Read{
   if(end_ms<start.ms||end_ms-start.ms>366*86_400_000||start.day&&end_ms===start.ms){skipped++;continue}
   const uid=one('UID')?.value.trim().slice(0,400)||`${start.ms}-${oneLine(one('SUMMARY')?.value??'',80)}`,instead=one('RECURRENCE-ID')&&when(one('RECURRENCE-ID')!,zone,missing);
   if(instead)moved.push({uid,at:instead.ms});
-  let repeat:Repeat|null=null;const r=one('RRULE');if(r&&!instead){repeat=rule(r.value,start,start.day?zone:known(one('DTSTART')!.params.TZID??'')??zone);if(!repeat)rules++}
+  let repeat:Repeat|null=null;const recurrence=got.filter(x=>x.name==='RRULE');if(recurrence.length&&!instead){if(recurrence.length===1)repeat=rule(recurrence[0].value,start,start.day?zone:known(one('DTSTART')!.params.TZID??'')??zone);if(!repeat)rules++}
   if(got.some(x=>x.name==='RDATE'))rules++;
   const early=trigger?length(trigger):null;
   events.push({uid:instead?`${uid}#${instead.ms}`:uid,title:oneLine(one('SUMMARY')?.value??'',120)||'—',start_ms:start.ms,end_ms,all_day:start.day,place:oneLine(one('LOCATION')?.value??'',250),note:plain(one('DESCRIPTION')?.value??'').slice(0,5000),remind:early!==null&&early<=0?Math.min(40320,Math.round(-early/60000)):null,repeat,

@@ -407,6 +407,34 @@ fn body_of(after: &str, title: &str, python: bool) -> Option<Vec<Bit>> {
     let f = name(entry.get(i + 2))?;
     pieces(after, python).into_iter().find(|p| p.0 == f).map(|p| bits(&after[p.1], python))
 }
+/// Whether a field that got a name of its own is compared with a number:
+/// amount = entered.get('amount', 0), and then amount <= 0.
+fn renamed(body: &[Bit], f: &str) -> bool {
+    let word = |i: usize| match body.get(i) { Some(Bit::Word(w)) => Some(w.as_str()), _ => None };
+    let sign = |i: usize, c: char| body.get(i) == Some(&Bit::Sign(c));
+    let digit = |i: usize| word(i).is_some_and(|w| w.starts_with(|c: char| c.is_ascii_digit()));
+    let small = |v: &str| (0..body.len()).any(|i| word(i) == Some(v) && (i == 0 || !sign(i - 1, '.')) && (sign(i + 1, '<') || sign(i + 1, '>')) && digit(i + 2 + usize::from(sign(i + 2, '='))));
+    (2..body.len()).any(|i| word(i).is_some_and(|w| ["entered", "input"].contains(&w)) && sign(i - 1, '=') && word(i - 2).is_some_and(|v| {
+        let direct = sign(i + 1, '[') && name(body.get(i + 2)) == Some(f) && sign(i + 3, ']') || sign(i + 1, '.') && word(i + 2) == Some(f);
+        let asked = sign(i + 1, '.') && word(i + 2) == Some("get") && sign(i + 3, '(') && name(body.get(i + 4)) == Some(f) && (sign(i + 5, ')') || sign(i + 5, ','));
+        (direct || asked) && small(v)
+    }))
+}
+/// Whether a check types a number in and looks for it as a number afterwards.
+fn counted(others: &[(String, String)], f: &str, python: bool) -> bool {
+    others.iter().filter(|o| o.1.contains("act(")).any(|o| {
+        let b = bits(&o.1, python);
+        let digit = |i: usize| matches!(b.get(i), Some(Bit::Word(w)) if w.starts_with(|c: char| c.is_ascii_digit()));
+        let typed = (0..b.len()).any(|i| name(b.get(i)) == Some(f) && b.get(i + 1) == Some(&Bit::Sign(':')) && matches!(b.get(i + 2), Some(Bit::Text(t)) if t.parse::<f64>().is_ok()));
+        typed && (1..b.len()).any(|i| match &b[i] {
+            Bit::Text(t) => t == f && b[i - 1] == Bit::Sign('[') && b.get(i + 1) == Some(&Bit::Sign(']')) && b.get(i + 2) == Some(&Bit::Sign(',')) && digit(i + 3),
+            Bit::Word(t) => t == f && b[i - 1] == Bit::Sign('.') && b.get(i + 1) == Some(&Bit::Sign(',')) && digit(i + 2),
+            _ => false,
+        })
+    })
+}
+/// Whether the code takes the field for text on purpose.
+fn as_text(body: &[Bit]) -> bool { body.iter().any(|b| matches!(b, Bit::Word(w) if ["isdigit", "isnumeric", "isdecimal", "strip", "trim", "match", "replace", "split", "len"].contains(&w.as_str()))) }
 /// What DAKZO can put right by itself, because only one thing can be meant: a
 /// field that is a number, and a result that is handed back without done(...).
 fn mended(after: &str, others: &[(String, String)], python: bool) -> String {
@@ -451,7 +479,7 @@ fn mended(after: &str, others: &[(String, String)], python: bool) -> String {
             matches!(body[i - 2], Bit::Word(ref w) if ["entered", "input"].contains(&w.as_str())) && matches!(body.get(end), Some(Bit::Sign('<' | '>'))) && matches!(body.get(from), Some(Bit::Word(w)) if w.starts_with(|c: char| c.is_ascii_digit()))
         });
         for f in own.iter().filter(|f| !f.contains(':')) {
-            if !compared(f) && !ran.iter().any(|(t, given)| *t == title && given.contains(&format!("{f}:number"))) { continue }
+            if !compared(f) && !renamed(&body, f) && !(counted(others, f, python) && !as_text(&body)) && !ran.iter().any(|(t, given)| *t == title && given.contains(&format!("{f}:number"))) { continue }
             let Some(at) = entries(&out, python).and_then(|(_, all)| all.into_iter().find(|e| e.0 == title)).map(|e| e.1) else { continue };
             let entry = out[at.clone()].to_owned();
             let Some(from) = entry.find("fields").and_then(|i| entry[i..].find('[').map(|j| i + j)) else { continue };
@@ -966,7 +994,7 @@ fn with_top(before: Option<&str>, code: String, python: bool) -> String {
 }
 /// Whether the last lines are always the same few. In a short answer lines
 /// that differ only in their numbers are the same: -1, -2, -3 and so on.
-fn circles(t: &str, brief: bool) -> bool {
+pub(super) fn circles(t: &str, brief: bool) -> bool {
     let most = if brief { 14 } else { 40 };
     let last: Vec<String> = t.lines().rev().map(str::trim).filter(|l| !l.is_empty()).take(most).map(|l| if brief { l.chars().filter(|c| !c.is_ascii_digit()).collect() } else { l.to_owned() }).collect();
     last.len() == most && last.iter().collect::<std::collections::HashSet<_>>().len() <= if brief { 3 } else { 6 }
@@ -1206,6 +1234,11 @@ mod tests {
         let given = test("act('Add', {'amount': 100, 'for': 'Tea'}, data)");
         assert_eq!(mended(&py("'amount', 'for'", "    return done(1)"), &given, true), py("'amount:number', 'for'", "    return done(1)"));
         assert_eq!(mended(&py("'amount', 'for'", "    if entered['amount'] <= 0:\n        return refuse('x')\n    return sum(data['costs'])"), &[], true), py("'amount:number', 'for'", "    if entered['amount'] <= 0:\n        return refuse('x')\n    return done(sum(data['costs']))"));
+        let own = "    amount = entered.get('amount', 0)\n    if amount <= 0:\n        return refuse('x')\n    return done(1)";
+        assert_eq!(mended(&py("'amount'", own), &[], true), py("'amount:number'", own), "a name of its own");
+        let typed = test("act('Add', {'amount': '100'}, data)\nself.assertEqual(data['costs'][0]['amount'], 100)");
+        assert_eq!(mended(&py("'amount'", "    return done(1)"), &typed, true), py("'amount:number'", "    return done(1)"), "typed as text, expected as a number");
+        for (body, t) in [("    return done(1)", test("act('Add', {'amount': '100'}, data)\nself.assertEqual(data['costs'][0]['amount'], '100')")), ("    if not entered['amount'].isdigit():\n        return refuse('x')\n    return done(1)", typed.clone())] { assert_eq!(mended(&py("'amount'", body), &t, true), py("'amount'", body)) }
         // Whatever could mean something else stays.
         for body in ["    if len(entered['amount']) <= 0:\n        return refuse('x')\n    return done(1)", "    def f():\n        return 1\n    return done(f())", "    return {'ok': True}", "    return sum(\n        [1])"] { assert_eq!(mended(&py("'amount'", body), &[], true), py("'amount'", body)) }
         assert_eq!(mended(&py("", "    return done({'result': sum([1, 2])})"), &[], true), py("", "    return done(sum([1, 2]))"));
@@ -1217,6 +1250,8 @@ mod tests {
         assert_eq!(mended_check("  assert.ok(act('Add', {n: '1'}, {}).ok);\n  assert.equal(act('Sum', {}, {}).body.result, 1);\n", false), "  const data = {};\n  assert.ok(act('Add', {n: '1'}, data).ok);\n  assert.equal(act('Sum', {}, data).body.result, 1);\n");
         for same in ["act('Add', {'n': '0'}, {})\nact('Add', {'n': '1'}, {})\n", "act('Add', {'n': '0'}, {'a': 1})\nact('Sum', {}, {})\n", "data = {}\nact('Add', {'n': '0'}, data)\nact('Sum', {}, {})\n"] { assert_eq!(mended_check(same, true), same) }
         let js = code("  'Add': {fields: ['amount'], run(input) { if (input.amount < 1) return refuse('x'); return done(1); }},\n");
+        assert_eq!(mended(&js, &[], false), js.replace("['amount']", "['amount:number']"));
+        let js = code("  'Add': {fields: ['amount'], run(input) { const amount = input.amount; if (amount <= 0) return refuse('x'); return done(1); }},\n");
         assert_eq!(mended(&js, &[], false), js.replace("['amount']", "['amount:number']"));
     }
     /// What a small model really wrote for four requirements.

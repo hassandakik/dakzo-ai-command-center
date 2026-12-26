@@ -123,15 +123,49 @@ pub(super) fn keyed(url: &str, key: &str, body: Option<&serde_json::Value>) -> R
 pub(super) fn patched(url: &str, key: &str, body: Option<&serde_json::Value>) -> R<(u16, serde_json::Value)> { if url.starts_with("https://api.github.com/repos/") { with_key(url, key, body, true) } else { Err("WEB_ADDRESS_REJECTED") } }
 /// One look at a hosting provider. It can only read: there is no way to send anything.
 pub(super) fn looked(home: &str, path: &str, key: &str) -> R<(u16, serde_json::Value)> {
-    if !super::hosted::HOUSES.iter().any(|h| h.home == home) || !path.starts_with('/') || path.contains("..") || !path.bytes().all(|b| b.is_ascii_alphanumeric() || b"/-_.?=&".contains(&b)) { return Err("WEB_ADDRESS_REJECTED") }
+    if !super::hosted::HOUSES.iter().any(|h| h.home == home) || !path.starts_with('/') || path.contains("..") || !path.bytes().all(|b| b.is_ascii_alphanumeric() || b"/-_.?=&:".contains(&b)) { return Err("WEB_ADDRESS_REJECTED") }
     let mut answer = agent(0).get(&format!("{home}{path}")).header("Authorization", &format!("Bearer {key}")).header("Accept", "application/json").call().map_err(|_| "HOSTED_NOT_REACHABLE")?;
     let bytes = answer.body_mut().with_config().limit(12 * MAX_BODY).read_to_vec().map_err(|_| "HOSTED_NOT_REACHABLE")?;
     Ok((answer.status().as_u16(), serde_json::from_slice(&bytes).unwrap_or(serde_json::Value::Null)))
+}
+/// One approved change at a hosting provider. The path is built in `real.rs`.
+pub(super) fn ordered(home: &str, path: &str, key: &str, body: &serde_json::Value) -> R<(u16, serde_json::Value)> {
+    if !super::hosted::HOUSES.iter().any(|h| h.home == home) || !path.starts_with('/') || path.contains("..") || !path.bytes().all(|b| b.is_ascii_alphanumeric() || b"/-_.?=&".contains(&b)) { return Err("WEB_ADDRESS_REJECTED") }
+    let reached = Arc::new(AtomicBool::new(false));
+    let config = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(60))).timeout_connect(Some(Duration::from_secs(15))).max_redirects(0).max_redirects_will_error(false).http_status_as_error(false).https_only(true).proxy(None).user_agent("DAKZO").build();
+    let agent = ureq::Agent::with_parts(config, Noted(DefaultConnector::default(), reached.clone()), PublicOnly(DefaultResolver::default()));
+    let mut answer = agent.post(&format!("{home}{path}")).header("Authorization", &format!("Bearer {key}")).header("Accept", "application/json").header("Content-Type", "application/json").send(&body.to_string())
+        .map_err(|_| if reached.load(Ordering::SeqCst) { "REAL_UNSURE" } else { "HOSTED_NOT_REACHABLE" })?;
+    let bytes = answer.body_mut().with_config().limit(12 * MAX_BODY).read_to_vec().map_err(|_| "REAL_UNSURE")?;
+    Ok((answer.status().as_u16(), serde_json::from_slice(&bytes).unwrap_or(serde_json::Value::Null)))
+}
+/// Whether a public address answers. A page that asks for a sign-in or is not
+/// there answers too; an error of the server does not count as an answer.
+pub(super) fn knock(url: &str) -> Option<bool> {
+    let url: tauri::Url = url.parse().ok()?;
+    if url.scheme() != "https" { return None }
+    Some(agent(3).get(url.as_str()).call().is_ok_and(|a| a.status().as_u16() < 500))
 }
 fn agent(redirects: u32) -> ureq::Agent {
     let config = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(40))).timeout_connect(Some(Duration::from_secs(15))).max_redirects(redirects).max_redirects_will_error(false)
         .http_status_as_error(false).https_only(true).proxy(None).user_agent("DAKZO").build();
     ureq::Agent::with_parts(config, DefaultConnector::default(), PublicOnly(DefaultResolver::default()))
+}
+/// One question to Apple's calendar server, or one event written there.
+pub(super) fn dav(user: &str, key: &str, a: &super::apple::Ask) -> R<super::apple::Said> {
+    use base64::Engine as _;
+    let url = super::apple::own(a.url)?;
+    let reached = Arc::new(AtomicBool::new(false));
+    let config = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(60))).timeout_connect(Some(Duration::from_secs(15))).max_redirects(0).max_redirects_will_error(false).allow_non_standard_methods(true).http_status_as_error(false).https_only(true).proxy(None).user_agent("DAKZO").build();
+    let agent = ureq::Agent::with_parts(config, Noted(DefaultConnector::default(), reached.clone()), PublicOnly(DefaultResolver::default()));
+    let far = "APPLE_NOT_REACHABLE";
+    let mut q = ureq::http::Request::builder().method(a.way).uri(&url).header("Authorization", format!("Basic {}", base64::engine::general_purpose::STANDARD.encode(format!("{user}:{key}")))).header("Content-Type", a.kind);
+    if let Some(d) = a.depth { q = q.header("Depth", d) }
+    if let Some((k, v)) = a.only_if { q = q.header(k, v) }
+    let mut answer = agent.run(q.body(a.body.clone()).map_err(|_| far)?).map_err(|_| if a.way == "PUT" && reached.load(Ordering::SeqCst) { "APPLE_UNSURE" } else { far })?;
+    let mark = answer.headers().get("etag").and_then(|v| v.to_str().ok()).unwrap_or("").to_owned();
+    let bytes = answer.body_mut().with_config().limit(20 << 20).read_to_vec().map_err(|_| if a.way == "PUT" { "APPLE_UNSURE" } else { far })?;
+    Ok(super::apple::Said { code: answer.status().as_u16(), mark, text: String::from_utf8_lossy(&bytes).into_owned() })
 }
 /// The text of a calendar the owner subscribed to.
 pub(super) fn calendar(url: &str) -> R<String> {
@@ -168,7 +202,15 @@ fn with_key(url: &str, key: &str, body: Option<&serde_json::Value>, change: bool
     };
     let mut answer = sent.map_err(|_| if reached.load(Ordering::SeqCst) { "CLOUD_UNSURE" } else { "CLOUD_NOT_REACHABLE" })?;
     let bytes = answer.body_mut().with_config().limit(MAX_BODY).read_to_vec().map_err(|_| "CLOUD_UNSURE")?;
-    Ok((answer.status().as_u16(), serde_json::from_slice(&bytes).unwrap_or(serde_json::Value::Null)))
+    let mut body = serde_json::from_slice(&bytes).unwrap_or(serde_json::Value::Null);
+    // Too many questions: how long to wait stands beside the answer, not in it.
+    if answer.status().as_u16() == 429 {
+        if let Some(s) = answer.headers().get("retry-after").and_then(|v| v.to_str().ok()).and_then(|v| v.trim().parse::<f64>().ok()) {
+            if !body.is_object() { body = serde_json::json!({}) }
+            body["retry_after"] = s.into();
+        }
+    }
+    Ok((answer.status().as_u16(), body))
 }
 /// The Rust index has one version on each line; a crate itself is only looked into.
 pub(super) fn shaped(url: &str, bytes: &[u8]) -> serde_json::Value {

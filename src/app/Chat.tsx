@@ -16,7 +16,7 @@ import {createProjectAssignment} from './project-assignment';
 import {Markdown} from './Rich';
 import {Timeline} from './Activity';
 import {CLOUD,ChatCloud,useAccounts,type ChatAsk} from './CloudAsk';
-import {offersCloud} from './cloud-offer';
+import {offersCloud,type Advice} from './cloud-offer';
 import {Button,CopyButton,Dialog,Failed,Icon,Mark,Menu,useAct,useApp} from './ui';
 
 function speak(text:string,done:()=>void):boolean{
@@ -130,11 +130,18 @@ export function Chat({id,project,openMenu}:{id:string|null;project?:string|null;
  },[chat]);
 
  useEffect(()=>{const fill=(e:Event)=>{composer.current?.fill((e as CustomEvent<string>).detail);composer.current?.focus()};window.addEventListener('dz-fill',fill);return()=>window.removeEventListener('dz-fill',fill)},[]);
- const send=useCallback(async(text:string,attachments:string[],editOf:string|null=null)=>await assignment.run(async()=>{
+ const send=useCallback(async(text:string,attachments:string[],editOf:string|null=null,pictures:string[]=[])=>await assignment.run(async()=>{
   if(!active.current||(id&&!assignment.matches(projectId)))return false;
   stick.current=true;
   // A cloud AI gets nothing before its exact text was shown and approved.
-  if(model.startsWith(CLOUD))return await new Promise<boolean>(done=>setCloudAsk({text,attachments,editOf,again:null,history:!!id&&(!editOf||latest.current?.messages[0]?.id!==editOf)&&!!latest.current?.messages.length,first:model.slice(CLOUD.length),done:sent=>{setCloudAsk(null);done(sent)}}));
+  const away=model.startsWith(CLOUD),dialog=(more:Partial<ChatAsk>)=>new Promise<boolean|'here'>(done=>setCloudAsk({text,attachments,pictures,editOf,again:null,history:!!id&&(!editOf||latest.current?.messages[0]?.id!==editOf)&&!!latest.current?.messages.length,...more,done:sent=>{setCloudAsk(null);done(sent)}}));
+  if(away)return await dialog({first:model.slice(CLOUD.length),change:mode==='execute'})===true;
+  // With the automatic model, hard work is offered to a connected cloud AI. Nothing leaves before the owner approved it.
+  if(!model&&accounts.data?.on&&accounts.data.connected&&accounts.data.advice!==false&&text.trim()){
+   const advice=await work<Advice|{go:false}>({do:'cloud_advice',conversation_id:id,project_id:id?null:projectId||null,mode,text,pictures:pictures.length}).catch(()=>null);
+   if(!active.current)return false;
+   if(advice?.go){const answer=await dialog({advice:advice as Advice});if(answer!=='here')return answer;if(!active.current)return false}
+  }
   const selection=selectionVersion.current;
   const start=(again:boolean)=>call<{conversation_id:string}>('send',{conversation_id:id,project_id:id?null:projectId||null,text,mode,model,attachments,edit_of:editOf,again,criteria:id?[]:wanted});
   const sent=await act(async()=>{
@@ -158,16 +165,16 @@ export function Chat({id,project,openMenu}:{id:string|null;project?:string|null;
   if(!active.current||(!id&&selectionVersion.current!==selection))return true;
   if(sent.conversation_id!==id)go({view:'chat',id:sent.conversation_id});else await load();
   return true;
- })??false,[id,projectId,mode,model,load,assignment,confirm,wanted]);
+ })??false,[id,projectId,mode,model,load,assignment,confirm,wanted,accounts.data?.on,accounts.data?.connected,accounts.data?.advice]);
  const instruct=async(text:string,redirect:boolean)=>{
   const target=run;if(!target)return false;
-  return await act(async()=>{await call('instruct',{run_id:target.id,text,redirect});toast(redirect?t('Redirected'):t('Instruction added. It applies at the next step.'),'success');return true})??false;
+  return await act(async()=>{try{await call('instruct',{run_id:target.id,text,redirect})}catch(error){if(errorCode(error)==='TASK_NOT_RUNNING')return'over' as const;throw error}toast(redirect?t('Redirected'):t('Instruction added. It applies at the next step.'),'success');return true})??false;
  };
  const busy=!!run||!!status.blocked||mutationBusy||!!error;
  const actions=useRef<Actions>(null as unknown as Actions);
  const stable=React.useMemo<Actions>(()=>({busy,
   edit:(m,text)=>actions.current.edit(m,text),retry:(m,r)=>actions.current.retry(m,r),resume:r=>actions.current.resume(r),branch:m=>actions.current.branch(m),select:i=>actions.current.select(i),rate:(r,v)=>actions.current.rate(r,v),cloud:m=>actions.current.cloud(m),clouds:!!accounts.data?.on}),[busy,accounts.data?.on]);
- const askCloud=(m:Message)=>setCloudAsk({text:'',attachments:[],editOf:null,again:m.id,history:(chat?.messages.findIndex(x=>x.id===m.id)??0)>1,first:model.startsWith(CLOUD)?model.slice(CLOUD.length):undefined,done:()=>setCloudAsk(null)});
+ const askCloud=(m:Message)=>setCloudAsk({text:'',attachments:[],pictures:chat?.messages.find(x=>x.id===m.parent_id)?.attachments?.filter(a=>a.kind==='image').map(a=>a.id)??[],editOf:null,again:m.id,history:(chat?.messages.findIndex(x=>x.id===m.id)??0)>1,first:model.startsWith(CLOUD)?model.slice(CLOUD.length):undefined,done:()=>setCloudAsk(null)});
  actions.current={busy,clouds:!!accounts.data?.on,cloud:askCloud,
   edit:(m,text)=>send(text,[],m.id),
   retry:m=>model.startsWith(CLOUD)?askCloud(m):void assignment.run(async()=>{if(!active.current||!assignment.matches(projectId))return;stick.current=true;await act(async()=>{await call('retry',{message_id:m.id,mode,model});await load();void reload()})}),
@@ -208,7 +215,7 @@ export function Chat({id,project,openMenu}:{id:string|null;project?:string|null;
  };
  const suggestions:[string,string,Mode][]=[[t('Explain a project'),t('Give me a clear overview of this project: what it does, how it is organised, and where to start.'),'ask'],[t('Plan a change'),t('Plan the next improvement for this project. List the steps, the files involved and how to check the result.'),'plan'],[t('Review my changes'),t('Review my uncommitted changes. Point out bugs, risks and missing tests.'),'review'],[t('Write something'),t('Help me write a short, clear message about '),'ask']];
  const scope=draftScope(id,projectId);
- const composerNode=<Composer key={id?scope:composerKey} ref={composer} pending={!!id&&(mutationBusy||!!error)} draftKey={scope} run={run} mode={mode} setMode={setMode} model={model} setModel={setModel} models={models} modelError={modelError} cloud={accounts.data??undefined} canAct={!!projectId} send={send} instruct={instruct}/>;
+ const composerNode=<Composer key={id?scope:composerKey} ref={composer} pending={!!id&&(mutationBusy||!!error)} draftKey={scope} run={run} mode={mode} setMode={setMode} model={model} setModel={setModel} models={models} modelError={modelError} cloud={accounts.data??undefined} canAct={!!projectId} send={(text,attachments,pictures)=>send(text,attachments,null,pictures)} instruct={instruct}/>;
  const projectPending=!!run||!!id&&(!chat||!!error||mutationBusy);
  const projectMenu=<Menu label={t('Project')} text={<><Icon name="folder" size={15}/><bdi>{connected?.name??t('No project')}</bdi></>} items={[{label:t('No project'),checked:!projectId,disabled:projectPending,run:()=>chooseProject('')},...projects.map(p=>({label:p.name,checked:p.id===projectId,disabled:projectPending,run:()=>chooseProject(p.id)})),null,{label:t('Add a project'),icon:'plus' as const,run:()=>go({view:'projects',id:'new'})}]}/>;
  return <div className={drop?'dz-chat is-drop':'dz-chat'}

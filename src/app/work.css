@@ -24,3 +24,11 @@ label.dz-inline{min-height:24px}
 .dz-tracker-place{margin:10px 0 14px}.dz-tracker-place p{margin:0 0 8px}
 .dz-choose{display:grid;gap:8px;justify-items:start;margin:10px 0 18px}.dz-choose p{margin:0}.dz-choose .dz-check{display:flex;gap:8px;align-items:center;margin:0}
 .dz-opinions h2{font-size:14px;margin:0 0 6px}
+
+.dz-advice{border:1px solid var(--line);border-inline-start:3px solid var(--accent);border-radius:10px;padding:10px 12px;margin:0 0 12px}.dz-advice p{display:flex;gap:8px;align-items:start;margin:0}.dz-advice p+p{display:block;margin-top:6px}
+.dz-cloud-files{display:grid;gap:8px;justify-items:start;margin:10px 0}.dz-cloud-files>*:first-child{width:100%}
+.dz-cloud-pictures ul{display:flex;flex-wrap:wrap;gap:12px;list-style:none;padding:0;margin:8px 0}.dz-cloud-pictures li{display:grid;gap:6px;max-width:260px}.dz-cloud-pictures img{max-width:260px;max-height:200px;object-fit:contain;border:1px solid var(--line);border-radius:8px}
+.dz-passed{border-top:1px solid var(--line);padding-top:8px;margin-top:10px}.dz-passed p{margin:0 0 6px}
+.dz-remark{border-top:1px solid var(--line);padding:12px 0}.dz-remark blockquote,.dz-dialog blockquote{margin:8px 0;padding-inline-start:12px;border-inline-start:3px solid var(--line)}.dz-remarks,.dz-inbox,.dz-apple{margin-top:20px}.dz-inbox .dz-list-row small+small{margin-top:3px}
+.dz-real-hosting .dz-target{display:grid;gap:8px}.dz-real-hosting .dz-target>*{margin:0}
+.dz-real-hosting .dz-list-row>.dz-tag{flex:none}.dz-real-hosting .dz-target+.dz-field{margin-top:14px}

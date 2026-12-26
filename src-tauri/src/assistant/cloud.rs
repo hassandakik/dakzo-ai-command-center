@@ -88,6 +88,9 @@ impl Wire for Simulated<'_> {
         // Exactly what arrived is kept, so that a person or a test can look at it.
         store::exec(self.db, "INSERT INTO records VALUES(?1,NULL,NULL,'cloud_sent',?2,'',?3,?4,?4)", &[&store::id(), &p.id(), &json!({"path":call.path,"headers":call.headers,"body":b}).to_string(), &store::now_ms()])?;
         let text = format!("Simulated answer. No cloud AI was asked. A provider would have received {} characters and {} file(s).", user.chars().count(), user.lines().filter(|l| l.starts_with("File ") && l.ends_with(':')).count());
+        // Asked for changes or for a handover, it shows the form of such an answer, with nothing real in it.
+        let text = if system == super::cloudcode::SYSTEM { format!("{text} To show how a change is put before you, it suggests one small new file.\n\nFILE: simulated-change.txt\n<<<<<<< SEARCH\n=======\nThis text comes from a simulation. You can delete this file.\n>>>>>>> REPLACE") }
+            else if let Some(block) = user.find("```dakzo-handover").filter(|_| system.contains("```dakzo-handover")).map(|i| &user[i..]) { format!("{text}\n\n{}", block.trim_end()) } else { text };
         let (read, written) = (((system.len() + user.len()) / 4) as i64, (text.len() / 4) as i64);
         Ok((200, if p.id() == "messages" { json!({"content":[{"type":"text","text":text}],"stop_reason":"end_turn","usage":{"input_tokens":read,"output_tokens":written}}) } else { json!({"choices":[{"message":{"role":"assistant","content":text},"finish_reason":"stop"}],"usage":{"prompt_tokens":read,"completion_tokens":written}}) }))
     }

@@ -63,3 +63,14 @@ test('the actual implicit test point remains supported',()=>{
  assert.equal(criterionVerdictState({...v,own:true}),'open');
  assert.equal(criterionVerdictState({...v,criteria:[{...c,state:'open'}]}),'open');
 });
+
+test('a non-owner verdict can only describe the single native implicit test point',()=>{
+ const c={id:'first',text:'Owner point',proof:'owner',path:'',state:'met' as const};
+ const v={own:false,state:'done' as const,criteria:[c]};
+ for(const criteria of [[c],[c,{...c,id:'second'}],[{...c,proof:'tests'}]]){
+  assert.equal(validVerdictIds({...v,criteria}),false);
+  assert.equal(criterionVerdictState({...v,criteria}),'open');
+ }
+ assert.equal(criterionVerdictState({...v,own:true}),'done');
+ assert.equal(criterionVerdictState({...v,criteria:[{...c,state:'failed'}]}),'failed');
+});

@@ -2,6 +2,7 @@ import React,{useState} from 'react';
 import {call} from './api';
 import {date,explain,label,t} from './i18n';
 import {Github,useGithub} from './Signins';
+import {Remarks} from './Remarks';
 import {work,type Tool} from './ProjectTools';
 import {Button,CopyButton,Failed,Field,Icon,useAct,useApp,useLoad} from './ui';
 
@@ -38,5 +39,6 @@ export function Pull({p}:Tool){
    <div className="dz-actions"><CopyButton text={s.approved?.valid?s.approved.text:text} label={t('Copy the text')}/>{s.approved?.valid&&hub.data?.user&&<Button kind="primary" disabled={busy||!!status.blocked||!f.pushed||!f.github} title={!f.github?explain('PULL_NOT_GITHUB'):!f.pushed?explain('PULL_NOT_PUSHED'):undefined} onClick={()=>void create()}>{t('Create on GitHub')}</Button>}{s.approved?.valid?<Button kind={hub.data?.user?'plain':'primary'} disabled={busy||!f.pushed||!f.github} title={!f.github?explain('PULL_NOT_GITHUB'):!f.pushed?explain('PULL_NOT_PUSHED'):undefined} onClick={go}>{t('Open on GitHub with this text')}</Button>:<Button kind="primary" disabled={busy||!!status.blocked||!!f.dirty||!!f.alarms.length||!!f.tests?.count} onClick={()=>void approve()}>{t('Approve this state')}</Button>}</div>
    {made&&<p className="dz-ok"><Icon name="check"/><span>{made.draft?t('Pull request #{n} was created as a draft.',{n:made.number}):t('Pull request #{n} was created.',{n:made.number})} <button type="button" className="dz-link" onClick={()=>void act(()=>call('open_link',{url:made.url}))}>{t('Open on GitHub')}</button></span></p>}
    {s.approved?.valid&&<p className="dz-muted">{!f.github?explain('PULL_NOT_GITHUB'):!f.pushed?explain('PULL_NOT_PUSHED'):t('Long texts do not fit into the address. Then copy the text and paste it on GitHub.')}</p>}</>}
+  <Remarks p={p} user={hub.data?.user??null}/>
  </>;
 }

@@ -8,3 +8,6 @@ export function offersCloud(m:Pick<Message,'role'|'status'|'error'>,run?:Pick<Ru
  if(m.status==='failed')return !ELSEWHERE.test(m.error??'');
  return run.feedback===-1||run.verdict?.state==='failed';
 }
+
+/** A cloud AI that would suit this question better than the one here, with the reason. */
+export type Advice={go:boolean;why:'hard'|'none'|'poor'|'picture';change:boolean;to:string;model:string;name:string;model_name:string;most:number};

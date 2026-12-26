@@ -9,7 +9,7 @@ import {Button,Dialog,Failed,Field,Icon,useAct,useApp,useLoad} from './ui';
 type Gone={line:number;what:string}[];
 type Task={id:string;name:string;state:'waiting'|'sending'|'local'|'done'|'failed'|'cancelled';created_ms:number;data:{text:string;files:string[];error?:string|null;cost?:number;pair?:string|null;to?:string|null;tried:{provider:string;why:string}[];answer?:{by:string;text:string;simulated:boolean;cloud?:boolean;model?:string;cut?:boolean;part?:boolean}}};
 type Look={running?:number;error?:string;result?:{digest:string;model:string;words:string[];part:boolean}}|null;
-export type Service={id:string;name:string;connected:boolean;model:string;models:{id:string;name:string;read:number;write:number}[]};
+export type Service={id:string;name:string;connected:boolean;model:string;models:{id:string;name:string;read:number;write:number;sees?:boolean}[]};
 export type Online={limit:number;spent:number;prices_from:string;services:Service[]};
 type State={on:boolean;connected:boolean;online:Online;providers:{id:string;sign_in:string;room:number;state:string}[];private:string[];out:string[];keep:string[];look:Look;tasks:Task[]};
 type Preview={text:string;costs:Record<string,number>;system:string;digest:string;report:{question:Gone;files:{path:string;size:number;removed:Gone}[];refused:{path:string;why:string}[]}};

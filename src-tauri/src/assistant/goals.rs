@@ -163,6 +163,16 @@ pub(crate) fn in_roadmap(db: &Connection, conversation: &str) -> bool { working(
 pub(crate) fn may_add(db: &Connection, conversation: &str) -> bool {
     in_roadmap(db, conversation) && store::rows(db, "SELECT id FROM goal_steps WHERE conversation_id=?1 AND status='running' AND mode='review' AND title=?2", &[&conversation, &COMPARE]).is_ok_and(|r| r.is_empty())
 }
+/// The aim and the other steps of the roadmap this chat works for, and what
+/// was suggested already.
+pub(crate) fn around(db: &Connection, conversation: &str) -> R<(String, String)> {
+    let (g, at) = working(db, conversation)?.ok_or("ROADMAP_NOT_RUNNING")?;
+    let line = |mode: &str, title: &str, prompt: &str, file: Option<&String>| format!("- [{}] {}{title}: {}", if ["execute", "auto"].contains(&mode) { "changes files" } else { "reads" }, file.map_or(String::new(), |f| format!("{f} ")), super::files::clip(prompt, 300));
+    let p = plan(db, &text(&g, "id"))?;
+    let mut all: Vec<String> = steps(db, &text(&g, "id"))?.iter().filter(|s| s["position"] != at).map(|s| line(&text(s, "mode"), &text(s, "title"), &text(s, "prompt"), p.files.get(&text(s, "id")))).collect();
+    all.extend(p.proposed.iter().map(|x| line(&x.step.mode, &x.step.title, &x.step.prompt, x.step.file.as_ref())));
+    Ok((format!("{}. {}", text(&g, "title"), text(&g, "objective")), if all.is_empty() { "- none".into() } else { all.join("\n") }))
+}
 /// Work discovered on the way. Reading fits the goal the owner started and is
 /// added, a few times; anything that changes files waits for the owner.
 pub(crate) fn discovered(db: &Connection, conversation: &str, step: Step, reason: &str) -> R<bool> {

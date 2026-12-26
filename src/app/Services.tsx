@@ -2,7 +2,9 @@ import React,{useEffect,useRef,useState} from 'react';
 import {call,type Json,type Project} from './api';
 import {date,explain,label,t,title} from './i18n';
 import {Hosting} from './Hosting';
-import {RealHosting} from './RealHosting';
+import {RealApproval,RealHosting,type RealDetail} from './RealHosting';
+import {AppleApproval,type Face} from './Apple';
+import {ReplyApproval,type ReplyDetail} from './Remarks';
 import {EmailApproval,Mail,type EmailDetail} from './Mail';
 import {RollbackDetail,type RollbackPlan} from './Rollback';
 import {MigrationDetail,Staging} from './Staging';
@@ -21,6 +23,9 @@ function Detail({a}:{a:Action}){
  if(a.kind==='rollback'||a.kind==='rehearsal')return <RollbackDetail d={a.detail as RollbackPlan}/>;
  if(a.kind==='migrate'||a.kind==='migrate_back')return <MigrationDetail d={a.detail}/>;
  if(a.kind==='email')return <EmailApproval d={a.detail as EmailDetail}/>;
+ if(a.kind==='real')return <RealApproval d={a.detail as RealDetail}/>;
+ if(a.kind==='pull_reply')return <ReplyApproval d={a.detail as ReplyDetail}/>;
+ if(a.kind==='apple_event')return <AppleApproval d={a.detail as {calendar:string;before:Face|null;after:Face}}/>;
  if(a.kind==='change'){const d=a.detail as {environment:string;resource:string};return <dl className="dz-facts"><div><dt>{t('Used for')}</dt><dd>{label(`env_${d.environment}`)}</dd></div><div><dt>{t('Address at the provider')}</dt><dd dir="ltr">{d.resource}</dd></div></dl>}
  return <pre dir="ltr">{JSON.stringify(a.detail,null,1)}</pre>;
 }
@@ -42,7 +47,7 @@ export function Services(){
  const {projects,go}=useApp(),[id,setId]=useState(''),[turn,setTurn]=useState(0);
  const p=projects.find(x=>x.id===id)??projects[0],again=()=>setTurn(n=>n+1);
  return <Page title={t('Online services')} intro={t('Practice services are simulated inside DAKZO: with them nothing is sent to the internet, deployed or paid for. Your own accounts are marked as real.')} actions={projects.length>1&&<select className="dz-input" aria-label={t('Project')} value={p.id} onChange={e=>setId(e.target.value)}>{projects.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select>}>
-  {p?<React.Fragment key={p.id}><Actions p={p} turn={turn} done={again}/><RealHosting p={p}/><Hosting p={p} turn={turn} changed={again}/><Staging p={p} turn={turn} changed={again}/><Tracker p={p} turn={turn} changed={again}/><Mail p={p} turn={turn} changed={again}/></React.Fragment>
+  {p?<React.Fragment key={p.id}><Actions p={p} turn={turn} done={again}/><RealHosting p={p} changed={again}/><Hosting p={p} turn={turn} changed={again}/><Staging p={p} turn={turn} changed={again}/><Tracker p={p} turn={turn} changed={again}/><Mail p={p} turn={turn} changed={again}/></React.Fragment>
    :<Empty icon="folder" title={t('Add a project first')}><Button kind="primary" onClick={()=>go({view:'projects',id:'new'})}>{t('Add a project')}</Button></Empty>}
  </Page>;
 }

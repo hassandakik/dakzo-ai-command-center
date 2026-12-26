@@ -73,6 +73,7 @@ export function ApprovalCard({a,compact}:{a:Approval;compact?:boolean}){
   {a.kind==='commit'&&commits&&<p className="dz-muted">{t('The project will also take in these earlier commits of the submodule:')}</p>}
   {commits&&<pre dir="ltr">{commits}</pre>}
   {rules.length>0&&<div className="dz-warn"><Icon name="shield"/><span><b>{t('Your rules for this file')}</b>{rules.map(r=><span className="dz-rule" key={r.rule} dir="auto">{r.rule}{r.tests.length>0&&<> · {t('Tests that guard it')}: <bdi dir="ltr">{r.tests.join(', ')}</bdi></>}</span>)}</span></div>}
+  {text(a.detail,'rule_proof')&&<p className="dz-muted"><Icon name="shield"/><span>{t('Your rules protect this file. This change was tried on a copy: all tests passed, and another model found no broken rule. It can be wrong, so look at the change yourself.')}</span></p>}
   {text(a.detail,'diff')&&<details open={a.status==='pending'}><summary>{t('Review the exact change')}</summary><Diff text={text(a.detail,'diff')}/></details>}
   {a.status==='pending'&&!!text(a.detail,'diff')&&<Opinions id={a.id}/>}
   {a.kind==='isolated'&&<details><summary>{t('Checks and environment')}</summary><pre dir="ltr">{JSON.stringify({checks:a.detail?.checks,image:a.detail?.image},null,2)}</pre></details>}</>}
@@ -106,25 +107,26 @@ export function Timeline({run,openFile,spoken}:{run:Run;openFile?:()=>void;spoke
  const verdict=run.verdict?criterionVerdictState(run.verdict):null;
  const unproven=run.status==='completed'&&verdict!==null&&verdict!=='done',headline=active?current?title(current.title):label(run.status):unproven?label(`verdict_${verdict}`):label(run.status);
  const applied=run.edits.filter(e=>e.state==='applied'||e.state==='undone');
- if(run.cloud)return <CloudRun run={run} active={active} cancel={<Button icon="stop" onClick={()=>void act(()=>call('control',{run_id:run.id,action:'cancel'}))}>{t('Cancel')}</Button>}/>;
- return <section className={`dz-rail is-${run.status}${unproven?' is-unproven':''}`} aria-label={t('Activity')}>
+ if(run.cloud&&!run.approvals.length&&!run.edits.length)return <CloudRun run={run} active={active} cancel={<Button icon="stop" onClick={()=>void act(()=>call('control',{run_id:run.id,action:'cancel'}))}>{t('Cancel')}</Button>}/>;
+ return <>{run.cloud&&<CloudRun run={run} active={false} cancel={null}/>}<section className={`dz-rail is-${run.status}${unproven?' is-unproven':''}`} aria-label={t('Activity')}>
   <button type="button" className="dz-rail-head" aria-expanded={shown} onClick={()=>setOpen(!shown)}>
    <i className="dz-pulse" aria-hidden="true"/><span className="dz-rail-title" aria-live={active?'polite':undefined}>{headline}</span>
    <span className="dz-muted">{t(run.activities.length===1?'{n} step':'{n} steps',{n:run.activities.length})}{failures>0&&<> · {t('{n} failed',{n:failures})}</>}{elapsed&&<> · {elapsed}</>}</span><Icon name="chevron" size={15}/>
   </button>
   {shown&&<>
    <ol>{run.activities.map(a=><Step key={a.id} a={a} now={now} quiet={spoken}/>)}</ol>
-   <p className="dz-usage">{label(run.mode)}{run.model&&<> · <bdi>{run.model}</bdi></>} · {t('{a} in / {b} out tokens',{a:run.input_tokens.toLocaleString(),b:run.output_tokens.toLocaleString()})} · {t('No cost: runs on this computer')}</p>
+   <p className="dz-usage">{label(run.mode)}{run.model&&<> · <bdi>{run.model}</bdi></>} · {t('{a} in / {b} out tokens',{a:run.input_tokens.toLocaleString(),b:run.output_tokens.toLocaleString()})} · {run.cloud?t('The cost stands above'):t('No cost: runs on this computer')}</p>
   </>}
   {active&&<RunControls run={run}/>}
   {run.approvals.filter(a=>a.status==='pending').map(a=>a.kind==='question'?<Question key={a.id} a={a}/>:<ApprovalCard key={a.id} a={a}/>)}
   {applied.length>0&&<div className="dz-changes"><h4>{t('Changed files')}</h4>{!active&&applied.filter(e=>e.state==='applied').length>1&&<Button icon="retry" onClick={()=>void act(async()=>{const r=await call<{undone:number;left:number;error:string|null}>('undo_run',{run_id:run.id});toast(r.left?`${t('{n} undone, {m} left',{n:r.undone,m:r.left})}: ${explain(r.error!)}`:t('All changes of this task are undone'),r.left?'error':'success');openFile?.()})}>{t('Undo all changes of this task')}</Button>}{!active&&run.proof&&<p className={`dz-proof is-${run.proof}`}><Icon name={run.proof==='passed'?'check':'alert'} size={15}/>{label(`tested_${run.proof}`)}</p>}{applied.map(e=>{const s=diffStat(e.diff);return <details key={e.id}><summary><Icon name="file" size={15}/><bdi dir="ltr">{e.path}</bdi><span className="add">+{s.added}</span><span className="del">−{s.removed}</span>{e.state==='undone'&&<span className="dz-tag">{label('undone')}</span>}</summary><Diff text={e.diff}/>{e.state==='applied'&&FINISHED.has(run.status)&&<Button icon="retry" onClick={()=>void act(async()=>{await call('undo_edit',{edit_id:e.id});toast(t('Change undone'),'success');openFile?.()})}>{t('Undo this change')}</Button>}</details>})}</div>}
+  {run.status==='completed'&&!applied.length&&run.activities.some(a=>a.status==='failed'&&(a.kind==='edit'||/^RULE_/.test(a.error??'')))&&<p className="dz-warn dz-unchanged"><Icon name="alert"/><span>{t('No project file was changed: the change that was tried did not succeed. This is true even if the answer says otherwise.')}</span></p>}
   {!active&&run.verdict&&<VerdictBox chat={run.conversation_id} v={run.verdict} busy={active}/>}
   <Assumed run={run}/>
   <Tried run={run}/>
   <Research run={run}/>
   {run.artifacts.length>0&&<div className="dz-changes"><h4>{t('Files created')}</h4>{run.artifacts.map(f=><ArtifactRow key={f.id} id={f.id} name={f.name} size={f.size} version={f.version}/>)}</div>}
- </section>;
+ </section></>;
 }
 /** Every failed attempt with its reason, so a late answer is not a mystery. */
 function Tried({run}:{run:Run}){

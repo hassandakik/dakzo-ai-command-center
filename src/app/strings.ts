@@ -35,7 +35,6 @@ What must stay true|ما يجب أن يبقى صحيحًا|Ce qui doit rester vr
 A discount never makes the total negative|لا يجعل الخصم المجموع سالبًا أبدًا|Une remise ne rend jamais le total négatif
 Add rule|إضافة قاعدة|Ajouter la règle
 Hand over to another AI|تسليم إلى ذكاء اصطناعي آخر|Transmettre à une autre IA
-Read this text, then copy it into the other AI. DAKZO sends nothing itself. Passwords and keys it recognises are masked, but check for anything else private.|اقرأ هذا النص ثم انسخه إلى الذكاء الاصطناعي الآخر. لا يرسل DAKZO شيئًا بنفسه. تُخفى كلمات المرور والمفاتيح التي يتعرف عليها، لكن تحقق من عدم وجود أي شيء خاص آخر.|Lisez ce texte, puis copiez-le dans l’autre IA. DAKZO n’envoie rien lui-même. Les mots de passe et clés reconnus sont masqués, mais vérifiez qu’il ne reste rien d’autre de privé.
 Handover text|نص التسليم|Texte de transmission
 Answer from the other AI|إجابة الذكاء الاصطناعي الآخر|Réponse de l’autre IA
 Paste its whole answer. DAKZO compares the commit and files it names with your project.|الصق إجابته كاملة. يقارن DAKZO الإيداع والملفات التي يذكرها بمشروعك.|Collez sa réponse entière. DAKZO compare le commit et les fichiers cités avec votre projet.

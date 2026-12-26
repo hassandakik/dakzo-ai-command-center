@@ -34,6 +34,7 @@ fn email(db: &Connection, id: &str) -> R<Value> {
     e["recipients"] = e["recipients"].as_str().and_then(|s| serde_json::from_str(s).ok()).unwrap_or(Value::Null);
     e["files"] = enclosed::list(db, id)?.into();
     e["from"] = store::setting(db, super::gmail::FROM).into();
+    e["answers"] = super::inbox::answered(db, id)?;
     Ok(e)
 }
 /// Exactly what an approval covers.
@@ -43,6 +44,7 @@ fn detail(e: &Value) -> Value {
     if e["files"].as_array().is_some_and(|f| !f.is_empty()) { d["files"] = e["files"].clone() }
     // A real email: the owner sees from whom it comes.
     if !e["from"].is_null() { d["from"] = e["from"].clone() }
+    if !e["answers"].is_null() { d["answers"] = e["answers"].clone() }
     d
 }
 pub(super) fn state(db: &Connection, project: &str) -> R<Value> {
@@ -140,7 +142,7 @@ impl Assistant {
         if detail(&e) != *d { return Err("SERVICE_ACTION_CHANGED") }
         if let Some(from) = d["from"].as_str() {
             let text = |k: &str| d[k].as_str().unwrap_or("").to_owned();
-            let l = super::gmail::Letter { id: id.into(), from: from.into(), to: d["to"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect(), subject: text("subject"), body: text("body"), files: enclosed::content(&db, id)?, ms: store::now_ms() };
+            let l = super::gmail::Letter { id: id.into(), from: from.into(), to: d["to"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect(), subject: text("subject"), body: text("body"), files: enclosed::content(&db, id)?, ms: store::now_ms(), answers: d["answers"]["all"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect() };
             drop(db);
             self.mail_out(d, &l, send)?;
             return Ok(json!({"email_id":id}));

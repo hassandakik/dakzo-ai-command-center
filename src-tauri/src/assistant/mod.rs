@@ -69,8 +69,15 @@ mod office;
 mod browsing;
 mod sharing;
 mod cloud;
+mod apple;
 mod gmail;
+mod inbox;
+mod remarks;
+mod real;
 mod online;
+mod advice;
+mod cloudcode;
+mod photo;
 mod cloudchat;
 pub(crate) mod guardian;
 mod hub;
@@ -103,6 +110,10 @@ mod picked;
 mod privacy;
 mod processes;
 mod ends;
+mod doing;
+mod missing;
+mod rights;
+mod tried;
 mod tryout;
 mod links;
 mod migrations;
@@ -223,6 +234,8 @@ pub(crate) struct Inner {
     advancing: Mutex<()>,
     /// Held while a text is on its way to a cloud AI.
     sending: Mutex<()>,
+    /// Texts that are with a cloud AI now, and which of them asked for a pause.
+    lanes: Mutex<online::Lanes>,
     /// Held while a project is being checked.
     checking: Mutex<()>,
     locked: std::sync::atomic::AtomicBool,
@@ -357,7 +370,7 @@ fn auto_title(text: &str) -> String {
     format!("{}…", cut.rsplit_once(' ').map_or(cut.as_str(), |(head, _)| head))
 }
 
-const SETTINGS: &[(&str, usize)] = &[("theme", 10), ("accent", 10), ("language", 4), ("home", 20), ("default_model", 64), ("default_mode", 10), ("max_parallel", 1), ("attempts", 1), ("limit_minutes", 4), ("limit_tokens", 9), ("context_tokens", 6), ("close_to_tray", 1), ("web", 1), ("second_review", 1), ("auto_backup", 1), ("chat_days", 3), ("file_days", 3), ("keep_minutes", 2), ("behind", 1), ("earlier", 1), ("cpu_budget", 8), ("reserve_gb", 2), ("night", 1), ("night_from", 5), ("night_to", 5), ("backup_mb", 6), ("space_gb", 5), ("battery_floor", 3), ("power_profile", 10), ("step_aside", 1), ("warm", 1), ("go_on", 1), ("guardian", 1), ("meaning", 1), ("auto_summary", 1), ("heat_limit", 3), ("quiet_from", 5), ("quiet_to", 5), ("spoken", 1), ("onboarded", 1), ("daily_summary", 5), ("instructions", 8000), ("quiet", 1), ("advanced", 1), ("dashboard", 200), ("dashboards", 4000), ("modules_off", 200), ("view", 10), ("shortcuts", 1000)];
+const SETTINGS: &[(&str, usize)] = &[("theme", 10), ("accent", 10), ("language", 4), ("home", 20), ("default_model", 64), ("default_mode", 10), ("max_parallel", 1), ("attempts", 1), ("limit_minutes", 4), ("limit_tokens", 9), ("context_tokens", 6), ("close_to_tray", 1), ("work_closed", 1), ("cpu_cap", 3), ("web", 1), ("second_review", 1), ("auto_backup", 1), ("chat_days", 3), ("file_days", 3), ("keep_minutes", 2), ("behind", 1), ("earlier", 1), ("cpu_budget", 8), ("reserve_gb", 2), ("night", 1), ("night_from", 5), ("night_to", 5), ("backup_mb", 6), ("space_gb", 5), ("battery_floor", 3), ("power_profile", 10), ("step_aside", 1), ("warm", 1), ("go_on", 1), ("guardian", 1), ("meaning", 1), ("auto_summary", 1), ("heat_limit", 3), ("quiet_from", 5), ("quiet_to", 5), ("spoken", 1), ("onboarded", 1), ("daily_summary", 5), ("instructions", 8000), ("quiet", 1), ("advanced", 1), ("dashboard", 200), ("dashboards", 4000), ("modules_off", 200), ("view", 10), ("shortcuts", 1000)];
 
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
@@ -428,6 +441,8 @@ pub(crate) enum Request {
     DeleteBackup { name: String },
     Warm { #[serde(default)] model: String },
     Worker { #[serde(default)] check: bool },
+    Rights {},
+    SetUpWsl {},
     Resident {},
     Unload { model: String },
     OldFiles { days: i64 },
@@ -502,7 +517,7 @@ impl Assistant {
         };
         // Left over only if DAKZO was ended during a browser test.
         if !dir.as_os_str().is_empty() { let _ = std::fs::remove_dir_all(dir.join("browser")); }
-        let a = Self { inner: Arc::new(Inner { dir, store: Mutex::new(opened), fence, emit, coder, endpoint, slots: Mutex::new(0), line: Default::default(), ours: Default::default(), #[cfg(test)] pretend: Default::default(), #[cfg(test)] pretend_desk: Mutex::default(), #[cfg(test)] pretend_room: Mutex::new(500 << 30), advancing: Mutex::new(()), sending: Default::default(), checking: Mutex::new(()), locked: Default::default(), reading: Default::default(), disk: Default::default(), cut_off: Mutex::default(), unsaved: Mutex::default(), summing: Default::default(), warming: Default::default(), unsummed: Default::default(), awake: Default::default(), load: Mutex::default(), heat: Mutex::default(), held: Mutex::default(), turns: Mutex::default(), browsing: Default::default(), bench: Mutex::default(), reader: Mutex::new(web::read), registry: Mutex::new(web::registry), active: Mutex::default() }) };
+        let a = Self { inner: Arc::new(Inner { dir, store: Mutex::new(opened), fence, emit, coder, endpoint, slots: Mutex::new(0), line: Default::default(), ours: Default::default(), #[cfg(test)] pretend: Default::default(), #[cfg(test)] pretend_desk: Mutex::default(), #[cfg(test)] pretend_room: Mutex::new(500 << 30), advancing: Mutex::new(()), sending: Default::default(), lanes: Default::default(), checking: Mutex::new(()), locked: Default::default(), reading: Default::default(), disk: Default::default(), cut_off: Mutex::default(), unsaved: Mutex::default(), summing: Default::default(), warming: Default::default(), unsummed: Default::default(), awake: Default::default(), load: Mutex::default(), heat: Mutex::default(), held: Mutex::default(), turns: Mutex::default(), browsing: Default::default(), bench: Mutex::default(), reader: Mutex::new(web::read), registry: Mutex::new(web::registry), active: Mutex::default() }) };
         a.lock_at_start();
         a.note_cut_off();
         a.settle_after_start();
@@ -517,10 +532,11 @@ impl Assistant {
         active.len()
     }
     pub(crate) fn close_to_tray(&self) -> bool { self.inner.db().ok().and_then(|db| store::setting(&db, "close_to_tray")).as_deref() == Some("1") }
+    pub(crate) fn language(&self) -> String { self.inner.db().ok().and_then(|db| store::setting(&db, "language")).unwrap_or_default() }
     pub(crate) fn start_scheduler(&self) {
         let weak = Arc::downgrade(&self.inner);
         let _ = std::thread::Builder::new().name("dakzo-scheduler".into()).spawn(move || for second in 1u64.. {
-            if second == 1 { if let Some(inner) = weak.upgrade() { let a = Assistant { inner }; a.vault_at_start(); a.told_after_crash() } }
+            if second == 1 { if let Some(inner) = weak.upgrade() { let a = Assistant { inner }; a.nobody_waits(); a.vault_at_start(); a.told_after_crash() } }
             std::thread::sleep(Duration::from_secs(1));
             let Some(inner) = weak.upgrade() else { return };
             let a = Assistant { inner };
@@ -532,6 +548,8 @@ impl Assistant {
             if second % 20 == 7 { a.tell_phone() }
             if second % 60 == 20 && worker::gave_up() { if let Ok(db) = a.inner.db() { let _ = store::notify(&db, "error", "The document reader stopped working", "WORKER_STOPPED", None); } }
             if second % 60 == 30 { a.watch_meaning(second / 60) }
+            if second % 60 == 50 { a.watch_real() }
+            if second > 20 && second % 5 == 3 { a.close_after_work(store::now_ms()) }
             if second % 60 == 45 { a.watch_summaries(store::now_ms()) }
             if second % 5 == 0 { let _ = a.tick(store::now_ms()); }
             else if (a.inner.fence)().is_ok() { let _ = a.defer_background().and_then(|wait| a.advance_goals(wait.is_none() && !modules::off(&*a.inner.db()?, "roadmaps"))); }
@@ -1003,7 +1021,7 @@ impl Assistant {
                 // The switch for web pages is a permission and is recorded as one.
                 if key == "web" { return self.set_permission("web", None, value == "1") }
                 store::exec(&*inner.db()?, "INSERT INTO settings VALUES(?1,?2) ON CONFLICT(key) DO UPDATE SET value=?2", &[&key, &value])?;
-                if ["behind", "night", "night_from", "night_to"].contains(&key.as_str()) { let _ = inner.step_back(); }
+                if ["behind", "cpu_cap", "night", "night_from", "night_to"].contains(&key.as_str()) { let _ = inner.step_back(); }
                 if key == "meaning" { if value == "0" { self.clear_meaning()? } else { self.start_meaning(true, true) } }
                 Ok(Value::Null)
             }
@@ -1049,6 +1067,8 @@ impl Assistant {
             Q::DeleteBackup { name } => self.delete_backup(&name),
             Q::Warm { model } => self.warm(&model),
             Q::Worker { check } => worker::look(check),
+            Q::Rights {} => Ok(self.rights()),
+            Q::SetUpWsl {} => self.set_up_wsl(),
             Q::Resident {} => self.resident(),
             Q::Unload { model } => self.unload(&model),
             Q::OldFiles { days } => self.old_files(days),
