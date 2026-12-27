@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createFeedGate,runFeedBatch,runFeedRead} from '../../src/app/feed-watch.ts';
+import {shellStatusPoll} from '../../src/app/shell-status.ts';
 const deferred=<T>()=>Promise.withResolvers<T>();
 const tick=()=>new Promise<void>(resolve=>setImmediate(resolve));
 
@@ -31,38 +32,70 @@ test('an empty batch does not announce changes',async()=>{
  await runFeedBatch(()=>true,async()=>[],async()=>{assert.fail('read')},async()=>{assert.fail('save')},()=>assert.fail('changed'));
 });
 test('controller denial invalidates an old batch even across immediate recovery',async()=>{
- const gate=createFeedGate(),initial=gate.admission();gate.observe(false);assert.equal(initial(),false);
+ const gate=createFeedGate(()=>0),initial=gate.admission();gate.observe(false,3000);assert.equal(initial(),false);
  const old=gate.admission(),due=deferred<string[]>(),seen:string[]=[];
  const run=runFeedBatch(old,()=>due.promise,async id=>{seen.push(id);return {text:''}},async()=>{seen.push('save')},()=>seen.push('changed'));
- gate.observe(true);gate.observe(false);due.resolve(['one']);await run;
+ gate.observe(true);gate.observe(false,3000);due.resolve(['one']);await run;
  assert.deepEqual(seen,[]);assert.equal(old(),false);assert.equal(gate.admission()(),true);
 });
 test('local stop invalidates admitted work and cannot be cleared by healthy polls',()=>{
- const gate=createFeedGate();gate.observe(false);const old=gate.admission();assert.equal(old(),true);
- gate.stop();gate.observe(false);assert.equal(old(),false);assert.equal(gate.admission()(),false);
+ const gate=createFeedGate(()=>0);gate.observe(false,3000);const old=gate.admission();assert.equal(old(),true);
+ gate.stop();gate.observe(false,3000);assert.equal(old(),false);assert.equal(gate.admission()(),false);
 });
 
 test('a manual read denied at dispatch makes no provider request',async()=>{
- const gate=createFeedGate(),seen:string[]=[];
+ const gate=createFeedGate(()=>0),seen:string[]=[];
  await runFeedRead(gate.admission(),async()=>{seen.push('read');return {id:'one',text:'calendar'}},async()=>{seen.push('save')});
  assert.deepEqual(seen,[]);
 });
 test('a manual read already in flight cannot save after local stop',async()=>{
- const gate=createFeedGate();gate.observe(false);
+ const gate=createFeedGate(()=>0);gate.observe(false,3000);
  const response=deferred<{id:string,text:string}>(),seen:string[]=[];
  const run=runFeedRead(gate.admission(),()=>{seen.push('read');return response.promise},async()=>{seen.push('save')});
  gate.stop();response.resolve({id:'one',text:'calendar'});await run;assert.deepEqual(seen,['read']);
 });
 test('a delayed manual response cannot save after controller loss and recovery',async()=>{
- const gate=createFeedGate();gate.observe(false);
+ const gate=createFeedGate(()=>0);gate.observe(false,3000);
  const response=deferred<{id:string,text:string}>(),seen:string[]=[];
  const run=runFeedRead(gate.admission(),()=>{seen.push('read');return response.promise},async()=>{seen.push('save')});
- gate.observe(true);gate.observe(false);response.resolve({id:'one',text:'calendar'});await run;assert.deepEqual(seen,['read']);
+ gate.observe(true);gate.observe(false,3000);response.resolve({id:'one',text:'calendar'});await run;assert.deepEqual(seen,['read']);
 });
 test('an admitted manual read saves the returned calendar and propagates provider errors',async()=>{
- const gate=createFeedGate();gate.observe(false);const seen:string[]=[];
+ const gate=createFeedGate(()=>0);gate.observe(false,3000);const seen:string[]=[];
  await runFeedRead(gate.admission(),async()=>({id:'new',text:'calendar'}),async(id,text)=>{seen.push(id+':'+text)});
  assert.deepEqual(seen,['new:calendar']);
  await assert.rejects(runFeedRead(gate.admission(),async()=>{throw Error('provider')},async()=>assert.fail('save')),/provider/);
  await assert.rejects(runFeedRead(gate.admission(),async()=>({id:'new',text:''}),async()=>{throw Error('save')}),/save/);
+});
+
+test('an expired observation denies a delayed manual response before the expiry timer runs',async()=>{
+ let now=0;const gate=createFeedGate(()=>now),response=deferred<{id:string,text:string}>(),seen:string[]=[];
+ gate.observe(false,3000);
+ const run=runFeedRead(gate.admission(),()=>{seen.push('read');return response.promise},async()=>{seen.push('save')});
+ now=3000;response.resolve({id:'one',text:'calendar'});await run;
+ assert.deepEqual(seen,['read']);assert.equal(gate.admission()(),false);
+});
+test('a fresh observation after an unobserved expiry cannot revive an old batch',async()=>{
+ let now=0;const gate=createFeedGate(()=>now),due=deferred<string[]>(),seen:string[]=[];
+ gate.observe(false,3000);const old=gate.admission();
+ const run=runFeedBatch(old,()=>due.promise,async id=>{seen.push(id);return {text:''}},async()=>{seen.push('save')},()=>seen.push('changed'));
+ now=3000;gate.observe(false,6000);due.resolve(['one']);await run;
+ assert.deepEqual(seen,[]);assert.equal(old(),false);assert.equal(gate.admission()(),true);
+});
+test('fresh renewal without a gap keeps an existing batch admitted',()=>{
+ let now=0;const gate=createFeedGate(()=>now);gate.observe(false,3000);const old=gate.admission();
+ now=2000;gate.observe(false,5000);now=3000;assert.equal(old(),true);
+ now=5000;assert.equal(old(),false);
+});
+test('missing, invalid or already expired observation deadlines deny admission',()=>{
+ let now=10;const gate=createFeedGate(()=>now);
+ for(const deadline of [undefined,NaN,Infinity,10,9]){gate.observe(false,deadline);assert.equal(gate.admission()(),false)}
+ gate.observe(false,20);const old=gate.admission();assert.equal(old(),true);
+ now=NaN;assert.equal(old(),false);gate.observe(false,30);assert.equal(gate.admission()(),false);
+});
+test('the status poll supplies the dispatch-based deadline to the calendar gate',async()=>{
+ let now=0;const gate=createFeedGate(()=>now),response=deferred<{blocked:null;active:string[];unread:number}>();
+ const p=shellStatusPoll(()=>response.promise,async()=>[],(s,deadline)=>gate.observe(!!s.blocked,deadline),()=>gate.observe(true),()=>false,assert.fail,()=>now);
+ try{const running=p.poll();await tick();now=2000;response.resolve({blocked:null,active:[],unread:0});await running;
+ const old=gate.admission();assert.equal(old(),true);now=3000;assert.equal(old(),false)}finally{p.close()}
 });

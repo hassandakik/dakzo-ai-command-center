@@ -1,3 +1,5 @@
+import {observationNow} from '../status-poll.ts';
+
 /** A cancelled watch may still have an IPC in flight. Never dispatch its next
  * operation or announce its results once the shell has denied the watch. */
 export async function runFeedBatch(
@@ -19,10 +21,19 @@ export async function runFeedBatch(
 
 /** A denial invalidates existing batches even if recovery is observed before
  * React commits an effect cleanup. A local stop cannot be cleared by polling. */
-export function createFeedGate(){
- let denied=true,stopped=false,epoch=0;
- const observe=(blocked:boolean)=>{const next=blocked||stopped;if(next&&!denied)epoch++;denied=next};
- return {observe,stop(){stopped=true;observe(true)},admission(){const admitted=!denied,current=epoch;return ()=>admitted&&!denied&&epoch===current}};
+export function createFeedGate(clock=observationNow){
+ let denied=true,stopped=false,epoch=0,deadline:number|undefined;
+ const fresh=(until:number|undefined)=>{const now=clock();return until!==undefined&&Number.isFinite(until)&&Number.isFinite(now)&&now<until};
+ const deny=()=>{if(!denied)epoch++;denied=true;deadline=undefined};
+ // Timers can be delayed by sleep or a busy webview. Check at dispatch and
+ // before replacing an expired observation, not only in the expiry callback.
+ const expire=()=>{if(!denied&&!fresh(deadline))deny()};
+ const observe=(blocked:boolean,until?:number)=>{
+  expire();
+  if(blocked||stopped||!fresh(until)){deny();return}
+  denied=false;deadline=until;
+ };
+ return {observe,stop(){stopped=true;deny()},admission(){expire();const admitted=!denied,current=epoch;return ()=>{expire();return admitted&&!denied&&epoch===current}}};
 }
 export type FeedGate=ReturnType<typeof createFeedGate>;
 

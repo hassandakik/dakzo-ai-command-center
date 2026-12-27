@@ -94,7 +94,7 @@ export function Shell(){
   let queued=0;
   const controller=shellStatusPoll(
    ()=>call<Status>('status'),()=>call<Notice[]>('notifications'),
-   s=>{feedGate.observe(!!s.blocked);setObserved(old=>old.blocked===s.blocked&&old.unread===s.unread&&old.active.join()===s.active.join()&&old.waiting===s.waiting&&old.quiet===s.quiet?old:s)},
+   (s,deadline)=>{feedGate.observe(!!s.blocked,deadline);setObserved(old=>old.blocked===s.blocked&&old.unread===s.unread&&old.active.join()===s.active.join()&&old.waiting===s.waiting&&old.quiet===s.quiet?old:s)},
    ()=>{feedGate.observe(true);setObserved(s=>({...s,blocked:s.blocked??'STATUS_UNAVAILABLE'}))},
    ()=>quiet.current,
    n=>{
@@ -108,7 +108,7 @@ export function Shell(){
   pollStatus.current=poll;poll();
   const timer=window.setInterval(poll,2000);
   const off=subscribe(e=>{if(e.type==='changed'||e.type==='activity'){if(!queued)queued=window.setTimeout(()=>{queued=0;void reload()},400)}});
-  return()=>{controller.close();pollStatus.current=()=>{};clearInterval(timer);clearTimeout(queued);off()};
+  return()=>{controller.close();feedGate.observe(true);pollStatus.current=()=>{};clearInterval(timer);clearTimeout(queued);off()};
  },[go,reload,toast]);
  const setSetting=useCallback(async(key:string,value:string)=>{
   try{await call('save_setting',{key,value});written.current++;setReady(r=>r&&{...r,settings:{...r.settings,[key]:value}})}

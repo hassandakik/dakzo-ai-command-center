@@ -24,7 +24,7 @@ export function shellBlocked(observed:string|null,local:LocalStop):string|null{
 }
 
 export function shellStatusPoll<S extends Observation,N extends {id:number;read:number}>(
- read:()=>Promise<S>,notices:()=>Promise<N[]>,apply:(value:S)=>void,unavailable:()=>void,
+ read:()=>Promise<S>,notices:()=>Promise<N[]>,apply:(value:S,deadline:number)=>void,unavailable:()=>void,
  quiet:()=>boolean,notify:(notice:N)=>void,clock:()=>number=observationNow){
  let live=true,unread=-1,pending=0,noticeEpoch=0,observedQuiet=false;
  // Freshness is measured from dispatch, never from the time IPC returns.
@@ -74,7 +74,7 @@ export function shellStatusPoll<S extends Observation,N extends {id:number;read:
   if(!Number.isFinite(age)||age<0||age>=maxAge||!validObservation(s)){deny();return}
   clearExpiry();observedAt=dispatchedAt;
   expiry=setTimeout(checkExpiry,Math.ceil(maxAge-age));
-  apply(s);
+  apply(s,dispatchedAt+maxAge);
   const previous=unread;
   unread=s.unread;
   observedQuiet=!!s.quiet;
