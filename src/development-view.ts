@@ -55,3 +55,10 @@ export function requireDevelopmentDemoPath<T>(value:T):T{
  if(!projectPath(value))throw new Error('Demo workspace response is incomplete or malformed');
  return value;
 }
+
+// A token authorizes the native canonical project, not an edited path or a
+// stale render. Native launch still independently checks expiry and the manifest.
+export function developmentPreparationCurrent<T extends {canonical_path:string;expires_unix_ms:number}>(rendered:T|null,current:T|null,path:string,now:number):rendered is T{
+ return rendered!==null&&rendered===current&&rendered.canonical_path===path&&
+  Number.isSafeInteger(now)&&now>0&&Number.isSafeInteger(rendered.expires_unix_ms)&&now<rendered.expires_unix_ms;
+}

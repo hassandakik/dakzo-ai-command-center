@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {requireDevelopmentRenderView,requireDevelopmentPreparation,requireDevelopmentModels,requireDevelopmentDemoPath} from '../../src/development-view.ts';
+import {requireDevelopmentRenderView,requireDevelopmentPreparation,requireDevelopmentModels,requireDevelopmentDemoPath,developmentPreparationCurrent} from '../../src/development-view.ts';
 
 const idle=()=>({status:'IDLE',error:null,phase:'Awaiting project authorization',progress:0,run_id:null,
  model:null,selected_model:null,current_role:null,current_task:null,workspace_path:null,completed_task_count:0,task_total:0,
@@ -42,4 +42,18 @@ test('malformed or duplicate model inventory is rejected before selection and re
 test('only a nonempty string path without a NUL can be published for a demo',()=>{
  for(const path of ['C:\\demo','/tmp/demo','C:\\space name'])assert.equal(requireDevelopmentDemoPath(path),path);
  for(const path of [null,{},[],1,'','   ','a\0b'])assert.throws(()=>requireDevelopmentDemoPath(path));
+});
+
+test('preparation is bound to the exact displayed path and current object',()=>{
+ const p=prepared(),now=p.expires_unix_ms-1;
+ assert.equal(developmentPreparationCurrent(p,p,p.canonical_path,now),true);
+ for(const path of ['C:\\other','C:\\DEMO',p.canonical_path+' ',''])assert.equal(developmentPreparationCurrent(p,p,path,now),false);
+ assert.equal(developmentPreparationCurrent(p,null,p.canonical_path,now),false);
+ assert.equal(developmentPreparationCurrent(p,{...p},p.canonical_path,now),false);
+ assert.equal(developmentPreparationCurrent(null,null,p.canonical_path,now),false);
+});
+test('preparation expires at the deadline and rejects invalid clocks',()=>{
+ const p=prepared();
+ for(const now of [p.expires_unix_ms,p.expires_unix_ms+1,NaN,Infinity,-1,0,1.5])assert.equal(developmentPreparationCurrent(p,p,p.canonical_path,now),false);
+ assert.equal(developmentPreparationCurrent(p,p,p.canonical_path,p.expires_unix_ms-1),true);
 });
