@@ -41,6 +41,7 @@ jobs:
       - run: .github/check.sh "Interface tests" npm test
       - run: .github/check.sh "Qualification model tests" bash -c 'node --test qualification/g02/*.test.mjs qualification/cloudflare-witness/*.test.mjs'
       - run: .github/check.sh "SQL preview tests" python3 -m unittest tests/test_sql_preview.py
+      - run: .github/check.sh "Staging recovery tests" python3 -I -S -B -m unittest discover -s tests/staging -p 'test_*.py' -v
       - run: .github/check.sh "Build" npx tauri build --debug --no-bundle
       - run: .github/check.sh "Rust tests" cargo test --locked --manifest-path src-tauri/Cargo.toml
       - run: .github/check.sh "Final test program" bash -c 'cargo test --locked --manifest-path tools/windows-test/Cargo.toml && cargo build --locked --manifest-path tools/windows-test/Cargo.toml'
