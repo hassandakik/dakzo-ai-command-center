@@ -2,6 +2,7 @@ import React,{useEffect,useState,useRef} from 'react';
 import {invoke} from '@tauri-apps/api/core';
 import './style.css';
 import './development.css';
+import {requireDevelopmentRenderView} from './development-view';
 import {beginStatusMutation,currentStatusMutation,coordinateReads,runStatusPoll,observationNow,type ControllerReads} from './status-poll';
 import {connectionHealth,controllerActionCurrent,controllerMutationAllowed,requestDevelopmentCancellation,type ControllerObservation} from './command-center';
 import {interpretStopReceipt} from './stop-receipt';
@@ -364,9 +365,14 @@ function App(){
  }
  function recordDevelopmentObservation(observation:ControllerObservation<DevelopmentView>|null){devObservation.current=observation;setDevObservedAt(observation?.observedAt??null);}
  function developmentActionCurrent(){return controllerActionCurrent(devObservation.current,development,devObservedAt,observationNow())}
+ function validateDevelopmentResponse(view:DevelopmentView):DevelopmentView{
+  // A recognizable emergency report must remain latched even if the rest is malformed.
+  recordEmergencyLatch(view?.error??null);
+  return requireDevelopmentRenderView(requireDevelopmentStatusObservation(view));
+ }
  async function refreshDevelopment(){
-  await runStatusPoll({pending:developmentPending,stopPending,refreshing:developmentRefreshing,revision:developmentRevision},async()=>requireDevelopmentStatusObservation(await invoke<DevelopmentView>('development_status')),(v,observedAt)=>{
-   recordEmergencyLatch(v.error);recordDevelopmentObservation({value:v,observedAt});setNow(observationNow());setDevelopment(v);setDevError(current=>developmentPollError(current,true))
+  await runStatusPoll({pending:developmentPending,stopPending,refreshing:developmentRefreshing,revision:developmentRevision},()=>invoke<DevelopmentView>('development_status'),(v,observedAt)=>{
+   validateDevelopmentResponse(v);recordDevelopmentObservation({value:v,observedAt});setNow(observationNow());setDevelopment(v);setDevError(current=>developmentPollError(current,true))
   },()=>{recordDevelopmentObservation(null);setDevAuthorized(false);setDevPreparation(null);setDevError(current=>developmentPollError(current,false))});
  }
  async function refreshDevelopmentModels(){
@@ -422,44 +428,44 @@ function App(){
   if(!selection){setDevAuthorized(false);setDevAllowEscalation(false);setDevError('Model selection is no longer current. Refresh installed models and authorize a new selection.');return}
   const rev=beginDevelopmentAction();if(rev===null)return;
   const request={api_version:1,authorization_token:devPreparation.authorization_token,objective:devObjective,...selection,project_budget_seconds:3600,recovery_run_id:recovery&&development.status==='FAILED'?development.run_id:null};
-  try{const view=await invoke<DevelopmentView>(recovery?'development_recover':'development_start',{request});if(!currentDevelopmentAction(rev))return;setDevelopment(view);setDevAuthorized(false);setDevPreparation(null)}
+  try{const view=await invoke<DevelopmentView>(recovery?'development_recover':'development_start',{request});if(!currentDevelopmentAction(rev))return;setDevelopment(validateDevelopmentResponse(view));setDevAuthorized(false);setDevPreparation(null)}
   catch(error){if(!currentDevelopmentAction(rev))return;setDevAuthorized(false);setDevPreparation(null);setDevError(developmentErrorMessage(error));void refreshDevelopmentModels()}
   finally{finishDevelopmentAction()}
  }
  async function cancelDevelopment(){
   if(devBusy)return;const rev=beginDevelopmentAction(true);if(rev===null)return;
   setDevAuthorized(false);setDevPreparation(null);
-  try{const view=await requestDevelopmentCancellation(()=>invoke<DevelopmentView>('development_cancel'));if(!currentDevelopmentAction(rev))return;setDevelopment(view)}
+  try{const view=await requestDevelopmentCancellation(()=>invoke<DevelopmentView>('development_cancel'));if(!currentDevelopmentAction(rev))return;setDevelopment(validateDevelopmentResponse(view))}
   catch{if(!currentDevelopmentAction(rev))return;setDevError('Cancellation acknowledgement is unavailable. Use Emergency stop and do not assume the worker exited.')}
   finally{finishDevelopmentAction()}
  }
  async function pauseDevelopment(){
   if(devBusy)return;const rev=beginDevelopmentAction();if(rev===null)return;
-  try{const view=await invoke<DevelopmentView>('development_pause');if(!currentDevelopmentAction(rev))return;setDevelopment(view)}
+  try{const view=await invoke<DevelopmentView>('development_pause');if(!currentDevelopmentAction(rev))return;setDevelopment(validateDevelopmentResponse(view))}
   catch{if(!currentDevelopmentAction(rev))return;setDevError('Pause was not acknowledged. The current bounded operation may still be active.')}
   finally{finishDevelopmentAction()}
  }
  async function resumeDevelopment(){
   if(devBusy)return;const rev=beginDevelopmentAction();if(rev===null)return;
-  try{const view=await invoke<DevelopmentView>('development_resume');if(!currentDevelopmentAction(rev))return;setDevelopment(view)}
+  try{const view=await invoke<DevelopmentView>('development_resume');if(!currentDevelopmentAction(rev))return;setDevelopment(validateDevelopmentResponse(view))}
   catch{if(!currentDevelopmentAction(rev))return;setDevError('Safe resume was rejected because no paused authorized run could be validated.')}
   finally{finishDevelopmentAction()}
  }
  async function rollbackDevelopment(){
   if(devBusy||!development.run_id||!development.rollback_available)return;const rev=beginDevelopmentAction();if(rev===null)return;
-  try{const view=await invoke<DevelopmentView>('development_rollback',{request:{api_version:1,run_id:development.run_id}});if(!currentDevelopmentAction(rev))return;setDevelopment(view)}
+  try{const view=await invoke<DevelopmentView>('development_rollback',{request:{api_version:1,run_id:development.run_id}});if(!currentDevelopmentAction(rev))return;setDevelopment(validateDevelopmentResponse(view))}
   catch{if(!currentDevelopmentAction(rev))return;setDevError('Rollback was rejected or could not be independently verified. The candidate workspace was retained for review.')}
   finally{finishDevelopmentAction()}
  }
  async function approveDevelopment(){
   if(devBusy||!development.run_id||development.status!=='COMPLETED')return;const rev=beginDevelopmentAction();if(rev===null)return;
-  try{const view=await invoke<DevelopmentView>('development_approve',{request:{api_version:1,run_id:development.run_id}});if(!currentDevelopmentAction(rev))return;setDevelopment(view)}
+  try{const view=await invoke<DevelopmentView>('development_approve',{request:{api_version:1,run_id:development.run_id}});if(!currentDevelopmentAction(rev))return;setDevelopment(validateDevelopmentResponse(view))}
   catch(error){if(!currentDevelopmentAction(rev))return;setDevError(developmentErrorMessage(error))}
   finally{finishDevelopmentAction()}
  }
  async function exportDevelopment(){
   if(devBusy||!development.run_id||!devExportPath.trim())return;const rev=beginDevelopmentAction();if(rev===null)return;
-  try{const view=await invoke<DevelopmentView>('development_export',{request:{api_version:1,run_id:development.run_id,destination:devExportPath.trim()}});if(!currentDevelopmentAction(rev))return;setDevelopment(view)}
+  try{const view=await invoke<DevelopmentView>('development_export',{request:{api_version:1,run_id:development.run_id,destination:devExportPath.trim()}});if(!currentDevelopmentAction(rev))return;setDevelopment(validateDevelopmentResponse(view))}
   catch(error){if(!currentDevelopmentAction(rev))return;setDevError(developmentErrorMessage(error))}
   finally{finishDevelopmentAction()}
  }

@@ -1,0 +1,33 @@
+// IPC types alone do not validate runtime data. Reject malformed views before
+// publishing them to React or treating them as current observations.
+type Check=(value:unknown)=>boolean;
+const str:Check=v=>typeof v==='string';
+const num:Check=v=>typeof v==='number'&&Number.isFinite(v);
+const bool:Check=v=>typeof v==='boolean';
+const record=(v:unknown):v is Record<string,unknown>=>typeof v==='object'&&v!==null&&!Array.isArray(v);
+const nullable=(check:Check):Check=>v=>v===null||check(v);
+const array=(check:Check):Check=>v=>Array.isArray(v)&&v.every(check);
+const shape=(fields:Record<string,Check>):Check=>v=>record(v)&&Object.entries(fields).every(([key,check])=>Object.hasOwn(v,key)&&check(v[key]));
+const strings=array(str),textOrNull=nullable(str),numberOrNull=nullable(num);
+const edge=shape({from:str,to:str});
+const repository=shape({total_files:num,total_bytes:num,displayed_files:num,inventory_truncated:bool,
+ languages:v=>record(v)&&Object.values(v).every(num),excluded:shape({ignored:num,secret:num,generated:num,binary:num,oversized:num}),
+ files:array(shape({path:str,language:str,symbols:strings}))});
+const context=shape({files:strings,dependencies:array(edge),used_bytes:num,budget_bytes:num,model_capacity_tokens:num,truncated:bool});
+const plan=shape({summary:str,tasks:array(shape({id:str,title:str,files:strings,dependencies:strings}))});
+const task=shape({id:str,title:str,target:str,dependencies:strings,status:str,attempts:num,max_attempts:num,batch:numberOrNull,checkpoint:textOrNull});
+const inference=shape({role:str,model:str,duration_ms:num,tokens:num,tokens_per_second:num,outcome:str});
+const evidence=shape({baseline:shape({failed:num,tests:num}),candidate:shape({passed:num,tests:num,skipped:num}),
+ candidate_isolation:shape({mechanism:str,image_digest:str,node_version:str,memory_limit_bytes:num,cpu_limit_nanos:num,pids_limit:num}),
+ baseline_checkpoint:str,candidate_checkpoint:str,diff_sha256:str});
+const developmentView=shape({status:str,error:textOrNull,phase:str,progress:num,run_id:textOrNull,
+ model:textOrNull,selected_model:textOrNull,current_role:textOrNull,current_task:textOrNull,workspace_path:textOrNull,
+ completed_task_count:num,task_total:num,batch_index:num,batch_total:num,test_attempts:num,rollback_available:bool,approved:bool,
+ approval_sha256:textOrNull,export_path:textOrNull,report:textOrNull,diff:textOrNull,logs:strings,changed_files:strings,blockers:strings,
+ task_queue:array(task),inference:array(inference),repository:nullable(repository),context:nullable(context),plan:nullable(plan),
+ budget:nullable(shape({elapsed_ms:num,remaining_ms:num})),evidence:nullable(evidence)});
+
+export function requireDevelopmentRenderView<T>(view:T):T{
+ if(!developmentView(view))throw new Error('Development response is incomplete or malformed');
+ return view;
+}
