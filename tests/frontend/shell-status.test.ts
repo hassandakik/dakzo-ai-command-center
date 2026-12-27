@@ -4,7 +4,7 @@ import {shellBlocked,shellStatusPoll} from '../../src/app/shell-status.ts';
 
 const deferred=<T>()=>Promise.withResolvers<T>();
 const tick=()=>new Promise<void>(resolve=>setImmediate(resolve));
-const status=(unread=0,blocked:string|null=null)=>({unread,blocked});
+const status=(unread=0,blocked:string|null=null)=>({unread,blocked,active:[] as string[]});
 test('local stop cannot be cleared by delayed healthy observations',()=>{
  assert.equal(shellBlocked(null,'pending'),'STATUS_UNAVAILABLE');
  assert.equal(shellBlocked('CONTROLLER_LOST','pending'),'CONTROLLER_LOST');
@@ -71,4 +71,28 @@ test('invalid clock denies reads and closing cancels expiry callbacks',async(t)=
  const p=shellStatusPoll(async()=>{reads++;return status()},async()=>[],()=>{},()=>denied++,()=>false,assert.fail,()=>now);
  try{await p.poll();now=NaN;await p.poll();assert.equal(reads,1);assert.ok(denied>0);const count=denied;
  p.close();t.mock.timers.tick(5000);assert.equal(denied,count)}finally{p.close()}
+});
+test('malformed controller status is denied rather than applied as healthy',async()=>{
+ const good={...status(),quiet:false,waiting:null};
+ const invalid:unknown[]=[null,[],{}, {...good,blocked:undefined},{...good,blocked:''},{...good,blocked:'  '},{...good,blocked:false},{...good,blocked:0},
+  {...good,unread:undefined},{...good,unread:-1},{...good,unread:0.5},{...good,unread:Infinity},{...good,unread:Number.MAX_SAFE_INTEGER+1},{...good,unread:'0'},
+  {...good,active:undefined},{...good,active:null},{...good,active:'task'},{...good,active:[null]},{...good,quiet:0},{...good,waiting:[] }];
+ const seen:unknown[]=[];let reply:unknown=good;
+ const p=shellStatusPoll(async()=>reply as typeof good,async()=>[],s=>seen.push(s),()=>seen.push('unavailable'),()=>false,assert.fail);
+ try{
+  await p.poll();
+  for(const value of invalid){reply=value;await p.poll()}
+  reply={...good,blocked:'CONTROLLER_LOST'};await p.poll();
+  reply=good;await p.poll();
+  assert.deepEqual(seen,[good,...invalid.map(()=> 'unavailable'),{...good,blocked:'CONTROLLER_LOST'},good]);
+ }finally{p.close()}
+});
+test('malformed status invalidates a stalled notice batch even after a fresh healthy status',async()=>{
+ const gate=deferred<{id:number;read:number}[]>();let reply:unknown=status(),denied=0;const seen:number[]=[];
+ const p=shellStatusPoll(async()=>reply as ReturnType<typeof status>,()=>gate.promise,()=>{},()=>denied++,()=>false,n=>seen.push(n.id));
+ try{
+  await p.poll();reply=status(1);await p.poll();await tick();
+  reply={...status(1),blocked:undefined};await p.poll();reply=status(1);await p.poll();
+  gate.resolve([{id:42,read:0}]);await tick();assert.equal(denied,1);assert.deepEqual(seen,[]);
+ }finally{p.close()}
 });

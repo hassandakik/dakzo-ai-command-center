@@ -1,7 +1,19 @@
 import {conversationLoader} from './conversation-load.ts';
 import {observationNow} from '../status-poll.ts';
 
-type Observation={blocked:string|null;unread:number;quiet?:boolean};
+type Observation={blocked:string|null;active:string[];unread:number;quiet?:boolean;waiting?:string|null};
+
+// IPC type annotations do not validate the returned JSON. Only an explicit
+// null denotes no denial; an absent or malformed field is not a healthy read.
+function validObservation(value:unknown):value is Observation{
+ if(typeof value!=='object'||value===null||!('blocked' in value)||!('active' in value)||!('unread' in value))return false;
+ const {blocked,active,unread}=value;
+ return (blocked===null||typeof blocked==='string'&&!!blocked.trim())&&
+  Array.isArray(active)&&active.every(id=>typeof id==='string'&&!!id.trim())&&
+  typeof unread==='number'&&Number.isSafeInteger(unread)&&unread>=0&&
+  (!('quiet' in value)||value.quiet===undefined||typeof value.quiet==='boolean')&&
+  (!('waiting' in value)||value.waiting===undefined||value.waiting===null||typeof value.waiting==='string');
+}
 export type LocalStop='pending'|'confirmed'|null;
 
 // A local stop request is not proof of controller acknowledgement. Never let an
@@ -59,7 +71,7 @@ export function shellStatusPoll<S extends Observation,N extends {id:number;read:
  },({s,dispatchedAt})=>{
   if(!live)return;
   const age=clock()-dispatchedAt;
-  if(!Number.isFinite(age)||age<0||age>=maxAge){deny();return}
+  if(!Number.isFinite(age)||age<0||age>=maxAge||!validObservation(s)){deny();return}
   clearExpiry();observedAt=dispatchedAt;
   expiry=setTimeout(checkExpiry,Math.ceil(maxAge-age));
   apply(s);
