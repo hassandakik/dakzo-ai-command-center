@@ -233,9 +233,19 @@ def operate(root, mode, install, ident="", run=""):
             finally:
                 os.close(directory)
             remove_verified(fd, name, before, info, owner_bytes, verify_root)
+            snapshot = os.fstat(fd) if mode == "remove" else None
             try:
                 os.stat(name, dir_fd=fd, follow_symlinks=False)
             except FileNotFoundError:
+                if mode == "remove":
+                    # Absence is not a successful removal if the staging root
+                    # changed while that absence was being verified.
+                    verify_root()
+                    current = os.fstat(fd)
+                    if (current.st_mtime_ns != snapshot.st_mtime_ns
+                            or current.st_ctime_ns != snapshot.st_ctime_ns):
+                        raise RuntimeError("staging removal unconfirmed")
+                    return []
                 continue
             raise RuntimeError("staging removal unconfirmed")
         verify_root()
