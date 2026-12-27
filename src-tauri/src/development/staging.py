@@ -155,9 +155,24 @@ def operate(root, mode, install, ident="", run=""):
                             or not os.path.samestat(before, os.stat(ident, dir_fd=fd, follow_symlinks=False))):
                         raise RuntimeError("staging identity changed")
 
-                # Do not write ownership into an already detached stage, or
-                # acknowledge creation after a different stage takes its name.
+                def verify_contents(expected, snapshot):
+                    # New stages are empty until we write the owner record.
+                    # Do not adopt unexpected source/tools or acknowledge a
+                    # stage that acquired other entries during initialization.
+                    with os.scandir(directory) as entries:
+                        for entry in entries:
+                            if entry.name != expected:
+                                raise RuntimeError("staging contents changed")
+                    verify_created()
+                    current = os.fstat(directory)
+                    if (current.st_mtime_ns != snapshot.st_mtime_ns
+                            or current.st_ctime_ns != snapshot.st_ctime_ns):
+                        raise RuntimeError("staging contents changed")
+
+                # Do not write ownership into an already detached or populated
+                # stage, or acknowledge creation after its identity changes.
                 verify_created()
+                verify_contents(None, os.fstat(directory))
                 owner_bytes = f"v1 {install} {run} {ident}".encode()
                 owner = os.open(OWNER, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
                                 0o400, dir_fd=directory)
@@ -169,9 +184,10 @@ def operate(root, mode, install, ident="", run=""):
                 os.fsync(directory)
                 os.fsync(fd)
                 verify_created()
+                snapshot = os.fstat(directory)
                 if read_owner(directory, owner_info) != owner_bytes:
                     raise RuntimeError("staging owner changed")
-                verify_created()
+                verify_contents(OWNER, snapshot)
             finally:
                 os.close(directory)
             return []
