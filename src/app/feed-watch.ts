@@ -22,7 +22,7 @@ export async function runFeedBatch(
 /** A denial invalidates existing batches even if recovery is observed before
  * React commits an effect cleanup. A local stop cannot be cleared by polling. */
 export function createFeedGate(clock=observationNow){
- let denied=true,stopped=false,epoch=0,deadline:number|undefined;
+ let denied=true,stopped=false,confirmed=false,epoch=0,deadline:number|undefined;
  const fresh=(until:number|undefined)=>{const now=clock();return until!==undefined&&Number.isFinite(until)&&Number.isFinite(now)&&now<until};
  const deny=()=>{if(!denied)epoch++;denied=true;deadline=undefined};
  // Timers can be delayed by sleep or a busy webview. Check at dispatch and
@@ -33,7 +33,15 @@ export function createFeedGate(clock=observationNow){
   if(blocked||stopped||!fresh(until)){deny();return}
   denied=false;deadline=until;
  };
- return {observe,stop(){stopped=true;deny()},admission(){expire();const admitted=!denied,current=epoch;return ()=>{expire();return admitted&&!denied&&epoch===current}}};
+ // Controller-confirmed emergency is sticky for the shell lifetime, unlike
+ // transient loss of admission. Poll cleanup/recreation cannot clear it.
+ const observeStatus=(blocked:string|null,until?:number):string|null=>{
+  if(blocked==='EMERGENCY_STOP_LATCHED'){confirmed=true;stopped=true}
+  const effective=confirmed?'EMERGENCY_STOP_LATCHED':blocked;
+  observe(effective!==null,until);
+  return effective;
+ };
+ return {observe,observeStatus,stop(){stopped=true;deny()},admission(){expire();const admitted=!denied,current=epoch;return ()=>{expire();return admitted&&!denied&&epoch===current}}};
 }
 export type FeedGate=ReturnType<typeof createFeedGate>;
 

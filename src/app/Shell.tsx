@@ -94,7 +94,7 @@ export function Shell(){
   let queued=0;
   const controller=shellStatusPoll(
    ()=>call<Status>('status'),()=>call<Notice[]>('notifications'),
-   (s,deadline)=>{feedGate.observe(!!s.blocked,deadline);setObserved(old=>old.blocked===s.blocked&&old.unread===s.unread&&old.active.join()===s.active.join()&&old.waiting===s.waiting&&old.quiet===s.quiet?old:s)},
+   (s,deadline)=>{const blocked=feedGate.observeStatus(s.blocked,deadline);setObserved(old=>old.blocked===blocked&&old.unread===s.unread&&old.active.join()===s.active.join()&&old.waiting===s.waiting&&old.quiet===s.quiet?old:{...s,blocked})},
    ()=>{feedGate.observe(true);setObserved(s=>({...s,blocked:s.blocked??'STATUS_UNAVAILABLE'}))},
    ()=>quiet.current,
    n=>{

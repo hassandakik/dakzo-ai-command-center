@@ -99,3 +99,28 @@ test('the status poll supplies the dispatch-based deadline to the calendar gate'
  try{const running=p.poll();await tick();now=2000;response.resolve({blocked:null,active:[],unread:0});await running;
  const old=gate.admission();assert.equal(old(),true);now=3000;assert.equal(old(),false)}finally{p.close()}
 });
+
+test('a controller-confirmed emergency stop survives healthy observations and poll cleanup',()=>{
+ let now=0;const gate=createFeedGate(()=>now);
+ assert.equal(gate.observeStatus(null,3000),null);const old=gate.admission();assert.equal(old(),true);
+ assert.equal(gate.observeStatus('EMERGENCY_STOP_LATCHED',3000),'EMERGENCY_STOP_LATCHED');
+ gate.observe(true);now=4000;
+ assert.equal(gate.observeStatus('CONTROLLER_LOST',7000),'EMERGENCY_STOP_LATCHED');
+ assert.equal(gate.observeStatus(null,7000),'EMERGENCY_STOP_LATCHED');
+ assert.equal(old(),false);assert.equal(gate.admission()(),false);
+});
+test('ordinary controller denial still permits a fresh recovery without reviving old work',()=>{
+ const gate=createFeedGate(()=>0);gate.observeStatus(null,3000);const old=gate.admission();
+ assert.equal(gate.observeStatus('CONTROLLER_LOST',3000),'CONTROLLER_LOST');
+ assert.equal(gate.observeStatus(null,3000),null);
+ assert.equal(old(),false);assert.equal(gate.admission()(),true);
+});
+test('a confirmed controller stop prevents new calendar reads after a healthy reply',async()=>{
+ const gate=createFeedGate(()=>0);let blocked:string|null=null;const observed:(string|null)[]=[],seen:string[]=[];
+ const p=shellStatusPoll(async()=>({blocked,active:[],unread:0}),async()=>[],(s,deadline)=>{observed.push(gate.observeStatus(s.blocked,deadline))},()=>gate.observe(true),()=>false,assert.fail,()=>0);
+ try{
+  await p.poll();blocked='EMERGENCY_STOP_LATCHED';await p.poll();blocked=null;await p.poll();
+  await runFeedRead(gate.admission(),async()=>{seen.push('read');return {id:'one',text:''}},async()=>{seen.push('save')});
+  assert.deepEqual(seen,[]);assert.deepEqual(observed,[null,'EMERGENCY_STOP_LATCHED','EMERGENCY_STOP_LATCHED']);
+ }finally{p.close()}
+});
