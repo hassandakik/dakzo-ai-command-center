@@ -31,7 +31,10 @@ export async function runStatusPoll<T>(state:PollState,load:()=>Promise<T>,apply
   if(!current())return;
   const age=clock()-observedAt;
   if(!Number.isFinite(age)||age<0||age>3_000){unavailable();return;}
-  apply(value,observedAt);
+  // A malformed reply or failed publication must revoke the previous observation.
+  // Apply is synchronous and may already have published part of the snapshot or
+  // advanced the revision to latch a stop; neither is a reason to retain admission.
+  try{apply(value,observedAt)}catch{unavailable()}
  }finally{state.refreshing.current=false;}
 }
 
