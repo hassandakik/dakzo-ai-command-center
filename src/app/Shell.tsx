@@ -136,7 +136,7 @@ export function Shell(){
   window.addEventListener('keydown',keydown);return()=>window.removeEventListener('keydown',keydown);
  },[]);
  const keyNames=keysOf(settings.shortcuts);shortcuts.current=keyNames;
- const app=useMemo<AppState>(()=>({settings,setSetting,conversations:ready?.conversations??[],projects:ready?.projects??[],status,reload,go,toast,confirm,version,lock,refreshLock,lockNow}),[ready,status,version,lock]);
+ const app=useMemo<AppState>(()=>({settings,setSetting,conversations:ready?.conversations??[],projects:ready?.projects??[],status,reload,go,toast,confirm,version,lock,refreshLock,lockNow,feedGate}),[ready,status,version,lock,feedGate]);
 
  const every:[Route['view'],IconName,string,number?][]=[['history','history',t('History')],['projects','folder',t('Projects')],['tasks','pulse',t('Active tasks'),status.active.length],['roadmaps','map',t('Roadmaps')],['services','globe',t('Online services')],['schedules','clock',t('Scheduled tasks')],['files','file',t('Files & artifacts')],['connections','plug',t('Connected applications')],['memory','brain',t('Memory')],['notifications','bell',t('Notifications'),status.unread],['security','shield',t('Security')],['dashboard','grid',t('Dashboard')]];
  const nav=every.filter(([v])=>!isHidden(settings,v)||v===route.view);

@@ -1,7 +1,7 @@
 import React,{useState} from 'react';
 import {date,format,t} from './i18n';
 import type {CalendarEvent} from './ics';
-import {readCalendar} from './ics';
+import {runFeedRead} from './feed-watch';
 import {work} from './ProjectTools';
 import {ask} from './Services';
 import {Account} from './Signins';
@@ -37,13 +37,13 @@ export function AppleEvent({feeds,event,feed,start,close,done}:{feeds:Feed[];eve
 }
 /** The sign-in to Apple and the choice of calendars. */
 export function AppleAccount({feeds,changed}:{feeds:Feed[];changed:()=>void}){
- const {version,status}=useApp(),act=useAct(),state=useLoad(()=>work<{user:string|null}>({do:'apple'}),[version]),[places,setPlaces]=useState<Place[]|null>(null),[busy,setBusy]=useState(false),shown=feeds.filter(f=>f.apple);
+ const {version,status,feedGate}=useApp(),act=useAct(),state=useLoad(()=>work<{user:string|null}>({do:'apple'}),[version]),[places,setPlaces]=useState<Place[]|null>(null),[busy,setBusy]=useState(false),shown=feeds.filter(f=>f.apple);
  const run=async(f:()=>Promise<unknown>)=>{setBusy(true);await act(f);setBusy(false);state.reload();changed()};
  return <section className="dz-apple"><h3>{t('Your Apple calendar')}</h3><p className="dz-muted">{t('DAKZO shows it here and can add and change single events. You see and approve each one before it is written. Repeats and events with guests are only shown.')}</p>
   {state.error&&<Failed text={state.error} retry={state.reload}/>}
   {state.data&&<Account title={t('Connect your Apple calendar')} who={state.data.user} address secret={t('App-specific password')} done={state.reload} connect={async(k,a)=>{const r=await work<{calendars:Place[]}>({do:'apple_connect',address:a,key:k});setPlaces(r.calendars)}} disconnect={async()=>{await work({do:'apple_disconnect'});setPlaces(null);changed()}}
    steps={[t('Your Apple Account needs two-factor authentication.'),t('On account.apple.com open Sign-In and Security, App-Specific Passwords, and create one named DAKZO.'),t('Paste the password with the form xxxx-xxxx-xxxx-xxxx here, never your normal password. You can delete it at Apple at any time.')]}/>}
   {state.data?.user&&<><Button disabled={busy||!!status.blocked} onClick={()=>void run(async()=>setPlaces(await work<Place[]>({do:'apple_calendars'})))}>{t('Choose the calendars to show')}</Button>
-   {places&&(places.length?<div className="dz-list">{places.map(c=>{const has=shown.some(f=>f.name===c.name);return <div className="dz-list-row" key={c.url}><span><strong dir="auto">{c.name}</strong><small>{c.write?t('Can be changed from here'):t('Only shown')}</small></span><Button disabled={busy||has||!!status.blocked} title={has?t('A calendar with this name is already shown.'):undefined} onClick={()=>void run(async()=>{const r=await work<{id:string;text:string}>({do:'apple_show',url:c.url,name:c.name,write:c.write});readCalendar(r.text);await take(r.id,r.text)})}>{t('Show it')}</Button></div>})}</div>:<p className="dz-muted">{t('No calendars were found.')}</p>)}</>}
+   {places&&(places.length?<div className="dz-list">{places.map(c=>{const has=shown.some(f=>f.name===c.name);return <div className="dz-list-row" key={c.url}><span><strong dir="auto">{c.name}</strong><small>{c.write?t('Can be changed from here'):t('Only shown')}</small></span><Button disabled={busy||has||!!status.blocked} title={has?t('A calendar with this name is already shown.'):undefined} onClick={()=>void run(()=>runFeedRead(feedGate.admission(),()=>work<{id:string;text:string}>({do:'apple_show',url:c.url,name:c.name,write:c.write}),take))}>{t('Show it')}</Button></div>})}</div>:<p className="dz-muted">{t('No calendars were found.')}</p>)}</>}
  </section>;
 }

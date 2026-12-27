@@ -25,3 +25,15 @@ export function createFeedGate(){
  return {observe,stop(){stopped=true;observe(true)},admission(){const admitted=!denied,current=epoch;return ()=>admitted&&!denied&&epoch===current}};
 }
 export type FeedGate=ReturnType<typeof createFeedGate>;
+
+/** Manual add, refresh and Apple subscription reads share the shell's admission
+ * epoch. A dispatched native call may finish; never start its follow-up save
+ * after denial, even if a healthy observation has since arrived. */
+export async function runFeedRead(
+ allowed:()=>boolean,read:()=>Promise<{id:string,text:string}>,save:(id:string,text:string)=>Promise<void>,
+):Promise<void>{
+ if(!allowed())return;
+ const result=await read();
+ if(!allowed())return;
+ await save(result.id,result.text);
+}

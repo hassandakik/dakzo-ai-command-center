@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createFeedGate,runFeedBatch} from '../../src/app/feed-watch.ts';
+import {createFeedGate,runFeedBatch,runFeedRead} from '../../src/app/feed-watch.ts';
 const deferred=<T>()=>Promise.withResolvers<T>();
 const tick=()=>new Promise<void>(resolve=>setImmediate(resolve));
 
@@ -40,4 +40,29 @@ test('controller denial invalidates an old batch even across immediate recovery'
 test('local stop invalidates admitted work and cannot be cleared by healthy polls',()=>{
  const gate=createFeedGate();gate.observe(false);const old=gate.admission();assert.equal(old(),true);
  gate.stop();gate.observe(false);assert.equal(old(),false);assert.equal(gate.admission()(),false);
+});
+
+test('a manual read denied at dispatch makes no provider request',async()=>{
+ const gate=createFeedGate(),seen:string[]=[];
+ await runFeedRead(gate.admission(),async()=>{seen.push('read');return {id:'one',text:'calendar'}},async()=>{seen.push('save')});
+ assert.deepEqual(seen,[]);
+});
+test('a manual read already in flight cannot save after local stop',async()=>{
+ const gate=createFeedGate();gate.observe(false);
+ const response=deferred<{id:string,text:string}>(),seen:string[]=[];
+ const run=runFeedRead(gate.admission(),()=>{seen.push('read');return response.promise},async()=>{seen.push('save')});
+ gate.stop();response.resolve({id:'one',text:'calendar'});await run;assert.deepEqual(seen,['read']);
+});
+test('a delayed manual response cannot save after controller loss and recovery',async()=>{
+ const gate=createFeedGate();gate.observe(false);
+ const response=deferred<{id:string,text:string}>(),seen:string[]=[];
+ const run=runFeedRead(gate.admission(),()=>{seen.push('read');return response.promise},async()=>{seen.push('save')});
+ gate.observe(true);gate.observe(false);response.resolve({id:'one',text:'calendar'});await run;assert.deepEqual(seen,['read']);
+});
+test('an admitted manual read saves the returned calendar and propagates provider errors',async()=>{
+ const gate=createFeedGate();gate.observe(false);const seen:string[]=[];
+ await runFeedRead(gate.admission(),async()=>({id:'new',text:'calendar'}),async(id,text)=>{seen.push(id+':'+text)});
+ assert.deepEqual(seen,['new:calendar']);
+ await assert.rejects(runFeedRead(gate.admission(),async()=>{throw Error('provider')},async()=>assert.fail('save')),/provider/);
+ await assert.rejects(runFeedRead(gate.admission(),async()=>({id:'new',text:''}),async()=>{throw Error('save')}),/save/);
 });

@@ -1,4 +1,5 @@
 import type {LockState} from './Lock';
+import type {FeedGate} from './feed-watch';
 import React,{createContext,useContext,useEffect,useRef,useState} from 'react';
 import {errorCode,type Json,type Project,type Settings,type Status,type Summary} from './api';
 import {explain,t} from './i18n';
@@ -14,7 +15,7 @@ export const Mark=({size=26}:{size?:number})=><svg width={size} height={size} vi
 export type Route={view:'chat';id:string|null;project?:string|null}|{view:'history'|'quality'|'projects'|'tasks'|'roadmaps'|'schedules'|'files'|'connections'|'memory'|'notifications'|'settings'|'dashboard'|'engine'|'services'|'security';id?:string|null};
 export type AppState={
  settings:Settings;setSetting:(key:string,value:string)=>Promise<void>;
- conversations:Summary[];projects:Project[];status:Status;reload:()=>Promise<void>;
+ conversations:Summary[];projects:Project[];status:Status;reload:()=>Promise<void>;feedGate:FeedGate;
  go:(route:Route)=>void;toast:(text:string,kind?:'info'|'error'|'success',action?:{label:string;run:()=>void})=>void;
  confirm:(options:{title:string;body:React.ReactNode;action:string;danger?:boolean})=>Promise<boolean>;
  version:number;
