@@ -1,5 +1,6 @@
 import React,{Suspense,lazy,useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {useFeedWatch} from './Feeds';
+import {createFeedGate} from './feed-watch';
 import {call,errorCode,type Notice,type Project,type Settings,type Status,type Summary} from './api';
 import {Rescue} from './Rescue';
 import {subscribe} from './bus';
@@ -55,6 +56,7 @@ export function Shell(){
  const [observed,setObserved]=useState<Status>({blocked:'STATUS_UNAVAILABLE',active:[],unread:0}),[version,setVersion]=useState(0);
  const [localStop,setLocalStop]=useState<LocalStop>(null);
  const status=useMemo(()=>({...observed,blocked:shellBlocked(observed.blocked,localStop)}),[observed,localStop]);
+ const feedGate=useMemo(createFeedGate,[]);
  const pollStatus=useRef<()=>void>(()=>{}),firstBootstrap=useRef(true),stoppingNow=useRef(false),written=useRef(0),asked=useRef(0),newest=useRef(0);
  const [route,setRoute]=useState<Route>({view:'chat',id:null});
  const [toasts,setToasts]=useState<Toast[]>([]),[question,setQuestion]=useState<Question|null>(null);
@@ -92,8 +94,8 @@ export function Shell(){
   let queued=0;
   const controller=shellStatusPoll(
    ()=>call<Status>('status'),()=>call<Notice[]>('notifications'),
-   s=>setObserved(old=>old.blocked===s.blocked&&old.unread===s.unread&&old.active.join()===s.active.join()&&old.waiting===s.waiting&&old.quiet===s.quiet?old:s),
-   ()=>setObserved(s=>({...s,blocked:s.blocked??'STATUS_UNAVAILABLE'})),
+   s=>{feedGate.observe(!!s.blocked);setObserved(old=>old.blocked===s.blocked&&old.unread===s.unread&&old.active.join()===s.active.join()&&old.waiting===s.waiting&&old.quiet===s.quiet?old:s)},
+   ()=>{feedGate.observe(true);setObserved(s=>({...s,blocked:s.blocked??'STATUS_UNAVAILABLE'}))},
    ()=>quiet.current,
    n=>{
     const here=current.current;
@@ -112,12 +114,13 @@ export function Shell(){
   try{await call('save_setting',{key,value});written.current++;setReady(r=>r&&{...r,settings:{...r.settings,[key]:value}})}
   catch(e){toast(explain(errorCode(e)),'error');throw e}
  },[]);
- useFeedWatch(!!observed.blocked);
+ useFeedWatch(!!status.blocked,feedGate);
  const dark=useDark(settings.theme||'system');
  useEffect(()=>{const r=document.documentElement;r.lang=lang;r.dir=lang==='ar'?'rtl':'ltr';r.dataset.theme=dark?'dark':'light';r.dataset.accent=settings.accent||'jade'},[lang,dark,settings.accent]);
 
  const stop=async()=>{
   if(stoppingNow.current)return;
+  feedGate.stop();
   stoppingNow.current=true;setStopping(true);setReport(null);setLocalStop(old=>old??'pending');
   try{const result=await emergencyStop();if(result.confirmed)setLocalStop('confirmed');setReport(result)}
   catch{setReport({confirmed:false,saved:'unknown',development:'unknown'})}

@@ -2,6 +2,7 @@ import React,{useEffect,useState} from 'react';
 import {errorCode} from './api';
 import {date,explain,t} from './i18n';
 import {readCalendar} from './ics';
+import {runFeedBatch,type FeedGate} from './feed-watch';
 import {work} from './ProjectTools';
 import {Button,Failed,Field,Icon,useAct,useApp,useLoad} from './ui';
 
@@ -11,10 +12,12 @@ export async function take(id:string,text:string){const r=readCalendar(text);awa
 const look=async(id:string)=>{const r=await work<{text:string}>({do:'feed_get',id});await take(id,r.text)};
 const LOOKED='dakzo-feeds-looked';
 /** Looks at calendars from elsewhere again when they are due, whichever page is open. Reminders of moved events stay right this way. */
-export function useFeedWatch(blocked:boolean){
- useEffect(()=>{if(blocked)return;let busy=false;
-  const go=async()=>{if(busy)return;busy=true;try{const due=await work<string[]>({do:'feeds_due'});for(const id of due)await look(id).catch(()=>{});if(due.length)window.dispatchEvent(new Event(LOOKED))}catch{/* asked again in a minute */}finally{busy=false}};
-  const first=setTimeout(()=>void go(),5000),n=setInterval(()=>void go(),60_000);return()=>{clearTimeout(first);clearInterval(n)}},[blocked]);
+export function useFeedWatch(blocked:boolean,gate:FeedGate){
+ useEffect(()=>{if(blocked)return;let busy=false,live=true;
+  const go=async()=>{if(busy||!live)return;const admitted=gate.admission(),allowed=()=>live&&admitted();if(!allowed())return;busy=true;try{
+   await runFeedBatch(allowed,()=>work<string[]>({do:'feeds_due'}),id=>work<{text:string}>({do:'feed_get',id}),take,()=>window.dispatchEvent(new Event(LOOKED)));
+  }catch{/* asked again in a minute */}finally{busy=false}};
+  const first=setTimeout(()=>void go(),5000),n=setInterval(()=>void go(),60_000);return()=>{live=false;clearTimeout(first);clearInterval(n)}},[blocked,gate]);
 }
 /** Calendars that live elsewhere. */
 export function Feeds({feeds,changed}:{feeds:ReturnType<typeof useLoad<Feed[]>>;changed:()=>void}){
