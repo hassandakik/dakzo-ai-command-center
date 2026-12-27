@@ -2,7 +2,7 @@ import React,{useEffect,useState,useRef} from 'react';
 import {invoke} from '@tauri-apps/api/core';
 import './style.css';
 import './development.css';
-import {requireDevelopmentRenderView} from './development-view';
+import {requireDevelopmentRenderView,requireDevelopmentPreparation,requireDevelopmentModels,requireDevelopmentDemoPath} from './development-view';
 import {beginStatusMutation,currentStatusMutation,coordinateReads,runStatusPoll,observationNow,type ControllerReads} from './status-poll';
 import {connectionHealth,controllerActionCurrent,controllerMutationAllowed,requestDevelopmentCancellation,type ControllerObservation} from './command-center';
 import {interpretStopReceipt} from './stop-receipt';
@@ -380,7 +380,7 @@ function App(){
   modelRefreshPending.current=true;modelInventory.current=null;setModelRefreshing(true);
   setDevAuthorized(false);setDevAllowEscalation(false);
   try{
-   const installed=await invoke<InstalledDevelopmentModel[]>('development_models');
+   const installed=requireDevelopmentModels(await invoke<InstalledDevelopmentModel[]>('development_models'));
    modelInventory.current=installed;setDevModels(installed);
    setDevModel(current=>selectDevelopmentModel(installed,current));setDevFallbackModel('');
    setDevModelsError(installed.length===0?'Ollama is available, but no installed models were reported. DAKZO will not download one automatically.':'');
@@ -410,15 +410,15 @@ function App(){
  async function prepareDevelopment(selectedPath=devPath){
   if(devBusy||!selectedPath.trim())return;const rev=beginDevelopmentAction();if(rev===null)return;
   setDevAuthorized(false);setDevPreparation(null);
-  try{const prepared=await invoke<DevelopmentPreparation>('development_prepare',{request:{api_version:1,project_path:selectedPath.trim()}});if(!currentDevelopmentAction(rev))return;setDevPreparation(prepared);setDevPath(prepared.canonical_path)}
+  try{const prepared=await invoke<DevelopmentPreparation>('development_prepare',{request:{api_version:1,project_path:selectedPath.trim()}});if(!currentDevelopmentAction(rev))return;requireDevelopmentPreparation(prepared);setDevPreparation(prepared);setDevPath(prepared.canonical_path)}
   catch{if(!currentDevelopmentAction(rev))return;setDevPreparation(null);setDevError('Project preparation was rejected. Phase 1 accepts a bounded Node project with at least one explicit .test/.spec file; unsupported isolation or empty test suites fail closed.')}
   finally{finishDevelopmentAction()}
  }
  async function createDevelopmentDemo(){
   if(devBusy)return;const rev=beginDevelopmentAction();if(rev===null)return;
   setDevAuthorized(false);setDevPreparation(null);
-  try{const selected=await invoke<string>('development_create_demo');if(!currentDevelopmentAction(rev))return;setDevPath(selected);setDevObjective('Repair the failing calculator so answer() returns 42 and all tests pass.');
-   const prepared=await invoke<DevelopmentPreparation>('development_prepare',{request:{api_version:1,project_path:selected}});if(!currentDevelopmentAction(rev))return;setDevPreparation(prepared)}
+  try{const selected=await invoke<string>('development_create_demo');if(!currentDevelopmentAction(rev))return;requireDevelopmentDemoPath(selected);
+   const prepared=await invoke<DevelopmentPreparation>('development_prepare',{request:{api_version:1,project_path:selected}});if(!currentDevelopmentAction(rev))return;requireDevelopmentPreparation(prepared);setDevPath(prepared.canonical_path);setDevObjective('Repair the failing calculator so answer() returns 42 and all tests pass.');setDevPreparation(prepared)}
   catch{if(!currentDevelopmentAction(rev))return;setDevError('The bundled isolated-development demo project could not be created.')}
   finally{finishDevelopmentAction()}
  }

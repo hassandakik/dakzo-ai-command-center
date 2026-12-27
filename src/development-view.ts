@@ -31,3 +31,27 @@ export function requireDevelopmentRenderView<T>(view:T):T{
  if(!developmentView(view))throw new Error('Development response is incomplete or malformed');
  return view;
 }
+
+// Validate preparation and inventory replies before publishing state or consent.
+const nonempty:Check=v=>typeof v==='string'&&v.trim().length>0;
+const projectPath:Check=v=>typeof v==='string'&&v.trim().length>0&&!v.includes('\0');
+const preparation=shape({authorization_token:nonempty,canonical_path:projectPath,test_label:nonempty,
+ expires_unix_ms:v=>typeof v==='number'&&Number.isSafeInteger(v)&&v>0,repository,
+ profile:nonempty,image_reference:str,commands:array(strings)});
+const modelName:Check=v=>typeof v==='string'&&/^[A-Za-z0-9._:-]{1,64}$/.test(v)&&!v.toLowerCase().endsWith('-cloud')&&!v.toLowerCase().includes(':cloud');
+const modelRow=shape({name:modelName,size:v=>typeof v==='number'&&Number.isInteger(v)&&v>=0,
+ modified_at:v=>typeof v==='string'&&new TextEncoder().encode(v).length<=64});
+
+export function requireDevelopmentPreparation<T>(value:T):T{
+ if(!preparation(value))throw new Error('Project preparation response is incomplete or malformed');
+ return value;
+}
+export function requireDevelopmentModels<T>(value:T):T{
+ if(!Array.isArray(value)||value.length>500||!value.every(modelRow)||new Set(value.map(row=>row.name)).size!==value.length)
+  throw new Error('Installed model response is incomplete or malformed');
+ return value;
+}
+export function requireDevelopmentDemoPath<T>(value:T):T{
+ if(!projectPath(value))throw new Error('Demo workspace response is incomplete or malformed');
+ return value;
+}
