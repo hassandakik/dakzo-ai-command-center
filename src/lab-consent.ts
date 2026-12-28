@@ -10,7 +10,7 @@ export function labConsentScope(kind:LabKind,view:unknown,supervisor:unknown):st
   !counter(supervisor.controller_pid)||supervisor.controller_pid===0||!counter(supervisor.stop_generation)||!text(view.run_id))return null;
  const base=[kind,supervisor.controller_pid,supervisor.stop_generation,view.run_id];
  if(kind==='dashboard'){
-  if((view.mode!=='count'&&view.mode!=='hold')||view.stop_generation!==0)return null;
+  if((view.mode!=='count'&&view.mode!=='hold')||view.stop_generation!==0||view.stop_latched!==true||view.task_id!==null||view.error!==null)return null;
   return JSON.stringify([...base,view.mode,view.stop_generation]);
  }
  if(!text(view.model)||!text(view.model_digest)||!text(view.status)||!text(view.phase))return null;

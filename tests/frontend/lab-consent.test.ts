@@ -3,7 +3,7 @@ import test from 'node:test';
 import {labConsentScope,retainLabConsent,type LabKind} from '../../src/lab-consent.ts';
 const supervisor={controller_pid:123,stop_generation:4,stop_state:'STARTUP_DENY',stop_latched:true,dispatch_allowed:false};
 const ready={run_id:'run',can_start:true,review_only:false};
-const dashboard={...ready,mode:'hold',stop_generation:0};
+const dashboard={...ready,mode:'hold',stop_generation:0,stop_latched:true,task_id:null,error:null};
 const model={...ready,model:'model',model_digest:'digest',status:'READY',phase:'NOT_STARTED',mode:'evaluate',total_cases:4,case_budget_seconds:60,run_budget_seconds:180};
 const repository={...ready,model:'model',model_digest:'digest',status:'READY',phase:'NOT_STARTED',source_run_id:'source',prior_run_id:'prior',total_requests:2,run_seconds:180,request_seconds:60,context_tokens:1024,output_tokens:192};
 const labs=[['dashboard',dashboard],['model',model],['repository',repository]] as const;
@@ -35,5 +35,12 @@ test('consent cannot cross lab families or survive a denied observation followed
   for(const [other,otherView] of labs)if(kind!==other)assert.equal(retainLabConsent(scope,other,otherView,supervisor),null);
   const revoked=retainLabConsent(scope,kind,{...view,can_start:false},supervisor);
   assert.equal(retainLabConsent(revoked,kind,view,supervisor),null);
+ }
+});
+test('dashboard consent rejects readiness contradicted by native task, latch or error fields',()=>{
+ const scope=labConsentScope('dashboard',dashboard,supervisor);assert.notEqual(scope,null);
+ for(const changed of [{...dashboard,stop_latched:false},{...dashboard,task_id:'existing'},{...dashboard,error:'unavailable'},{...dashboard,task_id:undefined}]){
+  assert.equal(labConsentScope('dashboard',changed,supervisor),null);
+  assert.equal(retainLabConsent(scope,'dashboard',changed,supervisor),null);
  }
 });
