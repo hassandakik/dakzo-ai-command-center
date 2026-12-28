@@ -1,5 +1,6 @@
 import React,{useEffect,useLayoutEffect,useState,useRef,useSyncExternalStore} from 'react';
 import {sessionStop} from './session-stop';
+import {requireSupervisorView} from './supervisor-view';
 import {requirePatchView} from './patch-view';
 import {requireRepositoryReview,requireRealSourceReview} from './historical-view';
 import {requireTaskRows,requireIntegrationRows,requireDashboardView,requireModelView,requireRepositoryLiveView} from './registry-view';
@@ -346,6 +347,7 @@ function App(){
   if(!mounted.current)return;
   await runStatusPoll({pending,stopPending,refreshing,revision},()=>invoke<DashboardSnapshot>('dashboard_snapshot'),(v,observedAt)=>{
    if(v.supervisor&&controllerStopConfirmed(v.supervisor))sessionStop.confirm();
+   requireSupervisorView(v.supervisor);
    if(typeof v.dashboard_available!=='boolean')throw new Error('Dashboard availability malformed');
    const dashboard=v.dashboard_available&&v.dashboard!==null?requireDashboardView(v.dashboard):null;
    const model=v.model===null?null:requireModelView(v.model);
