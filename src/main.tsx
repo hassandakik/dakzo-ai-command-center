@@ -1,6 +1,6 @@
 import React,{useEffect,useLayoutEffect,useState,useRef,useSyncExternalStore} from 'react';
 import {sessionStop} from './session-stop';
-import {requireTaskRows,requireIntegrationRows} from './registry-view';
+import {requireTaskRows,requireIntegrationRows,requireDashboardView} from './registry-view';
 import {invoke} from '@tauri-apps/api/core';
 import './style.css';
 import './development.css';
@@ -344,15 +344,17 @@ function App(){
   if(!mounted.current)return;
   await runStatusPoll({pending,stopPending,refreshing,revision},()=>invoke<DashboardSnapshot>('dashboard_snapshot'),(v,observedAt)=>{
    if(v.supervisor&&controllerStopConfirmed(v.supervisor))sessionStop.confirm();
+   if(typeof v.dashboard_available!=='boolean')throw new Error('Dashboard availability malformed');
+   const dashboard=v.dashboard_available&&v.dashboard!==null?requireDashboardView(v.dashboard):null;
    dashboardObservation.current={value:v.supervisor,observedAt};
    setStatus(v.supervisor);setLastStatusAt(observedAt);setNow(observationNow());setStatusError('');
-   setDash(v.dashboard_available?v.dashboard:null);setDashError(v.dashboard_available?'':'Dashboard lab status unavailable; no confirmed worker state.');
+   setDash(dashboard);setDashError(v.dashboard_available?'':'Dashboard lab status unavailable; no confirmed worker state.');
    setModel(v.model);setModelError('');
    setRepository(v.repository);setRepositoryError('');
    setLive(v.live);setLiveError('');
    setRealSource(v.real_source);setRealSourceError('');
    setPatch(v.patch);setPatchError('');
-   if(!v.dashboard_available||!v.dashboard?.can_start)setConsent(false);
+   if(!dashboard?.can_start)setConsent(false);
    if(!v.model?.can_start)setModelConsent(false);
    if(!v.live?.can_start)setLiveConsent(false);
    if(!v.patch||(!v.patch.can_apply&&!v.patch.can_validate&&!v.patch.can_rollback))setPatchConsent(null);
@@ -509,7 +511,7 @@ function App(){
  async function start(){
   if(!dash?.can_start||!consent||!status||!dashboardActionCurrent()||pending.current||stopPending.current)return;
   invalidateDashboardObservation();pending.current=true;setBusy(true);setConsent(false);setStopNotice('');setStopFailed(false);const rev=++revision.current;
-  try{const d=await invoke<Dashboard>('dashboard_start',{request:{api_version:1,run_id:dash.run_id,generation:dash.stop_generation}});if(rev===revision.current){setDash(d);setDashError('')}}
+  try{const d=await invoke<Dashboard>('dashboard_start',{request:{api_version:1,run_id:dash.run_id,generation:dash.stop_generation}});if(rev===revision.current){setDash(requireDashboardView(d));setDashError('')}}
   catch{if(rev===revision.current){setDashError('Start rejected or uncertain. This authorization cannot be retried.');setDash(old=>old?{...old,can_start:false}:old)}}
   finally{pending.current=false;setBusy(false);void refreshDashboard()}
  }

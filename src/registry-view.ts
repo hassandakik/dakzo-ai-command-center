@@ -15,3 +15,19 @@ export function requireIntegrationRows<T>(rows:T):T{
   throw new Error('Integration history response malformed');
  return rows;
 }
+
+// The synthetic dashboard view is rendered directly and also carries consent
+// and evidence flags. Validate the native wire fields before publishing it.
+const nonnegative=(v:unknown)=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0;
+const u32=(v:unknown)=>typeof v==='number'&&Number.isInteger(v)&&v>=0&&v<=0xffffffff;
+const nullableString=(v:unknown)=>v===null||str(v);
+const nullableU32=(v:unknown)=>v===null||u32(v);
+export function requireDashboardView<T>(view:T):T{
+ if(!record(view)||!str(view.run_id)||(view.mode!=='count'&&view.mode!=='hold')||
+  !['review_only','can_start','stop_latched','termination_confirmed','stop_confirmed','evidence_verified'].every(key=>typeof view[key]==='boolean')||
+  !str(view.task_state)||!str(view.worker_state)||!nullableString(view.task_id)||!nullableString(view.operation_state)||
+  !nullableU32(view.host_pid)||!nullableU32(view.worker_pid)||!nonnegative(view.stop_generation)||!nonnegative(view.active_leases)||!nonnegative(view.unresolved_operations)||
+  !(view.stop_latency_ms===null||nonnegative(view.stop_latency_ms))||!nullableString(view.termination_reason)||!nullableU32(view.file_count)||!nullableString(view.evidence_sha256)||!nullableString(view.error))
+  throw new Error('Dashboard lab response malformed');
+ return view;
+}
