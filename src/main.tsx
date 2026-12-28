@@ -4,7 +4,7 @@ import {requireSupervisorView} from './supervisor-view';
 import {requireControllerStartup} from './startup-view';
 import {requirePatchView} from './patch-view';
 import {requireRepositoryReview,requireRealSourceReview} from './historical-view';
-import {requireTaskRows,requireIntegrationRows,requireDashboardView,requireModelView,requireRepositoryLiveView} from './registry-view';
+import {requireTaskRows,requireIntegrationRows,requireDashboardView,requireDashboardAvailability,requireModelView,requireRepositoryLiveView} from './registry-view';
 import {invoke} from '@tauri-apps/api/core';
 import './style.css';
 import './development.css';
@@ -349,7 +349,7 @@ function App(){
   await runStatusPoll({pending,stopPending,refreshing,revision},()=>invoke<DashboardSnapshot>('dashboard_snapshot'),(v,observedAt)=>{
    if(v.supervisor&&controllerStopConfirmed(v.supervisor))sessionStop.confirm();
    requireSupervisorView(v.supervisor);
-   if(typeof v.dashboard_available!=='boolean')throw new Error('Dashboard availability malformed');
+   requireDashboardAvailability(v.dashboard_available,v.dashboard);
    const dashboard=v.dashboard_available&&v.dashboard!==null?requireDashboardView(v.dashboard):null;
    const model=v.model===null?null:requireModelView(v.model);
     const live=v.live===null?null:requireRepositoryLiveView(v.live);

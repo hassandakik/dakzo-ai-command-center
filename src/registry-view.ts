@@ -59,3 +59,7 @@ export function requireRepositoryLiveView<T>(view:T):T{
   !(view.source_snapshot_unchanged===null||typeof view.source_snapshot_unchanged==='boolean')||!nullableString(view.evidence_sha256)||!nullableString(view.error))throw new Error('Live repository response malformed');
  return view;
 }
+
+export function requireDashboardAvailability(available:unknown,view:unknown):void{
+ if(typeof available!=='boolean'||view===undefined||(!available&&view!==null))throw new Error('Dashboard availability malformed');
+}

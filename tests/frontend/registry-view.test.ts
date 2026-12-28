@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {requireTaskRows,requireIntegrationRows,requireDashboardView,requireModelView} from '../../src/registry-view.ts';
+import {requireTaskRows,requireIntegrationRows,requireDashboardView,requireDashboardAvailability,requireModelView} from '../../src/registry-view.ts';
 
 test('native task registry permits empty and valid nullable rows without copying',()=>{
  const rows=[{id:'task-1',state:'BLOCKED',blocker:null,version:1},{id:'task-2',state:'BLOCKED',blocker:'DENIED',version:2}];
@@ -43,4 +43,14 @@ test('malformed model evaluation envelope cannot publish render state or truthy 
 });
 test('malformed model case and resource fields cannot reach the result renderer',()=>{
  for(const bad of [null,[],{}, {...result,id:[]},{...result,expected:{}},{...result,answer:{}},{...result,explanation:undefined},{...result,passed:'false'},{...result,elapsed_ms:NaN},{...result,prompt_tokens:-1},{...result,output_tokens:0},{...result,eval_ns:0},{...result,load_ns:-1},{...result,total_ns:1.5},{...result,resources:[]},{...result,resources:{loaded_bytes:100,vram_bytes:0,context_length:undefined}},{...result,resources:{loaded_bytes:'100',vram_bytes:0,context_length:null}},{...result,resources:{loaded_bytes:100,vram_bytes:-1,context_length:null}}])assert.throws(()=>requireModelView({...model,cases:[bad]}),/malformed/);
+});
+
+test('native snapshot permits absent lab, unavailable lab and present lab',()=>{
+ for(const [available,view] of [[true,null],[false,null],[true,{run_id:'run-1'}]])assert.doesNotThrow(()=>requireDashboardAvailability(available,view));
+});
+test('contradictory unavailable lab cannot silently publish a fresh observation',()=>{
+ for(const view of [{run_id:'run-1'},false,0,'',[]])assert.throws(()=>requireDashboardAvailability(false,view),/Dashboard availability malformed/);
+});
+test('missing dashboard or non-Boolean availability cannot publish a fresh observation',()=>{
+ for(const [available,view] of [[true,undefined],[false,undefined],[undefined,null],['false',null],[0,null]])assert.throws(()=>requireDashboardAvailability(available,view),/Dashboard availability malformed/);
 });
