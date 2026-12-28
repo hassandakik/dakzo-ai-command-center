@@ -1,6 +1,7 @@
 import React,{useEffect,useLayoutEffect,useState,useRef,useSyncExternalStore} from 'react';
 import {sessionStop} from './session-stop';
 import {requireSupervisorView} from './supervisor-view';
+import {requireControllerStartup} from './startup-view';
 import {requirePatchView} from './patch-view';
 import {requireRepositoryReview,requireRealSourceReview} from './historical-view';
 import {requireTaskRows,requireIntegrationRows,requireDashboardView,requireModelView,requireRepositoryLiveView} from './registry-view';
@@ -420,7 +421,7 @@ function App(){
   finally{setDevAuthorized(false);setDevAllowEscalation(false);modelRefreshPending.current=false;setModelRefreshing(false)}
  }
  useEffect(()=>{
-  void invoke<ControllerStartup>('controller_startup_status').then(setControllerStartup).catch(()=>setControllerStartup({available:false,code:'status_unavailable',message:'Controller startup status could not be read.'}));
+  void invoke<ControllerStartup>('controller_startup_status').then(requireControllerStartup).then(setControllerStartup).catch(()=>setControllerStartup({available:false,code:'status_unavailable',message:'Controller startup status could not be read.'}));
   void refresh();
   void refreshDevelopmentModels();
   const pollTimer=window.setInterval(()=>{void refreshDashboard();void refreshDevelopment()},350);
