@@ -31,3 +31,19 @@ export function requireDashboardView<T>(view:T):T{
   throw new Error('Dashboard lab response malformed');
  return view;
 }
+
+// Model results include nested render data and consent/evidence flags. Check
+// their wire types, not the truthiness of a controller's claimed verification.
+const positive=(v:unknown)=>typeof v==='number'&&Number.isSafeInteger(v)&&v>0;
+const modelResources=(v:unknown)=>record(v)&&nonnegative(v.loaded_bytes)&&nonnegative(v.vram_bytes)&&(v.context_length===null||nonnegative(v.context_length));
+const modelInfo=(v:unknown)=>record(v)&&['name','digest','parameters','quantization'].every(key=>str(v[key]))&&nonnegative(v.size_bytes);
+const modelCase=(v:unknown)=>record(v)&&str(v.id)&&str(v.expected)&&nullableString(v.answer)&&nullableString(v.explanation)&&typeof v.passed==='boolean'&&
+ ['elapsed_ms','prompt_tokens','load_ns','total_ns'].every(key=>nonnegative(v[key]))&&positive(v.output_tokens)&&positive(v.eval_ns)&&(v.resources===null||modelResources(v.resources));
+export function requireModelView<T>(view:T):T{
+ if(!record(view)||(view.mode!=='evaluate'&&view.mode!=='cancel')||!['run_id','model','model_digest','status','phase'].every(key=>str(view[key]))||
+  !['review_only','can_start','cancellation_requested','cancelled_while_waiting_for_generation','client_request_ended','provider_compute_stopped_verified','evidence_verified'].every(key=>typeof view[key]==='boolean')||
+  !['current_case','total_cases','completed_cases','passed_cases','elapsed_ms','case_budget_seconds','run_budget_seconds'].every(key=>nonnegative(view[key]))||
+  !nullableString(view.server_version)||!(view.model_info===null||modelInfo(view.model_info))||!Array.isArray(view.cases)||!view.cases.every(modelCase)||
+  !nullableString(view.evidence_sha256)||!nullableString(view.error))throw new Error('Model evaluation response malformed');
+ return view;
+}

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {requireTaskRows,requireIntegrationRows,requireDashboardView} from '../../src/registry-view.ts';
+import {requireTaskRows,requireIntegrationRows,requireDashboardView,requireModelView} from '../../src/registry-view.ts';
 
 test('native task registry permits empty and valid nullable rows without copying',()=>{
  const rows=[{id:'task-1',state:'BLOCKED',blocker:null,version:1},{id:'task-2',state:'BLOCKED',blocker:'DENIED',version:2}];
@@ -27,4 +27,20 @@ test('dashboard lab accepts native nullable and measured render fields without c
 });
 test('malformed dashboard lab view cannot crash render or claim Boolean evidence',()=>{
  for(const bad of [null,[],{}, {...dashboard,worker_state:undefined},{...dashboard,worker_state:[]},{...dashboard,task_state:{}},{...dashboard,operation_state:{}},{...dashboard,mode:'unknown'},{...dashboard,host_pid:0x100000000},{...dashboard,worker_pid:-1},{...dashboard,stop_generation:-1},{...dashboard,active_leases:1.5},{...dashboard,unresolved_operations:NaN},{...dashboard,stop_latched:'false'},{...dashboard,can_start:'false'},{...dashboard,review_only:0},{...dashboard,termination_confirmed:'false'},{...dashboard,stop_confirmed:'false'},{...dashboard,stop_latency_ms:-1},{...dashboard,termination_reason:{}},{...dashboard,file_count:0x100000000},{...dashboard,evidence_sha256:{}},{...dashboard,evidence_verified:'false'},{...dashboard,error:{}}])assert.throws(()=>requireDashboardView(bad),/malformed/);
+});
+
+const model={run_id:'run-1',model:'qwen2.5-coder:3b',model_digest:'a'.repeat(64),mode:'evaluate',review_only:false,can_start:true,status:'READY',phase:'NOT_STARTED',current_case:0,total_cases:4,completed_cases:0,passed_cases:0,elapsed_ms:0,case_budget_seconds:60,run_budget_seconds:180,server_version:null,model_info:null,cases:[],cancellation_requested:false,cancelled_while_waiting_for_generation:false,client_request_ended:false,provider_compute_stopped_verified:false,evidence_verified:false,evidence_sha256:null,error:null};
+const result={id:'trace',expected:'B',answer:null,explanation:null,passed:false,elapsed_ms:30,prompt_tokens:20,output_tokens:12,eval_ns:20,load_ns:0,total_ns:25,resources:null};
+test('model evaluation accepts native ready, provisional and completed response fields',()=>{
+ assert.equal(requireModelView(model),model);
+ const provisional={...model,mode:'cancel',status:'RUNNING',can_start:false,current_case:1,total_cases:1,completed_cases:1,cases:[result]};
+ assert.equal(requireModelView(provisional),provisional);
+ const completed={...model,review_only:true,can_start:false,status:'COMPLETE',phase:'FINISHED',completed_cases:1,passed_cases:1,cases:[{...result,answer:'B',explanation:'inert text',passed:true,resources:{loaded_bytes:100,vram_bytes:0,context_length:null}}],model_info:{name:model.model,digest:model.model_digest,size_bytes:100,parameters:'3B',quantization:'Q4'},server_version:'0.1',client_request_ended:true,evidence_verified:true,evidence_sha256:'b'.repeat(64)};
+ assert.equal(requireModelView(completed),completed);
+});
+test('malformed model evaluation envelope cannot publish render state or truthy evidence',()=>{
+ for(const bad of [null,[],{}, {...model,mode:'unknown'},{...model,phase:{}},{...model,run_id:[]},{...model,status:null},{...model,model_digest:{}},{...model,model:{}},{...model,server_version:undefined},{...model,model_info:[]},{...model,model_info:{name:'model'}},{...model,cases:null},{...model,cases:{}},{...model,current_case:-1},{...model,total_cases:1.5},{...model,completed_cases:Infinity},{...model,passed_cases:NaN},{...model,elapsed_ms:Number.MAX_SAFE_INTEGER+1},{...model,case_budget_seconds:'60'},{...model,run_budget_seconds:-1},{...model,review_only:'false'},{...model,can_start:1},{...model,cancellation_requested:'false'},{...model,cancelled_while_waiting_for_generation:{}},{...model,client_request_ended:0},{...model,provider_compute_stopped_verified:'false'},{...model,evidence_verified:'false'},{...model,evidence_sha256:{}},{...model,error:[]}])assert.throws(()=>requireModelView(bad),/malformed/);
+});
+test('malformed model case and resource fields cannot reach the result renderer',()=>{
+ for(const bad of [null,[],{}, {...result,id:[]},{...result,expected:{}},{...result,answer:{}},{...result,explanation:undefined},{...result,passed:'false'},{...result,elapsed_ms:NaN},{...result,prompt_tokens:-1},{...result,output_tokens:0},{...result,eval_ns:0},{...result,load_ns:-1},{...result,total_ns:1.5},{...result,resources:[]},{...result,resources:{loaded_bytes:100,vram_bytes:0,context_length:undefined}},{...result,resources:{loaded_bytes:'100',vram_bytes:0,context_length:null}},{...result,resources:{loaded_bytes:100,vram_bytes:-1,context_length:null}}])assert.throws(()=>requireModelView({...model,cases:[bad]}),/malformed/);
 });

@@ -1,6 +1,6 @@
 import React,{useEffect,useLayoutEffect,useState,useRef,useSyncExternalStore} from 'react';
 import {sessionStop} from './session-stop';
-import {requireTaskRows,requireIntegrationRows,requireDashboardView} from './registry-view';
+import {requireTaskRows,requireIntegrationRows,requireDashboardView,requireModelView} from './registry-view';
 import {invoke} from '@tauri-apps/api/core';
 import './style.css';
 import './development.css';
@@ -346,16 +346,17 @@ function App(){
    if(v.supervisor&&controllerStopConfirmed(v.supervisor))sessionStop.confirm();
    if(typeof v.dashboard_available!=='boolean')throw new Error('Dashboard availability malformed');
    const dashboard=v.dashboard_available&&v.dashboard!==null?requireDashboardView(v.dashboard):null;
+   const model=v.model===null?null:requireModelView(v.model);
    dashboardObservation.current={value:v.supervisor,observedAt};
    setStatus(v.supervisor);setLastStatusAt(observedAt);setNow(observationNow());setStatusError('');
    setDash(dashboard);setDashError(v.dashboard_available?'':'Dashboard lab status unavailable; no confirmed worker state.');
-   setModel(v.model);setModelError('');
+   setModel(model);setModelError('');
    setRepository(v.repository);setRepositoryError('');
    setLive(v.live);setLiveError('');
    setRealSource(v.real_source);setRealSourceError('');
    setPatch(v.patch);setPatchError('');
    if(!dashboard?.can_start)setConsent(false);
-   if(!v.model?.can_start)setModelConsent(false);
+   if(!model?.can_start)setModelConsent(false);
    if(!v.live?.can_start)setLiveConsent(false);
    if(!v.patch||(!v.patch.can_apply&&!v.patch.can_validate&&!v.patch.can_rollback))setPatchConsent(null);
   },()=>{
@@ -518,7 +519,7 @@ function App(){
  async function startModel(){
   if(!model?.can_start||!modelConsent||!status||!dashboardActionCurrent()||pending.current||stopPending.current)return;
   invalidateDashboardObservation();pending.current=true;setBusy(true);setModelConsent(false);setStopNotice('');setStopFailed(false);const rev=++revision.current;
-  try{const v=await invoke<ModelView>('model_start',{request:{api_version:1,run_id:model.run_id,generation:status.stop_generation}});if(rev===revision.current){setModel(v);setModelError('')}}
+  try{const v=await invoke<ModelView>('model_start',{request:{api_version:1,run_id:model.run_id,generation:status.stop_generation}});if(rev===revision.current){setModel(requireModelView(v));setModelError('')}}
   catch{if(rev===revision.current){setModelError('Inference start rejected or uncertain. Do not retry this run.');setModel(old=>old?{...old,can_start:false}:old)}}
   finally{pending.current=false;setBusy(false);void refreshDashboard()}
  }
