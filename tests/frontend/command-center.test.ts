@@ -3,6 +3,7 @@ import test from 'node:test';
 import './registry-view.test.ts';
 import './repository-live-view.test.ts';
 import './patch-view.test.ts';
+import './historical-view.test.ts';
 import {connectionHealth} from '../../src/command-center.ts';
 import {developmentModelRequest,boundedDevelopmentLogs,changeFallbackModel,developmentArtifactControls,developmentControls,developmentErrorMessage,developmentPollError,developmentRunFailureMessage,emergencyStopEnabled,fallbackAuthorizationMessage,selectDevelopmentModel} from '../../src/development.ts';
 

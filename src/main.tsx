@@ -1,6 +1,7 @@
 import React,{useEffect,useLayoutEffect,useState,useRef,useSyncExternalStore} from 'react';
 import {sessionStop} from './session-stop';
 import {requirePatchView} from './patch-view';
+import {requireRepositoryReview,requireRealSourceReview} from './historical-view';
 import {requireTaskRows,requireIntegrationRows,requireDashboardView,requireModelView,requireRepositoryLiveView} from './registry-view';
 import {invoke} from '@tauri-apps/api/core';
 import './style.css';
@@ -350,13 +351,15 @@ function App(){
    const model=v.model===null?null:requireModelView(v.model);
     const live=v.live===null?null:requireRepositoryLiveView(v.live);
    const patch=v.patch===null?null:requirePatchView(v.patch);
+   const repository=v.repository===null?null:requireRepositoryReview(v.repository);
+   const realSource=v.real_source===null?null:requireRealSourceReview(v.real_source);
    dashboardObservation.current={value:v.supervisor,observedAt};
    setStatus(v.supervisor);setLastStatusAt(observedAt);setNow(observationNow());setStatusError('');
    setDash(dashboard);setDashError(v.dashboard_available?'':'Dashboard lab status unavailable; no confirmed worker state.');
    setModel(model);setModelError('');
-   setRepository(v.repository);setRepositoryError('');
+   setRepository(repository);setRepositoryError('');
    setLive(live);setLiveError('');
-   setRealSource(v.real_source);setRealSourceError('');
+   setRealSource(realSource);setRealSourceError('');
    setPatch(patch);setPatchError('');
    if(!dashboard?.can_start)setConsent(false);
    if(!model?.can_start)setModelConsent(false);
