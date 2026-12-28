@@ -1,5 +1,6 @@
 import React,{useEffect,useLayoutEffect,useState,useRef,useSyncExternalStore} from 'react';
 import {sessionStop} from './session-stop';
+import {requireTaskRows,requireIntegrationRows} from './registry-view';
 import {invoke} from '@tauri-apps/api/core';
 import './style.css';
 import './development.css';
@@ -373,11 +374,11 @@ function App(){
   return coordinateReads(reads.current,{pending,stopPending,revision},true,[
    readDashboard,
    async current=>{
-   try{const rows=await invoke<Task[]>('task_list');if(current()){setTasks(rows);setError('')}}
+   try{const rows=await invoke<Task[]>('task_list');if(current()){setTasks(requireTaskRows(rows));setError('')}}
    catch{if(current()){setTasks([]);setError('Request registry unavailable or rejected.')}}
    },
    async current=>{
-   try{const rows=await invoke<LabResult[]>('integration_history');if(current()){setLab(rows);setLabError('')}}
+   try{const rows=await invoke<LabResult[]>('integration_history');if(current()){setLab(requireIntegrationRows(rows));setLabError('')}}
    catch{if(current()){setLab([]);setLabError('Integration history unavailable or rejected.')}}
    },
   ]);
