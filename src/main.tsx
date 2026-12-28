@@ -1,5 +1,6 @@
 import React,{useEffect,useLayoutEffect,useState,useRef,useSyncExternalStore} from 'react';
 import {sessionStop} from './session-stop';
+import {requirePatchView} from './patch-view';
 import {requireTaskRows,requireIntegrationRows,requireDashboardView,requireModelView,requireRepositoryLiveView} from './registry-view';
 import {invoke} from '@tauri-apps/api/core';
 import './style.css';
@@ -348,6 +349,7 @@ function App(){
    const dashboard=v.dashboard_available&&v.dashboard!==null?requireDashboardView(v.dashboard):null;
    const model=v.model===null?null:requireModelView(v.model);
     const live=v.live===null?null:requireRepositoryLiveView(v.live);
+   const patch=v.patch===null?null:requirePatchView(v.patch);
    dashboardObservation.current={value:v.supervisor,observedAt};
    setStatus(v.supervisor);setLastStatusAt(observedAt);setNow(observationNow());setStatusError('');
    setDash(dashboard);setDashError(v.dashboard_available?'':'Dashboard lab status unavailable; no confirmed worker state.');
@@ -355,11 +357,11 @@ function App(){
    setRepository(v.repository);setRepositoryError('');
    setLive(live);setLiveError('');
    setRealSource(v.real_source);setRealSourceError('');
-   setPatch(v.patch);setPatchError('');
+   setPatch(patch);setPatchError('');
    if(!dashboard?.can_start)setConsent(false);
    if(!model?.can_start)setModelConsent(false);
    if(!live?.can_start)setLiveConsent(false);
-   if(!v.patch||(!v.patch.can_apply&&!v.patch.can_validate&&!v.patch.can_rollback))setPatchConsent(null);
+   if(!patch||(!patch.can_apply&&!patch.can_validate&&!patch.can_rollback))setPatchConsent(null);
   },()=>{
    invalidateDashboardObservation();
    setStatus(null);setStatusError('Controller status unavailable. Previous observations are not current; no task execution is permitted.');
@@ -536,7 +538,7 @@ function App(){
      !(action==='apply'?patch.can_apply:action==='validate'?patch.can_validate:patch.can_rollback))return;
   invalidateDashboardObservation();pending.current=true;setBusy(true);setPatchConsent(null);setStopNotice('');setStopFailed(false);const rev=++revision.current;
   try{const v=await invoke<PatchView>('patch_action',{request:{api_version:1,run_id:patch.run_id,approval_sha256:patch.summary.approval_sha256,generation:status.stop_generation,action}});
-    if(rev===revision.current){setPatch(v);setPatchError('')}}
+    if(rev===revision.current){setPatch(requirePatchView(v));setPatchError('')}}
   catch{if(rev===revision.current){setPatchError('Patch action rejected or uncertain. Review retained state; do not retry an incomplete operation.');setPatch(old=>old?{...old,can_apply:false,can_validate:false,can_rollback:false}:old)}}
   finally{pending.current=false;setBusy(false);void refreshDashboard()}
  }
