@@ -1,4 +1,5 @@
-import React,{useEffect,useState,useRef} from 'react';
+import React,{useEffect,useLayoutEffect,useState,useRef,useSyncExternalStore} from 'react';
+import {sessionStop} from './session-stop';
 import {invoke} from '@tauri-apps/api/core';
 import './style.css';
 import './development.css';
@@ -231,10 +232,10 @@ type DevelopmentView={status:string,phase:string,progress:number,project_path:st
  current_role:'Architect'|'Developer'|'Tester'|'Reviewer'|null,task_queue:AutonomousTask[],batch_index:number,batch_total:number,inference:InferenceRecord[],blockers:string[],budget:ExecutionBudget|null,selected_model:string|null,completed_task_count:number,approved:boolean,approval_sha256:string|null,export_path:string|null};
 type DevelopmentPreparation={authorization_token:string,canonical_path:string,test_label:string,expires_unix_ms:number,repository:DevelopmentRepository,profile:string,image_reference:string,commands:string[][]};
 
-function DevelopmentPanel({view,preparation,path,setPath,objective,setObjective,model,setModel,authorized,setAuthorized,busy,error,
+function DevelopmentPanel({view,preparation,path,setPath,objective,setObjective,model,setModel,authorized,setAuthorized,busy,cancelBusy,error,
  fallbackModel,setFallbackModel,allowEscalation,setAllowEscalation,models,modelsError,refreshModels,prepare,createDemo,start,cancel,pause,resume,recover,rollback,approve,exportPath,setExportPath,exportProject}:{view:DevelopmentView;preparation:DevelopmentPreparation|null;path:string;setPath:(value:string)=>void;
  objective:string;setObjective:(value:string)=>void;model:string;setModel:(value:string)=>void;authorized:boolean;setAuthorized:(value:boolean)=>void;
- fallbackModel:string;setFallbackModel:(value:string)=>void;allowEscalation:boolean;setAllowEscalation:(value:boolean)=>void;busy:boolean;error:string;models:InstalledDevelopmentModel[];modelsError:string;refreshModels:()=>void;prepare:()=>void;createDemo:()=>void;start:()=>void;cancel:()=>void;pause:()=>void;resume:()=>void;recover:()=>void;rollback:()=>void;approve:()=>void;exportPath:string;setExportPath:(value:string)=>void;exportProject:()=>void}){
+ fallbackModel:string;setFallbackModel:(value:string)=>void;allowEscalation:boolean;setAllowEscalation:(value:boolean)=>void;busy:boolean;cancelBusy:boolean;error:string;models:InstalledDevelopmentModel[];modelsError:string;refreshModels:()=>void;prepare:()=>void;createDemo:()=>void;start:()=>void;cancel:()=>void;pause:()=>void;resume:()=>void;recover:()=>void;rollback:()=>void;approve:()=>void;exportPath:string;setExportPath:(value:string)=>void;exportProject:()=>void}){
  const controls=developmentControls(view.status,authorized,objective);
  const artifacts=developmentArtifactControls(view.status,view.approved,exportPath);
  const active=controls.canCancel||view.status==='CANCELLING';
@@ -254,7 +255,7 @@ function DevelopmentPanel({view,preparation,path,setPath,objective,setObjective,
   <p className="small" role="status">{fallbackAuthorizationMessage(fallbackModel,allowEscalation)}</p>
   <div className="development-actions">
    <button disabled={!controls.canStart||busy||!preparation||!model} onClick={start}>Start AI workflow</button>
-   <button className="stop-button" disabled={!controls.canCancel||busy} onClick={cancel}>Cancel run</button>
+   <button className="stop-button" disabled={!controls.canCancel||cancelBusy} onClick={cancel}>Cancel run</button>
    <button className="secondary" disabled={!controls.canPause||busy} onClick={pause}>Pause safely</button>
    <button disabled={!controls.canResume||busy} onClick={resume}>Resume</button>
    <button disabled={!controls.canRecover||busy||!preparation} onClick={recover}>Recover in fresh workspace</button>
@@ -319,19 +320,26 @@ function App(){
  const [devExportPath,setDevExportPath]=useState('');
  const health=connectionHealth({controllerAvailable:!!status,lastSuccessAt:lastStatusAt,controllerError:statusError.length>0,now});
  const stopUncertain=useRef(false),stopLatch=useRef(false);
- const [nativeStopLatched,setNativeStopLatched]=useState(false);
+ const nativeStopLatched=useSyncExternalStore(sessionStop.subscribe,sessionStop.getSnapshot)!==null;
  const connected=controllerMutationAllowed(status,development)&&health.current&&!stopFailed&&!nativeStopLatched&&devCurrent;
  function recordEmergencyLatch(error:string|null,requested=false){
-  if(stopLatch.current||!emergencyStopLatched(false,error,requested))return;
-  stopLatch.current=true;++revision.current;++developmentRevision.current;setNativeStopLatched(true);
+  if(emergencyStopLatched(false,error,requested))sessionStop.request();
+ }
+ function syncEmergencyLatch(){
+  if(stopLatch.current||sessionStop.getSnapshot()===null)return;
+  stopLatch.current=true;++revision.current;++developmentRevision.current;
+  invalidateDashboardObservation();recordDevelopmentObservation(null);
   setConsent(false);setModelConsent(false);setLiveConsent(false);setPatchConsent(null);
   setDevAuthorized(false);setDevAllowEscalation(false);setDevPreparation(null);
  }
- function dashboardActionCurrent(){const observedNow=observationNow();return !stopLatch.current&&!stopUncertain.current&&controllerMutationAllowed(status,devObservation.current?.value??null)&&developmentStatusObservationCurrent(devObservation.current?.observedAt??null,observedNow)&&controllerActionCurrent(dashboardObservation.current,status,lastStatusAt,observedNow)}
+ useLayoutEffect(()=>{
+  const unsubscribe=sessionStop.subscribe(syncEmergencyLatch);syncEmergencyLatch();return unsubscribe;
+ },[]);
+ function dashboardActionCurrent(){const observedNow=observationNow();return sessionStop.getSnapshot()===null&&!stopUncertain.current&&controllerMutationAllowed(status,devObservation.current?.value??null)&&developmentStatusObservationCurrent(devObservation.current?.observedAt??null,observedNow)&&controllerActionCurrent(dashboardObservation.current,status,lastStatusAt,observedNow)}
  function invalidateDashboardObservation(){dashboardObservation.current=null;setLastStatusAt(null)}
  async function readDashboard(){
   await runStatusPoll({pending,stopPending,refreshing,revision},()=>invoke<DashboardSnapshot>('dashboard_snapshot'),(v,observedAt)=>{
-   if(v.supervisor&&controllerStopConfirmed(v.supervisor))recordEmergencyLatch('EMERGENCY_STOP_LATCHED');
+   if(v.supervisor&&controllerStopConfirmed(v.supervisor))sessionStop.confirm();
    dashboardObservation.current={value:v.supervisor,observedAt};
    setStatus(v.supervisor);setLastStatusAt(observedAt);setNow(observationNow());setStatusError('');
    setDash(v.dashboard_available?v.dashboard:null);setDashError(v.dashboard_available?'':'Dashboard lab status unavailable; no confirmed worker state.');
@@ -540,6 +548,7 @@ function App(){
      const receipt=interpretStopReceipt(await invoke<unknown>('supervisor_stop'));
      storage=receipt.storage==='unknown'?'unconfirmed':receipt.storage;
      if(!receipt.confirmed)throw Error('Stop state unconfirmed');
+     sessionStop.confirm();
     },
     developmentActive?async()=>{await requestDevelopmentCancellation(()=>invoke<DevelopmentView>('development_cancel'))}:undefined,
    );
@@ -559,7 +568,7 @@ function App(){
    setStopNotice(messages.join(' '));
   }finally{stopPending.current=false;setStopping(false);void refreshDashboard();void refreshDevelopment()}
  }
- const visiblePreparation=developmentPreparationCurrent(devPreparation,devPreparation,devPath,Date.now())?devPreparation:null;
+ const visiblePreparation=!nativeStopLatched&&developmentPreparationCurrent(devPreparation,devPreparation,devPath,Date.now())?devPreparation:null;
  return <div className="layout"><aside><div className="brand">DAKZO<span>AI COMMAND CENTER</span></div><a className="nav" href="#overview">Overview</a><a className="nav" href="#development">AI Development</a><a className="nav muted" href="#supervisor">Supervisor</a><a className="nav muted" href="#tasks">Synthetic tasks</a><footer>v0.2.0 · controlled development</footer></aside><main>
  <div className="safety-bar" aria-label="Emergency stop controls">
   <div className="safety-info"><div className="safety-heading">Safety controls <span className="safety-label" aria-live="polite">{['COPYING','RECOVERING','BASELINE_TEST','PLANNING','IMPLEMENTING','TESTING','DIAGNOSING','REPAIRING','VERIFYING','REVIEWING','PAUSING','PAUSED','INTERRUPTED','BLOCKED','CANCELLING'].includes(development.status)?'AI DEVELOPMENT · '+development.status.replaceAll('_',' '):dash?.stop_confirmed?'UI STOP CONFIRMED':dash?.worker_state==='LIVE_OBSERVED'?'LIVE OBSERVED':dash?.worker_state==='STARTING'?'STARTING':dash?.termination_confirmed?'EXIT CONFIRMED':live?.status==='CANCELLING'?'REPOSITORY CANCELLING':live?.status==='RUNNING'?live.phase.replaceAll('_',' '):live?.status==='CANCELLED'?'REPOSITORY CLIENT REQUEST ENDED':model?.status==='CANCELLING'?'INFERENCE CANCELLING':model?.status==='RUNNING'?(model.phase==='INFERENCE_REQUEST_SENT'?'INFERENCE REQUEST SENT':'INFERENCE RUNNING'):model?.status==='CANCELLED'?'CLIENT REQUEST ENDED':'Preview dispatch locked'}</span></div>
@@ -570,7 +579,7 @@ function App(){
  <div className="main-scroll"><header id="overview"><div><p className="eyebrow">CONTROLLED LOCAL ENGINEERING</p><h1>Command Center</h1></div><div className="header-actions"><span className="pill">Preview locked · Development explicit</span><button type="button" className="secondary refresh-button" disabled={manualRefreshing||busy||stopping} onClick={()=>void refreshNow()}>{manualRefreshing?'Refreshing…':'Refresh data'}</button></div></header>
  <div className="notice">The locked preview and historical safety labs remain unchanged. AI Development is a separate owner-authorized Rust workflow: local Ollama proposes bounded targeted source edits, immutable original tests execute only in rootless Podman inside WSL 2, and completion requires source-manifest readback plus local Git evidence. It never invokes the nested Codex runner, mounts a Windows drive, or writes the selected source project.</div>
  <div className="metrics"><article className={`connection-card connection-${health.state}`}><small>Controller</small><strong aria-live="polite">{health.label}</strong><small>{status?'Last observed PID '+status.controller_pid:'Waiting for a current observation'}</small></article><article><small>AI development</small><strong>{devCurrent?development.status:'Unconfirmed'}</strong><small>{devCurrent?development.phase:'Awaiting current development status'}</small></article><article><small>Locked preview dispatch</small><strong>Locked</strong><small>Existing controls preserved</small></article></div>
- <DevelopmentPanel view={development} preparation={visiblePreparation} path={devPath} setPath={editDevelopmentPath} objective={devObjective} setObjective={setDevObjective} model={devModel} setModel={setDevModel} fallbackModel={devFallbackModel} setFallbackModel={setDevFallbackModel} allowEscalation={devAllowEscalation} setAllowEscalation={setDevAllowEscalation} models={devModels} modelsError={devModelsError} refreshModels={()=>void refreshDevelopmentModels()} authorized={devAuthorized&&visiblePreparation!==null} setAuthorized={setDevAuthorized} busy={devBusy||stopping||stopFailed||nativeStopLatched||modelRefreshing||!connected} error={devError||(!connected&&!devBusy&&!stopping&&!nativeStopLatched?'Controller or development safety status is not ready. Ordinary development actions are blocked.':'')} prepare={()=>void prepareDevelopment()} createDemo={()=>void createDevelopmentDemo()} start={()=>void runDevelopment(false)} cancel={()=>void cancelDevelopment()} pause={()=>void pauseDevelopment()} resume={()=>void resumeDevelopment()} recover={()=>void runDevelopment(true)} rollback={()=>void rollbackDevelopment()} approve={()=>void approveDevelopment()} exportPath={devExportPath} setExportPath={setDevExportPath} exportProject={()=>void exportDevelopment()}/>
+ <DevelopmentPanel view={development} preparation={visiblePreparation} path={devPath} setPath={editDevelopmentPath} objective={devObjective} setObjective={setDevObjective} model={devModel} setModel={setDevModel} fallbackModel={devFallbackModel} setFallbackModel={setDevFallbackModel} allowEscalation={devAllowEscalation} setAllowEscalation={setDevAllowEscalation} models={devModels} modelsError={devModelsError} refreshModels={()=>void refreshDevelopmentModels()} authorized={devAuthorized&&visiblePreparation!==null} setAuthorized={setDevAuthorized} busy={devBusy||stopping||stopFailed||nativeStopLatched||modelRefreshing||!connected} cancelBusy={devBusy||stopping} error={devError||(!connected&&!devBusy&&!stopping&&!nativeStopLatched?'Controller or development safety status is not ready. Ordinary development actions are blocked.':'')} prepare={()=>void prepareDevelopment()} createDemo={()=>void createDevelopmentDemo()} start={()=>void runDevelopment(false)} cancel={()=>void cancelDevelopment()} pause={()=>void pauseDevelopment()} resume={()=>void resumeDevelopment()} recover={()=>void runDevelopment(true)} rollback={()=>void rollbackDevelopment()} approve={()=>void approveDevelopment()} exportPath={devExportPath} setExportPath={setDevExportPath} exportProject={()=>void exportDevelopment()}/>
  <section id="supervisor"><div className="sectionhead"><div><h2>Supervisor</h2>{controllerStartup?.available===false&&<p className="error" role="alert">Controller unavailable ({controllerStartup.code??'startup_failed'}): {controllerStartup.message} No execution is permitted.</p>}{statusError&&<p className="error" role="alert">{statusError}</p>}{health.state==='stale'&&<p className="error" role="alert">Controller status is stale. Start and mutation controls are disabled until a current observation succeeds.</p>}<p className="small">Last successful status observation: {lastStatusAt===null?'Not yet available':health.ageMs===null?'Unconfirmed':Math.floor(health.ageMs/1000)+'s ago'} · observation only, not a liveness guarantee.</p><p>Recovery state: {status?.stop_state??(controllerStartup?.available===false?"RECOVERY_BLOCKED":"Awaiting verification")}</p><p>Main stop latch: {status?(status.stop_latched?'SET':'UNEXPECTED — dispatch prohibited'):'Unconfirmed'} · Generation: {status?.stop_generation??'—'}</p><p>Active leases: {status?.active_leases??'—'} · Unresolved operations: {status?.unresolved_operations??'—'}</p></div></div><p>Use the persistent Emergency stop control at the top of the window. Stop attempts native lab termination, cancels local inference transport, latches the supervisor and quarantines unresolved work. A durable latch alone is not confirmation of worker exit. Resume is not available.</p></section>
  <section className="dashboard-lab"><div className="sectionhead"><div><h2>Dashboard execution lab · 6E</h2><p>{dash?dash.review_only?'Recovery / evidence review only':'One-shot owner-prepared synthetic execution':'Not enabled in this session. Normal execution remains locked.'}</p></div><span className="pill">{dash?.review_only?'Review only':dash?.can_start?'Awaiting consent':dash?'Authorization closed':'Locked'}</span></div>
  {dashError&&<p className="error" role="alert">{dashError}</p>}

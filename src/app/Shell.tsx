@@ -1,4 +1,4 @@
-import React,{Suspense,lazy,useCallback,useEffect,useMemo,useRef,useState} from 'react';
+import React,{Suspense,lazy,useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react';
 import {useFeedWatch} from './Feeds';
 import {createFeedGate} from './feed-watch';
 import {call,errorCode,type Notice,type Project,type Settings,type Status,type Summary} from './api';
@@ -18,7 +18,8 @@ import {actionFor,keysOf,shown,type Action} from './shortcuts';
 import {HandsFree} from './Voice';
 import {emergencyStop,type StopReport} from './stop';
 import {LockScreen,useLock} from './Lock';
-import {shellBlocked,shellStatusPoll,type LocalStop} from './shell-status';
+import {shellBlocked,shellStatusPoll} from './shell-status';
+import {sessionStop} from '../session-stop';
 import {AppContext,Button,Dialog,Icon,Mark,type AppState,type IconName,type Route} from './ui';
 
 const Quality=lazy(()=>import('./Quality'));
@@ -54,9 +55,13 @@ function Palette({close,commands}:{close:()=>void;commands:{name:string;icon:Ico
 export function Shell(){
  const [ready,setReady]=useState<{settings:Settings;conversations:Summary[];projects:Project[]}|null>(null),[fatal,setFatal]=useState('');
  const [observed,setObserved]=useState<Status>({blocked:'STATUS_UNAVAILABLE',active:[],unread:0}),[version,setVersion]=useState(0);
- const [localStop,setLocalStop]=useState<LocalStop>(null);
+ const localStop=useSyncExternalStore(sessionStop.subscribe,sessionStop.getSnapshot);
  const status=useMemo(()=>({...observed,blocked:shellBlocked(observed.blocked,localStop)}),[observed,localStop]);
  const feedGate=useMemo(createFeedGate,[]);
+ useLayoutEffect(()=>{
+  const syncStop=()=>{if(sessionStop.getSnapshot()!==null)feedGate.stop()};
+  const unsubscribe=sessionStop.subscribe(syncStop);syncStop();return unsubscribe;
+ },[feedGate]);
  const pollStatus=useRef<()=>void>(()=>{}),firstBootstrap=useRef(true),stoppingNow=useRef(false),written=useRef(0),asked=useRef(0),newest=useRef(0);
  const [route,setRoute]=useState<Route>({view:'chat',id:null});
  const [toasts,setToasts]=useState<Toast[]>([]),[question,setQuestion]=useState<Question|null>(null);
@@ -94,7 +99,7 @@ export function Shell(){
   let queued=0;
   const controller=shellStatusPoll(
    ()=>call<Status>('status'),()=>call<Notice[]>('notifications'),
-   (s,deadline)=>{const blocked=feedGate.observeStatus(s.blocked,deadline);setObserved(old=>old.blocked===blocked&&old.unread===s.unread&&old.active.join()===s.active.join()&&old.waiting===s.waiting&&old.quiet===s.quiet?old:{...s,blocked})},
+   (s,deadline)=>{if(s.blocked==='EMERGENCY_STOP_LATCHED')sessionStop.confirm();const blocked=feedGate.observeStatus(s.blocked,deadline);setObserved(old=>old.blocked===blocked&&old.unread===s.unread&&old.active.join()===s.active.join()&&old.waiting===s.waiting&&old.quiet===s.quiet?old:{...s,blocked})},
    ()=>{feedGate.observe(true);setObserved(s=>({...s,blocked:s.blocked??'STATUS_UNAVAILABLE'}))},
    ()=>quiet.current,
    n=>{
@@ -120,9 +125,9 @@ export function Shell(){
 
  const stop=async()=>{
   if(stoppingNow.current)return;
-  feedGate.stop();
-  stoppingNow.current=true;setStopping(true);setReport(null);setLocalStop(old=>old??'pending');
-  try{const result=await emergencyStop();if(result.confirmed)setLocalStop('confirmed');setReport(result)}
+  sessionStop.request();feedGate.stop();
+  stoppingNow.current=true;setStopping(true);setReport(null);
+  try{const result=await emergencyStop();if(result.confirmed)sessionStop.confirm();setReport(result)}
   catch{setReport({confirmed:false,saved:'unknown',development:'unknown'})}
   finally{stoppingNow.current=false;setStopping(false);void reload()}
  };
