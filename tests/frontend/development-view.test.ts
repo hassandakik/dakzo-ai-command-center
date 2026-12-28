@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import * as launch from '../../src/development-view.ts';
 import {requireDevelopmentRenderView,requireDevelopmentPreparation,requireDevelopmentModels,requireDevelopmentDemoPath,developmentPreparationCurrent} from '../../src/development-view.ts';
 
 const idle=()=>({status:'IDLE',error:null,phase:'Awaiting project authorization',progress:0,run_id:null,
@@ -56,4 +57,26 @@ test('preparation expires at the deadline and rejects invalid clocks',()=>{
  const p=prepared();
  for(const now of [p.expires_unix_ms,p.expires_unix_ms+1,NaN,Infinity,-1,0,1.5])assert.equal(developmentPreparationCurrent(p,p,p.canonical_path,now),false);
  assert.equal(developmentPreparationCurrent(p,p,p.canonical_path,p.expires_unix_ms-1),true);
+});
+
+const launchView={status:'READY',run_id:null};
+const launchScope=(p=prepared(),view:{status:string;run_id:string|null}=launchView,objective='Fix the test',model='local:3b',fallback='local:7b',escalation=false)=>
+ launch.developmentLaunchScope(p,view,objective,model,fallback,escalation);
+test('development consent changes with every launch input and retained run identity',()=>{
+ const scope=launchScope();assert.ok(scope);assert.equal(launchScope(),scope);
+ for(const other of [launchScope({...prepared(),authorization_token:'new-token'}),launchScope({...prepared(),canonical_path:'other'}),
+  launchScope(prepared(),launchView,'Fix another test'),launchScope(prepared(),launchView,'Fix the test','local:7b','local:3b'),
+  launchScope(prepared(),launchView,'Fix the test','local:3b','local:9b'),launchScope(prepared(),launchView,'Fix the test','local:3b','local:7b',true),
+  launchScope(prepared(),{status:'FAILED',run_id:'run-a'}),launchScope(prepared(),{status:'READY',run_id:'run-b'})]){
+  assert.ok(other);assert.notEqual(other,scope);
+ }
+ assert.notEqual(launchScope(prepared(),{status:'FAILED',run_id:'run-a'}),launchScope(prepared(),{status:'FAILED',run_id:'run-b'}));
+});
+test('development consent exists only for a prepared start or recovery with an objective and model',()=>{
+ for(const status of ['IDLE','BLOCKED','IMPLEMENTING','PAUSED','COMPLETED','CANCELLING','unknown'])
+  assert.equal(launchScope(prepared(),{status,run_id:null}),null);
+ for(const status of ['READY','FAILED','CANCELLED','INTERRUPTED'])assert.ok(launchScope(prepared(),{status,run_id:'run-a'}));
+ assert.equal(launch.developmentLaunchScope(null,launchView,'Fix the test','local:3b','',false),null);
+ assert.equal(launchScope(prepared(),launchView,'   '),null);
+ assert.equal(launchScope(prepared(),launchView,'Fix the test',''),null);
 });

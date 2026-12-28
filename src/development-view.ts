@@ -62,3 +62,11 @@ export function developmentPreparationCurrent<T extends {canonical_path:string;e
  return rendered!==null&&rendered===current&&rendered.canonical_path===path&&
   Number.isSafeInteger(now)&&now>0&&Number.isSafeInteger(rendered.expires_unix_ms)&&now<rendered.expires_unix_ms;
 }
+
+// Owner consent is tied to the displayed launch, including recovery identity.
+// A fresh preparation or a changed objective/model policy requires new consent.
+export function developmentLaunchScope(prepared:{authorization_token:string;canonical_path:string}|null,
+ view:{status:string;run_id:string|null},objective:string,model:string,fallback:string,escalation:boolean):string|null{
+ if(!prepared||!objective.trim()||!model||!['READY','FAILED','CANCELLED','INTERRUPTED'].includes(view.status))return null;
+ return JSON.stringify([prepared.authorization_token,prepared.canonical_path,view.status,view.run_id,objective,model,fallback,escalation]);
+}

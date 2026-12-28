@@ -9,7 +9,7 @@ import {requireTaskRows,requireTaskSubmissionId,requireIntegrationRows,requireDa
 import {invoke} from '@tauri-apps/api/core';
 import './style.css';
 import './development.css';
-import {requireDevelopmentRenderView,requireDevelopmentPreparation,requireDevelopmentModels,requireDevelopmentDemoPath,developmentPreparationCurrent} from './development-view';
+import {requireDevelopmentRenderView,requireDevelopmentPreparation,requireDevelopmentModels,requireDevelopmentDemoPath,developmentPreparationCurrent,developmentLaunchScope} from './development-view';
 import {beginStatusMutation,currentStatusMutation,coordinateReads,runStatusPoll,observationNow,type ControllerReads} from './status-poll';
 import {connectionHealth,controllerActionCurrent,controllerMutationAllowed,requestDevelopmentCancellation,type ControllerObservation} from './command-center';
 import {interpretStopReceipt} from './stop-receipt';
@@ -255,9 +255,9 @@ function DevelopmentPanel({view,preparation,path,setPath,objective,setObjective,
   <div className="development-actions"><button className="secondary" disabled={active||busy||!path.trim()} onClick={prepare}>Inspect project</button><button className="secondary" disabled={active||busy} onClick={createDemo}>Create demo workspace</button><button className="secondary" disabled={active||busy} onClick={refreshModels}>Refresh installed models</button></div>
   {modelsError&&<p className="error" role="alert">{modelsError}</p>}
   {preparation&&<div className="authorization-card"><p><b>Prepared:</b> <span className="mono">{preparation.canonical_path}</span></p><p>Detected profile: <b>{preparation.profile.replaceAll('_',' ')}</b> · verifier: <b>{preparation.test_label}</b> - authorization expires {new Date(preparation.expires_unix_ms).toLocaleTimeString()}</p><p className="small mono">Image: {preparation.image_reference}<br/>Fixed offline commands: {preparation.commands.map(command=>command.join(' ')).join(' · ')}</p>
-   <label><input type="checkbox" checked={authorized} disabled={active||busy} onChange={event=>setAuthorized(event.target.checked)}/> I authorize a fresh local copy, local Ollama planning, and test execution only if rootless Podman containment in Ubuntu-24.04 on WSL 2 is independently verified.</label></div>}
-  <label className="objective-label">Owner objective <textarea aria-label="Owner objective" value={objective} disabled={active||busy} onChange={event=>setObjective(event.target.value)} rows={4} maxLength={2000} placeholder="Describe the coding outcome and expected behavior."/></label>
-  <label><input type="checkbox" checked={allowEscalation} disabled={active||busy||!fallbackModel} onChange={event=>setAllowEscalation(event.target.checked)}/> Allow escalation to the explicitly selected installed fallback after repeated invalid, ineffective, or timed-out attempts.</label>
+   <label><input type="checkbox" checked={authorized} disabled={active||busy||!objective.trim()||!model} onChange={event=>setAuthorized(event.target.checked)}/> I authorize this objective and model selection, a fresh local copy, local Ollama planning, and test execution only if rootless Podman containment in Ubuntu-24.04 on WSL 2 is independently verified.</label></div>}
+  <label className="objective-label">Owner objective <textarea aria-label="Owner objective" value={objective} disabled={active||busy} onChange={event=>{setAuthorized(false);setObjective(event.target.value)}} rows={4} maxLength={2000} placeholder="Describe the coding outcome and expected behavior."/></label>
+  <label><input type="checkbox" checked={allowEscalation} disabled={active||busy||!fallbackModel} onChange={event=>{setAuthorized(false);setAllowEscalation(event.target.checked)}}/> Allow escalation to the explicitly selected installed fallback after repeated invalid, ineffective, or timed-out attempts.</label>
   <p className="small" role="status">{fallbackAuthorizationMessage(fallbackModel,allowEscalation)}</p>
   <div className="development-actions">
    <button disabled={!controls.canStart||busy||!preparation||!model} onClick={start}>Start AI workflow</button>
@@ -324,7 +324,7 @@ function App(){
  const mounted=useRef(false),developmentPending=useRef(false),developmentRefreshing=useRef(false),developmentRevision=useRef(0);
  const devObservation=useRef<ControllerObservation<DevelopmentView>|null>(null),[devObservedAt,setDevObservedAt]=useState<number|null>(null);
  const devCurrent=developmentStatusObservationCurrent(devObservedAt,now);
- const [devPreparation,setDevPreparationState]=useState<DevelopmentPreparation|null>(null),[devPath,setDevPath]=useState(''),[devObjective,setDevObjective]=useState(''),[devModel,setDevModel]=useState(''),[devModels,setDevModels]=useState<InstalledDevelopmentModel[]>([]),[devModelsError,setDevModelsError]=useState(''),[devAuthorized,setDevAuthorized]=useState(false),[devBusy,setDevBusy]=useState(false),[devError,setDevError]=useState('');
+ const [devPreparation,setDevPreparationState]=useState<DevelopmentPreparation|null>(null),[devPath,setDevPath]=useState(''),[devObjective,setDevObjective]=useState(''),[devModel,setDevModel]=useState(''),[devModels,setDevModels]=useState<InstalledDevelopmentModel[]>([]),[devModelsError,setDevModelsError]=useState(''),[devConsent,setDevConsent]=useState<string|null>(null),[devBusy,setDevBusy]=useState(false),[devError,setDevError]=useState('');
  const devPreparationRef=useRef<DevelopmentPreparation|null>(null);
  function setDevPreparation(value:DevelopmentPreparation|null){devPreparationRef.current=value;setDevPreparationState(value)}
  function editDevelopmentPath(value:string){
@@ -332,6 +332,11 @@ function App(){
   setDevPreparation(null);setDevAuthorized(false);setDevPath(value);
  }
  const [devFallbackModel,setDevFallbackModel]=useState(''),[devAllowEscalation,setDevAllowEscalation]=useState(false);
+ const devConsentRef=useRef<string|null>(null);
+ const devScope=developmentLaunchScope(devPreparation,development,devObjective,devModel,devFallbackModel,devAllowEscalation);
+ const devAuthorized=devScope!==null&&devConsent===devScope;
+ function setDevAuthorized(value:boolean){const next=value?devScope:null;devConsentRef.current=next;setDevConsent(next)}
+ useLayoutEffect(()=>{if(devConsentRef.current!==null&&devConsentRef.current!==devScope)setDevAuthorized(false)},[devScope]);
  const [modelRefreshing,setModelRefreshing]=useState(false);
  const modelRefreshPending=useRef(false),modelInventory=useRef<InstalledDevelopmentModel[]|null>(null);
  const [devExportPath,setDevExportPath]=useState('');
@@ -471,6 +476,10 @@ function App(){
   if(devBusy||!devAuthorized||modelRefreshPending.current||modelInventory.current!==devModels)return;
   if(!developmentPreparationCurrent(devPreparation,devPreparationRef.current,devPath,Date.now())){
    setDevAuthorized(false);setDevPreparation(null);setDevError('Project preparation is no longer current. Inspect the project and authorize it again.');return;
+  }
+  const controls=developmentControls(development.status,true,devObjective);
+  if(devScope===null||devConsentRef.current!==devScope||!(recovery?controls.canRecover:controls.canStart)){
+   setDevAuthorized(false);setDevError('Development launch authorization changed. Review the current operation and authorize it again.');return;
   }
   const selection=developmentModelRequest(devModels,devModel,devFallbackModel,devAllowEscalation);
   if(!selection){setDevAuthorized(false);setDevAllowEscalation(false);setDevError('Model selection is no longer current. Refresh installed models and authorize a new selection.');return}
