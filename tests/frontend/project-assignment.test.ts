@@ -36,3 +36,14 @@ test('subscribers see synchronous acquisition and release even after failure',as
  off();await gate.run(async()=>true);
  assert.deepEqual(states,[true,false]);
 });
+test('malformed native project readback revokes assignment instead of authorizing a disconnected chat',()=>{
+ const gate=createProjectAssignment();
+ for(const value of [undefined,'',' ',' A ',0,false,{},[]]){
+  gate.observe('A');
+  assert.throws(()=>gate.observe(value as string|null),/unexpected project assignment/i);
+  assert.equal(gate.matches('A'),false);
+  assert.equal(gate.matches(''),false);
+ }
+ gate.observe(null);assert.equal(gate.matches(''),true);
+ gate.observe('A');assert.equal(gate.matches('A'),true);
+});
