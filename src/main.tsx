@@ -10,7 +10,7 @@ import {invoke} from '@tauri-apps/api/core';
 import './style.css';
 import './development.css';
 import {requireDevelopmentRenderView,requireDevelopmentPreparation,requireDevelopmentModels,requireDevelopmentDemoPath,developmentPreparationCurrent,developmentLaunchScope} from './development-view';
-import {requireDevelopmentArtifactResponse} from './development-artifact-response';
+import {requireDevelopmentArtifactResponse,requireDevelopmentRollbackResponse} from './development-artifact-response';
 import {beginStatusMutation,currentStatusMutation,coordinateReads,runStatusPoll,observationNow,type ControllerReads} from './status-poll';
 import {connectionHealth,controllerActionCurrent,controllerMutationAllowed,requestDevelopmentCancellation,type ControllerObservation} from './command-center';
 import {interpretStopReceipt} from './stop-receipt';
@@ -510,8 +510,8 @@ function App(){
   finally{finishDevelopmentAction()}
  }
  async function rollbackDevelopment(){
-  if(devBusy||!development.run_id||!development.rollback_available)return;const rev=beginDevelopmentAction();if(rev===null)return;
-  try{const view=await invoke<DevelopmentView>('development_rollback',{request:{api_version:1,run_id:development.run_id}});if(!currentDevelopmentAction(rev))return;setDevelopment(validateDevelopmentResponse(view))}
+  if(devBusy||!development.run_id||development.status!=='COMPLETED'||!development.rollback_available)return;const rev=beginDevelopmentAction();if(rev===null)return;
+  try{const view=await invoke<DevelopmentView>('development_rollback',{request:{api_version:1,run_id:development.run_id}});if(!currentDevelopmentAction(rev))return;setDevelopment(requireDevelopmentRollbackResponse(development,validateDevelopmentResponse(view)))}
   catch{if(!currentDevelopmentAction(rev))return;setDevError('Rollback was rejected or could not be independently verified. The candidate workspace was retained for review.')}
   finally{finishDevelopmentAction()}
  }

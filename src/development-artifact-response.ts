@@ -17,3 +17,18 @@ export function requireDevelopmentArtifactResponse<T extends ArtifactView>(befor
   throw new Error('Development artifact acknowledgement does not match the requested operation');
  return after;
 }
+
+// Native rollback retains the historical candidate/approval but restores only
+// the run's workspace. A reply must prove the exact requested rollback state.
+type RollbackView=ArtifactView&{rollback_available:boolean;evidence:{diff_sha256:string;rollback_verified:boolean}|null};
+export function requireDevelopmentRollbackResponse<T extends RollbackView>(before:RollbackView,after:T):T{
+ if(before.status!=='COMPLETED'||!before.rollback_available||!before.run_id||!before.workspace_path||
+  after.status!=='ROLLED_BACK'||after.rollback_available!==false||before.run_id!==after.run_id||
+  before.workspace_path!==after.workspace_path||before.baseline_checkpoint!==after.baseline_checkpoint||
+  before.candidate_checkpoint!==after.candidate_checkpoint||before.diff!==after.diff||
+  !before.evidence||!after.evidence||before.evidence.diff_sha256!==after.evidence.diff_sha256||
+  after.evidence.rollback_verified!==true||before.approved!==after.approved||
+  before.approval_sha256!==after.approval_sha256||before.export_path!==after.export_path)
+  throw new Error('Development rollback acknowledgement does not match the requested operation');
+ return after;
+}
