@@ -131,7 +131,10 @@ export function Chat({id,project,openMenu}:{id:string|null;project?:string|null;
 
  useEffect(()=>{const fill=(e:Event)=>{composer.current?.fill((e as CustomEvent<string>).detail);composer.current?.focus()};window.addEventListener('dz-fill',fill);return()=>window.removeEventListener('dz-fill',fill)},[]);
  const send=useCallback(async(text:string,attachments:string[],editOf:string|null=null,pictures:string[]=[])=>await assignment.run(async()=>{
-  if(!active.current||(id&&!assignment.matches(projectId)))return false;
+  const selection=selectionVersion.current;
+  const matches=id?assignment.capture(projectId):()=>selectionVersion.current===selection;
+  const current=()=>active.current&&matches();
+  if(!current())return false;
   stick.current=true;
   // A cloud AI gets nothing before its exact text was shown and approved.
   const away=model.startsWith(CLOUD),dialog=(more:Partial<ChatAsk>)=>new Promise<boolean|'here'>(done=>setCloudAsk({text,attachments,pictures,editOf,again:null,history:!!id&&(!editOf||latest.current?.messages[0]?.id!==editOf)&&!!latest.current?.messages.length,...more,done:sent=>{setCloudAsk(null);done(sent)}}));
@@ -139,24 +142,25 @@ export function Chat({id,project,openMenu}:{id:string|null;project?:string|null;
   // With the automatic model, hard work is offered to a connected cloud AI. Nothing leaves before the owner approved it.
   if(!model&&accounts.data?.on&&accounts.data.connected&&accounts.data.advice!==false&&text.trim()){
    const advice=await work<Advice|{go:false}>({do:'cloud_advice',conversation_id:id,project_id:id?null:projectId||null,mode,text,pictures:pictures.length}).catch(()=>null);
-   if(!active.current)return false;
-   if(advice?.go){const answer=await dialog({advice:advice as Advice});if(answer!=='here')return answer;if(!active.current)return false}
+   if(!current())return false;
+   if(advice?.go){const answer=await dialog({advice:advice as Advice});if(answer!=='here')return answer;if(!current())return false}
   }
-  const selection=selectionVersion.current;
-  const start=(again:boolean)=>call<{conversation_id:string}>('send',{conversation_id:id,project_id:id?null:projectId||null,text,mode,model,attachments,edit_of:editOf,again,criteria:id?[]:wanted});
+  const start=(again:boolean)=>current()?call<{conversation_id:string}>('send',{conversation_id:id,project_id:id?null:projectId||null,text,mode,model,attachments,edit_of:editOf,again,criteria:id?[]:wanted}):undefined;
   const sent=await act(async()=>{
    // Only a new chat can double a task; looking for one never keeps a message from being sent.
    const like=id||editOf||attachments.length||wanted.length?null:await work<Near|null>({do:'similar',project_id:projectId||null,text}).catch(()=>null);
-   if(like&&active.current){
+   if(!current())return undefined;
+   if(like){
     const choice=await new Promise<Choice>(done=>setNear({near:like,text,answer:done}));setNear(null);
-    if(!choice||!active.current)return undefined;
+    if(!choice||!current())return undefined;
     if(choice==='own')return await start(true);
     if(like.running)try{await call('instruct',{run_id:like.run_id,text,redirect:false});toast(t('Added to the running task'),'success');return{conversation_id:like.conversation_id}}catch(error){if(errorCode(error)!=='TASK_NOT_RUNNING')throw error}
+    if(!current())return undefined;
     return await call<{conversation_id:string}>('send',{conversation_id:like.conversation_id,project_id:null,text,mode,model,attachments,edit_of:null,again:true,criteria:[]});
    }
    try{return await start(false)}catch(error){
     if(errorCode(error)!=='SAME_TASK_RUNNING')throw error;
-    if(!await confirm({title:t('This task is already running'),body:t('Another chat is working on the same request. You find it under Active tasks.'),action:t('Start it again')})||!active.current)return undefined;
+    if(!await confirm({title:t('This task is already running'),body:t('Another chat is working on the same request. You find it under Active tasks.'),action:t('Start it again')})||!current())return undefined;
     return await start(true);
    }
   });

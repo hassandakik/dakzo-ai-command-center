@@ -47,3 +47,18 @@ test('malformed native project readback revokes assignment instead of authorizin
  gate.observe(null);assert.equal(gate.matches(''),true);
  gate.observe('A');assert.equal(gate.matches('A'),true);
 });
+test('an awaited operation cannot resume with a changed or rebound project',async()=>{
+ const gate=createProjectAssignment(),wait=deferred();gate.observe('A');
+ const captured=gate.capture('A');let sent=0;
+ const task=gate.run(async()=>{await wait.promise;if(captured())sent++});
+ gate.observe('B');gate.observe('A');wait.resolve();await task;
+ assert.equal(sent,0);assert.equal(gate.capture('A')(),true);
+});
+test('same-project refresh preserves a capture; failed or unknown readback revokes it',()=>{
+ const gate=createProjectAssignment();const unknown=gate.capture('A');gate.observe('A');
+ assert.equal(unknown(),false);const captured=gate.capture('A');
+ gate.observe('A');assert.equal(captured(),true);
+ assert.throws(()=>gate.observe(undefined));gate.observe('A');assert.equal(captured(),false);
+ const fresh=gate.capture('A');gate.invalidate();gate.observe('A');assert.equal(fresh(),false);
+ gate.observe(null);const disconnected=gate.capture('');gate.observe(null);assert.equal(disconnected(),true);
+});
