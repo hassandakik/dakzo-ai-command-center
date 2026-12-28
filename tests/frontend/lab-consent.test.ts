@@ -4,8 +4,8 @@ import {labConsentScope,retainLabConsent,type LabKind} from '../../src/lab-conse
 const supervisor={controller_pid:123,stop_generation:4,stop_state:'STARTUP_DENY',stop_latched:true,dispatch_allowed:false};
 const ready={run_id:'run',can_start:true,review_only:false};
 const dashboard={...ready,mode:'hold',stop_generation:0,stop_latched:true,task_id:null,error:null};
-const model={...ready,model:'model',model_digest:'digest',status:'READY',phase:'NOT_STARTED',mode:'evaluate',total_cases:4,case_budget_seconds:60,run_budget_seconds:180};
-const repository={...ready,model:'model',model_digest:'digest',status:'READY',phase:'NOT_STARTED',source_run_id:'source',prior_run_id:'prior',total_requests:2,run_seconds:180,request_seconds:60,context_tokens:1024,output_tokens:192};
+const model={...ready,model:'model',model_digest:'digest',status:'READY',phase:'IDLE',current_case:0,completed_cases:0,passed_cases:0,cases:[],server_version:null,model_info:null,elapsed_ms:0,cancellation_requested:false,cancelled_while_waiting_for_generation:false,client_request_ended:false,provider_compute_stopped_verified:false,evidence_verified:false,evidence_sha256:null,error:null,mode:'evaluate',total_cases:4,case_budget_seconds:60,run_budget_seconds:180};
+const repository={...ready,model:'model',model_digest:'digest',status:'READY',phase:'AWAITING_CONSENT',requests_sent:0,elapsed_ms:0,ai_status:null,ai_checks:null,deterministic_checks:null,risk_result:null,recommendations:[],cancellation_requested:false,cancelled_in_flight:false,client_request_ended:false,provider_compute_stopped_verified:false,source_snapshot_unchanged:null,evidence_verified:false,evidence_sha256:null,error:null,source_run_id:'source',prior_run_id:'prior',total_requests:2,run_seconds:180,request_seconds:60,context_tokens:1024,output_tokens:192};
 const labs=[['dashboard',dashboard],['model',model],['repository',repository]] as const;
 test('lab consent survives identical observations but never a changed controller or run',()=>{
  for(const [kind,view] of labs){
@@ -43,4 +43,20 @@ test('dashboard consent rejects readiness contradicted by native task, latch or 
   assert.equal(labConsentScope('dashboard',changed,supervisor),null);
   assert.equal(retainLabConsent(scope,'dashboard',changed,supervisor),null);
  }
+});
+test('model readiness must describe an untouched native evaluation',()=>{
+ const scope=labConsentScope('model',model,supervisor);assert.notEqual(scope,null);
+ for(const [key,value] of Object.entries({status:'RUNNING',phase:'CHECKING_LOCAL_MODEL',current_case:1,completed_cases:1,passed_cases:1,cases:[{}],elapsed_ms:1,cancellation_requested:true,cancelled_while_waiting_for_generation:true,client_request_ended:true,provider_compute_stopped_verified:true,evidence_verified:true,evidence_sha256:'old',error:'unavailable',server_version:'old',model_info:{}})){
+  assert.equal(labConsentScope('model',{...model,[key]:value},supervisor),null,key);
+  assert.equal(retainLabConsent(scope,'model',{...model,[key]:value},supervisor),null,key);
+ }
+ assert.equal(labConsentScope('model',{...model,error:undefined},supervisor),null);
+});
+test('repository readiness must describe an untouched native analysis',()=>{
+ const scope=labConsentScope('repository',repository,supervisor);assert.notEqual(scope,null);
+ for(const [key,value] of Object.entries({status:'RUNNING',phase:'REVIEW',requests_sent:1,elapsed_ms:1,ai_status:'PASSED',ai_checks:0,deterministic_checks:0,risk_result:0,recommendations:['old'],cancellation_requested:true,cancelled_in_flight:true,client_request_ended:true,provider_compute_stopped_verified:true,source_snapshot_unchanged:true,evidence_verified:true,evidence_sha256:'old',error:'unavailable'})){
+  assert.equal(labConsentScope('repository',{...repository,[key]:value},supervisor),null,key);
+  assert.equal(retainLabConsent(scope,'repository',{...repository,[key]:value},supervisor),null,key);
+ }
+ assert.equal(labConsentScope('repository',{...repository,error:undefined},supervisor),null);
 });
