@@ -27,8 +27,25 @@ const developmentView=shape({status:str,error:textOrNull,phase:str,progress:num,
  task_queue:array(task),inference:array(inference),repository:nullable(repository),context:nullable(context),plan:nullable(plan),
  budget:nullable(shape({elapsed_ms:num,remaining_ms:num})),evidence:nullable(evidence)});
 
+// Completed views enable candidate approval/export. Require the same evidence
+// invariants that native approval checks, without treating IPC as authentication.
+const count=(v:unknown):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0;
+const digest=(v:unknown):boolean=>typeof v==='string'&&v.length===64&&/^[0-9a-f]+$/.test(v);
+const checkpoint=(v:unknown):boolean=>typeof v==='string'&&(v.length===40||v.length===64)&&/^[0-9a-f]+$/.test(v);
+function completedEvidence(view:Record<string,unknown>):boolean{
+ const e=view.evidence;
+ if(!record(e)||!record(e.candidate)||!projectPath(view.workspace_path)||!nonempty(view.run_id)||typeof view.diff!=='string')return false;
+ const c=e.candidate;
+ return checkpoint(e.baseline_checkpoint)&&checkpoint(e.candidate_checkpoint)&&digest(e.diff_sha256)&&
+  view.baseline_checkpoint===e.baseline_checkpoint&&view.candidate_checkpoint===e.candidate_checkpoint&&
+  e.tests_immutable===true&&e.source_manifest_verified===true&&count(c.tests)&&count(c.passed)&&count(c.skipped)&&
+  c.passed>0&&c.passed+c.skipped===c.tests&&c.failed===0&&c.todo===0&&c.cancelled===0&&c.exit_code===0&&
+  (view.approved===true?digest(view.approval_sha256):view.approval_sha256===null&&view.export_path===null);
+}
+
 export function requireDevelopmentRenderView<T>(view:T):T{
- if(!developmentView(view))throw new Error('Development response is incomplete or malformed');
+ if(!record(view)||!developmentView(view)||(view.status==='COMPLETED'&&!completedEvidence(view)))
+  throw new Error('Development response is incomplete or malformed');
  return view;
 }
 
