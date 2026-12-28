@@ -10,6 +10,7 @@ import {invoke} from '@tauri-apps/api/core';
 import './style.css';
 import './development.css';
 import {requireDevelopmentRenderView,requireDevelopmentPreparation,requireDevelopmentModels,requireDevelopmentDemoPath,developmentPreparationCurrent,developmentLaunchScope} from './development-view';
+import {requireDevelopmentArtifactResponse} from './development-artifact-response';
 import {beginStatusMutation,currentStatusMutation,coordinateReads,runStatusPoll,observationNow,type ControllerReads} from './status-poll';
 import {connectionHealth,controllerActionCurrent,controllerMutationAllowed,requestDevelopmentCancellation,type ControllerObservation} from './command-center';
 import {interpretStopReceipt} from './stop-receipt';
@@ -516,13 +517,13 @@ function App(){
  }
  async function approveDevelopment(){
   if(devBusy||!development.run_id||development.status!=='COMPLETED')return;const rev=beginDevelopmentAction();if(rev===null)return;
-  try{const view=await invoke<DevelopmentView>('development_approve',{request:{api_version:1,run_id:development.run_id}});if(!currentDevelopmentAction(rev))return;setDevelopment(validateDevelopmentResponse(view))}
+  try{const view=await invoke<DevelopmentView>('development_approve',{request:{api_version:1,run_id:development.run_id}});if(!currentDevelopmentAction(rev))return;setDevelopment(requireDevelopmentArtifactResponse(development,validateDevelopmentResponse(view)))}
   catch(error){if(!currentDevelopmentAction(rev))return;setDevError(developmentErrorMessage(error))}
   finally{finishDevelopmentAction()}
  }
  async function exportDevelopment(){
-  if(devBusy||!development.run_id||!devExportPath.trim())return;const rev=beginDevelopmentAction();if(rev===null)return;
-  try{const view=await invoke<DevelopmentView>('development_export',{request:{api_version:1,run_id:development.run_id,destination:devExportPath.trim()}});if(!currentDevelopmentAction(rev))return;setDevelopment(validateDevelopmentResponse(view))}
+  const destination=devExportPath.trim();if(devBusy||!development.run_id||development.status!=='COMPLETED'||!development.approved||!destination)return;const rev=beginDevelopmentAction();if(rev===null)return;
+  try{const view=await invoke<DevelopmentView>('development_export',{request:{api_version:1,run_id:development.run_id,destination}});if(!currentDevelopmentAction(rev))return;setDevelopment(requireDevelopmentArtifactResponse(development,validateDevelopmentResponse(view),destination))}
   catch(error){if(!currentDevelopmentAction(rev))return;setDevError(developmentErrorMessage(error))}
   finally{finishDevelopmentAction()}
  }
