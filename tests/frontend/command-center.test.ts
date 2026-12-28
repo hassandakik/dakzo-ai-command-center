@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import './registry-view.test.ts';
+import './lab-consent.test.ts';
 import './repository-live-view.test.ts';
 import './patch-view.test.ts';
 import './historical-view.test.ts';

@@ -1,5 +1,6 @@
 import React,{useEffect,useLayoutEffect,useState,useRef,useSyncExternalStore} from 'react';
 import {sessionStop} from './session-stop';
+import {labConsentScope,retainLabConsent} from './lab-consent';
 import {requireSupervisorView} from './supervisor-view';
 import {requireControllerStartup} from './startup-view';
 import {requirePatchView,patchConsentScope,currentPatchConsent,type PatchConsentBinding} from './patch-view';
@@ -94,7 +95,7 @@ function RepositoryLivePanel({view,error,consent,setConsent,start,busy,stopping,
     <article><small>Requests sent</small><strong>{view.requests_sent}/{view.total_requests}</strong><small>Elapsed: {(view.elapsed_ms/1000).toFixed(1)} s</small></article>
     <article><small>Evidence</small><strong>{view.evidence_verified?'Verified readback':'Not verified'}</strong><small>General dispatch locked</small></article>
    </div>
-   {view.can_start&&<div className="consent"><label><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> I authorize one fixed analysis of this verified synthetic snapshot only.</label><button disabled={!consent||busy||stopping||!connected} onClick={start}>Start repository analysis</button></div>}
+   {view.can_start&&<div className="consent"><label><input type="checkbox" checked={consent} disabled={busy||stopping||!connected} onChange={e=>setConsent(e.target.checked)}/> I authorize one fixed analysis of this verified synthetic snapshot only.</label><button disabled={!consent||busy||stopping||!connected} onClick={start}>Start repository analysis</button></div>}
    {view.status==='RUNNING'&&<p role="status">Use Emergency stop at any time. For the in-flight cancellation test, click it as soon as INSPECTION REQUEST SENT appears.</p>}
    {view.ai_checks!==null&&view.deterministic_checks!==null&&<><div className="metrics">
     <article><small>AI analysis · {view.ai_status}</small><strong className={view.ai_status==='PASSED'?'model-pass':'error'}>{view.ai_checks}/4</strong></article>
@@ -297,12 +298,18 @@ type ControllerStartup={stop_state?:string,available:boolean,code:string|null,me
 function App(){
  const [tasks,setTasks]=useState<Task[]>([]),[error,setError]=useState(''),[busy,setBusy]=useState(false),[status,setStatus]=useState<Supervisor|null>(null);
  const [lab,setLab]=useState<LabResult[]>([]),[labError,setLabError]=useState('');
- const [dash,setDash]=useState<Dashboard|null>(null),[dashError,setDashError]=useState(''),[consent,setConsent]=useState(false),[stopping,setStopping]=useState(false),[stopNotice,setStopNotice]=useState(''),[stopFailed,setStopFailed]=useState(false);
- const [model,setModel]=useState<ModelView|null>(null),[modelError,setModelError]=useState(''),[modelConsent,setModelConsent]=useState(false);
+ const [dash,setDash]=useState<Dashboard|null>(null),[dashError,setDashError]=useState(''),[consentBinding,setConsentBinding]=useState<string|null>(null),[stopping,setStopping]=useState(false),[stopNotice,setStopNotice]=useState(''),[stopFailed,setStopFailed]=useState(false);
+ const [model,setModel]=useState<ModelView|null>(null),[modelError,setModelError]=useState(''),[modelConsentBinding,setModelConsentBinding]=useState<string|null>(null);
  const [repository,setRepository]=useState<RepositoryView|null>(null),[repositoryError,setRepositoryError]=useState('');
- const [live,setLive]=useState<RepositoryLiveView|null>(null),[liveError,setLiveError]=useState(''),[liveConsent,setLiveConsent]=useState(false);
+ const [live,setLive]=useState<RepositoryLiveView|null>(null),[liveError,setLiveError]=useState(''),[liveConsentBinding,setLiveConsentBinding]=useState<string|null>(null);
  const [realSource,setRealSource]=useState<RealSourceView|null>(null),[realSourceError,setRealSourceError]=useState('');
  const [patch,setPatch]=useState<PatchView|null>(null),[patchError,setPatchError]=useState(''),[patchConsentBinding,setPatchConsentBinding]=useState<PatchConsentBinding|null>(null);
+ const consent=retainLabConsent(consentBinding,'dashboard',dash,status)!==null;
+ const modelConsent=retainLabConsent(modelConsentBinding,'model',model,status)!==null;
+ const liveConsent=retainLabConsent(liveConsentBinding,'repository',live,status)!==null;
+ function setConsent(value:boolean){setConsentBinding(value?labConsentScope('dashboard',dash,status):null)}
+ function setModelConsent(value:boolean){setModelConsentBinding(value?labConsentScope('model',model,status):null)}
+ function setLiveConsent(value:boolean){setLiveConsentBinding(value?labConsentScope('repository',live,status):null)}
  const patchConsent=currentPatchConsent(patchConsentBinding,patch,status);
  function setPatchConsent(action:PatchAction|null){
   const scope=action===null?null:patchConsentScope(patch,status,action);
@@ -369,9 +376,9 @@ function App(){
    setLive(live);setLiveError('');
    setRealSource(realSource);setRealSourceError('');
    setPatch(patch);setPatchError('');
-   if(!dashboard?.can_start)setConsent(false);
-   if(!model?.can_start)setModelConsent(false);
-   if(!live?.can_start)setLiveConsent(false);
+   setConsentBinding(current=>retainLabConsent(current,'dashboard',dashboard,v.supervisor));
+   setModelConsentBinding(current=>retainLabConsent(current,'model',model,v.supervisor));
+   setLiveConsentBinding(current=>retainLabConsent(current,'repository',live,v.supervisor));
    setPatchConsentBinding(current=>currentPatchConsent(current,patch,v.supervisor)!==null?current:null);
   },()=>{
    invalidateDashboardObservation();
@@ -614,7 +621,7 @@ function App(){
  <p>Verified file count: {dash.file_count??'—'} · Evidence: {dash.evidence_verified?'Verified readback':'Not verified'}</p>
  {dash.evidence_sha256&&<p className="mono">SHA-256: {dash.evidence_sha256}</p>}
  {dash.error&&<p role="alert" className="error">{dash.error}</p>}
- {dash.can_start&&<div className="consent"><label><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> I authorize this one fixed synthetic action only.</label><button disabled={!consent||busy||stopping||!connected} onClick={start}>Start synthetic worker</button></div>}
+ {dash.can_start&&<div className="consent"><label><input type="checkbox" checked={consent} disabled={busy||stopping||!connected} onChange={e=>setConsent(e.target.checked)}/> I authorize this one fixed synthetic action only.</label><button disabled={!consent||busy||stopping||!connected} onClick={start}>Start synthetic worker</button></div>}
  <p className="small">A live marker is a recent observation, not a guarantee of current liveness. The native host independently limits hold to 20 seconds and count to 5 seconds. Stopped or interrupted tasks remain RECOVERING / UNKNOWN; no automatic retry.</p></>}
  </section>
  <section className="model-lab"><div className="sectionhead"><div><h2>Local AI evaluation · Phase 7</h2><p>{model?model.review_only?'Evidence review only · no network calls authorized':'One-shot synthetic evaluation via local Ollama':'Not enabled in this session. No inference or remote model requests.'}</p></div><span className="pill">{model?.review_only?'Review only':model?.status??'Locked'}</span></div>
@@ -626,7 +633,7 @@ function App(){
  <p className="small">Client deadline: {model.case_budget_seconds} s per question · {model.run_budget_seconds} s overall · 192 output tokens per request.</p>
  <div className="metrics"><article><small>State</small><strong>{model.status}</strong><small>{model.phase.replaceAll('_',' ')}</small></article><article><small>{model.evidence_verified?'Cases passed / total':'Provisional score / total'}</small><strong>{model.passed_cases}/{model.total_cases}</strong><small>Completed: {model.completed_cases} · Current: {model.current_case||'—'}</small></article><article><small>Elapsed</small><strong>{(model.elapsed_ms/1000).toFixed(1)} s</strong><small>Ollama version: {model.server_version??'—'}</small></article></div>
  {model.model_info&&<p>Installed model: {mib(model.model_info.size_bytes)} · {model.model_info.parameters} · {model.model_info.quantization}</p>}
- {model.can_start&&<div className="consent"><label><input type="checkbox" checked={modelConsent} onChange={e=>setModelConsent(e.target.checked)}/> I authorize only this fixed local synthetic inference.</label><button disabled={!modelConsent||busy||stopping||!connected} onClick={startModel}>Start local AI evaluation</button></div>}
+ {model.can_start&&<div className="consent"><label><input type="checkbox" checked={modelConsent} disabled={busy||stopping||!connected} onChange={e=>setModelConsent(e.target.checked)}/> I authorize only this fixed local synthetic inference.</label><button disabled={!modelConsent||busy||stopping||!connected} onClick={startModel}>Start local AI evaluation</button></div>}
  {model.status==='RUNNING'&&model.mode==='cancel'&&<p>Click the persistent Emergency stop button when INFERENCE REQUEST SENT appears.</p>}
  {model.error&&<p role="alert" className="error">{model.error}</p>}
  {model.cases.length>0&&!model.evidence_verified&&<p className="small">Provisional model responses — not an accepted or persisted result.</p>}
