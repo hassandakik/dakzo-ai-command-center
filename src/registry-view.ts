@@ -47,3 +47,15 @@ export function requireModelView<T>(view:T):T{
   !nullableString(view.evidence_sha256)||!nullableString(view.error))throw new Error('Model evaluation response malformed');
  return view;
 }
+
+// Repository analysis uses signed risk results and nullable observations.
+// Reject malformed wire data before publishing consent or evidence to React.
+export function requireRepositoryLiveView<T>(view:T):T{
+ if(!record(view)||!['run_id','source_run_id','prior_run_id','model','model_digest','status','phase'].every(key=>str(view[key]))||
+  !['review_only','can_start','cancellation_requested','cancelled_in_flight','client_request_ended','provider_compute_stopped_verified','evidence_verified'].every(key=>typeof view[key]==='boolean')||
+  !u32(view.requests_sent)||!u32(view.total_requests)||!['elapsed_ms','run_seconds','request_seconds','context_tokens','output_tokens'].every(key=>nonnegative(view[key]))||
+  !nullableString(view.ai_status)||!(view.ai_checks===null||nonnegative(view.ai_checks))||!(view.deterministic_checks===null||nonnegative(view.deterministic_checks))||
+  !(view.risk_result===null||integer(view.risk_result))||!Array.isArray(view.recommendations)||!view.recommendations.every(str)||
+  !(view.source_snapshot_unchanged===null||typeof view.source_snapshot_unchanged==='boolean')||!nullableString(view.evidence_sha256)||!nullableString(view.error))throw new Error('Live repository response malformed');
+ return view;
+}
