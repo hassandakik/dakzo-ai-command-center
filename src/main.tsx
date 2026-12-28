@@ -2,7 +2,7 @@ import React,{useEffect,useLayoutEffect,useState,useRef,useSyncExternalStore} fr
 import {sessionStop} from './session-stop';
 import {requireSupervisorView} from './supervisor-view';
 import {requireControllerStartup} from './startup-view';
-import {requirePatchView} from './patch-view';
+import {requirePatchView,patchConsentScope,currentPatchConsent,type PatchConsentBinding} from './patch-view';
 import {requireRepositoryReview,requireRealSourceReview} from './historical-view';
 import {requireTaskRows,requireTaskSubmissionId,requireIntegrationRows,requireDashboardView,requireDashboardAvailability,requireModelView,requireRepositoryLiveView} from './registry-view';
 import {invoke} from '@tauri-apps/api/core';
@@ -302,7 +302,12 @@ function App(){
  const [repository,setRepository]=useState<RepositoryView|null>(null),[repositoryError,setRepositoryError]=useState('');
  const [live,setLive]=useState<RepositoryLiveView|null>(null),[liveError,setLiveError]=useState(''),[liveConsent,setLiveConsent]=useState(false);
  const [realSource,setRealSource]=useState<RealSourceView|null>(null),[realSourceError,setRealSourceError]=useState('');
- const [patch,setPatch]=useState<PatchView|null>(null),[patchError,setPatchError]=useState(''),[patchConsent,setPatchConsent]=useState<PatchAction|null>(null);
+ const [patch,setPatch]=useState<PatchView|null>(null),[patchError,setPatchError]=useState(''),[patchConsentBinding,setPatchConsentBinding]=useState<PatchConsentBinding|null>(null);
+ const patchConsent=currentPatchConsent(patchConsentBinding,patch,status);
+ function setPatchConsent(action:PatchAction|null){
+  const scope=action===null?null:patchConsentScope(patch,status,action);
+  setPatchConsentBinding(action!==null&&scope!==null?{action,scope}:null);
+ }
  const key=useRef(crypto.randomUUID()),pending=useRef(false),stopPending=useRef(false),refreshing=useRef(false),revision=useRef(0),reads=useRef<ControllerReads>({});
  const dashboardObservation=useRef<ControllerObservation<Supervisor>|null>(null);
  const [lastStatusAt,setLastStatusAt]=useState<number|null>(null),[statusError,setStatusError]=useState('');
@@ -367,7 +372,7 @@ function App(){
    if(!dashboard?.can_start)setConsent(false);
    if(!model?.can_start)setModelConsent(false);
    if(!live?.can_start)setLiveConsent(false);
-   if(!patch||(!patch.can_apply&&!patch.can_validate&&!patch.can_rollback))setPatchConsent(null);
+   setPatchConsentBinding(current=>currentPatchConsent(current,patch,v.supervisor)!==null?current:null);
   },()=>{
    invalidateDashboardObservation();
    setStatus(null);setStatusError('Controller status unavailable. Previous observations are not current; no task execution is permitted.');

@@ -16,3 +16,23 @@ export function requirePatchView<T>(view:T):T{
   !(view.summary===null||summary(view.summary)))throw new Error('Patch dashboard response malformed');
  return view;
 }
+
+// An action-only checkbox must not transfer consent to a replacement run,
+// approval, workspace, controller incarnation or stop generation.
+export type PatchConsentAction='apply'|'validate'|'rollback';
+export type PatchConsentBinding={action:PatchConsentAction,scope:string};
+export function patchConsentScope(view:unknown,supervisor:unknown,action:PatchConsentAction):string|null{
+ if(!record(view)||!record(supervisor)||view.review_only!==false||view.authorization_closed!==false||
+  supervisor.stop_state!=='STARTUP_DENY'||supervisor.stop_latched!==true||supervisor.dispatch_allowed!==false||
+  !Number.isSafeInteger(supervisor.controller_pid)||!Number.isSafeInteger(supervisor.stop_generation)||
+  (action==='apply'?view.can_apply:action==='validate'?view.can_validate:view.can_rollback)!==true||
+  !record(view.summary)||!summary(view.summary)||!str(view.run_id)||!str(view.status))return null;
+ const s=view.summary;
+ return JSON.stringify([action,supervisor.controller_pid,supervisor.stop_generation,view.run_id,view.status,
+  s.proposal_run_id,s.proposal_sha256,s.original_failed_sha256,s.prior_validation_sha256,s.approval_sha256,s.plan_sha256,
+  s.target,s.unified_diff,s.preimage_sha256,s.postimage_sha256,s.current_manifest_sha256,s.apply_sha256,s.rollback_sha256,
+  record(s.validation)?s.validation.evidence_sha256:null]);
+}
+export function currentPatchConsent(binding:PatchConsentBinding|null,view:unknown,supervisor:unknown):PatchConsentAction|null{
+ return binding&&patchConsentScope(view,supervisor,binding.action)===binding.scope?binding.action:null;
+}
