@@ -99,6 +99,6 @@ export function beginStatusMutation(state:Pick<PollState,'pending'|'stopPending'
  state.pending.current=true;
  return ++state.revision.current;
 }
-export function currentStatusMutation(state:Pick<PollState,'pending'|'stopPending'|'revision'>,revision:number):boolean{
- return state.pending.current&&!state.stopPending.current&&state.revision.current===revision;
+export function currentStatusMutation(state:Pick<PollState,'pending'|'stopPending'|'revision'>,revision:number,scope?:{mounted:boolean;stopLatched:boolean;allowStop?:boolean}):boolean{
+ return (!scope||(scope.mounted&&(!scope.stopLatched||scope.allowStop===true)))&&state.pending.current&&!state.stopPending.current&&state.revision.current===revision;
 }

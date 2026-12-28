@@ -304,7 +304,7 @@ function App(){
  const [now,setNow]=useState(()=>observationNow()),[manualRefreshing,setManualRefreshing]=useState(false);
  const [controllerStartup,setControllerStartup]=useState<ControllerStartup|null>(null);
  const [development,setDevelopment]=useState<DevelopmentView>({status:'IDLE',phase:'Awaiting project authorization',progress:0,project_path:null,run_id:null,recovery_of:null,workspace_path:null,objective:null,model:null,plan:null,changed_files:[],test_attempts:0,logs:[],report:null,error:null,baseline_checkpoint:null,candidate_checkpoint:null,rollback_available:false,diff:null,evidence:null,repository:null,context:null,current_task:null,task_index:0,task_total:0,current_role:null,task_queue:[],batch_index:0,batch_total:0,inference:[],blockers:[],budget:null,selected_model:null,completed_task_count:0,approved:false,approval_sha256:null,export_path:null});
- const developmentPending=useRef(false),developmentRefreshing=useRef(false),developmentRevision=useRef(0);
+ const mounted=useRef(false),developmentPending=useRef(false),developmentRefreshing=useRef(false),developmentRevision=useRef(0);
  const devObservation=useRef<ControllerObservation<DevelopmentView>|null>(null),[devObservedAt,setDevObservedAt]=useState<number|null>(null);
  const devCurrent=developmentStatusObservationCurrent(devObservedAt,now);
  const [devPreparation,setDevPreparationState]=useState<DevelopmentPreparation|null>(null),[devPath,setDevPath]=useState(''),[devObjective,setDevObjective]=useState(''),[devModel,setDevModel]=useState(''),[devModels,setDevModels]=useState<InstalledDevelopmentModel[]>([]),[devModelsError,setDevModelsError]=useState(''),[devAuthorized,setDevAuthorized]=useState(false),[devBusy,setDevBusy]=useState(false),[devError,setDevError]=useState('');
@@ -333,11 +333,14 @@ function App(){
   setDevAuthorized(false);setDevAllowEscalation(false);setDevPreparation(null);
  }
  useLayoutEffect(()=>{
-  const unsubscribe=sessionStop.subscribe(syncEmergencyLatch);syncEmergencyLatch();return unsubscribe;
+  mounted.current=true;
+  const unsubscribe=sessionStop.subscribe(syncEmergencyLatch);syncEmergencyLatch();
+  return()=>{mounted.current=false;++revision.current;++developmentRevision.current;unsubscribe()};
  },[]);
- function dashboardActionCurrent(){const observedNow=observationNow();return sessionStop.getSnapshot()===null&&!stopUncertain.current&&controllerMutationAllowed(status,devObservation.current?.value??null)&&developmentStatusObservationCurrent(devObservation.current?.observedAt??null,observedNow)&&controllerActionCurrent(dashboardObservation.current,status,lastStatusAt,observedNow)}
+ function dashboardActionCurrent(){const observedNow=observationNow();return mounted.current&&sessionStop.getSnapshot()===null&&!stopUncertain.current&&controllerMutationAllowed(status,devObservation.current?.value??null)&&developmentStatusObservationCurrent(devObservation.current?.observedAt??null,observedNow)&&controllerActionCurrent(dashboardObservation.current,status,lastStatusAt,observedNow)}
  function invalidateDashboardObservation(){dashboardObservation.current=null;setLastStatusAt(null)}
  async function readDashboard(){
+  if(!mounted.current)return;
   await runStatusPoll({pending,stopPending,refreshing,revision},()=>invoke<DashboardSnapshot>('dashboard_snapshot'),(v,observedAt)=>{
    if(v.supervisor&&controllerStopConfirmed(v.supervisor))sessionStop.confirm();
    dashboardObservation.current={value:v.supervisor,observedAt};
@@ -361,9 +364,11 @@ function App(){
   });
  }
  function refreshDashboard(){
+  if(!mounted.current)return Promise.resolve();
   return coordinateReads(reads.current,{pending,stopPending,revision},false,[readDashboard]);
  }
  function refresh(){
+  if(!mounted.current)return Promise.resolve();
   void refreshDevelopment();
   return coordinateReads(reads.current,{pending,stopPending,revision},true,[
    readDashboard,
@@ -385,12 +390,13 @@ function App(){
   return requireDevelopmentRenderView(requireDevelopmentStatusObservation(view));
  }
  async function refreshDevelopment(){
+  if(!mounted.current)return;
   await runStatusPoll({pending:developmentPending,stopPending,refreshing:developmentRefreshing,revision:developmentRevision},()=>invoke<DevelopmentView>('development_status'),(v,observedAt)=>{
    validateDevelopmentResponse(v);recordDevelopmentObservation({value:v,observedAt});setNow(observationNow());setDevelopment(v);setDevError(current=>developmentPollError(current,true))
   },()=>{recordDevelopmentObservation(null);setDevAuthorized(false);setDevPreparation(null);setDevError(current=>developmentPollError(current,false))});
  }
  async function refreshDevelopmentModels(){
-  if(modelRefreshPending.current||stopPending.current)return;
+  if(!mounted.current||modelRefreshPending.current||stopPending.current)return;
   modelRefreshPending.current=true;modelInventory.current=null;setModelRefreshing(true);
   setDevAuthorized(false);setDevAllowEscalation(false);
   try{
@@ -410,16 +416,16 @@ function App(){
   return()=>{window.clearInterval(pollTimer);window.clearInterval(clockTimer)};
  },[]);
  function beginDevelopmentAction(allowUnavailable=false){
-  if(!allowUnavailable&&(!dashboardActionCurrent()||!developmentActionCurrent()))return null;
+  if(!mounted.current||(!allowUnavailable&&(!dashboardActionCurrent()||!developmentActionCurrent())))return null;
   const rev=beginStatusMutation({pending:developmentPending,stopPending,revision:developmentRevision});
   if(rev!==null){recordDevelopmentObservation(null);setDevBusy(true);setDevError('')}
   return rev;
  }
- function currentDevelopmentAction(rev:number){
-  return currentStatusMutation({pending:developmentPending,stopPending,revision:developmentRevision},rev);
+ function currentDevelopmentAction(rev:number,allowStop=false){
+  return currentStatusMutation({pending:developmentPending,stopPending,revision:developmentRevision},rev,{mounted:mounted.current,stopLatched:sessionStop.getSnapshot()!==null,allowStop});
  }
  function finishDevelopmentAction(){
-  developmentPending.current=false;setDevBusy(false);void refreshDevelopment();
+  developmentPending.current=false;if(!mounted.current)return;setDevBusy(false);void refreshDevelopment();
  }
  async function prepareDevelopment(selectedPath=devPath){
   if(devBusy||!selectedPath.trim())return;const rev=beginDevelopmentAction();if(rev===null)return;
@@ -452,8 +458,8 @@ function App(){
  async function cancelDevelopment(){
   if(devBusy)return;const rev=beginDevelopmentAction(true);if(rev===null)return;
   setDevAuthorized(false);setDevPreparation(null);
-  try{const view=await requestDevelopmentCancellation(()=>invoke<DevelopmentView>('development_cancel'));if(!currentDevelopmentAction(rev))return;setDevelopment(validateDevelopmentResponse(view))}
-  catch{if(!currentDevelopmentAction(rev))return;setDevError('Cancellation acknowledgement is unavailable. Use Emergency stop and do not assume the worker exited.')}
+  try{const view=await requestDevelopmentCancellation(()=>invoke<DevelopmentView>('development_cancel'));if(!currentDevelopmentAction(rev,true))return;setDevelopment(validateDevelopmentResponse(view))}
+  catch{if(!currentDevelopmentAction(rev,true))return;setDevError('Cancellation acknowledgement is unavailable. Use Emergency stop and do not assume the worker exited.')}
   finally{finishDevelopmentAction()}
  }
  async function pauseDevelopment(){
