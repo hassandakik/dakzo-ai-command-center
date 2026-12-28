@@ -63,3 +63,7 @@ export function requireRepositoryLiveView<T>(view:T):T{
 export function requireDashboardAvailability(available:unknown,view:unknown):void{
  if(typeof available!=='boolean'||view===undefined||(!available&&view!==null))throw new Error('Dashboard availability malformed');
 }
+
+export function requireTaskSubmissionId(id:unknown):void{
+ if(typeof id!=='string'||id.length!==36||!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id))throw new Error('Task submission response malformed');
+}

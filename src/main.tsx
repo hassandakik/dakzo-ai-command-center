@@ -4,7 +4,7 @@ import {requireSupervisorView} from './supervisor-view';
 import {requireControllerStartup} from './startup-view';
 import {requirePatchView} from './patch-view';
 import {requireRepositoryReview,requireRealSourceReview} from './historical-view';
-import {requireTaskRows,requireIntegrationRows,requireDashboardView,requireDashboardAvailability,requireModelView,requireRepositoryLiveView} from './registry-view';
+import {requireTaskRows,requireTaskSubmissionId,requireIntegrationRows,requireDashboardView,requireDashboardAvailability,requireModelView,requireRepositoryLiveView} from './registry-view';
 import {invoke} from '@tauri-apps/api/core';
 import './style.css';
 import './development.css';
@@ -513,7 +513,7 @@ function App(){
  async function submit(){
   if(pending.current||stopPending.current||!dashboardActionCurrent())return;
   invalidateDashboardObservation();pending.current=true;setBusy(true);const rev=++revision.current;
-  try{await invoke('task_submit',{request:{api_version:1,idempotency_key:key.current}});key.current=crypto.randomUUID()}
+  try{requireTaskSubmissionId(await invoke<unknown>('task_submit',{request:{api_version:1,idempotency_key:key.current}}));key.current=crypto.randomUUID()}
   catch{setError('Request rejected or outcome uncertain. Retry uses the same request key.');return}
   finally{pending.current=false;setBusy(false)}
   if(rev===revision.current)await refresh();

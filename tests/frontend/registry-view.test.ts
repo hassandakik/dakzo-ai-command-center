@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {requireTaskRows,requireIntegrationRows,requireDashboardView,requireDashboardAvailability,requireModelView} from '../../src/registry-view.ts';
+import {requireTaskRows,requireTaskSubmissionId,requireIntegrationRows,requireDashboardView,requireDashboardAvailability,requireModelView} from '../../src/registry-view.ts';
 
 test('native task registry permits empty and valid nullable rows without copying',()=>{
  const rows=[{id:'task-1',state:'BLOCKED',blocker:null,version:1},{id:'task-2',state:'BLOCKED',blocker:'DENIED',version:2}];
@@ -53,4 +53,12 @@ test('contradictory unavailable lab cannot silently publish a fresh observation'
 });
 test('missing dashboard or non-Boolean availability cannot publish a fresh observation',()=>{
  for(const [available,view] of [[true,undefined],[false,undefined],[undefined,null],['false',null],[0,null]])assert.throws(()=>requireDashboardAvailability(available,view),/Dashboard availability malformed/);
+});
+
+test('native canonical UUID v4 task acknowledgement is accepted',()=>{
+ for(const variant of ['8','9','a','b'])assert.doesNotThrow(()=>requireTaskSubmissionId('01234567-89ab-4cde-'+variant+'123-456789abcdef'));
+});
+test('malformed acknowledgement cannot consume the request key',()=>{
+ const id='01234567-89ab-4cde-8123-456789abcdef';
+ for(const bad of [undefined,null,false,{},[],0,'',id.toUpperCase(),id+'\n',id.replace('-4','-1'),id.replace('-8123','-0123')])assert.throws(()=>requireTaskSubmissionId(bad),/Task submission response malformed/);
 });
