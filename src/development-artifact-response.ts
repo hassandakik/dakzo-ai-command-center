@@ -32,3 +32,14 @@ export function requireDevelopmentRollbackResponse<T extends RollbackView>(befor
   throw new Error('Development rollback acknowledgement does not match the requested operation');
  return after;
 }
+
+// Pause and resume acknowledge a request, not a completed transition. In
+// particular native resume remains PAUSED until workspace revalidation finishes.
+type RunControlView={run_id:string|null;status:string;phase:string;error:string|null};
+export function requireDevelopmentRunControlResponse<T extends RunControlView>(before:RunControlView,after:T,action:'pause'|'resume'):T{
+ const status=action==='pause'?'PAUSING':'PAUSED';
+ const phase=action==='pause'?'Pause requested; finishing the current bounded operation':'Resume requested; workspace evidence is being revalidated';
+ if(!before.run_id||after.run_id!==before.run_id||after.status!==status||after.phase!==phase||after.error!==null)
+  throw new Error('Development run control acknowledgement does not match the requested operation');
+ return after;
+}
