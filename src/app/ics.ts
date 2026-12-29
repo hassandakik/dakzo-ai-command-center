@@ -109,13 +109,16 @@ export function readCalendar(text:string,zone=here()):Read{
   }else if(!parent)reject();
  }
  if(stack.length||!calendars)reject();
- let mine:Line[]|null=null,inner='',trigger:string|null=null;
+ let mine:Line[]|null=null,trigger:string|null=null;
+ // The validated component stream can contain nested extension components.
+ // Only direct event fields and direct VALARM properties belong to the event.
+ const inner:string[]=[];
  for(const l of all){
   const what=l.value.trim().toUpperCase();
-  if(l.name==='BEGIN'){if(what==='VEVENT'){mine=[];trigger=null}else if(mine)inner=what;continue}
-  if(l.name==='END'&&inner){if(what===inner)inner='';continue}
-  if(mine&&inner==='VALARM'){if(l.name==='TRIGGER'&&!l.params.RELATED?.startsWith('END'))trigger??=l.value;continue}
-  if(l.name!=='END'||what!=='VEVENT'){if(mine&&!inner)mine.push(l);continue}
+  if(l.name==='BEGIN'){if(what==='VEVENT'){mine=[];trigger=null}else if(mine)inner.push(what);continue}
+  if(l.name==='END'&&inner.length){inner.pop();continue}
+  if(mine&&inner.length===1&&inner[0]==='VALARM'){if(l.name==='TRIGGER'&&!l.params.RELATED?.startsWith('END'))trigger??=l.value;continue}
+  if(l.name!=='END'||what!=='VEVENT'){if(mine&&!inner.length)mine.push(l);continue}
   if(!mine)continue;
   const got=mine;mine=null;const one=(n:string)=>got.find(x=>x.name===n);
   const start=one('DTSTART')&&when(one('DTSTART')!,zone,missing);if(!start||one('STATUS')?.value.trim().toUpperCase()==='CANCELLED'){const r=one('RECURRENCE-ID'),at=r&&when(r,zone,missing);if(at&&one('UID'))moved.push({uid:one('UID')!.value.trim(),at:at.ms});skipped++;continue}

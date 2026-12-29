@@ -199,3 +199,14 @@ test('case-insensitive markers and valid extension components still work',()=>{
  const r=readCalendar(wrap('begin:X-EXTENSION','X-NOTE:optional','end:X-EXTENSION','begin:VEVENT','UID:one','DTSTART:20261201T100000Z','end:VEVENT'),'UTC');
  assert.deepEqual(r.events.map(e=>e.uid),['one']);
 });
+
+test('nested extensions cannot inject event fields or suppress subsequent real fields',()=>{
+ const r=readCalendar(wrap('BEGIN:VEVENT','UID:one','BEGIN:X-OUTER','BEGIN:X-INNER','END:X-INNER','DTSTART:20261202T100000Z','SUMMARY:extension','STATUS:CANCELLED','END:X-OUTER','DTSTART:20261201T100000Z','SUMMARY:real event','END:VEVENT'),'UTC');
+ assert.equal(r.skipped,0);assert.equal(r.events.length,1);
+ assert.deepEqual([r.events[0].title,iso(r.events[0].start_ms)],['real event','2026-12-01T10:00:00.000Z']);
+});
+test('only direct event alarm properties set the reminder, even with nested extensions',()=>{
+ const r=readCalendar(wrap('BEGIN:VEVENT','UID:one','DTSTART:20261201T100000Z','BEGIN:X-OUTER','BEGIN:VALARM','TRIGGER:-PT60M','END:VALARM','END:X-OUTER',
+  'BEGIN:VALARM','BEGIN:X-INNER','TRIGGER:-PT45M','END:X-INNER','TRIGGER:-PT15M','END:VALARM','DESCRIPTION:real note','END:VEVENT'),'UTC');
+ assert.deepEqual([r.events[0].remind,r.events[0].note],[15,'real note']);
+});
