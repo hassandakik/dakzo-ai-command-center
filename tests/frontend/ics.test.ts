@@ -232,3 +232,29 @@ test('the first supported zero or negative start alarm remains the selected remi
   assert.equal(r.events[0].remind,0,trigger);
  }
 });
+
+const durationCalendar=(...lines:string[])=>['BEGIN:VCALENDAR','VERSION:2.0','BEGIN:VEVENT','UID:duration','DTSTART:20261201T100000Z',...lines,'END:VEVENT','END:VCALENDAR',''].join('\r\n');
+const durationAlarm=(v:string)=>['BEGIN:VALARM','ACTION:DISPLAY',`TRIGGER:${v}`,'END:VALARM'];
+test('malformed or nonpositive explicit event durations are skipped',()=>{
+ for(const v of ['P','PT','P1DT','P1W2D','P1WT2H','PT1H2S','PT0S','-PT0M','-PT1M','P999999999999999999999999W']){
+  const r=readCalendar(durationCalendar(`DURATION:${v}`),'UTC');
+  assert.deepEqual([r.events.length,r.skipped],[0,1],v);
+ }
+});
+test('malformed reminder durations do not mask subsequent valid reminders',()=>{
+ for(const v of ['-P','-PT','-P1DT','-P1W2D','-P1WT2H','-PT1H2S']){
+  const r=readCalendar(durationCalendar(...durationAlarm(v),...durationAlarm('-PT15M')),'UTC');
+  assert.equal(r.events[0].remind,15,v);
+ }
+});
+test('valid duration forms and explicit zero reminders retain their values',()=>{
+ for(const [v,seconds] of [['P1W',604800],['P2D',172800],['P1DT2H',93600],['PT1H0M2S',3602],['PT2M3S',123],['PT30S',30],['+PT1H',3600],['pt15m',900]] as const){
+  const r=readCalendar(durationCalendar(`DURATION:${v}`,...durationAlarm('-PT0M')),'UTC');
+  assert.equal(r.skipped,0,v);assert.equal(r.events[0].end_ms-r.events[0].start_ms,seconds*1000,v);assert.equal(r.events[0].remind,0,v);
+  assert.deepEqual(readCalendar(writeCalendar(r.events,0,'UTC'),'UTC'),r,v);
+ }
+});
+test('case-insensitive date duration retains local day semantics across clock changes',()=>{
+ const r=readCalendar(durationCalendar('DURATION:p2d').replace('DTSTART:20261201T100000Z','DTSTART;VALUE=DATE:20260328'),'Europe/Paris');
+ assert.equal(r.skipped,0);assert.equal(r.events[0].end_ms-r.events[0].start_ms,47*3600000);
+});

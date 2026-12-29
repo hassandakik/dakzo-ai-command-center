@@ -39,7 +39,12 @@ function when(l:Line,zone:string,missing:Set<string>):{ms:number;day:boolean}|nu
  let own=zone;if(l.params.TZID){const k=known(l.params.TZID);if(k)own=k;else missing.add(l.params.TZID)}
  return {ms:moment(clock,own),day:false};
 }
-function length(v:string){const m=/^([+-]?)P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(v.trim());return m?(m[1]==='-'?-1:1)*((+(m[2]??0)*7+ +(m[3]??0))*86400+ +(m[4]??0)*3600+ +(m[5]??0)*60+ +(m[6]??0))*1000:null}
+function length(v:string){
+ // RFC 5545: weeks stand alone, a time needs a unit, and seconds after hours need minutes.
+ const m=/^([+-]?)P(?:(\d+)W|(?=\d+D|T)(?:(\d+)D)?(?:T(?=\d+[HMS])(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?)$/i.exec(v.trim());
+ if(!m||m[4]!==undefined&&m[5]===undefined&&m[6]!==undefined)return null;
+ return (m[1]==='-'?-1:1)*((+(m[2]??0)*7+ +(m[3]??0))*86400+ +(m[4]??0)*3600+ +(m[5]??0)*60+ +(m[6]??0))*1000;
+}
 /** The days of a month that a repeat names. */
 function monthDays(y:number,m:number,r:Repeat){
  const long=new Date(Date.UTC(y,m+1,0)).getUTCDate(),all=Array.from({length:long},(_,i)=>i+1).filter(d=>{const w=(new Date(Date.UTC(y,m,d)).getUTCDay()+6)%7;
@@ -130,9 +135,9 @@ export function readCalendar(text:string,zone=here()):Read{
   const got=mine;mine=null;const one=(n:string)=>got.find(x=>x.name===n);
   const start=one('DTSTART')&&when(one('DTSTART')!,zone,missing);if(!start||one('STATUS')?.value.trim().toUpperCase()==='CANCELLED'){const r=one('RECURRENCE-ID'),at=r&&when(r,zone,missing);if(at&&one('UID'))moved.push({uid:one('UID')!.value.trim(),at:at.ms});skipped++;continue}
   const end=one('DTEND')&&when(one('DTEND')!,zone,missing),duration=one('DURATION'),long=duration?length(duration.value):null;
-  if((one('DTEND')&&(!end||end.day!==start.day))||(duration&&(long===null||!Number.isFinite(long)))||(end&&duration)){skipped++;continue}
+  if((one('DTEND')&&(!end||end.day!==start.day))||(duration&&(long===null||!Number.isFinite(long)||long<=0))||(end&&duration)){skipped++;continue}
   // A DATE event spans local calendar days, which may have 23 or 25 hours.
-  if(start.day&&duration&&(!/^\+?P(?:\d+W|\d+D)$/.test(duration.value.trim())||long===null||long<=0||long>366*86_400_000)){skipped++;continue}
+  if(start.day&&duration&&(!/^\+?P(?:\d+W|\d+D)$/i.test(duration.value.trim())||long===null||long<=0||long>366*86_400_000)){skipped++;continue}
   const end_ms=end?end.ms:start.day?moment(wall(start.ms,zone)+(long??86_400_000),zone):start.ms+(long??0);
   if(end_ms<start.ms||end_ms-start.ms>366*86_400_000||start.day&&end_ms===start.ms){skipped++;continue}
   const uid=one('UID')?.value.trim().slice(0,400)||`${start.ms}-${oneLine(one('SUMMARY')?.value??'',80)}`,instead=one('RECURRENCE-ID')&&when(one('RECURRENCE-ID')!,zone,missing);
