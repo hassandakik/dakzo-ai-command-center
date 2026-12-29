@@ -47,10 +47,12 @@ export function shellStatusPoll<S extends Observation,N extends {id:number;read:
  // Notice delivery is best effort. A stalled notice RPC must never hold the
  // status queue. Keep at most one in-flight notice read and one pending batch.
  const noticeLoader=conversationLoader(async()=>{
+  checkExpiry();
   const count=pending,epoch=noticeEpoch;
   pending=0;
   if(!count||suppressed())return;
   const news=await notices();
+  checkExpiry();
   if(suppressed()||epoch!==noticeEpoch)return;
   const selected=new Map<number,N>();
   for(const n of news){
@@ -58,6 +60,7 @@ export function shellStatusPoll<S extends Observation,N extends {id:number;read:
    if(selected.size>=count)break;
   }
   for(const n of [...selected.values()].reverse()){
+   checkExpiry();
    if(suppressed()||epoch!==noticeEpoch)return;
    delivered.add(n.id);
    if(delivered.size>256)delivered.delete(delivered.values().next().value!);
@@ -72,6 +75,8 @@ export function shellStatusPoll<S extends Observation,N extends {id:number;read:
   if(!live)return;
   const age=clock()-dispatchedAt;
   if(!Number.isFinite(age)||age<0||age>=maxAge||!validObservation(s)){deny();return}
+  // A timer delayed by sleep must not let a fresh reply revive an old notice batch.
+  checkExpiry();
   clearExpiry();observedAt=dispatchedAt;
   expiry=setTimeout(checkExpiry,Math.ceil(maxAge-age));
   apply(s,dispatchedAt+maxAge);

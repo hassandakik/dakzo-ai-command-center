@@ -96,3 +96,33 @@ test('malformed status invalidates a stalled notice batch even after a fresh hea
   gate.resolve([{id:42,read:0}]);await tick();assert.equal(denied,1);assert.deepEqual(seen,[]);
  }finally{p.close()}
 });
+
+test('a delayed notice reply cannot publish after observation expiry before its timer fires',async()=>{
+ let now=0,calls=0,denied=0;const seen:number[]=[];
+ const gate=deferred<{id:number;read:number}[]>();
+ const p=shellStatusPoll(async()=>status(++calls-1),()=>gate.promise,()=>{},()=>denied++,()=>false,n=>seen.push(n.id),()=>now);
+ try{
+  await p.poll();await p.poll();await tick();
+  now=3000;gate.resolve([{id:1,read:0}]);await tick();
+  assert.deepEqual(seen,[]);assert.equal(denied,1);
+ }finally{p.close()}
+});
+test('a fresh status reply cannot revive a pending notice from before an unobserved expiry',async()=>{
+ let now=0,calls=0,denied=0;const seen:number[]=[];
+ const notice=deferred<{id:number;read:number}[]>(),renewal=deferred<ReturnType<typeof status>>();
+ const p=shellStatusPoll(async()=>++calls===3?renewal.promise:status(calls-1),()=>notice.promise,()=>{},()=>denied++,()=>false,n=>seen.push(n.id),()=>now);
+ try{
+  await p.poll();await p.poll();await tick();
+  now=2000;const pending=p.poll();await tick();now=3000;renewal.resolve(status(1));await pending;
+  notice.resolve([{id:1,read:0}]);await tick();assert.deepEqual(seen,[]);assert.equal(denied,1);
+ }finally{p.close()}
+});
+test('a continuous renewal does not invalidate an outstanding notice',async()=>{
+ let now=0,calls=0,denied=0;const seen:number[]=[];
+ const gate=deferred<{id:number;read:number}[]>();
+ const p=shellStatusPoll(async()=>status(Math.min(++calls-1,1)),()=>gate.promise,()=>{},()=>denied++,()=>false,n=>seen.push(n.id),()=>now);
+ try{
+  await p.poll();await p.poll();await tick();now=2000;await p.poll();now=3000;
+  gate.resolve([{id:1,read:0}]);await tick();assert.deepEqual(seen,[1]);assert.equal(denied,0);
+ }finally{p.close()}
+});
