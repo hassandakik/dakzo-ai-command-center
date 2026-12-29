@@ -92,3 +92,42 @@ test('a waiting display read does not block other projects and resumes after a f
  const other=await readCheckSettings('other-project',async()=>({...settings,online:true}));const before=reads;
  finish.resolve();await rejected;assert.deepEqual(await view,settings);assert.equal(before,0);assert.equal(other.online,true);
 });
+
+test('a delayed display snapshot cannot revive online access after a newer opt-out completes',async()=>{
+ let stored={...settings,online:true},reads=0;
+ const first=deferred<CheckSettings>();
+ const view=readCheckSettings('overlap',()=>++reads===1?first.promise:Promise.resolve(stored));
+ const old=stored;
+ const session=checkSettingsSession(async()=>stored,async s=>{stored=s},'overlap');
+ await session.change({online:false});first.resolve(old);
+ assert.equal((await view).online,false);assert.equal(reads,2);
+});
+test('a read invalidated during IPC waits for the new write and returns the committed settings',async()=>{
+ let stored={...settings},reads=0;
+ const first=deferred<CheckSettings>(),finish=deferred<void>(),started=deferred<void>();
+ const view=readCheckSettings('overlap',()=>++reads===1?first.promise:Promise.resolve(stored));
+ const session=checkSettingsSession(async()=>stored,async s=>{started.resolve();await finish.promise;stored=s},'overlap');
+ const write=session.change({online:true});await started.promise;first.resolve(stored);
+ let settled=false;void view.then(()=>{settled=true});await new Promise<void>(r=>setImmediate(r));const early=settled;
+ finish.resolve();await write;
+ assert.equal(early,false);assert.equal((await view).online,true);assert.equal(reads,2);
+});
+test('overlapping display readers retry independently; a different project is not invalidated',async()=>{
+ let stored={...settings,online:true},aReads=0,bReads=0,otherReads=0;
+ const a=deferred<CheckSettings>(),b=deferred<CheckSettings>(),other=deferred<CheckSettings>();
+ const one=readCheckSettings('overlap',()=>++aReads===1?a.promise:Promise.resolve(stored));
+ const two=readCheckSettings('overlap',()=>++bReads===1?b.promise:Promise.resolve(stored));
+ const separate=readCheckSettings('separate',()=>{otherReads++;return other.promise});
+ const old=stored;await checkSettingsSession(async()=>stored,async s=>{stored=s},'overlap').change({online:false});
+ a.resolve(old);b.resolve(old);other.resolve(old);
+ assert.equal((await one).online,false);assert.equal((await two).online,false);assert.equal((await separate).online,true);
+ assert.deepEqual([aReads,bReads,otherReads],[2,2,1]);
+});
+test('an invalidated read error is retried but a current read error is surfaced',async()=>{
+ let stored={...settings},reads=0;const first=deferred<CheckSettings>();
+ const view=readCheckSettings('overlap',()=>++reads===1?first.promise:Promise.resolve(stored));
+ const result=view.catch(e=>e);
+ await checkSettingsSession(async()=>stored,async s=>{stored=s},'overlap').change({online:true});
+ first.reject(Error('obsolete read'));assert.deepEqual(await result,stored);assert.equal(reads,2);
+ await assert.rejects(readCheckSettings('overlap',async()=>{throw Error('current read')}),/current read/);
+});

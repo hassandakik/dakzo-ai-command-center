@@ -3,6 +3,9 @@ export type CheckSettings={every:number;online:boolean;max_lines:number};
 // A closed view cannot cancel an IPC write already dispatched. Keep its
 // reservation until settlement so a remount of the same project reads afterward.
 const projectWrites=new Map<string|symbol,Promise<void>>();
+// Keep a revision only while a display read is active, so a completed write
+// cannot disappear from the queue unnoticed by an older IPC response.
+const projectReads=new Map<string|symbol,{revision:number;count:number}>();
 
 // The native save operation replaces all three fields. Read the current settings
 // before changing one field, and never dispatch a write for a closed view.
@@ -16,6 +19,8 @@ export function checkSettingsSession(read:()=>Promise<CheckSettings>,write:(sett
    let release!:()=>void;
    const reservation=new Promise<void>(resolve=>{release=resolve});
    projectWrites.set(scope,reservation);
+   const readers=projectReads.get(scope);
+   if(readers)readers.revision++;
    try{
     if(prior)await prior;
     if(closed)return false;
@@ -39,7 +44,17 @@ export function checkSettingsSession(read:()=>Promise<CheckSettings>,write:(sett
 // A remounted or reloaded view must not display a snapshot from before a
 // previous settings write. Follow reservations added while waiting, too.
 export async function readCheckSettings<T>(scope:string|symbol,read:()=>Promise<T>):Promise<T>{
- let pending:Promise<void>|undefined;
- while((pending=projectWrites.get(scope)))await pending;
- return read();
+ const readers=projectReads.get(scope)??{revision:0,count:0};
+ projectReads.set(scope,readers);readers.count++;
+ try{
+  for(;;){
+   let pending:Promise<void>|undefined;
+   while((pending=projectWrites.get(scope)))await pending;
+   const revision=readers.revision;
+   try{
+    const value=await read();
+    if(revision===readers.revision)return value;
+   }catch(error){if(revision===readers.revision)throw error}
+  }
+ }finally{if(--readers.count===0)projectReads.delete(scope)}
 }
