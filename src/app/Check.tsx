@@ -45,7 +45,7 @@ function ScopedProjectCheck({p}:{p:Project}){
  const {go,confirm,version}=useApp(),act=useAct(),[busy,setBusy]=useState(false),[hidden,setHidden]=useState(false),[all,setAll]=useState(false),[saving,setSaving]=useState(false);
  const sessionRef=useRef<ReturnType<typeof checkSettingsSession>|null>(null);
  useLayoutEffect(()=>{
-  const session=checkSettingsSession(()=>call<State>('project_check',{id:p.id}),n=>call('save_check',{id:p.id,...n}));
+  const session=checkSettingsSession(()=>call<State>('project_check',{id:p.id}),n=>call('save_check',{id:p.id,...n}),p.id);
   sessionRef.current=session;
   return()=>{session.close();sessionRef.current=null};
  },[p.id]);

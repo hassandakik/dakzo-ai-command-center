@@ -39,3 +39,28 @@ test('live errors are reported and the session can retry; closed errors are supp
  const pending=deferred<CheckSettings>();const old=checkSettingsSession(()=>pending.promise,assert.fail);
  const change=old.change({online:true});old.close();pending.reject(Error('old'));assert.equal(await change,false);
 });
+
+test('remount of the same project waits for an in-flight opt-in before reading and saving opt-out',async()=>{
+ let stored={...settings};const started=deferred<void>(),finish=deferred<void>();const seen:string[]=[];
+ const old=checkSettingsSession(async()=>stored,async s=>{seen.push('old write');started.resolve();await finish.promise;stored=s},'project-a');
+ const optIn=old.change({online:true});await started.promise;old.close();
+ const fresh=checkSettingsSession(async()=>{seen.push('fresh read');return stored},async s=>{seen.push('fresh write');stored=s},'project-a');
+ const optOut=fresh.change({online:false});
+ await new Promise<void>(r=>setImmediate(r));const before=[...seen];
+ finish.resolve();await Promise.all([optIn,optOut]);
+ assert.deepEqual(before,['old write']);
+ assert.deepEqual(seen,['old write','fresh read','fresh write']);assert.equal(stored.online,false);
+});
+test('closed queued sessions are skipped, other projects can proceed, and a failed predecessor releases the queue',async()=>{
+ const started=deferred<void>(),finish=deferred<void>();const seen:string[]=[];
+ const old=checkSettingsSession(async()=>settings,async()=>{started.resolve();await finish.promise;throw Error('write failed')},'project-a');
+ const first=old.change({online:true});const rejected=assert.rejects(first,/write failed/);await started.promise;
+ const closed=checkSettingsSession(async()=>{seen.push('closed read');return settings},async()=>{seen.push('closed write')},'project-a');
+ const queued=closed.change({every:0});closed.close();
+ const fresh=checkSettingsSession(async()=>{seen.push('fresh read');return settings},async()=>{seen.push('fresh write')},'project-a');
+ const next=fresh.change({max_lines:1500});
+ const other=checkSettingsSession(async()=>settings,async()=>{seen.push('other write')},'project-b');
+ await other.change({online:true});const before=[...seen];finish.resolve();await rejected;
+ assert.equal(await queued,false);assert.equal(await next,true);
+ assert.deepEqual(before,['other write']);assert.deepEqual(seen,['other write','fresh read','fresh write']);
+});
