@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {checkSettingsSession,type CheckSettings} from '../../src/app/check-settings.ts';
+import {checkSettingsSession,readCheckSettings,type CheckSettings} from '../../src/app/check-settings.ts';
 
 const settings:CheckSettings={every:60,online:false,max_lines:800};
 const deferred=<T>()=>Promise.withResolvers<T>();
@@ -63,4 +63,32 @@ test('closed queued sessions are skipped, other projects can proceed, and a fail
  await other.change({online:true});const before=[...seen];finish.resolve();await rejected;
  assert.equal(await queued,false);assert.equal(await next,true);
  assert.deepEqual(before,['other write']);assert.deepEqual(seen,['other write','fresh read','fresh write']);
+});
+
+test('a remounted project does not display opt-out while an older opt-in is still saving',async()=>{
+ let stored={...settings};const started=deferred<void>(),finish=deferred<void>();let reads=0;
+ const old=checkSettingsSession(async()=>stored,async s=>{started.resolve();await finish.promise;stored=s},'project-display');
+ const optIn=old.change({online:true});await started.promise;old.close();
+ const view=readCheckSettings('project-display',async()=>{reads++;return stored});
+ await new Promise<void>(r=>setImmediate(r));const before=reads;
+ finish.resolve();await optIn;const shown=await view;
+ assert.equal(before,0);assert.equal(shown.online,true);
+});
+test('a view read follows queued writes even when a successor is queued after the read started',async()=>{
+ let stored={...settings};const started=deferred<void>(),finish=deferred<void>(),nextStarted=deferred<void>(),nextFinish=deferred<void>();let reads=0;
+ const old=checkSettingsSession(async()=>stored,async s=>{started.resolve();await finish.promise;stored=s},'project-display');
+ const optIn=old.change({online:true});await started.promise;old.close();
+ const view=readCheckSettings('project-display',async()=>{reads++;return stored});
+ const fresh=checkSettingsSession(async()=>stored,async s=>{nextStarted.resolve();await nextFinish.promise;stored=s},'project-display');
+ const optOut=fresh.change({online:false});finish.resolve();await nextStarted.promise;
+ const before=reads;nextFinish.resolve();await Promise.all([optIn,optOut]);const shown=await view;
+ assert.equal(before,0);assert.equal(shown.online,false);
+});
+test('a waiting display read does not block other projects and resumes after a failed write',async()=>{
+ const started=deferred<void>(),finish=deferred<void>();let reads=0;
+ const old=checkSettingsSession(async()=>settings,async()=>{started.resolve();await finish.promise;throw Error('failed')},'project-display');
+ const write=old.change({online:true});const rejected=assert.rejects(write,/failed/);await started.promise;
+ const view=readCheckSettings('project-display',async()=>{reads++;return settings});
+ const other=await readCheckSettings('other-project',async()=>({...settings,online:true}));const before=reads;
+ finish.resolve();await rejected;assert.deepEqual(await view,settings);assert.equal(before,0);assert.equal(other.online,true);
 });

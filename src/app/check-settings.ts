@@ -35,3 +35,11 @@ export function checkSettingsSession(read:()=>Promise<CheckSettings>,write:(sett
   close(){closed=true},
  };
 }
+
+// A remounted or reloaded view must not display a snapshot from before a
+// previous settings write. Follow reservations added while waiting, too.
+export async function readCheckSettings<T>(scope:string|symbol,read:()=>Promise<T>):Promise<T>{
+ let pending:Promise<void>|undefined;
+ while((pending=projectWrites.get(scope)))await pending;
+ return read();
+}

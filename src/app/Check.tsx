@@ -1,5 +1,5 @@
 import React,{useLayoutEffect,useRef,useState} from 'react';
-import {checkSettingsSession,type CheckSettings} from './check-settings';
+import {checkSettingsSession,readCheckSettings,type CheckSettings} from './check-settings';
 import {call,type Project} from './api';
 import {date,explain,label,t} from './i18n';
 import {drafts} from './Composer';
@@ -49,7 +49,7 @@ function ScopedProjectCheck({p}:{p:Project}){
   sessionRef.current=session;
   return()=>{session.close();sessionRef.current=null};
  },[p.id]);
- const state=useLoad(()=>call<State>('project_check',{id:p.id}),[p.id,version]),s=state.data;
+ const state=useLoad(()=>readCheckSettings(p.id,()=>call<State>('project_check',{id:p.id})),[p.id,version]),s=state.data;
  if(!s)return <section><h2>{t('Project check')}</h2>{state.error?<Failed text={state.error} retry={state.reload}/>:<p className="dz-muted">{t('Loading…')}</p>}</section>;
  const run=async()=>{setBusy(true);await act(async()=>{await call('run_check',{id:p.id})});setBusy(false);state.reload()};
  const save=async(change:Partial<CheckSettings>,session=sessionRef.current)=>{
