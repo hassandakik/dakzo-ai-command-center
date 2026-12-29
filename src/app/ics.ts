@@ -109,7 +109,7 @@ export function readCalendar(text:string,zone=here()):Read{
   }else if(!parent)reject();
  }
  if(stack.length||!calendars)reject();
- let mine:Line[]|null=null,trigger:string|null=null;
+ let mine:Line[]|null=null,trigger:number|null=null;
  // The validated component stream can contain nested extension components.
  // Only direct event fields and direct VALARM properties belong to the event.
  const inner:string[]=[];
@@ -117,7 +117,14 @@ export function readCalendar(text:string,zone=here()):Read{
   const what=l.value.trim().toUpperCase();
   if(l.name==='BEGIN'){if(what==='VEVENT'){mine=[];trigger=null}else if(mine)inner.push(what);continue}
   if(l.name==='END'&&inner.length){inner.pop();continue}
-  if(mine&&inner.length===1&&inner[0]==='VALARM'){if(l.name==='TRIGGER'&&!l.params.RELATED?.startsWith('END'))trigger??=l.value;continue}
+  if(mine&&inner.length===1&&inner[0]==='VALARM'){
+   // Only relative-to-start durations fit the single local reminder. An
+   // unsupported alarm must not displace a later representable one.
+   if(trigger===null&&l.name==='TRIGGER'&&(l.params.RELATED??'START').toUpperCase()==='START'&&(l.params.VALUE??'DURATION').toUpperCase()==='DURATION'){
+    const early=length(l.value);if(early!==null&&Number.isFinite(early)&&early<=0)trigger=early;
+   }
+   continue
+  }
   if(l.name!=='END'||what!=='VEVENT'){if(mine&&!inner.length)mine.push(l);continue}
   if(!mine)continue;
   const got=mine;mine=null;const one=(n:string)=>got.find(x=>x.name===n);
@@ -132,8 +139,7 @@ export function readCalendar(text:string,zone=here()):Read{
   if(instead)moved.push({uid,at:instead.ms});
   let repeat:Repeat|null=null;const recurrence=got.filter(x=>x.name==='RRULE');if(recurrence.length&&!instead){if(recurrence.length===1)repeat=rule(recurrence[0].value,start,start.day?zone:known(one('DTSTART')!.params.TZID??'')??zone);if(!repeat)rules++}
   if(got.some(x=>x.name==='RDATE'))rules++;
-  const early=trigger?length(trigger):null;
-  events.push({uid:instead?`${uid}#${instead.ms}`:uid,title:oneLine(one('SUMMARY')?.value??'',120)||'—',start_ms:start.ms,end_ms,all_day:start.day,place:oneLine(one('LOCATION')?.value??'',250),note:plain(one('DESCRIPTION')?.value??'').slice(0,5000),remind:early!==null&&early<=0?Math.min(40320,Math.round(-early/60000)):null,repeat,
+  events.push({uid:instead?`${uid}#${instead.ms}`:uid,title:oneLine(one('SUMMARY')?.value??'',120)||'—',start_ms:start.ms,end_ms,all_day:start.day,place:oneLine(one('LOCATION')?.value??'',250),note:plain(one('DESCRIPTION')?.value??'').slice(0,5000),remind:trigger===null?null:Math.min(40320,Math.max(0,Math.round(-trigger/60000))),repeat,
    except:got.filter(x=>x.name==='EXDATE').flatMap(x=>x.value.split(',').map(v=>when({...x,value:v},zone,missing)?.ms)).filter((x):x is number=>x!==undefined).slice(0,1000)});
  }
  for(const m of moved)for(const e of [...events])if(e.uid===m.uid&&e.repeat&&!e.except.includes(m.at)&&e.except.length<1000){

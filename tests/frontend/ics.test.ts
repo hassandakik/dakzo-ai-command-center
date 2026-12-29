@@ -210,3 +210,25 @@ test('only direct event alarm properties set the reminder, even with nested exte
   'BEGIN:VALARM','BEGIN:X-INNER','TRIGGER:-PT45M','END:X-INNER','TRIGGER:-PT15M','END:VALARM','DESCRIPTION:real note','END:VEVENT'),'UTC');
  assert.deepEqual([r.events[0].remind,r.events[0].note],[15,'real note']);
 });
+
+const wrapAlarm=(...lines:string[])=>['BEGIN:VCALENDAR','VERSION:2.0','BEGIN:VEVENT','UID:one','DTSTART:20261201T100000Z','DTEND:20261201T110000Z',...lines,'END:VEVENT','END:VCALENDAR',''].join('\r\n');
+const alarm=(trigger:string)=>['BEGIN:VALARM','ACTION:DISPLAY',trigger,'END:VALARM'];
+test('end-relative alarms are never reinterpreted as start-relative reminders',()=>{
+ for(const relation of ['END','end','End','"end"','unknown','']){
+  const r=readCalendar(wrapAlarm(...alarm(`TRIGGER;RELATED=${relation}:-PT15M`)),'UTC');
+  assert.equal(r.events[0].remind,null,relation);
+ }
+});
+test('a supported start alarm is preserved even after an unsupported alarm',()=>{
+ for(const trigger of ['TRIGGER;RELATED=end:-PT15M','TRIGGER:PT5M','TRIGGER;VALUE=DATE-TIME:20261201T095000Z','TRIGGER:garbage','TRIGGER;VALUE=DATE-TIME:-PT5M']){
+  const r=readCalendar(wrapAlarm(...alarm(trigger),...alarm('TRIGGER;RELATED=start;VALUE=duration:-PT30M')),'UTC');
+  assert.equal(r.events[0].remind,30,trigger);
+  assert.equal(readCalendar(writeCalendar(r.events,0,'UTC'),'UTC').events[0].remind,30);
+ }
+});
+test('the first supported zero or negative start alarm remains the selected reminder',()=>{
+ for(const trigger of ['TRIGGER:-PT0M','TRIGGER;RELATED=START:PT0M','TRIGGER;RELATED="Start";VALUE=DURATION:-PT0M']){
+  const r=readCalendar(wrapAlarm(...alarm(trigger),...alarm('TRIGGER:-PT30M')),'UTC');
+  assert.equal(r.events[0].remind,0,trigger);
+ }
+});
