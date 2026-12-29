@@ -164,3 +164,27 @@ test('multiple recurrence rule properties are not silently reduced to the first'
   assert.deepEqual([r.events.length,r.events[0].repeat,r.rules,r.skipped],[1,null,1,0]);
  }
 });
+
+test('truncated calendar streams cannot masquerade as empty or partial snapshots',()=>{
+ const event=['BEGIN:VEVENT','UID:one','DTSTART:20261201T100000Z','END:VEVENT'];
+ for(const parts of [
+  ['BEGIN:VCALENDAR'],
+  ['BEGIN:VCALENDAR',...event],
+  ['BEGIN:VCALENDAR',...event,'BEGIN:VEVENT','UID:two','END:VCALENDAR'],
+  ['BEGIN:VCALENDAR','BEGIN:VTIMEZONE','BEGIN:STANDARD','END:VTIMEZONE','END:VCALENDAR'],
+  ['BEGIN:VCALENDAR','BEGIN:VEVENT','BEGIN:VALARM','END:VEVENT','END:VCALENDAR'],
+ ])assert.throws(()=>readCalendar(parts.join('\r\n'),'UTC'),/CALENDAR_FILE_REJECTED/,parts.join('|'));
+});
+test('stray and nested calendar or event boundaries are rejected',()=>{
+ const event=['BEGIN:VEVENT','UID:one','DTSTART:20261201T100000Z','END:VEVENT'];
+ for(const text of [wrap(...event,'END:VEVENT'),wrap('BEGIN:VCALENDAR','END:VCALENDAR'),
+  wrap('BEGIN:VEVENT',...event,'END:VEVENT'),wrap('BEGIN:VTIMEZONE',...event,'END:VTIMEZONE'),
+  wrap(...event)+'END:VCALENDAR\r\n',event.join('\r\n')+'\r\n'+wrap(),
+ ])assert.throws(()=>readCalendar(text,'UTC'),/CALENDAR_FILE_REJECTED/,text);
+});
+test('complete empty calendars and consecutive complete calendars remain valid',()=>{
+ assert.deepEqual(readCalendar(wrap(),'UTC'),{events:[],zones:[],rules:0,skipped:0});
+ const first=wrap('BEGIN:VEVENT','UID:one','DTSTART:20261201T100000Z','END:VEVENT');
+ const second=wrap('BEGIN:VEVENT','UID:two','DTSTART:20261202T100000Z','END:VEVENT');
+ assert.deepEqual(readCalendar(first+second,'UTC').events.map(e=>e.uid),['one','two']);
+});

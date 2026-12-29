@@ -89,7 +89,21 @@ export function choices(ms:number):{key:string;rule:Partial<Repeat>}[]{
 }
 export function readCalendar(text:string,zone=here()):Read{
  const all=lines(text),missing=new Set<string>(),events:CalendarEvent[]=[],moved:{uid:string;at:number}[]=[];let rules=0,skipped=0;
- if(!all.some(l=>l.name==='BEGIN'&&l.value.trim().toUpperCase()==='VCALENDAR'))throw Error('CALENDAR_FILE_REJECTED');
+ // A feed refresh replaces its saved events. Reject truncated or mismatched
+ // component streams before producing any partial (possibly empty) snapshot.
+ const stack:string[]=[];let calendars=0;
+ const reject=()=>{throw Error('CALENDAR_FILE_REJECTED')};
+ for(const l of all){
+  const kind=l.value.trim().toUpperCase(),parent=stack[stack.length-1];
+  if(l.name==='BEGIN'){
+   if(!kind||(!parent&&kind!=='VCALENDAR')||(parent&&kind==='VCALENDAR')||(kind==='VEVENT'&&parent!=='VCALENDAR'))reject();
+   stack.push(kind);
+  }else if(l.name==='END'){
+   if(!parent||parent!==kind)reject();
+   stack.pop();if(kind==='VCALENDAR')calendars++;
+  }else if(!parent)reject();
+ }
+ if(stack.length||!calendars)reject();
  let mine:Line[]|null=null,inner='',trigger:string|null=null;
  for(const l of all){
   const what=l.value.trim().toUpperCase();
