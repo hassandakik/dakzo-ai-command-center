@@ -20,7 +20,11 @@ export function moment(clock:number,zone:string){let ms=clock;for(let n=0;n<3;n+
 const known=(name:string)=>{const zone=WINDOWS[name]??name.replace(/^\/[^/]+\/[^/]+\//,'');try{new Intl.DateTimeFormat('en',{timeZone:zone});return zone}catch{return null}};
 function lines(text:string):Line[]{
  return text.replace(/\r?\n[ \t]/g,'').split(/\r?\n/).filter(Boolean).flatMap(l=>{
-  const m=/^([A-Za-z0-9-]+)((?:;[^=;:]+=(?:"[^"]*"|[^;:"]*)(?:,(?:"[^"]*"|[^;:",]*))*)*):(.*)$/s.exec(l);if(!m)return [];
+  const m=/^([A-Za-z0-9-]+)((?:;[^=;:]+=(?:"[^"]*"|[^;:"]*)(?:,(?:"[^"]*"|[^;:",]*))*)*):(.*)$/s.exec(l);if(!m){
+   // A malformed boundary must not vanish before the component integrity check.
+   if(/^(?:BEGIN|END)(?:[^A-Za-z0-9-]|$)/i.test(l))throw Error('CALENDAR_FILE_REJECTED');
+   return [];
+  }
   return [{name:m[1].toUpperCase(),value:m[3],params:Object.fromEntries([...m[2].matchAll(/;([^=;:]+)=("[^"]*"|[^;:]*)/g)].map(x=>[x[1].toUpperCase(),x[2].replace(/^"|"$/g,'')]))}];
  });
 }
@@ -95,6 +99,7 @@ export function readCalendar(text:string,zone=here()):Read{
  const reject=()=>{throw Error('CALENDAR_FILE_REJECTED')};
  for(const l of all){
   const kind=l.value.trim().toUpperCase(),parent=stack[stack.length-1];
+  if((l.name==='BEGIN'||l.name==='END')&&(Object.keys(l.params).length||!/^[A-Z0-9-]+$/.test(kind)))reject();
   if(l.name==='BEGIN'){
    if(!kind||(!parent&&kind!=='VCALENDAR')||(parent&&kind==='VCALENDAR')||(kind==='VEVENT'&&parent!=='VCALENDAR'))reject();
    stack.push(kind);

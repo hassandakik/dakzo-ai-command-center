@@ -188,3 +188,14 @@ test('complete empty calendars and consecutive complete calendars remain valid',
  const second=wrap('BEGIN:VEVENT','UID:two','DTSTART:20261202T100000Z','END:VEVENT');
  assert.deepEqual(readCalendar(first+second,'UTC').events.map(e=>e.uid),['one','two']);
 });
+
+test('malformed component markers cannot disappear and leave an apparently empty feed',()=>{
+ const data=['UID:one','DTSTART:20261201T100000Z'];
+ for(const [begin,end] of [['BEGIN;BROKEN:VEVENT','END;BROKEN:VEVENT'],['begin VEVENT','end VEVENT'],['BEGIN;X-PARAM=one:VEVENT','END;X-PARAM=one:VEVENT'],['BEGIN:VEVENT!','END:VEVENT!']]){
+  assert.throws(()=>readCalendar(wrap(begin,...data,end),'UTC'),/CALENDAR_FILE_REJECTED/,begin);
+ }
+});
+test('case-insensitive markers and valid extension components still work',()=>{
+ const r=readCalendar(wrap('begin:X-EXTENSION','X-NOTE:optional','end:X-EXTENSION','begin:VEVENT','UID:one','DTSTART:20261201T100000Z','end:VEVENT'),'UTC');
+ assert.deepEqual(r.events.map(e=>e.uid),['one']);
+});
