@@ -339,3 +339,24 @@ test('nominal alarms outside the native minute range are reported without losing
   const r=readCalendar(event('DTSTART;TZID=Europe/Paris:20261025T120000',trigger,'','-PT5M'),'Europe/Paris');assert.equal(r.events[0].remind,5);assert.equal(r.alarms,1);
  }
 });
+
+test('elapsed alarms outside the native range are reported instead of clipped',()=>{
+ const start='DTSTART:20261201T100000Z';
+ for(const trigger of ['-PT672H1M','-PT999999999H']){
+  const alone=readCalendar(event(start,trigger),'UTC');assert.equal(alone.events[0].remind,null,trigger);assert.equal(alone.alarms,1);
+  const later=readCalendar(event(start,trigger,'','-PT5M'),'UTC');assert.equal(later.events[0].remind,5,trigger);assert.equal(later.alarms,1);
+ }
+});
+test('sub-minute alarms are reported instead of moved to a different instant',()=>{
+ const start='DTSTART;TZID=Europe/Paris:20260329T120000';
+ for(const trigger of ['-PT1S','-PT30S','-PT1M1S','-P1DT30S']){
+  const alone=readCalendar(event(start,trigger),'UTC');assert.equal(alone.events[0].remind,null,trigger);assert.equal(alone.alarms,1);
+  const later=readCalendar(event(start,trigger,'','-PT5M'),'UTC');assert.equal(later.events[0].remind,5,trigger);assert.equal(later.alarms,1);
+ }
+});
+test('exact whole-minute alarms at both native bounds round trip without warnings',()=>{
+ for(const [trigger,want] of [['-PT0S',0],['-PT60S',1],['-PT672H',40320],['-P28D',40320]] as const){
+  const r=readCalendar(event('DTSTART:20261201T100000Z',trigger),'UTC');assert.equal(r.events[0].remind,want,trigger);assert.equal(r.alarms,undefined);
+  assert.deepEqual(readCalendar(writeCalendar(r.events,0,'UTC'),'UTC'),r);
+ }
+});

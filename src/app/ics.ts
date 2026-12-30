@@ -59,11 +59,10 @@ function durationParts(v:string){
 /** A nominal day is not always 1440 elapsed minutes. The native calendar
  * stores one fixed minute offset, so varying series offsets are not retained. */
 function alarmMinutes(parts:NonNullable<ReturnType<typeof durationParts>>,start:NonNullable<ReturnType<typeof when>>,recurring:boolean):number|null{
- if(!parts.days)return Math.min(40320,Math.max(0,Math.round(-parts.total/60000)));
- if(recurring&&start.zone!=='UTC'||parts.days>28||parts.elapsed>40320*60000)return null;
- const at=moment(start.clock-parts.days*86_400_000,start.zone)-parts.elapsed;
- const minutes=Math.round((start.ms-at)/60000);
- return Number.isFinite(minutes)&&minutes>=0&&minutes<=40320?minutes:null;
+ if(parts.days&&(recurring&&start.zone!=='UTC'||parts.days>28||parts.elapsed>40320*60000))return null;
+ const minutes=parts.days?(start.ms-(moment(start.clock-parts.days*86_400_000,start.zone)-parts.elapsed))/60000:-parts.total/60000;
+ // Do not silently clip long alarms or round away seconds: the native offset is an integer.
+ return Number.isInteger(minutes)&&minutes>=0&&minutes<=40320?(minutes===0?0:minutes):null;
 }
 /** The days of a month that a repeat names. */
 function monthDays(y:number,m:number,r:Repeat){
