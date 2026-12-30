@@ -241,6 +241,7 @@ test('replacement snapshots reject moves that exceed the attached occurrence cap
  assert.equal(readCalendar(input(1000),'UTC',true).events[0].moved?.length,1000);
  assert.throws(()=>readCalendar(input(1001),'UTC',true),/CALENDAR_FILE_REJECTED/);
  const partial=readCalendar(input(1001),'UTC');assert.equal(partial.events[0].moved?.length,1000);assert.equal(partial.rules,1);
+ assert.deepEqual(partial.events[0].except,[at+1000*86400000]);assert.equal(partial.events.length,2);
 });
 
 test('replacement snapshots cannot overwrite stored instants using guessed time zones',()=>{
@@ -248,4 +249,13 @@ test('replacement snapshots cannot overwrite stored instants using guessed time 
   const input=wrap(...override(...fields));assert.deepEqual(readCalendar(input,'UTC').zones,['Unknown/Zone']);assert.throws(()=>readCalendar(input,'UTC',true),/CALENDAR_FILE_REJECTED/);
  }
  const known=wrap(...override('DTSTART;TZID=Europe/London:20261202T100000'));assert.equal(readCalendar(known,'UTC',true).events[0].start_ms,at);
+});
+
+test('a full exclusion list does not prevent an independently representable move',()=>{
+ const series=master.map(x=>x==='RRULE:FREQ=DAILY;COUNT=5'?'RRULE:FREQ=DAILY;COUNT=2000':x);
+ const stamp=(ms:number)=>new Date(ms).toISOString().replace(/[-:]/g,'').replace('.000','');
+ const dates=Array.from({length:1000},(_,i)=>stamp(at+i*86400000));
+ const last=at+1000*86400000;
+ const input=wrap(...series.slice(0,-1),`EXDATE:${dates.join(',')}`,'END:VEVENT',...override(`RECURRENCE-ID:${stamp(last)}`,`DTSTART:${stamp(last+3600000)}`));
+ const r=readCalendar(input,'UTC',true);assert.equal(r.events.length,1);assert.equal(r.events[0].except.length,1000);assert.equal(r.events[0].moved?.[0].at_ms,last);
 });

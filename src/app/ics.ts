@@ -260,9 +260,14 @@ export function readCalendar(text:string,zone=here(),completeSnapshot=false):Rea
   // A replacement must not silently lose an override beyond native limits.
   // Ordinary file imports still keep the representable subset and report loss.
   const own=m.event?events.indexOf(m.event):-1;
-  if(e.except.length>=1000||own>=0&&(e.moved?.length??0)>=1000){rules++;unsafeIdentity=true;continue}
-  // A changed date belongs to its series; a cancelled one is only left out.
-  if(own<0){e.except.push(m.at);continue}
+  // Exclusions and moved dates have independent native storage limits.
+  if(own<0){if(e.except.length>=1000){rules++;unsafeIdentity=true}else e.except.push(m.at);continue}
+  if((e.moved?.length??0)>=1000){
+   rules++;unsafeIdentity=true;
+   // A partial file import keeps the detached move and suppresses the old date if possible.
+   if(e.except.length<1000)e.except.push(m.at);
+   continue;
+  }
   const [{title,start_ms,end_ms,all_day,place,note,remind}]=events.splice(own,1);(e.moved??=[]).push({at_ms:m.at,title,start_ms,end_ms,all_day,place,note,remind});
   }
  }
