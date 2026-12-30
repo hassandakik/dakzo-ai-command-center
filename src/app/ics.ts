@@ -125,8 +125,8 @@ export function choices(ms:number):{key:string;rule:Partial<Repeat>}[]{
  const d=new Date(ms),n=d.getDate(),w=(d.getDay()+6)%7,long=new Date(d.getFullYear(),d.getMonth()+1,0).getDate(),nth=Math.ceil(n/7);
  return [{key:'date',rule:{}},...(nth<5?[{key:`${nth}`,rule:{on:[[nth,w]] as [number,number][]}}]:[]),...(n+7>long?[{key:'-1',rule:{on:[[-1,w]] as [number,number][]}}]:[]),...(n===long?[{key:'end',rule:{dates:[-1]}}]:[])];
 }
-export function readCalendar(text:string,zone=here()):Read{
- const all=lines(text),missing=new Set<string>(),events:CalendarEvent[]=[],moved:{uid:string;at:number;day:boolean;event?:CalendarEvent}[]=[];let rules=0,skipped=0,alarms=0;
+export function readCalendar(text:string,zone=here(),completeSnapshot=false):Read{
+ const all=lines(text),missing=new Set<string>(),events:CalendarEvent[]=[],moved:{uid:string;at:number;day:boolean;event?:CalendarEvent}[]=[];let rules=0,skipped=0,alarms=0,cancelled=0,unsafeIdentity=false;
  // A feed refresh replaces its saved events. Reject truncated or mismatched
  // component streams before producing any partial (possibly empty) snapshot.
  const stack:string[]=[];let calendars=0;
@@ -173,7 +173,7 @@ export function readCalendar(text:string,zone=here()):Read{
   if(identities.length>1||identity&&(!instead||!sourceUid||Object.hasOwn(identity.params,'RANGE'))){skipped++;continue}
   const start=one('DTSTART')&&when(one('DTSTART')!,zone,missing);
   const statuses=got.filter(x=>x.name==='STATUS');if(statuses.length>1){skipped++;continue}
-  if(statuses[0]?.value.trim().toUpperCase()==='CANCELLED'){if(instead&&sourceUid)moved.push({uid:sourceUid,at:instead.ms,day:instead.day});skipped++;continue}
+  if(statuses[0]?.value.trim().toUpperCase()==='CANCELLED'){if(sourceUid)cancelled++;if(instead&&sourceUid)moved.push({uid:sourceUid,at:instead.ms,day:instead.day});skipped++;continue}
   if(!start){skipped++;continue}
   const end=one('DTEND')&&when(one('DTEND')!,zone,missing),duration=one('DURATION'),parts=duration?durationParts(duration.value):null,long=parts?.total??null;
   if((one('DTEND')&&(!end||end.day!==start.day))||(duration&&(long===null||!Number.isFinite(long)||long<=0||long>367*86_400_000))||(end&&duration)){skipped++;continue}
@@ -224,7 +224,7 @@ export function readCalendar(text:string,zone=here()):Read{
   if(lossyRepeat||eventAlarms.length>(remind===null?0:1))alarms++;
   const exclusions=got.filter(x=>x.name==='EXDATE').flatMap(x=>x.value.split(',').map(v=>when({...x,value:v},zone,missing)));
   const except=exclusions.filter((x):x is NonNullable<typeof x>=>!!x&&x.day===start.day).map(x=>x.ms);
-  if(except.length!==exclusions.length||except.length>1000)rules++;
+  if(except.length!==exclusions.length||except.length>1000){rules++;unsafeIdentity=true}
   const event:CalendarEvent={uid:instead?`${uid}#${instead.ms}`:uid,title:oneLine(one('SUMMARY')?.value??'',120)||'—',start_ms:start.ms,end_ms,all_day:start.day,place:oneLine(one('LOCATION')?.value??'',250),note:plain(one('DESCRIPTION')?.value??'').slice(0,5000),remind,repeat,
    except:except.slice(0,1000)};
   events.push(event);if(sourceUid)sourceUids.set(event,sourceUid);if(instead)moved.push({uid,at:instead.ms,day:instead.day,event});
@@ -244,6 +244,7 @@ export function readCalendar(text:string,zone=here()):Read{
  for(const m of moved){
   if(ambiguous(m.uid))continue; // Already counted during parsing or removal.
   if(counts.get(occurrenceKey(m))!>1){
+   unsafeIdentity=true;
    // Cancellations were already counted when parsed; count discarded moves once.
    if(m.event){const own=events.indexOf(m.event);if(own>=0){events.splice(own,1);skipped++}}
    continue;
@@ -251,6 +252,7 @@ export function readCalendar(text:string,zone=here()):Read{
   const series=events.filter(e=>sourceUids.get(e)===m.uid&&e.uid===m.uid&&e.repeat);
   // A DATE and a DATE-TIME can resolve to the same instant without identifying the same occurrence.
   if(series.length&&!series.some(e=>e.all_day===m.day)){
+   unsafeIdentity=true;
    if(m.event){const own=events.indexOf(m.event);if(own>=0){events.splice(own,1);skipped++}}
    continue;
   }
@@ -270,6 +272,10 @@ export function readCalendar(text:string,zone=here()):Read{
   for(const e of group)if(explicit.length!==1||e!==explicit[0])discard.add(e);
  }
  for(let i=events.length-1;i>=0;i--)if(discard.has(events[i])){events.splice(i,1);skipped++}
+ // File imports can report partial results; feed replacement must not erase
+ // the previous snapshot because malformed identities or limits lost events.
+ // A valid cancellation is intentionally absent, not a parsing failure.
+ if(completeSnapshot&&(skipped!==cancelled||unsafeIdentity||[...masterCounts.values()].some(n=>n>1)||events.length>5000))reject();
  return {events,zones:[...missing],rules,skipped,...(alarms?{alarms}:{})};
 }
 const two=(n:number)=>String(n).padStart(2,'0');

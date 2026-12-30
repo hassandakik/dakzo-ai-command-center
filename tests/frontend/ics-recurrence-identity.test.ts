@@ -191,3 +191,33 @@ test('ambiguous generated standalone identities are rejected without overwriting
  const r=readCalendar(wrap(...unnamed,...unnamed,...explicit),'UTC');assert.equal(r.events.length,1);assert.equal(r.events[0].title,'Standalone');assert.equal(r.skipped,2);
  const both=readCalendar(wrap(...unnamed,...unnamed),'UTC');assert.equal(both.events.length,0);assert.equal(both.skipped,2);
 });
+
+test('replacement snapshots reject invalid event losses while file imports can remain partial',()=>{
+ const input=wrap(...master,...override('RECURRENCE-ID:garbage','DTSTART:20261202T120000Z'));
+ assert.equal(readCalendar(input,'UTC').events.length,1);
+ assert.throws(()=>readCalendar(input,'UTC',true),/CALENDAR_FILE_REJECTED/);
+});
+test('replacement snapshots reject ambiguous cancellation instructions',()=>{
+ const cancel=override('RECURRENCE-ID:20261202T100000Z','STATUS:CANCELLED');
+ for(const input of [wrap(...master,...cancel,...cancel),wrap(...master,...override('RECURRENCE-ID;VALUE=DATE:20261202','STATUS:CANCELLED')),wrap(...master,'BEGIN:VEVENT','STATUS:CANCELLED','END:VEVENT')]){
+  assert.throws(()=>readCalendar(input,'UTC',true),/CALENDAR_FILE_REJECTED/);
+ }
+});
+test('replacement snapshots allow valid cancellations, empty calendars and count reminder losses',()=>{
+ const cancelled=readCalendar(wrap(...master,...override('RECURRENCE-ID:20261202T100000Z','STATUS:CANCELLED')),'UTC',true);
+ assert.deepEqual(cancelled.events[0].except,[at]);
+ assert.equal(readCalendar(wrap('BEGIN:VEVENT','UID:gone','STATUS:CANCELLED','END:VEVENT'),'UTC',true).events.length,0);
+ assert.equal(readCalendar(wrap(),'UTC',true).events.length,0);
+ const alarm=readCalendar(wrap(...master.slice(0,-1),'BEGIN:VALARM','TRIGGER:PT5M','END:VALARM','END:VEVENT'),'UTC',true);
+ assert.equal(alarm.alarms,1);assert.equal(alarm.events.length,1);
+});
+test('replacement snapshots reject invalid exclusion identities and ambiguous master cancellations',()=>{
+ for(const input of [wrap(...master.slice(0,-1),'EXDATE:garbage','END:VEVENT'),wrap(...master,...master),wrap(...override('STATUS:CANCELLED'),...override('STATUS:CANCELLED'))]){
+  assert.throws(()=>readCalendar(input,'UTC',true),/CALENDAR_FILE_REJECTED/);
+ }
+});
+test('replacement snapshots reject the native event cap instead of silently truncating',()=>{
+ const events=Array.from({length:5001},(_,i)=>['BEGIN:VEVENT',`UID:event-${i}`,'DTSTART:20261201T100000Z','END:VEVENT']).flat();
+ assert.throws(()=>readCalendar(wrap(...events),'UTC',true),/CALENDAR_FILE_REJECTED/);
+ assert.equal(readCalendar(wrap(...events.slice(0,-4)),'UTC',true).events.length,5000);
+});
