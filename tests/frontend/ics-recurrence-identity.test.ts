@@ -58,3 +58,39 @@ test('explicit supported date values and quoted known recurrence time zones are 
  const r=readCalendar(wrap(...master,...override('RECURRENCE-ID;VALUE=DATE-TIME;TZID="Europe/London":20261202T100000','STATUS:CANCELLED')),'UTC');assert.deepEqual(r.events[0].except,[at]);
  const date=readCalendar(wrap(...override('DTSTART;VALUE=DATE:20261202')),'UTC');assert.equal(date.events[0].all_day,true);
 });
+
+test('recurrence identities must match the series DATE or DATE-TIME type',()=>{
+ const midnight=master.map(x=>x==='DTSTART:20261201T100000Z'?'DTSTART:20261201T000000Z':x);
+ const day=master.map(x=>x==='DTSTART:20261201T100000Z'?'DTSTART;VALUE=DATE:20261201':x);
+ for(const [series,identity] of [[midnight,'RECURRENCE-ID;VALUE=DATE:20261202'],[day,'RECURRENCE-ID:20261202T000000Z']] as const){
+  for(const fields of [['STATUS:CANCELLED'],['DTSTART:20261202T120000Z','SUMMARY:Invalid move']]){
+   for(const events of [[...series,...override(identity,...fields)],[...override(identity,...fields),...series]]){
+    const r=readCalendar(wrap(...events),'UTC');assert.equal(r.events.length,1);assert.equal(r.skipped,1);assert.deepEqual(r.events[0].except,[]);assert.equal(r.events[0].moved,undefined);
+   }
+  }
+ }
+});
+test('matching all-day identity can move an occurrence to a timed event',()=>{
+ const day=master.map(x=>x==='DTSTART:20261201T100000Z'?'DTSTART;VALUE=DATE:20261201':x);
+ const r=readCalendar(wrap(...day,...override('RECURRENCE-ID;VALUE=DATE:20261202','DTSTART:20261202T120000Z','SUMMARY:Moved')),'UTC');
+ assert.equal(r.events.length,1);assert.equal(r.events[0].moved?.[0].at_ms,Date.parse('2026-12-02T00:00:00Z'));assert.equal(r.events[0].moved?.[0].all_day,false);assert.equal(r.skipped,0);
+ assert.deepEqual(readCalendar(writeCalendar(r.events,0,'UTC'),'UTC'),r);
+});
+test('unknown, contradictory or wrong-type exclusions cannot hide an occurrence',()=>{
+ const midnight=master.map(x=>x==='DTSTART:20261201T100000Z'?'DTSTART:20261201T000000Z':x);
+ for(const exclusion of ['EXDATE;TZID=Unknown/Zone:20261202T000000','EXDATE;TZID=Europe/Paris:20261202T000000Z','EXDATE;TZID=:20261202T000000','EXDATE;VALUE=DATE:20261202','EXDATE;TZID=Unknown/Zone;TZID=UTC:20261202T000000','EXDATE;TZID:20261202T000000']){
+  const r=readCalendar(wrap(...midnight.slice(0,-1),exclusion,'EXDATE:20261203T000000Z','END:VEVENT'),'UTC');assert.deepEqual(r.events[0].except,[Date.parse('2026-12-03T00:00:00Z')],exclusion);assert.equal(r.rules,1,exclusion);
+ }
+ const r=readCalendar(wrap(...master.slice(0,-1),'EXDATE;TZID=Unknown/Zone:20261202T100000','END:VEVENT'),'UTC');assert.deepEqual(r.zones,['Unknown/Zone']);
+});
+test('valid exclusion lists retain known local dates and count only lossy exclusions',()=>{
+ const r=readCalendar(wrap(...master.slice(0,-1),'EXDATE;TZID=Europe/London:20261202T100000,20261203T100000,invalid','END:VEVENT'),'UTC');
+ assert.deepEqual(r.events[0].except,[at,Date.parse('2026-12-03T10:00:00Z')]);assert.equal(r.rules,1);
+ const day=master.map(x=>x==='DTSTART:20261201T100000Z'?'DTSTART;VALUE=DATE:20261201':x);
+ const good=readCalendar(wrap(...day.slice(0,-1),'EXDATE;VALUE=DATE:20261202','END:VEVENT'),'UTC');assert.deepEqual(good.events[0].except,[Date.parse('2026-12-02T00:00:00Z')]);assert.equal(good.rules,0);
+});
+test('duplicate or conflicting status cannot silently cancel an occurrence',()=>{
+ for(const statuses of [['STATUS:CANCELLED','STATUS:CONFIRMED'],['STATUS:CONFIRMED','STATUS:CANCELLED'],['STATUS:CANCELLED','STATUS:CANCELLED']]){
+  const r=readCalendar(wrap(...master,...override('RECURRENCE-ID:20261202T100000Z',...statuses,'DTSTART:20261202T120000Z')),'UTC');assert.equal(r.events.length,1);assert.equal(r.skipped,1);assert.deepEqual(r.events[0].except,[]);assert.equal(r.events[0].moved,undefined);
+ }
+});

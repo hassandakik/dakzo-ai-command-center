@@ -34,11 +34,11 @@ function lines(text:string):Line[]{
    // A malformed boundary must not vanish before the component integrity check.
    if(/^(?:BEGIN|END)(?:[^A-Za-z0-9-]|$)/i.test(l))throw Error('CALENDAR_FILE_REJECTED');
    // Preserve malformed override identity as invalid instead of treating it as a master.
-   if(/^RECURRENCE-ID(?:[^A-Za-z0-9-]|$)/i.test(l))return [{name:'RECURRENCE-ID',params:{},value:''}];
+   const invalidDate=/^(RECURRENCE-ID|EXDATE)(?:[^A-Za-z0-9-]|$)/i.exec(l);if(invalidDate)return [{name:invalidDate[1].toUpperCase(),params:{},value:''}];
    return [];
   }
   const name=m[1].toUpperCase(),entries=[...m[2].matchAll(/;([^=;:]+)=("[^"]*"|[^;:]*)/g)].map(x=>[x[1].toUpperCase(),x[2].replace(/^"|"$/g,'')]);
-  const params=Object.fromEntries(entries),invalidIdentity=name==='RECURRENCE-ID'&&(Object.keys(params).length!==entries.length||entries.some(([key])=>!/^[A-Z0-9-]+$/.test(key)));
+  const params=Object.fromEntries(entries),invalidIdentity=['RECURRENCE-ID','EXDATE'].includes(name)&&(Object.keys(params).length!==entries.length||entries.some(([key])=>!/^[A-Z0-9-]+$/.test(key)));
   return [{name,value:invalidIdentity?'':m[3],params}];
  });
 }
@@ -49,7 +49,7 @@ function when(l:Line,zone:string,missing:Set<string>):{ms:number;day:boolean;clo
  const m=/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z?))?$/.exec(l.value.trim());if(!m)return null;
  const valueType=l.params.VALUE?.toUpperCase();
  if(valueType!==undefined&&valueType!==(!m[4]?'DATE':'DATE-TIME'))return null;
- if(l.name==='RECURRENCE-ID'&&Object.hasOwn(l.params,'TZID')){
+ if(['RECURRENCE-ID','EXDATE'].includes(l.name)&&Object.hasOwn(l.params,'TZID')){
   const tz=l.params.TZID,k=tz&&known(tz);if(tz&&!k)missing.add(tz);
   if(!k||!m[4]||m[7])return null;
  }
@@ -126,7 +126,7 @@ export function choices(ms:number):{key:string;rule:Partial<Repeat>}[]{
  return [{key:'date',rule:{}},...(nth<5?[{key:`${nth}`,rule:{on:[[nth,w]] as [number,number][]}}]:[]),...(n+7>long?[{key:'-1',rule:{on:[[-1,w]] as [number,number][]}}]:[]),...(n===long?[{key:'end',rule:{dates:[-1]}}]:[])];
 }
 export function readCalendar(text:string,zone=here()):Read{
- const all=lines(text),missing=new Set<string>(),events:CalendarEvent[]=[],moved:{uid:string;at:number}[]=[];let rules=0,skipped=0,alarms=0;
+ const all=lines(text),missing=new Set<string>(),events:CalendarEvent[]=[],moved:{uid:string;at:number;day:boolean;event?:CalendarEvent}[]=[];let rules=0,skipped=0,alarms=0;
  // A feed refresh replaces its saved events. Reject truncated or mismatched
  // component streams before producing any partial (possibly empty) snapshot.
  const stack:string[]=[];let calendars=0;
@@ -167,7 +167,8 @@ export function readCalendar(text:string,zone=here()):Read{
   const identities=got.filter(x=>x.name==='RECURRENCE-ID'),identity=identities[0],instead=identity&&when(identity,zone,missing),sourceUid=one('UID')?.value.trim().slice(0,400);
   if(identities.length>1||identity&&(!instead||!sourceUid||Object.hasOwn(identity.params,'RANGE'))){skipped++;continue}
   const start=one('DTSTART')&&when(one('DTSTART')!,zone,missing);
-  if(one('STATUS')?.value.trim().toUpperCase()==='CANCELLED'){if(instead&&sourceUid)moved.push({uid:sourceUid,at:instead.ms});skipped++;continue}
+  const statuses=got.filter(x=>x.name==='STATUS');if(statuses.length>1){skipped++;continue}
+  if(statuses[0]?.value.trim().toUpperCase()==='CANCELLED'){if(instead&&sourceUid)moved.push({uid:sourceUid,at:instead.ms,day:instead.day});skipped++;continue}
   if(!start){skipped++;continue}
   const end=one('DTEND')&&when(one('DTEND')!,zone,missing),duration=one('DURATION'),parts=duration?durationParts(duration.value):null,long=parts?.total??null;
   if((one('DTEND')&&(!end||end.day!==start.day))||(duration&&(long===null||!Number.isFinite(long)||long<=0||long>367*86_400_000))||(end&&duration)){skipped++;continue}
@@ -179,7 +180,6 @@ export function readCalendar(text:string,zone=here()):Read{
   const end_ms=end?end.ms:(days?moment(start.clock+days*86_400_000,start.zone):start.ms)+elapsed;
   if(end_ms<start.ms||end_ms-start.ms>366*86_400_000||start.day&&end_ms===start.ms){skipped++;continue}
   const uid=sourceUid||`${start.ms}-${oneLine(one('SUMMARY')?.value??'',80)}`;
-  if(instead)moved.push({uid,at:instead.ms});
   let repeat:Repeat|null=null;const recurrence=got.filter(x=>x.name==='RRULE');
   if(recurrence.length&&!instead){
    if(recurrence.length===1)repeat=rule(recurrence[0].value,start,start.zone);
@@ -217,13 +217,25 @@ export function readCalendar(text:string,zone=here()):Read{
    }
   }
   if(lossyRepeat||eventAlarms.length>(remind===null?0:1))alarms++;
-  events.push({uid:instead?`${uid}#${instead.ms}`:uid,title:oneLine(one('SUMMARY')?.value??'',120)||'—',start_ms:start.ms,end_ms,all_day:start.day,place:oneLine(one('LOCATION')?.value??'',250),note:plain(one('DESCRIPTION')?.value??'').slice(0,5000),remind,repeat,
-   except:got.filter(x=>x.name==='EXDATE').flatMap(x=>x.value.split(',').map(v=>when({...x,value:v},zone,missing)?.ms)).filter((x):x is number=>x!==undefined).slice(0,1000)});
+  const exclusions=got.filter(x=>x.name==='EXDATE').flatMap(x=>x.value.split(',').map(v=>when({...x,value:v},zone,missing)));
+  const except=exclusions.filter((x):x is NonNullable<typeof x>=>!!x&&x.day===start.day).map(x=>x.ms);
+  if(except.length!==exclusions.length||except.length>1000)rules++;
+  const event:CalendarEvent={uid:instead?`${uid}#${instead.ms}`:uid,title:oneLine(one('SUMMARY')?.value??'',120)||'—',start_ms:start.ms,end_ms,all_day:start.day,place:oneLine(one('LOCATION')?.value??'',250),note:plain(one('DESCRIPTION')?.value??'').slice(0,5000),remind,repeat,
+   except:except.slice(0,1000)};
+  events.push(event);if(instead)moved.push({uid,at:instead.ms,day:instead.day,event});
  }
- for(const m of moved)for(const e of [...events])if(e.uid===m.uid&&e.repeat&&!e.except.includes(m.at)&&e.except.length<1000){
+ for(const m of moved){
+  const series=events.filter(e=>e.uid===m.uid&&e.repeat);
+  // A DATE and a DATE-TIME can resolve to the same instant without identifying the same occurrence.
+  if(series.length&&!series.some(e=>e.all_day===m.day)){
+   if(m.event){const own=events.indexOf(m.event);if(own>=0){events.splice(own,1);skipped++}}
+   continue;
+  }
+  for(const e of series)if(e.all_day===m.day&&!e.except.includes(m.at)&&e.except.length<1000){
   // A changed date belongs to its series; a cancelled one is only left out.
-  const own=events.findIndex(x=>x.uid===`${m.uid}#${m.at}`);if(own<0||(e.moved?.length??0)>=1000){e.except.push(m.at);continue}
+  const own=m.event?events.indexOf(m.event):-1;if(own<0||(e.moved?.length??0)>=1000){e.except.push(m.at);continue}
   const [{title,start_ms,end_ms,all_day,place,note,remind}]=events.splice(own,1);(e.moved??=[]).push({at_ms:m.at,title,start_ms,end_ms,all_day,place,note,remind});
+  }
  }
  return {events,zones:[...missing],rules,skipped,...(alarms?{alarms}:{})};
 }
