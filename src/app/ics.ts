@@ -224,7 +224,18 @@ export function readCalendar(text:string,zone=here()):Read{
    except:except.slice(0,1000)};
   events.push(event);if(instead)moved.push({uid,at:instead.ms,day:instead.day,event});
  }
+ // Multiple overrides of the same occurrence are ambiguous without revision
+ // reconciliation. Discard them all, retaining the master's original schedule
+ // (including its explicit exclusions), rather than letting file order decide.
+ const occurrenceKey=(m:typeof moved[number])=>JSON.stringify([m.uid,m.at,m.day]);
+ const counts=new Map<string,number>();
+ for(const m of moved){const key=occurrenceKey(m);counts.set(key,(counts.get(key)??0)+1)}
  for(const m of moved){
+  if(counts.get(occurrenceKey(m))!>1){
+   // Cancellations were already counted when parsed; count discarded moves once.
+   if(m.event){const own=events.indexOf(m.event);if(own>=0){events.splice(own,1);skipped++}}
+   continue;
+  }
   const series=events.filter(e=>e.uid===m.uid&&e.repeat);
   // A DATE and a DATE-TIME can resolve to the same instant without identifying the same occurrence.
   if(series.length&&!series.some(e=>e.all_day===m.day)){

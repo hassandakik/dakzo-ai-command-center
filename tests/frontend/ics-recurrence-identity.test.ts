@@ -94,3 +94,38 @@ test('duplicate or conflicting status cannot silently cancel an occurrence',()=>
   const r=readCalendar(wrap(...master,...override('RECURRENCE-ID:20261202T100000Z',...statuses,'DTSTART:20261202T120000Z')),'UTC');assert.equal(r.events.length,1);assert.equal(r.skipped,1);assert.deepEqual(r.events[0].except,[]);assert.equal(r.events[0].moved,undefined);
  }
 });
+
+test('duplicate moved overrides preserve the original occurrence instead of creating two moves',()=>{
+ const first=override('RECURRENCE-ID:20261202T100000Z','DTSTART:20261202T120000Z','SUMMARY:First');
+ const second=override('RECURRENCE-ID;TZID=Europe/London:20261202T100000','DTSTART:20261202T130000Z','SUMMARY:Second');
+ for(const pair of [[first,second],[second,first],[first,first]]){
+  const r=readCalendar(wrap(...master,...pair.flat()),'UTC');
+  assert.equal(r.events.length,1);assert.equal(r.skipped,2);assert.deepEqual(r.events[0].except,[]);assert.equal(r.events[0].moved,undefined);
+ }
+});
+test('a move conflicting with a cancellation cannot depend on component order',()=>{
+ const change=override('RECURRENCE-ID:20261202T100000Z','DTSTART:20261202T120000Z','SUMMARY:Moved');
+ const cancel=override('RECURRENCE-ID:20261202T100000Z','STATUS:CANCELLED');
+ for(const pair of [[change,cancel],[cancel,change]]){
+  const r=readCalendar(wrap(...master,...pair.flat()),'UTC');
+  assert.equal(r.events.length,1);assert.equal(r.skipped,2);assert.deepEqual(r.events[0].except,[]);assert.equal(r.events[0].moved,undefined);
+ }
+});
+test('ambiguous detached overrides cannot produce duplicate standalone event identities',()=>{
+ const a=override('RECURRENCE-ID:20261202T100000Z','DTSTART:20261202T120000Z');
+ const b=override('RECURRENCE-ID:20261202T100000Z','DTSTART:20261202T130000Z');
+ const r=readCalendar(wrap(...a,...b),'UTC');assert.equal(r.events.length,0);assert.equal(r.skipped,2);
+});
+test('duplicate cancellation components are reported without modifying the master',()=>{
+ const cancel=override('RECURRENCE-ID:20261202T100000Z','STATUS:CANCELLED');
+ const r=readCalendar(wrap(...master,...cancel,...cancel),'UTC');assert.equal(r.events.length,1);assert.equal(r.skipped,2);assert.deepEqual(r.events[0].except,[]);
+});
+test('different dates, different series and incompatible identity types do not collide',()=>{
+ const a=override('RECURRENCE-ID:20261202T100000Z','DTSTART:20261202T120000Z');
+ const b=override('RECURRENCE-ID:20261203T100000Z','STATUS:CANCELLED');
+ const wrong=override('RECURRENCE-ID;VALUE=DATE:20261202','STATUS:CANCELLED');
+ const secondMaster=master.map(x=>x==='UID:series'?'UID:other':x);
+ const other=a.map(x=>x==='UID:series'?'UID:other':x);
+ const r=readCalendar(wrap(...master,...secondMaster,...a,...b,...wrong,...other),'UTC');
+ assert.equal(r.events.length,2);assert.equal(r.skipped,2);assert.deepEqual(r.events[0].except,[Date.parse('2026-12-03T10:00:00Z')]);assert.equal(r.events[0].moved?.length,1);assert.equal(r.events[1].moved?.length,1);
+});
