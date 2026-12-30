@@ -164,7 +164,21 @@ export function readCalendar(text:string,zone=here()):Read{
   if(end_ms<start.ms||end_ms-start.ms>366*86_400_000||start.day&&end_ms===start.ms){skipped++;continue}
   const uid=one('UID')?.value.trim().slice(0,400)||`${start.ms}-${oneLine(one('SUMMARY')?.value??'',80)}`,instead=one('RECURRENCE-ID')&&when(one('RECURRENCE-ID')!,zone,missing);
   if(instead)moved.push({uid,at:instead.ms});
-  let repeat:Repeat|null=null;const recurrence=got.filter(x=>x.name==='RRULE');if(recurrence.length&&!instead){if(recurrence.length===1)repeat=rule(recurrence[0].value,start,start.day?zone:known(one('DTSTART')!.params.TZID??'')??zone);if(!repeat)rules++}
+  let repeat:Repeat|null=null;const recurrence=got.filter(x=>x.name==='RRULE');
+  if(recurrence.length&&!instead){
+   if(recurrence.length===1)repeat=rule(recurrence[0].value,start,start.zone);
+   if(!repeat)rules++;
+   else {
+    // Native recurrence advances the host wall clock, not the source clock.
+    // Only equivalent zone identities can be kept as a repeating event.
+    const canonical=(z:string)=>new Intl.DateTimeFormat('en',{timeZone:z}).resolvedOptions().timeZone;
+    const unknown=!!one('DTSTART')!.params.TZID&&!known(one('DTSTART')!.params.TZID);
+    if(unknown||canonical(start.zone)!==canonical(zone)){
+     if(unknown||repeat.count!==1&&repeat.until_ms!==start.ms)rules++;
+     repeat=null;
+    }
+   }
+  }
   if(got.some(x=>x.name==='RDATE'))rules++;
   // The native calendar stores only one start-relative reminder. Count each
   // affected event once, including invalid, ambiguous and additional alarms.

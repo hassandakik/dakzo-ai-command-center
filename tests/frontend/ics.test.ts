@@ -10,13 +10,13 @@ test('a calendar file of another program is read with its zones, texts and excep
   'BEGIN:VEVENT','UID:a','RECURRENCE-ID;TZID=W. Europe Standard Time:20260713T090000','DTSTART;TZID=W. Europe Standard Time:20260713T140000','DURATION:PT30M','SUMMARY:Team moved','END:VEVENT',
   'BEGIN:VEVENT','UID:b','DTSTART;VALUE=DATE:20261224','SUMMARY:Holiday','END:VEVENT',
   'BEGIN:VEVENT','UID:c','DTSTART;TZID=Mars/Base:20260101T100000','RRULE:FREQ=MONTHLY;BYDAY=2TU','SUMMARY:Odd','END:VEVENT',
-  'BEGIN:VEVENT','UID:d','DTSTART:20260101T100000Z','STATUS:CANCELLED','SUMMARY:Gone','END:VEVENT'),'Europe/Paris');
+  'BEGIN:VEVENT','UID:d','DTSTART:20260101T100000Z','STATUS:CANCELLED','SUMMARY:Gone','END:VEVENT'),'Europe/Berlin');
  // The changed date belongs to its series.
  const [a,b,c]=r.events,moved=a.moved![0];
  assert.equal(r.events.length,3);
  assert.deepEqual([a.title,a.note,iso(a.start_ms),a.end_ms-a.start_ms,a.remind,a.repeat],['Team, weekly','One\ntwo three','2026-07-06T07:00:00.000Z',3_600_000,15,{every:'week',interval:1,count:5,until_ms:null,days:[0,2]}]);
  assert.deepEqual([a.except.map(iso),iso(moved.at_ms),moved.title],[['2026-07-08T07:00:00.000Z'],'2026-07-13T07:00:00.000Z','Team moved']);
- const again=readCalendar(writeCalendar(r.events,0,'Europe/Paris'),'Europe/Paris').events[0];
+ const again=readCalendar(writeCalendar(r.events,0,'Europe/Berlin'),'Europe/Berlin').events[0];
  assert.deepEqual([again.moved,again.except],[a.moved,a.except]);
  assert.deepEqual([iso(moved.start_ms),moved.end_ms-moved.start_ms],['2026-07-13T12:00:00.000Z',1_800_000]);
  assert.deepEqual([b.all_day,iso(b.start_ms),b.end_ms-b.start_ms],[true,'2026-12-23T23:00:00.000Z',86_400_000]);
@@ -420,4 +420,35 @@ test('single display reminders, explicit zero repeats and legacy trigger-only al
 test('nested extensions do not inject action or repeat metadata into a direct alarm',()=>{
  const r=readCalendar(wrapAlarm('BEGIN:VALARM','ACTION:DISPLAY','TRIGGER:-PT15M','BEGIN:X-INNER','ACTION:EMAIL','REPEAT:2','DURATION:PT1M','END:X-INNER','END:VALARM'),'UTC');
  assert.deepEqual([r.events[0].remind,r.alarms],[15,undefined]);
+});
+
+const recur=(start:string,rule:string,...other:string[])=>wrap('BEGIN:VEVENT','UID:recur',start,`RRULE:${rule}`,...other,'END:VEVENT');
+test('foreign and UTC series cannot silently become host-zone recurrences',()=>{
+ for(const [start,rule,host,instant] of [
+  ['DTSTART:20260327T090000Z','FREQ=DAILY;COUNT=4','Europe/Paris','2026-03-27T09:00:00.000Z'],
+  ['DTSTART;TZID=America/New_York:20260306T090000','FREQ=WEEKLY;BYDAY=FR;COUNT=4','Europe/Paris','2026-03-06T14:00:00.000Z'],
+  ['DTSTART;TZID=Europe/Paris:20260327T090000','FREQ=MONTHLY;COUNT=4','UTC','2026-03-27T08:00:00.000Z'],
+  ['DTSTART;TZID=W. Europe Standard Time:20260706T090000','FREQ=WEEKLY;BYDAY=MO,WE;COUNT=5','Europe/Paris','2026-07-06T07:00:00.000Z'],
+ ] as const){
+  const r=readCalendar(recur(start,rule),host);assert.equal(r.events.length,1);assert.equal(iso(r.events[0].start_ms),instant);assert.deepEqual([r.events[0].repeat,r.rules,r.skipped],[null,1,0],start);
+ }
+});
+test('source-zone single-date rules preserve the instant even across a host date boundary',()=>{
+ const r=readCalendar(recur('DTSTART:20260101T003000Z','FREQ=WEEKLY;BYDAY=TH;COUNT=1'),'America/New_York');
+ assert.deepEqual([iso(r.events[0].start_ms),r.events[0].repeat,r.rules],['2026-01-01T00:30:00.000Z',null,0]);
+ const until=readCalendar(recur('DTSTART:20260101T003000Z','FREQ=WEEKLY;BYDAY=TH;UNTIL=20260101T003000Z'),'America/New_York');
+ assert.deepEqual([iso(until.events[0].start_ms),until.events[0].repeat,until.rules],['2026-01-01T00:30:00.000Z',null,0]);
+});
+test('unknown explicit time zones do not create a silently assumed recurring schedule',()=>{
+ const r=readCalendar(recur('DTSTART;TZID=Mars/Base:20260101T090000','FREQ=DAILY;COUNT=4'),'Europe/Paris');
+ assert.deepEqual([r.events[0].repeat,r.rules,r.zones],[null,1,['Mars/Base']]);
+});
+test('matching zone, recognized aliases, floating and all-day series retain recurrence',()=>{
+ for(const [start,host] of [['DTSTART;TZID=W. Europe Standard Time:20260706T090000','Europe/Berlin'],['DTSTART;TZID=US/Eastern:20260706T090000','America/New_York'],['DTSTART:20260706T090000','Asia/Beirut'],['DTSTART;VALUE=DATE:20260706','Asia/Beirut'],['DTSTART:20260706T090000Z','Etc/UTC']]){
+  const r=readCalendar(recur(start,'FREQ=WEEKLY;BYDAY=MO;COUNT=5'),host);assert.equal(r.rules,0,start);assert.equal(r.events[0].repeat?.count,5,start);assert.deepEqual(readCalendar(writeCalendar(r.events,0,host),host).events,r.events,start);
+ }
+});
+test('foreign recurrence fallback keeps its first reminder and explicit exception instant',()=>{
+ const r=readCalendar(recur('DTSTART;TZID=Europe/Paris:20260329T120000','FREQ=DAILY;COUNT=4','EXDATE;TZID=Europe/Paris:20260329T120000','BEGIN:VALARM','TRIGGER:-P1D','END:VALARM'),'UTC');
+ assert.deepEqual([r.events[0].repeat,r.rules,r.events[0].remind,r.events[0].except.map(iso)],[null,1,1380,['2026-03-29T10:00:00.000Z']]);
 });
