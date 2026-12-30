@@ -360,3 +360,33 @@ test('exact whole-minute alarms at both native bounds round trip without warning
   assert.deepEqual(readCalendar(writeCalendar(r.events,0,'UTC'),'UTC'),r);
  }
 });
+
+test('unsupported direct alarms are counted even without a usable trigger',()=>{
+ for(const trigger of ['TRIGGER;RELATED=END:-PT15M','TRIGGER;VALUE=DATE-TIME:20261201T095000Z','TRIGGER:PT5M','TRIGGER:garbage','TRIGGER:-P','TRIGGER;VALUE=TEXT:-PT5M']){
+  const r=readCalendar(wrapAlarm(...alarm(trigger)),'UTC');assert.deepEqual([r.events[0].remind,r.alarms],[null,1],trigger);
+  const fallback=readCalendar(wrapAlarm(...alarm(trigger),...alarm('TRIGGER:-PT30M')),'UTC');assert.deepEqual([fallback.events[0].remind,fallback.alarms],[30,1],trigger);
+ }
+});
+test('missing or duplicate direct triggers are not mistaken for a single valid alarm',()=>{
+ for(const fields of [[],['TRIGGER:-PT5M','TRIGGER:-PT10M'],['TRIGGER:-PT5M','TRIGGER:garbage']]){
+  const invalid=['BEGIN:VALARM',...fields,'END:VALARM'];
+  const r=readCalendar(wrapAlarm(...invalid),'UTC');assert.deepEqual([r.events[0].remind,r.alarms],[null,1],fields.join('|'));
+  const fallback=readCalendar(wrapAlarm(...invalid,...alarm('TRIGGER:-PT30M')),'UTC');assert.deepEqual([fallback.events[0].remind,fallback.alarms],[30,1],fields.join('|'));
+ }
+});
+test('additional direct alarms are reported regardless of order or zero-minute selection',()=>{
+ for(const trigger of ['TRIGGER:-PT30M','TRIGGER:garbage','TRIGGER;RELATED=END:-PT15M','TRIGGER:-PT0M']){
+  const r=readCalendar(wrapAlarm(...alarm('TRIGGER:-PT0M'),...alarm(trigger),...alarm('TRIGGER:-PT5M')),'UTC');assert.deepEqual([r.events[0].remind,r.alarms],[0,1],trigger);
+ }
+});
+test('nested extension alarms are ignored and do not inflate the omitted-alarm count',()=>{
+ const extension=['BEGIN:X-OUTER',...alarm('TRIGGER:-PT60M'),'END:X-OUTER'];
+ const none=readCalendar(wrapAlarm(...extension),'UTC');assert.deepEqual([none.events[0].remind,none.alarms],[null,undefined]);
+ const single=readCalendar(wrapAlarm(...extension,'BEGIN:VALARM','BEGIN:X-INNER','TRIGGER:-PT45M','END:X-INNER','TRIGGER:-PT0M','END:VALARM'),'UTC');assert.deepEqual([single.events[0].remind,single.alarms],[0,undefined]);
+ assert.deepEqual(readCalendar(writeCalendar(single.events,0,'UTC'),'UTC'),single);
+});
+test('omitted-alarm warnings count affected events, not trigger lines or skipped events',()=>{
+ const body=(uid:string,...fields:string[])=>['BEGIN:VEVENT',`UID:${uid}`,'DTSTART:20261201T100000Z',...fields,'END:VEVENT'];
+ const r=readCalendar(wrap(...body('one',...alarm('TRIGGER:-PT5M'),...alarm('TRIGGER:-PT10M'),...alarm('TRIGGER:garbage')),...body('two',...alarm('TRIGGER;RELATED=END:-PT5M')),...body('three',...alarm('TRIGGER:-PT0M')),...body('cancelled','STATUS:CANCELLED',...alarm('TRIGGER:garbage'))),'UTC');
+ assert.deepEqual([r.events.map(e=>e.remind),r.alarms,r.skipped],[[5,null,0],2,1]);
+});

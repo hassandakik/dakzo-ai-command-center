@@ -133,20 +133,20 @@ export function readCalendar(text:string,zone=here()):Read{
   }else if(!parent)reject();
  }
  if(stack.length||!calendars)reject();
- let mine:Line[]|null=null,triggers:NonNullable<ReturnType<typeof durationParts>>[]=[];
+ let mine:Line[]|null=null,eventAlarms:Line[][]=[];
  // The validated component stream can contain nested extension components.
  // Only direct event fields and direct VALARM properties belong to the event.
  const inner:string[]=[];
  for(const l of all){
   const what=l.value.trim().toUpperCase();
-  if(l.name==='BEGIN'){if(what==='VEVENT'){mine=[];triggers=[]}else if(mine)inner.push(what);continue}
+  if(l.name==='BEGIN'){
+   if(what==='VEVENT'){mine=[];eventAlarms=[]}
+   else if(mine){if(!inner.length&&what==='VALARM')eventAlarms.push([]);inner.push(what)}
+   continue
+  }
   if(l.name==='END'&&inner.length){inner.pop();continue}
   if(mine&&inner.length===1&&inner[0]==='VALARM'){
-   // Only relative-to-start durations fit the single local reminder. An
-   // unsupported alarm must not displace a later representable one.
-   if(l.name==='TRIGGER'&&(l.params.RELATED??'START').toUpperCase()==='START'&&(l.params.VALUE??'DURATION').toUpperCase()==='DURATION'){
-    const early=durationParts(l.value);if(early&&Number.isFinite(early.total)&&early.total<=0)triggers.push(early);
-   }
+   if(l.name==='TRIGGER')eventAlarms[eventAlarms.length-1].push(l);
    continue
   }
   if(l.name!=='END'||what!=='VEVENT'){if(mine&&!inner.length)mine.push(l);continue}
@@ -166,13 +166,19 @@ export function readCalendar(text:string,zone=here()):Read{
   if(instead)moved.push({uid,at:instead.ms});
   let repeat:Repeat|null=null;const recurrence=got.filter(x=>x.name==='RRULE');if(recurrence.length&&!instead){if(recurrence.length===1)repeat=rule(recurrence[0].value,start,start.day?zone:known(one('DTSTART')!.params.TZID??'')??zone);if(!repeat)rules++}
   if(got.some(x=>x.name==='RDATE'))rules++;
-  let remind:number|null=null,lostAlarm=false;
-  for(const trigger of triggers){
-   remind=alarmMinutes(trigger,start,!!repeat&&repeat.count!==1);
+  // The native calendar stores only one start-relative reminder. Count each
+  // affected event once, including invalid, ambiguous and additional alarms.
+  let remind:number|null=null;
+  for(const triggers of eventAlarms){
+   if(triggers.length!==1)continue;
+   const trigger=triggers[0];
+   if((trigger.params.RELATED??'START').toUpperCase()!=='START'||(trigger.params.VALUE??'DURATION').toUpperCase()!=='DURATION')continue;
+   const early=durationParts(trigger.value);
+   if(!early||!Number.isFinite(early.total)||early.total>0)continue;
+   remind=alarmMinutes(early,start,!!repeat&&repeat.count!==1);
    if(remind!==null)break;
-   lostAlarm=true;
   }
-  if(lostAlarm)alarms++;
+  if(eventAlarms.length>(remind===null?0:1))alarms++;
   events.push({uid:instead?`${uid}#${instead.ms}`:uid,title:oneLine(one('SUMMARY')?.value??'',120)||'—',start_ms:start.ms,end_ms,all_day:start.day,place:oneLine(one('LOCATION')?.value??'',250),note:plain(one('DESCRIPTION')?.value??'').slice(0,5000),remind,repeat,
    except:got.filter(x=>x.name==='EXDATE').flatMap(x=>x.value.split(',').map(v=>when({...x,value:v},zone,missing)?.ms)).filter((x):x is number=>x!==undefined).slice(0,1000)});
  }
