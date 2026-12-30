@@ -157,3 +157,37 @@ test('unique independent masters and detached occurrence imports remain supporte
  const detached=override('RECURRENCE-ID:20261202T100000Z','DTSTART:20261202T120000Z').map(x=>x==='UID:series'?'UID:detached':x);
  const r=readCalendar(wrap(...master,...detached),'UTC');assert.deepEqual(r.events.map(e=>e.uid),['series',`detached#${at}`]);assert.equal(r.skipped,0);
 });
+
+test('duplicate or malformed competing UID properties cannot cancel or move a series',()=>{
+ for(const other of ['UID:unrelated','UID:series','UID;VALUE:unrelated']){
+  for(const fields of [['STATUS:CANCELLED'],['DTSTART:20261202T120000Z']]){
+   const r=readCalendar(wrap(...master,...override(other,'RECURRENCE-ID:20261202T100000Z',...fields)),'UTC');
+   assert.equal(r.events.length,1,other);assert.equal(r.skipped,1,other);assert.deepEqual(r.events[0].except,[]);assert.equal(r.events[0].moved,undefined);
+  }
+ }
+});
+test('detached occurrence identity cannot collide with an explicit standalone UID',()=>{
+ const detached=override('RECURRENCE-ID:20261202T100000Z','DTSTART:20261202T120000Z').map(x=>x==='UID:series'?'UID:detached':x);
+ const standalone=override('DTSTART:20261202T140000Z','SUMMARY:Standalone').map(x=>x==='UID:series'?`UID:detached#${at}`:x);
+ for(const pair of [[detached,standalone],[standalone,detached]]){
+  const r=readCalendar(wrap(...pair.flat()),'UTC');assert.equal(r.events.length,1);assert.equal(r.events[0].title,'Standalone');assert.equal(r.skipped,1);
+ }
+});
+test('derived missing-UID identities cannot receive another source UID cancellation',()=>{
+ const unnamed=master.filter(x=>x!=='UID:series');
+ const fallback=`${Date.parse('2026-12-01T10:00:00Z')}-Original`;
+ const cancel=override('RECURRENCE-ID:20261202T100000Z','STATUS:CANCELLED').map(x=>x==='UID:series'?`UID:${fallback}`:x);
+ const r=readCalendar(wrap(...unnamed,...cancel),'UTC');assert.equal(r.events.length,1);assert.deepEqual(r.events[0].except,[]);
+});
+test('an attached occurrence does not conflict with an unrelated explicit UID',()=>{
+ const change=override('RECURRENCE-ID:20261202T100000Z','DTSTART:20261202T120000Z');
+ const standalone=override('DTSTART:20261202T140000Z','SUMMARY:Standalone').map(x=>x==='UID:series'?`UID:series#${at}`:x);
+ const r=readCalendar(wrap(...master,...change,...standalone),'UTC');assert.equal(r.events.length,2);assert.equal(r.events[0].moved?.length,1);assert.equal(r.skipped,0);
+});
+test('ambiguous generated standalone identities are rejected without overwriting an explicit event',()=>{
+ const unnamed=master.filter(x=>x!=='UID:series');
+ const fallback=`${Date.parse('2026-12-01T10:00:00Z')}-Original`;
+ const explicit=override('DTSTART:20261202T140000Z','SUMMARY:Standalone').map(x=>x==='UID:series'?`UID:${fallback}`:x);
+ const r=readCalendar(wrap(...unnamed,...unnamed,...explicit),'UTC');assert.equal(r.events.length,1);assert.equal(r.events[0].title,'Standalone');assert.equal(r.skipped,2);
+ const both=readCalendar(wrap(...unnamed,...unnamed),'UTC');assert.equal(both.events.length,0);assert.equal(both.skipped,2);
+});

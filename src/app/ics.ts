@@ -34,11 +34,11 @@ function lines(text:string):Line[]{
    // A malformed boundary must not vanish before the component integrity check.
    if(/^(?:BEGIN|END)(?:[^A-Za-z0-9-]|$)/i.test(l))throw Error('CALENDAR_FILE_REJECTED');
    // Preserve malformed override identity as invalid instead of treating it as a master.
-   const invalidDate=/^(RECURRENCE-ID|EXDATE)(?:[^A-Za-z0-9-]|$)/i.exec(l);if(invalidDate)return [{name:invalidDate[1].toUpperCase(),params:{},value:''}];
+   const invalidDate=/^(RECURRENCE-ID|EXDATE|UID)(?:[^A-Za-z0-9-]|$)/i.exec(l);if(invalidDate)return [{name:invalidDate[1].toUpperCase(),params:{},value:''}];
    return [];
   }
   const name=m[1].toUpperCase(),entries=[...m[2].matchAll(/;([^=;:]+)=("[^"]*"|[^;:]*)/g)].map(x=>[x[1].toUpperCase(),x[2].replace(/^"|"$/g,'')]);
-  const params=Object.fromEntries(entries),invalidIdentity=['RECURRENCE-ID','EXDATE'].includes(name)&&(Object.keys(params).length!==entries.length||entries.some(([key])=>!/^[A-Z0-9-]+$/.test(key)));
+  const params=Object.fromEntries(entries),invalidIdentity=['RECURRENCE-ID','EXDATE','UID'].includes(name)&&(Object.keys(params).length!==entries.length||entries.some(([key])=>!/^[A-Z0-9-]+$/.test(key)));
   return [{name,value:invalidIdentity?'':m[3],params}];
  });
 }
@@ -165,7 +165,9 @@ export function readCalendar(text:string,zone=here()):Read{
   const got=mine;mine=null;const one=(n:string)=>got.find(x=>x.name===n);
   // A malformed or unsupported override must not become a second master or
   // silently cancel a valid occurrence. Only an explicit cancellation does that.
-  const identities=got.filter(x=>x.name==='RECURRENCE-ID'),identity=identities[0],instead=identity&&when(identity,zone,missing),sourceUid=one('UID')?.value.trim().slice(0,400);
+  const uids=got.filter(x=>x.name==='UID');
+  if(uids.length>1){skipped++;continue}
+  const identities=got.filter(x=>x.name==='RECURRENCE-ID'),identity=identities[0],instead=identity&&when(identity,zone,missing),sourceUid=uids[0]?.value.trim().slice(0,400);
   // Even an invalid or cancelled competing master makes revision selection ambiguous.
   if(!identity&&sourceUid)masterCounts.set(sourceUid,(masterCounts.get(sourceUid)??0)+1);
   if(identities.length>1||identity&&(!instead||!sourceUid||Object.hasOwn(identity.params,'RANGE'))){skipped++;continue}
@@ -246,7 +248,7 @@ export function readCalendar(text:string,zone=here()):Read{
    if(m.event){const own=events.indexOf(m.event);if(own>=0){events.splice(own,1);skipped++}}
    continue;
   }
-  const series=events.filter(e=>e.uid===m.uid&&e.repeat);
+  const series=events.filter(e=>sourceUids.get(e)===m.uid&&e.uid===m.uid&&e.repeat);
   // A DATE and a DATE-TIME can resolve to the same instant without identifying the same occurrence.
   if(series.length&&!series.some(e=>e.all_day===m.day)){
    if(m.event){const own=events.indexOf(m.event);if(own>=0){events.splice(own,1);skipped++}}
@@ -258,6 +260,16 @@ export function readCalendar(text:string,zone=here()):Read{
   const [{title,start_ms,end_ms,all_day,place,note,remind}]=events.splice(own,1);(e.moved??=[]).push({at_ms:m.at,title,start_ms,end_ms,all_day,place,note,remind});
   }
  }
+ // Only standalone identities reach storage. Prefer a unique explicit master
+ // over a colliding derived identity; without one, no selection is justified.
+ const byUid=new Map<string|null,CalendarEvent[]>();
+ for(const e of events){const group=byUid.get(e.uid);if(group)group.push(e);else byUid.set(e.uid,[e])}
+ const discard=new Set<CalendarEvent>();
+ for(const [uid,group] of byUid)if(group.length>1){
+  const explicit=group.filter(e=>uid!==null&&sourceUids.get(e)===uid);
+  for(const e of group)if(explicit.length!==1||e!==explicit[0])discard.add(e);
+ }
+ for(let i=events.length-1;i>=0;i--)if(discard.has(events[i])){events.splice(i,1);skipped++}
  return {events,zones:[...missing],rules,skipped,...(alarms?{alarms}:{})};
 }
 const two=(n:number)=>String(n).padStart(2,'0');
