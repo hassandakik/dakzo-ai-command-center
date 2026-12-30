@@ -144,6 +144,7 @@ export function readCalendar(text:string,zone=here()):Read{
  }
  if(stack.length||!calendars)reject();
  let mine:Line[]|null=null,eventAlarms:Line[][]=[];
+ const masterCounts=new Map<string,number>(),sourceUids=new Map<CalendarEvent,string>();
  // The validated component stream can contain nested extension components.
  // Only direct event fields and direct VALARM properties belong to the event.
  const inner:string[]=[];
@@ -165,6 +166,8 @@ export function readCalendar(text:string,zone=here()):Read{
   // A malformed or unsupported override must not become a second master or
   // silently cancel a valid occurrence. Only an explicit cancellation does that.
   const identities=got.filter(x=>x.name==='RECURRENCE-ID'),identity=identities[0],instead=identity&&when(identity,zone,missing),sourceUid=one('UID')?.value.trim().slice(0,400);
+  // Even an invalid or cancelled competing master makes revision selection ambiguous.
+  if(!identity&&sourceUid)masterCounts.set(sourceUid,(masterCounts.get(sourceUid)??0)+1);
   if(identities.length>1||identity&&(!instead||!sourceUid||Object.hasOwn(identity.params,'RANGE'))){skipped++;continue}
   const start=one('DTSTART')&&when(one('DTSTART')!,zone,missing);
   const statuses=got.filter(x=>x.name==='STATUS');if(statuses.length>1){skipped++;continue}
@@ -222,7 +225,13 @@ export function readCalendar(text:string,zone=here()):Read{
   if(except.length!==exclusions.length||except.length>1000)rules++;
   const event:CalendarEvent={uid:instead?`${uid}#${instead.ms}`:uid,title:oneLine(one('SUMMARY')?.value??'',120)||'—',start_ms:start.ms,end_ms,all_day:start.day,place:oneLine(one('LOCATION')?.value??'',250),note:plain(one('DESCRIPTION')?.value??'').slice(0,5000),remind,repeat,
    except:except.slice(0,1000)};
-  events.push(event);if(instead)moved.push({uid,at:instead.ms,day:instead.day,event});
+  events.push(event);if(sourceUid)sourceUids.set(event,sourceUid);if(instead)moved.push({uid,at:instead.ms,day:instead.day,event});
+ }
+ // No revision reconciliation is implemented. Discard ambiguous UID groups
+ // before associating any overrides, so one series cannot modify another.
+ const ambiguous=(uid:string)=>(masterCounts.get(uid)??0)>1;
+ for(let i=events.length-1;i>=0;i--){
+  const uid=sourceUids.get(events[i]);if(uid&&ambiguous(uid)){events.splice(i,1);skipped++}
  }
  // Multiple overrides of the same occurrence are ambiguous without revision
  // reconciliation. Discard them all, retaining the master's original schedule
@@ -231,6 +240,7 @@ export function readCalendar(text:string,zone=here()):Read{
  const counts=new Map<string,number>();
  for(const m of moved){const key=occurrenceKey(m);counts.set(key,(counts.get(key)??0)+1)}
  for(const m of moved){
+  if(ambiguous(m.uid))continue; // Already counted during parsing or removal.
   if(counts.get(occurrenceKey(m))!>1){
    // Cancellations were already counted when parsed; count discarded moves once.
    if(m.event){const own=events.indexOf(m.event);if(own>=0){events.splice(own,1);skipped++}}

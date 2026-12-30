@@ -129,3 +129,31 @@ test('different dates, different series and incompatible identity types do not c
  const r=readCalendar(wrap(...master,...secondMaster,...a,...b,...wrong,...other),'UTC');
  assert.equal(r.events.length,2);assert.equal(r.skipped,2);assert.deepEqual(r.events[0].except,[Date.parse('2026-12-03T10:00:00Z')]);assert.equal(r.events[0].moved?.length,1);assert.equal(r.events[1].moved?.length,1);
 });
+
+test('duplicate master UID groups cannot create order-dependent recurrence associations',()=>{
+ const second=master.map(x=>x==='SUMMARY:Original'?'SUMMARY:Other master':x);
+ const change=override('RECURRENCE-ID:20261202T100000Z','DTSTART:20261202T120000Z');
+ const cancel=override('RECURRENCE-ID:20261203T100000Z','STATUS:CANCELLED');
+ const unrelated=master.map(x=>x==='UID:series'?'UID:unrelated':x);
+ for(const group of [[master,second,change,cancel],[cancel,change,second,master],[master,master,change,cancel]]){
+  const r=readCalendar(wrap(...group.flat(),...unrelated),'UTC');
+  assert.deepEqual(r.events.map(e=>e.uid),['unrelated']);assert.equal(r.skipped,4);
+  assert.deepEqual(r.events[0].except,[]);assert.equal(r.events[0].moved,undefined);
+ }
+});
+test('duplicate standalone masters are reported, not silently deduplicated',()=>{
+ const a=override('DTSTART:20261201T100000Z');const b=override('DTSTART:20261202T100000Z');
+ for(const pair of [[a,b],[b,a],[a,a]]){
+  const r=readCalendar(wrap(...pair.flat()),'UTC');assert.equal(r.events.length,0);assert.equal(r.skipped,2);
+ }
+});
+test('a malformed or cancelled competing master still makes its UID ambiguous',()=>{
+ for(const competing of [override('DTSTART:garbage'),override('STATUS:CANCELLED')]){
+  const change=override('RECURRENCE-ID:20261202T100000Z','DTSTART:20261202T120000Z');
+  const r=readCalendar(wrap(...master,...competing,...change),'UTC');assert.equal(r.events.length,0);assert.equal(r.skipped,3);
+ }
+});
+test('unique independent masters and detached occurrence imports remain supported',()=>{
+ const detached=override('RECURRENCE-ID:20261202T100000Z','DTSTART:20261202T120000Z').map(x=>x==='UID:series'?'UID:detached':x);
+ const r=readCalendar(wrap(...master,...detached),'UTC');assert.deepEqual(r.events.map(e=>e.uid),['series',`detached#${at}`]);assert.equal(r.skipped,0);
+});
