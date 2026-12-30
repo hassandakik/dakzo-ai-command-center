@@ -3,7 +3,7 @@ export type Repeat={every:'day'|'week'|'month'|'year';interval:number;count:numb
 export type CalendarEvent={uid:string|null;title:string;start_ms:number;end_ms:number;all_day:boolean;place:string;note:string;remind:number|null;repeat:Repeat|null;except:number[];moved?:OneDate[]};
 /** A single date of a repeat that is different; `at_ms` is the time it would have had. */
 export type OneDate={at_ms:number}&Pick<CalendarEvent,'title'|'start_ms'|'end_ms'|'all_day'|'place'|'note'|'remind'>;
-export type Read={events:CalendarEvent[];zones:string[];rules:number;skipped:number};
+export type Read={events:CalendarEvent[];zones:string[];rules:number;skipped:number;alarms?:number};
 type Line={name:string;params:Record<string,string>;value:string};
 const DAYS=['MO','TU','WE','TH','FR','SA','SU'];
 /** Names that Windows and Outlook use for time zones. */
@@ -56,7 +56,15 @@ function durationParts(v:string){
  const sign=m[1]==='-'?-1:1,days=+(m[2]??0)*7+ +(m[3]??0),elapsed=(+(m[4]??0)*3600+ +(m[5]??0)*60+ +(m[6]??0))*1000;
  return {sign,days,elapsed,total:sign*(days*86_400_000+elapsed)};
 }
-function length(v:string){return durationParts(v)?.total??null}
+/** A nominal day is not always 1440 elapsed minutes. The native calendar
+ * stores one fixed minute offset, so varying series offsets are not retained. */
+function alarmMinutes(parts:NonNullable<ReturnType<typeof durationParts>>,start:NonNullable<ReturnType<typeof when>>,recurring:boolean):number|null{
+ if(!parts.days)return Math.min(40320,Math.max(0,Math.round(-parts.total/60000)));
+ if(recurring&&start.zone!=='UTC'||parts.days>28||parts.elapsed>40320*60000)return null;
+ const at=moment(start.clock-parts.days*86_400_000,start.zone)-parts.elapsed;
+ const minutes=Math.round((start.ms-at)/60000);
+ return Number.isFinite(minutes)&&minutes>=0&&minutes<=40320?minutes:null;
+}
 /** The days of a month that a repeat names. */
 function monthDays(y:number,m:number,r:Repeat){
  const long=new Date(Date.UTC(y,m+1,0)).getUTCDate(),all=Array.from({length:long},(_,i)=>i+1).filter(d=>{const w=(new Date(Date.UTC(y,m,d)).getUTCDay()+6)%7;
@@ -109,7 +117,7 @@ export function choices(ms:number):{key:string;rule:Partial<Repeat>}[]{
  return [{key:'date',rule:{}},...(nth<5?[{key:`${nth}`,rule:{on:[[nth,w]] as [number,number][]}}]:[]),...(n+7>long?[{key:'-1',rule:{on:[[-1,w]] as [number,number][]}}]:[]),...(n===long?[{key:'end',rule:{dates:[-1]}}]:[])];
 }
 export function readCalendar(text:string,zone=here()):Read{
- const all=lines(text),missing=new Set<string>(),events:CalendarEvent[]=[],moved:{uid:string;at:number}[]=[];let rules=0,skipped=0;
+ const all=lines(text),missing=new Set<string>(),events:CalendarEvent[]=[],moved:{uid:string;at:number}[]=[];let rules=0,skipped=0,alarms=0;
  // A feed refresh replaces its saved events. Reject truncated or mismatched
  // component streams before producing any partial (possibly empty) snapshot.
  const stack:string[]=[];let calendars=0;
@@ -126,19 +134,19 @@ export function readCalendar(text:string,zone=here()):Read{
   }else if(!parent)reject();
  }
  if(stack.length||!calendars)reject();
- let mine:Line[]|null=null,trigger:number|null=null;
+ let mine:Line[]|null=null,triggers:NonNullable<ReturnType<typeof durationParts>>[]=[];
  // The validated component stream can contain nested extension components.
  // Only direct event fields and direct VALARM properties belong to the event.
  const inner:string[]=[];
  for(const l of all){
   const what=l.value.trim().toUpperCase();
-  if(l.name==='BEGIN'){if(what==='VEVENT'){mine=[];trigger=null}else if(mine)inner.push(what);continue}
+  if(l.name==='BEGIN'){if(what==='VEVENT'){mine=[];triggers=[]}else if(mine)inner.push(what);continue}
   if(l.name==='END'&&inner.length){inner.pop();continue}
   if(mine&&inner.length===1&&inner[0]==='VALARM'){
    // Only relative-to-start durations fit the single local reminder. An
    // unsupported alarm must not displace a later representable one.
-   if(trigger===null&&l.name==='TRIGGER'&&(l.params.RELATED??'START').toUpperCase()==='START'&&(l.params.VALUE??'DURATION').toUpperCase()==='DURATION'){
-    const early=length(l.value);if(early!==null&&Number.isFinite(early)&&early<=0)trigger=early;
+   if(l.name==='TRIGGER'&&(l.params.RELATED??'START').toUpperCase()==='START'&&(l.params.VALUE??'DURATION').toUpperCase()==='DURATION'){
+    const early=durationParts(l.value);if(early&&Number.isFinite(early.total)&&early.total<=0)triggers.push(early);
    }
    continue
   }
@@ -159,7 +167,14 @@ export function readCalendar(text:string,zone=here()):Read{
   if(instead)moved.push({uid,at:instead.ms});
   let repeat:Repeat|null=null;const recurrence=got.filter(x=>x.name==='RRULE');if(recurrence.length&&!instead){if(recurrence.length===1)repeat=rule(recurrence[0].value,start,start.day?zone:known(one('DTSTART')!.params.TZID??'')??zone);if(!repeat)rules++}
   if(got.some(x=>x.name==='RDATE'))rules++;
-  events.push({uid:instead?`${uid}#${instead.ms}`:uid,title:oneLine(one('SUMMARY')?.value??'',120)||'—',start_ms:start.ms,end_ms,all_day:start.day,place:oneLine(one('LOCATION')?.value??'',250),note:plain(one('DESCRIPTION')?.value??'').slice(0,5000),remind:trigger===null?null:Math.min(40320,Math.max(0,Math.round(-trigger/60000))),repeat,
+  let remind:number|null=null,lostAlarm=false;
+  for(const trigger of triggers){
+   remind=alarmMinutes(trigger,start,!!repeat&&repeat.count!==1);
+   if(remind!==null)break;
+   lostAlarm=true;
+  }
+  if(lostAlarm)alarms++;
+  events.push({uid:instead?`${uid}#${instead.ms}`:uid,title:oneLine(one('SUMMARY')?.value??'',120)||'—',start_ms:start.ms,end_ms,all_day:start.day,place:oneLine(one('LOCATION')?.value??'',250),note:plain(one('DESCRIPTION')?.value??'').slice(0,5000),remind,repeat,
    except:got.filter(x=>x.name==='EXDATE').flatMap(x=>x.value.split(',').map(v=>when({...x,value:v},zone,missing)?.ms)).filter((x):x is number=>x!==undefined).slice(0,1000)});
  }
  for(const m of moved)for(const e of [...events])if(e.uid===m.uid&&e.repeat&&!e.except.includes(m.at)&&e.except.length<1000){
@@ -167,7 +182,7 @@ export function readCalendar(text:string,zone=here()):Read{
   const own=events.findIndex(x=>x.uid===`${m.uid}#${m.at}`);if(own<0||(e.moved?.length??0)>=1000){e.except.push(m.at);continue}
   const [{title,start_ms,end_ms,all_day,place,note,remind}]=events.splice(own,1);(e.moved??=[]).push({at_ms:m.at,title,start_ms,end_ms,all_day,place,note,remind});
  }
- return {events,zones:[...missing],rules,skipped};
+ return {events,zones:[...missing],rules,skipped,...(alarms?{alarms}:{})};
 }
 const two=(n:number)=>String(n).padStart(2,'0');
 const stamp=(ms:number,day=false)=>{const d=new Date(ms),s=`${d.getUTCFullYear()}${two(d.getUTCMonth()+1)}${two(d.getUTCDate())}`;return day?s:`${s}T${two(d.getUTCHours())}${two(d.getUTCMinutes())}${two(d.getUTCSeconds())}`};

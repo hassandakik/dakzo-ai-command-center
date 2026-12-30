@@ -303,3 +303,39 @@ test('oversized timed nominal durations are skipped without invalid date convers
   assert.deepEqual([r.events.length,r.skipped],[0,1],duration);
  }
 });
+
+const event=(start:string,trigger:string,rule='',later?:string)=>['BEGIN:VCALENDAR','BEGIN:VEVENT','UID:alarm',start,...(rule?[`RRULE:${rule}`]:[]),'BEGIN:VALARM',`TRIGGER:${trigger}`,'END:VALARM',...(later?['BEGIN:VALARM',`TRIGGER:${later}`,'END:VALARM']:[]),'END:VEVENT','END:VCALENDAR'].join('\r\n');
+test('one-off nominal alarms preserve their actual instant across clock changes',()=>{
+ for(const [start,trigger,want] of [
+  ['DTSTART;TZID=Europe/Paris:20260329T120000','-P1D',1380],
+  ['DTSTART;TZID=Romance Standard Time:20261025T120000','-P1D',1500],
+  ['DTSTART;TZID=Europe/Paris:20260404T120000','-P1W',10020],
+  ['DTSTART;TZID=Europe/Paris:20260329T120000','-P1DT2H',1500],
+  ['DTSTART;TZID=Australia/Lord_Howe:20261004T120000','-P1D',1410],
+  ['DTSTART;VALUE=DATE:20260330','-P1D',1380],
+ ] as const){
+  const r=readCalendar(event(start,trigger),'Europe/Paris');assert.equal(r.events[0].remind,want,`${start} ${trigger}`);
+  assert.equal(readCalendar(writeCalendar(r.events,0,'Europe/Paris'),'Europe/Paris').events[0].remind,want);
+ }
+});
+test('fixed elapsed reminders, including zero, keep their original behavior',()=>{
+ for(const [trigger,want] of [['-PT24H',1440],['-PT30M',30],['PT0M',0]] as const){
+  const r=readCalendar(event('DTSTART;TZID=Europe/Paris:20260329T120000',trigger),'UTC');assert.equal(r.events[0].remind,want);assert.equal(r.alarms,undefined);
+ }
+});
+test('unrepresentable nominal reminders on a recurring local series are reported, not flattened',()=>{
+ const start='DTSTART;TZID=Europe/Paris:20260329T120000';
+ for(const rule of ['FREQ=DAILY;COUNT=4','FREQ=WEEKLY']){
+  const r=readCalendar(event(start,'-P1D',rule),'Europe/Paris');assert.equal(r.events[0].remind,null);assert.equal(r.alarms,1);assert.equal(r.rules,0);assert.ok(r.events[0].repeat);
+  const fallback=readCalendar(event(start,'-P1D',rule,'-PT15M'),'Europe/Paris');assert.equal(fallback.events[0].remind,15);assert.equal(fallback.alarms,1);
+ }
+});
+test('a single-date repeat or UTC recurrence can preserve nominal reminders',()=>{
+ const single=readCalendar(event('DTSTART;TZID=Europe/Paris:20260329T120000','-P1D','FREQ=DAILY;COUNT=1'),'Europe/Paris');assert.equal(single.events[0].remind,1380);assert.equal(single.alarms,undefined);
+ const utc=readCalendar(event('DTSTART:20260329T120000Z','-P1D','FREQ=DAILY;COUNT=4'),'Europe/Paris');assert.equal(utc.events[0].remind,1440);assert.equal(utc.alarms,undefined);
+});
+test('nominal alarms outside the native minute range are reported without losing a later supported alarm',()=>{
+ for(const trigger of ['-P999999999W','-P28D']){
+  const r=readCalendar(event('DTSTART;TZID=Europe/Paris:20261025T120000',trigger,'','-PT5M'),'Europe/Paris');assert.equal(r.events[0].remind,5);assert.equal(r.alarms,1);
+ }
+});

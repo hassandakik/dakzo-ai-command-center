@@ -682,6 +682,7 @@ Add these events?|إضافة هذه المواعيد؟|Ajouter ces événements 
 {n} events were read.|قُرئ {n} موعدًا.|{n} événements lus.
 {n} entries are cancelled or have no readable time and are left out.|{n} إدخالات ملغاة أو بلا وقت مقروء وتُستبعد.|{n} entrées annulées ou sans heure lisible sont laissées de côté.
 {n} events repeat in a way DAKZO cannot follow. Only their first date is added.|{n} مواعيد تتكرر بطريقة لا يدعمها DAKZO. يُضاف تاريخها الأول فقط.|{n} événements se répètent d’une façon que DAKZO ne suit pas. Seule leur première date est ajoutée.
+{n} events have a calendar reminder that cannot be preserved.|{n} مواعيد لها تذكير تقويم لا يمكن الاحتفاظ به.|{n} événements ont un rappel de calendrier qui ne peut pas être conservé.
 Unknown time zones: {list}. Their times are read as times of this computer.|مناطق زمنية غير معروفة: {list}. تُقرأ أوقاتها كأوقات هذا الحاسوب.|Fuseaux inconnus : {list}. Leurs heures sont lues comme celles de cet ordinateur.
 Add them|إضافتها|Les ajouter
 Stop dictating|إيقاف الإملاء|Arrêter la dictée
