@@ -152,7 +152,13 @@ export function readCalendar(text:string,zone=here()):Read{
   if(l.name!=='END'||what!=='VEVENT'){if(mine&&!inner.length)mine.push(l);continue}
   if(!mine)continue;
   const got=mine;mine=null;const one=(n:string)=>got.find(x=>x.name===n);
-  const start=one('DTSTART')&&when(one('DTSTART')!,zone,missing);if(!start||one('STATUS')?.value.trim().toUpperCase()==='CANCELLED'){const r=one('RECURRENCE-ID'),at=r&&when(r,zone,missing);if(at&&one('UID'))moved.push({uid:one('UID')!.value.trim(),at:at.ms});skipped++;continue}
+  // A malformed or unsupported override must not become a second master or
+  // silently cancel a valid occurrence. Only an explicit cancellation does that.
+  const identities=got.filter(x=>x.name==='RECURRENCE-ID'),identity=identities[0],instead=identity&&when(identity,zone,missing),sourceUid=one('UID')?.value.trim().slice(0,400);
+  if(identities.length>1||identity&&(!instead||!sourceUid||Object.hasOwn(identity.params,'RANGE'))){skipped++;continue}
+  const start=one('DTSTART')&&when(one('DTSTART')!,zone,missing);
+  if(one('STATUS')?.value.trim().toUpperCase()==='CANCELLED'){if(instead&&sourceUid)moved.push({uid:sourceUid,at:instead.ms});skipped++;continue}
+  if(!start){skipped++;continue}
   const end=one('DTEND')&&when(one('DTEND')!,zone,missing),duration=one('DURATION'),parts=duration?durationParts(duration.value):null,long=parts?.total??null;
   if((one('DTEND')&&(!end||end.day!==start.day))||(duration&&(long===null||!Number.isFinite(long)||long<=0||long>367*86_400_000))||(end&&duration)){skipped++;continue}
   // A DATE event spans local calendar days, which may have 23 or 25 hours.
@@ -162,7 +168,7 @@ export function readCalendar(text:string,zone=here()):Read{
   const days=parts?.days??(start.day?1:0),elapsed=parts?.elapsed??0;
   const end_ms=end?end.ms:(days?moment(start.clock+days*86_400_000,start.zone):start.ms)+elapsed;
   if(end_ms<start.ms||end_ms-start.ms>366*86_400_000||start.day&&end_ms===start.ms){skipped++;continue}
-  const uid=one('UID')?.value.trim().slice(0,400)||`${start.ms}-${oneLine(one('SUMMARY')?.value??'',80)}`,instead=one('RECURRENCE-ID')&&when(one('RECURRENCE-ID')!,zone,missing);
+  const uid=sourceUid||`${start.ms}-${oneLine(one('SUMMARY')?.value??'',80)}`;
   if(instead)moved.push({uid,at:instead.ms});
   let repeat:Repeat|null=null;const recurrence=got.filter(x=>x.name==='RRULE');
   if(recurrence.length&&!instead){
