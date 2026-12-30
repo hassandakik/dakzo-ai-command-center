@@ -259,3 +259,25 @@ test('a full exclusion list does not prevent an independently representable move
  const input=wrap(...series.slice(0,-1),`EXDATE:${dates.join(',')}`,'END:VEVENT',...override(`RECURRENCE-ID:${stamp(last)}`,`DTSTART:${stamp(last+3600000)}`));
  const r=readCalendar(input,'UTC',true);assert.equal(r.events.length,1);assert.equal(r.events[0].except.length,1000);assert.equal(r.events[0].moved?.[0].at_ms,last);
 });
+
+test('replacement snapshots reject ambiguous or malformed core event properties',()=>{
+ const fields=[['DTSTART:20261202T100000Z'],['DTEND:20261201T110000Z','DTEND:20261201T120000Z'],['DURATION:PT1H','DURATION:PT2H'],['DTEND;VALUE:20261201T110000Z'],['DURATION;VALUE:PT1H'],['STATUS;VALUE:CANCELLED'],['STATUS:UNKNOWN']];
+ for(const extra of fields){
+  const input=wrap(...master.slice(0,-1),...extra,'END:VEVENT');
+  assert.throws(()=>readCalendar(input,'UTC',true),/CALENDAR_FILE_REJECTED/,extra.join('|'));
+  assert.equal(readCalendar(input,'UTC').skipped,1,extra.join('|'));
+ }
+});
+test('core date parameters cannot silently select a contradictory time',()=>{
+ for(const start of ['DTSTART;TZID=Europe/Paris:20261201T100000Z','DTSTART;VALUE=DATE;TZID=Europe/Paris:20261201','DTSTART;TZID=:20261201T100000','DTSTART;TZID=UTC;TZID=Europe/Paris:20261201T100000','DTSTART;VALUE=DATE-TIME;VALUE=DATE:20261201T100000Z']){
+  const input=wrap('BEGIN:VEVENT','UID:one',start,'END:VEVENT');
+  assert.throws(()=>readCalendar(input,'UTC',true),/CALENDAR_FILE_REJECTED/,start);
+  assert.equal(readCalendar(input,'UTC').skipped,1,start);
+ }
+ const good=wrap('BEGIN:VEVENT','UID:one','DTSTART;TZID=Europe/Paris:20261201T100000','DTEND;TZID=Europe/Paris:20261201T110000','STATUS:CONFIRMED','END:VEVENT');
+ assert.equal(readCalendar(good,'UTC',true).events[0].start_ms,Date.parse('2026-12-01T09:00:00Z'));
+});
+test('malformed recurrence fields are counted instead of disappearing',()=>{
+ const input=wrap('BEGIN:VEVENT','UID:one','DTSTART:20261201T100000Z','RRULE;VALUE:FREQ=DAILY','END:VEVENT');
+ const r=readCalendar(input,'UTC');assert.equal(r.events.length,1);assert.equal(r.rules,1);
+});

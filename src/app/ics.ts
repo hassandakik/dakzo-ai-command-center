@@ -34,11 +34,11 @@ function lines(text:string):Line[]{
    // A malformed boundary must not vanish before the component integrity check.
    if(/^(?:BEGIN|END)(?:[^A-Za-z0-9-]|$)/i.test(l))throw Error('CALENDAR_FILE_REJECTED');
    // Preserve malformed override identity as invalid instead of treating it as a master.
-   const invalidDate=/^(RECURRENCE-ID|EXDATE|UID)(?:[^A-Za-z0-9-]|$)/i.exec(l);if(invalidDate)return [{name:invalidDate[1].toUpperCase(),params:{},value:''}];
+   const invalidDate=/^(RECURRENCE-ID|EXDATE|UID|DTSTART|DTEND|DURATION|STATUS|RRULE|RDATE)(?:[^A-Za-z0-9-]|$)/i.exec(l);if(invalidDate)return [{name:invalidDate[1].toUpperCase(),params:{},value:''}];
    return [];
   }
   const name=m[1].toUpperCase(),entries=[...m[2].matchAll(/;([^=;:]+)=("[^"]*"|[^;:]*)/g)].map(x=>[x[1].toUpperCase(),x[2].replace(/^"|"$/g,'')]);
-  const params=Object.fromEntries(entries),invalidIdentity=['RECURRENCE-ID','EXDATE','UID'].includes(name)&&(Object.keys(params).length!==entries.length||entries.some(([key])=>!/^[A-Z0-9-]+$/.test(key)));
+  const params=Object.fromEntries(entries),invalidIdentity=['RECURRENCE-ID','EXDATE','UID','DTSTART','DTEND','DURATION','STATUS','RRULE','RDATE'].includes(name)&&(Object.keys(params).length!==entries.length||entries.some(([key])=>!/^[A-Z0-9-]+$/.test(key)));
   return [{name,value:invalidIdentity?'':m[3],params}];
  });
 }
@@ -49,9 +49,9 @@ function when(l:Line,zone:string,missing:Set<string>):{ms:number;day:boolean;clo
  const m=/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z?))?$/.exec(l.value.trim());if(!m)return null;
  const valueType=l.params.VALUE?.toUpperCase();
  if(valueType!==undefined&&valueType!==(!m[4]?'DATE':'DATE-TIME'))return null;
- if(['RECURRENCE-ID','EXDATE'].includes(l.name)&&Object.hasOwn(l.params,'TZID')){
+ if(Object.hasOwn(l.params,'TZID')){
   const tz=l.params.TZID,k=tz&&known(tz);if(tz&&!k)missing.add(tz);
-  if(!k||!m[4]||m[7])return null;
+  if(!tz||!m[4]||m[7]||!k&&['RECURRENCE-ID','EXDATE'].includes(l.name))return null;
  }
  const clock=Date.UTC(+m[1],+m[2]-1,+m[3],+(m[4]??0),+(m[5]??0),+(m[6]??0)),d=new Date(clock);
  if(d.getUTCFullYear()!==+m[1]||d.getUTCMonth()!==+m[2]-1||d.getUTCDate()!==+m[3]||d.getUTCHours()!==+(m[4]??0)||d.getUTCMinutes()!==+(m[5]??0)||d.getUTCSeconds()!==+(m[6]??0))return null;
@@ -171,8 +171,10 @@ export function readCalendar(text:string,zone=here(),completeSnapshot=false):Rea
   // Even an invalid or cancelled competing master makes revision selection ambiguous.
   if(!identity&&sourceUid)masterCounts.set(sourceUid,(masterCounts.get(sourceUid)??0)+1);
   if(identities.length>1||identity&&(!instead||!sourceUid||Object.hasOwn(identity.params,'RANGE'))){skipped++;continue}
+  // Singleton fields cannot safely be interpreted by taking the first value.
+  if(['DTSTART','DTEND','DURATION','STATUS'].some(n=>got.filter(x=>x.name===n).length>1)){skipped++;continue}
   const start=one('DTSTART')&&when(one('DTSTART')!,zone,missing);
-  const statuses=got.filter(x=>x.name==='STATUS');if(statuses.length>1){skipped++;continue}
+  const statuses=got.filter(x=>x.name==='STATUS');if(statuses.length&&!['TENTATIVE','CONFIRMED','CANCELLED'].includes(statuses[0].value.trim().toUpperCase())){skipped++;continue}
   if(statuses[0]?.value.trim().toUpperCase()==='CANCELLED'){if(sourceUid)cancelled++;if(instead&&sourceUid)moved.push({uid:sourceUid,at:instead.ms,day:instead.day});skipped++;continue}
   if(!start){skipped++;continue}
   const end=one('DTEND')&&when(one('DTEND')!,zone,missing),duration=one('DURATION'),parts=duration?durationParts(duration.value):null,long=parts?.total??null;
