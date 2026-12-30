@@ -258,3 +258,48 @@ test('case-insensitive date duration retains local day semantics across clock ch
  const r=readCalendar(durationCalendar('DURATION:p2d').replace('DTSTART:20261201T100000Z','DTSTART;VALUE=DATE:20260328'),'Europe/Paris');
  assert.equal(r.skipped,0);assert.equal(r.events[0].end_ms-r.events[0].start_ms,47*3600000);
 });
+
+test('timed nominal durations use the start clock before adding elapsed time',()=>{
+ const cases=[
+  ['DTSTART;TZID=Europe/Paris:20260328T120000','P1D','UTC','2026-03-29T10:00:00.000Z'],
+  ['DTSTART;TZID=Romance Standard Time:20261024T120000','P1D','UTC','2026-10-25T11:00:00.000Z'],
+  ['DTSTART;TZID=Europe/Paris:20260328T120000','P1W','UTC','2026-04-04T10:00:00.000Z'],
+  ['DTSTART;TZID=Europe/Paris:20260328T120000','P1DT2H','UTC','2026-03-29T12:00:00.000Z'],
+  ['DTSTART;TZID=Europe/Paris:20260328T120000','PT24H','UTC','2026-03-29T11:00:00.000Z'],
+  ['DTSTART:20260328T120000','P1D','Europe/Paris','2026-03-29T10:00:00.000Z'],
+  ['DTSTART:20260328T120000Z','P1D','Europe/Paris','2026-03-29T12:00:00.000Z'],
+  ['DTSTART;TZID=Mars/Base:20260328T120000','P1D','Europe/Paris','2026-03-29T10:00:00.000Z'],
+  ['DTSTART;TZID=Australia/Lord_Howe:20261003T120000','P1D','UTC','2026-10-04T01:00:00.000Z'],
+ ];
+ for(const [start,duration,zone,expected] of cases){
+  const r=readCalendar(wrap('BEGIN:VEVENT','UID:nominal',start,`DURATION:${duration}`,'END:VEVENT'),zone);
+  assert.equal(r.skipped,0,start);assert.equal(iso(r.events[0].end_ms),expected,`${start} ${duration}`);
+  assert.deepEqual(readCalendar(writeCalendar(r.events,0,zone),zone).events,r.events);
+  if(start.includes('Mars/Base'))assert.deepEqual(r.zones,['Mars/Base']);
+ }
+});
+test('ambiguous local clocks use the first occurrence and nonexistent clocks use the prior offset',()=>{
+ for(const [zone,clock,expected] of [
+  ['Europe/Paris',Date.UTC(2026,9,25,2,30),'2026-10-25T00:30:00.000Z'],
+  ['Europe/Paris',Date.UTC(2026,2,29,2,30),'2026-03-29T01:30:00.000Z'],
+  ['America/New_York',Date.UTC(2026,10,1,1,30),'2026-11-01T05:30:00.000Z'],
+  ['America/New_York',Date.UTC(2026,2,8,2,30),'2026-03-08T07:30:00.000Z'],
+ ] as const)assert.equal(iso(moment(clock,zone)),expected,zone);
+ assert.equal(moment(Date.UTC(2026,2,28,12,0,0,123),'Europe/Paris'),Date.UTC(2026,2,28,11,0,0,123));
+});
+test('nominal days resolve a target gap or fold before exact hours',()=>{
+ for(const [start,duration,expected] of [
+  ['20260328T023000','P1D','2026-03-29T01:30:00.000Z'],
+  ['20261024T023000','P1DT2H','2026-10-25T02:30:00.000Z'],
+  ['20261025T023000','PT2H','2026-10-25T02:30:00.000Z'],
+ ]){
+  const r=readCalendar(wrap('BEGIN:VEVENT','UID:transition',`DTSTART;TZID=Europe/Paris:${start}`,`DURATION:${duration}`,'END:VEVENT'),'UTC');
+  assert.equal(r.skipped,0,start);assert.equal(iso(r.events[0].end_ms),expected,start);
+ }
+});
+test('oversized timed nominal durations are skipped without invalid date conversion',()=>{
+ for(const duration of ['P1000000000000D','P999999999W','P367D','PT999999999H']){
+  const r=readCalendar(wrap('BEGIN:VEVENT','DTSTART;TZID=Europe/Paris:20260328T120000',`DURATION:${duration}`,'END:VEVENT'),'UTC');
+  assert.deepEqual([r.events.length,r.skipped],[0,1],duration);
+ }
+});

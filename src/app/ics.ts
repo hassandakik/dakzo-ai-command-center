@@ -16,7 +16,17 @@ function wall(ms:number,zone:string){
  const p=Object.fromEntries(f.formatToParts(ms).map(x=>[x.type,Number(x.value)]));return Date.UTC(p.year,p.month-1,p.day,p.hour,p.minute,p.second);
 }
 /** The moment at which the clock of a zone shows this time. */
-export function moment(clock:number,zone:string){let ms=clock;for(let n=0;n<3;n++)ms+=clock-wall(ms,zone);return ms}
+export function moment(clock:number,zone:string){
+ // Sample offsets on both sides of a possible transition. RFC 5545 uses
+ // the first occurrence in a fold and the pre-transition offset in a gap.
+ const second=Math.floor(clock/1000)*1000,span=36*3_600_000;
+ const candidates=[...new Set([-span,0,span].map(delta=>{
+  const probe=second+delta;return second-(wall(probe,zone)-probe);
+ }))].sort((a,b)=>a-b);
+ const exact=candidates.find(ms=>wall(ms,zone)===second);
+ const after=candidates.map(ms=>({ms,clock:wall(ms,zone)})).filter(x=>x.clock>second).sort((a,b)=>a.clock-b.clock)[0];
+ return (exact??after?.ms??candidates[candidates.length-1])+clock-second;
+}
 const known=(name:string)=>{const zone=WINDOWS[name]??name.replace(/^\/[^/]+\/[^/]+\//,'');try{new Intl.DateTimeFormat('en',{timeZone:zone});return zone}catch{return null}};
 function lines(text:string):Line[]{
  return text.replace(/\r?\n[ \t]/g,'').split(/\r?\n/).filter(Boolean).flatMap(l=>{
@@ -31,20 +41,22 @@ function lines(text:string):Line[]{
 const plain=(v:string)=>v.replace(/\\([\\;,nN])/g,(_,c:string)=>c==='n'||c==='N'?'\n':c).trim();
 const oneLine=(v:string,most:number)=>plain(v).replace(/[\u0000-\u001f\u007f]+/g,' ').slice(0,most).trim();
 /** Milliseconds, whether it is a whole day, or null when it is no date. */
-function when(l:Line,zone:string,missing:Set<string>):{ms:number;day:boolean}|null{
+function when(l:Line,zone:string,missing:Set<string>):{ms:number;day:boolean;clock:number;zone:string}|null{
  const m=/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z?))?$/.exec(l.value.trim());if(!m)return null;
  const clock=Date.UTC(+m[1],+m[2]-1,+m[3],+(m[4]??0),+(m[5]??0),+(m[6]??0)),d=new Date(clock);
  if(d.getUTCFullYear()!==+m[1]||d.getUTCMonth()!==+m[2]-1||d.getUTCDate()!==+m[3]||d.getUTCHours()!==+(m[4]??0)||d.getUTCMinutes()!==+(m[5]??0)||d.getUTCSeconds()!==+(m[6]??0))return null;
- if(!m[4])return {ms:moment(clock,zone),day:true};if(m[7])return {ms:clock,day:false};
+ if(!m[4])return {ms:moment(clock,zone),day:true,clock,zone};if(m[7])return {ms:clock,day:false,clock,zone:'UTC'};
  let own=zone;if(l.params.TZID){const k=known(l.params.TZID);if(k)own=k;else missing.add(l.params.TZID)}
- return {ms:moment(clock,own),day:false};
+ return {ms:moment(clock,own),day:false,clock,zone:own};
 }
-function length(v:string){
+function durationParts(v:string){
  // RFC 5545: weeks stand alone, a time needs a unit, and seconds after hours need minutes.
  const m=/^([+-]?)P(?:(\d+)W|(?=\d+D|T)(?:(\d+)D)?(?:T(?=\d+[HMS])(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?)$/i.exec(v.trim());
  if(!m||m[4]!==undefined&&m[5]===undefined&&m[6]!==undefined)return null;
- return (m[1]==='-'?-1:1)*((+(m[2]??0)*7+ +(m[3]??0))*86400+ +(m[4]??0)*3600+ +(m[5]??0)*60+ +(m[6]??0))*1000;
+ const sign=m[1]==='-'?-1:1,days=+(m[2]??0)*7+ +(m[3]??0),elapsed=(+(m[4]??0)*3600+ +(m[5]??0)*60+ +(m[6]??0))*1000;
+ return {sign,days,elapsed,total:sign*(days*86_400_000+elapsed)};
 }
+function length(v:string){return durationParts(v)?.total??null}
 /** The days of a month that a repeat names. */
 function monthDays(y:number,m:number,r:Repeat){
  const long=new Date(Date.UTC(y,m+1,0)).getUTCDate(),all=Array.from({length:long},(_,i)=>i+1).filter(d=>{const w=(new Date(Date.UTC(y,m,d)).getUTCDay()+6)%7;
@@ -134,11 +146,14 @@ export function readCalendar(text:string,zone=here()):Read{
   if(!mine)continue;
   const got=mine;mine=null;const one=(n:string)=>got.find(x=>x.name===n);
   const start=one('DTSTART')&&when(one('DTSTART')!,zone,missing);if(!start||one('STATUS')?.value.trim().toUpperCase()==='CANCELLED'){const r=one('RECURRENCE-ID'),at=r&&when(r,zone,missing);if(at&&one('UID'))moved.push({uid:one('UID')!.value.trim(),at:at.ms});skipped++;continue}
-  const end=one('DTEND')&&when(one('DTEND')!,zone,missing),duration=one('DURATION'),long=duration?length(duration.value):null;
-  if((one('DTEND')&&(!end||end.day!==start.day))||(duration&&(long===null||!Number.isFinite(long)||long<=0))||(end&&duration)){skipped++;continue}
+  const end=one('DTEND')&&when(one('DTEND')!,zone,missing),duration=one('DURATION'),parts=duration?durationParts(duration.value):null,long=parts?.total??null;
+  if((one('DTEND')&&(!end||end.day!==start.day))||(duration&&(long===null||!Number.isFinite(long)||long<=0||long>367*86_400_000))||(end&&duration)){skipped++;continue}
   // A DATE event spans local calendar days, which may have 23 or 25 hours.
   if(start.day&&duration&&(!/^\+?P(?:\d+W|\d+D)$/i.test(duration.value.trim())||long===null||long<=0||long>366*86_400_000)){skipped++;continue}
-  const end_ms=end?end.ms:start.day?moment(wall(start.ms,zone)+(long??86_400_000),zone):start.ms+(long??0);
+  // Nominal days/weeks advance the original start clock in its own zone;
+  // hours, minutes and seconds then advance the resulting instant.
+  const days=parts?.days??(start.day?1:0),elapsed=parts?.elapsed??0;
+  const end_ms=end?end.ms:(days?moment(start.clock+days*86_400_000,start.zone):start.ms)+elapsed;
   if(end_ms<start.ms||end_ms-start.ms>366*86_400_000||start.day&&end_ms===start.ms){skipped++;continue}
   const uid=one('UID')?.value.trim().slice(0,400)||`${start.ms}-${oneLine(one('SUMMARY')?.value??'',80)}`,instead=one('RECURRENCE-ID')&&when(one('RECURRENCE-ID')!,zone,missing);
   if(instead)moved.push({uid,at:instead.ms});
