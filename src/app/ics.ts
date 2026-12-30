@@ -256,9 +256,13 @@ export function readCalendar(text:string,zone=here(),completeSnapshot=false):Rea
    if(m.event){const own=events.indexOf(m.event);if(own>=0){events.splice(own,1);skipped++}}
    continue;
   }
-  for(const e of series)if(e.all_day===m.day&&!e.except.includes(m.at)&&e.except.length<1000){
+  for(const e of series)if(e.all_day===m.day&&!e.except.includes(m.at)){
+  // A replacement must not silently lose an override beyond native limits.
+  // Ordinary file imports still keep the representable subset and report loss.
+  const own=m.event?events.indexOf(m.event):-1;
+  if(e.except.length>=1000||own>=0&&(e.moved?.length??0)>=1000){rules++;unsafeIdentity=true;continue}
   // A changed date belongs to its series; a cancelled one is only left out.
-  const own=m.event?events.indexOf(m.event):-1;if(own<0||(e.moved?.length??0)>=1000){e.except.push(m.at);continue}
+  if(own<0){e.except.push(m.at);continue}
   const [{title,start_ms,end_ms,all_day,place,note,remind}]=events.splice(own,1);(e.moved??=[]).push({at_ms:m.at,title,start_ms,end_ms,all_day,place,note,remind});
   }
  }
@@ -275,7 +279,7 @@ export function readCalendar(text:string,zone=here(),completeSnapshot=false):Rea
  // File imports can report partial results; feed replacement must not erase
  // the previous snapshot because malformed identities or limits lost events.
  // A valid cancellation is intentionally absent, not a parsing failure.
- if(completeSnapshot&&(skipped!==cancelled||unsafeIdentity||[...masterCounts.values()].some(n=>n>1)||events.length>5000))reject();
+ if(completeSnapshot&&(missing.size||skipped!==cancelled||unsafeIdentity||[...masterCounts.values()].some(n=>n>1)||events.length>5000))reject();
  return {events,zones:[...missing],rules,skipped,...(alarms?{alarms}:{})};
 }
 const two=(n:number)=>String(n).padStart(2,'0');

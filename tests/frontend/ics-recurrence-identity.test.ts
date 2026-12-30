@@ -221,3 +221,31 @@ test('replacement snapshots reject the native event cap instead of silently trun
  assert.throws(()=>readCalendar(wrap(...events),'UTC',true),/CALENDAR_FILE_REJECTED/);
  assert.equal(readCalendar(wrap(...events.slice(0,-4)),'UTC',true).events.length,5000);
 });
+
+test('replacement snapshots reject cancellations that exceed the combined exclusion cap',()=>{
+ const series=master.map(x=>x==='RRULE:FREQ=DAILY;COUNT=5'?'RRULE:FREQ=DAILY;COUNT=2000':x);
+ const dates=Array.from({length:1000},(_,i)=>new Date(at+i*86400000).toISOString().replace(/[-:]/g,'').replace('.000',''));
+ const last=new Date(at+1000*86400000).toISOString().replace(/[-:]/g,'').replace('.000','');
+ const cancel=override(`RECURRENCE-ID:${last}`,'STATUS:CANCELLED');
+ const input=(n:number)=>wrap(...series.slice(0,-1),`EXDATE:${dates.slice(0,n).join(',')}`,'END:VEVENT',...cancel);
+ assert.equal(readCalendar(input(999),'UTC',true).events[0].except.length,1000);
+ assert.throws(()=>readCalendar(input(1000),'UTC',true),/CALENDAR_FILE_REJECTED/);
+ const partial=readCalendar(input(1000),'UTC');assert.equal(partial.events[0].except.length,1000);assert.equal(partial.rules,1);
+});
+
+test('replacement snapshots reject moves that exceed the attached occurrence cap',()=>{
+ const series=master.map(x=>x==='RRULE:FREQ=DAILY;COUNT=5'?'RRULE:FREQ=DAILY;COUNT=2000':x);
+ const stamp=(ms:number)=>new Date(ms).toISOString().replace(/[-:]/g,'').replace('.000','');
+ const changes=Array.from({length:1001},(_,i)=>override(`RECURRENCE-ID:${stamp(at+i*86400000)}`,`DTSTART:${stamp(at+i*86400000+3600000)}`));
+ const input=(n:number)=>wrap(...series,...changes.slice(0,n).flat());
+ assert.equal(readCalendar(input(1000),'UTC',true).events[0].moved?.length,1000);
+ assert.throws(()=>readCalendar(input(1001),'UTC',true),/CALENDAR_FILE_REJECTED/);
+ const partial=readCalendar(input(1001),'UTC');assert.equal(partial.events[0].moved?.length,1000);assert.equal(partial.rules,1);
+});
+
+test('replacement snapshots cannot overwrite stored instants using guessed time zones',()=>{
+ for(const fields of [['DTSTART;TZID=Unknown/Zone:20261202T100000'],['DTSTART:20261202T100000Z','DTEND;TZID=Unknown/Zone:20261202T120000']]){
+  const input=wrap(...override(...fields));assert.deepEqual(readCalendar(input,'UTC').zones,['Unknown/Zone']);assert.throws(()=>readCalendar(input,'UTC',true),/CALENDAR_FILE_REJECTED/);
+ }
+ const known=wrap(...override('DTSTART;TZID=Europe/London:20261202T100000'));assert.equal(readCalendar(known,'UTC',true).events[0].start_ms,at);
+});
