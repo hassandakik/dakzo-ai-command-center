@@ -281,3 +281,32 @@ test('malformed recurrence fields are counted instead of disappearing',()=>{
  const input=wrap('BEGIN:VEVENT','UID:one','DTSTART:20261201T100000Z','RRULE;VALUE:FREQ=DAILY','END:VEVENT');
  const r=readCalendar(input,'UTC');assert.equal(r.events.length,1);assert.equal(r.rules,1);
 });
+
+test('an overlong source UID cannot cancel or move a different valid prefix UID',()=>{
+ const uid='u'.repeat(400),base=master.map(x=>x==='UID:series'?`UID:${uid}`:x);
+ for(const fields of [['STATUS:CANCELLED'],['DTSTART:20261202T120000Z']]){
+  const change=override('RECURRENCE-ID:20261202T100000Z',...fields).map(x=>x==='UID:series'?`UID:${uid}suffix`:x);
+  const input=wrap(...base,...change),r=readCalendar(input,'UTC');
+  assert.equal(r.skipped,1);assert.equal(r.events.length,1);assert.equal(r.events[0].uid,uid);
+  assert.deepEqual(r.events[0].except,[]);assert.equal(r.events[0].moved,undefined);
+  assert.throws(()=>readCalendar(input,'UTC',true),/CALENDAR_FILE_REJECTED/);
+ }
+});
+test('unrepresentable UID bytes cannot silently replace a stored snapshot',()=>{
+ for(const uid of ['é'.repeat(201),'bad\u0000id']){
+  const input=wrap('BEGIN:VEVENT',`UID:${uid}`,'DTSTART:20261201T100000Z','END:VEVENT');
+  assert.equal(readCalendar(input,'UTC').skipped,1);
+  assert.throws(()=>readCalendar(input,'UTC',true),/CALENDAR_FILE_REJECTED/);
+ }
+ const uid='é'.repeat(200),input=wrap('BEGIN:VEVENT',`UID:${uid}`,'DTSTART:20261201T100000Z','END:VEVENT');
+ assert.equal(readCalendar(input,'UTC',true).events[0].uid,uid);
+});
+test('a cancellation with a malformed supplied date cannot suppress the original occurrence',()=>{
+ for(const fields of [['DTSTART:garbage'],['DTEND:garbage'],['DURATION:garbage'],['DTEND:20261202T110000Z','DURATION:PT1H']]){
+  const input=wrap(...master,...override('RECURRENCE-ID:20261202T100000Z','STATUS:CANCELLED',...fields));
+  assert.deepEqual(readCalendar(input,'UTC').events[0].except,[]);
+  assert.throws(()=>readCalendar(input,'UTC',true),/CALENDAR_FILE_REJECTED/);
+ }
+ const valid=wrap(...master,...override('RECURRENCE-ID:20261202T100000Z','STATUS:CANCELLED','DTSTART:20261202T100000Z'));
+ assert.deepEqual(readCalendar(valid,'UTC',true).events[0].except,[at]);
+});

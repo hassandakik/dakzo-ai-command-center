@@ -167,7 +167,10 @@ export function readCalendar(text:string,zone=here(),completeSnapshot=false):Rea
   // silently cancel a valid occurrence. Only an explicit cancellation does that.
   const uids=got.filter(x=>x.name==='UID');
   if(uids.length>1){skipped++;continue}
-  const identities=got.filter(x=>x.name==='RECURRENCE-ID'),identity=identities[0],instead=identity&&when(identity,zone,missing),sourceUid=uids[0]?.value.trim().slice(0,400);
+  // Never truncate an external identity: a prefix can identify another event.
+  const sourceUid=uids[0]?.value.trim();
+  if(sourceUid&&(new TextEncoder().encode(sourceUid).length>400||/[\u0000-\u001f\u007f]/.test(sourceUid))){skipped++;continue}
+  const identities=got.filter(x=>x.name==='RECURRENCE-ID'),identity=identities[0],instead=identity&&when(identity,zone,missing);
   // Even an invalid or cancelled competing master makes revision selection ambiguous.
   if(!identity&&sourceUid)masterCounts.set(sourceUid,(masterCounts.get(sourceUid)??0)+1);
   if(identities.length>1||identity&&(!instead||!sourceUid||Object.hasOwn(identity.params,'RANGE'))){skipped++;continue}
@@ -175,9 +178,13 @@ export function readCalendar(text:string,zone=here(),completeSnapshot=false):Rea
   if(['DTSTART','DTEND','DURATION','STATUS'].some(n=>got.filter(x=>x.name===n).length>1)){skipped++;continue}
   const start=one('DTSTART')&&when(one('DTSTART')!,zone,missing);
   const statuses=got.filter(x=>x.name==='STATUS');if(statuses.length&&!['TENTATIVE','CONFIRMED','CANCELLED'].includes(statuses[0].value.trim().toUpperCase())){skipped++;continue}
-  if(statuses[0]?.value.trim().toUpperCase()==='CANCELLED'){if(sourceUid)cancelled++;if(instead&&sourceUid)moved.push({uid:sourceUid,at:instead.ms,day:instead.day});skipped++;continue}
-  if(!start){skipped++;continue}
   const end=one('DTEND')&&when(one('DTEND')!,zone,missing),duration=one('DURATION'),parts=duration?durationParts(duration.value):null,long=parts?.total??null;
+  if(statuses[0]?.value.trim().toUpperCase()==='CANCELLED'){
+   // Cancellation may omit DTSTART, but supplied fields must not be malformed.
+   if(one('DTSTART')&&!start||one('DTEND')&&!end||start&&end&&(start.day!==end.day||end.ms<start.ms)||end&&duration||duration&&(long===null||!Number.isFinite(long)||long<=0||long>367*86_400_000)){skipped++;continue}
+   if(sourceUid)cancelled++;if(instead&&sourceUid)moved.push({uid:sourceUid,at:instead.ms,day:instead.day});skipped++;continue
+  }
+  if(!start){skipped++;continue}
   if((one('DTEND')&&(!end||end.day!==start.day))||(duration&&(long===null||!Number.isFinite(long)||long<=0||long>367*86_400_000))||(end&&duration)){skipped++;continue}
   // A DATE event spans local calendar days, which may have 23 or 25 hours.
   if(start.day&&duration&&(!/^\+?P(?:\d+W|\d+D)$/i.test(duration.value.trim())||long===null||long<=0||long>366*86_400_000)){skipped++;continue}
