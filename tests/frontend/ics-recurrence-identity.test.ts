@@ -34,3 +34,27 @@ test('explicit cancellation without a start and valid moved dates remain support
  assert.equal(moved.events.length,1);assert.equal(moved.events[0].moved?.[0].at_ms,at);assert.equal(moved.events[0].moved?.[0].title,'Moved');assert.equal(moved.skipped,0);
  assert.deepEqual(readCalendar(writeCalendar(moved.events,0,'UTC'),'UTC'),moved);
 });
+test('malformed recurrence identity parameters cannot disappear or select a duplicate',()=>{
+ for(const identity of ['RECURRENCE-ID;RANGE:20261202T100000Z','RECURRENCE-ID;RANGE =THISANDFUTURE:20261202T100000Z','RECURRENCE-ID; TZID=Unknown/Zone:20261202T100000','RECURRENCE-ID;VALUE=DATE-TIME;VALUE=DATE-TIME:20261202T100000Z','RECURRENCE-ID;VALUE="DATE-TIME:20261202T100000Z']){
+  const r=readCalendar(wrap(...master,...override(identity,'DTSTART:20261202T120000Z')),'UTC');
+  assert.equal(r.skipped,1,identity);assert.equal(r.events.length,1);assert.deepEqual(r.events[0].except,[]);assert.equal(r.events[0].moved,undefined);
+ }
+});
+test('explicit date value types must agree with their values',()=>{
+ for(const identity of ['RECURRENCE-ID;VALUE=DATE:20261202T100000Z','RECURRENCE-ID;VALUE=DATE-TIME:20261202','RECURRENCE-ID;VALUE=TEXT:20261202T100000Z']){
+  const r=readCalendar(wrap(...master,...override(identity,'STATUS:CANCELLED')),'UTC');
+  assert.deepEqual(r.events[0].except,[],identity);assert.equal(r.skipped,1);
+ }
+ const r=readCalendar(wrap(...override('DTSTART;VALUE=DATE:20261202T100000Z')),'UTC');assert.equal(r.events.length,0);assert.equal(r.skipped,1);
+});
+test('unknown or contradictory recurrence time zones must not move or cancel a guessed instant',()=>{
+ for(const identity of ['RECURRENCE-ID;TZID=Unknown/Zone:20261202T100000','RECURRENCE-ID;TZID=Europe/Paris:20261202T100000Z','RECURRENCE-ID;TZID=:20261202T100000']){
+  const r=readCalendar(wrap(...master,...override(identity,'STATUS:CANCELLED')),'UTC');assert.deepEqual(r.events[0].except,[],identity);assert.equal(r.skipped,1);
+ }
+ const r=readCalendar(wrap(...master,...override('RECURRENCE-ID;TZID=Unknown/Zone:20261202T100000','DTSTART:20261202T120000Z')),'UTC');
+ assert.deepEqual(r.zones,['Unknown/Zone']);assert.equal(r.events.length,1);assert.equal(r.events[0].moved,undefined);
+});
+test('explicit supported date values and quoted known recurrence time zones are retained',()=>{
+ const r=readCalendar(wrap(...master,...override('RECURRENCE-ID;VALUE=DATE-TIME;TZID="Europe/London":20261202T100000','STATUS:CANCELLED')),'UTC');assert.deepEqual(r.events[0].except,[at]);
+ const date=readCalendar(wrap(...override('DTSTART;VALUE=DATE:20261202')),'UTC');assert.equal(date.events[0].all_day,true);
+});

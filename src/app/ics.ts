@@ -33,9 +33,13 @@ function lines(text:string):Line[]{
   const m=/^([A-Za-z0-9-]+)((?:;[^=;:]+=(?:"[^"]*"|[^;:"]*)(?:,(?:"[^"]*"|[^;:",]*))*)*):(.*)$/s.exec(l);if(!m){
    // A malformed boundary must not vanish before the component integrity check.
    if(/^(?:BEGIN|END)(?:[^A-Za-z0-9-]|$)/i.test(l))throw Error('CALENDAR_FILE_REJECTED');
+   // Preserve malformed override identity as invalid instead of treating it as a master.
+   if(/^RECURRENCE-ID(?:[^A-Za-z0-9-]|$)/i.test(l))return [{name:'RECURRENCE-ID',params:{},value:''}];
    return [];
   }
-  return [{name:m[1].toUpperCase(),value:m[3],params:Object.fromEntries([...m[2].matchAll(/;([^=;:]+)=("[^"]*"|[^;:]*)/g)].map(x=>[x[1].toUpperCase(),x[2].replace(/^"|"$/g,'')]))}];
+  const name=m[1].toUpperCase(),entries=[...m[2].matchAll(/;([^=;:]+)=("[^"]*"|[^;:]*)/g)].map(x=>[x[1].toUpperCase(),x[2].replace(/^"|"$/g,'')]);
+  const params=Object.fromEntries(entries),invalidIdentity=name==='RECURRENCE-ID'&&(Object.keys(params).length!==entries.length||entries.some(([key])=>!/^[A-Z0-9-]+$/.test(key)));
+  return [{name,value:invalidIdentity?'':m[3],params}];
  });
 }
 const plain=(v:string)=>v.replace(/\\([\\;,nN])/g,(_,c:string)=>c==='n'||c==='N'?'\n':c).trim();
@@ -43,6 +47,12 @@ const oneLine=(v:string,most:number)=>plain(v).replace(/[\u0000-\u001f\u007f]+/g
 /** Milliseconds, whether it is a whole day, or null when it is no date. */
 function when(l:Line,zone:string,missing:Set<string>):{ms:number;day:boolean;clock:number;zone:string}|null{
  const m=/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z?))?$/.exec(l.value.trim());if(!m)return null;
+ const valueType=l.params.VALUE?.toUpperCase();
+ if(valueType!==undefined&&valueType!==(!m[4]?'DATE':'DATE-TIME'))return null;
+ if(l.name==='RECURRENCE-ID'&&Object.hasOwn(l.params,'TZID')){
+  const tz=l.params.TZID,k=tz&&known(tz);if(tz&&!k)missing.add(tz);
+  if(!k||!m[4]||m[7])return null;
+ }
  const clock=Date.UTC(+m[1],+m[2]-1,+m[3],+(m[4]??0),+(m[5]??0),+(m[6]??0)),d=new Date(clock);
  if(d.getUTCFullYear()!==+m[1]||d.getUTCMonth()!==+m[2]-1||d.getUTCDate()!==+m[3]||d.getUTCHours()!==+(m[4]??0)||d.getUTCMinutes()!==+(m[5]??0)||d.getUTCSeconds()!==+(m[6]??0))return null;
  if(!m[4])return {ms:moment(clock,zone),day:true,clock,zone};if(m[7])return {ms:clock,day:false,clock,zone:'UTC'};
