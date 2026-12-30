@@ -390,3 +390,34 @@ test('omitted-alarm warnings count affected events, not trigger lines or skipped
  const r=readCalendar(wrap(...body('one',...alarm('TRIGGER:-PT5M'),...alarm('TRIGGER:-PT10M'),...alarm('TRIGGER:garbage')),...body('two',...alarm('TRIGGER;RELATED=END:-PT5M')),...body('three',...alarm('TRIGGER:-PT0M')),...body('cancelled','STATUS:CANCELLED',...alarm('TRIGGER:garbage'))),'UTC');
  assert.deepEqual([r.events.map(e=>e.remind),r.alarms,r.skipped],[[5,null,0],2,1]);
 });
+
+test('explicit non-display actions cannot become local display reminders',()=>{
+ for(const action of ['EMAIL','AUDIO','PROCEDURE','X-CUSTOM','','DISPLAY,EMAIL']){
+  const unsupported=['BEGIN:VALARM',`ACTION:${action}`,'TRIGGER:-PT5M','END:VALARM'];
+  const r=readCalendar(wrapAlarm(...unsupported),'UTC');assert.deepEqual([r.events[0].remind,r.alarms],[null,1],action);
+  const fallback=readCalendar(wrapAlarm(...unsupported,...alarm('TRIGGER:-PT30M')),'UTC');assert.deepEqual([fallback.events[0].remind,fallback.alarms],[30,1],action);
+ }
+});
+test('duplicate direct actions cannot become a single display alarm',()=>{
+ for(const actions of [['ACTION:DISPLAY','ACTION:EMAIL'],['ACTION:DISPLAY','ACTION:DISPLAY']]){
+  const r=readCalendar(wrapAlarm('BEGIN:VALARM',...actions,'TRIGGER:-PT5M','END:VALARM'),'UTC');
+  assert.deepEqual([r.events[0].remind,r.alarms],[null,1],actions.join('|'));
+ }
+});
+test('the initial reminder of a repeating display alarm is retained with a loss warning',()=>{
+ for(const fields of [['REPEAT:2','DURATION:PT5M'],['REPEAT:2'],['DURATION:PT5M'],['REPEAT:-1','DURATION:PT5M'],['REPEAT:0','DURATION:garbage'],['REPEAT:0','DURATION:PT0M'],['REPEAT:0','REPEAT:0','DURATION:PT5M'],['REPEAT:0','DURATION:PT5M','DURATION:PT5M']]){
+  const r=readCalendar(wrapAlarm('BEGIN:VALARM','ACTION:DISPLAY','TRIGGER:-PT0M',...fields,'END:VALARM'),'UTC');
+  assert.deepEqual([r.events[0].remind,r.alarms],[0,1],fields.join('|'));
+ }
+});
+test('single display reminders, explicit zero repeats and legacy trigger-only alarms are retained',()=>{
+ for(const fields of [[],['ACTION:display'],['ACTION:DISPLAY','REPEAT:0','DURATION:PT5M'],['ACTION:DISPLAY','REPEAT:+00','DURATION:PT5M']]){
+  const r=readCalendar(wrapAlarm('BEGIN:VALARM','TRIGGER:-PT5M',...fields,'END:VALARM'),'UTC');
+  assert.deepEqual([r.events[0].remind,r.alarms],[5,undefined],fields.join('|'));
+  assert.deepEqual(readCalendar(writeCalendar(r.events,0,'UTC'),'UTC'),r);
+ }
+});
+test('nested extensions do not inject action or repeat metadata into a direct alarm',()=>{
+ const r=readCalendar(wrapAlarm('BEGIN:VALARM','ACTION:DISPLAY','TRIGGER:-PT15M','BEGIN:X-INNER','ACTION:EMAIL','REPEAT:2','DURATION:PT1M','END:X-INNER','END:VALARM'),'UTC');
+ assert.deepEqual([r.events[0].remind,r.alarms],[15,undefined]);
+});

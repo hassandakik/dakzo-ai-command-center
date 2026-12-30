@@ -146,7 +146,7 @@ export function readCalendar(text:string,zone=here()):Read{
   }
   if(l.name==='END'&&inner.length){inner.pop();continue}
   if(mine&&inner.length===1&&inner[0]==='VALARM'){
-   if(l.name==='TRIGGER')eventAlarms[eventAlarms.length-1].push(l);
+   if(['TRIGGER','ACTION','REPEAT','DURATION'].includes(l.name))eventAlarms[eventAlarms.length-1].push(l);
    continue
   }
   if(l.name!=='END'||what!=='VEVENT'){if(mine&&!inner.length)mine.push(l);continue}
@@ -168,17 +168,25 @@ export function readCalendar(text:string,zone=here()):Read{
   if(got.some(x=>x.name==='RDATE'))rules++;
   // The native calendar stores only one start-relative reminder. Count each
   // affected event once, including invalid, ambiguous and additional alarms.
-  let remind:number|null=null;
-  for(const triggers of eventAlarms){
-   if(triggers.length!==1)continue;
+  let remind:number|null=null,lossyRepeat=false;
+  for(const fields of eventAlarms){
+   const triggers=fields.filter(l=>l.name==='TRIGGER'),actions=fields.filter(l=>l.name==='ACTION');
+   // Keep legacy trigger-only imports, but never convert an explicit non-display action.
+   if(triggers.length!==1||actions.length>1||actions.length===1&&actions[0].value.trim().toUpperCase()!=='DISPLAY')continue;
    const trigger=triggers[0];
    if((trigger.params.RELATED??'START').toUpperCase()!=='START'||(trigger.params.VALUE??'DURATION').toUpperCase()!=='DURATION')continue;
    const early=durationParts(trigger.value);
    if(!early||!Number.isFinite(early.total)||early.total>0)continue;
    remind=alarmMinutes(early,start,!!repeat&&repeat.count!==1);
-   if(remind!==null)break;
+   if(remind!==null){
+    const counts=fields.filter(l=>l.name==='REPEAT'),delays=fields.filter(l=>l.name==='DURATION');
+    const delay=delays.length===1?durationParts(delays[0].value):null;
+    // Only the initial notification is representable. A valid zero count adds none.
+    lossyRepeat=!!(counts.length||delays.length)&&!(counts.length===1&&/^[+-]?0+$/.test(counts[0].value)&&delay&&Number.isFinite(delay.total)&&delay.total>0);
+    break;
+   }
   }
-  if(eventAlarms.length>(remind===null?0:1))alarms++;
+  if(lossyRepeat||eventAlarms.length>(remind===null?0:1))alarms++;
   events.push({uid:instead?`${uid}#${instead.ms}`:uid,title:oneLine(one('SUMMARY')?.value??'',120)||'—',start_ms:start.ms,end_ms,all_day:start.day,place:oneLine(one('LOCATION')?.value??'',250),note:plain(one('DESCRIPTION')?.value??'').slice(0,5000),remind,repeat,
    except:got.filter(x=>x.name==='EXDATE').flatMap(x=>x.value.split(',').map(v=>when({...x,value:v},zone,missing)?.ms)).filter((x):x is number=>x!==undefined).slice(0,1000)});
  }
