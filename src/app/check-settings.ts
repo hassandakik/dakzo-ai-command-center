@@ -58,3 +58,7 @@ export async function readCheckSettings<T>(scope:string|symbol,read:()=>Promise<
   }
  }finally{if(--readers.count===0)projectReads.delete(scope)}
 }
+
+export function checkShowsNoFindings(s:{checked_ms:number|null;findings:readonly unknown[];error:string|null;online_error:string|null;running:boolean},state:{loading:boolean;error:string},busy:boolean,hidden:boolean){
+ return !!s.checked_ms&&!s.findings.length&&!s.error&&!s.online_error&&!s.running&&!state.loading&&!state.error&&!busy&&!hidden;
+}

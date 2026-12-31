@@ -1,5 +1,5 @@
 import React,{useLayoutEffect,useRef,useState} from 'react';
-import {checkSettingsSession,readCheckSettings,type CheckSettings} from './check-settings';
+import {checkSettingsSession,readCheckSettings,checkShowsNoFindings,type CheckSettings} from './check-settings';
 import {call,type Project} from './api';
 import {date,explain,label,t} from './i18n';
 import {drafts} from './Composer';
@@ -72,8 +72,9 @@ function ScopedProjectCheck({p}:{p:Project}){
  const open=s.findings.filter(f=>!s.ignored.includes(f.key)),put=s.findings.filter(f=>s.ignored.includes(f.key)),list=hidden?put:open,working=busy||s.running;
  return <section><h2>{t('Project check')}</h2><p className="dz-muted">{t('Looks for leaked secrets, unsafe or slow code, doubtful business logic, circles between files, unfinished merges, risky packages and code that is hard to maintain. It reads files only: no AI, and no project code is run. “Confirmed” is proven by the text, “suspected” needs your look.')}</p>
   <div className="dz-row"><Button icon="shield" disabled={working} onClick={()=>void run()}>{working?t('Checking…'):t('Check now')}</Button>{s.checked_ms&&<span className="dz-muted">{t('Checked {time}, {n} files',{time:date(s.checked_ms),n:s.files})}</span>}</div>
+  {state.error&&<Failed text={state.error} retry={state.reload}/>}
   {s.error&&<Failed text={explain(s.error)}/>}{s.online_error&&<p className="dz-warn"><Icon name="alert"/><span>{explain(s.online_error)}</span></p>}
-  {s.checked_ms&&!open.length&&!hidden&&<p className="dz-ok"><Icon name="check"/>{t('No problems found. This does not prove there are none.')}</p>}
+  {checkShowsNoFindings(s,state,busy,hidden)&&<p className="dz-ok"><Icon name="check"/>{t('No problems found. This does not prove there are none.')}</p>}
   <div className="dz-list dz-findings">{list.slice(0,all?500:10).map(f=>{const [what,why]=describe(f);return <div className="dz-list-row" key={f.key}><Icon name={f.level==='low'?'file':'alert'}/><span><strong>{what}</strong>{f.path&&<small><bdi dir="ltr">{f.path}{f.line?`:${f.line}`:''}</bdi></small>}{f.way&&<small>{t('Comes from outside:')} <bdi dir="ltr">{f.way}</bdi></small>}{why&&<small dir="auto">{why}</small>}</span>{f.certainty&&<small className="dz-certainty">{f.certainty==='confirmed'?t('confirmed'):t('suspected')}</small>}<small className={`dz-level is-${f.level}`}>{label(`level_${f.level}`)}</small><Menu label={t('Options')} items={[{label:t('Ask DAKZO about it'),icon:'spark',run:()=>ask(f)},...(f.link?[{label:t('Open details'),icon:'globe' as const,run:()=>void act(()=>call('open_link',{url:f.link}))}]:[]),{label:hidden?t('Show again'):t('Ignore'),icon:hidden?'history':'x',run:()=>ignore(f,!hidden)}]}/></div>})}</div>
   <div className="dz-row">{list.length>10&&<Button kind="ghost" onClick={()=>setAll(!all)}>{all?t('Show fewer'):t('Show all {n}',{n:list.length})}</Button>}{(put.length>0||hidden)&&<Button kind="ghost" onClick={()=>setHidden(!hidden)}>{hidden?t('Back to open problems'):t('Ignored: {n}',{n:put.length})}</Button>}</div>
   <Mending p={p}/>
