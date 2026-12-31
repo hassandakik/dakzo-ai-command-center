@@ -68,6 +68,19 @@ function durationParts(v:string){
  const sign=m[1]==='-'?-1:1,days=+(m[2]??0)*7+ +(m[3]??0),elapsed=(+(m[4]??0)*3600+ +(m[5]??0)*60+ +(m[6]??0))*1000;
  return {sign,days,elapsed,total:sign*(days*86_400_000+elapsed)};
 }
+/** RDATE is not stored yet, but a malformed date list must not replace a feed. */
+function snapshotDatesValid(l:Line,day:boolean|undefined,zone:string,missing:Set<string>):boolean{
+ const type=(l.params.VALUE??'DATE-TIME').toUpperCase();
+ if(!['DATE','DATE-TIME','PERIOD'].includes(type)||day!==undefined&&day!==(type==='DATE'))return false;
+ const params={...l.params,VALUE:type==='PERIOD'?'DATE-TIME':type};
+ return l.value.split(',').every(value=>{
+  if(type!=='PERIOD')return !!when({...l,params,value},zone,missing);
+  const pair=value.split('/');if(pair.length!==2)return false;
+  const start=when({...l,params,value:pair[0]},zone,missing);if(!start)return false;
+  const duration=durationParts(pair[1]);if(duration)return Number.isSafeInteger(duration.total)&&duration.total>0;
+  const end=when({...l,params,value:pair[1]},zone,missing);return !!end&&end.ms>start.ms;
+ });
+}
 /** A nominal day is not always 1440 elapsed minutes. The native calendar
  * stores one fixed minute offset, so varying series offsets are not retained. */
 function alarmMinutes(parts:NonNullable<ReturnType<typeof durationParts>>,start:NonNullable<ReturnType<typeof when>>,recurring:boolean):number|null{
@@ -219,6 +232,7 @@ export function readCalendar(text:string,zone=here(),completeSnapshot=false):Rea
   // stored series rather than silently replacing it with a one-off event.
   if(completeSnapshot&&(recurrence.length>1||recurrence.some(x=>(x.params.VALUE??'RECUR').toUpperCase()!=='RECUR'||!snapshotRuleValid(x.value,one('DTSTART')))))reject();
   const start=one('DTSTART')&&when(one('DTSTART')!,zone,missing);
+  if(completeSnapshot&&got.some(x=>x.name==='RDATE'&&!snapshotDatesValid(x,(start??instead)?.day,zone,missing)))reject();
   const statuses=got.filter(x=>x.name==='STATUS');if(statuses.length&&!['TENTATIVE','CONFIRMED','CANCELLED'].includes(statuses[0].value.trim().toUpperCase())){skipped++;continue}
   const end=one('DTEND')&&when(one('DTEND')!,zone,missing),duration=one('DURATION'),parts=duration?durationParts(duration.value):null,long=parts?.total??null;
   if(statuses[0]?.value.trim().toUpperCase()==='CANCELLED'){

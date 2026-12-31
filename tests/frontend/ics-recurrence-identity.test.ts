@@ -396,3 +396,19 @@ test('valid recurrence selectors beyond native capabilities remain counted',()=>
   const r=readCalendar(input,'UTC',true);assert.equal(r.rules,1,rule);assert.equal(r.events.length,1,rule);
  }
 });
+
+test('malformed explicit recurrence dates cannot replace a valid feed snapshot',()=>{
+ for(const field of ['RDATE:','RDATE;VALUE:broken','RDATE:20260230T100000Z','RDATE:20261202T100000Z,','RDATE;VALUE=DATE:20261202','RDATE;VALUE=TEXT:20261202T100000Z','RDATE;TZID=Mars/Base:20261202T100000','RDATE;VALUE=PERIOD:20261202T100000Z/','RDATE;VALUE=PERIOD:20261202T100000Z/PT0S','RDATE;VALUE=PERIOD:20261202T100000Z/20261202T090000Z','RDATE;VALUE=PERIOD:20261202T100000Z/PT1H/extra']){
+  const input=wrap(...master.slice(0,-1),field,'END:VEVENT');
+  assert.throws(()=>readCalendar(input,'UTC',true),/CALENDAR_FILE_REJECTED/,field);
+  assert.equal(readCalendar(input,'UTC').rules,1,field);
+ }
+});
+test('valid but unsupported recurrence dates are still reported without rejecting the snapshot',()=>{
+ for(const field of ['RDATE:20261202T100000Z,20261204T100000Z','RDATE;TZID=Europe/Paris:20261202T100000','RDATE;VALUE=PERIOD:20261202T100000Z/PT1H','RDATE;VALUE=PERIOD:20261202T100000Z/20261202T110000Z']){
+  const input=wrap(...master.slice(0,-1),field,'END:VEVENT');
+  assert.equal(readCalendar(input,'UTC',true).rules,1,field);
+ }
+ const allDay=wrap('BEGIN:VEVENT','UID:day','DTSTART;VALUE=DATE:20261201','RDATE;VALUE=DATE:20261202','END:VEVENT');
+ assert.equal(readCalendar(allDay,'UTC',true).rules,1);
+});
