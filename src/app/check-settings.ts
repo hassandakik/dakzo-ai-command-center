@@ -62,3 +62,19 @@ export async function readCheckSettings<T>(scope:string|symbol,read:()=>Promise<
 export function checkShowsNoFindings(s:{checked_ms:number|null;findings:readonly unknown[];error:string|null;online_error:string|null;running:boolean},state:{loading:boolean;error:string},busy:boolean,hidden:boolean){
  return !!s.checked_ms&&!s.findings.length&&!s.error&&!s.online_error&&!s.running&&!state.loading&&!state.error&&!busy&&!hidden;
 }
+
+export type PracticeFixState={git:boolean;branch:string;head:string;protected:boolean;fix:{id:string;files:readonly string[]}|null};
+// Confirmation is for the branch, revision and exact fix displayed, not a later
+// snapshot. A closed view must not dispatch a newly authorized IPC operation.
+export async function confirmPracticeFix(shown:PracticeFixState,confirm:()=>Promise<boolean>,read:()=>Promise<PracticeFixState>,live:()=>boolean):Promise<boolean>{
+ if(!live())return false;
+ const fix=shown.fix;
+ if(!shown.git||shown.protected||!shown.branch||!shown.head||!fix||!fix.id||!fix.files.length)throw Error('CI_OUTDATED');
+ const {branch,head}=shown,{id,files}=fix,paths=[...files];
+ if(!await confirm()||!live())return false;
+ const current=await read();
+ if(!live())return false;
+ if(!current.git||current.protected||current.branch!==branch||current.head!==head||current.fix?.id!==id||
+  current.fix.files.length!==paths.length||current.fix.files.some((path,i)=>path!==paths[i]))throw Error('CI_OUTDATED');
+ return true;
+}
