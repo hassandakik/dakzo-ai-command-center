@@ -168,8 +168,10 @@ export function readCalendar(text:string,zone=here(),completeSnapshot=false):Rea
   const uids=got.filter(x=>x.name==='UID');
   if(uids.length>1){skipped++;continue}
   // Never truncate an external identity: a prefix can identify another event.
-  const sourceUid=uids[0]?.value.trim();
-  if(sourceUid&&(new TextEncoder().encode(sourceUid).length>400||/[\u0000-\u001f\u007f]/.test(sourceUid))){skipped++;continue}
+  const sourceUid=uids[0]?.value;
+  // Missing UIDs retain legacy fallback behavior; malformed explicit UIDs do not.
+  // Whitespace is part of a TEXT identity, not a normalization rule.
+  if(sourceUid!==undefined&&(!sourceUid.trim()||new TextEncoder().encode(sourceUid).length>400||/[\u0000-\u001f\u007f-\u009f]/.test(sourceUid)||(uids[0].params.VALUE??'TEXT').toUpperCase()!=='TEXT')){skipped++;continue}
   const identities=got.filter(x=>x.name==='RECURRENCE-ID'),identity=identities[0],instead=identity&&when(identity,zone,missing);
   // Even an invalid or cancelled competing master makes revision selection ambiguous.
   if(!identity&&sourceUid)masterCounts.set(sourceUid,(masterCounts.get(sourceUid)??0)+1);

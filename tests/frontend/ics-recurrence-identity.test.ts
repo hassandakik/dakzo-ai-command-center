@@ -310,3 +310,21 @@ test('a cancellation with a malformed supplied date cannot suppress the original
  const valid=wrap(...master,...override('RECURRENCE-ID:20261202T100000Z','STATUS:CANCELLED','DTSTART:20261202T100000Z'));
  assert.deepEqual(readCalendar(valid,'UTC',true).events[0].except,[at]);
 });
+
+test('an explicitly malformed UID cannot become a generated standalone identity',()=>{
+ for(const field of ['UID:','UID:   ','UID;VALUE:broken','UID;VALUE=TEXT;VALUE=TEXT:one','UID;VALUE=DATE:one','UID:\tone','UID:one\t','UID:one\u0085']){
+  const input=wrap('BEGIN:VEVENT',field,'DTSTART:20261201T100000Z','END:VEVENT');
+  assert.equal(readCalendar(input,'UTC').skipped,1,field);
+  assert.throws(()=>readCalendar(input,'UTC',true),/CALENDAR_FILE_REJECTED/,field);
+ }
+ const absent=wrap('BEGIN:VEVENT','DTSTART:20261201T100000Z','END:VEVENT');
+ assert.equal(readCalendar(absent,'UTC').events.length,1);
+});
+test('UID whitespace must not identify a different series during cancellation',()=>{
+ const spaced=master.map(x=>x==='UID:series'?'UID:series ':x);
+ const cancel=override('RECURRENCE-ID:20261202T100000Z','STATUS:CANCELLED');
+ const r=readCalendar(wrap(...spaced,...cancel),'UTC');
+ assert.equal(r.events[0].uid,'series ');assert.deepEqual(r.events[0].except,[]);
+ const both=readCalendar(wrap(...master,...spaced,...cancel),'UTC',true);
+ assert.deepEqual(both.events.map(e=>[e.uid,e.except]),[['series',[at]],['series ',[]]]);
+});
