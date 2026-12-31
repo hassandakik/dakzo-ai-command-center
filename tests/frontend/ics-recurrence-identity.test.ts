@@ -365,3 +365,20 @@ test('multi-valued UID and recurrence identity parameters cannot cancel a valid 
  assert.deepEqual(readCalendar(uid,'UTC').events[0].except,[]);
  assert.throws(()=>readCalendar(uid,'UTC',true),/CALENDAR_FILE_REJECTED/);
 });
+
+test('malformed recurrence definitions cannot replace a valid saved series with a singleton',()=>{
+ for(const field of ['RRULE:','RRULE;VALUE:FREQ=DAILY','RRULE;VALUE=TEXT:FREQ=DAILY','RRULE:COUNT=5','RRULE:FREQ=DAILY;FREQ=WEEKLY','RRULE:FREQ=DAILY;COUNT=5;UNTIL=20261205T100000Z','RRULE:FREQ=DAILY;COUNT=','RRULE:FREQ=DAILY;COUNT=0','RRULE:FREQ=DAILY;INTERVAL=0']){
+  const input=wrap(...master.map(x=>x.startsWith('RRULE:')?field:x));
+  assert.throws(()=>readCalendar(input,'UTC',true),/CALENDAR_FILE_REJECTED/,field);
+  assert.equal(readCalendar(input,'UTC').events.length,1,field);
+ }
+ const duplicates=wrap(...master.slice(0,-1),'RRULE:FREQ=WEEKLY;COUNT=4','END:VEVENT');
+ assert.throws(()=>readCalendar(duplicates,'UTC',true),/CALENDAR_FILE_REJECTED/);
+});
+test('valid but unsupported recurrence remains counted without rejecting the whole feed',()=>{
+ for(const rule of ['FREQ=HOURLY;COUNT=5','FREQ=DAILY;INTERVAL=401','FREQ=DAILY;BYHOUR=9']){
+  const input=wrap(...master.map(x=>x.startsWith('RRULE:')?`RRULE:${rule}`:x));
+  const r=readCalendar(input,'UTC',true);assert.equal(r.rules,1,rule);assert.equal(r.events.length,1,rule);
+ }
+ const supported=wrap(...master);assert.equal(readCalendar(supported,'UTC',true).events[0].repeat?.count,5);
+});

@@ -102,11 +102,17 @@ function inside(r:Record<string,string>,every:'month'|'year',d:Date):Partial<Rep
  const full={on:out.on,dates:out.dates,pos:out.pos} as Repeat;
  return (!out.months||out.months.includes(month+1))&&((!out.on&&!out.dates)||monthDays(d.getUTCFullYear(),month,full).includes(own))?out:null;
 }
-/** A rule DAKZO can follow exactly, or null. */
-function rule(value:string,start:{ms:number;day:boolean},zone:string):Repeat|null{
+/** Structural recurrence validation is separate from native representability. */
+function ruleFields(value:string):Record<string,string>|null{
  const r:Record<string,string>=Object.create(null);
  for(const part of value.split(';')){const m=/^([A-Z]+)=([^=;]+)$/.exec(part);if(!m||Object.hasOwn(r,m[1]))return null;r[m[1]]=m[2]}
- if(r.COUNT&&r.UNTIL)return null;
+ if(!['SECONDLY','MINUTELY','HOURLY','DAILY','WEEKLY','MONTHLY','YEARLY'].includes(r.FREQ)||r.COUNT&&r.UNTIL)return null;
+ for(const key of ['COUNT','INTERVAL'])if(Object.hasOwn(r,key)&&(!/^\d+$/.test(r[key])||!/[1-9]/.test(r[key])))return null;
+ return r;
+}
+/** A rule DAKZO can follow exactly, or null. */
+function rule(value:string,start:{ms:number;day:boolean},zone:string):Repeat|null{
+ const r=ruleFields(value);if(!r)return null;
  const frequencies={DAILY:'day',WEEKLY:'week',MONTHLY:'month',YEARLY:'year'} as const;
  if(!Object.hasOwn(frequencies,r.FREQ))return null;
  const every=frequencies[r.FREQ as keyof typeof frequencies];
@@ -185,6 +191,10 @@ export function readCalendar(text:string,zone=here(),completeSnapshot=false):Rea
   if(identities.length>1||identity&&(!instead||!sourceUid||Object.hasOwn(identity.params,'RANGE'))){skipped++;continue}
   // Singleton fields cannot safely be interpreted by taking the first value.
   if(['DTSTART','DTEND','DURATION','STATUS'].some(n=>got.filter(x=>x.name===n).length>1)){skipped++;continue}
+  const recurrence=got.filter(x=>x.name==='RRULE');
+  // A malformed rule is not a valid singleton snapshot. Keep the earlier
+  // stored series rather than silently replacing it with a one-off event.
+  if(completeSnapshot&&(recurrence.length>1||recurrence.some(x=>(x.params.VALUE??'RECUR').toUpperCase()!=='RECUR'||!ruleFields(x.value))))reject();
   const start=one('DTSTART')&&when(one('DTSTART')!,zone,missing);
   const statuses=got.filter(x=>x.name==='STATUS');if(statuses.length&&!['TENTATIVE','CONFIRMED','CANCELLED'].includes(statuses[0].value.trim().toUpperCase())){skipped++;continue}
   const end=one('DTEND')&&when(one('DTEND')!,zone,missing),duration=one('DURATION'),parts=duration?durationParts(duration.value):null,long=parts?.total??null;
@@ -203,7 +213,7 @@ export function readCalendar(text:string,zone=here(),completeSnapshot=false):Rea
   const end_ms=end?end.ms:(days?moment(start.clock+days*86_400_000,start.zone):start.ms)+elapsed;
   if(end_ms<start.ms||end_ms-start.ms>366*86_400_000||start.day&&end_ms===start.ms){skipped++;continue}
   const uid=sourceUid||`${start.ms}-${oneLine(one('SUMMARY')?.value??'',80)}`;
-  let repeat:Repeat|null=null;const recurrence=got.filter(x=>x.name==='RRULE');
+  let repeat:Repeat|null=null;
   if(recurrence.length&&!instead){
    if(recurrence.length===1)repeat=rule(recurrence[0].value,start,start.zone);
    if(!repeat)rules++;
