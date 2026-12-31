@@ -379,7 +379,11 @@ try{
   await click('Projects','.dz-side');await click('shop','.dz-page');await click('Check now','.dz-page');await text('Possible password or key in a file','.dz-findings');await text('src/config.js:2','.dz-findings');await text('Probably unused: leftOver','.dz-findings');await text('src/use.js:3','.dz-findings');
   assert.ok(!(await js(`return document.body.innerText`)).includes('hunter2'));await js(`document.querySelector('.dz-findings').scrollIntoView({block:'center'})`);await shot('23-check');await click('Options','.dz-findings .dz-list-row');await click('Ignore','.dz-findings [role=menu]');await text('Ignored: 1','.dz-page');rmSync(join(project,'src','use.js'));
   await click('Options','.dz-findings .dz-list-row');await click('Ask DAKZO about it','.dz-findings [role=menu]');await until('question ready',`return document.querySelector('.dz-composer textarea')?.value.includes('src/config.js:2')`);await fill('.dz-composer textarea','');
-  await click('Projects','.dz-side');await click('shop','.dz-page');await click('Options','.dz-findings .dz-list-row');await click('Ignore','.dz-findings [role=menu]');await text('Ignored: 2','.dz-page');await text('No problems found','.dz-page');rmSync(join(project,'src','config.js'));
+  await click('Projects','.dz-side');await click('shop','.dz-page');await click('Options','.dz-findings .dz-list-row');await click('Ignore','.dz-findings [role=menu]');await text('Ignored: 2','.dz-page');
+  assert.equal(await js(`return [...document.querySelectorAll('.dz-page')].some(e=>e.innerText.includes('No problems found'))`),false,'Ignored findings must not look like a clean check');
+  await click('Ignored: 2','.dz-page');await text('src/config.js:2','.dz-findings');await text('src/use.js:3','.dz-findings');
+  assert.equal(await js(`return [...document.querySelectorAll('.dz-page')].some(e=>e.innerText.includes('No problems found'))`),false,'The ignored findings view must not look like a clean check');
+  await click('Back to open problems','.dz-page');rmSync(join(project,'src','config.js'));
  });
  await step('the daily summary counts recorded work',async()=>{
   await click('Dashboard','.dz-side');await text('Files changed','.dz-day');
