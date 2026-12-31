@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {builderAttachment} from '../../src/app/builder-attachment.ts';
+import {builderAttachment,builderTableInput} from '../../src/app/builder-attachment.ts';
 
 test('replacing a file blocks submission and an older reply cannot replace the new selection',async()=>{
  const s=builderAttachment<string>(),old=Promise.withResolvers<string>(),started=Promise.withResolvers<void>();
@@ -29,4 +29,25 @@ test('a failed replacement cannot silently reuse the previous file and can be ex
  await assert.rejects(s.select('bad',()=>true,async f=>f,async()=>{throw Error('failed')}),/failed/);
  assert.deepEqual(s.get(),{file:null,pending:false,failed:true});
  s.clear();assert.deepEqual(s.get(),{file:null,pending:false,failed:false});
+});
+
+test('a pasted table and a selected file cannot silently compete for dialogue input',async()=>{
+ const s=builderAttachment<{id:string}>();
+ const input=(table:string)=>builderTableInput(table,s.get());
+ assert.deepEqual(input('Name,Qty\nAda,2'),{kind:'ready',table:'Name,Qty\nAda,2',attachment:null});
+ await s.select('sheet',()=>true,async f=>f,async f=>({id:f}));
+ assert.deepEqual(input('Name,Qty\nAda,2'),{kind:'conflict'});
+ assert.deepEqual(input(' \n\t '),{kind:'ready',table:'',attachment:'sheet'});
+ s.clear();
+ assert.deepEqual(input('Name,Qty\nAda,2'),{kind:'ready',table:'Name,Qty\nAda,2',attachment:null});
+});
+test('the input decision uses the latest attachment state and never falls back during upload or failure',async()=>{
+ const s=builderAttachment<{id:string}>(),r=Promise.withResolvers<string>();
+ const a=s.select('sheet',()=>true,()=>r.promise,async f=>({id:f}));
+ assert.deepEqual(builderTableInput('pasted',s.get()),{kind:'pending'});
+ r.resolve('encoded');await a;
+ await s.select('bad',()=>true,async()=>undefined,async f=>({id:f}));
+ assert.deepEqual(builderTableInput('pasted',s.get()),{kind:'failed'});
+ s.clear();
+ assert.deepEqual(builderTableInput('',s.get()),{kind:'ready',table:'',attachment:null});
 });

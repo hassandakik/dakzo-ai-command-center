@@ -18,3 +18,15 @@ export function builderAttachment<T>() {
   },
  };
 }
+
+/** Native start_build gives an attachment precedence over pasted text. Require
+ * an explicit choice rather than silently dropping the owner's pasted data. */
+export function builderTableInput(table:string,state:Readonly<{file:{id:string}|null;pending:boolean;failed:boolean}>):{kind:'pending'|'failed'|'conflict'}|{kind:'ready';table:string;attachment:string|null}{
+ if(state.pending)return {kind:'pending'};
+ if(state.failed)return {kind:'failed'};
+ if(state.file){
+  if(table.trim())return {kind:'conflict'};
+  return {kind:'ready',table:'',attachment:state.file.id};
+ }
+ return {kind:'ready',table,attachment:null};
+}
