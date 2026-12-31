@@ -21,7 +21,7 @@ test('rejects ambiguous or empty names, including trimmed duplicates',()=>{
  assert.equal(suiteIssue({...fixture(),roles:[],cases:[]}), 'names');
  assert.equal(suiteIssue({...fixture(),roles:[],cases:[{name:'Public page',role:'',path:'',steps:'expect Hello'}]}),null);
 });
-const run=(passed:boolean[]= [true,true])=>({definition_matches:true,data:{browser:'Chromium',failed:passed.filter(x=>!x).length,cases:fixture().cases.map(({name,role},i)=>({name,role,passed:passed[i],text:'Recorded case',screenshot:null}))}});
+const run=(passed:boolean[]= [true,true])=>({state:passed.every(Boolean)?'passed':'failed',definition_matches:true,data:{browser:'Chromium',failed:passed.filter(x=>!x).length,cases:fixture().cases.map(({name,role},i)=>({name,role,passed:passed[i],text:'Recorded case',screenshot:null}))}});
 test('unbound or explicitly mismatched runs stay historical, even if every case passed',()=>{
  const s=fixture();assert.equal(suiteRunState(null,s),'none');
  assert.equal(suiteRunState({...run(),definition_matches:undefined},s),'historical');
@@ -34,13 +34,13 @@ test('a native definition match distinguishes complete passing and failing recor
 });
 test('incomplete or malformed results cannot become a current-definition outcome',()=>{
  for(const failed of [undefined,NaN,Infinity,-1,0.5,1,3])assert.equal(suiteRunState({...run(),data:{...run().data,failed}},fixture()),'historical');
- assert.equal(suiteRunState({definition_matches:true},fixture()),'historical');
- assert.equal(suiteRunState({definition_matches:true,data:{failed:0}},fixture()),'historical');
- for(const cases of [[],run().data.cases.slice(0,1),[...run().data.cases,...run().data.cases],null,{},[null,null]])assert.equal(suiteRunState({definition_matches:true,data:{browser:'Chromium',failed:0,cases}},fixture()),'historical');
+ assert.equal(suiteRunState({state:'passed',definition_matches:true},fixture()),'historical');
+ assert.equal(suiteRunState({state:'passed',definition_matches:true,data:{failed:0}},fixture()),'historical');
+ for(const cases of [[],run().data.cases.slice(0,1),[...run().data.cases,...run().data.cases],null,{},[null,null]])assert.equal(suiteRunState({state:'passed',definition_matches:true,data:{browser:'Chromium',failed:0,cases}},fixture()),'historical');
 });
 test('reordered, repeated, wrongly assigned or nonboolean case results are not evidence',()=>{
  const [a,b]=run().data.cases;
- for(const cases of [[b,a],[a,a],[a,{...b,role:'staff'}],[a,{...b,name:'Other'}],[a,{...b,passed:'true'}],[a,{...b,passed:undefined}]])assert.equal(suiteRunState({definition_matches:true,data:{browser:'Chromium',failed:0,cases}},fixture()),'historical');
+ for(const cases of [[b,a],[a,a],[a,{...b,role:'staff'}],[a,{...b,name:'Other'}],[a,{...b,passed:'true'}],[a,{...b,passed:undefined}]])assert.equal(suiteRunState({state:'passed',definition_matches:true,data:{browser:'Chromium',failed:0,cases}},fixture()),'historical');
 });
 test('even complete records cannot validate an invalid current suite',()=>{
  const s=fixture();s.cases[0].steps='click Edit';assert.equal(suiteRunState(run(),s),'historical');
@@ -91,4 +91,11 @@ test('current results require browser attribution and actual case evidence metad
  for(const browser of [undefined,'',null,42])assert.equal(suiteRunState({...good,data:{...good.data,browser}},fixture()),'historical');
  for(const broken of [{...b,text:undefined},{...b,text:42},{...b,screenshot:undefined},{...b,screenshot:42},{...b,screenshot:''}])assert.equal(suiteRunState({...good,data:{...good.data,cases:[a,broken]}},fixture()),'historical');
  assert.equal(suiteRunState({...good,data:{...good.data,cases:[a,{...b,screenshot:'artifact-id'}]}},fixture()),'passed');
+});
+
+test('a run must agree with its recorded terminal state, not just its case totals',()=>{
+ for(const state of [undefined,null,'','running','unknown','failed',true])assert.equal(suiteRunState({...run(),state},fixture()),'historical',String(state));
+ for(const state of [undefined,null,'running','passed'])assert.equal(suiteRunState({...run([true,false]),state},fixture()),'historical',String(state));
+ assert.equal(suiteRunState(run(),fixture()),'passed');
+ assert.equal(suiteRunState(run([true,false]),fixture()),'failed');
 });

@@ -50,7 +50,7 @@ export function suiteIssue(s:Suite):SuiteIssue|null{
 }
 
 /** A definition match alone cannot prove that every case actually ran. */
-export function suiteRunState(last: {definition_matches?:boolean;data?:{browser?:unknown;failed?:unknown;cases?:unknown}} | null | undefined,suite:Suite):'none'|'historical'|'passed'|'failed'{
+export function suiteRunState(last: {state?:unknown;definition_matches?:boolean;data?:{browser?:unknown;failed?:unknown;cases?:unknown}} | null | undefined,suite:Suite):'none'|'historical'|'passed'|'failed'{
  if(!last)return 'none';
  const failed=last.data?.failed,cases=last.data?.cases;
  if(last.definition_matches!==true||suiteIssue(suite)||typeof last.data?.browser!=='string'||!trimStep(last.data.browser)||typeof failed!=='number'||!Number.isSafeInteger(failed)||failed<0||!Array.isArray(cases)||cases.length!==suite.cases.length)return 'historical';
@@ -60,6 +60,7 @@ export function suiteRunState(last: {definition_matches?:boolean;data?:{browser?
   if(!result||typeof result!=='object'||result.name!==expected.name||result.role!==expected.role||typeof result.passed!=='boolean'||typeof result.text!=='string'||!(result.screenshot===null||typeof result.screenshot==='string'&&!!trimStep(result.screenshot)))return 'historical';
   if(!result.passed)failures++;
  }
- if(failures!==failed)return 'historical';
- return failed===0?'passed':'failed';
+ const outcome=failed===0?'passed':'failed';
+ if(failures!==failed||last.state!==outcome)return 'historical';
+ return outcome;
 }
