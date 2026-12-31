@@ -328,3 +328,21 @@ test('UID whitespace must not identify a different series during cancellation',(
  const both=readCalendar(wrap(...master,...spaced,...cancel),'UTC',true);
  assert.deepEqual(both.events.map(e=>[e.uid,e.except]),[['series',[at]],['series ',[]]]);
 });
+
+test('feed replacement cannot treat scheduling messages as complete calendar snapshots',()=>{
+ for(const method of ['REQUEST','REPLY','ADD','CANCEL','REFRESH','COUNTER','DECLINECOUNTER','X-UNKNOWN']){
+  const input=wrap(`METHOD:${method}`,...master);
+  assert.throws(()=>readCalendar(input,'UTC',true),/CALENDAR_FILE_REJECTED/,method);
+  assert.equal(readCalendar(input,'UTC').events.length,1,method);
+ }
+});
+test('feed replacement validates the calendar method without changing ordinary imports',()=>{
+ for(const fields of [['METHOD:'],['METHOD;VALUE:PUBLISH'],['METHOD;VALUE=TEXT:PUBLISH'],['METHOD:PUBLISH','METHOD:PUBLISH'],['METHOD:PUBLISH','METHOD:CANCEL']]){
+  const input=wrap(...fields,...master);
+  assert.throws(()=>readCalendar(input,'UTC',true),/CALENDAR_FILE_REJECTED/,fields.join('|'));
+  assert.equal(readCalendar(input,'UTC').events.length,1);
+ }
+ const published=wrap('METHOD:publish',...master);
+ assert.deepEqual(readCalendar(published,'UTC',true),readCalendar(wrap(...master),'UTC',true));
+ assert.equal(readCalendar(published+wrap('METHOD:PUBLISH',...master.map(x=>x==='UID:series'?'UID:second':x)),'UTC',true).events.length,2);
+});
