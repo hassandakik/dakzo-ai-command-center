@@ -8,15 +8,17 @@ import {observationNow} from '../status-poll.ts';
 // that may still be executing; a late save must not overtake a newer one.
 const maxWait=60_000,maxQueued=10;
 let active=false;
-const waiting=new Set<()=>void>();
+const waiting=new Map<()=>void,()=>void>();
 class FeedQueueBusy extends Error {
  readonly code='FEED_REFRESH_BUSY';
  constructor(){super('FEED_REFRESH_BUSY')}
 }
-function drain(){if(!active)waiting.values().next().value?.()}
+function drain(){if(!active)waiting.keys().next().value?.()}
 async function coordinateFeedRead(allowed:()=>boolean,task:()=>Promise<void>):Promise<void>{
  if(!allowed())return;
  if(!active)return execute();
+ // Retire invalidated admissions before testing capacity. Never release the active IPC.
+ for(const retire of waiting.values())retire();
  if(waiting.size>=maxQueued)throw new FeedQueueBusy();
  const queuedAt=observationNow();
  if(!Number.isFinite(queuedAt))throw new FeedQueueBusy();
@@ -30,7 +32,7 @@ async function coordinateFeedRead(allowed:()=>boolean,task:()=>Promise<void>):Pr
    void execute().then(resolve,reject);
   };
   const timer=setTimeout(()=>{if(waiting.delete(start))expire()},maxWait);
-  waiting.add(start);
+  waiting.set(start,()=>{if(!allowed()&&waiting.delete(start)){clearTimeout(timer);resolve()}});
  });
  async function execute(){
   active=true;

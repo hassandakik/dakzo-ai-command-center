@@ -210,3 +210,14 @@ test('a denied queued read expires silently without reviving on recovery',async 
  gate.observe(true);gate.observe(false,3000);t.mock.timers.tick(60_000);await tick();const doneWhileActive=done;
  response.resolve({id:'one',text:''});await Promise.all([first,queued]);assert.equal(doneWhileActive,true);assert.deepEqual(seen,[]);
 });
+
+test('invalidated queued reads do not crowd out a fresh admission during a stalled native call',async()=>{
+ const gate=createFeedGate(()=>0),response=deferred<{id:string,text:string}>(),seen:string[]=[];gate.observe(false,3000);
+ const first=runFeedRead(gate.admission(),()=>response.promise,async()=>{seen.push('old save')});
+ const waiting=Array.from({length:10},()=>runFeedRead(gate.admission(),async()=>{seen.push('old read');return {id:'old',text:''}},async()=>{seen.push('old save')}));
+ gate.observe(true);gate.observe(false,3000);
+ let settled=0;for(const p of waiting)void p.then(()=>{settled++});
+ const fresh=runFeedRead(gate.admission(),async()=>{seen.push('fresh read');return {id:'fresh',text:''}},async()=>{seen.push('fresh save')}).then(()=>true,()=>false);
+ await tick();const settledWhileActive=settled,beforeRelease=[...seen];response.resolve({id:'old',text:''});await Promise.all([first,...waiting]);
+ assert.equal(await fresh,true);assert.equal(settledWhileActive,10);assert.deepEqual(beforeRelease,[]);assert.deepEqual(seen,['fresh read','fresh save']);
+});
