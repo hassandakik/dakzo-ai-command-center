@@ -37,8 +37,10 @@ function lines(text:string):Line[]{
    const invalidDate=/^(RECURRENCE-ID|EXDATE|UID|DTSTART|DTEND|DURATION|STATUS|RRULE|RDATE|METHOD)(?:[^A-Za-z0-9-]|$)/i.exec(l);if(invalidDate)return [{name:invalidDate[1].toUpperCase(),params:{},value:''}];
    return [];
   }
-  const name=m[1].toUpperCase(),entries=[...m[2].matchAll(/;([^=;:]+)=("[^"]*"|[^;:]*)/g)].map(x=>[x[1].toUpperCase(),x[2].replace(/^"|"$/g,'')]);
-  const params=Object.fromEntries(entries),invalidIdentity=['RECURRENCE-ID','EXDATE','UID','DTSTART','DTEND','DURATION','STATUS','RRULE','RDATE','METHOD'].includes(name)&&(Object.keys(params).length!==entries.length||entries.some(([key])=>!/^[A-Z0-9-]+$/.test(key)));
+  // Consume the complete parameter value list, not merely its first quoted value.
+  const name=m[1].toUpperCase(),raw=[...m[2].matchAll(/;([^=;:]+)=((?:"[^"]*"|[^;:"]*)(?:,(?:"[^"]*"|[^;:",]*))*)/g)];
+  const entries=raw.map(x=>[x[1].toUpperCase(),x[2].replace(/^"|"$/g,'')]);
+  const params=Object.fromEntries(entries),invalidIdentity=['RECURRENCE-ID','EXDATE','UID','DTSTART','DTEND','DURATION','STATUS','RRULE','RDATE','METHOD'].includes(name)&&(Object.keys(params).length!==entries.length||entries.some(([key])=>!/^[A-Z0-9-]+$/.test(key))||raw.some(x=>['VALUE','TZID','RANGE'].includes(x[1].toUpperCase())&&!/^(?:"[^"]*"|[^;:",]*)$/.test(x[2])));
   return [{name,value:invalidIdentity?'':m[3],params}];
  });
 }

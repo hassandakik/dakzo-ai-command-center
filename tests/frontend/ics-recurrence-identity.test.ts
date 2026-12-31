@@ -346,3 +346,22 @@ test('feed replacement validates the calendar method without changing ordinary i
  assert.deepEqual(readCalendar(published,'UTC',true),readCalendar(wrap(...master),'UTC',true));
  assert.equal(readCalendar(published+wrap('METHOD:PUBLISH',...master.map(x=>x==='UID:series'?'UID:second':x)),'UTC',true).events.length,2);
 });
+
+test('quoted multi-valued singleton date parameters cannot select only the first value',()=>{
+ for(const start of ['DTSTART;TZID="UTC","Europe/Paris":20261201T100000','DTSTART;VALUE="DATE-TIME","DATE":20261201T100000Z']){
+  const input=wrap('BEGIN:VEVENT','UID:one',start,'END:VEVENT');
+  assert.throws(()=>readCalendar(input,'UTC',true),/CALENDAR_FILE_REJECTED/,start);
+  assert.equal(readCalendar(input,'UTC').skipped,1,start);
+ }
+ const input=wrap('BEGIN:VEVENT','UID:one','DTSTART;TZID="Europe/Paris":20261201T100000','END:VEVENT');
+ assert.equal(readCalendar(input,'UTC',true).events[0].start_ms,Date.parse('2026-12-01T09:00:00Z'));
+});
+test('multi-valued UID and recurrence identity parameters cannot cancel a valid occurrence',()=>{
+ const invalid=override('RECURRENCE-ID;VALUE="DATE-TIME","DATE":20261202T100000Z','STATUS:CANCELLED');
+ const input=wrap(...master,...invalid);
+ assert.deepEqual(readCalendar(input,'UTC').events[0].except,[]);
+ assert.throws(()=>readCalendar(input,'UTC',true),/CALENDAR_FILE_REJECTED/);
+ const uid=wrap(...master,...override('RECURRENCE-ID:20261202T100000Z','STATUS:CANCELLED').map(x=>x==='UID:series'?'UID;VALUE="TEXT","DATE":series':x));
+ assert.deepEqual(readCalendar(uid,'UTC').events[0].except,[]);
+ assert.throws(()=>readCalendar(uid,'UTC',true),/CALENDAR_FILE_REJECTED/);
+});
