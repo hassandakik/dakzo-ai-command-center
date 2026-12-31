@@ -110,6 +110,29 @@ function ruleFields(value:string):Record<string,string>|null{
  for(const key of ['COUNT','INTERVAL'])if(Object.hasOwn(r,key)&&(!/^\d+$/.test(r[key])||!/[1-9]/.test(r[key])))return null;
  return r;
 }
+/** Validate RFC selector syntax independently of the smaller native rule model. */
+function snapshotRuleValid(value:string,start:Line|undefined):boolean{
+ const r=ruleFields(value);if(!r)return false;
+ if(r.WKST&&!DAYS.includes(r.WKST))return false;
+ const ranges:[string,number,number,RegExp][]=[
+  ['BYSECOND',0,60,/^\d{1,2}$/],['BYMINUTE',0,59,/^\d{1,2}$/],['BYHOUR',0,23,/^\d{1,2}$/],
+  ['BYMONTH',1,12,/^\d{1,2}$/],['BYMONTHDAY',-31,31,/^[+-]?\d{1,2}$/],
+  ['BYYEARDAY',-366,366,/^[+-]?\d{1,3}$/],['BYWEEKNO',-53,53,/^[+-]?\d{1,2}$/],['BYSETPOS',-366,366,/^[+-]?\d{1,3}$/],
+ ];
+ for(const [key,min,max,syntax] of ranges)if(r[key]&&r[key].split(',').some(v=>!syntax.test(v)||+v<min||+v>max||min<0&&+v===0))return false;
+ if(r.BYDAY&&r.BYDAY.split(',').some(v=>{
+  const m=/^([+-]?\d{1,2})?(MO|TU|WE|TH|FR|SA|SU)$/.exec(v);
+  return !m||!!m[1]&&(!+m[1]||Math.abs(+m[1])>53||!['MONTHLY','YEARLY'].includes(r.FREQ)||!!r.BYWEEKNO);
+ }))return false;
+ if(r.BYMONTHDAY&&r.FREQ==='WEEKLY'||r.BYYEARDAY&&['DAILY','WEEKLY','MONTHLY'].includes(r.FREQ)||r.BYWEEKNO&&r.FREQ!=='YEARLY'||r.BYSETPOS&&!Object.keys(r).some(k=>k.startsWith('BY')&&k!=='BYSETPOS'))return false;
+ if(r.UNTIL){
+  const m=/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z?))?$/.exec(r.UNTIL);if(!m)return false;
+  const d=new Date(0);d.setUTCFullYear(+m[1],+m[2]-1,+m[3]);
+  if(d.getUTCFullYear()!==+m[1]||d.getUTCMonth()!==+m[2]-1||d.getUTCDate()!==+m[3]||m[4]&&(+m[4]>23||+m[5]>59||+m[6]>60))return false;
+  if(start&&(/T/.test(start.value)!==!!m[4]))return false;
+ }
+ return true;
+}
 /** A rule DAKZO can follow exactly, or null. */
 function rule(value:string,start:{ms:number;day:boolean},zone:string):Repeat|null{
  const r=ruleFields(value);if(!r)return null;
@@ -194,7 +217,7 @@ export function readCalendar(text:string,zone=here(),completeSnapshot=false):Rea
   const recurrence=got.filter(x=>x.name==='RRULE');
   // A malformed rule is not a valid singleton snapshot. Keep the earlier
   // stored series rather than silently replacing it with a one-off event.
-  if(completeSnapshot&&(recurrence.length>1||recurrence.some(x=>(x.params.VALUE??'RECUR').toUpperCase()!=='RECUR'||!ruleFields(x.value))))reject();
+  if(completeSnapshot&&(recurrence.length>1||recurrence.some(x=>(x.params.VALUE??'RECUR').toUpperCase()!=='RECUR'||!snapshotRuleValid(x.value,one('DTSTART')))))reject();
   const start=one('DTSTART')&&when(one('DTSTART')!,zone,missing);
   const statuses=got.filter(x=>x.name==='STATUS');if(statuses.length&&!['TENTATIVE','CONFIRMED','CANCELLED'].includes(statuses[0].value.trim().toUpperCase())){skipped++;continue}
   const end=one('DTEND')&&when(one('DTEND')!,zone,missing),duration=one('DURATION'),parts=duration?durationParts(duration.value):null,long=parts?.total??null;

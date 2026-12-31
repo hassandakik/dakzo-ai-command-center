@@ -382,3 +382,17 @@ test('valid but unsupported recurrence remains counted without rejecting the who
  }
  const supported=wrap(...master);assert.equal(readCalendar(supported,'UTC',true).events[0].repeat?.count,5);
 });
+
+test('malformed recurrence selectors and limits cannot replace an existing series',()=>{
+ for(const rule of ['FREQ=WEEKLY;WKST=XX','FREQ=WEEKLY;BYDAY=XX','FREQ=WEEKLY;BYDAY=1TU','FREQ=MONTHLY;BYDAY=0TU','FREQ=YEARLY;BYDAY=54TU','FREQ=MONTHLY;BYMONTHDAY=1,0','FREQ=YEARLY;BYMONTH=13','FREQ=DAILY;BYHOUR=24','FREQ=MINUTELY;BYSECOND=61','FREQ=HOURLY;BYMINUTE=-1','FREQ=YEARLY;BYYEARDAY=367','FREQ=YEARLY;BYWEEKNO=0','FREQ=MONTHLY;BYSETPOS=1','FREQ=WEEKLY;BYMONTHDAY=1','FREQ=DAILY;BYYEARDAY=1','FREQ=MONTHLY;BYWEEKNO=1','FREQ=YEARLY;BYWEEKNO=1;BYDAY=1TU','FREQ=DAILY;UNTIL=20260230T100000Z','FREQ=DAILY;UNTIL=20261205']){
+  const input=wrap(...master.map(x=>x.startsWith('RRULE:')?`RRULE:${rule}`:x));
+  assert.throws(()=>readCalendar(input,'UTC',true),/CALENDAR_FILE_REJECTED/,rule);
+  assert.equal(readCalendar(input,'UTC').events.length,1,rule);
+ }
+});
+test('valid recurrence selectors beyond native capabilities remain counted',()=>{
+ for(const rule of ['FREQ=YEARLY;BYDAY=53TU','FREQ=YEARLY;BYWEEKNO=-53;BYDAY=TU','FREQ=YEARLY;BYYEARDAY=-366','FREQ=YEARLY;BYMONTH=12;BYDAY=TU;BYSETPOS=-366','FREQ=MINUTELY;BYSECOND=60','FREQ=HOURLY;BYMINUTE=0','FREQ=DAILY;BYHOUR=0']){
+  const input=wrap(...master.map(x=>x.startsWith('RRULE:')?`RRULE:${rule}`:x));
+  const r=readCalendar(input,'UTC',true);assert.equal(r.rules,1,rule);assert.equal(r.events.length,1,rule);
+ }
+});
