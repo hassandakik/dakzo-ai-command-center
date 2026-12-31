@@ -40,10 +40,15 @@ export function builderActions(){
  return {
   get:()=>state,
   subscribe:(notify:()=>void)=>{listeners.add(notify);return()=>{listeners.delete(notify)}},
-  async run(action:()=>Promise<boolean>):Promise<boolean>{
-   if(state.busy)return false;
+  async run(action:()=>Promise<boolean>,expectedRevision=state.revision):Promise<boolean>{
+   if(state.busy||expectedRevision!==state.revision)return false;
    update({busy:true,revision:state.revision});
    try{return await action()}finally{update({busy:false,revision:state.revision+1})}
   },
  };
+}
+
+/** useLoad retains old data during refresh; never authorize a mutation from it. */
+export function builderSnapshotReady(snapshot:{revision:number;version:number}|null,revision:number,version:number,loading:boolean,error:string):boolean{
+ return !loading&&!error&&snapshot?.revision===revision&&snapshot.version===version;
 }

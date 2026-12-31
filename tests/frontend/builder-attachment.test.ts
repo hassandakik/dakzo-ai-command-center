@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {builderAttachment,builderTableInput,builderActions} from '../../src/app/builder-attachment.ts';
+import {builderAttachment,builderTableInput,builderActions,builderSnapshotReady} from '../../src/app/builder-attachment.ts';
 
 test('replacing a file blocks submission and an older reply cannot replace the new selection',async()=>{
  const s=builderAttachment<string>(),old=Promise.withResolvers<string>(),started=Promise.withResolvers<void>();
@@ -78,4 +78,26 @@ test('a failed builder mutation releases the reservation and refreshes readers',
  assert.deepEqual(s.get(),{busy:false,revision:1});
  assert.equal(await s.run(async()=>false),false);
  assert.deepEqual(s.get(),{busy:false,revision:2});
+});
+
+test('a second mutation from a stale dialogue snapshot is rejected after settlement',async()=>{
+ const s=builderActions();let calls=0;
+ const mutate=async()=>{calls++;return true};
+ const renderedRevision=s.get().revision;
+ assert.equal(await s.run(mutate,renderedRevision),true);
+ // The old dialogue is still on screen while its replacement is loading.
+ assert.equal(await s.run(mutate,renderedRevision),false);
+ assert.equal(calls,1);
+ assert.equal(await s.run(mutate,s.get().revision),true);
+ assert.equal(calls,2);
+});
+
+test('only a successfully loaded snapshot for the current revision and app version enables mutations',()=>{
+ const current={revision:2,version:5};
+ assert.equal(builderSnapshotReady(current,2,5,false,''),true);
+ assert.equal(builderSnapshotReady(null,2,5,false,''),false);
+ assert.equal(builderSnapshotReady(current,3,5,false,''),false);
+ assert.equal(builderSnapshotReady(current,2,6,false,''),false);
+ assert.equal(builderSnapshotReady(current,2,5,true,''),false);
+ assert.equal(builderSnapshotReady(current,2,5,false,'unavailable'),false);
 });
