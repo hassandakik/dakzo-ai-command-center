@@ -30,3 +30,20 @@ export function builderTableInput(table:string,state:Readonly<{file:{id:string}|
  }
  return {kind:'ready',table,attachment:null};
 }
+
+/** One builder mutation per application window, including dialogue remounts.
+ * A revision notifies every mounted reader after the active request settles. */
+export function builderActions(){
+ let state:Readonly<{busy:boolean;revision:number}>={busy:false,revision:0};
+ const listeners=new Set<()=>void>();
+ const update=(next:typeof state)=>{state=next;for(const notify of [...listeners])notify()};
+ return {
+  get:()=>state,
+  subscribe:(notify:()=>void)=>{listeners.add(notify);return()=>{listeners.delete(notify)}},
+  async run(action:()=>Promise<boolean>):Promise<boolean>{
+   if(state.busy)return false;
+   update({busy:true,revision:state.revision});
+   try{return await action()}finally{update({busy:false,revision:state.revision+1})}
+  },
+ };
+}

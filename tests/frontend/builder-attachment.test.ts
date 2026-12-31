@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {builderAttachment,builderTableInput} from '../../src/app/builder-attachment.ts';
+import {builderAttachment,builderTableInput,builderActions} from '../../src/app/builder-attachment.ts';
 
 test('replacing a file blocks submission and an older reply cannot replace the new selection',async()=>{
  const s=builderAttachment<string>(),old=Promise.withResolvers<string>(),started=Promise.withResolvers<void>();
@@ -50,4 +50,32 @@ test('the input decision uses the latest attachment state and never falls back d
  assert.deepEqual(builderTableInput('pasted',s.get()),{kind:'failed'});
  s.clear();
  assert.deepEqual(builderTableInput('',s.get()),{kind:'ready',table:'',attachment:null});
+});
+
+test('builder mutations reserve synchronously and do not queue duplicate actions',async()=>{
+ const s=builderActions(),r=Promise.withResolvers<boolean>();let calls=0;
+ const a=s.run(()=>{calls++;return r.promise});
+ assert.deepEqual(s.get(),{busy:true,revision:0});
+ assert.equal(await s.run(async()=>{calls++;return true}),false);
+ assert.equal(calls,1);r.resolve(true);assert.equal(await a,true);
+ assert.deepEqual(s.get(),{busy:false,revision:1});
+ assert.equal(await s.run(async()=>{calls++;return true}),true);assert.equal(calls,2);
+});
+test('remount observes a pending builder operation and its settlement revision',async()=>{
+ const s=builderActions(),r=Promise.withResolvers<boolean>();
+ const old:unknown[]=[],current:unknown[]=[];
+ const unmount=s.subscribe(()=>old.push(s.get()));
+ const a=s.run(()=>r.promise);unmount();
+ assert.deepEqual(s.get(),{busy:true,revision:0});
+ const dispose=s.subscribe(()=>current.push(s.get()));
+ r.resolve(false);assert.equal(await a,false);dispose();
+ assert.deepEqual(old,[{busy:true,revision:0}]);
+ assert.deepEqual(current,[{busy:false,revision:1}]);
+});
+test('a failed builder mutation releases the reservation and refreshes readers',async()=>{
+ const s=builderActions();
+ await assert.rejects(s.run(async()=>{throw Error('native error')}),/native error/);
+ assert.deepEqual(s.get(),{busy:false,revision:1});
+ assert.equal(await s.run(async()=>false),false);
+ assert.deepEqual(s.get(),{busy:false,revision:2});
 });

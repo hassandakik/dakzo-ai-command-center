@@ -1,5 +1,5 @@
 import React,{useRef,useState,useSyncExternalStore} from 'react';
-import {builderAttachment,builderTableInput} from './builder-attachment';
+import {builderAttachment,builderTableInput,builderActions} from './builder-attachment';
 import {call} from './api';
 import {explain,t} from './i18n';
 import {Extras} from './NewApp';
@@ -14,15 +14,17 @@ type Plan={folder:string;files:{path:string;text:string}[];seal:string};
 const lines=(s:string)=>s.split('\n').map(l=>l.trim()).filter(Boolean);
 const read=(f:File)=>new Promise<string>((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]??'');r.onerror=r.onabort=()=>no({code:'ATTACHMENT_REJECTED'});r.readAsDataURL(f)});
 
+const mutations=builderActions();
+
 /** From the first question to the tested result, one stage at a time. */
 export function Builder({close}:{close:()=>void}){
- const {version,confirm}=useApp(),act=useAct(),all=useLoad(()=>work<Build[]>({do:'builds'}),[version]),[chosen,setChosen]=useState<string|null>(null),[busy,setBusy]=useState(false);
- const run=async(f:()=>Promise<unknown>)=>{setBusy(true);const ok=await act(async()=>{await f();return true});setBusy(false);all.reload();return !!ok};
+ const {version,confirm}=useApp(),act=useAct(),{busy,revision}=useSyncExternalStore(mutations.subscribe,mutations.get),all=useLoad(()=>work<Build[]>({do:'builds'}),[version,revision]),[chosen,setChosen]=useState<string|null>(null);
+ const run=(f:()=>Promise<unknown>)=>mutations.run(async()=>!!await act(async()=>{await f();return true}));
  const one=all.data?.find(b=>b.id===chosen);
  return <Dialog wide title={t('Build an application by dialogue')} onClose={close}>{all.error&&<Failed text={all.error} retry={all.reload}/>}
   {!one?<><Start busy={busy} begin={r=>run(async()=>setChosen((await work<{id:string}>({do:'start_build',...r})).id))}/>
-   {!!all.data?.length&&<><h3>{t('Open dialogues')}</h3><div className="dz-list">{all.data.map(b=><div className="dz-list-row" key={b.id}><Icon name={b.result?.done?'check':'edit'}/><span><strong dir="auto">{b.data.design?.name||b.data.idea.slice(0,80)}</strong><small>{b.result?.done?t('Built and tested'):b.state==='made'?t('Being built'):t('In dialogue')}</small></span><Button onClick={()=>setChosen(b.id)}>{t('Open')}</Button><Button kind="ghost" icon="trash" label={t('Forget this dialogue')} disabled={busy||b.working} onClick={()=>void confirm({title:t('Forget this dialogue?'),body:t('An application that was made stays with its files.'),action:t('Forget')}).then(ok=>{if(ok)void run(()=>work({do:'forget_build',id:b.id}))})}/></div>)}</div></>}</>
-  :<><div className="dz-actions"><Button onClick={()=>{setChosen(null);all.reload()}}>{t('All dialogues')}</Button></div><Stage key={one.id+one.state} b={one} busy={busy||one.working} run={run} again={all.reload} close={close}/></>}</Dialog>;
+   {!!all.data?.length&&<><h3>{t('Open dialogues')}</h3><div className="dz-list">{all.data.map(b=><div className="dz-list-row" key={b.id}><Icon name={b.result?.done?'check':'edit'}/><span><strong dir="auto">{b.data.design?.name||b.data.idea.slice(0,80)}</strong><small>{b.result?.done?t('Built and tested'):b.state==='made'?t('Being built'):t('In dialogue')}</small></span><Button disabled={busy} onClick={()=>setChosen(b.id)}>{t('Open')}</Button><Button kind="ghost" icon="trash" label={t('Forget this dialogue')} disabled={busy||b.working} onClick={()=>void confirm({title:t('Forget this dialogue?'),body:t('An application that was made stays with its files.'),action:t('Forget')}).then(ok=>{if(ok)void run(()=>work({do:'forget_build',id:b.id}))})}/></div>)}</div></>}</>
+  :<><div className="dz-actions"><Button disabled={busy} onClick={()=>{setChosen(null);all.reload()}}>{t('All dialogues')}</Button></div><Stage key={one.id+one.state} b={one} busy={busy||one.working} run={run} again={all.reload} close={close}/></>}</Dialog>;
 }
 function Start({busy,begin}:{busy:boolean;begin:(r:{idea:string;table:string;attachment:string|null})=>void}){
  const act=useAct(),[idea,setIdea]=useState(''),[table,setTable]=useState(''),[selection]=useState(()=>builderAttachment<{id:string;name:string}>()),picker=useRef<HTMLInputElement>(null);
