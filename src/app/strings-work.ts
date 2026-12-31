@@ -2407,6 +2407,7 @@ export const WORK_ERRORS:Record<string,[string,string,string]>={
  FEED_TOO_MANY:['At most 10 calendars from elsewhere can be shown.','يمكن عرض 10 تقويمات من أماكن أخرى كحد أقصى.','Au plus 10 calendriers d’ailleurs peuvent être montrés.'],
  FEED_ADDRESS_GONE:['The calendar no longer answers at this address. Remove it and add it with its new address.','لم يعد التقويم يجيب على هذا العنوان. أزله وأضفه بعنوانه الجديد.','Le calendrier ne répond plus à cette adresse. Retirez-le et ajoutez-le avec sa nouvelle adresse.'],
  FEED_NOT_REACHABLE:['The calendar cannot be reached now. What was read before stays visible.','تعذر الوصول إلى التقويم الآن. يبقى ما قُرئ سابقًا ظاهرًا.','Le calendrier est injoignable pour l’instant. Ce qui a été lu avant reste visible.'],
+ FEED_REFRESH_BUSY:["Another calendar refresh is still working. Try again later.","لا يزال تحديث تقويم آخر جاريًا. حاول مرة أخرى لاحقًا.","Une autre actualisation de calendrier est en cours. Réessayez plus tard."],
  FEED_TOO_LARGE:['This calendar is larger than 10 MB.','هذا التقويم أكبر من 10 ميغابايت.','Ce calendrier dépasse 10 Mo.'],
  HOSTED_KEY_SHAPE:['This does not look like a key of this service. Copy it again there.','لا يبدو هذا مفتاحًا لهذه الخدمة. انسخه مجددًا من هناك.','Cela ne ressemble pas à une clé de ce service. Copiez-la à nouveau là-bas.'],
  HOSTED_KEY_REFUSED:['The service refused the key. It may have expired. Connect a new one.','رفضت الخدمة المفتاح. ربما انتهت صلاحيته. صل مفتاحًا جديدًا.','Le service a refusé la clé. Elle a peut-être expiré. Reliez-en une nouvelle.'],

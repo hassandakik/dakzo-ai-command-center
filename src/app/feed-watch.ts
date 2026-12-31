@@ -4,19 +4,37 @@ import {observationNow} from '../status-poll.ts';
 // initial subscription has no feed ID until its read returns, so a per-ID
 // reservation would not cover it. Release even after a rejected IPC; never
 // let a queued request use a renewed admission in place of its original one.
-let feedTail:Promise<void>|undefined;
+// Only waiting callers can time out. Never release a native read/save pair
+// that may still be executing; a late save must not overtake a newer one.
+const maxWait=60_000,maxQueued=10;
+let active=false;
+const waiting=new Set<()=>void>();
+class FeedQueueBusy extends Error {
+ readonly code='FEED_REFRESH_BUSY';
+ constructor(){super('FEED_REFRESH_BUSY')}
+}
+function drain(){if(!active)waiting.values().next().value?.()}
 async function coordinateFeedRead(allowed:()=>boolean,task:()=>Promise<void>):Promise<void>{
  if(!allowed())return;
- const before=feedTail;
- let release!:()=>void;
- const reservation=new Promise<void>(done=>{release=done});
- feedTail=reservation;
- try{
-  if(before)await before;
-  if(allowed())await task();
- }finally{
-  release();
-  if(feedTail===reservation)feedTail=undefined;
+ if(!active)return execute();
+ if(waiting.size>=maxQueued)throw new FeedQueueBusy();
+ const queuedAt=observationNow();
+ if(!Number.isFinite(queuedAt))throw new FeedQueueBusy();
+ return new Promise<void>((resolve,reject)=>{
+  const expire=()=>{if(allowed())reject(new FeedQueueBusy());else resolve()};
+  const start=()=>{
+   clearTimeout(timer);waiting.delete(start);
+   const age=observationNow()-queuedAt;
+   if(!allowed()){resolve();drain();return}
+   if(!Number.isFinite(age)||age<0||age>=maxWait){expire();drain();return}
+   void execute().then(resolve,reject);
+  };
+  const timer=setTimeout(()=>{if(waiting.delete(start))expire()},maxWait);
+  waiting.add(start);
+ });
+ async function execute(){
+  active=true;
+  try{if(allowed())await task()}finally{active=false;drain()}
  }
 }
 
@@ -28,17 +46,19 @@ export async function runFeedBatch(
 ):Promise<void>{
  if(!allowed())return;
  const ids=await due();
+ let attempted=false;
  for(const id of ids){
   if(!allowed())return;
   try{
    await coordinateFeedRead(allowed,async()=>{
+    attempted=true;
     const result=await read(id);
     if(!allowed())return;
     await save(id,result.text);
    });
-  }catch{/* another calendar can still be read if admitted */}
+  }catch(error){if(error instanceof FeedQueueBusy)break;/* another calendar can still be read if admitted */}
  }
- if(allowed()&&ids.length)changed();
+ if(allowed()&&attempted)changed();
 }
 
 /** A denial invalidates existing batches even if recovery is observed before

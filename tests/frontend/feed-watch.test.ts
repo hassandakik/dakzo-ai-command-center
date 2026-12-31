@@ -159,3 +159,54 @@ test('provider or save failure releases the reservation for the next refresh',as
   await Promise.all([checked,next]);assert.deepEqual(seen,['next save']);
  }
 });
+
+test('a queued manual read expires without releasing the active save reservation',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ const saving=deferred<void>(),seen:string[]=[];
+ const first=runFeedRead(()=>true,async()=>({id:'one',text:'old'}),async()=>{seen.push('saving');await saving.promise;seen.push('saved')});
+ await tick();
+ let expired=false;
+ const queued=runFeedRead(()=>true,async()=>{seen.push('expired read');return {id:'one',text:''}},async()=>{seen.push('expired save')}).catch(e=>{assert.equal(e.code,'FEED_REFRESH_BUSY');expired=true});
+ t.mock.timers.tick(60_000);await tick();
+ const expiredWhileActive=expired;
+ const next=runFeedRead(()=>true,async()=>{seen.push('next read');return {id:'one',text:'new'}},async()=>{seen.push('next save')});
+ await tick();const beforeRelease=[...seen];saving.resolve();await Promise.all([first,queued,next]);
+ assert.equal(expiredWhileActive,true);assert.deepEqual(beforeRelease,['saving']);assert.deepEqual(seen,['saving','saved','next read','next save']);
+});
+test('a busy automatic batch stops without dispatching further feeds or announcing a change',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ const response=deferred<{id:string,text:string}>(),seen:string[]=[];
+ const first=runFeedRead(()=>true,()=>response.promise,async()=>{seen.push('first save')});
+ let done=false;
+ const batch=runFeedBatch(()=>true,async()=>['one','two'],async id=>{seen.push(id);return {text:id}},async()=>{seen.push('auto save')},()=>{seen.push('changed')}).then(()=>{done=true});
+ await tick();t.mock.timers.tick(60_000);await tick();const doneWhileActive=done;
+ response.resolve({id:'one',text:'old'});await Promise.all([first,batch]);
+ assert.equal(doneWhileActive,true);assert.deepEqual(seen,['first save']);
+});
+test('the waiting queue has a bounded capacity and preserves the original active operation',async()=>{
+ const response=deferred<{id:string,text:string}>(),seen:string[]=[];
+ const first=runFeedRead(()=>true,()=>response.promise,async()=>{seen.push('first save')});
+ const waiting=Array.from({length:10},(_,i)=>runFeedRead(()=>true,async()=>({id:String(i),text:''}),async id=>{seen.push(id)}));
+ let refused=false;
+ const excess=runFeedRead(()=>true,async()=>({id:'excess',text:''}),async id=>{seen.push(id)}).catch(e=>{assert.equal(e.code,'FEED_REFRESH_BUSY');refused=true});
+ await tick();const refusedWhileActive=refused;response.resolve({id:'first',text:''});await Promise.all([first,...waiting,excess]);
+ assert.equal(refusedWhileActive,true);assert.deepEqual(seen,['first save',...Array.from({length:10},(_,i)=>String(i))]);
+});
+test('a delayed timeout callback cannot admit an over-age queued read',async t=>{
+ const now=Date.now();t.mock.timers.enable({apis:['Date'],now});
+ const response=deferred<{id:string,text:string}>(),seen:string[]=[];
+ const first=runFeedRead(()=>true,()=>response.promise,async()=>{seen.push('first save')});
+ const waiting=runFeedRead(()=>true,async()=>{seen.push('late read');return {id:'one',text:''}},async()=>{seen.push('late save')});
+ const rejected=assert.rejects(waiting,{code:'FEED_REFRESH_BUSY'});
+ t.mock.timers.setTime(now+60_001);response.resolve({id:'one',text:''});await Promise.all([first,rejected]);
+ assert.deepEqual(seen,['first save']);
+});
+test('a denied queued read expires silently without reviving on recovery',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ const gate=createFeedGate(()=>0),response=deferred<{id:string,text:string}>(),seen:string[]=[];gate.observe(false,3000);
+ const first=runFeedRead(gate.admission(),()=>response.promise,async()=>{seen.push('first save')});
+ let done=false;
+ const queued=runFeedRead(gate.admission(),async()=>{seen.push('old read');return {id:'one',text:''}},async()=>{seen.push('old save')}).then(()=>{done=true});
+ gate.observe(true);gate.observe(false,3000);t.mock.timers.tick(60_000);await tick();const doneWhileActive=done;
+ response.resolve({id:'one',text:''});await Promise.all([first,queued]);assert.equal(doneWhileActive,true);assert.deepEqual(seen,[]);
+});
