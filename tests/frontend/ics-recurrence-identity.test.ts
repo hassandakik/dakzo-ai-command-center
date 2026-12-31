@@ -412,3 +412,16 @@ test('valid but unsupported recurrence dates are still reported without rejectin
  const allDay=wrap('BEGIN:VEVENT','UID:day','DTSTART;VALUE=DATE:20261201','RDATE;VALUE=DATE:20261202','END:VEVENT');
  assert.equal(readCalendar(allDay,'UTC',true).rules,1);
 });
+
+test('a malformed calendar envelope cannot be interpreted as an empty replacement snapshot',()=>{
+ const invalid=[wrap().replace('VERSION:2.0\r\n',''),wrap().replace('VERSION:2.0','VERSION:1.0'),wrap('VERSION:2.0'),wrap('VERSION;VALUE:2.0'),wrap('VERSION;VALUE=TEXT:2.0'),wrap('not a calendar property'),wrap('BEGIN:X-EXTENSION','VERSION:2.0','END:X-EXTENSION')];
+ for(const input of invalid){
+  assert.equal(readCalendar(input,'UTC').events.length,0,'legacy file import');
+  assert.throws(()=>readCalendar(input,'UTC',true),/CALENDAR_FILE_REJECTED/,input);
+ }
+ assert.throws(()=>readCalendar(wrap(...master)+invalid[0],'UTC',true),/CALENDAR_FILE_REJECTED/);
+});
+test('valid empty snapshots and well-formed extension fields remain supported',()=>{
+ assert.equal(readCalendar(wrap('X-CUSTOM;LABEL="a:b":value'),'UTC',true).events.length,0);
+ assert.equal(readCalendar(wrap(...master)+wrap(),'UTC',true).events.length,1);
+});

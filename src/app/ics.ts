@@ -28,13 +28,14 @@ export function moment(clock:number,zone:string){
  return (exact??after?.ms??candidates[candidates.length-1])+clock-second;
 }
 const known=(name:string)=>{const zone=WINDOWS[name]??name.replace(/^\/[^/]+\/[^/]+\//,'');try{new Intl.DateTimeFormat('en',{timeZone:zone});return zone}catch{return null}};
-function lines(text:string):Line[]{
+function lines(text:string,completeSnapshot=false):Line[]{
  return text.replace(/\r?\n[ \t]/g,'').split(/\r?\n/).filter(Boolean).flatMap(l=>{
   const m=/^([A-Za-z0-9-]+)((?:;[^=;:]+=(?:"[^"]*"|[^;:"]*)(?:,(?:"[^"]*"|[^;:",]*))*)*):(.*)$/s.exec(l);if(!m){
    // A malformed boundary must not vanish before the component integrity check.
    if(/^(?:BEGIN|END)(?:[^A-Za-z0-9-]|$)/i.test(l))throw Error('CALENDAR_FILE_REJECTED');
    // Preserve malformed override identity as invalid instead of treating it as a master.
    const invalidDate=/^(RECURRENCE-ID|EXDATE|UID|DTSTART|DTEND|DURATION|STATUS|RRULE|RDATE|METHOD)(?:[^A-Za-z0-9-]|$)/i.exec(l);if(invalidDate)return [{name:invalidDate[1].toUpperCase(),params:{},value:''}];
+   if(completeSnapshot)throw Error('CALENDAR_FILE_REJECTED');
    return [];
   }
   // Consume the complete parameter value list, not merely its first quoted value.
@@ -170,22 +171,27 @@ export function choices(ms:number):{key:string;rule:Partial<Repeat>}[]{
  return [{key:'date',rule:{}},...(nth<5?[{key:`${nth}`,rule:{on:[[nth,w]] as [number,number][]}}]:[]),...(n+7>long?[{key:'-1',rule:{on:[[-1,w]] as [number,number][]}}]:[]),...(n===long?[{key:'end',rule:{dates:[-1]}}]:[])];
 }
 export function readCalendar(text:string,zone=here(),completeSnapshot=false):Read{
- const all=lines(text),missing=new Set<string>(),events:CalendarEvent[]=[],moved:{uid:string;at:number;day:boolean;event?:CalendarEvent}[]=[];let rules=0,skipped=0,alarms=0,cancelled=0,unsafeIdentity=false;
+ const all=lines(text,completeSnapshot),missing=new Set<string>(),events:CalendarEvent[]=[],moved:{uid:string;at:number;day:boolean;event?:CalendarEvent}[]=[];let rules=0,skipped=0,alarms=0,cancelled=0,unsafeIdentity=false;
  // A feed refresh replaces its saved events. Reject truncated or mismatched
  // component streams before producing any partial (possibly empty) snapshot.
- const stack:string[]=[];let calendars=0,methods=0;
+ const stack:string[]=[];let calendars=0,methods=0,versions=0;
  const reject=()=>{throw Error('CALENDAR_FILE_REJECTED')};
  for(const l of all){
   const kind=l.value.trim().toUpperCase(),parent=stack[stack.length-1];
   if((l.name==='BEGIN'||l.name==='END')&&(Object.keys(l.params).length||!/^[A-Z0-9-]+$/.test(kind)))reject();
   if(l.name==='BEGIN'){
    if(!kind||(!parent&&kind!=='VCALENDAR')||(parent&&kind==='VCALENDAR')||(kind==='VEVENT'&&parent!=='VCALENDAR'))reject();
-   if(!parent)methods=0;
+   if(!parent){methods=0;versions=0}
    stack.push(kind);
   }else if(l.name==='END'){
    if(!parent||parent!==kind)reject();
-   stack.pop();if(kind==='VCALENDAR')calendars++;
+   stack.pop();if(kind==='VCALENDAR'){if(completeSnapshot&&versions!==1)reject();calendars++}
   }else if(!parent)reject();
+  else if(completeSnapshot&&l.name==='VERSION'){
+   // A complete feed must identify its calendar format before it can replace
+   // stored data, including when the provider returns an empty calendar.
+   if(parent!=='VCALENDAR'||++versions>1||Object.keys(l.params).length||kind!=='2.0')reject();
+  }
   else if(completeSnapshot&&l.name==='METHOD'){
    // iTIP scheduling messages are updates, not complete feed snapshots (RFC 5546).
    if(parent!=='VCALENDAR'||++methods>1||Object.keys(l.params).length||kind!=='PUBLISH')reject();
