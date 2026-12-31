@@ -1,5 +1,25 @@
 import {observationNow} from '../status-poll.ts';
 
+// Serialize the provider-read plus snapshot-save pair in this webview. An
+// initial subscription has no feed ID until its read returns, so a per-ID
+// reservation would not cover it. Release even after a rejected IPC; never
+// let a queued request use a renewed admission in place of its original one.
+let feedTail:Promise<void>|undefined;
+async function coordinateFeedRead(allowed:()=>boolean,task:()=>Promise<void>):Promise<void>{
+ if(!allowed())return;
+ const before=feedTail;
+ let release!:()=>void;
+ const reservation=new Promise<void>(done=>{release=done});
+ feedTail=reservation;
+ try{
+  if(before)await before;
+  if(allowed())await task();
+ }finally{
+  release();
+  if(feedTail===reservation)feedTail=undefined;
+ }
+}
+
 /** A cancelled watch may still have an IPC in flight. Never dispatch its next
  * operation or announce its results once the shell has denied the watch. */
 export async function runFeedBatch(
@@ -11,9 +31,11 @@ export async function runFeedBatch(
  for(const id of ids){
   if(!allowed())return;
   try{
-   const result=await read(id);
-   if(!allowed())return;
-   await save(id,result.text);
+   await coordinateFeedRead(allowed,async()=>{
+    const result=await read(id);
+    if(!allowed())return;
+    await save(id,result.text);
+   });
   }catch{/* another calendar can still be read if admitted */}
  }
  if(allowed()&&ids.length)changed();
@@ -51,8 +73,9 @@ export type FeedGate=ReturnType<typeof createFeedGate>;
 export async function runFeedRead(
  allowed:()=>boolean,read:()=>Promise<{id:string,text:string}>,save:(id:string,text:string)=>Promise<void>,
 ):Promise<void>{
- if(!allowed())return;
- const result=await read();
- if(!allowed())return;
- await save(result.id,result.text);
+ await coordinateFeedRead(allowed,async()=>{
+  const result=await read();
+  if(!allowed())return;
+  await save(result.id,result.text);
+ });
 }

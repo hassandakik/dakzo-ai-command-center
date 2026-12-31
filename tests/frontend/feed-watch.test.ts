@@ -124,3 +124,38 @@ test('a confirmed controller stop prevents new calendar reads after a healthy re
   assert.deepEqual(seen,[]);assert.deepEqual(observed,[null,'EMERGENCY_STOP_LATCHED','EMERGENCY_STOP_LATCHED']);
  }finally{p.close()}
 });
+
+test('manual refresh waits for an automatic snapshot to finish saving',async()=>{
+ const saving=deferred<void>(),seen:string[]=[];
+ const automatic=runFeedBatch(()=>true,async()=>['one'],async()=>{seen.push('auto read');return {text:'old'}},async()=>{seen.push('auto save');await saving.promise;seen.push('auto saved')},()=>{});
+ await tick();
+ const manual=runFeedRead(()=>true,async()=>{seen.push('manual read');return {id:'one',text:'new'}},async()=>{seen.push('manual save')});
+ await tick();saving.resolve();await Promise.all([automatic,manual]);
+ assert.deepEqual(seen,['auto read','auto save','auto saved','manual read','manual save']);
+});
+test('automatic refresh cannot overtake an initial subscription or manual read',async()=>{
+ const response=deferred<{id:string,text:string}>(),seen:string[]=[];
+ const manual=runFeedRead(()=>true,()=>{seen.push('manual read');return response.promise},async()=>{seen.push('manual save')});
+ const automatic=runFeedBatch(()=>true,async()=>['one'],async()=>{seen.push('auto read');return {text:'new'}},async()=>{seen.push('auto save')},()=>{});
+ await tick();response.resolve({id:'one',text:'old'});await Promise.all([manual,automatic]);
+ assert.deepEqual(seen,['manual read','manual save','auto read','auto save']);
+});
+test('queued refresh rechecks its original admission after denial and recovery',async()=>{
+ const gate=createFeedGate(()=>0),response=deferred<{id:string,text:string}>(),seen:string[]=[];
+ gate.observe(false,3000);
+ const first=runFeedRead(gate.admission(),()=>response.promise,async()=>{seen.push('first save')});
+ const queued=runFeedRead(gate.admission(),async()=>{seen.push('queued read');return {id:'one',text:''}},async()=>{seen.push('queued save')});
+ await tick();gate.observe(true);gate.observe(false,3000);response.resolve({id:'one',text:''});await Promise.all([first,queued]);
+ assert.deepEqual(seen,[]);
+ await runFeedRead(gate.admission(),async()=>({id:'one',text:'fresh'}),async()=>{seen.push('fresh save')});
+ assert.deepEqual(seen,['fresh save']);
+});
+test('provider or save failure releases the reservation for the next refresh',async()=>{
+ for(const failSave of [false,true]){
+  const seen:string[]=[];
+  const failed=runFeedRead(()=>true,async()=>{if(!failSave)throw Error('provider');return {id:'one',text:''}},async()=>{throw Error('save')});
+  const checked=assert.rejects(failed,failSave?/save/:/provider/);
+  const next=runFeedRead(()=>true,async()=>({id:'one',text:'new'}),async()=>{seen.push('next save')});
+  await Promise.all([checked,next]);assert.deepEqual(seen,['next save']);
+ }
+});
