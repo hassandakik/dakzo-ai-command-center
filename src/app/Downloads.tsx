@@ -24,7 +24,7 @@ export function Downloads(){
  useEffect(()=>{if(!active)return;const timer=setInterval(again,1500);return()=>clearInterval(timer)},[active]);// eslint-disable-line react-hooks/exhaustive-deps
  if(!s)return state.error?<Failed text={state.error} retry={state.reload}/>:<p className="dz-muted">{t('Loading…')}</p>;
  const run=async(f:()=>Promise<unknown>)=>{if(running.current||!mounted.current)return;running.current=true;setBusy(true);try{await act(f)}finally{running.current=false;if(mounted.current){setBusy(false);state.reload()}}};
- const inspect=(name:string)=>void run(async()=>{const next=await consent.current.inspect(canDownload,()=>work<Look>({do:'look_up_model',name}));if(mounted.current)setLook(next)});
+ const inspect=(name:string)=>void run(async()=>{const next=await consent.current.inspect(canDownload,()=>work<Look>({do:'look_up_model',name}),name);if(mounted.current)setLook(next)});
  const download=(selected:Look)=>void run(async()=>{try{await consent.current.submit(selected,canDownload,(name,digest)=>work({do:'download_model',name,digest}))}finally{if(mounted.current)closeLook()}});
  const restore=(backup:string,name:string)=>void run(async()=>{
   const result=await restoreEarlierModel(backup,s,()=>confirm({title:t('Use the earlier version again?'),body:name,action:t('Go back')}),()=>work<State>({do:'model_offers'}),()=>mounted.current&&restoreAllowed.current,()=>work({do:'earlier_model',name}));

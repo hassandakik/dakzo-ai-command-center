@@ -5,12 +5,14 @@ export function modelDownloadConsent<T extends DownloadLook>(){
  const invalidate=()=>{generation++;approved=null};
  return {
   invalidate,
-  async inspect(allowed:()=>boolean,lookup:()=>Promise<T>):Promise<T|null>{
+  async inspect(allowed:()=>boolean,lookup:()=>Promise<T>,expectedName:string):Promise<T|null>{
    if(pending||!allowed())return null;
    invalidate();const ticket=generation;pending=true;
    try{
     const result=await lookup();
-    if(ticket!==generation||!allowed())return null;
+    if(ticket!==generation||!allowed()||!result||result.name!==expectedName||
+     typeof result.digest!=='string'||result.digest.length!==64||!/^[0-9a-f]{64}$/.test(result.digest)||
+     !['new','same','other'].includes(result.state)||typeof result.room!=='boolean')return null;
     approved={...result};return {...result};
    }finally{pending=false}
   },
