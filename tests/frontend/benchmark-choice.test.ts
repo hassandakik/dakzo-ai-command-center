@@ -26,3 +26,15 @@ test('a closed or blocked view cannot apply after confirmation or refresh',async
  assert.equal(await approveBenchmarkChoice(fixture(),'code','new',async()=>{allowed=false;return true},async()=>{assert.fail('closed refresh')},()=>allowed,noWrite),'stale');
  allowed=true;assert.equal(await approveBenchmarkChoice(fixture(),'code','new',async()=>true,async()=>{allowed=false;return fixture()},()=>allowed,noWrite),'stale');
 });
+test('invalid numeric evidence never authorizes a recommendation',async()=>{
+ for(const mutate of [(s:BenchmarkChoiceState)=>{s.models[1].measured_ms=-1},(s:BenchmarkChoiceState)=>{s.models[1].size=0},(s:BenchmarkChoiceState)=>{s.roles[0].better!.points=101},(s:BenchmarkChoiceState)=>{s.roles[0].better!.now=-1},(s:BenchmarkChoiceState)=>{s.roles[0].better!.rate=-1},(s:BenchmarkChoiceState)=>{s.tasks=0},(s:BenchmarkChoiceState)=>{s.doing=-1}]){
+  const s=fixture();mutate(s);
+  assert.equal(await approveBenchmarkChoice(s,'code','new',async()=>assert.fail('unexpected confirmation'),async()=>s,()=>true,noWrite),'stale');
+ }
+});
+test('a recommendation must be clearly better or equally good and at least 50 percent faster',()=>{
+ for(const [points,now,rate,rate_now,expected] of [[79,80,100,10,false],[79,70,14,10,false],[80,70,0,10,true],[70,70,15,10,true],[70,70,14,10,false],[70,70,15,0,false]] as const){
+  const s=fixture();s.roles[0].better={model:'new',points,now,rate,rate_now};
+  assert.equal(benchmarkChoice(s,'code','new')!==null,expected);
+ }
+});
