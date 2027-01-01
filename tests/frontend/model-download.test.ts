@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {modelDownloadConsent,type DownloadLook} from '../../src/app/model-download.ts';
-const look:DownloadLook={name:'fixture:latest',digest:'a'.repeat(64),state:'new',room:true};
+const look:DownloadLook={name:'fixture:latest',digest:'a'.repeat(64),state:'new',room:true,size:1024,free:6*2**30,memory:2048,fit:'good',licence:'fixture licence'};
 const yes=()=>true;
 const defer=<T,>()=>{let resolve!:(value:T)=>void;const promise=new Promise<T>(r=>{resolve=r});return {promise,resolve}};
 test('only one request for the exact inspected name and digest',async()=>{
@@ -46,5 +46,21 @@ test('a lookup cannot authorize a different model or malformed fingerprint or st
   const session=modelDownloadConsent();
   assert.equal(await session.inspect(yes,async()=>result as DownloadLook,look.name),null);
   assert.equal(await session.submit(look,yes,async()=>assert.fail('unexpected dispatch')),false);
+ }
+});
+test('an unknown or insufficient measured disk capacity cannot authorize a download',async()=>{
+ for(const free of [null,0,look.size,look.size+5*2**30]){
+  const session=modelDownloadConsent();const inspected=(await session.inspect(yes,async()=>({...look,free}),look.name))!;
+  assert.equal(inspected.room,false);
+  assert.equal(await session.submit(inspected,yes,async()=>assert.fail('unexpected dispatch')),false);
+ }
+});
+test('invalid displayed metadata and changed approval facts cannot dispatch',async()=>{
+ for(const fields of [{size:0},{size:-1},{size:NaN},{size:1.5},{size:Number.MAX_SAFE_INTEGER+1},{free:-1},{free:Infinity},{free:undefined},{memory:0},{memory:Infinity},{fit:'invalid'},{licence:undefined},{licence:12}]){
+  const session=modelDownloadConsent();assert.equal(await session.inspect(yes,async()=>({...look,...fields} as DownloadLook),look.name),null);
+ }
+ for(const fields of [{size:2048},{free:look.free!+1},{memory:4096},{fit:'tight'},{licence:null}]){
+  const session=modelDownloadConsent();const inspected=(await session.inspect(yes,async()=>look,look.name))!;
+  assert.equal(await session.submit({...inspected,...fields} as DownloadLook,yes,async()=>assert.fail('changed facts')),false);
  }
 });

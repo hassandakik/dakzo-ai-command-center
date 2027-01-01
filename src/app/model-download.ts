@@ -1,5 +1,7 @@
 // The dialog authorizes one exact lookup result, not a subsequent lookup or retry.
-export type DownloadLook={name:string;digest:string;state:'new'|'same'|'other';room:boolean};
+export type DownloadLook={name:string;digest:string;state:'new'|'same'|'other';room:boolean;size:number;free:number|null;memory:number;fit:string;licence:string|null};
+const spare=5*2**30; // Match the native model download reserve.
+const bytes=(n:number)=>Number.isSafeInteger(n)&&n>0;
 export function modelDownloadConsent<T extends DownloadLook>(){
  let generation=0,pending=false,approved:T|null=null;
  const invalidate=()=>{generation++;approved=null};
@@ -12,13 +14,19 @@ export function modelDownloadConsent<T extends DownloadLook>(){
     const result=await lookup();
     if(ticket!==generation||!allowed()||!result||result.name!==expectedName||
      typeof result.digest!=='string'||result.digest.length!==64||!/^[0-9a-f]{64}$/.test(result.digest)||
-     !['new','same','other'].includes(result.state)||typeof result.room!=='boolean')return null;
-    approved={...result};return {...result};
+     !['new','same','other'].includes(result.state)||typeof result.room!=='boolean'||!bytes(result.size)||!bytes(result.memory)||
+     (result.free!==null&&(!Number.isSafeInteger(result.free)||result.free<0))||
+     !['unknown','good','tight','big'].includes(result.fit)||
+     (result.licence!==null&&typeof result.licence!=='string'))return null;
+    // Do not allow a successful capacity flag to override unknown or insufficient space.
+    approved={...result,room:result.room&&result.free!==null&&result.free-result.size>spare};return {...approved};
    }finally{pending=false}
   },
   async submit(look:DownloadLook,allowed:()=>boolean,apply:(name:string,digest:string)=>Promise<unknown>):Promise<boolean>{
    if(pending||!allowed()||!approved||!approved.room||approved.state==='same'||
-    look.name!==approved.name||look.digest!==approved.digest||look.state!==approved.state||look.room!==approved.room)return false;
+    look.name!==approved.name||look.digest!==approved.digest||look.state!==approved.state||look.room!==approved.room||
+    look.size!==approved.size||look.free!==approved.free||look.memory!==approved.memory||
+    look.fit!==approved.fit||look.licence!==approved.licence)return false;
    const {name,digest}=approved;invalidate();pending=true;
    try{await apply(name,digest);return true}finally{pending=false}
   }
