@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {approveBenchmarkChoice,benchmarkChoice,type BenchmarkChoiceState} from '../../src/app/benchmark-choice.ts';
+const fixture=():BenchmarkChoiceState=>({running:null,error:null,tasks:12,doing:2,models:[{name:'old',fresh:true,measured_ms:11,size:100,error:null},{name:'new',fresh:true,measured_ms:12,size:200,error:null}],roles:[{role:'code',now:'old',why:'approved',measured:true,better:{model:'new',points:90,now:70,rate:25,rate_now:10}}]});
+const noWrite=async()=>{assert.fail('unexpected model replacement')};
+test('the exact measured recommendation can be confirmed and applied once',async()=>{
+ let writes=0;const before=fixture();
+ assert.equal(await approveBenchmarkChoice(before,'code','new',async()=>true,async()=>fixture(),()=>true,async()=>{writes++}),'applied');assert.equal(writes,1);
+});
+test('cancelling consent never refreshes or writes',async()=>{
+ assert.equal(await approveBenchmarkChoice(fixture(),'code','new',async()=>false,async()=>{assert.fail('cancelled refresh')},()=>true,noWrite),'cancelled');
+});
+test('changed role, measurement, recommendation score, or task count invalidates consent',async()=>{
+ for(const mutate of [(s:BenchmarkChoiceState)=>{s.roles[0].why='default'},(s:BenchmarkChoiceState)=>{s.models[1].measured_ms=13},(s:BenchmarkChoiceState)=>{s.roles[0].better!.points=91},(s:BenchmarkChoiceState)=>{s.tasks++},(s:BenchmarkChoiceState)=>{s.roles[0].now='other'}]){
+  const next=fixture();mutate(next);
+  assert.equal(await approveBenchmarkChoice(fixture(),'code','new',async()=>true,async()=>next,()=>true,noWrite),'stale');
+ }
+});
+test('running, failed or ambiguous measurements do not authorize a choice',()=>{
+ for(const mutate of [(s:BenchmarkChoiceState)=>{s.running={}},(s:BenchmarkChoiceState)=>{s.error='offline'},(s:BenchmarkChoiceState)=>{s.models[1].fresh=false},(s:BenchmarkChoiceState)=>{s.models[1].error='failed'},(s:BenchmarkChoiceState)=>{s.models[1].measured_ms=null},(s:BenchmarkChoiceState)=>{s.models=[...s.models,s.models[1]]},(s:BenchmarkChoiceState)=>{s.roles[0].better=null}]){
+  const s=fixture();mutate(s);assert.equal(benchmarkChoice(s,'code','new'),null);
+ }
+});
+test('a closed or blocked view cannot apply after confirmation or refresh',async()=>{
+ let allowed=true;
+ assert.equal(await approveBenchmarkChoice(fixture(),'code','new',async()=>{allowed=false;return true},async()=>{assert.fail('closed refresh')},()=>allowed,noWrite),'stale');
+ allowed=true;assert.equal(await approveBenchmarkChoice(fixture(),'code','new',async()=>true,async()=>{allowed=false;return fixture()},()=>allowed,noWrite),'stale');
+});
