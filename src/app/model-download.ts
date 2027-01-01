@@ -22,3 +22,16 @@ export function modelDownloadConsent<T extends DownloadLook>(){
   }
  };
 }
+
+// A restore is a local operation: it does not require registry download access.
+// The backup list exposes names, not fingerprints; native exact-version binding is separate.
+type RestoreState={back:string[];loading:unknown;error:string|null};
+export async function restoreEarlierModel(backup:string,shown:RestoreState,confirm:()=>Promise<boolean>,refresh:()=>Promise<RestoreState>,allowed:()=>boolean,apply:()=>Promise<unknown>):Promise<'cancelled'|'stale'|'restored'>{
+ const available=(state:RestoreState)=>!state.loading&&!state.error&&state.back.filter(b=>b===backup).length===1;
+ if(!allowed()||!available(shown))return 'stale';
+ if(!await confirm())return 'cancelled';
+ if(!allowed())return 'stale';
+ const fresh=await refresh();
+ if(!allowed()||!available(fresh))return 'stale';
+ await apply();return 'restored';
+}
