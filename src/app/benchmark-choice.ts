@@ -1,7 +1,7 @@
 // A displayed recommendation is not permission to apply a later recommendation.
 export type BenchmarkChoiceState={
  running:unknown;error:string|null;
- models:readonly {name:string;fresh:boolean;measured_ms:number|null;size:number;error:string|null;result:unknown}[];
+ models:readonly {name:string;fresh:boolean;measured_ms:number|null;size:number;error:string|null;code:number|null;general:number|null;result:unknown}[];
  roles:readonly {role:string;now:string|null;why:string;measured:boolean;better:{model:string;points:number;now:number;rate:number;rate_now:number}|null}[];
  tasks:number;doing:number;
 };
@@ -24,13 +24,16 @@ export function benchmarkChoice(state:BenchmarkChoiceState,role:string,model:str
   if(matches.length!==1||m.fresh!==true||m.error!==null||!positive(m.measured_ms)||!positive(m.size)||typeof m.result!=='object'||m.result===null)return null;
   // Native benchmark results identify the installed model and grading version;
   // a replacement may retain its size and even its measurement timestamp.
-  const evidence=m.result as {mark?:unknown;version?:unknown;ran?:unknown};
+  const evidence=m.result as {mark?:unknown;version?:unknown;ran?:unknown;rate?:unknown};
   if(typeof evidence.mark!=='string'||!evidence.mark.trim()||!positive(evidence.version)||typeof evidence.ran!=='boolean')return null;
-  return {identity:[m.name,m.measured_ms,m.size,evidence.mark,evidence.version,evidence.ran],version:evidence.version};
+  const score=role==='code'?m.code:m.general,rate=evidence.rate===null?0:evidence.rate;
+  if(!count(score)||score>100||!count(rate))return null;
+  return {score,rate,identity:[m.name,m.measured_ms,m.size,evidence.mark,evidence.version,evidence.ran],version:evidence.version};
  };
  const from=measured(r.now),to=measured(model);
  const {points,now,rate,rate_now}=r.better;
  if(!from||!to||from.version!==to.version||![points,now,rate,rate_now].every(count)||points>100||now>100)return null;
+ if(from.score!==now||to.score!==points||from.rate!==rate_now||to.rate!==rate)return null;
  // Match the native recommendation rule, not just the presence of a suggestion.
  if(!(points>=now+10||points>=now&&rate_now>0&&rate>=rate_now+Math.ceil(rate_now/2)))return null;
  return JSON.stringify([role,r.why,from.identity,to.identity,r.better.points,r.better.now,r.better.rate,r.better.rate_now,state.tasks,state.doing]);

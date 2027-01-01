@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {approveBenchmarkChoice,benchmarkChoice,benchmarkMeasurementState,type BenchmarkChoiceState} from '../../src/app/benchmark-choice.ts';
-const fixture=():BenchmarkChoiceState=>({running:null,error:null,tasks:12,doing:2,models:[{name:'old',fresh:true,measured_ms:11,size:100,error:null,result:{mark:'100 old-date',version:2,ran:false}},{name:'new',fresh:true,measured_ms:12,size:200,error:null,result:{mark:'200 new-date',version:2,ran:false}}],roles:[{role:'code',now:'old',why:'approved',measured:true,better:{model:'new',points:90,now:70,rate:25,rate_now:10}}]});
+const fixture=():BenchmarkChoiceState=>({running:null,error:null,tasks:12,doing:2,models:[{name:'old',fresh:true,measured_ms:11,size:100,error:null,code:70,general:65,result:{mark:'100 old-date',version:2,ran:false,rate:10}},{name:'new',fresh:true,measured_ms:12,size:200,error:null,code:90,general:85,result:{mark:'200 new-date',version:2,ran:false,rate:25}}],roles:[{role:'code',now:'old',why:'approved',measured:true,better:{model:'new',points:90,now:70,rate:25,rate_now:10}}]});
 const noWrite=async()=>{assert.fail('unexpected model replacement')};
 test('the exact measured recommendation can be confirmed and applied once',async()=>{
  let writes=0;const before=fixture();
@@ -35,6 +35,8 @@ test('invalid numeric evidence never authorizes a recommendation',async()=>{
 test('a recommendation must be clearly better or equally good and at least 50 percent faster',()=>{
  for(const [points,now,rate,rate_now,expected] of [[79,80,100,10,false],[79,70,14,10,false],[80,70,0,10,true],[70,70,15,10,true],[70,70,14,10,false],[70,70,15,0,false]] as const){
   const s=fixture();s.roles[0].better={model:'new',points,now,rate,rate_now};
+  s.models[0].code=now;s.models[1].code=points;
+  s.models[0].result={...(s.models[0].result as object),rate:rate_now};s.models[1].result={...(s.models[1].result as object),rate};
   assert.equal(benchmarkChoice(s,'code','new')!==null,expected);
  }
 });
@@ -61,4 +63,16 @@ test('missing or invalid benchmark identity evidence cannot authorize a replacem
   const s=fixture();s.models[1].result=evidence;
   assert.equal(benchmarkChoice(s,'code','new'),null);
  }
+});
+
+test('recommendation scores and rates must match both actual measured rows',()=>{
+ for(const mutate of [(s:BenchmarkChoiceState)=>{s.models[0].code=95},(s:BenchmarkChoiceState)=>{s.models[1].code=60},(s:BenchmarkChoiceState)=>{s.models[1].code=null},(s:BenchmarkChoiceState)=>{s.models[0].result={...(s.models[0].result as object),rate:100}},(s:BenchmarkChoiceState)=>{s.models[1].result={...(s.models[1].result as object),rate:-1}}]){
+  const s=fixture();mutate(s);assert.equal(benchmarkChoice(s,'code','new'),null);
+ }
+});
+test('general role uses general score, and unavailable speed matches only the native zero fallback',()=>{
+ const s=fixture();s.roles[0].role='general';s.roles[0].better={model:'new',points:85,now:65,rate:0,rate_now:10};
+ s.models[1].result={...(s.models[1].result as object),rate:null};
+ assert.notEqual(benchmarkChoice(s,'general','new'),null);
+ s.roles[0].better!.points=90;assert.equal(benchmarkChoice(s,'general','new'),null);
 });
