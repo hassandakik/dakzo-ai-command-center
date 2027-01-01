@@ -73,5 +73,6 @@ export function controllerMutationAllowed(supervisor:unknown,development:unknown
  const error=development.error;
  return error===null||(typeof error==='string'&&!['CONTROLLER_LOST','RECOVERY_BLOCKED',
   'EMERGENCY_STOP_LATCHED','DEVELOPMENT_STATE_UNAVAILABLE',
-  'CONTAINER_RECOVERY_PENDING','CONTAINER_RECOVERY_FAILED'].includes(error));
+  'CONTAINER_RECOVERY_PENDING','CONTAINER_RECOVERY_FAILED',
+  'ADMITTED_BEFORE_STOP_OUTCOME_UNCERTAIN'].includes(error));
 }
