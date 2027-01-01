@@ -1,7 +1,7 @@
 // A displayed recommendation is not permission to apply a later recommendation.
 export type BenchmarkChoiceState={
  running:unknown;error:string|null;
- models:readonly {name:string;fresh:boolean;measured_ms:number|null;size:number;error:string|null}[];
+ models:readonly {name:string;fresh:boolean;measured_ms:number|null;size:number;error:string|null;result:unknown}[];
  roles:readonly {role:string;now:string|null;why:string;measured:boolean;better:{model:string;points:number;now:number;rate:number;rate_now:number}|null}[];
  tasks:number;doing:number;
 };
@@ -21,14 +21,19 @@ export function benchmarkChoice(state:BenchmarkChoiceState,role:string,model:str
   !['approved','default','automatic'].includes(r.why))return null;
  const measured=(name:string)=>{
   const matches=state.models.filter(m=>m.name===name),m=matches[0];
-  return matches.length===1&&m.fresh===true&&m.error===null&&positive(m.measured_ms)&&positive(m.size)?[m.name,m.measured_ms,m.size]:null;
+  if(matches.length!==1||m.fresh!==true||m.error!==null||!positive(m.measured_ms)||!positive(m.size)||typeof m.result!=='object'||m.result===null)return null;
+  // Native benchmark results identify the installed model and grading version;
+  // a replacement may retain its size and even its measurement timestamp.
+  const evidence=m.result as {mark?:unknown;version?:unknown;ran?:unknown};
+  if(typeof evidence.mark!=='string'||!evidence.mark.trim()||!positive(evidence.version)||typeof evidence.ran!=='boolean')return null;
+  return {identity:[m.name,m.measured_ms,m.size,evidence.mark,evidence.version,evidence.ran],version:evidence.version};
  };
  const from=measured(r.now),to=measured(model);
  const {points,now,rate,rate_now}=r.better;
- if(!from||!to||![points,now,rate,rate_now].every(count)||points>100||now>100)return null;
+ if(!from||!to||from.version!==to.version||![points,now,rate,rate_now].every(count)||points>100||now>100)return null;
  // Match the native recommendation rule, not just the presence of a suggestion.
  if(!(points>=now+10||points>=now&&rate_now>0&&rate>=rate_now+Math.ceil(rate_now/2)))return null;
- return JSON.stringify([role,r.why,from,to,r.better.points,r.better.now,r.better.rate,r.better.rate_now,state.tasks,state.doing]);
+ return JSON.stringify([role,r.why,from.identity,to.identity,r.better.points,r.better.now,r.better.rate,r.better.rate_now,state.tasks,state.doing]);
 }
 export async function approveBenchmarkChoice(before:BenchmarkChoiceState,role:string,model:string,confirm:()=>Promise<boolean>,refresh:()=>Promise<BenchmarkChoiceState>,canApply:()=>boolean,apply:()=>Promise<unknown>):Promise<'cancelled'|'stale'|'applied'>{
  const expected=benchmarkChoice(before,role,model);

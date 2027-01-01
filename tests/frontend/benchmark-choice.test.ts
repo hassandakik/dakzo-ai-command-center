@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {approveBenchmarkChoice,benchmarkChoice,benchmarkMeasurementState,type BenchmarkChoiceState} from '../../src/app/benchmark-choice.ts';
-const fixture=():BenchmarkChoiceState=>({running:null,error:null,tasks:12,doing:2,models:[{name:'old',fresh:true,measured_ms:11,size:100,error:null},{name:'new',fresh:true,measured_ms:12,size:200,error:null}],roles:[{role:'code',now:'old',why:'approved',measured:true,better:{model:'new',points:90,now:70,rate:25,rate_now:10}}]});
+const fixture=():BenchmarkChoiceState=>({running:null,error:null,tasks:12,doing:2,models:[{name:'old',fresh:true,measured_ms:11,size:100,error:null,result:{mark:'100 old-date',version:2,ran:false}},{name:'new',fresh:true,measured_ms:12,size:200,error:null,result:{mark:'200 new-date',version:2,ran:false}}],roles:[{role:'code',now:'old',why:'approved',measured:true,better:{model:'new',points:90,now:70,rate:25,rate_now:10}}]});
 const noWrite=async()=>{assert.fail('unexpected model replacement')};
 test('the exact measured recommendation can be confirmed and applied once',async()=>{
  let writes=0;const before=fixture();
@@ -48,4 +48,17 @@ test('a failed remeasurement must not be displayed as a new success',()=>{
  assert.equal(benchmarkMeasurementState({...measured,fresh:false}),'stale');
  assert.equal(benchmarkMeasurementState({...measured,result:null}),'missing');
  assert.equal(benchmarkMeasurementState({...measured,measured_ms:-1}),'stale');
+});
+
+test('approval binds both benchmark model identities and execution coverage even if score, size and timestamp are unchanged',async()=>{
+ for(const index of [0,1])for(const change of [{mark:'changed identity'},{version:3},{ran:true}]){
+  const next=fixture();const model=next.models[index];model.result={...(model.result as object),...change};
+  assert.equal(await approveBenchmarkChoice(fixture(),'code','new',async()=>true,async()=>next,()=>true,noWrite),'stale');
+ }
+});
+test('missing or invalid benchmark identity evidence cannot authorize a replacement',()=>{
+ for(const evidence of [null,{mark:'',version:2,ran:false},{mark:'200 new-date',version:0,ran:false},{mark:'200 new-date',version:2,ran:null},{mark:'200 new-date',version:3,ran:false}]){
+  const s=fixture();s.models[1].result=evidence;
+  assert.equal(benchmarkChoice(s,'code','new'),null);
+ }
 });
