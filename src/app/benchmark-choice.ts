@@ -7,6 +7,12 @@ export type BenchmarkChoiceState={
 };
 const count=(n:unknown):n is number=>typeof n==='number'&&Number.isSafeInteger(n)&&n>=0;
 const positive=(n:unknown):n is number=>count(n)&&n>0;
+// A failed attempt may coexist with the last successful measurement.
+export function benchmarkMeasurementState(m:{fresh:boolean;result:unknown;measured_ms:number|null;error:string|null}):'measured'|'previous'|'failed'|'stale'|'missing'{
+ const current=m.fresh===true&&m.result!==null&&m.result!==undefined&&positive(m.measured_ms);
+ if(m.error!==null)return current?'previous':'failed';
+ return current?'measured':m.result?'stale':'missing';
+}
 export function benchmarkChoice(state:BenchmarkChoiceState,role:string,model:string):string|null{
  if(state.running!==null||state.error!==null||!positive(state.tasks)||!count(state.doing)||
   !['code','general'].includes(role)||typeof model!=='string'||!model.trim())return null;

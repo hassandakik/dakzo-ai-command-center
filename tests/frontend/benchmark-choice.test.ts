@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {approveBenchmarkChoice,benchmarkChoice,type BenchmarkChoiceState} from '../../src/app/benchmark-choice.ts';
+import {approveBenchmarkChoice,benchmarkChoice,benchmarkMeasurementState,type BenchmarkChoiceState} from '../../src/app/benchmark-choice.ts';
 const fixture=():BenchmarkChoiceState=>({running:null,error:null,tasks:12,doing:2,models:[{name:'old',fresh:true,measured_ms:11,size:100,error:null},{name:'new',fresh:true,measured_ms:12,size:200,error:null}],roles:[{role:'code',now:'old',why:'approved',measured:true,better:{model:'new',points:90,now:70,rate:25,rate_now:10}}]});
 const noWrite=async()=>{assert.fail('unexpected model replacement')};
 test('the exact measured recommendation can be confirmed and applied once',async()=>{
@@ -37,4 +37,15 @@ test('a recommendation must be clearly better or equally good and at least 50 pe
   const s=fixture();s.roles[0].better={model:'new',points,now,rate,rate_now};
   assert.equal(benchmarkChoice(s,'code','new')!==null,expected);
  }
+});
+test('a failed remeasurement must not be displayed as a new success',()=>{
+ const measured={fresh:true,result:{},measured_ms:12,error:null};
+ assert.equal(benchmarkMeasurementState(measured),'measured');
+ assert.equal(benchmarkMeasurementState({...measured,error:'DB_ERROR'}),'previous');
+ assert.equal(benchmarkMeasurementState({...measured,fresh:false,error:'DB_ERROR'}),'failed');
+ assert.equal(benchmarkMeasurementState({...measured,result:null,error:'DB_ERROR'}),'failed');
+ assert.equal(benchmarkMeasurementState({...measured,measured_ms:null,error:'DB_ERROR'}),'failed');
+ assert.equal(benchmarkMeasurementState({...measured,fresh:false}),'stale');
+ assert.equal(benchmarkMeasurementState({...measured,result:null}),'missing');
+ assert.equal(benchmarkMeasurementState({...measured,measured_ms:-1}),'stale');
 });
