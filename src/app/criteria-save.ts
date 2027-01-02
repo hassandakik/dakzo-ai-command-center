@@ -7,13 +7,13 @@ export function criteriaWriter(){
    const at=++generation;active=at;notify=busy;busy(pending);
    return ()=>{if(active===at){active=0;notify=undefined}};
   },
-  async run(write:()=>Promise<boolean>,saved:()=>void):Promise<boolean>{
+  async run(write:()=>Promise<boolean>,saved:()=>void,settled?:()=>void):Promise<boolean>{
    if(!active||pending)return false;
    const at=active;pending=true;notify?.(true);
    let ok=false;
    try{ok=await write();return ok}finally{
     pending=false;notify?.(false);
-    if(ok&&active===at)saved();
+    if(active===at){if(ok)saved();settled?.()}
    }
   }
  };

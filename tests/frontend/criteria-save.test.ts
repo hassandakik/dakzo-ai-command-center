@@ -100,3 +100,21 @@ test('malformed native verdict records cannot crash or advertise completion',()=
  assert.equal(criterionVerdictState({...v,state:'unknown' as 'done'}),'open');
  assert.equal(criterionVerdictState({...v,criteria:[{...c,state:'failed'}]}),'failed');
 });
+
+test('only an admitted write refreshes its active editor, including failure',async()=>{
+ const writer=criteriaWriter();writer.mount(()=>{});let finish!:(ok:boolean)=>void,saved=0,settled=0;
+ const run=(write:()=>Promise<boolean>)=>writer.run(write,()=>saved++,()=>settled++);
+ const first=run(()=>new Promise(r=>{finish=r}));
+ assert.equal(await run(async()=>true),false);assert.deepEqual([saved,settled],[0,0]);
+ finish(false);assert.equal(await first,false);assert.deepEqual([saved,settled],[0,1]);
+ await assert.rejects(run(async()=>{throw Error('offline')}));assert.deepEqual([saved,settled],[0,2]);
+ assert.equal(await run(async()=>true),true);assert.deepEqual([saved,settled],[1,3]);
+});
+
+test('a completed feature write cannot refresh or clear a disposed project editor',async()=>{
+ const writer=criteriaWriter(),dispose=writer.mount(()=>{});let finish!:(ok:boolean)=>void,saved=0,settled=0;
+ const first=writer.run(()=>new Promise(r=>{finish=r}),()=>saved++,()=>settled++);
+ dispose();writer.mount(()=>{});finish(true);assert.equal(await first,true);
+ assert.deepEqual([saved,settled],[0,0]);
+ assert.equal(await writer.run(async()=>true,()=>saved++,()=>settled++),true);assert.deepEqual([saved,settled],[1,1]);
+});
