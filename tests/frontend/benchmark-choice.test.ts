@@ -76,3 +76,28 @@ test('general role uses general score, and unavailable speed matches only the na
  assert.notEqual(benchmarkChoice(s,'general','new'),null);
  s.roles[0].better!.points=90;assert.equal(benchmarkChoice(s,'general','new'),null);
 });
+
+test('changed detailed benchmark evidence invalidates consent even with identical aggregates and identity',async()=>{
+ for(const index of [0,1])for(const change of [{context:8192},{tools:true},{skills:{code:90,reasoning:80}},{tasks:[{skill:'code',right:false,answer:'changed',error:null}]},{right:10},{total:14}]){
+  const before=fixture(),next=fixture();
+  const detail={context:4096,tools:false,skills:{code:80,reasoning:90},tasks:[{skill:'code',right:true,answer:'original',error:null}],right:9,total:12};
+  before.models[index].result={...(before.models[index].result as object),...detail};
+  next.models[index].result={...(next.models[index].result as object),...detail,...change};
+  assert.equal(await approveBenchmarkChoice(before,'code','new',async()=>true,async()=>next,()=>true,noWrite),'stale');
+ }
+});
+test('missing speed evidence and an actual zero speed are distinct even when the recommendation fallback is identical',async()=>{
+ const before=fixture(),next=fixture();
+ for(const s of [before,next])s.roles[0].better!.rate=0;
+ before.models[1].result={...(before.models[1].result as object),rate:null};
+ next.models[1].result={...(next.models[1].result as object),rate:0};
+ assert.equal(await approveBenchmarkChoice(before,'code','new',async()=>true,async()=>next,()=>true,noWrite),'stale');
+});
+test('equivalent JSON evidence with reordered object keys still permits the same choice',async()=>{
+ const before=fixture(),next=fixture();
+ before.models[1].result={...(before.models[1].result as object),skills:{code:80,tools:90},tasks:[{skill:'code',right:true}]};
+ next.models[1].result={tasks:[{right:true,skill:'code'}],skills:{tools:90,code:80},rate:25,ran:false,version:2,mark:'200 new-date'};
+ let writes=0;
+ assert.equal(await approveBenchmarkChoice(before,'code','new',async()=>true,async()=>next,()=>true,async()=>{writes++}),'applied');
+ assert.equal(writes,1);
+});

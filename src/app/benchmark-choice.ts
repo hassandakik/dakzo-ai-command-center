@@ -28,7 +28,7 @@ export function benchmarkChoice(state:BenchmarkChoiceState,role:string,model:str
   if(typeof evidence.mark!=='string'||!evidence.mark.trim()||!positive(evidence.version)||typeof evidence.ran!=='boolean')return null;
   const score=role==='code'?m.code:m.general,rate=evidence.rate===null?0:evidence.rate;
   if(!count(score)||score>100||!count(rate))return null;
-  return {score,rate,identity:[m.name,m.measured_ms,m.size,evidence.mark,evidence.version,evidence.ran],version:evidence.version};
+  return {score,rate,identity:[m.name,m.measured_ms,m.size,m.result],version:evidence.version};
  };
  const from=measured(r.now),to=measured(model);
  const {points,now,rate,rate_now}=r.better;
@@ -36,7 +36,11 @@ export function benchmarkChoice(state:BenchmarkChoiceState,role:string,model:str
  if(from.score!==now||to.score!==points||from.rate!==rate_now||to.rate!==rate)return null;
  // Match the native recommendation rule, not just the presence of a suggestion.
  if(!(points>=now+10||points>=now&&rate_now>0&&rate>=rate_now+Math.ceil(rate_now/2)))return null;
- return JSON.stringify([role,r.why,from.identity,to.identity,r.better.points,r.better.now,r.better.rate,r.better.rate_now,state.tasks,state.doing]);
+ // Bind the complete measured evidence, including task details and raw speed.
+ // Native JSON object key order is not part of the owner's decision. Preserve array order.
+ return JSON.stringify([role,r.why,from.identity,to.identity,r.better.points,r.better.now,r.better.rate,r.better.rate_now,state.tasks,state.doing],
+  (_key,value)=>value!==null&&typeof value==='object'&&!Array.isArray(value)
+   ?Object.fromEntries(Object.keys(value).sort().map(key=>[key,value[key]])):value);
 }
 export async function approveBenchmarkChoice(before:BenchmarkChoiceState,role:string,model:string,confirm:()=>Promise<boolean>,refresh:()=>Promise<BenchmarkChoiceState>,canApply:()=>boolean,apply:()=>Promise<unknown>):Promise<'cancelled'|'stale'|'applied'>{
  const expected=benchmarkChoice(before,role,model);
