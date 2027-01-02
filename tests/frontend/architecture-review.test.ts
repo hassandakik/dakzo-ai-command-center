@@ -34,3 +34,18 @@ test('failed preflight does not write and can be retried',async()=>{
  await assert.rejects(session.submit(async()=>{throw Error('read failed')},write));assert.equal(writes,0);
  assert.equal(await session.submit(async()=>base,write),true);assert.equal(writes,1);
 });
+test('successful review cannot be submitted again even before the dialog unmounts',async()=>{
+ let writes=0;const session=architectureReviewSession(base);
+ const write=async()=>{writes++;return true};
+ assert.equal(await session.submit(async()=>base,write),true);
+ assert.equal(await session.submit(async()=>base,write),false);
+ assert.equal(writes,1);
+});
+test('unsuccessful or rejected write does not consume the review session',async()=>{
+ const session=architectureReviewSession(base);let writes=0;
+ assert.equal(await session.submit(async()=>base,async()=>{writes++;return false}),false);
+ await assert.rejects(session.submit(async()=>base,async()=>{writes++;throw Error('write failed')}));
+ assert.equal(await session.submit(async()=>base,async()=>{writes++;return true}),true);
+ assert.equal(await session.submit(async()=>base,async()=>{writes++;return true}),false);
+ assert.equal(writes,3);
+});

@@ -18,7 +18,10 @@ export function architectureReviewSession(open:ReviewSnapshot){
     const current=await read();
     if(closed)return false;
     if(!sameReviewSnapshot(open,current))throw Object.assign(new Error('DELIVERY_CHANGED'),{code:'DELIVERY_CHANGED'});
-    return await write();
+    const saved=await write();
+    // Consume this dialog after success, even before React unmounts it.
+    if(saved)closed=true;
+    return saved;
    }finally{busy=false}
   }
  };
